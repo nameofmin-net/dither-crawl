@@ -3150,6 +3150,7 @@ function holdTick(p, dt) {
 }
 // 모으기 게이지: a small dithered bar over the head — fills warm, blinks white when full
 /* 보호막: a translucent dome just round the body — dithered fill, a bright rim, two white glints, a ripple where it was struck */
+const AZ = 2.6;   /* 화살 높이: the bow hand, not the knee */
 function drawShieldDome(p, t) {
   const R = .58, H = 4, fill = [], rim = [], hi = [], rip = [], hitAge = p.barHitT != null ? G.time - p.barHitT : 9;
   for (let i = 0; i < 15; i++) {
@@ -3172,7 +3173,7 @@ function drawShieldDome(p, t) {
 }
 /* 모으기 화살: an energy arrow takes shape on the bow, longer and brighter with the draw */
 function drawEnergyArrow(x, y, dx, dy, k, fly) {
-  const L = .45 + 1.1 * k, z = 1.05, cA = [120, 255, 150], cB = [220, 255, 225];
+  const L = .45 + 1.1 * k, z = AZ, cA = [120, 255, 150], cB = [220, 255, 225];
   const pts = [], core = [], head = [];
   for (let s2 = 0; s2 <= 14; s2++) { const u = s2 / 14, q = project(x - dx * L * u, y - dy * L * u, z); (Math.random() < .2 + k * .6 ? core : pts).push([q.sx | 0, q.sy | 0], [q.sx | 0, (q.sy | 0) - 1]); if (k > .5) pts.push([q.sx | 0, (q.sy | 0) + 1]); }
   for (let i = 0; i < 4; i++) for (const sg of [-1, 1]) { const b = .05 + i * .035 * (.6 + k); const q = project(x - dx * (i * .06) - dy * b * sg * .7, y - dy * (i * .06) + dx * b * sg * .7, z); head.push([q.sx | 0, q.sy | 0]); }
@@ -4465,7 +4466,7 @@ function drawSkillFx() {
     drawDots(pts, rgb(...f.col)); if (hi.length) drawDots(hi, f.smoke ? rgb(200, 200, 208) : f.quake ? rgb(255, 236, 180) : rgb(250, 244, 226));
   }
   for (const h of G.hammers) { const hx = Math.cos(h.spin) * .2, hy = Math.sin(h.spin) * .2; capsule([h.x - hx, h.y - hy, 1], [h.x + hx, h.y + hy, 1], .04, .04, () => [120, 90, 60], 'solid'); sphere(h.x + hx, h.y + hy, 1, .16, [170, 172, 180], 'gloss'); castShadow(h.x, h.y, 1, .15, 1, .4); }
-  for (const a of G.arrows) if (a.spear) capsule([a.x - a.dx * 1.3, a.y - a.dy * 1.3, 1.05], [a.x, a.y, 1.05], .045, .03, () => [150, 115, 70], 'solid');
+  for (const a of G.arrows) if (a.spear) capsule([a.x - a.dx * 1.3, a.y - a.dy * 1.3, AZ], [a.x, a.y, AZ], .045, .03, () => [150, 115, 70], 'solid');
   for (const e of G.enemies) {
     if (!alive(e)) continue;
     const q = project(e.x, e.y, (e.type === 'boss' ? 3.4 : e.type === 'elite' ? 2.4 : 1.7)), dots = [];
@@ -6031,7 +6032,7 @@ function update(dt) {
         if (ar.groggy) addGroggy(e, ar.groggy);
         if (ar.sk) { const was = G.curSk; G.curSk = ar.sk; skFx('hit', e.x, e.y, .8); G.curSk = was; }
         if (ar.kb) { const a = Math.atan2(ar.dy, ar.dx); if (e.type !== 'boss') { e.vx += Math.cos(a) * ar.kb; e.vy += Math.sin(a) * ar.kb; } }
-        arrowHitFx(ar.x, ar.y, 1.05, Math.atan2(ar.dy, ar.dx), false);
+        arrowHitFx(ar.x, ar.y, AZ, Math.atan2(ar.dy, ar.dx), false);
         if (ar.onHit) ar.onHit(e, ar);
         if (ar.pierce) { ar.hit.add(e); continue; }
         if (ar.burst) { const was = G.curSk; G.curSk = ar.sk || null; ar.burst(ar.x, ar.y); G.curSk = was; }
@@ -8893,9 +8894,9 @@ function draw() {
     }
     if (a.charged) { drawEnergyArrow(a.x, a.y, a.dx, a.dy, a.charged, 1); continue; }
     const big = a.big || (a.mult || 1) > 1.4, w = big ? .06 : .045;
-    capsule([a.x - a.dx * .9, a.y - a.dy * .9, 1.05], [a.x - a.dx * .12, a.y - a.dy * .12, 1.05], w, w, () => [214, 176, 112], 'solid');
-    capsule([a.x - a.dx * .16, a.y - a.dy * .16, 1.05], [a.x + a.dx * .08, a.y + a.dy * .08, 1.05], w * 1.9, .02, () => [236, 240, 250], 'gloss');
-    for (const s2 of [-1, 1]) capsule([a.x - a.dx * .9, a.y - a.dy * .9, 1.05], [a.x - a.dx * .72 - a.dy * .1 * s2, a.y - a.dy * .72 + a.dx * .1 * s2, 1.05], .03, .02, () => [250, 246, 236], 'solid');
+    capsule([a.x - a.dx * .9, a.y - a.dy * .9, AZ], [a.x - a.dx * .12, a.y - a.dy * .12, AZ], w, w, () => [214, 176, 112], 'solid');
+    capsule([a.x - a.dx * .16, a.y - a.dy * .16, AZ], [a.x + a.dx * .08, a.y + a.dy * .08, AZ], w * 1.9, .02, () => [236, 240, 250], 'gloss');
+    for (const s2 of [-1, 1]) capsule([a.x - a.dx * .9, a.y - a.dy * .9, AZ], [a.x - a.dx * .72 - a.dy * .1 * s2, a.y - a.dy * .72 + a.dx * .1 * s2, AZ], .03, .02, () => [250, 246, 236], 'solid');
   }
   for (const l of G.lobs) {
     const k = l.t / l.T, x = lerp(l.x0, l.x1, k), y = lerp(l.y0, l.y1, k), z = .6 + Math.sin(k * Math.PI) * 2.2;
@@ -8936,7 +8937,7 @@ function draw() {
     const R = a.bolt ? fxRamp(a.col || [255, 150, 60]) : fxRamp(ST.fire > Math.max(ST.cold, ST.light) && ST.fire > 0 ? ELEM_C.fire : ST.cold > ST.light && ST.cold > 0 ? ELEM_C.cold : ST.light > 0 ? ELEM_C.light : [236, 226, 200]);
     const L = a.spear ? 15 : a.bolt ? 8 : 12, fresh = Math.min(1, a.t / .06);
     for (let k = 1; k <= L * fresh; k++) {
-      const v = k / L, q = project(a.x - a.dx * (.38 + k * .14), a.y - a.dy * (.38 + k * .14), 1.05), ix = q.sx | 0, iy = q.sy | 0;
+      const v = k / L, q = project(a.x - a.dx * (.38 + k * .14), a.y - a.dy * (.38 + k * .14), a.bolt ? 1.15 : AZ), ix = q.sx | 0, iy = q.sy | 0;
       if (v > .4 && bayerAt(ix, iy) < v - .2) continue;
       drawDots([[ix, iy]], v < .2 ? R[6] : v < .5 ? R[5] : v < .75 ? R[4] : R[2]);
       drawDots([[ix, iy - 1]], v < .3 ? R[5] : R[3]);   // two pixels tall: it reads from across the screen

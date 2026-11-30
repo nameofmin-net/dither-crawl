@@ -10580,7 +10580,11 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
   const body = [42, 30, 48], dark = [26, 18, 32], hi = [96, 66, 110], memA = [150, 64, 120], memB = [70, 30, 66], rib = [34, 22, 40], edge = [230, 120, 190];
   const cap = (a, b, r0, r1, c, m = 'solid') => capsule(a, b, r0 * S, r1 * S, () => c, m);
   // 몸통: lean, chest high, hips low
-  cap(W3(.8, 0, 1.4), W3(-1.4, 0, 1.0), .55, .45, body, 'gloss'); cap(W3(.6, 0, 1.15), W3(-1, 0, .8), .35, .3, hi);
+  for (let k = 0; k <= 14; k++) {   /* 겹겹의 몸: overlapping rings along a gently curving spine, belly plates lighter, a seam of shadow between each */
+    const u = .9 - k * .17, wv = Math.sin(t * 1.4 - k * .3) * .06 * k / 14, rad = .32 + Math.sin((k / 14) * 3.1416) * .26 - (k > 10 ? (k - 10) * .03 : 0), z0 = 1.35 - k * .03 + Math.sin(k / 14 * 3.1416) * .12;
+    const c = W3(u, wv, z0); sphere(c[0], c[1], c[2], rad * S, k % 2 ? body : [52, 36, 60], 'gloss');
+    const bp = W3(u + .02, wv, z0 - rad * .55); sphere(bp[0], bp[1], bp[2], rad * .55 * S, k % 2 ? hi : [80, 56, 92], 'solid');
+  }
   // 다리: hanging claws
   for (const s2 of [-1, 1]) { const k = W3(.5, s2 * .45, .9), hnd = W3(.9, s2 * .5, .3 + Math.sin(t * 2 + s2) * .05); cap(k, hnd, .16, .1, dark); cap(W3(-1.1, s2 * .4, .8), W3(-.9, s2 * .55, .05), .2, .12, dark); }
   // 꼬리: a long whip that sways and curls at the end into a little fin
@@ -10598,8 +10602,8 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
     const fingers = [];
     for (let k = 0; k < NF; k++) {
       const q = k / (NF - 1), ang = -.25 - q * 2.1, len = 4.4 - q * 1.6, lag = .6 + q * .5, pts = [wr];
-      for (let n = 1; n <= 4; n++) { const u = n / 4, bend = Math.sin(u * 1.6) * .35 * (1 - q * .5), a = ang + bend * 0;
-        const du = Math.cos(a) * len * u, dv = Math.sin(-a) * len * u + 0, dz = fl(lag + u * .4) * (1.2 + q * .3) * amp * u - q * 1.2 * u + bend * (1 - q) * .6;
+      for (let n = 1; n <= 6; n++) { const u = n / 6, bend = Math.sin(u * 1.6) * .35 * (1 - q * .5), a = ang - u * u * (.55 + q * .25);
+        const du = Math.cos(a) * len * u, dv = Math.sin(-a) * len * u + 0, dz = fl(lag + u * .4) * (1.2 + q * .3) * amp * u - q * 1.2 * u + Math.sin(u * 3.1416) * (.5 - q * .3);
         pts.push(W3(-.45 + Math.sin(a) * len * u * .8 - q * .6 * u, s2 * (3 + r * .8 + Math.cos(a + 1.57) * 0 + Math.abs(Math.cos(a)) * len * u * (1 - q * .3)), 3.4 + fl(.35) * 1.5 * amp + dz)); }
       fingers.push(pts);
     }
@@ -10615,12 +10619,14 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
     // 몸쪽 막: shoulder, elbow and wrist to the hip
     quad(sh, el, wr, W3(-1.8, s2 * 1.2, 1.1), false);
     drawDots(mB, rgb(...memB)); drawDots(mA, rgb(...memA)); drawDots(mE, rgb(...edge));
-    for (const F of fingers.slice(0, NF)) for (let n = 0; n < F.length - 1; n++) cap(F[n], F[n + 1], .07 - n * .012, .06 - n * .012, rib);
+    for (const F of fingers.slice(0, NF)) for (let n = 0; n < F.length - 1; n++) cap(F[n], F[n + 1], Math.max(.02, .07 - n * .009), Math.max(.015, .06 - n * .009), rib);
     cap(wr, [wr[0], wr[1], wr[2] + .35 * S], .07, .02, [200, 190, 200], 'gloss');   // 엄지 발톱
   }
   // 목과 머리: an S of neck, a narrow skull with swept horns, eyes like coals
   const n1 = W3(1.3 - ch * .3, 0, 2 + ch * .3), hd = W3(2 - ch * .7, 0, 2.5 + r * .2 + ch * .5), sn = W3(2.8 - ch * .7, 0, 2.2 + r * .1 + ch * .5), jaw = P.phase === 'breath' ? .25 : .06;
-  cap(W3(.8, 0, 1.5), n1, .3, .24, body, 'gloss'); cap(n1, hd, .24, .22, body, 'gloss');
+  { const n0 = W3(.85, 0, 1.5); for (let k = 0; k <= 10; k++) { const u = k / 10, a1 = 1 - u, b1 = u;   /* 목: a chain of rings bent through n1 */
+      const x = a1 * a1 * n0[0] + 2 * a1 * b1 * n1[0] + b1 * b1 * hd[0], y = a1 * a1 * n0[1] + 2 * a1 * b1 * n1[1] + b1 * b1 * hd[1], z = a1 * a1 * n0[2] + 2 * a1 * b1 * n1[2] + b1 * b1 * hd[2];
+      sphere(x, y, z, (.3 - u * .1) * S, k % 2 ? body : [52, 36, 60], 'gloss'); sphere(x, y, z - (.16 - u * .05) * S, (.15 - u * .05) * S, k % 2 ? hi : [80, 56, 92], 'solid'); } }
   cap(hd, sn, .22, .1, body, 'gloss'); cap([hd[0], hd[1], hd[2] - .12 * S], [sn[0], sn[1], sn[2] - (.12 + jaw) * S], .14, .06, dark);
   for (const s2 of [-1, 1]) { cap([hd[0] - fy * s2 * .12 * S, hd[1] + fx * s2 * .12 * S, hd[2] + .1 * S], W3(1.3 - ch * .7, s2 * .3, 3 + r * .2 + ch * .5), .06, .02, [170, 150, 170], 'gloss'); }
   for (let k = 0; k < 7; k++) { const b = W3(1.6 - k * .45, 0, (k < 2 ? 2.3 : 1.55 - k * .04) + .05); cap(b, [b[0], b[1], b[2] + .22 * S], .05, .01, memA); }   // 등 지느러미

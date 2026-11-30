@@ -58,7 +58,8 @@
   const acts = {};
   let fid = 0; const F = fn => { const id = 'f' + fid++; acts[id] = fn; return id; };
   function equip(id) {
-    const b = BASES[id], it = makeItem(id, b.fixed ? 5 : T.rar, C.level); it.enh = T.enh;
+    const b = BASES[id], it = makeItem(id, b.fixed ? 5 : typeof T.rar === 'string' ? 4 : T.rar, C.level); it.enh = T.enh;
+    if (typeof T.rar === 'string') maybeSet(it, true, T.rar);   // 세트 버튼: 맞는 부위면 그 세트로
     if (b.slot === 'main') { C.equip.main = it; if (b.hands === 2) C.equip.off = null; }
     else if (b.slot === 'off' || (T.tab === 'off' && b.offOk)) { C.equip.off = it; const m = C.equip.main && BASES[C.equip.main.base]; if (m && m.hands === 2) C.equip.main = null; }
     else if (b.slot === 'ring') { if (C.equip.ring1 && !C.equip.ring2) C.equip.ring2 = it; else C.equip.ring1 = it; }
@@ -100,7 +101,7 @@
     let h = `<h3>훈련장 <span>${btn(box.classList.contains('min') ? '열기' : '접기', false, F(() => box.classList.toggle('min')))}${btn('나가기', false, F(() => { location.href = 'index.html'; }))}</span></h3><div class="body">`;
     h += `<div id="trdps">초당 피해 0</div>`;
     h += `<div class="grid">${btn('무적', T.god, F(() => T.god = !T.god))}${btn('마나 무한', T.mana, F(() => T.mana = !T.mana))}${btn('쿨타임 없음', T.cd, F(() => T.cd = !T.cd))}${btn('허수아비 ' + T.n, false, F(() => { T.n = T.n % 5 + 1; G.enemies = []; }))}${btn('모으기', false, F(() => G.enemies = []))}</div>`;
-    h += `<div class="sec">등급</div><div class="grid">${RARITY.slice(0, 5).map((r, i) => `<button class="${T.rar === i ? 'on' : ''}" data-f="${F(() => T.rar = i)}" style="color:${r.css}">${r.name}</button>`).join('')}</div>`;
+    h += `<div class="sec">등급</div><div class="grid">${RARITY.slice(0, 5).map((r, i) => `<button class="${T.rar === i ? 'on' : ''}" data-f="${F(() => T.rar = i)}" style="color:${r.css}">${r.name}</button>`).join('')}${Object.keys(SETS).map(k => `<button class="${T.rar === k ? 'on' : ''}" data-f="${F(() => T.rar = k)}" style="color:${SET_CSS}">${SETS[k].name}</button>`).join('')}</div>`;
     h += `<div class="sec">강화 +${T.enh}</div><div class="grid">${[0, 3, 5, 7, 10, 12, 15].map(n => btn('+' + n, T.enh === n, F(() => { T.enh = n; for (const it of Object.values(C.equip)) if (it) it.enh = n; ST = computeStats(); }))).join('')}</div>`;
     h += `<div class="sec">장비</div><div class="grid">${TABS.map(([id, n]) => btn(n, T.tab === id, F(() => T.tab = id))).join('')}</div>`;
     h += `<div class="grid">${T.tab === 'sk' ? skills() : list()}</div>`;

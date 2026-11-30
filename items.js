@@ -493,19 +493,22 @@ const SETS = {
 };
 const slotKind = b => b.slot === 'ring1' || b.slot === 'ring2' ? 'ring' : b.slot;
 // 에픽·레전더리 방어구·장신구의 1/4이 세트로: 등급은 레전더리 값, 무작위 전설 효과 대신 세트 보너스
-function maybeSet(it, force) {
-  const b = BASES[it.base]; if (!b || b.fixed || isWeapon(b) || it.rarity < 3 || it.rarity > 4) return it;
-  const fits = Object.keys(SETS).filter(k => SETS[k].slots.includes(slotKind(b)));
+// force: 무조건 세트로 (훈련장), want: 이 세트로 (부위가 안 맞으면 그대로 둠)
+function maybeSet(it, force, want) {
+  const b = it && BASES[it.base]; if (!b || b.fixed || isWeapon(b) || it.rarity < 3 || it.rarity > 4) return it;
+  const fits = Object.keys(SETS).filter(k => SETS[k].slots.includes(slotKind(b)) && (!want || k === want));
   if (!fits.length || (!force && Math.random() > .25)) return it;
   it.set = fits[Math.floor(Math.random() * fits.length)]; it.rarity = 4; it.opts = rollOptions(b, 4); delete it.fx;
   return it;
 }
-const itemCss = it => it && it.set ? SET_CSS : RARITY[it.rarity].css;
-const itemRgb = it => it && it.set ? SET_RGB : RARITY[it.rarity].rgb;
-const itemRarName = it => it && it.set ? '세트' : RARITY[it.rarity].name;
+const isSet = it => !!(it && it.set && SETS[it.set]);
+const unSet = it => { if (it) delete it.set; return it; };   // 등급을 낮출 때는 세트도 벗겨요
+const itemCss = it => isSet(it) ? SET_CSS : RARITY[it.rarity].css;
+const itemRgb = it => isSet(it) ? SET_RGB : RARITY[it.rarity].rgb;
 // 끼고 있는 세트 개수 → 보너스 옵션(가짜 아이템)과 효과
 function setBonuses(items) {
-  const n = {}; for (const it of items) if (it.set) n[it.set] = (n[it.set] || 0) + 1;
+  const n = {}, seen = new Set();   // 부위마다 한 번만: 같은 세트 반지 두 개는 1개로 셈
+  for (const it of items) { if (!isSet(it)) continue; const key = it.set + ':' + slotKind(BASES[it.base]); if (seen.has(key)) continue; seen.add(key); n[it.set] = (n[it.set] || 0) + 1; }
   const opts = [], fx = [];
   for (const k in n) { const S = SETS[k]; if (n[k] >= 2) opts.push(...S.b2); if (n[k] >= 4) { opts.push(...S.b4.opts); fx.push(S.b4.fx); } }
   return { n, pseudo: opts.length ? [{ base: null, opts }] : [], fx };
@@ -826,4 +829,4 @@ function iconURL(baseId) {
   iconCache.set(baseId, url);
   return url;
 }
-const rarOf = it => it && it.set ? { ...RARITY[it.rarity], css: SET_CSS, rgb: SET_RGB, name: SETS[it.set].name + ' 세트' } : RARITY[it.rarity];
+const rarOf = it => isSet(it) ? { ...RARITY[it.rarity], css: SET_CSS, rgb: SET_RGB, name: SETS[it.set].name + ' 세트' } : RARITY[it.rarity];

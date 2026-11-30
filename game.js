@@ -1661,8 +1661,8 @@ function renderWays(box) {
       C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${BASES[it.base].name} 획득` : '구매했어요', 2.5); renderWays(box);
     }); b.style.textAlign = 'left'; b.style.width = '100%'; body.appendChild(b); };
     const pool = () => Object.keys(BASES).filter(id => !BASES[id].fixed && BASES[id].slot);
-    buy(12, '에픽 장비 상자 (무작위 부위)', () => { const p = pool(); return makeItem(p[Math.random() * p.length | 0], 3, L); });
-    buy(30, '레전더리 장비 상자 (무작위 부위)', () => { const p = pool(); return makeItem(p[Math.random() * p.length | 0], 4, L); });
+    buy(12, '에픽 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 3, L)); });
+    buy(30, '레전더리 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, L)); });
     buy(80, '고유 장비 (계획된 6종 중 하나)', () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, L));
     buy(5, '강화 가루 30개', () => { C.dust = (C.dust || 0) + 30; return null; });
   }
@@ -2024,7 +2024,7 @@ function affixOnHit(A) {   // the elite's swing landed on you
 }
 function affixOnDeath(e) {
   if (!e.affix || !e.affix.includes('split')) return;
-  const kin = G.enemies.find(o => o !== e && o.type !== 'elite' && o.type !== 'boss' && !o.ename), t = kin ? (kin.alias || kin.type) : 'horn';
+  const kin = G.enemies.find(o => o !== e && o.type !== 'elite' && o.type !== 'boss' && !o.ename && !o.ev && alive(o)), t = kin ? (kin.alias || kin.type) : 'horn';   // 그 구역의 흔한 몹으로 갈라져요
   for (let k = 0; k < 3; k++) {
     const a = k * 2.094 + Math.random(), x = e.x + Math.cos(a) * 1.1, y = e.y + Math.sin(a) * 1.1;
     if (!canStand(x, y, 1)) continue;
@@ -2049,7 +2049,7 @@ function spawnEnemy(type, x, y, L) {
   if (A) { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * (A.hp || 1)); if (A.r) e.r = A.r; }
   if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * (1 + G.rift.depth * .04)); }
   if (frost) { const e = G.enemies[G.enemies.length - 1]; if (type === 'fox') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.r = .5; } if (type === 'beetle') { e.hp = e.maxHp = Math.round(e.maxHp * 1.2); e.r = .7; } }
-  if (type === 'elite' && !MAP.town) rollAffixes(G.enemies[G.enemies.length - 1]);
+  if (type === 'elite' && !MAP.town && !window.GALLERY) rollAffixes(G.enemies[G.enemies.length - 1]);
 }
 // fill the zone with packs: one in each clearing on the trail, some in the side pockets
 function populate() {
@@ -2577,7 +2577,8 @@ function heroAura(dt) {
   const p = G.player; if (!p || G.over) return;
   let best = -1; for (const s of SLOTS) { const it = C.equip[s.id]; if (it && it.rarity > best) best = it.rarity; }
   if (best < 2) return;
-  const col = RARITY[best].rgb, rate = [0, 0, 2.5, 4, 6, 9][best];
+  const setOn = best <= 4 && ST && ST.sets && Object.values(ST.sets).some(n => n >= 2);   // 세트 2개 이상: 오라가 세트 초록으로
+  const col = setOn ? SET_RGB : RARITY[best].rgb, rate = [0, 0, 2.5, 4, 6, 9][best];
   if (Math.random() < dt * rate) { const a = Math.random() * 6.283, r = .35 + Math.random() * .35; G.sparks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: .2 + Math.random() * 1.2, vx: 0, vy: 0, vz: 1.2 + Math.random(), t: 0, life: .7, color: col, small: true, float: true }); }
   if (best >= 4 && Math.random() < dt * 10) { const a = G.time * 2.4 + Math.random() * .4, r = .75; G.sparks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: 1 + Math.sin(G.time * 3) * .3, vx: 0, vy: 0, vz: 0, t: 0, life: .35, color: best >= 5 ? [255, 236, 200] : col, small: true, float: true }); }
   if (best >= 5 && (p.auraT = (p.auraT || 0) - dt) <= 0) { p.auraT = 2.2; G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 1.4, col, T: .6 }); }
@@ -6147,7 +6148,7 @@ function bossDown(e) {
   C.scrolls = (C.scrolls || 0) + 1; later(1.2, () => setStatus('📜 강화 보호 주문서 1장을 얻었어요', 2.4));
   const g = Math.round(3 * Math.pow(1.07, e.lvl - 1) * 25 * (.8 + Math.random() * .4) * (1 + ST.gold / 100));
   for (let k = 0; k < 4; k++) dropAt(e.x, e.y, { gold: Math.ceil(g / 4) });
-  for (let k = 0; k < 3; k++) { const b = dropBases(MAP.region || 0), it = makeItem(b[Math.floor(Math.random() * b.length)], pickWeighted(dropWeights('boss', e.lvl)), e.lvl + 1); dropAt(e.x, e.y, { item: it }); }
+  for (let k = 0; k < 3; k++) { const b = dropBases(MAP.region || 0), it = maybeSet(makeItem(b[Math.floor(Math.random() * b.length)], pickWeighted(dropWeights('boss', e.lvl)), e.lvl + 1)); dropAt(e.x, e.y, { item: it }); }
   toast(`${B.name} 쓰러뜨림!${nth === 1 ? ' (처음)' : ` (${nth}번째)`}<small>${uqId && BASES[uqId] ? `고유 「${BASES[uqId].name}」 · ` : ''}유니크 이상 3개 · 골드 ${g} · 등불에서 F로 다시 깨울 수 있어요</small>`, 4.5);
   saveDirty = true; hud();
   // 처치 연출: time slows, the camera holds on the body, and if it carried a lantern shard the shard rises out of it
@@ -9868,6 +9869,7 @@ function renderSheet() {
     <div class="r"><span>막기</span><b>${ST.block}%</b></div>
     <div class="r"><span>이동 속도</span><b>+${ST.move}%</b></div>
     <div class="r"><span>스킬 재사용</span><b>−${ST.cdr || 0}%</b></div>
+    ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r"><span style="color:${SET_CSS}">${SETS[k].name}</span><b style="color:${n >= 2 ? SET_CSS : 'inherit'}">${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}
     <div class="elem">
       <span></span>${EL.map(e => `<span class="eh">${statIcon(e, ELEM_NAME[e])}${ELEM_NAME[e]}</span>`).join('')}
       <span>속성 피해</span>${EL.map(e => `<b title="${ELEM_NAME[e]} 피해 +${dmgOf[e] || 0}%">+${dmgOf[e] || 0}%</b>`).join('')}
@@ -10015,7 +10017,7 @@ function tipCard(it, where, vs, role) {
 }
 // 세트 장비 설명: 몇 개 끼었는지, 2·4세트 보너스 (켜진 줄은 밝은 초록)
 function setLines(it) {
-  if (!it.set) return '';
+  if (!isSet(it)) return '';
   const S = SETS[it.set], n = ((typeof ST !== "undefined" && ST && ST.sets) || {})[it.set] || 0, on = k => `color:${n >= k ? SET_CSS : '#7a8a78'}`;
   const optTxt = o => fmtOption(o);
   return `<hr><div class="opt" style="color:${SET_CSS}">${S.name} 세트 (${n}/4) · ${S.slots.map(k => SLOTS.find(x => x.id === k || x.id === k + '1').name).join('·')}</div>` +
@@ -10431,7 +10433,7 @@ function makeStock() {
   for (let k = 0; k < 8; k++) {
     const it = rollDrop('normal', Math.max(1, C.level));
     if (k >= 5 && it.rarity < 1) { it.rarity = 1 + (Math.random() < .25 ? 1 : 0); it.opts = rollOptions(BASES[it.base], it.rarity); }
-    if (it.rarity > 2) { it.rarity = 2; it.opts = rollOptions(BASES[it.base], 2); }   // the shop never sells the good stuff
+    if (it.rarity > 2) { it.rarity = 2; it.opts = rollOptions(BASES[it.base], 2); unSet(it); }   // the shop never sells the good stuff
     out.push(it);
   }
   return out;
@@ -10664,7 +10666,7 @@ function renderTown() {
       if (bagFit({ base: 'wpn_2h_001' }) < 0) { townMsg('가방에 큰 물건이 들어갈 자리가 없어요.'); return; }
       if (!pay(LUCK_PRICE)) return;
       const ids = dropBases(C.ferry ? 1 : 0).concat(C.ferry ? dropBases(0) : []).filter((id, i, a) => a.indexOf(id) === i).filter(id => { const b = BASES[id]; return kind === 'any' || (kind === 'weapon' ? isWeapon(b) : kind === 'acc' ? isAcc(b) : !isWeapon(b) && !isAcc(b)); });
-      const it = makeItem(ids[Math.floor(Math.random() * ids.length)], pickWeighted(LUCK_WEIGHTS), Math.max(1, C.level + 1));
+      const it = maybeSet(makeItem(ids[Math.floor(Math.random() * ids.length)], pickWeighted(LUCK_WEIGHTS), Math.max(1, C.level + 1)));
       bagPut(it); luckResult = it; saveDirty = true;
       sound(it.rarity >= 3 ? 'level' : 'rare');
       townMsg(it.rarity >= 3 ? '와! 상자에서 빛이 터져 나왔어요.' : '가방에 넣었어요.');

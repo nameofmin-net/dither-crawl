@@ -3190,6 +3190,16 @@ function drawChargeOrb(p) {
   for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * (3 + 5 * k), q = project(x + Math.cos(a) * d, y + Math.sin(a) * d, z + Math.sin(a * 2 + G.time * 4) * .15); pts.push([q.sx | 0, q.sy | 0]); }
   drawDots(pts, k >= 1 && Math.floor(G.time * 10) % 2 === 0 ? rgb(255, 255, 255) : rgb(...col));
 }
+/* 근접 모아치기: the blade side glows, heat climbs off the body and a ring of dust draws in round the feet */
+function drawChargeMelee(p) {
+  if (p.hold.t < HOLD_MIN) return;
+  const k = Math.min(1, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), t = G.time, full = k >= 1 && Math.floor(t * 10) % 2 === 0;
+  const flame = [], core = [], ring = [], hx = p.x + Math.cos(p.yaw) * .45, hy = p.y + Math.sin(p.yaw) * .45;
+  for (let i = 0; i < 10 + k * 30; i++) { const u = (t * (1.5 + k) + i * .37) % 1, a = i * 2.4, r = .16 + .14 * k, q = project(hx + Math.cos(a) * r * (1 - u), hy + Math.sin(a) * r * (1 - u), 1.2 + u * (1 + 1.8 * k)); (u < .35 ? core : flame).push([q.sx | 0, q.sy | 0]); }
+  const R = .9 - .4 * k;
+  for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283 + t * 2, q = project(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, .05); ring.push([q.sx | 0, q.sy | 0]); }
+  drawDots(ring, rgb(200, 160, 110)); drawDots(flame, full ? rgb(255, 255, 255) : rgb(230, 80 + k * 80, 40)); drawDots(core, rgb(255, 230, 170));
+}
 function drawChargeArrow(p) {
   const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))); if (p.hold.t < HOLD_MIN) return;
   const dx = Math.cos(p.yaw), dy = Math.sin(p.yaw), f = .2 + .8 * k, jit = k >= 1 ? Math.sin(G.time * 40) * .01 : 0;
@@ -4440,7 +4450,7 @@ function drawSkillFx() {
   if (p.emp) for (let k = 0; k < p.emp.n; k++) { const a = t * 4 + k * 2.1; sphere(p.x + Math.cos(a) * .5, p.y + Math.sin(a) * .5, 1.5, .05, p.emp.g > 1 ? [255, 210, 90] : [255, 160, 90], 'gloss'); }
   if (p.storeT > 0 || p.stored > 0) ring(p.x, p.y, .5 + Math.min(.5, (p.stored || 0) / Math.max(1, ST.maxHp)), 14, [255, 150, 60], true);
   if (p.chan) drawChan(p);
-  if (p.hold && p.hold.t > HOLD_MIN * .5) { drawHoldBar(p); if (ST.mainBase.kind === 'shoot') drawChargeArrow(p); else if (ST.mainBase.kind === 'staff') drawChargeOrb(p); }
+  if (p.hold && p.hold.t > HOLD_MIN * .5) { drawHoldBar(p); if (ST.mainBase.kind === 'shoot') drawChargeArrow(p); else if (ST.mainBase.kind === 'staff') drawChargeOrb(p); else drawChargeMelee(p); }
   if (p.aimT > 0 || p.charge) {   // 조준·모으기: a line that tightens
     const k = p.charge ? Math.min(1, p.charge.t / 1.2) : 1 - p.aimT, pts = [], len = p.charge ? 2.8 : 9;
     for (let d = .6; d < len; d += .22) { const q = project(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, .1); if (bayerAt(q.sx | 0, q.sy | 0) < .3 + k * .7) pts.push([q.sx | 0, q.sy | 0]); }

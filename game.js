@@ -10509,18 +10509,24 @@ function proTick(dt) {
     if (P.t > 4) say('a', '몸에 아무것도… 없다. 손에 든 횃불 하나뿐.', 3.2);
     if (Math.hypot(p.x - MAP.box.x, p.y - MAP.box.y) < 1.6) say('box', '낡은 궤짝. 텅 비어 있다.', 2.5);
     if (p.x > 22) say('b', '저 안쪽에서… 숨소리가 들린다.', 3);
-    if (p.x > H.x - 9) { P.phase = 'wake'; P.t = 0; P.dragon = { x: p.x + 11, y: p.y - 9 }; sound('kill_big', .9); G.shake = .6; proSay('땅이 울린다—', 2); }
+    if (p.x > H.x - 9) { P.phase = 'wake'; P.t = 0; P.dragon = { x: p.x + 11, y: p.y - 9 }; sound('kill_big', .9); setTimeout(() => { sound('growl', 1); sound('growl', .8); }, 1400); G.shake = .6; proSay('땅이 울린다—', 2); }
   } else if (P.phase === 'wake') {
     P.rise = Math.min(1, P.t / 2.2); G.shake = Math.max(G.shake, .15);
     if (P.t > 2.4) { P.phase = 'fight'; P.t = 0; proSay('용…? 도망칠 곳이 없다. 싸울 수밖에.', 3); }
   } else if (P.phase === 'fight') {
     if (p.at != null && !P.swing && Math.hypot(p.x - D.x, p.y - D.y) < 10) { P.swing = true; P.hits++; addFloater(D.x - 2, D.y, 2.5, 0, rgb(200, 200, 200)); burst(D.x - 2.2, D.y, 1.5, 6, [255, 220, 160]); sound('block'); if (P.hits === 2) proSay('…상처 하나 나지 않는다.', 2.5); }
     if (p.at == null) P.swing = false;
-    if (P.t > 9 || P.hits >= 5) { P.phase = 'breath'; P.t = 0; sound('sk_whoosh', 1); proSay('', .1); }
+    if (P.t > 9 || P.hits >= 5) { P.phase = 'charge'; P.t = 0; sound('growl', 1); proSay('가슴의 불빛이… 부풀어 오른다.', 1.6); }
+  } else if (P.phase === 'charge') {
+    P.ch = Math.min(1, P.t / 1.3); G.shake = Math.max(G.shake, .08 + P.ch * .2);
+    if (Math.random() < .7) { const M = P.mouth || [D.x, D.y, 5], a = Math.random() * 6.283; G.sparks.push({ x: M[0] + Math.cos(a) * 2, y: M[1] + Math.sin(a) * 2, z: M[2] + (Math.random() - .5) * 2, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, vz: 0, t: 0, life: .45, color: [255, 200, 90], small: true }); }
+    if (P.t > 1.4) { P.phase = 'breath'; P.t = 0; P.ch = 0; sound('sk_whoosh', 1); sound('kill_big', .8); proSay('', .1); }
   } else if (P.phase === 'breath') {
     const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1], a = Math.atan2(p.y - my, p.x - mx);
     for (let k = 0; k < 28; k++) { const b = a + (Math.random() - .5) * .45, v = 9 + Math.random() * 5; const dz = M[2] - 1, dd = Math.hypot(p.x - mx, p.y - my) || 1; G.sparks.push({ x: mx, y: my, z: M[2], vx: Math.cos(b) * v, vy: Math.sin(b) * v, vz: -dz / dd * v + (Math.random() - .5) * 2, t: 0, life: .7, color: Math.random() < .4 ? [255, 240, 180] : [255, 120 + Math.random() * 80 | 0, 40] }); }
-    G.shake = Math.max(G.shake, .3); P.flash = Math.min(1, P.t / 1.4);
+    for (let k = 0; k < 6; k++) { const u = Math.random(), ex = mx + (p.x - mx) * u, ey = my + (p.y - my) * u; G.sparks.push({ x: ex + (Math.random() - .5) * u * 2, y: ey + (Math.random() - .5) * u * 2, z: M[2] * (1 - u) + 1 * u, vx: 0, vy: 0, vz: 1.5 + Math.random() * 2, t: 0, life: .5, color: [255, 220, 140] }); }
+    if (!P.scorch) { P.scorch = 1; for (let k = 0; k < 30; k++) { const a = k / 30 * 6.283; G.sparks.push({ x: p.x, y: p.y, z: .1, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, vz: .5, t: 0, life: .9, color: [255, 120, 40] }); } }
+    G.shake = Math.max(G.shake, .45); P.flash = Math.min(1, P.t / 1.4);
     if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
     if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
   } else if (P.phase === 'dark') {
@@ -10582,22 +10588,26 @@ function drawDragon() {
   const lift = .4 + r * .6;
   for (const s2 of [-1, 1]) {
     const sh = W3(-.6, s2 * 1.2, 2.8), tips = [W3(-1 - lift, s2 * (3 + 2.5 * lift), 2.8 + 4 * lift), W3(-2.6, s2 * (3.2 + 2 * lift), 2 + 2.6 * lift), W3(-3.8, s2 * (2.4 + 1.2 * lift), 1.6 + 1.2 * lift)];
-    const mem = [];
-    for (let a = 0; a < tips.length - 1; a++) for (let u = .1; u <= 1; u += .07) for (let w = 0; w <= 1; w += .1) {
+    const mem = [], memE = [];
+    for (let a = 0; a < tips.length - 1; a++) for (let u = .08; u <= 1; u += .035) for (let w = 0; w <= 1; w += .05) {
       const A = tips[a], B = tips[a + 1], q = project(sh[0] + ((A[0] + (B[0] - A[0]) * w) - sh[0]) * u, sh[1] + ((A[1] + (B[1] - A[1]) * w) - sh[1]) * u, sh[2] + ((A[2] + (B[2] - A[2]) * w) - sh[2]) * u);
-      mem.push([q.sx | 0, q.sy | 0]);
+      (u > .93 ? memE : mem).push([q.sx | 0, q.sy | 0]);
     }
-    drawDots(mem, rgb(52, 24, 26));
+    drawDots(mem.filter(([a1, b1]) => (a1 + b1) & 1), rgb(30, 12, 14)); drawDots(mem.filter(([a1, b1]) => !((a1 + b1) & 1)), rgb(96, 40, 36)); drawDots(memE, rgb(150, 80, 60));
     for (const tp of tips) cap(sh, tp, .14, .05, sd, 'solid');
   }
   // 목과 머리: lying flat on the floor, then rearing up over you
-  const n0 = W3(.9, 0, 2.2), n1 = W3(1.9, 0, 2 + r * 1.6), hd = W3(2.6 + r * .2, 0, 1.4 + r * 3.4 + Math.sin(t * 1.3) * .1 * r);
+  const ch = P.ch || 0, n0 = W3(.9, 0, 2.2), n1 = W3(1.9 - ch * .5, 0, 2 + r * 1.6 + ch * .5), hd = W3(2.6 + r * .2 - ch * 1.2, 0, 1.4 + r * 3.4 + ch * .9 + Math.sin(t * 1.3) * .1 * r);
   cap(n0, n1, .75, .62, sc); cap(n1, hd, .62, .5, sc); cap(W3(.9, 0, 1.6), [hd[0], hd[1], hd[2] - .4 * S], .4, .3, belly, 'solid');
-  const sn = W3(3.9 + r * .2, 0, 1.2 + r * 3.1), jaw = P.phase === 'breath' ? .5 : .1;
+  const sn = W3(3.9 + r * .2 - ch * 1.1, 0, 1.2 + r * 3.1 + ch * 1.1), jaw = P.phase === 'breath' ? .5 : .1;
   cap(hd, sn, .48, .3, sc); cap([hd[0], hd[1], hd[2] - .25 * S], [sn[0], sn[1], sn[2] - (.25 + jaw) * S], .3, .2, sd);
-  for (const s2 of [-1, 1]) cap(W3(2.5, s2 * .3, 1.9 + r * 3.4), W3(1.6, s2 * .55, 2.5 + r * 3.6), .12, .04, [210, 190, 160], 'gloss');
-  if (r > .3) { const blink = Math.floor(t * 3) % 17 === 0, eye = W3(3.1, 0, 1.55 + r * 3.35); for (const s2 of [-1, 1]) sphere(eye[0] - fy * s2 * .28 * S, eye[1] + fx * s2 * .28 * S, eye[2], .09 * S, blink ? sd : [255, 210, 80], 'gloss'); }
-  sphere(...W3(.2, 0, 2.1), (.35 + r * .25 + br) * S, [255, 150 + Math.sin(t * 5) * 40 | 0, 60], 'gloss');   /* 가슴의 불씨: the same fire as the town's great lantern */
+  for (const s2 of [-1, 1]) { const hb = W3(2.5 - ch * 1.2, s2 * .3, 1.9 + r * 3.4 + ch * .9); cap(hb, [hb[0] - fx * S * .9, hb[1] - fy * S * .9, hb[2] + .7 * S], .12, .04, [210, 190, 160], 'gloss'); }
+  if (r > .3) { const blink = Math.floor(t * 3) % 17 === 0, eye = W3(3.1 - ch * 1.15, 0, 1.55 + r * 3.35 + ch); for (const s2 of [-1, 1]) sphere(eye[0] - fy * s2 * .28 * S, eye[1] + fx * s2 * .28 * S, eye[2], .09 * S, blink ? sd : [255, 210, 80], 'gloss'); }
+  sphere(...W3(.2, 0, 2.1), (.35 + r * .25 + br + ch * .35) * S, [255, 150 + Math.sin(t * 5) * 40 | 0, 60], 'gloss');   /* 가슴의 불씨: the same fire as the town's great lantern */
+  const sp = [];   /* 등 가시: a ridge of horn from the skull to the tail, and glints on the scales */
+  for (let k = 0; k < 9; k++) { const u = 1.6 - k * .75, z0 = k < 2 ? 2.6 + r * (1.6 - k * .6) : k < 6 ? 3.2 - Math.abs(u + .9) * .25 : 2 - (k - 6) * .3; const b = W3(u, 0, z0); cap(b, [b[0], b[1], b[2] + (.55 - k * .04) * S], .13, .02, [190, 160, 130], 'gloss'); }
+  for (let k = 0; k < 60; k++) { const a = k * 2.39, u = -2.6 + (k % 12) * .3, v = Math.sin(a) * 1.4, z0 = 1.4 + Math.cos(a) * 1.3; if (z0 < .5) continue; const q = project(...W3(u, v, z0)); sp.push([q.sx | 0, q.sy | 0]); }
+  drawDots(sp, rgb(120, 66, 52));
   P.mouth = sn;
   if (P.phase === 'breath' || P.phase === 'fight' && Math.sin(t * 4) > .7) sphere(sn[0], sn[1], sn[2] - .2 * S, (.15 + jaw * .4) * S, [255, 190, 80], 'gloss');
 }

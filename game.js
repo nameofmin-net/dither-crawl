@@ -2100,7 +2100,7 @@ function proTick(dt) {
   } else if (P.phase === 'breath') {
     const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1];
     P.beam = true;   /* 자홍 광선: drawn in drawBeamFx; where it lands the floor bursts into magenta flame */
-    for (let k = 0; k < 30; k++) { const a = Math.random() * 6.283, d = Math.random() * (1.5 + P.t * 4), v = 2 + Math.random() * 5; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
+    for (let k = 0; k < 8; k++) { const a = Math.random() * 6.283, d = Math.random() * (1.5 + P.t * 4), v = 2 + Math.random() * 5; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, small: true, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
     G.shake = Math.max(G.shake, .7); P.flash = Math.min(1, P.t / 1.4);
     if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
     if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
@@ -2133,6 +2133,7 @@ function darkPass() {
   if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 210 + (P.phase === 'breath' ? 200 : 0)]); }
   const flash = P ? P.flash : 0, fade = P ? P.fade : 0, BLACK = 0xff060404;
   if (fade >= 1) { for (let y = 0; y < VH; y++) pix.fill(BLACK, (viewY + y) * W + viewX, (viewY + y) * W + viewX + VW); return; }
+  if (flash > .7 && fade <= 0) return;   /* 하얗게 타는 순간: no darkness to work out at all */
   const full = flash > .05;   /* during the white flash every pixel is shaded; otherwise only the boxes round the lights */
   let x0 = VW, x1 = 0, y0 = VH, y1 = 0;
   for (const [lx, ly, r] of lights) { x0 = Math.min(x0, lx - r | 0); x1 = Math.max(x1, lx + r | 0); y0 = Math.min(y0, ly - r / 1.3 | 0); y1 = Math.max(y1, ly + r / 1.3 | 0); }
@@ -6327,7 +6328,7 @@ function update(dt) {
   for (const s of G.sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z = Math.max(0, s.z + s.vz * dt); s.vz -= (s.float ? 0 : 18) * dt; }
   G.sparks = G.sparks.filter(s => s.t < s.life);
 
-  if (!G.over && !G.cleared && !MAP.town && G.enemies.length === 0) {
+  if (!G.over && !G.cleared && !MAP.town && !MAP.cave && G.enemies.length === 0) {
     G.cleared = true;
     toast(`${ZONES[MAP.zone].name}을(를) 모두 정리했어요!<small>등불 옆에서 F를 누르면 길이 새로 나고 몬스터 Lv +1</small>`, 4);
   }

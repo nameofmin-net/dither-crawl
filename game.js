@@ -10349,6 +10349,22 @@ function setMobLabels(on) { mobLabels = on; try { localStorage.setItem('dc_moblb
 if ($('lblbtn')) $('lblbtn').textContent = '몬스터 이름표: ' + (on ? '켜짐' : '꺼짐'); toast('몬스터 이름표 ' + (on ? '켜짐' : '꺼짐')); }
 if ($('lblbtn')) $('lblbtn').textContent = '몬스터 이름표: ' + (mobLabels ? '켜짐' : '꺼짐');
 /* 메뉴: every shortcut also as a button */
+// 전체화면: the whole page goes fullscreen (the HUD with it). Inside an embedded frame that forbids it, open the game on its own page instead
+const GAME_URL = 'https://nameofmin-net.github.io/dither-crawl/';
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFullscreen() {
+  const d = document, el = d.documentElement;
+  if (fsOn()) { const ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) ex.call(d); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen, framed = window.top !== window;
+  const blocked = () => {
+    if (framed) { try { save(); } catch (e) {} window.open(GAME_URL, '_blank', 'noopener'); toast('이 창 안에서는 전체화면이 막혀 있어요<small>게임을 새 탭에서 열었어요 · 거기서 다시 눌러 주세요 (새 탭의 저장은 따로예요)</small>', 6); }
+    else toast('이 브라우저는 전체화면을 지원하지 않아요<small>브라우저 메뉴의 전체화면(F11)을 써 주세요</small>', 4);
+  };
+  if (!req || (d.fullscreenEnabled === false && !d.webkitFullscreenEnabled)) return blocked();
+  try { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(blocked); } catch (e) { blocked(); }
+}
+const fsLabel = () => { const b = $('fullbtn'); if (b) b.innerHTML = (fsOn() ? '전체화면 끄기' : '전체화면') + ' <kbd>Alt+Enter</kbd>'; };
+document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
 function toggleMenu(open = !$('menu').classList.contains('open')) { $('menu').classList.toggle('open', open); G.paused = open || invOpen || !!townOpen; if (open) G.keys.clear(); }
 if ($('menu')) {
   $('menubtn').addEventListener('click', () => toggleMenu());
@@ -10361,12 +10377,14 @@ if ($('menu')) {
     if (b.dataset.act === 'ach') { toggleAch(true); return; }
     if (b.dataset.act === 'labels') { setMobLabels(!mobLabels); return; }
     if (b.dataset.act === 'pet') { cyclePet(); return; }
+    if (b.dataset.act === 'full') { toggleFullscreen(); return; }
     if (b.dataset.act === 'title') { try { save(); } catch (e) {} location.reload(); return; }   // 메인 메뉴로: 저장 후 타이틀 화면
     if (b.dataset.act) { $(b.dataset.act === 'music' ? 'musicbtn' : 'mute').click(); return; }
     dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
   });
 }
 addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.altKey) { e.preventDefault(); if (!e.repeat) toggleFullscreen(); return; }
   if ($('bigdoll') && $('bigdoll').classList.contains('open')) { if (e.key === 'Escape' || e.key.toLowerCase() === 'i') closeBigDoll(); e.preventDefault(); return; }
   ensureAudio();
   if (window.titleOpen) { if (e.key === 'Enter' && $('creator').classList.contains('open')) $('cstart').click(); return; }
@@ -10844,7 +10862,7 @@ window.titleOpen = false; let prevT = 0, keepC = null;
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
 function openTitle() {
   let skip = false; try { skip = sessionStorage.getItem('dc_skiptitle') === '1'; sessionStorage.removeItem('dc_skiptitle'); } catch (e) {}
-  if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test(top.location.search))) { setTimeout(() => zoneTitle(C.zone), 700); return; }
+  if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { setTimeout(() => zoneTitle(C.zone), 700); return; }
   window.titleOpen = true; G.paused = true;
   // 저장 슬롯 3개: a filled slot continues, an empty one starts a new adventurer there
   const box = $('oslots'); box.innerHTML = '';

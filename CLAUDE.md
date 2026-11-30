@@ -23,7 +23,7 @@
 ## 작업 흐름
 1. 이 폴더의 파일을 고친다 (아티팩트에서 다시 내려받지 않는다).
 2. 확인용으로 아티팩트에 게시: url `https://claude.ai/artifact/EGKUhYMyL4pc1ubiMdxe6H`, `index.html` + 바뀐 파일만 `files`로.
-3. 커밋 후 `git push`. 커밋 메시지는 한국어로 무엇을 바꿨는지 한 줄.
+3. 커밋 후 `git push` → GitHub Pages(https://nameofmin-net.github.io/dither-crawl/)에 1~2분 뒤 자동 반영. 저장소는 공개. 커밋 메시지는 한국어로 무엇을 바꿨는지 한 줄.
 
 ## 토큰 절약 규칙
 - `git diff`는 기본 `--stat`만. 내용이 필요하면 파일·구간을 좁혀서 (`git diff -U1 -- map.js`).

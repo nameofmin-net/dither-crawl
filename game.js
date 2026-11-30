@@ -10588,17 +10588,34 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
   for (let k = 1; k <= 12; k++) { const u = -1.4 - k * .38, sw = Math.sin(t * 1.4 - k * .45) * .12 * k, cu = k > 9 ? (k - 9) * .35 : 0, nx = W3(u + cu, sw + cu * .8, 1 - k * .09 + cu * .3); cap(prev, nx, .22 - k * .014, .2 - k * .014, body); prev = nx; }
   for (const s2 of [-1, 1]) cap(prev, [prev[0] - fy * s2 * .4 * S, prev[1] + fx * s2 * .4 * S, prev[2] + .2 * S], .08, .02, memA);
   // 날개: two great fans, arm bone then four finger ribs, the skin between dithered rose and plum, a bright rim on the trailing edge
-  const flap = r > 0 ? Math.sin(t * (P.phase === 'charge' ? 5 : 2.6)) : -.6;
+  const fs = P.phase === 'charge' ? 5 : 2.6, amp = .4 + r;
+  const fl = lag => r > 0 || P.phase !== 'walk' ? Math.sin(t * fs - lag) : -.6;   /* the beat rolls from shoulder to tip */
+  const NF = 6;
   for (const s2 of [-1, 1]) {
-    const sh = W3(.4, s2 * .45, 1.6), el = W3(-.2, s2 * (1.6 + r * .4), 2.6 + flap * .9 * (.4 + r)), wr = W3(-.5, s2 * (3.1 + r * .8), 3.6 + flap * 1.6 * (.4 + r));
+    const sh = W3(.4, s2 * .45, 1.6), el = W3(-.1, s2 * (1.6 + r * .4), 2.5 + fl(0) * .8 * amp), wr = W3(-.45, s2 * (3 + r * .8), 3.4 + fl(.35) * 1.5 * amp);
     cap(sh, el, .16, .12, rib); cap(el, wr, .12, .08, rib);
-    const tips = [W3(-.2, s2 * (5 + r), 4.2 + flap * 2.2 * (.4 + r)), W3(-1.4, s2 * (4.8 + r), 2.8 + flap * 1.9 * (.4 + r)), W3(-2.2, s2 * (3.8 + r * .6), 1.6 + flap * 1.4 * (.4 + r)), W3(-2, s2 * 1.4, .9 + flap * .5)];
-    const mA = [], mB = [], mE = [], R0 = [wr, ...tips.slice(0, 3)];
-    const tri = (A, B, Cc, edgeOn) => { for (let u = 0; u <= 1; u += .014) for (let w = 0; w <= 1 - u; w += .014) { const x = A[0] + (B[0] - A[0]) * u + (Cc[0] - A[0]) * w, y = A[1] + (B[1] - A[1]) * u + (Cc[1] - A[1]) * w, z = A[2] + (B[2] - A[2]) * u + (Cc[2] - A[2]) * w, q = project(x, y, z), pt = [q.sx | 0, q.sy | 0]; (edgeOn && u + w > .95 ? mE : (pt[0] + pt[1]) & 1 ? mA : mB).push(pt); } };
-    for (let k = 0; k < 3; k++) tri(wr, tips[k], tips[k + 1], true);
-    tri(sh, wr, tips[3], false); tri(sh, el, wr, false);
+    // 손가락뼈: six curved ribs, each a short chain of segments so it bends with the beat
+    const fingers = [];
+    for (let k = 0; k < NF; k++) {
+      const q = k / (NF - 1), ang = -.25 - q * 2.1, len = 4.4 - q * 1.6, lag = .6 + q * .5, pts = [wr];
+      for (let n = 1; n <= 4; n++) { const u = n / 4, bend = Math.sin(u * 1.6) * .35 * (1 - q * .5), a = ang + bend * 0;
+        const du = Math.cos(a) * len * u, dv = Math.sin(-a) * len * u + 0, dz = fl(lag + u * .4) * (1.2 + q * .3) * amp * u - q * 1.2 * u + bend * (1 - q) * .6;
+        pts.push(W3(-.45 + Math.sin(a) * len * u * .8 - q * .6 * u, s2 * (3 + r * .8 + Math.cos(a + 1.57) * 0 + Math.abs(Math.cos(a)) * len * u * (1 - q * .3)), 3.4 + fl(.35) * 1.5 * amp + dz)); }
+      fingers.push(pts);
+    }
+    fingers.push([wr, W3(-1.2, s2 * 2.2, 1.6 + fl(1.2) * .6 * amp), W3(-1.8, s2 * 1.2, 1.1 + fl(1.3) * .4 * amp)]);   // the inner edge back to the hip
+    const mA = [], mB = [], mE = [];
+    const quad = (A, B, Cc, Dd, edgeOn) => { for (let u = 0; u <= 1; u += .022) for (let w = 0; w <= 1; w += .022) {
+      const x = (A[0] * (1 - u) + B[0] * u) * (1 - w) + (Dd[0] * (1 - u) + Cc[0] * u) * w, y = (A[1] * (1 - u) + B[1] * u) * (1 - w) + (Dd[1] * (1 - u) + Cc[1] * u) * w, z = (A[2] * (1 - u) + B[2] * u) * (1 - w) + (Dd[2] * (1 - u) + Cc[2] * u) * w;
+      const q2 = project(x, y, z), pt = [q2.sx | 0, q2.sy | 0]; (edgeOn && u > .93 ? mE : (pt[0] + pt[1]) & 1 ? mA : mB).push(pt); } };
+    for (let k = 0; k < fingers.length - 1; k++) { const F = fingers[k], Gn = fingers[k + 1], m = Math.min(F.length, Gn.length);
+      for (let n = 0; n < m - 1; n++) { const sag = n === m - 2 ? .82 : 1;   // 가장자리 물결: the skin sags between the finger tips
+        const C2 = Gn[n + 1], B2 = F[n + 1], mid = [(B2[0] + C2[0]) / 2, (B2[1] + C2[1]) / 2, (B2[2] + C2[2]) / 2], c0 = F[0];
+        quad(F[n], B2, sag < 1 ? [c0[0] + (C2[0] - c0[0]) * sag + (mid[0] - C2[0]) * .1, c0[1] + (C2[1] - c0[1]) * sag, c0[2] + (C2[2] - c0[2]) * sag] : C2, Gn[n], n === m - 2); } }
+    // 몸쪽 막: shoulder, elbow and wrist to the hip
+    quad(sh, el, wr, W3(-1.8, s2 * 1.2, 1.1), false);
     drawDots(mB, rgb(...memB)); drawDots(mA, rgb(...memA)); drawDots(mE, rgb(...edge));
-    for (const tp of tips) cap(wr, tp, .07, .03, rib);
+    for (const F of fingers.slice(0, NF)) for (let n = 0; n < F.length - 1; n++) cap(F[n], F[n + 1], .07 - n * .012, .06 - n * .012, rib);
     cap(wr, [wr[0], wr[1], wr[2] + .35 * S], .07, .02, [200, 190, 200], 'gloss');   // 엄지 발톱
   }
   // 목과 머리: an S of neck, a narrow skull with swept horns, eyes like coals

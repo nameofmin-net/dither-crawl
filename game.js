@@ -2114,11 +2114,11 @@ function endPrologue() {
   const v = document.createElement('div'); v.id = 'problack'; v.innerHTML = '<p>…</p>'; document.body.appendChild(v);
   setTimeout(() => { v.querySelector('p').textContent = '뜨거운 빛. 그리고 아무것도.'; }, 900);
   setTimeout(() => {
-    Object.assign(C.equip, P.eq); G.pro = null; noSave = false; document.body.classList.remove('pro'); ST = computeStats();
+    G.pro = null; document.body.classList.remove('pro');   /* still no saving until the character is made */ ST = computeStats();
     changeZone(-1, 'start');
     const wait = setInterval(() => { if (G.changing) return; clearInterval(wait); v.classList.add('out'); setTimeout(() => v.remove(), 1600);
-      setTimeout(() => playScene(['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.', '나룻배 사공이 강가에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.', '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?', '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.', '몸이 좀 나으면 의뢰 게시판으로 와요. 당신 짐은 거기 챙겨 뒀어요.'],
-        () => { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); }, { title: '등불 나루에서 눈을 뜨다' }), 900);
+      setTimeout(() => playScene(['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.', '나룻배 사공이 강가에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.', '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?', '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.', '그런데… 이름이 뭐였죠? 얼굴도 잘 기억이 안 나요. 거울 앞에 한번 서 봐요.'],
+        () => { window.titleOpen = true; openCreator(); }, { title: '등불 나루에서 눈을 뜨다' }), 900);
     }, 100);
   }, 2600);
 }
@@ -2131,18 +2131,28 @@ function darkPass() {
   const hq = G._bowHand ? project(...G._bowHand) : project(p.x, p.y, 1.3);
   lights.push([hq.sx - viewX, hq.sy - viewY - 6, 120 * fl]);
   if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 210 + (P.phase === 'breath' ? 200 : 0)]); }
-  const flash = P ? P.flash : 0, fade = P ? P.fade : 0;
+  const flash = P ? P.flash : 0, fade = P ? P.fade : 0, BLACK = 0xff060404;
+  if (fade >= 1) { for (let y = 0; y < VH; y++) pix.fill(BLACK, (viewY + y) * W + viewX, (viewY + y) * W + viewX + VW); return; }
+  const full = flash > .05;   /* during the white flash every pixel is shaded; otherwise only the boxes round the lights */
+  let x0 = VW, x1 = 0, y0 = VH, y1 = 0;
+  for (const [lx, ly, r] of lights) { x0 = Math.min(x0, lx - r | 0); x1 = Math.max(x1, lx + r | 0); y0 = Math.min(y0, ly - r / 1.3 | 0); y1 = Math.max(y1, ly + r / 1.3 | 0); }
+  if (full) { x0 = 0; x1 = VW - 1; y0 = 0; y1 = VH - 1; }
+  x0 = Math.max(0, x0); x1 = Math.min(VW - 1, x1); y0 = Math.max(0, y0); y1 = Math.min(VH - 1, y1);
+  const L2 = lights.map(([lx, ly, r]) => [lx, ly, 1 / (r * r)]);
   for (let y = 0; y < VH; y++) {
     const row = (viewY + y) * W + viewX;
-    for (let x = 0; x < VW; x++) {
+    if (y < y0 || y > y1) { pix.fill(BLACK, row, row + VW); continue; }
+    if (x0 > 0) pix.fill(BLACK, row, row + x0); if (x1 < VW - 1) pix.fill(BLACK, row + x1 + 1, row + VW);
+    const bq = (y & 3) * 4; let prevLit = 0;
+    for (let x = x0; x <= x1; x++) {
       let lit = 0;
-      for (const [lx, ly, r] of lights) { const dx = x - lx, dy = (y - ly) * 1.3, d = Math.sqrt(dx * dx + dy * dy) / r; if (d < 1) lit = Math.max(lit, 1 - d * d); }
-      lit = Math.min(1, lit + flash * .9) * (1 - fade);
-      const th = (BAYER4[(y & 3) * 4 + (x & 3)] + .5) / 16, lv = Math.min(4, Math.floor(lit * 4 + th));
-      const i = row + x, c = pix[i], k = Math.min(1, Math.pow(lv / 3.2, 1.4));
-      if (k <= 0) { pix[i] = 0xff060404; continue; }
-      const L = ((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3;   /* 흙빛: the cave's own colours lean to warm brown */
-      const r = ((c & 255) * .6 + L * .5) * k, g = ((c >> 8 & 255) * .6 + L * .34) * k, b = ((c >> 16 & 255) * .6 + L * .22) * k;
+      if (x & 1) lit = prevLit; else for (const [lx, ly, ir] of L2) { const dx = x - lx, dy = (y - ly) * 1.3, d2 = (dx * dx + dy * dy) * ir; if (d2 < 1) { const v = 1 - d2; if (v > lit) lit = v; } }
+      prevLit = lit; lit = Math.min(1, lit + flash * .9) * (1 - fade);
+      const lv = Math.min(4, Math.floor(lit * 4 + (BAYER4[bq + (x & 3)] + .5) / 16)), i = row + x;
+      if (lv <= 0) { pix[i] = BLACK; continue; }
+      const c = pix[i], k = Math.min(1, Math.pow(lv / 3.2, 1.4));
+      const Lm = ((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3;
+      const r = ((c & 255) * .6 + Lm * .5) * k, g = ((c >> 8 & 255) * .6 + Lm * .34) * k, b = ((c >> 16 & 255) * .6 + Lm * .22) * k;
       pix[i] = 0xff000000 | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | Math.min(255, r);
     }
   }
@@ -2185,7 +2195,7 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
     }
     fingers.push([wr, W3(-1.2, s2 * 2.2, 1.6 + fl(1.2) * .6 * amp), W3(-1.8, s2 * 1.2, 1.1 + fl(1.3) * .4 * amp)]);   // the inner edge back to the hip
     const mA = [], mB = [], mE = [];
-    const quad = (A, B, Cc, Dd, edgeOn) => { for (let u = 0; u <= 1; u += .022) for (let w = 0; w <= 1; w += .022) {
+    const quad = (A, B, Cc, Dd, edgeOn) => { for (let u = 0; u <= 1; u += .03) for (let w = 0; w <= 1; w += .03) {
       const x = (A[0] * (1 - u) + B[0] * u) * (1 - w) + (Dd[0] * (1 - u) + Cc[0] * u) * w, y = (A[1] * (1 - u) + B[1] * u) * (1 - w) + (Dd[1] * (1 - u) + Cc[1] * u) * w, z = (A[2] * (1 - u) + B[2] * u) * (1 - w) + (Dd[2] * (1 - u) + Cc[2] * u) * w;
       const q2 = project(x, y, z), pt = [q2.sx | 0, q2.sy | 0]; (edgeOn && u > .93 ? mE : (pt[0] + pt[1]) & 1 ? mA : mB).push(pt); } };
     for (let k = 0; k < fingers.length - 1; k++) { const F = fingers[k], Gn = fingers[k + 1], m = Math.min(F.length, Gn.length);
@@ -10584,10 +10594,11 @@ function deleteSlot(i) {
   if (i === saveSlot) { noSave = true; location.reload(); return; }   // the one loaded right now: start over without writing it back
   openTitle();
 }
+window.pickSlotDbg = (i, f) => pickSlot(i, f);
 function pickSlot(i, filled) {
   const same = i === saveSlot; window.prevSlot = saveSlot;
   saveSlot = i; SAVE_KEY = SAVE_KEYS[i]; try { localStorage.setItem('dc_slot', i); } catch (e) {}
-  if (!filled) return openCreator();
+  if (!filled) { window.titleOpen = false; $('opening').classList.remove('open'); clearInterval(prevT); G.paused = false; keepC = C; C = newCharacter(); C.look = {}; C.zone = -1; return startPrologue(); }   // 새 캐릭터: 프롤로그가 먼저, 캐릭터는 마을에서 깨어나 만들어요
   if (same) return closeTitle();
   try { sessionStorage.setItem('dc_skiptitle', '1'); } catch (e) {}
   location.reload();   // a different slot: load it fresh
@@ -10596,6 +10607,7 @@ function closeTitle() {
   window.titleOpen = false; window.creatorScene = false; $('opening').classList.remove('open'); $('creator').classList.remove('open');
   clearInterval(prevT); G.paused = false; G.camEaseT = 1.2; save(); zoneTitle(C.zone); hud();
 }
+window.openCreator = () => openCreator();
 function openCreator() {
   keepC = C; C = newCharacter(); C.look = {}; setStartWeapon(0); G.player.yaw = .6;
   $('opening').classList.remove('open'); $('creator').classList.add('open'); window.creatorScene = true;
@@ -10650,7 +10662,8 @@ if ($('opening')) {
   function startAdventure() {
     const look = C.look || {}; C = newCharacter(); C.look = look; C.name = ($('cname').value || '').trim().slice(0, 12) || '모험가'; setStartWeapon(look.wpn || 0);
     C.storyGate = true; C.needIntro = true; C.zone = -1; C.tut = 0; G.tutT = null;   // 새 모험은 마을에서, 하엘의 이야기부터
-    keepC = null; G.kills = 0; closeTitle(); startPrologue();
+    keepC = null; G.kills = 0; noSave = !!window.TRAIN; closeTitle();
+    setTimeout(() => { if (C.needIntro) { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); } }, 1200);
   }
 }
 if (!window.TRAIN) openTitle();   // 훈련장은 캐릭터 선택 없이 바로

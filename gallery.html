@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dither Crawl 도감</title>
+<!-- Rendering engine (engine.js) is from Pixel Plays by Amir Mushich, MIT License. See LICENSE-pixel-plays.txt. -->
+<!-- The gallery loads the game's own code (map.js, items.js, game.js), so whatever changes in the game shows up here. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #2a2730; color: #ece6da; min-height: 100%; }
+  body { font: 13.5px/1.6 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; padding: 22px; }
+  h1 { font-size: 18px; margin: 0 0 4px; color: #f4efe4; }
+  .lead { color: #a49c8e; margin: 0 0 14px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button, .ctrl button { font: inherit; background: none; color: #a49c8e; border: 1px solid #5a5462; padding: 4px 10px; cursor: pointer; }
+  .tabs button { font-size: 14px; }
+  .tabs button.on, .ctrl button.on { color: #16141a; background: #ece6da; border-color: #ece6da; }
+  .wrap { display: grid; gap: 22px; align-items: start; grid-template-columns: minmax(300px, 1fr) minmax(420px, 560px) minmax(320px, 400px); }
+  @media (max-width: 1360px) { .wrap { grid-template-columns: minmax(300px, 1fr) minmax(420px, 560px); } .info { grid-column: 2; } }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } .info { grid-column: 1; } }
+  .list { min-width: 0; }
+  #odds { max-width: 1100px; line-height: 1.6; } #odds h2 { margin: 6px 0 2px; } #odds h3 { margin: 22px 0 8px; color: #ffd98a; border-bottom: 1px solid #5a4630; padding-bottom: 4px; } #odds h4 { margin: 4px 0; }
+  #odds section p { margin: 6px 0; font-size: 13.5px; opacity: .9; }
+  .ocols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .odt { border-collapse: collapse; width: 100%; font-size: 13px; margin: 4px 0 8px; } .odt th { text-align: left; background: rgba(200,160,80,.14); color: #ffd98a; padding: 5px 8px; border-bottom: 1px solid #6a5030; } .odt td { padding: 4px 8px; border-bottom: 1px solid rgba(106,80,48,.35); vertical-align: top; } .odt tr:hover td { background: rgba(255,255,255,.03); }
+  .info { position: sticky; top: 22px; max-height: calc(100vh - 44px); overflow-y: auto; }
+  .list h2 { font-size: 13px; color: #a49c8e; font-weight: normal; margin: 14px 0 6px; border-bottom: 1px dashed #5a5462; padding-bottom: 4px; }
+  .list h2:first-child { margin-top: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }
+  .card { display: flex; gap: 8px; align-items: center; background: #16141a; border: 2px solid #3a3640; padding: 6px 8px; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .card:hover { border-color: #8b877f; }
+  .card.on { border-color: #ece6da; }
+  .card img { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+  .card .ph { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .card b { display: block; font-weight: normal; color: #f4efe4; line-height: 1.3; }
+  .card small { color: #8b877f; font-size: 11px; }
+  .view { min-width: 0; position: sticky; top: 22px; }
+  canvas#c { display: block; width: 100%; aspect-ratio: 320 / 260; image-rendering: pixelated; background: #16141a; }
+  #shot { display: none; width: 100%; image-rendering: pixelated; border: 2px solid #3a3640; }
+  .ctrl { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .ctrl button { font-size: 12px; padding: 3px 8px; }
+  .card2 { background: #16141a; border: 2px solid #ece6da; padding: 14px 16px; box-shadow: 4px 4px 0 #0c0b0e; }
+  .card2 .name { font-size: 17px; font-weight: bold; line-height: 1.3; }
+  .card2 .sub { color: #a49c8e; margin-bottom: 10px; font-size: 12px; }
+  .card2 .sec { color: #8b877f; font-size: 11px; letter-spacing: .08em; margin: 12px 0 4px; }
+  .card2 .r { display: grid; grid-template-columns: 9em 1fr; gap: 12px; padding: 3px 0; border-bottom: 1px dotted #3a3640; }
+  .card2 .r:last-child { border-bottom: 0; }
+  .card2 .r span { color: #a49c8e; }
+  .card2 .r b { color: #f4efe4; font-weight: normal; text-align: right; }
+  .card2 hr { border: 0; border-top: 1px dashed #5a5462; margin: 10px 0; }
+  .card2 .desc { color: #d6cebf; line-height: 1.7; }
+  .card2 .fx { color: #ff8a5a; margin-top: 4px; }
+  .drop { width: 100%; border-collapse: collapse; font-size: 11px; color: #a49c8e; }
+  .drop th { font-weight: normal; text-align: right; padding: 2px 0 2px 8px; color: #8b877f; }
+  .drop th:first-child, .drop td:first-child { text-align: left; padding-left: 0; }
+  .drop td { text-align: right; padding: 2px 0 2px 8px; color: #ece6da; border-top: 1px dotted #3a3640; }
+  .drop .note { color: #7d7688; font-size: 10.5px; margin-top: 4px; }
+  .card2 .id { color: #7d7688; font-size: 11px; margin-top: 8px; }
+  .stub { display: none; }
+  .foot { color: #7d7688; font-size: 11px; margin-top: 18px; }
+
+  /* ---------- antique skin, same as the game ---------- */
+  html, body { background: radial-gradient(ellipse at 50% 0%, #3a2a1a, #1a120a 70%) fixed; color: #ecdcbc; }
+  body { font-family: "Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", Georgia, serif; }
+  h1, .card2 .name { font-family: "Nanum Myeongjo", serif; font-weight: 800; color: #f2d898; text-shadow: 0 1px 0 #000, 0 0 8px rgba(201, 164, 90, .35); }
+  .lead, .card2 .sub, .card2 .r span, .list h2 { color: #b09a74; }
+  .list h2 { border-bottom: 0; background: linear-gradient(90deg, #c9a45a, #7a5a28 40%, transparent) bottom / 100% 1px no-repeat; font-family: "Nanum Myeongjo", serif; font-weight: 700; color: #e8c870; }
+  .tabs button, .ctrl button { background: linear-gradient(#5a4428, #3a2a18); color: #f2dcaa; border: 1px solid #1a1008; box-shadow: inset 0 1px 0 rgba(255, 220, 150, .35), 0 0 0 1px #7a5a28; border-radius: 3px; }
+  .tabs button.on, .ctrl button.on { background: linear-gradient(#e8c870, #a8802e); color: #2a1a08; border-color: #1a1008; }
+  .card { background: radial-gradient(circle at 30% 30%, #3a2c1e, #1e150d 80%); border: 2px solid #4a3620; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .6); border-radius: 3px; }
+  .card:hover { border-color: #c9a45a; } .card.on { border-color: #f2d898; box-shadow: 0 0 8px rgba(201, 164, 90, .5), inset 0 2px 4px rgba(0, 0, 0, .6); }
+  .card b { color: #f2e4c4; } .card small { color: #9a8462; }
+  canvas#c, #shot { border: 2px solid #c9a45a; box-shadow: 0 0 0 1px #120b06, inset 0 0 0 2px #120b06, 4px 6px 0 rgba(0, 0, 0, .45); }
+  .card2 { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .015) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 0%, #33261a, #241a12 70%); border: 2px solid #c9a45a;
+    box-shadow: inset 0 0 0 3px #1a120a, inset 0 0 0 4px #7a5a28, 6px 8px 0 rgba(0, 0, 0, .45); }
+  .card2 .r { border-bottom-color: #4a3620; } .card2 .r b, .drop td { color: #f2e4c4; } .card2 hr { border-top-color: #6e5532; } .card2 .desc { color: #d8c49c; }
+  /* 얇은 목록: 한 화면에 더 많이 */
+  .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important; gap: 3px !important; }
+  .card { padding: 2px 6px !important; gap: 6px !important; min-height: 0 !important; height: 30px; font-size: 12px !important; }
+  .card img, .card .ph { width: 22px !important; height: 22px !important; font-size: 14px !important; }
+  .card b { line-height: 1.15 !important; font-size: 12px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card small, .card span { font-size: 10px !important; line-height: 1.1 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .card > div { min-width: 0; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&display=swap">
+</head>
+<body>
+<h1>Dither Crawl 도감</h1>
+<p class="lead">게임에 들어간 그래픽을 모아둔 곳이에요. 게임과 같은 코드로 그려서, 게임이 바뀌면 여기도 같이 바뀌어요.</p>
+<div class="tabs" id="tabs"></div>
+<div class="wrap">
+  <div class="list" id="list"></div>
+  <div class="view">
+    <canvas id="c" aria-label="고른 항목의 픽셀 그림"></canvas>
+    <img id="shot" alt="구역 장면">
+    <div class="ctrl" id="ctrl"></div>
+  </div>
+  <div class="info"><div class="card2" id="card"></div></div>
+</div>
+<div id="odds" style="display:none"></div>
+<p class="foot" id="foot"></p>
+<!-- the game's code looks these up; the gallery keeps hidden copies so it can run the game's own update -->
+<div class="stub" aria-hidden="true">
+  <div id="hpfill"></div><span id="hptext"></span><b id="lv"></b><div id="xpfill"></div><span id="xptext"></span><span id="pots"></span><span id="mpots"></span><div id="xpbig"><i></i></div><div id="hurtv"></div><div id="zonetitle"></div>
+  <div id="info"></div><span id="gold"></span><span id="dust"></span><img id="gimg" alt=""><img id="dimg" alt=""><canvas id="mini"></canvas>
+  <span id="status"></span><div id="toast"></div><button id="mute" type="button"></button><div id="labels"></div>
+  <div id="inv"><div id="equip"></div><div id="bag"></div><span id="bagcount"></span><button id="salvC" type="button"></button><button id="salvR" type="button"></button><div id="sheet"></div></div>
+  <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
+</div>
+<script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
+<script src="map.js"></script>
+<script src="engine.js"></script>
+<script src="items.js"></script>
+<script src="pfx.js"></script>
+<script src="game.js"></script>
+<script>
+'use strict';
+/* the gallery never touches the player's saved character */
+window.save = function () {};
+
+/* ---------- entries ---------- */
+const HERO_AT = [-3, -3];   // standing a little back puts the figure in the middle of the frame
+const FACE = -Math.PI / 4 + .25;
+const ARMOR_IDS = ['arm_hd_001', 'arm_ch_001', 'arm_gl_001', 'arm_bt_001'];
+const MOTIONS = [
+  { id: 'm_1h', name: '한손검 베기', sub: '나루 순찰검 + 나무 방패', equip: ['wpn_1h_001', 'shd_001'], desc: '반대쪽으로 칼을 젖혔다가 한 발 들어가며 벤다. 흰 테두리 초승달 잔상이 식으며 사라지고, 맞는 순간 십자 불꽃과 함께 화면이 멈춘다.' },
+  { id: 'm_dg', name: '단검 쌍수', sub: '갈대 단검 두 자루', equip: ['wpn_dg_001', 'wpn_dg_001'], desc: '짧고 빠른 찌르기를 양손으로 번갈아. 잔상이 작고 촘촘하다.' },
+  { id: 'm_2h', name: '양손검 휩쓸기', sub: '나무꾼 대검', equip: ['wpn_2h_001'], desc: '크게 젖힌 뒤 넓게 휩쓴다. 가장 두껍고 긴 초승달.' },
+  { id: 'm_mc', name: '둔기 내려찍기', sub: '참나무 몽둥이', equip: ['wpn_mc_001'], desc: '머리 위로 들어 올렸다가 내려찍는다. 바닥에 충격파 고리와 흙이 튄다.' },
+  { id: 'm_sp', name: '창 찌르기', sub: '갈대밭 창', equip: ['wpn_sp_001'], desc: '뒤로 당겼다가 길게 뻗는다. 앞으로 빛줄기 세 가닥.' },
+  { id: 'm_st', name: '지팡이 구슬', sub: '견습 지팡이', equip: ['wpn_st_001'], far: true, desc: '지팡이를 들어 올렸다가 앞으로 뻗으면 끝의 돌에서 원소 구슬이 날아간다. 장비가 기운 원소의 색을 띤다.' },
+  { id: 'm_bw', name: '활 쏘기', sub: '버들 활', equip: ['wpn_bw_001'], far: true, desc: '시위를 당기고 놓는 순간 튕김선이 보이고, 반동으로 살짝 뒤로 밀린다. 화살 뒤에 꼬리가 남는다.' },
+  { id: 'm_fist', name: '맨손', sub: '무기 없음', equip: [], desc: '무기가 없을 때의 주먹질.' },
+  { id: 'm_uq_horn', name: '뿔 돌진 (고유)', sub: '이끼여왕의 뿔', equip: ['uq_horn'], desc: '찌르기와 함께 몸이 창을 따라 3.6칸 일직선으로 내달린다. 지나는 길의 적을 모두 때리고, 달리는 동안은 맞지 않는다. 레전더리 창에 절반 세기로 붙으면 1.8칸.' },
+  { id: 'm_uq_ash', name: '불타는 재 (고유)', sub: '잿빛 도끼', equip: ['uq_ash'], desc: '내려찍은 자리에 불씨가 깜박이는 재 장판이 3초 동안 깔린다. 그 위의 적은 계속 불탄다.' },
+  { id: 'm_uq_twin', name: '그림자 분신 (고유)', sub: '쌍둔 그림자', equip: ['uq_twin'], desc: '휘두를 때마다 옆에 보랏빛 반투명 분신이 나타나 한 박자 늦게 반대 방향으로 벤다. 피해는 내 공격의 60%.' },
+  { id: 'm_roll', name: '구르기', sub: 'Space', equip: ['wpn_1h_001'], roll: true, desc: '땅을 박차고 몸을 거의 수평으로 던진 뒤, 손과 어깨로 땅을 짚고 몸을 말아 앞으로 한 바퀴 구르고, 웅크린 자세에서 다음 걸음으로 일어난다. 착지할 때 흙먼지와 쿵 소리. 0.42초 무적.' },
+  { id: 'm_walk', name: '달리기', sub: 'WASD', equip: ['wpn_1h_001'], walk: true, desc: '발을 들어 앞으로 내딛고, 팔은 다리와 엇갈려 팔꿈치를 굽힌 채 흔든다. 발이 닿을 때마다 몸이 살짝 내려앉고, 몸은 달리는 쪽으로 기운다. 멈추면 숨 쉬듯 살짝 들썩인다.' },
+  { id: 'm_walk_sh', name: '달리기 (방패)', sub: '방패를 들면 왼팔은 고정', equip: ['wpn_1h_001', 'shd_001'], walk: true, desc: '방패를 든 왼팔은 앞에 고정하고 오른팔과 다리만 움직인다.' },
+];
+// 무기 숙련도 3·6·10 스킬: each one plays on a loop against the dummy
+const SKILL_WEAPON = { stab: 'wpn_dg_001', slash: 'wpn_1h_001', cleave: 'wpn_2h_001', smash: 'wpn_mc_001', thrust: 'wpn_sp_001', shoot: 'wpn_bw_001', staff: 'wpn_st_001', shield: 'wpn_1h_001' };
+for (const s of SKILL_LIST) if (!s.passive) MOTIONS.push({ id: 'k_' + s.id, name: s.name, sub: `${MASTERY_NAME[s.w]} · ${s.role}`, equip: [SKILL_WEAPON[s.w], ...(s.w === 'shield' ? ['shd_001'] : [])], skill: s.id,
+  far: s.w === 'shoot' || ['st_shadow', 'th_pull', 'sh_throw', 'sl_dash', 'th_leap', 'sm_leap', 'cl_shoulder', 'st_knives', 'sl_gale', 'cl_leap', 'sm_hammer', 'th_vault', 'th_javelin', 'sh_charge', 'sm_quakezone', 'sm_u_meteor', 'sm_u_collapse', 'th_u_rain', 'th_u_thunder', 'th_u_dragon', 'cl_u_rift', 'sl_u_storm', 'sh_u_giant', 'st_u_mark'].includes(s.id),
+  desc: `${MASTERY_NAME[s.w]} 숙련도 ${s.tier} · ${s.role} 스킬 (${s.w === 'shield' ? 'C 키' : { 3: '우클릭', 6: 'Q', 10: 'E', 20: 'R 궁극기' }[s.tier]}). ${s.d(1)}. 쿨타임 ${s.cd}초. 랭크마다 효과 +15%, 쿨타임 −4%.` });
+
+const MAPS = [
+  { id: 'p_fern', name: '거대 고사리', sub: '길가 덤불', icon: '🌿', draw: () => growFern(0, 0, 1.4, 7), desc: '사람 키를 넘는 고사리. 길가 쪽은 바람에 흔들린다.' },
+  { id: 'p_broad', name: '넓은 잎 식물', sub: '길가 덤불', icon: '🍃', draw: () => growBroadLeaf(0, 0, 1.4, 11), desc: '청록색 큰 잎이 아래로 늘어진다.' },
+  { id: 'p_glow', name: '빛나는 구근', sub: '빈터와 덤불', icon: '✨', draw: () => { growGlowBulbs(-.6, 0, 1.3, 3); growGlowBulbs(.7, .4, 1.3, 8); }, desc: '청록색과 보라색 두 가지. 천천히 숨 쉬듯 빛난다.' },
+  { id: 'p_giant', name: '덩굴 거목', sub: '빈터 뒤쪽', icon: '🌳', draw: () => growGiantTree(0, 0, 1.2, 21), desc: '뿌리가 갈라지고 덩굴이 늘어진 큰 나무. 캐릭터를 가리지 않게 빈터 뒤쪽에만 선다.' },
+  { id: 'p_tree', name: '숲 나무', sub: '덤불 사이', icon: '🌲', draw: () => growTree(0, 0, .8, 110, 5, JUNGLE), desc: '덤불 사이사이의 보통 나무.' },
+  { id: 'p_rock', name: '이끼 바위', sub: '덤불 사이', icon: '🪨', draw: () => { sphere(0, 0, .25, .55, [116, 124, 112], 'rough'); sphere(.1, -.1, .5, .3, [80, 128, 70], 'rough'); castShadow(0, 0, .3, .5); }, desc: '이끼가 덮인 바위.' },
+  { id: 'p_pillar', name: '사당 기둥', sub: '구역 3 무너진 사당', icon: '🏛', ground: [45, 2], draw: () => { box(-.45, -.45, 0, .45, .45, 1.8, WALL, 3); for (let z = .3; z < 1.8; z += .4) castShadow(0, 0, z, .5); }, desc: '무너진 사당의 돌기둥. 막혀서 지나갈 수 없다.' },
+  { id: 'p_lantern', name: '등불', sub: '쉼터', icon: '🏮', lantern: true, desc: '밝히면 물약이 차고, 쓰러지면 여기서 다시 시작한다. 켜진 등불 옆에서 F로 숲을 다시 채운다.' },
+  { id: 'p_camp', name: '버려진 야영지', sub: '발견 장소 · 구역 1·2·3', icon: '⛺', draw: () => buildPoi({ type: 'camp', x: -1.2, y: -1.4, r: 5, seed: 3 }), desc: '누군가 급히 떠난 자리. 천막과 침낭, 아직 타고 있는 모닥불. 가까이 가면 발견 경험치를 받는다.' },
+  { id: 'p_stones', name: '선돌 고리', sub: '발견 장소 · 구역 1·3', icon: '🗿', draw: () => buildPoi({ type: 'stones', x: -1.5, y: -1.5, r: 5, seed: 5 }), desc: '이끼를 이고 선 돌 여섯 개. 하나는 쓰러져 있다. 돌 사이로는 지나갈 수 없다.' },
+  { id: 'p_log', name: '쓰러진 거목', sub: '발견 장소 · 구역 1·2', icon: '🪵', draw: () => { const q = { type: 'log', x: -1.3, y: -1.3, r: 5, seed: 9 }; poiObstacles(q); buildPoi(q); }, desc: '빈터를 가로질러 누운 거대한 줄기. 위에는 이끼, 옆에는 고사리.' },
+  { id: 'p_mush', name: '빛버섯 고리', sub: '발견 장소 · 구역 2·3', icon: '🍄', draw: () => buildPoi({ type: 'mushring', x: -1.5, y: -1.5, r: 5, seed: 4 }), desc: '청록색과 보라색으로 숨 쉬듯 빛나는 버섯 고리.' },
+  { id: 'p_sign', name: '갈림 표지판', sub: '구역 출구', icon: '🪧', draw: () => buildSign({ x: -1.8, y: -1.4 }), exit: true, desc: '길이 지도 밖으로 이어지는 곳. 땅에 화살표가 흐르고, 가까이 가면 어디로 가는지 이름이 뜬다. 파란색은 다음 구역, 노란색은 마을.' },
+  { id: 'c_wood', name: '나무 상자', sub: '보물상자 · 흔함', icon: '📦', chest: 0, desc: '막다른 옆 공터에 가끔 있다. 골드 1배, 아이템 1개. 가까이 가거나 F로 연다.' },
+  { id: 'c_iron', name: '쇠 상자', sub: '보물상자 · 16%', icon: '🧰', chest: 1, desc: '골드 2배, 아이템 2개(하나는 유니크 이상), 물약이 가득 찬다.' },
+  { id: 'c_gold', name: '황금 상자', sub: '보물상자 · 4%', icon: '👑', chest: 2, desc: '멀리서도 보이는 빛기둥. 골드 4배, 아이템 3개(하나는 에픽 이상), 물약이 가득 찬다.' },
+  { id: 'm_reeds', marsh: true, name: '갈대 덤불', sub: '물가와 길가', icon: '🌾', draw: () => { growReeds(-.6, 0, 1.4, 5); growReeds(.9, .5, 1.1, 12); }, desc: '누런 갈대와 부들. 물가를 따라 빽빽하게 자라고, 바람에 흔들린다. 길 앞쪽에 난 것은 낮게 자라서 캐릭터를 가리지 않는다.' },
+  { id: 'm_dead', marsh: true, name: '마른 고목', sub: '빈터 뒤쪽', icon: '🌲', draw: () => growDeadTree(0, 0, 1.1, 9), desc: '잎이 다 떨어진 회색 나무. 가지마다 잿빛 이끼가 늘어져 흔들린다.' },
+  { id: 'm_willow', marsh: true, name: '늪 버드나무', sub: '빈터 뒤쪽', icon: '🌳', draw: () => growGiantTree(0, 0, 1.1, 21), desc: '숲의 덩굴 거목이 늪에서는 칙칙한 잎과 늘어진 가지의 버드나무가 된다.' },
+  { id: 'm_stump', marsh: true, name: '그루터기', sub: '덤불과 물속', icon: '🪵', draw: () => { growStump(-.6, -.3, 3); growStump(.7, .5, 8); growReeds(.2, -1, .6, 4, false); }, desc: '썩은 나무 밑동. 물속에도 박혀 있다.' },
+  { id: 'm_pool', marsh: true, pool: true, name: '검은 물웅덩이', sub: '빈터 안', icon: '💧', draw: () => { growReeds(-1.6, .9, .9, 2); growReeds(1.2, -1.5, .8, 6); glowSpots.push({ x: 0, y: -.4, z: 1, c: 2, ph: 0 }, { x: .6, y: .5, z: .7, c: 2, ph: 2 }); }, desc: '들어갈 수 없는 깊은 물. 수련 잎이 떠 있고, 물 위로 초록 도깨비불이 숨 쉬듯 깜빡인다. 길과 상자, 발견 장소는 피해서 생긴다.' },
+  { id: 'm_wreck', marsh: true, name: '부서진 나룻배', sub: '발견 장소 · 구역 4·5·6', icon: '🛶', draw: () => { const q = { type: 'wreck', x: -1.3, y: -1.3, r: 5, seed: 6 }; poiObstacles(q); buildPoi(q); }, desc: '옆으로 누운 채 진흙에 박힌 배. 뒤쪽은 갈비뼈만 남았다. 노와 썩은 그물, 배를 묶었던 말뚝에는 아직 초록 등이 켜져 있다.' },
+  { id: 'm_stilts', marsh: true, name: '버려진 장대집', sub: '발견 장소 · 구역 4·5·6', icon: '🛖', draw: () => buildPoi({ type: 'stilts', x: -1, y: -1, r: 5, seed: 2 }), desc: '물을 피해 장대 위에 지은 집. 판자 벽에 갈대 지붕, 사다리가 걸려 있다.' },
+  { id: 'm_light', marsh: true, name: '가라앉은 등대', sub: '발견 장소 · 구역 6 구석', icon: '🗼', far: true, draw: () => buildPoi({ type: 'lighthouse', x: -2.5, y: -2.5, r: 7, seed: 2 }), desc: '물에 잠긴 옛 항구의 등대. 기울어진 채 반쯤 가라앉았지만 꼭대기 등은 아직 돌며 늪을 비춘다. 검은물 웅덩이 구석 막다른 곳에 서 있고, 가끔 등대지기 망령이 나타난다.' },
+  { id: 'm_ferry', marsh: true, pool: true, name: '나룻배', sub: '구역 4 입구 ↔ 마을 부두', icon: '⛵', draw: () => { buildBoat(0, 0, .6); capsule([1.6, 1.6, 0], [1.6, 1.6, 1.5], .08, .07, () => WOOD_DARK, 'solid'); sphere(1.85, 1.35, 1.2, .15, LAMP_C, 'gloss'); glowSpots.push({ x: 1.85, y: 1.35, z: 1.2, c: 2, ph: 0 }); }, desc: '안개 늪 첫 구역 입구에 매인 배. F로 타면 마을 부두로 바로 간다. 늪에 한 번 가 본 뒤로는 마을 부두의 배로 늪 입구까지 바로 올 수 있다.' },
+  { id: 'c_spire', canyon: true, name: '사암 첨탑', sub: '빈터 뒤쪽', icon: '🗿', far: true, draw: () => growSpire(-2, -2, 1.2, 11), desc: '켜켜이 쌓인 붉은 사암 기둥. 층마다 색이 조금씩 달라 절벽의 지층처럼 보인다. 꼭대기에 둥근 돌이 얹혀 있기도 하다.' },
+  { id: 'c_boulder', canyon: true, name: '붉은 바위', sub: '길가', icon: '🪨', draw: () => { growBoulder(-.4, -.2, .7, 3); growBoulder(.8, .6, .45, 8); }, desc: '모래바람에 둥글게 깎인 바위.' },
+  { id: 'c_thorn', canyon: true, name: '마른 가시덤불', sub: '길가', icon: '🌵', draw: () => growThornBush(0, 0, 1.3, 7), desc: '잎이 거의 다 떨어진 가시나무 덤불. 가지 끝에 마른 잎이 몇 개 붙어 있다.' },
+  { id: 'c_paddle', canyon: true, name: '주걱 선인장', sub: '빈터와 길가', icon: '🌵', draw: () => growPaddle(0, 0, 1.3, 5), desc: '물을 머금은 납작한 잎이 겹친 선인장. 잎 끝마다 주황 꽃눈이 맺혀 있다.' },
+  { id: 'f_spire', frost: true, name: '얼음 첨탑', sub: '서리 고원 · 빈터 뒤쪽', icon: '🧊', far: true, draw: () => growSpire(-2, -2, 1.2, 11), desc: '눈을 뒤집어쓴 바위 기둥. 층 사이 틈마다 푸른 얼음이 끼어 있다.' },
+  { id: 'f_boulder', frost: true, name: '눈 덮인 바위', sub: '서리 고원 · 길가', icon: '🪨', draw: () => { growBoulder(-.4, -.2, .7, 3); growBoulder(.8, .6, .45, 8); }, desc: '바람에 깎이고 눈이 얹힌 둥근 바위.' },
+  { id: 'f_shrub', frost: true, name: '얼어붙은 덤불', sub: '서리 고원 · 길가', icon: '❄', draw: () => growThornBush(0, 0, 1.3, 7), desc: '서리가 내려앉아 하얗게 굳은 덤불. 가지 끝에 눈송이가 뭉쳐 있다.' },
+  { id: 'f_icefall', frost: true, name: '얼어붙은 폭포', sub: '발견 장소 · 구역 11·12', icon: '🧊', far: true, draw: () => { const q = { type: 'icefall', x: -1, y: -1, r: 5, seed: 6 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '바위 턱에서 떨어지던 물이 그대로 얼어 고드름 기둥이 되었다. 발치엔 얼어붙은 웅덩이.' },
+  { id: 'f_mammoth', frost: true, name: '얼음 속 거수', sub: '발견 장소 · 구역 10·12', icon: '🦣', far: true, draw: () => { const q = { type: 'mammoth', x: -1, y: -1, r: 5, seed: 7 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '털북숭이 거대한 짐승이 얼음덩이 속에 갇혀 있다. 엄니 하나만 밖으로 삐죽 나왔다.' },
+  { id: 'f_cairn', frost: true, name: '눈 덮인 돌탑', sub: '발견 장소 · 구역 10·11', icon: '🗻', draw: () => { const q = { type: 'cairn', x: 0, y: 0, r: 4, seed: 8 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '나그네들이 쌓은 돌탑. 꼭대기에서 푸른 천 줄이 바람에 늘어져 있다.' },
+  { id: 'c_bones', canyon: true, name: '거인의 뼈', sub: '발견 장소 · 구역 7·8·9', icon: '🦴', far: true, draw: () => { const q = { type: 'bones', x: -1.5, y: -1.5, r: 6, seed: 3 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '모래에 반쯤 묻힌 거대한 짐승의 등뼈와 갈비뼈, 그리고 뿔 달린 두개골.' },
+  { id: 'c_cart', canyon: true, name: '버려진 광차', sub: '발견 장소 · 구역 7·8', icon: '🛤', draw: () => { const q = { type: 'cart', x: -1.5, y: -1.5, r: 5, seed: 4 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '짧은 레일 위에 멈춘 광차와 쏟아진 붉은 광석. 광석 하나가 아직 은은하게 빛난다.' },
+  { id: 'c_tower', canyon: true, name: '약탈자 망루', sub: '발견 장소 · 구역 7·8·9', icon: '🗼', far: true, draw: () => { const q = { type: 'tower', x: -1, y: -1, r: 5, seed: 5 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '장대 네 개로 세운 엉성한 망루. 꼭대기에 붉은 천 깃발이 펄럭이고, 아래엔 모닥불이 타고 있다.' },
+  { id: 'w_way', travel: true, name: '이정표 돌', sub: '구역 입구마다 · 마을 광장', icon: '🗿', draw: () => buildWaystone({ x: -1.2, y: -1.2 }), desc: '룬이 새겨진 선돌. 가까이 가면 그 구역이 등록되고, 아무 이정표 돌에서나 F를 누르면 가 본 구역 입구와 마을로 바로 간다. 1구역은 처음부터 등록돼 있다.' },
+  { id: 'w_gate', travel: true, name: '등불 문', sub: 'B를 3초 누르면', icon: '🔆', gate: true, draw: () => {}, desc: 'B를 3초 누르고 있으면 마을로 돌아가고, 떠난 자리와 마을 광장에 등불 문이 하나씩 선다. 광장의 문으로 들어가면 떠난 자리로 돌아오고 문은 닫힌다. 맞으면 귀환이 끊긴다.' },
+  { id: 'w_exit', travel: true, name: '구역 출구 문', sub: '다음 구역 · 파랑', icon: '🌀', gate: 'next', draw: () => {}, desc: '길이 지도 밖으로 이어지는 곳에 서 있는 워프 문. 파랑은 다음 구역, 노랑은 앞 구역이나 마을로 돌아가는 문. 바닥에 굵은 화살표 네 줄이 문 쪽으로 흐르고, 14칸 안에 들어오면 어디로 가는지 이름이 뜬다.' },
+  { id: 'w_lock', travel: true, name: '잠긴 출구 문', sub: '사냥터 관문 · 빨강', icon: '🔒', gate: 'lock', draw: () => {}, desc: '다음 사냥터로 가는 문. 앞 사냥터의 보스를 쓰러뜨리기 전에는 붉게 멈춰 있고 지나갈 수 없다. 숲 → 늪은 오르둔, 늪 → 협곡은 두꺼비 여왕.' },
+  { id: 't_shop', town: true, name: '나루 잡화점', sub: '잡화상 오르', icon: '🏠', draw: () => townPiece('shop'), desc: '물약을 채우고 장비를 사고판다. 진열품은 마을에 올 때마다 바뀐다(흔함·레어, 가끔 유니크).' },
+  { id: 't_smith', town: true, name: '대장간', sub: '대장장이 툴크', icon: '⚒', draw: () => townPiece('smith'), desc: '레어 이상 장비의 옵션을 모두 다시 뽑는다. 레어 60G부터, 등급과 아이템 레벨에 따라 비싸진다. 문 옆 화덕에 불이 탄다.' },
+  { id: 't_luck', town: true, name: '운수 상자 노점', sub: '떠돌이 상인 미미', icon: '🎁', draw: () => townPiece('luck'), desc: '400G짜리 운수 상자. 무기·방어구·아무거나 중에 고른다. 레어 50% · 유니크 30% · 에픽 15% · 레전더리 5%.' },
+  { id: 't_stash', town: true, name: '나루 창고', sub: '창고지기 베른', icon: '🏚', draw: () => townPiece('stash'), desc: '40칸 창고. 가방과 창고 사이를 클릭으로 옮긴다.' },
+  { id: 't_well', town: true, name: '우물', sub: '광장', icon: '⛲', draw: () => buildWell({ x: -2.5, y: -2.5 }), desc: '광장 한쪽의 지붕 덮인 우물.' },
+  { id: 't_1', town: true, name: '마을 · 등불 나루', sub: '광장', shot: 'gallery-shots/town1.png', desc: '돌바닥 광장 둘레에 상점 네 곳. 동쪽 길로 나가면 숲 1구역.' },
+  { id: 't_2', town: true, name: '마을 · 나루터', sub: '강가', shot: 'gallery-shots/town2.png', desc: '강가의 나무 다리와 매어 둔 배.' },
+  { id: 'a_1', name: '구역 1 장면', sub: '이끼 숲 어귀', shot: 'gallery-shots/area1.png', desc: '갈림길과 옆 공터가 있는 첫 구역. 오른쪽 끝 길이 구역 2로 이어진다.' },
+  { id: 'a_2', name: '구역 2 장면', sub: '포자 골짜기', shot: 'gallery-shots/area2.png', desc: '포자 버섯이 섞이는 골짜기. 갈림길마다 옆 공터와 발견 장소가 숨어 있다.' },
+  { id: 'a_3', name: '구역 3 장면', sub: '무너진 사당', shot: 'gallery-shots/area3.png', desc: '마지막 빈터의 무너진 사당. 돌바닥과 기둥 사이에 정예가 지킨다.' },
+  { id: 'a_4', marsh: true, name: '구역 4 장면', sub: '안개 늪 어귀', shot: 'gallery-shots/area4.png', desc: '사당 동쪽으로 내려오면 나오는 늪의 입구. 안개가 천천히 흘러가고, 입구 옆에 마을로 가는 나룻배가 매여 있다. 혀 두꺼비가 혀를 쏘아 끌어당긴다.' },
+  { id: 'a_5', marsh: true, name: '구역 5 장면', sub: '썩은 갈대밭', shot: 'gallery-shots/area5.png', desc: '갈대가 키를 넘는 늪 한가운데. 갈대 창병과 서리불 도깨비가 섞이고, 안개 두꺼비가 짙은 안개를 뿜는다.' },
+  { id: 'a_6', marsh: true, name: '구역 6 장면', sub: '검은물 웅덩이', shot: 'gallery-shots/area6.png', desc: '늪의 끝. 여왕이 몸을 부풀려 냉기를 터뜨리기 직전. 푸른 원 안이 터지는 자리다.' },
+  { id: 'a_8', marsh: true, name: '보스 · 검은물 두꺼비 여왕', sub: '검은물 웅덩이', shot: 'gallery-shots/boss3.png', desc: '굴에서 몸을 내민 여왕이 혀를 겨누는 순간. 붉은 띠 안에 있으면 끌려간다.' },
+  { id: 'a_9', canyon: true, name: '구역 7 장면', sub: '협곡 어귀', shot: 'gallery-shots/area7.png', desc: '여왕의 웅덩이를 지나면 땅이 말라 붉은 협곡이 된다. 마른 강바닥이 길이 되고, 사암 첨탑이 늘어서 있다.' },
+  { id: 'a_10', canyon: true, name: '구역 8 장면', sub: '마른 강바닥', shot: 'gallery-shots/area8.png', desc: '불씨 박쥐가 섞이는 강바닥. 정예 용광로 갑충이 거인의 뼈 근처를 지킨다.' },
+  { id: 't_3', town: true, name: '마을 · 이정표 돌과 등불 문', sub: '광장', shot: 'gallery-shots/town3.png', desc: '광장 동쪽의 이정표 돌, 서쪽에는 귀환하면 생기는 등불 문.' },
+  { id: 'a_14', name: '타격 연출', sub: '치명타 · 처치 · 레벨업', shot: 'gallery-shots/fx1.png', desc: '치명타 순간의 흰 별빛, 쓰러진 적에서 튀어나와 날아오는 초록 경험치 알갱이, 레벨업 때 주인공을 감싸고 올라가는 금빛 기둥. 맞으면 화면 가장자리가 붉게 번쩍인다.' },
+  { id: 'a_13', name: '구역 출구 · 워프 문', sub: '이끼 숲 구역 2', shot: 'gallery-shots/exit1.png', desc: '구역 끝의 파란 워프 문과, 문 쪽으로 흐르는 바닥 화살표.' },
+  { id: 'a_12', name: '가시덤불 여우 무리', sub: '이끼 숲 (구역 1~3)', shot: 'gallery-shots/area-fox.png', desc: '여우 넷이 둘레를 돌며 하나씩 달려들어 문다.' },
+  { id: 'a_11', canyon: true, name: '보스 · 붉은등 우두머리', sub: '구역 9 붉은등 둥지', shot: 'gallery-shots/boss4.png', desc: '등딱지를 닫고 구르기 직전의 붉은등 우두머리. 닫힌 등딱지는 피해를 90% 막는다.' },
+  { id: 'a_7', marsh: true, name: '숨은 보스 · 등대지기 망령 하르벤', sub: '가라앉은 등대 (35%)', shot: 'gallery-shots/boss2.png', desc: '구역 6 구석 등대 앞에 가끔 나타나는 하르벤이 등불 빛줄기를 쓸기 직전. 붉은 부채꼴이 빛줄기가 지나갈 자리예요.' },
+];
+const ENEMIES = {
+  horn:  { name: '이끼뿔', type: '일반 적', icon: '🌿', desc: '이끼가 덮인 뿔짐승. 잠깐 몸을 붉게 떨다가 곧장 돌진해요. 돌진 전에 때리면 끊겨요.', rows: [['체력', '30 (Lv 1)'], ['돌진 피해', '18 (Lv 1)'], ['특징', '돌진 전 붉은 점선 예고'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
+  elite: { name: '큰뿔 이끼뿔', type: '정예', icon: '🐗', desc: '이끼뿔 무리의 우두머리. 두 번 이어서 돌진하고, 그로기 게이지를 채우면 4초 동안 쓰러져요.', rows: [['체력', '일반의 5배'], ['피해', '일반의 1.5배'], ['특징', '연속 돌진 · 그로기 게이지'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
+  boss:  { name: '뿌리 거인 오르둔', type: '보스', icon: '🌳', desc: '무너진 사당을 지키는 뿌리와 돌의 거인. 땅을 내리쳐 둥글게 터뜨리고, 앞쪽으로 뿌리 줄기를 솟구치게 해요. 체력이 2/3, 1/3이 되면 이끼뿔을 불러내요. 그로기 게이지가 차면 4초 쓰러져요.', rows: [['체력', '일반의 30배'], ['내려찍기', '반경 3.8칸 · 일반 돌진의 약 1.2배'], ['뿌리 줄기', '3갈래, 체력 절반 아래로 5갈래'], ['보상', '유니크 이상 3개 · 골드 많이 · 물약 가득'], ['나오는 곳', '구역 3 무너진 사당 (등불 F로 다시 깨움)']] },
+  fox: { name: '가시덤불 여우', type: '일반 적', icon: '🦊', desc: '등에 가시덤불이 돋은 여우. 서너 마리가 떼로 다니며 나를 둥글게 둘러싸고 빙빙 돌아요. 한 번에 한 마리씩 몸을 낮추고(짧은 붉은 점선) 달려들어 물고는 바로 물러나요. 몸을 낮췄을 때 구르면 피할 수 있어요.', rows: [['체력', '이끼뿔의 0.6배'], ['물기', '일반 타격의 0.8배'], ['무리', '3~4마리 · 한 번에 한 마리만 물기'], ['나오는 곳', '이끼 숲 구역 1~3 (무리의 20~35%)']] },
+  spore: { name: '포자 버섯', type: '일반 적', icon: '🍄', desc: '거리를 두고 포자를 던져요. 떨어진 자리에 3초 동안 느려지는 구름이 남아요.', rows: [['체력', '24 (Lv 1)'], ['포자 피해', '6 (Lv 1)'], ['특징', '착지 원 예고 · 이동 속도 −40% 구름']] },
+  toad:  { marsh: true, name: '혀 두꺼비', type: '일반 적', icon: '🐸', desc: '깡충깡충 다가오다 멈춰서 목을 부풀리면 앞으로 붉은 줄이 그어져요. 줄이 다 차면 긴 혀를 쏘아 맞은 사람을 코앞까지 끌어당겨요. 끌려가는 동안엔 구를 수 없어요. 목을 부풀릴 때 때리면 끊겨요.', rows: [['체력', '이끼뿔의 1.15배'], ['혀', '6칸 · 맞으면 끌려옴 · 일반 타격의 1.2배'], ['냉기', '피해의 30%가 냉기 · 맞으면 1초 30% 느려짐'], ['특징', '붉은 줄 예고 · 목 부풀릴 때 끊김'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
+  lancer: { marsh: true, name: '갈대 창병', type: '일반 적', icon: '🦎', desc: '갈대 치마를 두른 도마뱀 창병. 창 길이만큼 거리를 두고 맴돌다, 창을 뒤로 당기면 앞으로 붉은 띠가 그어지고 곧 찔러 들어와요. 찌른 뒤엔 뒤로 물러나요. 창을 당길 때 때리면 끊겨요.', rows: [['체력', '이끼뿔의 0.9배'], ['찌르기', '2.9칸 · 일반 타격의 1.6배'], ['특징', '거리 유지 · 찌른 뒤 물러남'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
+  wisp:  { marsh: true, name: '서리불 도깨비', type: '일반 적', icon: '🔥', desc: '푸른 서리불 덩어리. 떠다니며 거리를 둬요. 불을 모으면 바닥에 세 갈래 푸른 선이 뻗고, 곧 서리 구슬 세 개를 부채꼴로 던져요(Lv 11부터 다섯 개). 구슬은 구르기로 피할 수 있어요.', rows: [['체력', '이끼뿔의 0.7배'], ['서리 구슬', '개당 일반 타격의 1.25배 · 냉기 섞임'], ['특징', '세 갈래 선 예고 · 무리에 하나까지']] },
+  etoad: { marsh: true, name: '안개 두꺼비', type: '정예', icon: '🌫', desc: '혀 두꺼비 무리의 우두머리. 등에 희끄무레한 안개 혹이 솟았어요. 목을 크게 부풀려 주위에 짙은 안개를 6초 동안 뿜어 앞이 거의 안 보이게 해요. 혀는 더 길고(7.5칸) 더 아파요. 그로기 게이지가 차면 4초 쓰러져요.', rows: [['체력', '일반의 5배'], ['혀', '7.5칸 · 일반 타격의 1.6배'], ['안개', '반경 4.6칸 · 6초 · 9초마다'], ['냉기', '피해의 40%가 냉기']] },
+  queen: { marsh: true, name: '검은물 두꺼비 여왕', type: '보스', icon: '👑', desc: '검은물 웅덩이의 주인. 다섯 개의 굴 사이를 잠수해 옮겨 다녀요. 굴에서 몸을 내밀면 9칸짜리 혀로 끌어당긴 뒤 몸을 부풀려 냉기를 터뜨려요. 물에 잠기면 다음에 솟을 굴에 붉은 물결이 번져요. 그 위에 서 있으면 솟구칠 때 튕겨나요. 체력 2/3, 1/3에 다른 굴에서 혀 두꺼비가 나와요.', rows: [['체력', '일반의 40배'], ['혀', '9칸 · 끌려오면 바로 냉기 폭발'], ['냉기 폭발', '반경 3.6칸 · 맞으면 2.2초 느려짐'], ['솟구치기', '반경 2.2칸'], ['냉기', '피해의 50%가 냉기'], ['나오는 곳', '구역 6 검은물 웅덩이']] },
+  beetle: { canyon: true, name: '바위 갑충', type: '일반 적', icon: '🪲', desc: '돌처럼 단단한 등딱지를 진 갑충. 느릿느릿 다가오다 몸을 붉게 떨면 앞으로 짧게 들이받아요. 등딱지가 피해의 45%를 막아요. 둔기(내려찍는 무기)는 등딱지를 깨서 그중 3분의 1만 막혀요.', rows: [['체력', '이끼뿔의 1.4배'], ['방어', '받는 피해 −45% · 둔기는 −16%'], ['들이받기', '일반 타격의 3배'], ['특징', '들이받은 뒤 잠깐 멈춤(방어 −20%)'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
+  bat: { canyon: true, name: '불씨 박쥐', type: '일반 적', icon: '🦇', desc: '불씨를 물고 떼로 날아다니는 박쥐. 머리 위를 빙빙 돌다가 내가 선 자리로 내려오며 불씨를 떨어뜨려요. 떨어질 자리에 줄어드는 붉은 원이 그려지고, 떨어진 곳엔 2.6초 동안 불이 남아요. 불 위에 서 있으면 화상을 입어요.', rows: [['체력', '이끼뿔의 0.5배'], ['불씨', '일반 타격의 1.1배 + 불 장판'], ['특징', '무리에 두 마리 이상 · 공중을 날아 지형을 무시']] },
+  raider: { canyon: true, name: '협곡 약탈자', type: '일반 적', icon: '🏹', desc: '붉은 천을 두른 활잡이. 5~7칸 거리를 두고 옆걸음질 치다 활을 당기면 앞으로 점선이 그어지고, 곧 불화살이 날아와요. 활을 당길 때 때리면 끊겨요. 무리에 한 명씩만 있어요.', rows: [['체력', '이끼뿔의 0.85배'], ['불화살', '일반 타격의 1.4배 · 11칸'], ['특징', '점선 예고 · 당길 때 끊김']] },
+  efurnace: { canyon: true, name: '용광로 갑충', type: '정예', icon: '🌋', desc: '바위 갑충 무리의 우두머리. 두 번 이어서 들이받고, 9초마다 등딱지를 달궈 2.4초 동안 피해를 85%까지 막아요. 다 달궈지면 주위로 불을 내뿜고, 그 뒤 1.6초 동안은 등딱지가 식어 방어가 없어요. 그때가 기회예요.', rows: [['체력', '일반의 5배'], ['달구기', '피해 −85% · 2.4초'], ['불 뿜기', '반경 2.8칸 · 일반 타격의 2.4배'], ['식은 동안', '방어 0 · 1.6초'], ['불', '피해의 40%가 불 · 2초 화상']] },
+  redback: { canyon: true, name: '붉은등 우두머리', type: '보스', icon: '🐞', desc: '붉은등 둥지의 주인인 거대 갑충. 등딱지를 닫으면 피해를 90%나 막아요. 몸을 말아 일직선으로 굴러오고(벽에 부딪히면 1.6초 어지러움), 닫힌 채 빙빙 돌며 불씨를 나선으로 뿌리고, 땅을 굴러 불씨 비를 내려요. 그로기 게이지를 채우면 뒤집어져서 4초 동안 마음껏 때릴 수 있어요. 체력 2/3, 1/3에 갑충과 박쥐를 불러요.', rows: [['체력', '일반의 40배'], ['방어', '열림 −50% · 닫힘 −90% · 뒤집힘 0'], ['구르기', '12칸 일직선 · 일반 타격의 5배'], ['회전', '2.2초(절반 아래 2.8초) 나선 불씨'], ['땅 구르기', '반경 3.6칸 + 불씨 3개(절반 아래 5개)'], ['불', '피해의 50%가 불'], ['나오는 곳', '구역 9 붉은등 둥지']] },
+  wolf: { frost: true, name: '서리 늑대', type: '일반 적', icon: '🐺', desc: '하얀 털의 늑대. 둘 이상 짝지어 다니며 나를 둥글게 둘러싸고, 하나씩 웅크렸다가 달려들어 물어요. 여우보다 체력이 1.5배.', rows: [['체력', '보통'], ['나오는 곳', '서리 고원 (구역 10~12)']] },
+  golem: { frost: true, name: '얼음 갑충', type: '일반 적', icon: '🧊', desc: '등딱지가 푸른 얼음으로 덮인 갑충. 바위 갑충처럼 들이받고, 등딱지가 피해를 막아요. 둔기로 깨세요.', rows: [['체력', '높음'], ['나오는 곳', '서리 고원 (구역 10~12)']] },
+  efrost: { frost: true, name: '서리 두꺼비', type: '정예', icon: '🥶', desc: '서리 고원의 정예. 안개 두꺼비처럼 혀를 쏘고 안개를 뿜지만 몸이 하얗게 얼어 있어요.', rows: [['체력', '정예'], ['나오는 곳', '구역 10~12 끝 빈터 · 숨은 빈터']] },
+  frost: { frost: true, name: '서리 거인 이스베른', type: '보스', icon: '❄', desc: '거인의 옥좌를 지키는 얼음 거인. 땅을 내리쳐 둥글게 터뜨리고, 앞쪽으로 얼음 줄기를 뻗고, 서리 늑대를 불러내요. 냉기에 강하고 불에 약해요.', rows: [['체력', '보스 ×40'], ['나오는 곳', '구역 12 거인의 옥좌'], ['고유', '이스베른의 얼음 왕관 (20%)']] },
+  warden: { reg: 4, name: '녹슨 파수꾼', type: '일반 적', icon: '🛡', desc: '녹슨 파수꾼. 앞에 큰 방패를 세우고 창으로 찔러요. 정면에서 때리면 피해가 80% 줄고(둔기는 45%), 몇 번 때리면 방패가 6초 동안 깨져요. 옆이나 뒤를 노리세요.', rows: [['나오는 곳', '무너진 성채']] },
+  armor: { reg: 4, name: '번개 맞은 갑옷', type: '일반 적', icon: '⚔', desc: '빈 갑옷이 움직여요. 예고 후 돌진하고, 쓰러지면 둘레 2칸에 번개가 튀어요.', rows: [['나오는 곳', '무너진 성채']] },
+  xbow: { reg: 4, name: '성벽 석궁병', type: '일반 적', icon: '🏹', desc: '성벽 석궁병. 거리를 두고 옆걸음질 치다 화살을 쏴요.', rows: [['나오는 곳', '무너진 성채']] },
+  e4: { reg: 4, name: '피뢰탑 기사', type: '정예', icon: '⚡', desc: '피뢰탑 기사. 두 번 이어서 돌진하는 정예예요.', rows: [['나오는 곳', '무너진 성채']] },
+  lord: { reg: 4, name: '빈 왕좌의 성주', type: '보스', icon: '👑', desc: '빈 왕좌의 성주. 큰 방패(등딱지)를 들면 앞 피해를 90% 막아요. 그로기를 채우면 방패가 떨어져요.', rows: [['나오는 곳', '무너진 성채']] },
+  slime: { reg: 5, name: '용암 슬라임', type: '일반 적', icon: '🟠', desc: '용암 슬라임. 깡충 다가와 끈적한 몸을 뻗어요. 죽으면 불 웅덩이를 남기고, 큰 것은 작은 슬라임 둘로 나뉘어요.', rows: [['나오는 곳', '잿빛 화산']] },
+  crow: { reg: 5, name: '재 까마귀', type: '일반 적', icon: '🐦', desc: '재 까마귀. 떼로 머리 위를 돌다 불씨를 떨어뜨려요. 가까이 있으면 재가 날려 화면 가장자리가 어두워져요.', rows: [['나오는 곳', '잿빛 화산']] },
+  obsidian: { reg: 5, name: '흑요석 골렘', type: '일반 적', icon: '🪨', desc: '흑요석 골렘. 느리지만 단단하고 들이받아요. 둔기로 깨세요.', rows: [['나오는 곳', '잿빛 화산']] },
+  e5: { reg: 5, name: '분화구 지기', type: '정예', icon: '🌋', desc: '분화구 지기. 몸을 달궈 둘레에 불을 터뜨려요.', rows: [['나오는 곳', '잿빛 화산']] },
+  ashlord: { reg: 5, name: '재의 군주', type: '보스', icon: '🔥', desc: '재의 군주. 땅을 내리치고 불줄기를 뻗어요. 몇 초마다 내 발밑을 가로지르는 한 줄의 바닥이 용암으로 바뀌고, 하늘에서 불덩이가 떨어져요. 용암 슬라임을 불러내요.', rows: [['나오는 곳', '잿빛 화산']] },
+  thunderbird: { reg: 6, name: '천둥 깃털 새', type: '일반 적', icon: '🦅', desc: '천둥 깃털 새. 위에서 내리꽂히며 번개 불씨를 떨어뜨려요.', rows: [['나오는 곳', '폭풍 첨탑']] },
+  stoneguard: { reg: 6, name: '번개돌 파수꾼', type: '일반 적', icon: '🗿', desc: '번개돌 파수꾼. 단단한 돌 몸으로 들이받아요. 둘이 6칸 안에 서면 사이에 번개 줄이 생겨, 지나가면 피해를 입어요.', rows: [['나오는 곳', '폭풍 첨탑']] },
+  windsprite: { reg: 6, name: '바람 정령', type: '일반 적', icon: '🌬', desc: '바람 정령. 떠다니며 구슬을 쏘고, 그때 돌풍으로 나를 멀리 밀어내요.', rows: [['나오는 곳', '폭풍 첨탑']] },
+  e6: { reg: 6, name: '폭풍 부르는 사제', type: '정예', icon: '⛈', desc: '폭풍 부르는 사제. 두 번 이어서 돌진해요.', rows: [['나오는 곳', '폭풍 첨탑']] },
+  stormward: { reg: 6, name: '번개빛 수호자', type: '보스', icon: '✨', desc: '번개빛 수호자. 둘레에 발판 셋이 그려지고, 몇 초마다 그중 둘에 번개가 떨어져요. 빛나지 않는 발판으로 옮기세요. 휩쓸기와 소환도 해요.', rows: [['나오는 곳', '폭풍 첨탑']] },
+  mote: { reg: 7, name: '떠도는 점', type: '일반 적', icon: '✦', desc: '떠도는 점. 디더 점이 모인 적. 맞을 때마다 속성이 불→냉기→번개로 바뀌고 색도 바뀌어요. 지금 속성엔 75% 저항, 나머지엔 약해요.', rows: [['나오는 곳', '별빛 틈']] },
+  mirror: { reg: 7, name: '거울 그림자', type: '일반 적', icon: '👤', desc: '거울 그림자. 무리로 나를 둘러싸고 달려들어요. 내가 움직이면 거울처럼 반대로 따라 움직여요.', rows: [['나오는 곳', '별빛 틈']] },
+  shard: { reg: 7, name: '깨진 별 조각', type: '일반 적', icon: '💠', desc: '깨진 별 조각. 돌진하고, 죽으면 둘레 2칸으로 터져요.', rows: [['나오는 곳', '별빛 틈']] },
+  e7: { reg: 7, name: '별자리 파수꾼', type: '정예', icon: '🌌', desc: '별자리 파수꾼. 몸을 달궈 둘레를 터뜨려요.', rows: [['나오는 곳', '별빛 틈']] },
+  rift: { reg: 7, name: '틈을 지키는 것', type: '보스', icon: '🕳', desc: '틈을 지키는 것 (마지막 보스). 체력 75·50·25%마다 단계가 바뀌며 앞선 보스 패턴을 하나씩 더해요. 1단계: 오르둔의 내리치기·뿌리줄기와 이스베른의 하늘 낙하. 2단계: 여왕처럼 끌어당긴 뒤 냉기 폭발, 붉은등처럼 굴러 돌진. 3단계: 성주의 방패(3.5초간 피해 85% 감소), 재의 군주의 용암 줄. 마지막: 수호자의 번개 발판까지 모두 섞어요.', rows: [['나오는 곳', '별빛 틈']] },
+  goblin: { ev: true, name: '보물 고블린', type: '특수 이벤트', icon: '💰', desc: '사냥터에 들어갈 때 15% 확률로 맵 어딘가에 나타나요. 가까이 가면 도망치고, 맞을 때마다 금화를 흘려요. 16초 넘게 쫓기면 틈으로 사라져요. 잡으면 금화 40배와 정예급 장비 4개가 쏟아져요.', rows: [['체력', '일반의 4배'], ['나오는 곳', '모든 사냥터 (15%)']] },
+  rival: { ev: true, name: '차원 너머의 모험가', type: '특수 이벤트', icon: '🌀', desc: '다른 세계에서 틈을 넘어온 모험가. 내 장비와 같은 모습에 흰 머리, 보라 망토를 했어요. 내 레벨로 나타나 내 무기 종류로 싸우고, 내 무기 스킬을 바닥 예고와 함께 써요. 쓰러뜨릴 때마다 다음엔 더 단단해지고, 3번 이기면 궁극기도 써요. 쓰러지면 원래 세계로 돌아가며 한마디 남겨요.', rows: [['레벨', '내 레벨'], ['체력', '9배 × 만날수록 +12%'], ['나오는 곳', '4레벨부터 사냥터 (30%, 20~55초 뒤)']] },
+  cursed: { ev: true, name: '저주받은 상자', type: '특수 이벤트', icon: '📦', desc: '사슬에 묶이고 보라 봉인이 빛나는 상자. F로 열면 저주가 풀려 그 지역 몬스터가 두 번 몰려와요(6마리, 6~9마리 · 모두 12~15마리). 모두 물리치면 상자가 열리고 유니크 이상 장비 3개와 금화가 나오고 물약이 가득 차요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
+  merchant: { ev: true, name: '떠돌이 상인 미로', type: '특수 이벤트', icon: '🎒', desc: '큰 짐을 진 떠돌이 상인. F로 말을 걸면 마을 잡화점보다 좋은 물건(레어~전설, 유니크 2개 이상) 6개를 팔아요. 다른 곳으로 가면 사라져요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
+  keeper: { marsh: true, name: '등대지기 망령 하르벤', type: '숨은 보스', icon: '🏮', desc: '가라앉은 등대를 떠나지 못한 등대지기. 검은물 웅덩이 구석의 등대 앞에 가끔(35%) 나타나요. 등불 빛줄기로 부채꼴을 쓸고, 발밑에 검은 물을 솟구치게 하고, 안개 속으로 사라졌다 옆에 나타나 빛구슬을 사방으로 터뜨려요. 지역 레벨보다 3 높아요.', rows: [['체력', '일반의 30배'], ['빛줄기', '부채꼴 2.3라디안을 1.15초에 쓸기 · 구르기로 넘기'], ['검은 물', '원 5개(절반 아래 7개)'], ['빛구슬 고리', '14개(절반 아래 18개)'], ['보상', '고유 「등대지기의 등불」 25% · 유니크 이상 3개'], ['나오는 곳', '구역 6 구석의 가라앉은 등대 (35%)']] },
+};
+const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift' };
+const ENEMY_TYPE = id => id in LATE_ELITE ? 'elite' : id in LATE_BOSS ? 'boss' : MOB_ALIAS[id] ? MOB_ALIAS[id].base : ENEMY_TYPE0(id);
+const ENEMY_TYPE0 = id => id === 'etoad' || id === 'efurnace' || id === 'efrost' ? 'elite' : id === 'keeper' || id === 'queen' || id === 'redback' || id === 'frost' ? 'boss' : id === 'wolf' ? 'fox' : id === 'golem' ? 'beetle' : id;
+const ENEMY_KIND = id => id in LATE_ELITE ? LATE_ELITE[id] : id in LATE_BOSS ? LATE_BOSS[id] : ENEMY_KIND0(id);
+const ENEMY_KIND0 = id => id === 'etoad' || id === 'efrost' ? 'toad' : id === 'efurnace' ? 'furnace' : ['keeper', 'queen', 'redback', 'frost'].includes(id) ? id : undefined;
+const TABS = [['items', '아이템'], ['motion', '공격 모션'], ['map', '맵'], ['enemy', '적'], ['sound', '사운드'], ['odds', '확률']];
+const FIRST = { items: 'wpn_1h_001', motion: 'm_1h', map: 'p_fern', enemy: 'horn', sound: 's_hit_slash' };
+// every sound the game plays, with where it comes from. All samples are CC0 (audio/CREDITS.md); the synth layer is the game's own.
+const KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', MINTO = 'MintoDog 8bit Action (OpenGameArt)';
+const SOUND_GROUPS = [
+  ['타격', [['hit_slash', '베기 적중', '한손검 · 도끼 · 양손검', KEN + ' + ' + KIT], ['hit_smash', '내려찍기 적중', '둔기 · 땅 찍기 스킬', KIT + ' + ' + OGA], ['hit_stab', '찌르기 적중', '단검 · 창', KIT + ' + ' + KEN], ['hit_shoot', '화살 적중', '활', KIT],
+    ['hit_fist', '맨손 · 방패 치기', '주먹 · 방패 스킬', KIT], ['crit', '치명타', '모든 무기', KIT], ['shell', '껍질에 막힘', '딱정벌레 · 거북 등', MED + ' + ' + KEN], ['block', '막기 · 받아치기', '방패 · 쳐내기', MED]]],
+  ['무기 · 움직임', [['swish', '휘두르기', '가벼운 무기', MED], ['jab', '빠른 찌르기', '단검 · 창', KIT], ['heavy', '무거운 휘두르기', '양손 · 둔기', MED], ['bow', '활 쏘기', '활', MED], ['draw', '시위 당기기', '활 · 저격', MED],
+    ['roll', '구르기', 'Space', KEN + ' + ' + KIT], ['step', '발소리', '숲 · 협곡 · 마을', KEN], ['step_wet', '젖은 발소리', '안개 늪', KEN + ' + ' + OGA]]],
+  ['적', [['growl', '적이 알아챔', '모든 적 (높낮이가 매번 달라요)', OGA], ['kill', '처치', '일반 적', OGA], ['kill_big', '정예 · 보스 처치', '정예 · 보스', OGA + ' + ' + KIT], ['splat', '철퍽', '포자 · 두꺼비', OGA],
+    ['puff', '연기', '여우 · 사라지기', KIT], ['thud', '쿵', '무거운 적 착지 · 돌진', KIT], ['groggy', '그로기', '게이지가 가득 찼을 때', KIT], ['hurt', '내가 맞음', '플레이어', KIT + ' + ' + KEN], ['croak', '개굴', '두꺼비 (신스)', '게임 자체 신스'], ['orb', '구슬 · 방어막', '도깨비불 · 보호막', OGA]]],
+  ['아이템 · 마을', [['coin', '골드 줍기', '골드', KEN], ['pick', '아이템 줍기', 'F', KEN + ' + ' + KIT], ['drop1', '매직 드랍', '파랑', KIT], ['drop2', '레어 드랍', '노랑', KIT], ['drop3', '에픽 드랍', '보라', KIT],
+    ['drop4', '레전더리 드랍', '주황', KIT], ['drop5', '고유 드랍', '고유 · 보물', BEAT + ' + ' + KIT], ['rare', '반짝임', '좋은 것 발견', KIT], ['level', '레벨 업', '레벨 · 숙련도', KIT], ['equip', '장착', '가방', KEN], ['salvage', '분해', '대장장이', KEN],
+    ['potion', '물약', '1', OGA], ['hum', '등불 · 이정표', '등불 켜기', KIT], ['gate', '구역 이동', '출구 · 귀환', OGA], ['oar', '노 젓기', '나룻배 (신스)', '게임 자체 신스']]],
+  ['지형 · 기믹', [['wall_slam', '벽꿍', '날려보낸 적이 벽에 박힘', '게임 자체 신스'], ['fling', '날려보내기', '둔기·방패 큰 넉백', '게임 자체 신스'], ['lava_hiss', '용암 지글', '잿빛 화산 용암', '게임 자체 신스'],
+    ['trap_warn', '함정 경고', '성채 함정 덜컹', '게임 자체 신스'], ['trap_spike', '함정 가시', '성채 함정', '게임 자체 신스'], ['rock_fall', '낙석', '붉은 협곡', '게임 자체 신스'], ['thunder', '낙뢰', '폭풍 첨탑 · 번개 패턴', '게임 자체 신스'],
+    ['rift_warp', '균열 이동', '별빛 틈', '게임 자체 신스'], ['squelch', '진창 발소리', '안개 늪 진창', '게임 자체 신스'], ['sig_warn', '보스 패턴 예고', '보스 전용 패턴', '게임 자체 신스'], ['sig_boom', '보스 패턴 폭발', '보스 전용 패턴', '게임 자체 신스']]],
+  ['이야기', [['shard_fly', '조각 날아감', '조각 건네기', '게임 자체 신스'], ['beacon_flare', '큰 등불 타오름', '조각 건네기 · 엔딩', '게임 자체 신스'], ['quest_done', '의뢰 완료', '의뢰 게시판', '게임 자체 신스']]],
+  ['팡파르', [['boss_in', '보스 등장', '보스가 깨어날 때', BEAT], ['victory', '보스 처치', '보스가 쓰러질 때', BEAT], ['fail', '쓰러짐', '플레이어가 쓰러질 때', BEAT]]],
+];
+const MUSIC_LIST = [['town', '등불 나루 (마을)', 'Plains · 100 BPM'], ['forest', '이끼 숲 (구역 1·2)', 'Forest · 85 BPM'], ['shrine', '무너진 사당 (구역 3)', 'Castle · 95 BPM'], ['marsh', '안개 늪', 'Underground · 80 BPM'],
+  ['title', '타이틀 (오프닝 화면)', '자작 신스 · 66 BPM'], ['canyon', '붉은 협곡', 'Mountain · 120 BPM'], ['frost', '서리 고원', 'Snow · 85 BPM'], ['spire', '폭풍 첨탑', 'Amusement Park · 115 BPM'], ['rift', '별빛 틈', 'Ending · 112 BPM'], ['boss_final', '틈을 지키는 것 (마지막 보스)', 'Final Boss Climax · 200 BPM'], ['boss', '보스전 (모든 보스)', 'Final Boss Battle · 185 BPM'], ['amb_forest', '환경음 · 숲 바람과 새', '이끼 숲 · 마을'], ['amb_rain', '환경음 · 늪의 비', '안개 늪']];
+const SOUND_INFO = {};
+for (const [, L] of SOUND_GROUPS) for (const [k, name, where, src] of L) SOUND_INFO['s_' + k] = { k, name, where, src };
+for (const [k, name, sub] of MUSIC_LIST) SOUND_INFO['s_' + k] = { k, name, where: sub, src: k.startsWith('amb') ? OGA : MINTO, music: true };
+muted = true;   // the gallery stays quiet until you open the sound tab or turn sound on
+let galTrack = null, galSlot = null;
+function galleryMusic(name) { galTrack = name; if (name) { ensureAudio(); getTrack(name, () => {}); } }
+function galleryMusicTick() {
+  if (!audio || !BUS) return;
+  if (galTrack && (!galSlot || galSlot.name !== galTrack) && MUS.buf[galTrack]) {
+    if (galSlot) fadeOut(galSlot);
+    galSlot = startLoop(MUS.buf[galTrack], galTrack.startsWith('amb') ? BUS.amb : BUS.mus, .6); galSlot.name = galTrack;
+  } else if (!galTrack && galSlot) { fadeOut(galSlot); galSlot = null; }
+  else if (galTrack && !MUS.buf[galTrack]) getTrack(galTrack, () => {});
+}
+function soundOn() { ensureAudio(); if (muted) setMuted(false); if (!musicOn) setMusic(true); }
+
+/* ---------- state ---------- */
+const V = { tab: 'items', sel: 'wpn_1h_001', rarity: 0, wearAll: false, element: '', lit: true, open: false, chest: null };
+let loopT = 0, nextAct = 0;
+const $g = id => document.getElementById(id);
+buildWalkGrid();
+C = newCharacter();
+
+// a town building with its keeper standing in front, facing you
+function townPiece(type) {
+  buildHouse({ type, x: -4.6, y: -4.6 });
+  figure(-1.4, -1.4, .785, { stance: .12, armR: .05, armL: .1 }, NPC_LOOK[type], (a, b, r0, r1, f) => capsule(a, b, r0, r1, f, 'solid'));
+  castShadow(-1.4, -1.4, .8, .45);
+}
+/* ---------- the floor: the game's own ground ---------- */
+let groundAt = [0, 0];
+function bakeScene(drawStatic) {
+  setClip(0, 0, W - 1, H - 1);
+  pix.fill(rgb(22, 20, 26)); zb.fill(-1e9); kinds.fill(0); ground.fill(0); shadowMask.fill(0);
+  tufts.length = 0; leaves.length = 0; glowSpots.length = 0; fires.length = 0;
+  for (let iy = 0; iy < H; iy++) for (let ix = 0; ix < W; ix++) {
+    const g = unproject(ix + .5, iy + .5), i = iy * W + ix;
+    pix[i] = groundColor(g.x + groundAt[0], g.y + groundAt[1], ix, iy, i); ground[i] = 1;
+    zb[i] = (g.x + g.y) / R2 * COS;
+  }
+  growGrass();
+  { const keep = tufts.filter(t => hash(t.ix * 1.3, t.iy * .7) < .35); tufts.length = 0; for (const t of keep) tufts.push(t); }   // calmer grass at this zoom
+  groundZ.set(zb);
+  if (drawStatic) drawStatic();
+  bucketLeaves();
+  staticShadow.set(shadowMask);
+  applyShadows(groundZ);
+  bakedPix.set(pix); bakedZ.set(zb);
+}
+
+/* ---------- picking ---------- */
+function setupHero(equipIds, rarity) {
+  C = newCharacter(); G.ashes = []; G.clones = []; G.traps = []; G.discs = []; G.fields = []; G.hammers = []; G.bits = []; G.dusts = []; G.cracks = []; G.skillQ = []; G.cds = {}; PFX.length = 0; G.sigs = []; if (G.player) G.player.dash = null;
+  for (const s of SLOTS) C.equip[s.id] = null;
+  for (const id of equipIds) {
+    const b = BASES[id], it = makeItem(id, rarity, 1);
+    if (b.kind) { if (!C.equip.main) C.equip.main = it; else C.equip.off = it; }
+    else if (b.slot === 'off') C.equip.off = it;
+    else C.equip[b.slot === 'ring' ? 'ring1' : b.slot] = it;
+  }
+  if (V.wearAll) for (const id of ARMOR_IDS) C.equip[BASES[id].slot] = makeItem(id, 0, 1);
+  ST = computeStats();
+  if (V.element) ST[V.element] = 15;
+  G.player = newPlayer();
+  G.player.x = HERO_AT[0]; G.player.y = HERO_AT[1]; G.player.yaw = FACE; G.player.hp = ST.maxHp;
+  G.enemies = []; G.fx = []; G.pxs = []; G.sparks = []; G.floaters = []; G.arrows = []; G.lobs = []; G.clouds = []; G.zaps = [];
+  G.over = false; G.paused = false; G.hitstop = 0;
+}
+function placeDummy(far) {
+  const p = G.player, d = far ? 4.5 : 1.75;
+  G.enemies = [];
+  spawnEnemy('horn', p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, 1);
+  const e = G.enemies[0];
+  e.awake = true; e.maxHp = e.hp = 99999; e.state = 'stun'; e.t = 9; e.yaw = p.yaw + Math.PI;
+}
+function pick(id) {
+  V.sel = id; loopT = 0; nextAct = .4; PFX.length = 0;
+  // town pieces stand on the town's ground; everything else on the forest's
+  const town = V.tab === 'map' && !!(MAPS.find(x => x.id === id) || {}).town;
+  const info = V.tab === 'map' ? MAPS.find(x => x.id === id) || {} : V.tab === 'enemy' ? ENEMIES[id] || {} : {};
+  const marsh = !!info.marsh, frost = !!info.frost, late = info.reg || 0, canyon = !!info.canyon || frost || late > 0, reg = town ? -1 : late || (frost ? 3 : canyon ? 2 : marsh ? 1 : 0), where = town ? 'town' : 'r' + reg;
+  if (where !== (MAP.town ? 'town' : 'r' + (MAP.region || 0))) {
+    window.MAP = town ? generateTown() : generateZone(ZONES.findIndex(z => (z.region || 0) === reg), 1);
+    applyRegion(MAP.region || 0);
+  }
+  groundAt = town ? [MAP.plaza.x + 2, MAP.plaza.y + 2] : [MAP.clearings[0].x, MAP.clearings[0].y];
+  if (marsh) MAP.pools = info.pool ? [{ x: groundAt[0] + (id === 'm_ferry' ? 0 : .1), y: groundAt[1] + (id === 'm_ferry' ? 0 : .1), r: id === 'm_ferry' ? 2.4 : 2.1 }] : [];
+  if (canyon && !MAP.clearings.some(c => c.gallery)) MAP.clearings.push({ x: -6, y: -6, r: 13, gallery: true });   // the canyon's open floor under the subject
+  if (where !== 'town') buildWalkGrid();
+  beacons.length = 0;
+  $g('shot').style.display = 'none'; $g('c').style.display = 'block';
+  if (V.tab === 'items') {
+    const b = BASES[id];
+    setupHero(b.kind ? [id] : b.slot === 'off' ? ['wpn_1h_001', id] : [id], b.fixed ? 5 : V.rarity);
+    bakeScene();
+  } else if (V.tab === 'sound') {
+    setupHero(['wpn_1h_001'], 0); bakeScene();
+    const S = SOUND_INFO[id];
+    soundOn();
+    if (S.music) galleryMusic(S.k); else { galleryMusic(null); setTimeout(() => sound(S.k), 60); }
+  } else if (V.tab === 'motion') {
+    const m = MOTIONS.find(x => x.id === id);
+    setupHero(m.equip, V.rarity);
+    if (!m.roll && !m.walk) placeDummy(m.far); else G.enemies = [];
+    bakeScene();
+  } else if (V.tab === 'map') {
+    const m = MAPS.find(x => x.id === id);
+    setupHero([], 0); G.player.x = 0; G.player.y = 0;
+    if (m.shot) { $g('shot').src = m.shot; $g('shot').style.display = 'block'; $g('c').style.display = 'none'; }
+    else { if (m.ground) groundAt = m.ground; V.open = false; V.chest = m.chest != null ? { x: -3, y: -3, tier: m.chest, i: 1, open: false, t: 0 } : null; bakeScene(m.draw); }
+  } else {
+    setupHero([], 0); G.player.x = 0; G.player.y = 0; G.mists = [];
+    const r = id in LATE_BOSS ? (id === 'stormward' ? 1.1 : id === 'lord' ? 1.5 : 1.6) : id in LATE_ELITE ? .95 : MOB_ALIAS[id] ? ({ lancer: .45, horn: .55, raider: .45, toad: .6, bat: .4, beetle: .6, wisp: .45, fox: .42 })[MOB_ALIAS[id].base] : id === 'frost' ? 1.6 : id === 'wolf' ? .5 : id === 'golem' ? .7 : id === 'efrost' ? 1 : id === 'redback' ? 1.5 : id === 'efurnace' ? .95 : id === 'beetle' ? .6 : id === 'bat' ? .4 : id === 'raider' ? .45 : id === 'fox' ? .42 : id === 'queen' ? 1.3 : id === 'lancer' ? .45 : id === 'keeper' ? 1.1 : id === 'boss' ? 1.6 : id === 'elite' ? .82 : id === 'etoad' ? .95 : id === 'spore' ? .5 : id === 'wisp' ? .45 : .55, at = id === 'queen' || id === 'redback' || id === 'efrost' ? -1.6 : id === 'frost' ? -1.2 : id === 'boss' || id === 'keeper' ? -1.2 : id === 'etoad' ? -1.6 : -2;
+    G.enemies = [{ type: ENEMY_TYPE(id), kind: ENEMY_KIND(id), frost: !!info.frost, pal: MOB_ALIAS[id] ? MOB_ALIAS[id].pal : late ? REGION_MOB_PAL[late] : null, alias: MOB_ALIAS[id] ? id : null, bossId: id in LATE_BOSS ? id : undefined, ename: id in LATE_ELITE ? ELITE_OF[late].name : undefined, x: at, y: at, hx: at, hy: at, lines: [], phase: 0, yaw: 0, r, state: id === 'spore' ? 'idle' : 'chase', t: 1, bob: 0, slow: 0, flash: 0, dx: 1, dy: 0, hp: 1, maxHp: 1, gauge: 40, lock: 0, lvl: 1, awake: true, uid: 1 }];
+    G.curse = null; G.merch = null;
+    if (id === 'cursed') { G.enemies = []; G.curse = { x: at, y: at, state: 'idle', t: 0, foes: [] }; }
+    if (id === 'merchant') { G.enemies = []; G.merch = { x: at, y: at, yaw: .785, stock: [] }; }
+    if (G.enemies[0]) { const E0 = G.enemies[0];   // 특수 이벤트: the game's own looks and moves
+      if (id === 'goblin') Object.assign(E0, { type: 'fox', kind: undefined, ev: 'goblin', ename: '보물 고블린', pal: [[70, 46, 10], [200, 150, 40], [255, 236, 150]], r: .5, evT: -1e9, lastHp: E0.hp, hp: 1e9, maxHp: 1e9 });
+      if (id === 'rival') { Object.assign(E0, { type: 'raider', kind: undefined, ev: 'rival', ename: '차원 너머의 모험가', pal: null, r: .5, evCd: 3, skCd: 2, cd: 1 }); const k = ST.mainBase.kind; if (k !== 'shoot') { E0.melee = k; E0.reach = 1.6; } } }
+    bakeScene();
+  }
+  renderSide();
+}
+
+/* ---------- side panel ---------- */
+function card(id, name, sub, icon, emoji) {
+  const el = document.createElement('button');
+  el.type = 'button'; el.className = 'card'; el.dataset.id = id;
+  el.innerHTML = (icon ? `<img src="${icon}" alt="">` : `<span class="ph">${emoji || '·'}</span>`) + `<span><b>${name}</b><small>${sub}</small></span>`;
+  el.addEventListener('click', () => pick(id));
+  return el;
+}
+function group(list, title, cards) {
+  const h = document.createElement('h2'); h.textContent = title; list.appendChild(h);
+  const g = document.createElement('div'); g.className = 'grid'; list.appendChild(g);
+  for (const c of cards) g.appendChild(c);
+}
+function buildList() {
+  const list = $g('list'); list.innerHTML = '';
+  if (V.tab === 'items') {
+    const ids = f => Object.keys(BASES).filter(id => f(BASES[id])).map(id => card(id, BASES[id].name, BASES[id].type, iconURL(id)));
+    const plain = b => !b.region && !b.fixed, acc = b => ['ring', 'neck', 'relic'].includes(b.slot);
+    group(list, '무기', ids(b => plain(b) && b.kind));
+    group(list, '방패', ids(b => plain(b) && b.slot === 'off' && !b.kind));
+    group(list, '방어구', ids(b => plain(b) && ['head', 'chest', 'hands', 'feet'].includes(b.slot)));
+    group(list, '장신구', ids(b => plain(b) && acc(b)));
+    group(list, '안개 늪에서만 나오는 것', ids(b => b.region === 1));
+    group(list, '붉은 협곡에서만 나오는 것', ids(b => b.region === 2));
+    group(list, '서리 고원에서만 나오는 것', ids(b => b.region === 3));
+    for (const r of [4, 5, 6, 7]) group(list, REGIONS[r].name + '에서만 나오는 것', ids(b => b.region === r));
+    group(list, '고유 (기획 6종 · 어디서나 아주 드물게)', ids(b => b.fixed === 'plan'));
+    group(list, '고유 (보스에게서만)', ids(b => !!b.fixed && b.fixed !== 'plan'));
+  } else if (V.tab === 'motion') {
+    group(list, '공격과 움직임', MOTIONS.filter(m => !m.skill).map(m => card(m.id, m.name, m.sub, m.equip[0] && !m.roll ? iconURL(m.equip[0]) : null, m.roll ? '🌀' : '✊')));
+    for (const k of MASTERY_KINDS) group(list, `스킬 · ${MASTERY_NAME[k]} (숙련도 3·6·10·20)`, MOTIONS.filter(m => m.skill && SKILLS[m.skill].w === k).map(m => card(m.id, m.name, `${SKILLS[m.skill].tier} · ${SKILLS[m.skill].role}`, skillIconURL(m.skill))));
+  } else if (V.tab === 'map') {
+    { // 맵 이동: jump straight to any zone scene, plus to each group of props
+      const shots = [...MAPS.filter(m => m.shot && m.town), ...MAPS.filter(m => m.shot && !m.town)];
+      const sel = document.createElement('select'); sel.className = 'mapjump';
+      sel.style.cssText = 'position:sticky;top:0;z-index:5;width:100%;margin:0 0 10px;padding:8px;background:#1e150d;color:#f2d898;border:2px solid #8a6a3a;font:inherit;font-size:14px';
+      sel.innerHTML = '<option value="">🗺 맵 이동 · 구역 장면 고르기…</option>' + shots.map(m => `<option value="${m.id}"${V.sel === m.id ? ' selected' : ''}>${m.name} · ${m.sub}</option>`).join('')
+        + '<optgroup label="그래픽 묶음으로 건너뛰기">' + ['이끼 숲의 식물과 물건', '안개 늪의 식물과 물건', '붉은 협곡의 바위와 물건', '서리 고원의 바위와 덤불', '이동 (이정표 돌 · 귀환)', '등불 나루 (마을)', '구역 장면 (게임 화면)'].map(t => `<option value="h:${t}">↓ ${t}</option>`).join('') + '</optgroup>';
+      sel.addEventListener('change', () => { const v = sel.value; if (!v) return;
+        if (v.startsWith('h:')) { const h = [...list.querySelectorAll('h2')].find(x => x.textContent === v.slice(2)); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); sel.value = ''; return; }
+        pick(v); const c = list.querySelector(`.card[data-id="${v}"]`); if (c) c.scrollIntoView({ block: 'nearest' }); });
+      list.appendChild(sel);
+    }
+    group(list, '이끼 숲의 식물과 물건', MAPS.filter(m => !m.shot && !m.town && !m.marsh && !m.canyon && !m.frost && !m.travel).map(m => card(m.id, m.name, m.sub, null, m.icon)));
+    group(list, '안개 늪의 식물과 물건', MAPS.filter(m => !m.shot && m.marsh).map(m => card(m.id, m.name, m.sub, null, m.icon)));
+    group(list, '붉은 협곡의 바위와 물건', MAPS.filter(m => !m.shot && m.canyon).map(m => card(m.id, m.name, m.sub, null, m.icon)));
+    group(list, '서리 고원의 바위와 덤불', MAPS.filter(m => !m.shot && m.frost).map(m => card(m.id, m.name, m.sub, null, m.icon)));
+    group(list, '이동 (이정표 돌 · 귀환)', MAPS.filter(m => m.travel).map(m => card(m.id, m.name, m.sub, null, m.icon)));
+    group(list, '등불 나루 (마을)', MAPS.filter(m => m.town && !m.shot).map(m => card(m.id, m.name, m.sub, null, m.icon)));
+    if (typeof orbPaint === 'function') {   // HUD: life and mana orbs, drawn by the game's own painter
+      const orb = (name, sub, f, col) => { const cv = document.createElement('canvas'); cv.width = cv.height = 72; orbPaint(cv, f, col, 0); const el = document.createElement('div'); el.className = 'card'; el.innerHTML = `<img src="${cv.toDataURL()}" alt="" style="image-rendering:pixelated"><span><b>${name}</b><small>${sub}</small></span>`; return el; };
+      group(list, '화면 (구슬 체력·마나)', [orb('생명 구슬', '왼쪽 아래 · 30% 아래면 깜빡여요', .62, [200, 40, 30]), orb('마나 구슬', '오른쪽 아래 · 스킬에 써요', .35, [50, 90, 220])]);
+    }
+    group(list, '구역 장면 (게임 화면)', [...MAPS.filter(m => m.shot && m.town), ...MAPS.filter(m => m.shot && !m.town)].map(m => card(m.id, m.name, m.sub, null, '🗺')));
+  } else if (V.tab === 'sound') {
+    for (const [title, L] of SOUND_GROUPS) group(list, '효과음 · ' + title, L.map(([k, name, where]) => card('s_' + k, name, where, null, '♪')));
+    group(list, '배경음악 · 환경음 (지역마다 바뀌어요)', MUSIC_LIST.map(([k, name, sub]) => card('s_' + k, name, sub, null, '♫')));
+  } else {
+    group(list, '이끼 숲의 적', Object.entries(ENEMIES).filter(([, e]) => !e.marsh && !e.canyon && !e.frost && !e.reg && !e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    group(list, '안개 늪의 적', Object.entries(ENEMIES).filter(([, e]) => e.marsh).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    group(list, '붉은 협곡의 적', Object.entries(ENEMIES).filter(([, e]) => e.canyon).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    group(list, '서리 고원의 적', Object.entries(ENEMIES).filter(([, e]) => e.frost).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    for (const r of [4, 5, 6, 7]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    group(list, '특수 이벤트', Object.entries(ENEMIES).filter(([, e]) => e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+  }
+}
+function button(label, on, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (on) b.className = 'on'; b.addEventListener('click', fn); return b; }
+// how often this exact item drops, per kill, from what the game itself uses
+const pct = v => v <= 0 ? '—' : v >= .1 ? (v * 100).toFixed(1) + '%' : v >= .001 ? (v * 100).toFixed(2) + '%' : '1/' + Math.round(1 / v).toLocaleString();
+function dropTable(id, rar) {
+  const b = BASES[id], SRC = [['normal', '일반 적', DROP_CHANCE.normal], ['elite', '정예', 1.5], ['boss', '보스', 3]];
+  let head = '', line1 = '', line2 = '', note = '';
+  const w = src => DROP_WEIGHTS[src], sum = a => a.reduce((x, y) => x + y, 0);
+  if (b.fixed && b.fixed !== 'plan') {
+    const c = b.fixed === 'keeper' ? .25 : .2;
+    return `<div class="sec">드랍률</div><table class="drop"><tr><th></th><th>${(BOSSES[b.fixed] || {}).name || '보스'}</th></tr><tr><td>이 아이템</td><td>처치당 ${pct(c)}</td></tr></table><div class="drop note">못 얻었으면 세 번째 처치에 반드시 나와요.</div>`;
+  }
+  for (const [src, name, n] of SRC) {
+    const W = w(src), p5 = W[5] / sum(W);
+    head += `<th>${name}</th>`;
+    if (b.fixed === 'plan') { line1 += `<td>${pct(n * p5 / PLAN_UQ.length)}</td>`; continue; }
+    const nb = dropBases(b.region || 0).length, pr = W[rar] / sum(W) / (1 - p5) * (rar === 5 ? 0 : 1);
+    line1 += `<td>${pct(n * (1 - p5) / nb)}</td>`;
+    line2 += `<td>${pct(n * W[rar] / sum(W))}</td>`;
+  }
+  const rname = RARITY[rar].name;
+  return `<div class="sec">드랍률 (처치 한 번당)</div><table class="drop"><tr><th></th>${head}</tr><tr><td>이 아이템</td>${line1}</tr>` +
+    (b.fixed === 'plan' ? '' : `<tr><td>${rname} 등급 (아무 아이템)</td>${line2}</tr>`) + `</table>` +
+    `<div class="drop note">${b.fixed === 'plan' ? '고유 등급이 뜨면 6종 중 하나. ' : (b.region ? `${b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡' : '안개 늪'}에서 나오는 ${dropBases(b.region).length}종 중 하나. ` : `이끼 숲 기준 ${dropBases(0).length}종 중 하나 (늪·협곡에서는 전용 아이템이 섞여 조금 낮아요). `)}일반 적은 ${Math.round(DROP_CHANCE.normal * 100)}%로 떨어뜨리고, 정예는 1~2개, 보스는 3개. 지역 레벨이 오르면 레전더리·고유가 조금 늘어요.</div>`;
+}
+const rows = L => L.map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}</b></div>`).join('');
+function renderSide() {
+  for (const el of document.querySelectorAll('.card')) el.classList.toggle('on', el.dataset.id === V.sel);
+  const ctrl = $g('ctrl'), cardEl = $g('card');
+  ctrl.innerHTML = '';
+  if (V.tab === 'items' || V.tab === 'motion') {
+    ctrl.appendChild(button(V.walking ? '걷기 멈추기' : '걷기', V.walking, () => { V.walking = !V.walking; pick(V.sel); }));
+    ctrl.appendChild(button(V.wearAll ? '방어구 벗기' : '방어구 다 입기', V.wearAll, () => { V.wearAll = !V.wearAll; pick(V.sel); }));
+    if (V.tab === 'items') RARITY.forEach((r, i) => ctrl.appendChild(button(r.name, V.rarity === i, () => { V.rarity = i; pick(V.sel); })));
+  }
+  if (V.tab === 'motion') ctrl.appendChild(button(muted ? '효과음 켜기' : '효과음 끄기', !muted, () => { ensureAudio(); setMuted(!muted); renderSide(); }));
+  if (V.tab === 'sound') {
+    const S = SOUND_INFO[V.sel];
+    ctrl.appendChild(button(S.music ? (galTrack ? '멈추기' : '다시 틀기') : '다시 듣기', false, () => { soundOn(); if (S.music) galleryMusic(galTrack ? null : S.k); else sound(S.k); renderSide(); }));
+    if (!S.music) ctrl.appendChild(button('5번 연속', false, () => { soundOn(); for (let i = 0; i < 5; i++) setTimeout(() => sound(S.k), i * 260); }));
+  }
+  if (V.tab === 'motion') {
+    ctrl.appendChild(button(V.slow ? '느리게 (1/4)' : '보통 속도', V.slow, () => { V.slow = !V.slow; renderSide(); }));
+    for (const [k, n] of [['', '속성 없음'], ['fire', '불'], ['cold', '냉기'], ['light', '번개']]) ctrl.appendChild(button(n, V.element === k, () => { V.element = k; pick(V.sel); }));
+  }
+  if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
+  if (V.tab === 'map' && V.sel === 'p_lantern') ctrl.appendChild(button(V.lit ? '켜진 등불' : '꺼진 등불', V.lit, () => { V.lit = !V.lit; renderSide(); }));
+
+  if (V.tab === 'items') {
+    const b = BASES[V.sel], it = C.equip.main && C.equip.main.base === V.sel ? C.equip.main : C.equip.off && C.equip.off.base === V.sel ? C.equip.off : C.equip[b.slot === 'ring' ? 'ring1' : b.slot];
+    const s = itemStats(it), r = RARITY[b.fixed ? 5 : V.rarity], L = [];
+    if (b.kind) L.push(['피해', `${s.min} – ${s.max}`], ['공격 간격', `${b.interval.toFixed(2)}초`], ['초당 피해', ((s.min + s.max) / 2 / b.interval).toFixed(1)], ['사거리', `${b.range}칸`], ['손', b.hands === 2 ? '양손' : '한손'], ['주 능력치', b.stat]);
+    if (s.armor) L.push(['방어도', s.armor]);
+    if (s.hp) L.push(['체력', `+${s.hp}`]);
+    if (s.block) L.push(['막기', `${s.block}%`]);
+    for (const [id, v] of Object.entries(b.imp || {})) L.push([OPTIONS[id].name, fmtOption({ id, v }).replace(OPTIONS[id].name + ' ', '') + ' (고정)']);
+    if (b.fx) L.push(['고유 효과', UQ_FX[b.fx].text(1)]);
+    else if (V.rarity === 4 && it.fx) L.push(['레전더리 효과', UQ_FX[it.fx.id].text(.5) + ' (절반 세기)']);
+    L.push(['나오는 곳', b.fixed === 'plan' ? '어디서나 · 고유 등급이 뜰 때 (일반 0.1% · 정예 1% · 보스 5%)' : b.fixed === 'ordun' ? '뿌리 거인 오르둔 (20%, 세 번째엔 반드시)' : b.fixed === 'keeper' ? '등대지기 망령 하르벤 (25%, 세 번째엔 반드시)' : b.fixed && BOSSES[b.fixed] && b.fixed !== 'ordun' && b.fixed !== 'keeper' ? BOSSES[b.fixed].name + ' (세 번째엔 반드시)' : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
+    const from = L.pop(), fxRows = L.filter(([k]) => k.includes('효과')), base = L.filter(([k]) => !k.includes('효과'));
+    const opts = it.opts.length ? `<div class="sec">옵션 (예시)</div>` + it.opts.map(o => `<div style="color:#8cc4ff">${fmtOption(o)}</div>`).join('') : '';
+    const fx = fxRows.length ? `<div class="sec">${fxRows[0][0]}</div><div class="fx">${fxRows[0][1]}</div>` : '';
+    cardEl.innerHTML = `<div class="name" style="color:${r.css}">${b.name}</div><div class="sub">${r.name} ${b.type} · 요구 레벨 ${b.req}</div>` +
+      `<div class="sec">기본 수치</div>` + rows(base) + `<div class="sec">나오는 곳</div><div>${from[1]}</div>` + fx + opts + dropTable(V.sel, b.fixed ? 5 : V.rarity) +
+      `<hr><div class="desc">${b.desc}</div><div class="id">${V.sel}${V.rarity && !b.fixed ? ' · 옵션은 뽑을 때마다 달라지는 예시예요' : ''}</div>`;
+  } else if (V.tab === 'motion') {
+    const m = MOTIONS.find(x => x.id === V.sel), K = KINDS[ST.mainBase.kind];
+    const L = m.walk ? [['걸음', '초당 약 2.1번'], ['속도', '초당 5.2칸'], ['팔 흔들기', '다리와 엇갈림']] : m.roll ? [['길이', '0.5초 (던지기 · 착지 · 구르기 · 일어나기)'], ['무적', '0.42초'], ['재사용', '0.8초']] :
+      [['예비 동작', `${Math.round(K.wind * 1000)}ms`], ['휘두르기', `${Math.round(K.dur * 1000)}ms`], ['마무리', `${Math.round(K.rec * 1000)}ms`], ['몸이 들어가는 거리', `${K.lunge}칸`], ['맞는 순간 멈춤', `${Math.round(ST.mainBase.hs * 1300)}ms`]];
+    cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub}</div>` + rows(L) + `<hr><div class="desc">${m.desc}</div><div class="id">공격 속도가 빨라지면 세 단계가 같은 비율로 짧아져요. 속성 버튼은 잔상과 불꽃 색을 보여줘요.</div>`;
+  } else if (V.tab === 'map') {
+    const m = MAPS.find(x => x.id === V.sel);
+    cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub} · ${m.town ? '등불 나루' : m.canyon ? '붉은 협곡' : m.marsh ? '안개 늪' : '이끼 숲'}</div><div class="desc">${m.desc}</div>`;
+  } else if (V.tab === 'sound') {
+    const S = SOUND_INFO[V.sel], spec = SFX[S.k], layers = spec ? spec.L.map(([n, v, d]) => `${n.length > 1 ? n.length + '개 중 하나' : n[0]} × ${v}${d ? ` (+${Math.round(d * 1000)}ms)` : ''}`) : [];
+    const L = S.music ? [['쓰는 곳', S.where], ['반복', '끊김 없이 이어서 · 지역이 바뀌면 1.6초 동안 겹쳐 바뀜'], ['음량', S.k.startsWith('amb') ? '-24 LUFS로 맞춤 · 음악 아래' : '-16 LUFS로 맞춤 · 효과음 아래']]
+      : [['쓰는 곳', S.where], ['샘플 층', layers.length ? layers.join('<br>') : '없음 (신스만)'], ['신스 층', spec ? (spec.syn ? `기존 신스 × ${spec.syn} (픽셀 플레이즈식 딱 소리)` : '없음') : '기존 신스 그대로'], ['높낮이', spec && spec.rate ? `${spec.rate[0]}~${spec.rate[1]}배` : '매번 ±6% 흔들림']];
+    cardEl.innerHTML = `<div class="name">${S.name}</div><div class="sub">${S.music ? '배경음악' : '효과음'} · ${S.k}</div>` + rows(L) + `<div class="sec">출처</div><div>${S.src} · CC0 (저작자 표시 없이 자유롭게 사용 가능)</div>` +
+      `<hr><div class="desc">${S.music ? '게임에선 화면 아래 「음악 켜짐」 버튼으로 끌 수 있어요. 보스가 20칸 안에서 깨어나면 보스전 음악으로 바뀌고, 팡파르가 울릴 땐 음악이 잠깐 작아져요.' : '같은 소리가 한순간에 여러 번 나면(회전베기로 여럿 맞힐 때) 겹칠수록 작아지고 4번째부터는 생략돼요. 모든 효과음은 압축기를 거쳐 찢어지지 않아요.'}</div>`;
+  } else {
+    const e = ENEMIES[V.sel];
+    const eid = V.sel, ek = ENEMY_KIND(eid);
+    const resRow = [['속성 저항', resText(resOf({ type: ENEMY_TYPE(eid), kind: ek }, e.reg || (e.frost ? 3 : e.canyon ? 2 : e.marsh ? 1 : 0)))]];
+    cardEl.innerHTML = `<div class="name" style="color:${e.type === '정예' ? '#ffd24a' : '#f4efe4'}">${e.name}</div><div class="sub">${e.type} · ${e.reg ? REGIONS[e.reg].name : e.frost ? '서리 고원' : e.canyon ? '붉은 협곡' : e.marsh ? '안개 늪' : '이끼 숲'}</div>` + rows([...e.rows, ...resRow]) + `<hr><div class="desc">${e.desc}</div>`;
+  }
+}
+function buildTabs() {
+  const t = $g('tabs'); t.innerHTML = '';
+  for (const [id, name] of TABS) t.appendChild(button(name, V.tab === id, () => {
+    goTab(id);
+  }));
+  { const l = document.createElement('a'); l.href = 'train.html'; l.textContent = '훈련장 ▶'; l.style.cssText = 'margin-left:8px;color:#ffd27a;font-weight:bold;text-decoration:none;align-self:center'; t.appendChild(l); }
+}
+
+/* ---------- every frame ---------- */
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last = performance.now();
+function frame(now) {
+  const dt = clamp((now - last) / 1000, 0, .05); last = now;
+  if (V.tab !== 'sound' && galTrack) galTrack = null;
+  galleryMusicTick();
+  if (!still) loopT += dt;
+  pix.set(bakedPix); zb.set(bakedZ);
+  pendingShadows.length = 0;
+  if (V.tab === 'motion') {
+    const m = MOTIONS.find(x => x.id === V.sel), p = G.player;
+    if (loopT >= nextAct && !still) {
+      // start the move again from the same spot, so the loop never drifts
+      p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.vx = p.vy = 0; p.yaw = FACE; PFX.length = 0; G.fields = []; G.skillQ = []; p.sPose = null;
+      const e = G.enemies[0];
+      if (e) { const d = m.far ? 4.5 : 1.75; e.x = p.x + Math.cos(p.yaw) * d; e.y = p.y + Math.sin(p.yaw) * d; e.vx = e.vy = 0; }
+      if (m.walk) nextAct = loopT + 1e9;
+      else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
+      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; castSkill(m.skill); nextAct = loopT + (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9); }
+      else { p.atkCd = 0; attack(); nextAct = loopT + ST.interval + .55; }
+    }
+    const sdt = V.slow ? dt * .25 : dt;
+    if (!still) update(sdt);
+    if (m.walk && !still) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.walk = (p.walk || 0) + sdt * 13.5; p.gaitK = 1; }
+    for (const e of G.enemies) { e.state = 'stun'; e.t = 9; e.hp = e.maxHp; }
+    if (p.roll <= 0) p.yaw = FACE;
+    drawHero();
+    for (const e of G.enemies) (mobDrawer(e) || drawHorn)(e);
+    for (const a of G.arrows) capsule([a.x - a.dx * .45, a.y - a.dy * .45, 1.05], [a.x, a.y, 1.05], .03, .03, () => [200, 180, 140], 'solid');
+    drawSparks();
+  } else {
+    if (!still) G.time += dt;
+    if (V.tab === 'items' || V.tab === 'sound') { const p = G.player; if (V.walking && V.tab === 'items') { p.yaw = G.time * .25; p.gaitK = 1; p.walk = (p.walk || 0) + dt * 9; } else { p.yaw = G.time * .55; p.gaitK = 0; } drawHero(); }
+    else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); } if ((MAPS.find(x => x.id === V.sel) || {}).lantern) { G.lit = [V.lit]; drawLantern({ x: 0, y: 0 }, V.lit); } if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
+    else if (!G.enemies[0]) drawEvents();   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
+    else {
+      const e = G.enemies[0], t = G.time;
+      e.yaw = t * .6; e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw);
+      const ph = t % 4;
+      if (e.kind === 'keeper') {
+        e.yaw = .8 + Math.sin(t * .4) * .3;
+        const bp = t % 8, a = e.yaw;
+        e.a0 = a - 1.15; e.a1 = a + 1.15; e.beam = null; e.pools = null; e.bx = null;
+        if (bp < 1.5) e.state = 'chase';
+        else if (bp < 2.5) { e.state = 'sweepW'; e.t = 1 - (bp - 1.5); }
+        else if (bp < 3.65) { e.state = 'sweep'; e.T = 1.15; e.t = 1.15 - (bp - 2.5); e.beam = lerp(e.a0, e.a1, ease(1 - e.t / 1.15)); e.yaw = e.beam; }
+        else if (bp < 4.7) { e.state = 'drownW'; e.t = 1.05 - (bp - 3.65); e.pools = [{ x: e.x + 3, y: e.y + 1.5 }, { x: e.x + 1.5, y: e.y + 3.4 }, { x: e.x + 4, y: e.y + 3.8 }]; }
+        else if (bp < 5.25) { e.state = 'blinkW'; e.t = .55 - (bp - 4.7); e.bx = e.x + 2; e.by = e.y + 2; }
+        else if (bp < 5.95) { e.state = 'novaW'; e.t = .7 - (bp - 5.25); }
+        else e.state = 'groggy';
+        e.gauge = (t * 9) % 100;
+        (mobDrawer(e) || drawKeeper)(e);
+      } else if (e.type === 'boss' && e.kind !== 'queen' && e.kind !== 'redback') {
+        e.yaw = .8 + Math.sin(t * .4) * .5;
+        const bp = t % 6;
+        if (bp < 2) e.state = 'chase';
+        else if (bp < 3.2) { e.state = 'slamW'; e.t = .95 * (1 - (bp - 2) / 1.2); }
+        else if (bp < 4) { e.state = 'rec'; }
+        else if (bp < 5.2) { e.state = 'rootW'; e.t = 1; e.lines = [e.yaw - .42, e.yaw, e.yaw + .42]; }
+        else e.state = 'groggy';
+        e.gauge = (t * 9) % 100;
+        (mobDrawer(e) || drawBoss)(e);
+      } else if (isBeetle(e)) {
+        e.x = e.hx; e.y = e.hy; e.shut = false;
+        if (e.kind === 'redback') {
+          const bp = t % 11; e.yaw = .785;
+          if (bp < 1.5) { e.state = 'chase'; e.stride = t * 6; }
+          else if (bp < 2.4) { e.state = 'chargeW'; e.t = .9 - (bp - 1.5); e.shut = true; }
+          else if (bp < 3.2) { e.state = 'roll'; e.shut = true; const k = (bp - 2.4) / .8; e.x = e.hx + Math.cos(e.yaw) * k * 2.5; e.y = e.hy + Math.sin(e.yaw) * k * 2.5; }
+          else if (bp < 4.6) { e.state = 'dazed'; e.x = e.hx + Math.cos(e.yaw) * 2.5; e.y = e.hy + Math.sin(e.yaw) * 2.5; }
+          else if (bp < 5.2) { e.state = 'spinW'; e.t = .6 - (bp - 4.6); }
+          else if (bp < 7.2) { e.state = 'spin'; e.shut = true; e.yaw = t * 7; }
+          else if (bp < 8.05) { e.state = 'stompW'; e.t = .85 - (bp - 7.2); }
+          else if (bp < 8.6) e.state = 'rec';
+          else e.state = 'groggy';
+          e.gauge = (t * 9) % 100;
+        } else if (e.kind === 'furnace') {
+          const bp = t % 7; e.yaw = .785;
+          if (bp < 1.6) { e.state = 'chase'; e.stride = t * 8; }
+          else if (bp < 4) { e.state = 'heat'; e.t = 2.4 - (bp - 1.6); }
+          else if (bp < 5.6) e.state = 'vent';
+          else e.state = 'groggy';
+        } else {
+          e.yaw = .785;
+          if (ph < 1.8) { e.state = 'chase'; e.stride = t * 8; e.yaw = .785 + Math.sin(t) * .3; }
+          else if (ph < 2.45) { e.state = 'windup'; e.t = .65 - (ph - 1.8); }
+          else if (ph < 2.85) { e.state = 'charge'; const k = (ph - 2.45) / .4; e.x = e.hx + Math.cos(e.yaw) * k * 2; e.y = e.hy + Math.sin(e.yaw) * k * 2; }
+          else { e.state = 'stun'; e.x = e.hx + Math.cos(e.yaw) * 2; e.y = e.hy + Math.sin(e.yaw) * 2; }
+        }
+        (mobDrawer(e) || drawBeetle)(e);
+      } else if (e.type === 'bat') {
+        e.state = 'chase'; e.flap = t * 14; const a = t * 1.2; e.x = e.hx + Math.cos(a) * 1.2; e.y = e.hy + Math.sin(a) * 1.2; e.yaw = a + Math.PI / 2;
+        (mobDrawer(e) || drawBat)(e);
+      } else if (e.type === 'fox') {
+        const fp = t % 3.4;
+        if (fp < 1.9) { e.state = 'chase'; const a = fp * 1.4; e.x = e.hx + Math.cos(a) * .8; e.y = e.hy + Math.sin(a) * .8; e.yaw = a + Math.PI / 2; e.stride = t * 13; }
+        else if (fp < 2.3) { e.state = 'crouch'; e.x = e.hx; e.y = e.hy; e.yaw = .785; }
+        else if (fp < 2.56) { e.state = 'bite'; const k = (fp - 2.3) / .26; e.x = e.hx + Math.cos(.785) * k * 1.8; e.y = e.hy + Math.sin(.785) * k * 1.8; e.stride = t * 13; }
+        else { e.state = 'back'; const k = 1 - (fp - 2.56) / .84; e.x = e.hx + Math.cos(.785) * k * 1.8; e.y = e.hy + Math.sin(.785) * k * 1.8; }
+        (mobDrawer(e) || drawFox)(e);
+      } else if (e.type === 'raider') {
+        e.yaw = .785; e.x = e.hx; e.y = e.hy;
+        if (ph < 1.8) { e.state = 'chase'; e.stride = t * 9; }
+        else if (ph < 2.55) { e.state = 'aim'; e.t = .75 - (ph - 1.8); }
+        else e.state = ph < 2.9 ? 'loose' : 'chase';
+        (mobDrawer(e) || drawRaider)(e);
+      } else if (e.kind === 'queen') {
+        e.yaw = .785; e.ext = 0; e.grab = false; e.next = null;
+        const bp = t % 7.5;
+        if (bp < 1.2) e.state = 'up';
+        else if (bp < 2.05) { e.state = 'aim'; e.t = .85 - (bp - 1.2); }
+        else if (bp < 2.4) { e.state = 'tongue'; e.ext = Math.min(1, (bp - 2.05) / .18); }
+        else if (bp < 2.8) { e.state = 'reel'; e.ext = Math.max(0, 1 - (bp - 2.4) / .4); }
+        else if (bp < 3.7) { e.state = 'novaW'; e.t = .9 - (bp - 2.8); }
+        else if (bp < 4.5) e.state = 'rec';
+        else if (bp < 5.1) { e.state = 'dive'; e.t = .6 - (bp - 4.5); }
+        else if (bp < 6.3) { e.state = 'under'; e.t = 1.2 - (bp - 5.1); e.next = { x: e.hx, y: e.hy }; }
+        else if (bp < 6.75) { e.state = 'rise'; e.t = .45 - (bp - 6.3); }
+        else e.state = 'up';
+        (mobDrawer(e) || drawQueen)(e);
+      } else if (e.type === 'wisp') {
+        e.yaw = .8 + Math.sin(t * .5) * .6;
+        if (ph < 2.2) e.state = 'idle';
+        else if (ph < 3) { e.state = 'cast'; e.t = .8 - (ph - 2.2); }
+        else e.state = 'idle';
+        (mobDrawer(e) || drawWisp)(e);
+      } else if (e.type === 'lancer') {
+        e.yaw = .785; e.x = e.hx; e.y = e.hy; e.stride = 0;
+        if (ph < 1.6) { e.state = 'chase'; e.stride = t * 9; e.yaw = .785 + Math.sin(t * 1.5) * .3; }
+        else if (ph < 2.15) { e.state = 'windup'; e.t = .55 - (ph - 1.6); }
+        else if (ph < 2.4) { e.state = 'thrust'; const k = (ph - 2.15) / .25; e.x = e.hx + Math.cos(e.yaw) * k * 1.6; e.y = e.hy + Math.sin(e.yaw) * k * 1.6; }
+        else if (ph < 3) { e.state = 'retreat'; const k = 1 - (ph - 2.4) / .6; e.x = e.hx + Math.cos(e.yaw) * k * 1.6; e.y = e.hy + Math.sin(e.yaw) * k * 1.6; e.stride = t * 9; }
+        else e.state = 'chase';
+        (mobDrawer(e) || drawLancer)(e);
+      } else if (e.kind === 'toad' || e.type === 'toad') {
+        const big = e.type === 'elite'; e.yaw = .785; e.T = big ? .8 : .7; e.ext = 0; e.x = e.hx; e.y = e.hy;
+        const cyc = big ? t % 6 : ph;
+        if (cyc < 1.4) { e.state = 'chase'; e.hop = cyc * 2; }
+        else if (cyc < 1.4 + e.T) { e.state = 'aim'; e.t = e.T - (cyc - 1.4); }
+        else if (cyc < 1.4 + e.T + .16) { e.state = 'tongue'; e.ext = (cyc - 1.4 - e.T) / .16; }
+        else if (cyc < 2.8 + e.T) { e.state = 'reel'; e.ext = Math.max(0, 1 - (cyc - 1.56 - e.T) / .5); }
+        else if (!big || cyc < 4.2) e.state = 'rest';
+        else if (cyc < 5) { e.state = 'fogW'; e.t = .8 - (cyc - 4.2); }
+        else { e.state = 'rest'; if (!G.mists.length) G.mists.push({ x: e.x, y: e.y, r: 4.6, t: 3, T: 3 }); }
+        if (G.mists.length) { G.mists[0].t -= dt; if (G.mists[0].t <= 0) G.mists.length = 0; }
+        (mobDrawer(e) || drawToad)(e);
+      } else if (e.type === 'spore') { e.state = ph > 3 ? 'puff' : 'idle'; e.t = .6 - (ph - 3) * .6; }
+      else if (e.type !== 'wisp' && e.type !== 'lancer' && e.kind !== 'toad' && e.type !== 'toad' && !isBeetle(e) && e.type !== 'bat' && e.type !== 'raider' && e.type !== 'fox') { e.state = ph > 2.8 ? 'windup' : 'chase'; e.t = .65 - (ph - 2.8) * .5; }
+      if (e.type === 'elite') e.gauge = (t * 12) % 100;
+      if (e.type !== 'boss' && e.type !== 'wisp' && e.type !== 'lancer' && e.kind !== 'toad' && e.type !== 'toad' && !isBeetle(e) && e.type !== 'bat' && e.type !== 'raider' && e.type !== 'fox') e.type === 'spore' ? drawSpore(e) : (mobDrawer(e) || drawHorn)(e);
+    }
+  }
+  const windT = still ? 0 : Math.floor(G.time * WIND_FPS) / WIND_FPS;
+  drawLeaves(windT);
+  drawTufts(windT);
+  flushShadows();
+  applyShadows(groundZ);
+  shadeEdges();
+  if (V.tab === 'map') {
+    drawGlow();
+    if ((MAPS.find(x => x.id === V.sel) || {}).lantern) drawLanternGlow({ x: 0, y: 0 }, 0);
+    if (V.chest) drawChestShine(V.chest);
+    drawFires();
+    drawBeacons();
+    if ((MAPS.find(x => x.id === V.sel) || {}).exit) { const sv = MAP; window.MAP = { exits: [{ x: -1.8, y: -1.4, to: 1 }], clearings: [{ x: -9 }] }; drawExits(); window.MAP = sv; }
+  }
+  if (V.tab === 'motion') {
+    drawAshes(); drawClones();
+    drawAttackFx(); drawSkillFx(); drawPfx();
+    for (const a of G.arrows) { const pts = []; for (let k = 1; k <= 4; k++) { const q = project(a.x - a.dx * (.45 + k * .18), a.y - a.dy * (.45 + k * .18), 1.05); pts.push([q.sx, q.sy]); } drawDots(pts, rgb(236, 226, 200)); }
+    for (const f of G.floaters) { const q = project(f.x, f.y, f.z); drawNumber(q.sx, q.sy, f.value, f.color); }
+  }
+  if (V.tab === 'enemy' && G.enemies[0]) {
+    const e = G.enemies[0];
+    // each loop ends with the death poof, so it is on the page too
+    { const ph = G.time % 4; if (V.lastPh != null && ph < V.lastPh) deathPoof(e, [150, 150, 170], e.type === 'boss' ? 2.6 : 0); V.lastPh = ph; }
+    updatePoofs(dt); drawPoofs();
+    drawCanyonMarks(e);
+    if (e.state === 'windup' && e.type !== 'lancer') drawTelegraph(e);
+    if (G.mists && G.mists.length) drawMists();
+    if (e.type === 'boss' && e.kind !== 'redback') e.kind === 'keeper' ? drawKeeperTelegraph(e) : e.kind === 'queen' ? drawQueenMark(e) : drawBossTelegraph(e);
+    if (e.type === 'lancer') drawLancerMark(e);
+    if (e.type === 'fox') drawFoxMark(e);
+    if ((e.kind === 'toad' || e.type === 'toad') && (e.state === 'aim' || e.state === 'fogW')) drawToadMark(e);
+    if (e.type === 'wisp' && e.state === 'cast') drawWispCast(e);
+    if (e.type === 'elite') { e.hp = .7; drawBar(e); }
+  }
+  present();
+  requestAnimationFrame(frame);
+}
+$g('foot').textContent = `지금 들어간 것: 아이템 ${Object.keys(BASES).length}종 · 공격과 움직임 ${MOTIONS.length}종 · 맵 그래픽 ${MAPS.length}종 · 적 ${Object.keys(ENEMIES).length}종`;
+buildTabs(); buildList(); pick(V.sel);
+requestAnimationFrame(frame);
+function goTab(id) {
+  V.tab = id; V.element = '';
+  const odds = id === 'odds';
+  document.querySelector('.wrap').style.display = odds ? 'none' : '';
+  $g('odds').style.display = odds ? 'block' : 'none';
+  buildTabs();
+  if (odds) { renderOdds(); return; }
+  buildList(); pick(FIRST[id]);
+}
+/* ---------- 확률 문서: every number read straight from the game's own tables, so it stays true when they change ---------- */
+function renderOdds() {
+  const pct = v => (Math.round(v * 1000) / 10).toString().replace(/\.0$/, '') + '%';
+  const rn = i => `<span style="color:${RARITY[i].css}">${RARITY[i].name}</span>`;
+  const table = (head, rows) => `<table class="odt"><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const dist = (src, lvl) => { const w = dropWeights(src, lvl), t = w.reduce((a, b) => a + b, 0); return w.map(x => x / t); };
+  const LV = [1, 20, 40, 60];
+  const rarRows = src => RARITY.map((r, i) => [rn(i), ...LV.map(l => { const v = dist(src, l)[i]; return v ? pct(v) : '–'; })]);
+  const sampleIt = { base: 'wpn_1h_001', rarity: 1, ilvl: 20 };
+  const enhRows = []; for (let e = 0; e < ENH_MAX; e++) { sampleIt.enh = e; const [g, d] = enhCost(sampleIt); enhRows.push([`+${e} → +${e + 1}`, `<b>${pct(enhRate(e))}</b>`, e >= 7 ? '<span style="color:#e07050">한 단계 내려감</span> (보호 주문서로 막기)' : '그대로', `${g}G · 가루 ${d}`, `피해 +${(e + 1) * 5}% · 방어/체력 +${(e + 1) * 6}%`]); }
+  const luckT = LUCK_WEIGHTS.reduce((a, b) => a + b, 0);
+  const uqs = Object.values(BOSSES).map(b => `${b.name} ${pct(b.uqChance)}`).join(' · ');
+  $g('odds').innerHTML = `
+  <h2>확률 정보</h2>
+  <p class="lead">게임 코드의 표를 그대로 읽어 보여 줘요. 게임 수치가 바뀌면 여기도 같이 바뀌어요.</p>
+  <section><h3>1. 장비 등급 확률</h3>
+  <p>몬스터가 장비를 떨어뜨리면 아래 확률로 등급이 정해져요. 레전더리와 고유는 지역 레벨마다 0.05%p씩 올라가요(최대 2배).</p>
+  <div class="ocols">
+    <div><h4>일반 몬스터</h4>${table(['등급', ...LV.map(l => `Lv ${l}`)], rarRows('normal'))}</div>
+    <div><h4>정예</h4>${table(['등급', ...LV.map(l => `Lv ${l}`)], rarRows('elite'))}</div>
+    <div><h4>보스</h4>${table(['등급', ...LV.map(l => `Lv ${l}`)], rarRows('boss'))}</div>
+  </div></section>
+  <section><h3>2. 무엇이 떨어지나</h3>
+  ${table(['대상', '장비', '금화', '그 밖에'], [
+    ['일반 몬스터', pct(DROP_CHANCE.normal) + ' 확률로 1개', pct(GOLD_CHANCE.normal), '물약 조금 차오름'],
+    ['정예', `${pct(DROP_CHANCE.elite)} 1개 + 50% 확률로 1개 더`, pct(GOLD_CHANCE.elite) + ' (일반의 5배)', '물약 1개씩'],
+    ['보스', '유니크 이상 3개', '일반의 25배', `고유 장비: ${uqs}<br>세 번째 처치마다 못 얻은 고유 보장 · 📜 보호 주문서 1장`],
+    ...CHEST.map((c, i) => [c.name, `${c.items}개${i ? ` (첫 번째는 ${RARITY[i + 1].name} 이상 보장)` : ''}`, '있음', i ? '물약 가득' : '']),
+  ])}</section>
+  <section><h3>3. 행운 상점 (${LUCK_PRICE}G)</h3>
+  ${table(['등급', '확률'], LUCK_WEIGHTS.map((w, i) => w ? [rn(i), pct(w / luckT)] : null).filter(Boolean))}</section>
+  <section><h3>4. 강화 (+0 → +${ENH_MAX})</h3>
+  <p>대장간에서 골드와 가루로 강화해요. 장비가 부서지는 일은 없어요. 값은 아이템 레벨 20 레어 한손검 기준이고, 아이템 레벨과 등급이 높을수록 비싸요.</p>
+  ${table(['단계', '성공', '실패하면', '값', '성공하면 누적'], enhRows)}
+  <p>📜 <b>보호 주문서</b>: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 얻는 곳: 보스 1장 · 저주받은 상자 2장 · 보물 고블린 50% 확률로 1장 · 떠돌이 상인 판매(${scrollPrice()}G~, 레벨마다 비싸짐).</p></section>
+  <section><h3>5. 옵션</h3>
+  ${table(['등급', '옵션 개수'], RARITY.map((r, i) => [rn(i), r.opts[1] ? `${r.opts[0]}~${r.opts[1]}개` : i === 5 ? '고유 효과' : '없음']))}
+  <p>· <b>옵션 하나 바꾸기</b>: 고른 옵션 하나만 다른 옵션으로 바뀌어요(이미 붙은 옵션은 안 나와요). 값은 '모두 다시 뽑기'의 45% + 가루 2.<br>· <b>모두 다시 뽑기</b>: 옵션 개수와 종류를 전부 새로 뽑아요. 옵션 값은 각 옵션의 최소~최대 사이에서 고르게 나와요.</p></section>
+  <section><h3>6. 특수 이벤트</h3>
+  ${table(['이벤트', '나올 확률', '내용'], [
+    ['💰 보물 고블린', '사냥터에 들어갈 때 15%', '체력 일반의 4배 · 맞을 때마다 50% 금화 · 16초 쫓기면 도망 · 처치 시 금화 40배 + 정예급 장비 4개 + 50% 📜'],
+    ['🌀 차원 너머의 모험가', '4레벨부터 30% (20~55초 뒤 등장)', '내 레벨 · 체력 9배 × 만날 때마다 +12% · 3번 이긴 뒤 궁극기 사용 · 처치 시 장비 2개 + 경험치 8배'],
+    ['📦 저주받은 상자', '사냥터에 들어갈 때 20%', '열면 6마리 + 6~9마리 습격 · 전부 처치 시 유니크 이상 3개 + 📜 2장 + 물약 가득'],
+    ['🎒 떠돌이 상인', '사냥터에 들어갈 때 20%', '장비 6개(2개는 유니크 이상, 나머지 레어 이상, 최대 레전더리) · 📜 판매'],
+  ])}</section>`;
+}
+window.__gal = { pick, V, tab: goTab };
+</script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+'use strict';
+// The Moss Forest: three areas, each its own map, laid out fresh for every run from a seed.
+// A map is open clearings joined by winding paths; everything else is thick forest. The main trail runs from the
+// entrance (low x) to the exit (high x); side trails branch off to dead-end hollows, some looping back.
+window.ZONES = [
+  { name: '이끼 숲 어귀', base: 1, spores: false, ruins: false, pois: ['camp', 'stones', 'log'] },
+  { name: '포자 골짜기', base: 3, spores: true, ruins: false, pois: ['mushring', 'camp', 'log'] },
+  { name: '무너진 사당', base: 5, spores: true, ruins: true, pois: ['stones', 'mushring', 'camp'] },
+  // 안개 늪: behind the shrine the forest sinks into a fog-bound marsh
+  // 기획: 안개 늪 Lv 8~16, 냉기 지역, 주제 '끌려가지 않기'. 구역 1은 일반 적 2종, 구역 2부터 3종 + 정예
+  { name: '안개 늪 어귀', base: 8, region: 1, elem: 'cold', kinds: ['toad', 'lancer'], pois: ['wreck', 'stilts', 'camp'], ferry: true },
+  { name: '썩은 갈대밭', base: 10, region: 1, elem: 'cold', kinds: ['toad', 'lancer', 'wisp'], pois: ['stilts', 'wreck', 'stones'] },
+  { name: '검은물 웅덩이', base: 13, region: 1, elem: 'cold', kinds: ['toad', 'lancer', 'wisp'], pois: ['wreck', 'stilts'], lighthouse: true, boss: 'queen' },
+  // 붉은 협곡: past the queen's pools the ground dries out into orange cliffs and an old riverbed
+  // 기획: Lv 16~24, 불 지역, 주제 '단단한 적'. 여왕을 쓰러뜨리면 열림
+  { name: '협곡 어귀', base: 16, region: 2, elem: 'fire', kinds: ['beetle', 'raider'], pois: ['bones', 'cart', 'tower'] },
+  { name: '마른 강바닥', base: 18, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['cart', 'tower', 'bones'] },
+  { name: '붉은등 둥지', base: 21, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['bones', 'tower'], boss: 'redback' },
+  // 무너진 성채 (기획 4): 폭풍 속 폐허 성. Lv 24~32, 번개, 주제 '막는 적'. 붉은등을 쓰러뜨리면 열림
+  { name: '무너진 성문', base: 24, region: 4, elem: 'light', kinds: ['warden', 'armor'], pois: ['stones', 'cairn', 'camp'] },
+  { name: '번개 맞은 탑', base: 26, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'bones', 'camp'] },
+  { name: '빈 왕좌의 방', base: 29, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'cairn'], boss: 'lord' },
+  // 서리 고원 (기획 5): Lv 32~40, 냉기, 주제 '움직임 제한'. 성주를 쓰러뜨리면 열림
+  { name: '눈보라 고개', base: 32, region: 3, elem: 'cold', kinds: ['wolf', 'golem'], pois: ['cairn', 'mammoth', 'stones'] },
+  { name: '얼어붙은 호수', base: 34, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['icefall', 'cairn', 'camp'] },
+  { name: '거인의 옥좌', base: 37, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['mammoth', 'icefall'], boss: 'frost' },
+  // 잿빛 화산 (기획 6): Lv 40~48, 불, 주제 '바닥 피하기'
+  { name: '재 내리는 비탈', base: 40, region: 5, elem: 'fire', kinds: ['slime', 'crow'], pois: ['bones', 'cairn', 'camp'] },
+  { name: '용암 갈라진 틈', base: 42, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'stones', 'cart'] },
+  { name: '분화구', base: 45, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'cairn'], boss: 'ashlord' },
+  // 폭풍 첨탑 (기획 7): Lv 48~55, 번개, 주제 '높은 곳 싸움'
+  { name: '구름 계단', base: 48, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard'], pois: ['cairn', 'stones', 'camp'] },
+  { name: '떠 있는 발판', base: 50, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['stones', 'cairn', 'tower'] },
+  { name: '첨탑 꼭대기', base: 52, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['cairn', 'stones'], boss: 'stormward' },
+  // 별빛 틈 (기획 8): Lv 55~60, 세 속성 모두, 주제 '모두 섞기'
+  { name: '깨진 밤하늘', base: 55, region: 7, elem: 'all', kinds: ['mote', 'mirror'], pois: ['stones', 'cairn', 'icefall'] },
+  { name: '별 부스러기 길', base: 56, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'mammoth', 'cairn'] },
+  { name: '틈의 중심', base: 58, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'icefall'], boss: 'rift' },
+];
+window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' }];
+// 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
+window.MAP_K = 1.42;
+window.MAP_BOUNDS = { x0: -6, x1: Math.round(108 * MAP_K), y0: -Math.round(32 * MAP_K), y1: Math.round(32 * MAP_K) };
+window.POI_NAMES = { camp: '버려진 야영지', stones: '선돌 고리', log: '쓰러진 거목', mushring: '빛버섯 고리', ruins: '무너진 사당', holes: '검은물 둥지',
+  wreck: '부서진 나룻배', stilts: '버려진 장대집', lighthouse: '가라앉은 등대', bones: '거인의 뼈', cart: '버려진 광차', tower: '약탈자 망루', icefall: '얼어붙은 폭포', mammoth: '얼음 속 거수', cairn: '눈 덮인 돌탑' };
+
+function mapRng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+window.generateZone = function (z, seed) {
+  const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
+  const K = MAP_K, cl = v => Math.max(-19 * K, Math.min(19 * K, v));
+  const clearings = [], paths = [], links = [];
+  const fits = (x, y, r) => x - r > B.x0 + 2 && x + r < B.x1 - 2 && y - r > B.y0 + 2 && y + r < B.y1 - 2;
+  const clear = (x, y, r, skip) => clearings.every(c => c === skip || Math.hypot(c.x - x, c.y - y) > c.r + r + 3);
+  // a path that bends: two straight runs through an offset midpoint
+  const link = (a, b, bend = 6) => {
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+    const o = (R() - .5) * bend, m = [mx - dy / l * o, my + dx / l * o];
+    paths.push([[a.x, a.y], m], [m, [b.x, b.y]]);
+    links.push([a, b]);
+  };
+  // 1. the main trail
+  const n = 8;
+  let y = (R() - .5) * 12 * K;
+  for (let i = 0; i < n; i++) {
+    const x = 3 + i * ((B.x1 - 11) / (n - 1)) + (R() - .5) * 3;
+    if (i > 0) y = cl(y + (R() - .5) * 26 * K);
+    const r = i === 0 ? 7 : i === n - 1 ? (Z.ruins || Z.boss ? 12 : 9) : 7.5 + R() * 4;
+    clearings.push({ x, y, r, main: i });
+    if (i > 0) link(clearings[i - 1], clearings[i], 9 * K);
+  }
+  // 2. side trails to hollows, sometimes two deep
+  const order = [1, 2, 3, 4, 5, 6, 1, 3, 5].sort(() => R() - .5);
+  let made = 0;
+  for (const i of order) {
+    if (made >= 9) break;
+    let parent = clearings[i];
+    for (let depth = 0; depth < 2; depth++) {
+      let ok = false;
+      for (let t = 0; t < 12 && !ok; t++) {
+        const side = R() < .5 ? -1 : 1, ang = side * Math.PI / 2 + (R() - .5) * 1.3, len = (13 + R() * 6) * K, r = 5.5 + R() * 2.8;
+        const x = parent.x + Math.cos(ang) * len, yy = parent.y + Math.sin(ang) * len;
+        if (!fits(x, yy, r) || !clear(x, yy, r)) continue;
+        const pocket = { x, y: yy, r, pocket: true };
+        clearings.push(pocket); link(parent, pocket, 7); parent = pocket; ok = true; made++;
+      }
+      if (!ok || R() < .5) break;
+    }
+  }
+  // 3. a couple of loops: hollows that also join a neighbour, so not every side trail is a dead end
+  const linked = (a, b) => links.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
+  for (const a of clearings) for (const b of clearings) {
+    if (a === b || !a.pocket || linked(a, b) || R() > .25) continue;
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d < 15 * K && d > a.r + b.r + 2) link(a, b, 5);
+  }
+  const degree = c => links.filter(([p, q]) => p === c || q === c).length;
+  const deadEnds = clearings.filter(c => c.pocket && degree(c) === 1);
+  // 4. places worth finding: one of each of this area's kinds, in hollows first
+  const spots = [...deadEnds, ...clearings.filter(c => c.pocket && degree(c) > 1), ...clearings.filter(c => c.main > 0 && c.main < n - 1)];
+  const pois = [];
+  for (const type of Z.pois) {
+    const c = spots.find(s => !s.used && s.r >= (type === 'log' || type === 'stilts' || type === 'bones' || type === 'icefall' || type === 'mammoth' ? 4 : 3.5));
+    if (!c) continue;
+    c.used = true;
+    pois.push({ type, x: c.x + (R() - .5), y: c.y + (R() - .5), r: c.r, seed: Math.floor(R() * 1e6) });
+  }
+  // 5. treasure: rare, mostly at the end of side trails
+  const chests = [];
+  const tier = () => { const t = R(); return t < .04 ? 2 : t < .2 ? 1 : 0; };   // 0 wood, 1 iron, 2 gold
+  const putChest = c => {
+    const a = R() * 6.283, d = c.r * .45;
+    chests.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, tier: tier(), yaw: R() * 6.283 });
+  };
+  for (const c of deadEnds) if (R() < .3) putChest(c);
+  for (const c of clearings) if (c.main > 0 && c.main < n - 1 && R() < .06) putChest(c);
+  if (!chests.length && deadEnds.length) putChest(deadEnds[Math.floor(R() * deadEnds.length)]);
+  // 6. lanterns at the entrance and halfway, the ways out at both ends
+  const first = clearings[0], mid = clearings[Math.floor(n / 2)], last = clearings[n - 1];
+  const lanterns = [{ x: first.x - 2, y: first.y - 2.4 }, { x: mid.x - 1.5, y: mid.y - mid.r * .5 }];
+  const exits = [];
+  const exitTo = (c, x, to, label) => {
+    const ex = { x, y: c.y + (R() - .5) * 2, to, label };
+    paths.push([[c.x, c.y], [ex.x, ex.y]]);
+    exits.push(ex);
+  };
+  exitTo(first, B.x0 + 1.5, z === 0 ? 'town' : z - 1, z === 0 ? '등불 나루 (마을)' : `구역 ${z} ${ZONES[z - 1].name}`);
+  if (z < ZONES.length - 1) exitTo(last, B.x1 - 1.5, z + 1, `구역 ${z + 2} ${ZONES[z + 1].name}`);
+  const ruins = Z.ruins ? { x: last.x, y: last.y, r: 9 } : null;
+  if (ruins) pois.push({ type: 'ruins', x: last.x, y: last.y, r: last.r, seed: 1 });
+  let hideout = null;
+  if (Z.lighthouse) {
+    const cands = deadEnds.filter(c => !c.used && c.r >= 4.5).sort((a, b) => b.r - a.r);
+    hideout = cands[0] || clearings.filter(c => c.pocket && !c.used).sort((a, b) => b.r - a.r)[0] || clearings[4];
+    hideout.used = true;
+    pois.push({ type: 'lighthouse', x: hideout.x - .4, y: hideout.y - Math.min(2.2, hideout.r * .4), r: hideout.r, seed: 2 });
+  }
+  // 7. the marsh: black pools in the open ground, kept off the trails and away from everything worth reaching
+  const pools = [];
+  let ferry = null, holes = null;
+  if (Z.boss === 'queen') {   // the queen's nest: four black holes round the end clearing, one in the middle
+    holes = [{ x: last.x, y: last.y }];
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + .4; holes.push({ x: last.x + Math.cos(a) * 4.6, y: last.y + Math.sin(a) * 4.6 }); }
+    for (const h of holes) pools.push({ x: h.x, y: h.y, r: 1.15, hole: true });
+  }
+  if (Z.region === 1) {
+    const pd = (x, y) => { let d = 1e9; for (const [a, b] of paths) { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t)); } return d; };
+    const free = (x, y, r, gap = 1.6) => pd(x, y) > r + gap && pois.every(q => Math.hypot(q.x - x, q.y - y) > r + (q.type === 'lighthouse' ? 5 : 3.6))
+      && chests.every(q => Math.hypot(q.x - x, q.y - y) > r + 1.8) && lanterns.every(q => Math.hypot(q.x - x, q.y - y) > r + 2.6)
+      && pools.every(q => Math.hypot(q.x - x, q.y - y) > q.r + r + (q.hole ? 2.6 : 1.2));
+    // the ferry: a punt tied up in a pool beside the entrance, back to town
+    if (Z.ferry) for (let t = 0; t < 24 && !ferry; t++) {
+      const a = t / 24 * 6.283 + R() * .2, r = 1.9, d = first.r + .2, x = first.x + Math.cos(a) * d, y = first.y + Math.sin(a) * d;
+      if (!free(x, y, r, 1.2)) continue;
+      pools.push({ x, y, r, ferry: true });
+      ferry = { x, y, yaw: a + Math.PI / 2, sx: first.x + Math.cos(a) * (d - r - .8), sy: first.y + Math.sin(a) * (d - r - .8) };
+    }
+    for (const c of clearings) {
+      if (c.main === 0 || c.r < 4.3 || (Z.boss && c === last) || c === hideout || R() < .15) continue;
+      const want = c.r > 6.5 ? 2 : 1;
+      for (let k = 0, made = 0; k < 30 && made < want; k++) {
+        const a = R() * 6.283, r = 1.3 + R() * (c.r > 6 ? 1.2 : .7), d = c.r * (.3 + R() * .35);
+        const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
+        if (!free(x, y, r)) continue;
+        pools.push({ x, y, r }); made++;
+      }
+    }
+  }
+  const way = { x: first.x + 1.9, y: first.y + 1.7 };   // 이정표 돌 at every entrance
+  return { zone: z, seed, name: REGIONS[Z.region || 0].name, region: Z.region || 0, clearings, paths, pois, chests, lanterns, exits, ruins, pools, ferry, holes, hideout, way, bounds: B,
+    elites: [last, ...(z > 0 && deadEnds.length ? [deadEnds[Math.floor(R() * deadEnds.length)]] : [])] };
+};
+window.MAP = generateZone(0, 1);
+
+// 등불 나루: the riverside town west of the forest. A stone plaza with the big lantern, four shops on its far side,
+// a pier on the river, and the trail east into the forest.
+window.TOWN_NAME = '등불 나루';
+window.generateTown = function () {
+  const C0 = { x: 52, y: 0 };
+  const plaza = { x: C0.x, y: C0.y, r: 12.5 }, dock = { x: 38.5, y: 10, r: 4.6 };
+  const clearings = [plaza, dock];
+  const paths = [[[C0.x, C0.y], [43, 9.5]], [[43, 9.5], [dock.x, dock.y]], [[dock.x, dock.y], [30, 10.2]],   // the last run is the pier
+    [[C0.x, C0.y], [61, .5]], [[61, .5], [68.5, 1.2]]];
+  const at = (a, r) => ({ x: C0.x + Math.cos(a / 180 * Math.PI) * r, y: C0.y + Math.sin(a / 180 * Math.PI) * r });
+  const buildings = [
+    { type: 'shop', name: '나루 잡화점', npc: '잡화상 오르', ...at(168, 11.6) },
+    { type: 'luck', name: '운수 상자 노점', npc: '떠돌이 상인 미미', ...at(214, 11.2) },
+    { type: 'smith', name: '대장간', npc: '대장장이 툴크', ...at(260, 11.6) },
+    { type: 'stash', name: '나루 창고', npc: '창고지기 베른', ...at(306, 11.6) },
+    { type: 'quest', name: '의뢰 게시판', npc: '나루지기 하엘', ...at(122, 10.5) },
+    { type: 'trainer', name: '수련장', npc: '수련 교관 도윤', ...at(34, 11.6) },
+  ];
+  for (const b of buildings) {
+    // the keeper stands in front of the door, towards the middle of the plaza
+    const dx = C0.x - b.x, dy = C0.y - b.y, l = Math.hypot(dx, dy);
+    b.nx = b.x + dx / l * 3.7; b.ny = b.y + dy / l * 3.7; b.face = Math.atan2(dy, dx);
+  }
+  return { zone: -1, town: true, seed: 7, name: TOWN_NAME, clearings, paths, pois: [], chests: [], buildings,
+    way: { x: C0.x + 4.2, y: C0.y - 3.4 }, portal: { x: C0.x - 4.4, y: C0.y - 2.6 },
+    lanterns: [{ x: C0.x + 1.6, y: C0.y - 1.6 }], exits: [{ x: 68.5, y: 1.2, to: 0, label: `구역 1 ${ZONES[0].name}` }],
+    ruins: null, plaza: { x: C0.x, y: C0.y, r: 11 }, water: { x: 33.5 }, pier: { x0: 29.5, x1: 35.5, y0: 9.2, y1: 11.2 },
+    well: { x: C0.x - 3.2, y: C0.y + 3 }, beacon: { x: C0.x - .4, y: C0.y + .6 }, bounds: MAP_BOUNDS, elites: [] };
+};
+// 훈련장: a round stone yard ringed by posts, nothing else in it — a place of its own for trying gear and skills
+window.generateArena = function () {
+  const C0 = { x: 52, y: 0 };
+  return { zone: 0, arena: true, seed: 11, name: '훈련장', region: 0, clearings: [{ x: C0.x, y: C0.y, r: 13.5, main: 0 }], paths: [], pois: [], chests: [],
+    lanterns: [], exits: [{ x: -400, y: 0, to: 'town', label: '' }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null,
+    plaza: { x: C0.x, y: C0.y, r: 12.5 }, bounds: MAP_BOUNDS, elites: [] };
+};
+window.waterLine = y => MAP.water.x + Math.sin(y * .23) * 1.4 + Math.sin(y * .61 + 2) * .5;
+window.onPier = (x, y, m = 0) => { const p = MAP.pier; return p && x > p.x0 - m && x < p.x1 + m && y > p.y0 - m && y < p.y1 + m; };

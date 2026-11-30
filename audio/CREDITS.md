@@ -1,0 +1,38 @@
+# Dither Crawl 사운드 출처
+
+모든 샘플과 음악은 CC0 1.0 (퍼블릭 도메인)입니다. 출처 표시 의무는 없지만 감사의 뜻으로 적어 둡니다.
+게임에 들어가기 전에 잘라내고(한 번 치는 소리만), 페이드, -16 LUFS 맞춤, 모노 96 kbps MP3로 바꿨어요.
+
+## 배경음악 (audio/music)
+| 파일 | 원곡 | 만든 사람 | 출처 |
+| --- | --- | --- | --- |
+| town.mp3 | 8bit Action Stage Select · Plains | MintoDog | opengameart.org/content/8bit-action-stage-select |
+| forest.mp3 | 8bit Action Stage Select · Forest | MintoDog | 〃 |
+| shrine.mp3 | 8bit Action Stage Select · Castle | MintoDog | 〃 |
+| marsh.mp3 | 8bit Action Stage Select · Underground | MintoDog | 〃 |
+| canyon.mp3 | 8bit Action Stage Select · Mountain | MintoDog | 〃 |
+| frost.mp3 | 8bit Action Stage Select · Snow | MintoDog | 〃 |
+| spire.mp3 | 8bit Action Stage Select · Amusement Park | MintoDog | 〃 |
+| rift.mp3 | 8bit Action Ending | MintoDog | opengameart.org/content/8bit-action-ending |
+| boss_final.mp3 | 8bit Action Final Boss Battle · Climax (200 BPM) | MintoDog | opengameart.org/content/8bit-action-final-boss-battle |
+| boss.mp3 | 8bit Action Final Boss Battle (185 BPM) | MintoDog | opengameart.org/content/8bit-action-final-boss-battle |
+| amb_forest.mp3 | Amb Outside 1 (loop) | OpenGameArt | opengameart.org/content/amb-outside-1 |
+| amb_rain.mp3 | Amb Rain Loop 1 | OpenGameArt | opengameart.org/content/amb-rain-loop-1 |
+
+(사본: github.com/zuujis-cc0/opengameart-music, opengameart-sound-effect-8)
+
+## 효과음 (audio/sfx)
+- **Kenney · RPG Audio** (kenney.nl, CC0): slash1·2, cloth1·2, coins1·2, knife1, belt, latch, pot, step0~9
+- **sfx-kit** (github.com/wyzowl/sfx-kit, CC0, 직접 만든 효과음): imp_* (충격 9종), slam, boom, shimmer, sparkle, shim_soft, whoosh_*, swish_*, coindrop, bubble, popout, flourish, poof, faller, riser
+- **Medieval Sound Effects · Weapon Impacts / Weapon Textures** (OpenGameArt, CC0): clang1~3, clang_h, dswing1~3, aswing1·2, bow1·2, draw
+- **Wet / Deep Bone Break SFX** (OpenGameArt, CC0): wet1·2, deep1
+- **Pop Effect Sounds** (OpenGameArt, CC0): pop1·2
+- **Cure Magic** (OpenGameArt, CC0): cure
+- **Monster SFX** (OpenGameArt, CC0): growl
+- **Slime Jump Effect** (OpenGameArt, CC0): slime
+- **Electricity Game Sound Pack · shieldhit** (OpenGameArt, CC0): shield
+- **Stone Door** (OpenGameArt, CC0): door
+- **Beatscribe · Homebrew Free Jingle and Fanfare** (github.com/Beatscribe/homebrew_vgm, CC0, SNES 버전): treasure, boss_in, victory, fail
+
+pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 게임 자체 코드이고, 샘플 밑에 얇게 깔려요.
+- **직접 합성 (Dither Crawl, CC0)**: sk_* 22종 (스킬 소리: 바람·회전·불·얼음·번개·전기·어둠·빛·대지·모으기·광선·순간이동·방패·화살 연사·낙하·보호막·저주·던지기·함성·연기·다단 타격). tools/sfxgen.py로 다시 만들 수 있어요.

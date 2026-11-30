@@ -1,0 +1,34 @@
+# Dither Crawl — 작업 규칙
+
+## 구조
+- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → game.js
+- `gallery.html` — 도감(같은 스크립트 사용)
+- `map.js` (~215줄) — ZONES/REGIONS, 구역·마을·훈련장 맵 생성
+- `engine.js` (~500줄) — 렌더/엔진
+- `items.js` (~800줄) — 아이템 데이터
+- `game.js` (~10,850줄, 855KB) — 게임 로직 전부. **통째로 읽지 말 것.** `grep -n`으로 위치를 찾고 `offset/limit`로 필요한 구간만 읽는다.
+- `pfx.js` — pixelfx 라이브러리 번들(1줄로 압축됨). **직접 읽거나 수정하지 않는다.**
+- `audio/music`, `audio/sfx` — mp3. 출처는 `audio/CREDITS.md`
+
+## 기획 문서 (claude.ai 아티팩트, 이 저장소에는 없음)
+- 아이템 시스템: https://claude.ai/artifact/B1F7z2gYV2jm1Nm49YTMM8
+- 무기 숙련도와 스킬: https://claude.ai/artifact/7QPm2rYBfw6ZhrgTVYzAiU
+- 캐릭터 능력치: https://claude.ai/artifact/TRRq8LeBfSCsAYuCmQV43W
+- 피해 공식과 방어도: https://claude.ai/artifact/VCKiS7MZmkjo1D4v7Aonvk
+- 마을과 사냥터: https://claude.ai/artifact/WZDFS1AwkT5WHp9WJhXD85
+- 경제: https://claude.ai/artifact/92NTXNBUGW1JZRHJotAFqx
+- 제작 목록: https://claude.ai/artifact/RDgUPu3JthH8gQtQz1oJk3
+- 게임 데이터 시트: https://claude.ai/artifact/G2MQKnywPeYkd7k7gHQh9F
+
+## 작업 흐름
+1. 이 폴더의 파일을 고친다 (아티팩트에서 다시 내려받지 않는다).
+2. 확인용으로 아티팩트에 게시: url `https://claude.ai/artifact/EGKUhYMyL4pc1ubiMdxe6H`, `index.html` + 바뀐 파일만 `files`로.
+3. 커밋 후 `git push`. 커밋 메시지는 한국어로 무엇을 바꿨는지 한 줄.
+
+## 토큰 절약 규칙
+- `git diff`는 기본 `--stat`만. 내용이 필요하면 파일·구간을 좁혀서 (`git diff -U1 -- map.js`).
+- `game.js`, `pfx.js`는 cat/전체 Read 금지.
+- 기능 하나가 끝나면 새 스레드에서 시작하고, 진행 상황은 아래에 짧게 남긴다.
+
+## 진행 메모
+- 2026-11-30: 아티팩트 버전 1795996804-9d87 기준으로 저장소 생성. CREDITS에 언급된 `tools/sfxgen.py`는 아티팩트에 없어서 빠져 있음.

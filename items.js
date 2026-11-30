@@ -1,0 +1,796 @@
+'use strict';
+/* ================= Dither Crawl: item data (stage 1, Moss Forest) =================
+   Mirrors the "게임 데이터" sheet: 무기, 방어구, 등급, 옵션 tabs. Change both together. */
+
+const RARITY = [
+  { id: 'common',    name: '흔함',     css: '#ece6da', rgb: [236, 230, 218], opts: [0, 0], mult: 1.00, dust: 1,  sell: 2 },
+  { id: 'rare',      name: '레어',     css: '#7ab8ff', rgb: [122, 184, 255], opts: [1, 2], mult: 1.08, dust: 2,  sell: 5 },
+  { id: 'unique',    name: '유니크',   css: '#b884ee', rgb: [168, 96, 220],  opts: [1, 3], mult: 1.16, dust: 4,  sell: 10 },
+  { id: 'epic',      name: '에픽',     css: '#f286bb', rgb: [236, 110, 170], opts: [1, 4], mult: 1.24, dust: 8,  sell: 20 },
+  { id: 'legendary', name: '레전더리', css: '#ffa040', rgb: [255, 150, 40],  opts: [1, 5], mult: 1.32, dust: 16, sell: 40 },
+  { id: 'fixed',     name: '고유',     css: '#e8504a', rgb: [214, 52, 44],   opts: [0, 0], mult: 1.40, dust: 30, sell: 80 },
+];
+// drop weights per rarity (흔함 … 고유), from the 아이템 시스템 기획 drop table
+const DROP_WEIGHTS = {
+  normal: [62, 26, 9, 2.4, 0.5, 0.1],
+  elite:  [0, 45, 35, 15, 4, 1],
+  boss:   [0, 0, 40, 40, 15, 5],
+};
+// 레전더리 and 고유 grow by 0.05%p per area level, up to double
+function dropWeights(src, lvl) {
+  const w = DROP_WEIGHTS[src].slice(), up = .05 * Math.max(0, (lvl || 1) - 1);
+  w[4] += Math.min(w[4], up); w[5] += Math.min(w[5], up);
+  return w;
+}
+const DROP_CHANCE = { normal: .15, elite: 1 };   // chance of an item; elites also roll a second at 50%
+const GOLD_CHANCE = { normal: .4, elite: 1 };
+
+const SLOTS = [
+  { id: 'main', name: '주무기' }, { id: 'off', name: '보조 손' },
+  { id: 'head', name: '투구' }, { id: 'chest', name: '상의' }, { id: 'hands', name: '장갑' }, { id: 'feet', name: '장화' },
+  { id: 'ring1', name: '반지' }, { id: 'ring2', name: '반지' }, { id: 'neck', name: '목걸이' }, { id: 'relic', name: '유물' },
+];
+
+// kind: how the weapon attacks. reach = 사거리 + .6 (from the shoulder to the tip)
+const BASES = {
+  // ── 새 장비 150종 (종류별 10개, 지역 0~7에 고루) ──
+  wpn_dg_n01: {"name": "이끼 송곳", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "min": 5, "max": 8, "interval": 0.19, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "stiletto", "blade": [176, 180, 188], "grip": [110, 80, 52], "guard": [150, 120, 70], "icon": "wpn_dg_001", "desc": "가늘고 긴 송곳날이에요. 갑옷 틈을 잘 찔러요."},
+  wpn_dg_n02: {"name": "물결 단검", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "min": 5, "max": 8, "interval": 0.2, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "kris", "blade": [176, 180, 188], "grip": [110, 80, 52], "guard": [150, 120, 70], "icon": "wpn_dg_001", "desc": "날이 뱀처럼 굽이쳐요. 상처가 잘 아물지 않아요."},
+  wpn_dg_n03: {"name": "갈대 낫칼", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 1, "min": 6, "max": 10, "interval": 0.2, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "kukri", "blade": [168, 214, 204], "grip": [96, 104, 80], "guard": [120, 140, 136], "icon": "wpn_dg_001", "desc": "앞으로 휜 날로 덤불을 베던 칼이에요."},
+  wpn_dg_n04: {"name": "물안개 송곳", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 1, "min": 6, "max": 10, "interval": 0.19, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "stiletto", "blade": [168, 214, 204], "grip": [96, 104, 80], "guard": [120, 140, 136], "icon": "wpn_dg_001", "desc": "늪 안개처럼 희뿌연 날이에요."},
+  wpn_dg_n05: {"name": "약탈자 굽은칼", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 2, "min": 7, "max": 11, "interval": 0.2, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "kris", "blade": [200, 150, 120], "grip": [96, 62, 44], "guard": [180, 110, 60], "icon": "wpn_dg_001", "desc": "약탈자가 허리춤에 차던 굽은 칼이에요."},
+  wpn_dg_n06: {"name": "얼음 가시", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 3, "min": 8, "max": 14, "interval": 0.2, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "kukri", "blade": [200, 232, 250], "grip": [120, 130, 150], "guard": [150, 190, 220], "icon": "wpn_dg_001", "desc": "얼음을 갈아 만든 가시예요. 찔린 자리가 얼얼해요."},
+  wpn_dg_n07: {"name": "기사 비수", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 4, "min": 9, "max": 14, "interval": 0.19, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "stiletto", "blade": [214, 222, 240], "grip": [70, 70, 82], "guard": [200, 180, 110], "icon": "wpn_dg_001", "desc": "기사가 마지막 일격에 쓰던 비수예요."},
+  wpn_dg_n08: {"name": "흑요석 물결칼", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 5, "min": 10, "max": 17, "interval": 0.2, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "kris", "blade": [90, 70, 110], "grip": [50, 40, 36], "guard": [200, 90, 50], "icon": "wpn_dg_001", "desc": "흑요석을 쪼개 물결 모양으로 세웠어요."},
+  wpn_dg_n09: {"name": "번개 송곳", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 6, "min": 11, "max": 18, "interval": 0.2, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "kukri", "blade": [170, 200, 250], "grip": [60, 66, 90], "guard": [220, 200, 120], "icon": "wpn_dg_001", "desc": "끝에 늘 정전기가 튀어요."},
+  wpn_dg_n10: {"name": "별가루 단검", "type": "짧은검", "slot": "main", "hands": 1, "req": 1, "offOk": true, "region": 7, "min": 13, "max": 21, "interval": 0.2, "range": 1.1, "stat": "민첩", "kb": 0.2, "hs": 0.04, "groggy": 2, "kind": "stab", "form": "kris", "blade": [200, 170, 255], "grip": [60, 46, 90], "guard": [210, 180, 255], "icon": "wpn_dg_001", "desc": "깨진 별 조각을 박은 단검이에요."},
+  wpn_1h_n01: {"name": "나루 곡도", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "min": 10, "max": 14, "interval": 0.3, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "saber", "blade": [176, 180, 188], "grip": [110, 80, 52], "guard": [150, 120, 70], "icon": "wpn_1h_001", "desc": "살짝 휜 날의 뱃사람 칼이에요."},
+  wpn_1h_n02: {"name": "숲지기 넓은검", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "min": 11, "max": 15, "interval": 0.3, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "broad", "blade": [176, 180, 188], "grip": [110, 80, 52], "guard": [150, 120, 70], "icon": "wpn_1h_001", "desc": "폭이 넓어 막기에도 좋아요."},
+  wpn_1h_n03: {"name": "반딧불 세검", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 1, "min": 12, "max": 17, "interval": 0.28, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "rapier", "blade": [168, 214, 204], "grip": [96, 104, 80], "guard": [120, 140, 136], "icon": "wpn_1h_001", "desc": "가늘고 가벼워 빠르게 찔러요."},
+  wpn_1h_n04: {"name": "늪 사공 곡도", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 1, "min": 13, "max": 18, "interval": 0.3, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "saber", "blade": [168, 214, 204], "grip": [96, 104, 80], "guard": [120, 140, 136], "icon": "wpn_1h_001", "desc": "노 대신 휘두르던 굽은 칼이에요."},
+  wpn_1h_n05: {"name": "협곡 넓은검", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 2, "min": 14, "max": 20, "interval": 0.3, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "broad", "blade": [200, 150, 120], "grip": [96, 62, 44], "guard": [180, 110, 60], "icon": "wpn_1h_001", "desc": "붉은 모래에 갈아 낸 두꺼운 날이에요."},
+  wpn_1h_n06: {"name": "서리 세검", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 3, "min": 17, "max": 24, "interval": 0.28, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "rapier", "blade": [200, 232, 250], "grip": [120, 130, 150], "guard": [150, 190, 220], "icon": "wpn_1h_001", "desc": "바늘처럼 가는 얼음빛 칼이에요."},
+  wpn_1h_n07: {"name": "성채 곡도", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 4, "min": 18, "max": 24, "interval": 0.3, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "saber", "blade": [214, 222, 240], "grip": [70, 70, 82], "guard": [200, 180, 110], "icon": "wpn_1h_001", "desc": "성채 기병이 말 위에서 쓰던 칼이에요."},
+  wpn_1h_n08: {"name": "잿빛 넓은검", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 5, "min": 21, "max": 29, "interval": 0.3, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "broad", "blade": [90, 70, 110], "grip": [50, 40, 36], "guard": [200, 90, 50], "icon": "wpn_1h_001", "desc": "화산재 속에서 벼린 검이에요."},
+  wpn_1h_n09: {"name": "폭풍 세검", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 6, "min": 22, "max": 31, "interval": 0.28, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "rapier", "blade": [170, 200, 250], "grip": [60, 66, 90], "guard": [220, 200, 120], "icon": "wpn_1h_001", "desc": "휘두를 때 바람 소리가 나요."},
+  wpn_1h_n10: {"name": "별빛 곡도", "type": "한손검", "slot": "main", "hands": 1, "req": 1, "region": 7, "min": 27, "max": 37, "interval": 0.3, "range": 1.4, "stat": "힘+민첩", "kb": 0.4, "hs": 0.06, "groggy": 4, "kind": "slash", "form": "saber", "blade": [200, 170, 255], "grip": [60, 46, 90], "guard": [210, 180, 255], "icon": "wpn_1h_001", "desc": "날을 따라 별빛이 흘러요."},
+  wpn_2h_n01: {"name": "나무꾼 큰칼", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "min": 20, "max": 28, "interval": 0.55, "range": 1.7, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "falchion", "blade": [176, 180, 188], "grip": [110, 80, 52], "guard": [150, 120, 70], "icon": "wpn_2h_001", "desc": "끝이 넓어지는 무거운 칼이에요."},
+  wpn_2h_n02: {"name": "숲 수호 대검", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "min": 21, "max": 30, "interval": 0.59, "range": 2.0, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "zwei", "blade": [176, 180, 188], "grip": [110, 80, 52], "guard": [150, 120, 70], "icon": "wpn_2h_001", "desc": "긴 가드가 달린 의식용 대검이에요."},
+  wpn_2h_n03: {"name": "늪 백정칼", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 24, "max": 34, "interval": 0.55, "range": 1.7, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "falchion", "blade": [168, 214, 204], "grip": [96, 104, 80], "guard": [120, 140, 136], "icon": "wpn_2h_001", "desc": "갈대를 한 번에 쳐내던 큰 칼이에요."},
+  wpn_2h_n04: {"name": "안개 장검", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 25, "max": 36, "interval": 0.59, "range": 2.0, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "zwei", "blade": [168, 214, 204], "grip": [96, 104, 80], "guard": [120, 140, 136], "icon": "wpn_2h_001", "desc": "안개를 가르는 긴 양손검이에요."},
+  wpn_2h_n05: {"name": "약탈 대도", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 2, "min": 28, "max": 39, "interval": 0.55, "range": 1.7, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "falchion", "blade": [200, 150, 120], "grip": [96, 62, 44], "guard": [180, 110, 60], "icon": "wpn_2h_001", "desc": "약탈자 두목의 커다란 칼이에요."},
+  wpn_2h_n06: {"name": "눈사태 대검", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 3, "min": 34, "max": 47, "interval": 0.59, "range": 2.0, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "zwei", "blade": [200, 232, 250], "grip": [120, 130, 150], "guard": [150, 190, 220], "icon": "wpn_2h_001", "desc": "한 번 휘두르면 눈이 쏟아지는 듯해요."},
+  wpn_2h_n07: {"name": "성주 근위 대검", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 4, "min": 35, "max": 49, "interval": 0.55, "range": 1.7, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "falchion", "blade": [214, 222, 240], "grip": [70, 70, 82], "guard": [200, 180, 110], "icon": "wpn_2h_001", "desc": "빈 왕좌를 지키던 근위병의 검이에요."},
+  wpn_2h_n08: {"name": "용암 큰칼", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 5, "min": 41, "max": 58, "interval": 0.59, "range": 2.0, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "zwei", "blade": [90, 70, 110], "grip": [50, 40, 36], "guard": [200, 90, 50], "icon": "wpn_2h_001", "desc": "날 끝이 아직도 붉게 달아 있어요."},
+  wpn_2h_n09: {"name": "천둥 대검", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 6, "min": 44, "max": 62, "interval": 0.55, "range": 1.7, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "falchion", "blade": [170, 200, 250], "grip": [60, 66, 90], "guard": [220, 200, 120], "icon": "wpn_2h_001", "desc": "부딪칠 때마다 우르릉 울려요."},
+  wpn_2h_n10: {"name": "틈새 대검", "type": "양손검", "slot": "main", "hands": 2, "req": 1, "region": 7, "min": 53, "max": 74, "interval": 0.59, "range": 2.0, "stat": "힘", "kb": 0.7, "hs": 0.09, "groggy": 8, "kind": "cleave", "form": "zwei", "blade": [200, 170, 255], "grip": [60, 46, 90], "guard": [210, 180, 255], "icon": "wpn_2h_001", "desc": "별 사이 틈을 벤다는 검이에요."},
+  wpn_mc_n01: {"name": "가시 몽둥이", "type": "둔기", "slot": "main", "hands": 1, "req": 1, "min": 14, "max": 20, "interval": 0.42, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "morning", "shaft": [110, 80, 52], "head": [176, 180, 188], "icon": "wpn_mc_001", "desc": "쇠못을 잔뜩 박은 몽둥이예요."},
+  wpn_mc_n02: {"name": "목수 쇠망치", "type": "둔기", "slot": "main", "hands": 1, "req": 1, "min": 15, "max": 21, "interval": 0.45, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "hammer", "shaft": [110, 80, 52], "head": [176, 180, 188], "icon": "wpn_mc_002", "desc": "집 짓던 망치를 무기로 바꿨어요."},
+  wpn_mc_n03: {"name": "나루 양날도끼", "type": "도끼", "slot": "main", "hands": 1, "req": 1, "region": 1, "min": 17, "max": 24, "interval": 0.42, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "double", "shaft": [96, 104, 80], "head": [168, 214, 204], "axe": true, "icon": "wpn_ax_001", "desc": "양쪽에 날이 선 도끼예요."},
+  wpn_mc_n04: {"name": "늪지 가시철퇴", "type": "둔기", "slot": "main", "hands": 1, "req": 1, "region": 1, "min": 18, "max": 25, "interval": 0.42, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "morning", "shaft": [96, 104, 80], "head": [168, 214, 204], "icon": "wpn_mc_001", "desc": "이끼 낀 가시 공이 달렸어요."},
+  wpn_mc_n05: {"name": "갑충 전쟁망치", "type": "둔기", "slot": "main", "hands": 1, "req": 1, "region": 2, "min": 20, "max": 28, "interval": 0.45, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "hammer", "shaft": [96, 62, 44], "head": [200, 150, 120], "icon": "wpn_mc_002", "desc": "갑충 등딱지를 깨려고 만든 망치예요."},
+  wpn_mc_n06: {"name": "서리 양날도끼", "type": "도끼", "slot": "main", "hands": 1, "req": 1, "region": 3, "min": 24, "max": 34, "interval": 0.42, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "double", "shaft": [120, 130, 150], "head": [200, 232, 250], "axe": true, "icon": "wpn_ax_001", "desc": "양날에 서리가 맺혀 있어요."},
+  wpn_mc_n07: {"name": "성채 가시철퇴", "type": "둔기", "slot": "main", "hands": 1, "req": 1, "region": 4, "min": 24, "max": 35, "interval": 0.42, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "morning", "shaft": [70, 70, 82], "head": [214, 222, 240], "icon": "wpn_mc_001", "desc": "성문을 부수던 철퇴예요."},
+  wpn_mc_n08: {"name": "흑요석 망치", "type": "둔기", "slot": "main", "hands": 1, "req": 1, "region": 5, "min": 29, "max": 41, "interval": 0.45, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "hammer", "shaft": [50, 40, 36], "head": [90, 70, 110], "icon": "wpn_mc_002", "desc": "검은 유리 덩어리를 자루에 박았어요."},
+  wpn_mc_n09: {"name": "폭풍 양날도끼", "type": "도끼", "slot": "main", "hands": 1, "req": 1, "region": 6, "min": 31, "max": 44, "interval": 0.42, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "double", "shaft": [60, 66, 90], "head": [170, 200, 250], "axe": true, "icon": "wpn_ax_001", "desc": "휘두를 때 번개가 튀어요."},
+  wpn_mc_n10: {"name": "별똥 철퇴", "type": "둔기", "slot": "main", "hands": 1, "req": 1, "region": 7, "min": 37, "max": 53, "interval": 0.42, "range": 1.3, "stat": "힘", "kb": 1.0, "hs": 0.1, "groggy": 9, "kind": "smash", "form": "morning", "shaft": [60, 46, 90], "head": [200, 170, 255], "icon": "wpn_mc_001", "desc": "떨어진 별똥을 깎아 만든 철퇴예요."},
+  wpn_sp_n01: {"name": "갈대 언월도", "type": "창", "slot": "main", "hands": 2, "req": 1, "min": 12, "max": 17, "interval": 0.38, "range": 2.4, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "glaive", "blade": [176, 180, 188], "shaft": [110, 80, 52], "icon": "wpn_sp_001", "desc": "넓게 휜 날을 긴 자루에 달았어요."},
+  wpn_sp_n02: {"name": "개울 삼지창", "type": "창", "slot": "main", "hands": 2, "req": 1, "min": 13, "max": 18, "interval": 0.38, "range": 2.4, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "trident", "blade": [176, 180, 188], "shaft": [110, 80, 52], "icon": "wpn_sp_001", "desc": "물고기 잡던 세 갈래 창이에요."},
+  wpn_sp_n03: {"name": "숲지기 미늘창", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 14, "max": 20, "interval": 0.41, "range": 2.7, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "halberd", "blade": [168, 214, 204], "shaft": [96, 104, 80], "icon": "wpn_sp_001", "desc": "도끼날과 창끝이 함께 달렸어요."},
+  wpn_sp_n04: {"name": "늪 언월도", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 15, "max": 22, "interval": 0.38, "range": 2.4, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "glaive", "blade": [168, 214, 204], "shaft": [96, 104, 80], "icon": "wpn_sp_001", "desc": "안개 속에서 크게 휘두르는 창이에요."},
+  wpn_sp_n05: {"name": "협곡 삼지창", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 2, "min": 17, "max": 24, "interval": 0.38, "range": 2.4, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "trident", "blade": [200, 150, 120], "shaft": [96, 62, 44], "icon": "wpn_sp_001", "desc": "붉은 쇠로 벼린 삼지창이에요."},
+  wpn_sp_n06: {"name": "빙벽 미늘창", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 3, "min": 20, "max": 29, "interval": 0.41, "range": 2.7, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "halberd", "blade": [200, 232, 250], "shaft": [120, 130, 150], "icon": "wpn_sp_001", "desc": "얼음벽을 찍어 오르던 미늘창이에요."},
+  wpn_sp_n07: {"name": "성채 언월도", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 4, "min": 21, "max": 30, "interval": 0.38, "range": 2.4, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "glaive", "blade": [214, 222, 240], "shaft": [70, 70, 82], "icon": "wpn_sp_001", "desc": "성벽 위 파수꾼의 무기예요."},
+  wpn_sp_n08: {"name": "용암 삼지창", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 5, "min": 25, "max": 35, "interval": 0.38, "range": 2.4, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "trident", "blade": [90, 70, 110], "shaft": [50, 40, 36], "icon": "wpn_sp_001", "desc": "끝이 붉게 달아 있어요."},
+  wpn_sp_n09: {"name": "피뢰 미늘창", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 6, "min": 26, "max": 37, "interval": 0.41, "range": 2.7, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "halberd", "blade": [170, 200, 250], "shaft": [60, 66, 90], "icon": "wpn_sp_001", "desc": "번개를 끌어들이는 쇠창이에요."},
+  wpn_sp_n10: {"name": "별자리 언월도", "type": "창", "slot": "main", "hands": 2, "req": 1, "region": 7, "min": 32, "max": 45, "interval": 0.38, "range": 2.4, "stat": "힘+민첩", "kb": 0.5, "hs": 0.06, "groggy": 5, "kind": "thrust", "form": "glaive", "blade": [200, 170, 255], "shaft": [60, 46, 90], "icon": "wpn_sp_001", "desc": "날에 별자리가 새겨져 있어요."},
+  wpn_st_n01: {"name": "반딧불 수정 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "min": 10, "max": 15, "interval": 0.46, "range": 7.0, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "crystal", "shaft": [110, 80, 52], "orb": [255, 170, 90], "icon": "wpn_st_001", "desc": "끝에 길쭉한 수정이 솟아 있어요."},
+  wpn_st_n02: {"name": "양치기 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "min": 11, "max": 16, "interval": 0.46, "range": 7.0, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "crook", "shaft": [110, 80, 52], "orb": [255, 170, 90], "icon": "wpn_st_001", "desc": "끝이 둥글게 말린 지팡이예요."},
+  wpn_st_n03: {"name": "등불 고리 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 12, "max": 18, "interval": 0.46, "range": 7.05, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "ring", "shaft": [96, 104, 80], "orb": [150, 220, 255], "icon": "wpn_st_001", "desc": "구슬 둘레를 쇠고리가 감싸요."},
+  wpn_st_n04: {"name": "안개 수정 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 13, "max": 19, "interval": 0.46, "range": 7.05, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "crystal", "shaft": [96, 104, 80], "orb": [150, 220, 255], "icon": "wpn_st_001", "desc": "물빛 수정이 얹혀 있어요."},
+  wpn_st_n05: {"name": "협곡 굽은 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 2, "min": 14, "max": 21, "interval": 0.46, "range": 7.1, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "crook", "shaft": [96, 62, 44], "orb": [255, 110, 60], "icon": "wpn_st_001", "desc": "붉은 나무를 구부려 만들었어요."},
+  wpn_st_n06: {"name": "서리 고리 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 3, "min": 17, "max": 25, "interval": 0.46, "range": 7.15, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "ring", "shaft": [120, 130, 150], "orb": [210, 240, 255], "icon": "wpn_st_001", "desc": "얼음 고리가 천천히 돌아요."},
+  wpn_st_n07: {"name": "성채 수정 홀", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 4, "min": 18, "max": 26, "interval": 0.46, "range": 7.2, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "crystal", "shaft": [70, 70, 82], "orb": [255, 230, 140], "icon": "wpn_st_001", "desc": "기사단 마법사의 홀이에요."},
+  wpn_st_n08: {"name": "재의 굽은 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 5, "min": 21, "max": 31, "interval": 0.46, "range": 7.25, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "crook", "shaft": [50, 40, 36], "orb": [255, 80, 40], "icon": "wpn_st_001", "desc": "불에 그을린 끝이 말려 있어요."},
+  wpn_st_n09: {"name": "폭풍 고리 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 6, "min": 22, "max": 33, "interval": 0.46, "range": 7.3, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "ring", "shaft": [60, 66, 90], "orb": [160, 200, 255], "icon": "wpn_st_001", "desc": "고리 사이로 번개가 오가요."},
+  wpn_st_n10: {"name": "별 수정 지팡이", "type": "지팡이", "slot": "main", "hands": 2, "req": 1, "region": 7, "min": 27, "max": 40, "interval": 0.46, "range": 7.35, "stat": "의지", "kb": 0.3, "hs": 0.04, "groggy": 4, "kind": "staff", "form": "crystal", "shaft": [60, 46, 90], "orb": [220, 160, 255], "icon": "wpn_st_001", "desc": "별 조각이 꼭대기에 떠 있어요."},
+  wpn_bw_n01: {"name": "이끼 굽은활", "type": "활", "slot": "main", "hands": 2, "req": 1, "min": 11, "max": 16, "interval": 0.4, "range": 9.0, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "recurve", "limb": [150, 120, 70], "string": [230, 220, 196], "icon": "wpn_bw_002", "desc": "양끝이 바깥으로 휜 짧은 활이에요."},
+  wpn_bw_n02: {"name": "숲 사냥 장궁", "type": "활", "slot": "main", "hands": 2, "req": 1, "min": 12, "max": 17, "interval": 0.43, "range": 9.3, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "long", "limb": [110, 80, 52], "string": [230, 220, 196], "icon": "wpn_bw_001", "desc": "키만 한 긴 활이에요."},
+  wpn_bw_n03: {"name": "갈대 굽은활", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 13, "max": 19, "interval": 0.4, "range": 9.05, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "recurve", "limb": [96, 104, 80], "string": [230, 220, 196], "icon": "wpn_bw_002", "desc": "갈대를 묶어 만든 가벼운 활이에요."},
+  wpn_bw_n04: {"name": "늪지 장궁", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 1, "min": 14, "max": 20, "interval": 0.43, "range": 9.35, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "long", "limb": [120, 140, 136], "string": [230, 220, 196], "icon": "wpn_bw_001", "desc": "젖어도 휘지 않는 긴 활이에요."},
+  wpn_bw_n05: {"name": "약탈자 굽은활", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 2, "min": 15, "max": 22, "interval": 0.4, "range": 9.1, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "recurve", "limb": [96, 62, 44], "string": [230, 220, 196], "icon": "wpn_bw_002", "desc": "말 위에서 쏘던 짧은 활이에요."},
+  wpn_bw_n06: {"name": "설원 장궁", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 3, "min": 19, "max": 27, "interval": 0.43, "range": 9.45, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "long", "limb": [120, 130, 150], "string": [230, 220, 196], "icon": "wpn_bw_001", "desc": "눈잣나무로 만든 긴 활이에요."},
+  wpn_bw_n07: {"name": "성채 굽은활", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 4, "min": 19, "max": 28, "interval": 0.4, "range": 9.2, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "recurve", "limb": [200, 180, 110], "string": [230, 220, 196], "icon": "wpn_bw_002", "desc": "성벽 궁수의 활이에요."},
+  wpn_bw_n08: {"name": "재나무 장궁", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 5, "min": 23, "max": 33, "interval": 0.43, "range": 9.55, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "long", "limb": [50, 40, 36], "string": [255, 80, 40], "icon": "wpn_bw_001", "desc": "타다 남은 나무로 만든 활이에요."},
+  wpn_bw_n09: {"name": "폭풍 굽은활", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 6, "min": 24, "max": 35, "interval": 0.4, "range": 9.3, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "recurve", "limb": [60, 66, 90], "string": [160, 200, 255], "icon": "wpn_bw_002", "desc": "시위를 당기면 바람이 일어요."},
+  wpn_bw_n10: {"name": "별빛 장궁", "type": "활", "slot": "main", "hands": 2, "req": 1, "region": 7, "min": 29, "max": 42, "interval": 0.43, "range": 9.65, "stat": "민첩", "kb": 0.2, "hs": 0.03, "groggy": 3, "kind": "shoot", "form": "long", "limb": [210, 180, 255], "string": [220, 160, 255], "icon": "wpn_bw_001", "desc": "시위가 희미하게 빛나요."},
+  arm_hd_n01: {"mat": "leather", "name": "사냥꾼 모자", "type": "투구", "slot": "head", "req": 1, "armor": 5, "hp": 10, "color": [120, 90, 60], "color2": [80, 50, 20], "icon": "arm_hd_001", "desc": "이끼 숲에서 쓰던 투구이에요."},
+  arm_hd_n02: {"mat": "cloth", "name": "숲 두건", "type": "투구", "slot": "head", "req": 1, "armor": 5, "hp": 10, "color": [80, 110, 70], "color2": [40, 70, 30], "imp": {"crit": 1}, "icon": "arm_hd_001", "desc": "이끼 숲에서 쓰던 투구이에요."},
+  arm_hd_n03: {"mat": "leather", "name": "늪지 챙모자", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 6, "hp": 12, "color": [90, 100, 70], "color2": [50, 60, 30], "icon": "arm_hd_001", "desc": "안개 늪에서 쓰던 투구이에요."},
+  arm_hd_n04: {"mat": "mail", "name": "사슬 두건", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 7, "hp": 13, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_hd_001", "desc": "안개 늪에서 쓰던 투구이에요."},
+  arm_hd_n05: {"mat": "plate", "name": "협곡 반투구", "type": "투구", "slot": "head", "req": 1, "region": 2, "armor": 8, "hp": 16, "color": [170, 90, 60], "color2": [130, 50, 20], "icon": "arm_hd_001", "desc": "붉은 협곡에서 쓰던 투구이에요."},
+  arm_hd_n06: {"mat": "fur", "name": "곰털 모자", "type": "투구", "slot": "head", "req": 1, "region": 3, "armor": 12, "hp": 23, "color": [150, 120, 90], "color2": [110, 80, 50], "imp": {"crit": 2}, "icon": "arm_hd_001", "desc": "서리 고원에서 쓰던 투구이에요."},
+  arm_hd_n07: {"mat": "plate", "name": "성채 기사 투구", "type": "투구", "slot": "head", "req": 1, "region": 4, "armor": 13, "hp": 26, "color": [180, 186, 200], "color2": [140, 146, 160], "icon": "arm_hd_001", "desc": "무너진 성채에서 쓰던 투구이에요."},
+  arm_hd_n08: {"mat": "plate", "name": "흑요석 가면투구", "type": "투구", "slot": "head", "req": 1, "region": 5, "armor": 16, "hp": 33, "color": [60, 50, 70], "color2": [20, 10, 30], "icon": "arm_hd_001", "desc": "잿빛 화산에서 쓰던 투구이에요."},
+  arm_hd_n09: {"mat": "mail", "name": "폭풍 사슬관", "type": "투구", "slot": "head", "req": 1, "region": 6, "armor": 18, "hp": 36, "color": [120, 140, 180], "color2": [80, 100, 140], "icon": "arm_hd_001", "desc": "폭풍 첨탑에서 쓰던 투구이에요."},
+  arm_hd_n10: {"mat": "cloth", "name": "별빛 두건", "type": "투구", "slot": "head", "req": 1, "region": 7, "armor": 22, "hp": 44, "color": [90, 70, 150], "color2": [50, 30, 110], "imp": {"crit": 3}, "icon": "arm_hd_001", "desc": "별빛 틈에서 쓰던 투구이에요."},
+  arm_ch_n01: {"mat": "cloth", "name": "나그네 웃옷", "type": "상의", "slot": "chest", "req": 1, "armor": 9, "hp": 20, "color": [140, 120, 90], "color2": [100, 80, 50], "icon": "arm_ch_001", "desc": "이끼 숲에서 쓰던 상의이에요."},
+  arm_ch_n02: {"mat": "leather", "name": "덧댄 가죽옷", "type": "상의", "slot": "chest", "req": 1, "armor": 9, "hp": 21, "color": [120, 84, 54], "color2": [80, 44, 14], "icon": "arm_ch_001", "desc": "이끼 숲에서 쓰던 상의이에요."},
+  arm_ch_n03: {"mat": "cloth", "name": "갈대 도롱이", "type": "상의", "slot": "chest", "req": 1, "region": 1, "armor": 11, "hp": 25, "color": [160, 150, 90], "color2": [120, 110, 50], "icon": "arm_ch_001", "desc": "안개 늪에서 쓰던 상의이에요."},
+  arm_ch_n04: {"mat": "leather", "name": "늪 사공 조끼", "type": "상의", "slot": "chest", "req": 1, "region": 1, "armor": 12, "hp": 26, "color": [70, 90, 80], "color2": [30, 50, 40], "imp": {"regen": 1}, "icon": "arm_ch_001", "desc": "안개 늪에서 쓰던 상의이에요."},
+  arm_ch_n05: {"mat": "mail", "name": "협곡 비늘갑옷", "type": "상의", "slot": "chest", "req": 1, "region": 2, "armor": 14, "hp": 32, "color": [170, 100, 70], "color2": [130, 60, 30], "icon": "arm_ch_001", "desc": "붉은 협곡에서 쓰던 상의이에요."},
+  arm_ch_n06: {"mat": "fur", "name": "설원 털조끼", "type": "상의", "slot": "chest", "req": 1, "region": 3, "armor": 21, "hp": 46, "color": [200, 200, 210], "color2": [160, 160, 170], "icon": "arm_ch_001", "desc": "서리 고원에서 쓰던 상의이에요."},
+  arm_ch_n07: {"mat": "plate", "name": "성채 판금 흉갑", "type": "상의", "slot": "chest", "req": 1, "region": 4, "armor": 23, "hp": 52, "color": [190, 196, 210], "color2": [150, 156, 170], "icon": "arm_ch_001", "desc": "무너진 성채에서 쓰던 상의이에요."},
+  arm_ch_n08: {"mat": "plate", "name": "용암 판금갑", "type": "상의", "slot": "chest", "req": 1, "region": 5, "armor": 29, "hp": 65, "color": [80, 50, 50], "color2": [40, 10, 10], "imp": {"regen": 2}, "icon": "arm_ch_001", "desc": "잿빛 화산에서 쓰던 상의이에요."},
+  arm_ch_n09: {"mat": "mail", "name": "피뢰 사슬옷", "type": "상의", "slot": "chest", "req": 1, "region": 6, "armor": 32, "hp": 72, "color": [110, 130, 170], "color2": [70, 90, 130], "icon": "arm_ch_001", "desc": "폭풍 첨탑에서 쓰던 상의이에요."},
+  arm_ch_n10: {"mat": "cloth", "name": "별무늬 법복", "type": "상의", "slot": "chest", "req": 1, "region": 7, "armor": 40, "hp": 88, "color": [70, 50, 130], "color2": [30, 10, 90], "icon": "arm_ch_001", "desc": "별빛 틈에서 쓰던 상의이에요."},
+  arm_gl_n01: {"mat": "leather", "name": "사냥꾼 손싸개", "type": "장갑", "slot": "hands", "req": 1, "armor": 3, "hp": 5, "color": [110, 80, 50], "color2": [70, 40, 10], "icon": "arm_gl_001", "desc": "이끼 숲에서 쓰던 장갑이에요."},
+  arm_gl_n02: {"mat": "cloth", "name": "천 손목띠", "type": "장갑", "slot": "hands", "req": 1, "armor": 3, "hp": 5, "color": [120, 110, 80], "color2": [80, 70, 40], "icon": "arm_gl_001", "desc": "이끼 숲에서 쓰던 장갑이에요."},
+  arm_gl_n03: {"mat": "leather", "name": "늪지 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 1, "armor": 4, "hp": 6, "color": [70, 80, 60], "color2": [30, 40, 20], "imp": {"atk": 3}, "icon": "arm_gl_001", "desc": "안개 늪에서 쓰던 장갑이에요."},
+  arm_gl_n04: {"mat": "mail", "name": "사슬 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 1, "armor": 4, "hp": 7, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_gl_001", "desc": "안개 늪에서 쓰던 장갑이에요."},
+  arm_gl_n05: {"mat": "leather", "name": "약탈자 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 2, "armor": 5, "hp": 8, "color": [150, 70, 50], "color2": [110, 30, 10], "icon": "arm_gl_001", "desc": "붉은 협곡에서 쓰던 장갑이에요."},
+  arm_gl_n06: {"mat": "fur", "name": "털 벙어리장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 3, "armor": 7, "hp": 12, "color": [200, 190, 170], "color2": [160, 150, 130], "imp": {"atk": 5}, "icon": "arm_gl_001", "desc": "서리 고원에서 쓰던 장갑이에요."},
+  arm_gl_n07: {"mat": "plate", "name": "기사 건틀릿", "type": "장갑", "slot": "hands", "req": 1, "region": 4, "armor": 8, "hp": 13, "color": [190, 196, 210], "color2": [150, 156, 170], "icon": "arm_gl_001", "desc": "무너진 성채에서 쓰던 장갑이에요."},
+  arm_gl_n08: {"mat": "plate", "name": "흑요석 건틀릿", "type": "장갑", "slot": "hands", "req": 1, "region": 5, "armor": 10, "hp": 16, "color": [60, 50, 70], "color2": [20, 10, 30], "icon": "arm_gl_001", "desc": "잿빛 화산에서 쓰던 장갑이에요."},
+  arm_gl_n09: {"mat": "mail", "name": "폭풍 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 6, "armor": 11, "hp": 18, "color": [120, 140, 180], "color2": [80, 100, 140], "imp": {"atk": 8}, "icon": "arm_gl_001", "desc": "폭풍 첨탑에서 쓰던 장갑이에요."},
+  arm_gl_n10: {"mat": "cloth", "name": "별실 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 7, "armor": 13, "hp": 22, "color": [120, 100, 200], "color2": [80, 60, 160], "icon": "arm_gl_001", "desc": "별빛 틈에서 쓰던 장갑이에요."},
+  arm_bt_n01: {"mat": "leather", "name": "길잡이 장화", "type": "장화", "slot": "feet", "req": 1, "armor": 3, "hp": 5, "color": [100, 74, 50], "color2": [60, 34, 10], "imp": {"move": 2}, "icon": "arm_bt_001", "desc": "이끼 숲에서 쓰던 장화이에요."},
+  arm_bt_n02: {"mat": "cloth", "name": "짚신", "type": "장화", "slot": "feet", "req": 1, "armor": 3, "hp": 5, "color": [180, 160, 110], "color2": [140, 120, 70], "icon": "arm_bt_001", "desc": "이끼 숲에서 쓰던 장화이에요."},
+  arm_bt_n03: {"mat": "leather", "name": "늪 걷개 장화", "type": "장화", "slot": "feet", "req": 1, "region": 1, "armor": 4, "hp": 6, "color": [60, 70, 60], "color2": [20, 30, 20], "icon": "arm_bt_001", "desc": "안개 늪에서 쓰던 장화이에요."},
+  arm_bt_n04: {"mat": "leather", "name": "갈대 장화", "type": "장화", "slot": "feet", "req": 1, "region": 1, "armor": 4, "hp": 7, "color": [140, 130, 80], "color2": [100, 90, 40], "imp": {"move": 2}, "icon": "arm_bt_001", "desc": "안개 늪에서 쓰던 장화이에요."},
+  arm_bt_n05: {"mat": "leather", "name": "모래 장화", "type": "장화", "slot": "feet", "req": 1, "region": 2, "armor": 5, "hp": 8, "color": [170, 110, 70], "color2": [130, 70, 30], "icon": "arm_bt_001", "desc": "붉은 협곡에서 쓰던 장화이에요."},
+  arm_bt_n06: {"mat": "fur", "name": "눈길 장화", "type": "장화", "slot": "feet", "req": 1, "region": 3, "armor": 7, "hp": 12, "color": [190, 190, 200], "color2": [150, 150, 160], "icon": "arm_bt_001", "desc": "서리 고원에서 쓰던 장화이에요."},
+  arm_bt_n07: {"mat": "plate", "name": "기사 철장화", "type": "장화", "slot": "feet", "req": 1, "region": 4, "armor": 8, "hp": 13, "color": [180, 186, 200], "color2": [140, 146, 160], "imp": {"move": 4}, "icon": "arm_bt_001", "desc": "무너진 성채에서 쓰던 장화이에요."},
+  arm_bt_n08: {"mat": "plate", "name": "재 밟는 장화", "type": "장화", "slot": "feet", "req": 1, "region": 5, "armor": 10, "hp": 16, "color": [70, 50, 50], "color2": [30, 10, 10], "icon": "arm_bt_001", "desc": "잿빛 화산에서 쓰던 장화이에요."},
+  arm_bt_n09: {"mat": "mail", "name": "폭풍 장화", "type": "장화", "slot": "feet", "req": 1, "region": 6, "armor": 11, "hp": 18, "color": [110, 130, 170], "color2": [70, 90, 130], "icon": "arm_bt_001", "desc": "폭풍 첨탑에서 쓰던 장화이에요."},
+  arm_bt_n10: {"mat": "cloth", "name": "별걸음 신", "type": "장화", "slot": "feet", "req": 1, "region": 7, "armor": 13, "hp": 22, "color": [110, 90, 180], "color2": [70, 50, 140], "imp": {"move": 5}, "icon": "arm_bt_001", "desc": "별빛 틈에서 쓰던 장화이에요."},
+  shd_n01: {"name": "둥근 판자 방패", "type": "방패", "slot": "off", "req": 1, "armor": 5, "block": 15, "color": [140, 108, 70], "color2": [90, 58, 20], "form": "round", "icon": "shd_001", "desc": "둥근 판자 방패. 가볍고 빨리 들어요."},
+  shd_n02: {"name": "연 방패", "type": "방패", "slot": "off", "req": 1, "armor": 5, "block": 15, "color": [150, 60, 50], "color2": [100, 10, 0], "form": "kite", "icon": "shd_001", "desc": "연 방패. 아래가 뾰족해 다리까지 가려요."},
+  shd_n03: {"name": "늪 거북 방패", "type": "방패", "slot": "off", "req": 1, "region": 1, "armor": 6, "block": 17, "color": [80, 100, 70], "color2": [30, 50, 20], "form": "round", "icon": "shd_001", "desc": "늪 거북 방패. 가볍고 빨리 들어요."},
+  shd_n04: {"name": "갈대 엮은 방패", "type": "방패", "slot": "off", "req": 1, "region": 1, "armor": 6, "block": 20, "color": [170, 150, 90], "color2": [120, 100, 40], "form": "tower", "icon": "shd_001", "desc": "갈대 엮은 방패. 크고 무거워 잘 막아요."},
+  shd_n05: {"name": "협곡 연 방패", "type": "방패", "slot": "off", "req": 1, "region": 2, "armor": 8, "block": 19, "color": [170, 90, 60], "color2": [120, 40, 10], "form": "kite", "icon": "shd_001", "desc": "협곡 연 방패. 아래가 뾰족해 다리까지 가려요."},
+  shd_n06: {"name": "빙판 큰방패", "type": "방패", "slot": "off", "req": 1, "region": 3, "armor": 11, "block": 24, "color": [170, 210, 240], "color2": [120, 160, 190], "form": "tower", "icon": "shd_001", "desc": "빙판 큰방패. 크고 무거워 잘 막아요."},
+  shd_n07: {"name": "성채 문장 방패", "type": "방패", "slot": "off", "req": 1, "region": 4, "armor": 13, "block": 23, "color": [120, 120, 170], "color2": [70, 70, 120], "form": "kite", "icon": "shd_001", "desc": "성채 문장 방패. 아래가 뾰족해 다리까지 가려요."},
+  shd_n08: {"name": "흑요석 방패", "type": "방패", "slot": "off", "req": 1, "region": 5, "armor": 16, "block": 25, "color": [60, 50, 70], "color2": [10, 0, 20], "form": "round", "icon": "shd_001", "desc": "흑요석 방패. 가볍고 빨리 들어요."},
+  shd_n09: {"name": "폭풍 큰방패", "type": "방패", "slot": "off", "req": 1, "region": 6, "armor": 18, "block": 30, "color": [100, 120, 170], "color2": [50, 70, 120], "form": "tower", "icon": "shd_001", "desc": "폭풍 큰방패. 크고 무거워 잘 막아요."},
+  shd_n10: {"name": "별자리 방패", "type": "방패", "slot": "off", "req": 1, "region": 7, "armor": 21, "block": 29, "color": [90, 70, 150], "color2": [40, 20, 100], "form": "kite", "icon": "shd_001", "desc": "별자리 방패. 아래가 뾰족해 다리까지 가려요."},
+  acc_rg_n01: {"name": "은 고리", "type": "반지", "slot": "ring", "req": 1, "imp": {"hp": 10}, "icon": "acc_rg_001", "desc": "이끼 숲에서 주운 반지이에요."},
+  acc_rg_n02: {"name": "송진 반지", "type": "반지", "slot": "ring", "req": 1, "imp": {"crit": 2}, "icon": "acc_rg_001", "desc": "이끼 숲에서 주운 반지이에요."},
+  acc_rg_n03: {"name": "물방울 반지", "type": "반지", "slot": "ring", "req": 1, "region": 1, "imp": {"res_cold": 10}, "icon": "acc_rg_001", "desc": "안개 늪에서 주운 반지이에요."},
+  acc_rg_n04: {"name": "갈대 매듭 반지", "type": "반지", "slot": "ring", "req": 1, "region": 1, "imp": {"onkill": 1}, "icon": "acc_rg_001", "desc": "안개 늪에서 주운 반지이에요."},
+  acc_rg_n05: {"name": "모래알 반지", "type": "반지", "slot": "ring", "req": 1, "region": 2, "imp": {"fire": 8}, "icon": "acc_rg_001", "desc": "붉은 협곡에서 주운 반지이에요."},
+  acc_rg_n06: {"name": "얼음 눈 반지", "type": "반지", "slot": "ring", "req": 1, "region": 3, "imp": {"cold": 11}, "icon": "acc_rg_001", "desc": "서리 고원에서 주운 반지이에요."},
+  acc_rg_n07: {"name": "기사의 인장", "type": "반지", "slot": "ring", "req": 1, "region": 4, "imp": {"atk": 14}, "icon": "acc_rg_001", "desc": "무너진 성채에서 주운 반지이에요."},
+  acc_rg_n08: {"name": "불씨 고리", "type": "반지", "slot": "ring", "req": 1, "region": 5, "imp": {"fire": 20}, "icon": "acc_rg_001", "desc": "잿빛 화산에서 주운 반지이에요."},
+  acc_rg_n09: {"name": "천둥 고리", "type": "반지", "slot": "ring", "req": 1, "region": 6, "imp": {"light": 22}, "icon": "acc_rg_001", "desc": "폭풍 첨탑에서 주운 반지이에요."},
+  acc_rg_n10: {"name": "별 고리", "type": "반지", "slot": "ring", "req": 1, "region": 7, "imp": {"crit": 10, "hp": 50}, "icon": "acc_rg_001", "desc": "별빛 틈에서 주운 반지이에요."},
+  acc_nk_n01: {"name": "도토리 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "imp": {"hp": 12}, "icon": "acc_nk_001", "desc": "이끼 숲에서 주운 목걸이이에요."},
+  acc_nk_n02: {"name": "송곳니 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "imp": {"atk": 5}, "icon": "acc_nk_001", "desc": "이끼 숲에서 주운 목걸이이에요."},
+  acc_nk_n03: {"name": "조개 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 1, "imp": {"res_cold": 12}, "icon": "acc_nk_001", "desc": "안개 늪에서 주운 목걸이이에요."},
+  acc_nk_n04: {"name": "안개 구슬 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 1, "imp": {"regen": 1}, "icon": "acc_nk_001", "desc": "안개 늪에서 주운 목걸이이에요."},
+  acc_nk_n05: {"name": "모래시계 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 2, "imp": {"move": 4}, "icon": "acc_nk_001", "desc": "붉은 협곡에서 주운 목걸이이에요."},
+  acc_nk_n06: {"name": "서리 이빨 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 3, "imp": {"res_cold": 22}, "icon": "acc_nk_001", "desc": "서리 고원에서 주운 목걸이이에요."},
+  acc_nk_n07: {"name": "성채 훈장", "type": "목걸이", "slot": "neck", "req": 1, "region": 4, "imp": {"res_light": 22}, "icon": "acc_nk_001", "desc": "무너진 성채에서 주운 목걸이이에요."},
+  acc_nk_n08: {"name": "흑요석 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 5, "imp": {"res_fire": 32}, "icon": "acc_nk_001", "desc": "잿빛 화산에서 주운 목걸이이에요."},
+  acc_nk_n09: {"name": "피뢰 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 6, "imp": {"res_light": 35}, "icon": "acc_nk_001", "desc": "폭풍 첨탑에서 주운 목걸이이에요."},
+  acc_nk_n10: {"name": "별무리 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 7, "imp": {"res_fire": 20, "res_cold": 20, "res_light": 20}, "icon": "acc_nk_001", "desc": "별빛 틈에서 주운 목걸이이에요."},
+  acc_rl_n01: {"name": "이끼 낀 조약돌", "type": "유물", "slot": "relic", "req": 1, "imp": {"regen": 1}, "icon": "acc_rl_001", "desc": "이끼 숲에서 주운 유물이에요."},
+  acc_rl_n02: {"name": "여우 꼬리", "type": "유물", "slot": "relic", "req": 1, "imp": {"move": 3}, "icon": "acc_rl_001", "desc": "이끼 숲에서 주운 유물이에요."},
+  acc_rl_n03: {"name": "개구리 피리", "type": "유물", "slot": "relic", "req": 1, "region": 1, "imp": {"onkill": 1}, "icon": "acc_rl_001", "desc": "안개 늪에서 주운 유물이에요."},
+  acc_rl_n04: {"name": "젖은 지도 조각", "type": "유물", "slot": "relic", "req": 1, "region": 1, "imp": {"crit": 2}, "icon": "acc_rl_001", "desc": "안개 늪에서 주운 유물이에요."},
+  acc_rl_n05: {"name": "녹슨 나침반", "type": "유물", "slot": "relic", "req": 1, "region": 2, "imp": {"move": 6}, "icon": "acc_rl_001", "desc": "붉은 협곡에서 주운 유물이에요."},
+  acc_rl_n06: {"name": "얼어붙은 깃털", "type": "유물", "slot": "relic", "req": 1, "region": 3, "imp": {"cold": 13}, "icon": "acc_rl_001", "desc": "서리 고원에서 주운 유물이에요."},
+  acc_rl_n07: {"name": "깨진 왕관 조각", "type": "유물", "slot": "relic", "req": 1, "region": 4, "imp": {"atk": 18}, "icon": "acc_rl_001", "desc": "무너진 성채에서 주운 유물이에요."},
+  acc_rl_n08: {"name": "식지 않는 숯", "type": "유물", "slot": "relic", "req": 1, "region": 5, "imp": {"fire": 24}, "icon": "acc_rl_001", "desc": "잿빛 화산에서 주운 유물이에요."},
+  acc_rl_n09: {"name": "병 속의 번개", "type": "유물", "slot": "relic", "req": 1, "region": 6, "imp": {"light": 26}, "icon": "acc_rl_001", "desc": "폭풍 첨탑에서 주운 유물이에요."},
+  acc_rl_n10: {"name": "떨어진 별 부스러기", "type": "유물", "slot": "relic", "req": 1, "region": 7, "imp": {"atk": 20, "crit": 8}, "icon": "acc_rl_001", "desc": "별빛 틈에서 주운 유물이에요."},
+  wpn_dg_001: { name: '갈대 단검', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, min: 5, max: 8, interval: .20, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 2, kind: 'stab',
+    desc: '갈대 끈을 감은 사냥꾼의 단검이에요. 보조 손에 하나 더 들 수 있어요.' },
+  wpn_1h_001: { name: '나루 순찰검', type: '한손검', slot: 'main', hands: 1, req: 1, min: 10, max: 14, interval: .30, range: 1.4, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
+    desc: '등불 나루 경비대가 쓰는 검이에요. 방패와 함께 들 수 있어요.' },
+  wpn_2h_001: { name: '나무꾼 대검', type: '양손검', slot: 'main', hands: 2, req: 1, min: 20, max: 28, interval: .55, range: 1.7, stat: '힘', kb: .7, hs: .09, groggy: 8, kind: 'cleave',
+    desc: '도끼 대신 쓰던 넓은 칼이에요. 크게 휘둘러 여럿을 베어요.' },
+  wpn_mc_001: { name: '참나무 몽둥이', type: '둔기', slot: 'main', hands: 1, req: 1, min: 14, max: 20, interval: .42, range: 1.3, stat: '힘', kb: 1.0, hs: .10, groggy: 9, kind: 'smash',
+    desc: '옹이가 박힌 참나무 몽둥이예요. 맞은 적이 멀리 날아가요.' },
+  wpn_sp_001: { name: '갈대밭 창', type: '창', slot: 'main', hands: 2, req: 1, min: 12, max: 17, interval: .38, range: 2.4, stat: '힘+민첩', kb: .5, hs: .06, groggy: 5, kind: 'thrust',
+    desc: '끝에 쇠촉을 단 긴 장대예요. 멀리서 먼저 찔러요.' },
+  wpn_st_001: { name: '견습 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, min: 10, max: 15, interval: .46, range: 7, stat: '의지', kb: .3, hs: .04, groggy: 4, kind: 'staff', orb: [255, 150, 60],
+    desc: '끝에 불씨 돌을 박은 참나무 지팡이예요. 원소 구슬을 쏘고, 법사 스킬을 써요.' },
+  wpn_st_002: { name: '안개 버들 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, region: 1, min: 13, max: 19, interval: .46, range: 7.5, stat: '의지', kb: .3, hs: .04, groggy: 4, kind: 'staff', orb: [150, 220, 255], shaft: [96, 110, 84],
+    desc: '늪의 버들가지를 꼬아 만든 지팡이. 끝의 물방울 돌이 차갑게 빛나요.' },
+  wpn_st_003: { name: '흑요석 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, region: 2, min: 18, max: 26, interval: .5, range: 7.5, stat: '의지', kb: .35, hs: .05, groggy: 5, kind: 'staff', orb: [255, 110, 60], shaft: [70, 56, 60],
+    desc: '협곡의 검은 유리를 깎아 올린 지팡이. 구슬이 더 크고 뜨거워요.' },
+  wpn_st_004: { name: '서리 수정 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, region: 3, min: 24, max: 34, interval: .48, range: 8, stat: '의지', kb: .35, hs: .05, groggy: 5, kind: 'staff', orb: [200, 240, 255], shaft: [170, 200, 220],
+    desc: '빙하 속에서 캔 수정을 얹은 지팡이. 번개도 얼음도 잘 받아요.' },
+  wpn_bw_001: { name: '버들 활', type: '활', slot: 'main', hands: 2, req: 1, min: 11, max: 16, interval: .40, range: 9, stat: '민첩', kb: .2, hs: .03, groggy: 3, kind: 'shoot',
+    desc: '버들가지로 만든 가벼운 활이에요. 4칸보다 멀면 약해져요.' },
+  arm_hd_001: { mat: 'cloth', name: '천 두건', type: '투구', slot: 'head', req: 1, armor: 5, hp: 10, color: [96, 112, 80],
+    desc: '이끼 숲 나무꾼이 쓰는 천 두건이에요.' },
+  arm_ch_001: { mat: 'leather', name: '누빈 조끼', type: '상의', slot: 'chest', req: 1, armor: 9, hp: 20, color: [130, 96, 60], color2: [150, 112, 74],
+    desc: '천을 여러 겹 누빈 조끼예요.' },
+  arm_gl_001: { mat: 'leather', name: '가죽 장갑', type: '장갑', slot: 'hands', req: 1, armor: 3, hp: 5, color: [110, 78, 50],
+    desc: '손바닥을 덧댄 가죽 장갑이에요.' },
+  arm_bt_001: { mat: 'leather', name: '가죽 장화', type: '장화', slot: 'feet', req: 1, armor: 3, hp: 5, color: [96, 70, 47],
+    desc: '진흙에도 미끄러지지 않는 장화예요.' },
+  shd_001: { name: '나무 방패', type: '방패', slot: 'off', req: 1, armor: 5, block: 15, color: [138, 106, 68], color2: [90, 90, 98],
+    desc: '판자를 쇠테로 묶은 둥근 방패예요. 한손 무기와 함께 들어요.' },
+  // accessories: no armour, a fixed bonus (imp) plus rolled options
+  acc_rg_001: { name: '이끼 고리', type: '반지', slot: 'ring', req: 1, imp: { hp: 8 },
+    desc: '마른 이끼를 꼬아 만든 고리예요. 손가락이 따뜻해져요.' },
+  acc_rg_002: { name: '반딧불 반지', type: '반지', slot: 'ring', req: 1, imp: { crit: 2 },
+    desc: '작은 빛이 갇힌 유리알 반지예요. 밤에도 은은하게 빛나요.' },
+  acc_nk_001: { name: '나루 부적', type: '목걸이', slot: 'neck', req: 1, imp: { res_fire: 5, res_cold: 5, res_light: 5 },
+    desc: '등불 나루 뱃사람들이 걸고 다니는 부적이에요. 불, 냉기, 번개를 조금씩 막아요.' },
+  acc_rl_001: { name: '등불 유리병', type: '유물', slot: 'relic', req: 1, imp: { regen: 1 },
+    desc: '등불 기름이 반쯤 찬 유리병이에요. 허리에 매달면 상처가 조금씩 아물어요.' },
+  acc_rl_002: { name: '큰뿔 조각', type: '유물', slot: 'relic', req: 1, imp: { atk: 6 },
+    desc: '큰뿔 이끼뿔의 부러진 뿔이에요. 쥐고 있으면 힘이 솟아요.' },
+  // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
+  wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
+    blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
+  wpn_sp_002: { name: '늪 작살', type: '창', slot: 'main', hands: 2, req: 1, region: 1, min: 15, max: 21, interval: .38, range: 2.6, stat: '힘+민첩', kb: .5, hs: .06, groggy: 6, kind: 'thrust',
+    blade: [150, 156, 160], shaft: [96, 84, 60], barbs: true, desc: '미늘이 달린 고기잡이 작살이에요. 창보다 조금 더 길어요.' },
+  wpn_mc_002: { name: '닻 망치', type: '둔기', slot: 'main', hands: 1, req: 1, region: 1, min: 17, max: 25, interval: .44, range: 1.3, stat: '힘', kb: 1.2, hs: .11, groggy: 11, kind: 'smash',
+    head: [104, 106, 112], shaft: [70, 60, 50], desc: '부서진 닻을 자루에 박은 망치예요. 그로기를 빨리 채워요.' },
+  arm_hd_002: { mat: 'leather', name: '갈대 삿갓', type: '투구', slot: 'head', req: 1, region: 1, armor: 6, hp: 14, color: [176, 160, 96],
+    desc: '갈대를 엮은 넓은 삿갓이에요. 안개비를 막아 줘요.' },
+  arm_ch_002: { mat: 'cloth', name: '기름 먹인 외투', type: '상의', slot: 'chest', req: 1, region: 1, armor: 11, hp: 26, color: [66, 92, 86], color2: [98, 124, 112],
+    desc: '물이 스미지 않게 기름을 먹인 사공의 외투예요.' },
+  arm_bt_002: { mat: 'leather', name: '늪 장화', type: '장화', slot: 'feet', req: 1, region: 1, armor: 4, hp: 6, imp: { move: 3 }, color: [58, 64, 58],
+    desc: '무릎까지 오는 고무 장화예요. 진흙에서도 발이 빨라요.' },
+  acc_rg_003: { name: '두꺼비 눈 반지', type: '반지', slot: 'ring', req: 1, region: 1, imp: { onkill: 1, crit: 1 },
+    desc: '노란 두꺼비 눈알처럼 생긴 돌을 박은 반지예요. 사냥할수록 기운이 나요.' },
+  acc_rl_003: { name: '등대 렌즈 조각', type: '유물', slot: 'relic', req: 1, region: 1, imp: { light: 8 },
+    desc: '가라앉은 등대의 깨진 렌즈예요. 들고 있으면 손끝에서 번개가 튀어요.' },
+  // 붉은 협곡에서만 나오는 것들 (region 2): heavier things for shells and fire
+  wpn_ax_001: { name: '협곡 손도끼', type: '도끼', slot: 'main', hands: 1, req: 1, region: 2, min: 20, max: 28, interval: .44, range: 1.3, stat: '힘', kb: .9, hs: .1, groggy: 9, kind: 'smash',
+    head: [150, 150, 156], shaft: [96, 64, 44], axe: true, desc: '약탈자들이 쓰는 짧은 도끼예요. 내려찍는 무기라 갑충 등딱지를 잘 깨요.' },
+  wpn_mc_003: { name: '등딱지 망치', type: '둔기', slot: 'main', hands: 2, req: 1, region: 2, min: 30, max: 42, interval: .62, range: 1.5, stat: '힘', kb: 1.4, hs: .13, groggy: 14, kind: 'smash',
+    head: [150, 70, 50], shaft: [80, 56, 44], desc: '바위 갑충의 등딱지를 통째로 자루에 박았어요. 무겁지만 그로기를 가장 빨리 채워요.' },
+  wpn_bw_002: { name: '약탈자 각궁', type: '활', slot: 'main', hands: 2, req: 1, region: 2, min: 12, max: 18, interval: .42, range: 9.5, stat: '민첩', kb: .25, hs: .03, groggy: 3, kind: 'shoot',
+    desc: '뿔과 나무를 덧대 만든 짧고 센 활이에요. 버들 활보다 조금 더 멀리 날아가요.' },
+  shd_002: { name: '등딱지 방패', type: '방패', slot: 'off', req: 1, region: 2, armor: 8, block: 18, color: [140, 66, 48], color2: [90, 44, 36],
+    desc: '갑충 등딱지를 펴서 만든 방패예요. 가볍고 단단해요.' },
+  arm_hd_003: { mat: 'plate', name: '갑충 투구', type: '투구', slot: 'head', req: 1, region: 2, armor: 9, hp: 16, color: [130, 60, 44],
+    desc: '작은 갑충의 머리 껍질을 다듬은 투구예요.' },
+  arm_ch_003: { mat: 'cloth', name: '붉은 천 두루마기', type: '상의', slot: 'chest', req: 1, region: 2, armor: 10, hp: 28, imp: { res_fire: 8 }, color: [170, 60, 44], color2: [200, 150, 100],
+    desc: '모래바람과 불똥을 막는 약탈자의 두루마기예요. 불 저항이 붙어 있어요.' },
+  acc_rg_004: { name: '불씨 반지', type: '반지', slot: 'ring', req: 1, region: 2, imp: { fire: 6 },
+    desc: '꺼지지 않는 불씨를 가둔 반지예요. 때릴 때마다 불이 옮겨 붙어요.' },
+  acc_nk_002: { name: '재 막이 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 2, imp: { res_fire: 12 },
+    desc: '하얗게 식은 재를 굳힌 구슬을 꿰었어요. 불을 잘 막아요.' },
+  // 서리 고원에서만 나오는 것들 (region 3): ice-forged gear for the snow, strong against packs and giants
+  wpn_2h_002: { name: '빙하 대검', type: '양손검', slot: 'main', hands: 2, req: 1, region: 3, min: 32, max: 44, interval: .52, range: 1.9, stat: '힘', kb: 1, hs: .1, groggy: 10, kind: 'cleave', imp: { cold: 6 },
+    blade: [190, 226, 250], desc: '빙하를 깎아 벼린 커다란 칼이에요. 베인 자리에 서리가 앉아 적이 느려져요.' },
+  wpn_sp_003: { name: '고드름 창', type: '창', slot: 'main', hands: 2, req: 1, region: 3, min: 22, max: 30, interval: .38, range: 2.7, stat: '힘+민첩', kb: .5, hs: .06, groggy: 6, kind: 'thrust',
+    blade: [214, 238, 255], shaft: [90, 110, 140], desc: '처마에서 떨어진 고드름처럼 길고 뾰족해요. 늑대 무리를 멀리서 찔러 막기 좋아요.' },
+  wpn_bw_003: { name: '서리뿔 장궁', type: '활', slot: 'main', hands: 2, req: 1, region: 3, min: 17, max: 24, interval: .44, range: 10.5, stat: '민첩', kb: .25, hs: .03, groggy: 3, kind: 'shoot',
+    desc: '서리 늑대의 뿔과 눈잣나무로 만든 긴 활이에요. 지금까지 활 중 가장 멀리 날아가요.' },
+  shd_003: { name: '얼음 성벽 방패', type: '방패', slot: 'off', req: 1, region: 3, armor: 13, block: 22, imp: { res_cold: 8 }, color: [150, 196, 230], color2: [80, 110, 150],
+    desc: '두꺼운 얼음판을 쇠테로 묶었어요. 무겁지만 거인의 주먹도 막아요.' },
+  arm_hd_004: { mat: 'fur', name: '털가죽 두건', type: '투구', slot: 'head', req: 1, region: 3, armor: 12, hp: 24, imp: { res_cold: 6 }, color: [200, 206, 214],
+    desc: '서리 늑대 털을 두른 두건이에요. 눈보라 속에서도 귀가 시리지 않아요.' },
+  arm_ch_004: { mat: 'fur', name: '눈보라 털외투', type: '상의', slot: 'chest', req: 1, region: 3, armor: 16, hp: 40, imp: { res_cold: 10 }, color: [214, 220, 228], color2: [120, 130, 150],
+    desc: '두꺼운 털을 겹겹이 기운 외투예요. 냉기 저항이 붙어 있어요.' },
+  arm_bt_003: { mat: 'fur', name: '얼음 발톱 장화', type: '장화', slot: 'feet', req: 1, region: 3, armor: 7, hp: 10, imp: { move: 5 }, color: [96, 110, 130],
+    desc: '바닥에 쇠 발톱을 박은 장화예요. 빙판에서도 미끄러지지 않고 빨리 걸어요.' },
+  acc_rg_005: { name: '서리 결정 반지', type: '반지', slot: 'ring', req: 1, region: 3, imp: { cold: 8 },
+    desc: '녹지 않는 눈 결정을 박은 반지예요. 때릴 때마다 냉기가 옮겨 붙어요.' },
+  // 무너진 성채 (region 4): 번개를 막는 쇠붙이
+  wpn_1h_003: { name: '성채 기사검', type: '한손검', slot: 'main', hands: 1, req: 1, region: 4, min: 17, max: 22, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 5, kind: 'slash', icon: 'wpn_1h_001',
+    blade: [214, 222, 240], desc: '성채 기사들이 차던 곧은 검이에요. 가볍고 빨라요.' },
+  wpn_mc_004: { name: '피뢰침 철퇴', type: '둔기', slot: 'main', hands: 1, req: 1, region: 4, min: 20, max: 28, interval: .44, range: 1.3, stat: '힘', kb: 1.2, hs: .11, groggy: 12, kind: 'smash', imp: { light: 6 }, icon: 'wpn_mc_002',
+    head: [200, 200, 140], shaft: [70, 70, 80], desc: '탑 꼭대기 피뢰침을 뽑아 만든 철퇴예요. 방패 든 적을 깨기 좋아요.' },
+  shd_004: { name: '성벽 큰방패', type: '방패', slot: 'off', req: 1, region: 4, armor: 18, block: 24, imp: { res_light: 8 }, color: [110, 118, 140], color2: [60, 64, 80], icon: 'shd_001',
+    desc: '성벽 조각처럼 크고 무거운 방패예요. 번개 저항이 붙어 있어요.' },
+  arm_ch_005: { mat: 'mail', name: '번개 막이 사슬갑옷', type: '상의', slot: 'chest', req: 1, region: 4, armor: 22, hp: 50, imp: { res_light: 10 }, color: [130, 136, 150], color2: [80, 84, 100], icon: 'arm_ch_001',
+    desc: '고리 사이에 구리선을 엮은 사슬갑옷이에요. 번개를 땅으로 흘려 보내요.' },
+  // 잿빛 화산 (region 5)
+  wpn_ax_002: { name: '흑요석 도끼', type: '도끼', slot: 'main', hands: 1, req: 1, region: 5, min: 30, max: 41, interval: .44, range: 1.3, stat: '힘', kb: .9, hs: .1, groggy: 10, kind: 'smash', imp: { fire: 8 }, icon: 'wpn_ax_001',
+    head: [60, 50, 80], shaft: [50, 40, 36], axe: true, desc: '흑요석을 쪼개 날을 세운 도끼예요. 베인 자리가 달아올라요.' },
+  wpn_bw_004: { name: '재 까마귀 활', type: '활', slot: 'main', hands: 2, req: 1, region: 5, min: 20, max: 28, interval: .42, range: 10.5, stat: '민첩', kb: .25, hs: .03, groggy: 3, kind: 'shoot', icon: 'wpn_bw_002',
+    desc: '까마귀 깃을 단 검은 활이에요. 화살이 재를 끌고 날아가요.' },
+  arm_hd_005: { mat: 'plate', name: '분화구 투구', type: '투구', slot: 'head', req: 1, region: 5, armor: 18, hp: 36, imp: { res_fire: 10 }, color: [60, 50, 50], icon: 'arm_hd_003',
+    desc: '용암에 담금질한 무거운 투구예요. 불을 잘 막아요.' },
+  acc_rg_006: { name: '용암 방울 반지', type: '반지', slot: 'ring', req: 1, region: 5, imp: { fire: 12 }, icon: 'acc_rg_004',
+    desc: '굳기 직전의 용암 방울을 가둔 반지예요.' },
+  // 폭풍 첨탑 (region 6)
+  wpn_sp_004: { name: '폭풍 작살', type: '창', slot: 'main', hands: 2, req: 1, region: 6, min: 29, max: 40, interval: .38, range: 2.8, stat: '힘+민첩', kb: .5, hs: .06, groggy: 7, kind: 'thrust', imp: { light: 10 }, icon: 'wpn_sp_003',
+    blade: [255, 240, 160], shaft: [80, 90, 130], desc: '찌를 때마다 끝에서 번개가 튀는 창이에요.' },
+  wpn_dg_002: { name: '깃털 단검', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, region: 6, min: 13, max: 18, interval: .2, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 2, kind: 'stab', icon: 'wpn_dg_001',
+    desc: '천둥 깃털 새의 깃처럼 가벼운 단검이에요.' },
+  arm_bt_004: { mat: 'cloth', name: '구름 걷는 장화', type: '장화', slot: 'feet', req: 1, region: 6, armor: 12, hp: 18, imp: { move: 8 }, color: [180, 190, 220], icon: 'arm_bt_001',
+    desc: '바람을 밟고 걷는 듯 가벼운 장화예요.' },
+  acc_nk_003: { name: '피뢰 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 6, imp: { res_light: 15 }, icon: 'acc_nk_002',
+    desc: '번개를 삼키는 검은 돌을 꿰었어요.' },
+  // 별빛 틈 (region 7)
+  wpn_2h_003: { name: '별빛 대검', type: '양손검', slot: 'main', hands: 2, req: 1, region: 7, min: 43, max: 60, interval: .52, range: 1.9, stat: '힘', kb: 1, hs: .1, groggy: 12, kind: 'cleave', imp: { fire: 5, cold: 5, light: 5 }, icon: 'wpn_2h_002',
+    blade: [230, 210, 255], desc: '깨진 밤하늘 조각을 벼린 대검이에요. 세 속성이 고루 실려요.' },
+  wpn_bw_005: { name: '별자리 활', type: '활', slot: 'main', hands: 2, req: 1, region: 7, min: 27, max: 37, interval: .42, range: 11, stat: '민첩', kb: .25, hs: .03, groggy: 4, kind: 'shoot', icon: 'wpn_bw_003',
+    desc: '활대에 별자리가 새겨져 있어요. 가장 멀리 날아가는 활이에요.' },
+  arm_ch_006: { mat: 'cloth', name: '밤하늘 망토', type: '상의', slot: 'chest', req: 1, region: 7, armor: 30, hp: 70, imp: { res_fire: 8, res_cold: 8, res_light: 8 }, color: [40, 30, 80], color2: [150, 120, 230], icon: 'arm_ch_002',
+    desc: '디더 점이 별처럼 박힌 망토예요. 세 속성을 고루 막아요.' },
+  acc_rl_004: { name: '떠도는 점 결정', type: '유물', slot: 'relic', req: 1, region: 7, imp: { crit: 5, light: 6 }, icon: 'acc_rl_003',
+    desc: '떠도는 점이 흩어지며 남긴 작은 결정이에요.' },
+  // 고유: only bosses drop these, always with the same powers
+  uq_ordun: { name: '오르둔의 심장돌', type: '유물', slot: 'relic', req: 1, fixed: 'ordun', imp: { hp: 30, armor: 12, regen: 1.5 },
+    desc: '뿌리 거인의 가슴에서 빛나던 돌이에요. 쥐고 있으면 몸이 바위처럼 단단해져요. 뿌리 거인 오르둔에게서만 나와요.' },
+  uq_keeper: { name: '등대지기의 등불', type: '유물', slot: 'relic', req: 1, fixed: 'keeper', imp: { light: 15, crit: 4, move: 5 },
+    desc: '하르벤이 놓지 않던 작은 등불이에요. 불빛이 번개처럼 적 사이를 튀어요. 등대지기 망령 하르벤에게서만 나와요.' },
+  uq_frost: { name: '이스베른의 얼음 왕관', type: '유물', slot: 'relic', req: 1, fixed: 'frost', imp: { cold: 15, hp: 40, res_cold: 20 },
+    desc: '서리 거인의 머리에서 떨어진 고드름 왕관이에요. 쥐면 손끝에서 냉기가 흘러나와요. 서리 거인 이스베른에게서만 나와요.' },
+  uq_lord: { mat: 'plate', name: '성주의 빈 왕관', type: '투구', slot: 'head', req: 1, fixed: 'lord', armor: 26, hp: 60, imp: { res_light: 20, block: 8 }, color: [214, 200, 120], icon: 'arm_hd_003',
+    desc: '주인 없는 왕좌 위에 놓여 있던 왕관이에요. 빈 왕좌의 성주에게서만 나와요.' },
+  uq_ash2: { name: '재의 군주의 홀', type: '둔기', slot: 'main', hands: 2, req: 1, fixed: 'ashlord', min: 52, max: 72, interval: .62, range: 1.5, stat: '힘', kb: 1.4, hs: .13, groggy: 16, kind: 'smash', imp: { fire: 20 }, icon: 'wpn_mc_003',
+    head: [255, 120, 50], shaft: [40, 36, 40], desc: '끝에서 늘 불이 타는 홀이에요. 재의 군주에게서만 나와요.' },
+  uq_storm: { name: '번개빛 날개', type: '유물', slot: 'relic', req: 1, fixed: 'stormward', imp: { light: 20, move: 8, crit: 4 }, icon: 'acc_rl_002',
+    desc: '수호자의 등에서 떨어진 빛 깃털이에요. 번개빛 수호자에게서만 나와요.' },
+  uq_rift: { name: '틈의 조각', type: '유물', slot: 'relic', req: 1, fixed: 'rift', imp: { fire: 15, cold: 15, light: 15, hp: 60 }, icon: 'acc_rl_003',
+    desc: '닫힌 별빛 틈에서 남은 마지막 조각이에요. 틈을 지키는 것에게서만 나와요.' },
+  // 보스마다 고유 셋: 11 more so every boss has its own three (with the plan's 6 they make 24)
+  uq_ordun2: { mat: 'leather', name: '뿌리왕의 손아귀', type: '장갑', slot: 'hands', req: 1, fixed: 'ordun', armor: 8, hp: 20, imp: { atk: 8, regen: 1 }, color: [96, 120, 70], icon: 'arm_gl_001',
+    desc: '오르둔의 손가락뿌리를 엮어 만든 장갑이에요. 움켜쥘수록 힘이 차올라요. 뿌리 거인 오르둔에게서만 나와요.' },
+  uq_queen: { name: '여왕의 혓바닥 채찍검', type: '한손검', slot: 'main', hands: 1, req: 1, fixed: 'queen', min: 16, max: 22, interval: .28, range: 1.7, stat: '힘+민첩', kb: .5, hs: .06, groggy: 5, kind: 'slash', imp: { onkill: 3, cold: 8 }, icon: 'wpn_1h_002',
+    blade: [120, 170, 110], desc: '두꺼비 여왕의 혀처럼 휘어 감기는 검이에요. 쓰러뜨릴 때마다 생기가 돌아와요. 검은물 두꺼비 여왕에게서만 나와요.' },
+  uq_queen2: { name: '검은물 왕관 반지', type: '반지', slot: 'ring', req: 1, fixed: 'queen', imp: { res_cold: 20, mp: 25, mregen: 1.5 }, icon: 'acc_rg_003',
+    desc: '여왕의 왕관에서 떨어진 검은 진주를 끼운 반지예요. 마나가 늪물처럼 고여요. 검은물 두꺼비 여왕에게서만 나와요.' },
+  uq_redback: { name: '붉은등 껍질 방패', type: '방패', slot: 'off', req: 1, fixed: 'redback', armor: 16, block: 26, imp: { res_fire: 20, hp: 30 }, color: [180, 60, 40], color2: [80, 30, 24], icon: 'shd_002',
+    desc: '우두머리의 붉은 등딱지를 통째로 떼어 낸 방패예요. 불길을 튕겨 내요. 붉은등 우두머리에게서만 나와요.' },
+  uq_redback2: { name: '집게발 쌍단검', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, fixed: 'redback', min: 11, max: 15, interval: .18, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 3, kind: 'stab', imp: { crit: 8, fire: 8 }, icon: 'wpn_dg_001',
+    blade: [220, 90, 60], desc: '집게발 끝을 갈아 만든 단검이에요. 찌른 자리가 불에 덴 듯 화끈거려요. 붉은등 우두머리에게서만 나와요.' },
+  uq_lord2: { name: '왕좌 수호 대검', type: '양손검', slot: 'main', hands: 2, req: 1, fixed: 'lord', min: 40, max: 54, interval: .52, range: 1.9, stat: '힘', kb: 1.1, hs: .1, groggy: 12, kind: 'cleave', imp: { light: 12, armor: 10 }, icon: 'wpn_2h_002',
+    blade: [200, 206, 220], desc: '빈 왕좌 옆에 꽂혀 있던 의장 대검이에요. 휘두르면 번개가 칼등을 타고 흘러요. 빈 왕좌의 성주에게서만 나와요.' },
+  uq_frost2: { name: '눈보라 장궁', type: '활', slot: 'main', hands: 2, req: 1, fixed: 'frost', min: 24, max: 33, interval: .42, range: 11, stat: '민첩', kb: .3, hs: .03, groggy: 4, kind: 'shoot', imp: { cold: 18, crit: 4 }, icon: 'wpn_bw_003',
+    desc: '이스베른의 갈비뼈를 휘어 만든 장궁이에요. 화살마다 눈보라가 따라붙어요. 서리 거인 이스베른에게서만 나와요.' },
+  uq_ash3: { mat: 'plate', name: '용암 걸음 장화', type: '장화', slot: 'feet', req: 1, fixed: 'ashlord', armor: 12, hp: 24, imp: { move: 10, res_fire: 25 }, color: [70, 40, 30], icon: 'arm_bt_003',
+    desc: '식은 용암을 깎아 만든 장화예요. 뜨거운 땅도 가볍게 건너요. 재의 군주에게서만 나와요.' },
+  uq_storm2: { name: '천둥 부르는 창', type: '창', slot: 'main', hands: 2, req: 1, fixed: 'stormward', min: 34, max: 46, interval: .36, range: 2.9, stat: '힘+민첩', kb: .6, hs: .07, groggy: 8, kind: 'thrust', imp: { light: 22, aspd: 6 }, icon: 'wpn_sp_003',
+    blade: [220, 230, 255], desc: '첨탑 꼭대기 피뢰침을 뽑아 만든 창이에요. 찌를 때마다 하늘이 응답해요. 번개빛 수호자에게서만 나와요.' },
+  uq_rift2: { name: '별을 꿴 목걸이', type: '목걸이', slot: 'neck', req: 1, fixed: 'rift', imp: { res_fire: 15, res_cold: 15, res_light: 15, crit: 6, mp: 30 }, icon: 'acc_nk_003',
+    desc: '틈 너머 별 셋을 실에 꿰어 만든 목걸이예요. 세 속성이 모두 비켜 가요. 틈을 지키는 것에게서만 나와요.' },
+  uq_keeper2: { name: '가라앉은 등대 렌즈', type: '목걸이', slot: 'neck', req: 1, fixed: 'keeper', imp: { light: 10, gold: 25, mregen: 2 }, icon: 'acc_nk_002',
+    desc: '물에 잠긴 등대의 렌즈 조각이에요. 어둠 속 금빛을 먼저 찾아내요. 등대지기 망령 하르벤에게서만 나와요.' },
+  // 지팡이 고유: 보스마다 하나씩
+  uq_keeper3: { name: '하르벤의 등불 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, fixed: 'keeper', min: 16, max: 23, interval: .44, range: 8, stat: '의지', kb: .3, hs: .04, groggy: 4, kind: 'staff', imp: { light: 12, mregen: 1.5 }, icon: 'wpn_st_002',
+    orb: [255, 230, 140], shaft: [70, 80, 96], desc: '등대지기가 짚고 다니던 지팡이예요. 끝의 등불에서 번개가 튀어요. 등대지기 망령 하르벤에게서만 나와요.' },
+  uq_queen3: { name: '늪안개 여왕의 홀', type: '지팡이', slot: 'main', hands: 2, req: 1, fixed: 'queen', min: 20, max: 28, interval: .46, range: 8, stat: '의지', kb: .3, hs: .04, groggy: 5, kind: 'staff', imp: { cold: 12, mp: 30 }, icon: 'wpn_st_002',
+    orb: [120, 220, 170], shaft: [60, 80, 60], desc: '두꺼비 여왕이 늪 위에서 휘두르던 홀이에요. 안개처럼 차가운 기운이 흘러요. 검은물 두꺼비 여왕에게서만 나와요.' },
+  uq_ash4: { name: '꺼지지 않는 잿불 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, fixed: 'ashlord', min: 34, max: 48, interval: .5, range: 8.5, stat: '의지', kb: .4, hs: .05, groggy: 6, kind: 'staff', imp: { fire: 22, crit: 4 }, icon: 'wpn_st_003',
+    orb: [255, 90, 30], shaft: [40, 34, 36], desc: '재의 군주의 왕좌 아래 묻혀 있던 지팡이예요. 끝의 불씨가 절대 꺼지지 않아요. 재의 군주에게서만 나와요.' },
+  uq_storm3: { name: '폭풍눈 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, fixed: 'stormward', min: 40, max: 56, interval: .46, range: 9, stat: '의지', kb: .4, hs: .05, groggy: 7, kind: 'staff', imp: { light: 24, aspd: 6 }, icon: 'wpn_st_004',
+    orb: [200, 220, 255], shaft: [150, 160, 200], desc: '폭풍의 눈을 수정에 가둔 지팡이예요. 들고 있으면 머리칼이 곤두서요. 번개빛 수호자에게서만 나와요.' },
+  uq_rift3: { name: '세 별의 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, fixed: 'rift', min: 46, max: 64, interval: .46, range: 9, stat: '의지', kb: .4, hs: .05, groggy: 7, kind: 'staff', imp: { fire: 14, cold: 14, light: 14 }, icon: 'wpn_st_004',
+    orb: [230, 180, 255], shaft: [60, 50, 90], desc: '틈 너머 별 셋을 끝에 얹은 지팡이예요. 불과 얼음과 번개가 번갈아 빛나요. 틈을 지키는 것에게서만 나와요.' },
+  // 고유 6종 from the plan: each changes how you play. They drop anywhere when a roll lands on 고유.
+  uq_horn: { name: '이끼여왕의 뿔', type: '창', slot: 'main', hands: 2, req: 1, fixed: 'plan', fx: 'dash', min: 15, max: 22, interval: .40, range: 2.4, stat: '힘+민첩', kb: .6, hs: .07, groggy: 6, kind: 'thrust',
+    blade: [214, 226, 196], shaft: [96, 120, 70], desc: '이끼 덮인 숲 여왕의 뿔을 깎은 창이에요. 찌르면 몸이 창과 함께 일직선으로 내달려요.' },
+  uq_ash: { name: '잿빛 도끼', type: '도끼', slot: 'main', hands: 2, req: 1, fixed: 'plan', fx: 'ash', min: 24, max: 34, interval: .58, range: 1.6, stat: '힘', kb: 1.1, hs: .11, groggy: 10, kind: 'smash',
+    head: [92, 88, 86], shaft: [58, 46, 40], axe: true, desc: '타다 남은 재가 날에 엉겨 붙은 도끼예요. 내려찍은 자리에 불타는 재가 깔려요.' },
+  uq_twin: { name: '쌍둔 그림자', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, fixed: 'plan', fx: 'clone', min: 7, max: 10, interval: .20, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 2, kind: 'stab',
+    blade: [120, 110, 150], grip: [40, 36, 52], guard: [90, 80, 120], desc: '칼날에 그림자가 둘 비치는 단검이에요. 휘두르면 반투명한 분신이 한 박자 늦게 따라 베요.' },
+  uq_wind: { mat: 'leather', name: '바람길 장화', type: '장화', slot: 'feet', req: 1, fixed: 'plan', fx: 'roll2', armor: 5, hp: 8, imp: { move: 6 }, color: [150, 170, 160],
+    desc: '바람이 지나는 길을 밟는 장화예요. 구르기를 두 번 이어 쓸 수 있고, 구른 직후 첫 타격은 반드시 치명타예요.' },
+  uq_thorn: { mat: 'plate', name: '가시 돌비늘', type: '상의', slot: 'chest', req: 1, fixed: 'plan', fx: 'thorns', armor: 14, hp: 30, color: [104, 100, 96], color2: [140, 132, 120],
+    desc: '돌비늘마다 가시가 돋은 갑옷이에요. 맞은 피해의 절반을 근처 적에게 되돌려요.' },
+  uq_sixth: { name: '여섯 번째 반지', type: '반지', slot: 'ring', req: 1, fixed: 'plan', fx: 'stack', imp: { atk: 4 },
+    desc: '다섯 개 한 벌에서 하나 남은 반지래요. 같은 적을 연속으로 때릴수록 피해가 10%씩, 최대 다섯 번 쌓여요.' },
+  // 빌드 핵심: these change how skills behave (drop as 고유, or bought with rift shards)
+  uq_split: { name: '세 갈래 홀', type: '지팡이', slot: 'main', hands: 2, req: 1, fixed: 'plan', fx: 'split', min: 18, max: 26, interval: .46, range: 8, stat: '의지', kb: .3, hs: .04, groggy: 5, kind: 'staff', imp: { fire: 10 }, icon: 'wpn_st_003',
+    orb: [255, 120, 40], shaft: [60, 40, 36], desc: '끝이 셋으로 갈라진 홀이에요. 화염구가 세 갈래로 퍼져 나가요.' },
+  uq_echo: { name: '메아리 목걸이', type: '목걸이', slot: 'neck', req: 1, fixed: 'plan', fx: 'echo', imp: { mp: 20 }, icon: 'acc_nk_002',
+    desc: '소리를 한 번 더 들려주는 조개 목걸이예요. 스킬이 가끔 한 번 더 저절로 쓰여요.' },
+  uq_sky: { name: '번개 부르는 장갑', type: '장갑', slot: 'hands', req: 1, fixed: 'plan', fx: 'skyfall', armor: 6, hp: 12, imp: { light: 8 }, color: [90, 110, 160], icon: 'arm_gl_001',
+    desc: '손등에 피뢰침을 박은 장갑이에요. 공격 스킬을 쓸 때마다 조준한 적에게 벼락이 떨어져요.' },
+  uq_gale: { name: '회오리 장화', type: '장화', slot: 'feet', req: 1, fixed: 'plan', fx: 'rollnova', armor: 6, hp: 10, imp: { move: 5 }, color: [140, 170, 160], icon: 'arm_bt_001',
+    desc: '밑창에 바람이 고여 있는 장화예요. 구르기가 끝나는 자리에 회오리가 터져 주변을 쳐요.' },
+  uq_spring: { name: '마나 샘 반지', type: '반지', slot: 'ring', req: 1, fixed: 'plan', fx: 'refund', imp: { mregen: 1 }, icon: 'acc_rg_002',
+    desc: '안쪽에서 물이 솟는 반지예요. 스킬에 쓴 마나 일부가 돌아와요.' },
+};
+// 고유 effects. Full strength on the 고유 itself; a 레전더리 gets one at half strength (k .5).
+const UQ_FX = {
+  dash:   { name: '뿔 돌진', on: b => b.kind === 'thrust', text: k => `찌르기가 ${(3.6 * k).toFixed(1)}칸 일직선 돌진으로 바뀌고, 지나는 길의 적을 모두 때려요` },
+  ash:    { name: '불타는 재', on: b => b.kind === 'smash' || b.kind === 'cleave', text: k => `내려찍은 자리에 불타는 재 장판 ${(3 * k).toFixed(1)}초` },
+  clone:  { name: '그림자 분신', on: b => !!b.kind && b.kind !== 'shoot', text: k => `공격할 때 분신이 따라 베요 (피해 ${Math.round(60 * k)}%)` },
+  roll2:  { name: '바람길', on: b => b.slot === 'feet' || b.slot === 'hands', text: k => (k >= 1 ? '구르기 2회 충전 · ' : '') + '구른 직후 첫 타격 치명타 확정' },
+  thorns: { name: '가시 반사', on: b => b.slot === 'chest' || b.slot === 'head' || b.slot === 'off', text: k => `맞은 피해의 ${Math.round(50 * k)}%를 근처 적에게 반사` },
+  split:  { name: '세 갈래', on: b => b.kind === 'staff', text: k => `화염구가 세 갈래로 나가요 (옆 갈래 피해 ${Math.round(70 * k)}%)` },
+  echo:   { name: '메아리', on: b => b.slot === 'neck' || b.slot === 'ring' || b.slot === 'relic', text: k => `스킬을 쓰면 ${Math.round(30 * k)}% 확률로 0.5초 뒤 한 번 더 (마나·재사용 없음)` },
+  skyfall:{ name: '벼락 부름', on: b => b.slot === 'hands' || b.slot === 'main', text: k => `공격(딜) 스킬을 쓸 때 조준한 적에게 벼락 (${Math.round(90 * k)}%)` },
+  rollnova:{ name: '회오리', on: b => b.slot === 'feet' || b.slot === 'chest', text: k => `구르기가 끝나면 주변에 회오리 (${Math.round(120 * k)}%)` },
+  refund: { name: '마나 샘', on: b => b.slot === 'ring' || b.slot === 'neck', text: k => `스킬에 쓴 마나의 ${Math.round(30 * k)}%를 돌려받아요` },
+  stack:  { name: '연속 타격', on: b => b.slot === 'ring' || b.slot === 'neck' || b.slot === 'relic', text: k => `같은 적을 연속으로 때릴수록 피해 +${Math.round(10 * k)}%, 최대 5중첩` },
+};
+const PLAN_UQ = ['uq_horn', 'uq_ash', 'uq_twin', 'uq_wind', 'uq_thorn', 'uq_sixth', 'uq_split', 'uq_echo', 'uq_sky', 'uq_gale', 'uq_spring'];
+const itemFx = it => (BASES[it.base].fx ? { id: BASES[it.base].fx, k: 1 } : it.fx || null);
+// which bases can drop where: 고유 never drops at random; marsh bases only in the marsh
+const dropBases = region => Object.keys(BASES).filter(id => !BASES[id].fixed && (!BASES[id].region || BASES[id].region === region));
+const WEAPON_KINDS = ['wpn_dg_001', 'wpn_1h_001', 'wpn_2h_001', 'wpn_mc_001', 'wpn_sp_001', 'wpn_bw_001', 'wpn_st_001'];
+const isWeapon = b => !!b.kind;
+
+// option pool. where: weapon, shield, head, chest, hands, feet, ring, neck, relic
+const OPTIONS = {
+  atk:       { name: '공격력',          min: 4,  max: 10,  unit: '%',  where: ['weapon', 'hands', 'ring', 'relic'] },
+  crit:      { name: '치명타 확률',     min: 1,  max: 4,   unit: '%p', where: ['weapon', 'hands', 'head', 'ring', 'neck', 'relic'] },
+  aspd:      { name: '공격 속도',       min: 3,  max: 8,   unit: '%',  where: ['weapon', 'hands', 'ring'] },
+  fire:      { name: '불 피해',         min: 5,  max: 15,  unit: '%',  where: ['weapon', 'ring', 'neck'] },
+  cold:      { name: '냉기 피해',       min: 5,  max: 15,  unit: '%',  where: ['weapon', 'ring', 'neck'] },
+  light:     { name: '번개 피해',       min: 5,  max: 15,  unit: '%',  where: ['weapon', 'ring', 'neck'] },
+  onkill:    { name: '처치 시 체력 회복', min: 1, max: 3,  unit: '',   where: ['weapon', 'hands', 'relic'] },
+  hp:        { name: '최대 체력',       min: 8,  max: 20,  unit: '',   where: ['head', 'chest', 'hands', 'feet', 'shield', 'neck', 'relic'] },
+  armor:     { name: '방어도',          min: 5,  max: 15,  unit: '%',  where: ['head', 'chest', 'hands', 'feet', 'shield'] },
+  block:     { name: '막기 확률',       min: 2,  max: 5,   unit: '%p', where: ['shield'] },
+  move:      { name: '이동 속도',       min: 3,  max: 6,   unit: '%',  where: ['feet', 'relic'] },
+  mp:        { name: '최대 마나',       min: 6,  max: 16,  unit: '',   where: ['head', 'ring', 'neck', 'relic'] },
+  mregen:    { name: '초당 마나 회복',  min: .5, max: 2,   unit: '',   where: ['weapon', 'ring', 'neck', 'relic'], step: .1 },
+  regen:     { name: '초당 체력 재생',  min: .5, max: 1.5, unit: '',   where: ['chest', 'head', 'relic'], step: .1 },
+  res_fire:  { name: '불 저항',         min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'shield', 'ring', 'neck'] },
+  res_cold:  { name: '냉기 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'shield', 'ring', 'neck'] },
+  res_light: { name: '번개 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'shield', 'ring', 'neck'] },
+  gold:      { name: '골드 획득',       min: 5,  max: 15,  unit: '%',  where: ['head', 'hands', 'feet', 'ring', 'neck', 'relic'] },
+};
+function optionPlace(base) {
+  if (isWeapon(base)) return 'weapon';
+  if (base.slot === 'off') return 'shield';
+  return base.slot;
+}
+function fmtOption(o) {
+  const def = OPTIONS[o.id], v = def.step ? o.v.toFixed(1) : o.v;
+  const lead = def.unit === '%' || def.unit === '%p' || def.unit === '' ? '+' : '';
+  return `${def.name} ${lead}${v}${def.unit}`;
+}
+
+/* ---------- making items ---------- */
+let itemUid = 1;
+const pickWeighted = w => {
+  const total = w.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < w.length; i++) { if ((r -= w[i]) < 0) return i; }
+  return 0;
+};
+function rollOptions(base, rarity) {
+  const [lo, hi] = RARITY[rarity].opts;
+  if (!hi) return [];
+  const place = optionPlace(base);
+  const pool = Object.keys(OPTIONS).filter(k => OPTIONS[k].where.includes(place));
+  const n = Math.min(pool.length, lo + Math.floor(Math.random() * (hi - lo + 1)));
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const id = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], def = OPTIONS[id];
+    const raw = def.min + Math.random() * (def.max - def.min);
+    out.push({ id, v: def.step ? Math.round(raw / def.step) * def.step : Math.round(raw) });
+  }
+  return out;
+}
+// 밸런스 점검(11/28): 양손 베기는 여러 마리를 한 번에 베니 한 대 피해를 15% 낮춤
+for (const k in BASES) if (BASES[k].kind === 'cleave' && !BASES[k].balanced) { BASES[k].min = Math.round(BASES[k].min * .85); BASES[k].max = Math.round(BASES[k].max * .85); BASES[k].balanced = 1; }
+function makeItem(baseId, rarity, ilvl) {
+  // a roll that lands on 고유 for an ordinary base becomes one of the plan's 고유 instead
+  if (rarity === 5 && !BASES[baseId].fixed) baseId = PLAN_UQ[Math.floor(Math.random() * PLAN_UQ.length)];
+  const it = { uid: itemUid++, base: baseId, rarity, ilvl, opts: rollOptions(BASES[baseId], rarity) };
+  if (rarity === 4) {
+    const fits = Object.keys(UQ_FX).filter(id => UQ_FX[id].on(BASES[baseId]));
+    if (fits.length) it.fx = { id: fits[Math.floor(Math.random() * fits.length)], k: .5 };
+  }
+  return it;
+}
+function rollDrop(source, monsterLevel) {
+  const ids = dropBases((window.MAP && MAP.region) || 0);
+  const baseId = ids[Math.floor(Math.random() * ids.length)];
+  return makeItem(baseId, pickWeighted(dropWeights(source, monsterLevel)), monsterLevel);
+}
+
+/* ---------- numbers an item gives ---------- */
+const ilvlScale = l => Math.pow(1.075, l - 1);
+const hpScale = l => Math.pow(1.065, l - 1);
+function itemStats(it) {
+  const b = BASES[it.base], r = RARITY[it.rarity], s = ilvlScale(it.ilvl);
+  const out = { armor: 0, hp: 0, block: 0 };
+  if (isWeapon(b)) {
+    out.min = Math.max(1, Math.round(b.min * s * r.mult));
+    out.max = Math.max(out.min, Math.round(b.max * s * r.mult));
+    out.interval = b.interval;
+  }
+  if (b.armor) out.armor = Math.round(b.armor * s);
+  if (b.hp) out.hp = Math.round(b.hp * hpScale(it.ilvl));
+  const en = it.enh || 0;   // 강화: +5% damage / +6% armour and health per level
+  if (en) { if (out.min) { out.min = Math.round(out.min * (1 + en * .05)); out.max = Math.max(out.min, Math.round(out.max * (1 + en * .05))); } out.armor = Math.round(out.armor * (1 + en * .06)); out.hp = Math.round(out.hp * (1 + en * .06)); }
+  if (b.block) out.block = b.block;
+  return out;
+}
+const optSum = (items, id) => items.reduce((a, it) => a + it.opts.reduce((s, o) => s + (o.id === id ? o.v : 0), 0) + ((BASES[it.base].imp || {})[id] || 0), 0);
+
+/* ---------- pixel icons (16x16, drawn by code so every base has one) ---------- */
+const ICON_COLORS = {
+  k: '#1c1b19', s: '#e4e8ee', S: '#b4bac6', d: '#7c8190', b: '#d8a24a', B: '#9a6a2c', t: '#2c7074', T: '#1e5056',
+  w: '#b48a58', W: '#7a5634', g: '#7a8a50', G: '#55663c', l: '#8a6240', L: '#5e4028', y: '#ffd24a', Y: '#c8961e',
+  r: '#d8402c', R: '#8c2418', c: '#9ad8ff', C: '#4a8ac8', x: '#ffffff', h: '#d8c8a8', i: '#5a5a62',
+};
+// 이름대로 생긴 장비: the name decides the shape (삿갓 → wide cone, 두건 → hood, 가면투구 → face plate …)
+function helmStyle(id) {
+  const b = typeof BASES !== 'undefined' && BASES[id]; if (!b) return 'hood'; if (b.helm) return b.helm;
+  const n = b.name;
+  if (/사슬관/.test(n)) return 'circlet';
+  if (/왕관/.test(n)) return 'crown';
+  if (/삿갓/.test(n)) return 'brim';
+  if (/털.*모자|곰털/.test(n)) return 'furcap';
+  if (/모자/.test(n)) return 'cap';
+  if (/사슬/.test(n)) return 'coif';
+  if (/가면/.test(n)) return 'mask';
+  if (/반투구/.test(n)) return 'half';
+  if (/기사/.test(n)) return 'knight';
+  if (/갑충/.test(n)) return 'beetle';
+  if (/분화구|뿔/.test(n)) return 'horn';
+  if (/두건|후드/.test(n)) return b.mat === 'fur' ? 'furhood' : 'hood';
+  return b.mat === 'plate' ? 'helm' : 'hood';
+}
+function chestStyle(id) {
+  const b = typeof BASES !== 'undefined' && BASES[id]; if (!b) return 'tunic'; if (b.style) return b.style;
+  const n = b.name;
+  if (/도롱이/.test(n)) return 'straw';
+  if (/조끼/.test(n)) return 'vest';
+  if (/법복|두루마기|로브|망토/.test(n)) return 'robe';
+  if (/외투/.test(n)) return 'coat';
+  if (/흉갑|판금|돌비늘/.test(n) || b.mat === 'plate') return 'plate';
+  if (/사슬|비늘/.test(n) || b.mat === 'mail') return 'mail';
+  return 'tunic';
+}
+function handStyle(id) { const b = typeof BASES !== 'undefined' && BASES[id]; if (!b) return 'glove'; const n = b.name;
+  return /손목띠/.test(n) ? 'wrap' : /벙어리/.test(n) ? 'mitten' : /건틀릿|손아귀/.test(n) || b.mat === 'plate' ? 'gauntlet' : 'glove'; }
+function footStyle(id) { const b = typeof BASES !== 'undefined' && BASES[id]; if (!b) return 'boot'; const n = b.name;
+  return /짚신|신$/.test(n) ? 'sandal' : /철장화/.test(n) || b.mat === 'plate' ? 'greave' : 'boot'; }
+const ICON_SHAPES = new Set(['f_stiletto', 'f_kris', 'f_kukri', 'f_saber', 'f_broad', 'f_rapier', 'f_falchion', 'f_zwei', 'f_morning', 'f_hammer', 'f_double', 'f_glaive', 'f_trident', 'f_halberd', 'f_crystal', 'f_crook', 'f_ring', 'f_recurve', 'f_long', 'f_round', 'f_kite', 'f_tower', 'h_brim', 'h_cap', 'h_furcap', 'h_hood', 'h_furhood', 'h_coif', 'h_circlet', 'h_crown', 'h_helm', 'h_half', 'h_knight', 'h_mask', 'h_beetle', 'h_horn', 'c_vest', 'c_straw', 'c_robe', 'c_coat', 'c_plate', 'c_mail', 'g_wrap', 'g_mitten', 'g_gauntlet', 'g_glove', 'b_sandal', 'b_greave', 'b_boot']);
+function iconShapeKey(baseId) {   // new items with a form or a named shape get their own picture instead of an old one
+  const B0 = typeof BASES !== 'undefined' && BASES[baseId]; if (!B0 || !B0.icon) return null;
+  const f = B0.form ? 'f_' + B0.form : B0.slot === 'head' ? 'h_' + helmStyle(baseId) : B0.slot === 'chest' ? 'c_' + chestStyle(baseId)
+    : B0.slot === 'hands' ? 'g_' + handStyle(baseId) : B0.slot === 'feet' ? 'b_' + footStyle(baseId) : null;
+  return f && ICON_SHAPES.has(f) ? f : null;
+}
+function iconGrid(baseId) {
+  const g = Array.from({ length: 16 }, () => Array(16).fill('.'));
+  const px = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < 16 && y < 16) g[y][x] = c; };
+  const line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let k = 0; k <= n; k++) px(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, c); };
+  const disc = (cx, cy, r, c) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) px(x, y, c); };
+  const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) px(x, y, c); };
+  // blade along the diagonal: bright edge above, darker below
+  const blade = (x0, y0, x1, y1, wide) => { line(x0, y0, x1, y1, 's'); line(x0 + 1, y0, x1, y1 + 1, 'S'); if (wide) line(x0 + 1, y0 + 1, x1 - 1, y1 + 1, 'd'); };
+  { const f = iconShapeKey(baseId); if (f) baseId = f; }   // 모양마다 제 그림
+  if (typeof BASES !== 'undefined' && BASES[baseId] && BASES[baseId].icon) baseId = BASES[baseId].icon;   // later items borrow an older picture
+  const arc = (cx, cy, rx, ry, a0, a1, c, n = 24) => { for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; px(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, c); } };
+  const tri = (x0, y0, x1, y1, x2, y2, c) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const e = (ax, ay, bx, by) => (bx - ax) * (y - ay) - (by - ay) * (x - ax); const d0 = e(x0, y0, x1, y1), d1 = e(x1, y1, x2, y2), d2 = e(x2, y2, x0, y0); if ((d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0)) px(x, y, c); } };
+  switch (baseId) {
+    // ── 무기 모양별 ──
+    case 'f_stiletto': line(6, 9, 13, 2, 's'); line(7, 9, 13, 3, 'S'); line(4, 7, 8, 11, 'i'); line(3, 12, 5, 10, 'l'); px(2, 13, 'i'); break;
+    case 'f_kris': for (let k = 0; k <= 7; k++) { const x = 6 + k, y = 9 - k + (k % 2 ? 0 : 1) * (k < 7 ? 1 : 0); px(x, y - 1, 's'); px(x, y, 'S'); } line(4, 8, 7, 11, 'b'); line(3, 12, 5, 10, 'l'); px(2, 13, 'b'); break;
+    case 'f_kukri': arc(9, 10, 5, 6, -1.9, -.4, 's'); arc(9, 10, 4, 5, -1.9, -.4, 'S'); arc(9, 10.6, 4, 4.2, -1.6, -.5, 'd'); line(3, 12, 6, 10, 'l'); line(3, 13, 6, 11, 'L'); px(2, 13, 'i'); break;
+    case 'f_saber': arc(1, 14, 12, 11, -1.35, -.25, 's'); arc(1, 15, 12, 11, -1.3, -.25, 'S'); arc(4.5, 11, 2.2, 2.2, 1.2, 4.2, 'b', 10); line(2, 13, 4, 11, 'l'); break;
+    case 'f_broad': blade(6, 9, 13, 2, true); line(7, 10, 14, 3, 'd'); line(3, 8, 8, 13, 'i'); line(3, 12, 5, 10, 'l'); disc(2, 13, 1, 'i'); break;
+    case 'f_rapier': line(5, 10, 14, 1, 's'); line(6, 10, 14, 2, 'S'); arc(5, 10, 2.6, 2.6, 0, 6.28, 'b', 16); line(3, 12, 5, 10, 'l'); px(2, 13, 'b'); break;
+    case 'f_falchion': blade(5, 9, 13, 1, true); tri(9, 5, 14, 0, 14, 4, 's'); line(8, 8, 14, 3, 'S'); line(3, 8, 7, 12, 'i'); line(1, 13, 4, 10, 'l'); px(0, 14, 'i'); break;
+    case 'f_zwei': blade(5, 9, 15, -1, true); line(6, 10, 15, 1, 'd'); line(2, 7, 7, 12, 'i'); px(2, 6, 'i'); px(8, 13, 'i'); line(1, 13, 4, 10, 'l'); line(0, 14, 2, 12, 'L'); px(7, 7, 'b'); break;
+    case 'f_morning': line(2, 14, 8, 8, 'w'); line(3, 14, 8, 9, 'W'); disc(10.5, 5.5, 3, 'i'); disc(10, 5, 2, 'S'); for (const [x, y] of [[10, 1], [14, 5], [11, 9], [7, 5], [13, 2], [13, 8], [8, 2]]) px(x, y, 's'); break;
+    case 'f_hammer': line(2, 14, 9, 7, 'w'); line(3, 14, 9, 8, 'W'); for (let k = -3; k <= 3; k++) { px(9 + k, 3 + k, 'S'); px(10 + k, 3 + k, 'i'); px(10 + k, 4 + k, 'i'); } rect(5, 0, 7, 1, 's'); rect(12, 7, 14, 8, 's'); break;
+    case 'f_double': line(2, 14, 11, 5, 'w'); line(3, 14, 11, 6, 'W'); tri(8, 3, 12, 1, 11, 6, 'S'); tri(11, 6, 15, 4, 13, 9, 'S'); tri(9, 2, 6, 1, 8, 5, 'S'); line(5, 1, 8, 4, 's'); line(14, 3, 13, 10, 's'); px(11, 5, 'i'); break;
+    case 'f_glaive': line(1, 15, 10, 6, 'w'); line(2, 15, 10, 7, 'W'); tri(10, 6, 15, 0, 12, 7, 's'); line(10, 6, 15, 1, 'S'); px(10, 7, 'b'); px(9, 7, 'b'); break;
+    case 'f_trident': line(1, 15, 10, 6, 'w'); line(2, 15, 10, 7, 'W'); line(8, 6, 11, 9, 'i'); line(10, 5, 14, 1, 's'); line(8, 6, 11, 2, 'S'); line(11, 9, 14, 6, 'S'); px(11, 1, 's'); px(15, 5, 's'); px(14, 0, 'x'); break;
+    case 'f_halberd': line(1, 15, 11, 5, 'w'); line(2, 15, 11, 6, 'W'); line(11, 5, 14, 2, 's'); tri(9, 4, 12, 2, 12, 7, 'S'); tri(9, 4, 12, 7, 7, 8, 'S'); line(13, 6, 15, 8, 'd'); px(7, 3, 'd'); break;
+    case 'f_crystal': line(2, 14, 10, 6, 'w'); line(3, 14, 10, 7, 'W'); line(9, 5, 11, 7, 'b'); tri(10, 6, 14, 0, 15, 4, 'c'); tri(10, 6, 14, 0, 11, 3, 'C'); px(13, 2, 'x'); break;
+    case 'f_crook': line(2, 14, 11, 5, 'w'); line(3, 14, 11, 6, 'W'); arc(11.5, 3.5, 2.8, 2.8, -3.6, .9, 'w', 14); arc(11.5, 3.5, 1.8, 1.8, -3.6, .9, 'W', 10); px(9, 5, 'g'); px(14, 6, 'g'); break;
+    case 'f_ring': line(2, 14, 9, 7, 'w'); line(3, 14, 9, 8, 'W'); arc(11, 5, 3.6, 3.6, 0, 6.28, 'b', 28); arc(11, 5, 2.6, 2.6, 0, 6.28, 'B', 20); disc(11, 5, 1.2, 'c'); px(13, 8, 'b'); px(8, 2, 'Y'); break;
+    case 'f_recurve': for (let k = 0; k <= 30; k++) { const v = -1 + k / 15, x = 5 + Math.cos(v * 1.25) * 5.2 - Math.abs(v) ** 6 * 3.4; px(x, 7.5 + v * 7, k % 8 === 0 ? 'W' : 'w'); } line(4, 0, 4, 15, 'h'); px(3, 0, 'w'); px(3, 15, 'w'); rect(9, 6, 10, 9, 'L'); line(4, 7, 14, 7, 'S'); px(15, 7, 's'); break;
+    case 'f_long': for (let k = 0; k <= 30; k++) { const v = -1 + k / 15; px(6 + Math.cos(v * 1.1) * 4, 7.5 + v * 7.8, k % 7 === 0 ? 'W' : 'w'); } line(6, 0, 6, 15, 'h'); rect(9, 6, 10, 9, 'L'); line(6, 7, 15, 7, 'S'); px(14, 6, 'd'); px(14, 8, 'd'); break;
+    case 'f_round': disc(8, 8, 6.5, 'W'); disc(8, 8, 5.5, 'w'); for (let y = 3; y <= 13; y += 3) line(3, y, 13, y, 'W'); disc(8, 8, 1.7, 'i'); px(7, 7, 's'); break;
+    case 'f_kite': tri(2, 2, 14, 2, 8, 15, 'W'); tri(3, 3, 13, 3, 8, 13, 'w'); rect(3, 2, 13, 4, 'W'); line(8, 3, 8, 12, 'b'); line(4, 6, 12, 6, 'b'); px(8, 6, 'y'); break;
+    case 'f_tower': rect(3, 1, 12, 14, 'W'); rect(4, 2, 11, 13, 'w'); line(4, 5, 11, 5, 'W'); line(4, 10, 11, 10, 'W'); for (const y of [3, 8, 12]) { px(5, y, 'i'); px(10, y, 'i'); } line(7, 6, 8, 9, 'b'); break;
+    // ── 투구 모양별 ──
+    case 'h_brim': tri(8, 2, 0, 11, 15, 11, 'l'); for (let y = 4; y <= 10; y += 2) line(8 - (y - 2), y, 8 + (y - 2), y, 'L'); rect(5, 11, 10, 12, 'L'); line(7, 12, 6, 15, 'L'); px(8, 2, 'L'); break;
+    case 'h_cap': disc(8, 8, 4.8, 'l'); rect(1, 9, 14, 10, 'L'); rect(3, 8, 12, 8, 'L'); line(10, 5, 14, 1, 'h'); line(11, 5, 14, 2, 'h'); break;
+    case 'h_furcap': disc(8, 7, 5.5, 'l'); for (let x = 3; x <= 13; x += 2) px(x, 2 + Math.abs(x - 8) * .6, 'l'); rect(3, 9, 5, 14, 'l'); rect(11, 9, 13, 14, 'l'); rect(3, 9, 13, 10, 'L'); px(6, 5, 'L'); px(10, 4, 'L'); break;
+    case 'h_hood': disc(8, 8, 6, 'l'); disc(8, 7, 5, 'L'); disc(8, 10, 3, 'h'); rect(5, 12, 11, 13, 'l'); px(8, 1, 'l'); px(7, 10, 'k'); px(9, 10, 'k'); break;
+    case 'h_furhood': disc(8, 8, 6.2, 'l'); disc(8, 10, 3.6, 'L'); disc(8, 10, 2.6, 'h'); rect(4, 12, 12, 14, 'l'); for (let k = 0; k < 8; k++) px(2 + k * 1.8, 13 + (k % 2), 'L'); px(7, 10, 'k'); px(9, 10, 'k'); break;
+    case 'h_coif': disc(8, 8, 6, 'l'); for (let y = 3; y <= 14; y += 2) for (let x = 2; x <= 14; x += 2) if (g[y][x] === 'l') px(x + (y % 4 ? 1 : 0), y, 'L'); rect(3, 12, 13, 14, 'l'); disc(8, 9, 2.8, 'h'); px(7, 9, 'k'); px(9, 9, 'k'); break;
+    case 'h_circlet': disc(8, 9, 5.6, 'L'); disc(8, 10, 2.6, 'h'); rect(3, 6, 13, 7, 'l'); for (const x of [4, 6, 8, 10, 12]) line(x, 5, x, x === 8 ? 1 : 3, 'l'); px(8, 6, 'c'); px(7, 10, 'k'); px(9, 10, 'k'); break;
+    case 'h_crown': rect(3, 8, 13, 12, 'l'); for (const x of [3, 6, 8, 10, 13]) tri(x - 1, 8, x + 1, 8, x, x === 8 ? 2 : 4, 'l'); line(3, 11, 13, 11, 'L'); px(5, 10, 'r'); px(8, 10, 'c'); px(11, 10, 'r'); px(8, 2, 'x'); break;
+    case 'h_helm': disc(8, 8, 6, 'l'); rect(2, 9, 14, 10, 'L'); rect(7, 9, 9, 14, 'l'); px(5, 12, 'k'); px(11, 12, 'k'); line(5, 3, 8, 2, 'x'); break;
+    case 'h_half': disc(8, 9, 6, 'l'); rect(1, 9, 15, 15, '.'); rect(2, 9, 14, 10, 'L'); disc(8, 12, 2.5, 'h'); px(6, 4, 'x'); break;
+    case 'h_knight': disc(8, 7, 5.6, 'l'); rect(3, 7, 13, 13, 'l'); rect(4, 8, 12, 8, 'k'); for (let x = 5; x <= 11; x += 2) px(x, 11, 'k'); line(8, 1, 13, 1, 'L'); line(8, 1, 14, 3, 'L'); line(7, 2, 7, 12, 'L'); break;
+    case 'h_mask': disc(8, 7, 6, 'l'); rect(4, 6, 12, 13, 'L'); px(6, 8, 'r'); px(10, 8, 'r'); px(5, 8, 'y'); px(11, 8, 'y'); line(6, 11, 10, 11, 'k'); line(8, 9, 8, 10, 'l'); break;
+    case 'h_beetle': disc(8, 9, 5.6, 'l'); line(8, 1, 8, 6, 'L'); line(7, 2, 7, 6, 'L'); px(9, 1, 'L'); rect(4, 11, 12, 12, 'L'); line(5, 13, 6, 15, 'L'); line(11, 13, 10, 15, 'L'); px(6, 9, 'k'); px(10, 9, 'k'); break;
+    case 'h_horn': disc(8, 9, 5.6, 'l'); rect(3, 10, 13, 11, 'L'); for (const sd of [-1, 1]) { line(8 + sd * 4, 6, 8 + sd * 6, 3, 'h'); line(8 + sd * 6, 3, 8 + sd * 6, 0, 'h'); } px(6, 9, 'k'); px(10, 9, 'k'); break;
+    // ── 상의·장갑·장화 모양별 ──
+    case 'c_vest': rect(4, 3, 11, 13, 'l'); rect(6, 2, 9, 5, '.'); line(7, 5, 7, 13, 'L'); line(8, 5, 8, 13, 'L'); px(6, 7, 'b'); px(9, 7, 'b'); px(6, 10, 'b'); px(9, 10, 'b'); line(4, 3, 4, 13, 'L'); line(11, 3, 11, 13, 'L'); break;
+    case 'c_straw': tri(8, 1, 1, 15, 15, 15, 'l'); for (let x = 2; x <= 14; x += 2) line(8, 3, x, 15, 'L'); rect(6, 1, 10, 3, 'L'); break;
+    case 'c_robe': tri(8, 2, 3, 15, 13, 15, 'l'); rect(5, 2, 10, 8, 'l'); tri(5, 3, 0, 10, 4, 11, 'l'); tri(10, 3, 15, 10, 11, 11, 'l'); rect(6, 1, 9, 2, '.'); line(8, 3, 8, 15, 'L'); line(4, 9, 12, 9, 'L'); px(8, 6, 'y'); break;
+    case 'c_coat': rect(4, 3, 11, 15, 'l'); rect(1, 3, 4, 10, 'l'); rect(11, 3, 14, 10, 'l'); rect(6, 2, 9, 4, '.'); line(8, 4, 8, 15, 'L'); rect(4, 3, 11, 4, 'L'); px(7, 7, 'b'); px(7, 10, 'b'); rect(1, 10, 3, 10, 'L'); rect(12, 10, 14, 10, 'L'); break;
+    case 'c_plate': rect(4, 4, 11, 13, 'l'); disc(3, 5, 2.4, 'L'); disc(12, 5, 2.4, 'L'); rect(6, 2, 9, 4, '.'); line(8, 5, 8, 12, 'x'); line(5, 9, 10, 9, 'L'); line(5, 12, 10, 12, 'L'); break;
+    case 'c_mail': rect(4, 3, 11, 13, 'l'); rect(2, 3, 4, 9, 'l'); rect(11, 3, 13, 9, 'l'); rect(6, 2, 9, 4, '.'); for (let y = 5; y <= 13; y++) for (let x = 2; x <= 13; x++) if (g[y][x] === 'l' && (x + y) % 2) px(x, y, 'L'); break;
+    case 'g_wrap': rect(5, 5, 10, 13, 'h'); for (let y = 8; y <= 13; y += 2) line(5, y, 10, y + 1, 'l'); line(5, 9, 10, 10, 'L'); rect(5, 2, 6, 5, 'h'); rect(7, 1, 8, 5, 'h'); rect(9, 2, 10, 5, 'h'); break;
+    case 'g_mitten': disc(8, 7, 4.6, 'l'); disc(12, 8, 1.8, 'l'); rect(4, 10, 11, 14, 'L'); for (let x = 4; x <= 11; x += 2) px(x, 10, 'l'); break;
+    case 'g_gauntlet': rect(4, 7, 10, 13, 'l'); for (let i = 0; i < 4; i++) rect(4 + i * 2, 2 + (i % 3 ? 0 : 1), 5 + i * 2, 7, i % 2 ? 'L' : 'l'); rect(3, 11, 11, 14, 'L'); line(4, 9, 10, 9, 'L'); px(7, 12, 'x'); break;
+    case 'g_glove': rect(4, 7, 10, 13, 'l'); rect(4, 3, 5, 7, 'l'); rect(6, 2, 7, 7, 'l'); rect(8, 3, 9, 7, 'l'); rect(10, 5, 11, 8, 'l'); rect(4, 12, 10, 13, 'L'); break;
+    case 'b_sandal': rect(3, 12, 13, 13, 'l'); line(3, 14, 13, 14, 'L'); rect(5, 5, 8, 11, 'h'); rect(8, 9, 12, 11, 'h'); line(5, 9, 12, 11, 'l'); line(5, 7, 8, 7, 'l'); break;
+    case 'b_greave': rect(5, 1, 9, 11, 'l'); rect(5, 10, 13, 13, 'l'); rect(4, 5, 10, 6, 'L'); line(7, 1, 7, 9, 'x'); rect(5, 13, 13, 13, 'L'); px(12, 11, 'L'); break;
+    case 'b_boot': rect(5, 2, 9, 11, 'l'); rect(5, 10, 13, 13, 'l'); rect(5, 13, 13, 13, 'L'); rect(5, 2, 9, 3, 'L'); px(7, 7, 'L'); break;
+    case 'wpn_dg_001': blade(6, 9, 11, 4, false); line(5, 9, 7, 11, 'b'); line(3, 12, 5, 10, 'g'); px(2, 13, 'G'); break;
+    case 'wpn_1h_001': blade(6, 9, 13, 2, false); line(4, 9, 7, 12, 'b'); line(3, 12, 5, 10, 't'); px(4, 12, 'T'); disc(2, 13, 1, 'b'); break;
+    case 'wpn_2h_001': blade(5, 9, 14, 0, true); line(3, 8, 7, 12, 'b'); line(1, 13, 4, 10, 'W'); px(0, 14, 'b'); px(1, 14, 'b'); break;
+    case 'wpn_st_001': case 'wpn_st_002': case 'wpn_st_003': case 'wpn_st_004': line(2, 14, 11, 5, 'w'); line(3, 14, 11, 6, 'W'); line(10, 3, 13, 4, 'W'); line(13, 4, 12, 7, 'W'); disc(11.5, 4.5, 1.6, baseId === 'wpn_st_002' || baseId === 'wpn_st_004' ? 'c' : 'r'); px(11, 4, baseId === 'wpn_st_002' || baseId === 'wpn_st_004' ? 'x' : 'y'); break;
+    case 'wpn_mc_001': line(2, 13, 8, 7, 'w'); line(3, 13, 8, 8, 'W'); disc(10.5, 5, 3.2, 'W'); disc(10, 4.5, 2.2, 'w'); px(9, 3, 'h'); px(12, 6, 'L'); px(8, 6, 'L'); break;
+    case 'wpn_sp_001': line(1, 14, 10, 5, 'w'); line(2, 14, 10, 6, 'W'); line(10, 4, 14, 1, 's'); line(11, 5, 14, 2, 'S'); px(10, 5, 'd'); px(11, 3, 's'); px(12, 4, 'S'); break;
+    case 'wpn_bw_001': for (let k = 0; k <= 26; k++) { const a = -1.25 + k * 2.5 / 26; px(4 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 7, k % 6 === 0 ? 'W' : 'w'); } line(5, 1, 5, 14, 'h'); line(5, 7, 13, 7, 'h'); px(14, 7, 'S'); px(13, 6, 'S'); px(13, 8, 'S'); break;
+    case 'shd_001': disc(8, 8, 6.5, 'i'); disc(8, 8, 5.4, 'w'); for (let y = 3; y <= 13; y++) px(8, y, 'W'); line(4, 5, 4, 11, 'W'); line(12, 5, 12, 11, 'W'); disc(8, 8, 1.6, 'i'); px(7, 7, 'S'); break;
+    case 'arm_hd_001': disc(8, 8, 6, 'G'); disc(8, 7, 5, 'g'); disc(8, 10, 3, 'h'); rect(5, 12, 11, 13, 'G'); px(7, 10, 'k'); px(9, 10, 'k'); break;
+    case 'arm_ch_001': rect(4, 3, 11, 13, 'l'); rect(2, 3, 4, 6, 'l'); rect(11, 3, 13, 6, 'l'); rect(6, 2, 9, 4, '.'); for (let y = 5; y <= 13; y += 2) line(4, y, 11, y, 'L'); line(7, 4, 7, 13, 'L'); px(8, 6, 'b'); px(8, 9, 'b'); break;
+    case 'arm_gl_001': rect(4, 7, 10, 13, 'l'); rect(4, 3, 5, 7, 'l'); rect(6, 2, 7, 7, 'l'); rect(8, 3, 9, 7, 'l'); rect(10, 5, 11, 8, 'l'); rect(4, 12, 10, 13, 'L'); line(4, 10, 10, 10, 'L'); break;
+    case 'arm_bt_001': rect(5, 2, 9, 11, 'l'); rect(5, 10, 13, 13, 'l'); rect(5, 13, 13, 13, 'L'); line(5, 4, 9, 4, 'L'); px(12, 11, 'L'); px(7, 7, 'b'); break;
+    case 'acc_rg_001': for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283; px(8 + Math.cos(a) * 4.5, 9 + Math.sin(a) * 3.5, k % 3 ? 'g' : 'G'); } px(6, 5, 'g'); px(10, 5, 'G'); break;
+    case 'acc_rg_002': for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283; px(8 + Math.cos(a) * 4.5, 10 + Math.sin(a) * 3.2, k % 4 ? 'b' : 'B'); } disc(8, 5, 2.4, 'C'); disc(8, 4.6, 1.6, 'c'); px(7, 4, 'x'); px(13, 2, 'y'); px(3, 3, 'y'); break;
+    case 'acc_nk_001': for (let k = 0; k <= 16; k++) { const a = .3 + k / 16 * 2.54; px(8 + Math.cos(a) * 6, 2 + Math.sin(a) * 7, k % 2 ? 'h' : 'd'); } rect(6, 9, 10, 14, 'W'); rect(7, 10, 9, 13, 'w'); px(8, 11, 'r'); px(8, 12, 'r'); break;
+    case 'acc_rl_001': rect(6, 2, 10, 3, 'W'); rect(7, 4, 9, 5, 'c'); disc(8, 10, 4.3, 'C'); disc(8, 10.5, 3.4, 'c'); disc(8, 11.5, 2.3, 'y'); px(6, 8, 'x'); px(9, 12, 'x'); break;
+    case 'wpn_ax_001': line(2, 14, 10, 6, 'l'); line(3, 14, 10, 7, 'L'); for (let y = 2; y <= 8; y++) for (let x = 10; x <= 10 + Math.round(3 - Math.abs(y - 5) * .7); x++) px(x, y, y === 2 || y === 8 ? 'd' : 'S'); px(13, 5, 's'); break;
+    case 'wpn_mc_003': line(2, 14, 8, 8, 'L'); line(3, 14, 8, 9, 'l'); disc(10.5, 5, 4, 'R'); disc(10, 4.5, 3, 'r'); line(8, 3, 13, 7, 'R'); px(9, 3, 'y'); break;
+    case 'wpn_bw_002': for (let k = 0; k <= 26; k++) { const a = -1.25 + k * 2.5 / 26; px(4 + Math.cos(a) * 7 - Math.abs(Math.sin(a * 2)) * 1.2, 7.5 + Math.sin(a) * 7, k % 4 === 0 ? 'h' : 'L'); } line(5, 1, 5, 14, 'h'); line(5, 7, 13, 7, 'h'); px(14, 7, 'r'); px(13, 6, 'r'); px(13, 8, 'r'); break;
+    case 'shd_002': disc(8, 8, 6.5, 'R'); disc(8, 7.5, 5.2, 'r'); line(8, 2, 8, 14, 'R'); for (let k = 0; k < 4; k++) px(5 + k * 2, 5 + (k % 2), 'y'); break;
+    case 'arm_hd_003': disc(8, 8, 6, 'R'); disc(8, 7, 5, 'r'); line(8, 1, 8, 6, 'R'); rect(5, 11, 11, 12, 'k'); px(6, 9, 'y'); px(10, 9, 'y'); break;
+    case 'arm_ch_003': rect(4, 3, 11, 14, 'r'); rect(2, 3, 4, 8, 'r'); rect(11, 3, 13, 8, 'r'); rect(6, 2, 9, 4, '.'); line(5, 9, 10, 9, 'h'); line(5, 10, 10, 10, 'R'); px(7, 6, 'b'); px(8, 12, 'b'); break;
+    case 'acc_rg_004': for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283; px(8 + Math.cos(a) * 4.5, 10 + Math.sin(a) * 3.2, k % 4 ? 'i' : 'd'); } disc(8, 5, 2.4, 'r'); disc(8, 4.6, 1.6, 'y'); px(8, 4, 'x'); px(8, 1, 'r'); break;
+    case 'acc_nk_002': for (let k = 0; k <= 16; k++) { const a = .3 + k / 16 * 2.54; px(8 + Math.cos(a) * 6, 2 + Math.sin(a) * 7, k % 2 ? 'h' : 'S'); } disc(8, 11, 2.6, 's'); disc(8, 11, 1.6, 'S'); px(7, 10, 'x'); break;
+    case 'uq_horn': line(1, 14, 9, 6, 'g'); line(2, 14, 9, 7, 'G'); for (let k = 0; k <= 6; k++) px(9 + k * .8, 6 - k * .9 + Math.sin(k * .9) * .8, k % 2 ? 'h' : 'x'); line(10, 7, 14, 1, 'h'); px(7, 8, 'r'); px(5, 10, 'g'); px(3, 11, 'G'); break;
+    case 'uq_ash': line(2, 14, 10, 6, 'l'); line(3, 14, 10, 7, 'L'); rect(9, 2, 10, 8, 'i'); for (let y = 1; y <= 9; y++) for (let x = 11; x <= 11 + Math.round(3 - Math.abs(y - 5) * .6); x++) px(x, y, y % 3 ? 'd' : 'S'); px(13, 3, 'r'); px(14, 6, 'y'); px(12, 8, 'r'); px(5, 13, 'r'); px(7, 14, 'y'); break;
+    case 'uq_twin': line(4, 11, 9, 6, 'C'); line(5, 11, 9, 7, 'T'); blade(7, 9, 12, 4, false); line(6, 9, 8, 11, 'i'); line(4, 12, 6, 10, 'k'); px(3, 13, 'C'); break;
+    case 'uq_wind': rect(5, 2, 9, 11, 'c'); rect(5, 10, 13, 13, 'c'); rect(5, 13, 13, 13, 'C'); line(5, 4, 9, 4, 'x'); line(1, 6, 4, 6, 'x'); line(0, 9, 3, 9, 'c'); line(2, 12, 4, 12, 'x'); break;
+    case 'uq_thorn': rect(4, 3, 11, 14, 'i'); rect(2, 3, 4, 8, 'i'); rect(11, 3, 13, 8, 'i'); rect(6, 2, 9, 4, '.'); for (let y = 5; y <= 13; y += 3) for (let x = 5; x <= 10; x += 2) px(x + (y % 2), y, 'S'); px(1, 4, 'h'); px(14, 4, 'h'); px(3, 10, 'h'); px(12, 10, 'h'); px(7, 7, 'r'); break;
+    case 'uq_sixth': for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283; px(8 + Math.cos(a) * 4.5, 10 + Math.sin(a) * 3.2, k % 4 ? 'b' : 'B'); } for (let k = 0; k < 6; k++) { const a = -2.6 + k * .55; px(8 + Math.cos(a) * 3.5, 5 + Math.sin(a) * 2.5, k === 5 ? 'r' : 'y'); } px(8, 5, 'x'); break;
+    case 'wpn_1h_002': blade(6, 9, 13, 2, false); line(7, 8, 13, 2, 'c'); line(4, 9, 7, 12, 'i'); line(3, 12, 5, 10, 'T'); disc(2, 13, 1, 'c'); break;
+    case 'wpn_sp_002': line(1, 14, 10, 5, 'l'); line(2, 14, 10, 6, 'L'); line(10, 4, 14, 1, 's'); line(11, 5, 14, 2, 'S'); px(9, 3, 's'); px(8, 4, 'S'); px(12, 6, 's'); px(13, 5, 'S'); line(4, 11, 6, 13, 'h'); break;
+    case 'wpn_mc_002': line(2, 13, 8, 7, 'l'); line(3, 13, 8, 8, 'L'); line(8, 7, 12, 3, 'i'); for (let k = 0; k <= 8; k++) { const a = .2 + k / 8 * 2.7; px(10 + Math.cos(a) * 3.5, 5 + Math.sin(a) * 3.5 - 2, 'S'); } rect(9, 2, 13, 3, 'S'); px(12, 2, 'x'); break;
+    case 'arm_hd_002': for (let y = 4; y <= 11; y++) line(8 - (y - 3), y, 8 + (y - 3), y, y % 2 ? 'b' : 'Y'); rect(5, 11, 11, 12, 'B'); line(8, 3, 8, 4, 'B'); break;
+    case 'arm_ch_002': rect(4, 3, 11, 14, 'T'); rect(2, 3, 4, 8, 'T'); rect(11, 3, 13, 8, 'T'); rect(6, 2, 9, 4, '.'); line(7, 4, 7, 14, 't'); line(8, 4, 8, 14, 'k'); px(9, 6, 'h'); px(9, 9, 'h'); px(9, 12, 'h'); break;
+    case 'arm_bt_002': rect(5, 1, 9, 11, 'i'); rect(5, 10, 13, 13, 'i'); rect(5, 13, 13, 13, 'k'); rect(5, 1, 9, 2, 'd'); px(12, 11, 'd'); break;
+    case 'acc_rg_003': for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283; px(8 + Math.cos(a) * 4.5, 10 + Math.sin(a) * 3.2, k % 4 ? 'S' : 'd'); } disc(8, 5, 2.5, 'Y'); disc(8, 5, 1.7, 'y'); line(8, 3, 8, 7, 'k'); break;
+    case 'acc_rl_003': for (let k = 0; k <= 4; k++) line(3 + k, 12 - k * 2, 12, 3 + k, k % 2 ? 'c' : 'C'); line(3, 12, 12, 3, 'x'); px(12, 12, 'y'); px(13, 11, 'y'); break;
+    case 'uq_ordun': disc(8, 9, 5.5, 'i'); disc(8, 9, 4.5, 'd'); disc(8, 9, 2.6, 't'); disc(8, 8.5, 1.6, 'c'); px(7, 8, 'x'); line(3, 4, 6, 6, 'L'); line(13, 4, 10, 6, 'L'); line(8, 1, 8, 4, 'L'); px(4, 13, 'g'); px(12, 13, 'g'); break;
+    case 'uq_keeper': line(8, 1, 8, 3, 'i'); rect(5, 3, 11, 4, 'R'); rect(6, 5, 10, 11, 'i'); rect(7, 6, 9, 10, 'y'); px(8, 7, 'x'); rect(5, 12, 11, 13, 'R'); px(3, 7, 'y'); px(13, 9, 'y'); px(2, 10, 'Y'); px(14, 5, 'Y'); break;
+    case 'acc_rl_002': line(4, 13, 11, 3, 'h'); line(5, 13, 12, 4, 'h'); line(6, 13, 12, 5, 'd'); line(3, 12, 5, 14, 'g'); line(4, 11, 7, 13, 'G'); px(11, 2, 'x'); break;
+    case 'wpn_2h_002': blade(5, 9, 14, 0, true); line(6, 8, 13, 1, 'c'); line(3, 8, 7, 12, 'C'); line(1, 13, 4, 10, 'd'); px(0, 14, 'C'); px(12, 3, 'x'); break;
+    case 'wpn_sp_003': line(1, 14, 10, 5, 'd'); line(2, 14, 10, 6, 'C'); line(10, 4, 14, 1, 'c'); line(11, 5, 14, 2, 'x'); px(10, 5, 'C'); px(9, 3, 'c'); px(12, 6, 'c'); break;
+    case 'wpn_bw_003': for (let k = 0; k <= 26; k++) { const a = -1.25 + k * 2.5 / 26; px(4 + Math.cos(a) * 7, 7.5 + Math.sin(a) * 7, k % 5 === 0 ? 'x' : 'C'); } line(5, 1, 5, 14, 's'); line(5, 7, 13, 7, 'd'); px(13, 7, 'c'); break;
+    case 'shd_003': disc(8, 8, 6.5, 'C'); disc(8, 8, 5.4, 'c'); line(8, 2, 8, 14, 'd'); line(2, 8, 14, 8, 'd'); px(5, 5, 'x'); px(10, 4, 'x'); break;
+    case 'arm_hd_004': disc(8, 8, 6, 'S'); disc(8, 7, 5, 's'); disc(8, 10, 3, 'h'); rect(4, 12, 12, 13, 'x'); px(7, 10, 'k'); px(9, 10, 'k'); break;
+    case 'arm_ch_004': rect(4, 3, 11, 14, 's'); rect(2, 3, 4, 8, 's'); rect(11, 3, 13, 8, 's'); rect(6, 2, 9, 4, '.'); rect(4, 12, 11, 14, 'x'); line(7, 4, 7, 12, 'S'); px(5, 6, 'x'); px(10, 9, 'x'); break;
+    case 'arm_bt_003': rect(5, 2, 9, 11, 'd'); rect(5, 10, 13, 13, 'd'); rect(5, 13, 13, 13, 'S'); rect(5, 2, 9, 3, 'x'); px(6, 14, 's'); px(9, 14, 's'); px(12, 14, 's'); break;
+    case 'acc_rg_005': for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283; px(8 + Math.cos(a) * 4.5, 10 + Math.sin(a) * 3.2, k % 4 ? 'S' : 's'); } line(8, 2, 8, 7, 'c'); line(6, 3, 10, 6, 'c'); line(10, 3, 6, 6, 'c'); px(8, 4, 'x'); break;
+    case 'uq_frost': for (let k = 0; k < 5; k++) { const x = 3 + k * 2.5, h = k % 2 ? 5 : 2; line(x, 10, x, h, k % 2 ? 'C' : 'c'); px(x, h, 'x'); } rect(2, 10, 14, 12, 'C'); line(2, 11, 14, 11, 'c'); px(8, 11, 'x'); break;
+    case 'gold': disc(6, 10, 3.5, 'Y'); disc(6, 9.5, 2.8, 'y'); disc(10, 8, 3.5, 'Y'); disc(10, 7.5, 2.8, 'y'); px(9, 6, 'x'); px(5, 8, 'x'); break;
+    case 'dust': disc(8, 11, 4, 'C'); disc(8, 10, 3, 'c'); px(4, 4, 'x'); px(11, 3, 'c'); px(12, 6, 'x'); px(6, 6, 'c'); px(8, 9, 'x'); break;
+    case 'potion': rect(7, 2, 9, 4, 'h'); disc(8, 10, 4.5, 'R'); disc(8, 10, 3.6, 'r'); rect(5, 7, 11, 7, 'R'); px(6, 8, 'x'); px(6, 9, 'x'); break;
+  }
+  // dark outline around everything, the same ink the game uses for its numbers
+  const out = g.map(r => r.slice());
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (g[y][x] !== '.') continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy] && g[y + dy][x + dx] && g[y + dy][x + dx] !== '.')) out[y][x] = 'k';
+  }
+  return out;
+}
+const iconCache = new Map();
+/* 아이콘 고도화: the 16px design is smoothed to 32px (Scale2x), then lit like the world is — light from the upper left,
+   a rounded bevel from each pixel's depth inside the shape, a glint on metal, hue-shifted shadows, Bayer-dithered steps,
+   and a coloured outline instead of a flat black one. */
+const icHex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const ICON_RGB = Object.fromEntries(Object.entries(ICON_COLORS).map(([k, v]) => [k, icHex(v)]));
+const ICON_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16 - .5);
+function iconMainColor(baseId) {   // the colour an item mostly is: used to dress the hero in accessories
+  const g = iconGrid(baseId), n = {};
+  for (const r of g) for (const c of r) if (c !== '.' && c !== 'k') n[c] = (n[c] || 0) + 1;
+  const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  return best ? ICON_RGB[best[0]] : [200, 200, 200];
+}
+function iconAccent(baseId) {   // the brightest non-white colour: gems, glints
+  const g = iconGrid(baseId); let best = null, bl = -1;
+  for (const r of g) for (const c of r) { if (c === '.' || c === 'k' || c === 'x') continue; const q = ICON_RGB[c], l = Math.max(...q) - Math.min(...q); if (l > bl) { bl = l; best = q; } }
+  return best || [255, 230, 160];
+}
+// 아이템마다 제 색: items that share a picture take their own blade/shaft/armour colours and a region tint for metal
+const REG_METAL = { 1: [150, 182, 166], 2: [222, 150, 116], 3: [176, 218, 248], 4: [226, 228, 240], 5: [104, 92, 112], 6: [196, 186, 255], 7: [255, 228, 168] };
+function iconPal(baseId) {
+  const b = typeof BASES !== 'undefined' ? BASES[baseId] : null; if (!b) return {};
+  const lumC = q => q[0] * .3 + q[1] * .55 + q[2] * .15;
+  const tint = (src, to, k = .75) => { const L = lumC(src) / Math.max(1, lumC(to)); return src.map((v, i) => Math.max(0, Math.min(255, Math.round(v * (1 - k) + to[i] * L * k)))); };
+  const P = {}, metal = b.blade || REG_METAL[b.region || 0];
+  if (metal) for (const c of 'sSd') P[c] = tint(ICON_RGB[c], metal);
+  const wood = b.shaft || b.grip; if (wood) for (const c of 'wWlL') P[c] = tint(ICON_RGB[c], wood);
+  if (b.head) for (const c of 'iSd') P[c] = tint(ICON_RGB[c], b.head);
+  if (b.color && !b.kind && iconShapeKey(baseId)) {   // own-shape pictures: l is the piece, L its trim (w/W for shields)
+    for (const c of 'lw') P[c] = tint(ICON_RGB[c], b.color, .85);
+    for (const c of 'LW') P[c] = tint(ICON_RGB[c], b.color2 || b.color.map(v => v * .7), .8);
+  } else if (b.color && !b.kind) {   // armour, shields: the two most used colours become the piece's own
+    const g = iconGrid(baseId), n = {}; for (const r of g) for (const c of r) if (c !== '.' && c !== 'k') n[c] = (n[c] || 0) + 1;
+    const top = Object.entries(n).sort((x, y) => y[1] - x[1]).map(e => e[0]);
+    if (top[0]) P[top[0]] = tint(ICON_RGB[top[0]], b.color, .85);
+    if (top[1] && b.color2) P[top[1]] = tint(ICON_RGB[top[1]], b.color2, .7);
+  }
+  return P;
+}
+function iconPixels(baseId) {
+  const PAL = iconPal(baseId);
+  const g = iconGrid(baseId).map(r => r.map(c => c === 'k' ? '.' : c));   // the old black outline is redrawn below
+  const N = 32, up = Array.from({ length: N }, () => Array(N).fill('.'));
+  const at = (x, y) => (x < 0 || y < 0 || x > 15 || y > 15 ? '.' : g[y][x]);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {   // Scale2x
+    const P = at(x, y), A = at(x, y - 1), B = at(x + 1, y), Cc = at(x - 1, y), D = at(x, y + 1);
+    let e0 = P, e1 = P, e2 = P, e3 = P;
+    if (Cc === A && Cc !== D && A !== B) e0 = A;
+    if (A === B && A !== Cc && B !== D) e1 = B;
+    if (D === Cc && D !== B && Cc !== A) e2 = Cc;
+    if (B === D && B !== A && D !== Cc) e3 = D;
+    up[y * 2][x * 2] = e0; up[y * 2][x * 2 + 1] = e1; up[y * 2 + 1][x * 2] = e2; up[y * 2 + 1][x * 2 + 1] = e3;
+  }
+  // depth: steps to the nearest empty pixel (capped), for a rounded bevel
+  const depth = Array.from({ length: N }, () => Array(N).fill(0));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (up[y][x] === '.') continue;
+    let d = 4;
+    for (let r = 1; r <= 4 && d === 4; r++) for (let dy = -r; dy <= r && d === 4; dy++) for (let dx = -r; dx <= r; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= N || Y >= N || up[Y][X] === '.') { d = r; break; } }
+    depth[y][x] = d;
+  }
+  const empty = (x, y) => x < 0 || y < 0 || x >= N || y >= N || up[y][x] === '.';
+  const metal = c => 'sSdxcCi'.includes(c);
+  const out = Array.from({ length: N }, () => Array(N).fill(null));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const c = up[y][x]; if (c === '.') continue;
+    const base = PAL[c] || ICON_RGB[c];
+    // facing the light (upper left) vs away (lower right), and the bevel
+    let l = 0;
+    if (empty(x - 1, y) || empty(x, y - 1) || empty(x - 1, y - 1)) l += .32;
+    if (empty(x + 1, y) || empty(x, y + 1) || empty(x + 1, y + 1)) l -= .34;
+    l += (Math.min(depth[y][x], 3) - 1.5) * .06;
+    l += ((N - x) + (N - y)) / (2 * N) * .22 - .11;   // a soft gradient across the whole item
+    if (metal(c) && (x + y) % 9 === 0 && depth[y][x] >= 2) l += .35;   // glints along metal
+    l += ICON_BAYER[(y & 3) * 4 + (x & 3)] * .16;
+    const k = Math.round(l * 4) / 4;   // stepped, the way pixel art is shaded
+    const warm = [255, 236, 190], cool = [60, 46, 96];
+    const tgt = k >= 0 ? warm : cool, m = Math.min(.55, Math.abs(k) * .75);
+    out[y][x] = base.map((v, i) => Math.round(v * (1 + k * .55) * (1 - m * .35) + tgt[i] * m * .35)).map(v => Math.max(0, Math.min(255, v)));
+  }
+  // coloured outline: the neighbour's colour, much darker; darkest on the shadow side
+  const ring = Array.from({ length: N }, () => Array(N).fill(null));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (out[y][x]) continue;
+    let src = null, shade = .28;
+    for (const [dx, dy, sh] of [[1, 0, .34], [0, 1, .34], [-1, 0, .2], [0, -1, .2]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && out[Y][X]) { src = out[Y][X]; shade = sh; break; } }
+    if (src) ring[y][x] = src.map((v, i) => Math.round(v * shade + [28, 18, 34][i] * .5));
+  }
+  // 고도화(11/28): punchier colour, inner lines between parts, a crisp near-black outer edge, a gem on boss and late items
+  const lum = q => q[0] * .3 + q[1] * .55 + q[2] * .15;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = out[y][x]; if (!q) continue; const L = lum(q); out[y][x] = q.map(v => Math.max(0, Math.min(255, Math.round(L + (v - L) * 1.3 + (v - 128) * .12)))); }
+  // selout: where two different materials meet, the lower/right one gets a dark seam, so blade, guard and grip read apart
+  for (let y = N - 1; y >= 0; y--) for (let x = N - 1; x >= 0; x--) {
+    if (!out[y][x] || ring[y][x]) continue;
+    const c = up[y][x];
+    for (const [dx, dy] of [[-1, 0], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0) continue; const o = up[Y][X]; if (o === '.' || o === c || ring[Y][X]) continue;
+      if (Math.abs(lum(ICON_RGB[o]) - lum(ICON_RGB[c])) > 28) { out[y][x] = out[y][x].map(v => Math.round(v * .62)); break; } }
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (ring[y][x]) { const q = ring[y][x]; out[y][x] = [Math.round(q[0] * .45 + 10), Math.round(q[1] * .45 + 6), Math.round(q[2] * .45 + 16)]; }
+  const b = typeof BASES !== 'undefined' ? BASES[baseId] : null;
+  if (b && (b.fixed || (b.region || 0) >= 3)) {   // a cut gem where the item is thickest: dark rim, bright core, a white glint
+    let gx = -1, gy = -1, best = -1;
+    for (let y = 4; y < N - 4; y++) for (let x = 4; x < N - 4; x++) if (out[y][x] && !ring[y][x] && depth[y][x] > best) { best = depth[y][x]; gx = x; gy = y; }
+    if (gx >= 0 && best >= 2) {
+      const gc = typeof iconAccent === 'function' ? iconAccent(baseId) : [220, 60, 80];
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) out[gy + dy][gx + dx] = gc.map(v => Math.min(255, Math.round(v * 1.15 + 20)));
+      for (const [dx, dy] of [[-1, 0], [2, 0], [0, -1], [1, -1], [-1, 1], [2, 1], [0, 2], [1, 2]]) if (out[gy + dy] && out[gy + dy][gx + dx]) out[gy + dy][gx + dx] = gc.map(v => Math.round(v * .35));
+      out[gy][gx] = [255, 255, 240];
+    }
+  }
+  return out;
+}
+function iconURL(baseId) {
+  if (iconCache.has(baseId)) return iconCache.get(baseId);
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const cx = c.getContext('2d'), img = cx.createImageData(32, 32), P = iconPixels(baseId);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const q = P[y][x]; if (!q) continue; const i = (y * 32 + x) * 4; img.data[i] = q[0]; img.data[i + 1] = q[1]; img.data[i + 2] = q[2]; img.data[i + 3] = 255; }
+  cx.putImageData(img, 0, 0);
+  const url = c.toDataURL();
+  iconCache.set(baseId, url);
+  return url;
+}

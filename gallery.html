@@ -200,9 +200,9 @@ const MAPS = [
   { id: 'a_3', name: '구역 3 장면', sub: '무너진 사당', shot: 'gallery-shots/zone02.png', desc: '마지막 빈터의 무너진 사당. 돌바닥과 기둥 사이에 정예가 지킨다.' },
   { id: 'a_4', marsh: true, name: '구역 4 장면', sub: '안개 늪 어귀', shot: 'gallery-shots/zone03.png', desc: '사당 동쪽으로 내려오면 나오는 늪의 입구. 안개가 천천히 흘러가고, 입구 옆에 마을로 가는 나룻배가 매여 있다. 혀 두꺼비가 혀를 쏘아 끌어당긴다.' },
   { id: 'a_5', marsh: true, name: '구역 5 장면', sub: '썩은 갈대밭', shot: 'gallery-shots/zone04.png', desc: '갈대가 키를 넘는 늪 한가운데. 갈대 창병과 서리불 도깨비가 섞이고, 안개 두꺼비가 짙은 안개를 뿜는다.' },
-  { id: 'a_6', marsh: true, name: '구역 6 장면', sub: '검은물 웅덩이', shot: 'gallery-shots/zone05.png', desc: '늪의 끝. 여왕이 몸을 부풀려 냉기를 터뜨리기 직전. 푸른 원 안이 터지는 자리다.' },
-  { id: 'a_8', marsh: true, name: '보스 · 검은물 두꺼비 여왕', sub: '검은물 웅덩이', shot: 'gallery-shots/boss3.png', desc: '굴에서 몸을 내민 여왕이 혀를 겨누는 순간. 붉은 띠 안에 있으면 끌려간다.' },
-  { id: 'a_9', canyon: true, name: '구역 7 장면', sub: '협곡 어귀', shot: 'gallery-shots/zone06.png', desc: '여왕의 웅덩이를 지나면 땅이 말라 붉은 협곡이 된다. 마른 강바닥이 길이 되고, 사암 첨탑이 늘어서 있다.' },
+  { id: 'a_6', marsh: true, name: '구역 6 장면', sub: '검은물 웅덩이', shot: 'gallery-shots/zone05.png', desc: '늪의 끝, 검은물 웅덩이. 두르감이 몽둥이를 끌고 다니는 진흙 바닥이다.' },
+  { id: 'a_8', marsh: true, name: '보스 · 검은물 거한 두르감', sub: '검은물 웅덩이', shot: 'gallery-shots/boss3.png', desc: '멀리서 뛰어오른 두르감이 내려앉으며 둘레로 바위판이 솟는 순간. 그림자 원이 보이면 바로 밖으로 빠져야 한다. 내려찍기는 앞으로 바위판이 줄지어 솟으니 옆으로 비킨다.' },
+  { id: 'a_9', canyon: true, name: '구역 7 장면', sub: '협곡 어귀', shot: 'gallery-shots/zone06.png', desc: '두르감의 웅덩이를 지나면 땅이 말라 붉은 협곡이 된다. 마른 강바닥이 길이 되고, 사암 첨탑이 늘어서 있다.' },
   { id: 'a_10', canyon: true, name: '구역 8 장면', sub: '마른 강바닥', shot: 'gallery-shots/zone07.png', desc: '불씨 박쥐가 섞이는 강바닥. 정예 용광로 갑충이 거인의 뼈 근처를 지킨다.' },
   { id: 'z_8', name: '구역 9 장면', sub: '붉은등 둥지', shot: 'gallery-shots/zone08.png', desc: '붉은 협곡의 구역 9. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_9', name: '구역 10 장면', sub: '무너진 성문', shot: 'gallery-shots/zone09.png', desc: '무너진 성채의 구역 10. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
@@ -673,13 +673,14 @@ function frame(now) {
         const bp = t % 8.4; e.x = e.hx; e.y = e.hy; e.jz = 0; e.lx = e.hx + 2.4; e.ly = e.hy + 2.4;
         if (bp < 1.6) { e.state = 'chase'; e.yaw = .785; e.stride = t * 6; }
         else if (bp < 2.45) { e.state = 'smashW'; e.t = .85 - (bp - 1.6); e.yaw = .785; }
-        else if (bp < 3.2) { e.state = 'rec'; if (!e.smashT || G.time - e.smashT > 1) e.smashT = G.time; }
+        else if (bp < 3.2) { e.state = 'rec'; if (!e.smashT || G.time - e.smashT > 1) { e.smashT = G.time; bruteSmashRocks(e); } }
         else if (bp < 3.75) { e.state = 'spinW'; e.t = .55 - (bp - 3.2); e.smashT = 0; }
         else if (bp < 5.25) { e.state = 'spin'; e.yaw = bp * 13; }
         else if (bp < 6) { e.state = 'leapW'; e.t = .6; e.yaw = .785; }
         else if (bp < 6.75) { e.state = 'leap'; const u = (bp - 6) / .75; e.x = e.hx + 2.4 * u; e.y = e.hy + 2.4 * u; e.jz = Math.sin(u * Math.PI) * 3.2; }
-        else { e.state = 'rec'; e.x = e.hx + 2.4; e.y = e.hy + 2.4; if (!e.smashT || G.time - e.smashT > 1.7) e.smashT = G.time; }
+        else { e.state = 'rec'; e.x = e.hx + 2.4; e.y = e.hy + 2.4; if (!e.smashT || G.time - e.smashT > 1.7) { e.smashT = G.time; bruteLandRocks(e); } }
         e.gauge = (t * 9) % 100;
+        for (const s of G.spikes) s.t += dt; drawSpikes();
         drawBrute(e);
       } else if (e.type === 'boss' && e.kind !== 'queen' && e.kind !== 'redback') {
         e.yaw = .8 + Math.sin(t * .4) * .5;

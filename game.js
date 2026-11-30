@@ -1414,8 +1414,8 @@ function nearFerry() {
   const f = ferrySpot(), p = G.player;
   return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null;
 }
-// 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 늪은 오르둔, 늪 → 협곡은 두꺼비 여왕
-const GATES = { 1: { boss: 'ordun', text: '안개 늪으로 가는 길이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 2: { boss: 'queen', text: '협곡으로 가는 길이 막혀 있어요 · 검은물 두꺼비 여왕을 쓰러뜨리면 열려요' }, 4: { boss: 'redback', text: '성채로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
+// 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 늪은 오르둔, 늪 → 협곡은 두르감
+const GATES = { 1: { boss: 'ordun', text: '안개 늪으로 가는 길이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 2: { boss: 'queen', text: '협곡으로 가는 길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 4: { boss: 'redback', text: '성채로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
 function gateLock(to) {
   const Z = ZONES[to]; if (!Z) return null;
   const r = Z.region || 0, g = GATES[r];
@@ -5566,7 +5566,7 @@ const STORY = [
     outro: ['이 따뜻한 빛… 맞아요, 등불의 조각이에요!', '등불이 조금 밝아졌어요. 그런데 늪 쪽에서도 같은 빛을 봤다는 뱃사공 얘기가 있어요.'] },
   { boss: 'queen', title: '2장 · 검은물 아래', gold: 260, xp: 600,
     intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 몽둥이에 박아 넣었대요. 그 몽둥이로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.'],
-    outro: ['차가운 물에 있었는데도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 두 조각만큼 밝아졌어요. 다음은… 협곡이에요. 거기 사람들은 불을 훔쳐 가는 벌레 얘기를 해요.'] },
+    outro: ['몽둥이에 박혀 그렇게 두들겨 맞고도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 두 조각만큼 밝아졌어요. 다음은… 협곡이에요. 거기 사람들은 불을 훔쳐 가는 벌레 얘기를 해요.'] },
   { boss: 'redback', title: '3장 · 붉은 등껍질', gold: 420, xp: 1400,
     intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.'],
     outro: ['등껍질 조각이 아직도 뜨겁네요!', '협곡 너머 성채에서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
@@ -5625,7 +5625,7 @@ function storyState() {
 const BOSS_LINE = {
   ordun: '뿌리 깊은 곳에서… 불이 따뜻하구나. 돌려줄 수 없다.',
   keeper: '등불은 꺼졌다. 나는 아직 지키고 있는데.',
-  queen: '검은물 아래로 오너라. 빛도 함께 가라앉을 테니.',
+  queen: '이 빛은 내 몽둥이 거다. 빼 가고 싶으면 머리부터 내놔라.',
   redback: '이 껍질은 불로 달궈졌다. 네 무기가 먼저 부서진다.',
   lord: '왕좌는 비었으나 칼은 아직 내 손에 있다.',
   frost: '불은 얼음 속에서 가장 아름답다. 녹이지 마라.',
@@ -5860,8 +5860,8 @@ function drawShard() {
 }
 function bossDown(e) {
   const B = bossOf(e), keeper = e.kind === 'keeper';
-  bossDeathFx(e, keeper ? WISP : e.kind === 'queen' ? QUEEN_C : e.kind === 'redback' ? REDBACK : e.kind === 'frost' ? ICE_GIANT : BARK);
-  if (keeper) { burst(e.x, e.y, 1.2, 22, WISP); burst(e.x, e.y, 1.4, 10, LAMP_C); } else if (e.kind === 'queen') { burst(e.x, e.y, 1, 26, QUEEN_C); burst(e.x, e.y, 1.2, 12, [214, 236, 250]); } else if (e.kind === 'redback') { burst(e.x, e.y, 1, 60, REDBACK); burst(e.x, e.y, 1.6, 30, SHELL_HOT); } else { burst(e.x, e.y, 1.2, 60, BARK); burst(e.x, e.y, 2, 30, MOSS); }
+  bossDeathFx(e, keeper ? WISP : e.kind === 'queen' ? QUEEN_C : e.kind === 'brute' ? [150, 112, 92] : e.kind === 'redback' ? REDBACK : e.kind === 'frost' ? ICE_GIANT : BARK);
+  if (keeper) { burst(e.x, e.y, 1.2, 22, WISP); burst(e.x, e.y, 1.4, 10, LAMP_C); } else if (e.kind === 'brute') { burst(e.x, e.y, 1, 26, [150, 112, 92]); burst(e.x, e.y, .6, 20, [62, 72, 38]); burst(e.x, e.y, 1.3, 10, [126, 92, 58]); } else if (e.kind === 'queen') { burst(e.x, e.y, 1, 26, QUEEN_C); burst(e.x, e.y, 1.2, 12, [214, 236, 250]); } else if (e.kind === 'redback') { burst(e.x, e.y, 1, 60, REDBACK); burst(e.x, e.y, 1.6, 30, SHELL_HOT); } else { burst(e.x, e.y, 1.2, 60, BARK); burst(e.x, e.y, 2, 30, MOSS); }
   sound('kill_big'); later(.5, () => sound('victory')); xpMotes(e.x, e.y, 30);
   if (!G.rift) { C.bossGone = (C.bossGone || []).filter(k => k.split(':')[1] == C.seeds[k.split(':')[0]]); C.bossGone.push(bossKey(e)); }
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
@@ -8543,9 +8543,29 @@ function drawKeeperTelegraph(e) {
     drawDots(fat(pts), rgb(170, 255, 220));
   }
 }
+const SLAB_C = [[70, 66, 56], [92, 86, 72], [112, 104, 86]];
+function drawRockSlab(s) {
+  // 솟는 바위판: a broken plate of swamp-bed rock punches up leaning away from the blow, holds, then sinks back into the mud
+  const up = s.t < .1 ? 1 - Math.pow(1 - s.t / .1, 3) : s.t < .55 ? 1 : 1 - (s.t - .55) / .35, sc = s.sc || 1;
+  if (up <= .02) return;
+  const ca = Math.cos(s.a), sa = Math.sin(s.a), L = s.lean, h = 1.15 * sc, w = .42 * sc * s.w, th = .13 * sc;
+  const V = [ca * Math.sin(L) * h * .5, sa * Math.sin(L) * h * .5, Math.cos(L) * h * .5];   // up the slab, tipped forward
+  const U = [-sa * Math.cos(s.roll) * w, ca * Math.cos(s.roll) * w, Math.sin(s.roll) * w];   // across the crack
+  const N = [ca * Math.cos(L) * th, sa * Math.cos(L) * th, -Math.sin(L) * th];
+  const sink = (1 - up) * h + .12, c = [s.x + V[0], s.y + V[1], V[2] - sink];
+  const col = SLAB_C[Math.floor(hash(s.x * 7 | 0, s.y * 7 | 0) * 3)];
+  obb(c, N, U, V, col, 'rough');
+  if (up > .5) obb([c[0] + V[0] * .9 + U[0] * .3 * s.side, c[1] + V[1] * .9 + U[1] * .3 * s.side, c[2] + V[2] * .9], N.map(v => v * .9), U.map(v => v * .45), V.map(v => v * .22), SLAB_C[2], 'rough');   // 깨진 모서리
+  // 흙덩이: muck and grit thrown off as it breaks the surface
+  if (s.t < .25) { const pts = [], k = s.t / .25; for (let i = 0; i < 14; i++) { const a = i * 2.4 + s.a, r = .2 + k * (.5 + (i % 3) * .2), q = project(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, Math.sin(k * Math.PI) * (.4 + (i % 4) * .15)); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(78, 70, 50)); }
+  // 갈라진 땅: a dark lip of torn mud round the base
+  const lip = []; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, q = project(s.x + Math.cos(a) * (w * .9 + .1) * Math.abs(Math.cos(a - s.a + 1.57)) + Math.cos(a) * .12, s.y + Math.sin(a) * (w * .9 + .1) * Math.abs(Math.cos(a - s.a + 1.57)) + Math.sin(a) * .12, .02); if (i % 3) lip.push([q.sx | 0, q.sy | 0]); }
+  drawDots(lip, rgb(40, 36, 28));
+}
 function drawSpikes() {
   for (const s of G.spikes) {
     if (s.t < 0 || s.t > .9) continue;
+    if (s.rock) { drawRockSlab(s); continue; }
     const up = s.t < .12 ? s.t / .12 : 1 - Math.max(0, s.t - .5) / .4, h = (s.small ? .7 : 1.25) * up;
     if (h <= .02) continue;
     capsule([s.x, s.y, -.1], [s.x + Math.cos(s.a) * .25, s.y + Math.sin(s.a) * .25, h], s.small ? .16 : .22, .04, () => ROOT_C, 'solid');
@@ -11064,10 +11084,14 @@ function drawFrostGiant(e) {
 }
 // 검은물 거한 두르감: a fat, heavy-shouldered brute with a gnarled club the size of a log.
 // Three blows: an overhead smash that splits the ground in a line, a whirling sweep, and a leap that lands on you.
+// 바위판: each slab of the split floor gets its own size, lean and twist so the line reads as broken rock, not a fence
+function bruteSlab(x, y, a, t0, sc) { G.spikes.push({ x, y, a: a + (Math.random() - .5) * .5, t: t0, rock: true, sc: sc * 1.5 * (.75 + Math.random() * .5), lean: .35 + Math.random() * .45, side: Math.random() < .5 ? -1 : 1, roll: (Math.random() - .5) * .5, w: .7 + Math.random() * .6 }); }
+function bruteSlabs(x, y, a, n, step) { for (let d = 1; d <= n; d++) { const j = (Math.random() - .5) * .5; bruteSlab(x + Math.cos(a) * d * step - Math.sin(a) * j, y + Math.sin(a) * d * step + Math.cos(a) * j, a, -d * .03, 1 - d * .035); } }
+function bruteRing(x, y, R, n) { for (let k = 0; k < n; k++) { const a = k / n * 6.283; bruteSlab(x + Math.cos(a) * R, y + Math.sin(a) * R, a, -R * .02, .6); } }
+function bruteSmashRocks(e) { const hx = e.x + Math.cos(e.yaw) * 2.6, hy = e.y + Math.sin(e.yaw) * 2.6; bruteSlabs(hx, hy, e.yaw, 9, .85); for (const o of [-.35, .35]) bruteSlabs(hx, hy, e.yaw + o, 4, .8); }
+function bruteLandRocks(e) { bruteRing(e.x, e.y, 2, 12); bruteRing(e.x, e.y, 3.1, 18); }
 function updateBrute(e, dt, dx, dy, dist, spd) {
   const p = G.player, frac = e.hp / e.maxHp, rage = frac < .5 ? 1.35 : 1, hurt = (m, x, y) => { if (p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * m, x, y, e.lvl, true); };
-  const slabs = (x, y, a, n, step) => { for (let d = 1; d <= n; d++) G.spikes.push({ x: x + Math.cos(a) * d * step, y: y + Math.sin(a) * d * step, a, t: -d * .025 }); };
-  const ringOf = (x, y, R, n) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283; G.spikes.push({ x: x + Math.cos(a) * R, y: y + Math.sin(a) * R, a, t: 0, small: true }); } };
   for (const s2 of G.spikes) s2.t += dt;
   if (e.state === 'chase') {
     e.cd -= dt * rage;
@@ -11086,7 +11110,7 @@ function updateBrute(e, dt, dx, dy, dist, spd) {
       e.state = 'rec'; e.t = .9; e.cd = 1.3 + Math.random() * .7; e.smashT = G.time;
       const hx = e.x + Math.cos(e.yaw) * 2.6, hy = e.y + Math.sin(e.yaw) * 2.6;
       G.shake = Math.max(G.shake, .5); sound('thud'); sound('kill_big', .6); burst(hx, hy, .3, 30, DIRT); dustRing(hx, hy, 14, 1.6);
-      slabs(hx, hy, e.yaw, 9, .85); for (const o of [-.35, .35]) slabs(hx, hy, e.yaw + o, 4, .8);
+      bruteSmashRocks(e);
       const ca = Math.cos(e.yaw), sa = Math.sin(e.yaw), along = (p.x - e.x) * ca + (p.y - e.y) * sa, across = Math.abs(-(p.x - e.x) * sa + (p.y - e.y) * ca);
       if (Math.hypot(p.x - hx, p.y - hy) < 1.8 || (along > 1 && along < 10.5 && across < .9)) hurt(3.4, hx, hy);
     }
@@ -11105,7 +11129,7 @@ function updateBrute(e, dt, dx, dy, dist, spd) {
     if (e.t <= 0) {
       e.state = 'rec'; e.t = 1; e.cd = 1.4 + Math.random() * .6; e.jz = 0; e.smashT = G.time;
       G.shake = Math.max(G.shake, .6); sound('thud'); sound('kill_big', .7); burst(e.x, e.y, .3, 36, DIRT); dustRing(e.x, e.y, 18, 2.6);
-      ringOf(e.x, e.y, 2, 12); ringOf(e.x, e.y, 3.1, 18);
+      bruteLandRocks(e);
       if (Math.hypot(p.x - e.x, p.y - e.y) < 3.2) hurt(3, e.x, e.y);
     }
   } else if (e.state === 'rec') {
@@ -11123,6 +11147,10 @@ function drawBrute(e) {
   F.ball(P(0, 0, 1.0 - crouch), .48, CLOTH, 'cloth');   // 허리천
   F.ball(P(.32, 0, 1.35 - crouch + br), .74, SKIN, 'solid', true); F.ball(P(.05, 0, 1.4 - crouch), .62, SKIN, 'solid', true);   // 배: the great belly
   F.ball(P(-.05, 0, 2.05 - crouch), .7, SKIN, 'solid', true);   // 가슴
+  // 근육: heavy pecs over the barrel chest, traps humped up to the ears
+  const pecs = [-1, 1].map(sd => P(.36, sd * .27, 2.2 - crouch));
+  for (const q of pecs) F.ball(q, .34, SKIN, 'solid', true);
+  for (const sd of [-1, 1]) F.ball(P(-.12, sd * .34, 2.46 - crouch), .3, SKIN, 'solid', true);
   F.bone(P(.3, -.55, 2.3 - crouch), P(.32, .55, 1.3 - crouch), .07, .07, BAND, 'cloth');   // 가죽 멜빵
   F.ball(P(.15, 0, 2.62 - crouch), .27, SKIN, 'solid', true);   // 작은 머리
   F.ball(P(.05, 0, 2.72 - crouch), .22, [50, 36, 30], 'fur');   // 뒤통수 머리채
@@ -11134,13 +11162,15 @@ function drawBrute(e) {
   const shL = P(0, -.68, 2.25 - crouch), shR = P(0, .68, 2.25 - crouch);
   for (const sh of [shL, shR]) F.ball(sh, .38, SKIN, 'solid', true);
   const handL = st === 'smashW' || st === 'leap' || st === 'leapW' ? P(.2, -.15, 2.6 + wind * .9 - crouch) : P(.35 + F.walk * .1, -.85, 1.1 - crouch);
-  F.bone(shL, handL, .24, .2, SKIN); F.ball(handL, .2, SKD, 'solid');
+  const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const arm = (sh, hd) => { F.bone(sh, hd, .24, .2, SKIN); F.ball(lerp3(sh, hd, .3), .29, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .68), .25, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .5), .2, SKD, 'solid'); };   // 이두와 팔뚝 사이 오목한 팔꿈치
+  arm(shL, handL); F.ball(handL, .2, SKD, 'solid');
   let handR;
   if (st === 'spin' || st === 'spinW') { handR = P(.6, .9, 1.7); clubDir = [0, 1, .05]; }
   else if (wind > 0) { handR = P(.2 - wind * .4, .2, 2.7 + wind * .9 - crouch); clubDir = [-.3 - wind * .5, -.05, .9]; }
   else if (after) { handR = P(1.1, .15, 1.0); clubDir = [1, 0, -.35]; }
   else { handR = P(.3, .85, 1.6 - crouch); clubDir = [-.55, .25, .8]; }   // 걷기: club over the shoulder
-  F.bone(shR, handR, .25, .21, SKIN); F.ball(handR, .21, SKD, 'solid');
+  arm(shR, handR); F.ball(handR, .21, SKD, 'solid');
   // 몽둥이: a log thickening to a knotted head studded with iron
   const L = 2.3, fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), W = (v) => [fx * v[0] - fy * v[1], fy * v[0] + fx * v[1], v[2]];
   const d = W(clubDir), dn = Math.hypot(...d), u = d.map(v => v / dn), at = k => [handR[0] + u[0] * L * S * k, handR[1] + u[1] * L * S * k, handR[2] + u[2] * L * S * k];
@@ -11159,6 +11189,15 @@ function drawBrute(e) {
         for (let u = -.5; u <= .5; u += 1 / len) { const x = cx + Math.cos(a0) * u * len + Math.sin(u * 6) * 1.2, y = cy + Math.sin(a0) * u * len; out[2].push([x | 0, y | 0]); out[3].push([x | 0, (y | 0) + 1]);
           if (kind.stitch && Math.round(u * len) % 3 === 0) out[1].push([(x - Math.sin(a0) * 2) | 0, (y + Math.cos(a0) * 2) | 0], [(x + Math.sin(a0) * 2) | 0, (y - Math.cos(a0) * 2) | 0]); } }
       drawDots(out[0].filter(([x, y]) => (x + y) % 3), rgb(62, 72, 38)); drawDots(out[0].filter(([x, y]) => !((x + y) % 3)), rgb(98, 104, 56)); drawDots(out[3], rgb(170, 120, 104)); drawDots(out[2], rgb(110, 40, 36)); drawDots(out[1], rgb(48, 30, 26)); };
+    // 근육 골: a dark crease under each pec and down the breastbone, lit edges on top, only while he faces us
+    const chestC = project(...P(-.05, 0, 2.05 - crouch));
+    if (project(...pecs[0]).d > chestC.d) { const crease = [], lit = [];
+      for (const q0 of pecs) { const q = project(...q0), top = project(q0[0], q0[1], q0[2] + .34 * S), rp = Math.abs(q.sy - top.sy);
+        for (let a = .25; a < 2.9; a += .9 / rp) { crease.push([q.sx + Math.cos(a) * rp * .95 | 0, q.sy + Math.sin(a) * rp * .7 + rp * .2 | 0]); }
+        for (let a = 3.6; a < 5.8; a += 1.1 / rp) lit.push([q.sx + Math.cos(a) * rp * .7 | 0, q.sy + Math.sin(a) * rp * .7 | 0]); }
+      const a0 = project(...pecs[0]), a1 = project(...pecs[1]), mx = (a0.sx + a1.sx) / 2, my = (a0.sy + a1.sy) / 2;
+      for (let k = -4; k < 6; k++) crease.push([mx | 0, my + k | 0]);
+      drawDots(crease, rgb(98, 66, 54)); drawDots(lit.filter(([x, y]) => (x + y) & 1), rgb(196, 156, 128)); }
     mark(P(.32, 0, 1.35 - crouch + br), .74, 3, { mud: 1, moles: 4, scar: 1, stitch: 1 });
     mark(P(-.05, 0, 2.05 - crouch), .7, 7, { moles: 5, scar: 1 });
     mark(shL, .38, 11, { scar: 1, moles: 2 }); mark(shR, .38, 13, { moles: 3, scar: 1, stitch: 1 });

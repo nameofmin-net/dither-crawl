@@ -211,5 +211,13 @@ window.generateArena = function () {
     lanterns: [], exits: [{ x: -400, y: 0, to: 'town', label: '' }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null,
     plaza: { x: C0.x, y: C0.y, r: 12.5 }, bounds: MAP_BOUNDS, elites: [] };
 };
+// 프롤로그 동굴: a narrow dark passage that opens into one vast hall, where something huge sleeps
+window.generateCave = function () {
+  const A = { x: 10, y: 0, r: 5, main: 0 }, B = { x: 26, y: 2.5, r: 4.2, main: 1 }, H = { x: 48, y: 0, r: 13, main: 2 };
+  return { zone: 0, cave: true, seed: 13, name: '어두운 동굴', region: 2, clearings: [A, B, H],
+    paths: [[[A.x, A.y], [18, 3.4]], [[18, 3.4], [B.x, B.y]], [[B.x, B.y], [33, -.6]], [[33, -.6], [H.x - 6, H.y]]],
+    pois: [], chests: [], lanterns: [], exits: [{ x: -400, y: 0, to: 'town', label: '' }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null,
+    box: { x: A.x + 1.6, y: A.y + .4 }, hall: H, bounds: MAP_BOUNDS, elites: [] };
+};
 window.waterLine = y => MAP.water.x + Math.sin(y * .23) * 1.4 + Math.sin(y * .61 + 2) * .5;
 window.onPier = (x, y, m = 0) => { const p = MAP.pier; return p && x > p.x0 - m && x < p.x1 + m && y > p.y0 - m && y < p.y1 + m; };

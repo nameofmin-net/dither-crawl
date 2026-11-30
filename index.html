@@ -462,6 +462,13 @@
   #bigdoll .bdbar { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 8px; color: #d8b878; font-size: 13px; }
   #bigdoll button { background: var(--wood); color: #f6e2b0; border: 1px solid #8a6230; padding: 6px 12px; cursor: pointer; font: 700 14px "Nanum Myeongjo", serif; }
   .lbl.foe { font-size: 10px; padding: 0 3px; background: rgba(16, 12, 8, .55) !important; border: 0 !important; font-family: inherit; text-shadow: 0 1px 0 #000; }
+/* 프롤로그: no HUD in the cave, a whispered line under the hero, a black curtain at the end */
+body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):not(#toast):not(script) { visibility: hidden !important; }
+#prosay { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 55; color: #e8dcc4; font-size: 20px; letter-spacing: .5px; text-shadow: 0 2px 6px #000; opacity: 0; transition: opacity .6s; pointer-events: none; white-space: nowrap; }
+#problack { position: fixed; inset: 0; z-index: 70; background: #000; display: flex; align-items: center; justify-content: center; animation: pbIn 1s ease; transition: opacity 1.5s; }
+#problack p { color: #b8a890; font-size: 22px; }
+#problack.out { opacity: 0; }
+@keyframes pbIn { from { opacity: 0 } }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&display=swap">
 </head>

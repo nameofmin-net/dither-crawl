@@ -5790,6 +5790,7 @@ function update(dt) {
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').style.display = 'none';
   if (saveDirty && (saveTimer += dt) > 1.5) { saveTimer = 0; save(); }
   if (window.creatorScene && window.creatorTick) window.creatorTick(dt);
+  if (G.pro && !G.paused) proTick(dt);
   if (G.paused) return;
   if (G.slowT > 0) { G.slowT -= dt; dt *= G.slowT > .4 ? .22 : .22 + (1 - G.slowT / .4) * .78; if (G.slowT <= 0) G.killCam = null; }
   updateShard(dt);
@@ -8862,7 +8863,7 @@ function draw() {
   drawPortal();
   drawNpcs(); drawBeacon();
   for (const d of G.drops) drawDrop(d);
-  drawHero();
+  drawHero(); if (G.pro) { drawTorch(); drawDragon(); }
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
   for (const e of G.enemies) if (e.alias === 'warden' && alive(e) && !(e.shieldBroken > 0)) {   // the pavise in front of a warden
     const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
@@ -8955,6 +8956,7 @@ function draw() {
   for (const f of G.floaters) { const q = project(f.x, f.y, f.z), pop = f.crit ? (f.t < .12 ? 3 : 2) : 1; if (f.t > (f.life || .8) - .2 && Math.floor(f.t * 30) % 2) continue; drawNumber(q.sx, q.sy, f.value, f.color, pop); }
   drawPfx();
   drawGoalArrow();
+  if (MAP.cave) darkPass();
   present();
   drawMinimap();
   const amp = G.shake > 0 && !STILL ? Math.ceil(G.shake * 12) : 0;
@@ -10479,8 +10481,7 @@ if ($('opening')) {
   function startAdventure() {
     const look = C.look || {}; C = newCharacter(); C.look = look; C.name = ($('cname').value || '').trim().slice(0, 12) || '모험가'; setStartWeapon(look.wpn || 0);
     C.storyGate = true; C.needIntro = true; C.zone = -1; C.tut = 0; G.tutT = null;   // 새 모험은 마을에서, 하엘의 이야기부터
-    keepC = null; G.kills = 0; changeZone(-1, 'start'); closeTitle();
-    setTimeout(() => { if (C.needIntro) { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); } }, 1600);
+    keepC = null; G.kills = 0; closeTitle(); startPrologue();
   }
 }
 if (!window.TRAIN) openTitle();   // 훈련장은 캐릭터 선택 없이 바로
@@ -10490,6 +10491,125 @@ bake();
 buildMinimap();
 respawn(true);
 let last = performance.now();
+/* ---------- 프롤로그: 어두운 동굴, 횃불 하나, 잠든 거대한 용 — 그리고 마을에서 깨어나기 ---------- */
+function startPrologue() {
+  const eq = { ...C.equip }; for (const k in C.equip) C.equip[k] = null;   // 맨몸: nothing but a torch
+  noSave = true; G.pro = { phase: 'walk', t: 0, eq, said: {}, hits: 0, rise: 0, flash: 0, fade: 0 };
+  document.body.classList.add('pro');
+  window.MAP = generateCave(); bake(); try { buildMinimap(); } catch (e) {}
+  respawn(true, [MAP.clearings[0].x - 2, MAP.clearings[0].y]); G.enemies = []; G.chests = []; G.player.yaw = 0;
+  proSay('…차갑다. 여기가 어디지.', 3.2);
+}
+function proSay(t, hold = 3) { const el = $('prosay') || (() => { const d = document.createElement('div'); d.id = 'prosay'; document.body.appendChild(d); return d; })(); el.textContent = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, hold * 1000); }
+function proTick(dt) {
+  const P = G.pro; if (!P || !G.player) return;
+  const p = G.player, H = MAP.hall, D = P.dragon; P.t += dt; G.enemies.length = 0; p.hp = Math.max(p.hp, 1);
+  const say = (k, t, h) => { if (!P.said[k]) { P.said[k] = 1; proSay(t, h); } };
+  if (P.phase === 'walk') {
+    if (P.t > 4) say('a', '몸에 아무것도… 없다. 손에 든 횃불 하나뿐.', 3.2);
+    if (Math.hypot(p.x - MAP.box.x, p.y - MAP.box.y) < 1.6) say('box', '낡은 궤짝. 텅 비어 있다.', 2.5);
+    if (p.x > 22) say('b', '저 안쪽에서… 숨소리가 들린다.', 3);
+    if (p.x > H.x - 9) { P.phase = 'wake'; P.t = 0; P.dragon = { x: p.x + 11, y: p.y - 9 }; sound('kill_big', .9); G.shake = .6; proSay('땅이 울린다—', 2); }
+  } else if (P.phase === 'wake') {
+    P.rise = Math.min(1, P.t / 2.2); G.shake = Math.max(G.shake, .15);
+    if (P.t > 2.4) { P.phase = 'fight'; P.t = 0; proSay('용…? 도망칠 곳이 없다. 싸울 수밖에.', 3); }
+  } else if (P.phase === 'fight') {
+    if (p.at != null && !P.swing && Math.hypot(p.x - D.x, p.y - D.y) < 10) { P.swing = true; P.hits++; addFloater(D.x - 2, D.y, 2.5, 0, rgb(200, 200, 200)); burst(D.x - 2.2, D.y, 1.5, 6, [255, 220, 160]); sound('block'); if (P.hits === 2) proSay('…상처 하나 나지 않는다.', 2.5); }
+    if (p.at == null) P.swing = false;
+    if (P.t > 9 || P.hits >= 5) { P.phase = 'breath'; P.t = 0; sound('sk_whoosh', 1); proSay('', .1); }
+  } else if (P.phase === 'breath') {
+    const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1], a = Math.atan2(p.y - my, p.x - mx);
+    for (let k = 0; k < 28; k++) { const b = a + (Math.random() - .5) * .45, v = 9 + Math.random() * 5; const dz = M[2] - 1, dd = Math.hypot(p.x - mx, p.y - my) || 1; G.sparks.push({ x: mx, y: my, z: M[2], vx: Math.cos(b) * v, vy: Math.sin(b) * v, vz: -dz / dd * v + (Math.random() - .5) * 2, t: 0, life: .7, color: Math.random() < .4 ? [255, 240, 180] : [255, 120 + Math.random() * 80 | 0, 40] }); }
+    G.shake = Math.max(G.shake, .3); P.flash = Math.min(1, P.t / 1.4);
+    if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
+    if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
+  } else if (P.phase === 'dark') {
+    P.fade = Math.min(1, P.t / 1.2);
+    if (P.t > 1.4 && !P.done) { P.done = true; endPrologue(); }
+  }
+}
+function endPrologue() {
+  const P = G.pro;
+  const v = document.createElement('div'); v.id = 'problack'; v.innerHTML = '<p>…</p>'; document.body.appendChild(v);
+  setTimeout(() => { v.querySelector('p').textContent = '뜨거운 빛. 그리고 아무것도.'; }, 900);
+  setTimeout(() => {
+    Object.assign(C.equip, P.eq); G.pro = null; noSave = false; document.body.classList.remove('pro'); ST = computeStats();
+    changeZone(-1, 'start');
+    const wait = setInterval(() => { if (G.changing) return; clearInterval(wait); v.classList.add('out'); setTimeout(() => v.remove(), 1600);
+      setTimeout(() => playScene(['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.', '나룻배 사공이 강가에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.', '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?', '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.', '몸이 좀 나으면 의뢰 게시판으로 와요. 당신 짐은 거기 챙겨 뒀어요.'],
+        () => { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); }, { title: '등불 나루에서 눈을 뜨다' }), 900);
+    }, 100);
+  }, 2600);
+}
+// 동굴의 어둠: everything outside the torch falls off to black through a 4x4 dither; the dragon's fire lights its own
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function darkPass() {
+  const P = G.pro, p = G.player; if (!p) return;
+  const fl = 1 + Math.sin(G.time * 13) * .04 + Math.sin(G.time * 31) * .03;
+  const lights = [];
+  const hq = G._bowHand ? project(...G._bowHand) : project(p.x, p.y, 1.3);
+  lights.push([hq.sx - viewX, hq.sy - viewY - 6, 120 * fl]);
+  if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 210 + (P.phase === 'breath' ? 200 : 0)]); }
+  const flash = P ? P.flash : 0, fade = P ? P.fade : 0;
+  for (let y = 0; y < VH; y++) {
+    const row = (viewY + y) * W + viewX;
+    for (let x = 0; x < VW; x++) {
+      let lit = 0;
+      for (const [lx, ly, r] of lights) { const dx = x - lx, dy = (y - ly) * 1.3, d = Math.sqrt(dx * dx + dy * dy) / r; if (d < 1) lit = Math.max(lit, 1 - d * d); }
+      lit = Math.min(1, lit + flash * .9) * (1 - fade);
+      const th = (BAYER4[(y & 3) * 4 + (x & 3)] + .5) / 16, lv = Math.min(4, Math.floor(lit * 4 + th));
+      const i = row + x, c = pix[i], k = Math.min(1, Math.pow(lv / 3.2, 1.4));
+      if (k <= 0) { pix[i] = 0xff060404; continue; }
+      const L = ((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3;   /* 흙빛: the cave's own colours lean to warm brown */
+      const r = ((c & 255) * .35 + L * .8) * k, g = ((c >> 8 & 255) * .35 + L * .58) * k, b = ((c >> 16 & 255) * .35 + L * .38) * k;
+      pix[i] = 0xff000000 | (b << 16) | (g << 8) | r;
+    }
+  }
+}
+// 용: a mountain of dark scales, the neck rearing up out of the hall's far wall, two embers for eyes
+function drawDragon() {
+  const P = G.pro, D = P && P.dragon, p = G.player; if (!D || !p) return;
+  const r = P.rise, t = G.time, S = 2.6, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x));
+  const fx = Math.cos(f), fy = Math.sin(f), W3 = (u, v, z) => [D.x + (fx * u - fy * v) * S, D.y + (fy * u + fx * v) * S, z * S];
+  const sc = [70, 34, 30], sd = [44, 22, 24], belly = [140, 84, 52], br = Math.sin(t * 1.6) * .08, cap = (a, b, r0, r1, c, m = 'rough') => capsule(a, b, r0 * S, r1 * S, () => c, m);
+  // 몸통·다리·꼬리
+  sphere(...W3(-.4, 0, 1.6), (1.7 + br) * S, sc, 'rough'); sphere(...W3(-2.3, 0, 1.4), 1.6 * S, sc, 'rough');
+  cap(W3(.6, 0, 1.1), W3(-2.5, 0, .9), .9, .8, belly, 'solid');
+  for (const s2 of [-1, 1]) { cap(W3(.6, s2 * 1.1, 1.2), W3(1.1, s2 * 1.4, 0), .45, .35, sd); cap(W3(-2.4, s2 * 1.1, 1.1), W3(-2.2, s2 * 1.5, 0), .5, .35, sd); }
+  let prev = W3(-3.6, 0, 1.2);
+  for (let k = 1; k <= 6; k++) { const nx = W3(-3.6 - k * .9, Math.sin(t * .8 + k * .7) * .5 * k / 6 + k * .25, 1.2 - k * .17); cap(prev, nx, .6 - k * .08, .55 - k * .08, sc); prev = nx; }
+  // 날개: ribs fanning from the shoulders, a dithered membrane between them
+  const lift = .4 + r * .6;
+  for (const s2 of [-1, 1]) {
+    const sh = W3(-.6, s2 * 1.2, 2.8), tips = [W3(-1 - lift, s2 * (3 + 2.5 * lift), 2.8 + 4 * lift), W3(-2.6, s2 * (3.2 + 2 * lift), 2 + 2.6 * lift), W3(-3.8, s2 * (2.4 + 1.2 * lift), 1.6 + 1.2 * lift)];
+    const mem = [];
+    for (let a = 0; a < tips.length - 1; a++) for (let u = .1; u <= 1; u += .07) for (let w = 0; w <= 1; w += .1) {
+      const A = tips[a], B = tips[a + 1], q = project(sh[0] + ((A[0] + (B[0] - A[0]) * w) - sh[0]) * u, sh[1] + ((A[1] + (B[1] - A[1]) * w) - sh[1]) * u, sh[2] + ((A[2] + (B[2] - A[2]) * w) - sh[2]) * u);
+      mem.push([q.sx | 0, q.sy | 0]);
+    }
+    drawDots(mem, rgb(52, 24, 26));
+    for (const tp of tips) cap(sh, tp, .14, .05, sd, 'solid');
+  }
+  // 목과 머리: lying flat on the floor, then rearing up over you
+  const n0 = W3(.9, 0, 2.2), n1 = W3(1.9, 0, 2 + r * 1.6), hd = W3(2.6 + r * .2, 0, 1.4 + r * 3.4 + Math.sin(t * 1.3) * .1 * r);
+  cap(n0, n1, .75, .62, sc); cap(n1, hd, .62, .5, sc); cap(W3(.9, 0, 1.6), [hd[0], hd[1], hd[2] - .4 * S], .4, .3, belly, 'solid');
+  const sn = W3(3.9 + r * .2, 0, 1.2 + r * 3.1), jaw = P.phase === 'breath' ? .5 : .1;
+  cap(hd, sn, .48, .3, sc); cap([hd[0], hd[1], hd[2] - .25 * S], [sn[0], sn[1], sn[2] - (.25 + jaw) * S], .3, .2, sd);
+  for (const s2 of [-1, 1]) cap(W3(2.5, s2 * .3, 1.9 + r * 3.4), W3(1.6, s2 * .55, 2.5 + r * 3.6), .12, .04, [210, 190, 160], 'gloss');
+  if (r > .3) { const blink = Math.floor(t * 3) % 17 === 0, eye = W3(3.1, 0, 1.55 + r * 3.35); for (const s2 of [-1, 1]) sphere(eye[0] - fy * s2 * .28 * S, eye[1] + fx * s2 * .28 * S, eye[2], .09 * S, blink ? sd : [255, 210, 80], 'gloss'); }
+  sphere(...W3(.2, 0, 2.1), (.35 + r * .25 + br) * S, [255, 150 + Math.sin(t * 5) * 40 | 0, 60], 'gloss');   /* 가슴의 불씨: the same fire as the town's great lantern */
+  P.mouth = sn;
+  if (P.phase === 'breath' || P.phase === 'fight' && Math.sin(t * 4) > .7) sphere(sn[0], sn[1], sn[2] - .2 * S, (.15 + jaw * .4) * S, [255, 190, 80], 'gloss');
+}
+function drawTorch() {
+  const h = G._bowHand; if (!h) return;
+  capsule([h[0], h[1], h[2] - .25], [h[0], h[1], h[2] + .45], .045, .04, () => [96, 64, 40], 'wood');
+  const pts = [], core = [];
+  for (let k = 0; k < 16; k++) { const u = (G.time * 2.4 + k * .37) % 1, a = k * 2.4, q = project(h[0] + Math.cos(a) * .08 * (1 - u), h[1] + Math.sin(a) * .08 * (1 - u), h[2] + .5 + u * .45); (u < .4 ? core : pts).push([q.sx | 0, q.sy | 0]); }
+  drawDots(pts, rgb(255, 130, 40)); drawDots(core, rgb(255, 230, 150));
+  if (Math.random() < .1) G.sparks.push({ x: h[0], y: h[1], z: h[2] + .8, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: 1.2, t: 0, life: .6, color: [255, 180, 80], small: true });
+}
+Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, startPrologue });   /* this block is not the top level */
 // 죽었습니다 화면: a dark red veil over the field and two ways back — the start of this dungeon, or the town
 function deathUI() {
   let d = document.getElementById('deathui');

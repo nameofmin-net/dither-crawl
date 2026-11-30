@@ -10862,7 +10862,7 @@ window.titleOpen = false; let prevT = 0, keepC = null;
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
 function openTitle() {
   let skip = false; try { skip = sessionStorage.getItem('dc_skiptitle') === '1'; sessionStorage.removeItem('dc_skiptitle'); } catch (e) {}
-  if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { setTimeout(() => zoneTitle(C.zone), 700); return; }
+  if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { if (skip && window.TitleFx) TitleFx.veilOut(); setTimeout(() => zoneTitle(C.zone), 700); return; }
   window.titleOpen = true; G.paused = true;
   // 저장 슬롯 3개: a filled slot continues, an empty one starts a new adventurer there
   const box = $('oslots'); box.innerHTML = '';
@@ -10870,7 +10870,7 @@ function openTitle() {
     let info = null; try { const raw = localStorage.getItem(key); if (raw) { const c = JSON.parse(raw); info = c; } } catch (e) {}
     const b = document.createElement('button'); b.className = 'obtn slot' + (info ? '' : ' empty');
     b.innerHTML = info ? `슬롯 ${i + 1} · ${info.name || '모험가'}<small>Lv ${info.level} · ${info.zone < 0 ? TOWN_NAME : (ZONES[info.zone] || ZONES[0]).name}</small>` : `슬롯 ${i + 1} · 비어 있음<small>새 모험 시작</small>`;
-    b.addEventListener('click', () => pickSlot(i, !!info));
+    b.addEventListener('click', () => pickSlot(i, !!info, b));
     const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);
     if (info) {   // 캐릭터 삭제: two presses, the second within 3 seconds
       const del = document.createElement('button'); del.className = 'odel'; del.type = 'button'; del.title = '캐릭터 삭제'; del.textContent = '삭제';
@@ -10884,7 +10884,9 @@ function openTitle() {
     }
     box.appendChild(row);
   });
+  const fresh = !$('opening').classList.contains('open');
   $('opening').classList.add('open');
+  if (window.TitleFx) TitleFx.open(fresh);   // 도트 제목·문장, 등장 연출 (title.js)
 }
 function deleteSlot(i) {
   try { localStorage.removeItem(SAVE_KEYS[i]); } catch (e) {}
@@ -10892,8 +10894,15 @@ function deleteSlot(i) {
   if (i === saveSlot) { noSave = true; location.reload(); return; }   // the one loaded right now: start over without writing it back
   openTitle();
 }
-window.pickSlotDbg = (i, f) => pickSlot(i, f);
-function pickSlot(i, filled) {
+window.pickSlotDbg = (i, f) => pickSlotNow(i, f);
+// 슬롯 고르기: 고른 판자가 빛나고 디더로 어두워진 다음에 들어간다 (title.js)
+function pickSlot(i, filled, btn) {
+  if (!window.TitleFx) return pickSlotNow(i, filled);
+  if (TitleFx.busy) return;
+  sound('rare', .8);
+  TitleFx.leave(btn, () => pickSlotNow(i, filled), !filled ? 'black' : i === saveSlot ? 'clear' : 'reload');
+}
+function pickSlotNow(i, filled) {
   const same = i === saveSlot; window.prevSlot = saveSlot;
   saveSlot = i; SAVE_KEY = SAVE_KEYS[i]; try { localStorage.setItem('dc_slot', i); } catch (e) {}
   if (!filled) { window.titleOpen = false; $('opening').classList.remove('open'); clearInterval(prevT); G.paused = false; keepC = C; C = newCharacter(); C.look = {}; C.zone = -1; return startPrologue(); }   // 새 캐릭터: 프롤로그가 먼저, 캐릭터는 마을에서 깨어나 만들어요

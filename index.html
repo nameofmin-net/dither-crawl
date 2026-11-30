@@ -520,6 +520,44 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
   #opening .embers i:nth-child(9) { bottom: 36%; } #opening .embers i:nth-child(10) { bottom: 48%; } #opening .embers i:nth-child(11) { bottom: 22%; } #opening .embers i:nth-child(12) { bottom: 70%; }
   @keyframes firefly { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 30% { transform: translate(26px, -30px); opacity: .25; } 45% { opacity: 1; } 60% { transform: translate(-14px, -64px); } 75% { opacity: .2; } 85% { opacity: .9; } 100% { transform: translate(18px, -96px); opacity: 0; } }
   @media (max-height: 760px) { #opening .ocwrap { height: 110px; } #opening .obtn.slot { margin: 6px 0; padding: 8px 40px; } #opening .osub { margin-bottom: 14px; } #opening .ohint { margin-top: 12px; } }
+  /* ── 도트 타이틀 (title.js가 제목·문장을 캔버스에 그림) ── */
+  @font-face { font-family: 'Galmuri11'; src: url(fonts/Galmuri11.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Galmuri11'; font-weight: 700; src: url(fonts/Galmuri11-Bold.woff2) format('woff2'); font-display: swap; }
+  #opening .otitle { background: none; filter: none; animation: none; font-size: 0; line-height: 0; letter-spacing: 0; display: flex; justify-content: center; margin: 0 auto; }
+  #opening .otitle::before, #opening .otitle::after { content: none; display: none; }
+  #opening .otitle canvas, #opening .ocwrap canvas { display: block; image-rendering: crisp-edges; image-rendering: pixelated; }
+  #opening .ocwrap { width: auto; height: auto; animation: none; margin: 0 auto calc(var(--px, 4px) * -7); }
+  #opening .orule { margin-top: calc(var(--px, 4px) * -6); }
+  #opening .osub, #opening .obtn.slot, #opening .odel, #opening .ohint, #opening .orule em { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; -moz-osx-font-smoothing: unset; font-smooth: never; }
+  #opening .osub { font-size: 24px; font-weight: 400; letter-spacing: 4px; color: #f6e2b4; text-shadow: 2px 0 #0c0602, -2px 0 #0c0602, 0 2px #0c0602, 0 -2px #0c0602, 2px 2px #0c0602, 4px 4px rgba(0,0,0,.55); }
+  #opening .obtn.slot { font-size: 24px; font-weight: 700; letter-spacing: 2px; color: #fff3da; text-shadow: 2px 0 #1a0a02, -2px 0 #1a0a02, 0 2px #1a0a02, 0 -2px #1a0a02, 2px 2px #1a0a02;
+    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%205%205%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%221%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffe6b8%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%239a4410%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3C%2Fsvg%3E") left 20px center / 10px 10px no-repeat, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%205%205%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%221%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffe6b8%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e0802e%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%239a4410%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%232a0e02%22%2F%3E%3C%2Fsvg%3E") right 20px center / 10px 10px no-repeat, linear-gradient(rgba(255,226,170,.24), rgba(0,0,0,0) 42%, rgba(0,0,0,.32)), var(--wood) !important;
+    background-size: 10px 10px, 10px 10px, auto, 256px 128px !important; image-rendering: pixelated; }
+  #opening .obtn.slot small { font-size: 12px; font-weight: 400; letter-spacing: 1px; margin-top: 4px; text-shadow: 1px 0 #1a0a02, -1px 0 #1a0a02, 0 1px #1a0a02, 0 -1px #1a0a02; }
+  #opening .odel { font-size: 12px; font-weight: 700; letter-spacing: 0; }
+  #opening .ohint { font-size: 12px; letter-spacing: 2px; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 2px 2px rgba(0,0,0,.6); }
+  #opening .orule em, #opening .ohint em { font-size: 12px; }
+  #opening .embers i { border-radius: 0; box-shadow: 0 0 0 2px rgba(255,176,64,.42), 0 0 0 4px rgba(255,140,40,.14); }
+  @media (max-width: 560px) { #opening .osub { letter-spacing: 0; } #opening .obtn.slot { letter-spacing: 0; } }
+  /* 등장: 문장·제목은 캔버스에서, 나머지는 도트처럼 끊어지며 차례로 */
+  #opening .obox { animation: none; }   /* 등장은 title.js와 아래 oin 차례가 맡는다 (oin이 빠질 때 ofade가 다시 돌지 않게) */
+  #opening .orule b:first-child { transform-origin: right center; } #opening .orule b:last-child { transform-origin: left center; }
+  #opening.oin .orule b { animation: oruleIn .5s steps(6) 1.75s both; }
+  #opening.oin .orule em { animation: opop .3s steps(3) 1.65s both; }
+  #opening.oin .osub { animation: oup .6s steps(6) 1.95s both; }
+  #opening.oin .oslotrow { animation: oup .45s steps(5) 2.15s both; }
+  #opening.oin .oslotrow:nth-child(2) { animation-delay: 2.3s; } #opening.oin .oslotrow:nth-child(3) { animation-delay: 2.45s; }
+  #opening.oin .ohint { animation: oup .5s steps(4) 2.8s both; }
+  @keyframes oruleIn { from { transform: scaleX(0); } }
+  @keyframes opop { from { opacity: 0; transform: scale(2.4); } }
+  @keyframes oup { from { opacity: 0; transform: translateY(14px); } }
+  /* 떠날 때: 고른 판자만 빛나고 나머지는 가라앉는다 (그다음 디더 막이 덮음) */
+  #opening.ogo { pointer-events: none; }
+  #opening.ogo .osub, #opening.ogo .orule, #opening.ogo .ohint, #opening.ogo .oslotrow:not(:has(.ochosen)) { animation: oout .35s steps(4) both; }
+  #opening.ogo .ochosen { animation: ochose .45s steps(4) both; }
+  @keyframes oout { to { opacity: 0; transform: translateY(10px); } }
+  @keyframes ochose { 50% { filter: brightness(1.9); transform: scale(1.05); } to { filter: brightness(1.45); transform: scale(1.03); } }
+  @media (prefers-reduced-motion: reduce) { #opening.oin * { animation-duration: .01s !important; animation-delay: 0s !important; } }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&display=swap">
 </head>
@@ -549,8 +587,8 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 <div id="xpbig"><i></i></div>
 <div id="zonetitle"></div>
 <div id="opening"><div class="embers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="obox">
-  <div class="ocwrap"><i class="oring"></i><i class="ovline"></i><i class="ohline"></i><div class="ocrest"><span></span></div></div>
-  <div class="otitle" data-t="DITHER CRAWL">DITHER CRAWL</div>
+  <div class="ocwrap"><canvas id="ocrestcv" aria-hidden="true"></canvas></div>
+  <div class="otitle" role="img" aria-label="DITHER CRAWL"><canvas id="otitlecv" aria-hidden="true"></canvas></div>
   <div class="orule"><b></b><em>◆</em><b></b></div>
   <div class="osub">디더 크롤 · 등불이 꺼진 숲으로</div>
   <div id="oslots"></div>
@@ -627,6 +665,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 <script src="engine.js"></script>
 <script src="items.js"></script>
 <script src="pfx.js"></script>
+<script src="title.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

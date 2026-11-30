@@ -60,6 +60,21 @@
   #inv .box > div:nth-child(2) { width: 396px; }
   body:has(#panels > .open) #skillbar, body:has(#panels > .open) .potslot, body:has(#panels > .open) #xpbig { visibility: hidden; }
   #tip { z-index: 50; }
+  /* 능력치 창 아이콘: 속성 표(불·냉기·번개 × 피해·저항), 주 능력치 표시 */
+  .si { display: inline-block; width: 18px; height: 18px; background: center / 18px 18px no-repeat; image-rendering: pixelated; vertical-align: -5px; margin-right: 4px; font-style: normal; }
+  #sheet .elem { display: grid; grid-template-columns: 1fr repeat(3, 58px); row-gap: 3px; align-items: center; margin-top: 6px; padding: 6px 0 4px; border-top: 1px dashed var(--line); }
+  #sheet .elem > b { text-align: right; position: relative; padding-bottom: 5px; font-weight: normal; }
+  #sheet .elem > b u { position: absolute; left: 10px; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--c) var(--f), #4a3420 var(--f)); }
+  #sheet .elem .eh { text-align: right; color: #c8b89a; white-space: nowrap; }
+  #sheet .elem .eh .si { margin-right: 2px; }
+  #sheet .mainst { display: flex; align-items: center; gap: 6px; margin: 6px 0 4px; padding: 4px 6px; border: 1px solid #8a6230; background: rgba(255, 210, 74, .07); }
+  #sheet .mainst img { width: 32px; height: 32px; image-rendering: pixelated; }
+  #sheet .mainst span { flex: 1; color: #c8b89a; }
+  #sheet .mainst span b { color: #f4efe4; font-weight: normal; }
+  #sheet .mainst em { font-style: normal; color: #ffd24a; white-space: nowrap; }
+  #sheet .stat.main > span:first-child { color: #ffd24a; }
+  #sheet .stat .mt { font-style: normal; margin-left: 6px; padding: 0 4px; border: 1px solid #ffd24a; color: #ffd24a; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 14px; display: inline-block; vertical-align: 1px; }
+  #sheet .hint.sd { margin: 0 0 4px 22px; }
   .box { background: var(--dark); color: var(--text); border: 2px solid var(--text); box-shadow: 5px 5px 0 #0c0b0e; padding: 14px 16px; display: flex; gap: 18px; max-width: 96vw; max-height: 94vh; overflow: auto; }
   .box h3 { margin: 0 0 8px; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; color: #f4efe4; }
   #equip { display: grid; grid-template-columns: repeat(2, 64px); gap: 6px; align-content: start; }

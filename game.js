@@ -9713,8 +9713,47 @@ function renderInv() {
   $('bagcount').textContent = `${cov.filter(v => v >= 0).length}/${BAG_W * BAG_H}칸`;
   renderSheet();
 }
+// 능력치 창 도트 아이콘 (9x9, 2배로 그림): 속성 셋과 능력치 넷
+const STAT_ICON_PAL = { k: '#1a0e08', r: '#d8401e', o: '#f08a24', y: '#ffd24a', w: '#fff6c8', c: '#7fd0ff', i: '#eaf6ff', s: '#e2a670', S: '#a06034', g: '#6ec85a', G: '#327832', p: '#e6465a', P: '#961e32', h: '#ffaab4', v: '#aa78f0', l: '#e6d2ff' };
+const STAT_ICON_ROWS = {
+  fire: ['....k....', '...krk...', '..krrk.k.', '..kroorkk', '.kroooork', '.krooyork', 'kroyyyyrk', 'kroywyyrk', '.kkkkkkk.'],
+  cold: ['....c....', '.c..c..c.', '..c.c.c..', '...cic...', 'cccciiccc', '...cic...', '..c.c.c..', '.c..c..c.', '....c....'],
+  light: ['....kkkk.', '...kyyyk.', '..kyyyk..', '.kyyyykkk', '.kkkwyyyk', '...kyyyk.', '..kyyk...', '..kyk....', '.kk......'],
+  str: ['.kk......', 'kssk.....', 'ksSk.....', 'ksSk.kkk.', 'kssskssSk', 'ksssssssk', 'ksssssSSk', '.kssssSk.', '..kkkkk..'],
+  dex: ['.......kk', '......kgk', '.....kggk', '....kgggk', '...kgGgk.', '..kgGgk..', '.kgGkk...', '.kGk.....', 'kk.......'],
+  vit: ['.kk...kk.', 'kphk.kppk', 'kphppppPk', 'kppppppPk', '.kppppPk.', '..kpppk..', '...kPk...', '....k....', '.........'],
+  wil: ['....k....', '...kvk...', '...kvk...', '.kkvlvkk.', 'kvvlwlvvk', '.kkvlvkk.', '...kvk...', '...kvk...', '....k....'],
+};
+const statIconCache = {};
+function statIcon(id, title = '') {
+  if (!statIconCache[id]) {
+    const rows = STAT_ICON_ROWS[id], c = document.createElement('canvas'); c.width = c.height = 9;
+    const x = c.getContext('2d');
+    rows.forEach((r, y) => [...r].forEach((ch, X) => { if (ch !== '.') { x.fillStyle = STAT_ICON_PAL[ch]; x.fillRect(X, y, 1, 1); } }));
+    statIconCache[id] = c.toDataURL();
+  }
+  return `<i class="si" style="background-image:url(${statIconCache[id]})"${title ? ` title="${title}"` : ''}></i>`;
+}
+const ELEM_NAME = { fire: '불', cold: '냉기', light: '번개' };
+const STAT_KEY_OF = { 힘: 'str', 민첩: 'dex', 의지: 'wil', 활력: 'vit' };
+// what one point gives with the weapon in hand: 주 능력치면 공격력이 더 오른다
+function statDesc(k, main) {
+  const both = main.includes('+'), per = n => main.includes(n) ? (both ? .75 : 1) : .5;
+  if (k === 'str') return `공격력 +${per('힘')}% · 방어도 +1`;
+  if (k === 'dex') return `공격력 +${per('민첩')}% · 공격 속도 +0.3%`;
+  if (k === 'vit') return '최대 체력 +4';
+  return `${main.includes('의지') ? '공격력 +1.1% · ' : ''}스킬 재사용 대기 −0.3% (최대 40%) · 모든 저항 +0.25% · 최대 마나 +2`;
+}
 function renderSheet() {
   const dr = Math.round(damageReduction(ST.armor, C.level) * 100);
+  const main = ST.mainBase.stat || '힘', mainKeys = main.split('+').map(n => STAT_KEY_OF[n]).filter(Boolean);
+  const wpn = C.equip && C.equip.main, pen = C.level > 50 ? 30 : C.level > 30 ? 15 : 0;
+  const resOf = { fire: ST.resFire, cold: ST.resCold, light: ST.resLight }, dmgOf = { fire: ST.fire, cold: ST.cold, light: ST.light };
+  const EL = ['fire', 'cold', 'light'];
+  const resCell = e => {
+    const v = Math.max(-50, Math.min(75, (resOf[e] || 0) - pen)), col = v >= 75 ? '#ffd24a' : v < 0 ? '#ff5a48' : '#f4efe4';
+    return `<b style="color:${col}" title="${ELEM_NAME[e]} 저항 ${v}%: 받는 ${ELEM_NAME[e]} 피해 −${Math.max(0, v)}% (최대 75%)${pen ? ` · 레벨 ${C.level > 50 ? 51 : 31}부터 −${pen}%` : ''}">${v}%<u style="--f:${Math.max(0, v) / 75 * 100}%;--c:rgb(${ELEM_C[e].join(',')})"></u></b>`;
+  };
   $('sheet').innerHTML = `<h3>${C.name || '모험가'} Lv ${C.level}</h3>
     <div class="r"><span>최대 체력</span><b>${ST.maxHp}</b></div>
     <div class="r"><span>방어도</span><b>${ST.armor} (같은 레벨 피해 −${dr}%)</b></div>
@@ -9723,13 +9762,16 @@ function renderSheet() {
     <div class="r"><span>치명타</span><b>${ST.crit}% · ×2</b></div>
     <div class="r"><span>막기</span><b>${ST.block}%</b></div>
     <div class="r"><span>이동 속도</span><b>+${ST.move}%</b></div>
-    <div class="r"><span>속성 피해</span><b>불 ${ST.fire}% · 냉기 ${ST.cold}% · 번개 ${ST.light}%</b></div>
     <div class="r"><span>스킬 재사용</span><b>−${ST.cdr || 0}%</b></div>
-    <div class="r"><span>저항</span><b>불 ${ST.resFire}% · 냉기 ${ST.resCold}% · 번개 ${ST.resLight}%</b></div>
+    <div class="elem">
+      <span></span>${EL.map(e => `<span class="eh">${statIcon(e, ELEM_NAME[e])}${ELEM_NAME[e]}</span>`).join('')}
+      <span>속성 피해</span>${EL.map(e => `<b title="${ELEM_NAME[e]} 피해 +${dmgOf[e] || 0}%">+${dmgOf[e] || 0}%</b>`).join('')}
+      <span>저항</span>${EL.map(resCell).join('')}
+    </div>
     <hr style="border:0;border-top:1px dashed var(--line);margin:8px 0">
     <div class="r"><span>능력치</span><b>${C.statPoints ? `<span style="color:#ffd24a">남은 포인트 ${C.statPoints}</span>` : '남은 포인트 0'}</b></div>
-    ${STAT_INFO.map(([k, name, what]) => `<div class="r stat"><span>${name} <b>${C.stats[k] || 0}</b></span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint" style="margin:0 0 4px">${what}</div>`).join('')}
-    <div class="hint">무기 주 능력치: ${ST.mainBase.stat || '힘'}</div>
+    <div class="mainst">${wpn ? `<img src="${iconURL(wpn.base)}" alt="">` : ''}<span>${wpn ? `<b>${BASES[wpn.base].name}</b>` : '맨손'}의 주 능력치</span><em>${mainKeys.map(k => statIcon(k)).join('')}${main}</em></div>
+    ${STAT_INFO.map(([k, name]) => `<div class="r stat${mainKeys.includes(k) ? ' main' : ''}"><span>${statIcon(k)}${name} <b>${C.stats[k] || 0}</b>${mainKeys.includes(k) ? '<em class="mt">주</em>' : ''}</span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">${statDesc(k, main)}</div>`).join('')}
     <div class="hint">경험치 ${C.xp} / ${xpNeed(C.level)}<br>골드 ${C.gold} · 가루 ${C.dust}</div>
     <div class="btns"><button id="wipe" type="button">처음부터</button></div>
     <div class="hint">P · Esc: 닫기 · I: 가방도 같이 열기</div>`;

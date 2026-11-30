@@ -262,8 +262,8 @@ const ENEMY_TYPE = id => id in LATE_ELITE ? 'elite' : id in LATE_BOSS ? 'boss' :
 const ENEMY_TYPE0 = id => id === 'etoad' || id === 'efurnace' || id === 'efrost' ? 'elite' : id === 'keeper' || id === 'queen' || id === 'redback' || id === 'frost' ? 'boss' : id === 'wolf' ? 'fox' : id === 'golem' ? 'beetle' : id;
 const ENEMY_KIND = id => id in LATE_ELITE ? LATE_ELITE[id] : id in LATE_BOSS ? LATE_BOSS[id] : ENEMY_KIND0(id);
 const ENEMY_KIND0 = id => id === 'etoad' || id === 'efrost' ? 'toad' : id === 'efurnace' ? 'furnace' : ['keeper', 'queen', 'redback', 'frost'].includes(id) ? id : undefined;
-const TABS = [['items', '아이템'], ['motion', '공격 모션'], ['map', '맵'], ['enemy', '적'], ['sound', '사운드'], ['odds', '확률']];
-const FIRST = { items: 'wpn_1h_001', motion: 'm_1h', map: 'p_fern', enemy: 'horn', sound: 's_hit_slash' };
+const TABS = [['items', '아이템'], ['motion', '공격 모션'], ['map', '맵'], ['enemy', '적'], ['pet', '펫'], ['sound', '사운드'], ['odds', '확률']];
+const FIRST = { pet: 'pet_1',  items: 'wpn_1h_001', motion: 'm_1h', map: 'p_fern', enemy: 'horn', sound: 's_hit_slash' };
 // every sound the game plays, with where it comes from. All samples are CC0 (audio/CREDITS.md); the synth layer is the game's own.
 const KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', MINTO = 'MintoDog 8bit Action (OpenGameArt)';
 const SOUND_GROUPS = [
@@ -394,6 +394,10 @@ function pick(id) {
     setupHero([], 0); G.player.x = 0; G.player.y = 0;
     if (m.shot) { $g('shot').src = m.shot; $g('shot').style.display = 'block'; $g('c').style.display = 'none'; }
     else { if (m.ground) groundAt = m.ground; V.open = false; V.chest = m.chest != null ? { x: -3, y: -3, tier: m.chest, i: 1, open: false, t: 0 } : null; bakeScene(m.draw); }
+  } else if (V.tab === 'pet') {
+    setupHero([], 0); G.player.x = 0; G.player.y = 0; G.enemies = []; G.mists = [];
+    const k = +id.slice(4); C.pets = [k]; C.pet = k; G.pet = { x: 0, y: 0, yaw: 0, stride: 0, spd: 0, joy: 0, tgt: null };
+    bakeScene();
   } else {
     setupHero([], 0); G.player.x = 0; G.player.y = 0; G.mists = [];
     const r = id in LATE_BOSS ? (id === 'stormward' ? 1.1 : id === 'lord' ? 1.5 : 1.6) : id in LATE_ELITE ? .95 : MOB_ALIAS[id] ? ({ lancer: .45, horn: .55, raider: .45, toad: .6, bat: .4, beetle: .6, wisp: .45, fox: .42 })[MOB_ALIAS[id].base] : id === 'frost' ? 1.6 : id === 'wolf' ? .5 : id === 'golem' ? .7 : id === 'efrost' ? 1 : id === 'redback' ? 1.5 : id === 'efurnace' ? .95 : id === 'beetle' ? .6 : id === 'bat' ? .4 : id === 'raider' ? .45 : id === 'fox' ? .42 : id === 'queen' ? 1.3 : id === 'lancer' ? .45 : id === 'keeper' ? 1.1 : id === 'boss' ? 1.6 : id === 'elite' ? .82 : id === 'etoad' ? .95 : id === 'spore' ? .5 : id === 'wisp' ? .45 : .55, at = id === 'queen' || id === 'redback' || id === 'efrost' ? -1.6 : id === 'frost' ? -1.2 : id === 'boss' || id === 'keeper' ? -1.2 : id === 'etoad' ? -1.6 : -2;
@@ -463,6 +467,9 @@ function buildList() {
       group(list, '화면 (구슬 체력·마나)', [orb('생명 구슬', '왼쪽 아래 · 30% 아래면 깜빡여요', .62, [200, 40, 30]), orb('마나 구슬', '오른쪽 아래 · 스킬에 써요', .35, [50, 90, 220])]);
     }
     group(list, '구역 장면 (게임 화면)', [...MAPS.filter(m => m.shot && m.town), ...MAPS.filter(m => m.shot && !m.town)].map(m => card(m.id, m.name, m.sub, null, '🗺')));
+  } else if (V.tab === 'pet') {
+    const ic = k => PETS[k].look === 'fox' ? '🦊' : PETS[k].look === 'turtle' ? '🐢' : PETS[k].look === 'lizard' ? '🦎' : PETS[k].look === 'owl' ? '🦉' : PETS[k].look === 'cat' ? '🐈' : PETS[k].look === 'ember' ? '🔥' : PETS[k].look === 'sheep' ? '🐑' : '🦋';
+    group(list, '펫 8종 · 따라다니며 골드와 아이템을 주워 와요', PETS.map((q, k) => q ? card('pet_' + k, q.name, k === 1 ? '1장 보상' : REGIONS[q.region].name + '의 알', null, ic(k)) : null).filter(Boolean));
   } else if (V.tab === 'sound') {
     for (const [title, L] of SOUND_GROUPS) group(list, '효과음 · ' + title, L.map(([k, name, where]) => card('s_' + k, name, where, null, '♪')));
     group(list, '배경음악 · 환경음 (지역마다 바뀌어요)', MUSIC_LIST.map(([k, name, sub]) => card('s_' + k, name, sub, null, '♫')));
@@ -547,6 +554,12 @@ function renderSide() {
   } else if (V.tab === 'map') {
     const m = MAPS.find(x => x.id === V.sel);
     cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub} · ${m.town ? '등불 나루' : m.canyon ? '붉은 협곡' : m.marsh ? '안개 늪' : '이끼 숲'}</div><div class="desc">${m.desc}</div>`;
+  } else if (V.tab === 'pet') {
+    const k = +V.sel.slice(4), q = PETS[k];
+    const L = [['얻는 곳', k === 1 ? '1장 「뿌리 속의 불씨」를 끝내고 하엘에게 조각을 건네면 맡겨 줘요' : `${REGIONS[q.region].name}의 몬스터가 알을 떨어뜨려요 (일반 1.2% · 정예 25%)`],
+      ...(k === 1 ? [] : [['부화', `알을 가진 채로 몬스터 ${EGG_NEED}마리를 더 잡으면 깨어나요 · 알은 한 번에 하나`]]),
+      ['움직임', q.fly ? '어깨 높이에서 날며 따라와요' : '옆에서 나란히 걷고, 멀어지면 달려와요'], ['하는 일', '주인 7.5칸 안의 골드와 아이템을 가까운 것부터 주워 와요 · 싸우지 않아요']];
+    cardEl.innerHTML = `<div class="name">${q.name}</div><div class="sub">펫 · ${q.fly ? '나는 펫' : '걷는 펫'}</div>` + rows(L) + `<hr><div class="desc">메뉴의 「펫」 버튼으로 가진 펫 중에서 고를 수 있어요. 3초 걷고 2초 쉬는 모습을 번갈아 보여 줘요.</div><div class="id">${V.sel}</div>`;
   } else if (V.tab === 'sound') {
     const S = SOUND_INFO[V.sel], spec = SFX[S.k], layers = spec ? spec.L.map(([n, v, d]) => `${n.length > 1 ? n.length + '개 중 하나' : n[0]} × ${v}${d ? ` (+${Math.round(d * 1000)}ms)` : ''}`) : [];
     const L = S.music ? [['쓰는 곳', S.where], ['반복', '끊김 없이 이어서 · 지역이 바뀌면 1.6초 동안 겹쳐 바뀜'], ['음량', S.k.startsWith('amb') ? '-24 LUFS로 맞춤 · 음악 아래' : '-16 LUFS로 맞춤 · 효과음 아래']]
@@ -602,6 +615,7 @@ function frame(now) {
   } else {
     if (!still) G.time += dt;
     if (V.tab === 'items' || V.tab === 'sound') { const p = G.player; if (V.walking && V.tab === 'items') { p.yaw = G.time * .25; p.gaitK = 1; p.walk = (p.walk || 0) + dt * 9; } else { p.yaw = G.time * .55; p.gaitK = 0; } drawHero(); }
+    else if (V.tab === 'pet') { const P = G.pet; if (P) { const ph = G.time % 5, w = ph < 3; P.yaw = G.time * .5; P.spd = w ? 5 : 0; if (w) P.stride += dt * 16; P.joy = ph > 4.4 && ph < 4.9 ? .5 - (ph - 4.4) : 0; MOBSCALE = { x: 0, y: 0, k: PETS[C.pet] && PETS[C.pet].fly ? 2.4 : 3 }; try { drawPet(); } finally { MOBSCALE = null; } } }
     else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); } if ((MAPS.find(x => x.id === V.sel) || {}).lantern) { G.lit = [V.lit]; drawLantern({ x: 0, y: 0 }, V.lit); } if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
     else if (!G.enemies[0]) drawEvents();   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
     else {

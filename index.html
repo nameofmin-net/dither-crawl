@@ -250,6 +250,9 @@
   .pip { border-color: #2a1a0a !important; } .pip:not(.on):not(.part) { background: #2a1e12 !important; }
   .pip.part { background: linear-gradient(to top, #d8402c var(--f), #2a1e12 var(--f)) !important; } .pip.mana.part { background: linear-gradient(to top, #2c58d0 var(--f), #2a1e12 var(--f)) !important; }
   #bottom .panel:has(#status:empty) { display: none; }
+  /* 상태 글: floats over the play area instead of sitting in the bar, so the menu button never shifts */
+  #bottom > .panel:first-child { position: absolute; left: 50%; bottom: 205px; transform: translateX(-50%); white-space: nowrap; } #bottom > .panel:first-child #status { color: #f4e6c4 !important; }
+  #bottom > span { margin-left: auto; }
   #menubtn { font-family: "Nanum Myeongjo", serif; font-weight: 700; color: #e8c870 !important; cursor: pointer; pointer-events: auto; }
   /* 창 청동: windows framed like the HUD — thick bronze, rivets, a dark leather field, bronze buttons and ribbon titles */
   #inv .box, #town .box, #tip { border: 3px solid #8a6230 !important; border-radius: 6px !important;

@@ -3685,7 +3685,7 @@ function updatePet(dt) {
   if (Math.hypot(P.x - p.x, P.y - p.y) > 14) { P.x = p.x - 1; P.y = p.y - 1; P.tgt = null; }   // 순간이동·구역 이동: 곁으로
   if (P.tgt && !G.drops.includes(P.tgt)) P.tgt = null;
   if (!P.tgt && !G.over) {   // 가까운 것부터, 너무 멀리는 안 가요
-    let bd = 7.5; for (const d of G.drops) { if (d.hop < .35 || !(d.gold || bagFit(d.item) >= 0)) continue; const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < bd) { bd = dd; P.tgt = d; } }
+    let bd = 7.5; for (const d of G.drops) { if (d.hop < .35 || !(d.gold || bagFit(d.item) >= 0)) continue; if (!d.gold && (d.petT = (d.petT || G.time)) > G.time - 2.5) continue;   /* 아이템은 2.5초 보고 나서 */ const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < bd) { bd = dd; P.tgt = d; } }
   }
   let tx, ty, want;
   if (P.tgt) { tx = P.tgt.x; ty = P.tgt.y; want = 0; }
@@ -5912,7 +5912,9 @@ function update(dt) {
   }
 
   // walking over gold picks it up; items too, while there is room in the bag
-  if (!G.over) for (const d of [...G.drops]) {
+  // 줍기: only while you walk — loot that lands around you (a chest's reward) waits until you step to it
+  const walking = Math.hypot(p.x - (p._pkx ?? p.x), p.y - (p._pky ?? p.y)) > .001; p._pkx = p.x; p._pky = p.y;
+  if (!G.over && walking) for (const d of [...G.drops]) {
     if (d.hop < .35) continue;
     if (Math.hypot(d.x - p.x, d.y - p.y) < 1.5) {
       if (d.gold || bagFit(d.item) >= 0) pickUp(d);

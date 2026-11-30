@@ -3180,6 +3180,16 @@ function drawEnergyArrow(x, y, dx, dy, k, fly) {
   sphere(x, y, z, .05 + .06 * k, cA, 'gloss'); drawDots(pts, rgb(...cA)); drawDots(core, rgb(...cB)); drawDots(head, rgb(250, 255, 250));
   if (fly && Math.random() < .8) G.sparks.push({ x: x - dx * L, y: y - dy * L, z, vx: -dx * 2 + (Math.random() - .5), vy: -dy * 2 + (Math.random() - .5), vz: (Math.random() - .5), t: 0, life: .3, color: cA, small: true });
 }
+/* 모으기 마력구: the orb that will fly grows over the staff head, with a ring of motes closing in */
+function drawChargeOrb(p) {
+  if (p.hold.t < HOLD_MIN) return;
+  const k = Math.min(1, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), hand = C.equip.main, col = staffOrb(hand ? BASES[hand.base] : null);
+  const x = p.x + Math.cos(p.yaw) * .6, y = p.y + Math.sin(p.yaw) * .6, z = 1.6, r = .08 + .22 * k, wob = Math.sin(G.time * 30) * .012 * k;
+  sphere(x, y, z, r + .05 + wob, col.map(v => Math.round(v * .7)), 'solid'); sphere(x, y, z + .02, r, col, 'gloss'); sphere(x - .02, y - .02, z + .05, r * .45, [255, 255, 240], 'gloss');
+  const pts = [], n = 10, d = .45 - .25 * k;
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * (3 + 5 * k), q = project(x + Math.cos(a) * d, y + Math.sin(a) * d, z + Math.sin(a * 2 + G.time * 4) * .15); pts.push([q.sx | 0, q.sy | 0]); }
+  drawDots(pts, k >= 1 && Math.floor(G.time * 10) % 2 === 0 ? rgb(255, 255, 255) : rgb(...col));
+}
 function drawChargeArrow(p) {
   const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))); if (p.hold.t < HOLD_MIN) return;
   const dx = Math.cos(p.yaw), dy = Math.sin(p.yaw), f = .2 + .8 * k, jit = k >= 1 ? Math.sin(G.time * 40) * .01 : 0;
@@ -4430,7 +4440,7 @@ function drawSkillFx() {
   if (p.emp) for (let k = 0; k < p.emp.n; k++) { const a = t * 4 + k * 2.1; sphere(p.x + Math.cos(a) * .5, p.y + Math.sin(a) * .5, 1.5, .05, p.emp.g > 1 ? [255, 210, 90] : [255, 160, 90], 'gloss'); }
   if (p.storeT > 0 || p.stored > 0) ring(p.x, p.y, .5 + Math.min(.5, (p.stored || 0) / Math.max(1, ST.maxHp)), 14, [255, 150, 60], true);
   if (p.chan) drawChan(p);
-  if (p.hold && p.hold.t > HOLD_MIN * .5) { drawHoldBar(p); if (ST.mainBase.kind === 'shoot') drawChargeArrow(p); }
+  if (p.hold && p.hold.t > HOLD_MIN * .5) { drawHoldBar(p); if (ST.mainBase.kind === 'shoot') drawChargeArrow(p); else if (ST.mainBase.kind === 'staff') drawChargeOrb(p); }
   if (p.aimT > 0 || p.charge) {   // 조준·모으기: a line that tightens
     const k = p.charge ? Math.min(1, p.charge.t / 1.2) : 1 - p.aimT, pts = [], len = p.charge ? 2.8 : 9;
     for (let d = .6; d < len; d += .22) { const q = project(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, .1); if (bayerAt(q.sx | 0, q.sy | 0) < .3 + k * .7) pts.push([q.sx | 0, q.sy | 0]); }

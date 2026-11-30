@@ -5971,10 +5971,11 @@ function drawShard() {
   const inner = core.filter(([x, y]) => Math.abs(x - c.sx) < w * .45 && Math.abs(y - c.sy) < 8);
   drawDots(inner, rgb(255, 252, 230));
 }
+const BOSS_TINT = { lord: [[92, 96, 118], [214, 186, 90]], ashlord: [[70, 64, 66], [255, 130, 50]], stormward: [[190, 200, 230], [255, 220, 110]], rift: [[60, 40, 110], [200, 170, 255]] };   // 늦은 보스: 저마다의 파편 색
 function bossDown(e) {
-  const B = bossOf(e), keeper = e.kind === 'keeper';
-  bossDeathFx(e, keeper ? WISP : e.kind === 'queen' ? QUEEN_C : e.kind === 'brute' ? [150, 112, 92] : e.kind === 'redback' ? REDBACK : e.kind === 'frost' ? ICE_GIANT : BARK);
-  if (keeper) { burst(e.x, e.y, 1.2, 22, WISP); burst(e.x, e.y, 1.4, 10, LAMP_C); } else if (e.kind === 'brute') { burst(e.x, e.y, 1, 26, [150, 112, 92]); burst(e.x, e.y, .6, 20, [62, 72, 38]); burst(e.x, e.y, 1.3, 10, [126, 92, 58]); } else if (e.kind === 'queen') { burst(e.x, e.y, 1, 26, QUEEN_C); burst(e.x, e.y, 1.2, 12, [214, 236, 250]); } else if (e.kind === 'redback') { burst(e.x, e.y, 1, 60, REDBACK); burst(e.x, e.y, 1.6, 30, SHELL_HOT); } else { burst(e.x, e.y, 1.2, 60, BARK); burst(e.x, e.y, 2, 30, MOSS); }
+  const B = bossOf(e), keeper = e.kind === 'keeper' && !BOSS_TINT[e.bossId], BT = BOSS_TINT[e.bossId];
+  bossDeathFx(e, BT ? BT[0] : keeper ? WISP : e.kind === 'queen' ? QUEEN_C : e.kind === 'brute' ? [150, 112, 92] : e.kind === 'redback' ? REDBACK : e.kind === 'frost' ? ICE_GIANT : BARK);
+  if (BT) { burst(e.x, e.y, 1.1, 50, BT[0]); burst(e.x, e.y, 1.6, 26, BT[1]); burst(e.x, e.y, 1.3, 14, LAMP_C); } else if (keeper) { burst(e.x, e.y, 1.2, 22, WISP); burst(e.x, e.y, 1.4, 10, LAMP_C); } else if (e.kind === 'brute') { burst(e.x, e.y, 1, 26, [150, 112, 92]); burst(e.x, e.y, .6, 20, [62, 72, 38]); burst(e.x, e.y, 1.3, 10, [126, 92, 58]); } else if (e.kind === 'queen') { burst(e.x, e.y, 1, 26, QUEEN_C); burst(e.x, e.y, 1.2, 12, [214, 236, 250]); } else if (e.kind === 'redback') { burst(e.x, e.y, 1, 60, REDBACK); burst(e.x, e.y, 1.6, 30, SHELL_HOT); } else { burst(e.x, e.y, 1.2, 60, BARK); burst(e.x, e.y, 2, 30, MOSS); }
   sound('kill_big'); later(.5, () => sound('victory')); xpMotes(e.x, e.y, 30);
   if (!G.rift) { C.bossGone = (C.bossGone || []).filter(k => k.split(':')[1] == C.seeds[k.split(':')[0]]); C.bossGone.push(bossKey(e)); }
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
@@ -6521,7 +6522,7 @@ function drawIcicles() {
    last beat, then a one-frame white flash, a shock ring and grit where it lands. Shapes: circle, donut, line, cone, and
    'inverse' (everything round the boss burns except a few safe circles). */
 const SIG_INFO = {
-  ordun: '뿌리 감옥 · 가운데로 들어가요!', keeper: '등불 십자 · 빛줄기 사이로!', queen: '검은물 혀 · 부채꼴을 피해요!',
+  ordun: '뿌리 감옥 · 가운데로 들어가요!', keeper: '등불 십자 · 빛줄기 사이로!', queen: '대지 가르기 · 갈라지는 줄 사이로!',
   redback: '독침 줄기 · 줄 사이로!', frost: '서리 파문 · 고리를 하나씩 넘어요!', lord: '왕의 칼날 · 등 뒤로 돌아가요!',
   ashlord: '운석 낙하 · 큰 원 밖으로!', stormward: '연쇄 번개 · 길에서 벗어나요!', rift: '별 붕괴 · 빛나는 원 안으로!',
 };
@@ -6580,7 +6581,7 @@ function bossSignature(e, dt) {
   if (id === 'ordun') sigAdd(e, { shape: 'donut', x: p.x, y: p.y, r0: 1.4, r1: 4.6, T: 1.6, col: [255, 170, 70], mul: 2.6, roots: true });
   else if (id === 'keeper') { for (let k = 0; k < 4; k++) sigAdd(e, { shape: 'line', x: p.x - Math.cos(k * 1.571) * 6, y: p.y - Math.sin(k * 1.571) * 6, a: k * 1.571, len: 12, w: .75, T: 1.3, col: [255, 230, 150] });
     for (let k = 0; k < 4; k++) sigAdd(e, { shape: 'line', x: p.x - Math.cos(k * 1.571 + .785) * 6, y: p.y - Math.sin(k * 1.571 + .785) * 6, a: k * 1.571 + .785, len: 12, w: .75, T: 2.2, col: [255, 230, 150] }); }
-  else if (id === 'queen') for (let k = 0; k < 3; k++) sigAdd(e, { shape: 'cone', x: e.x, y: e.y, a: a + (k - 1) * .75, arc: .7, len: 9, T: 1.1 + k * .45, col: C1.cold, el: 'cold' });
+  else if (id === 'queen') for (let k = 0; k < 3; k++) sigAdd(e, { shape: 'line', x: e.x, y: e.y, a: a + (k - 1) * .5, len: 11, w: .85, T: 1.05 + k * .35, col: [236, 164, 92], mul: 2.4, rocks: true });   // 두르감: three blows, three lines of rock
   else if (id === 'redback') { const c = Math.cos(a + 1.571), s2 = Math.sin(a + 1.571);
     for (let k = -3; k <= 3; k++) sigAdd(e, { shape: 'line', x: e.x + c * k * 1.9, y: e.y + s2 * k * 1.9, a, len: 13, w: .55, T: 1.2 + (k & 1) * .7, col: [190, 255, 90] }); }
   else if (id === 'frost') for (let k = 0; k < 3; k++) sigAdd(e, { shape: k ? 'donut' : 'circle', x: e.x, y: e.y, r0: k * 3, r1: k * 3 + 3, T: 1.2 + k * .55, col: C1.cold, el: 'cold' });
@@ -6604,10 +6605,11 @@ function updateSigs(dt) {
     g.done = true; sigBoomFx(g);
     const col = g.col, cx = g.shape === 'line' ? g.x + Math.cos(g.a) * g.len / 2 : g.shape === 'cone' ? g.x + Math.cos(g.a) * g.len * .5 : g.x,
       cy = g.shape === 'line' ? g.y + Math.sin(g.a) * g.len / 2 : g.shape === 'cone' ? g.y + Math.sin(g.a) * g.len * .5 : g.y;
-    shock(cx, cy, { r: g.r1 || g.len * .5 || 2, col, n: 8, slam: !!(g.meteor || g.roots || g.shape === 'inverse') });
+    shock(cx, cy, { r: g.r1 || g.len * .5 || 2, col, n: 8, slam: !!(g.meteor || g.roots || g.rocks || g.shape === 'inverse') });
     G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요 sound(g.bolt ? 'thunder' : 'sig_boom', g.meteor || g.shape === 'inverse' ? 1 : .6);
     if (g.bolt) G.zaps.push({ a: [g.x + .4, g.y - 6], b: [g.x, g.y], t: .16, col: [255, 255, 255] });
     if (g.meteor) for (let k = 0; k < 5; k++) { const b = k / 5 * 6.283; G.flames.push({ x: g.x + Math.cos(b) * 1.8, y: g.y + Math.sin(b) * 1.8, r: .9, t: 3, T: 3, lvl: g.lvl, tick: 0, src: 'boss' }); }
+    if (g.rocks) { bruteSlabs(g.x, g.y, g.a, Math.round(g.len / .85), .85); dustRing(g.x + Math.cos(g.a) * 1.5, g.y + Math.sin(g.a) * 1.5, 10, 1.4); }
     if (g.roots) for (let k = 0; k < 20; k++) { const b = k / 20 * 6.283; G.spikes.push({ x: g.x + Math.cos(b) * 3, y: g.y + Math.sin(b) * 3, a: b, t: -k * .01 }); }
     if (g.meteor || g.shape === 'inverse') G.flash = Math.max(G.flash || 0, .3);
     for (const e of G.enemies) if (e.type !== 'boss' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');
@@ -7318,6 +7320,11 @@ function drawBeetle(e) {
   }
   for (let k = 0; k < 4; k++) ball(P(-.35 + k * .18, 0, .72 + lift - Math.abs(k - 1.5) * .05), .07, boss ? [214, 90, 60] : elite ? [200, 120, 80] : ROCK_RED[2], 'rough');
   if (elite || boss) for (let k = 0; k < 5; k++) { const a = -1 + k * .5; ball(P(-.1 + Math.cos(a) * .3, Math.sin(a) * .36, .62 + lift), .06, e.state === 'heat' || boss ? SHELL_HOT : [150, 100, 80], 'gloss'); }
+  if (boss && e.flash <= 0) {   // 등껍질에 박힌 등불 조각, gold seams running from it through the shell
+    const sc = P(-.08, 0, .84 + lift), dz = e.state === 'dazed';
+    partMarks(P(-.12, 0, .5 + lift), .34 * shell * S * sq, 83, { cracks: 6, from: true, at: sc, len: .6, glow: dz ? [150, 90, 50] : [255, 180, 90], crackC: [50, 16, 14], rate: 5 });
+    drawLampShard(sc, .085 * S * sq, [-fx * .35, -fy * .35, .9], dz ? .3 : 1);
+  }
   if (!(e.shut || rolling)) {   // head and mandibles out when open
     ball(P(.42, 0, .28), .17, BEETLE_DARK);
     for (const side of [-1, 1]) {
@@ -8584,10 +8591,22 @@ function drawBoss(e) {
     const step = e.state === 'chase' ? Math.sin(t * 3.2 + (side > 0 ? 0 : Math.PI)) * .25 : 0;
     bone(P(-.05, side * .42, 1.1 + bob), P(step, side * .58, .08), .3, .22, ROOT_C);
   }
+  // 땅을 움켜쥔 잔뿌리: thin roots fanning out over the ground from each foot
+  if (!fr && k > .5) for (const side of [-1, 1]) for (let n = 0; n < 3; n++) { const a = (n - 1) * .7 + (side > 0 ? .4 : -.4), ft = P(0, side * .58, .08), ln = .75 + n * .12;
+    capsule(ft, [ft[0] + (fx * Math.cos(a) + sx * side * Math.sin(Math.abs(a) + .6)) * ln * Z * .5, ft[1] + (fy * Math.cos(a) + sy * side * Math.sin(Math.abs(a) + .6)) * ln * Z * .5, .02], .08 * Z, .02 * Z, () => ROOT_C, 'solid'); }
   // body, head and the glowing core
-  ball(P(-.05, 0, 1.7 + bob), .95, col);
-  ball(P(.05, 0, 2.35 + bob), .66, col);
-  ball(P(.74, 0, 1.8 + bob), .17 + Math.sin(t * 4) * .03, e.state === 'groggy' ? [90, 120, 116] : CORE_C, 'gloss');
+  const body = P(-.05, 0, 1.7 + bob), head = P(.05, 0, 2.35 + bob), groggy = e.state === 'groggy';
+  ball(body, .95, col);
+  if (!fr && e.flash <= 0) partMarks(body, .95 * Z * k, 17, { cracks: 5, crackC: [36, 50, 30], patches: 6, patchC: [136, 168, 84] });   // 이끼 얼룩과 나무껍질 금
+  ball(head, .66, col);
+  if (!fr && e.flash <= 0) partMarks(head, .66 * Z * k, 29, { cracks: 3, crackC: [36, 50, 30], patches: 3, patchC: [136, 168, 84] });
+  if (fr) ball(P(.74, 0, 1.8 + bob), .17 + Math.sin(t * 4) * .03, groggy ? [90, 120, 116] : CORE_C, 'gloss');
+  else {   // 삼킨 등불 조각: the shard glows out through a split in the bark, gold seams spreading from it
+    const sc = P(.9, 0, 1.78 + bob);
+    for (const v of [-1, 1]) bone(P(.84, -.26, 1.78 + bob + v * .2), P(.86, .26, 1.78 + bob + v * .2 - v * .04), .08, .06, ROOT_C);   // 갈라진 껍질의 두 입술
+    drawLampShard(sc, .2 * Z * k, [fx * .7, fy * .7, .7], groggy ? 0 : 1);
+    if (e.flash <= 0 && !groggy) partMarks(body, .95 * Z * k, 5, { cracks: 7, from: true, at: sc, len: .5, glow: [240, 170, 80], crackC: [44, 34, 22], rate: 4 });
+  }
   ball(P(.5, 0, 2.85 + bob), .4, stone);
   for (const side of [-1, 1]) ball(P(.86, side * .16, 2.88 + bob), .07, e.state === 'groggy' ? [80, 70, 60] : EYE_GLOW, 'gloss');
   // branches growing from the head, with leaves
@@ -8605,6 +8624,13 @@ function drawBoss(e) {
     const elbow = [(sh[0] + fist[0]) / 2 + sx * side * .3, (sh[1] + fist[1]) / 2 + sy * side * .3, (sh[2] + fist[2]) / 2];
     bone(sh, elbow, .24, .2, col); bone(elbow, fist, .2, .18, ROOT_C);
     ball(fist, .36, stone, 'wood');
+    if (fr) continue;
+    // 늘어진 덩굴과 어깨의 버섯: vines swinging from the shoulder stone, two glowing caps on top
+    for (let v = 0; v < 2; v++) { const sw = Math.sin(t * 1.6 + side + v * 2) * .08; let q = P(-.2 + v * .3, side * (1.22 + v * .04), 2.12 + bob);
+      for (let n = 0; n < 4 + v; n++) { const nq = [q[0] + (fx * sw + sx * side * .03) * Z, q[1] + (fy * sw + sy * side * .03) * Z, q[2] - .2 * Z * k]; bone(q, nq, .055, .045, n % 2 ? MOSS : [58, 92, 50]); q = nq; }
+      ball(q, .08, MOSS); }
+    for (let m = 0; m < 3; m++) { const d = [[-.15, 0, 1], [.3, .45, .85], [-.35, .5, .8]][m], L = Math.hypot(...d), q = P(.05 + d[0] / L * .44, side * (.9 + d[1] / L * .44), 2.35 + bob + d[2] / L * .44);
+      bone([q[0], q[1], q[2] - .1 * Z * k], q, .035, .03, [220, 214, 196]); ball(q, .1 - m * .015, m === 1 ? MUSH_CAP2 : MUSH_CAP, 'gloss'); }
   }
   if (!dead) { castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.5, 2, 0); }
 }
@@ -10980,9 +11006,26 @@ function drawThroneLord(e) {
   const F = mobFrame(e, 2.3), PL = [92, 96, 118], GOLD = [214, 186, 90], CAPE = [120, 30, 40];
   const shut = e.shut || e.state === 'roll' || e.state === 'spin' || e.state === 'chargeW', dz = e.state === 'dazed' || e.state === 'groggy';
   legs2(F, .55, .2, PL, .12);
-  F.bone(F.P(-.25, 0, 1.3), F.P(-.35, 0, .25), .32, .4, CAPE);
-  F.ball(F.P(0, 0, .9), .36, PL, 'plate', true); F.ball(F.P(0, 0, 1.2), .34, PL, 'plate', true); F.block(.28, 0, 1.08, .05, .25, .26, PL);
+  const lit = !F.fl && e.state !== 'dead', dim = dz ? -1 : 0;
+  if (lit) for (const sd of [-1, 1]) emberBall(F.P(.1 + F.walk * .09 * sd, sd * .21, .3), .055 * F.S, -1 + dim);   // 무릎 틈으로 비치는 불
+  // 해진 망토: the cape falls in torn strips of different lengths, swinging as it walks
+  F.bone(F.P(-.25, 0, 1.3), F.P(-.35, 0, .45), .32, .38, CAPE);
+  for (let n = 0; n < 5; n++) { const s2 = (n - 2) * .15, sw = Math.sin(F.t * 2.2 + n * 1.3) * .05 + F.walk * .04, L = [.12, .02, .2, .06, .15][n];
+    F.bone(F.P(-.4, s2, .5), F.P(-.47 - sw, s2 * 1.12, L), .08, .05, n % 2 ? [96, 22, 32] : CAPE); }
+  F.ball(F.P(0, 0, .9), .36, PL, 'plate', true); F.ball(F.P(0, 0, 1.2), .34, PL, 'plate', true);
+  if (!F.fl) { partMarks(F.P(0, 0, 1.2), .34 * F.S * F.sq, 41, { scratches: 5, hlC: [222, 224, 236], cracks: 2, crackC: [46, 48, 62] }); partMarks(F.P(0, 0, .9), .36 * F.S * F.sq, 43, { scratches: 3, hlC: [222, 224, 236], patches: 2, patchC: [70, 60, 66] }); }   // 긁힌 자국과 그을음
+  F.block(.28, 0, 1.08, .05, .25, .26, PL);
+  { const sc = F.P(.33, 0, 1.12);   // 가슴 구멍 속 등불 조각: the breastplate is broken open over the fire that wears it
+    for (let n = 0; n < 7; n++) { const a = n / 7 * 6.283; F.ball(F.P(.33, Math.cos(a) * .12, 1.12 + Math.sin(a) * .12), .045, [44, 40, 52], 'rough'); }
+    drawLampShard(sc, .1 * F.S * F.sq, [Math.cos(e.yaw) * .8, Math.sin(e.yaw) * .8, .5], dz ? .4 : 1); }
+  for (const sd of [-1, 1]) {   // 견갑: shoulder plates with a gold rim
+    F.ball(F.P(0, sd * .42, 1.36), .21, PL, 'plate', true);
+    for (let n = 0; n < 6; n++) { const a = -1.3 + n * .52; F.ball(F.P(Math.sin(a) * .2, sd * (.44 + Math.cos(a) * .12), 1.24), .035, GOLD, 'gloss'); }
+  }
   F.ball(F.P(0, 0, 1.58), .2, PL, 'plate', true);
+  F.block(.13, 0, 1.56, .07, .15, .07, [40, 38, 48], 'plate', false);   // 면갑
+  if (lit) glowing(() => F.bone(F.P(.2, -.1, 1.6), F.P(.2, .1, 1.6), .025, .025, SHARD_C[1]), dim);   // 눈구멍 틈의 불빛
+  if (lit && Math.random() < .25) bodySpark(F.P(.1, (Math.random() - .5) * .2, 1.7), Math.random() < .5 ? [255, 200, 110] : [255, 140, 60], 1.6, .5);
   for (let k = 0; k < 5; k++) { const a = (k - 2) * .35; F.ball(F.P(Math.cos(a) * .17, Math.sin(a) * .17, 1.78 + (k % 2) * .05), .05, GOLD, 'gloss'); }
   const sa = e.state === 'spin' ? F.t * 14 : 0;
   const shf = shut ? .55 : .25, shs = shut ? 0 : -.45, sz = dz ? .2 : .95;   // the shield: in front when shut, on the arm otherwise, dropped when dazed
@@ -10990,8 +11033,10 @@ function drawThroneLord(e) {
     const c = at(shf, shs, sz), d = (p, q) => [(q[0] - p[0]), (q[1] - p[1]), (q[2] - p[2])];
     const A = d(c, at(shf + .07, shs, sz)), B = d(c, at(shf, shs + .36, sz)), Hh = d(c, at(shf, shs, sz + .58));
     obb(c, A, B, Hh, F.C(GOLD), 'plate');
-    obb(at(shf + .02, shs, sz), A, B.map(v => v * .82), Hh.map(v => v * .86), F.C([140, 40, 50]), 'cloth'); }
-  F.bone(F.P(0, .4, 1.15), F.P(.6, .45, .6), .07, .06, PL); F.bone(F.P(.6, .45, .6), F.P(1.3, .45, .8), .04, .03, [200, 200, 210], 'gloss');
+    obb(at(shf + .02, shs, sz), A, B.map(v => v * .82), Hh.map(v => v * .86), F.C([140, 40, 50]), 'cloth');
+    if (!shut && !dz) { F.bone(F.P(0, -.42, 1.2), at(shf - .04, shs, sz + .05), .07, .06, PL); F.ball(at(shf - .05, shs, sz + .05), .08, PL, 'plate'); } }   // 방패 든 팔
+  F.bone(F.P(0, .4, 1.15), F.P(.6, .45, .6), .07, .06, PL); F.ball(F.P(.6, .45, .6), .08, PL, 'plate');
+  if (lit) emberBall(F.P(.32, .44, .9), .045 * F.S, -1 + dim);   // 팔꿈치 F.bone(F.P(.6, .45, .6), F.P(1.3, .45, .8), .04, .03, [200, 200, 210], 'gloss');
   castShadow(e.x, e.y, F.z + 1.6, 1.2, 1, 0);
 }
 // 용암 슬라임: a glowing blob of molten rock with a dark crust, drips running down; small ones are half the size
@@ -11049,17 +11094,33 @@ function drawCraterKeeper(e) {
 // 재의 군주 (보스): a tall robed shape of ash with a molten crown, hands of slag; it raises both for the slam
 function drawAshLord(e) {
   const F = mobFrame(e, 1.9), ASH = [70, 64, 66], DK = [40, 36, 40], LV = [255, 130, 50];
-  const raise = e.state === 'slamW' ? clamp(1 - e.t / .95, 0, 1) : e.state === 'summonW' || e.state === 'iceW' ? .6 : 0;
+  const raise = e.state === 'slamW' ? clamp(1 - e.t / .95, 0, 1) : e.state === 'summonW' || e.state === 'iceW' ? .6 : 0, lit = !F.fl && e.state !== 'dead', gro = e.state === 'groggy';
+  if (lit) {   // 달궈진 땅: a ring of heat on the ground round its hem
+    const pts = [], hot = [], R = 1.05 * F.S, fl = .75 + .25 * Math.sin(F.t * 7);
+    for (let n = 0; n < 160; n++) { const a = n * 2.399, d = R * Math.sqrt((n + .5) / 160), q = partProj([e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, .02], 0), k = d / R;
+      if (hash(n, (F.t * 5) | 0) < (1 - k * k) * .6 * fl) (k < .55 && n % 3 === 0 ? hot : pts).push([q.sx | 0, q.sy | 0]); }
+    drawDots(pts, rgb(150, 60, 30)); drawDots(hot, rgb(255, 140, 60));
+  }
   for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283; F.ball(F.P(Math.cos(a) * .45, Math.sin(a) * .45, .2 + Math.abs(Math.sin(F.t * 2 + n)) * .1), .22, n % 2 ? ASH : DK, 'rough'); }
   F.bone(F.P(0, 0, .3), F.P(0, 0, 1.7), .5, .32, ASH, 'cloth');
+  if (!F.fl) { partMarks(F.P(0, 0, .7), .46 * F.S * F.sq, 71, { cracks: 4, vert: true, wig: .4, len: 1.5, glow: gro ? [120, 60, 40] : LV, crackC: [30, 24, 26], patches: 3, patchC: [40, 34, 38], rate: 2.4 });   // 용암 솔기와 그을음
+    partMarks(F.P(0, 0, 1.3), .38 * F.S * F.sq, 73, { cracks: 3, vert: true, wig: .4, len: 1.4, glow: gro ? [120, 60, 40] : LV, crackC: [30, 24, 26], rate: 2.4 }); }
+  for (const sd of [-1, 1]) F.ball(F.P(-.02, sd * .38, 1.6), .2, ASH, 'rough', true);   // 재 망토 어깨
+  { const sc = F.P(.32, 0, 1.38);   // 녹은 심장: the shard it swallowed burns in a hole in its chest
+    for (let n = 0; n < 6; n++) { const a = n / 6 * 6.283 + .5; F.ball(F.P(.3, Math.cos(a) * .14, 1.38 + Math.sin(a) * .14), .06, [90, 50, 40], 'rough'); }
+    if (lit) emberBall(F.P(.27, 0, 1.38), .13 * F.S * F.sq, gro ? -1 : 0);
+    drawLampShard(sc, .1 * F.S * F.sq, [Math.cos(e.yaw) * .8, Math.sin(e.yaw) * .8, .5], gro ? .3 : 1.2); }
   F.ball(F.P(0, 0, 1.9), .3, DK, 'rough', true);
   for (const sd of [-1, 1]) F.ball(F.P(.25, sd * .1, 1.92), .05, LV, 'gloss');
-  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; F.bone(F.P(Math.cos(a) * .2, Math.sin(a) * .2, 2.1), F.P(Math.cos(a) * .25, Math.sin(a) * .25, 2.4 + (k % 2) * .12), .05, .02, LV, 'gloss'); }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, tip = F.P(Math.cos(a) * .25, Math.sin(a) * .25, 2.4 + (k % 2) * .12);
+    F.bone(F.P(Math.cos(a) * .2, Math.sin(a) * .2, 2.1), tip, .05, .02, LV, 'gloss');
+    if (lit) { const fl = Math.abs(Math.sin(F.t * 9 + k * 1.7)); glowing(() => F.bone(tip, F.P(Math.cos(a) * .27, Math.sin(a) * .27, 2.5 + (k % 2) * .12 + fl * .14), .035, .01, SHARD_C[1]), -1); } }   // 왕관 끝의 불꽃
   for (const sd of [-1, 1]) {
     const sh = F.P(0, sd * .45, 1.55), hand = raise ? F.P(.2, sd * .4, 1.6 + raise * 1.3) : F.P(.45, sd * .6, .8);
     F.bone(sh, hand, .14, .1, ASH); F.ball(hand, .18, [90, 50, 40], 'rough'); F.ball(hand, .1, LV, 'gloss');
+    if (lit && !raise) { const dr = (F.t * .9 + (sd > 0 ? .5 : 0)) % 1; emberBall(F.P(.45, sd * .6, .62 - dr * .55), (.05 - dr * .02) * F.S, -1); }   // 손에서 떨어지는 쇳물
   }
-  if (!F.fl && Math.random() < .4) G.sparks.push({ x: e.x, y: e.y, z: 4.4, vx: (Math.random() - .5) * .8, vy: (Math.random() - .5) * .8, vz: 2, t: 0, life: .5, color: [255, 180, 80], small: true });
+  if (lit && Math.random() < .4) bodySpark(F.P(0, 0, 2.4), [255, 180, 80], 2);
   castShadow(e.x, e.y, F.z + 2.4, 1.4, 1, 0);
 }
 // 천둥 깃털 새: a big blue bird with yellow-tipped wings and a crest that sparks
@@ -11116,15 +11177,38 @@ function drawStormGuardian(e) {
   const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
   const P = (a, b, c) => [e.x + (fx * a + sx * b) * Z, e.y + (fy * a + sy * b) * Z, (c + hover) * Z * k];
   const C = c => fl ? FLASH : (/W$/.test(e.state) && Math.floor(t * 12) % 2) ? [255, 250, 200] : c;
-  const AR = [190, 200, 230], GD = [255, 220, 110];
+  const AR = [190, 200, 230], GD = [255, 220, 110], gro = e.state === 'groggy';
+  for (let n = 0; n < 4; n++) capsule(P(0, 0, .25 - n * .16), P(Math.sin(t * 3 + n) * .05, Math.cos(t * 2.4 + n) * .05, .1 - n * .16), (.2 - n * .045) * Z * k, (.16 - n * .04) * Z * k, () => C(n % 2 ? [220, 236, 255] : [170, 200, 250]), 'gloss');   // 빛으로 흩어지는 아랫몸
   capsule(P(0, 0, .2), P(0, 0, 1.2), .3 * Z * k, .26 * Z * k, () => C(AR), 'plate');
+  for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283; sphere(...P(Math.cos(a) * .3, Math.sin(a) * .3, .3), .09 * Z * k, C(n % 2 ? AR : [150, 160, 196]), 'plate'); }   // 허리 갑편
+  for (let n = 0; n < 5; n++) sphere(...P(.29, (n - 2) * .08, .95 - Math.abs(n - 2) * .03), .03 * Z * k, C(GD), 'gloss');   // 가슴 금테
+  for (const sd of [-1, 1]) {   // 견갑과 두 팔: one holds the spear, one is open toward you
+    sphere(...P(0, sd * .32, 1.15), .15 * Z * k, C(AR), 'plate');
+    for (let n = 0; n < 4; n++) sphere(...P(-.06 + n * .05, sd * .43, 1.08), .025 * Z * k, C(GD), 'gloss');
+    const hand = sd > 0 ? P(.24, .38, 1.0) : P(.3, -.36, .78 + Math.sin(t * 2) * .05);
+    capsule(P(0, sd * .34, 1.05), hand, .07 * Z * k, .06 * Z * k, () => C(AR), 'plate'); sphere(...hand, .075 * Z * k, C([150, 160, 196]), 'plate');
+  }
   sphere(...P(0, 0, 1.45), .2 * Z * k, C(AR), 'plate'); sphere(...P(.15, 0, 1.45), .07 * Z * k, C([120, 220, 255]), 'gloss');
+  for (const sd of [-1, 1]) capsule(P(-.02, sd * .17, 1.55), P(-.2, sd * .26, 1.78), .035 * Z * k, .01 * Z * k, () => C(GD), 'gloss');   // 투구 날개
   for (let n = 0; n < 12; n++) { const a = n / 12 * 6.283 + t; sphere(...P(Math.cos(a) * .28, Math.sin(a) * .28, 1.85), .04 * Z * k, C(GD), 'gloss'); }
+  if (k > .5) drawLampShard(P(0, 0, 1.86 + Math.sin(t * 2.6) * .03), .085 * Z * k, [Math.sin(t) * .3, Math.cos(t) * .3, .9], gro ? .3 : 1);   // 후광 속에 지키는 등불 조각
   for (const sd of [-1, 1]) for (let w = 0; w < 2; w++) for (let f = 0; f < 5; f++) {
     const fl2 = Math.sin(t * 4 + w) * .15;
     capsule(P(-.1, sd * .2, 1.1 - w * .3), P(-.3 - f * .05, sd * (.6 + f * .12), 1.5 - w * .5 + fl2 - f * .06), .06 * Z * k, .02 * Z * k, () => C(f > 2 ? GD : [240, 240, 255]), 'solid');
   }
   capsule(P(.2, .35, .6), P(.35, .4, 2.2), .03 * Z, .03 * Z, () => C([255, 245, 180]), 'gloss');
+  capsule(P(.32, .33, 2.12), P(.38, .47, 2.12), .025 * Z, .025 * Z, () => C(GD), 'gloss'); capsule(P(.35, .4, 2.2), P(.37, .41, 2.45), .05 * Z, .01 * Z, () => C([255, 252, 230]), 'gloss');   // 창날
+  // 날개 사이 번개: arcs jump between the feather tips, a new path every few frames
+  if (!dead && !fl && k > .5 && !gro) {
+    const seed = Math.floor(t * 14), arcs = [], core = [];
+    for (let w = 0; w < 2; w++) {
+      const fl2 = Math.sin(t * 4 + w) * .15, a = partProj(P(-.5, -1.08, 1.26 - w * .5 + fl2), 0), b = partProj(P(-.5, 1.08, 1.26 - w * .5 + fl2), 0);
+      if (hash(seed, w) < .35) continue;
+      const n = Math.max(4, Math.hypot(b.sx - a.sx, b.sy - a.sy) / 3 | 0);
+      for (let i = 0; i <= n; i++) { const u = i / n, j = (hash(seed + i, w * 7) - .5) * 10 * Math.sin(u * Math.PI), x = lerp(a.sx, b.sx, u) | 0, y = (lerp(a.sy, b.sy, u) + j) | 0; core.push([x, y]); arcs.push([x + 1, y], [x, y + 1]); }
+    }
+    drawDots(arcs, rgb(140, 190, 255)); drawDots(core, rgb(250, 252, 255));
+  }
   if (!dead && k > .5) { castShadow(e.x, e.y, 1.6 * Z, 1.2, 1, .4); castShadow(e.x, e.y, 0, .9, 2, .4); }
 }
 // 떠도는 점: seven fat dither dots orbiting one another, coloured by the element it holds now
@@ -11226,17 +11310,100 @@ function drawFrostGiant(e) {
   const raise = e.state === 'slamW' ? clamp(1 - e.t / .95, 0, 1) : e.state === 'iceW' || e.state === 'summonW' ? .6 : 0, gro = e.state === 'groggy' ? -.3 : 0;
   legs2(F, 1.1 + gro, .42, DK, .26);
   F.ball(F.P(0, 0, 1.6 + gro), .85, IC, 'ice', true);
+  if (!F.fl) partMarks(F.P(0, 0, 1.6 + gro), .85 * F.S * F.sq, 61, { cracks: 5, wig: .5, crackC: [96, 140, 186], scratches: 2, hlC: [244, 250, 255] });   // 얼음 금
+  { const ic = [200, 232, 250], n0 = v => v < 0;   // 가슴의 얼음 결정, 그 속에 박힌 등불 조각
+    for (const [s2, h, ds, dh, r] of [[-.2, 1.85, -.5, .5, .1], [.18, 1.9, .45, .6, .09], [-.16, 1.5, -.55, -.35, .08], [.2, 1.52, .5, -.4, .085], [.02, 2.02, .05, .8, .08]])   // 얼음 결정 무더기
+      F.bone(F.P(.74, s2 * .8, h + gro), F.P(.98 + Math.abs(ds) * .08, s2 * .8 + ds * .36, h + gro + dh * .36), r * 1.3, .02, n0(s2) ? ic : [230, 246, 255], 'ice');
+    drawLampShard(F.P(.9, 0, 1.72 + gro), .15 * F.S * F.sq, [Math.cos(e.yaw) * .8, Math.sin(e.yaw) * .8, .5], gro ? .3 : .8); }
   F.ball(F.P(.05, 0, 2.35 + gro), .55, IC, 'ice', true);
   F.ball(F.P(.35, 0, 2.75 + gro), .3, WH, 'fur');
   for (let k = 0; k < 6; k++) F.bone(F.P(.45, (k - 2.5) * .08, 2.65 + gro), F.P(.55, (k - 2.5) * .09, 2.05 + gro - (k % 2) * .15), .06, .01, WH, 'gloss');   // icicle beard
   F.ball(F.P(.2, 0, 3.0 + gro), .32, HM, 'plate');
   for (const sd of [-1, 1]) { F.bone(F.P(.2, sd * .28, 3.05 + gro), F.P(.1, sd * .65, 3.45 + gro), .07, .02, WH); F.ball(F.P(.48, sd * .1, 2.85 + gro), .05, [160, 230, 255], 'gloss'); }
+  for (let n = 0; n < 7; n++) { const a = -2.4 + n * .8; F.bone(F.P(.2 + Math.cos(a) * .28, Math.sin(a) * .28, 3.16 + gro), F.P(.2 + Math.cos(a) * .3, Math.sin(a) * .3, 3.36 + gro + (n % 2) * .1), .045, .008, WH, 'gloss'); }   // 고드름 관
   for (const sd of [-1, 1]) {
     const sh = F.P(.05, sd * .85, 2.3 + gro), fist = sd > 0 && raise ? F.P(.3, sd * .8, .6 + raise * 3) : F.P(.5, sd * 1.1, .5);
     F.ball(sh, .35, WH, 'fur'); F.bone(sh, fist, .22, .18, IC); F.ball(fist, .3, DK, 'gloss');
+    for (let n = 0; n < 3; n++) { const u = .25 + n * .22, q = [lerp(sh[0], fist[0], u), lerp(sh[1], fist[1], u), lerp(sh[2], fist[2], u) - .18 * F.S]; F.bone(q, [q[0], q[1], q[2] - (.3 - n * .06) * F.S], .055, .008, WH, 'gloss'); }   // 팔 밑 고드름
     if (sd > 0) F.bone(fist, [fist[0] + Math.cos(e.yaw) * 1.4 * F.S * .6, fist[1] + Math.sin(e.yaw) * 1.4 * F.S * .6, fist[2] + (raise ? .8 : -.3)], .12, .05, WH, 'gloss');
   }
   castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.5, 2, 0);
+}
+// 몸 위의 점: where a ball of a creature really lands on screen (the same squash, lean and boss scale sphere() applies)
+function partProj(c, r) {
+  let x = c[0], y = c[1], z = c[2];
+  if (BODY) { const q = BODY(x, y, z, r); x = q[0]; y = q[1]; z = q[2]; r = q[3]; }
+  if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z *= M.k; r *= M.k; }
+  const p = project(x, y, z); return { sx: p.sx, sy: p.sy, d: p.d, rp: r * S, w: [x, y, z] };
+}
+// 몸의 무늬: cracks (glowing seams if asked), patches (moss, soot, rime) and bright scratches laid over one round part
+function partMarks(c, r, seed, o) {
+  const q = partProj(c, r), rp = q.rp * .85, st = o.at ? partProj(o.at, 0) : q; if (rp < 2.5) return;
+  let h = (seed * 9301 + 49297) % 233280; const rnd = () => (h = (h * 9301 + 49297) % 233280) / 233280;
+  const dark = [], glow = [], patch = [], hl = [], pulse = o.glow ? .55 + .45 * Math.sin(G.time * (o.rate || 3) + seed) : 0;
+  for (let n = 0; n < (o.cracks || 0); n++) {
+    let x = st.sx + (rnd() - .5) * rp * (o.from ? .12 : 1.1), y = st.sy + (rnd() - .5) * rp * (o.from ? .12 : 1.1), a = o.from ? n / o.cracks * 6.283 + rnd() * .6 : o.vert ? (rnd() < .5 ? -1.57 : 1.57) + (rnd() - .5) * .7 : rnd() * 6.283;
+    const L = rp * (o.len || 1) * (.6 + rnd() * .7);
+    for (let s2 = 0; s2 < L; s2++) { a += (rnd() - .5) * (o.wig || .9); x += Math.cos(a); y += Math.sin(a) * .8; if ((x - q.sx) ** 2 + (y - q.sy) ** 2 > rp * rp) break;
+      if (o.glow) { glow.push([x | 0, y | 0]); dark.push([x | 0, (y | 0) + 1]); if (s2 < L * .4 && pulse > .6) glow.push([(x | 0) + 1, y | 0]); } else dark.push([x | 0, y | 0]); }
+  }
+  for (let n = 0; n < (o.patches || 0); n++) {
+    const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rp * .7, bx = q.sx + Math.cos(a) * d, by = q.sy + Math.sin(a) * d, br = 1.5 + rnd() * rp * .32;
+    for (let k = 0; k < br * br * 2.2; k++) { const a2 = rnd() * 6.283, d2 = Math.sqrt(rnd()) * br; patch.push([(bx + Math.cos(a2) * d2) | 0, (by + Math.sin(a2) * d2 * .8) | 0]); }
+  }
+  for (let n = 0; n < (o.scratches || 0); n++) { const a = rnd() * 3.14, x0 = q.sx + (rnd() - .5) * rp, y0 = q.sy + (rnd() - .5) * rp, L = 2 + rnd() * rp * .45; for (let s2 = 0; s2 < L; s2++) hl.push([(x0 + Math.cos(a) * s2) | 0, (y0 + Math.sin(a) * s2) | 0]); }
+  if (patch.length) dotsOn(q, patch.filter(([x, y]) => (x * 3 + y) % 4), rgb(...o.patchC));
+  if (dark.length) dotsOn(q, dark, rgb(...(o.crackC || [30, 24, 20])));
+  if (glow.length) { const g = o.glow; dotsOn(q, glow, rgb(g[0] * (.6 + .4 * pulse), g[1] * (.6 + .4 * pulse), g[2] * (.6 + .4 * pulse))); }
+  if (hl.length) dotsOn(q, hl, rgb(...(o.hlC || [220, 220, 230])));
+}
+// dots that sit on a ball's front surface: hidden wherever something nearer already covers it
+function dotsOn(q, pts, color) {
+  const rw = q.rp / S;
+  for (const [sx, sy] of pts) {
+    const ix = sx | 0, iy = sy | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+    const dx = (ix + .5 - q.sx) / q.rp, dy = (iy + .5 - q.sy) / q.rp, nn = dx * dx + dy * dy; if (nn > 1) continue;
+    const i = iy * W + ix; if (q.d + rw * Math.sqrt(1 - nn) < zb[i] - .06) continue;
+    pix[i] = color;
+  }
+}
+// 등불 조각: the stolen piece of the town's lamp, worn where the story says each boss keeps it
+const SHARD_C = [[255, 252, 226], [255, 214, 130], [236, 150, 60]];
+function drawLampShard(c, r, dir = [0, 0, 1], halo = 1) {
+  const t = G.time, fl = .8 + .2 * Math.sin(t * 9 + c[0] * 3) * Math.sin(t * 5.3 + c[1]);
+  // the glow first, straight onto whatever is behind it, then the crystal over it
+  const q = partProj(c, r), ci = (q.sy | 0) * W + (q.sx | 0), seen = !(q.sx >= clipX0 && q.sy >= clipY0 && q.sx <= clipX1 && q.sy <= clipY1 && zb[ci] > q.d + q.rp / S * 1.4);   // 몸 뒤로 돌아가면 빛도 가려요
+  if (halo > 0 && seen) {
+    const R = q.rp * (1.9 + fl * .4) * halo, pts = [], hot = [];
+    for (let dy = -Math.ceil(R); dy <= R; dy++) for (let dx = -Math.ceil(R); dx <= R; dx++) {
+      const n = (dx * dx + dy * dy) / (R * R); if (n > 1) continue;
+      const x = (q.sx + dx) | 0, y = (q.sy + dy) | 0, b = hash(x * 3 + ((t * 6) | 0), y * 5);
+      if (b < (1 - n) * (1 - n) * .45 * fl) (n < .2 && b < .35 ? hot : pts).push([x, y]);
+    }
+    drawDots(pts, rgb(255, 190, 96)); drawDots(hot, rgb(255, 240, 190));
+    if (!STILL && Math.random() < .1) G.sparks.push({ x: q.w[0], y: q.w[1], z: q.w[2], vx: (Math.random() - .5) * .8, vy: (Math.random() - .5) * .8, vz: 1.6, t: 0, life: .5, color: [255, 214, 130], small: true });
+  }
+  const tip = [c[0] + dir[0] * r * 1.6, c[1] + dir[1] * r * 1.6, c[2] + dir[2] * r * 1.6], base = [c[0] - dir[0] * r * .6, c[1] - dir[1] * r * .6, c[2] - dir[2] * r * .6];
+  const side = Math.hypot(dir[0], dir[1]) > .3 ? [-dir[1], dir[0], 0] : [1, 0, 0];
+  glowing(() => {
+    capsule(base, tip, r * .5, r * .08, () => SHARD_C[1], 'solid');
+    for (const sd of [-1, 1]) capsule(base, [c[0] + (dir[0] * .7 + side[0] * sd * .75) * r, c[1] + (dir[1] * .7 + side[1] * sd * .75) * r, c[2] + (dir[2] * .7 + .25) * r], r * .32, r * .05, () => SHARD_C[sd > 0 ? 2 : 0], 'solid');   // 깨진 결
+  });
+}
+// 불씨 한 알: a small self-lit ball (a joint where fire shows through, a drip of slag)
+function emberBall(c, r, shift = -1) { glowing(() => sphere(c[0], c[1], c[2], r, SHARD_C[1], 'solid'), shift); }
+// 불티: a spark from a point of a creature's body, where it really is on screen
+function bodySpark(c, col, vz = 2, sp = .8) { if (STILL) return; const w = partProj(c, 0).w; G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: (Math.random() - .5) * sp, vy: (Math.random() - .5) * sp, vz, t: 0, life: .5, color: col, small: true }); }
+// 스스로 빛나는 것: draw the parts as usual, then repaint every pixel that won from a bright, warm ramp so no side of it goes dark
+const GLOW_RAMP = [[226, 136, 52], [255, 184, 88], [255, 216, 136], [255, 240, 196], [255, 255, 242]].map(c => rgb(...c));
+function glowing(fn, shift = 0) {
+  const cap = []; capture = cap;
+  try { fn(); } finally { capture = null; }
+  const idx = new Map(); SHARD_C.forEach((c, k) => rampOf(RECOLOR ? RECOLOR(c) : c).forEach((v, j) => idx.set(v, clamp(j + (k === 0 ? 1 : k === 2 ? -1 : 0) + shift, 0, 4))));
+  for (let n = 0; n < cap.length; n += 4) {
+    const i = cap[n + 1] * W + cap[n]; if (cap[n + 2] <= zb[i]) continue;
+    zb[i] = cap[n + 2]; const j = idx.get(cap[n + 3]); pix[i] = GLOW_RAMP[j == null ? 2 : j];
+  }
 }
 // 검은물 거한 두르감: a fat, heavy-shouldered brute with a gnarled club the size of a log.
 // Three blows: an overhead smash that splits the ground in a line, a whirling sweep, and a leap that lands on you.
@@ -11333,9 +11500,10 @@ function drawBrute(e) {
   F.bone(at(-.12), at(.55), .08, .13, WOOD, 'wood');
   F.bone(at(.5), at(1), .18, .24, WD, 'wood');
   for (let k = 0; k < 6; k++) { const a = k * 1.9, q = at(.62 + (k % 3) * .14); F.ball([q[0] + Math.cos(a) * .2 * S, q[1] + Math.sin(a) * .2 * S, q[2] + Math.sin(a * 1.3) * .12 * S], .1, k % 2 ? KNOB : IRON, k % 2 ? 'rough' : 'gloss'); }
+  if (!F.fl) { const q = at(.84), side = [-u[1], u[0], 0]; drawLampShard([q[0] + side[0] * .2 * S, q[1] + side[1] * .2 * S, q[2] + .12 * S], .13 * S, [side[0] * .6 + u[0] * .4, side[1] * .6 + u[1] * .4, .7]); }   // 몽둥이에 박힌 등불 조각
   // 몸의 흔적: scars, stitches, moles and swamp muck, laid over each round part in screen space so they ride the body
   if (!F.fl) {
-    const mark = (c, R, seed, kind) => { const q = project(...c), top = project(c[0], c[1], c[2] + R * S), rp = Math.abs(q.sy - top.sy) * .82, out = [[], [], [], []];
+    const mark = (c, R, seed, kind) => { const q = partProj(c, R * S), rp = q.rp * .82, out = [[], [], [], []];
       let h = seed * 9301 + 49297; const rnd = () => (h = (h * 9301 + 49297) % 233280) / 233280;
       if (kind.mud) for (let b = 0; b < 6; b++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rp * .75, bx = q.sx + Math.cos(a) * d, by = q.sy + Math.abs(Math.sin(a)) * d * .9, br2 = 2 + rnd() * rp * .3;   /* 진흙 얼룩: clots of swamp muck, a drip running down from each */
         for (let k = 0; k < 30; k++) { const a2 = rnd() * 6.283, d2 = Math.sqrt(rnd()) * br2; out[0].push([(bx + Math.cos(a2) * d2) | 0, (by + Math.sin(a2) * d2 * .8) | 0]); }
@@ -11346,12 +11514,12 @@ function drawBrute(e) {
           if (kind.stitch && Math.round(u * len) % 3 === 0) out[1].push([(x - Math.sin(a0) * 2) | 0, (y + Math.cos(a0) * 2) | 0], [(x + Math.sin(a0) * 2) | 0, (y - Math.cos(a0) * 2) | 0]); } }
       drawDots(out[0].filter(([x, y]) => (x + y) % 3), rgb(62, 72, 38)); drawDots(out[0].filter(([x, y]) => !((x + y) % 3)), rgb(98, 104, 56)); drawDots(out[3], rgb(170, 120, 104)); drawDots(out[2], rgb(110, 40, 36)); drawDots(out[1], rgb(48, 30, 26)); };
     // 근육 골: a dark crease under each pec and down the breastbone, lit edges on top, only while he faces us
-    const chestC = project(...P(-.05, 0, 2.05 - crouch));
-    if (project(...pecs[0]).d > chestC.d) { const crease = [], lit = [];
-      for (const q0 of pecs) { const q = project(...q0), top = project(q0[0], q0[1], q0[2] + .34 * S), rp = Math.abs(q.sy - top.sy);
+    const chestC = partProj(P(-.05, 0, 2.05 - crouch), .7 * S);
+    if (partProj(pecs[0], .34 * S).d > chestC.d) { const crease = [], lit = [];
+      for (const q0 of pecs) { const q = partProj(q0, .34 * S), rp = q.rp;
         for (let a = .25; a < 2.9; a += .9 / rp) { crease.push([q.sx + Math.cos(a) * rp * .95 | 0, q.sy + Math.sin(a) * rp * .7 + rp * .2 | 0]); }
         for (let a = 3.6; a < 5.8; a += 1.1 / rp) lit.push([q.sx + Math.cos(a) * rp * .7 | 0, q.sy + Math.sin(a) * rp * .7 | 0]); }
-      const a0 = project(...pecs[0]), a1 = project(...pecs[1]), mx = (a0.sx + a1.sx) / 2, my = (a0.sy + a1.sy) / 2;
+      const a0 = partProj(pecs[0], .34 * S), a1 = partProj(pecs[1], .34 * S), mx = (a0.sx + a1.sx) / 2, my = (a0.sy + a1.sy) / 2;
       for (let k = -4; k < 6; k++) crease.push([mx | 0, my + k | 0]);
       drawDots(crease, rgb(98, 66, 54)); drawDots(lit.filter(([x, y]) => (x + y) & 1), rgb(196, 156, 128)); }
     mark(P(.32, 0, 1.35 - crouch + br), .74, 3, { mud: 1, moles: 4, scar: 1, stitch: 1 });

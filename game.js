@@ -3177,34 +3177,16 @@ function drawShieldDome(p, t) {
   if (rip.length) drawDots(rip, rgb(230, 245, 255));
 }
 /* 모으기 화살: an energy arrow takes shape on the bow, longer and brighter with the draw */
-function drawEnergyArrow(x, y, dx, dy, k, fly) {
-  const L = .45 + 1.1 * k, z = AZ, cA = [120, 255, 150], cB = [220, 255, 225];
-  const pts = [], core = [], head = [];
-  for (let s2 = 0; s2 <= 14; s2++) { const u = s2 / 14, q = project(x - dx * L * u, y - dy * L * u, z); (Math.random() < .2 + k * .6 ? core : pts).push([q.sx | 0, q.sy | 0], [q.sx | 0, (q.sy | 0) - 1]); if (k > .5) pts.push([q.sx | 0, (q.sy | 0) + 1]); }
-  for (let i = 0; i < 4; i++) for (const sg of [-1, 1]) { const b = .05 + i * .035 * (.6 + k); const q = project(x - dx * (i * .06) - dy * b * sg * .7, y - dy * (i * .06) + dx * b * sg * .7, z); head.push([q.sx | 0, q.sy | 0]); }
-  for (const sg of [-1, 1]) for (let i = 1; i < 3; i++) { const q = project(x - dx * L + dx * i * .05 - dy * .08 * i * sg, y - dy * L + dy * i * .05 + dx * .08 * i * sg, z); pts.push([q.sx | 0, q.sy | 0]); }
-  sphere(x, y, z, .05 + .06 * k, cA, 'gloss'); drawDots(pts, rgb(...cA)); drawDots(core, rgb(...cB)); drawDots(head, rgb(250, 255, 250));
-  if (fly && Math.random() < .8) G.sparks.push({ x: x - dx * L, y: y - dy * L, z, vx: -dx * 2 + (Math.random() - .5), vy: -dy * 2 + (Math.random() - .5), vz: (Math.random() - .5), t: 0, life: .3, color: cA, small: true });
-}
-/* 모으기 마력구: the orb that will fly grows over the staff head, with a ring of motes closing in */
-function drawChargeOrb(p) {
-  if (p.hold.t < HOLD_MIN) return;
-  const k = Math.min(1, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), hand = C.equip.main, col = staffOrb(hand ? BASES[hand.base] : null);
-  const x = p.x + Math.cos(p.yaw) * .6, y = p.y + Math.sin(p.yaw) * .6, z = 1.6, r = .08 + .22 * k, wob = Math.sin(G.time * 30) * .012 * k;
-  sphere(x, y, z, r + .05 + wob, col.map(v => Math.round(v * .7)), 'solid'); sphere(x, y, z + .02, r, col, 'gloss'); sphere(x - .02, y - .02, z + .05, r * .45, [255, 255, 240], 'gloss');
-  const pts = [], n = 10, d = .45 - .25 * k;
-  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * (3 + 5 * k), q = project(x + Math.cos(a) * d, y + Math.sin(a) * d, z + Math.sin(a * 2 + G.time * 4) * .15); pts.push([q.sx | 0, q.sy | 0]); }
-  drawDots(pts, k >= 1 && Math.floor(G.time * 10) % 2 === 0 ? rgb(255, 255, 255) : rgb(...col));
-}
-/* 근접 모아치기: the blade side glows, heat climbs off the body and a ring of dust draws in round the feet */
-function drawChargeMelee(p) {
-  if (p.hold.t < HOLD_MIN) return;
-  const k = Math.min(1, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), t = G.time, full = k >= 1 && Math.floor(t * 10) % 2 === 0;
-  const flame = [], core = [], ring = [], hx = p.x + Math.cos(p.yaw) * .45, hy = p.y + Math.sin(p.yaw) * .45;
-  for (let i = 0; i < 10 + k * 30; i++) { const u = (t * (1.5 + k) + i * .37) % 1, a = i * 2.4, r = .16 + .14 * k, q = project(hx + Math.cos(a) * r * (1 - u), hy + Math.sin(a) * r * (1 - u), 1.2 + u * (1 + 1.8 * k)); (u < .35 ? core : flame).push([q.sx | 0, q.sy | 0]); }
-  const R = .9 - .4 * k;
-  for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283 + t * 2, q = project(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, .05); ring.push([q.sx | 0, q.sy | 0]); }
-  drawDots(ring, rgb(200, 160, 110)); drawDots(flame, full ? rgb(255, 255, 255) : rgb(230, 80 + k * 80, 40)); drawDots(core, rgb(255, 230, 170));
+function drawEnergyArrow(x, y, dx, dy, k, fly) {   /* a real arrow, a size up, white-hot, with a soft glow round it */
+  const z = AZ, S = 1.25 + .25 * k, L = .9 * S, w = .055 * S, P = (b, n = 0) => [x - dx * b - dy * n, y - dy * b + dx * n, z];
+  const glow = [];
+  for (let u = 0; u <= 1; u += .07) for (const n of [-1, 1]) { const q = project(...P(u * L + .02, n * (.08 + .04 * k))); glow.push([q.sx | 0, q.sy | 0]); }
+  { const q = project(...P(-.12)); glow.push([q.sx | 0, q.sy | 0]); }
+  if (Math.floor(G.time * 20) % 2 || k < 1) drawDots(glow, rgb(200, 230, 255));
+  capsule(P(L), P(.12 * S), w, w, () => [235, 242, 255], 'gloss');
+  capsule(P(.16 * S), P(-.08 * S), w * 2, .02, () => [255, 255, 255], 'gloss');
+  for (const sg of [-1, 1]) capsule(P(L), P(L - .2 * S, .11 * S * sg), .035 * S, .02, () => [220, 236, 255], 'solid');
+  if (fly && Math.random() < .9) G.sparks.push({ x: x - dx * L, y: y - dy * L, z, vx: -dx * 2 + (Math.random() - .5), vy: -dy * 2 + (Math.random() - .5), vz: (Math.random() - .5), t: 0, life: .3, color: [230, 240, 255], small: true });
 }
 function drawChargeArrow(p) {
   const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))); if (p.hold.t < HOLD_MIN) return;

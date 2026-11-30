@@ -2073,7 +2073,7 @@ function startPrologue() {
   noSave = true; G.pro = { phase: 'walk', t: 0, eq, said: {}, hits: 0, rise: 0, flash: 0, fade: 0 };
   document.body.classList.add('pro');
   window.MAP = generateCave(); bake(); try { buildMinimap(); } catch (e) {}
-  respawn(true, [MAP.clearings[0].x - 2, MAP.clearings[0].y]); G.enemies = []; G.chests = []; G.player.yaw = 0;
+  respawn(true, [MAP.clearings[0].x - 2, MAP.clearings[0].y]); G.enemies = []; G.chests = []; G.curse = null; G.merch = null; G.evRivalAt = null; G.drops = []; G.player.yaw = 0;
   proSay('…차갑다. 여기가 어디지.', 3.2);
 }
 function proSay(t, hold = 3) { const el = $('prosay') || (() => { const d = document.createElement('div'); d.id = 'prosay'; document.body.appendChild(d); return d; })(); el.textContent = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, hold * 1000); }
@@ -4661,7 +4661,7 @@ const RIVAL_BYE = ['큭… 틈이 닫히고 있어. 다음엔… 내가 이긴�
 const pickLine = a => a[Math.floor(Math.random() * a.length)];
 function evRoll() {
   G.evRivalAt = null;
-  if (MAP.town) return;
+  if (MAP.town || MAP.cave) { G.curse = null; G.merch = null; return; }   // 마을·프롤로그 동굴: 이벤트 없음
   const z = MAP.zone, far = MAP.clearings.filter(c => !c.pocket && Math.hypot(c.x - G.player.x, c.y - G.player.y) > 14);
   if (Math.random() < .15 && far.length) {   // 보물 고블린: 지역에 들어올 때 15%
     const c = far[Math.floor(Math.random() * far.length)];
@@ -4895,7 +4895,7 @@ const ACH = [
   ['lv60', '🏮', '큰 등불의 수호자', '60레벨 달성', () => C.level || 1, 60, 10000, 150],
 ];
 function achTick() {
-  if (window.GALLERY || !C || G.over) return;
+  if (window.GALLERY || !C || G.over || G.pro) return;   // 프롤로그에서는 업적 없음
   C.achDone = C.achDone || {};
   for (const [id, icon, name, , val, need, gold, dust] of ACH) {
     if (C.achDone[id] || val() < need) continue;

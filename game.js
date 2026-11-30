@@ -11126,6 +11126,23 @@ function drawBrute(e) {
   F.bone(at(-.12), at(.55), .08, .13, WOOD, 'wood');
   F.bone(at(.5), at(1), .18, .24, WD, 'wood');
   for (let k = 0; k < 6; k++) { const a = k * 1.9, q = at(.62 + (k % 3) * .14); F.ball([q[0] + Math.cos(a) * .2 * S, q[1] + Math.sin(a) * .2 * S, q[2] + Math.sin(a * 1.3) * .12 * S], .1, k % 2 ? KNOB : IRON, k % 2 ? 'rough' : 'gloss'); }
+  // 몸의 흔적: scars, stitches, moles and swamp muck, laid over each round part in screen space so they ride the body
+  if (!F.fl) {
+    const mark = (c, R, seed, kind) => { const q = project(...c), top = project(c[0], c[1], c[2] + R * S), rp = Math.abs(q.sy - top.sy) * .82, out = [[], [], [], []];
+      let h = seed * 9301 + 49297; const rnd = () => (h = (h * 9301 + 49297) % 233280) / 233280;
+      if (kind.mud) for (let b = 0; b < 6; b++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rp * .75, bx = q.sx + Math.cos(a) * d, by = q.sy + Math.abs(Math.sin(a)) * d * .9, br2 = 2 + rnd() * rp * .3;   /* 진흙 얼룩: clots of swamp muck, a drip running down from each */
+        for (let k = 0; k < 30; k++) { const a2 = rnd() * 6.283, d2 = Math.sqrt(rnd()) * br2; out[0].push([(bx + Math.cos(a2) * d2) | 0, (by + Math.sin(a2) * d2 * .8) | 0]); }
+        for (let k = 0; k < br2 * 1.5; k++) out[0].push([bx | 0, (by + br2 * .6 + k) | 0]); }
+      if (kind.moles) for (let k = 0; k < kind.moles; k++) { const a = rnd() * 6.283, d = rnd() * rp * .8, x = q.sx + Math.cos(a) * d | 0, y = q.sy + Math.sin(a) * d | 0; out[1].push([x, y], [x + 1, y]); }
+      if (kind.scar) { const a0 = rnd() * 3.14, len = rp * (.9 + rnd() * .6), cx = q.sx + (rnd() - .5) * rp * .6, cy = q.sy + (rnd() - .5) * rp * .6;
+        for (let u = -.5; u <= .5; u += 1 / len) { const x = cx + Math.cos(a0) * u * len + Math.sin(u * 6) * 1.2, y = cy + Math.sin(a0) * u * len; out[2].push([x | 0, y | 0]); out[3].push([x | 0, (y | 0) + 1]);
+          if (kind.stitch && Math.round(u * len) % 3 === 0) out[1].push([(x - Math.sin(a0) * 2) | 0, (y + Math.cos(a0) * 2) | 0], [(x + Math.sin(a0) * 2) | 0, (y - Math.cos(a0) * 2) | 0]); } }
+      drawDots(out[0].filter(([x, y]) => (x + y) % 3), rgb(62, 72, 38)); drawDots(out[0].filter(([x, y]) => !((x + y) % 3)), rgb(98, 104, 56)); drawDots(out[3], rgb(170, 120, 104)); drawDots(out[2], rgb(110, 40, 36)); drawDots(out[1], rgb(48, 30, 26)); };
+    mark(P(.32, 0, 1.35 - crouch + br), .74, 3, { mud: 1, moles: 4, scar: 1, stitch: 1 });
+    mark(P(-.05, 0, 2.05 - crouch), .7, 7, { moles: 5, scar: 1 });
+    mark(shL, .38, 11, { scar: 1, moles: 2 }); mark(shR, .38, 13, { moles: 3, scar: 1, stitch: 1 });
+    for (const sd of [-1, 1]) mark(P(.05, sd * .42, .55 - crouch * .5), .26, 17 + sd, { mud: 1, moles: 1 });
+  }
   castShadow(e.x, e.y, 0, 1.4 * Math.max(.5, 1 - jz * .12), 1.2, 0);
   // 예고: where the smash line or the landing will hit
   if (st === 'smashW') { const pts = []; for (let k = 0; k < 40; k++) { const dd = 1.5 + k * .24, q = project(e.x + fx * dd, e.y + fy * dd, .05); if ((k + Math.floor(t * 20)) % 3) pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(255, 120, 80)); }

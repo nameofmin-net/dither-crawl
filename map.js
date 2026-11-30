@@ -141,7 +141,7 @@ window.generateZone = function (z, seed) {
   // 7. the marsh: black pools in the open ground, kept off the trails and away from everything worth reaching
   const pools = [];
   let ferry = null, holes = null;
-  if (Z.boss === 'queen') {   // the queen's nest: four black holes round the end clearing, one in the middle
+  if (false && Z.boss === 'queen') {   // the queen's nest (두르감이 들어오면서 구멍은 없앴어요): four black holes round the end clearing, one in the middle
     holes = [{ x: last.x, y: last.y }];
     for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + .4; holes.push({ x: last.x + Math.cos(a) * 4.6, y: last.y + Math.sin(a) * 4.6 }); }
     for (const h of holes) pools.push({ x: h.x, y: h.y, r: 1.15, hole: true });

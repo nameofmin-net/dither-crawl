@@ -238,7 +238,7 @@ const ENEMIES = {
   lancer: { marsh: true, name: '갈대 창병', type: '일반 적', icon: '🦎', desc: '갈대 치마를 두른 도마뱀 창병. 창 길이만큼 거리를 두고 맴돌다, 창을 뒤로 당기면 앞으로 붉은 띠가 그어지고 곧 찔러 들어와요. 찌른 뒤엔 뒤로 물러나요. 창을 당길 때 때리면 끊겨요.', rows: [['체력', '이끼뿔의 0.9배'], ['찌르기', '2.9칸 · 일반 타격의 1.6배'], ['특징', '거리 유지 · 찌른 뒤 물러남'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
   wisp:  { marsh: true, name: '서리불 도깨비', type: '일반 적', icon: '🔥', desc: '푸른 서리불 덩어리. 떠다니며 거리를 둬요. 불을 모으면 바닥에 세 갈래 푸른 선이 뻗고, 곧 서리 구슬 세 개를 부채꼴로 던져요(Lv 11부터 다섯 개). 구슬은 구르기로 피할 수 있어요.', rows: [['체력', '이끼뿔의 0.7배'], ['서리 구슬', '개당 일반 타격의 1.25배 · 냉기 섞임'], ['특징', '세 갈래 선 예고 · 무리에 하나까지']] },
   etoad: { marsh: true, name: '안개 두꺼비', type: '정예', icon: '🌫', desc: '혀 두꺼비 무리의 우두머리. 등에 희끄무레한 안개 혹이 솟았어요. 목을 크게 부풀려 주위에 짙은 안개를 6초 동안 뿜어 앞이 거의 안 보이게 해요. 혀는 더 길고(7.5칸) 더 아파요. 그로기 게이지가 차면 4초 쓰러져요.', rows: [['체력', '일반의 5배'], ['혀', '7.5칸 · 일반 타격의 1.6배'], ['안개', '반경 4.6칸 · 6초 · 9초마다'], ['냉기', '피해의 40%가 냉기']] },
-  queen: { marsh: true, name: '검은물 두꺼비 여왕', type: '보스', icon: '👑', desc: '검은물 웅덩이의 주인. 다섯 개의 굴 사이를 잠수해 옮겨 다녀요. 굴에서 몸을 내밀면 9칸짜리 혀로 끌어당긴 뒤 몸을 부풀려 냉기를 터뜨려요. 물에 잠기면 다음에 솟을 굴에 붉은 물결이 번져요. 그 위에 서 있으면 솟구칠 때 튕겨나요. 체력 2/3, 1/3에 다른 굴에서 혀 두꺼비가 나와요.', rows: [['체력', '일반의 40배'], ['혀', '9칸 · 끌려오면 바로 냉기 폭발'], ['냉기 폭발', '반경 3.6칸 · 맞으면 2.2초 느려짐'], ['솟구치기', '반경 2.2칸'], ['냉기', '피해의 50%가 냉기'], ['나오는 곳', '구역 6 검은물 웅덩이']] },
+  queen: { marsh: true, name: '검은물 거한 두르감', type: '보스', icon: '🪵', desc: '검은물 웅덩이의 주인. 배가 불룩한 근육질 거한이 통나무만 한 옹이 몽둥이를 메고 다녀요. 내려찍으면 앞으로 한 줄 땅이 갈라지고, 몽둥이를 휘돌리며 쫓아오고, 멀리 있으면 뛰어올라 덮쳐요. 체력이 절반 아래로 떨어지면 더 자주 휘둘러요.', rows: [['체력', '일반의 42배'], ['내려찍기', '앞으로 한 줄 갈라짐 · 길이 10칸'], ['휘두르기', '반경 3.3칸 · 0.45초마다'], ['도약 찍기', '착지 반경 3.2칸 · 빨간 고리를 피해요'], ['분노', '체력 50% 아래에서 공격 간격 짧아짐'], ['나오는 곳', '구역 6 검은물 웅덩이']] },
   beetle: { canyon: true, name: '바위 갑충', type: '일반 적', icon: '🪲', desc: '돌처럼 단단한 등딱지를 진 갑충. 느릿느릿 다가오다 몸을 붉게 떨면 앞으로 짧게 들이받아요. 등딱지가 피해의 45%를 막아요. 둔기(내려찍는 무기)는 등딱지를 깨서 그중 3분의 1만 막혀요.', rows: [['체력', '이끼뿔의 1.4배'], ['방어', '받는 피해 −45% · 둔기는 −16%'], ['들이받기', '일반 타격의 3배'], ['특징', '들이받은 뒤 잠깐 멈춤(방어 −20%)'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
   bat: { canyon: true, name: '불씨 박쥐', type: '일반 적', icon: '🦇', desc: '불씨를 물고 떼로 날아다니는 박쥐. 머리 위를 빙빙 돌다가 내가 선 자리로 내려오며 불씨를 떨어뜨려요. 떨어질 자리에 줄어드는 붉은 원이 그려지고, 떨어진 곳엔 2.6초 동안 불이 남아요. 불 위에 서 있으면 화상을 입어요.', rows: [['체력', '이끼뿔의 0.5배'], ['불씨', '일반 타격의 1.1배 + 불 장판'], ['특징', '무리에 두 마리 이상 · 공중을 날아 지형을 무시']] },
   raider: { canyon: true, name: '협곡 약탈자', type: '일반 적', icon: '🏹', desc: '붉은 천을 두른 활잡이. 5~7칸 거리를 두고 옆걸음질 치다 활을 당기면 앞으로 점선이 그어지고, 곧 불화살이 날아와요. 활을 당길 때 때리면 끊겨요. 무리에 한 명씩만 있어요.', rows: [['체력', '이끼뿔의 0.85배'], ['불화살', '일반 타격의 1.4배 · 11칸'], ['특징', '점선 예고 · 당길 때 끊김']] },
@@ -278,7 +278,7 @@ const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' 
 const ENEMY_TYPE = id => id in LATE_ELITE ? 'elite' : id in LATE_BOSS ? 'boss' : MOB_ALIAS[id] ? MOB_ALIAS[id].base : ENEMY_TYPE0(id);
 const ENEMY_TYPE0 = id => id === 'etoad' || id === 'efurnace' || id === 'efrost' ? 'elite' : id === 'keeper' || id === 'queen' || id === 'redback' || id === 'frost' ? 'boss' : id === 'wolf' ? 'fox' : id === 'golem' ? 'beetle' : id;
 const ENEMY_KIND = id => id in LATE_ELITE ? LATE_ELITE[id] : id in LATE_BOSS ? LATE_BOSS[id] : ENEMY_KIND0(id);
-const ENEMY_KIND0 = id => id === 'etoad' || id === 'efrost' ? 'toad' : id === 'efurnace' ? 'furnace' : ['keeper', 'queen', 'redback', 'frost'].includes(id) ? id : undefined;
+const ENEMY_KIND0 = id => id === 'etoad' || id === 'efrost' ? 'toad' : id === 'efurnace' ? 'furnace' : id === 'queen' ? 'brute' : ['keeper', 'redback', 'frost'].includes(id) ? id : undefined;
 const TABS = [['items', '아이템'], ['motion', '공격 모션'], ['map', '맵'], ['enemy', '적'], ['pet', '펫'], ['story', '프롤로그'], ['sound', '사운드'], ['odds', '확률']];
 const FIRST = { story: 'pro_dragon', pet: 'pet_1',  items: 'wpn_1h_001', motion: 'm_1h', map: 'p_fern', enemy: 'horn', sound: 's_hit_slash' };
 // every sound the game plays, with where it comes from. All samples are CC0 (audio/CREDITS.md); the synth layer is the game's own.
@@ -669,6 +669,18 @@ function frame(now) {
         else e.state = 'groggy';
         e.gauge = (t * 9) % 100;
         (mobDrawer(e) || drawKeeper)(e);
+      } else if (e.kind === 'brute') {
+        const bp = t % 8.4; e.x = e.hx; e.y = e.hy; e.jz = 0; e.lx = e.hx + 2.4; e.ly = e.hy + 2.4;
+        if (bp < 1.6) { e.state = 'chase'; e.yaw = .785; e.stride = t * 6; }
+        else if (bp < 2.45) { e.state = 'smashW'; e.t = .85 - (bp - 1.6); e.yaw = .785; }
+        else if (bp < 3.2) { e.state = 'rec'; if (!e.smashT || G.time - e.smashT > 1) e.smashT = G.time; }
+        else if (bp < 3.75) { e.state = 'spinW'; e.t = .55 - (bp - 3.2); e.smashT = 0; }
+        else if (bp < 5.25) { e.state = 'spin'; e.yaw = bp * 13; }
+        else if (bp < 6) { e.state = 'leapW'; e.t = .6; e.yaw = .785; }
+        else if (bp < 6.75) { e.state = 'leap'; const u = (bp - 6) / .75; e.x = e.hx + 2.4 * u; e.y = e.hy + 2.4 * u; e.jz = Math.sin(u * Math.PI) * 3.2; }
+        else { e.state = 'rec'; e.x = e.hx + 2.4; e.y = e.hy + 2.4; if (!e.smashT || G.time - e.smashT > 1.7) e.smashT = G.time; }
+        e.gauge = (t * 9) % 100;
+        drawBrute(e);
       } else if (e.type === 'boss' && e.kind !== 'queen' && e.kind !== 'redback') {
         e.yaw = .8 + Math.sin(t * .4) * .5;
         const bp = t % 6;

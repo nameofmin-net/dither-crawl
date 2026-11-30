@@ -1943,7 +1943,7 @@ function populate() {
     q.hp = q.maxHp = Math.round(q.maxHp * 40 / 30);   // 기획: 지역 보스 체력 ×40
     Object.assign(q, { kind: 'queen', r: 1.3, noclip: true, state: 'up' });
   }
-  const LATE_BOSS = { lord: { kind: 'redback', r: 1.5, state: 'chase' }, ashlord: { kind: 'ashlord', r: 1.6, state: 'chase' }, stormward: { kind: 'keeper', r: 1.1 }, rift: { kind: 'rift', r: 1.6, state: 'chase' } };
+  const LATE_BOSS = { queen: { kind: 'brute', r: 1.35, state: 'chase' }, lord: { kind: 'redback', r: 1.5, state: 'chase' }, ashlord: { kind: 'ashlord', r: 1.6, state: 'chase' }, stormward: { kind: 'keeper', r: 1.1 }, rift: { kind: 'rift', r: 1.6, state: 'chase' } };
   if (LATE_BOSS[Z.boss]) {   // 성주 · 재의 군주 · 번개빛 수호자 · 틈을 지키는 것
     const c = MAP.elites[0];
     spawnEnemy('boss', c.x, c.y, Math.min(LV_CAP, areaLevel(z) + 2));
@@ -5544,7 +5544,7 @@ const STORY = [
     intro: ['광장의 큰 등불 봤어요? 백 년 동안 꺼진 적이 없는 불인데… 요즘 자꾸 흔들려요.', '사흘 전 밤, 하늘에 금이 가는 걸 봤어요. 그때 불꽃이 여러 조각으로 튀어 나갔죠.', '한 조각은 숲 동쪽 무너진 사당으로 떨어졌어요. 거기 사는 뿌리 거인 오르둔이 삼켜 버렸대요. 되찾아 줄래요?'],
     outro: ['이 따뜻한 빛… 맞아요, 등불의 조각이에요!', '등불이 조금 밝아졌어요. 그런데 늪 쪽에서도 같은 빛을 봤다는 뱃사공 얘기가 있어요.'] },
   { boss: 'queen', title: '2장 · 검은물 아래', gold: 260, xp: 600,
-    intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '두꺼비 여왕이 조각을 품고 물속에 숨어 있는 것 같아요. 혀에 끌려가지 않게 조심해요.'],
+    intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 몽둥이에 박아 넣었대요. 그 몽둥이로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.'],
     outro: ['차가운 물에 있었는데도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 두 조각만큼 밝아졌어요. 다음은… 협곡이에요. 거기 사람들은 불을 훔쳐 가는 벌레 얘기를 해요.'] },
   { boss: 'redback', title: '3장 · 붉은 등껍질', gold: 420, xp: 1400,
     intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.'],
@@ -5794,7 +5794,7 @@ const BOSS_NAME = '뿌리 거인 오르둔';
 const BOSSES = {
   ordun: { name: BOSS_NAME, home: '무너진 사당의 주인', uq: ['uq_ordun', 'uq_ordun2'], uqChance: .2 },
   keeper: { name: '등대지기 망령 하르벤', home: '숨은 보스 · 가라앉은 등대', uq: ['uq_keeper', 'uq_keeper2', 'uq_keeper3'], uqChance: .25 },
-  queen: { name: '검은물 두꺼비 여왕', home: '안개 늪의 주인', uq: ['uq_queen', 'uq_queen2', 'uq_queen3'], uqChance: .2 },
+  queen: { name: '검은물 거한 두르감', home: '안개 늪의 주인', uq: ['uq_queen', 'uq_queen2', 'uq_queen3'], uqChance: .2 },
   redback: { name: '붉은등 우두머리', home: '붉은 협곡의 주인', uq: ['uq_redback', 'uq_redback2'], uqChance: .2 },
   frost: { name: '서리 거인 이스베른', home: '서리 고원의 주인', uq: ['uq_frost', 'uq_frost2'], uqChance: .2 },
   lord: { name: '빈 왕좌의 성주', home: '무너진 성채의 주인', uq: ['uq_lord', 'uq_lord2'], uqChance: .2 },
@@ -6567,6 +6567,7 @@ function riftSpecial(e, dt, dx, dy, dist) {
 }
 function updateBoss(e, dt, dx, dy, dist, spd) {
   const p = G.player;
+  if (e.kind === 'brute') return updateBrute(e, dt, dx, dy, dist, spd);
   if (e.kind === 'rift' && e.awake && riftSpecial(e, dt, dx, dy, dist)) return;
   if (e.kind === 'ashlord' && e.awake && !G.over) {   // 재의 군주: rows of floor tiles turn to lava one after another
     e.lavaCd = (e.lavaCd == null ? 4 : e.lavaCd) - dt;
@@ -11040,6 +11041,97 @@ function drawFrostGiant(e) {
   }
   castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.5, 2, 0);
 }
+// 검은물 거한 두르감: a fat, heavy-shouldered brute with a gnarled club the size of a log.
+// Three blows: an overhead smash that splits the ground in a line, a whirling sweep, and a leap that lands on you.
+function updateBrute(e, dt, dx, dy, dist, spd) {
+  const p = G.player, frac = e.hp / e.maxHp, rage = frac < .5 ? 1.35 : 1, hurt = (m, x, y) => { if (p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * m, x, y, e.lvl, true); };
+  const slabs = (x, y, a, n, step) => { for (let d = 1; d <= n; d++) G.spikes.push({ x: x + Math.cos(a) * d * step, y: y + Math.sin(a) * d * step, a, t: -d * .025 }); };
+  const ringOf = (x, y, R, n) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283; G.spikes.push({ x: x + Math.cos(a) * R, y: y + Math.sin(a) * R, a, t: 0, small: true }); } };
+  for (const s2 of G.spikes) s2.t += dt;
+  if (e.state === 'chase') {
+    e.cd -= dt * rage;
+    e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -2.4 * dt, 2.4 * dt);
+    if (dist > 2.4) { e.x += Math.cos(e.yaw) * 1.5 * spd * dt; e.y += Math.sin(e.yaw) * 1.5 * spd * dt; e.stride = (e.stride || 0) + dt * 6; }
+    if (e.cd <= 0 && !G.over) {
+      const r = Math.random();
+      if (dist < 4 && r < .55) { e.state = 'smashW'; e.t = .85 / rage; }
+      else if (dist < 4.5) { e.state = 'spinW'; e.t = .55; }
+      else if (dist < 11) { e.state = 'leapW'; e.t = .6; e.lx = p.x; e.ly = p.y; e.sx0 = e.x; e.sy0 = e.y; }
+      if (e.state !== 'chase') sound('growl');
+    }
+  } else if (e.state === 'smashW') {
+    e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -1.2 * dt, 1.2 * dt);
+    if (e.t <= 0) {   // 내려찍기: the club lands and the floor splits in a line ahead
+      e.state = 'rec'; e.t = .9; e.cd = 1.3 + Math.random() * .7; e.smashT = G.time;
+      const hx = e.x + Math.cos(e.yaw) * 2.6, hy = e.y + Math.sin(e.yaw) * 2.6;
+      G.shake = Math.max(G.shake, .5); sound('thud'); sound('kill_big', .6); burst(hx, hy, .3, 30, DIRT); dustRing(hx, hy, 14, 1.6);
+      slabs(hx, hy, e.yaw, 9, .85); for (const o of [-.35, .35]) slabs(hx, hy, e.yaw + o, 4, .8);
+      const ca = Math.cos(e.yaw), sa = Math.sin(e.yaw), along = (p.x - e.x) * ca + (p.y - e.y) * sa, across = Math.abs(-(p.x - e.x) * sa + (p.y - e.y) * ca);
+      if (Math.hypot(p.x - hx, p.y - hy) < 1.8 || (along > 1 && along < 10.5 && across < .9)) hurt(3.4, hx, hy);
+    }
+  } else if (e.state === 'spinW') {
+    if (e.t <= 0) { e.state = 'spin'; e.t = 1.5; e.spinHit = 0; sound('sk_whoosh', .9); }
+  } else if (e.state === 'spin') {   // 회전 휘두르기: the club whirls round him as he wades after you
+    e.yaw += dt * 13; e.x += dx / (dist || 1) * 1.1 * spd * dt; e.y += dy / (dist || 1) * 1.1 * spd * dt;
+    e.spinHit -= dt; if (Math.random() < .5) dustRing(e.x, e.y, 2, 2.6);
+    if (e.spinHit <= 0 && dist < 3.3) { e.spinHit = .45; hurt(1.4, e.x, e.y); }
+    if (e.t <= 0) { e.state = 'rec'; e.t = .8; e.cd = 1.5 + Math.random() * .6; }
+  } else if (e.state === 'leapW') {
+    e.yaw = Math.atan2(e.ly - e.y, e.lx - e.x);
+    if (e.t <= 0) { e.state = 'leap'; e.t = .75; sound('sk_whoosh', .7); }
+  } else if (e.state === 'leap') {   // 도약 찍기: up and over, landing on where you stood
+    const u = 1 - e.t / .75; e.x = lerp(e.sx0, e.lx, u); e.y = lerp(e.sy0, e.ly, u); e.jz = Math.sin(u * Math.PI) * 3.2;
+    if (e.t <= 0) {
+      e.state = 'rec'; e.t = 1; e.cd = 1.4 + Math.random() * .6; e.jz = 0; e.smashT = G.time;
+      G.shake = Math.max(G.shake, .6); sound('thud'); sound('kill_big', .7); burst(e.x, e.y, .3, 36, DIRT); dustRing(e.x, e.y, 18, 2.6);
+      ringOf(e.x, e.y, 2, 12); ringOf(e.x, e.y, 3.1, 18);
+      if (Math.hypot(p.x - e.x, p.y - e.y) < 3.2) hurt(3, e.x, e.y);
+    }
+  } else if (e.state === 'rec') {
+    if (e.t <= 0) e.state = 'chase';
+  }
+}
+function drawBrute(e) {
+  const jz = e.jz || 0, F0 = mobFrame(e, 1.75), S = F0.S, t = G.time;
+  const P = (f, s2, h) => { const q = F0.P(f, s2, h); q[2] += jz * S * .5; return q; }, F = { ...F0, P };
+  const SKIN = [150, 112, 92], SKD = [104, 74, 62], CLOTH = [70, 58, 46], BAND = [60, 80, 96], WOOD = [126, 92, 58], WD = [86, 60, 40], KNOB = [168, 132, 86], IRON = [120, 120, 126];
+  const st = e.state, wind = st === 'smashW' ? clamp(1 - e.t / .85, 0, 1) : st === 'leapW' || st === 'leap' ? 1 : 0, after = e.smashT && G.time - e.smashT < .6 && st === 'rec';
+  const crouch = st === 'smashW' ? wind * .2 : after ? .3 : st === 'leapW' ? .35 : 0, br = Math.sin(t * 2) * .03;
+  // 다리: short pillars, wide apart
+  for (const sd of [-1, 1]) { const k = P(.05, sd * .42, .55 - crouch * .5), foot = P(F.walk * .25 * sd, sd * .48, .02); F.bone(P(0, sd * .38, .95 - crouch), k, .28, .25, SKD); F.bone(k, foot, .25, .2, SKD); F.ball(foot, .22, [60, 48, 40], 'rough'); F.bone(P(0, sd * .4, .5 - crouch * .5), P(0, sd * .42, .38 - crouch * .5), .27, .27, BAND, 'cloth'); }
+  F.ball(P(0, 0, 1.0 - crouch), .48, CLOTH, 'cloth');   // 허리천
+  F.ball(P(.32, 0, 1.35 - crouch + br), .74, SKIN, 'solid', true); F.ball(P(.05, 0, 1.4 - crouch), .62, SKIN, 'solid', true);   // 배: the great belly
+  F.ball(P(-.05, 0, 2.05 - crouch), .7, SKIN, 'solid', true);   // 가슴
+  F.bone(P(.3, -.55, 2.3 - crouch), P(.32, .55, 1.3 - crouch), .07, .07, BAND, 'cloth');   // 가죽 멜빵
+  F.ball(P(.15, 0, 2.62 - crouch), .27, SKIN, 'solid', true);   // 작은 머리
+  F.ball(P(.05, 0, 2.72 - crouch), .22, [50, 36, 30], 'fur');   // 뒤통수 머리채
+  for (const sd of [-1, 1]) F.bone(P(.32, sd * .14, .95 - crouch), P(.4, sd * .16, .5 - crouch), .14, .1, CLOTH, 'cloth');   // 허리천 자락
+  F.ball(P(.3, 0, 2.52 - crouch), .17, SKD, 'solid');   // 턱
+  for (const sd of [-1, 1]) F.ball(P(.37, sd * .09, 2.68 - crouch), .035, [255, 200, 90], 'gloss');
+  // 팔: the left hangs heavy, the right carries the club
+  let club0, clubDir;
+  const shL = P(0, -.68, 2.25 - crouch), shR = P(0, .68, 2.25 - crouch);
+  for (const sh of [shL, shR]) F.ball(sh, .38, SKIN, 'solid', true);
+  const handL = st === 'smashW' || st === 'leap' || st === 'leapW' ? P(.2, -.15, 2.6 + wind * .9 - crouch) : P(.35 + F.walk * .1, -.85, 1.1 - crouch);
+  F.bone(shL, handL, .24, .2, SKIN); F.ball(handL, .2, SKD, 'solid');
+  let handR;
+  if (st === 'spin' || st === 'spinW') { handR = P(.6, .9, 1.7); clubDir = [0, 1, .05]; }
+  else if (wind > 0) { handR = P(.2 - wind * .4, .2, 2.7 + wind * .9 - crouch); clubDir = [-.3 - wind * .5, -.05, .9]; }
+  else if (after) { handR = P(1.1, .15, 1.0); clubDir = [1, 0, -.35]; }
+  else { handR = P(.3, .85, 1.6 - crouch); clubDir = [-.55, .25, .8]; }   // 걷기: club over the shoulder
+  F.bone(shR, handR, .25, .21, SKIN); F.ball(handR, .21, SKD, 'solid');
+  // 몽둥이: a log thickening to a knotted head studded with iron
+  const L = 2.3, fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), W = (v) => [fx * v[0] - fy * v[1], fy * v[0] + fx * v[1], v[2]];
+  const d = W(clubDir), dn = Math.hypot(...d), u = d.map(v => v / dn), at = k => [handR[0] + u[0] * L * S * k, handR[1] + u[1] * L * S * k, handR[2] + u[2] * L * S * k];
+  F.bone(at(-.12), at(.55), .08, .13, WOOD, 'wood');
+  F.bone(at(.5), at(1), .18, .24, WD, 'wood');
+  for (let k = 0; k < 6; k++) { const a = k * 1.9, q = at(.62 + (k % 3) * .14); F.ball([q[0] + Math.cos(a) * .2 * S, q[1] + Math.sin(a) * .2 * S, q[2] + Math.sin(a * 1.3) * .12 * S], .1, k % 2 ? KNOB : IRON, k % 2 ? 'rough' : 'gloss'); }
+  castShadow(e.x, e.y, 0, 1.4 * Math.max(.5, 1 - jz * .12), 1.2, 0);
+  // 예고: where the smash line or the landing will hit
+  if (st === 'smashW') { const pts = []; for (let k = 0; k < 40; k++) { const dd = 1.5 + k * .24, q = project(e.x + fx * dd, e.y + fy * dd, .05); if ((k + Math.floor(t * 20)) % 3) pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(255, 120, 80)); }
+  if (st === 'leapW' || st === 'leap') ring(e.lx, e.ly, 3.1, 36, [255, 120, 80], true);
+  if (st === 'spinW') ring(e.x, e.y, 3.2, 30, [255, 170, 90], true);
+}
 // which drawing each later monster wears
 // 허수아비: a post, a crossbar for arms, a straw-stuffed sack body and a burlap head; it rocks back when hit
 function drawDummy(e) {
@@ -11067,6 +11159,7 @@ function mobDrawer(e) {
   const B = { lord: drawThroneLord, ashlord: drawAshLord, stormward: drawStormGuardian, rift: drawRiftWarden };
   if (e.bossId && B[e.bossId]) return B[e.bossId];
   if (e.kind === 'frost' && e.type === 'boss') return drawFrostGiant;
+  if (e.kind === 'brute') return drawBrute;
   const N = { '피뢰탑 기사': drawRodKnight, '분화구 지기': drawCraterKeeper, '폭풍 부르는 사제': drawStormPriest, '별자리 파수꾼': drawConstellation };
   if (e.ename && N[e.ename]) return N[e.ename];
   if (e.frost && e.type === 'fox') return drawFrostWolf;

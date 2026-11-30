@@ -1360,6 +1360,9 @@ function drawBeacon() {
       pix[iy * W + ix] = hot > .75 ? rgb(255, 252, 230) : hot > .5 ? rgb(255, 220, 110) : hot > .28 ? (bayerAt(ix, iy) < .5 ? rgb(255, 160, 60) : rgb(250, 130, 44)) : rgb(210, 70, 34);
     }
   }
+  // 되찾은 조각들: every shard brought home circles the flame, slowly, each in its own place
+  const lv = Math.min(STORY.length - 1, beaconLevel() - ((F && !F.boom) || G.handing ? 1 : 0));
+  for (let n = 0; n < lv; n++) { const a = n / (STORY.length - 1) * 6.283 + t * .35; drawLampShard([b.x + Math.cos(a) * 1.05, b.y + Math.sin(a) * 1.05, 3.1 + Math.sin(t * 1.8 + n * 1.3) * .15], .24, [Math.cos(a + 1.57) * .5, Math.sin(a + 1.57) * .5, .85], .6); }
   if (!STILL && Math.random() < .2 + pw * .6) G.sparks.push({ x: b.x + (Math.random() - .5) * .4, y: b.y + (Math.random() - .5) * .4, z: 3 + pw, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: 1.5 + pw * 2, t: 0, life: .9, color: Math.random() < .5 ? [255, 200, 90] : [255, 130, 50], small: true });
 }
 // 조각 건네기: a shard flies from your hand into the bowl, the flame flares and a ring rolls over the plaza
@@ -1367,7 +1370,8 @@ function updateBeaconFx(dt) {
   const F = G.beaconFx; if (!F || !MAP.beacon) return;
   F.t += dt;
   const b = MAP.beacon, p = G.player;
-  if (F.t < 1.2) { const u = F.t / 1.2, x = lerp(p.x, b.x, u), y = lerp(p.y, b.y, u), z = 1.2 + Math.sin(u * Math.PI) * 2.5 + u * 1.5;
+  F.fp = null;
+  if (F.t < 1.2) { const u = F.t / 1.2, x = lerp(p.x, b.x, u), y = lerp(p.y, b.y, u), z = 1.2 + Math.sin(u * Math.PI) * 2.5 + u * 1.5; F.fp = [x, y, z];
     for (let k = 0; k < 3; k++) G.sparks.push({ x, y, z, vx: (Math.random() - .5), vy: (Math.random() - .5), vz: .5, t: 0, life: .5, color: [255, 240, 180], small: k > 0 }); }
   if (F.t < .05 && !F.flew) { F.flew = true; sound('shard_fly'); }
   if (!F.boom && F.t >= 1.2) { F.boom = true; G.flash = Math.max(G.flash || 0, .5); G.shake = Math.max(G.shake, .35); sound('beacon_flare');
@@ -5852,8 +5856,8 @@ function storyCard(body) {
     playScene(ch.intro, () => toast(`${ch.title}<small>목표: ${bossOf({ bossId: ch.boss }).name} · ${bossOf({ bossId: ch.boss }).home}</small>`, 3.5), { title: ch.title }); }); d.appendChild(b); }
   else if (ready) { b.textContent = '조각 건네기'; b.addEventListener('click', () => {
     C.gold += ch.gold; gainXp(ch.xp); C.potions = (C.potions || 0) + 1; S.ch++; S.on = false; saveDirty = true; sound('level');
-    updateQuestHud(); G.beaconFx = null; const firstPet = S.ch === 1 && !petsOwned().includes(1);
-    playScene(firstPet ? [...ch.outro, '아, 그리고… 숲에서 길을 잃은 아기 여우가 당신을 졸졸 따라왔더라고요. 데려가 줄래요? 떨어진 걸 잘 주워 와요.'] : ch.outro, () => { G.beaconFx = { t: 0 }; if (firstPet) gainPet(1, '하엘이 맡긴 아기 여우'); }, { title: ch.title + ' · 완료' }); }); d.appendChild(b); }
+    updateQuestHud(); G.beaconFx = null; G.handing = true; const firstPet = S.ch === 1 && !petsOwned().includes(1);
+    playScene(firstPet ? [...ch.outro, '아, 그리고… 숲에서 길을 잃은 아기 여우가 당신을 졸졸 따라왔더라고요. 데려가 줄래요? 떨어진 걸 잘 주워 와요.'] : ch.outro, () => { G.handing = false; G.beaconFx = { t: 0 }; if (firstPet) gainPet(1, '하엘이 맡긴 아기 여우'); }, { title: ch.title + ' · 완료' }); }); d.appendChild(b); }
   body.appendChild(d);
 }
 function renderQuests(outer) {
@@ -5947,29 +5951,65 @@ function bossDeathFx(e, tint) {
   later(.3, () => { const a = Math.random() * 6.283; deathPoof({ x: e.x + Math.cos(a) * .7, y: e.y + Math.sin(a) * .7, r: e.r, type: 'elite' }, tint, 1.1); sound('kill_big'); });
   for (let i = 0; i < 10; i++) { const a = Math.random() * 6.283, sp = 2 + Math.random() * 4; G.sparks.push({ x: e.x, y: e.y, z: 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 4 + Math.random() * 6, t: 0, life: .7 + Math.random() * .6, color: Math.random() < .5 ? [255, 216, 74] : [255, 243, 166], small: false }); }
 }
-// 등불의 조각: rises slowly from the fallen boss, turning, light rays wheeling round it, then darts into the hero
+// 등불의 조각: it pulls free of the fallen boss from the very spot it was lodged, rises, and hangs turning over a ring of light
+// until you walk up to it; then it darts into your hands. Leave the map first and it simply comes with you.
+const SHARD_PICK = 1.9;
+function shardGot(F) {
+  const p = G.player; F.got = true; G.flash = Math.max(G.flash || 0, .4); sound('beacon_flare', .6); burst(p.x, p.y, 1, 24, [255, 220, 120]);
+  for (let k = 0; k < 2; k++) later(k * .12, () => G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 2 + k * 1.4, col: [255, 214, 130], T: .45 }));
+  if (window.GALLERY) return;
+  const st = storyState(); toast(st.ready ? '등불의 조각을 되찾았어요<small>마을의 하엘에게 가져가요</small>' : '등불의 조각이 빛나요<small>하엘에게 이야기를 들으면 건넬 수 있어요</small>', 3.2); updateQuestHud();
+}
 function updateShard(dt) {
   const F = G.shardFx; if (!F) return;
+  if (F.zone !== MAP.zone) { if (!F.got) shardGot(F); G.shardFx = null; return; }
   F.t += dt;
-  const p = G.player;
-  if (F.t < 2.2) { F.z = .5 + Math.min(1, F.t / 1.4) * 2.6; F.px = F.x; F.py = F.y; }
-  else { const u = Math.min(1, (F.t - 2.2) / .45); F.px = lerp(F.x, p.x, u * u); F.py = lerp(F.y, p.y, u * u); F.z = lerp(3.1, 1.2, u); }
-  if (Math.random() < .7) G.sparks.push({ x: F.px + (Math.random() - .5) * .5, y: F.py + (Math.random() - .5) * .5, z: F.z, vx: 0, vy: 0, vz: -.4, t: 0, life: .7, color: Math.random() < .5 ? [255, 220, 120] : [255, 250, 220], small: true });
-  if (F.t >= 2.65 && !F.got) { F.got = true; G.flash = Math.max(G.flash || 0, .4); sound('beacon_flare', .6); burst(p.x, p.y, 1, 24, [255, 220, 120]);
-    const st = storyState(); toast(st.ready ? '등불의 조각을 되찾았어요<small>마을의 하엘에게 가져가요</small>' : '등불의 조각이 빛나요<small>하엘에게 이야기를 들으면 건넬 수 있어요</small>', 3.2); updateQuestHud(); }
-  if (F.t > 2.9) G.shardFx = null;
+  const p = G.player, RISE = 1.7;
+  if (F.take == null) {
+    if (F.t < RISE) {   // pulled out: a quick tug free, then an easy arc up to where it will hang
+      const u = F.t / RISE, e2 = 1 - Math.pow(1 - u, 3);
+      F.px = lerp(F.from[0], F.x, e2); F.py = lerp(F.from[1], F.y, e2); F.pz = lerp(F.from[2], F.hz, e2) + Math.sin(u * Math.PI) * 1.1;
+    } else {
+      F.px = F.x; F.py = F.y; F.pz = F.hz + Math.sin((F.t - RISE) * 2.2) * .12;
+      const bell = Math.floor((F.t - RISE) / 1.5); if (bell !== F.bell) { F.bell = bell; sound('shard_chime', .3); }
+      const near = Math.hypot(p.x - F.x, p.y - F.y) < SHARD_PICK && !G.over && !G.paused;
+      if (near || F.auto && F.t > RISE + .2 || F.t > RISE + 18) { F.take = F.t; F.tx = F.px; F.ty = F.py; F.tz = F.pz; sound('shard_fly', .5); }
+    }
+  } else {   // into your hands
+    const u = Math.min(1, (F.t - F.take) / .38);
+    F.px = lerp(F.tx, p.x, u * u); F.py = lerp(F.ty, p.y, u * u); F.pz = lerp(F.tz, 1.3, u) + Math.sin(u * Math.PI) * .5;
+    if (u >= 1 && !F.got) shardGot(F);
+    if (F.t - F.take > .5) { G.shardFx = null; return; }
+  }
+  if (Math.random() < .35) G.sparks.push({ x: F.px + (Math.random() - .5) * .5, y: F.py + (Math.random() - .5) * .5, z: F.pz, vx: 0, vy: 0, vz: -.4, t: 0, life: .7, color: Math.random() < .5 ? [255, 220, 120] : [255, 250, 220], small: true });
+}
+// 가져가는 조각: the shard you are carrying home floats at your shoulder until it is in the beacon
+function shardCarried() {
+  if (!C || G.pro || G.wake || MAP.cave || G.shardFx || window.GALLERY && !G.galShard) return false;
+  if (G.handing) return true;
+  const S = C.story, ch = S && STORY[S.ch];
+  return !!(ch && ch.boss !== 'rift' && C.bossKillsBy && C.bossKillsBy[ch.boss]);
 }
 function drawShard() {
-  const F = G.shardFx; if (!F || F.px == null) return;
-  const t = G.time, c = project(F.px, F.py, F.z), rays = [], core = [];
-  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + t * 1.5, L = 22 + Math.sin(t * 6 + k) * 6; for (let r = 10; r < L; r += 1) if (bayerAt(r, k) < .7) rays.push([c.sx + Math.cos(a) * r, c.sy + Math.sin(a) * r * .8]); }
-  drawDots(rays, rgb(255, 214, 120));
-  // the shard: a tall diamond, white heart, gold rim, turning (its width swings)
-  const w = 3 + Math.abs(Math.cos(t * 3)) * 6;
-  for (let y = -14; y <= 14; y++) { const hw = w * (1 - Math.abs(y) / 15); for (let x = -hw; x <= hw; x++) core.push([c.sx + x, c.sy + y]); }
-  drawDots(core, rgb(255, 196, 80));
-  const inner = core.filter(([x, y]) => Math.abs(x - c.sx) < w * .45 && Math.abs(y - c.sy) < 8);
-  drawDots(inner, rgb(255, 252, 230));
+  const F = G.shardFx, t = G.time;
+  if (F && F.px != null) {
+    const hover = F.take == null && F.t >= 1.7, k = hover ? Math.min(1, (F.t - 1.7) / .6) : 0;
+    if (k > 0) {   // 땅의 빛 고리와 빛기둥: where to walk to
+      const pts = [], hot = [], R = SHARD_PICK * (.92 + .08 * Math.sin(t * 3));
+      for (let n = 0; n < 64; n++) { const a = n / 64 * 6.283 + t * .4, q = project(F.x + Math.cos(a) * R, F.y + Math.sin(a) * R, .03); if ((n + (t * 8 | 0)) % 4) (n % 2 ? pts : hot).push([q.sx | 0, q.sy | 0]); }
+      for (let n = 0; n < 90; n++) { const a = n * 2.399, d = R * .85 * Math.sqrt((n + .5) / 90), q = project(F.x + Math.cos(a) * d, F.y + Math.sin(a) * d, .03); if (hash(n, t * 4 | 0) < (1 - d / R) * .5 * k) pts.push([q.sx | 0, q.sy | 0]); }
+      const top = project(F.px, F.py, F.pz), bot = project(F.x, F.y, 0);
+      for (let y = bot.sy | 0; y > top.sy; y -= 1) for (let dx = -2; dx <= 2; dx++) { const x = (top.sx | 0) + dx; if (hash(x * 7 + (t * 10 | 0), y) < (.42 - Math.abs(dx) * .14) * k) pts.push([x, y]); }
+      drawDots(pts, rgb(255, 196, 100)); drawDots(hot, rgb(255, 244, 200));
+    }
+    const c = project(F.px, F.py, F.pz), rays = [];   // 돌아가는 빛살
+    for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283 + t * 1.5, L = 20 + Math.sin(t * 6 + n) * 6; for (let r = 11; r < L; r += 1) if (bayerAt(r, n) < .5) rays.push([c.sx + Math.cos(a) * r, c.sy + Math.sin(a) * r * .8]); }
+    drawDots(rays, rgb(255, 214, 120));
+    drawLampShard([F.px, F.py, F.pz], .42, [Math.cos(t * 2.4) * .55, Math.sin(t * 2.4) * .55, .8], 1.1);
+  }
+  const B = G.beaconFx;
+  if (B && B.fp) drawLampShard(B.fp, .28, [Math.cos(t * 6) * .5, Math.sin(t * 6) * .5, .8], .8);   // 등불로 날아가는 조각
+  else if (shardCarried()) { const p = G.player, a = t * .9; drawLampShard([p.x + Math.cos(a) * .6, p.y + Math.sin(a) * .6, 2.35 + Math.sin(t * 2.3) * .1], .22, [Math.cos(t * 1.7) * .4, Math.sin(t * 1.7) * .4, .9], .9); }
 }
 const BOSS_TINT = { lord: [[92, 96, 118], [214, 186, 90]], ashlord: [[70, 64, 66], [255, 130, 50]], stormward: [[190, 200, 230], [255, 220, 110]], rift: [[60, 40, 110], [200, 170, 255]] };   // 늦은 보스: 저마다의 파편 색
 function bossDown(e) {
@@ -5997,7 +6037,8 @@ function bossDown(e) {
   saveDirty = true; hud();
   // 처치 연출: time slows, the camera holds on the body, and if it carried a lantern shard the shard rises out of it
   G.slowT = 1.8; G.killCam = { x: e.x, y: e.y }; G.flash = Math.max(G.flash || 0, .6);
-  if (STORY.some(c => c.boss === bk)) G.shardFx = { x: e.x, y: e.y, t: 0 };
+  if (STORY.some(c => c.boss === bk)) { const hz = 2.3, from = e.shardAt ? e.shardAt.slice() : [e.x, e.y, 1.6];
+    G.shardFx = { x: e.x, y: e.y, t: 0, from, hz, zone: MAP.zone, auto: bk === 'rift' }; }
   if (e.bossId === 'rift') G.endingAt = G.time + 2.2;
 }
 function dropAt(x, y, what) {
@@ -9270,7 +9311,7 @@ function draw() {
     const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
     for (let u = -1; u <= 1; u += .5) for (let h = .35; h <= 1.25; h += .3) sphere(e.x + fx * .5 + sx * u * .3, e.y + fy * .5 + sy * u * .3, h, .13, Math.abs(u) > .9 ? [110, 70, 50] : [150, 150, 160], 'solid');
   }
-  for (const e of G.enemies) { const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null;
+  for (const e of G.enemies) { SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null; SHARD_E = null;
   MOBSCALE = null;
   for (const o of G.orbs) { const z = 1 + Math.sin(o.t * 9) * .06; sphere(o.x, o.y, z, .14, o.fire ? [255, 170, 80] : [170, 220, 255], 'gloss'); castShadow(o.x, o.y, z, .12, 1, .4); }
   drawSpikes();
@@ -10391,6 +10432,7 @@ const SOUNDS2 = {
   thunder: [[6000, 1200, .08, .26, 'noise'], [140, 40, .6, .3, 'sawtooth', .02], [800, 200, .5, .14, 'noise', .05]],
   rift_warp: [[300, 1800, .22, .1, 'sine'], [2400, 600, .22, .06, 'triangle', .05], [3000, 7000, .3, .04, 'noise', .08]],
   shard_fly: [[880, 1760, .5, .05, 'sine'], [1320, 2640, .5, .03, 'triangle', .1]],
+  shard_chime: [[1568, 1568, 1.1, .045, 'sine'], [2349, 2349, .8, .025, 'sine', .07], [3136, 3136, .6, .015, 'sine', .15]],
   beacon_flare: [[90, 60, .7, .28, 'sine'], [2000, 300, .6, .14, 'noise'], [523, 523, .4, .07, 'triangle', .05], [784, 784, .4, .07, 'triangle', .12], [1047, 1047, .7, .08, 'triangle', .2]],
   sig_warn: [[220, 330, .35, .1, 'sawtooth'], [440, 660, .35, .05, 'square', .05]],
   sig_boom: [[70, 30, .5, .36, 'sine'], [1400, 200, .4, .24, 'noise'], [180, 90, .3, .12, 'square', .02]],
@@ -11369,10 +11411,13 @@ function dotsOn(q, pts, color) {
 }
 // 등불 조각: the stolen piece of the town's lamp, worn where the story says each boss keeps it
 const SHARD_C = [[255, 252, 226], [255, 214, 130], [236, 150, 60]];
+let SHARD_E = null;   // the creature being drawn, so its shard knows whose it is
 function drawLampShard(c, r, dir = [0, 0, 1], halo = 1) {
+  if (SHARD_E && SHARD_E.type === 'boss' && SHARD_E.state === 'dead') return;   // 이미 빠져나간 조각
   const t = G.time, fl = .8 + .2 * Math.sin(t * 9 + c[0] * 3) * Math.sin(t * 5.3 + c[1]);
   // the glow first, straight onto whatever is behind it, then the crystal over it
-  const q = partProj(c, r), ci = (q.sy | 0) * W + (q.sx | 0), seen = !(q.sx >= clipX0 && q.sy >= clipY0 && q.sx <= clipX1 && q.sy <= clipY1 && zb[ci] > q.d + q.rp / S * 1.4);   // 몸 뒤로 돌아가면 빛도 가려요
+  const q = partProj(c, r), ci = (q.sy | 0) * W + (q.sx | 0); if (SHARD_E) SHARD_E.shardAt = q.w;
+  const seen = !(q.sx >= clipX0 && q.sy >= clipY0 && q.sx <= clipX1 && q.sy <= clipY1 && zb[ci] > q.d + q.rp / S * 1.4);   // 몸 뒤로 돌아가면 빛도 가려요
   if (halo > 0 && seen) {
     const R = q.rp * (1.9 + fl * .4) * halo, pts = [], hot = [];
     for (let dy = -Math.ceil(R); dy <= R; dy++) for (let dx = -Math.ceil(R); dx <= R; dx++) {

@@ -389,10 +389,31 @@ function caveBackdrop() {
     if (hash(seed, 31) < .2) growStalagmite(x, y, 1.6 + hash(seed, 32), .55, seed, true); else growCaveRock(x, y, .8 + hash(x, y) * .5, seed, ga);
   }
 }
+// 등불 조각 되찾기: one 11-second loop — the giant stands, falls, the shard comes out of its chest and waits; you walk up and take it
+function shardBackFrame(dt) {
+  const T = 11, lt = (G.time - (V.st0 || 0)) % T, p = G.player, e = G.enemies[0];
+  if (!e) return;
+  if (!V.sb || lt < V.sb.lt) { V.sb = { lt: 0 }; G.shardFx = null; G.handing = false; G.galShard = true; G.sparks = []; G.fx = []; G.poofs = []; G.bits = []; e.state = 'chase'; e.t = 1; e.flash = 0; p.x = 1.9; p.y = 1.9; }
+  V.sb.lt = lt;
+  if (lt < 1.6) { e.state = lt > .9 ? 'slamW' : 'chase'; e.t = lt > .9 ? .95 - (lt - .9) : 1; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); e.flash = lt > 1.45 ? .1 : 0; }
+  else if (!V.sb.dead) { V.sb.dead = true; e.state = 'dead'; e.flash = 0; deathPoof(e, BARK, 2); sound('kill_big');
+    G.shardFx = { x: e.x, y: e.y, t: 0, from: e.shardAt ? e.shardAt.slice() : [e.x, e.y, 3], hz: 2.3, zone: MAP.zone }; }
+  if (e.state === 'dead') e.t = Math.max(0, .35 - (lt - 1.6));
+  const F = G.shardFx;
+  if (F && lt > 4.4 && F.take == null) {   // 걸어가요
+    const dx = F.x - p.x, dy = F.y - p.y, d = Math.hypot(dx, dy);
+    if (d > .2) { p.x += dx / d * 2.6 * dt; p.y += dy / d * 2.6 * dt; p.yaw = Math.atan2(dy, dx); p.gaitK = 1; p.walk = (p.walk || 0) + dt * 13.5; }
+  } else { p.gaitK = 0; if (lt < 1.6) p.yaw = Math.atan2(e.y - p.y, e.x - p.x); else if (!F) p.yaw += (.8 - p.yaw) * Math.min(1, dt * 2); }
+  if (F) updateShard(dt); else if (V.sb.dead) G.handing = true;
+  G.sparks = G.sparks.filter(q => (q.t += dt) < q.life); for (const q of G.sparks) { q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); }
+  drawHero();
+  if (e.state !== 'dead' || e.t > .02) { SHARD_E = e; try { drawBoss(e); } finally { SHARD_E = null; } }
+  updatePoofs(dt); drawPoofs(); drawShard(); drawSparks();
+}
 function pick(id) {
   V.sel = id; loopT = 0; nextAct = .4; PFX.length = 0;
   // town pieces stand on the town's ground; everything else on the forest's
-  const town = (V.tab === 'map' && !!(MAPS.find(x => x.id === id) || {}).town) || (V.tab === 'story' && id === 'pro_wake'), cave = V.tab === 'story' && !town;
+  const town = (V.tab === 'map' && !!(MAPS.find(x => x.id === id) || {}).town) || (V.tab === 'story' && id === 'pro_wake'), cave = V.tab === 'story' && !town && id !== 'shard_back';
   const info = V.tab === 'map' ? MAPS.find(x => x.id === id) || {} : V.tab === 'enemy' ? ENEMIES[id] || {} : {};
   const marsh = !!info.marsh, frost = !!info.frost, late = info.reg || 0, canyon = !!info.canyon || frost || late > 0, reg = town ? -1 : late || (frost ? 3 : canyon ? 2 : marsh ? 1 : 0), where = town ? 'town' : cave ? 'cave' : 'r' + reg;
   if (where !== (MAP.town ? 'town' : MAP.cave ? 'cave' : 'r' + (MAP.region || 0))) {
@@ -426,7 +447,12 @@ function pick(id) {
     else { if (m.ground) groundAt = m.ground; V.open = false; V.chest = m.chest != null ? { x: -3, y: -3, tier: m.chest, i: 1, open: false, t: 0 } : null; bakeScene(m.draw); }
   } else if (V.tab === 'story') {
     setupHero([], 0); G.enemies = []; G.mists = []; G.sparks = []; G.wakeMat = null;
-    if (id === 'pro_wake') {   // 깨어나기: on the straw mat in the square
+    G.shardFx = null; G.handing = false; G.galShard = false;
+    if (id === 'shard_back') {   // 등불 조각 되찾기: 오르둔이 쓰러지고, 조각이 떠오르고, 다가가 주워 들고 가요
+      G.pro = null; V.st0 = G.time; V.sb = null;
+      G.enemies = [{ type: 'boss', kind: undefined, x: -1.4, y: -1.4, hx: -1.4, hy: -1.4, lines: [], yaw: 2.36, r: 1.6, state: 'chase', t: 1, bob: 0, slow: 0, flash: 0, dx: 1, dy: 0, hp: 1, maxHp: 1, gauge: 0, lvl: 1, awake: true, uid: 1 }];
+      G.player.x = 1.9; G.player.y = 1.9; bakeScene();
+    } else if (id === 'pro_wake') {   // 깨어나기: on the straw mat in the square
       G.pro = null; G.player.x = -1.4; G.player.y = -2.8; G.player.yaw = -.785; G.wakeMat = { x: -1.4, y: -2.8, yaw: -.785 }; V.wt0 = G.time; bakeScene();
     } else {
       G.player.x = -3.2; G.player.y = 3.2;
@@ -508,6 +534,7 @@ function buildList() {
     group(list, '구역 장면 (게임 화면)', [...MAPS.filter(m => m.shot && m.town), ...MAPS.filter(m => m.shot && !m.town)].map(m => card(m.id, m.name, m.sub, null, '🗺')));
   } else if (V.tab === 'story') {
     group(list, '프롤로그 · 어두운 동굴의 주인', [card('pro_dragon', '검보라 용', '프롤로그 연출', null, '🐉'), card('pro_wake', '마을에서 깨어나기', '프롤로그 끝 · 짚자리', null, '🛏')]);
+    group(list, '이야기 · 등불의 조각', [card('shard_back', '조각 되찾기', '보스를 쓰러뜨린 뒤', null, '✨')]);
   } else if (V.tab === 'pet') {
     const ic = k => PETS[k].look === 'fox' ? '🦊' : PETS[k].look === 'turtle' ? '🐢' : PETS[k].look === 'lizard' ? '🦎' : PETS[k].look === 'owl' ? '🦉' : PETS[k].look === 'cat' ? '🐈' : PETS[k].look === 'ember' ? '🔥' : PETS[k].look === 'sheep' ? '🐑' : '🦋';
     group(list, '펫 8종 · 따라다니며 골드와 아이템을 주워 와요', PETS.map((q, k) => q ? card('pet_' + k, q.name, k === 1 ? '1장 보상' : REGIONS[q.region].name + '의 알', null, ic(k)) : null).filter(Boolean));
@@ -567,7 +594,7 @@ function renderSide() {
     ctrl.appendChild(button(V.slow ? '느리게 (1/4)' : '보통 속도', V.slow, () => { V.slow = !V.slow; renderSide(); }));
     for (const [k, n] of [['', '속성 없음'], ['fire', '불'], ['cold', '냉기'], ['light', '번개']]) ctrl.appendChild(button(n, V.element === k, () => { V.element = k; pick(V.sel); }));
   }
-  if (V.tab === 'story' && V.sel !== 'pro_wake') for (const [k, n] of [['loop', '순환'], ['idle', '날갯짓'], ['charge', '불 모으기'], ['breath', '숨결'], ['wake', '깨어나기']]) ctrl.appendChild(button(n, (V.dmode || 'loop') === k, () => { V.dmode = k; V.dt0 = G.time; renderSide(); }));
+  if (V.tab === 'story' && V.sel !== 'pro_wake' && V.sel !== 'shard_back') for (const [k, n] of [['loop', '순환'], ['idle', '날갯짓'], ['charge', '불 모으기'], ['breath', '숨결'], ['wake', '깨어나기']]) ctrl.appendChild(button(n, (V.dmode || 'loop') === k, () => { V.dmode = k; V.dt0 = G.time; renderSide(); }));
   if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
   if (V.tab === 'map' && V.sel === 'p_lantern') ctrl.appendChild(button(V.lit ? '켜진 등불' : '꺼진 등불', V.lit, () => { V.lit = !V.lit; renderSide(); }));
 
@@ -596,6 +623,8 @@ function renderSide() {
   } else if (V.tab === 'map') {
     const m = MAPS.find(x => x.id === V.sel);
     cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub} · ${m.town ? '등불 나루' : m.canyon ? '붉은 협곡' : m.marsh ? '안개 늪' : '이끼 숲'}</div><div class="desc">${m.desc}</div>`;
+  } else if (V.tab === 'story' && V.sel === 'shard_back') {
+    cardEl.innerHTML = `<div class="name">등불 조각 되찾기</div><div class="sub">이야기 보스를 쓰러뜨린 뒤</div>` + rows([['빠져나옴', '쓰러진 보스 몸에서 조각이 박혀 있던 자리(가슴, 몽둥이, 등껍질, 얼음 속…)에서 빠져나와 떠올라요'], ['기다림', '빛 고리 위에 떠서 종소리를 내며 기다려요 · 18초가 지나면 스스로 날아와요'], ['줍기', `빛 고리 안(${SHARD_PICK}칸)으로 들어가면 손으로 날아들어요 · 맵을 떠나도 함께 와요`], ['가져가기', '하엘에게 건넬 때까지 어깨 옆에 떠서 따라와요'], ['큰 등불', '건넨 조각은 광장 큰 등불의 불꽃 둘레를 돌아요 · 하나 늘 때마다 불이 커져요']]) + `<hr><div class="desc">뿌리 거인 오르둔으로 보여 줘요. 다른 보스도 같은 순서지만, 조각이 나오는 자리는 저마다 달라요.</div>`;
   } else if (V.tab === 'story' && V.sel === 'pro_wake') {
     cardEl.innerHTML = `<div class="name">마을에서 깨어나기</div><div class="sub">프롤로그 끝 · 등불 나루 광장</div>` + rows([['누워 있기', '짚자리에 누워 숨을 쉬다가 손가락이 꿈틀 (2.4초)'], ['일어나기', '몸을 말아 무릎을 꿇고, 아픈 머리를 짚고 두리번 (2초)'], ['서기', '무릎을 펴고 일어서요 (1초) → 하엘의 이야기'], ['차림', '허리천과 맨발 · 캐릭터를 만들 때까지']]) + `<hr><div class="desc">동굴에서 용의 숨결에 쓰러진 뒤 이어지는 장면이에요. 일어서는 동안은 움직일 수 없고, 다 일어서면 하엘의 대사가 시작돼요.</div>`;
   } else if (V.tab === 'story') {
@@ -664,6 +693,7 @@ function frame(now) {
     else if (V.tab === 'story' && V.sel === 'pro_wake') {   // 깨어나기: the get-up on a loop, a beat standing at the end
       G.wake = { t0: performance.now() - ((G.time - (V.wt0 || 0)) % 7) * 1000 }; drawWakeMat(); drawHero(); G.wake = null;
     }
+    else if (V.tab === 'story' && V.sel === 'shard_back') shardBackFrame(still ? 0 : dt);
     else if (V.tab === 'story' && G.pro) {
       const P = G.pro, m = V.dmode || 'loop', lt = G.time - (V.dt0 || 0), cyc = lt % 7;
       const ph = m === 'loop' ? (cyc < 3.5 ? 'fight' : cyc < 4.9 ? 'charge' : 'breath') : m === 'idle' ? 'fight' : m === 'wake' ? 'wake' : m;

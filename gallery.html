@@ -413,7 +413,7 @@ function pick(id) {
     else { if (m.ground) groundAt = m.ground; V.open = false; V.chest = m.chest != null ? { x: -3, y: -3, tier: m.chest, i: 1, open: false, t: 0 } : null; bakeScene(m.draw); }
   } else if (V.tab === 'story') {
     setupHero([], 0); G.player.x = -3.2; G.player.y = 3.2; G.enemies = []; G.mists = []; G.sparks = [];
-    G.pro = { phase: 'fight', t: 0, rise: 1, ch: 0, said: {}, S: .55, dragon: { x: 1.2, y: -1.2 } };
+    G.pro = { phase: 'fight', t: 0, rise: 1, ch: 0, said: {}, S: .8, dragon: { x: 2.2, y: -2.6 } };
     bakeScene();
   } else if (V.tab === 'pet') {
     setupHero([], 0); G.player.x = 0; G.player.y = 0; G.enemies = []; G.mists = [];

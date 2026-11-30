@@ -2085,12 +2085,12 @@ function proTick(dt) {
     if (P.t > 4) say('a', '몸에 아무것도… 없다. 손에 든 횃불 하나뿐.', 3.2);
     if (Math.hypot(p.x - MAP.box.x, p.y - MAP.box.y) < 1.6) say('box', '낡은 궤짝. 텅 비어 있다.', 2.5);
     if (p.x > 22) say('b', '저 안쪽에서… 숨소리가 들린다.', 3);
-    if (p.x > H.x - 9) { P.phase = 'wake'; P.t = 0; P.dragon = { x: p.x + 11, y: p.y - 9 }; sound('kill_big', .9); setTimeout(() => { sound('growl', 1); sound('growl', .8); }, 1400); G.shake = .6; proSay('땅이 울린다—', 2); }
+    if (p.x > H.x - 9) { P.phase = 'wake'; P.t = 0; P.dragon = { x: p.x + 10, y: p.y - 7.5 }; sound('kill_big', .9); setTimeout(() => { sound('growl', 1); sound('growl', .8); }, 1400); G.shake = .6; proSay('땅이 울린다—', 2); }
   } else if (P.phase === 'wake') {
     P.rise = Math.min(1, P.t / 2.2); G.shake = Math.max(G.shake, .15);
     if (P.t > 2.4) { P.phase = 'fight'; P.t = 0; proSay('용…? 도망칠 곳이 없다. 싸울 수밖에.', 3); }
   } else if (P.phase === 'fight') {
-    if (p.at != null && !P.swing && Math.hypot(p.x - D.x, p.y - D.y) < 10) { P.swing = true; P.hits++; addFloater(D.x - 2, D.y, 2.5, 0, rgb(200, 200, 200)); burst(D.x - 2.2, D.y, 1.5, 6, [255, 220, 160]); sound('block'); if (P.hits === 2) proSay('…상처 하나 나지 않는다.', 2.5); }
+    if (p.at != null && !P.swing && Math.hypot(p.x - D.x, p.y - D.y) < 13) { P.swing = true; P.hits++; addFloater(D.x - 2, D.y, 2.5, 0, rgb(200, 200, 200)); burst(D.x - 2.2, D.y, 1.5, 6, [255, 220, 160]); sound('block'); if (P.hits === 2) proSay('…상처 하나 나지 않는다.', 2.5); }
     if (p.at == null) P.swing = false;
     if (P.t > 9 || P.hits >= 5) { P.phase = 'charge'; P.t = 0; sound('growl', 1); proSay('가슴의 불빛이… 부풀어 오른다.', 1.6); }
   } else if (P.phase === 'charge') {
@@ -2100,8 +2100,8 @@ function proTick(dt) {
   } else if (P.phase === 'breath') {
     const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1];
     P.beam = true;   /* 자홍 광선: drawn in drawBeamFx; where it lands the floor bursts into magenta flame */
-    for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, d = Math.random() * (1 + P.t * 2.5), v = 1 + Math.random() * 3; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
-    G.shake = Math.max(G.shake, .45); P.flash = Math.min(1, P.t / 1.4);
+    for (let k = 0; k < 30; k++) { const a = Math.random() * 6.283, d = Math.random() * (1.5 + P.t * 4), v = 2 + Math.random() * 5; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
+    G.shake = Math.max(G.shake, .7); P.flash = Math.min(1, P.t / 1.4);
     if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
     if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
   } else if (P.phase === 'dark') {
@@ -2143,14 +2143,14 @@ function darkPass() {
       if (k <= 0) { pix[i] = 0xff060404; continue; }
       const L = ((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3;   /* 흙빛: the cave's own colours lean to warm brown */
       const r = ((c & 255) * .6 + L * .5) * k, g = ((c >> 8 & 255) * .6 + L * .34) * k, b = ((c >> 16 & 255) * .6 + L * .22) * k;
-      pix[i] = 0xff000000 | (b << 16) | (g << 8) | r;
+      pix[i] = 0xff000000 | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | Math.min(255, r);
     }
   }
 }
 // 용: a mountain of dark scales, the neck rearing up out of the hall's far wall, two embers for eyes
 function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a long whip of a tail, a magenta beam for breath */
   const P = G.pro, D = P && P.dragon, p = G.player; if (!D || !p) return;
-  const r = P.rise, t = G.time, S = P.S || 2.2, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x)), ch = P.ch || 0;
+  const r = P.rise, t = G.time, S = P.S || 3.2, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x)), ch = P.ch || 0;
   const fx = Math.cos(f), fy = Math.sin(f), lift = r * 2.4 + Math.sin(t * 2.2) * .25 * r;
   const W3 = (u, v, z) => [D.x + (fx * u - fy * v) * S, D.y + (fy * u + fx * v) * S, (z + lift) * S];
   const body = [42, 30, 48], dark = [26, 18, 32], hi = [96, 66, 110], memA = [150, 64, 120], memB = [70, 30, 66], rib = [34, 22, 40], edge = [230, 120, 190];
@@ -2168,7 +2168,7 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
   for (let k = 1; k <= 12; k++) { const u = -1.4 - k * .38, sw = Math.sin(t * 1.4 - k * .45) * .12 * k, cu = k > 9 ? (k - 9) * .35 : 0, nx = W3(u + cu, sw + cu * .8, 1 - k * .09 + cu * .3); cap(prev, nx, .22 - k * .014, .2 - k * .014, body); prev = nx; }
   for (const s2 of [-1, 1]) cap(prev, [prev[0] - fy * s2 * .4 * S, prev[1] + fx * s2 * .4 * S, prev[2] + .2 * S], .08, .02, memA);
   // 날개: two great fans, arm bone then four finger ribs, the skin between dithered rose and plum, a bright rim on the trailing edge
-  const fs = P.phase === 'charge' ? 5 : 2.6, amp = .4 + r;
+  const fs = P.phase === 'charge' ? 6.5 : P.phase === 'breath' ? 4 : 3.4, amp = .5 + r * 1.1;
   const fl = lag => r > 0 || P.phase !== 'walk' ? Math.sin(t * fs - lag) : -.6;   /* the beat rolls from shoulder to tip */
   const NF = 6;
   for (const s2 of [-1, 1]) {
@@ -2199,7 +2199,8 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
     cap(wr, [wr[0], wr[1], wr[2] + .35 * S], .07, .02, [200, 190, 200], 'gloss');   // 엄지 발톱
   }
   // 목과 머리: an S of neck, a narrow skull with swept horns, eyes like coals
-  const n1 = W3(1.3 - ch * .3, 0, 2 + ch * .3), hd = W3(2 - ch * .7, 0, 2.5 + r * .2 + ch * .5), sn = W3(2.8 - ch * .7, 0, 2.2 + r * .1 + ch * .5), jaw = P.phase === 'breath' ? .25 : .06;
+  const roar = P.phase === 'fight' ? Math.max(0, Math.sin(t * 1.1)) ** 6 : 0, snap = Math.sin(t * 7) * .25 * roar; P.roar = roar;
+  const n1 = W3(1.3 - ch * .3 - roar * .3, snap, 2 + ch * .3 + roar * .4), hd = W3(2 - ch * .7 + roar * .3, snap * 1.6, 2.5 + r * .2 + ch * .5 + roar * .2), sn = W3(2.8 - ch * .7 + roar * .45, snap * 2, 2.2 + r * .1 + ch * .5 + roar * .1), jaw = P.phase === 'breath' ? .32 : .06 + roar * .3;
   { const n0 = W3(.85, 0, 1.5); for (let k = 0; k <= 10; k++) { const u = k / 10, a1 = 1 - u, b1 = u;   /* 목: a chain of rings bent through n1 */
       const x = a1 * a1 * n0[0] + 2 * a1 * b1 * n1[0] + b1 * b1 * hd[0], y = a1 * a1 * n0[1] + 2 * a1 * b1 * n1[1] + b1 * b1 * hd[1], z = a1 * a1 * n0[2] + 2 * a1 * b1 * n1[2] + b1 * b1 * hd[2];
       sphere(x, y, z, (.3 - u * .1) * S, k % 2 ? body : [52, 36, 60], 'gloss'); sphere(x, y, z - (.16 - u * .05) * S, (.15 - u * .05) * S, k % 2 ? hi : [80, 56, 92], 'solid'); } }
@@ -2209,15 +2210,21 @@ function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a lo
   if (r > .2) { const blink = Math.floor(t * 3) % 19 === 0, e = W3(2.35 - ch * .7, 0, 2.6 + r * .15 + ch * .5); for (const s2 of [-1, 1]) sphere(e[0] - fy * s2 * .1 * S, e[1] + fx * s2 * .1 * S, e[2], .045 * S, blink ? dark : [255, 120, 230], 'gloss'); }
   if (ch > 0) sphere(sn[0], sn[1], sn[2], (.08 + ch * .14) * S, [255, 150, 240], 'gloss');
   P.mouth = sn; P.chestZ = W3(.6, 0, 1.3);
+  if (G.pro === P && !window.GALLERY) {
+    if (roar > .9 && !P.roared) { P.roared = true; sound('growl', 1); G.shake = Math.max(G.shake, .35); } if (roar < .2) P.roared = false;
+    const beat = Math.sin(t * fs); if (beat < -.95 && !P.gust && r > .5) { P.gust = true; G.shake = Math.max(G.shake, .18);   /* 날갯바람: each downbeat throws a ring of grit off the floor */
+      for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283, d = 2 + Math.random() * 3; G.sparks.push({ x: D.x + Math.cos(a) * d, y: D.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * 9, vy: Math.sin(a) * 9, vz: .8, t: 0, life: .5, color: [150, 120, 100], small: true }); } }
+    if (beat > 0) P.gust = false;
+  }
 }
 function drawProBeam() {
   const P = G.pro, p = G.player; if (!P || P.phase !== 'breath' || !P.mouth) return;
-  const a = project(...P.mouth), b = project(p.x, p.y, .2), core = [], glow = [], n = Math.max(20, Math.hypot(b.sx - a.sx, b.sy - a.sy) | 0);
-  for (let i = 0; i <= n; i++) { const u = i / n, x = a.sx + (b.sx - a.sx) * u, y = a.sy + (b.sy - a.sy) * u, w = 1 + u * 2.5; core.push([x | 0, y | 0]); for (let k = 1; k <= w; k++) if ((i + k) % 2 === 0) glow.push([x | 0, (y | 0) - k], [x | 0, (y | 0) + k]); }
+  const a = project(...P.mouth), b = project(p.x, p.y, .2), core = [], glow = [], n = Math.max(20, Math.hypot(b.sx - a.sx, b.sy - a.sy) | 0), BW = 2.5 + Math.sin(G.time * 40) * .8;
+  for (let i = 0; i <= n; i++) { const u = i / n, x = a.sx + (b.sx - a.sx) * u, y = a.sy + (b.sy - a.sy) * u, w = BW + u * 4; core.push([x | 0, y | 0], [x | 0, (y | 0) + 1], [x | 0, (y | 0) - 1]); for (let k = 1; k <= w; k++) if ((i + k) % 2 === 0) glow.push([x | 0, (y | 0) - k], [x | 0, (y | 0) + k]); }
   drawDots(glow, rgb(220, 80, 210)); drawDots(core, rgb(255, 220, 255));
-  const fl = [[], [], []], R = .6 + Math.min(1, P.t / .8) * 2.2;   /* 자홍 불길: tongues of flame licking up round where the beam lands */
-  for (let k = 0; k < 260; k++) { const a1 = k * 2.39996, d = Math.sqrt((k * .618) % 1) * R, h = (1 - d / R) * (1.4 + Math.sin(G.time * 9 + k) * .5) * Math.random();
-    const q = project(p.x + Math.cos(a1) * d, p.y + Math.sin(a1) * d * .8, h); fl[h > 1 ? 0 : h > .45 ? 1 : 2].push([q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]); }
+  const fl = [[], [], []], R = 1 + Math.min(1, P.t / .7) * 4.2;   /* 자홍 불길: tongues of flame licking up round where the beam lands */
+  for (let k = 0; k < 700; k++) { const a1 = k * 2.39996, d = Math.sqrt((k * .618) % 1) * R, h = (1 - d / R) * (2.6 + Math.sin(G.time * 9 + k) * .8) * Math.random();
+    const q = project(p.x + Math.cos(a1) * d, p.y + Math.sin(a1) * d * .8, h); fl[h > 1.6 ? 0 : h > .6 ? 1 : 2].push([q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]); }
   drawDots(fl[2], rgb(120, 40, 140)); drawDots(fl[1], rgb(220, 80, 210)); drawDots(fl[0], rgb(255, 190, 250));
 }
 function drawTorch() {

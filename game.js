@@ -2067,6 +2067,168 @@ function riftCleared(e) {
   G.shake = .6; sound('level'); burst(e.x, e.y, 1, 30, [200, 150, 255]);
   toast(`균열 ${R.depth}층 정복 · 균열 조각 +${sh}<small>아무 출구로나 나가면 ${R.depth + 1}층 · 마을 길로 나가면 귀환 · 최고 ${C.riftBest}층</small>`, 4);
 }
+/* ---------- 프롤로그: 어두운 동굴, 횃불 하나, 잠든 거대한 용 — 그리고 마을에서 깨어나기 ---------- */
+function startPrologue() {
+  const eq = { ...C.equip }; for (const k in C.equip) C.equip[k] = null;   // 맨몸: nothing but a torch
+  noSave = true; G.pro = { phase: 'walk', t: 0, eq, said: {}, hits: 0, rise: 0, flash: 0, fade: 0 };
+  document.body.classList.add('pro');
+  window.MAP = generateCave(); bake(); try { buildMinimap(); } catch (e) {}
+  respawn(true, [MAP.clearings[0].x - 2, MAP.clearings[0].y]); G.enemies = []; G.chests = []; G.player.yaw = 0;
+  proSay('…차갑다. 여기가 어디지.', 3.2);
+}
+function proSay(t, hold = 3) { const el = $('prosay') || (() => { const d = document.createElement('div'); d.id = 'prosay'; document.body.appendChild(d); return d; })(); el.textContent = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, hold * 1000); }
+function proTick(dt) {
+  const P = G.pro; if (!P || !G.player) return;
+  const p = G.player, H = MAP.hall, D = P.dragon; P.t += dt; G.enemies.length = 0; p.hp = Math.max(p.hp, 1);
+  const say = (k, t, h) => { if (!P.said[k]) { P.said[k] = 1; proSay(t, h); } };
+  if (P.phase === 'walk') {
+    if (P.t > 4) say('a', '몸에 아무것도… 없다. 손에 든 횃불 하나뿐.', 3.2);
+    if (Math.hypot(p.x - MAP.box.x, p.y - MAP.box.y) < 1.6) say('box', '낡은 궤짝. 텅 비어 있다.', 2.5);
+    if (p.x > 22) say('b', '저 안쪽에서… 숨소리가 들린다.', 3);
+    if (p.x > H.x - 9) { P.phase = 'wake'; P.t = 0; P.dragon = { x: p.x + 11, y: p.y - 9 }; sound('kill_big', .9); setTimeout(() => { sound('growl', 1); sound('growl', .8); }, 1400); G.shake = .6; proSay('땅이 울린다—', 2); }
+  } else if (P.phase === 'wake') {
+    P.rise = Math.min(1, P.t / 2.2); G.shake = Math.max(G.shake, .15);
+    if (P.t > 2.4) { P.phase = 'fight'; P.t = 0; proSay('용…? 도망칠 곳이 없다. 싸울 수밖에.', 3); }
+  } else if (P.phase === 'fight') {
+    if (p.at != null && !P.swing && Math.hypot(p.x - D.x, p.y - D.y) < 10) { P.swing = true; P.hits++; addFloater(D.x - 2, D.y, 2.5, 0, rgb(200, 200, 200)); burst(D.x - 2.2, D.y, 1.5, 6, [255, 220, 160]); sound('block'); if (P.hits === 2) proSay('…상처 하나 나지 않는다.', 2.5); }
+    if (p.at == null) P.swing = false;
+    if (P.t > 9 || P.hits >= 5) { P.phase = 'charge'; P.t = 0; sound('growl', 1); proSay('가슴의 불빛이… 부풀어 오른다.', 1.6); }
+  } else if (P.phase === 'charge') {
+    P.beam = false; P.ch = Math.min(1, P.t / 1.3); G.shake = Math.max(G.shake, .08 + P.ch * .2);
+    if (Math.random() < .7) { const M = P.mouth || [D.x, D.y, 5], a = Math.random() * 6.283; G.sparks.push({ x: M[0] + Math.cos(a) * 2, y: M[1] + Math.sin(a) * 2, z: M[2] + (Math.random() - .5) * 2, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, vz: 0, t: 0, life: .45, color: [255, 140, 240], small: true }); }
+    if (P.t > 1.4) { P.phase = 'breath'; P.t = 0; P.ch = 0; sound('sk_whoosh', 1); sound('kill_big', .8); proSay('', .1); }
+  } else if (P.phase === 'breath') {
+    const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1];
+    P.beam = true;   /* 자홍 광선: drawn in drawBeamFx; where it lands the floor bursts into magenta flame */
+    for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, d = Math.random() * (1 + P.t * 2.5), v = 1 + Math.random() * 3; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
+    G.shake = Math.max(G.shake, .45); P.flash = Math.min(1, P.t / 1.4);
+    if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
+    if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
+  } else if (P.phase === 'dark') {
+    P.fade = Math.min(1, P.t / 1.2);
+    if (P.t > 1.4 && !P.done) { P.done = true; endPrologue(); }
+  }
+}
+function endPrologue() {
+  const P = G.pro;
+  const v = document.createElement('div'); v.id = 'problack'; v.innerHTML = '<p>…</p>'; document.body.appendChild(v);
+  setTimeout(() => { v.querySelector('p').textContent = '뜨거운 빛. 그리고 아무것도.'; }, 900);
+  setTimeout(() => {
+    Object.assign(C.equip, P.eq); G.pro = null; noSave = false; document.body.classList.remove('pro'); ST = computeStats();
+    changeZone(-1, 'start');
+    const wait = setInterval(() => { if (G.changing) return; clearInterval(wait); v.classList.add('out'); setTimeout(() => v.remove(), 1600);
+      setTimeout(() => playScene(['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.', '나룻배 사공이 강가에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.', '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?', '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.', '몸이 좀 나으면 의뢰 게시판으로 와요. 당신 짐은 거기 챙겨 뒀어요.'],
+        () => { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); }, { title: '등불 나루에서 눈을 뜨다' }), 900);
+    }, 100);
+  }, 2600);
+}
+// 동굴의 어둠: everything outside the torch falls off to black through a 4x4 dither; the dragon's fire lights its own
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function darkPass() {
+  const P = G.pro, p = G.player; if (!p) return;
+  const fl = 1 + Math.sin(G.time * 13) * .04 + Math.sin(G.time * 31) * .03;
+  const lights = [];
+  const hq = G._bowHand ? project(...G._bowHand) : project(p.x, p.y, 1.3);
+  lights.push([hq.sx - viewX, hq.sy - viewY - 6, 120 * fl]);
+  if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 210 + (P.phase === 'breath' ? 200 : 0)]); }
+  const flash = P ? P.flash : 0, fade = P ? P.fade : 0;
+  for (let y = 0; y < VH; y++) {
+    const row = (viewY + y) * W + viewX;
+    for (let x = 0; x < VW; x++) {
+      let lit = 0;
+      for (const [lx, ly, r] of lights) { const dx = x - lx, dy = (y - ly) * 1.3, d = Math.sqrt(dx * dx + dy * dy) / r; if (d < 1) lit = Math.max(lit, 1 - d * d); }
+      lit = Math.min(1, lit + flash * .9) * (1 - fade);
+      const th = (BAYER4[(y & 3) * 4 + (x & 3)] + .5) / 16, lv = Math.min(4, Math.floor(lit * 4 + th));
+      const i = row + x, c = pix[i], k = Math.min(1, Math.pow(lv / 3.2, 1.4));
+      if (k <= 0) { pix[i] = 0xff060404; continue; }
+      const L = ((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3;   /* 흙빛: the cave's own colours lean to warm brown */
+      const r = ((c & 255) * .6 + L * .5) * k, g = ((c >> 8 & 255) * .6 + L * .34) * k, b = ((c >> 16 & 255) * .6 + L * .22) * k;
+      pix[i] = 0xff000000 | (b << 16) | (g << 8) | r;
+    }
+  }
+}
+// 용: a mountain of dark scales, the neck rearing up out of the hall's far wall, two embers for eyes
+function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a long whip of a tail, a magenta beam for breath */
+  const P = G.pro, D = P && P.dragon, p = G.player; if (!D || !p) return;
+  const r = P.rise, t = G.time, S = P.S || 2.2, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x)), ch = P.ch || 0;
+  const fx = Math.cos(f), fy = Math.sin(f), lift = r * 2.4 + Math.sin(t * 2.2) * .25 * r;
+  const W3 = (u, v, z) => [D.x + (fx * u - fy * v) * S, D.y + (fy * u + fx * v) * S, (z + lift) * S];
+  const body = [42, 30, 48], dark = [26, 18, 32], hi = [96, 66, 110], memA = [150, 64, 120], memB = [70, 30, 66], rib = [34, 22, 40], edge = [230, 120, 190];
+  const cap = (a, b, r0, r1, c, m = 'solid') => capsule(a, b, r0 * S, r1 * S, () => c, m);
+  // 몸통: lean, chest high, hips low
+  for (let k = 0; k <= 14; k++) {   /* 겹겹의 몸: overlapping rings along a gently curving spine, belly plates lighter, a seam of shadow between each */
+    const u = .9 - k * .17, wv = Math.sin(t * 1.4 - k * .3) * .06 * k / 14, rad = .32 + Math.sin((k / 14) * 3.1416) * .26 - (k > 10 ? (k - 10) * .03 : 0), z0 = 1.35 - k * .03 + Math.sin(k / 14 * 3.1416) * .12;
+    const c = W3(u, wv, z0); sphere(c[0], c[1], c[2], rad * S, k % 2 ? body : [52, 36, 60], 'gloss');
+    const bp = W3(u + .02, wv, z0 - rad * .55); sphere(bp[0], bp[1], bp[2], rad * .55 * S, k % 2 ? hi : [80, 56, 92], 'solid');
+  }
+  // 다리: hanging claws
+  for (const s2 of [-1, 1]) { const k = W3(.5, s2 * .45, .9), hnd = W3(.9, s2 * .5, .3 + Math.sin(t * 2 + s2) * .05); cap(k, hnd, .16, .1, dark); cap(W3(-1.1, s2 * .4, .8), W3(-.9, s2 * .55, .05), .2, .12, dark); }
+  // 꼬리: a long whip that sways and curls at the end into a little fin
+  let prev = W3(-1.4, 0, 1);
+  for (let k = 1; k <= 12; k++) { const u = -1.4 - k * .38, sw = Math.sin(t * 1.4 - k * .45) * .12 * k, cu = k > 9 ? (k - 9) * .35 : 0, nx = W3(u + cu, sw + cu * .8, 1 - k * .09 + cu * .3); cap(prev, nx, .22 - k * .014, .2 - k * .014, body); prev = nx; }
+  for (const s2 of [-1, 1]) cap(prev, [prev[0] - fy * s2 * .4 * S, prev[1] + fx * s2 * .4 * S, prev[2] + .2 * S], .08, .02, memA);
+  // 날개: two great fans, arm bone then four finger ribs, the skin between dithered rose and plum, a bright rim on the trailing edge
+  const fs = P.phase === 'charge' ? 5 : 2.6, amp = .4 + r;
+  const fl = lag => r > 0 || P.phase !== 'walk' ? Math.sin(t * fs - lag) : -.6;   /* the beat rolls from shoulder to tip */
+  const NF = 6;
+  for (const s2 of [-1, 1]) {
+    const sh = W3(.4, s2 * .45, 1.6), el = W3(-.1, s2 * (1.6 + r * .4), 2.5 + fl(0) * .8 * amp), wr = W3(-.45, s2 * (3 + r * .8), 3.4 + fl(.35) * 1.5 * amp);
+    cap(sh, el, .16, .12, rib); cap(el, wr, .12, .08, rib);
+    // 손가락뼈: six curved ribs, each a short chain of segments so it bends with the beat
+    const fingers = [];
+    for (let k = 0; k < NF; k++) {
+      const q = k / (NF - 1), ang = -.25 - q * 2.1, len = 4.4 - q * 1.6, lag = .6 + q * .5, pts = [wr];
+      for (let n = 1; n <= 6; n++) { const u = n / 6, bend = Math.sin(u * 1.6) * .35 * (1 - q * .5), a = ang - u * u * (.55 + q * .25);
+        const du = Math.cos(a) * len * u, dv = Math.sin(-a) * len * u + 0, dz = fl(lag + u * .4) * (1.2 + q * .3) * amp * u - q * 1.2 * u + Math.sin(u * 3.1416) * (.5 - q * .3);
+        pts.push(W3(-.45 + Math.sin(a) * len * u * .8 - q * .6 * u, s2 * (3 + r * .8 + Math.cos(a + 1.57) * 0 + Math.abs(Math.cos(a)) * len * u * (1 - q * .3)), 3.4 + fl(.35) * 1.5 * amp + dz)); }
+      fingers.push(pts);
+    }
+    fingers.push([wr, W3(-1.2, s2 * 2.2, 1.6 + fl(1.2) * .6 * amp), W3(-1.8, s2 * 1.2, 1.1 + fl(1.3) * .4 * amp)]);   // the inner edge back to the hip
+    const mA = [], mB = [], mE = [];
+    const quad = (A, B, Cc, Dd, edgeOn) => { for (let u = 0; u <= 1; u += .022) for (let w = 0; w <= 1; w += .022) {
+      const x = (A[0] * (1 - u) + B[0] * u) * (1 - w) + (Dd[0] * (1 - u) + Cc[0] * u) * w, y = (A[1] * (1 - u) + B[1] * u) * (1 - w) + (Dd[1] * (1 - u) + Cc[1] * u) * w, z = (A[2] * (1 - u) + B[2] * u) * (1 - w) + (Dd[2] * (1 - u) + Cc[2] * u) * w;
+      const q2 = project(x, y, z), pt = [q2.sx | 0, q2.sy | 0]; (edgeOn && u > .93 ? mE : (pt[0] + pt[1]) & 1 ? mA : mB).push(pt); } };
+    for (let k = 0; k < fingers.length - 1; k++) { const F = fingers[k], Gn = fingers[k + 1], m = Math.min(F.length, Gn.length);
+      for (let n = 0; n < m - 1; n++) { const sag = n === m - 2 ? .82 : 1;   // 가장자리 물결: the skin sags between the finger tips
+        const C2 = Gn[n + 1], B2 = F[n + 1], mid = [(B2[0] + C2[0]) / 2, (B2[1] + C2[1]) / 2, (B2[2] + C2[2]) / 2], c0 = F[0];
+        quad(F[n], B2, sag < 1 ? [c0[0] + (C2[0] - c0[0]) * sag + (mid[0] - C2[0]) * .1, c0[1] + (C2[1] - c0[1]) * sag, c0[2] + (C2[2] - c0[2]) * sag] : C2, Gn[n], n === m - 2); } }
+    // 몸쪽 막: shoulder, elbow and wrist to the hip
+    quad(sh, el, wr, W3(-1.8, s2 * 1.2, 1.1), false);
+    drawDots(mB, rgb(...memB)); drawDots(mA, rgb(...memA)); drawDots(mE, rgb(...edge));
+    for (const F of fingers.slice(0, NF)) for (let n = 0; n < F.length - 1; n++) cap(F[n], F[n + 1], Math.max(.02, .07 - n * .009), Math.max(.015, .06 - n * .009), rib);
+    cap(wr, [wr[0], wr[1], wr[2] + .35 * S], .07, .02, [200, 190, 200], 'gloss');   // 엄지 발톱
+  }
+  // 목과 머리: an S of neck, a narrow skull with swept horns, eyes like coals
+  const n1 = W3(1.3 - ch * .3, 0, 2 + ch * .3), hd = W3(2 - ch * .7, 0, 2.5 + r * .2 + ch * .5), sn = W3(2.8 - ch * .7, 0, 2.2 + r * .1 + ch * .5), jaw = P.phase === 'breath' ? .25 : .06;
+  { const n0 = W3(.85, 0, 1.5); for (let k = 0; k <= 10; k++) { const u = k / 10, a1 = 1 - u, b1 = u;   /* 목: a chain of rings bent through n1 */
+      const x = a1 * a1 * n0[0] + 2 * a1 * b1 * n1[0] + b1 * b1 * hd[0], y = a1 * a1 * n0[1] + 2 * a1 * b1 * n1[1] + b1 * b1 * hd[1], z = a1 * a1 * n0[2] + 2 * a1 * b1 * n1[2] + b1 * b1 * hd[2];
+      sphere(x, y, z, (.3 - u * .1) * S, k % 2 ? body : [52, 36, 60], 'gloss'); sphere(x, y, z - (.16 - u * .05) * S, (.15 - u * .05) * S, k % 2 ? hi : [80, 56, 92], 'solid'); } }
+  cap(hd, sn, .22, .1, body, 'gloss'); cap([hd[0], hd[1], hd[2] - .12 * S], [sn[0], sn[1], sn[2] - (.12 + jaw) * S], .14, .06, dark);
+  for (const s2 of [-1, 1]) { cap([hd[0] - fy * s2 * .12 * S, hd[1] + fx * s2 * .12 * S, hd[2] + .1 * S], W3(1.3 - ch * .7, s2 * .3, 3 + r * .2 + ch * .5), .06, .02, [170, 150, 170], 'gloss'); }
+  for (let k = 0; k < 7; k++) { const b = W3(1.6 - k * .45, 0, (k < 2 ? 2.3 : 1.55 - k * .04) + .05); cap(b, [b[0], b[1], b[2] + .22 * S], .05, .01, memA); }   // 등 지느러미
+  if (r > .2) { const blink = Math.floor(t * 3) % 19 === 0, e = W3(2.35 - ch * .7, 0, 2.6 + r * .15 + ch * .5); for (const s2 of [-1, 1]) sphere(e[0] - fy * s2 * .1 * S, e[1] + fx * s2 * .1 * S, e[2], .045 * S, blink ? dark : [255, 120, 230], 'gloss'); }
+  if (ch > 0) sphere(sn[0], sn[1], sn[2], (.08 + ch * .14) * S, [255, 150, 240], 'gloss');
+  P.mouth = sn; P.chestZ = W3(.6, 0, 1.3);
+}
+function drawProBeam() {
+  const P = G.pro, p = G.player; if (!P || P.phase !== 'breath' || !P.mouth) return;
+  const a = project(...P.mouth), b = project(p.x, p.y, .2), core = [], glow = [], n = Math.max(20, Math.hypot(b.sx - a.sx, b.sy - a.sy) | 0);
+  for (let i = 0; i <= n; i++) { const u = i / n, x = a.sx + (b.sx - a.sx) * u, y = a.sy + (b.sy - a.sy) * u, w = 1 + u * 2.5; core.push([x | 0, y | 0]); for (let k = 1; k <= w; k++) if ((i + k) % 2 === 0) glow.push([x | 0, (y | 0) - k], [x | 0, (y | 0) + k]); }
+  drawDots(glow, rgb(220, 80, 210)); drawDots(core, rgb(255, 220, 255));
+  const fl = [[], [], []], R = .6 + Math.min(1, P.t / .8) * 2.2;   /* 자홍 불길: tongues of flame licking up round where the beam lands */
+  for (let k = 0; k < 260; k++) { const a1 = k * 2.39996, d = Math.sqrt((k * .618) % 1) * R, h = (1 - d / R) * (1.4 + Math.sin(G.time * 9 + k) * .5) * Math.random();
+    const q = project(p.x + Math.cos(a1) * d, p.y + Math.sin(a1) * d * .8, h); fl[h > 1 ? 0 : h > .45 ? 1 : 2].push([q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]); }
+  drawDots(fl[2], rgb(120, 40, 140)); drawDots(fl[1], rgb(220, 80, 210)); drawDots(fl[0], rgb(255, 190, 250));
+}
+function drawTorch() {
+  const h = G._bowHand; if (!h) return;
+  capsule([h[0], h[1], h[2] - .25], [h[0], h[1], h[2] + .45], .045, .04, () => [96, 64, 40], 'wood');
+  const pts = [], core = [];
+  for (let k = 0; k < 16; k++) { const u = (G.time * 2.4 + k * .37) % 1, a = k * 2.4, q = project(h[0] + Math.cos(a) * .08 * (1 - u), h[1] + Math.sin(a) * .08 * (1 - u), h[2] + .5 + u * .45); (u < .4 ? core : pts).push([q.sx | 0, q.sy | 0]); }
+  drawDots(pts, rgb(255, 130, 40)); drawDots(core, rgb(255, 230, 150));
+  if (Math.random() < .1) G.sparks.push({ x: h[0], y: h[1], z: h[2] + .8, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: 1.2, t: 0, life: .6, color: [255, 180, 80], small: true });
+}
+Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, drawProBeam, startPrologue });   /* this block is not the top level */
 function changeZone(z, side, msg) {
   if (G.changing) return;
   G.changing = true; sound('gate');
@@ -10491,168 +10653,6 @@ bake();
 buildMinimap();
 respawn(true);
 let last = performance.now();
-/* ---------- 프롤로그: 어두운 동굴, 횃불 하나, 잠든 거대한 용 — 그리고 마을에서 깨어나기 ---------- */
-function startPrologue() {
-  const eq = { ...C.equip }; for (const k in C.equip) C.equip[k] = null;   // 맨몸: nothing but a torch
-  noSave = true; G.pro = { phase: 'walk', t: 0, eq, said: {}, hits: 0, rise: 0, flash: 0, fade: 0 };
-  document.body.classList.add('pro');
-  window.MAP = generateCave(); bake(); try { buildMinimap(); } catch (e) {}
-  respawn(true, [MAP.clearings[0].x - 2, MAP.clearings[0].y]); G.enemies = []; G.chests = []; G.player.yaw = 0;
-  proSay('…차갑다. 여기가 어디지.', 3.2);
-}
-function proSay(t, hold = 3) { const el = $('prosay') || (() => { const d = document.createElement('div'); d.id = 'prosay'; document.body.appendChild(d); return d; })(); el.textContent = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, hold * 1000); }
-function proTick(dt) {
-  const P = G.pro; if (!P || !G.player) return;
-  const p = G.player, H = MAP.hall, D = P.dragon; P.t += dt; G.enemies.length = 0; p.hp = Math.max(p.hp, 1);
-  const say = (k, t, h) => { if (!P.said[k]) { P.said[k] = 1; proSay(t, h); } };
-  if (P.phase === 'walk') {
-    if (P.t > 4) say('a', '몸에 아무것도… 없다. 손에 든 횃불 하나뿐.', 3.2);
-    if (Math.hypot(p.x - MAP.box.x, p.y - MAP.box.y) < 1.6) say('box', '낡은 궤짝. 텅 비어 있다.', 2.5);
-    if (p.x > 22) say('b', '저 안쪽에서… 숨소리가 들린다.', 3);
-    if (p.x > H.x - 9) { P.phase = 'wake'; P.t = 0; P.dragon = { x: p.x + 11, y: p.y - 9 }; sound('kill_big', .9); setTimeout(() => { sound('growl', 1); sound('growl', .8); }, 1400); G.shake = .6; proSay('땅이 울린다—', 2); }
-  } else if (P.phase === 'wake') {
-    P.rise = Math.min(1, P.t / 2.2); G.shake = Math.max(G.shake, .15);
-    if (P.t > 2.4) { P.phase = 'fight'; P.t = 0; proSay('용…? 도망칠 곳이 없다. 싸울 수밖에.', 3); }
-  } else if (P.phase === 'fight') {
-    if (p.at != null && !P.swing && Math.hypot(p.x - D.x, p.y - D.y) < 10) { P.swing = true; P.hits++; addFloater(D.x - 2, D.y, 2.5, 0, rgb(200, 200, 200)); burst(D.x - 2.2, D.y, 1.5, 6, [255, 220, 160]); sound('block'); if (P.hits === 2) proSay('…상처 하나 나지 않는다.', 2.5); }
-    if (p.at == null) P.swing = false;
-    if (P.t > 9 || P.hits >= 5) { P.phase = 'charge'; P.t = 0; sound('growl', 1); proSay('가슴의 불빛이… 부풀어 오른다.', 1.6); }
-  } else if (P.phase === 'charge') {
-    P.beam = false; P.ch = Math.min(1, P.t / 1.3); G.shake = Math.max(G.shake, .08 + P.ch * .2);
-    if (Math.random() < .7) { const M = P.mouth || [D.x, D.y, 5], a = Math.random() * 6.283; G.sparks.push({ x: M[0] + Math.cos(a) * 2, y: M[1] + Math.sin(a) * 2, z: M[2] + (Math.random() - .5) * 2, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, vz: 0, t: 0, life: .45, color: [255, 140, 240], small: true }); }
-    if (P.t > 1.4) { P.phase = 'breath'; P.t = 0; P.ch = 0; sound('sk_whoosh', 1); sound('kill_big', .8); proSay('', .1); }
-  } else if (P.phase === 'breath') {
-    const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1];
-    P.beam = true;   /* 자홍 광선: drawn in drawBeamFx; where it lands the floor bursts into magenta flame */
-    for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, d = Math.random() * (1 + P.t * 2.5), v = 1 + Math.random() * 3; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
-    G.shake = Math.max(G.shake, .45); P.flash = Math.min(1, P.t / 1.4);
-    if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
-    if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
-  } else if (P.phase === 'dark') {
-    P.fade = Math.min(1, P.t / 1.2);
-    if (P.t > 1.4 && !P.done) { P.done = true; endPrologue(); }
-  }
-}
-function endPrologue() {
-  const P = G.pro;
-  const v = document.createElement('div'); v.id = 'problack'; v.innerHTML = '<p>…</p>'; document.body.appendChild(v);
-  setTimeout(() => { v.querySelector('p').textContent = '뜨거운 빛. 그리고 아무것도.'; }, 900);
-  setTimeout(() => {
-    Object.assign(C.equip, P.eq); G.pro = null; noSave = false; document.body.classList.remove('pro'); ST = computeStats();
-    changeZone(-1, 'start');
-    const wait = setInterval(() => { if (G.changing) return; clearInterval(wait); v.classList.add('out'); setTimeout(() => v.remove(), 1600);
-      setTimeout(() => playScene(['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.', '나룻배 사공이 강가에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.', '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?', '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.', '몸이 좀 나으면 의뢰 게시판으로 와요. 당신 짐은 거기 챙겨 뒀어요.'],
-        () => { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); }, { title: '등불 나루에서 눈을 뜨다' }), 900);
-    }, 100);
-  }, 2600);
-}
-// 동굴의 어둠: everything outside the torch falls off to black through a 4x4 dither; the dragon's fire lights its own
-const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-function darkPass() {
-  const P = G.pro, p = G.player; if (!p) return;
-  const fl = 1 + Math.sin(G.time * 13) * .04 + Math.sin(G.time * 31) * .03;
-  const lights = [];
-  const hq = G._bowHand ? project(...G._bowHand) : project(p.x, p.y, 1.3);
-  lights.push([hq.sx - viewX, hq.sy - viewY - 6, 120 * fl]);
-  if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 210 + (P.phase === 'breath' ? 200 : 0)]); }
-  const flash = P ? P.flash : 0, fade = P ? P.fade : 0;
-  for (let y = 0; y < VH; y++) {
-    const row = (viewY + y) * W + viewX;
-    for (let x = 0; x < VW; x++) {
-      let lit = 0;
-      for (const [lx, ly, r] of lights) { const dx = x - lx, dy = (y - ly) * 1.3, d = Math.sqrt(dx * dx + dy * dy) / r; if (d < 1) lit = Math.max(lit, 1 - d * d); }
-      lit = Math.min(1, lit + flash * .9) * (1 - fade);
-      const th = (BAYER4[(y & 3) * 4 + (x & 3)] + .5) / 16, lv = Math.min(4, Math.floor(lit * 4 + th));
-      const i = row + x, c = pix[i], k = Math.min(1, Math.pow(lv / 3.2, 1.4));
-      if (k <= 0) { pix[i] = 0xff060404; continue; }
-      const L = ((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3;   /* 흙빛: the cave's own colours lean to warm brown */
-      const r = ((c & 255) * .6 + L * .5) * k, g = ((c >> 8 & 255) * .6 + L * .34) * k, b = ((c >> 16 & 255) * .6 + L * .22) * k;
-      pix[i] = 0xff000000 | (b << 16) | (g << 8) | r;
-    }
-  }
-}
-// 용: a mountain of dark scales, the neck rearing up out of the hall's far wall, two embers for eyes
-function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a long whip of a tail, a magenta beam for breath */
-  const P = G.pro, D = P && P.dragon, p = G.player; if (!D || !p) return;
-  const r = P.rise, t = G.time, S = 2.2, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x)), ch = P.ch || 0;
-  const fx = Math.cos(f), fy = Math.sin(f), lift = r * 2.4 + Math.sin(t * 2.2) * .25 * r;
-  const W3 = (u, v, z) => [D.x + (fx * u - fy * v) * S, D.y + (fy * u + fx * v) * S, (z + lift) * S];
-  const body = [42, 30, 48], dark = [26, 18, 32], hi = [96, 66, 110], memA = [150, 64, 120], memB = [70, 30, 66], rib = [34, 22, 40], edge = [230, 120, 190];
-  const cap = (a, b, r0, r1, c, m = 'solid') => capsule(a, b, r0 * S, r1 * S, () => c, m);
-  // 몸통: lean, chest high, hips low
-  for (let k = 0; k <= 14; k++) {   /* 겹겹의 몸: overlapping rings along a gently curving spine, belly plates lighter, a seam of shadow between each */
-    const u = .9 - k * .17, wv = Math.sin(t * 1.4 - k * .3) * .06 * k / 14, rad = .32 + Math.sin((k / 14) * 3.1416) * .26 - (k > 10 ? (k - 10) * .03 : 0), z0 = 1.35 - k * .03 + Math.sin(k / 14 * 3.1416) * .12;
-    const c = W3(u, wv, z0); sphere(c[0], c[1], c[2], rad * S, k % 2 ? body : [52, 36, 60], 'gloss');
-    const bp = W3(u + .02, wv, z0 - rad * .55); sphere(bp[0], bp[1], bp[2], rad * .55 * S, k % 2 ? hi : [80, 56, 92], 'solid');
-  }
-  // 다리: hanging claws
-  for (const s2 of [-1, 1]) { const k = W3(.5, s2 * .45, .9), hnd = W3(.9, s2 * .5, .3 + Math.sin(t * 2 + s2) * .05); cap(k, hnd, .16, .1, dark); cap(W3(-1.1, s2 * .4, .8), W3(-.9, s2 * .55, .05), .2, .12, dark); }
-  // 꼬리: a long whip that sways and curls at the end into a little fin
-  let prev = W3(-1.4, 0, 1);
-  for (let k = 1; k <= 12; k++) { const u = -1.4 - k * .38, sw = Math.sin(t * 1.4 - k * .45) * .12 * k, cu = k > 9 ? (k - 9) * .35 : 0, nx = W3(u + cu, sw + cu * .8, 1 - k * .09 + cu * .3); cap(prev, nx, .22 - k * .014, .2 - k * .014, body); prev = nx; }
-  for (const s2 of [-1, 1]) cap(prev, [prev[0] - fy * s2 * .4 * S, prev[1] + fx * s2 * .4 * S, prev[2] + .2 * S], .08, .02, memA);
-  // 날개: two great fans, arm bone then four finger ribs, the skin between dithered rose and plum, a bright rim on the trailing edge
-  const fs = P.phase === 'charge' ? 5 : 2.6, amp = .4 + r;
-  const fl = lag => r > 0 || P.phase !== 'walk' ? Math.sin(t * fs - lag) : -.6;   /* the beat rolls from shoulder to tip */
-  const NF = 6;
-  for (const s2 of [-1, 1]) {
-    const sh = W3(.4, s2 * .45, 1.6), el = W3(-.1, s2 * (1.6 + r * .4), 2.5 + fl(0) * .8 * amp), wr = W3(-.45, s2 * (3 + r * .8), 3.4 + fl(.35) * 1.5 * amp);
-    cap(sh, el, .16, .12, rib); cap(el, wr, .12, .08, rib);
-    // 손가락뼈: six curved ribs, each a short chain of segments so it bends with the beat
-    const fingers = [];
-    for (let k = 0; k < NF; k++) {
-      const q = k / (NF - 1), ang = -.25 - q * 2.1, len = 4.4 - q * 1.6, lag = .6 + q * .5, pts = [wr];
-      for (let n = 1; n <= 6; n++) { const u = n / 6, bend = Math.sin(u * 1.6) * .35 * (1 - q * .5), a = ang - u * u * (.55 + q * .25);
-        const du = Math.cos(a) * len * u, dv = Math.sin(-a) * len * u + 0, dz = fl(lag + u * .4) * (1.2 + q * .3) * amp * u - q * 1.2 * u + Math.sin(u * 3.1416) * (.5 - q * .3);
-        pts.push(W3(-.45 + Math.sin(a) * len * u * .8 - q * .6 * u, s2 * (3 + r * .8 + Math.cos(a + 1.57) * 0 + Math.abs(Math.cos(a)) * len * u * (1 - q * .3)), 3.4 + fl(.35) * 1.5 * amp + dz)); }
-      fingers.push(pts);
-    }
-    fingers.push([wr, W3(-1.2, s2 * 2.2, 1.6 + fl(1.2) * .6 * amp), W3(-1.8, s2 * 1.2, 1.1 + fl(1.3) * .4 * amp)]);   // the inner edge back to the hip
-    const mA = [], mB = [], mE = [];
-    const quad = (A, B, Cc, Dd, edgeOn) => { for (let u = 0; u <= 1; u += .022) for (let w = 0; w <= 1; w += .022) {
-      const x = (A[0] * (1 - u) + B[0] * u) * (1 - w) + (Dd[0] * (1 - u) + Cc[0] * u) * w, y = (A[1] * (1 - u) + B[1] * u) * (1 - w) + (Dd[1] * (1 - u) + Cc[1] * u) * w, z = (A[2] * (1 - u) + B[2] * u) * (1 - w) + (Dd[2] * (1 - u) + Cc[2] * u) * w;
-      const q2 = project(x, y, z), pt = [q2.sx | 0, q2.sy | 0]; (edgeOn && u > .93 ? mE : (pt[0] + pt[1]) & 1 ? mA : mB).push(pt); } };
-    for (let k = 0; k < fingers.length - 1; k++) { const F = fingers[k], Gn = fingers[k + 1], m = Math.min(F.length, Gn.length);
-      for (let n = 0; n < m - 1; n++) { const sag = n === m - 2 ? .82 : 1;   // 가장자리 물결: the skin sags between the finger tips
-        const C2 = Gn[n + 1], B2 = F[n + 1], mid = [(B2[0] + C2[0]) / 2, (B2[1] + C2[1]) / 2, (B2[2] + C2[2]) / 2], c0 = F[0];
-        quad(F[n], B2, sag < 1 ? [c0[0] + (C2[0] - c0[0]) * sag + (mid[0] - C2[0]) * .1, c0[1] + (C2[1] - c0[1]) * sag, c0[2] + (C2[2] - c0[2]) * sag] : C2, Gn[n], n === m - 2); } }
-    // 몸쪽 막: shoulder, elbow and wrist to the hip
-    quad(sh, el, wr, W3(-1.8, s2 * 1.2, 1.1), false);
-    drawDots(mB, rgb(...memB)); drawDots(mA, rgb(...memA)); drawDots(mE, rgb(...edge));
-    for (const F of fingers.slice(0, NF)) for (let n = 0; n < F.length - 1; n++) cap(F[n], F[n + 1], Math.max(.02, .07 - n * .009), Math.max(.015, .06 - n * .009), rib);
-    cap(wr, [wr[0], wr[1], wr[2] + .35 * S], .07, .02, [200, 190, 200], 'gloss');   // 엄지 발톱
-  }
-  // 목과 머리: an S of neck, a narrow skull with swept horns, eyes like coals
-  const n1 = W3(1.3 - ch * .3, 0, 2 + ch * .3), hd = W3(2 - ch * .7, 0, 2.5 + r * .2 + ch * .5), sn = W3(2.8 - ch * .7, 0, 2.2 + r * .1 + ch * .5), jaw = P.phase === 'breath' ? .25 : .06;
-  { const n0 = W3(.85, 0, 1.5); for (let k = 0; k <= 10; k++) { const u = k / 10, a1 = 1 - u, b1 = u;   /* 목: a chain of rings bent through n1 */
-      const x = a1 * a1 * n0[0] + 2 * a1 * b1 * n1[0] + b1 * b1 * hd[0], y = a1 * a1 * n0[1] + 2 * a1 * b1 * n1[1] + b1 * b1 * hd[1], z = a1 * a1 * n0[2] + 2 * a1 * b1 * n1[2] + b1 * b1 * hd[2];
-      sphere(x, y, z, (.3 - u * .1) * S, k % 2 ? body : [52, 36, 60], 'gloss'); sphere(x, y, z - (.16 - u * .05) * S, (.15 - u * .05) * S, k % 2 ? hi : [80, 56, 92], 'solid'); } }
-  cap(hd, sn, .22, .1, body, 'gloss'); cap([hd[0], hd[1], hd[2] - .12 * S], [sn[0], sn[1], sn[2] - (.12 + jaw) * S], .14, .06, dark);
-  for (const s2 of [-1, 1]) { cap([hd[0] - fy * s2 * .12 * S, hd[1] + fx * s2 * .12 * S, hd[2] + .1 * S], W3(1.3 - ch * .7, s2 * .3, 3 + r * .2 + ch * .5), .06, .02, [170, 150, 170], 'gloss'); }
-  for (let k = 0; k < 7; k++) { const b = W3(1.6 - k * .45, 0, (k < 2 ? 2.3 : 1.55 - k * .04) + .05); cap(b, [b[0], b[1], b[2] + .22 * S], .05, .01, memA); }   // 등 지느러미
-  if (r > .2) { const blink = Math.floor(t * 3) % 19 === 0, e = W3(2.35 - ch * .7, 0, 2.6 + r * .15 + ch * .5); for (const s2 of [-1, 1]) sphere(e[0] - fy * s2 * .1 * S, e[1] + fx * s2 * .1 * S, e[2], .045 * S, blink ? dark : [255, 120, 230], 'gloss'); }
-  if (ch > 0) sphere(sn[0], sn[1], sn[2], (.08 + ch * .14) * S, [255, 150, 240], 'gloss');
-  P.mouth = sn; P.chestZ = W3(.6, 0, 1.3);
-}
-function drawProBeam() {
-  const P = G.pro, p = G.player; if (!P || P.phase !== 'breath' || !P.mouth) return;
-  const a = project(...P.mouth), b = project(p.x, p.y, .2), core = [], glow = [], n = Math.max(20, Math.hypot(b.sx - a.sx, b.sy - a.sy) | 0);
-  for (let i = 0; i <= n; i++) { const u = i / n, x = a.sx + (b.sx - a.sx) * u, y = a.sy + (b.sy - a.sy) * u, w = 1 + u * 2.5; core.push([x | 0, y | 0]); for (let k = 1; k <= w; k++) if ((i + k) % 2 === 0) glow.push([x | 0, (y | 0) - k], [x | 0, (y | 0) + k]); }
-  drawDots(glow, rgb(220, 80, 210)); drawDots(core, rgb(255, 220, 255));
-  const fl = [[], [], []], R = .6 + Math.min(1, P.t / .8) * 2.2;   /* 자홍 불길: tongues of flame licking up round where the beam lands */
-  for (let k = 0; k < 260; k++) { const a1 = k * 2.39996, d = Math.sqrt((k * .618) % 1) * R, h = (1 - d / R) * (1.4 + Math.sin(G.time * 9 + k) * .5) * Math.random();
-    const q = project(p.x + Math.cos(a1) * d, p.y + Math.sin(a1) * d * .8, h); fl[h > 1 ? 0 : h > .45 ? 1 : 2].push([q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]); }
-  drawDots(fl[2], rgb(120, 40, 140)); drawDots(fl[1], rgb(220, 80, 210)); drawDots(fl[0], rgb(255, 190, 250));
-}
-function drawTorch() {
-  const h = G._bowHand; if (!h) return;
-  capsule([h[0], h[1], h[2] - .25], [h[0], h[1], h[2] + .45], .045, .04, () => [96, 64, 40], 'wood');
-  const pts = [], core = [];
-  for (let k = 0; k < 16; k++) { const u = (G.time * 2.4 + k * .37) % 1, a = k * 2.4, q = project(h[0] + Math.cos(a) * .08 * (1 - u), h[1] + Math.sin(a) * .08 * (1 - u), h[2] + .5 + u * .45); (u < .4 ? core : pts).push([q.sx | 0, q.sy | 0]); }
-  drawDots(pts, rgb(255, 130, 40)); drawDots(core, rgb(255, 230, 150));
-  if (Math.random() < .1) G.sparks.push({ x: h[0], y: h[1], z: h[2] + .8, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: 1.2, t: 0, life: .6, color: [255, 180, 80], small: true });
-}
-Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, drawProBeam, startPrologue });   /* this block is not the top level */
 // 죽었습니다 화면: a dark red veil over the field and two ways back — the start of this dungeon, or the town
 function deathUI() {
   let d = document.getElementById('deathui');

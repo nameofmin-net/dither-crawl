@@ -2977,9 +2977,14 @@ function startDash(len, opts = {}) {
   p.hitSet = new Set(); p.iframe = Math.max(p.iframe, T + .05); G.shake = Math.max(G.shake, .1);
   dustRing(p.x - Math.cos(a) * .3, p.y - Math.sin(a) * .3, 4, .25); grit(p.x, p.y, 4, DIRT, 1.2);
 }
+/* 화살이 나오는 곳: the bow hand as the hero was last drawn, so the shot leaves the bow at any facing */
+function bowOrigin(yaw) {
+  const p = G.player, h = G._bowHand, ok = h && Math.hypot(h[0] - p.x, h[1] - p.y) < 1;
+  return ok ? [h[0] + Math.cos(yaw) * .15, h[1] + Math.sin(yaw) * .15] : [p.x + Math.cos(yaw) * .5, p.y + Math.sin(yaw) * .5];
+}
 function fireArrow(yaw, o = {}) {
-  const p = G.player;
-  G.arrows.push({ x: p.x + Math.cos(yaw) * .5, y: p.y + Math.sin(yaw) * .5, dx: Math.cos(yaw), dy: Math.sin(yaw), sx: p.x, sy: p.y, item: C.equip.main, t: 0, sk: G.curSk, ...o });
+  const p = G.player, [ox, oy] = bowOrigin(yaw);
+  G.arrows.push({ x: ox, y: oy, dx: Math.cos(yaw), dy: Math.sin(yaw), sx: p.x, sy: p.y, item: C.equip.main, t: 0, sk: G.curSk, ...o });
 }
 const later = (t, fn) => G.skillQ.push({ t, fn, sk: G.curSk });
 function buffRing(color, n = 18) { const p = G.player; burst(p.x, p.y, 1, Math.round(n * .25), color); aura(color, { n: Math.round(n * .7) + 4 }); }
@@ -3150,7 +3155,7 @@ function holdTick(p, dt) {
 }
 // 모으기 게이지: a small dithered bar over the head — fills warm, blinks white when full
 /* 보호막: a translucent dome just round the body — dithered fill, a bright rim, two white glints, a ripple where it was struck */
-const AZ = 2.6;   /* 화살 높이: the bow hand, not the knee */
+let AZ = 1.3;   /* 화살 높이: the bow hand, not the knee */
 function drawShieldDome(p, t) {
   const R = .58, H = 4, fill = [], rim = [], hi = [], rip = [], hitAge = p.barHitT != null ? G.time - p.barHitT : 9;
   for (let i = 0; i < 15; i++) {
@@ -3204,7 +3209,7 @@ function drawChargeMelee(p) {
 function drawChargeArrow(p) {
   const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))); if (p.hold.t < HOLD_MIN) return;
   const dx = Math.cos(p.yaw), dy = Math.sin(p.yaw), f = .2 + .8 * k, jit = k >= 1 ? Math.sin(G.time * 40) * .01 : 0;
-  drawEnergyArrow(p.x + dx * (.7 + jit), p.y + dy * (.7 + jit), dx, dy, f * (Math.random() < .15 + k ? 1 : .8), 0);
+  const [ox, oy] = bowOrigin(p.yaw); drawEnergyArrow(ox + dx * (.45 + .3 * k + jit), oy + dy * (.45 + .3 * k + jit), dx, dy, f * (Math.random() < .15 + k ? 1 : .8), 0);
 }
 function drawHoldBar(p) {
   const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))), q = project(p.x, p.y, 2.5), x0 = Math.round(q.sx) - 12, y0 = Math.round(q.sy) - 4;
@@ -5989,7 +5994,7 @@ function update(dt) {
     if (kindName === 'shoot') {
       if (!p.shot) {
         p.shot = true;
-        G.arrows.push({ x: p.x + Math.cos(p.yaw) * .5, y: p.y + Math.sin(p.yaw) * .5, dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), sx: p.x, sy: p.y, item: hand, t: 0 });
+        { const [ox, oy] = bowOrigin(p.yaw); G.arrows.push({ x: ox, y: oy, dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), sx: p.x, sy: p.y, item: hand, t: 0 }); }
       }
     } else if (kindName === 'staff') {
       if (!p.shot && k >= .4) { p.shot = true; fireBolt(p, hand); }
@@ -7503,6 +7508,7 @@ function heroFigure(px, py, yaw, pose, t) {
   // hands that hold something reach for it: two-bone IK from the shoulder, the elbow bending out and down
   if (pose.ikR && pose.ikRW > 0) [elbowR, handR] = reachArm(shR, elbowR, handR, pose.ikR, pose.ikRW, .46, .49, [sx, sy], [fx, fy]);
   if (pose.ikL && pose.ikLW > 0) [elbowL, handL] = reachArm(shL, elbowL, handL, pose.ikL, pose.ikLW, .46, .44, [-sx, -sy], [fx, fy]);
+  if (G.player && px === G.player.x && py === G.player.y) { G._bowHand = handL; if (ST && ST.mainBase && ST.mainBase.kind === 'shoot') AZ = Math.max(.9, Math.min(1.8, handL[2])); }
   const vest = t.chestKind === 'vest' || t.chestKind === 'straw', armC = vest ? skin : shirt, armM = vest ? 'solid' : tm;   // 조끼·도롱이는 팔이 드러나요
   add(shR, elbowR, .12, .1, armC, armM); add(shL, elbowL, .12, .1, armC, armM);
   if (t.glove && t.handKind === 'wrap') { for (const [e, h] of [[elbowR, handR], [elbowL, handL]]) { add(e, h, .09, .08, skin); add(lerp3(e, h, .7), lerp3(e, h, .9), .1, .095, glove, 'cloth'); } }   // 손목띠: 감은 천만

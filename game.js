@@ -2631,11 +2631,20 @@ function drawHudOrbs() {
   $('orbhpt').textContent = `${Math.max(0, Math.ceil(p.hp))} / ${ST.maxHp}`;
   $('orbmpt').textContent = `${Math.floor(p.mp ?? ST.maxMp)} / ${ST.maxMp}`;
 }
+// 남은 포인트 알림: stat points (bag) and skill points for the weapon in hand (U), on the menu button too
+function ptsBadges() {
+  let sk = 0; try { const k = weaponKind(); sk = pointsLeft(k) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
+  const sp = C.statPoints || 0, key = sp + ':' + sk;
+  if (ptsBadges.k === key) return; ptsBadges.k = key;
+  const set = (el, n) => { if (!el) return; el.classList.toggle('pts', n > 0); if (n > 0) el.dataset.n = n; else delete el.dataset.n; };
+  set($('menubtn'), sp + sk); set(document.querySelector('#menu button[data-k="i"]'), sp); set(document.querySelector('#menu button[data-k="u"]'), sk);
+}
 function hud() {
   const p = G.player;
   $('hpfill').style.width = Math.max(0, p.hp / ST.maxHp * 100) + '%';
   $('hptext').textContent = `${Math.max(0, Math.ceil(p.hp))}/${ST.maxHp}`; drawHudOrbs();
   $('lv').innerHTML = `Lv ${C.level}` + (C.statPoints ? ` <span style="color:#c8961e">+${C.statPoints}</span>` : '');
+  ptsBadges();
   const need = xpNeed(C.level);
   $('xpfill').style.width = (C.level >= 60 ? 100 : C.xp / need * 100) + '%';
   if ($('xpbig')) { $('xpbig').firstElementChild.style.width = (C.level >= 60 ? 100 : C.xp / need * 100) + '%'; $('xpbig').dataset.t = C.level >= 60 ? 'Lv 60 · MAX' : `Lv ${C.level} · ${Math.floor(C.xp / need * 100)}%`; }
@@ -5084,6 +5093,7 @@ function updateSkillBar() {
 {
   const bar = $('skillbar');
   if (bar) {
+    bar.addEventListener('contextmenu', ev => { const el = ev.target.closest('.sk'); if (!el) return; ev.preventDefault(); const i = +el.dataset.hot; if (!hotbar()[i]) return; hotbar()[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); setStatus(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); updateSkillBar(); if (townOpen && townOpen.type === 'skills') renderTown(); });
     bar.addEventListener('dragstart', ev => { const el = ev.target.closest('.sk'); if (!el) return; ev.dataTransfer.setData('text/plain', 'hot:' + el.dataset.hot); ev.dataTransfer.effectAllowed = 'move'; });
     bar.addEventListener('dragover', ev => { if (ev.target.closest('.sk')) { ev.preventDefault(); ev.target.closest('.sk').classList.add('over'); } });
     bar.addEventListener('dragleave', ev => { const el = ev.target.closest('.sk'); if (el) el.classList.remove('over'); });
@@ -5102,8 +5112,9 @@ function updateSkillBar() {
 }
 
 /* --- the U window: masteries, and picking / ranking the skills of the weapon in hand --- */
+let hoverSkill = null;
 function renderSkills(box) {
-  box.innerHTML = '';
+  box.innerHTML = ''; hoverSkill = null;
   const head = document.createElement('div'); head.className = 'thead';
   head.innerHTML = `<b style="color:#ffd24a">숙련도와 스킬</b> <span>든 무기를 쓸수록 그 무기 숙련도가 올라요</span><button type="button" id="tclose">닫기 (Esc)</button>`;
   box.appendChild(head);
@@ -5123,7 +5134,7 @@ function renderSkills(box) {
   const calm = (G.player.combatT || 0) >= 5;
   for (const k of kinds) {
     const h = document.createElement('div'); h.className = 'hint'; h.style.marginTop = '6px';
-    h.innerHTML = `<b style="color:#f4efe4">${MASTERY_NAME[k]}</b> 스킬 · 고른 스킬을 끌어서 아래 단축키 칸(2~9)에 놓으세요 · 다시 누르면 랭크 업 · 남은 포인트 ${pointsLeft(k)}`;
+    h.innerHTML = `<b style="color:#f4efe4">${MASTERY_NAME[k]}</b> 스킬 · 고른 스킬에 마우스를 올리고 2~9를 누르거나 끌어서 단축키 칸에 놓기 · 단축키 칸 우클릭: 비우기 · 다시 누르면 랭크 업 · 남은 포인트 ${pointsLeft(k)}`;
     body.appendChild(h);
     for (const tier of SKILL_TIERS) {
       const list = SKILL_LIST.filter(s => s.w === k && s.tier === tier);
@@ -5139,7 +5150,9 @@ function renderSkills(box) {
         if (sel && !s.passive) {
           c.draggable = true; c.title = '끌어서 아래 단축키 칸(2~9)에 놓기';
           c.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'skill:' + s.id); ev.dataTransfer.effectAllowed = 'copy'; });
-          c.innerHTML += `<div style="color:#ffd24a;font-size: 12px; font-family: Galmuri11, sans-serif;margin-top:3px">${hotbar().includes(s.id) ? `단축키 ${HOT_KEYS[hotbar().indexOf(s.id)]}번 · ` : ''}끌어서 단축키 칸에 놓기 ⇣</div>`;
+          c.addEventListener('pointerenter', () => { hoverSkill = s.id; c.classList.add('hov'); });
+          c.addEventListener('pointerleave', () => { if (hoverSkill === s.id) hoverSkill = null; c.classList.remove('hov'); });
+          c.innerHTML += `<div style="color:#ffd24a;font-size: 12px; font-family: Galmuri11, sans-serif;margin-top:3px">${hotbar().includes(s.id) ? `단축키 ${HOT_KEYS[hotbar().indexOf(s.id)]}번 · ` : ''}2~9 키 또는 끌어 놓기</div>`;
         }
         if (open) c.addEventListener('click', () => {
           const st = skillState();
@@ -6113,7 +6126,7 @@ function pickUp(d) {
   else {
     const i = bagFit(d.item);
     if (i < 0) { setStatus('가방에 들어갈 자리가 없어요. I로 열어서 정리하거나 분해하세요.'); return false; }
-    C.bag[i] = d.item;
+    C.bag[i] = d.item; d.item.fresh = 1;
     const b = BASES[d.item.base], r = RARITY[d.item.rarity];
     setStatus(`주웠다: ${r.name} ${b.name}`);
     sound(d.item.rarity >= 2 ? 'rare' : 'pick');
@@ -9652,19 +9665,20 @@ function renderInv() {
     el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * 30}px;height:${Math.min(w, h) * 30}px">`;
     el.style.borderColor = RARITY[it.rarity].css;
     el.style.background = `color-mix(in srgb, ${RARITY[it.rarity].css} 14%, #221a12)`;
-    el.addEventListener('pointerenter', ev => showTip(it, ev, 'bag'));
+    itemMarks(el, it, 'bag');
+    el.addEventListener('pointerenter', ev => { hoverItem = it; if (it.fresh) { delete it.fresh; saveDirty = true; const n = el.querySelector('.nw'); if (n) n.remove(); } showTip(it, ev, 'bag'); wantSlot(it, true); });
     el.addEventListener('pointermove', moveTip);
-    el.addEventListener('pointerleave', hideTip);
-    el.addEventListener('click', () => { equipFromBag(i); });
+    el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); wantSlot(null, false); });
+    el.addEventListener('click', () => { wantSlot(null, false); equipFromBag(i); });
     el.addEventListener('contextmenu', ev => { ev.preventDefault(); salvage([i]); });
     el.draggable = true;
     el.addEventListener('dragstart', ev => {
-      hideTip(); const r = el.getBoundingClientRect();
+      hideTip(); wantSlot(it, true); const r = el.getBoundingClientRect();
       invDrag = { from: 'bag', i, it, off: [Math.floor((ev.clientX - r.left) / BAG_CELL), Math.floor((ev.clientY - r.top) / BAG_CELL)] };
       ev.dataTransfer.setData('text/plain', 'bag'); ev.dataTransfer.effectAllowed = 'move';
       setTimeout(() => el.classList.add('lift'), 0);
     });
-    el.addEventListener('dragend', () => { el.classList.remove('lift'); invDrag = null; bagHover(-1); });
+    el.addEventListener('dragend', () => { el.classList.remove('lift'); invDrag = null; bagHover(-1); wantSlot(null, false); });
     bag.appendChild(el);
   });
   bag.ondragover = ev => {
@@ -9733,7 +9747,7 @@ function statLines(it) {
   return L;
 }
 // what equipping this would change, as the few numbers that matter
-function compareLines(it) {
+function ifEquipped(it) {
   const b = BASES[it.base], eq = C.equip;
   let slot = slotFor(b);
   if (b.kind === 'stab' && eq.main && BASES[eq.main.base].kind === 'stab' && !eq.off) slot = 'off';
@@ -9741,8 +9755,45 @@ function compareLines(it) {
   const saved = eq[slot], savedOff = eq.off;
   eq[slot] = it;
   if (slot === 'main' && savedOff && (b.hands === 2 || (BASES[savedOff.base].kind === 'stab' && b.kind !== 'stab'))) eq.off = null;
-  const after = computeStats();
-  eq[slot] = saved; eq.off = savedOff;
+  let after; try { after = computeStats(); } finally { eq[slot] = saved; eq.off = savedOff; }
+  return { slot, cur, after };
+}
+// ▲ 더 좋은 장비: more damage without giving up much life, or more defence/life without giving up damage. -1: can't wear it yet
+function upgradeOf(it) {
+  const b = BASES[it.base]; if (!b || !b.slot) return 0;
+  if (b.req > C.level) return -1;
+  let r; try { r = ifEquipped(it); } catch (e) { return 0; }
+  const A = r.after, d = (A.dps - ST.dps) / Math.max(1, ST.dps), h = (A.maxHp - ST.maxHp) / Math.max(1, ST.maxHp), a = (A.armor - ST.armor) / Math.max(20, ST.armor);
+  if (!r.cur) return 1;
+  if (d > .02 && h > -.06 && a > -.15) return 1;
+  if (d > -.005 && (a > .04 || h > .03)) return 1;
+  return 0;
+}
+// the little marks on an item in any grid: ▲ upgrade, ✦ newly picked up, lock, red when the level is too high
+function itemMarks(el, it, where) {
+  const up = where === 'bag' || where === 'buy' || where === 'stash' || where === 'stashbag' || where === 'sell' ? upgradeOf(it) : 0;
+  if (up > 0) el.insertAdjacentHTML('beforeend', '<i class="ib up" title="지금 낀 것보다 좋아요"></i>');
+  if (up < 0) el.classList.add('req');
+  if (it.fresh) el.insertAdjacentHTML('beforeend', '<i class="ib nw"></i>');
+  if (it.lock) { el.classList.add('locked'); el.insertAdjacentHTML('beforeend', '<i class="ib lk"></i>'); }
+}
+// which equipment slot this would go into: lit up while you hover or drag it
+function wantSlot(it, on) {
+  for (const e of document.querySelectorAll('#equip .slot.want')) e.classList.remove('want');
+  if (!on || !it) return;
+  let slot; try { slot = ifEquipped(it).slot; } catch (e) { return; }
+  const el = document.querySelector(`#equip .slot[data-slot="${slot}"]`); if (el) el.classList.add('want');
+}
+let hoverItem = null;   // the item under the cursor in any grid, for L (lock)
+function toggleLock(it) {
+  if (!it) return;
+  it.lock = it.lock ? 0 : 1; if (!it.lock) delete it.lock;
+  saveDirty = true; sound('pick');
+  setStatus(it.lock ? `잠갔어요: ${BASES[it.base].name} · 분해·팔기에서 빠져요` : `잠금을 풀었어요: ${BASES[it.base].name}`, 1.6);
+  hideTip(); if (invOpen) renderInv(); if (townOpen) renderTown();
+}
+function compareLines(it) {
+  const { cur, after } = ifEquipped(it);
   const before = ST, rows = [];
   const diff = (name, a, b2, fmt) => {
     const d = b2 - a;
@@ -9762,11 +9813,12 @@ function showTip(it, ev, where) {
   const b = BASES[it.base], r = RARITY[it.rarity];
   const lines = statLines(it).map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}</b></div>`).join('');
   const opts = it.opts.length ? '<hr>' + it.opts.map(o => `<div class="opt">${fmtOption(o)}</div>`).join('') : '';
-  const FOOT = { bag: `클릭: 장착 · 우클릭: 분해 (가루 ${r.dust})`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: `클릭: 팔기 · ${sellPrice(it)}G`,
+  const lk = it.lock ? '잠김 · L\u00a0풀기' : 'L\u00a0잠그기';
+  const FOOT = { bag: it.lock ? `클릭: 장착 · ${lk}` : `클릭: 장착 · 우클릭: 분해 (가루 ${r.dust}) · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
   const foot = FOOT[where] || '클릭: 주우러 가기';
   $('tip').innerHTML = `<div class="name" style="color:${r.css}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div>
-    <div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl} · 요구 레벨 ${b.req}</div>
+    <div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}</div>
     ${lines}${opts}${itemFx(it) ? `<hr><div class="opt" style="color:#ff8a5a">${UQ_FX[itemFx(it).id].name}: ${UQ_FX[itemFx(it).id].text(itemFx(it).k)}${itemFx(it).k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="foot">${foot}</div>`;
   $('tip').style.display = 'block';
   moveTip(ev);
@@ -9829,14 +9881,32 @@ function unequip(slot, at = -1) {
   equipChanged();
   return true;
 }
+let lastSalv = null, undoT = 0;
 function salvage(indices) {
-  let got = 0;
-  for (const i of indices) { const it = C.bag[i]; if (!it) continue; got += RARITY[it.rarity].dust; C.bag[i] = null; }
-  if (!got) return;
+  let got = 0, kept = 0; const gone = [];
+  for (const i of indices) { const it = C.bag[i]; if (!it) continue; if (it.lock) { kept++; continue; } got += RARITY[it.rarity].dust; gone.push([i, it]); C.bag[i] = null; }
+  if (!got) { if (kept) { setStatus('잠긴 장비예요. 마우스를 올리고 L을 누르면 풀려요.', 2); sound('fail'); } return; }
   C.dust += got; saveDirty = true;
-  setStatus(`분해해서 가루 ${got}개를 얻었어요.`);
+  lastSalv = { gone, dust: got };
+  setStatus(`분해해서 가루 ${got}개를 얻었어요.${kept ? ` 잠긴 ${kept}개는 남겼어요.` : ''} 되돌리려면 Ctrl+Z`);
   sound('salvage');
-  renderInv(); hud(); hideTip();
+  renderInv(); hud(); hideTip(); showUndo();
+}
+function showUndo() {
+  let b = $('undoSalv');
+  if (!b && $('salvR')) { b = document.createElement('button'); b.id = 'undoSalv'; b.type = 'button'; b.textContent = '↶ 되돌리기 (Ctrl+Z)'; b.addEventListener('click', undoSalvage); $('salvR').after(b); }
+  if (!b) return;
+  b.style.display = ''; clearTimeout(undoT); undoT = setTimeout(() => { b.style.display = 'none'; lastSalv = null; }, 12000);
+}
+function undoSalvage() {
+  const L = lastSalv; if (!L) return;
+  if (C.dust < L.dust) { setStatus('가루를 이미 써서 되돌릴 수 없어요.', 2); sound('fail'); return; }
+  let back = 0, dust = 0;
+  for (const [i, it] of L.gone) if (bagPut(it, i) >= 0) { back++; dust += RARITY[it.rarity].dust; }
+  C.dust -= dust; lastSalv = null; saveDirty = true;
+  if ($('undoSalv')) $('undoSalv').style.display = 'none';
+  setStatus(back === L.gone.length ? `분해를 되돌렸어요 (${back}개).` : `자리가 모자라 ${back}개만 되돌렸어요.`, 2);
+  sound('equip'); renderInv(); hud();
 }
 function sortGrid(list) {   // 정리: biggest first, then by slot and rarity, packed column by column
   const items = list.filter(Boolean).sort((a, b) => itemArea(b) - itemArea(a) || String(BASES[a.base].slot).localeCompare(String(BASES[b.base].slot)) || b.rarity - a.rarity);
@@ -10083,9 +10153,10 @@ function spaceGrid(list, where, onClick, onDrop) {
     el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * 26}px;height:${Math.min(w, h) * 26}px">`;
     el.style.borderColor = RARITY[it.rarity].css;
     el.style.background = `color-mix(in srgb, ${RARITY[it.rarity].css} 14%, #221a12)`;
-    el.addEventListener('pointerenter', ev => showTip(it, ev, where));
+    itemMarks(el, it, where);
+    el.addEventListener('pointerenter', ev => { hoverItem = where === 'buy' ? null : it; showTip(it, ev, where); });
     el.addEventListener('pointermove', moveTip);
-    el.addEventListener('pointerleave', hideTip);
+    el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); });
     el.addEventListener('click', () => { hideTip(); onClick(it, i); });
     el.draggable = true;
     el.addEventListener('dragstart', ev => { hideTip(); const r = el.getBoundingClientRect(); townDrag = { list, i, it, off: [Math.floor((ev.clientX - r.left) / CELL), Math.floor((ev.clientY - r.top) / CELL)] }; ev.dataTransfer.setData('text/plain', where); ev.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('lift'), 0); });
@@ -10186,7 +10257,7 @@ function renderTown() {
   const note = document.createElement('div'); note.id = 'townnote'; note.className = 'hint'; note.textContent = townNote;
   const sellAll = maxR => () => {
     let got = 0;
-    C.bag.forEach((it, i) => { if (it && it.rarity <= maxR) { got += sellPrice(it); C.bag[i] = null; } });
+    C.bag.forEach((it, i) => { if (it && it.rarity <= maxR && !it.lock) { got += sellPrice(it); C.bag[i] = null; } });
     if (!got) return;
     C.gold += got; saveDirty = true; sound('coin'); townMsg(`팔아서 ${got}G를 받았어요.`); renderTown();
   };
@@ -10201,7 +10272,7 @@ function renderTown() {
       if (G.merchOpen) { C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; }
       C.bag[j] = it; G.stock[i] = null; townMsg(`샀다: ${BASES[it.base].name}`); renderTown();
     };
-    const sell = i => { const it = C.bag[i]; C.gold += sellPrice(it); C.bag[i] = null; saveDirty = true; sound('coin'); townMsg(`팔았다: ${BASES[it.base].name} +${sellPrice(it)}G`); renderTown(); };
+    const sell = i => { const it = C.bag[i]; if (it.lock) { townMsg('잠긴 장비는 팔 수 없어요 · L로 풀기'); sound('fail'); return; } C.gold += sellPrice(it); C.bag[i] = null; saveDirty = true; sound('coin'); townMsg(`팔았다: ${BASES[it.base].name} +${sellPrice(it)}G`); renderTown(); };
     const stockG = itemGrid(G.stock, 'buy', (it, i) => buy(i), 4, 'stock');
     if (b.merch) { const sp = scrollPrice(); body.appendChild(col('📜 강화 보호 주문서', `<div class="hint">+7부터 강화가 실패해도 단계가 내려가지 않게 지켜 줘요.<br>지금 ${C.scrolls || 0}장 있어요.</div>`, btnRow(btn(`한 장 사기 · ${sp}G`, () => { if (!pay(sp)) return; C.scrolls = (C.scrolls || 0) + 1; C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; sound('coin'); townMsg('보호 주문서를 샀어요.'); renderTown(); })))); }
     dropZone(stockG, D => { if (D.list === C.bag) sell(D.i); });
@@ -10389,6 +10460,12 @@ addEventListener('keydown', e => {
   ensureAudio();
   if (window.titleOpen) { if (e.key === 'Enter' && $('creator').classList.contains('open')) $('cstart').click(); return; }
   const k = e.key.toLowerCase();
+  if (hoverSkill && townOpen && townOpen.type === 'skills' && HOT_KEYS.includes(k)) {
+    e.preventDefault(); if (e.repeat) return;
+    const id = hoverSkill; hotPlace(id, HOT_KEYS.indexOf(k)); skillBarKey = ''; sound('equip'); setStatus(`${SKILLS[id].name} → ${k}번`, 1.2); updateSkillBar(); renderTown(); return;
+  }
+  if ((e.ctrlKey || e.metaKey) && k === 'z' && lastSalv && invOpen) { e.preventDefault(); undoSalvage(); return; }
+  if (k === 'l' && hoverItem && (invOpen || townOpen) && !e.repeat) { e.preventDefault(); toggleLock(hoverItem); hoverItem = null; return; }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) return;
   if (G.bossIntro) { if (['escape', ' ', 'enter'].includes(k)) bossIntroEnd(); return; }

@@ -376,17 +376,30 @@ function placeDummy(far) {
   const e = G.enemies[0];
   e.awake = true; e.maxHp = e.hp = 99999; e.state = 'stun'; e.t = 9; e.yaw = p.yaw + Math.PI;
 }
+// 프롤로그 동굴 배경: wet rock heaps and dripstone round the far edge of the hall, a few stalagmites on the floor
+function caveBackdrop() {
+  for (let gx = -12; gx <= 12; gx += 2.2) for (let gy = -12; gy <= 12; gy += 2.2) {
+    const x = gx + (hash(gx, gy + 1) - .5) * 1.4, y = gy + (hash(gy + 1, gx) - .5) * 1.4, wx = x + groundAt[0], wy = y + groundAt[1], d = mapDistFast(wx, wy), seed = (wx * 17 + wy * 5) | 0;
+    if (x + y > -3 && d < 1.2) {   // 앞쪽 바닥: only low things, so nothing hides the dragon
+      if (hash(seed, 9) < .12 && Math.hypot(x - 2.2, y + 2.6) > 3.5 && Math.hypot(x + 3.2, y - 3.2) > 2) growStalagmite(x, y, .4 + hash(seed, 3) * .4, .16, seed, false);
+      continue;
+    }
+    if (d < 1.2 && x + y > -9) continue;
+    const ga = Math.atan2(-(mapDistFast(wx, wy + .6) - mapDistFast(wx, wy - .6)), -(mapDistFast(wx + .6, wy) - mapDistFast(wx - .6, wy)));
+    if (hash(seed, 31) < .2) growStalagmite(x, y, 1.6 + hash(seed, 32), .55, seed, true); else growCaveRock(x, y, .8 + hash(x, y) * .5, seed, ga);
+  }
+}
 function pick(id) {
   V.sel = id; loopT = 0; nextAct = .4; PFX.length = 0;
   // town pieces stand on the town's ground; everything else on the forest's
-  const town = V.tab === 'map' && !!(MAPS.find(x => x.id === id) || {}).town;
+  const town = (V.tab === 'map' && !!(MAPS.find(x => x.id === id) || {}).town) || (V.tab === 'story' && id === 'pro_wake'), cave = V.tab === 'story' && !town;
   const info = V.tab === 'map' ? MAPS.find(x => x.id === id) || {} : V.tab === 'enemy' ? ENEMIES[id] || {} : {};
-  const marsh = !!info.marsh, frost = !!info.frost, late = info.reg || 0, canyon = !!info.canyon || frost || late > 0, reg = town ? -1 : late || (frost ? 3 : canyon ? 2 : marsh ? 1 : 0), where = town ? 'town' : 'r' + reg;
-  if (where !== (MAP.town ? 'town' : 'r' + (MAP.region || 0))) {
-    window.MAP = town ? generateTown() : generateZone(ZONES.findIndex(z => (z.region || 0) === reg), 1);
-    applyRegion(MAP.region || 0);
+  const marsh = !!info.marsh, frost = !!info.frost, late = info.reg || 0, canyon = !!info.canyon || frost || late > 0, reg = town ? -1 : late || (frost ? 3 : canyon ? 2 : marsh ? 1 : 0), where = town ? 'town' : cave ? 'cave' : 'r' + reg;
+  if (where !== (MAP.town ? 'town' : MAP.cave ? 'cave' : 'r' + (MAP.region || 0))) {
+    window.MAP = town ? generateTown() : cave ? generateCave() : generateZone(ZONES.findIndex(z => (z.region || 0) === reg), 1);
+    applyRegion(cave ? 'cave' : MAP.region || 0);
   }
-  groundAt = town ? [MAP.plaza.x + 2, MAP.plaza.y + 2] : [MAP.clearings[0].x, MAP.clearings[0].y];
+  groundAt = town ? [MAP.plaza.x + 2, MAP.plaza.y + 2] : cave ? [MAP.hall.x - 2.2, MAP.hall.y - 2.2] : [MAP.clearings[0].x, MAP.clearings[0].y];   // 동굴: the far wall of the dragon's hall sits behind it
   if (marsh) MAP.pools = info.pool ? [{ x: groundAt[0] + (id === 'm_ferry' ? 0 : .1), y: groundAt[1] + (id === 'm_ferry' ? 0 : .1), r: id === 'm_ferry' ? 2.4 : 2.1 }] : [];
   if (canyon && !MAP.clearings.some(c => c.gallery)) MAP.clearings.push({ x: -6, y: -6, r: 13, gallery: true });   // the canyon's open floor under the subject
   if (where !== 'town') buildWalkGrid();
@@ -412,9 +425,14 @@ function pick(id) {
     if (m.shot) { $g('shot').src = m.shot; $g('shot').style.display = 'block'; $g('c').style.display = 'none'; }
     else { if (m.ground) groundAt = m.ground; V.open = false; V.chest = m.chest != null ? { x: -3, y: -3, tier: m.chest, i: 1, open: false, t: 0 } : null; bakeScene(m.draw); }
   } else if (V.tab === 'story') {
-    setupHero([], 0); G.player.x = -3.2; G.player.y = 3.2; G.enemies = []; G.mists = []; G.sparks = [];
-    G.pro = { phase: 'fight', t: 0, rise: 1, ch: 0, said: {}, S: .8, dragon: { x: 2.2, y: -2.6 } };
-    bakeScene();
+    setupHero([], 0); G.enemies = []; G.mists = []; G.sparks = []; G.wakeMat = null;
+    if (id === 'pro_wake') {   // 깨어나기: on the straw mat in the square
+      G.pro = null; G.player.x = -1.4; G.player.y = -2.8; G.player.yaw = -.785; G.wakeMat = { x: -1.4, y: -2.8, yaw: -.785 }; V.wt0 = G.time; bakeScene();
+    } else {
+      G.player.x = -3.2; G.player.y = 3.2;
+      G.pro = { phase: 'fight', t: 0, rise: 1, ch: 0, said: {}, S: .8, dragon: { x: 2.2, y: -2.6 } };
+      bakeScene(caveBackdrop);
+    }
   } else if (V.tab === 'pet') {
     setupHero([], 0); G.player.x = 0; G.player.y = 0; G.enemies = []; G.mists = [];
     const k = +id.slice(4); C.pets = [k]; C.pet = k; G.pet = { x: 0, y: 0, yaw: 0, stride: 0, spd: 0, joy: 0, tgt: null };
@@ -489,7 +507,7 @@ function buildList() {
     }
     group(list, '구역 장면 (게임 화면)', [...MAPS.filter(m => m.shot && m.town), ...MAPS.filter(m => m.shot && !m.town)].map(m => card(m.id, m.name, m.sub, null, '🗺')));
   } else if (V.tab === 'story') {
-    group(list, '프롤로그 · 어두운 동굴의 주인', [card('pro_dragon', '검보라 용', '프롤로그 연출', null, '🐉')]);
+    group(list, '프롤로그 · 어두운 동굴의 주인', [card('pro_dragon', '검보라 용', '프롤로그 연출', null, '🐉'), card('pro_wake', '마을에서 깨어나기', '프롤로그 끝 · 짚자리', null, '🛏')]);
   } else if (V.tab === 'pet') {
     const ic = k => PETS[k].look === 'fox' ? '🦊' : PETS[k].look === 'turtle' ? '🐢' : PETS[k].look === 'lizard' ? '🦎' : PETS[k].look === 'owl' ? '🦉' : PETS[k].look === 'cat' ? '🐈' : PETS[k].look === 'ember' ? '🔥' : PETS[k].look === 'sheep' ? '🐑' : '🦋';
     group(list, '펫 8종 · 따라다니며 골드와 아이템을 주워 와요', PETS.map((q, k) => q ? card('pet_' + k, q.name, k === 1 ? '1장 보상' : REGIONS[q.region].name + '의 알', null, ic(k)) : null).filter(Boolean));
@@ -549,7 +567,7 @@ function renderSide() {
     ctrl.appendChild(button(V.slow ? '느리게 (1/4)' : '보통 속도', V.slow, () => { V.slow = !V.slow; renderSide(); }));
     for (const [k, n] of [['', '속성 없음'], ['fire', '불'], ['cold', '냉기'], ['light', '번개']]) ctrl.appendChild(button(n, V.element === k, () => { V.element = k; pick(V.sel); }));
   }
-  if (V.tab === 'story') for (const [k, n] of [['loop', '순환'], ['idle', '날갯짓'], ['charge', '불 모으기'], ['breath', '숨결'], ['wake', '깨어나기']]) ctrl.appendChild(button(n, (V.dmode || 'loop') === k, () => { V.dmode = k; V.dt0 = G.time; renderSide(); }));
+  if (V.tab === 'story' && V.sel !== 'pro_wake') for (const [k, n] of [['loop', '순환'], ['idle', '날갯짓'], ['charge', '불 모으기'], ['breath', '숨결'], ['wake', '깨어나기']]) ctrl.appendChild(button(n, (V.dmode || 'loop') === k, () => { V.dmode = k; V.dt0 = G.time; renderSide(); }));
   if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
   if (V.tab === 'map' && V.sel === 'p_lantern') ctrl.appendChild(button(V.lit ? '켜진 등불' : '꺼진 등불', V.lit, () => { V.lit = !V.lit; renderSide(); }));
 
@@ -578,6 +596,8 @@ function renderSide() {
   } else if (V.tab === 'map') {
     const m = MAPS.find(x => x.id === V.sel);
     cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub} · ${m.town ? '등불 나루' : m.canyon ? '붉은 협곡' : m.marsh ? '안개 늪' : '이끼 숲'}</div><div class="desc">${m.desc}</div>`;
+  } else if (V.tab === 'story' && V.sel === 'pro_wake') {
+    cardEl.innerHTML = `<div class="name">마을에서 깨어나기</div><div class="sub">프롤로그 끝 · 등불 나루 광장</div>` + rows([['누워 있기', '짚자리에 누워 숨을 쉬다가 손가락이 꿈틀 (2.4초)'], ['일어나기', '몸을 말아 무릎을 꿇고, 아픈 머리를 짚고 두리번 (2초)'], ['서기', '무릎을 펴고 일어서요 (1초) → 하엘의 이야기'], ['차림', '허리천과 맨발 · 캐릭터를 만들 때까지']]) + `<hr><div class="desc">동굴에서 용의 숨결에 쓰러진 뒤 이어지는 장면이에요. 일어서는 동안은 움직일 수 없고, 다 일어서면 하엘의 대사가 시작돼요.</div>`;
   } else if (V.tab === 'story') {
     cardEl.innerHTML = `<div class="name">검보라 용</div><div class="sub">프롤로그 · 이길 수 없는 첫 만남</div>` + rows([['등장', '새 캐릭터로 시작하면 어두운 동굴 끝 넓은 방에서 깨어나요'], ['공격', '맞아도 0 · 몇 번 치거나 9초가 지나면 숨결'], ['숨결', '고개를 젖혀 가슴 불씨를 모았다가 자홍 광선 → 바닥에서 자홍 불길'], ['그 뒤', '암전 → 등불 나루에서 하엘이 깨워 줘요']]) + `<hr><div class="desc">위 버튼으로 동작을 골라 볼 수 있어요. 「순환」은 날갯짓 → 모으기 → 숨결을 반복해요.</div>`;
   } else if (V.tab === 'pet') {
@@ -641,6 +661,9 @@ function frame(now) {
   } else {
     if (!still) G.time += dt;
     if (V.tab === 'items' || V.tab === 'sound') { const p = G.player; if (V.walking && V.tab === 'items') { p.yaw = G.time * .25; p.gaitK = 1; p.walk = (p.walk || 0) + dt * 9; } else { p.yaw = G.time * .55; p.gaitK = 0; } drawHero(); }
+    else if (V.tab === 'story' && V.sel === 'pro_wake') {   // 깨어나기: the get-up on a loop, a beat standing at the end
+      G.wake = { t0: performance.now() - ((G.time - (V.wt0 || 0)) % 7) * 1000 }; drawWakeMat(); drawHero(); G.wake = null;
+    }
     else if (V.tab === 'story' && G.pro) {
       const P = G.pro, m = V.dmode || 'loop', lt = G.time - (V.dt0 || 0), cyc = lt % 7;
       const ph = m === 'loop' ? (cyc < 3.5 ? 'fight' : cyc < 4.9 ? 'charge' : 'breath') : m === 'idle' ? 'fight' : m === 'wake' ? 'wake' : m;

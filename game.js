@@ -367,8 +367,8 @@ function caveFloor(x, y, ix, iy, i, d, fine) {
 }
 // 동굴 벽: heaped wet boulders, a lip of rock overhanging the floor with stalactites under it, a sheen of water running down
 const CAVE_WET = [96, 112, 130];
-function growCaveRock(x, y, sc, seed) {
-  const g = Math.atan2(-(mapDistFast(x, y + .6) - mapDistFast(x, y - .6)), -(mapDistFast(x + .6, y) - mapDistFast(x - .6, y)));   // toward the open floor
+function growCaveRock(x, y, sc, seed, ga) {
+  const g = ga != null ? ga : Math.atan2(-(mapDistFast(x, y + .6) - mapDistFast(x, y - .6)), -(mapDistFast(x + .6, y) - mapDistFast(x - .6, y)));   // toward the open floor
   const gx = Math.cos(g), gy = Math.sin(g), n = 4 + Math.floor(hash(seed, 1) * 3), H = (1.6 + hash(seed, 2) * 1.6) * sc;
   for (let k = 0; k < n; k++) {
     const a = hash(seed, k + 3) * 6.283, d = (.3 + hash(k, seed) * .7) * sc, r = (.7 + hash(seed, k + 9) * .5) * sc, z = H * (k / n) * .8 + r * .4;
@@ -1913,7 +1913,7 @@ const G = {
   mouse: null, keys: new Set(), trail: null, lit: [true, false], cam: null, fx: [], pxs: [], spikes: [], chests: [], changing: false, exitCd: 0,
 };
 function newPlayer(at) {
-  const l = MAP.lanterns[C.cp || 0] || MAP.lanterns[0];
+  const l = MAP.lanterns[C.cp || 0] || MAP.lanterns[0] || { x: 0, y: 0 };   // 동굴엔 등불이 없어요
   const [x, y] = at || [l.x + 1.2, l.y + 1];
   return { x, y, vx: 0, vy: 0, yaw: .6, hp: ST.maxHp, walk: 0,
     atk: 0, atkDur: .22, atkDir: 1, atkCd: 0, hitSet: new Set(), queued: false, offTurn: false, shot: false,
@@ -2227,8 +2227,11 @@ function endPrologue() {
     G.pro = null; document.body.classList.remove('pro');   /* still no saving until the character is made */ ST = computeStats();
     changeZone(-1, 'start');
     const wait = setInterval(() => { if (G.changing) return; clearInterval(wait); v.classList.add('out'); setTimeout(() => v.remove(), 1600);
+      const p = G.player; p.yaw = -.785; G.wakeMat = { x: p.x, y: p.y, yaw: p.yaw }; G.wake = { t0: performance.now() }; G.bareTown = true; G.paused = true; G.keys.clear();
+      setTimeout(() => sound('roll', .5), 2400); setTimeout(() => sound('roll', .4), 4400);
+      setTimeout(() => { G.wake = null; G.paused = false; }, WAKE_T * 1000);
       setTimeout(() => playScene(['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.', '나룻배 사공이 강가에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.', '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?', '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.', '그런데… 이름이 뭐였죠? 얼굴도 잘 기억이 안 나요. 거울 앞에 한번 서 봐요.'],
-        () => { window.titleOpen = true; openCreator(); }, { title: '등불 나루에서 눈을 뜨다' }), 900);
+        () => { G.bareTown = false; window.titleOpen = true; openCreator(); }, { title: '등불 나루에서 눈을 뜨다' }), WAKE_T * 1000 + 400);
     }, 100);
   }, 2600);
 }
@@ -7631,7 +7634,7 @@ function heroLook(p) {
   look.eyes = [28, 20, 18];
   if (p.rival) { look.cape = [70, 36, 140]; look.capeEdge = [200, 170, 255]; look.hair = [226, 226, 240]; look.eyes = [190, 110, 255]; look.tabard = [110, 70, 200]; }   // 차원 너머의 나: 흰 머리, 보라 망토
   // 프롤로그 맨몸: bare skin, a ragged loincloth, bare feet, no cloak — nothing but the torch
-  if (G.pro && !p.rival) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.belt = null; look.mat = 'solid'; }
+  if ((G.pro || G.wake || G.bareTown) && !p.rival) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.belt = null; look.mat = 'solid'; }
   if (p.hurt > 0) { look.shirt = [200, 90, 80]; look.stripe = [220, 120, 100]; }
   return look;
 }
@@ -7739,6 +7742,30 @@ function rollPose(k) {
   const a = (k - ROLL_UP) / (1 - ROLL_UP), e = EASE.outQuad(a);
   return { ...still, crouch: .9 - e * .72, lean: .6 - e * .4, stance: .15 + e * .05, armR: 1.1 - e * .8, armL: .9 - e * .8, bendR: 1.35 - e * 1, bendL: 1.35 - e * 1,
     z: -.42 * (1 - e) * (1 - e), pitch: 0, pivotZ: .95, free: a < .3 };
+}
+// 깨어나기: flat on the straw mat, breathing; a twitch of the hand; curls up onto the knees; a hand to the aching head,
+// a look round the strange room; then pushes up onto the feet the way the dive roll comes out of its crouch
+const WAKE_T = 5.4;
+function wakePose(t) {
+  const still = { gait: 0, gaitK: 0 };
+  const LIE = { ...still, pitch: -Math.PI / 2, pivotZ: .32, z: 0, crouch: 0, lean: 0, stance: .06, armR: .1, armL: .1, bendR: .1, bendL: .1 };
+  const KNEEL = { ...still, pitch: 0, pivotZ: .95, z: -.42, crouch: .9, lean: .6, stance: .15, armR: 1.1, armL: .9, bendR: 1.35, bendL: 1.35 };
+  const DAZE = { ...KNEEL, lean: .42, armL: 2.75, bendL: 2.25 };
+  const STAND = { ...still, pitch: 0, pivotZ: .95, z: 0, crouch: .05, lean: .05, stance: .2, armR: 0, armL: .08, bendR: .18, bendL: .2 };
+  if (t < 2.4) { const o = { ...LIE }; o.z = Math.max(0, Math.sin(t * 2.6)) * .02;   // 숨: the chest rises and falls
+    if (t > 1.5 && t < 2.2) { const k = Math.sin((t - 1.5) / .7 * Math.PI); o.armR = .1 + k * .55; o.bendR = .1 + k * .8; }   // 손가락이 꿈틀
+    return o; }
+  if (t < 3.5) { const k = EASE.inOutQuad((t - 2.4) / 1.1), o = mixPose(LIE, KNEEL, k); o.z = lerp(0, -.42, k) + Math.sin(k * Math.PI) * .1; return o; }
+  if (t < 4.4) return mixPose(KNEEL, DAZE, Math.sin(Math.min(1, (t - 3.5) / .35) * Math.PI / 2));
+  return mixPose(DAZE, STAND, EASE.outQuad(Math.min(1, (t - 4.4) / (WAKE_T - 4.4 - .1))));
+}
+function drawWakeMat() {
+  // 짚자리: the straw mat they laid you on, a rolled blanket for a pillow
+  const m = G.wakeMat, fx = Math.cos(m.yaw), fy = Math.sin(m.yaw), sx = -fy, sy = fx, cx = m.x - fx * .85, cy = m.y - fy * .85;
+  obb([cx, cy, .03], [fx * 1.35, fy * 1.35, 0], [sx * .6, sy * .6, 0], [0, 0, .03], [168, 140, 88], 'rough');
+  for (let k = -5; k <= 5; k++) capsule([cx + fx * k * .24 - sx * .58, cy + fy * k * .24 - sy * .58, .07], [cx + fx * k * .24 + sx * .58, cy + fy * k * .24 + sy * .58, .07], .015, .015, () => [128, 104, 62], 'solid');   // 엮은 짚 줄
+  capsule([m.x - fx * 2.05 - sx * .45, m.y - fy * 2.05 - sy * .45, .16], [m.x - fx * 2.05 + sx * .45, m.y - fy * 2.05 + sy * .45, .16], .15, .15, () => [124, 54, 46], 'cloth');   // 담요 베개
+  castShadow(cx, cy, .05, .9, .6);
 }
 // the engine's figure(), extended so armor can recolor and reshape parts, and both hands are returned
 function heroFigure(px, py, yaw, pose, t) {
@@ -7852,6 +7879,7 @@ function heroFigure(px, py, yaw, pose, t) {
       add([head[0] + hfx * .14 + hsx * .1, head[1] + hfy * .14 + hsy * .1, head[2] + .2], [head[0] + hfx * .2 - hsx * .08, head[1] + hfy * .2 - hsy * .08, head[2] + .12], .07, .06, () => t.hair);
     }
   }
+  if (t.bare && pitch) { add(P(hipA + .02, .27, hipZ + .02), P(hipA + .02, -.27, hipZ + .02), .17, .17, () => [84, 62, 42], 'cloth'); for (const fb of [.22, -.22]) add(P(hipA + fb, .2, hipZ + .02), P(hipA + fb, -.2, hipZ + .02), .13, .13, () => [84, 62, 42], 'cloth'); }
   if (t.eyes && !pitch) {   // eyes and brow, so the face reads which way you look
     const ez = head[2] + .02, ef = .21;
     add([head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], [head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], .04, .04, () => t.eyes);
@@ -8127,6 +8155,10 @@ function drawHero() {
     return;
   }
   if (p.iframe > 0 && p.roll <= 0 && p.hurt > 0 && Math.floor(G.time * 20) % 2) return; // blink after a hit
+  if (G.wake) {   // 깨어나는 중: the scripted get-up, nothing in the hands
+    const t = (performance.now() - G.wake.t0) / 1000, look2 = t > 3.6 && t < 4.4 ? Math.sin((t - 3.6) * 7) * .28 : 0;
+    heroFigure(p.x, p.y, p.yaw + look2, wakePose(t), look); return;
+  }
   const pose = heroPose(p);
   const main = C.equip.main, off = C.equip.off, kindName = ST.mainBase.kind;
   const ph = p.atk > 0 && p.act ? swingPhase(p) : null;
@@ -9205,6 +9237,7 @@ function draw() {
   drawPortal();
   drawNpcs(); drawBeacon();
   for (const d of G.drops) drawDrop(d);
+  if (G.wakeMat && MAP.town) drawWakeMat();
   drawHero(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
   for (const e of G.enemies) if (e.alias === 'warden' && alive(e) && !(e.shieldBroken > 0)) {   // the pavise in front of a warden
@@ -10827,7 +10860,7 @@ if ($('opening')) {
   function startAdventure() {
     const look = C.look || {}; C = newCharacter(); C.look = look; C.name = ($('cname').value || '').trim().slice(0, 12) || '모험가'; setStartWeapon(look.wpn || 0);
     C.storyGate = true; C.needIntro = true; C.zone = -1; C.tut = 0; G.tutT = null;   // 새 모험은 마을에서, 하엘의 이야기부터
-    keepC = null; G.kills = 0; noSave = !!window.TRAIN; closeTitle();
+    keepC = null; G.kills = 0; noSave = !!window.TRAIN; closeTitle(); G.wakeMat = null;
     setTimeout(() => { if (C.needIntro) { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); } }, 1200);
   }
 }

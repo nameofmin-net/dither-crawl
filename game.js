@@ -8863,7 +8863,7 @@ function draw() {
   drawPortal();
   drawNpcs(); drawBeacon();
   for (const d of G.drops) drawDrop(d);
-  drawHero(); if (G.pro) { drawTorch(); drawDragon(); }
+  drawHero(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
   for (const e of G.enemies) if (e.alias === 'warden' && alive(e) && !(e.shieldBroken > 0)) {   // the pavise in front of a warden
     const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
@@ -10518,14 +10518,13 @@ function proTick(dt) {
     if (p.at == null) P.swing = false;
     if (P.t > 9 || P.hits >= 5) { P.phase = 'charge'; P.t = 0; sound('growl', 1); proSay('가슴의 불빛이… 부풀어 오른다.', 1.6); }
   } else if (P.phase === 'charge') {
-    P.ch = Math.min(1, P.t / 1.3); G.shake = Math.max(G.shake, .08 + P.ch * .2);
-    if (Math.random() < .7) { const M = P.mouth || [D.x, D.y, 5], a = Math.random() * 6.283; G.sparks.push({ x: M[0] + Math.cos(a) * 2, y: M[1] + Math.sin(a) * 2, z: M[2] + (Math.random() - .5) * 2, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, vz: 0, t: 0, life: .45, color: [255, 200, 90], small: true }); }
+    P.beam = false; P.ch = Math.min(1, P.t / 1.3); G.shake = Math.max(G.shake, .08 + P.ch * .2);
+    if (Math.random() < .7) { const M = P.mouth || [D.x, D.y, 5], a = Math.random() * 6.283; G.sparks.push({ x: M[0] + Math.cos(a) * 2, y: M[1] + Math.sin(a) * 2, z: M[2] + (Math.random() - .5) * 2, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, vz: 0, t: 0, life: .45, color: [255, 140, 240], small: true }); }
     if (P.t > 1.4) { P.phase = 'breath'; P.t = 0; P.ch = 0; sound('sk_whoosh', 1); sound('kill_big', .8); proSay('', .1); }
   } else if (P.phase === 'breath') {
-    const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1], a = Math.atan2(p.y - my, p.x - mx);
-    for (let k = 0; k < 28; k++) { const b = a + (Math.random() - .5) * .45, v = 9 + Math.random() * 5; const dz = M[2] - 1, dd = Math.hypot(p.x - mx, p.y - my) || 1; G.sparks.push({ x: mx, y: my, z: M[2], vx: Math.cos(b) * v, vy: Math.sin(b) * v, vz: -dz / dd * v + (Math.random() - .5) * 2, t: 0, life: .7, color: Math.random() < .4 ? [255, 240, 180] : [255, 120 + Math.random() * 80 | 0, 40] }); }
-    for (let k = 0; k < 6; k++) { const u = Math.random(), ex = mx + (p.x - mx) * u, ey = my + (p.y - my) * u; G.sparks.push({ x: ex + (Math.random() - .5) * u * 2, y: ey + (Math.random() - .5) * u * 2, z: M[2] * (1 - u) + 1 * u, vx: 0, vy: 0, vz: 1.5 + Math.random() * 2, t: 0, life: .5, color: [255, 220, 140] }); }
-    if (!P.scorch) { P.scorch = 1; for (let k = 0; k < 30; k++) { const a = k / 30 * 6.283; G.sparks.push({ x: p.x, y: p.y, z: .1, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, vz: .5, t: 0, life: .9, color: [255, 120, 40] }); } }
+    const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1];
+    P.beam = true;   /* 자홍 광선: drawn in drawBeamFx; where it lands the floor bursts into magenta flame */
+    for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, d = Math.random() * (1 + P.t * 2.5), v = 1 + Math.random() * 3; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
     G.shake = Math.max(G.shake, .45); P.flash = Math.min(1, P.t / 1.4);
     if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
     if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
@@ -10567,49 +10566,60 @@ function darkPass() {
       const i = row + x, c = pix[i], k = Math.min(1, Math.pow(lv / 3.2, 1.4));
       if (k <= 0) { pix[i] = 0xff060404; continue; }
       const L = ((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3;   /* 흙빛: the cave's own colours lean to warm brown */
-      const r = ((c & 255) * .35 + L * .8) * k, g = ((c >> 8 & 255) * .35 + L * .58) * k, b = ((c >> 16 & 255) * .35 + L * .38) * k;
+      const r = ((c & 255) * .6 + L * .5) * k, g = ((c >> 8 & 255) * .6 + L * .34) * k, b = ((c >> 16 & 255) * .6 + L * .22) * k;
       pix[i] = 0xff000000 | (b << 16) | (g << 8) | r;
     }
   }
 }
 // 용: a mountain of dark scales, the neck rearing up out of the hall's far wall, two embers for eyes
-function drawDragon() {
+function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a long whip of a tail, a magenta beam for breath */
   const P = G.pro, D = P && P.dragon, p = G.player; if (!D || !p) return;
-  const r = P.rise, t = G.time, S = 2.6, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x));
-  const fx = Math.cos(f), fy = Math.sin(f), W3 = (u, v, z) => [D.x + (fx * u - fy * v) * S, D.y + (fy * u + fx * v) * S, z * S];
-  const sc = [70, 34, 30], sd = [44, 22, 24], belly = [140, 84, 52], br = Math.sin(t * 1.6) * .08, cap = (a, b, r0, r1, c, m = 'rough') => capsule(a, b, r0 * S, r1 * S, () => c, m);
-  // 몸통·다리·꼬리
-  sphere(...W3(-.4, 0, 1.6), (1.7 + br) * S, sc, 'rough'); sphere(...W3(-2.3, 0, 1.4), 1.6 * S, sc, 'rough');
-  cap(W3(.6, 0, 1.1), W3(-2.5, 0, .9), .9, .8, belly, 'solid');
-  for (const s2 of [-1, 1]) { cap(W3(.6, s2 * 1.1, 1.2), W3(1.1, s2 * 1.4, 0), .45, .35, sd); cap(W3(-2.4, s2 * 1.1, 1.1), W3(-2.2, s2 * 1.5, 0), .5, .35, sd); }
-  let prev = W3(-3.6, 0, 1.2);
-  for (let k = 1; k <= 6; k++) { const nx = W3(-3.6 - k * .9, Math.sin(t * .8 + k * .7) * .5 * k / 6 + k * .25, 1.2 - k * .17); cap(prev, nx, .6 - k * .08, .55 - k * .08, sc); prev = nx; }
-  // 날개: ribs fanning from the shoulders, a dithered membrane between them
-  const lift = .4 + r * .6;
+  const r = P.rise, t = G.time, S = 2.2, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x)), ch = P.ch || 0;
+  const fx = Math.cos(f), fy = Math.sin(f), lift = r * 2.4 + Math.sin(t * 2.2) * .25 * r;
+  const W3 = (u, v, z) => [D.x + (fx * u - fy * v) * S, D.y + (fy * u + fx * v) * S, (z + lift) * S];
+  const body = [42, 30, 48], dark = [26, 18, 32], hi = [96, 66, 110], memA = [150, 64, 120], memB = [70, 30, 66], rib = [34, 22, 40], edge = [230, 120, 190];
+  const cap = (a, b, r0, r1, c, m = 'solid') => capsule(a, b, r0 * S, r1 * S, () => c, m);
+  // 몸통: lean, chest high, hips low
+  cap(W3(.8, 0, 1.4), W3(-1.4, 0, 1.0), .55, .45, body, 'gloss'); cap(W3(.6, 0, 1.15), W3(-1, 0, .8), .35, .3, hi);
+  // 다리: hanging claws
+  for (const s2 of [-1, 1]) { const k = W3(.5, s2 * .45, .9), hnd = W3(.9, s2 * .5, .3 + Math.sin(t * 2 + s2) * .05); cap(k, hnd, .16, .1, dark); cap(W3(-1.1, s2 * .4, .8), W3(-.9, s2 * .55, .05), .2, .12, dark); }
+  // 꼬리: a long whip that sways and curls at the end into a little fin
+  let prev = W3(-1.4, 0, 1);
+  for (let k = 1; k <= 12; k++) { const u = -1.4 - k * .38, sw = Math.sin(t * 1.4 - k * .45) * .12 * k, cu = k > 9 ? (k - 9) * .35 : 0, nx = W3(u + cu, sw + cu * .8, 1 - k * .09 + cu * .3); cap(prev, nx, .22 - k * .014, .2 - k * .014, body); prev = nx; }
+  for (const s2 of [-1, 1]) cap(prev, [prev[0] - fy * s2 * .4 * S, prev[1] + fx * s2 * .4 * S, prev[2] + .2 * S], .08, .02, memA);
+  // 날개: two great fans, arm bone then four finger ribs, the skin between dithered rose and plum, a bright rim on the trailing edge
+  const flap = r > 0 ? Math.sin(t * (P.phase === 'charge' ? 5 : 2.6)) : -.6;
   for (const s2 of [-1, 1]) {
-    const sh = W3(-.6, s2 * 1.2, 2.8), tips = [W3(-1 - lift, s2 * (3 + 2.5 * lift), 2.8 + 4 * lift), W3(-2.6, s2 * (3.2 + 2 * lift), 2 + 2.6 * lift), W3(-3.8, s2 * (2.4 + 1.2 * lift), 1.6 + 1.2 * lift)];
-    const mem = [], memE = [];
-    for (let a = 0; a < tips.length - 1; a++) for (let u = .08; u <= 1; u += .035) for (let w = 0; w <= 1; w += .05) {
-      const A = tips[a], B = tips[a + 1], q = project(sh[0] + ((A[0] + (B[0] - A[0]) * w) - sh[0]) * u, sh[1] + ((A[1] + (B[1] - A[1]) * w) - sh[1]) * u, sh[2] + ((A[2] + (B[2] - A[2]) * w) - sh[2]) * u);
-      (u > .93 ? memE : mem).push([q.sx | 0, q.sy | 0]);
-    }
-    drawDots(mem.filter(([a1, b1]) => (a1 + b1) & 1), rgb(30, 12, 14)); drawDots(mem.filter(([a1, b1]) => !((a1 + b1) & 1)), rgb(96, 40, 36)); drawDots(memE, rgb(150, 80, 60));
-    for (const tp of tips) cap(sh, tp, .14, .05, sd, 'solid');
+    const sh = W3(.4, s2 * .45, 1.6), el = W3(-.2, s2 * (1.6 + r * .4), 2.6 + flap * .9 * (.4 + r)), wr = W3(-.5, s2 * (3.1 + r * .8), 3.6 + flap * 1.6 * (.4 + r));
+    cap(sh, el, .16, .12, rib); cap(el, wr, .12, .08, rib);
+    const tips = [W3(-.2, s2 * (5 + r), 4.2 + flap * 2.2 * (.4 + r)), W3(-1.4, s2 * (4.8 + r), 2.8 + flap * 1.9 * (.4 + r)), W3(-2.2, s2 * (3.8 + r * .6), 1.6 + flap * 1.4 * (.4 + r)), W3(-2, s2 * 1.4, .9 + flap * .5)];
+    const mA = [], mB = [], mE = [], R0 = [wr, ...tips.slice(0, 3)];
+    const tri = (A, B, Cc, edgeOn) => { for (let u = 0; u <= 1; u += .014) for (let w = 0; w <= 1 - u; w += .014) { const x = A[0] + (B[0] - A[0]) * u + (Cc[0] - A[0]) * w, y = A[1] + (B[1] - A[1]) * u + (Cc[1] - A[1]) * w, z = A[2] + (B[2] - A[2]) * u + (Cc[2] - A[2]) * w, q = project(x, y, z), pt = [q.sx | 0, q.sy | 0]; (edgeOn && u + w > .95 ? mE : (pt[0] + pt[1]) & 1 ? mA : mB).push(pt); } };
+    for (let k = 0; k < 3; k++) tri(wr, tips[k], tips[k + 1], true);
+    tri(sh, wr, tips[3], false); tri(sh, el, wr, false);
+    drawDots(mB, rgb(...memB)); drawDots(mA, rgb(...memA)); drawDots(mE, rgb(...edge));
+    for (const tp of tips) cap(wr, tp, .07, .03, rib);
+    cap(wr, [wr[0], wr[1], wr[2] + .35 * S], .07, .02, [200, 190, 200], 'gloss');   // 엄지 발톱
   }
-  // 목과 머리: lying flat on the floor, then rearing up over you
-  const ch = P.ch || 0, n0 = W3(.9, 0, 2.2), n1 = W3(1.9 - ch * .5, 0, 2 + r * 1.6 + ch * .5), hd = W3(2.6 + r * .2 - ch * 1.2, 0, 1.4 + r * 3.4 + ch * .9 + Math.sin(t * 1.3) * .1 * r);
-  cap(n0, n1, .75, .62, sc); cap(n1, hd, .62, .5, sc); cap(W3(.9, 0, 1.6), [hd[0], hd[1], hd[2] - .4 * S], .4, .3, belly, 'solid');
-  const sn = W3(3.9 + r * .2 - ch * 1.1, 0, 1.2 + r * 3.1 + ch * 1.1), jaw = P.phase === 'breath' ? .5 : .1;
-  cap(hd, sn, .48, .3, sc); cap([hd[0], hd[1], hd[2] - .25 * S], [sn[0], sn[1], sn[2] - (.25 + jaw) * S], .3, .2, sd);
-  for (const s2 of [-1, 1]) { const hb = W3(2.5 - ch * 1.2, s2 * .3, 1.9 + r * 3.4 + ch * .9); cap(hb, [hb[0] - fx * S * .9, hb[1] - fy * S * .9, hb[2] + .7 * S], .12, .04, [210, 190, 160], 'gloss'); }
-  if (r > .3) { const blink = Math.floor(t * 3) % 17 === 0, eye = W3(3.1 - ch * 1.15, 0, 1.55 + r * 3.35 + ch); for (const s2 of [-1, 1]) sphere(eye[0] - fy * s2 * .28 * S, eye[1] + fx * s2 * .28 * S, eye[2], .09 * S, blink ? sd : [255, 210, 80], 'gloss'); }
-  sphere(...W3(.2, 0, 2.1), (.35 + r * .25 + br + ch * .35) * S, [255, 150 + Math.sin(t * 5) * 40 | 0, 60], 'gloss');   /* 가슴의 불씨: the same fire as the town's great lantern */
-  const sp = [];   /* 등 가시: a ridge of horn from the skull to the tail, and glints on the scales */
-  for (let k = 0; k < 9; k++) { const u = 1.6 - k * .75, z0 = k < 2 ? 2.6 + r * (1.6 - k * .6) : k < 6 ? 3.2 - Math.abs(u + .9) * .25 : 2 - (k - 6) * .3; const b = W3(u, 0, z0); cap(b, [b[0], b[1], b[2] + (.55 - k * .04) * S], .13, .02, [190, 160, 130], 'gloss'); }
-  for (let k = 0; k < 60; k++) { const a = k * 2.39, u = -2.6 + (k % 12) * .3, v = Math.sin(a) * 1.4, z0 = 1.4 + Math.cos(a) * 1.3; if (z0 < .5) continue; const q = project(...W3(u, v, z0)); sp.push([q.sx | 0, q.sy | 0]); }
-  drawDots(sp, rgb(120, 66, 52));
-  P.mouth = sn;
-  if (P.phase === 'breath' || P.phase === 'fight' && Math.sin(t * 4) > .7) sphere(sn[0], sn[1], sn[2] - .2 * S, (.15 + jaw * .4) * S, [255, 190, 80], 'gloss');
+  // 목과 머리: an S of neck, a narrow skull with swept horns, eyes like coals
+  const n1 = W3(1.3 - ch * .3, 0, 2 + ch * .3), hd = W3(2 - ch * .7, 0, 2.5 + r * .2 + ch * .5), sn = W3(2.8 - ch * .7, 0, 2.2 + r * .1 + ch * .5), jaw = P.phase === 'breath' ? .25 : .06;
+  cap(W3(.8, 0, 1.5), n1, .3, .24, body, 'gloss'); cap(n1, hd, .24, .22, body, 'gloss');
+  cap(hd, sn, .22, .1, body, 'gloss'); cap([hd[0], hd[1], hd[2] - .12 * S], [sn[0], sn[1], sn[2] - (.12 + jaw) * S], .14, .06, dark);
+  for (const s2 of [-1, 1]) { cap([hd[0] - fy * s2 * .12 * S, hd[1] + fx * s2 * .12 * S, hd[2] + .1 * S], W3(1.3 - ch * .7, s2 * .3, 3 + r * .2 + ch * .5), .06, .02, [170, 150, 170], 'gloss'); }
+  for (let k = 0; k < 7; k++) { const b = W3(1.6 - k * .45, 0, (k < 2 ? 2.3 : 1.55 - k * .04) + .05); cap(b, [b[0], b[1], b[2] + .22 * S], .05, .01, memA); }   // 등 지느러미
+  if (r > .2) { const blink = Math.floor(t * 3) % 19 === 0, e = W3(2.35 - ch * .7, 0, 2.6 + r * .15 + ch * .5); for (const s2 of [-1, 1]) sphere(e[0] - fy * s2 * .1 * S, e[1] + fx * s2 * .1 * S, e[2], .045 * S, blink ? dark : [255, 120, 230], 'gloss'); }
+  if (ch > 0) sphere(sn[0], sn[1], sn[2], (.08 + ch * .14) * S, [255, 150, 240], 'gloss');
+  P.mouth = sn; P.chestZ = W3(.6, 0, 1.3);
+}
+function drawProBeam() {
+  const P = G.pro, p = G.player; if (!P || P.phase !== 'breath' || !P.mouth) return;
+  const a = project(...P.mouth), b = project(p.x, p.y, .2), core = [], glow = [], n = Math.max(20, Math.hypot(b.sx - a.sx, b.sy - a.sy) | 0);
+  for (let i = 0; i <= n; i++) { const u = i / n, x = a.sx + (b.sx - a.sx) * u, y = a.sy + (b.sy - a.sy) * u, w = 1 + u * 2.5; core.push([x | 0, y | 0]); for (let k = 1; k <= w; k++) if ((i + k) % 2 === 0) glow.push([x | 0, (y | 0) - k], [x | 0, (y | 0) + k]); }
+  drawDots(glow, rgb(220, 80, 210)); drawDots(core, rgb(255, 220, 255));
+  const fl = [[], [], []], R = .6 + Math.min(1, P.t / .8) * 2.2;   /* 자홍 불길: tongues of flame licking up round where the beam lands */
+  for (let k = 0; k < 260; k++) { const a1 = k * 2.39996, d = Math.sqrt((k * .618) % 1) * R, h = (1 - d / R) * (1.4 + Math.sin(G.time * 9 + k) * .5) * Math.random();
+    const q = project(p.x + Math.cos(a1) * d, p.y + Math.sin(a1) * d * .8, h); fl[h > 1 ? 0 : h > .45 ? 1 : 2].push([q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]); }
+  drawDots(fl[2], rgb(120, 40, 140)); drawDots(fl[1], rgb(220, 80, 210)); drawDots(fl[0], rgb(255, 190, 250));
 }
 function drawTorch() {
   const h = G._bowHand; if (!h) return;
@@ -10619,7 +10629,7 @@ function drawTorch() {
   drawDots(pts, rgb(255, 130, 40)); drawDots(core, rgb(255, 230, 150));
   if (Math.random() < .1) G.sparks.push({ x: h[0], y: h[1], z: h[2] + .8, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: 1.2, t: 0, life: .6, color: [255, 180, 80], small: true });
 }
-Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, startPrologue });   /* this block is not the top level */
+Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, drawProBeam, startPrologue });   /* this block is not the top level */
 // 죽었습니다 화면: a dark red veil over the field and two ways back — the start of this dungeon, or the town
 function deathUI() {
   let d = document.getElementById('deathui');

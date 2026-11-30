@@ -1036,7 +1036,7 @@ function placeObstacles() {
   if (ru) for (let k = 0; k < 8; k++) {
     if (k === 2 || k === 5) continue;
     const a = k / 8 * 6.283 + .3;
-    OBSTACLES.push({ kind: 'pillar', x: ru.x + Math.cos(a) * 4.6, y: ru.y + Math.sin(a) * 4.6, r: .75, h: .8 + hash(k, 3) * 1.4 });
+    OBSTACLES.push({ kind: 'pillar', x: ru.x + Math.cos(a) * 4.6 * (window.ROOM_K || 1), y: ru.y + Math.sin(a) * 4.6 * (window.ROOM_K || 1), r: .75, h: .8 + hash(k, 3) * 1.4 });
   }
   // a few boulders out in the open, away from the trail and the places worth finding
   if (MAP.way) OBSTACLES.push({ kind: 'none', x: MAP.way.x, y: MAP.way.y, r: .5, pass: true });
@@ -1471,7 +1471,7 @@ function drawNpcs() {
       sphere(sx, sy, 2.0, .22, [60, 46, 40], 'solid');
       if (!G.smith.hit) G.smith.hit = 0;
       const blow = sw < 1.2 ? Math.floor(sw / .4) : -1;
-      if (blow >= 0 && ph > .6 && G.smith.hit <= blow) { G.smith.hit = blow + 1; sound('hit_smash', .35); for (let i = 0; i < 5; i++) { const a2 = Math.random() * 6.283; G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a2) * 1.2, vy: Math.sin(a2) * 1.2, vz: 2 + Math.random() * 2, t: 0, life: .4, color: [255, 190, 90], small: true }); } }
+      if (blow >= 0 && ph > .6 && G.smith.hit <= blow) { G.smith.hit = blow + 1; sound('hit_smash', .35); pfx('parry', ax, ay, { z: .75, r: .28 + blow * .05, palette: ELEM_PAL.fire, life: .4 }); for (let i = 0; i < 5; i++) { const a2 = Math.random() * 6.283; G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a2) * 1.2, vy: Math.sin(a2) * 1.2, vz: 2 + Math.random() * 2, t: 0, life: .4, color: [255, 190, 90], small: true }); } }
       continue;
     }
     // 생활 모션: each keeper busies themselves when you are not right beside them, and turns to you when you are
@@ -2011,7 +2011,7 @@ function populate() {
   const z = MAP.zone, Z = ZONES[z], spots = [];
   const farFromLanterns = (x, y) => MAP.lanterns.every(l => Math.hypot(x - l.x, y - l.y) > 5.5) && MAP.exits.every(e => Math.hypot(x - e.x, y - e.y) > 5);
   for (const c of MAP.clearings) {
-    if (c.main === 0 || ((MAP.ruins || Z.boss) && c === MAP.elites[0])) continue;   // the boss's shrine (or lighthouse) is left to the boss
+    if (c.main === 0 || ((MAP.ruins || Z.boss) && (c === MAP.elites[0] || Math.hypot(c.x - MAP.elites[0].x, c.y - MAP.elites[0].y) < MAP.elites[0].r))) continue;   // 넓어진 보스방 안쪽은 보스 차지   // the boss's shrine (or lighthouse) is left to the boss
     const packs = c.pocket ? (Math.random() < .85 ? 1 : 0) : c.r > 7.5 ? 3 : 2;
     let made = 0, tries = 0;
     while (made < packs && tries++ < 120) {
@@ -3004,7 +3004,7 @@ function hitPfx(e, crit, el) {
 }
 function releaseSwing(p) {
   const isSk = !!p.onRelease;
-  if (p.onRelease) { const f = p.onRelease; p.onRelease = null; f(); }
+  if (p.onRelease) { const f = p.onRelease, was = G.curSk; p.onRelease = null; G.curSk = p.swingSk || null; try { f(); } finally { G.curSk = was; } }
   if (isSk && p.act && p.act.kind !== 'shoot' && p.act.kind !== 'staff') swingPfx(p, p.act.kind);   // 평타는 칼자국 하나만, 스킬일 때만 추가 이펙트
   const kind = p.act.kind, hand = p.offTurn ? C.equip.off : C.equip.main;
   const reach = .6 + (hand ? BASES[hand.base].range : FIST.range);
@@ -3230,6 +3230,18 @@ function aimFoe(range) {
   }
   return best;
 }
+// 보스 템포(12/1): 깨어난 보스는 모든 동작·기술이 20% 빠르다. 체력이 절반 아래로 내려가면 격노해서 35%
+const BOSS_TEMPO = 1.2, BOSS_RAGE = 1.35;
+function bossTempo(e) {
+  if (!e.raged && e.hp < e.maxHp * .5) { e.raged = true; bossRage(e); }
+  if (e.raged && Math.random() < .3) G.sparks.push({ x: e.x + (Math.random() - .5) * e.r * 1.4, y: e.y + (Math.random() - .5) * e.r * 1.4, z: .6 + Math.random() * 1.8, vx: 0, vy: 0, vz: 1.6 + Math.random(), t: 0, life: .45 + Math.random() * .3, color: Math.random() < .5 ? [255, 96, 48] : [255, 190, 90], small: true });
+  return e.raged ? BOSS_RAGE : BOSS_TEMPO;
+}
+function bossRage(e) {   // 격노: a roar, three red rings, a hard shake; from here on it is faster and sheds embers
+  sound('growl'); sound('kill_big', .5); G.shake = Math.max(G.shake, .35); G.hitstop = Math.max(G.hitstop, .12); e.flash = .2;
+  for (let k = 0; k < 3; k++) later(k * .11, () => G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.6 + k * 1.3, col: [255, 70, 40], T: .5 }));
+  if (!window.GALLERY) setStatus(`${bossOf(e).name} — 격노! 더 빨라져요`, 2.4);
+}
 function wake(e) { if (!e.awake) { e.awake = true; e.cd = .6 + Math.random(); } }
 function skillHit(e, mult, groggy = 0) { if (!alive(e)) return;
   if (weaponKind() === 'staff') {   // 지팡이 패시브
@@ -3275,11 +3287,11 @@ function startSwing(fn) {
   const total = kind.wind + kind.dur + kind.rec, fit = Math.min(1, Math.max(ST.interval, .3) * .95 / total);
   p.act = { wind: kind.wind * fit, dur: kind.dur * fit, rec: kind.rec * fit, kind: ST.mainBase.kind };
   p.at = 0; p.atk = 1; p.atkCd = Math.max(p.atkCd || 0, ST.interval); p.atkDir *= -1; p.hitSet = new Set(); p.shot = false; p.released = false; p.slammed = false; p.offTurn = false; p.goto = null;
-  p.onRelease = fn;
+  p.onRelease = fn; p.swingSk = G.curSk;   // 스킬 휘두르기: the blow lands later, but still as this skill (its hit art, sound, reach)
 }
 function startDash(len, opts = {}) {
   const p = G.player, a = p.yaw + (opts.back ? Math.PI : 0), T = opts.T || .2;
-  p.dash = { t: T, T, vx: Math.cos(a) * len / T, vy: Math.sin(a) * len / T, mult: opts.mult, groggy: opts.groggy, kb: opts.kb, noHit: !!opts.noHit, onEnd: opts.onEnd };
+  p.dash = { t: T, T, vx: Math.cos(a) * len / T, vy: Math.sin(a) * len / T, mult: opts.mult, groggy: opts.groggy, kb: opts.kb, noHit: !!opts.noHit, onEnd: opts.onEnd, sk: G.curSk };
   p.hitSet = new Set(); p.iframe = Math.max(p.iframe, T + .05); G.shake = Math.max(G.shake, .1);
   dustRing(p.x - Math.cos(a) * .3, p.y - Math.sin(a) * .3, 4, .25); grit(p.x, p.y, 4, DIRT, 1.2);
 }
@@ -3418,7 +3430,7 @@ function drawChan(p) {
     drawDots(pts, k >= 1 ? rgb(255, 240, 150) : rgb(170, 220, 255));
   }
 }
-function spinFx() { const p = G.player; G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); dustRing(p.x, p.y, 6, 1.1); p.iframe = Math.max(p.iframe, .12); spinBody(); }
+function spinFx() { const p = G.player; G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); dustRing(p.x, p.y, 6, 1.1); skFx('area', p.x, p.y, .3, { r: 2.4 }); p.iframe = Math.max(p.iframe, .12); spinBody(); }
 // body animations for skills: a full turn, a throw
 function spinBody(T = .3) { const p = G.player; p.spinAnim = { t0: G.time, T, dir: p.atkDir || 1 }; }
 function throwBody(hide) { const p = G.player; p.throwAnim = { t0: G.time, T: .32, hide }; }
@@ -3552,8 +3564,8 @@ function holdRelease() {
     }
     p.atkCd = atkIvl() * 1.3; return;
   }
-  if (ST.mainBase.kind === 'shoot') {   // 관통 화살: flies through every foe in its line
-    fireArrow(p.yaw, { item: hand, pierce: true, charged: .4 + .6 * k, hit: new Set(), mult: 1.3 + 1.2 * k, speed: 30, range: 11 + 3 * k, noFall: true, kb: 2 + 4 * k, sk: null });
+  if (ST.mainBase.kind === 'shoot') {   // 관통 화살: 줄지어 선 적을 3마리까지 꿰뚫음
+    fireArrow(p.yaw, { item: hand, pierce: true, pierceMax: 3, charged: .4 + .6 * k, hit: new Set(), mult: 1.3 + 1.2 * k, speed: 30, range: 11 + 3 * k, noFall: true, kb: 2 + 4 * k, sk: null });
     sound('twang'); sound('sk_whoosh', .5 + k * .4); G.shake = Math.max(G.shake, .06 + k * .1);
     pfx('mana-burst', p.x + Math.cos(p.yaw) * .7, p.y + Math.sin(p.yaw) * .7, { z: 1, r: .4 + k * .3, life: .35 });
   } else {   // 모은 마력탄: grows with the draw and bursts wide where it lands
@@ -3661,7 +3673,7 @@ const SKILL_LIST = [
     go: R => startSwing(() => { for (const e of foesCone(2.2, .9)) skillHit(e, 1.3, 20 * R); }) },
   // 양손검: 넓고 무겁게
   { id: 'cl_spin', w: 'cleave', tier: 3, role: '딜', name: '두 바퀴 베기', cd: 6, d: R => `두 번 돌며 주변 베기 (한 바퀴 ${Math.round(150 * R)}%)`,
-    go: R => { const spin = () => { const p = G.player; G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); spinBody(.28); sound('heavy'); for (const e of foesNear(p.x, p.y, 2.6)) skillHit(e, 1.5 * R); };
+    go: R => { const spin = () => { const p = G.player; G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); skFx('area', p.x, p.y, .3, { r: 2.6 }); spinBody(.28); sound('heavy'); for (const e of foesNear(p.x, p.y, 2.6)) skillHit(e, 1.5 * R); };
       spin(); later(.28, spin); G.player.iframe = Math.max(G.player.iframe, .2); } },
   { id: 'cl_brace', w: 'cleave', tier: 3, role: '탱', name: '버티기 자세', cd: 10, d: R => `${(2 * R).toFixed(1)}초 동안 밀리지 않고 받는 피해 −30%`,
     go: R => { const p = G.player; p.steadyT = 2 * R; p.drT = 2 * R; p.drK = .3; buffRing([230, 210, 160], 20); sound('thud'); } },
@@ -3691,7 +3703,7 @@ const SKILL_LIST = [
       if (e.type !== 'boss') { const a = Math.atan2(e.y - p.y, e.x - p.x), want = 1.2 + e.r; moveBy(e, p.x + Math.cos(a) * want - e.x, p.y + Math.sin(a) * want - e.y, e.r); }
       e.slowT = 2; e.slowK = Math.min(.7, .4 * R); skillHit(e, .8); sound('draw'); } },
   { id: 'th_shaft', w: 'thrust', tier: 3, role: '그로기', name: '자루 휘두르기', cd: 5, d: R => `넓게 휘둘러 그로기 +${Math.round(20 * R)} (130%)`,
-    go: R => { const p = G.player; G.fx.push({ type: 'smear', kind: 'cleave', x: p.x, y: p.y, yaw: p.yaw, dir: p.atkDir, reach: 2.6, t0: G.time, sweep: .14, W: .72, ramp: smearRamp() }); sound('heavy');
+    go: R => { const p = G.player; G.fx.push({ type: 'smear', kind: 'cleave', x: p.x, y: p.y, yaw: p.yaw, dir: p.atkDir, reach: 2.6, t0: G.time, sweep: .14, W: .72, ramp: smearRamp() }); sound('heavy'); skFx('area', p.x + Math.cos(p.yaw) * 1.2, p.y + Math.sin(p.yaw) * 1.2, .2, { r: 2.2 });
       for (const e of foesCone(2.6, 1.6)) skillHit(e, 1.3, 20 * R); } },
   // 활: 멀리서 차근차근
   { id: 'bw_multi', w: 'shoot', tier: 3, role: '딜', name: '다중 사격', cd: 5, d: R => `부채꼴로 화살 5발 (한 발 ${Math.round(110 * R)}%)`,
@@ -3699,7 +3711,7 @@ const SKILL_LIST = [
   { id: 'bw_back', w: 'shoot', tier: 3, role: '탱', name: '물러서며 쏘기', cd: 6, d: R => `뒤로 뛰며 한 발 (${Math.round(150 * R)}%)`,
     go: R => { const p = G.player; startDash(3, { back: true, noHit: true, T: .22 }); fireArrow(p.yaw, { mult: 1.5 * R }); sound('bow'); } },
   { id: 'bw_trap', w: 'shoot', tier: 3, role: '디버프', name: '덫 설치', cd: 8, d: R => `밟으면 ${(2 * R).toFixed(1)}초 속박 (12초 동안 놓여 있음)`,
-    go: R => { const p = G.player, d = 2.2, tx = p.x + Math.cos(p.yaw) * d, ty = p.y + Math.sin(p.yaw) * d; G.traps.push({ x: canStand(tx, ty, .3) ? tx : p.x, y: canStand(tx, ty, .3) ? ty : p.y, t: 12, R }); sound('equip'); } },
+    go: R => { const p = G.player, d = 2.2, tx = p.x + Math.cos(p.yaw) * d, ty = p.y + Math.sin(p.yaw) * d; G.traps.push({ x: canStand(tx, ty, .3) ? tx : p.x, y: canStand(tx, ty, .3) ? ty : p.y, t: 12, R }); const tr = G.traps[G.traps.length - 1]; pfx('heavy-landing', tr.x, tr.y, { r: .45, life: .6 }); sound('equip'); } },
   { id: 'bw_kb', w: 'shoot', tier: 3, role: '그로기', name: '넉백 화살', cd: 6, d: R => `맞은 적을 밀쳐내고 그로기 +${Math.round(15 * R)} (120%)`,
     go: R => { fireArrow(G.player.yaw, { mult: 1.2, groggy: 15 * R, kb: 10, big: true }); sound('bow'); } },
   // 방패: C 슬롯
@@ -3872,7 +3884,7 @@ const SKILL_LIST = [
   { id: 'st_u_clones', w: 'stab', tier: 20, role: '탱', name: '그림자 분신', cd: 50, d: R => `${(8 * R).toFixed(1)}초 동안 분신 둘이 곁을 돌며 적 공격의 절반을 대신 받음`,
     go: R => { const p = G.player; p.decoyT = 8 * R; p.decoyCol = [120, 96, 170]; burst(p.x, p.y, 1, 26, [90, 76, 130]); dustRing(p.x, p.y, 10, .5, [90, 76, 130]); sound('puff'); } },
   { id: 'st_u_mark', w: 'stab', tier: 20, role: '디버프', name: '암살 표식', cd: 40, d: R => `조준한 적 10초 동안 받는 피해 +${Math.round(40 * R)}%, 쓰러뜨리면 짧은검 스킬 재사용 초기화`,
-    go: R => { const e = aimFoe(8); if (!e) return '대상이 없어요'; wake(e); e.vulnT = 10; e.vulnK = Math.max(e.vulnK || 0, .4 * R); e.assassinT = 10; G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1.8, t0: G.time }); burst(e.x, e.y, 1.6, 18, [200, 60, 80]); sound('crit'); } },
+    go: R => { const e = aimFoe(8); if (!e) return '대상이 없어요'; wake(e); e.vulnT = 10; e.vulnK = Math.max(e.vulnK || 0, .4 * R); e.assassinT = 10; skFx('hit', e.x, e.y, 1); G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1.8, t0: G.time }); burst(e.x, e.y, 1.6, 18, [200, 60, 80]); sound('crit'); } },
   { id: 'st_u_para', w: 'stab', tier: 20, role: '그로기', name: '마비의 일격', cd: 45, d: R => `정예·보스의 그로기 게이지 70 즉시 채움, 일반 적 3초 기절 (${Math.round(150 * R)}%)`,
     go: R => { const e = aimFoe(3); startSwing(() => { const t = e && alive(e) ? e : foesCone(2, .9)[0]; if (!t) return; skillHit(t, 1.5 * R); if (t.type === 'elite' || t.type === 'boss') addGroggy(t, 70); else stunFoe(t, 3); G.zaps.push({ a: [t.x - .4, t.y - .3], b: [t.x + .4, t.y + .3], t: .25, col: [255, 236, 120] }); sound('groggy'); }); } },
   { id: 'sl_u_storm', w: 'slash', tier: 20, role: '딜', name: '검기 폭풍', cd: 45, d: R => `앞으로 꿰뚫는 검기 5발 (한 발 ${Math.round(180 * R)}%)`,
@@ -4206,10 +4218,10 @@ const SKILL_LOOK = {
   st_parry:   { c: 'parry', cr: .6, s: 'block', p: 'crouch' },
   st_bleed:   { h: 'claw-swipe', hr: .55, s: 'sk_whoosh', hs: 'splat', p: 'lunge' },
   st_vital:   { h: 'crit-hit', hr: .6, s: 'jab', hs: 'crit', p: 'lunge' },
-  st_dance:   { h: 'dagger-flurry', hr: .45, s: 'sk_whirl', hs: 'sk_tick' },
+  st_dance:   { h: 'dagger-flurry', hr: .45, s: 'sk_whirl', hs: 'sk_tick', p: 'flurry' },
   st_veil:    { c: 'shadow-tendrils', cr: .9, pal: VP, s: 'sk_dark', p: 'crouch' },
-  st_knives:  { h: 'hit-spark', hr: .4, s: 'sk_throw', hs: 'hit_stab' },
-  st_frenzy:  { h: 'dagger-flurry', hr: .5, s: 'jab', hs: 'sk_tick', p: 'lunge' },
+  st_knives:  { h: 'hit-spark', hr: .4, s: 'sk_throw', hs: 'hit_stab', p: 'throw' },
+  st_frenzy:  { h: 'dagger-flurry', hr: .5, s: 'sk_whoosh', hs: 'sk_tick', p: 'flurry' },
   st_u_haste: { c: 'charge-up', cr: .8, pal: VP, s: 'sk_charge', p: 'raise' },
   st_u_clones:{ c: 'smoke-bomb', cr: 1.2, pal: VP, s: 'sk_blink', p: 'raise' },
   st_u_mark:  { h: 'curse', hr: .6, pal: VP, s: 'sk_curse', p: 'raise' },
@@ -4217,12 +4229,12 @@ const SKILL_LOOK = {
   // 한손검 — 강철과 빛, 정직한 베기
   sl_dash:    { h: 'sword-slash', hr: .6, s: 'sk_whoosh', p: 'lunge' },
   sl_taunt:   { c: 'shield-block', cr: 1, s: 'sk_cry', p: 'raise' },
-  sl_disarm:  { h: 'parry', hr: .55, s: 'swish', hs: 'block', p: 'lunge' },
-  sl_upper:   { h: 'uppercut', hr: .7, s: 'sk_whoosh', hs: 'hit_smash' },
+  sl_disarm:  { h: 'parry', hr: .55, s: 'sk_whoosh', hs: 'block', p: 'lunge' },
+  sl_upper:   { h: 'uppercut', hr: .7, s: 'sk_whoosh', hs: 'hit_smash', p: 'upper' },
   sl_gale:    { h: 'sword-slash', hr: .55, s: 'sk_whoosh', p: 'lunge' },
   sl_counter: { c: 'parry', cr: .6, s: 'block', p: 'crouch' },
   sl_gap:     { h: 'thrust', hr: .5, s: 'jab', hs: 'shell', p: 'lunge' },
-  sl_pommel:  { h: 'blunt-hit', hr: .5, s: 'swish', hs: 'thud' },
+  sl_pommel:  { h: 'blunt-hit', hr: .5, s: 'sk_whoosh', hs: 'thud', p: 'lunge' },
   sl_cross:   { h: 'double-slash', hr: .8, s: 'sk_whoosh', hs: 'crit', p: 'lunge' },
   sl_vow:     { c: 'divine-shield', cr: .75, s: 'sk_ward', p: 'raise' },
   sl_judge:   { h: 'smite', hr: .8, pal: LP, s: 'sk_holy', p: 'raise' },
@@ -4230,17 +4242,17 @@ const SKILL_LOOK = {
   sl_u_storm: { h: 'sword-slash', hr: .6, pal: LP, s: 'sk_volley', hs: 'hit_slash', p: 'lunge' },
   sl_u_unyield:{ c: 'divine-shield', cr: .85, pal: LP, s: 'sk_shield', p: 'raise' },
   sl_u_subdue:{ c: 'mana-burst', cr: 2.4, pal: LP, s: 'sk_holy', p: 'raise' },
-  sl_u_flurry:{ h: 'double-slash', hr: .5, s: 'sk_whoosh', hs: 'sk_tick', p: 'lunge' },
+  sl_u_flurry:{ h: 'double-slash', hr: .5, s: 'sk_whoosh', hs: 'sk_tick', p: 'flurry' },
   // 양손검 — 무겁고 뜨겁게
   cl_spin:    { a: 'spin-slash', s: 'sk_whirl', hs: 'hit_slash', p: 'spin' },
-  cl_brace:   { c: 'heavy-landing', cr: .9, s: 'thud', p: 'crouch' },
+  cl_brace:   { c: 'heavy-landing', cr: .9, s: 'sk_earth', p: 'stomp' },
   cl_break:   { h: 'heavy-cleave', hr: .8, s: 'heavy', hs: 'shell', p: 'slam' },
   cl_shoulder:{ h: 'blunt-hit', hr: .6, s: 'sk_whoosh', hs: 'thud', p: 'lunge' },
   cl_charge:  { h: 'heavy-cleave', hr: 1.1, pal: FP, s: 'sk_charge', hs: 'crit' },
   cl_plant:   { c: 'earth-spike', cr: 1.4, s: 'sk_earth', p: 'slam' },
   cl_cry:     { c: 'thunderclap', cr: 2.2, pal: FP, s: 'sk_cry', p: 'raise' },
   cl_leap:    { a: 'heavy-landing', h: 'heavy-cleave', hr: .8, s: 'sk_whoosh', hs: 'hit_smash', p: 'leap' },
-  cl_giant:   { h: 'heavy-cleave', hr: 1.3, pal: FP, s: 'heavy', hs: 'crit', p: 'slam' },
+  cl_giant:   { h: 'heavy-cleave', hr: 1.3, pal: FP, s: 'sk_whoosh', hs: 'crit', p: 'slam' },
   cl_blood:   { c: 'spirit-flame', cr: .7, pal: 'blood', s: 'sk_fire', p: 'raise' },
   cl_dread:   { c: 'implosion', cr: 2, pal: 'blood', s: 'sk_cry', p: 'raise' },
   cl_stomp:   { a: 'ground-slam', s: 'sk_earth', p: 'slam' },
@@ -4257,7 +4269,7 @@ const SKILL_LOOK = {
   sm_shock:   { c: 'heavy-landing', cr: 2.2, s: 'kill_big', p: 'slam' },
   sm_dent:    { h: 'hammer-smash', hr: .8, s: 'heavy', hs: 'shell', p: 'slam' },
   sm_stun:    { h: 'blunt-hit', hr: .7, s: 'heavy', hs: 'groggy', p: 'slam' },
-  sm_hammer:  { h: 'blunt-hit', hr: .6, s: 'sk_throw', hs: 'hit_smash' },
+  sm_hammer:  { h: 'blunt-hit', hr: .75, s: 'sk_throw', hs: 'hit_smash', p: 'throw' },
   sm_forge:   { c: 'spirit-flame', cr: .7, pal: FP, s: 'sk_fire', p: 'raise' },
   sm_quakezone:{ f: 'quake', s: 'sk_earth', p: 'slam' },
   sm_pound:   { c: 'heavy-landing', cr: .8, s: 'sk_charge', p: 'raise' },
@@ -4268,18 +4280,18 @@ const SKILL_LOOK = {
   // 창 — 번개처럼 곧게
   th_leap:    { h: 'thrust', hr: .8, s: 'sk_whoosh', p: 'leap' },
   th_wall:    { c: 'spark-arc', cr: .7, life: 1, s: 'sk_zap', p: 'crouch' },
-  th_pull:    { h: 'whip-crack', hr: .8, s: 'sk_throw', hs: 'jab' },
+  th_pull:    { h: 'whip-crack', hr: .8, s: 'sk_throw', hs: 'hit_stab', p: 'throw' },
   th_shaft:   { a: 'spear-sweep', s: 'sk_whoosh', hs: 'thud' },
-  th_flurry:  { h: 'thrust', hr: .55, s: 'jab', hs: 'sk_tick', p: 'lunge' },
+  th_flurry:  { h: 'thrust', hr: .55, s: 'sk_whoosh', hs: 'sk_tick', p: 'flurry' },
   th_sweep:   { a: 'spear-sweep', s: 'sk_whoosh', p: 'spin' },
   th_leg:     { h: 'zap-hit', hr: .45, s: 'jab', hs: 'sk_zap', p: 'lunge' },
   th_vault:   { a: 'heavy-landing', s: 'sk_whoosh', p: 'leap' },
   th_javelin: { c: 'charge-up', cr: .6, h: 'zap-hit', hr: .45, s: 'sk_thunder', p: 'crouch' },
   th_twirl:   { c: 'electrified', cr: .9, fol: 1, life: 2, s: 'sk_whirl', hs: 'sk_zap' },
   th_skewer:  { h: 'thrust', hr: .7, s: 'jab', hs: 'splat', p: 'lunge' },
-  th_stake:   { h: 'blunt-hit', hr: .7, s: 'heavy', hs: 'kill_big', p: 'lunge' },
+  th_stake:   { h: 'thrust', hr: .85, s: 'sk_whoosh', hs: 'kill_big', p: 'lunge' },
   th_u_dragon:{ c: 'charge-up', cr: .9, h: 'zap-hit', hr: .7, s: 'sk_thunder', p: 'lunge' },
-  th_u_phalanx:{ c: 'shield-block', cr: 1.1, s: 'sk_shield', p: 'crouch' },
+  th_u_phalanx:{ c: 'shield-block', cr: 1.1, s: 'sk_shield', p: 'stomp' },
   th_u_rain:  { f: 'lightning-strike', h: 'zap-hit', hr: .5, s: 'sk_thunder', hs: 'sk_zap', p: 'raise' },
   th_u_thunder:{ a: 'thunderclap', h: 'lightning-strike', hr: .9, s: 'sk_thunder', p: 'leap' },
   // 활 — 바람과 깃
@@ -4293,7 +4305,7 @@ const SKILL_LOOK = {
   bw_heavy:   { h: 'crit-hit', hr: .8, s: 'draw', hs: 'hit_smash', p: 'crouch' },
   bw_snipe:   { h: 'bullet-impact', hr: .9, s: 'draw', hs: 'crit', p: 'crouch' },
   bw_leap:    { f: 'thorns', s: 'roll' },
-  bw_rain:    { s: 'sk_volley', hs: 'hit_shoot' },
+  bw_rain:    { f: 'icicle-fall', pal: 'steel', s: 'sk_volley', hs: 'hit_shoot' },
   bw_seek:    { h: 'hit-spark', hr: .5, s: 'sk_volley' },
   bw_u_barrage:{ h: 'small-explosion', hr: .8, s: 'bow', hs: 'kill_big' },
   bw_u_hawk:  { c: 'feather-burst', cr: 1, s: 'sk_whoosh', p: 'raise' },
@@ -4317,7 +4329,7 @@ const SKILL_LOOK = {
   sf_u_blizzard:{ f: 'snowflake-burst', s: 'sk_ice', p: 'raise' },
   sf_u_storm: { c: 'charge-up', cr: 1, pal: LP, s: 'sk_thunder', p: 'raise' },
   // 방패 — 금속이 울리는 수호
-  sh_throw:   { h: 'parry', hr: .55, s: 'sk_throw', hs: 'block' },
+  sh_throw:   { h: 'parry', hr: .55, s: 'sk_throw', hs: 'block', p: 'throw' },
   sh_raise:   { c: 'shield-block', cr: .8, s: 'sk_shield', p: 'raise' },
   sh_shout:   { c: 'mana-burst', cr: 2, pal: LP, s: 'sk_cry', p: 'raise' },
   sh_bash:    { h: 'blunt-hit', hr: .6, s: 'block', hs: 'thud', p: 'lunge' },
@@ -4326,7 +4338,7 @@ const SKILL_LOOK = {
   sh_blind:   { c: 'hit-flash', cr: 1.2, h: 'hit-flash', hr: .6, s: 'sk_holy', p: 'raise' },
   sh_charge:  { c: 'shield-block', cr: .7, life: 3, fol: 1, h: 'blunt-hit', hr: .45, s: 'sk_shield', hs: 'thud', p: 'crouch' },
   sh_reflect: { c: 'shield-block', cr: 1, life: 2, s: 'sk_shield', p: 'raise' },
-  sh_anchor:  { c: 'rune-circle', cr: 1, life: 1.5, s: 'sk_earth', p: 'crouch' },
+  sh_anchor:  { c: 'rune-circle', cr: 1, life: 1.5, s: 'sk_earth', p: 'stomp' },
   sh_smite:   { h: 'smite', hr: .8, pal: LP, s: 'block', hs: 'sk_holy', p: 'slam' },
   sh_slam:    { a: 'ground-slam', s: 'heavy', hs: 'thud', p: 'slam' },
   sh_u_storm: { c: 'rune-circle', cr: 1.6, fol: 1, life: 6, pal: LP, h: 'shield-block', hr: .5, s: 'sk_whirl', hs: 'block' },
@@ -4335,7 +4347,8 @@ const SKILL_LOOK = {
   sh_u_giant: { a: 'smite', s: 'sk_fall', hs: 'kill_big', p: 'raise' },
 };
 const BLOOD_PAL = ['#2a0a0e', '#5c1018', '#8f1a22', '#c42a2a', '#e8584a', '#f8a08a', '#ffffff'];
-const palOf = n => n === VP ? VOID_PAL : n === 'blood' ? BLOOD_PAL : n ? ELEM_PAL[n] : null;
+const STEEL_PAL = ['#16161c', '#34343e', '#5a5a66', '#8a8a96', '#c0bcae', '#e8e2d0', '#ffffff'];   // 화살비: falling arrowheads in grey steel and pale wood
+const palOf = n => n === VP ? VOID_PAL : n === 'blood' ? BLOOD_PAL : n === 'steel' ? STEEL_PAL : n ? ELEM_PAL[n] : null;
 const SKILL_FX = {};
 for (const s of SKILL_LIST) {
   const L = SKILL_LOOK[s.id] || {};
@@ -4343,6 +4356,31 @@ for (const s of SKILL_LIST) {
 }
 // the skill being cast right now (also carried by its queued hits and its arrows)
 function fxOf() { return G.curSk ? SKILL_FX[G.curSk] : null; }
+/* 스킬 손맛 (12/1): one rule for every skill, so a higher tier and a higher rank always feel heavier.
+   소리 크기: the skill sounds were cut at very different loudness (measured with ffmpeg ebur128: 17 dB apart, a 3-tier
+   swish under a 3-tier meteor), so each cast and hit sound is played at a set loudness for its tier instead.
+   첫 타격: the first foe a cast strikes gets the tier's weight — a stop-frame, a shake, a thump that deepens by tier,
+   a ring in the role colour; ranks 3+ add sparks. 최대 랭크(5): a small gold flourish when you cast it. */
+const SK_TW = { 3: 0, 6: 1, 10: 2, 15: 2, 20: 3 };
+const SK_CAST_DB = [-23, -22, -21, -20];
+const SND_LUFS = { block: -31.3, bow: -32.3, crit: -24.3, draw: -28.9, groggy: -24.9, heavy: -31.5, hit_fist: -26.2, hit_shoot: -30.5, hit_slash: -22.7, hit_smash: -23.8, hit_stab: -27.6,
+  jab: -27.9, kill_big: -21.8, roll: -26.7, salvage: -26, shell: -28.2, sk_beam_on: -25.8, sk_blink: -22.4, sk_charge: -21.9, sk_cry: -23.8, sk_curse: -26.7, sk_dark: -20.2, sk_earth: -24.6,
+  sk_fall: -16.7, sk_fire: -26.4, sk_holy: -26.2, sk_ice: -27.1, sk_shield: -28.2, sk_smoke: -25, sk_throw: -25.2, sk_thunder: -29.3, sk_tick: -31.4, sk_volley: -19.8, sk_ward: -24.1,
+  sk_whirl: -23.4, sk_whoosh: -21.3, sk_zap: -29.4, splat: -24.2, swish: -33.6, thud: -29.5 };
+const sndGain = (kind, db) => SND_LUFS[kind] == null ? .8 : clamp(Math.pow(10, (db - SND_LUFS[kind]) / 20), .4, 2.6);
+const SK_STOP = [.025, .04, .055, .075], SK_SHAKE = [0, .05, .1, .18];
+function skPunch(x, y) {
+  const q = G.skPunch; if (!q || q.id !== G.curSk || q.done || G.time - q.t > 3) return;
+  q.done = true;
+  const s = SKILLS[q.id], col = hexRGB(ROLE_C[s.role]);
+  G.hitstop = Math.max(G.hitstop, SK_STOP[q.tw] + .004 * (q.rk - 1)); G.shake = Math.max(G.shake, SK_SHAKE[q.tw]);
+  if (q.tw) { sound('sk_hit' + (q.tw + 1), .85 + .05 * (q.rk - 1)); G.fx.push({ type: 'ring', x, y, t0: G.time, r: .6 + .3 * q.tw, col, T: .28 }); }
+  if (q.rk >= 3) for (let n = 0; n < 2 + q.rk * 2; n++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 2.5; G.sparks.push({ x, y, z: .7, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + Math.random() * 3, t: 0, life: .3 + Math.random() * .2, color: n % 2 ? col : [255, 240, 200], small: true }); }
+}
+function masteredFlourish(s) {   // 최대 랭크: gold motes spiral up round you and a soft chime
+  const p = G.player; sound('sk_mastered', .9);
+  for (let n = 0; n < 12; n++) { const a = n / 12 * 6.283, r = .55; G.sparks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: .2 + (n % 3) * .25, vx: -Math.sin(a) * 1.4, vy: Math.cos(a) * 1.4, vz: 2.2 + (n % 4) * .35, t: 0, life: .55, color: n % 3 ? [255, 214, 110] : hexRGB(ROLE_C[s.role]), small: true }); }
+}
 const fxSeen = new Map();
 function skFx(kind, x, y, z, o) {
   const f = fxOf(); if (!f || !f[kind]) return;
@@ -4350,19 +4388,22 @@ function skFx(kind, x, y, z, o) {
   if (now - (fxSeen.get(key) || -9) < .2) return; fxSeen.set(key, now);
   if (fxSeen.size > 400) fxSeen.clear();
   const el = kind === 'hit' ? gearElem() : null, pal = palOf(f.pal) || (el ? ELEM_PAL[el] : null);
-  // 크기: a hit covers about one foe, an area its blow's own radius, never the whole screen
-  const ult = SKILLS[G.curSk] && SKILLS[G.curSk].tier === 20;   // 궁극기: everything about it reads bigger
-  const r = (kind === 'hit' ? f.hr : kind === 'area' ? Math.min(ult ? 5 : 3.2, ((o && o.r) || 2) * (ult ? 1.1 : .8)) : (o && o.r) || 1.5) * (ult ? 1.7 : 1);
+  // 크기: a hit covers about one foe, an area its blow's own radius, never the whole screen.
+  // 단계·랭크(12/1): a higher tier and every rank past the first paint it a little larger, so mastery shows
+  const sk = SKILLS[G.curSk], ult = sk && sk.tier === 20, tw = SK_TW[sk ? sk.tier : 3] || 0, rk = Math.max(1, rankOf(G.curSk));
+  const grow = kind === 'hit' ? 1 + .05 * Math.min(tw, 2) + .05 * (rk - 1) : 1 + .04 * (rk - 1);
+  const r = (kind === 'hit' ? f.hr : kind === 'area' ? Math.min(ult ? 4 : 3.2, ((o && o.r) || 2) * (ult ? 1.1 : .8)) : (o && o.r) || 1.5) * (ult ? 1.5 : 1) * grow;
   const { r: _r, ...rest } = o || {};
   pfx(f[kind], x, y, { z, r, life: kind === 'hit' ? .9 : 1.5, ...(pal ? { palette: pal } : {}), ...rest });   // 스킬 이펙트는 길어야 2초 남짓
-  if (kind === 'hit' && f.hsnd) sound(f.hsnd, .8);
+  if (kind === 'hit' && f.hsnd) sound(f.hsnd, sndGain(f.hsnd, -25 + tw));
+  if (kind === 'hit') skPunch(x, y);
   if (el) for (let n = 0; n < 5; n++) { const a = Math.random() * 6.283; G.sparks.push({ x, y, z: z + .2, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, vz: 1.5 + Math.random() * 2, t: 0, life: .35, color: el === 'fire' ? [255, 150, 60] : el === 'cold' ? [170, 225, 255] : [255, 240, 130], small: true }); }
 }
 // 스킬 동작: leap, slam, raise, crouch, lunge (spin uses spinBody)
 function skillPose(s) {
   const f = SKILL_FX[s.id], p = G.player; if (!f || !f.pose) return;
   if (f.pose === 'spin') { spinBody(.35); return; }
-  p.sPose = { k: f.pose, t0: G.time, T: { leap: .55, slam: .5, raise: .6, crouch: .55, lunge: .35 }[f.pose] };
+  p.sPose = { k: f.pose, t0: G.time, T: { leap: .55, slam: .5, raise: .6, crouch: .55, lunge: .35, throw: .45, upper: .5, flurry: .6, stomp: .5 }[f.pose] };
 }
 function applySkillPose(p, o) {
   const sp = p.sPose; if (!sp) return;
@@ -4377,6 +4418,15 @@ function applySkillPose(p, o) {
   else if (sp.k === 'slam') { const up = u < .45 ? EASE.outQuad(u / .45) : 1 - EASE.inQuad((u - .45) / .55); o.armR = lerp(.4, 3, up); o.armL = lerp(.3, 2.8, up); o.lean = u < .45 ? -.25 * up : .55 * (1 - up); o.crouch = (o.crouch || 0) + (u > .45 ? .45 * Math.sin((u - .45) / .55 * Math.PI) : 0); o.z = (o.z || 0) + (u < .45 ? .35 * up : 0); o.gaitK = 0; }
   else if (sp.k === 'raise') { o.armR = lerp(o.armR || 0, 2.7, bell); o.armL = lerp(o.armL || 0, 2.7, bell); o.lean = (o.lean || 0) - .3 * bell; o.z = (o.z || 0) + .12 * bell; }
   else if (sp.k === 'crouch') { o.crouch = (o.crouch || 0) + .5 * bell; o.lean = (o.lean || 0) + .25 * bell; o.stance = lerp(o.stance || .2, .55, bell); o.gaitK = (o.gaitK || 0) * (1 - bell); }
+  // 새 동작 (12/1): 던지기 · 올려치기 · 난타 · 발 구르기
+  else if (sp.k === 'throw') { const back = u < .4, k = back ? EASE.outQuad(u / .4) : 1 - EASE.inQuad((u - .4) / .6);   // 크게 젖혔다가 몸을 던지듯 앞으로
+    o.armR = back ? lerp(o.armR || 0, 2.9, k) : lerp(1.1, 2.9, k); o.lean = (o.lean || 0) + (back ? -.22 * k : .42 * (1 - k)); o.twist = (o.twist || 0) + (back ? -.4 * k : .35 * (1 - k)); o.stance = lerp(o.stance || .2, .6, bell); }
+  else if (sp.k === 'upper') { const lo = u < .35, k = lo ? u / .35 : EASE.outQuad((u - .35) / .65);   // 낮게 웅크렸다가 칼을 하늘로 쳐올리며 솟구치기
+    o.crouch = (o.crouch || 0) + (lo ? .45 * k : .45 * (1 - k)); o.armR = lo ? lerp(o.armR || 0, .2, k) : lerp(.2, 3, Math.min(1, k * 1.4)); o.lean = (o.lean || 0) + (lo ? .25 * k : .25 - .5 * k); o.z = (o.z || 0) + (lo ? 0 : Math.sin(k * Math.PI) * .3); }
+  else if (sp.k === 'flurry') { const w = Math.sin(u * Math.PI * 10);   // 난타: 허리를 좌우로 빠르게 비틀며 연달아 찌르기
+    o.lean = (o.lean || 0) + .35 * bell; o.stance = lerp(o.stance || .2, .62, bell); o.twist = (o.twist || 0) + .32 * w * bell; o.armR = lerp(o.armR || 0, 1.45 + .35 * Math.sin(u * Math.PI * 10 + 1), bell); o.shift = (o.shift || 0) + .08 * w * bell; }
+  else if (sp.k === 'stomp') { const up = u < .4, k = up ? EASE.outQuad(u / .4) : (u - .4) / .6;   // 발 구르기: 발끝으로 몸을 세웠다가 쿵 내려앉기
+    o.z = (o.z || 0) + (up ? .2 * k : .2 * Math.max(0, 1 - k * 4)); o.crouch = (o.crouch || 0) + (up ? 0 : .5 * Math.sin(Math.min(1, k * 1.6) * Math.PI)); o.armR = lerp(o.armR || 0, up ? .9 : .5, bell); o.armL = lerp(o.armL || 0, up ? .9 : .4, bell); o.stance = lerp(o.stance || .2, .7, bell); o.lean = (o.lean || 0) + (up ? -.1 * k : .18 * (1 - k)); }
   else if (sp.k === 'lunge') { o.lean = (o.lean || 0) + .65 * bell; o.stance = lerp(o.stance || .2, .7, bell); o.crouch = (o.crouch || 0) + .2 * bell; o.armR = lerp(o.armR || 0, 1.55, bell); }
 }
 // the weapon's element (기획: 속성 전환): gear that leans on one element dresses every skill in it
@@ -4534,15 +4584,18 @@ function castSkill(id) {
   G.castRole = s.role;
   const cost = manaCost(id);
   if ((p.mp ?? ST.maxMp) < cost) { setStatus('마나가 모자라요', 1); sound('block'); return false; }
+  const tw = SK_TW[s.tier] || 0, rk = Math.max(1, rankOf(id));
+  G.skPunch = { id, t: G.time, tw, rk };   // 첫 타격의 무게: armed before go(), since many skills strike inside it
   G.curSk = id; let fail; const look = SKILL_FX[id] || {};
   G.skHush = !!look.snd;   // 스킬 소리: its own cast sound replaces the generic whooshes inside go()
   try { fail = s.go(potency(id)); } finally { G.curSk = null; G.skHush = false; }
   if (fail) { setStatus(fail, 1); return false; }
-  { const f = SKILL_FX[id]; skillPose(s); if (f && f.snd) sound(f.snd);
-    if (f && f.castOn && f.cast) pfx(f.cast, p.x, p.y, { z: 0, r: f.cr * (s.tier === 20 ? 1.7 : 1), ...(f.fol ? { follow: p } : {}), life: f.life || 1.3, ...(palOf(f.pal) ? { palette: palOf(f.pal) } : {}) });
+  { const f = SKILL_FX[id]; skillPose(s); if (f && f.snd) sound(f.snd, sndGain(f.snd, SK_CAST_DB[tw]));
+    if (f && f.castOn && f.cast) pfx(f.cast, p.x, p.y, { z: 0, r: f.cr * (s.tier === 20 ? 1.5 : 1) * (1 + .05 * (rk - 1)), ...(f.fol ? { follow: p } : {}), life: f.life || 1.3, ...(palOf(f.pal) ? { palette: palOf(f.pal) } : {}) });
   }
+  if (rk >= 5) masteredFlourish(s);
   if (s.tier === 20) ultCut(s);
-  glint(p.x + Math.cos(p.yaw) * .45, p.y + Math.sin(p.yaw) * .45, 1.25, ROLE_C[s.role], s.tier >= 10);
+  glint(p.x + Math.cos(p.yaw) * .45, p.y + Math.sin(p.yaw) * .45, 1.25 + .08 * (rk - 1), ROLE_C[s.role], s.tier >= 10 || rk >= 3);
   p.mp = (p.mp ?? ST.maxMp) - cost;
   skillFx(id, s, cost);
   G.cds[id] = s.cd * (1 - .04 * (Math.max(1, rankOf(id)) - 1)) * (1 - (ST.cdr || 0) / 100);
@@ -4739,7 +4792,7 @@ function tickDebuffs(e, dt0) {
   }
   if (e.stakeT > 0) {   // 말뚝 박기: did the shove end against a wall?
     e.stakeT -= dt;
-    if (e.bonk) { e.stakeT = 0; addGroggy(e, 50 * e.stakeR); G.shake = Math.max(G.shake, .3); sound('hit_smash'); burst(e.x, e.y, .8, 14, [200, 190, 170]); }
+    if (e.bonk) { e.stakeT = 0; addGroggy(e, 50 * e.stakeR); G.shake = Math.max(G.shake, .3); G.hitstop = Math.max(G.hitstop, .07); sound('hit_smash'); sound('sk_earth', .6); burst(e.x, e.y, .8, 14, [200, 190, 170]); pfx('earth-spike', e.x, e.y, { r: .9, life: .9 }); }
     else if (e.stakeT <= 0) addGroggy(e, 25 * e.stakeR);
   }
 }
@@ -5928,7 +5981,7 @@ function killEnemy(e) {
   p.mp = Math.min(ST.maxMp, (p.mp ?? 0) + 3);
   if (ST.onkill) p.hp = Math.min(ST.maxHp, p.hp + ST.onkill);
   C.potions = Math.min(3, C.potions + (e.type === 'elite' ? 1 : .12)); C.mpots = Math.min(3, (C.mpots ?? 3) + (e.type === 'elite' ? 1 : .1));
-  gainXp(Math.round(mobXp(e.lvl) * (e.type === 'elite' ? 5 : G.rift ? 1 : .65) * riftMul('xp')));   // 맵이 넓어져 몹이 약 1.8배: 일반 몹 경험치 ×0.65로 구역당 총량은 예전과 비슷하게
+  gainXp(Math.round(mobXp(e.lvl) * (e.type === 'elite' ? 5 : 1) * riftMul('xp')));   // 일반 몹 경험치 ×0.65 보정은 12/1에 되돌림(원래대로 ×1)
   // loot
   const src = e.type === 'elite' ? 'elite' : 'normal';
   if (Math.random() < GOLD_CHANCE[src]) {
@@ -6192,11 +6245,11 @@ function update(dt) {
     moveBy(p, p.dash.vx * dt, p.dash.vy * dt, .4);
     G.sparks.push({ x: p.x, y: p.y, z: .3 + Math.random() * .8, vx: -p.dash.vx * .15, vy: -p.dash.vy * .15, vz: .5, t: 0, life: .25, color: [200, 230, 170], small: true });
     if (!p.dash.noHit) for (const e of G.enemies) if (alive(e) && !p.hitSet.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + .8) {
-      p.hitSet.add(e); wake(e); dealDamage(e, C.equip.main, p.dash.mult || 1);
+      p.hitSet.add(e); wake(e); { const was = G.curSk; G.curSk = p.dash.sk || null; try { if (G.curSk) { skFx('hit', e.x, e.y, .8); glint(e.x, e.y, 1 + (e.r || .5) * .6, ROLE_C[SKILLS[G.curSk].role], false); } dealDamage(e, C.equip.main, p.dash.mult || 1); } finally { G.curSk = was; } }
       if (p.dash.groggy) addGroggy(e, p.dash.groggy);
       if (p.dash.kb) shove(e, p.dash.kb);
     }
-    if (p.dash.t <= 0) { const d = p.dash; p.dash = null; if (d.onEnd) d.onEnd(); }
+    if (p.dash.t <= 0) { const d = p.dash, was = G.curSk; p.dash = null; if (d.onEnd) { G.curSk = d.sk || null; try { d.onEnd(); } finally { G.curSk = was; } } }
   }
   for (const c of G.clones) {
     c.t -= dt; c.life -= dt;
@@ -6390,7 +6443,7 @@ function update(dt) {
         if (ar.kb) { const a = Math.atan2(ar.dy, ar.dx); if (e.type !== 'boss') { e.vx += Math.cos(a) * ar.kb; e.vy += Math.sin(a) * ar.kb; } }
         arrowHitFx(ar.x, ar.y, AZ, Math.atan2(ar.dy, ar.dx), false);
         if (ar.onHit) ar.onHit(e, ar);
-        if (ar.pierce) { ar.hit.add(e); continue; }
+        if (ar.pierce) { ar.hit.add(e); if (!ar.pierceMax || ar.hit.size < ar.pierceMax) continue; }   // pierceMax: 그만큼 맞히면 멈춤
         if (ar.burst) { const was = G.curSk; G.curSk = ar.sk || null; ar.burst(ar.x, ar.y); G.curSk = was; }
         ar.dead = true; break;
       }
@@ -6403,7 +6456,7 @@ function update(dt) {
     const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy) + (p.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
     // packs sleep until you come close or hit one of them, then the whole pack wakes
     if (!e.awake && e.state !== 'dead') {
-      if (dist < (e.type === 'boss' ? 9 : 7.5) || e.hp < e.maxHp) {
+      if (dist < (e.type === 'boss' ? 12 : 7.5) || e.hp < e.maxHp) {   // 보스방이 넓어져서 보스는 12칸에서 깬다
         for (const o of G.enemies) if (!o.awake && Math.hypot(o.x - e.x, o.y - e.y) < 5) { o.awake = true; o.cd = .6 + Math.random(); }
         if (e.type !== 'boss' && !MAP.town) {   // the noise carries: the nearest packs come running too
           const near = G.enemies.filter(o => !o.awake && o.state !== 'dead' && o.type !== 'boss' && Math.hypot(o.x - e.x, o.y - e.y) < 14).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 9);
@@ -6418,7 +6471,7 @@ function update(dt) {
     e.flash = Math.max(0, e.flash - dt);
     e.slow = Math.max(0, e.slow - dt);
     e.lock = Math.max(0, e.lock - dt);
-    const edt = dt * (e.atkSlowT > 0 ? 1 - (e.atkSlowK || 0) : 1);   // 위압·진동 지대: everything it does comes slower
+    const edt = dt * (e.atkSlowT > 0 ? 1 - (e.atkSlowK || 0) : 1) * (e.type === 'boss' && e.awake && alive(e) ? bossTempo(e) : 1);   // 위압·진동 지대: everything it does comes slower; 보스는 더 빠르게
     e.t -= edt;
     if (e.burn > 0 && alive(e)) {
       e.burn -= dt; e.burnTick += dt;
@@ -6942,13 +6995,15 @@ function updateKeeper(e, dt, dx, dy, dist, spd) {
     if (e.t <= 0) e.state = 'chase';
   }
 }
+// 네 발 짐승(이끼뿔·큰뿔·여우·늑대): 박쥐만큼 빠르게 쫓아온다. 같은 움직임을 빌려 쓰는 갑옷·갑충·별 조각·거울 그림자는 그대로
+const isBeast = e => !e.alias && (e.type === 'horn' || e.type === 'fox' || (e.type === 'elite' && !isToad(e) && !isBeetle(e)));
 function updateHorn(e, dt, dx, dy, dist, spd) {
-  const elite = e.type === 'elite', p = G.player;
+  const elite = e.type === 'elite', p = G.player, run = isBeast(e) ? (elite ? 3.4 : 4) : (elite ? 1.5 : 1.8);
   if (e.state === 'chase') {
     e.cd -= dt;
     const turn = angDiff(Math.atan2(dy, dx), e.yaw);
     e.yaw += clamp(turn, -4 * dt, 4 * dt);
-    if (dist > 1.4 + (elite ? .3 : 0)) { e.x += Math.cos(e.yaw) * (elite ? 1.5 : 1.8) * spd * dt; e.y += Math.sin(e.yaw) * (elite ? 1.5 : 1.8) * spd * dt; }
+    if (dist > 1.4 + (elite ? .3 : 0)) { e.x += Math.cos(e.yaw) * run * spd * dt; e.y += Math.sin(e.yaw) * run * spd * dt; }
     if (e.cd <= 0 && dist < 6.5 && !G.over) {
       e.state = 'windup'; e.t = elite ? .75 : .65; e.charges = elite ? 2 : 1;
       e.yaw = Math.atan2(dy, dx); e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw);
@@ -6998,7 +7053,7 @@ function updateFox(e, dt, dx, dy, dist, spd) {
     if (e.ring == null) e.ring = Math.random() * 6.283;
     const slot = (i / n) * 6.283 + G.time * .35 + ((pack[0] && pack[0].ring) || 0);
     const tx = p.x + Math.cos(slot) * FOX_RING, ty = p.y + Math.sin(slot) * FOX_RING, ddx = tx - e.x, ddy = ty - e.y, d = Math.hypot(ddx, ddy) || 1;
-    const v = Math.min(d, (d > 2 ? 4.4 : 2.6) * spd * dt);
+    const v = Math.min(d, (isBeast(e) ? (d > 2 ? 5.2 : 3.6) : (d > 2 ? 4.4 : 2.6)) * spd * dt);
     e.x += ddx / d * v; e.y += ddy / d * v;
     e.yaw += clamp(angDiff(d > .6 ? Math.atan2(ddy, ddx) : Math.atan2(dy, dx), e.yaw), -7 * dt, 7 * dt);
     // only one fox bites at a time, so the rest keep you boxed in
@@ -7012,7 +7067,7 @@ function updateFox(e, dt, dx, dy, dist, spd) {
     if (!e.hitPlayer && dist < e.r + .55 && p.roll <= 0) { e.hitPlayer = true; hurtPlayer(hitDamage(e.lvl) * .8, e.x, e.y, e.lvl, false); }
     if (e.t <= 0 || e.bonk) { e.state = 'back'; e.t = .45; }
   } else if (e.state === 'back') {   // spring back out to the ring
-    e.x -= e.dx * 4 * spd * dt; e.y -= e.dy * 4 * spd * dt;
+    const bk = isBeast(e) ? 5 : 4; e.x -= e.dx * bk * spd * dt; e.y -= e.dy * bk * spd * dt;
     if (e.t <= 0) { e.state = 'chase'; e.cd = 1.6 + Math.random() * 1.4; }
   }
 }
@@ -10113,6 +10168,14 @@ function enhArt() {
 }
 let enhBusy = false;
 let enhProtect = true;
+// 강화 연출 (12/1 개편): 달군 장비가 모루 위에서 붉게 빛나고, 망치가 크게 들렸다가 세 번 내리쳐요. 맞을 때마다 쇳불꽃(pixelfx parry)과
+// 불티가 튀고 모루 면이 하얗게 달아오르며, 세 번째는 더 크게 들어 올려 가장 세게. 숨 고르는 사이 목표 등급의 빛이 장비로 모이고(spell-charge),
+// 성공이면 그 빛이 터지며(mana-burst, +10부터 holy-pillar) 불티 분수, 실패면 잿빛 연기(smoke-bomb)와 금 가는 소리.
+// 효과와 불티는 3배 픽셀로 그린 작은 캔버스 두 장(색 · 빛) 위에서 — 빛은 screen으로 얹어 디더 점이 반짝여요. 판정 뒤 클릭하면 바로 닫혀요.
+function enhPal(hex) {   // 한 가지 색으로 pixelfx 7단 팔레트: 어둠 → 그 색 → 흰빛
+  const c = hexRGB(hex), mix = (a, k) => '#' + c.map(v => Math.round(a === 0 ? v * k : v + (255 - v) * k).toString(16).padStart(2, '0')).join('');
+  return [mix(0, .18), mix(0, .45), mix(0, .75), hex, mix(1, .35), mix(1, .7), '#ffffff'];
+}
 function enhShow(it, from, to, ok, done, saved) {
   enhBusy = true;
   if (!$('enhcss')) { const st = document.createElement('style'); st.id = 'enhcss'; st.textContent = `
@@ -10120,11 +10183,24 @@ function enhShow(it, from, to, ok, done, saved) {
 #enhfx .stage{position:relative;width:260px;height:260px}
 #enhfx .item{position:absolute;left:50%;top:38%;width:72px;height:72px;margin:-36px 0 0 -36px;image-rendering:pixelated;filter:drop-shadow(0 0 6px var(--g))}
 #enhfx .anvil{position:absolute;left:50%;top:56%;width:168px;height:96px;margin-left:-84px;image-rendering:pixelated;background-size:100% 100%}
-#enhfx .ham{position:absolute;left:60%;top:2%;width:72px;height:120px;transform-origin:50% 92%;transform:rotate(55deg);image-rendering:pixelated;background-size:100% 100%}
-#enhfx .ham.hit{animation:enhHam .3s ease-in}
-@keyframes enhHam{0%{transform:rotate(55deg)}55%{transform:rotate(-8deg)}100%{transform:rotate(55deg)}}
-#enhfx .spk{position:absolute;left:50%;top:44%;width:4px;height:4px;background:#ffe08a;box-shadow:0px 0px 0 2px rgba(255,154,58,0.425);animation:enhSpk .5s ease-out forwards}
-@keyframes enhSpk{to{transform:translate(var(--x),var(--y));opacity:0}}
+#enhfx .ham{position:absolute;left:184px;top:2px;width:72px;height:120px;transform-origin:50% 92%;transform:rotate(20deg);image-rendering:pixelated;background-size:100% 100%;z-index:2}
+#enhfx .ham.hit{animation:enhHam .42s linear}
+#enhfx .ham.big{animation:enhHamBig .56s linear}
+@keyframes enhHam{0%{transform:rotate(20deg);animation-timing-function:cubic-bezier(.2,.7,.4,1)}45%{transform:rotate(48deg);animation-timing-function:cubic-bezier(.6,0,1,.6)}78%{transform:rotate(-60deg);animation-timing-function:ease-out}86%{transform:rotate(-50deg)}100%{transform:rotate(20deg)}}
+@keyframes enhHamBig{0%{transform:rotate(20deg);animation-timing-function:cubic-bezier(.2,.7,.4,1)}50%{transform:rotate(78deg);animation-timing-function:cubic-bezier(.7,0,1,.5)}78%{transform:rotate(-62deg);animation-timing-function:ease-out}88%{transform:rotate(-48deg)}100%{transform:rotate(20deg)}}
+#enhfx .fxc,#enhfx .fxl{position:absolute;left:-62px;top:-62px;width:384px;height:384px;image-rendering:pixelated;pointer-events:none}
+#enhfx .fxl{mix-blend-mode:screen}
+#enhfx .item.hot{filter:drop-shadow(0 0 5px #ff7a2a) brightness(1.15) sepia(.35) saturate(1.6)}
+#enhfx .item.bump{animation:enhBump .16s ease-out}
+@keyframes enhBump{30%{transform:translateY(3px) scale(1.06,.92)}100%{transform:none}}
+#enhfx .item.lift{animation:enhLift .36s ease-in-out forwards}
+@keyframes enhLift{0%{transform:none}100%{transform:translateY(-8px)}}
+#enhfx .item.pop{animation:enhPop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes enhPop{0%{transform:translateY(-8px) scale(1.35)}100%{transform:translateY(-4px) scale(1)}}
+#enhfx .item.drop{animation:enhDrop .3s ease-in forwards}
+@keyframes enhDrop{0%{transform:translateY(-8px)}70%{transform:translateY(2px) rotate(-6deg)}100%{transform:translateY(0) rotate(-4deg)}}
+#enhfx .stage.quake{animation:enhShake .1s linear 3}
+#enhfx .spk{display:none}
 #enhfx .shake{animation:enhShake .12s linear 3}
 @keyframes enhShake{25%{transform:translate(-3px,1px)}75%{transform:translate(3px,-1px)}}
 #enhfx .ring{position:absolute;left:50%;top:38%;width:20px;height:20px;margin:-10px 0 0 -10px;border:4px solid var(--g);border-radius:50%;animation:enhRing .7s ease-out forwards}
@@ -10137,33 +10213,113 @@ function enhShow(it, from, to, ok, done, saved) {
 #enhfx.fail .item{filter:grayscale(1) brightness(.6);transition:filter .3s}
 #enhfx .crack{position:absolute;left:50%;top:38%;width:60px;height:4px;margin:-2px 0 0 -30px;background:#16141a;transform:rotate(-30deg);box-shadow:8px 10px 0 -1px #16141a,-10px -8px 0 -1px #16141a}`; document.head.appendChild(st); }
   const host = $('town'), ov = document.createElement('div'); ov.id = 'enhfx';
-  const g = ok ? ENH_CSS(to) : '#c04030';
+  const g = ok ? ENH_CSS(to) : '#c04030', gPal = enhPal(ok ? ENH_CSS(to) : '#8a8690'), hi = Math.min(15, to);
   ov.style.setProperty('--g', ENH_CSS(Math.max(1, from)));
-  ov.innerHTML = `<div class="stage"><div class="flash" style="display:none"></div><div class="anvil"></div><img class="item" src="${iconURL(it.base)}"><div class="ham"></div><div class="word"></div></div>`;
+  ov.innerHTML = `<div class="stage"><div class="flash" style="display:none"></div><div class="anvil"></div><img class="item hot" src="${iconURL(it.base)}"><div class="ham"></div><canvas class="fxc" width="128" height="128"></canvas><canvas class="fxl" width="128" height="128"></canvas><div class="word"></div></div>`;
   host.appendChild(ov);
   const art = enhArt(); ov.querySelector('.anvil').style.backgroundImage = `url(${art.anvil})`; ov.querySelector('.ham').style.backgroundImage = `url(${art.ham})`;
   const stage = ov.querySelector('.stage'), ham = ov.querySelector('.ham'), item = ov.querySelector('.item');
-  const sparks = (n, col) => { for (let k = 0; k < n; k++) { const sp = document.createElement('div'); sp.className = 'spk'; const a = Math.random() * 6.283, r = 40 + Math.random() * 70; sp.style.setProperty('--x', Math.cos(a) * r + 'px'); sp.style.setProperty('--y', Math.sin(a) * r - 20 + 'px'); if (col) sp.style.background = col; stage.appendChild(sp); setTimeout(() => sp.remove(), 600); } };
-  const blow = k => setTimeout(() => { ham.classList.remove('hit'); void ham.offsetWidth; ham.classList.add('hit'); setTimeout(() => { sound('hit_smash', .8); sparks(6 + k * 3); item.classList.remove('shake'); void item.offsetWidth; item.classList.add('shake'); }, 160); }, k * 380);
-  for (let k = 0; k < 3; k++) blow(k);
+  const replay = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
+  // --- the little pixel canvas: stage px (sx, sy) → canvas px ((sx + 62) / 3, (sy + 62) / 3)
+  const W = 128, cc = ov.querySelector('.fxc').getContext('2d'), cl = ov.querySelector('.fxl').getContext('2d');
+  const imC = cc.createImageData(W, W), imL = cl.createImageData(W, W), pc = new Uint32Array(imC.data.buffer), pl = new Uint32Array(imL.data.buffer);
+  const HIT = [67, 43], ITEM = [64, 54], FACE = [64, 71], BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const FX = [], PT = [], GLOW = [];
+  const addFx = (name, x, y, k, pal, life) => { const L = window.PFXLIB; if (!L || !L.fx[name]) return; const mod = L.fx[name], meta = mod.meta || {}, [w, h] = meta.size || [128, 128], [ox, oy] = meta.origin || [w / 2, h / 2];
+    FX.push({ inst: L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, angle: 0, light: .9, ...(pal ? { palette: pal } : {}) }), f: L.createFrame(w, h, 0, 0), w, h, ox, oy, x, y, k, t: 0, life: life ?? (meta.loop ? 1 : null) }); };
+  const spray = (n, x, y, o) => { for (let i = 0; i < n; i++) { const a = (o.a ?? -Math.PI / 2) + (Math.random() - .5) * (o.spread ?? 3), s = o.v[0] + Math.random() * (o.v[1] - o.v[0]);
+    PT.push({ x, y, px: x, py: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: o.g ?? 150, t: 0, life: o.life[0] + Math.random() * (o.life[1] - o.life[0]), col: o.col, to: o.to }); } };
+  const put = (buf, x, y, r, gg, b, add) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= W) return; const i = y * W + x;
+    if (add) { const d = buf[i]; r = Math.min(255, (d & 255) + r); gg = Math.min(255, ((d >>> 8) & 255) + gg); b = Math.min(255, ((d >>> 16) & 255) + b); }
+    buf[i] = (255 << 24 | b << 16 | gg << 8 | r) >>> 0; };
+  const heat = u => u < .15 ? [255, 255, 230] : u < .4 ? [255, 220, 110] : u < .7 ? [255, 140, 50] : [190, 60, 30];
+  // embers off the hot metal, all through the hammering
+  let emb = 0, last = performance.now(), alive = true, verdictAt = 0;
+  const frame = now => {
+    if (!alive) return;
+    const dt = Math.min(.05, (now - last) / 1000); last = now; pc.fill(0); pl.fill(0);
+    if ((emb += dt * (verdictAt ? 6 : 14)) >= 1) { emb = 0; PT.push({ x: ITEM[0] + (Math.random() - .5) * 18, y: ITEM[1] + 6, px: 0, py: 0, vx: (Math.random() - .5) * 6, vy: -10 - Math.random() * 14, g: -4, t: 0, life: .8 + Math.random() * .6, col: null, ember: 1 }); }
+    // 달아오른 자국: dithered hot spots on the anvil face and the struck metal
+    for (const q of GLOW) { q.t += dt; const a = q.a * Math.max(0, 1 - q.t / q.T); if (a <= 0) continue;
+      for (let y = Math.max(0, q.y - q.r | 0); y <= Math.min(W - 1, q.y + q.r); y++) for (let x = Math.max(0, q.x - q.r | 0); x <= Math.min(W - 1, q.x + q.r); x++) {
+        const d = Math.hypot(x - q.x, (y - q.y) * q.sq) / q.r; if (d >= 1) continue; const v = (1 - d) * a; if (v * 16 <= BAY[(y & 3) * 4 + (x & 3)]) continue;
+        const c = q.col || heat(d * .9); put(pl, x, y, c[0] * .8, c[1] * .8, c[2] * .8, true); } }
+    for (let i = GLOW.length - 1; i >= 0; i--) if (GLOW[i].t >= GLOW[i].T) GLOW.splice(i, 1);
+    // pixelfx effects: colour pixels replace, light adds — the same rule the game world uses
+    const L = window.PFXLIB;
+    for (const e of FX) {
+      e.t += dt; e.inst.update(dt); if (e.life != null && e.t >= e.life) e.inst.stop();
+      L.clearFrame(e.f); e.inst.draw(e.f);
+      const k = e.k, x0 = Math.round(e.x - e.ox * k), y0 = Math.round(e.y - e.oy * k), inv = 1 / k, Cc = e.f.color, Lt = e.f.light;
+      for (let y = Math.max(0, y0); y < Math.min(W, y0 + Math.ceil(e.h * k)); y++) { const row = Math.min(e.h - 1, ((y - y0) * inv) | 0) * e.w;
+        for (let x = Math.max(0, x0); x < Math.min(W, x0 + Math.ceil(e.w * k)); x++) { const n = row + Math.min(e.w - 1, ((x - x0) * inv) | 0), c = Cc[n], l = Lt[n];
+          if (c >>> 24) pc[y * W + x] = c; if (l & 0xf0f0f0) put(pl, x, y, l & 255, (l >>> 8) & 255, (l >>> 16) & 255, true); } }
+    }
+    for (let i = FX.length - 1; i >= 0; i--) if (FX[i].inst.done() || FX[i].t > 4) FX.splice(i, 1);
+    // 불티: bright heads on the light layer, a cooler one-pixel trail behind
+    for (const s of PT) {
+      s.t += dt; s.px = s.x; s.py = s.y; s.vy += s.g * dt; s.vx *= Math.pow(.5, dt); s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.y > FACE[1] + 2 && s.vy > 0 && !s.ember) { s.y = FACE[1] + 2; s.vy *= -.35; s.vx *= .6; }   // bounce on the anvil face
+      const u = s.t / s.life; if (u >= 1) continue;
+      const c = s.col ? (u < .25 ? [255, 255, 240] : s.col) : s.ember ? (Math.sin(s.t * 20 + s.life * 9) > -.2 ? heat(.45 + u * .5) : null) : heat(u);
+      if (!c) continue;
+      put(pl, s.x, s.y, c[0], c[1], c[2], true);
+      if (!s.ember && Math.hypot(s.vx, s.vy) > 25) { const tx = (s.x + s.px) / 2, ty = (s.y + s.py) / 2; put(pl, tx, ty, c[0] * .5, c[1] * .4, c[2] * .3, true); }
+    }
+    for (let i = PT.length - 1; i >= 0; i--) if (PT[i].t >= PT[i].life) PT.splice(i, 1);
+    cc.putImageData(imC, 0, 0); cl.putImageData(imL, 0, 0);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  // 망치 세 번: impact lands 78% into the swing. Each blow is harder; the third is lifted high and comes down hardest
+  const FORGE = ELEM_PAL.fire;
+  const strike = k => {
+    sound('hit_smash', .65 + k * .17); sound('block', .35 + k * .12); if (k === 2) { sound('thud', .7); replay(stage, 'quake'); }
+    addFx('parry', HIT[0], HIT[1], .2 + k * .045, FORGE, .5);
+    if (k === 2) addFx('hit-flash', HIT[0], HIT[1] - 2, .32, FORGE, .3);
+    spray(12 + k * 8, HIT[0], HIT[1], { v: [40, 95 + k * 20], life: [.35, .8], spread: 2.6 });
+    spray(4 + k * 2, HIT[0], HIT[1], { a: 0, v: [50, 90], life: [.3, .5], spread: .6 });   // a few skitter off sideways
+    GLOW.push({ x: HIT[0] - 2, y: HIT[1] + 2, r: 9 + k * 3, sq: 1.4, a: 1.2, t: 0, T: .55 });
+    GLOW.push({ x: FACE[0], y: FACE[1], r: 18 + k * 4, sq: 3.2, a: .9, t: 0, T: .7 });
+    replay(item, 'bump');
+  };
+  const T0 = 80, BLOW = [[0, 'hit', 420], [380, 'hit', 420], [760, 'big', 560]];
+  BLOW.forEach(([at, cls, dur], k) => setTimeout(() => { if (!alive) return; replay(ham, cls); setTimeout(() => alive && strike(k), dur * .78); }, T0 + at));
+  const tHold = T0 + 760 + 560 * .78 + 40, tVerdict = tHold + 380;
+  setTimeout(() => {   // 숨 고르기: the item lifts, the grade's light gathers into it
+    if (!alive) return; item.classList.remove('bump'); item.classList.add('lift');
+    addFx('spell-charge', ITEM[0], ITEM[1] - 2, .3 + hi * .006, gPal, .42); sound('sk_charge', .4);
+    for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, r = 26 + Math.random() * 16;
+      PT.push({ x: ITEM[0] + Math.cos(a) * r, y: ITEM[1] + Math.sin(a) * r * .8, px: 0, py: 0, vx: -Math.cos(a) * r / .38, vy: -Math.sin(a) * r * .8 / .38, g: 0, t: 0, life: .36, col: hexRGB(ok ? g : '#9a96a2') }); }
+  }, tHold);
   setTimeout(() => {   // the verdict
+    if (!alive) return; verdictAt = performance.now();
     const w = ov.querySelector('.word');
-    ov.style.setProperty('--g', g);
+    ov.style.setProperty('--g', g); item.classList.remove('lift', 'hot');
     if (ok) {
+      replay(item, 'pop');
       const fl = ov.querySelector('.flash'); fl.style.display = 'block';
       for (let k = 0; k < (to >= 10 ? 3 : to >= 7 ? 2 : 1); k++) setTimeout(() => { const r = document.createElement('div'); r.className = 'ring'; stage.appendChild(r); }, k * 120);
-      sparks(to >= 10 ? 30 : 18, g);
-      sound(to >= 10 ? 'victory' : to >= 7 ? 'rare' : 'level');
+      addFx('mana-burst', ITEM[0], ITEM[1], .3 + hi * .012, gPal, 1);
+      if (to >= 10) addFx('holy-pillar', ITEM[0], FACE[1] - 2, .42 + (hi - 10) * .02, gPal, 1.1);
+      spray(22 + hi * 3, ITEM[0], ITEM[1], { v: [45, 110], life: [.6, 1.1], spread: 2.2, g: 120, col: hexRGB(g) });
+      GLOW.push({ x: ITEM[0], y: ITEM[1], r: 15 + hi * .7, sq: 1, a: .85, t: 0, T: .7, col: hexRGB(g) });
+      sound(to >= 10 ? 'victory' : to >= 7 ? 'rare' : 'level'); sound('sk_ward', .35);
       w.innerHTML = `<span style="color:${g}">+${to} 성공!</span><small>${BASES[it.base].name}</small>`;
     } else {
-      ov.classList.add('fail'); const c = document.createElement('div'); c.className = 'crack'; stage.appendChild(c);
-      sound('fail'); sparks(8, '#6a6670');
+      ov.classList.add('fail'); replay(item, 'drop'); const c = document.createElement('div'); c.className = 'crack'; stage.appendChild(c);
+      addFx('smoke-bomb', ITEM[0], ITEM[1] + 6, .24, ['#16141a', '#2a2830', '#46434e', '#66626e', '#8a8692', '#b0acb8', '#d8d4dc'], .6);
+      if (to < from) addFx('ice-shatter', ITEM[0], ITEM[1], .22, DEATH_PAL.stone, .5);
+      spray(10, ITEM[0], ITEM[1], { v: [15, 45], life: [.4, .8], spread: 2.4, g: 200, col: [120, 116, 126] });
+      sound('fail'); sound('shell', .6); sound('puff', .5);
       w.innerHTML = `<span style="color:#e05040">실패…</span><small>${to < from ? `+${from} → +${to}` : from >= 7 ? `📜 보호 주문서가 지켜 줬어요 · +${from} 그대로` : `+${from} 그대로`}</small>`;
     }
     requestAnimationFrame(() => w.classList.add('on'));
-    setTimeout(() => { ov.remove(); enhBusy = false; done(); }, ok ? 1250 : 1100);
-  }, 1350);
-  ov.addEventListener('click', () => {});   // swallow clicks while it plays
+    setTimeout(finish, ok ? 1300 : 1150);
+  }, tVerdict);
+  let closed = false;
+  function finish() { if (closed) return; closed = true; alive = false; ov.remove(); enhBusy = false; done(); }
+  ov.addEventListener('click', () => { if (verdictAt && performance.now() - verdictAt > 250) finish(); });   // 판정이 난 뒤엔 클릭으로 바로 닫기
 }
 function changeOption(it, k) {
   const price = optChangePrice(it);
@@ -10762,6 +10918,11 @@ const SFX = {
   sk_cry: { L: [[['sk_cry'], .5], [['growl'], .25]], syn: 0, rate: [.92, 1.05] },
   sk_smoke: { L: [[['sk_smoke'], .45], [['poof'], .3]], syn: 0 },
   sk_tick: { L: [[['sk_tick'], .3]], syn: 0, rate: [.85, 1.25] },
+  // 스킬 첫 타격의 무게 (단계 6 · 10 · 궁극기): a body blow, then a deep one, then a deep one with a boom under it
+  sk_hit2: { L: [[['imp_mf', 'imp_ms'], .4]], syn: 0, rate: [.85, .95] },
+  sk_hit3: { L: [[['imp_hf'], .5], [['deep1'], .28, .01]], syn: 0, rate: [.85, .95] },
+  sk_hit4: { L: [[['imp_hf'], .55], [['deep1'], .45], [['boom'], .3, .02]], syn: 0, rate: [.8, .9] },
+  sk_mastered: { L: [[['shim_soft'], .28], [['sparkle'], .12, .04]], syn: 0, rate: [1.05, 1.15] },
 };
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
 function fetchBuffer(path) {

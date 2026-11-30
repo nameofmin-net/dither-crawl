@@ -40,6 +40,9 @@ window.ZONES = [
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' }];
 // 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
 window.MAP_K = 1.42;
+// 마을과 보스방은 한 번 더 넓게 (12/1): 면적 2배 = 길이 ×√2
+window.ROOM_K = Math.SQRT2;
+window.BOSS_ROOM_R = 12 * ROOM_K;
 window.MAP_BOUNDS = { x0: -6, x1: Math.round(108 * MAP_K), y0: -Math.round(32 * MAP_K), y1: Math.round(32 * MAP_K) };
 window.POI_NAMES = { camp: '버려진 야영지', stones: '선돌 고리', log: '쓰러진 거목', mushring: '빛버섯 고리', ruins: '무너진 사당', holes: '검은물 둥지',
   wreck: '부서진 나룻배', stilts: '버려진 장대집', lighthouse: '가라앉은 등대', bones: '거인의 뼈', cart: '버려진 광차', tower: '약탈자 망루', icefall: '얼어붙은 폭포', mammoth: '얼음 속 거수', cairn: '눈 덮인 돌탑' };
@@ -66,10 +69,11 @@ window.generateZone = function (z, seed) {
   const n = 8;
   let y = (R() - .5) * 12 * K;
   for (let i = 0; i < n; i++) {
-    const x = 3 + i * ((B.x1 - 11) / (n - 1)) + (R() - .5) * 3;
+    const x = 3 + i * (((Z.ruins || Z.boss) ? B.x1 - 7 - BOSS_ROOM_R : B.x1 - 11) / (n - 1)) + (R() - .5) * 3;   // 보스 구역은 넓은 방이 들어가게 길을 조금 촘촘히
     if (i > 0) y = cl(y + (R() - .5) * 26 * K);
-    const r = i === 0 ? 7 : i === n - 1 ? (Z.ruins || Z.boss ? 12 : 9) : 7.5 + R() * 4;
-    clearings.push({ x, y, r, main: i });
+    const r = i === 0 ? 7 : i === n - 1 ? (Z.ruins || Z.boss ? BOSS_ROOM_R : 9) : 7.5 + R() * 4;
+    const big = i === n - 1 && (Z.ruins || Z.boss);   // 보스방: 반지름 ×√2 = 면적 2배. 넓어진 만큼 맵 안쪽으로 당겨 둔다
+    clearings.push(big ? { x: Math.min(x, B.x1 - 4 - r), y: Math.max(B.y0 + 4 + r, Math.min(B.y1 - 4 - r, y)), r, main: i } : { x, y, r, main: i });
     if (i > 0) link(clearings[i - 1], clearings[i], 9 * K);
   }
   // 2. side trails to hollows, sometimes two deep
@@ -129,13 +133,14 @@ window.generateZone = function (z, seed) {
   };
   exitTo(first, B.x0 + 1.5, z === 0 ? 'town' : z - 1, z === 0 ? '등불 나루 (마을)' : `구역 ${z} ${ZONES[z - 1].name}`);
   if (z < ZONES.length - 1) exitTo(last, B.x1 - 1.5, z + 1, `구역 ${z + 2} ${ZONES[z + 1].name}`);
-  const ruins = Z.ruins ? { x: last.x, y: last.y, r: 9 } : null;
+  const ruins = Z.ruins ? { x: last.x, y: last.y, r: 9 * ROOM_K } : null;
   if (ruins) pois.push({ type: 'ruins', x: last.x, y: last.y, r: last.r, seed: 1 });
   let hideout = null;
   if (Z.lighthouse) {
     const cands = deadEnds.filter(c => !c.used && c.r >= 4.5).sort((a, b) => b.r - a.r);
     hideout = cands[0] || clearings.filter(c => c.pocket && !c.used).sort((a, b) => b.r - a.r)[0] || clearings[4];
     hideout.used = true;
+    if (fits(hideout.x, hideout.y, hideout.r * ROOM_K)) hideout.r *= ROOM_K;   // 숨은 보스(등대지기)의 방도 면적 2배, 들어갈 자리가 있으면
     pois.push({ type: 'lighthouse', x: hideout.x - .4, y: hideout.y - Math.min(2.2, hideout.r * .4), r: hideout.r, seed: 2 });
   }
   // 7. the marsh: black pools in the open ground, kept off the trails and away from everything worth reaching
@@ -179,12 +184,14 @@ window.MAP = generateZone(0, 1);
 // a pier on the river, and the trail east into the forest.
 window.TOWN_NAME = '등불 나루';
 window.generateTown = function () {
-  const C0 = { x: 52, y: 0 };
-  const plaza = { x: C0.x, y: C0.y, r: 12.5 }, dock = { x: 38.5, y: 10, r: 4.6 };
+  const C0 = { x: 52, y: 0 }, k = ROOM_K;
+  const P = (x, y) => ({ x: C0.x + (x - C0.x) * k, y: C0.y + (y - C0.y) * k }), A = (x, y) => { const q = P(x, y); return [q.x, q.y]; };
+  const plaza = { ...C0, r: 12.5 * k }, dock = { ...P(38.5, 10), r: 4.6 * k };
   const clearings = [plaza, dock];
-  const paths = [[[C0.x, C0.y], [43, 9.5]], [[43, 9.5], [dock.x, dock.y]], [[dock.x, dock.y], [30, 10.2]],   // the last run is the pier
-    [[C0.x, C0.y], [61, .5]], [[61, .5], [68.5, 1.2]]];
-  const at = (a, r) => ({ x: C0.x + Math.cos(a / 180 * Math.PI) * r, y: C0.y + Math.sin(a / 180 * Math.PI) * r });
+  const pierY = C0.y + 10.2 * k, pier = { x0: P(29.5, 0).x, x1: P(35.5, 0).x, y0: pierY - 1, y1: pierY + 1 };   // longer, but no wider
+  const paths = [[[C0.x, C0.y], A(43, 9.5)], [A(43, 9.5), [dock.x, dock.y]], [[dock.x, dock.y], [P(30, 0).x, pierY]],   // the last run is the pier
+    [[C0.x, C0.y], A(61, .5)], [A(61, .5), A(68.5, 1.2)]];
+  const at = (a, r) => ({ x: C0.x + Math.cos(a / 180 * Math.PI) * r * k, y: C0.y + Math.sin(a / 180 * Math.PI) * r * k });
   const buildings = [
     { type: 'shop', name: '나루 잡화점', npc: '잡화상 오르', ...at(168, 11.6) },
     { type: 'luck', name: '운수 상자 노점', npc: '떠돌이 상인 미미', ...at(214, 11.2) },
@@ -198,11 +205,12 @@ window.generateTown = function () {
     const dx = C0.x - b.x, dy = C0.y - b.y, l = Math.hypot(dx, dy);
     b.nx = b.x + dx / l * 3.7; b.ny = b.y + dy / l * 3.7; b.face = Math.atan2(dy, dx);
   }
+  const ex = P(68.5, 1.2);
   return { zone: -1, town: true, seed: 7, name: TOWN_NAME, clearings, paths, pois: [], chests: [], buildings,
-    way: { x: C0.x + 4.2, y: C0.y - 3.4 }, portal: { x: C0.x - 4.4, y: C0.y - 2.6 },
-    lanterns: [{ x: C0.x + 1.6, y: C0.y - 1.6 }], exits: [{ x: 68.5, y: 1.2, to: 0, label: `구역 1 ${ZONES[0].name}` }],
-    ruins: null, plaza: { x: C0.x, y: C0.y, r: 11 }, water: { x: 33.5 }, pier: { x0: 29.5, x1: 35.5, y0: 9.2, y1: 11.2 },
-    well: { x: C0.x - 3.2, y: C0.y + 3 }, beacon: { x: C0.x - .4, y: C0.y + .6 }, bounds: MAP_BOUNDS, elites: [] };
+    way: P(C0.x + 4.2, C0.y - 3.4), portal: P(C0.x - 4.4, C0.y - 2.6),
+    lanterns: [P(C0.x + 1.6, C0.y - 1.6)], exits: [{ x: ex.x, y: ex.y, to: 0, label: `구역 1 ${ZONES[0].name}` }],
+    ruins: null, plaza: { x: C0.x, y: C0.y, r: 11 * k }, water: { x: P(33.5, 0).x }, pier,
+    well: P(C0.x - 3.2, C0.y + 3), beacon: { x: C0.x - .4, y: C0.y + .6 }, bounds: MAP_BOUNDS, elites: [] };
 };
 // 훈련장: a round stone yard ringed by posts, nothing else in it — a place of its own for trying gear and skills
 window.generateArena = function () {

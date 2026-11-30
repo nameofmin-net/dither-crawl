@@ -45,3 +45,5 @@
 - 2026-11-30: 커서를 화살표 머리+칼자루 도트 칼(16x16 → 2배, 고해상도는 4배 image-set)로 교체. 능력치 창 "처음부터" 버튼 삭제(캐릭터 지우기는 타이틀 슬롯에서).
 - 2026-11-30: 장비 비교창 — 가방·상점·창고·바닥 장비에 올리면 #tip 옆에 착용 중 카드(#tipc, 동적 생성). 수치별 ▲▼(statNums·deltaTag), 새 옵션/없어짐 표시. #tip·#tipc는 position fixed·z 50 !important(가방 창 z 45 위).
 - 2026-11-30: 비교창 — 끼운 장비가 없는 칸이면 "착용 중 · ○○ 칸이 비어 있어요" 카드. 스크립트 캐시 무효화용 tools/bump.py 추가.
+- 2026-12-01: 마을·보스방 면적 2배(map.js ROOM_K·BOSS_ROOM_R), 보스 템포(bossTempo: 깨어나면 ×1.2, 체력 50%에 격노 ×1.35), 활 차징 관통 3마리(pierceMax), 네발 짐승(isBeast) 빠르게, 경험치 ×1 복구.
+- 2026-12-01: 스킬 손맛 — startSwing·startDash가 G.curSk를 넘겨 스킬 고유 타격 이펙트·소리·범위가 살아남. SND_LUFS(ffmpeg 측정)로 단계별 소리 크기 통일, skPunch(첫 타격 멈칫·흔들림·sk_hit2~4), 랭크별 크기, 최대 랭크 masteredFlourish. 새 동작 throw·upper·flurry·stomp. 강화 연출 enhShow는 3배 픽셀 캔버스 두 장(색·빛)에 pixelfx 합성.

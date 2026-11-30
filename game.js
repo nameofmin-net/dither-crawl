@@ -3368,6 +3368,26 @@ function drawEnergyArrow(x, y, dx, dy, k, fly) {   /* a real arrow, a size up, w
   for (const sg of [-1, 1]) capsule(P(L), P(L - .2 * S, .11 * S * sg), .035 * S, .02, () => [220, 236, 255], 'solid');
   if (fly && Math.random() < .9) G.sparks.push({ x: x - dx * L, y: y - dy * L, z, vx: -dx * 2 + (Math.random() - .5), vy: -dy * 2 + (Math.random() - .5), vz: (Math.random() - .5), t: 0, life: .3, color: [230, 240, 255], small: true });
 }
+/* 모으기 마력구: the orb that will fly grows over the staff head, with a ring of motes closing in */
+function drawChargeOrb(p) {
+  if (p.hold.t < HOLD_MIN) return;
+  const k = Math.min(1, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), hand = C.equip.main, col = staffOrb(hand ? BASES[hand.base] : null);
+  const x = p.x + Math.cos(p.yaw) * .6, y = p.y + Math.sin(p.yaw) * .6, z = 1.6, r = .08 + .22 * k, wob = Math.sin(G.time * 30) * .012 * k;
+  sphere(x, y, z, r + .05 + wob, col.map(v => Math.round(v * .7)), 'solid'); sphere(x, y, z + .02, r, col, 'gloss'); sphere(x - .02, y - .02, z + .05, r * .45, [255, 255, 240], 'gloss');
+  const pts = [], n = 10, d = .45 - .25 * k;
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * (3 + 5 * k), q = project(x + Math.cos(a) * d, y + Math.sin(a) * d, z + Math.sin(a * 2 + G.time * 4) * .15); pts.push([q.sx | 0, q.sy | 0]); }
+  drawDots(pts, k >= 1 && Math.floor(G.time * 10) % 2 === 0 ? rgb(255, 255, 255) : rgb(...col));
+}
+/* 근접 모아치기: the blade side glows, heat climbs off the body and a ring of dust draws in round the feet */
+function drawChargeMelee(p) {
+  if (p.hold.t < HOLD_MIN) return;
+  const k = Math.min(1, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), t = G.time, full = k >= 1 && Math.floor(t * 10) % 2 === 0;
+  const flame = [], core = [], ring = [], hx = p.x + Math.cos(p.yaw) * .45, hy = p.y + Math.sin(p.yaw) * .45;
+  for (let i = 0; i < 10 + k * 30; i++) { const u = (t * (1.5 + k) + i * .37) % 1, a = i * 2.4, r = .16 + .14 * k, q = project(hx + Math.cos(a) * r * (1 - u), hy + Math.sin(a) * r * (1 - u), 1.2 + u * (1 + 1.8 * k)); (u < .35 ? core : flame).push([q.sx | 0, q.sy | 0]); }
+  const R = .9 - .4 * k;
+  for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283 + t * 2, q = project(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, .05); ring.push([q.sx | 0, q.sy | 0]); }
+  drawDots(ring, rgb(200, 160, 110)); drawDots(flame, full ? rgb(255, 255, 255) : rgb(230, 80 + k * 80, 40)); drawDots(core, rgb(255, 230, 170));
+}
 function drawChargeArrow(p) {
   const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))); if (p.hold.t < HOLD_MIN) return;
   const dx = Math.cos(p.yaw), dy = Math.sin(p.yaw), f = .2 + .8 * k, jit = k >= 1 ? Math.sin(G.time * 40) * .01 : 0;

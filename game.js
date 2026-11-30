@@ -251,6 +251,9 @@ const REGION_LOOK = {
        grass: [[30, 28, 30], [50, 46, 48], [74, 68, 66], [100, 92, 88], [130, 120, 112]], sky: 'ash' },
   6: { rock: [[56, 60, 90], [86, 92, 130], [124, 132, 170], [170, 178, 210], [220, 226, 244]], sand: [204, 200, 182], thorn: [80, 84, 110], scrub: [[70, 90, 110], [100, 130, 150], [180, 210, 230]],
        grass: [[90, 96, 130], [120, 128, 160], [150, 160, 190], [184, 192, 220], [220, 226, 244]], sky: 'storm' },
+  // 프롤로그 동굴: wet slate-grey stone, a dark gravel floor, no grass at all; the torch warms it in darkPass
+  cave: { rock: [[18, 18, 22], [36, 36, 42], [58, 56, 62], [88, 86, 92], [132, 130, 134]], sand: [92, 84, 76], thorn: [60, 56, 54], scrub: [[40, 40, 44], [60, 60, 64], [90, 90, 96]],
+       grass: [[24, 24, 28], [36, 36, 40], [50, 48, 52], [66, 62, 64], [86, 82, 82]] },
   7: { rock: [[14, 10, 30], [30, 22, 60], [56, 40, 100], [96, 70, 150], [160, 130, 220]], sand: [110, 96, 170], thorn: [60, 46, 100], scrub: [[60, 40, 110], [120, 90, 200], [240, 220, 255]],
        grass: [[10, 8, 24], [22, 18, 46], [36, 30, 70], [56, 48, 100], [90, 80, 150]], sky: 'stars' },
 };
@@ -324,9 +327,10 @@ function canyonGround(x, y, ix, iy, i, d, fine) {
     const band = Math.sin((x + y * .6) * .9 + noise(x * .2, y * .2) * 5);
     if (band > .975 && noise(x * .15 + 60, y * .15) > .55 && ((ix + iy) & 1)) return rgb(...ROCK_RED[3]);
     // 마른 풀: a few dry straw blades in the cracks
-    if (noise(x * 1.7 + 30, y * 1.7) > .78 && fine > .7 && (iy & 1)) return rgb(196, 160, 96);
+    if (!MAP.cave && noise(x * 1.7 + 30, y * 1.7) > .78 && fine > .7 && (iy & 1)) return rgb(196, 160, 96);
     return rgb(...ROCK_RED[clamp(Math.floor(1 + n * 2.2 - clamp(d / 4, 0, 1) + (bayerAt(ix, iy) - .5) * .8 + (fine - .5) * .5), 0, 3)]);
   }
+  if (MAP.cave) return caveFloor(x, y, ix, iy, i, d, fine);
   const onPath = pathDistFast(x, y) < 1.3 + noise(x * 2, y * 2) * .7;
   if (onPath || noise(x * .5 + 3, y * .5) > .7) {   // the dry riverbed: pale sand, mud cracked into plates
     kinds[i] = KIND_DIRT;
@@ -342,6 +346,110 @@ function canyonGround(x, y, ix, iy, i, d, fine) {
   return rgb(...GRASS[clamp(Math.floor(t * 4.2), 0, 3)]);
 }
 // a sandstone spire: stacked blocks, each a little narrower, banded like the cliffs
+// 동굴 바닥: dark wet gravel, flat slabs of bedrock, and shallow puddles that catch the torchlight
+function caveFloor(x, y, ix, iy, i, d, fine) {
+  kinds[i] = KIND_DIRT;
+  const pud = noise(x * .45 + 17, y * .45 - 9) + (noise(x * 2.2, y * 2.2) - .5) * .12;
+  if (pud > .7 && d < -.6) {   // 물웅덩이: black water, a lighter rim, a few glints
+    kinds[i] = KIND_NONE;
+    if (pud < .715) return rgb(70, 72, 76);
+    if (noise(x * .9, y * 3.4) > .76 && fine > .6) return rgb(150, 160, 172);
+    return rgb(...(bayerAt(ix, iy) < (pud - .7) * 4 ? [14, 18, 24] : [26, 32, 40]));
+  }
+  const slab = noise(x * .8 + 40, y * .8);
+  if (slab > .66) {   // 암반: smooth flat bedrock with a dark seam round it
+    if (slab < .675) return rgb(26, 26, 30);
+    return rampOf(ROCK_RED[2])[clamp(Math.floor(2 + (noise(x * 3, y * 3) - .5) * 1.2 + (bayerAt(ix, iy) - .5) * .7), 1, 3)];
+  }
+  if (fine > .965) return rgb(...ROCK_RED[3]);   // 자갈 반짝임
+  const t = noise(x * 1.3, y * 1.3) * 1.1 + (fine - .5) * .6 + (bayerAt(ix, iy) - .5) * .5 - clamp((d + 1.5) / 3, 0, .6);
+  return rgb(...GRASS[clamp(Math.floor(t * 3.6), 0, 4)]);
+}
+// 동굴 벽: heaped wet boulders, a lip of rock overhanging the floor with stalactites under it, a sheen of water running down
+const CAVE_WET = [96, 112, 130];
+function growCaveRock(x, y, sc, seed) {
+  const g = Math.atan2(-(mapDistFast(x, y + .6) - mapDistFast(x, y - .6)), -(mapDistFast(x + .6, y) - mapDistFast(x - .6, y)));   // toward the open floor
+  const gx = Math.cos(g), gy = Math.sin(g), n = 4 + Math.floor(hash(seed, 1) * 3), H = (1.6 + hash(seed, 2) * 1.6) * sc;
+  for (let k = 0; k < n; k++) {
+    const a = hash(seed, k + 3) * 6.283, d = (.3 + hash(k, seed) * .7) * sc, r = (.7 + hash(seed, k + 9) * .5) * sc, z = H * (k / n) * .8 + r * .4;
+    sphere(x + Math.cos(a) * d - gx * z * .15, y + Math.sin(a) * d - gy * z * .15, z, r, ROCK_RED[1 + (k % 2)], 'rough');
+  }
+  // 젖은 막: a thin film of water down the face toward the light
+  for (let z = .15; z < H * .8; z += .14) { const w = Math.sin(z * 7 + seed) * .12; sphere(x + gx * .75 * sc + w * gy, y + gy * .75 * sc - w * gx, z, .07 * sc, CAVE_WET, 'gloss'); }
+  // 처마와 종유석: an overhang at the top, icicle-like stone teeth hanging off its edge
+  const lx = x + gx * .55 * sc, ly = y + gy * .55 * sc, lz = H;
+  sphere(lx, ly, lz, .55 * sc, ROCK_RED[2], 'rough');
+  for (let k = 0; k < 4; k++) {
+    const o = (k - 1.5) * .28 * sc, tx = lx + gx * .25 * sc - gy * o, ty = ly + gy * .25 * sc + gx * o, L = (.35 + hash(seed, k + 20) * .6) * sc;
+    capsule([tx, ty, lz - .2 * sc], [tx, ty, lz - .2 * sc - L], .11 * sc, .015, () => k & 1 ? ROCK_RED[3] : ROCK_RED[2], 'gloss');
+  }
+  for (let z = .4; z < H; z += .5) castShadow(x, y, z, .9 * sc);
+}
+// 석순: a ringed cone of dripstone, wet at the tip; tall ones reach the roof and become columns
+function growStalagmite(x, y, h, r, seed, column) {
+  const segs = Math.max(3, Math.round(h * 3));
+  for (let k = 0; k < segs; k++) {
+    const z0 = h * k / segs, z1 = h * (k + 1) / segs, r0 = r * (1 - k / segs * .85), r1 = r * (1 - (k + 1) / segs * .85), wob = (hash(seed, k) - .5) * .06;
+    capsule([x + wob, y, z0], [x - wob, y, z1], r0 * (1.05 + (k & 1) * .06), r1, () => ROCK_RED[1 + ((k + seed) % 3 === 0 ? 2 : 1)], 'rough');
+  }
+  sphere(x, y, h, Math.max(.04, r * .18), CAVE_WET, 'gloss');
+  if (column) {   // 돌기둥: the roof's stalactite meets it halfway
+    capsule([x, y, h + .2], [x, y, 4.6], r * .25, r * 1.1, () => ROCK_RED[2], 'rough');
+    sphere(x, y, h + .1, r * .3, ROCK_RED[3], 'rough');
+  }
+  for (let z = .3; z < h; z += .5) castShadow(x, y, z, r * .8);
+}
+function decorateCave(lo, hi, inView) {
+  // 1. 벽: boulder heaps and columns where the floor gives way to rock
+  for (let gx = lo; gx <= hi; gx += 2.6) for (let gy = lo; gy <= hi; gy += 2.6) {
+    const x = gx + (hash(gx, gy + 1) - .5) * 1.6, y = gy + (hash(gy + 1, gx) - .5) * 1.6;
+    if (!inView(x, y)) continue;
+    const d = mapDistFast(x, y), seed = (x * 17 + y * 5) | 0;
+    if (d < 1.4 || d > 7) continue;
+    const sc = .8 + hash(x, y) * .5;
+    if (hidesWalkable(x, y, 3.4 * sc, 1.8 * sc)) { if (!hidesWalkable(x, y, 1.2, 1)) growCaveRock(x, y, sc * .45, seed); continue; }
+    if (d > 2.6 && hash(seed, 31) < .22 && !hidesWalkable(x, y, 4.8, 1.2)) growStalagmite(x, y, 1.6 + hash(seed, 32), .55, seed, true);
+    else growCaveRock(x, y, sc, seed);
+    OBSTACLES.push({ kind: 'none', x, y, r: .9 * sc });
+  }
+  // 2. 가장자리: stalagmites in clumps along the edge of the floor, loose stones, a few bones
+  for (let gx = lo; gx <= hi; gx += 1.5) for (let gy = lo; gy <= hi; gy += 1.5) {
+    const x = gx + (hash(gx, gy) - .5) * 1.2, y = gy + (hash(gy, gx) - .5) * 1.2;
+    if (!inView(x, y)) continue;
+    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7);
+    if (d < .5) {
+      if (d < -1 && roll < .03) sphere(x, y, .06, .12, ROCK_RED[3], 'rough');
+      else if (d < -1.5 && roll > .985) { capsule([x - .25, y, .05], [x + .25, y + .1, .05], .05, .05, () => [196, 186, 160], 'solid'); sphere(x - .28, y, .07, .08, [206, 196, 170], 'solid'); }   // 뼈 한 토막
+      continue;
+    }
+    if (d > 2.2 || OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + .4)) continue;
+    const small = hidesWalkable(x, y, 1.4, 1);
+    if (roll < .45) { const n = 1 + Math.floor(hash(seed, 2) * 3);
+      for (let k = 0; k < n; k++) { const a = hash(seed, k + 4) * 6.283, dd = k ? .25 + hash(k, seed) * .2 : 0, h = (small ? .3 : .6 + hash(seed, k + 7) * 1.1) * (k ? .6 : 1);
+        growStalagmite(x + Math.cos(a) * dd, y + Math.sin(a) * dd, h, (small ? .12 : .2) + h * .08, seed + k, false); } }
+    else if (roll < .75) { const r = (small ? .22 : .35) + hash(y, x) * .25; sphere(x, y, r * .5, r, ROCK_RED[2], 'rough'); sphere(x + r * .3, y - r * .3, r * .9, r * .3, CAVE_WET, 'gloss'); castShadow(x, y, r * .6, r * .9); }
+  }
+}
+// 물방울: drops fall from the dark roof near you, ring out on the floor with a plink and an echo
+function drawCaveDrips(dt) {
+  const p = G.player; if (!p) return;
+  const D = G.drips || (G.drips = []);
+  if (!STILL && Math.random() < dt * 1.6) {
+    for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, r = 1.5 + Math.random() * 6, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+      if (mapDistFast(x, y) < .3) { D.push({ x, y, z: 4.2, vz: 0, t: 0 }); break; } }
+  }
+  const fall = [], ring = [];
+  for (const d of D) {
+    if (d.z > 0) { d.vz -= 16 * dt; d.z = Math.max(0, d.z + d.vz * dt);
+      for (let k = 0; k < 3; k++) { const q = project(d.x, d.y, d.z + k * .08); fall.push([q.sx | 0, q.sy | 0]); }
+      if (d.z === 0) { d.t = 0; const dist = Math.hypot(d.x - p.x, d.y - p.y); sound('drip', clamp(1.1 - dist / 8, .15, 1)); } }
+    else { d.t += dt; const R = .08 + d.t * .6;
+      for (let a = 0; a < 6.283; a += .6) { const q = project(d.x + Math.cos(a) * R, d.y + Math.sin(a) * R * .9, .02); if (bayerAt(q.sx | 0, q.sy | 0) < 1 - d.t * 1.6) ring.push([q.sx | 0, q.sy | 0]); }
+      if (d.t < .18) for (let k = 0; k < 3; k++) { const a = k * 2.1 + d.x, q = project(d.x + Math.cos(a) * d.t * 1.2, d.y + Math.sin(a) * d.t * 1.2, Math.sin(d.t / .18 * Math.PI) * .25); fall.push([q.sx | 0, q.sy | 0]); } }
+  }
+  G.drips = D.filter(d => d.z > 0 || d.t < .6);
+  drawDots(fall, rgb(200, 220, 236)); drawDots(ring, rgb(96, 110, 124));
+}
 function growSpire(x, y, scale, seed) {
   if (MAP.region === 3) { growFrostCrag(x, y, scale, seed); return; }
   if (MAP.region === 4) { growRuinWall(x, y, scale, seed); return; }
@@ -814,7 +922,7 @@ function decorateField() {
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
   const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90); };
-  if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
+  if (MAP.cave) decorateCave(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
@@ -886,6 +994,8 @@ function drawFeature(o) {
     capsule([x + .05, y, 1.5], [x - .5, y - .2, 2.1], .08, .03, () => [84, 78, 64], 'solid');
     for (let k = 0; k < 6; k++) { const a = k * 1.05 + v * 4, d = r * (1 + hash(k, sd) * .4); capsule([x + Math.cos(a) * d, y + Math.sin(a) * d, 0], [x + Math.cos(a) * d * 1.1, y + Math.sin(a) * d * 1.1, .5 + hash(sd, k) * .4], .04, .02, () => [118, 120, 70], 'solid'); }
     for (let z = .3; z < 1.9; z += .4) castShadow(x, y, z, r * .5);
+  } else if (MAP.cave) {   // 동굴: a clump of dripstone standing out on the floor
+    growStalagmite(x, y, 1.1 + v * .9, r * .9, sd, false); growStalagmite(x + r * .7, y - r * .4, .5 + v * .4, r * .45, sd + 1, false);
   } else if (rg === 2) {   // 붉은 협곡: a banded sandstone hoodoo with a cap rock
     for (let z = 0; z < 1.5; z += .16) sphere(x, y, z + .1, r * (1 - z * .32) * (1 + .08 * Math.sin(z * 9)), ROCK_RED[(z * 6 | 0) % 2 + 1], 'rough');
     sphere(x, y, 1.6, r * .9, ROCK_RED[3], 'rough');
@@ -1568,7 +1678,7 @@ function renderWays(box) {
 // wipe everything baked for the previous map
 function resetWorld() {
   OBSTACLES.length = 0; tufts.length = 0; leaves.length = 0; glowSpots.length = 0; fires.length = 0; beacons.length = 0;
-  applyRegion(MAP.region || 0);
+  applyRegion(MAP.cave ? 'cave' : MAP.region || 0);
   kinds.fill(0); ground.fill(0); shadowMask.fill(0); staticShadow.fill(0);
 }
 function bake() {
@@ -2981,7 +3091,7 @@ function drawRodBolts() {
 }
 function drawWeather() {
   drawRodBolts();
-  const p = G.player; if (!p || window.GALLERY) return;
+  const p = G.player; if (!p || window.GALLERY || MAP.cave) return;   // 동굴엔 반딧불 없음
   const reg = MAP.town ? -1 : (ZONES[MAP.zone] ? ZONES[MAP.zone].region || 0 : 0), t = G.time, W = 46;
   const h = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
   const wrap = (v, c) => c + ((v - c) % W + W * 1.5) % W - W / 2;
@@ -5159,7 +5269,7 @@ function lavaFloor(dt) {
 const TRAP_T = 3.2, trapPhase = h => (G.time + h.ph) % TRAP_T;
 function terrainEvents(dt) {
   const p = G.player, rg = MAP.region;
-  if (MAP.town || G.over) return;
+  if (MAP.town || MAP.cave || G.over) return;   // 프롤로그 동굴: 협곡 낙석 없음
   if (rg === 4 && MAP.hazards) for (const h of MAP.hazards) {   // 성채 함정: spikes shoot up on a beat; the plate rattles first
     if (h.kind !== 'trap') continue;
     const ph = trapPhase(h), up = ph > 2.6;
@@ -7520,6 +7630,8 @@ function heroLook(p) {
   look.capeEdge = chest && eq.chest.rarity >= 2 ? shade(chest.color2 || chest.color, 1.5) : [186, 140, 70];
   look.eyes = [28, 20, 18];
   if (p.rival) { look.cape = [70, 36, 140]; look.capeEdge = [200, 170, 255]; look.hair = [226, 226, 240]; look.eyes = [190, 110, 255]; look.tabard = [110, 70, 200]; }   // 차원 너머의 나: 흰 머리, 보라 망토
+  // 프롤로그 맨몸: bare skin, a ragged loincloth, bare feet, no cloak — nothing but the torch
+  if (G.pro && !p.rival) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.belt = null; look.mat = 'solid'; }
   if (p.hurt > 0) { look.shirt = [200, 90, 80]; look.stripe = [220, 120, 100]; }
   return look;
 }
@@ -7663,7 +7775,7 @@ function heroFigure(px, py, yaw, pose, t) {
     if (sandal) add(lerp3(knee, foot, .82), lerp3(knee, foot, .88), .11, .11, boot, 'cloth');   // 짚신 끈
     if (t.bootTrim) add(lerp3(knee, foot, .15), lerp3(knee, foot, .22), .17, .17, () => t.bootTrim);
     const toe = P(fa + .18, side * .2, pose.free ? footZ - .04 : Math.max(.08 - base, fz - .04 + lift * .08 * K));
-    add(foot, toe, t.boot ? .12 : .1, t.boot ? .11 : .09, t.boot ? boot : () => SHOE, t.boot ? t.bootMat : 'solid');
+    add(foot, toe, t.boot ? .12 : .1, t.boot ? .11 : .09, t.boot ? boot : t.bare ? skin : () => SHOE, t.boot ? t.bootMat : 'solid');
   };
   leg(1, -stance * 1.2, g + Math.PI); leg(-1, stance * 2, g);
   const tm = t.mat || 'solid';
@@ -7717,9 +7829,18 @@ function heroFigure(px, py, yaw, pose, t) {
   if (!pitch) {   // 디테일: tunic skirt flaring over the hips, a cross strap with a pouch, a nose, hair that swings behind
     const sk = () => t.stripe, sw = Math.sin(g) * .05 * K;
     const ck = t.chestKind, sl = t.robe ? .85 : ck === 'coat' || ck === 'straw' ? .66 : t.mat === 'mail' ? .5 : ck === 'vest' ? .2 : .34, sm = ck === 'straw' ? 'fur' : t.mat === 'plate' ? 'plate' : t.mat === 'mail' ? 'mail' : t.mat === 'fur' ? 'fur' : 'cloth';   // 로브는 발목까지, 사슬은 무릎까지
+    if (t.bare) {   // 허리천: a wrap of sackcloth round the hips, a frayed flap front and back that swings with the stride
+      const LC = () => [84, 62, 42], LD = () => [62, 46, 32];
+      add(P(hipA + .02, .27, hipZ + .02), P(hipA + .02, -.27, hipZ + .02), .17, .17, LC, 'cloth');
+      for (const fb of [.22, -.22]) add(P(hipA + fb, .2, hipZ + .02), P(hipA + fb, -.2, hipZ + .02), .13, .13, LC, 'cloth');   // 앞뒤로 두른 천
+      add(P(hipA + .2, 0, hipZ), P(hipA + .26 - .06 * K + sw * .5, 0, hipZ - .4), .1, .08, LD, 'cloth');
+      add(P(hipA - .18, 0, hipZ), P(hipA - .26 - .04 * K, 0, hipZ - .32), .1, .08, LD, 'cloth');
+      add(P(hipA + .08, .2, hipZ + .08), P(hipA + .1, .23, hipZ - .14), .04, .03, () => [150, 124, 92], 'cloth');   // 매듭
+    } else {
     for (const sd of [-1, 0, 1]) add(P(hipA + sd * .02, sd * .2, hipZ + .05), P(hipA - .04 * K + (sd ? 0 : .06), sd * (.28 + (t.robe ? .06 : 0)) + sw, hipZ - sl), .16, t.robe ? .17 : .13, sk, sm);
     add(P(shA + .14, .28, shZ - .04), P(hipA + .16, -.26, hipZ + .14), .04, .04, () => [96, 66, 40]);
     add(P(hipA + .05, -.3, hipZ + .05), P(hipA + .05, -.3, hipZ + .05), .1, .1, () => [120, 84, 50]);
+    }
     add([head[0] + hfx * .23, head[1] + hfy * .23, head[2] - .04], [head[0] + hfx * .25, head[1] + hfy * .25, head[2] - .06], .045, .04, skin);
     if (!t.helm) {
       const bk = Math.sin(G.time * 3 + g) * .04 + .1 * K, hs = t.hairStyle || 0;
@@ -9121,7 +9242,7 @@ function draw() {
   shadeEdges();
   drawGlow();
   if (MAP.region === 1) drawFog();
-  if (MAP.region === 2) drawEmbers(); else if (MAP.region >= 3) drawSky();
+  if (MAP.cave) drawCaveDrips(G.paused ? 0 : G.dtLast || 1 / 60); else if (MAP.region === 2) drawEmbers(); else if (MAP.region >= 3) drawSky();
   drawAshDark(); drawEndingFx();
   drawMists();
   drawBeacons();
@@ -10202,6 +10323,7 @@ const SOUNDS = {
 // filter through white noise instead (thumps, scrapes, whooshes). Every play is nudged ±5% in pitch so repeats don't drone.
 const SOUNDS2 = {
   // 지형·기믹 전용 (모두 직접 합성)
+  drip: [[1900, 620, .09, .11, 'sine'], [2900, 1500, .04, .04, 'sine', .008], [1700, 600, .09, .035, 'sine', .21], [1600, 560, .09, .015, 'sine', .43]],   // 똑: a plink and two echoes off the walls
   wall_slam: [[110, 34, .26, .38, 'sine'], [700, 180, .2, .26, 'noise'], [2400, 900, .08, .1, 'noise', .02], [60, 40, .3, .16, 'square', .03]],
   lava_hiss: [[5000, 2500, .35, .07, 'noise'], [180, 120, .3, .05, 'sawtooth']],
   trap_warn: [[1200, 1200, .03, .05, 'square'], [1200, 1200, .03, .05, 'square', .09], [1200, 1200, .03, .05, 'square', .18]],
@@ -10386,6 +10508,7 @@ const MUS = { buf: {}, loading: {}, cur: null, name: null, amb: null, ambName: n
 function musicWanted() {
   if (!window.MAP) return null;
   if (window.titleOpen) return 'title';
+  if (MAP.cave) return G.pro && G.pro.phase !== 'walk' && G.pro.phase !== 'dark' ? 'boss' : null;   // 동굴: 물방울 소리뿐, 용이 깨어나면 보스 음악
   if (G.ending) return 'rift';
   if (MAP.region === 7 && G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss_final';
   if (G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss';
@@ -10738,7 +10861,7 @@ function deathUI() {
 }
 function frame(now) {
   deathUI();
-  update(clamp((now - last) / 1000, 0, .04));
+  G.dtLast = clamp((now - last) / 1000, 0, .04); update(G.dtLast);
   updateMusic(clamp((now - last) / 1000, 0, .1));
   last = now;
   draw();

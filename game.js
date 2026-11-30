@@ -2637,7 +2637,7 @@ function ptsBadges() {
   const sp = C.statPoints || 0, key = sp + ':' + sk;
   if (ptsBadges.k === key) return; ptsBadges.k = key;
   const set = (el, n) => { if (!el) return; el.classList.toggle('pts', n > 0); if (n > 0) el.dataset.n = n; else delete el.dataset.n; };
-  set($('menubtn'), sp + sk); set(document.querySelector('#menu button[data-k="i"]'), sp); set(document.querySelector('#menu button[data-k="u"]'), sk);
+  set($('menubtn'), sp + sk); set(document.querySelector('#menu button[data-k="p"]'), sp); set(document.querySelector('#menu button[data-k="u"]'), sk);
 }
 function hud() {
   const p = G.player;
@@ -5058,7 +5058,7 @@ function renderAch() {
   $('achlist').innerHTML = ACH.map(([id, icon, name, desc, val, need, gold, dust]) => { const done = C.achDone[id], v = Math.min(need, val());
     return `<div class="ach${done ? ' done' : ''}"><span class="ic">${icon}</span><span><b>${name}</b><small>${desc} · ${v} / ${need}</small><div class="bar"><i style="width:${v / need * 100}%"></i></div></span><span class="rw">${done ? '받음 ✓' : `금화 ${gold}${dust ? `<br>가루 ${dust}` : ''}`}</span></div>`; }).join('');
 }
-function toggleAch(open = !$('achdlg').classList.contains('open')) { if (open) renderAch(); $('achdlg').classList.toggle('open', open); G.paused = open || invOpen || !!townOpen; if (open) G.keys.clear(); }
+function toggleAch(open = !$('achdlg').classList.contains('open')) { if (open) renderAch(); $('achdlg').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
 function evDeath(e) {
   C.ac = C.ac || {}; C.ac[e.ev] = (C.ac[e.ev] || 0) + 1;
   if (e.ev === 'goblin') {
@@ -5776,7 +5776,7 @@ function bossIntro(e) {
 }
 function bossIntroEnd() {
   if (!G.bossIntro) return;
-  G.bossIntro = null; G.paused = !!(townOpen || invOpen || G.scene); G.camEaseT = .6; clearTimeout(G.biTimer);
+  G.bossIntro = null; G.paused = !!(townOpen || invOpen || statsOpen || G.scene); G.camEaseT = .6; clearTimeout(G.biTimer);
   const el = $('bossintro'); if (el) el.classList.remove('open');
 }
 /* ---------- 대화 컷신: letterbox bars, Hael's pixel portrait, lines typed out one at a time ---------- */
@@ -5795,7 +5795,7 @@ function haelPortrait() {
   return cv;
 }
 function playScene(lines, onEnd, opts = {}) {
-  closeTown(); if (invOpen) toggleInv(false);
+  closeTown(); if (invOpen) toggleInv(false); if (statsOpen) toggleStats(false);
   G.scene = { lines, i: 0, ch: 0, onEnd, t0: performance.now() }; G.paused = true; G.keys.clear();
   let el = $('scene');
   if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="lb top"></div><div class="lb bot"></div><div class="sbox"><div class="spor"></div><div class="stxt"><b>나루지기 하엘</b><p></p><small>Space · 클릭: 다음 &nbsp; Esc: 건너뛰기</small></div></div><div class="stitle"></div>'; document.body.appendChild(el);
@@ -6071,7 +6071,7 @@ function gainXp(n) {
     ST = computeStats();
     G.player.hp = ST.maxHp;
     G.fx.push({ type: 'pillar', t0: G.time }); burst(G.player.x, G.player.y, 1, 24, [255, 226, 138]);
-    toast(`레벨 ${C.level}!<small>최대 체력 ${before} → ${ST.maxHp} · 능력치 포인트 +5 (I 가방에서 찍기)</small>`, 2.6);
+    toast(`레벨 ${C.level}!<small>최대 체력 ${before} → ${ST.maxHp} · 능력치 포인트 +5 (P 능력치 창에서 찍기)</small>`, 2.6);
     sound('level');
   }
 }
@@ -9556,12 +9556,24 @@ function drawLabels() {
 }
 
 /* ---------- inventory and tooltips ---------- */
-let invOpen = false;
+let invOpen = false, statsOpen = false;
 function toggleInv(open = !invOpen) {
-  invOpen = open; G.paused = open;
+  invOpen = open; G.paused = open || statsOpen;
   $('inv').classList.toggle('open', open);
   hideTip();
-  if (open) { G.keys.clear(); renderInv(); }
+  if (open) { G.keys.clear(); renderInv(); fitPanels('inv'); }
+}
+// 능력치 창: 가방과 따로 열고 닫는다. 둘 다 열면 나란히, 화면이 좁아 안 들어가면 먼저 연 창을 닫는다
+function toggleStats(open = !statsOpen) {
+  const el = $('stats'); if (!el) return;
+  statsOpen = open; G.paused = open || invOpen;
+  el.classList.toggle('open', open);
+  hideTip();
+  if (open) { G.keys.clear(); renderSheet(); fitPanels('stats'); }
+}
+function fitPanels(keep) {
+  const P = $('panels'); if (!P || !(invOpen && statsOpen)) return;
+  if (P.scrollWidth > P.clientWidth + 1) { if (keep === 'inv') toggleStats(false); else toggleInv(false); setStatus('화면이 좁아서 한 창씩 열어요', 1.6); }
 }
 function cellHTML(it) {
   if (!it) return '';
@@ -9699,6 +9711,9 @@ function renderInv() {
     } else unequip(D.slot, at);
   };
   $('bagcount').textContent = `${cov.filter(v => v >= 0).length}/${BAG_W * BAG_H}칸`;
+  renderSheet();
+}
+function renderSheet() {
   const dr = Math.round(damageReduction(ST.armor, C.level) * 100);
   $('sheet').innerHTML = `<h3>${C.name || '모험가'} Lv ${C.level}</h3>
     <div class="r"><span>최대 체력</span><b>${ST.maxHp}</b></div>
@@ -9716,7 +9731,8 @@ function renderInv() {
     ${STAT_INFO.map(([k, name, what]) => `<div class="r stat"><span>${name} <b>${C.stats[k] || 0}</b></span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint" style="margin:0 0 4px">${what}</div>`).join('')}
     <div class="hint">무기 주 능력치: ${ST.mainBase.stat || '힘'}</div>
     <div class="hint">경험치 ${C.xp} / ${xpNeed(C.level)}<br>골드 ${C.gold} · 가루 ${C.dust}</div>
-    <div class="btns"><button id="wipe" type="button">처음부터</button></div>`;
+    <div class="btns"><button id="wipe" type="button">처음부터</button></div>
+    <div class="hint">P · Esc: 닫기 · I: 가방도 같이 열기</div>`;
   for (const b of document.querySelectorAll('#sheet .sp')) b.addEventListener('click', () => spendStat(b.dataset.k, +b.dataset.n));
   $('wipe').addEventListener('click', ev => {
     const b = ev.currentTarget;
@@ -9790,7 +9806,7 @@ function toggleLock(it) {
   it.lock = it.lock ? 0 : 1; if (!it.lock) delete it.lock;
   saveDirty = true; sound('pick');
   setStatus(it.lock ? `잠갔어요: ${BASES[it.base].name} · 분해·팔기에서 빠져요` : `잠금을 풀었어요: ${BASES[it.base].name}`, 1.6);
-  hideTip(); if (invOpen) renderInv(); if (townOpen) renderTown();
+  hideTip(); if (invOpen) renderInv(); else if (statsOpen) renderSheet(); if (townOpen) renderTown();
 }
 function compareLines(it) {
   const { cur, after } = ifEquipped(it);
@@ -9917,7 +9933,7 @@ function sortGrid(list) {   // 정리: biggest first, then by slot and rarity, p
 if ($('sortBag')) $('sortBag').addEventListener('click', () => { sortGrid(C.bag); renderInv(); });
 $('salvC').addEventListener('click', () => salvage(C.bag.map((it, i) => it && it.rarity === 0 ? i : -1).filter(i => i >= 0)));
 $('salvR').addEventListener('click', () => salvage(C.bag.map((it, i) => it && it.rarity <= 1 ? i : -1).filter(i => i >= 0)));
-$('inv').addEventListener('pointerdown', ev => { if (ev.target === $('inv')) toggleInv(false); });
+($('panels') || $('inv')).addEventListener('pointerdown', ev => { if (ev.target === ev.currentTarget || ev.target.id === 'inv' || ev.target.id === 'stats') { toggleInv(false); toggleStats(false); } });
 
 /* ---------- 등불 나루: the shop, the smith, the lucky box stall, the storehouse ---------- */
 const rgbCss = c => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
@@ -10112,6 +10128,7 @@ function openTown(b) {
   if (b.npc) b.talk = null;
   townOpen = b; G.paused = true; G.keys.clear(); smithSel = null; luckResult = null; if ($('skillbar')) $('skillbar').style.visibility = b.type === 'skills' ? '' : 'hidden';
   if (invOpen) toggleInv(false);
+  if (statsOpen) toggleStats(false);
   G.paused = true;
   $('town').classList.add('open'); $('town').classList.toggle('skills', b.type === 'skills');
   sound('equip');
@@ -10436,7 +10453,7 @@ function toggleFullscreen() {
 }
 const fsLabel = () => { const b = $('fullbtn'); if (b) b.innerHTML = (fsOn() ? '전체화면 끄기' : '전체화면') + ' <kbd>Alt+Enter</kbd>'; };
 document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
-function toggleMenu(open = !$('menu').classList.contains('open')) { $('menu').classList.toggle('open', open); G.paused = open || invOpen || !!townOpen; if (open) G.keys.clear(); }
+function toggleMenu(open = !$('menu').classList.contains('open')) { $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
 if ($('menu')) {
   $('menubtn').addEventListener('click', () => toggleMenu());
   if ($('achclose')) { $('achclose').addEventListener('click', () => toggleAch(false)); $('achdlg').addEventListener('click', ev => { if (ev.target.id === 'achdlg') toggleAch(false); }); }
@@ -10473,11 +10490,12 @@ addEventListener('keydown', e => {
   if ($('achdlg') && $('achdlg').classList.contains('open')) { if (k === 'escape' || k === 'y') toggleAch(false); return; }
   if (k === 'y' && !townOpen && !G.over) { toggleAch(true); return; }
   if ($('menu') && $('menu').classList.contains('open')) { if (k === 'escape' || k === 'm') toggleMenu(false); return; }
-  if (k === 'm' && !townOpen && !invOpen) return toggleMenu(true);
+  if (k === 'm' && !townOpen && !invOpen && !statsOpen) return toggleMenu(true);
   if (k === 'i' || k === 'tab') return toggleInv();
+  if (k === 'p' && !townOpen) return toggleStats();
   if (townOpen) { if (k === 'escape' || k === 'f') closeTown(); return; }
-  if (k === 'escape' && invOpen) return toggleInv(false);
-  if (invOpen) return;
+  if (k === 'escape' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); return; }
+  if (invOpen || statsOpen) return;
   if (k === 'r' && G.over) return;
   if (k === 'u') return openTown({ type: 'skills' });
   if (k === 'j') attack();

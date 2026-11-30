@@ -116,11 +116,11 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202611302306"></script>
-<script src="engine.js?v=202611302306"></script>
-<script src="items.js?v=202611302306"></script>
-<script src="pfx.js?v=202611302306"></script>
-<script src="game.js?v=202611302306"></script>
+<script src="map.js?v=202611302309"></script>
+<script src="engine.js?v=202611302309"></script>
+<script src="items.js?v=202611302309"></script>
+<script src="pfx.js?v=202611302309"></script>
+<script src="game.js?v=202611302309"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -435,7 +435,8 @@ function pick(id) {
   $g('shot').style.display = 'none'; $g('c').style.display = 'block';
   if (V.tab === 'items') {
     const b = BASES[id];
-    setupHero(b.kind ? [id] : b.slot === 'off' ? ['wpn_1h_001', id] : [id], b.fixed ? 5 : V.rarity);
+    setupHero(b.kind ? [id] : b.slot === 'off' ? ['wpn_1h_001', id] : [id], b.fixed ? 5 : rarN());
+    if (V.rarity === 'set' && setFor(b).length) { const it = C.equip[b.slot === 'ring' ? 'ring1' : b.slot]; if (it) maybeSet(it, true, setFor(b)[0]); ST = computeStats(); }
     bakeScene();
   } else if (V.tab === 'sound') {
     setupHero(['wpn_1h_001'], 0); bakeScene();
@@ -444,7 +445,7 @@ function pick(id) {
     if (S.music) galleryMusic(S.k); else { galleryMusic(null); setTimeout(() => sound(S.k), 60); }
   } else if (V.tab === 'motion') {
     const m = MOTIONS.find(x => x.id === id);
-    setupHero(m.equip, V.rarity);
+    setupHero(m.equip, rarN());
     if (!m.roll && !m.walk) placeDummy(m.far); else G.enemies = [];
     bakeScene();
   } else if (V.tab === 'map') {
@@ -486,6 +487,20 @@ function pick(id) {
 }
 
 /* ---------- side panel ---------- */
+// 등급 버튼: 0~4는 그 등급, 'set'은 레전더리 수치에 세트를 입힌 것
+const rarN = () => V.rarity === 'set' ? 4 : V.rarity;
+const setFor = b => b && !b.fixed && !b.kind ? Object.keys(SETS).filter(k => SETS[k].slots.includes(slotKind(b))) : [];
+const listCss = b => b.fixed ? RARITY[5].css : V.rarity === 'set' && setFor(b).length ? SET_CSS : RARITY[rarN()].css;
+// 아이템 목록: 이름과 테두리를 등급 색으로 (고유는 늘 빨강, 세트를 고르면 세트가 되는 부위만 초록)
+function tintList() {
+  for (const el of document.querySelectorAll('#list .card')) {
+    const b = V.tab === 'items' && BASES[el.dataset.id], nm = el.querySelector('b');
+    if (!b) { el.style.borderColor = ''; if (nm) nm.style.color = ''; continue; }
+    const c = listCss(b);
+    if (nm) nm.style.color = c;
+    el.style.borderColor = el.dataset.id === V.sel ? c : `color-mix(in srgb, ${c} 45%, #1e150d)`;
+  }
+}
 function card(id, name, sub, icon, emoji) {
   const el = document.createElement('button');
   el.type = 'button'; el.className = 'card'; el.dataset.id = id;
@@ -584,12 +599,16 @@ function dropTable(id, rar) {
 const rows = L => L.map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}</b></div>`).join('');
 function renderSide() {
   for (const el of document.querySelectorAll('.card')) el.classList.toggle('on', el.dataset.id === V.sel);
+  tintList();
   const ctrl = $g('ctrl'), cardEl = $g('card');
   ctrl.innerHTML = '';
   if (V.tab === 'items' || V.tab === 'motion') {
     ctrl.appendChild(button(V.walking ? '걷기 멈추기' : '걷기', V.walking, () => { V.walking = !V.walking; pick(V.sel); }));
     ctrl.appendChild(button(V.wearAll ? '방어구 벗기' : '방어구 다 입기', V.wearAll, () => { V.wearAll = !V.wearAll; pick(V.sel); }));
-    if (V.tab === 'items') RARITY.forEach((r, i) => ctrl.appendChild(button(r.name, V.rarity === i, () => { V.rarity = i; pick(V.sel); })));
+    if (V.tab === 'items') {
+      RARITY.forEach((r, i) => { const bt = button(r.name, V.rarity === i, () => { V.rarity = i; pick(V.sel); }); if (V.rarity !== i) bt.style.color = r.css; ctrl.appendChild(bt); });
+      const bt = button('세트', V.rarity === 'set', () => { V.rarity = 'set'; pick(V.sel); }); if (V.rarity !== 'set') bt.style.color = SET_CSS; ctrl.appendChild(bt);
+    }
   }
   if (V.tab === 'motion') ctrl.appendChild(button(muted ? '효과음 켜기' : '효과음 끄기', !muted, () => { ensureAudio(); setMuted(!muted); renderSide(); }));
   if (V.tab === 'sound') {
@@ -607,20 +626,24 @@ function renderSide() {
 
   if (V.tab === 'items') {
     const b = BASES[V.sel], it = C.equip.main && C.equip.main.base === V.sel ? C.equip.main : C.equip.off && C.equip.off.base === V.sel ? C.equip.off : C.equip[b.slot === 'ring' ? 'ring1' : b.slot];
-    const s = itemStats(it), r = RARITY[b.fixed ? 5 : V.rarity], L = [];
+    const s = itemStats(it), r = b.fixed ? RARITY[5] : rarOf(it), L = [];
     if (b.kind) L.push(['피해', `${s.min} – ${s.max}`], ['공격 간격', `${b.interval.toFixed(2)}초`], ['초당 피해', ((s.min + s.max) / 2 / b.interval).toFixed(1)], ['사거리', `${b.range}칸`], ['손', b.hands === 2 ? '양손' : '한손'], ['주 능력치', b.stat]);
     if (s.armor) L.push(['방어도', s.armor]);
     if (s.hp) L.push(['체력', `+${s.hp}`]);
     if (s.block) L.push(['막기', `${s.block}%`]);
     for (const [id, v] of Object.entries(b.imp || {})) L.push([OPTIONS[id].name, fmtOption({ id, v }).replace(OPTIONS[id].name + ' ', '') + ' (고정)']);
     if (b.fx) L.push(['고유 효과', UQ_FX[b.fx].text(1)]);
-    else if (V.rarity === 4 && it.fx) L.push(['레전더리 효과', UQ_FX[it.fx.id].text(.5) + ' (절반 세기)']);
+    else if (rarN() === 4 && it.fx) L.push(['레전더리 효과', UQ_FX[it.fx.id].text(.5) + ' (절반 세기)']);
     L.push(['나오는 곳', b.fixed === 'plan' ? '어디서나 · 고유 등급이 뜰 때 (일반 0.1% · 정예 1% · 보스 5%)' : b.fixed === 'ordun' ? '뿌리 거인 오르둔 (20%, 세 번째엔 반드시)' : b.fixed === 'keeper' ? '등대지기 망령 하르벤 (25%, 세 번째엔 반드시)' : b.fixed && BOSSES[b.fixed] && b.fixed !== 'ordun' && b.fixed !== 'keeper' ? BOSSES[b.fixed].name + ' (세 번째엔 반드시)' : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
     const from = L.pop(), fxRows = L.filter(([k]) => k.includes('효과')), base = L.filter(([k]) => !k.includes('효과'));
     const opts = it.opts.length ? `<div class="sec">옵션 (예시)</div>` + it.opts.map(o => `<div style="color:#8cc4ff">${fmtOption(o)}</div>`).join('') : '';
     const fx = fxRows.length ? `<div class="sec">${fxRows[0][0]}</div><div class="fx">${fxRows[0][1]}</div>` : '';
+    const sets = V.rarity !== 'set' || b.fixed ? '' : setFor(b).length ? `<div class="sec">세트 (이 부위가 들어가는 세트)</div>` + setFor(b).map(k => { const S = SETS[k];
+        return `<div style="color:${SET_CSS}">${S.name} · ${S.slots.map(x => SLOTS.find(q => q.id === x || q.id === x + '1').name).join('·')}</div>` +
+          `<div style="opacity:.85">(2) ${S.b2.map(fmtOption).join(' · ')}</div><div style="opacity:.85;margin-bottom:4px">(4) ${S.b4.opts.map(fmtOption).join(' · ')} · ${UQ_FX[S.b4.fx].name}: ${UQ_FX[S.b4.fx].text(1)}</div>`; }).join('')
+      : `<div class="sec">세트</div><div style="opacity:.8">무기·방패는 세트가 없어요. 레전더리로 보여 줘요.</div>`;
     cardEl.innerHTML = `<div class="name" style="color:${r.css}">${b.name}</div><div class="sub">${r.name} ${b.type} · 요구 레벨 ${b.req}</div>` +
-      `<div class="sec">기본 수치</div>` + rows(base) + `<div class="sec">나오는 곳</div><div>${from[1]}</div>` + fx + opts + dropTable(V.sel, b.fixed ? 5 : V.rarity) +
+      `<div class="sec">기본 수치</div>` + rows(base) + `<div class="sec">나오는 곳</div><div>${from[1]}</div>` + fx + sets + opts + dropTable(V.sel, b.fixed ? 5 : rarN()) +
       `<hr><div class="desc">${b.desc}</div><div class="id">${V.sel}${V.rarity && !b.fixed ? ' · 옵션은 뽑을 때마다 달라지는 예시예요' : ''}</div>`;
   } else if (V.tab === 'motion') {
     const m = MOTIONS.find(x => x.id === V.sel), K = KINDS[ST.mainBase.kind];

@@ -1868,21 +1868,23 @@ function computeStats() {
   let armorSum = 0, hpSum = 0, block = 0;
   for (const it of items) { const s = itemStats(it); armorSum += s.armor; hpSum += s.hp; block += s.block; }
   const P = { str: 0, dex: 0, vit: 0, wil: 0, ...(C.stats || {}) }, wb = eq.main ? BASES[eq.main.base] : FIST;
+  const SB = setBonuses(items), oitems = items.concat(SB.pseudo);   // 세트 보너스는 옵션처럼 더해요
   const sb = statBonus(P, wb.stat || '힘');
   const st = {
-    armor: Math.round(armorSum * (1 + optSum(items, 'armor') / 100)) + P.str,
-    maxMp: Math.round(40 + C.level * 2 + (P.dex || 0) * 1.5 + P.wil * 2 + optSum(items, 'mp')), mregen: optSum(items, 'mregen'),
-    maxHp: Math.round(60 * hpScale(C.level) + hpSum + optSum(items, 'hp')) + P.vit * 4,
-    block: block ? Math.min(50, block + optSum(items, 'block')) : 0,
-    atk: optSum(items, 'atk') + sb.atk, crit: Math.min(60, 5 + optSum(items, 'crit')), aspd: optSum(items, 'aspd') + sb.aspd,
-    fire: optSum(items, 'fire'), cold: optSum(items, 'cold'), light: optSum(items, 'light'),
-    onkill: optSum(items, 'onkill'), regen: optSum(items, 'regen'), move: optSum(items, 'move'), gold: optSum(items, 'gold'),
-    resFire: Math.round(optSum(items, 'res_fire') + P.wil * .25), resCold: Math.round(optSum(items, 'res_cold') + P.wil * .25), resLight: Math.round(optSum(items, 'res_light') + P.wil * .25),
+    armor: Math.round(armorSum * (1 + optSum(oitems, 'armor') / 100)) + P.str,
+    maxMp: Math.round(40 + C.level * 2 + (P.dex || 0) * 1.5 + P.wil * 2 + optSum(oitems, 'mp')), mregen: optSum(oitems, 'mregen'),
+    maxHp: Math.round(60 * hpScale(C.level) + hpSum + optSum(oitems, 'hp')) + P.vit * 4,
+    block: block ? Math.min(50, block + optSum(oitems, 'block')) : 0,
+    atk: optSum(oitems, 'atk') + sb.atk, crit: Math.min(60, 5 + optSum(oitems, 'crit')), aspd: optSum(oitems, 'aspd') + sb.aspd,
+    fire: optSum(oitems, 'fire'), cold: optSum(oitems, 'cold'), light: optSum(oitems, 'light'),
+    onkill: optSum(oitems, 'onkill'), regen: optSum(oitems, 'regen'), move: optSum(oitems, 'move'), gold: optSum(oitems, 'gold'),
+    resFire: Math.round(optSum(oitems, 'res_fire') + P.wil * .25), resCold: Math.round(optSum(oitems, 'res_cold') + P.wil * .25), resLight: Math.round(optSum(oitems, 'res_light') + P.wil * .25),
     kbBonus: (C.equip.off && BASES[C.equip.off.base] && BASES[C.equip.off.base].slot === 'off' && !BASES[C.equip.off.base].kind) ? .35 : 0,
     cdr: Math.min(40, Math.round(P.wil * .3 * 10) / 10),
   };
   st.fx = {};   // 고유 effects worn: id → strength (1 고유, .5 레전더리); the strongest counts
   for (const it of items) { const f = itemFx(it); if (f) st.fx[f.id] = Math.max(st.fx[f.id] || 0, f.k); }
+  for (const id of SB.fx) st.fx[id] = 1; st.sets = SB.n;   // 세트 4개: 그 세트의 전설 효과를 온전한 세기로
   const main = eq.main, off = eq.off;
   st.mainBase = main ? BASES[main.base] : FIST;
   st.dual = !!(main && off && BASES[off.base].kind === 'stab');
@@ -1932,7 +1934,8 @@ const isToad = e => e.type === 'toad' || e.kind === 'toad';
 // 레벨 색: red when the foe outlevels you, orange a little above, green below, cream even
 const lvColor = e => { const dl = (e.lvl || 1) - (C.level || 1); return dl >= 3 ? '#ff5a48' : dl >= 1 ? '#ffb070' : dl <= -3 ? '#6ad070' : dl <= -1 ? '#b8e090' : '#f0e4c8'; };
 const MOB_NAMES = { horn: '이끼뿔', fox: '가시덤불 여우', spore: '포자 버섯', toad: '혀 두꺼비', lancer: '갈대 창병', wisp: '서리불 도깨비', beetle: '바위 갑충', bat: '불씨 박쥐', raider: '협곡 약탈자', wolf: '서리 늑대', golem: '얼음 갑충', warden: '녹슨 파수꾼', armor: '번개 맞은 갑옷', xbow: '성벽 석궁병', slime: '용암 슬라임', crow: '재 까마귀', obsidian: '흑요석 골렘', thunderbird: '천둥 깃털 새', stoneguard: '번개돌 파수꾼', windsprite: '바람 정령', mote: '떠도는 점', mirror: '거울 그림자', shard: '깨진 별 조각', goblin: '보물 고블린', rival: '차원 너머의 모험가' };
-const mobName = e => e.ename || (e.type === 'elite' ? ELITE_NAME(e) : MOB_NAMES[e.alias] || (e.frost && isBeetle(e) ? '얼음 갑충' : MOB_NAMES[e.type]) || '몬스터');
+const mobName = e => affixName(e) + mobBaseName(e);
+const mobBaseName = e => e.ename || (e.type === 'elite' ? ELITE_NAME(e) : MOB_NAMES[e.alias] || (e.frost && isBeetle(e) ? '얼음 갑충' : MOB_NAMES[e.type]) || '몬스터');
 const ELITE_NAME = e => e.ename ? e.ename : isToad(e) ? (e.frost ? '서리 두꺼비' : '안개 두꺼비') : e.kind === 'furnace' ? '용광로 갑충' : '큰뿔 이끼뿔';
 // 몬스터 속성 저항 (기획 「피해 공식」: 적의 저항은 속성 추가 피해에만). Each hunting ground resists its own element
 // and is weak to the opposite one; a few kinds lean further. Negative = takes more. Capped at 75%.
@@ -1987,6 +1990,49 @@ function recolorFor(pal) {
     m.set(c, o); return o;
   };
 }
+/* 정예 접두어: 정예(와 이름 붙은 우두머리)는 1~2개, 20레벨부터 2개. 이름 앞에 붙고 몸 둘레에 그 색 기운이 돌아요 */
+const AFFIX = {
+  swift:  { n: '빠른',     c: [140, 230, 255], d: '움직임 ×1.45' },
+  tough:  { n: '단단한',   c: [200, 190, 170], d: '체력 ×1.6, 덜 밀려나요' },
+  burn:   { n: '불타는',   c: [255, 120, 40],  d: '곁에 있으면 화상' },
+  split:  { n: '분열하는', c: [150, 255, 120], d: '쓰러지면 작은 무리로 갈라져요' },
+  vamp:   { n: '흡혈하는', c: [230, 40, 70],   d: '때릴 때마다 체력 회복' },
+  frost:  { n: '얼어붙은', c: [180, 220, 255], d: '맞으면 잠깐 느려져요' },
+};
+function rollAffixes(e) {
+  const ids = Object.keys(AFFIX), n = e.lvl >= 20 ? 2 : 1 + (Math.random() < .3 ? 1 : 0);
+  e.affix = [];
+  while (e.affix.length < n) { const k = ids[Math.floor(Math.random() * ids.length)]; if (!e.affix.includes(k)) e.affix.push(k); }
+  if (e.affix.includes('tough')) e.hp = e.maxHp = Math.round(e.maxHp * 1.6);
+  if (e.affix.includes('swift')) e.spdK = 1.45;
+}
+const affixName = e => e.affix && e.affix.length ? e.affix.map(k => AFFIX[k].n).join(' ') + ' ' : '';
+function affixTick(e, dt, dist) {
+  if (!alive(e) || !e.affix) return;
+  fxLists();
+  const z = .4 + (e.r || .5) * 1.2, p = G.player;
+  for (const k of e.affix) if (Math.random() < dt * 10) { const a = Math.random() * 6.283, r = (e.r || .5) * 1.1; G.bits.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, z: z * Math.random(), vx: 0, vy: 0, vz: 1.2, t: 0, life: .5, big: Math.random() < .3, c: AFFIX[k].c }); }
+  if (e.affix.includes('burn') && e.awake && dist < (e.r || .8) + 1.3) {
+    e.burnAura = (e.burnAura || 0) - dt;
+    if (e.burnAura <= 0) { e.burnAura = .6; if (p.roll <= 0) { const was = G.atkE; G.atkE = null; hurtPlayer(hitDamage(e.lvl) * .12, e.x, e.y, e.lvl, false, 'elite'); G.atkE = was; burst(p.x, p.y, .8, 5, [255, 130, 40]); } }
+  }
+}
+function affixOnHit(A) {   // the elite's swing landed on you
+  if (!A || !A.affix) return;
+  if (A.affix.includes('vamp')) { const h = Math.round(A.maxHp * .05); A.hp = Math.min(A.maxHp, A.hp + h); burst(A.x, A.y, 1, 8, [230, 40, 70]); }
+  if (A.affix.includes('frost')) { const p = G.player; p.chill = Math.max(p.chill || 0, 1.5); burst(p.x, p.y, 1, 8, [180, 220, 255]); }
+}
+function affixOnDeath(e) {
+  if (!e.affix || !e.affix.includes('split')) return;
+  const kin = G.enemies.find(o => o !== e && o.type !== 'elite' && o.type !== 'boss' && !o.ename), t = kin ? (kin.alias || kin.type) : 'horn';
+  for (let k = 0; k < 3; k++) {
+    const a = k * 2.094 + Math.random(), x = e.x + Math.cos(a) * 1.1, y = e.y + Math.sin(a) * 1.1;
+    if (!canStand(x, y, 1)) continue;
+    spawnEnemy(t, x, y, Math.max(1, e.lvl - 1)); const o = G.enemies[G.enemies.length - 1];
+    o.awake = true; o.cd = .5 + Math.random() * .5; o.hp = o.maxHp = Math.round(o.maxHp * .6); o.r *= .8; o.flash = .3;
+  }
+  burst(e.x, e.y, .6, 20, AFFIX.split.c);
+}
 function spawnEnemy(type, x, y, L) {
   const reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;
@@ -2003,6 +2049,7 @@ function spawnEnemy(type, x, y, L) {
   if (A) { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * (A.hp || 1)); if (A.r) e.r = A.r; }
   if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * (1 + G.rift.depth * .04)); }
   if (frost) { const e = G.enemies[G.enemies.length - 1]; if (type === 'fox') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.r = .5; } if (type === 'beetle') { e.hp = e.maxHp = Math.round(e.maxHp * 1.2); e.r = .7; } }
+  if (type === 'elite' && !MAP.town) rollAffixes(G.enemies[G.enemies.length - 1]);
 }
 // fill the zone with packs: one in each clearing on the trail, some in the side pockets
 function populate() {
@@ -5401,6 +5448,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
     if ((A.blindT || 0) > 0) { burst(p.x, p.y, 1.2, 5, [255, 250, 220]); p.iframe = .2; return; }   // 실명: it swings at nothing
     if (((A.missT || 0) > 0 || (p.smokeT > 0 && Math.hypot(A.x - p.x, A.y - p.y) < 3.6)) && Math.random() < .5) { burst(p.x, p.y, 1.2, 5, [190, 190, 200]); p.iframe = .2; return; }
     if (A.weakT > 0) raw *= 1 - (A.weakK || 0);
+    affixOnHit(A);
     if (p.wallT > 0) { p.wallT = 0; sound('block'); burst(p.x, p.y, 1.1, 12, [240, 236, 220]); p.iframe = .35; dealDamage(A, C.equip.main, p.wallK || 2); return; }
   }
   if (p.ripT > 0) { p.ripT = 0; p.emp = { n: 1, k: p.ripK || 1, g: 1 }; burst(p.x, p.y, 1.2, 14, [255, 200, 120]); setStatus('받아치기! 다음 공격 강화', 1.2); }
@@ -5960,6 +6008,7 @@ function renderQuests(outer) {
 function killEnemy(e) {
   if (e.state === 'dead') return;
   e.state = 'dead'; e.t = e.type === 'boss' ? .35 : .6; G.kills++;
+  affixOnDeath(e);
   { const P0 = G.player; e.dieA = P0 ? Math.atan2(e.y - P0.y, e.x - P0.x) : 0; e.dieW = isBeetle(e) || e.type === 'elite' ? .5 : e.type === 'bat' || e.type === 'spore' || e.type === 'wisp' ? 1.3 : 1; }   // 쓰러짐: 맞은 쪽 반대로 튕겨 나가요 C.killsTotal = (C.killsTotal || 0) + 1;
   questEvent('kill', e); if (e.type === 'elite' || e.ename) questEvent('elite', e); if (e.type === 'boss') { questEvent('boss', e); later(.1, () => { const st = storyState(); if (st.ready) { toast(`등불의 조각을 되찾았어요<small>마을의 하엘에게 가져가요</small>`, 3); updateQuestHud(); } }); }
   if (e.lavaAt && G.time - e.lavaAt < 1.2) questEvent('lava', e);
@@ -6180,7 +6229,7 @@ function pickUp(d) {
     const i = bagFit(d.item);
     if (i < 0) { setStatus('가방에 들어갈 자리가 없어요. I로 열어서 정리하거나 분해하세요.'); return false; }
     C.bag[i] = d.item; d.item.fresh = 1;
-    const b = BASES[d.item.base], r = RARITY[d.item.rarity];
+    const b = BASES[d.item.base], r = rarOf(d.item);
     setStatus(`주웠다: ${r.name} ${b.name}`);
     sound(d.item.rarity >= 2 ? 'rare' : 'pick');
     if (invOpen) renderInv();
@@ -6463,7 +6512,7 @@ function update(dt) {
           for (const o of near) { o.awake = true; o.cd = 1.2 + Math.hypot(o.x - e.x, o.y - e.y) * .12 + Math.random() * .5; o.flash = .15; }
           if (near.length >= 3) { setStatus(`소리를 듣고 주변 무리 ${near.length}마리가 몰려와요!`, 2); sound('growl'); }
         }
-        if (e.type === 'elite') setStatus(`${ELITE_NAME(e)}(정예 Lv ${e.lvl})이 깨어났다!`);
+        if (e.type === 'elite') setStatus(`${mobName(e)}(정예 Lv ${e.lvl})이 깨어났다!`);
         if (e.type === 'boss') { e.wokeAt = G.time; G.hitstop = Math.max(G.hitstop, .25); for (let k = 0; k < 3; k++) G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.4 + k * 1.1, col: [255, 220, 170], T: .45 + k * .2, slam: true }); burst(e.x, e.y, .4, 26, [180, 150, 120]); bossIntro(e); sound(e.kind === 'keeper' ? 'hum' : 'growl'); sound('heavy'); G.shake = .9; G.ashDark = Math.max(G.ashDark || 0, .9); }
       } else { e.flash = Math.max(0, e.flash - dt); continue; }
     }
@@ -6473,12 +6522,13 @@ function update(dt) {
     e.lock = Math.max(0, e.lock - dt);
     const edt = dt * (e.atkSlowT > 0 ? 1 - (e.atkSlowK || 0) : 1) * (e.type === 'boss' && e.awake && alive(e) ? bossTempo(e) : 1);   // 위압·진동 지대: everything it does comes slower; 보스는 더 빠르게
     e.t -= edt;
+    if (e.affix) affixTick(e, dt, dist);
     if (e.burn > 0 && alive(e)) {
       e.burn -= dt; e.burnTick += dt;
       if (e.burnTick >= .5) { e.burnTick = 0; const d = Math.max(1, Math.round(e.burnDps * .5)); e.hp -= d; addFloater(e.x, e.y, 1.3, d, FIRE_C); if (e.hp <= 0) killEnemy(e); }
     }
     tickDebuffs(e, dt); statusFx(e, dt); mobTrick(e, dt);
-    const spd = (e.slow > 0 ? .7 : 1) * (e.slowT > 0 ? 1 - (e.slowK || 0) : 1) * enemyTerrain(e, dt);
+    const spd = (e.spdK || 1) * (e.slow > 0 ? .7 : 1) * (e.slowT > 0 ? 1 - (e.slowK || 0) : 1) * enemyTerrain(e, dt);
     if (e.state === 'spawn') { if (e.t <= 0) e.state = restState(e.type); continue; }
     if (e.state === 'dead') continue;
     G.atkE = e;
@@ -9284,7 +9334,7 @@ function drawDrop(d) {
 }
 function drawBeam(d) {
   if (d.gold || d.item.rarity < 1) return;
-  const [x, y, z] = dropPos(d), q = project(x, y, z + .2), c = rgb(...RARITY[d.item.rarity].rgb);
+  const [x, y, z] = dropPos(d), q = project(x, y, z + .2), c = rgb(...itemRgb(d.item));
   const pts = [], h = 10 + d.item.rarity * 5, off = Math.floor(G.time * 10);
   for (let k = 0; k < h; k++) if ((k + off) % 4 !== 0) pts.push([q.sx, q.sy - k]);
   drawDots(pts, c);
@@ -9513,14 +9563,14 @@ function drawLabels() {
     const q = project(d.x, d.y, .5);
     if (!onView(q)) continue;
     const [x, y] = toScreen(q.sx, q.sy);
-    want.set(d.id, { x, y, d, text: d.gold ? `골드 ${d.gold}` : BASES[d.item.base].name, color: d.gold ? '#ffd24a' : RARITY[d.item.rarity].css });
+    want.set(d.id, { x, y, d, text: d.gold ? `골드 ${d.gold}` : BASES[d.item.base].name, color: d.gold ? '#ffd24a' : itemCss(d.item) });
   }
   for (const e of G.enemies) {
     if (e.type !== 'elite' || !alive(e)) continue;
     const q = project(e.x, e.y, 2.9);
     if (!onView(q)) continue;
     const [x, y] = toScreen(q.sx, q.sy);
-    want.set('e' + e.uid, { x, y, elite: true, color: lvColor(e), text: `${ELITE_NAME(e)} · 정예 Lv ${e.lvl}` });
+    want.set('e' + e.uid, { x, y, elite: true, color: lvColor(e), text: `${affixName(e)}${ELITE_NAME(e)} · 정예 Lv ${e.lvl}` });
   }
   const ln = G.player && !G.over && !MAP.town ? nearLantern() : -1;
   if (MAP.town && G.player) {
@@ -9701,7 +9751,7 @@ function renderInv() {
     el.innerHTML = (it ? `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(P[2], P[3]) - 12}px;height:${Math.min(P[2], P[3]) - 12}px">` : '') + `<span class="nm">${later ? '2단계' : s.name}</span>`;
     if (later) el.title = `${s.name}: 2단계에서 열려요`;
     if (it) {
-      el.style.borderColor = RARITY[it.rarity].css;
+      el.style.borderColor = itemCss(it);
       el.addEventListener('pointerenter', ev => showTip(it, ev, 'equipped'));
       el.addEventListener('pointermove', moveTip);
       el.addEventListener('pointerleave', hideTip);
@@ -9730,8 +9780,8 @@ function renderInv() {
     el.className = 'bitem';
     el.style.gridColumn = `${(i % BAG_W) + 1} / span ${w}`; el.style.gridRow = `${((i / BAG_W) | 0) + 1} / span ${h}`;
     el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * 30}px;height:${Math.min(w, h) * 30}px">`;
-    el.style.borderColor = RARITY[it.rarity].css;
-    el.style.background = `color-mix(in srgb, ${RARITY[it.rarity].css} 14%, #221a12)`;
+    el.style.borderColor = itemCss(it);
+    el.style.background = `color-mix(in srgb, ${itemCss(it)} 14%, #221a12)`;
     itemMarks(el, it, 'bag');
     el.addEventListener('pointerenter', ev => { hoverItem = it; if (it.fresh) { delete it.fresh; saveDirty = true; const n = el.querySelector('.nw'); if (n) n.remove(); } showTip(it, ev, 'bag'); wantSlot(it, true); });
     el.addEventListener('pointermove', moveTip);
@@ -9937,7 +9987,7 @@ function deltaTag(d, dir, fmt) {
 }
 // one card. role 'main': the item under the mouse, marked against vs (the worn one). role 'cur': the worn one, marking what would go
 function tipCard(it, where, vs, role) {
-  const b = BASES[it.base], r = RARITY[it.rarity];
+  const b = BASES[it.base], r = rarOf(it);
   const mine = statNums(it), theirs = vs && role === 'main' ? statNums(vs) : null;
   const lines = statLines(it).map(([k, v]) => {
     let tag = '';
@@ -9960,8 +10010,17 @@ function tipCard(it, where, vs, role) {
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
   return `${head}<div class="name" style="color:${r.css}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div>
     <div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}</div>
-    ${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}` +
+    ${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
     (role === 'cur' ? '' : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="foot">${FOOT[where] || '클릭: 주우러 가기'}</div>`);
+}
+// 세트 장비 설명: 몇 개 끼었는지, 2·4세트 보너스 (켜진 줄은 밝은 초록)
+function setLines(it) {
+  if (!it.set) return '';
+  const S = SETS[it.set], n = ((typeof ST !== "undefined" && ST && ST.sets) || {})[it.set] || 0, on = k => `color:${n >= k ? SET_CSS : '#7a8a78'}`;
+  const optTxt = o => fmtOption(o);
+  return `<hr><div class="opt" style="color:${SET_CSS}">${S.name} 세트 (${n}/4) · ${S.slots.map(k => SLOTS.find(x => x.id === k || x.id === k + '1').name).join('·')}</div>` +
+    `<div class="opt" style="${on(2)}">(2) ${S.b2.map(optTxt).join(' · ')}</div>` +
+    `<div class="opt" style="${on(4)}">(4) ${S.b4.opts.map(optTxt).join(' · ')} · ${UQ_FX[S.b4.fx].name}: ${UQ_FX[S.b4.fx].text(1)}</div>`;
 }
 function cmpSlot(it, where) {   // which worn slot this item would go to, when a comparison makes sense here
   const b = BASES[it.base];
@@ -10423,8 +10482,8 @@ function spaceGrid(list, where, onClick, onDrop) {
     el.className = 'bitem';
     el.style.gridColumn = `${(i % W) + 1} / span ${w}`; el.style.gridRow = `${((i / W) | 0) + 1} / span ${h}`;
     el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * 26}px;height:${Math.min(w, h) * 26}px">`;
-    el.style.borderColor = RARITY[it.rarity].css;
-    el.style.background = `color-mix(in srgb, ${RARITY[it.rarity].css} 14%, #221a12)`;
+    el.style.borderColor = itemCss(it);
+    el.style.background = `color-mix(in srgb, ${itemCss(it)} 14%, #221a12)`;
     itemMarks(el, it, where);
     el.addEventListener('pointerenter', ev => { hoverItem = where === 'buy' ? null : it; showTip(it, ev, where); });
     el.addEventListener('pointermove', moveTip);
@@ -10453,8 +10512,8 @@ function itemGrid(list, where, onClick, cols = 8, drag) {
     el.className = 'cell' + (where === 'smith' || where === 'smitheq' ? (it && it === smithSel ? ' sel' : '') : '');
     el.innerHTML = cellHTML(it);
     if (it) {
-      el.style.borderColor = RARITY[it.rarity].css;
-      el.style.background = `color-mix(in srgb, ${RARITY[it.rarity].css} 12%, #221f28)`;
+      el.style.borderColor = itemCss(it);
+      el.style.background = `color-mix(in srgb, ${itemCss(it)} 12%, #221f28)`;
       el.addEventListener('pointerenter', ev => showTip(it, ev, where));
       el.addEventListener('pointermove', moveTip);
       el.addEventListener('pointerleave', hideTip);
@@ -10561,7 +10620,7 @@ function renderTown() {
     let card = '<div class="hint">장비를 고르세요.<br>· 강화: 가루와 골드로 +1씩 올려요 (최대 +15). 높을수록 잘 실패하고, +7부터는 실패하면 한 단계 내려가요.<br>· 옵션 변경: 레어 이상 장비의 옵션 하나만 골라 새 옵션으로 바꿔요.<br>· 모두 다시 뽑기: 옵션을 전부 새로 뽑아요.</div>';
     const it = smithSel, rows = [];
     if (it) {
-      const r = RARITY[it.rarity], en = it.enh || 0;
+      const r = rarOf(it), en = it.enh || 0;
       card = `<div class="tcard"><div class="name" style="color:${r.css}">${en ? `<span style="color:${ENH_CSS(en)}">+${en}</span> ` : ''}${BASES[it.base].name}</div><div class="sub">${r.name} · 아이템 레벨 ${it.ilvl}</div>` +
         (en >= ENH_MAX ? statLines(it).map(([k, v]) => `<div class="opt">${k} ${v}</div>`).join('') : it.opts.map(o => `<div class="opt" style="color:#8cc4ff">${fmtOption(o)}</div>`).join('')) + '</div>';   /* 수치는 아래 강화 표에서 지금 ▶ 다음으로 보여 줘요 */
       // 강화 창: 재료 + 장비 → 지금과 다음 단계 수치 비교 → 안내 한 줄 → 수수료 → 큰 강화 버튼
@@ -10613,7 +10672,7 @@ function renderTown() {
     }));
     let res = '<div class="hint">무엇이 나올지는 열어 봐야 알아요.<br>아이템 레벨은 내 레벨 +1.</div>';
     if (luckResult) {
-      const it = luckResult, r = RARITY[it.rarity];
+      const it = luckResult, r = rarOf(it);
       res = `<div class="tcard reveal" style="border-color:${r.css}"><img src="${iconURL(it.base)}" alt="" style="width:48px;height:48px;image-rendering:pixelated;float:right">` +
         `<div class="name" style="color:${r.css}">${BASES[it.base].name}</div><div class="sub">${r.name} ${BASES[it.base].type}</div>` +
         it.opts.map(o => `<div class="opt">${fmtOption(o)}</div>`).join('') + '</div>';

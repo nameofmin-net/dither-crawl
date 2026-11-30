@@ -47,3 +47,4 @@
 - 2026-11-30: 비교창 — 끼운 장비가 없는 칸이면 "착용 중 · ○○ 칸이 비어 있어요" 카드. 스크립트 캐시 무효화용 tools/bump.py 추가.
 - 2026-12-01: 마을·보스방 면적 2배(map.js ROOM_K·BOSS_ROOM_R), 보스 템포(bossTempo: 깨어나면 ×1.2, 체력 50%에 격노 ×1.35), 활 차징 관통 3마리(pierceMax), 네발 짐승(isBeast) 빠르게, 경험치 ×1 복구.
 - 2026-12-01: 스킬 손맛 — startSwing·startDash가 G.curSk를 넘겨 스킬 고유 타격 이펙트·소리·범위가 살아남. SND_LUFS(ffmpeg 측정)로 단계별 소리 크기 통일, skPunch(첫 타격 멈칫·흔들림·sk_hit2~4), 랭크별 크기, 최대 랭크 masteredFlourish. 새 동작 throw·upper·flurry·stomp. 강화 연출 enhShow는 3배 픽셀 캔버스 두 장(색·빛)에 pixelfx 합성.
+- 2026-12-01: 세트 장비(items.js SETS 4종: 이끼 수호자·폭풍 순례자·잿불 현자·사냥꾼의 맹세) — 에픽·레전더리 방어구·장신구의 25%가 세트(maybeSet), 밝은 초록 SET_CSS로 이름·빛기둥·테두리(itemCss/itemRgb/rarOf). 2세트 옵션, 4세트 옵션+전설 효과 온전한 세기(setBonuses → computeStats oitems·st.fx·st.sets), 툴팁 setLines. 정예 접두어(AFFIX: 빠른·단단한·불타는·분열하는·흡혈하는·얼어붙은, rollAffixes/affixTick/affixOnHit/affixOnDeath), 이름 앞에 붙음(mobName·affixName).

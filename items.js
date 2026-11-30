@@ -476,7 +476,39 @@ function makeItem(baseId, rarity, ilvl) {
 function rollDrop(source, monsterLevel) {
   const ids = dropBases((window.MAP && MAP.region) || 0);
   const baseId = ids[Math.floor(Math.random() * ids.length)];
-  return makeItem(baseId, pickWeighted(dropWeights(source, monsterLevel)), monsterLevel);
+  return maybeSet(makeItem(baseId, pickWeighted(dropWeights(source, monsterLevel)), monsterLevel));
+}
+
+/* ---------- 세트 장비: 밝은 초록으로 빛나요. 같은 세트를 2·4개 끼면 보너스, 4개면 전설 효과가 온전한 세기로 ---------- */
+const SET_CSS = '#5cff6a', SET_RGB = [92, 255, 106];
+const SETS = {
+  moss:   { name: '이끼 수호자', slots: ['head', 'chest', 'hands', 'feet'],
+            b2: [{ id: 'hp', v: 30 }, { id: 'armor', v: 15 }], b4: { fx: 'thorns', opts: [{ id: 'regen', v: 2 }] } },
+  storm:  { name: '폭풍 순례자', slots: ['hands', 'feet', 'ring', 'neck'],
+            b2: [{ id: 'aspd', v: 8 }, { id: 'move', v: 5 }], b4: { fx: 'rollnova', opts: [{ id: 'light', v: 20 }] } },
+  ember:  { name: '잿불 현자', slots: ['head', 'ring', 'neck', 'relic'],
+            b2: [{ id: 'fire', v: 20 }, { id: 'mp', v: 20 }], b4: { fx: 'echo', opts: [{ id: 'mregen', v: 2 }] } },
+  hunter: { name: '사냥꾼의 맹세', slots: ['chest', 'hands', 'ring', 'relic'],
+            b2: [{ id: 'crit', v: 5 }, { id: 'atk', v: 10 }], b4: { fx: 'stack', opts: [{ id: 'onkill', v: 4 }] } },
+};
+const slotKind = b => b.slot === 'ring1' || b.slot === 'ring2' ? 'ring' : b.slot;
+// 에픽·레전더리 방어구·장신구의 1/4이 세트로: 등급은 레전더리 값, 무작위 전설 효과 대신 세트 보너스
+function maybeSet(it, force) {
+  const b = BASES[it.base]; if (!b || b.fixed || isWeapon(b) || it.rarity < 3 || it.rarity > 4) return it;
+  const fits = Object.keys(SETS).filter(k => SETS[k].slots.includes(slotKind(b)));
+  if (!fits.length || (!force && Math.random() > .25)) return it;
+  it.set = fits[Math.floor(Math.random() * fits.length)]; it.rarity = 4; it.opts = rollOptions(b, 4); delete it.fx;
+  return it;
+}
+const itemCss = it => it && it.set ? SET_CSS : RARITY[it.rarity].css;
+const itemRgb = it => it && it.set ? SET_RGB : RARITY[it.rarity].rgb;
+const itemRarName = it => it && it.set ? '세트' : RARITY[it.rarity].name;
+// 끼고 있는 세트 개수 → 보너스 옵션(가짜 아이템)과 효과
+function setBonuses(items) {
+  const n = {}; for (const it of items) if (it.set) n[it.set] = (n[it.set] || 0) + 1;
+  const opts = [], fx = [];
+  for (const k in n) { const S = SETS[k]; if (n[k] >= 2) opts.push(...S.b2); if (n[k] >= 4) { opts.push(...S.b4.opts); fx.push(S.b4.fx); } }
+  return { n, pseudo: opts.length ? [{ base: null, opts }] : [], fx };
 }
 
 /* ---------- numbers an item gives ---------- */
@@ -497,7 +529,7 @@ function itemStats(it) {
   if (b.block) out.block = b.block;
   return out;
 }
-const optSum = (items, id) => items.reduce((a, it) => a + it.opts.reduce((s, o) => s + (o.id === id ? o.v : 0), 0) + ((BASES[it.base].imp || {})[id] || 0), 0);
+const optSum = (items, id) => items.reduce((a, it) => a + it.opts.reduce((s, o) => s + (o.id === id ? o.v : 0), 0) + (((BASES[it.base] || {}).imp || {})[id] || 0), 0);
 
 /* ---------- pixel icons (16x16, drawn by code so every base has one) ---------- */
 const ICON_COLORS = {
@@ -794,3 +826,4 @@ function iconURL(baseId) {
   iconCache.set(baseId, url);
   return url;
 }
+const rarOf = it => it && it.set ? { ...RARITY[it.rarity], css: SET_CSS, rgb: SET_RGB, name: SETS[it.set].name + ' 세트' } : RARITY[it.rarity];

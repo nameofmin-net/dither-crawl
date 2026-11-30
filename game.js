@@ -9938,7 +9938,7 @@ function enhShow(it, from, to, ok, done, saved) {
 #enhfx .ham{position:absolute;left:60%;top:2%;width:72px;height:120px;transform-origin:50% 92%;transform:rotate(55deg);image-rendering:pixelated;background-size:100% 100%}
 #enhfx .ham.hit{animation:enhHam .3s ease-in}
 @keyframes enhHam{0%{transform:rotate(55deg)}55%{transform:rotate(-8deg)}100%{transform:rotate(55deg)}}
-#enhfx .spk{position:absolute;left:50%;top:44%;width:4px;height:4px;background:#ffe08a;box-shadow:0 0 4px #ff9a3a;animation:enhSpk .5s ease-out forwards}
+#enhfx .spk{position:absolute;left:50%;top:44%;width:4px;height:4px;background:#ffe08a;box-shadow:0px 0px 0 2px rgba(255,154,58,0.425);animation:enhSpk .5s ease-out forwards}
 @keyframes enhSpk{to{transform:translate(var(--x),var(--y));opacity:0}}
 #enhfx .shake{animation:enhShake .12s linear 3}
 @keyframes enhShake{25%{transform:translate(-3px,1px)}75%{transform:translate(3px,-1px)}}
@@ -9946,7 +9946,7 @@ function enhShow(it, from, to, ok, done, saved) {
 @keyframes enhRing{to{width:300px;height:300px;margin:-150px 0 0 -150px;opacity:0;border-width:1px}}
 #enhfx .flash{position:absolute;inset:-40px;background:radial-gradient(var(--g),transparent 65%);opacity:0;animation:enhFlash .6s ease-out}
 @keyframes enhFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
-#enhfx .word{position:absolute;left:0;right:0;top:78%;text-align:center;font: 700 30px Galmuri14, Galmuri11, sans-serif;letter-spacing:2px;text-shadow:0 2px 0 #000,0 0 12px var(--g);opacity:0;transform:scale(1.8);transition:all .25s cubic-bezier(.2,1.6,.4,1)}
+#enhfx .word{position:absolute;left:0;right:0;top:78%;text-align:center;font: 700 30px Galmuri14, Galmuri11, sans-serif;letter-spacing:2px;text-shadow:0 2px 0 #000;opacity:0;transform:scale(1.8);transition:all .25s cubic-bezier(.2,1.6,.4,1)}
 #enhfx .word.on{opacity:1;transform:scale(1)}
 #enhfx .word small{display:block;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;color:#d8d0c0;letter-spacing:0;margin-top:4px}
 #enhfx.fail .item{filter:grayscale(1) brightness(.6);transition:filter .3s}
@@ -10838,17 +10838,17 @@ function makeUITextures() {
     if ((x + pl * 37) % 64 === 0) v = .2;
     const i = Math.max(0, Math.min(4, Math.floor(v + bay(x, y) - .5)));
     put(x, y, ...WOOD[i]); } });
-  // iron frame for border-image: 48px, 16px slices; bevel lit from the top-left, polished highlight line, copper rivets in the corners
+  // iron frame for border-image: 36px, 12px slices, drawn at 24px (exactly 2x); bevel lit from the top-left, polished line, copper rivets
   const IRON = [[18, 16, 16], [44, 40, 40], [76, 70, 66], [112, 104, 96], [158, 150, 138], [214, 206, 190]];
   const CU = [[60, 26, 10], [120, 58, 24], [178, 96, 44], [226, 150, 84], [255, 214, 160]];
-  const frame = mk(48, 48, (put, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const e = Math.min(x, y, w - 1 - x, h - 1 - y); if (e >= 14) { put(x, y, 0, 0, 0, 0); continue; }
+  const frame = mk(36, 36, (put, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const e = Math.min(x, y, w - 1 - x, h - 1 - y); if (e >= 11) { put(x, y, 0, 0, 0, 0); continue; }
     let v;
-    if (e === 0 || e === 13) v = 0; else if (e === 1) v = (x < w - 1 - e && y < h - 1 - e) ? 5 : 1; else if (e === 12) v = 1;
-    else { const t = (e - 2) / 9; v = 2.6 + Math.sin(t * Math.PI) * 1.2 + (hsh(x, y * 3) - .5) * .5 + ((x + y) % 7 === 0 ? -.4 : 0); if (e === 6) v = 4.6; if (e === 7) v = 1.6; }
+    if (e === 0 || e === 10) v = 0; else if (e === 1) v = (x < w - 1 - e && y < h - 1 - e) ? 5 : 1; else if (e === 9) v = 1;
+    else { const t = (e - 2) / 6; v = 2.6 + Math.sin(t * Math.PI) * 1.1 + (hsh(x, y * 3) - .5) * .5 + ((x + y) % 7 === 0 ? -.4 : 0); if (e === 5) v = 4.6; if (e === 6) v = 1.6; }
     let col = IRON[Math.max(0, Math.min(5, Math.floor(v + bay(x, y) - .5)))];
-    for (const [cx, cy] of [[7, 7], [w - 8, 7], [7, h - 8], [w - 8, h - 8]]) {
-      const r = Math.hypot(x - cx, y - cy); if (r < 4.2) { const l = 2.8 - r * .55 + ((x - cx) + (y - cy) < 0 ? 1.2 : -.6); col = CU[Math.max(0, Math.min(4, Math.floor(l + bay(x, y) - .5)))]; if (r > 3.6) col = CU[0]; }
+    for (const [cx, cy] of [[5, 5], [w - 6, 5], [5, h - 6], [w - 6, h - 6]]) {
+      const r = Math.hypot(x - cx, y - cy); if (r < 3.4) { const l = 2.8 - r * .6 + ((x - cx) + (y - cy) < 0 ? 1.2 : -.6); col = CU[Math.max(0, Math.min(4, Math.floor(l + bay(x, y) - .5)))]; if (r > 2.8) col = CU[0]; }
     }
     put(x, y, ...col); } });
   // a copper band for buttons: brushed, with a lit top edge
@@ -10987,8 +10987,8 @@ function deathUI() {
   if (!want) { if (d) d.remove(); return; }
   if (d) return;
   if (!document.getElementById('deathcss')) { const st = document.createElement('style'); st.id = 'deathcss'; st.textContent = `
-#deathui{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(rgba(40,0,0,.35),rgba(20,0,0,.82));animation:dIn .8s ease}
-#deathui h1{margin:0;font: 700 48px Galmuri11, sans-serif;color:#d03a2a;letter-spacing:8px;text-shadow:0 3px 0 #000,0 0 18px #800}
+#deathui{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(rgba(36,0,0,0.397) 0% 20%, rgba(30,0,0,0.491) 20% 40%, rgba(26,0,0,0.585) 40% 60%, rgba(23,0,0,0.679) 60% 80%, rgba(21,0,0,0.773) 80% 100%);animation:dIn .8s ease}
+#deathui h1{margin:0;font: 700 48px Galmuri11, sans-serif;color:#d03a2a;letter-spacing:8px;text-shadow:0 3px 0 #000}
 #deathui p{margin:0 0 10px;color:#d8c8b8;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;text-shadow:0 1px 0 #000}
 #deathui .row{display:flex;gap:14px}
 #deathui button{font: 700 15px Galmuri14, Galmuri11, sans-serif;padding:12px 22px;background:#2a1c18;color:#f0dcc0;border:2px solid #7a4a30;box-shadow:0 3px 0 #000;cursor:pointer;image-rendering:pixelated}

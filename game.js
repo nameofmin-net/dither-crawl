@@ -1670,7 +1670,7 @@ function renderWays(box) {
     const zs = ZONES.map((Z, z) => z).filter(z => (ZONES[z].region || 0) === r);
     const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '10px 0 4px'; h.textContent = R.name;
     body.appendChild(h);
-    if (r === 0 && (C.bossGone || []).length) { const n = document.createElement('div'); n.className = 'hint'; n.style.fontSize = '11px'; n.textContent = '☠ 표시: 이번 길에서 잡은 보스예요. 등불에서 길을 바꾸면 다시 나와요.'; body.appendChild(n); }
+    if (r === 0 && (C.bossGone || []).length) { const n = document.createElement('div'); n.className = 'hint'; n.style.fontSize = '12px'; n.textContent = '☠ 표시: 이번 길에서 잡은 보스예요. 등불에서 길을 바꾸면 다시 나와요.'; body.appendChild(n); }
     for (const z of zs) {
       const nd = (C.bossGone || []).filter(k => k.startsWith(`${z}:${C.seeds[z]}:`)).length;
       if (ways.includes(z)) { const r0 = row(wayDest(z), `Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)}${nd ? `  ·  ☠ 보스 처치${nd > 1 ? ' ×' + nd : ''}` : ''}`, z, z === MAP.zone); if (nd) r0.title = '이번 길에서 잡은 보스는 등불에서 길을 바꿀 때까지 다시 나오지 않아요'; body.appendChild(r0); }
@@ -2424,7 +2424,7 @@ const LOAD_TIPS = [
 const LOAD = { p: 0, shown: 0, t0: 0, on: false };
 function loadShow(text) {
   const el = $('loading');
-  if (!$('loadfire')) { el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><canvas id="loadfire" width="64" height="56" style="width:256px;height:224px;image-rendering:pixelated"></canvas><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size:13px;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size:13px;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
+  if (!$('loadfire')) { el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><canvas id="loadfire" width="64" height="56" style="width:256px;height:224px;image-rendering:pixelated"></canvas><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
   $('loadtxt').textContent = text; $('loadtip').textContent = LOAD_TIPS[Math.random() * LOAD_TIPS.length | 0]; el.style.display = 'flex';
   Object.assign(LOAD, { p: 0, shown: 0, t0: performance.now(), on: true });
   requestAnimationFrame(loadTick);
@@ -5114,7 +5114,7 @@ function renderSkills(box) {
   const cur = weaponKind();
   for (const k of MASTERY_KINDS) {
     const M = masteryLv(k), m = masteryOf(k), a = masteryNeed(M), b = masteryNeed(M + 1), f = M >= 20 ? 1 : (m.xp - a) / (b - a);
-    const d = document.createElement('div'); d.style.cssText = `border:1px solid ${k === cur || (k === 'shield' && hasShield()) ? '#ffd24a' : '#4a4456'};padding:6px;font-size:12px`;
+    const d = document.createElement('div'); d.style.cssText = `border:1px solid ${k === cur || (k === 'shield' && hasShield()) ? '#ffd24a' : '#4a4456'};padding:6px;font-size:12px;font-family:Galmuri11, sans-serif`;
     d.innerHTML = `<b>${MASTERY_NAME[k]}</b><br>숙련도 ${M}<div style="height:4px;background:#2a2632;margin:4px 0"><div style="height:4px;width:${Math.round(f * 100)}%;background:#c8961e"></div></div><span style="color:#9a93a6">피해 +${M}% · 포인트 ${pointsLeft(k)}</span>`;
     grid.appendChild(d);
   }
@@ -5128,18 +5128,18 @@ function renderSkills(box) {
     for (const tier of SKILL_TIERS) {
       const list = SKILL_LIST.filter(s => s.w === k && s.tier === tier);
       const row = document.createElement('div'); row.style.cssText = 'display:grid;grid-template-columns:70px repeat(4,1fr);gap:6px;align-items:stretch';
-      row.innerHTML = `<div style="font-size:12px;color:#9a93a6;padding-top:6px">숙련도 ${tier}${tier === 15 ? '<br>패시브' : tier === 20 ? '<br>궁극기' : ''}</div>`;
-      if (!list.length) { const d = document.createElement('div'); d.style.cssText = 'grid-column:span 4;font-size:12px;color:#6d6678;padding:6px;border:1px dashed #3a3444'; d.textContent = '다음 업데이트에서 열려요'; row.appendChild(d); body.appendChild(row); continue; }
+      row.innerHTML = `<div style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#9a93a6;padding-top:6px">숙련도 ${tier}${tier === 15 ? '<br>패시브' : tier === 20 ? '<br>궁극기' : ''}</div>`;
+      if (!list.length) { const d = document.createElement('div'); d.style.cssText = 'grid-column:span 4;font-size: 12px; font-family: Galmuri11, sans-serif;color:#6d6678;padding:6px;border:1px dashed #3a3444'; d.textContent = '다음 업데이트에서 열려요'; row.appendChild(d); body.appendChild(row); continue; }
       const open = masteryLv(k) >= tier, picked = pickOf(k, tier);
       for (const s of list) {
         const r = rankOf(s.id), sel = r > 0 || picked === s.id, R = potency(s.id);
         const c = document.createElement('div');
-        c.style.cssText = `border:1px solid ${sel ? ROLE_C[s.role] : '#3a3444'};background:${sel ? 'rgba(255,255,255,.06)' : 'transparent'};padding:6px;font-size:12px;opacity:${open ? 1 : .45};cursor:${open ? 'pointer' : 'default'}`;
+        c.style.cssText = `border:1px solid ${sel ? ROLE_C[s.role] : '#3a3444'};background:${sel ? 'rgba(255,255,255,.06)' : 'transparent'};padding:6px;font-size:12px;font-family:Galmuri11, sans-serif;opacity:${open ? 1 : .45};cursor:${open ? 'pointer' : 'default'}`;
         c.innerHTML = `<img src="${skillIconURL(s.id)}" alt="" style="float:left;width:42px;height:42px;image-rendering:pixelated;margin:0 6px 2px 0">` + `<span style="color:${ROLE_C[s.role]}">${s.role}</span> <b>${s.name}</b>${r ? ` <span style="color:#ffd24a">랭크 ${r}</span>` : ''}${k === 'shield' && sel && cSkill() === s.id ? ' <span style="color:#8fc8ff">[C]</span>' : ''}<br><span style="color:#c9c2d4">${s.d(R)}</span><br>${s.passive ? `<span style="color:#9fe0a0">패시브 · ${s.w === 'shield' ? '방패를' : MASTERY_NAME[s.w] + '을(를)'} 들면 늘 켜짐${picked === s.id ? '' : r ? ' · 눌러서 켜기' : ''}</span>` : `<span style="color:#7aa0ff">마나 ${manaCost(s.id)}</span> · <span style="color:#7d7688">쿨타임 ${(s.cd * (1 - .04 * (Math.max(1, r) - 1))).toFixed(1)}초</span>${tier === 20 && s.w !== 'shield' ? ' · <span style="color:#ffd24a">R 키</span>' : ''}`}`;
         if (sel && !s.passive) {
           c.draggable = true; c.title = '끌어서 아래 단축키 칸(2~9)에 놓기';
           c.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'skill:' + s.id); ev.dataTransfer.effectAllowed = 'copy'; });
-          c.innerHTML += `<div style="color:#ffd24a;font-size:11px;margin-top:3px">${hotbar().includes(s.id) ? `단축키 ${HOT_KEYS[hotbar().indexOf(s.id)]}번 · ` : ''}끌어서 단축키 칸에 놓기 ⇣</div>`;
+          c.innerHTML += `<div style="color:#ffd24a;font-size: 12px; font-family: Galmuri11, sans-serif;margin-top:3px">${hotbar().includes(s.id) ? `단축키 ${HOT_KEYS[hotbar().indexOf(s.id)]}번 · ` : ''}끌어서 단축키 칸에 놓기 ⇣</div>`;
         }
         if (open) c.addEventListener('click', () => {
           const st = skillState();
@@ -9946,9 +9946,9 @@ function enhShow(it, from, to, ok, done, saved) {
 @keyframes enhRing{to{width:300px;height:300px;margin:-150px 0 0 -150px;opacity:0;border-width:1px}}
 #enhfx .flash{position:absolute;inset:-40px;background:radial-gradient(var(--g),transparent 65%);opacity:0;animation:enhFlash .6s ease-out}
 @keyframes enhFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
-#enhfx .word{position:absolute;left:0;right:0;top:78%;text-align:center;font:700 30px 'Nanum Myeongjo',serif;letter-spacing:2px;text-shadow:0 2px 0 #000,0 0 12px var(--g);opacity:0;transform:scale(1.8);transition:all .25s cubic-bezier(.2,1.6,.4,1)}
+#enhfx .word{position:absolute;left:0;right:0;top:78%;text-align:center;font: 700 30px Galmuri14, Galmuri11, sans-serif;letter-spacing:2px;text-shadow:0 2px 0 #000,0 0 12px var(--g);opacity:0;transform:scale(1.8);transition:all .25s cubic-bezier(.2,1.6,.4,1)}
 #enhfx .word.on{opacity:1;transform:scale(1)}
-#enhfx .word small{display:block;font-size:14px;color:#d8d0c0;letter-spacing:0;margin-top:4px}
+#enhfx .word small{display:block;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;color:#d8d0c0;letter-spacing:0;margin-top:4px}
 #enhfx.fail .item{filter:grayscale(1) brightness(.6);transition:filter .3s}
 #enhfx .crack{position:absolute;left:50%;top:38%;width:60px;height:4px;margin:-2px 0 0 -30px;background:#16141a;transform:rotate(-30deg);box-shadow:8px 10px 0 -1px #16141a,-10px -8px 0 -1px #16141a}`; document.head.appendChild(st); }
   const host = $('town'), ov = document.createElement('div'); ov.id = 'enhfx';
@@ -10158,7 +10158,7 @@ function renderTrainer(body) {
     btnRow(btn(used ? `능력치 되돌리기 · ${statResetCost()}G` : '찍은 능력치가 없어요', resetStats, !used))));
   const rows = MASTERY_KINDS.map(k => {
     const spent = SKILL_LIST.filter(s => s.w === k).reduce((t, s) => t + rankOf(s.id), 0);
-    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;font-size:12px';
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;font-size: 12px; font-family: Galmuri11, sans-serif';
     row.innerHTML = `<span><b>${MASTERY_NAME[k]}</b> 숙련도 ${masteryLv(k)} · 쓴 포인트 ${spent}</span>`;
     row.appendChild(btn(spent ? `되돌리기 · ${skillResetCost(k)}G` : '없음', () => resetSkills(k), !spent));
     return row;
@@ -10224,7 +10224,7 @@ function renderTown() {
       // 강화 창: 재료 + 장비 → 지금과 다음 단계 수치 비교 → 안내 한 줄 → 수수료 → 큰 강화 버튼
       if (en < ENH_MAX) {
         const [g, d] = enhCost(it), nx = { ...it, enh: en + 1 }, cur = statLines(it), nxt = statLines(nx), rate = Math.round(enhRate(en) * 100);
-        const slot = (src, n, tag) => `<div style="position:relative;width:52px;height:52px;background:#14111a;border:2px solid #5a4a36;display:flex;align-items:center;justify-content:center"><img src="${src}" alt="" style="width:40px;height:40px;image-rendering:pixelated">${n != null ? `<span style="position:absolute;right:3px;bottom:1px;font-size:11px;color:#f4efe4">${n}</span>` : ''}${tag ? `<span style="position:absolute;right:3px;top:1px;font-size:11px;color:${ENH_CSS(en)}">${tag}</span>` : ''}</div>`;
+        const slot = (src, n, tag) => `<div style="position:relative;width:52px;height:52px;background:#14111a;border:2px solid #5a4a36;display:flex;align-items:center;justify-content:center"><img src="${src}" alt="" style="width:40px;height:40px;image-rendering:pixelated">${n != null ? `<span style="position:absolute;right:3px;bottom:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#f4efe4">${n}</span>` : ''}${tag ? `<span style="position:absolute;right:3px;top:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:${ENH_CSS(en)}">${tag}</span>` : ''}</div>`;
         const row = (k, v0, v1) => `<div style="display:grid;grid-template-columns:1fr auto 18px auto;gap:4px;align-items:center;padding:3px 6px;border-top:1px solid #2c2530"><span style="color:#c8bca8">${k}</span><span style="text-align:right">${v0}</span><span style="text-align:center;color:#8a7a62">▶</span><span style="color:#8fe07a">${v1}</span></div>`;
         const diff = cur.map(([k, v], i) => nxt[i] && nxt[i][1] !== v ? row(k, v, nxt[i][1]) : '').join('');
         const risky = en >= 7, scroll = risky && enhProtect && (C.scrolls || 0) > 0;
@@ -10232,17 +10232,17 @@ function renderTown() {
           : scroll ? '<span style="color:#9ad8ff">보호 주문서를 한 장 써요. 실패해도 단계가 그대로예요.</span>' : '<span style="color:#ff8a6a">안전 구간이 아니에요. 실패하면 한 단계 내려가요.</span>';
         rows.push(`<div style="background:#1a161e;border:2px solid #4a3c2c;margin-top:8px">
           <div style="text-align:center;padding:6px;border-bottom:2px solid #4a3c2c;color:#ffd24a">+${en} ${BASES[it.base].name} 강화</div>
-          <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0">${slot(iconURL('dust'), `${C.dust || 0}/${d}`)}<span style="font-size:26px;color:#c8bca8">+</span>${slot(iconURL(it.base), null, en ? '+' + en : '')}</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0">${slot(iconURL('dust'), `${C.dust || 0}/${d}`)}<span style="font-size: 24px; font-family: Galmuri11, sans-serif;color:#c8bca8">+</span>${slot(iconURL(it.base), null, en ? '+' + en : '')}</div>
           ${row('강화 단계', '+' + en, '+' + (en + 1))}${diff}<div style="display:flex;justify-content:space-between;padding:3px 6px;border-top:1px solid #2c2530"><span style="color:#c8bca8">성공 확률</span><span style="color:${rate >= 70 ? '#8fe07a' : rate >= 40 ? '#ffd24a' : '#ff8a6a'}">${rate}%</span></div>
-          <div style="text-align:center;padding:8px 4px;font-size:12px;border-top:1px solid #2c2530">${warn}</div>
+          <div style="text-align:center;padding:8px 4px;font-size: 12px; font-family: Galmuri11, sans-serif;border-top:1px solid #2c2530">${warn}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 10px;border-top:1px solid #2c2530"><span style="color:#c8bca8">수수료</span><span><img src="${iconURL('gold')}" alt="" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated"> ${g.toLocaleString()}</span></div>
         </div>`);
-        const go = btn('강화 시작', () => enhance(it)); go.style.cssText += ';width:100%;padding:10px;font-size:16px;margin-top:6px';
+        const go = btn('강화 시작', () => enhance(it)); go.style.cssText += ';width:100%;padding:10px;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;margin-top:6px';
         if (C.gold < g || (C.dust || 0) < d) { go.disabled = true; go.textContent = C.gold < g ? '골드가 모자라요' : '강화 가루가 모자라요'; }
         rows.push(btnRow(go));
       } else rows.push('<div class="hint" style="color:#ff9a5a">최대 강화 (+15)</div>');
       rows.push(btnRow(btn(`📜 보호 주문서 ${C.scrolls || 0}장 · ${enhProtect ? '쓰기 켜짐' : '쓰기 꺼짐'}`, () => { enhProtect = !enhProtect; renderTown(); })));
-      rows.push('<div class="hint" style="font-size:11px">보호 주문서: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 보스·저주받은 상자·보물 고블린에서 얻고 떠돌이 상인이 팔아요.</div>');
+      rows.push('<div class="hint" style="font-size: 12px; font-family: Galmuri11, sans-serif">보호 주문서: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 보스·저주받은 상자·보물 고블린에서 얻고 떠돌이 상인이 팔아요.</div>');
       if (it.rarity >= 1 && it.opts.length) {
         const price = optChangePrice(it);
         it.opts.forEach((o, k) => rows.push(btnRow(btn(`바꾸기 · ${price}G · 가루 2 — ${fmtOption(o)}`, () => changeOption(it, k)))));
@@ -10988,10 +10988,10 @@ function deathUI() {
   if (d) return;
   if (!document.getElementById('deathcss')) { const st = document.createElement('style'); st.id = 'deathcss'; st.textContent = `
 #deathui{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(rgba(40,0,0,.35),rgba(20,0,0,.82));animation:dIn .8s ease}
-#deathui h1{margin:0;font:700 54px 'Nanum Myeongjo',serif;color:#d03a2a;letter-spacing:8px;text-shadow:0 3px 0 #000,0 0 18px #800}
-#deathui p{margin:0 0 10px;color:#d8c8b8;font-size:14px;text-shadow:0 1px 0 #000}
+#deathui h1{margin:0;font: 700 48px Galmuri11, sans-serif;color:#d03a2a;letter-spacing:8px;text-shadow:0 3px 0 #000,0 0 18px #800}
+#deathui p{margin:0 0 10px;color:#d8c8b8;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;text-shadow:0 1px 0 #000}
 #deathui .row{display:flex;gap:14px}
-#deathui button{font:700 16px inherit;padding:12px 22px;background:#2a1c18;color:#f0dcc0;border:2px solid #7a4a30;box-shadow:0 3px 0 #000;cursor:pointer;image-rendering:pixelated}
+#deathui button{font: 700 15px Galmuri14, Galmuri11, sans-serif;padding:12px 22px;background:#2a1c18;color:#f0dcc0;border:2px solid #7a4a30;box-shadow:0 3px 0 #000;cursor:pointer;image-rendering:pixelated}
 #deathui button:hover{background:#4a2a20;border-color:#e0904a}
 @keyframes dIn{from{opacity:0}to{opacity:1}}`; document.head.appendChild(st); }
   d = document.createElement('div'); d.id = 'deathui';

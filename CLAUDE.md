@@ -8,7 +8,8 @@
 - `items.js` (~800줄) — 아이템 데이터
 - `game.js` (~10,850줄, 855KB) — 게임 로직 전부. **통째로 읽지 말 것.** `grep -n`으로 위치를 찾고 `offset/limit`로 필요한 구간만 읽는다.
 - `title.js` — 타이틀 화면 도트 연출(제목·문장을 캔버스에 직접 그림, 디더 등장/전환). game.js가 `window.TitleFx`로 부름. 도감은 안 읽음
-- `title-bg.jpg` — 타이틀 숲 배경, `fonts/` — 갈무리11 픽셀 폰트(OFL, `fonts/OFL-Galmuri.md`)
+- `title-bg.jpg` — 타이틀 숲 배경, `fonts/` — 갈무리 9·11·11Bold·14 픽셀 폰트(OFL, `fonts/OFL-Galmuri.md`, KS X 1001 한글 2350자+게임에 쓰는 글자만 남긴 부분집합)
+- 글자 크기 규칙: 갈무리9=10px·20px, 갈무리11=12·24·36·48px(굵게는 11Bold), 갈무리14=15·30px. 크기를 정하는 규칙에 font-family도 같이 적는다(따로 떨어진 font-family만 있는 규칙은 두지 않음)
 - `pfx.js` — pixelfx 라이브러리 번들(1줄로 압축됨). **직접 읽거나 수정하지 않는다.**
 - `audio/music`, `audio/sfx` — mp3. 출처는 `audio/CREDITS.md`
 
@@ -36,3 +37,4 @@
 - 2026-11-30: 아티팩트 버전 1795996804-9d87 기준으로 저장소 생성. CREDITS에 언급된 `tools/sfxgen.py`는 아티팩트에 없어서 빠져 있음.
 - 2026-11-30: train.html·train.js·gallery-shots 추가 (훈련장 링크·도감 장면 사진). 도감 맵에 구역 1~24 + 마을 전경 장면을 새로 찍어 넣음 (zoneNN.png).
 - 2026-11-30: 타이틀 개편 — 시안 배경(title-bg.jpg), 도트 제목·문장(title.js), 한글 픽셀 폰트(fonts/), 디더 등장·슬롯 전환.
+- 2026-11-30: 게임 안 글자 전부 픽셀 폰트로 (index·train·gallery·game.js·train.js). 크기는 픽셀 격자로 맞춤.

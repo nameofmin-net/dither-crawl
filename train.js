@@ -47,8 +47,8 @@
 
   // the panel
   const css = document.createElement('style');
-  css.textContent = `#train{position:fixed;left:8px;top:8px;width:300px;max-height:calc(100vh - 16px);overflow:auto;background:#0e0c14ee;border:1px solid #3a3450;color:#ece6da;font:12px/1.4 sans-serif;z-index:50;padding:8px;border-radius:6px}
-#train.min .body{display:none}#train h3{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between}#train button{background:#221e30;color:inherit;border:1px solid #3a3450;border-radius:4px;padding:3px 6px;margin:2px;cursor:pointer;font:inherit}
+  css.textContent = `#train{position:fixed;left:8px;top:8px;width:300px;max-height:calc(100vh - 16px);overflow:auto;background:#0e0c14ee;border:1px solid #3a3450;color:#ece6da;font: 12px/1.4 Galmuri11, sans-serif;z-index:50;padding:8px;border-radius:6px}
+#train.min .body{display:none}#train h3{margin:0 0 6px;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;display:flex;justify-content:space-between}#train button{background:#221e30;color:inherit;border:1px solid #3a3450;border-radius:4px;padding:3px 6px;margin:2px;cursor:pointer;font:inherit}
 #train button.on{background:#4a3c78;border-color:#8a74d8}#train .grid{display:flex;flex-wrap:wrap}#train .sec{margin:6px 0 2px;color:#a89cc8}#trdps{color:#ffd27a;margin:4px 0}`;
   document.head.appendChild(css);
   const box = document.createElement('div'); box.id = 'train'; document.body.appendChild(box);

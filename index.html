@@ -59,7 +59,13 @@
   #inv .box { flex-direction: column; gap: 12px; }
   #inv .box > div:nth-child(2) { width: 396px; }
   body:has(#panels > .open) #skillbar, body:has(#panels > .open) .potslot, body:has(#panels > .open) #xpbig { visibility: hidden; }
-  #tip { z-index: 50; }
+  #tip, #tipc { position: fixed !important; z-index: 50 !important; }   /* 옆에 붙는 능력치·가방 창(45)보다 위, 서로 겹쳐 쌓이지 않게 둘 다 화면 기준 */
+  /* 비교창: 끼고 있는 장비 카드(#tipc)를 마우스 쪽 카드(#tip) 옆에 */
+  #tip em, #tipc em { font-style: normal; margin-left: 6px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+  #tip .opt em, #tipc .opt em { float: right; margin-left: 8px; }
+  #tip .eq, #tipc .eq { color: #7d7688; }
+  #tip .opt.lost, #tipc .opt.lost { color: #a0685a; text-decoration: line-through; }
+  #tipc .tag { display: inline-block; margin-bottom: 4px; padding: 0 6px; border: 1px solid #8a6230; color: #f2d898; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 16px; }
   /* 능력치 창 아이콘: 속성 표(불·냉기·번개 × 피해·저항), 주 능력치 표시 */
   .si { display: inline-block; width: 18px; height: 18px; background: center / 18px 18px no-repeat; image-rendering: pixelated; vertical-align: -5px; margin-right: 4px; font-style: normal; }
   #sheet .elem { display: grid; grid-template-columns: 1fr repeat(3, 58px); row-gap: 3px; align-items: center; margin-top: 6px; padding: 6px 0 4px; border-top: 1px dashed var(--line); }
@@ -117,16 +123,16 @@
   @keyframes pop { 0% { transform: scale(.6); opacity: 0; filter: brightness(3); } 60% { transform: scale(1.06); filter: brightness(1.6); } 100% { transform: none; opacity: 1; filter: none; } }
   .btns button:disabled { opacity: .45; cursor: default; }
   .cnt { color: #7d7688; font-weight: normal; }
-  #tip { position: fixed; z-index: 10; width: 270px; background: var(--dark); color: var(--text); border: 2px solid var(--text); padding: 10px 12px; box-shadow: 4px 4px 0 #0c0b0e; display: none; pointer-events: none; font-size: 12px; font-family: Galmuri11, sans-serif; }
-  #tip .name { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; font-weight: bold; }
-  #tip .sub { color: #a49c8e; margin-bottom: 6px; }
-  #tip .r { display: flex; justify-content: space-between; }
-  #tip .r b { color: #f4efe4; font-weight: normal; }
-  #tip hr { border: 0; border-top: 1px dashed var(--line); margin: 7px 0; }
-  #tip .opt { color: #8cc4ff; }
-  #tip .desc { color: #c9c0b0; font-style: italic; }
-  #tip .up { color: #8fdc6a; } #tip .down { color: #ff7a6a; }
-  #tip .foot { color: #7d7688; margin-top: 6px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+  #tip, #tipc { position: fixed; z-index: 10; width: 270px; background: var(--dark); color: var(--text); border: 2px solid var(--text); padding: 10px 12px; box-shadow: 4px 4px 0 #0c0b0e; display: none; pointer-events: none; font-size: 12px; font-family: Galmuri11, sans-serif; }
+  #tip .name, #tipc .name { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; font-weight: bold; }
+  #tip .sub, #tipc .sub { color: #a49c8e; margin-bottom: 6px; }
+  #tip .r, #tipc .r { display: flex; justify-content: space-between; }
+  #tip .r b, #tipc .r b { color: #f4efe4; font-weight: normal; }
+  #tip hr, #tipc hr { border: 0; border-top: 1px dashed var(--line); margin: 7px 0; }
+  #tip .opt, #tipc .opt { color: #8cc4ff; }
+  #tip .desc, #tipc .desc { color: #c9c0b0; font-style: italic; }
+  #tip .up, #tipc .up { color: #8fdc6a; } #tip .down, #tipc .down { color: #ff7a6a; }
+  #tip .foot, #tipc .foot { color: #7d7688; margin-top: 6px; font-size: 12px; font-family: Galmuri11, sans-serif; }
   #skillbar { position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 40; }
   #skillbar .sk { cursor: grab; }
   #skillbar .sk.over { outline: 2px solid #ffd24a; }
@@ -155,19 +161,19 @@
   #mini { background: rgba(40, 28, 16, .6); border: 2px solid var(--gilt-d); box-shadow: 0 0 0 1px #1c120a, inset 0px 0px 0 4px rgba(0,0,0,0.34), inset 0px 0px 0 8px rgba(0,0,0,0.17); }
   #mute, #musicbtn { color: #4a3418; }
   /* windows: dark leather with a gilt double frame and corner studs */
-  .box, #tip { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .015) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 0%, var(--leather2), var(--leather) 70%);
+  .box, #tip, #tipc { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .015) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 0%, var(--leather2), var(--leather) 70%);
     color: var(--text); border: 2px solid var(--gilt); outline: 1px solid #120b06; outline-offset: 0;
     box-shadow: inset 0 0 0 3px #1a120a, inset 0 0 0 4px var(--gilt-d), inset 0px 0px 0 8px rgba(0,0,0,0.351), inset 0px 0px 0 16px rgba(0,0,0,0.234), inset 0px 0px 0 24px rgba(0,0,0,0.117), 6px 8px 0 rgba(0, 0, 0, .45); position: relative; }
   .box { padding: 18px 20px; }
   .box::before, .box::after { content: ""; position: absolute; width: 10px; height: 10px; top: 4px; left: 4px; border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #f1d593 0% 20%, #d4b16a 20% 40%, #b78d40 40% 60%, #8e6829 60% 80%, #614318 80% 100%); box-shadow: 0 0 0 1px #120b06; pointer-events: none; }
   .box::after { left: auto; right: 4px; }
-  .box h3, .thead b, #tip .name, .tcard .name {  font-weight: 800; color: #f2d898; text-shadow: 0 1px 0 #000; letter-spacing: .02em; }
+  .box h3, .thead b, #tip .name, #tipc .name, .tcard .name {  font-weight: 800; color: #f2d898; text-shadow: 0 1px 0 #000; letter-spacing: .02em; }
   .thead { border-bottom: 0; background: linear-gradient(90deg, transparent, var(--gilt-d) 15%, var(--gilt) 50%, var(--gilt-d) 85%, transparent) bottom / 100% 1px no-repeat; padding-bottom: 10px; }
-  .thead span, .tcard .sub, #tip .sub { color: #b09a74; }
-  #tip hr { border-top: 1px solid var(--line); }
-  #tip .desc { color: #cdb790; }
-  .hint, .cnt, #tip .foot { color: #9a8462; }
+  .thead span, .tcard .sub, #tip .sub, #tipc .sub { color: #b09a74; }
+  #tip hr, #tipc hr { border-top: 1px solid var(--line); }
+  #tip .desc, #tipc .desc { color: #cdb790; }
+  .hint, .cnt, #tip .foot, #tipc .foot { color: #9a8462; }
   /* slots and cells: recessed wooden sockets */
   .slot, .cell { background: radial-gradient(circle at 50% 40%, #372a1c 0% 15%, #322519 15% 30%, #2c2016 30% 45%, #261c12 45% 60%, #21170f 60% 75%); border: 2px solid #4a3620; box-shadow: inset 0px 2px 0 2px rgba(0,0,0,0.297), 0 1px 0 rgba(201, 164, 90, .25); border-radius: 0; }
   .cell:hover, .slot:hover { border-color: var(--gilt); box-shadow: inset 0px 2px 0 2px rgba(0,0,0,0.297), 0px 0px 0 4px rgba(201,164,90,0.212); }
@@ -288,7 +294,7 @@
   #bottom > span { margin-left: auto; }
   #menubtn {  font-weight: 700; color: #e8c870 !important; cursor: pointer; pointer-events: auto; }
   /* 창 청동: windows framed like the HUD — thick bronze, rivets, a dark leather field, bronze buttons and ribbon titles */
-  #inv .box, #stats .box, #town .box, #tip { border: 3px solid #8a6230 !important; border-radius: 0 !important;
+  #inv .box, #stats .box, #town .box, #tip, #tipc { border: 3px solid #8a6230 !important; border-radius: 0 !important;
     box-shadow: inset 0 0 0 1px #2a1a0a, inset 0 2px 0 rgba(246,214,150,.3), inset 0px 0px 0 10px rgba(0,0,0,0.319), inset 0px 0px 0 20px rgba(0,0,0,0.212), inset 0px 0px 0 30px rgba(0,0,0,0.106), 0 0 0 2px #120b06, 0px 14px 0 10px rgba(0,0,0,0.446), 0px 14px 0 20px rgba(0,0,0,0.297), 0px 14px 0 30px rgba(0,0,0,0.149) !important; position: relative; }
   #inv .box::before, #stats .box::before, #town .box::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(138,98,48,.45); border-radius: 0; pointer-events: none; }
   #inv .box::after, #stats .box::after, #town .box::after { content: ''; position: absolute; inset: -9px; pointer-events: none;
@@ -300,7 +306,7 @@
     box-shadow: inset 0 1px 0 rgba(246,214,150,.35), 0 1px 0 #000 !important;  cursor: pointer; padding: 5px 12px; }
   #inv button:hover:not(:disabled), #stats button:hover:not(:disabled), #town button:hover:not(:disabled) { border-color: #e8c870 !important; color: #fff6dc !important; box-shadow: inset 0 1px 0 rgba(246,214,150,.5), 0px 0px 0 4px rgba(232,184,74,0.191) !important; }
   #inv button:disabled, #stats button:disabled, #town button:disabled { opacity: .45; }
-  #tip { border-width: 2px !important; }
+  #tip, #tipc { border-width: 2px !important; }
   #inv .cell, #town .cell { border-radius: 0; }
   /* 구역 이름 페이드 */
   #tut { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; pointer-events: none; padding: 8px 16px; color: #f2e4c4; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; background: linear-gradient(#382513 0% 16.67%, #342212 16.67% 33.33%, #312011 33.33% 50%, #2d1d0f 50% 66.67%, #2a1b0e 66.67% 83.33%, #26180d 83.33% 100%); border: 1px solid #c89a4a; border-radius: 0; box-shadow: 0px 3px 0 4px rgba(0,0,0,0.34), 0px 3px 0 8px rgba(0,0,0,0.17); text-shadow: none; white-space: nowrap; }
@@ -602,13 +608,13 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
   @keyframes wantblink { 50% { outline-color: rgba(255, 210, 74, .35); } }
   .hov { outline: 2px solid #ffd24a; outline-offset: -2px; }
   #undoSalv { margin-left: 6px; }
-  #tip, #inv, #stats, #town, #menu { word-break: keep-all; }
+  #tip, #tipc, #inv, #stats, #town, #menu { word-break: keep-all; }
   /* 남은 포인트 알림 */
   .pts { position: relative; }
   .pts::after { content: attr(data-n); position: absolute; top: -8px; right: -8px; min-width: 12px; height: 16px; padding: 0 2px; background: #d8401e; color: #fff; font: 700 12px Galmuri11, sans-serif; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #1a0a02; animation: ptsblink 1.4s steps(2) infinite; z-index: 5; pointer-events: none; }
   @keyframes ptsblink { 50% { background: #ff7a3a; } }
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
-  .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip { image-rendering: pixelated; }
+  .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
 </head>
 <body>

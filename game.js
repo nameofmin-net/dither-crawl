@@ -9858,31 +9858,83 @@ function compareLines(it) {
   diff('막기', before.block, after.block, v => Math.round(v) + '%p');
   diff('치명타', before.crit, after.crit, v => Math.round(v) + '%p');
   diff('이동 속도', before.move, after.move, v => Math.round(v) + '%');
-  const head = cur ? '끼고 있는 것과 비교' : '빈 칸에 끼면';
+  const head = cur ? '바꿔 끼면 내 수치' : '빈 칸에 끼면 내 수치';
   return `<hr><div style="color:#a49c8e">${head}</div>` + (rows.length ? rows.join('') : '<div style="color:#7d7688">달라지는 주요 수치 없음</div>');
 }
-function showTip(it, ev, where) {
+// 비교창: 가방·상점·창고·바닥의 장비에 마우스를 올리면, 그 자리에 낀 장비 설명을 옆에 같이 띄운다.
+// 올린 장비 쪽에는 수치마다 ▲(좋아짐)·▼(나빠짐), 새로 생기는 옵션과 없어지는 옵션을 표시한다
+const CMP_WHERE = new Set(['bag', 'buy', 'stash', 'stashbag', 'ground', 'sell']);
+const NUM_FMT = { '피해': v => String(+v.toFixed(1)), '공격 간격': v => v.toFixed(2) + '초', '초당 피해': v => v.toFixed(1), '사거리': v => +v.toFixed(1) + '칸', '막기': v => Math.round(v) + '%' };
+function statNums(it) {   // the same rows as statLines, as numbers: [value, 1 if more is better / -1 if less is, format]
+  const b = BASES[it.base], s = itemStats(it), m = {}, f = k => NUM_FMT[k] || (v => String(Math.round(v)));
+  if (b.kind) { const avg = (s.min + s.max) / 2; m['피해'] = [avg, 1, f('피해')]; m['공격 간격'] = [b.interval, -1, f('공격 간격')]; m['초당 피해'] = [avg / b.interval, 1, f('초당 피해')]; m['사거리'] = [b.range, 1, f('사거리')]; }
+  if (s.armor) m['방어도'] = [s.armor, 1, f('방어도')];
+  if (s.hp) m['체력'] = [s.hp, 1, f('체력')];
+  if (s.block) m['막기'] = [s.block, 1, f('막기')];
+  for (const [id, v] of Object.entries(b.imp || {})) { const d = OPTIONS[id]; m[d.name] = [v, 1, x => (d.step ? x.toFixed(1) : Math.round(x)) + d.unit]; }
+  return m;
+}
+const optMap = it => { const m = {}; for (const o of it.opts || []) m[o.id] = (m[o.id] || 0) + o.v; return m; };
+function deltaTag(d, dir, fmt) {
+  if (Math.abs(d) < 1e-6) return '<em class="eq">=</em>';
+  const good = d * dir > 0;
+  return `<em class="${good ? 'up' : 'down'}">${good ? '▲' : '▼'}${fmt(Math.abs(d))}</em>`;
+}
+// one card. role 'main': the item under the mouse, marked against vs (the worn one). role 'cur': the worn one, marking what would go
+function tipCard(it, where, vs, role) {
   const b = BASES[it.base], r = RARITY[it.rarity];
-  const lines = statLines(it).map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}</b></div>`).join('');
-  const opts = it.opts.length ? '<hr>' + it.opts.map(o => `<div class="opt">${fmtOption(o)}</div>`).join('') : '';
-  const lk = it.lock ? '잠김 · L\u00a0풀기' : 'L\u00a0잠그기';
+  const mine = statNums(it), theirs = vs && role === 'main' ? statNums(vs) : null;
+  const lines = statLines(it).map(([k, v]) => {
+    let tag = '';
+    if (theirs && mine[k]) tag = theirs[k] ? deltaTag(mine[k][0] - theirs[k][0], mine[k][1], mine[k][2]) : '<em class="up">새로</em>';
+    return `<div class="r"><span>${k}</span><b>${v}${tag}</b></div>`;
+  }).join('');
+  const om = vs ? optMap(vs) : null, mo = optMap(it);
+  let opts = it.opts.map(o => {
+    const def = OPTIONS[o.id], f = x => (def.step ? x.toFixed(1) : Math.round(x)) + def.unit;
+    let tag = '', cls = 'opt';
+    if (role === 'main' && om) tag = o.id in om ? deltaTag(o.v - om[o.id], 1, f) : '<em class="up">새 옵션</em>';
+    if (role === 'cur' && om && !(o.id in om)) { cls += ' lost'; tag = '<em class="down">빠짐</em>'; }
+    return `<div class="${cls}">${tag}${fmtOption(o)}</div>`;
+  }).join('');
+  if (role === 'main' && vs) opts += vs.opts.filter(o => !(o.id in mo)).map(o => `<div class="opt lost"><em class="down">없어짐</em>${fmtOption(o)}</div>`).join('');
+  const fx = itemFx(it);
+  const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
   const FOOT = { bag: it.lock ? `클릭: 장착 · ${lk}` : `클릭: 장착 · 우클릭: 분해 (가루 ${r.dust}) · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
-  const foot = FOOT[where] || '클릭: 주우러 가기';
-  $('tip').innerHTML = `<div class="name" style="color:${r.css}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div>
+  const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
+  return `${head}<div class="name" style="color:${r.css}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div>
     <div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}</div>
-    ${lines}${opts}${itemFx(it) ? `<hr><div class="opt" style="color:#ff8a5a">${UQ_FX[itemFx(it).id].name}: ${UQ_FX[itemFx(it).id].text(itemFx(it).k)}${itemFx(it).k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="foot">${foot}</div>`;
+    ${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}` +
+    (role === 'cur' ? '' : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="foot">${FOOT[where] || '클릭: 주우러 가기'}</div>`);
+}
+function tipCmpEl() {
+  let c = $('tipc');
+  if (!c && $('tip')) { c = document.createElement('div'); c.id = 'tipc'; $('tip').after(c); }
+  return c;
+}
+function showTip(it, ev, where) {
+  let cur = null;
+  if (CMP_WHERE.has(where) && BASES[it.base] && BASES[it.base].slot) { try { cur = ifEquipped(it).cur; } catch (e) { cur = null; } }
+  if (cur === it) cur = null;
+  $('tip').innerHTML = tipCard(it, where, cur, 'main');
   $('tip').style.display = 'block';
+  const c = tipCmpEl();
+  if (c) { if (cur) { c.innerHTML = tipCard(cur, 'equipped', it, 'cur'); c.style.display = 'block'; } else c.style.display = 'none'; }
   moveTip(ev);
 }
 function moveTip(ev) {
-  const t = $('tip'), w = t.offsetWidth, h = t.offsetHeight;
-  let x = ev.clientX + 18, y = ev.clientY + 12;
-  if (x + w > innerWidth - 8) x = ev.clientX - w - 18;
-  if (y + h > innerHeight - 8) y = innerHeight - h - 8;
-  t.style.left = Math.max(8, x) + 'px'; t.style.top = Math.max(8, y) + 'px';
+  // the card under the mouse sits next to the cursor, the worn one beyond it, both on whichever side has room
+  const t = $('tip'), c = $('tipc'), two = c && c.style.display === 'block', gap = 6;
+  const w = t.offsetWidth, h = t.offsetHeight, wc = two ? c.offsetWidth : 0, hc = two ? c.offsetHeight : 0, W = w + (two ? gap + wc : 0);
+  let right = ev.clientX + 18 + W <= innerWidth - 8;
+  if (!right && ev.clientX - 18 - W < 8) right = ev.clientX < innerWidth / 2;
+  const x = right ? ev.clientX + 18 : ev.clientX - 18 - w;
+  const top = k => Math.max(8, Math.min(ev.clientY + 12, innerHeight - k - 8));
+  t.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; t.style.top = top(h) + 'px';
+  if (two) { const xc = right ? x + w + gap : x - gap - wc; c.style.left = Math.max(8, Math.min(xc, innerWidth - wc - 8)) + 'px'; c.style.top = top(hc) + 'px'; }
 }
-function hideTip() { $('tip').style.display = 'none'; }
+function hideTip() { $('tip').style.display = 'none'; if ($('tipc')) $('tipc').style.display = 'none'; }
 function equipChanged() {
   const hpFrac = G.player.hp / ST.maxHp;
   ST = computeStats();

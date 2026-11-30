@@ -9908,19 +9908,30 @@ function tipCard(it, where, vs, role) {
     ${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}` +
     (role === 'cur' ? '' : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="foot">${FOOT[where] || '클릭: 주우러 가기'}</div>`);
 }
+function cmpSlot(it, where) {   // which worn slot this item would go to, when a comparison makes sense here
+  const b = BASES[it.base];
+  if (!CMP_WHERE.has(where) || !b || !(b.slot || b.kind)) return null;
+  const eq = C.equip; let slot = slotFor(b);   // the same choice ifEquipped makes
+  if (b.kind === 'stab' && eq.main && BASES[eq.main.base].kind === 'stab' && !eq.off) slot = 'off';
+  return slot;
+}
 function tipCmpEl() {
   let c = $('tipc');
   if (!c && $('tip')) { c = document.createElement('div'); c.id = 'tipc'; $('tip').after(c); }
   return c;
 }
 function showTip(it, ev, where) {
-  let cur = null;
-  if (CMP_WHERE.has(where) && BASES[it.base] && BASES[it.base].slot) { try { cur = ifEquipped(it).cur; } catch (e) { cur = null; } }
+  const slot = cmpSlot(it, where);
+  let cur = slot ? C.equip[slot] || null : null;
   if (cur === it) cur = null;
   $('tip').innerHTML = tipCard(it, where, cur, 'main');
   $('tip').style.display = 'block';
   const c = tipCmpEl();
-  if (c) { if (cur) { c.innerHTML = tipCard(cur, 'equipped', it, 'cur'); c.style.display = 'block'; } else c.style.display = 'none'; }
+  if (c) {
+    if (cur) { c.innerHTML = tipCard(cur, 'equipped', it, 'cur'); c.style.display = 'block'; }
+    else if (slot) { const sn = (SLOTS.find(x => x.id === slot) || {}).name || slot; c.innerHTML = `<div class="tag">착용 중</div><div class="sub" style="margin:4px 0 0">${sn} 칸이 비어 있어요</div>`; c.style.display = 'block'; }
+    else c.style.display = 'none';
+  }
   moveTip(ev);
 }
 function moveTip(ev) {

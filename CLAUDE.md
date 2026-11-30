@@ -26,7 +26,8 @@
 ## 작업 흐름
 1. 이 폴더의 파일을 고친다 (아티팩트에서 다시 내려받지 않는다).
 2. 확인용으로 아티팩트에 게시: url `https://claude.ai/artifact/EGKUhYMyL4pc1ubiMdxe6H`, `index.html` + 바뀐 파일만 `files`로.
-3. 커밋 후 `git push` → GitHub Pages(https://nameofmin-net.github.io/dither-crawl/)에 1~2분 뒤 자동 반영. 저장소는 공개. 커밋 메시지는 한국어로 무엇을 바꿨는지 한 줄.
+3. 커밋 전에 `python3 tools/bump.py` — index·train·gallery의 `<script src="*.js?v=…">` 값을 지금 시각으로 바꿔서 Pages에서 예전 game.js가 캐시로 남지 않게 한다. (아티팩트에는 `?v=`를 뺀 사본을 올린다: 아티팩트 서버가 쿼리를 어떻게 다루는지 확인 못 함)
+4. 커밋 후 `git push` → GitHub Pages(https://nameofmin-net.github.io/dither-crawl/)에 1~2분 뒤 자동 반영. 저장소는 공개. 커밋 메시지는 한국어로 무엇을 바꿨는지 한 줄.
 
 ## 토큰 절약 규칙
 - `git diff`는 기본 `--stat`만. 내용이 필요하면 파일·구간을 좁혀서 (`git diff -U1 -- map.js`).
@@ -43,3 +44,4 @@
 - 2026-11-30: 능력치 창 아이콘 — 9x9 도트 아이콘(STAT_ICON_ROWS, statIcon): 불·냉기·번개 표(속성 피해·저항, 저항은 레벨 벌칙 반영값+막대), 힘·민첩·활력·의지 줄, 주무기 주 능력치 상자와 "주" 표시, 1점당 효과는 무기에 맞춰 계산(statDesc).
 - 2026-11-30: 커서를 화살표 머리+칼자루 도트 칼(16x16 → 2배, 고해상도는 4배 image-set)로 교체. 능력치 창 "처음부터" 버튼 삭제(캐릭터 지우기는 타이틀 슬롯에서).
 - 2026-11-30: 장비 비교창 — 가방·상점·창고·바닥 장비에 올리면 #tip 옆에 착용 중 카드(#tipc, 동적 생성). 수치별 ▲▼(statNums·deltaTag), 새 옵션/없어짐 표시. #tip·#tipc는 position fixed·z 50 !important(가방 창 z 45 위).
+- 2026-11-30: 비교창 — 끼운 장비가 없는 칸이면 "착용 중 · ○○ 칸이 비어 있어요" 카드. 스크립트 캐시 무효화용 tools/bump.py 추가.

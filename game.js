@@ -9773,14 +9773,8 @@ function renderSheet() {
     <div class="mainst">${wpn ? `<img src="${iconURL(wpn.base)}" alt="">` : ''}<span>${wpn ? `<b>${BASES[wpn.base].name}</b>` : '맨손'}의 주 능력치</span><em>${mainKeys.map(k => statIcon(k)).join('')}${main}</em></div>
     ${STAT_INFO.map(([k, name]) => `<div class="r stat${mainKeys.includes(k) ? ' main' : ''}"><span>${statIcon(k)}${name} <b>${C.stats[k] || 0}</b>${mainKeys.includes(k) ? '<em class="mt">주</em>' : ''}</span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">${statDesc(k, main)}</div>`).join('')}
     <div class="hint">경험치 ${C.xp} / ${xpNeed(C.level)}<br>골드 ${C.gold} · 가루 ${C.dust}</div>
-    <div class="btns"><button id="wipe" type="button">처음부터</button></div>
     <div class="hint">P · Esc: 닫기 · I: 가방도 같이 열기</div>`;
   for (const b of document.querySelectorAll('#sheet .sp')) b.addEventListener('click', () => spendStat(b.dataset.k, +b.dataset.n));
-  $('wipe').addEventListener('click', ev => {
-    const b = ev.currentTarget;
-    if (b.dataset.armed) { try { localStorage.removeItem(SAVE_KEY); } catch (e2) { /* ignore */ } C = newCharacter(); G.kills = 0; changeZone(0, 'start'); renderInv(); setStatus('새 모험가로 시작했어요.'); }
-    else { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 지워져요'; }
-  });
 }
 function spendStat(k, n) {
   n = Math.min(n, C.statPoints);
@@ -10434,27 +10428,34 @@ canvas.addEventListener('pointerdown', e => {
   else attack();
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-/* 커서: an antique pixel sword, tip at the top left — the hotspot */
+/* 커서: 화살표 머리에 칼자루를 단 도트 칼 (16x16을 2배로). 끝(1,1)이 가리키는 점 */
 (function makeCursor() {
-  const N = 32, c = document.createElement('canvas'); c.width = c.height = N;
-  const g = c.getContext('2d'), px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
-  const INK = '#120a04', HI = '#fbf4e2', ST1 = '#d6dbe4', ST2 = '#8e95a6', GOLD = '#e8b84a', GOLD2 = '#8a5a1c', LEATHER = '#6a3a1c', RUBY = '#d8302a';
-  const blade = [], cells = [];
-  for (let k = 0; k <= 17; k++) blade.push([k, k]);
-  // outline first, one pixel all round the shape
-  const shape = new Set();
-  const add = (x, y, col) => { cells.push([x, y, col]); shape.add(x + ',' + y); };
-  for (const [x, y] of blade) { add(x, y, k2(x)); add(x + 1, y, ST2); if (x > 1) add(x, y + 1, ST2); }
-  function k2(x) { return x < 2 ? HI : x % 5 === 2 ? HI : ST1; }
-  for (let k = -3; k <= 3; k++) add(18 + k, 18 - k, k === 0 ? RUBY : Math.abs(k) === 3 ? GOLD2 : GOLD);   // the crossguard
-  add(17, 17, GOLD); add(19, 19, GOLD);
-  for (let k = 0; k < 6; k++) { add(20 + k, 20 + k, k % 2 ? LEATHER : '#8a5030'); add(21 + k, 20 + k, '#4a2812'); }   // wrapped grip
-  for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2]]) add(26 + dx, 26 + dy, dx + dy === 0 ? HI : dx + dy > 2 ? GOLD2 : GOLD);   // pommel
-  for (const [x, y] of cells) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!shape.has((x + dx) + ',' + (y + dy))) px(x + dx, y + dy, INK);
-  for (const [x, y, col] of cells) px(x, y, col);
-  const url = c.toDataURL();
+  const ROWS = [
+    '.kkkkkkk........',
+    'kwwwwwwwk.......',
+    'kwssssdk........',
+    'kwsssdk.........',
+    'kwssdkk.........',
+    'kwsdkwdk........',
+    'kwdkkswdk....k..',
+    'kwk..kswdk..kGk.',
+    '.k....kswdkkgGk.',
+    '.......kswdgGk..',
+    '........ksrgk...',
+    '........kgGkk...',
+    '.......kgGklLkk.',
+    '......kGkk.klgGk',
+    '.......k....kgGk',
+    '.............kk.',
+  ];
+  const PAL = { k: '#120a04', w: '#fbf4e2', s: '#c8ceda', d: '#788092', g: '#e8b84a', G: '#8a5a1c', r: '#d8302a', l: '#8a5030', L: '#4a2812' };
+  const art = document.createElement('canvas'); art.width = art.height = 16;
+  const a = art.getContext('2d');
+  ROWS.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { a.fillStyle = PAL[ch]; a.fillRect(x, y, 1, 1); } }));
+  const at = k => { const c = document.createElement('canvas'); c.width = c.height = 16 * k; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(art, 0, 0, 16 * k, 16 * k); return c.toDataURL(); };
+  const u1 = at(2), u2 = at(4), sel = 'html, body, canvas#c, #stage, button, .cell, .slot, .bitem, .sk';
   const st = document.createElement('style');
-  st.textContent = `html, body, canvas#c, #stage, button, .cell, .slot, .bitem, .sk { cursor: url(${url}) 0 0, crosshair !important; }`;
+  st.textContent = `${sel} { cursor: url(${u1}) 2 2, crosshair !important; cursor: image-set(url(${u1}) 1x, url(${u2}) 2x) 2 2, crosshair !important; }`;
   document.head.appendChild(st);
 })();
 if ($('keybar')) for (const b of $('keybar').querySelectorAll('[data-key]')) b.addEventListener('click', () => ({ r: useUlt, c: useShieldSkill, t: useRelic, z: swapWeapons })[b.dataset.key]());

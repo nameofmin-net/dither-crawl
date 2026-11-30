@@ -116,11 +116,11 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202611302309"></script>
-<script src="engine.js?v=202611302309"></script>
-<script src="items.js?v=202611302309"></script>
-<script src="pfx.js?v=202611302309"></script>
-<script src="game.js?v=202611302309"></script>
+<script src="map.js?v=202611302329"></script>
+<script src="engine.js?v=202611302329"></script>
+<script src="items.js?v=202611302329"></script>
+<script src="pfx.js?v=202611302329"></script>
+<script src="game.js?v=202611302329"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -143,7 +143,7 @@ const MOTIONS = [
   { id: 'm_uq_ash', name: '불타는 재 (고유)', sub: '잿빛 도끼', equip: ['uq_ash'], desc: '내려찍은 자리에 불씨가 깜박이는 재 장판이 3초 동안 깔린다. 그 위의 적은 계속 불탄다.' },
   { id: 'm_uq_twin', name: '그림자 분신 (고유)', sub: '쌍둔 그림자', equip: ['uq_twin'], desc: '휘두를 때마다 옆에 보랏빛 반투명 분신이 나타나 한 박자 늦게 반대 방향으로 벤다. 피해는 내 공격의 60%.' },
   { id: 'm_roll', name: '구르기', sub: 'Space', equip: ['wpn_1h_001'], roll: true, desc: '땅을 박차고 몸을 거의 수평으로 던진 뒤, 손과 어깨로 땅을 짚고 몸을 말아 앞으로 한 바퀴 구르고, 웅크린 자세에서 다음 걸음으로 일어난다. 착지할 때 흙먼지와 쿵 소리. 0.42초 무적.' },
-  { id: 'm_walk', name: '달리기', sub: 'WASD', equip: ['wpn_1h_001'], walk: true, desc: '발을 들어 앞으로 내딛고, 팔은 다리와 엇갈려 팔꿈치를 굽힌 채 흔든다. 발이 닿을 때마다 몸이 살짝 내려앉고, 몸은 달리는 쪽으로 기운다. 멈추면 숨 쉬듯 살짝 들썩인다.' },
+  { id: 'm_walk', name: '달리기', sub: 'WASD', equip: ['wpn_1h_001'], walk: true, desc: '뒤꿈치로 딛고, 디딘 발은 땅에 박힌 채 몸이 그 위를 지나가고, 발끝으로 차고 나가면 뒤꿈치가 엉덩이 쪽으로 차올랐다가 앞으로 뻗는다. 달릴 땐 디딘 발 위에서 몸이 눌렸다가 차고 나가며 잠깐 뜨고, 느려지면(늪·공격 중) 디딘 시간이 길어져 걷기로 바뀐다. 팔은 다리와 엇갈려 흔들고, 옆이나 뒤로 가면 발도 그쪽으로 디딘다. 멈추면 숨 쉬듯 살짝 들썩인다.' },
   { id: 'm_walk_sh', name: '달리기 (방패)', sub: '방패를 들면 왼팔은 고정', equip: ['wpn_1h_001', 'shd_001'], walk: true, desc: '방패를 든 왼팔은 앞에 고정하고 오른팔과 다리만 움직인다.' },
 ];
 // 무기 숙련도 3·6·10 스킬: each one plays on a loop against the dummy
@@ -409,7 +409,7 @@ function shardBackFrame(dt) {
   const F = G.shardFx;
   if (F && lt > 4.4 && F.take == null) {   // 걸어가요
     const dx = F.x - p.x, dy = F.y - p.y, d = Math.hypot(dx, dy);
-    if (d > .2) { p.x += dx / d * 2.6 * dt; p.y += dy / d * 2.6 * dt; p.yaw = Math.atan2(dy, dx); p.gaitK = 1; p.walk = (p.walk || 0) + dt * 13.5; }
+    if (d > .2) { p.x += dx / d * 2.6 * dt; p.y += dy / d * 2.6 * dt; p.yaw = Math.atan2(dy, dx); p.gaitK = 1; gaitAdvance(p, 2.6 * dt, 2.6, dt, 0); }
   } else { p.gaitK = 0; if (lt < 1.6) p.yaw = Math.atan2(e.y - p.y, e.x - p.x); else if (!F) p.yaw += (.8 - p.yaw) * Math.min(1, dt * 2); }
   if (F) updateShard(dt); else if (V.sb.dead) G.handing = true;
   G.sparks = G.sparks.filter(q => (q.t += dt) < q.life); for (const q of G.sparks) { q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); }
@@ -647,7 +647,7 @@ function renderSide() {
       `<hr><div class="desc">${b.desc}</div><div class="id">${V.sel}${V.rarity && !b.fixed ? ' · 옵션은 뽑을 때마다 달라지는 예시예요' : ''}</div>`;
   } else if (V.tab === 'motion') {
     const m = MOTIONS.find(x => x.id === V.sel), K = KINDS[ST.mainBase.kind];
-    const L = m.walk ? [['걸음', '초당 약 2.1번'], ['속도', '초당 5.2칸'], ['팔 흔들기', '다리와 엇갈림']] : m.roll ? [['길이', '0.5초 (던지기 · 착지 · 구르기 · 일어나기)'], ['무적', '0.42초'], ['재사용', '0.8초']] :
+    const L = m.walk ? [['걸음', '움직인 거리로 셈 · 5.2칸/초에서 초당 약 3.5걸음'], ['보폭', '걸을 때 1칸 → 달릴 때 1.5칸 (빨라지면 더 길게)'], ['디딘 발', '몸이 가는 만큼 뒤로 · 미끄러지지 않음'], ['팔 흔들기', '다리와 엇갈림']] : m.roll ? [['길이', '0.5초 (던지기 · 착지 · 구르기 · 일어나기)'], ['무적', '0.42초'], ['재사용', '0.8초']] :
       [['예비 동작', `${Math.round(K.wind * 1000)}ms`], ['휘두르기', `${Math.round(K.dur * 1000)}ms`], ['마무리', `${Math.round(K.rec * 1000)}ms`], ['몸이 들어가는 거리', `${K.lunge}칸`], ['맞는 순간 멈춤', `${Math.round(ST.mainBase.hs * 1300)}ms`]];
     cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub}</div>` + rows(L) + `<hr><div class="desc">${m.desc}</div><div class="id">공격 속도가 빨라지면 세 단계가 같은 비율로 짧아져요. 속성 버튼은 잔상과 불꽃 색을 보여줘요.</div>`;
   } else if (V.tab === 'map') {
@@ -710,7 +710,7 @@ function frame(now) {
     }
     const sdt = V.slow ? dt * .25 : dt;
     if (!still) update(sdt);
-    if (m.walk && !still) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.walk = (p.walk || 0) + sdt * 13.5; p.gaitK = 1; }
+    if (m.walk && !still) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; gaitAdvance(p, 5.2 * sdt, 5.2, sdt, 0); p.gaitK = 1; }
     for (const e of G.enemies) { e.state = 'stun'; e.t = 9; e.hp = e.maxHp; }
     if (p.roll <= 0) p.yaw = FACE;
     drawHero();
@@ -719,7 +719,7 @@ function frame(now) {
     drawSparks();
   } else {
     if (!still) G.time += dt;
-    if (V.tab === 'items' || V.tab === 'sound') { const p = G.player; if (V.walking && V.tab === 'items') { p.yaw = G.time * .25; p.gaitK = 1; p.walk = (p.walk || 0) + dt * 9; } else { p.yaw = G.time * .55; p.gaitK = 0; } drawHero(); }
+    if (V.tab === 'items' || V.tab === 'sound') { const p = G.player; if (V.walking && V.tab === 'items') { p.yaw = G.time * .25; p.gaitK = 1; gaitAdvance(p, 3.5 * dt, 3.5, dt, 0); } else { p.yaw = G.time * .55; p.gaitK = 0; } drawHero(); }
     else if (V.tab === 'story' && V.sel === 'pro_wake') {   // 깨어나기: the get-up on a loop, a beat standing at the end
       G.wake = { t0: performance.now() - ((G.time - (V.wt0 || 0)) % 7) * 1000 }; drawWakeMat(); drawHero(); G.wake = null;
     }

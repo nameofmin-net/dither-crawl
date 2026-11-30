@@ -4983,12 +4983,12 @@ function evTick(e, dt, dx, dy, dist) {
 function rivalHero(e) {
   const h = e.hero || (e.hero = { walk: 0, gaitK: 0, px: e.x, py: e.y });
   const mv = Math.hypot(e.x - h.px, e.y - h.py); h.px = e.x; h.py = e.y;
-  h.walk += mv * 4.2; h.gaitK = lerp(h.gaitK, mv > .004 ? 1 : 0, .2);
+  const dt = G.dtLast || .016; h.v = lerp(h.v || 0, mv / dt, .2); gaitAdvance(h, mv, h.v, dt, 0); h.gaitK = lerp(h.gaitK, mv > .004 ? 1 : 0, .2);
   return h;
 }
 function drawRival(e) {
   const P0 = G.player, over = G.over, h = e.hero || rivalHero(e);
-  const fake = { ...P0, x: e.x, y: e.y, yaw: e.yaw, walk: h.walk, gaitK: h.gaitK, roll: 0, iframe: 0, hurt: e.flash > 0 ? .2 : 0, dash: null, charge: null, sPose: null, spinAnim: null, throwAnim: null,
+  const fake = { ...P0, x: e.x, y: e.y, yaw: e.yaw, walk: h.walk, gaitK: h.gaitK, runK: h.runK, gaitS: h.gaitS, stepRel: 0, roll: 0, iframe: 0, hurt: e.flash > 0 ? .2 : 0, dash: null, charge: null, sPose: null, spinAnim: null, throwAnim: null,
     atk: h.atk || 0, act: h.act || null, at: h.at || 0, offTurn: false, rival: true, veilT: 0, decoyT: 0 };
   G.player = fake; G.over = false; RECOLOR = null;
   try { drawHero(); } catch (err) {} finally { G.player = P0; G.over = over; }
@@ -6376,16 +6376,15 @@ function update(dt) {
         p.x += mx * speed * dt; p.y += my * speed * dt;
       }
       const moving = !!(mx || my);
-      // walking away from where you face (aiming with the mouse) runs the step cycle backwards
-      const along = moving ? (mx * Math.cos(p.yaw) + my * Math.sin(p.yaw)) / (Math.hypot(mx, my) || 1) : 1;
-      if (moving) { p.walk += dt * 13.5 * Math.min(1.2, speed / 5.2) * (along < -.3 ? -.8 : 1); footstep(p); }
-      p.gaitK = clamp((p.gaitK || 0) + (moving ? dt * 9 : -dt * 7), 0, 1);
+      // 걸음은 아래에서(벽에 막힌 뒤) 실제로 간 거리로 셈: 여기선 가려던 거리와 방향만 적어 둬요
+      if (moving) { p.stepIn = Math.hypot(mx, my) * speed * dt; p.stepDir = Math.atan2(my, mx); }
       if (p.atk <= 0) p.yaw = G.mouse && !p.goto ? aimYaw() : (mx || my ? Math.atan2(my, mx) : p.yaw);
     }
   }
   p.x += p.vx * dt; p.y += p.vy * dt;
   p.vx *= Math.pow(.0005, dt); p.vy *= Math.pow(.0005, dt);
   { const dx = p.x - px0, dy = p.y - py0; p.x = px0; p.y = py0; moveBy(p, dx, dy, .4); }
+  heroGait(p, Math.hypot(p.x - px0, p.y - py0), dt);
 
   // lanterns: light them to set where you come back, and to refill potions
   if (!G.over) MAP.lanterns.forEach((l, k) => {
@@ -7875,17 +7874,47 @@ function lookAt(p) {
   if (best) return clamp(angDiff(Math.atan2(best.y - p.y, best.x - p.x), p.yaw), -1.1, 1.1);
   return Math.sin(G.time * .37) * .35 * (1 - (p.gaitK || 0));
 }
+/* 걸음 (12/1 개편): 걸음 박자는 시간이 아니라 실제로 간 거리로 세요. 디딘 발은 몸이 가는 만큼 정확히 뒤로 가서 땅에 박히고
+   (미끄러짐 없음), 걸음 길이·박자·디딘 시간은 속도에 따라 걷기 ↔ 달리기로 바뀌어요. 옆·뒤로 가면 발도 그쪽으로 디뎌요 */
+const GAIT_SIDE = .55;   // 옆걸음은 보폭을 줄이고 대신 더 잦게
+const gaitStride = (rk, v) => lerp(1.0, 1.5, rk) + .3 * clamp(v / 5.2 - 1, 0, 1);   // 한 걸음(칸): 걸을 땐 짧게, 달릴수록·빨라질수록 길게
+function gaitAdvance(p, dist, v, dt, rel) {
+  const rk = clamp((v - 2.4) / 2.2, 0, 1), k = 1 - Math.pow(.02, dt || .016);
+  p.runK = p.runK == null ? rk : lerp(p.runK, rk, k);
+  p.gaitS = gaitStride(p.runK, v);
+  if (rel != null) p.stepRel = (p.stepRel || 0) + angDiff(rel, p.stepRel || 0) * (1 - Math.pow(.0005, dt || .016));
+  const f = Math.hypot(Math.cos(p.stepRel || 0), GAIT_SIDE * Math.sin(p.stepRel || 0));
+  p.walk = (p.walk || 0) + dist * Math.PI / p.gaitS / f;
+}
+function heroGait(p, moved, dt) {
+  const want = p.stepIn || 0; p.stepIn = 0;
+  const d = want > 0 ? Math.min(want, moved) : 0, v = dt > 0 ? d / dt : 0;
+  p.gaitV = lerp(p.gaitV || 0, v, 1 - Math.pow(.002, dt));
+  if (d > 0) { gaitAdvance(p, d, p.gaitV, dt, angDiff(p.stepDir, p.yaw)); footstep(p); }
+  p.gaitK = clamp((p.gaitK || 0) + (want > 0 && d > want * .25 ? dt * 9 : -dt * 7), 0, 1);   // 벽에 막혀 못 가면 제자리 걸음 대신 멈춰 서요
+}
+// 한 발의 위치: u 0은 딛는 순간. 디딘 동안(D)은 몸 속도로 똑바로 뒤로, 든 동안은 부드럽게 앞으로 (달릴 땐 뒤꿈치가 먼저 차올라요)
+function gaitFoot(g, side, rk, S) {
+  let u = g / (2 * Math.PI) + (side > 0 ? 0 : .5); u -= Math.floor(u);
+  const D = .6 - .22 * rk, A = D * S, H = .16 + .18 * rk;
+  if (u < D) { const k = u / D; return { x: A - 2 * A * k, lift: 0, c: Math.sin(Math.PI * k), heel: clamp((k - .55) / .45, 0, 1), toe: 0, A }; }
+  const t = (u - D) / (1 - D), e = t * t * (3 - 2 * t);
+  return { x: -A + 2 * A * e, lift: H * Math.sin(Math.PI * Math.pow(t, .8 - .25 * rk)), c: 0, heel: 0, toe: t < .45 ? 1 - t / .45 : -clamp((t - .7) / .3, 0, 1), A };
+}
 function heroPoseBase(p) {
   const kind = ST.mainBase.kind, bow = kind === 'shoot', shield = C.equip.off && BASES[C.equip.off.base].slot === 'off';
   if (p.roll > 0) return rollPose(1 - p.roll / ROLL_T);
   // run cycle: legs step through (feet lift on the way forward), arms swing against the legs with bent elbows,
   // the body dips at each footfall and leans into the run; standing still it breathes
-  const g = p.walk || 0, K = p.gaitK || 0, s = Math.sin(g), breathe = Math.sin(G.time * 2.2) * (1 - K);
-  const swing = Math.cos(g) * .55 * K;
+  const g = p.walk || 0, K = p.gaitK || 0, breathe = Math.sin(G.time * 2.2) * (1 - K);
+  const rk = p.runK == null ? 1 : p.runK, gS = p.gaitS || 1.5, c = Math.max(gaitFoot(g, 1, rk, gS).c, gaitFoot(g, -1, rk, gS).c);
+  // 달리기: 디딘 발 위에서 눌렸다가(가장 낮음) 차고 나가 떠요 · 걷기: 디딘 다리 위를 지날 때 가장 높아요
+  const bobZ = K * (rk * .08 * (1 - c) + (1 - rk) * .045 * c), dip = K * (rk * .07 * c + (1 - rk) * .04 * (1 - c));
+  const swing = Math.cos(g) * (.4 + .2 * rk) * K;
   const armL = bow ? 1.1 : shield ? .75 : .08 + swing + breathe * .02;
-  const idle = { crouch: .08 + K * .1 + Math.abs(Math.cos(g)) * .06 * K - breathe * .015, lean: K * .22, stance: .16 * (1 - K), armR: .3 - swing * .9 + K * .1,
-    armL, bendR: .18 + K * .7, bendL: .2 + (bow || shield ? 0 : K * .7), z: Math.abs(Math.sin(g)) * .07 * K, gait: g, gaitK: K,
-    twist: -Math.cos(g) * .2 * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
+  const idle = { crouch: .08 + K * .08 + dip - breathe * .015, lean: K * (.1 + .14 * rk), stance: .16 * (1 - K), armR: .3 - swing * .9 + K * .1,
+    armL, bendR: .18 + K * (.45 + .3 * rk), bendL: .2 + (bow || shield ? 0 : K * (.45 + .3 * rk)), z: bobZ, gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: p.stepRel || 0,
+    twist: -Math.cos(g) * (.12 + .1 * rk) * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
   if (p.atk > 0 && p.act) {
     const P = ACT_POSES[p.act.kind] || ACT_POSES.slash, ph = swingPhase(p);
     let wind = { ...P.WIND }, cut = { ...P.CUT };
@@ -7893,7 +7922,7 @@ function heroPoseBase(p) {
       // the off-hand dagger: the left arm does the work, the right hangs back
       wind = { ...wind, armL: P.WIND.armR, armR: .1 }; cut = { ...cut, armL: P.CUT.armR, armR: -.3 };
     } else if (shield && !bow) { wind.armL = .9; cut.armL = .9; }
-    const keep = o => ({ ...o, gait: idle.gait, gaitK: idle.gaitK * .6, z: idle.z * .5, look: 0 });
+    const keep = o => ({ ...o, gait: idle.gait, gaitK: idle.gaitK * .6, runK: idle.runK, gaitS: idle.gaitS, stepRel: idle.stepRel, z: idle.z * .5, look: 0 });
     if (ph.phase === 'wind') return keep(mixPose(idle, wind, EASE.outQuad(ph.w)));
     if (ph.phase === 'cut') return keep(mixPose(wind, cut, EASE.outQuart(ph.k)));
     return keep(mixPose(cut, idle, EASE.inOutQuad(ph.r)));
@@ -7967,24 +7996,26 @@ function heroFigure(px, py, yaw, pose, t) {
   const hfx = fx * lc + sx * ls, hfy = fy * lc + sy * ls, hsx = -hfy, hsy = hfx;
   const stance = pose.stance == null ? .2 : pose.stance;
   // each foot: the planted stance, blended with the step cycle; feet stay on the ground (z ≥ 0) even when the body bobs
-  const K = pose.gaitK || 0, g = pose.gait || 0;
-  const leg = (side, rest, ph) => {
-    const fwd = -Math.cos(ph) * .62, lift = Math.max(0, Math.sin(ph)) * .38;   // lifted half of the cycle carries the foot forward
-    const fa = lerp(rest, fwd, K), fz = .12 + lift * K - base;
+  const K = pose.gaitK || 0, g = pose.gait || 0, rk = pose.runK == null ? 1 : pose.runK, gS = pose.gaitS || 1.5, rel = pose.stepRel || 0, rc = Math.cos(rel), rs = Math.sin(rel) * GAIT_SIDE;
+  const leg = (side, rest, F) => {
+    // F: gaitFoot — x along the way you're going (stance part moves back exactly as fast as the body goes forward)
+    const lift = F.lift, heelUp = F.heel * .09 * K;   // 발끝으로 차고 나가기: the heel comes up, the toe stays down
+    const fa = lerp(rest, F.x * rc, K), fb = side * .2 + F.x * rs * K, fz = .12 + lift * K + heelUp - base;
     // 골반: the hips turn a little against the shoulders (counter-twist), so the trunk winds up between them
-    const hTw = pitch ? 0 : -(pose.twist || 0) * .35, hip = P(hipA - Math.sin(hTw) * side * .15, side * .15 * Math.cos(hTw), hipZ), foot = P(fa, side * .2, pose.free ? fz : Math.max(.12 - base, fz));
+    const hTw = pitch ? 0 : -(pose.twist || 0) * .35, hip = P(hipA - Math.sin(hTw) * side * .15, side * .15 * Math.cos(hTw), hipZ);
+    const footZ = pose.free ? fz : Math.max(.12 - base, fz), foot = P(fa, fb, footZ);
     // the knee sits between hip and foot, pushed forward: more when the leg is lifted
-    const footZ = pose.free ? fz : Math.max(.12 - base, fz);
-    const knee = P((hipA + fa) / 2 + .14 + crouch * .2 + lift * .3 * K, side * .21, (hipZ + footZ) / 2 + .02 - crouch * .05);
+    const knee = P((hipA + fa) / 2 + .14 + crouch * .2 + lift * .55 * K, side * .21 + (fb - side * .2) * .5, (hipZ + footZ) / 2 + .02 - crouch * .05);
     add(hip, knee, .17, .13, legs);
     const sandal = t.footKind === 'sandal';
     if (t.boot && !sandal) add(knee, foot, t.footKind === 'greave' ? .16 : .15, .12, boot, t.bootMat); else add(knee, foot, .13, .1, sandal ? skin : legs);
     if (sandal) add(lerp3(knee, foot, .82), lerp3(knee, foot, .88), .11, .11, boot, 'cloth');   // 짚신 끈
     if (t.bootTrim) add(lerp3(knee, foot, .15), lerp3(knee, foot, .22), .17, .17, () => t.bootTrim);
-    const toe = P(fa + .18, side * .2, pose.free ? footZ - .04 : Math.max(.08 - base, fz - .04 + lift * .08 * K));
+    // 발목: 든 발은 처음엔 발끝이 아래로(차고 나간 뒤), 내딛기 직전엔 발끝이 들려요(뒤꿈치로 딛기)
+    const tz = footZ - .04 - heelUp - F.toe * .07 * K, toe = P(fa + .18 - Math.abs(F.toe) * .04 * K, fb, pose.free ? tz : Math.max(.08 - base, tz));
     add(foot, toe, t.boot ? .12 : .1, t.boot ? .11 : .09, t.boot ? boot : t.bare ? skin : () => SHOE, t.boot ? t.bootMat : 'solid');
   };
-  leg(1, -stance * 1.2, g + Math.PI); leg(-1, stance * 2, g);
+  leg(1, -stance * 1.2, gaitFoot(g, 1, rk, gS)); leg(-1, stance * 2, gaitFoot(g, -1, rk, gS));
   const tm = t.mat || 'solid';
   add(P(hipA, 0, hipZ), neck, .3, .32, shirt, tm);
   if (!pitch && tm === 'plate') {   // 가슴판
@@ -11356,7 +11387,7 @@ window.creatorTick = function (dt) {
   }
   if (p.walkOut > 0) {
     p.walkOut -= dt; const sp = 2.6;
-    p.x += Math.cos(p.yaw) * sp * dt; p.y += Math.sin(p.yaw) * sp * dt; p.walk = (p.walk || 0) + sp * dt * 4.2; p.gaitK = lerp(p.gaitK || 0, 1, .2);
+    p.x += Math.cos(p.yaw) * sp * dt; p.y += Math.sin(p.yaw) * sp * dt; gaitAdvance(p, sp * dt, sp, dt, 0); p.gaitK = lerp(p.gaitK || 0, 1, .2);
     if (p.walkOut <= 0) { p.gaitK = 0; const f = p.walkDone; p.walkDone = null; if (f) f(); }
   }
   if (Math.random() < dt * 6 && G.creatorFire) { const f = G.creatorFire; G.sparks.push({ x: f.x + (Math.random() - .5) * .3, y: f.y + (Math.random() - .5) * .3, z: .4, vx: (Math.random() - .5) * .3, vy: (Math.random() - .5) * .3, vz: 1.6, t: 0, life: .9, color: [255, 170, 70], small: true }); }

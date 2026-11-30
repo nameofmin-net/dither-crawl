@@ -6650,7 +6650,7 @@ function updateSigs(dt) {
     G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요 sound(g.bolt ? 'thunder' : 'sig_boom', g.meteor || g.shape === 'inverse' ? 1 : .6);
     if (g.bolt) G.zaps.push({ a: [g.x + .4, g.y - 6], b: [g.x, g.y], t: .16, col: [255, 255, 255] });
     if (g.meteor) for (let k = 0; k < 5; k++) { const b = k / 5 * 6.283; G.flames.push({ x: g.x + Math.cos(b) * 1.8, y: g.y + Math.sin(b) * 1.8, r: .9, t: 3, T: 3, lvl: g.lvl, tick: 0, src: 'boss' }); }
-    if (g.rocks) { bruteSlabs(g.x, g.y, g.a, Math.round(g.len / .85), .85); dustRing(g.x + Math.cos(g.a) * 1.5, g.y + Math.sin(g.a) * 1.5, 10, 1.4); }
+    if (g.rocks) { const n0 = G.spikes.length; bruteSlabs(g.x, g.y, g.a, Math.round(g.len / .85), .85); if (g.who === 'rift') tintSlabs(n0, RIFT_SLAB); dustRing(g.x + Math.cos(g.a) * 1.5, g.y + Math.sin(g.a) * 1.5, 10, 1.4); }
     if (g.roots) for (let k = 0; k < 20; k++) { const b = k / 20 * 6.283; G.spikes.push({ x: g.x + Math.cos(b) * 3, y: g.y + Math.sin(b) * 3, a: b, t: -k * .01 }); }
     if (g.meteor || g.shape === 'inverse') G.flash = Math.max(G.flash || 0, .3);
     for (const e of G.enemies) if (e.type !== 'boss' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');
@@ -6688,15 +6688,15 @@ function drawSigs() {
 // 틈을 지키는 것: four stages by health, each adding the tricks of earlier bosses on top of the root giant's slam and roots
 const RIFT_STAGE = [
   { at: 1, name: '1단계 · 뿌리와 서리', pool: ['ice', 'ice'] },
-  { at: .75, name: '2단계 · 늪과 등딱지', pool: ['pull', 'dash', 'ice'] },
-  { at: .5, name: '3단계 · 성채와 화산', pool: ['shield', 'lava', 'dash', 'pull'] },
-  { at: .25, name: '마지막 단계 · 폭풍', pool: ['pads', 'lava', 'shield', 'pull', 'dash', 'ice'] },
+  { at: .75, name: '2단계 · 늪과 등딱지', pool: ['cleave', 'dash', 'ice', 'cleave'] },
+  { at: .5, name: '3단계 · 성채와 화산', pool: ['shield', 'lava', 'dash', 'leap'] },
+  { at: .25, name: '마지막 단계 · 폭풍', pool: ['pads', 'lava', 'shield', 'cleave', 'leap', 'dash', 'ice'] },
 ];
 function riftSpecial(e, dt, dx, dy, dist) {
   const p = G.player, frac = e.hp / e.maxHp;
   let st = 0; for (let k = 0; k < RIFT_STAGE.length; k++) if (frac <= RIFT_STAGE[k].at) st = k;
   if ((e.stage || 0) !== st) {   // a new stage: the crack flares, everything stops for a beat
-    e.stage = st; e.rs = null; e.riftCd = 2.2;
+    e.stage = st; e.rs = null; e.jz = 0; e.riftCd = 2.2;
     toast(`틈을 지키는 것<small>${RIFT_STAGE[st].name}</small>`, 2.4); sound('boss_in');
     G.hitstop = .25; G.shake = .6;
     for (let k = 0; k < 3; k++) later(k * .12, () => G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 4 + k * 2, col: [ELEM_C.fire, ELEM_C.cold, ELEM_C.light][k], T: .5 }));
@@ -6704,9 +6704,11 @@ function riftSpecial(e, dt, dx, dy, dist) {
   if (e.riftShield > 0) e.riftShield -= dt;
   if (e.rs) {   // a special in progress
     const r = e.rs; r.t -= dt;
-    if (r.k === 'pull') {   // 여왕: a line drawn to you, then you are dragged in and the cold bursts round it
-      if (r.ph === 0 && r.t <= 0) { r.ph = 1; r.t = .45; if (p.roll <= 0) { const d = Math.hypot(p.x - e.x, p.y - e.y) || 1; for (let s2 = 0; s2 < 14 && d > 2.2; s2++) { const nx = p.x - (p.x - e.x) / d * .25, ny = p.y - (p.y - e.y) / d * .25; if (!canStand(nx, ny, .3)) break; p.x = nx; p.y = ny; } sound('swish'); } }
-      else if (r.ph === 1 && r.t <= 0) { G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 3.6, col: ELEM_C.cold, T: .4 }); if (Math.hypot(p.x - e.x, p.y - e.y) < 3.6 && p.roll <= 0) { hurtPlayer(hitDamage(e.lvl) * 2.6, e.x, e.y, e.lvl, true, 'boss'); p.chill = 2; } e.rs = null; }
+    if (r.k === 'leap') {   // 두르감: it heaves itself up and comes down on the red ring, rock bursting up round where it lands
+      const u = clamp(1 - r.t / r.T, 0, 1), m = u * u * (3 - 2 * u);
+      e.x = lerp(r.sx, r.lx, m); e.y = lerp(r.sy, r.ly, m); e.jz = Math.sin(u * Math.PI) * 3.2 + (u < .2 ? -u * 2 : 0);
+      if (Math.random() < .5) G.sparks.push({ x: e.x + (Math.random() - .5) * 2, y: e.y + (Math.random() - .5) * 2, z: 2 + e.jz, vx: 0, vy: 0, vz: -1.5, t: 0, life: .4, color: [200, 170, 255], small: true });
+      if (r.t <= 0) { e.jz = 0; e.rs = null; const n0 = G.spikes.length; bruteLandRocks(e); tintSlabs(n0, RIFT_SLAB); dustRing(e.x, e.y, 18, 2.4); sound('heavy'); G.shake = Math.max(G.shake, .6); }
       return true;
     }
     if (r.k === 'dash') {   // 붉은등: it curls up and rolls straight through where you stood
@@ -6726,7 +6728,17 @@ function riftSpecial(e, dt, dx, dy, dist) {
   const pool = RIFT_STAGE[e.stage || 0].pool, k = pool[Math.floor(Math.random() * pool.length)];
   e.riftCd = st >= 3 ? 3.2 : 4.5;
   if (k === 'ice') return false;   // the normal pattern rolls the icicles itself
-  if (k === 'pull') { e.rs = { k, t: .8, ph: 0 }; G.zaps.push({ a: [e.x, e.y], b: [p.x, p.y], t: .8, col: [170, 220, 255] }); setStatus('틈이 나를 끌어당긴다!'); return true; }
+  if (k === 'cleave') {   // 두르감의 대지 가르기: three lines of rock split out toward you, all at once; stand between them
+    const a = Math.atan2(dy, dx); e.yaw = a;
+    for (let q = -1; q <= 1; q++) sigAdd(e, { shape: 'line', x: e.x, y: e.y, a: a + q * .42, len: 11, w: .8, T: 1.1, col: [236, 164, 92], mul: 2.2, rocks: true });
+    setStatus('땅이 세 갈래로 갈라진다 · 줄 사이로!'); return false;
+  }
+  if (k === 'leap') {
+    let lx = p.x, ly = p.y; if (!canStand(lx, ly, .8)) { lx = lerp(e.x, p.x, .5); ly = lerp(e.y, p.y, .5); }
+    const T = 1.25; e.rs = { k, t: T, T, sx: e.x, sy: e.y, lx, ly };
+    sigAdd(e, { shape: 'circle', x: lx, y: ly, r1: 3.2, T, col: [255, 96, 84], mul: 2.6 });
+    sound('growl'); setStatus('틈이 뛰어오른다 · 빨간 고리 밖으로!'); return true;
+  }
   if (k === 'dash') { const d = Math.hypot(dx, dy) || 1; e.rs = { k, t: .7, ph: 0, dx: dx / d, dy: dy / d }; e.yaw = Math.atan2(dy, dx); G.zaps.push({ a: [e.x, e.y], b: [e.x + dx / d * 7, e.y + dy / d * 7], t: .7, col: [255, 120, 140] }); return true; }
   if (k === 'shield') { e.riftShield = 3.5; setStatus('별빛 방패! 3.5초 동안 피해를 거의 안 받아요'); G.fx.push({ type: 'aura', x: e.x, y: e.y, t0: G.time, col: [255, 220, 110] }); return false; }
   if (k === 'lava') {
@@ -6745,6 +6757,7 @@ function riftSpecial(e, dt, dx, dy, dist) {
 function updateBoss(e, dt, dx, dy, dist, spd) {
   const p = G.player;
   if (e.kind === 'brute') return updateBrute(e, dt, dx, dy, dist, spd);
+  if (e.kind === 'rift') for (const s of G.spikes) if (e.rs) s.t += dt;   // 특수 공격 동안에도 솟은 바위는 가라앉아요
   if (e.kind === 'rift' && e.awake && riftSpecial(e, dt, dx, dy, dist)) return;
   if (e.kind === 'ashlord' && e.awake && !G.over) {   // 재의 군주: rows of floor tiles turn to lava one after another
     e.lavaCd = (e.lavaCd == null ? 4 : e.lavaCd) - dt;
@@ -8763,7 +8776,8 @@ function drawKeeperTelegraph(e) {
     drawDots(fat(pts), rgb(170, 255, 220));
   }
 }
-const SLAB_C = [[70, 66, 56], [92, 86, 72], [112, 104, 86]];
+const SLAB_C = [[70, 66, 56], [92, 86, 72], [112, 104, 86]], RIFT_SLAB = [[70, 56, 112], [100, 82, 156], [146, 126, 204]];
+const tintSlabs = (n0, pal) => { for (let i = n0; i < G.spikes.length; i++) G.spikes[i].pal = pal; };   // 틈의 바위: the same slabs in night-violet stone
 function drawRockSlab(s) {
   // 솟는 바위판: a broken plate of swamp-bed rock punches up leaning away from the blow, holds, then sinks back into the mud
   const up = s.t < .1 ? 1 - Math.pow(1 - s.t / .1, 3) : s.t < .55 ? 1 : 1 - (s.t - .55) / .35, sc = s.sc || 1;
@@ -8773,14 +8787,14 @@ function drawRockSlab(s) {
   const U = [-sa * Math.cos(s.roll) * w, ca * Math.cos(s.roll) * w, Math.sin(s.roll) * w];   // across the crack
   const N = [ca * Math.cos(L) * th, sa * Math.cos(L) * th, -Math.sin(L) * th];
   const sink = (1 - up) * h + .12, c = [s.x + V[0], s.y + V[1], V[2] - sink];
-  const col = SLAB_C[Math.floor(hash(s.x * 7 | 0, s.y * 7 | 0) * 3)];
+  const PAL = s.pal || SLAB_C, col = PAL[Math.floor(hash(s.x * 7 | 0, s.y * 7 | 0) * 3)];
   obb(c, N, U, V, col, 'rough');
-  if (up > .5) obb([c[0] + V[0] * .9 + U[0] * .3 * s.side, c[1] + V[1] * .9 + U[1] * .3 * s.side, c[2] + V[2] * .9], N.map(v => v * .9), U.map(v => v * .45), V.map(v => v * .22), SLAB_C[2], 'rough');   // 깨진 모서리
+  if (up > .5) obb([c[0] + V[0] * .9 + U[0] * .3 * s.side, c[1] + V[1] * .9 + U[1] * .3 * s.side, c[2] + V[2] * .9], N.map(v => v * .9), U.map(v => v * .45), V.map(v => v * .22), PAL[2], 'rough');   // 깨진 모서리
   // 흙덩이: muck and grit thrown off as it breaks the surface
-  if (s.t < .25) { const pts = [], k = s.t / .25; for (let i = 0; i < 14; i++) { const a = i * 2.4 + s.a, r = .2 + k * (.5 + (i % 3) * .2), q = project(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, Math.sin(k * Math.PI) * (.4 + (i % 4) * .15)); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(78, 70, 50)); }
+  if (s.t < .25) { const pts = [], k = s.t / .25; for (let i = 0; i < 14; i++) { const a = i * 2.4 + s.a, r = .2 + k * (.5 + (i % 3) * .2), q = project(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, Math.sin(k * Math.PI) * (.4 + (i % 4) * .15)); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, s.pal ? rgb(90, 72, 140) : rgb(78, 70, 50)); }
   // 갈라진 땅: a dark lip of torn mud round the base
   const lip = []; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, q = project(s.x + Math.cos(a) * (w * .9 + .1) * Math.abs(Math.cos(a - s.a + 1.57)) + Math.cos(a) * .12, s.y + Math.sin(a) * (w * .9 + .1) * Math.abs(Math.cos(a - s.a + 1.57)) + Math.sin(a) * .12, .02); if (i % 3) lip.push([q.sx | 0, q.sy | 0]); }
-  drawDots(lip, rgb(40, 36, 28));
+  drawDots(lip, s.pal ? rgb(30, 22, 52) : rgb(40, 36, 28));
 }
 function drawSpikes() {
   for (const s of G.spikes) {
@@ -11299,7 +11313,7 @@ function drawConstellation(e) {
 // 틈을 지키는 것 (마지막 보스): one huge eye in a crack of night, rings of broken star turning round it, three arms of light
 function drawRiftWarden(e) {
   const t = G.time, dead = e.state === 'dead', k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1, fl = e.flash > 0, Z = 1.8;
-  const z = (2 + Math.sin(t * 1.4) * .2) * Z * k - (e.state === 'groggy' ? 1 : 0);
+  const z = (2 + Math.sin(t * 1.4) * .2) * Z * k - (e.state === 'groggy' ? 1 : 0) + (e.jz || 0);
   const C = c => fl ? FLASH : (/W$/.test(e.state) && Math.floor(t * 12) % 2) ? [255, 120, 140] : c;
   sphere(e.x, e.y, z, .85 * Z * k, C([20, 14, 40]), 'gloss');
   sphere(e.x + Math.cos(e.yaw) * .45 * Z, e.y + Math.sin(e.yaw) * .45 * Z, z + .1, .42 * Z * k, C([240, 230, 255]), 'gloss');

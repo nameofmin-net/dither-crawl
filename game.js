@@ -2458,7 +2458,7 @@ function cracks(x, y, r, n) {
 function aura(col, o = {}) {
   const p = G.player;
   G.fx.push({ type: 'aura', x: p.x, y: p.y, t0: G.time, col, n: o.n || 26, follow: o.follow !== false });
-  G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 1.7, col, T: .3 });
+  G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: .8, col, T: .3 });
 }
 // the anticipation: a four-point glint in the skill's colour, on the hand, the frame the skill fires
 function glint(x, y, z, col, big) { G.fx.push({ type: 'glint', x, y, z, t0: G.time, col, big: !!big }); }
@@ -2982,7 +2982,7 @@ function fireArrow(yaw, o = {}) {
   G.arrows.push({ x: p.x + Math.cos(yaw) * .5, y: p.y + Math.sin(yaw) * .5, dx: Math.cos(yaw), dy: Math.sin(yaw), sx: p.x, sy: p.y, item: C.equip.main, t: 0, sk: G.curSk, ...o });
 }
 const later = (t, fn) => G.skillQ.push({ t, fn, sk: G.curSk });
-function buffRing(color, n = 18) { const p = G.player; burst(p.x, p.y, 1, Math.round(n * .4), color); aura(color, { n: n + 8 }); }
+function buffRing(color, n = 18) { const p = G.player; burst(p.x, p.y, 1, Math.round(n * .25), color); aura(color, { n: Math.round(n * .7) + 4 }); }
 
 // 숙련도 6·10 helpers
 function foesLine(len, w) { if (G.curSk) { len *= 1.25; w *= AOE; } const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return G.enemies.filter(e => { if (!alive(e)) return false; const dx = e.x - p.x, dy = e.y - p.y, f = dx * c + dy * s, side = Math.abs(-dx * s + dy * c); return f > -.3 && f < len + e.r && side < w + e.r; }); }
@@ -3149,6 +3149,42 @@ function holdTick(p, dt) {
   }
 }
 // 모으기 게이지: a small dithered bar over the head — fills warm, blinks white when full
+/* 보호막: a translucent dome just round the body — dithered fill, a bright rim, two white glints, a ripple where it was struck */
+function drawShieldDome(p, t) {
+  const R = .58, H = 4, fill = [], rim = [], hi = [], rip = [], hitAge = p.barHitT != null ? G.time - p.barHitT : 9;
+  for (let i = 0; i < 15; i++) {
+    const el = i / 14 * 1.5708;
+    const rr = R * Math.sqrt(Math.cos(el)) + .04, zz = .05 + (H - .05) * Math.sin(el);
+    const n = Math.max(8, Math.round(44 * Math.cos(el)) + 6);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * 6.283 + t * .6 + i * .3, q = project(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, zz), px = [q.sx | 0, q.sy | 0];
+      const side = Math.abs(Math.sin(a - .4));   // the silhouette edges read brightest
+      let dh = 9; if (hitAge < .45) { dh = Math.abs(((a - p.barHitA + 9.425) % 6.283) - 3.1416); }
+      if (hitAge < .5 && dh < .7 + hitAge * 3 && dh > hitAge * 3 - .3 && Math.abs(zz - 1.8) < 1.9 - hitAge * 2) rip.push(px);
+      else if (side > .9 || i === 14 || i === 0) rim.push(px);
+      else if ((k + i + ((t * 8) | 0)) % 2 === 0) fill.push(px);
+    }
+  }
+  for (const [a0, z0] of [[2.3, 2.6], [2.6, 1.4]]) for (let k = 0; k < 4; k++) { const q = project(p.x + Math.cos(a0 + k * .09) * (R + .05), p.y + Math.sin(a0 + k * .09) * (R + .05), z0 + k * .12); hi.push([q.sx | 0, q.sy | 0]); }
+  const fl = .75 + Math.sin(t * 5) * .15;
+  drawDots(fill, rgb(70 * fl, 140 * fl, 230 * fl)); drawDots(rim, rgb(150, 215, 255)); drawDots(hi, rgb(250, 252, 255));
+  if (rip.length) drawDots(rip, rgb(230, 245, 255));
+}
+/* 모으기 화살: an energy arrow takes shape on the bow, longer and brighter with the draw */
+function drawEnergyArrow(x, y, dx, dy, k, fly) {
+  const L = .45 + 1.1 * k, z = 1.05, cA = [120, 255, 150], cB = [220, 255, 225];
+  const pts = [], core = [], head = [];
+  for (let s2 = 0; s2 <= 14; s2++) { const u = s2 / 14, q = project(x - dx * L * u, y - dy * L * u, z); (Math.random() < .2 + k * .6 ? core : pts).push([q.sx | 0, q.sy | 0], [q.sx | 0, (q.sy | 0) - 1]); if (k > .5) pts.push([q.sx | 0, (q.sy | 0) + 1]); }
+  for (let i = 0; i < 4; i++) for (const sg of [-1, 1]) { const b = .05 + i * .035 * (.6 + k); const q = project(x - dx * (i * .06) - dy * b * sg * .7, y - dy * (i * .06) + dx * b * sg * .7, z); head.push([q.sx | 0, q.sy | 0]); }
+  for (const sg of [-1, 1]) for (let i = 1; i < 3; i++) { const q = project(x - dx * L + dx * i * .05 - dy * .08 * i * sg, y - dy * L + dy * i * .05 + dx * .08 * i * sg, z); pts.push([q.sx | 0, q.sy | 0]); }
+  sphere(x, y, z, .05 + .06 * k, cA, 'gloss'); drawDots(pts, rgb(...cA)); drawDots(core, rgb(...cB)); drawDots(head, rgb(250, 255, 250));
+  if (fly && Math.random() < .8) G.sparks.push({ x: x - dx * L, y: y - dy * L, z, vx: -dx * 2 + (Math.random() - .5), vy: -dy * 2 + (Math.random() - .5), vz: (Math.random() - .5), t: 0, life: .3, color: cA, small: true });
+}
+function drawChargeArrow(p) {
+  const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))); if (p.hold.t < HOLD_MIN) return;
+  const dx = Math.cos(p.yaw), dy = Math.sin(p.yaw), f = .2 + .8 * k, jit = k >= 1 ? Math.sin(G.time * 40) * .01 : 0;
+  drawEnergyArrow(p.x + dx * (.7 + jit), p.y + dy * (.7 + jit), dx, dy, f * (Math.random() < .15 + k ? 1 : .8), 0);
+}
 function drawHoldBar(p) {
   const k = Math.min(1, Math.max(0, (p.hold.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN))), q = project(p.x, p.y, 2.5), x0 = Math.round(q.sx) - 12, y0 = Math.round(q.sy) - 4;
   const edge = [], back = [], fill = [], hi = [], full = k >= 1, blink = full && Math.floor(G.time * 10) % 2 === 0;
@@ -3183,7 +3219,7 @@ function holdRelease() {
     p.atkCd = atkIvl() * 1.3; return;
   }
   if (ST.mainBase.kind === 'shoot') {   // 관통 화살: flies through every foe in its line
-    fireArrow(p.yaw, { item: hand, pierce: true, hit: new Set(), mult: 1.3 + 1.2 * k, speed: 30, range: 11 + 3 * k, noFall: true, kb: 2 + 4 * k, sk: null });
+    fireArrow(p.yaw, { item: hand, pierce: true, charged: .4 + .6 * k, hit: new Set(), mult: 1.3 + 1.2 * k, speed: 30, range: 11 + 3 * k, noFall: true, kb: 2 + 4 * k, sk: null });
     sound('twang'); sound('sk_whoosh', .5 + k * .4); G.shake = Math.max(G.shake, .06 + k * .1);
     pfx('mana-burst', p.x + Math.cos(p.yaw) * .7, p.y + Math.sin(p.yaw) * .7, { z: 1, r: .4 + k * .3, life: .35 });
   } else {   // 모은 마력탄: grows with the draw and bursts wide where it lands
@@ -4388,13 +4424,13 @@ function drawSkillFx() {
   if (p.steadyT > 0) ring(p.x, p.y, .6, 12, [230, 210, 160], true);
   for (const tr of G.traps) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; sphere(tr.x + Math.cos(a) * .22, tr.y + Math.sin(a) * .22, .05, .05, [150, 146, 140], 'gloss'); } sphere(tr.x, tr.y, .04, .08, [110, 90, 70], 'solid'); }
   for (const d of G.discs) { sphere(d.x, d.y, d.z, .22, BASES[C.equip.off ? C.equip.off.base : 'shd_001'].color || [150, 120, 90], 'solid'); sphere(d.x + Math.cos(d.spin) * .12, d.y + Math.sin(d.spin) * .12, d.z + .05, .07, [220, 220, 230], 'gloss'); }
-  if (p.barrier > 0) { const pts = []; for (let k = 0; k < 44; k++) { const a = k / 28 * 6.283 + t * 1.5, z = .2 + ((k * 7) % 12) / 12 * 1.6; const q = project(p.x + Math.cos(a) * .62, p.y + Math.sin(a) * .62, z); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(160, 215, 255)); }
+  if (p.barrier > 0) drawShieldDome(p, t);
   if (p.veilT > 0) { const pts = []; for (let k = 0; k < 40; k++) { const a = k * 2.4 + t * 2, r = .3 + (k % 5) * .1, q = project(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, .2 + (k % 9) * .17); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(70, 60, 110)); }
   if (p.ripT > 0 || p.reflectT > 0) ring(p.x + Math.cos(p.yaw) * .7, p.y + Math.sin(p.yaw) * .7, .35 + Math.sin(t * 20) * .05, 10, p.reflectT > 0 ? [220, 240, 255] : [255, 200, 120], true);
   if (p.emp) for (let k = 0; k < p.emp.n; k++) { const a = t * 4 + k * 2.1; sphere(p.x + Math.cos(a) * .5, p.y + Math.sin(a) * .5, 1.5, .05, p.emp.g > 1 ? [255, 210, 90] : [255, 160, 90], 'gloss'); }
   if (p.storeT > 0 || p.stored > 0) ring(p.x, p.y, .5 + Math.min(.5, (p.stored || 0) / Math.max(1, ST.maxHp)), 14, [255, 150, 60], true);
   if (p.chan) drawChan(p);
-  if (p.hold && p.hold.t > HOLD_MIN * .5) drawHoldBar(p);
+  if (p.hold && p.hold.t > HOLD_MIN * .5) { drawHoldBar(p); if (ST.mainBase.kind === 'shoot') drawChargeArrow(p); }
   if (p.aimT > 0 || p.charge) {   // 조준·모으기: a line that tightens
     const k = p.charge ? Math.min(1, p.charge.t / 1.2) : 1 - p.aimT, pts = [], len = p.charge ? 2.8 : 9;
     for (let d = .6; d < len; d += .22) { const q = project(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, .1); if (bayerAt(q.sx | 0, q.sy | 0) < .3 + k * .7) pts.push([q.sx | 0, q.sy | 0]); }
@@ -5006,6 +5042,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   }
   if (p.storeT > 0) p.stored = (p.stored || 0) + dmg * (p.storeK || .3);   // 대장장이의 인내
   if (p.barrier > 0) {   // 보호막 eats the blow first
+    if (fromX != null) { p.barHitA = Math.atan2(fromY - p.y, fromX - p.x); p.barHitT = G.time; }
     const ab = Math.min(p.barrier, dmg); p.barrier -= ab; dmg = Math.round(dmg - ab);
     burst(p.x, p.y, 1.1, 8, [170, 220, 255]);
     if (dmg <= 0) { p.iframe = .4; sound('block'); addFloater(p.x, p.y, 2.2, Math.round(ab), rgb(150, 210, 255)); return; }
@@ -8834,6 +8871,7 @@ function draw() {
       if (Math.random() < .6) G.sparks.push({ x: a.x, y: a.y, z: 1.15, vx: -a.dx * 1.5 + (Math.random() - .5), vy: -a.dy * 1.5 + (Math.random() - .5), vz: (Math.random() - .5), t: 0, life: .25, color: c, small: true });
       continue;
     }
+    if (a.charged) { drawEnergyArrow(a.x, a.y, a.dx, a.dy, a.charged, 1); continue; }
     const big = a.big || (a.mult || 1) > 1.4, w = big ? .06 : .045;
     capsule([a.x - a.dx * .9, a.y - a.dy * .9, 1.05], [a.x - a.dx * .12, a.y - a.dy * .12, 1.05], w, w, () => [214, 176, 112], 'solid');
     capsule([a.x - a.dx * .16, a.y - a.dy * .16, 1.05], [a.x + a.dx * .08, a.y + a.dy * .08, 1.05], w * 1.9, .02, () => [236, 240, 250], 'gloss');

@@ -116,11 +116,11 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202611302252"></script>
-<script src="engine.js?v=202611302252"></script>
-<script src="items.js?v=202611302252"></script>
-<script src="pfx.js?v=202611302252"></script>
-<script src="game.js?v=202611302252"></script>
+<script src="map.js?v=202611302303"></script>
+<script src="engine.js?v=202611302303"></script>
+<script src="items.js?v=202611302303"></script>
+<script src="pfx.js?v=202611302303"></script>
+<script src="game.js?v=202611302303"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -936,7 +936,13 @@ function renderOdds() {
     ['🌀 차원 너머의 모험가', '4레벨부터 30% (20~55초 뒤 등장)', '내 레벨 · 체력 9배 × 만날 때마다 +12% · 3번 이긴 뒤 궁극기 사용 · 처치 시 장비 2개 + 경험치 8배'],
     ['📦 저주받은 상자', '사냥터에 들어갈 때 20%', '열면 6마리 + 6~9마리 습격 · 전부 처치 시 유니크 이상 3개 + 📜 2장 + 물약 가득'],
     ['🎒 떠돌이 상인', '사냥터에 들어갈 때 20%', '장비 6개(2개는 유니크 이상, 나머지 레어 이상, 최대 레전더리) · 📜 판매'],
-  ])}</section>`;
+  ])}</section>
+  <section><h3>7. <span style="color:${SET_CSS}">세트 장비</span></h3>
+  <p>에픽·레전더리로 나온 방어구·장신구 4개 중 1개가 세트가 돼요(레전더리 수치). 이름·빛기둥·테두리가 밝은 초록이에요. 같은 세트를 2개 끼면 첫 보너스, 4개면 둘째 보너스와 함께 전설 효과가 온전한 세기로 켜져요.</p>
+  ${table(['세트', '부위', '2세트', '4세트'], Object.values(SETS).map(S => [`<span style="color:${SET_CSS}">${S.name}</span>`, S.slots.map(k => SLOTS.find(x => x.id === k || x.id === k + '1').name).join('·'), S.b2.map(fmtOption).join(' · '), S.b4.opts.map(fmtOption).join(' · ') + ' · ' + UQ_FX[S.b4.fx].name + ': ' + UQ_FX[S.b4.fx].text(1)]))}</section>
+  <section><h3>8. 정예 접두어</h3>
+  <p>정예는 접두어가 1개(30% 확률로 2개), 20레벨부터는 늘 2개 붙어요. 이름 앞에 붙고 몸 둘레에 그 색 기운이 돌아요.</p>
+  ${table(['접두어', '효과'], Object.values(AFFIX).map(a => [`<span style="color:rgb(${a.c})">${a.n}</span>`, a.d]))}</section>`;
 }
 window.__gal = { pick, V, tab: goTab };
 </script>

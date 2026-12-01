@@ -139,7 +139,7 @@ const MOTIONS = [
   { id: 'm_sp', name: '창 찌르기', sub: '갈대밭 창', equip: ['wpn_sp_001'], desc: '뒤로 당겼다가 길게 뻗는다. 앞으로 빛줄기 세 가닥.' },
   { id: 'm_st', name: '지팡이 구슬', sub: '견습 지팡이', equip: ['wpn_st_001'], far: true, desc: '지팡이를 들어 올렸다가 앞으로 뻗으면 끝의 돌에서 원소 구슬이 날아간다. 장비가 기운 원소의 색을 띤다.' },
   { id: 'm_bw', name: '활 쏘기', sub: '버들 활', equip: ['wpn_bw_001'], far: true, desc: '시위를 당기고 놓는 순간 튕김선이 보이고, 반동으로 살짝 뒤로 밀린다. 화살 뒤에 꼬리가 남는다.' },
-  { id: 'm_fist', name: '맨손', sub: '무기 없음', equip: [], desc: '무기가 없을 때의 주먹질.' },
+  { id: 'm_fist', name: '맨손 주먹 3연타', sub: '무기 없음 · 잽 → 스트레이트 → 훅', equip: [], combo: 3, desc: '턱 앞에 두 주먹을 올린 가드에서 오른손 잽, 왼손 스트레이트, 오른손 훅으로 이어진다(앞 주먹이 끝나고 0.45초 안에 다시 치면). 주먹 뒤로 짧은 바람 줄이 남고 다 뻗은 끝에서 공기 고리가 터진다. 훅은 옆에서 크게 휘감아 넓게 맞히고 피해 1.6배·보통 적은 날려 보내며, 한 박자 더 쉰다. 왼손에 방패를 들면 오른손으로만 친다. 꾹 눌렀다 떼면 정권 지르기(한 걸음 들어가며 앞으로 길게 꿰뚫음).' },
   { id: 'm_uq_horn', name: '뿔 돌진 (고유)', sub: '이끼여왕의 뿔', equip: ['uq_horn'], desc: '찌르기와 함께 몸이 창을 따라 3.6칸 일직선으로 내달린다. 지나는 길의 적을 모두 때리고, 달리는 동안은 맞지 않는다. 레전더리 창에 절반 세기로 붙으면 1.8칸.' },
   { id: 'm_uq_ash', name: '불타는 재 (고유)', sub: '잿빛 도끼', equip: ['uq_ash'], desc: '내려찍은 자리에 불씨가 깜박이는 재 장판이 3초 동안 깔린다. 그 위의 적은 계속 불탄다.' },
   { id: 'm_uq_twin', name: '그림자 분신 (고유)', sub: '쌍둔 그림자', equip: ['uq_twin'], desc: '휘두를 때마다 옆에 보랏빛 반투명 분신이 나타나 한 박자 늦게 반대 방향으로 벤다. 피해는 내 공격의 60%.' },
@@ -293,8 +293,8 @@ const FIRST = { story: 'pro_dragon', pet: 'pet_1',  items: 'wpn_1h_001', motion:
 const KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', MINTO = 'MintoDog 8bit Action (OpenGameArt)';
 const SOUND_GROUPS = [
   ['타격', [['hit_slash', '베기 적중', '한손검 · 도끼 · 양손검', KEN + ' + ' + KIT], ['hit_smash', '내려찍기 적중', '둔기 · 땅 찍기 스킬', KIT + ' + ' + OGA], ['hit_stab', '찌르기 적중', '단검 · 창', KIT + ' + ' + KEN], ['hit_shoot', '화살 적중', '활', KIT],
-    ['hit_fist', '맨손 · 방패 치기', '주먹 · 방패 스킬', KIT], ['crit', '치명타', '모든 무기', KIT], ['shell', '껍질에 막힘', '딱정벌레 · 거북 등', MED + ' + ' + KEN], ['block', '막기 · 받아치기', '방패 · 쳐내기', MED]]],
-  ['무기 · 움직임', [['swish', '휘두르기', '가벼운 무기', MED], ['jab', '빠른 찌르기', '단검 · 창', KIT], ['heavy', '무거운 휘두르기', '양손 · 둔기', MED], ['bow', '활 쏘기', '활', MED], ['draw', '시위 당기기', '활 · 저격', MED],
+    ['hit_fist', '주먹 · 방패 치기', '맨손 잽·스트레이트 · 방패 스킬', KIT + ' + ' + KEN], ['hit_fist_h', '훅 · 정권 적중', '맨손 3연타 마지막 · 꾹 눌렀다 떼기', KIT + ' + ' + OGA], ['crit', '치명타', '모든 무기', KIT], ['shell', '껍질에 막힘', '딱정벌레 · 거북 등', MED + ' + ' + KEN], ['block', '막기 · 받아치기', '방패 · 쳐내기', MED]]],
+  ['무기 · 움직임', [['swish', '휘두르기', '가벼운 무기', MED], ['jab', '빠른 찌르기', '단검 · 창', KIT], ['punch', '주먹 내지르기', '맨손 잽·스트레이트', KIT + ' + ' + KEN], ['punch_h', '훅 · 정권 내지르기', '맨손', KIT + ' + ' + KEN], ['heavy', '무거운 휘두르기', '양손 · 둔기', MED], ['bow', '활 쏘기', '활', MED], ['draw', '시위 당기기', '활 · 저격', MED],
     ['roll', '구르기', 'Space', KEN + ' + ' + KIT], ['step', '발소리', '숲 · 협곡 · 마을', KEN], ['step_wet', '젖은 발소리', '안개 늪', KEN + ' + ' + OGA]]],
   ['적', [['growl', '적이 알아챔', '모든 적 (높낮이가 매번 달라요)', OGA], ['kill', '처치', '일반 적', OGA], ['kill_big', '정예 · 보스 처치', '정예 · 보스', OGA + ' + ' + KIT], ['splat', '철퍽', '포자 · 두꺼비', OGA],
     ['puff', '연기', '여우 · 사라지기', KIT], ['thud', '쿵', '무거운 적 착지 · 돌진', KIT], ['groggy', '그로기', '게이지가 가득 찼을 때', KIT], ['hurt', '내가 맞음', '플레이어', KIT + ' + ' + KEN], ['croak', '개굴', '두꺼비 (신스)', '게임 자체 신스'], ['orb', '구슬 · 방어막', '도깨비불 · 보호막', OGA]]],
@@ -701,12 +701,14 @@ function frame(now) {
     const m = MOTIONS.find(x => x.id === V.sel), p = G.player;
     if (loopT >= nextAct && !still) {
       // start the move again from the same spot, so the loop never drifts
-      p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.vx = p.vy = 0; p.yaw = FACE; PFX.length = 0; G.fields = []; G.skillQ = []; p.sPose = null;
+      const midCombo = m.combo && p.fistN != null && p.fistN < m.combo - 1 && p.fistEnd != null && G.time - p.fistEnd < .4;   // 3연타 중간엔 자리를 되돌리지 않아요
+      if (!midCombo) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.vx = p.vy = 0; p.yaw = FACE; PFX.length = 0; G.fields = []; G.skillQ = []; p.sPose = null; }
       const e = G.enemies[0];
       if (e) { const d = m.far ? 4.5 : 1.75; e.x = p.x + Math.cos(p.yaw) * d; e.y = p.y + Math.sin(p.yaw) * d; e.vx = e.vy = 0; }
       if (m.walk) nextAct = loopT + 1e9;
       else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
       else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; castSkill(m.skill); nextAct = loopT + (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9); }
+      else if (m.combo) { p.atkCd = 0; attack(); nextAct = loopT + (p.fistN === m.combo - 1 ? ST.interval * 1.3 + .8 : ST.interval + .04) * (V.slow ? 4 : 1); }
       else { p.atkCd = 0; attack(); nextAct = loopT + ST.interval + .55; }
     }
     const sdt = V.slow ? dt * .25 : dt;

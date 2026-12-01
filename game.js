@@ -1850,15 +1850,18 @@ function loadCharacter() {
   } catch (e) { /* storage blocked or broken: start fresh */ }
   return newCharacter();
 }
-let saveDirty = false, saveTimer = 0;
+let saveDirty = false, saveTimer = 0, saveAge = 0, savedStr = '', savedKey = '';
 // 죽음: 50레벨부터 이번 레벨 경험치의 10%를 잃어요 (레벨은 내려가지 않아요)
 function deathText() {
   if (C.level < 50) return '쓰러졌다… 잃은 것은 없어요(50레벨 전). 어디서 다시 시작할지 고르세요';
   const lost = Math.min(C.xp, Math.round(xpNeed(C.level) * .1)); C.xp -= lost; saveDirty = true;
   return `쓰러졌다… 경험치 ${lost.toLocaleString()}을 잃었어요. 어디서 다시 시작할지 고르세요`;
 }
-let noSave = !!window.TRAIN;
-function save() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(C)); } catch (e) { /* ignore */ } saveDirty = false; }
+let noSave = !!(window.TRAIN || window.GALLERY);   // 도감은 C를 새 캐릭터로 바꿔 쓰므로 절대 저장하지 않음
+function save() { if (noSave) return; saveAge = 0; try { const j = JSON.stringify(C); if (j !== savedStr || SAVE_KEY !== savedKey) { localStorage.setItem(SAVE_KEY, j); savedStr = j; savedKey = SAVE_KEY; } } catch (e) { /* ignore */ } saveDirty = false; }
+// 폰은 앱을 밀어서 끄거나 오래 다른 앱에 있으면 beforeunload가 오지 않는다: 화면이 가려질 때와 8초마다(바뀐 게 있을 때만 씀) 저장
+const autoSaveOk = () => !!C && !noSave && !window.titleOpen && !window.creatorScene && !G.pro;
+function saveNow() { if (autoSaveOk()) save(); }
 const xpNeed = l => Math.round(80 * Math.pow(l, 2.25) + 120);
 const mobXp = l => Math.round(6 * Math.pow(l, 1.4) + 6);
 const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg');   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
@@ -6945,6 +6948,7 @@ function update(dt) {
   if (statusTimer > 0 && (statusTimer -= dt) <= 0) $('status').textContent = '';
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').style.display = 'none';
   if (saveDirty && (saveTimer += dt) > 1.5) { saveTimer = 0; save(); }
+  else if ((saveAge += dt) > 8) saveNow();
   if (window.creatorScene && window.creatorTick) window.creatorTick(dt);
   if (G.pro && !G.paused) proTick(dt);
   if (G.paused) return;
@@ -12157,7 +12161,7 @@ if ($('opening')) {
   function startAdventure() {
     const look = C.look || {}; C = newCharacter(); C.look = look; C.name = ($('cname').value || '').trim().slice(0, 12) || '모험가'; setStartWeapon(look.wpn || 0);
     C.storyGate = true; C.needIntro = true; C.zone = -1; C.tut = 0; G.tutT = null;   // 새 모험은 마을에서, 하엘의 이야기부터
-    keepC = null; G.kills = 0; noSave = !!window.TRAIN; closeTitle(); G.wakeMat = null;
+    keepC = null; G.kills = 0; noSave = !!(window.TRAIN || window.GALLERY); closeTitle(); G.wakeMat = null;
     setTimeout(() => { if (C.needIntro) { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); } }, 1200);
   }
 }
@@ -12204,6 +12208,9 @@ try { buildTouch(); } catch (e) { console.warn(e); }
 if (!window.GALLERY) addEventListener('touchstart', () => { if (touch.el) return; document.documentElement.classList.add('touch'); try { buildTouch(); } catch (e) {} }, { once: true, passive: true });
 requestAnimationFrame(frame);
 addEventListener('beforeunload', save);
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+document.addEventListener('freeze', saveNow);
 }
 /* ---------- 새로 그린 몬스터 (성채 · 고원 · 화산 · 첨탑 · 별빛 틈): every one its own shape, not a recolour ---------- */
 // a shared frame: rising out of the ground, squash on death, the white hit flash, the red warning blink on wind-ups

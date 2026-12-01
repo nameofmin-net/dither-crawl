@@ -2611,7 +2611,7 @@ function mobScaleOf(e) {
     const t = clamp((G.time - e.wokeAt) / 1.3, 0, 1);
     return k * (t < 1 ? .9 + .1 * EASE.outQuad(t) + Math.sin(t * Math.PI) * .12 : 1);
   } return (MOB_SCALE[e.type] || 1) * (e.type !== 'elite' && e.ename ? 1.15 : 1); }
-function manaCost(id) { const s = SKILLS[id]; return Math.round(6 + (s.tier || 1) * 1.1 + Math.min(10, s.cd || 0) * .8); }
+function manaCost(id) { const s = SKILLS[id]; return Math.round((6 + (s.tier || 1) * 1.1 + Math.min(10, s.cd || 0) * .8) * (runeOf(id) === 'swift' ? .75 : 1)); }
 /* 디아블로식 구슬: two dithered glass orbs in the bottom corners, life on the left, mana on the right */
 const ORB_N = 72;
 /* 구슬 고도화: a bronze housing with rivets and two horns, thick glass, liquid with a swirling surface, rising bubbles,
@@ -2776,7 +2776,7 @@ function fxRamp(col) {
 const fxLists = () => { G.bits = G.bits || []; G.dusts = G.dusts || []; G.cracks = G.cracks || []; };
 // a ground blow: the ring, plus grit, dust and cracks when it is heavy
 function shock(x, y, o = {}) {
-  if (G.curSk) { o = { ...o, r: (o.r || 2.4) * AOE }; skFx('area', x, y, 0, { r: o.r }); }
+  if (G.curSk) { o = { ...o, r: (o.r || 2.4) * skAoe() }; skFx('area', x, y, 0, { r: o.r }); }
   fxLists();
   G.fx.push({ type: 'ring', x, y, t0: G.time, r: o.r || 2.4, col: o.col, slam: !!o.slam, T: o.slam ? .42 : .32 });
   if (o.slam) { grit(x, y, o.n || 12, o.dirt || DIRT, o.r || 2.4); dustRing(x, y, o.dust || 7, (o.r || 2.4) * .55, o.dustC); cracks(x, y, o.r || 2.4, o.crack || 6); }
@@ -3054,11 +3054,12 @@ function hitPfx(e, crit, el) {
 // 스킬 칼자국 색: 스킬의 원소(있으면), 없으면 역할 색(딜 주황 · 탱 파랑 · 디버프 보라 · 그로기 노랑)
 const SK_RAMP = {};
 function skillRamp(id) {
-  if (SK_RAMP[id]) return SK_RAMP[id];
-  const f = SKILL_FX[id] || {}, pal = palOf(f.pal);
-  if (pal) return SK_RAMP[id] = pal.map(h => rgb(...hexRGB(h)));
+  const rp = runePal(id), key = id + (rp || '');
+  if (SK_RAMP[key]) return SK_RAMP[key];
+  const f = SKILL_FX[id] || {}, pal = palOf(rp || f.pal);
+  if (pal) return SK_RAMP[key] = pal.map(h => rgb(...hexRGB(h)));
   const c = hexRGB(ROLE_C[(SKILLS[id] || {}).role] || '#ffffff');
-  return SK_RAMP[id] = [...[.18, .38, .62, .85, 1].map(m => c.map(v => v * m)), c.map(v => v + (255 - v) * .55), [255, 255, 255]].map(v => rgb(...v));
+  return SK_RAMP[key] = [...[.18, .38, .62, .85, 1].map(m => c.map(v => v * m)), c.map(v => v + (255 - v) * .55), [255, 255, 255]].map(v => rgb(...v));
 }
 // 스킬 안에서 휘두르는 소리: 평타의 swish/heavy 대신 (스킬 목록 안에서만 씀)
 function skSwing(h) { if (G.skHush) return; const n = h ? 'sk_swing_h' : 'sk_swing'; sound(n, sndGain(n, -28)); }   // 시전 소리가 나는 순간에는 조용히 (skHush)
@@ -3277,9 +3278,30 @@ const pickOf = (kind, tier) => ((skillState().picks[kind] || {})[tier]) || null;
 const rankOf = id => skillState().ranks[id] || 0;
 const pointsLeft = kind => masteryLv(kind) - SKILL_LIST.filter(s => s.w === kind).reduce((a, s) => a + rankOf(s.id), 0);
 const potency = id => 1 + .15 * (Math.max(1, rankOf(id)) - 1);   // each rank past the first: +15%
+/* 스킬 룬(12/1): 랭크 3이 되면 스킬마다 룬 하나를 끼워 성질을 바꾼다. 스킬마다 고를 수 있는 룬은 세 가지(역할에 맞춘 넷 중 셋).
+   원소 룬은 그 스킬의 칼자국·화살·타격 이펙트 색도 바꾼다. 전투가 끝나고 5초 뒤에 바꿀 수 있다 */
+const RUNE_RANK = 3;
+const RUNES = {
+  fire:  { n: '불꽃', c: '#ff8a3a', pal: 'fire', d: '맞은 적이 3초 동안 피해의 45%만큼 더 불타요' },
+  frost: { n: '서리', c: '#8fd8f0', pal: 'cold', d: '맞은 적이 2.5초 동안 45% 느려져요' },
+  storm: { n: '번개', c: '#f4e04a', pal: 'light', d: '맞힐 때마다 가까운 적 2마리에게 번개가 튀어요 (피해 35%)' },
+  reach: { n: '확산', c: '#9be27a', d: '범위 +30% · 화살 스킬은 양옆으로 한 발씩 더 (피해 50%)' },
+  swift: { n: '속사', c: '#c8e0ff', d: '재사용 대기 −30% · 마나 −25%' },
+  reap:  { n: '처형', c: '#ff5a5a', d: '체력 35% 이하인 적에게 피해 +60% · 처치하면 재사용 대기 1초 감소' },
+  leech: { n: '흡혈', c: '#e0507a', d: '스킬 피해의 5%만큼 체력을 회복해요' },
+};
+const RUNE_POOL = { 딜: ['reap', 'fire', 'reach', 'storm'], 탱: ['leech', 'swift', 'frost', 'reach'], 디버프: ['frost', 'storm', 'reach', 'swift'], 그로기: ['storm', 'swift', 'reap', 'fire'] };
+function runeChoices(id) {
+  const s = SKILLS[id], pool = (s && RUNE_POOL[s.role]) || ['fire', 'frost', 'reach', 'swift'];
+  const h = [...id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  return pool.filter((_, i) => i !== h % pool.length);   // 이웃한 스킬끼리 고를 거리가 조금씩 다르게
+}
+const runeOf = id => (id && SKILLS[id] && !SKILLS[id].passive && rankOf(id) >= RUNE_RANK && (skillState().runes || {})[id]) || null;
+const skAoe = () => AOE * (runeOf(G.curSk) === 'reach' ? 1.3 : 1);
+const runePal = id => { const r = RUNES[runeOf(id)]; return r && r.pal ? r.pal : null; };
 
 /* --- helpers the skills share --- */
-function foesNear(x, y, r) { if (G.curSk) r *= AOE; return G.enemies.filter(e => alive(e) && Math.hypot(e.x - x, e.y - y) < r + e.r); }
+function foesNear(x, y, r) { if (G.curSk) r *= skAoe(); return G.enemies.filter(e => alive(e) && Math.hypot(e.x - x, e.y - y) < r + e.r); }
 function foesCone(r, arc) { const p = G.player; if (p.giantT > 0) r *= 1.5; if (G.curSk) { r *= AOE; arc = Math.min(1.6, arc * 1.2); } return foesNear(p.x, p.y, r).filter(e => Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw)) < arc || Math.hypot(e.x - p.x, e.y - p.y) < e.r + .4); }
 function aimFoe(range) {
   const p = G.player; let best = null, bs = 1e9;
@@ -3362,11 +3384,13 @@ function bowOrigin(yaw) {
   return ok ? [h[0] + Math.cos(yaw) * .15, h[1] + Math.sin(yaw) * .15] : [p.x + Math.cos(yaw) * .5, p.y + Math.sin(yaw) * .5];
 }
 // 스킬 화살 색 (12/1): 기본 화살과 한눈에 달라 보이게. 쏠 때 활 끝이 그 색으로 번쩍, 날아가며 그 색 빛과 꼬리
+const RUNE_TINT = { fire: [255, 140, 60], cold: [150, 220, 255], light: [250, 235, 110] };
 const ARROW_TINT = { bw_multi: [225, 235, 255], bw_back: [200, 225, 255], bw_kb: [255, 190, 110], bw_pierce: [150, 235, 255], bw_mark: [200, 130, 255], bw_heavy: [255, 215, 120],
   bw_seek: [150, 255, 170], bw_u_barrage: [255, 140, 60] };
 function fireArrow(yaw, o = {}) {
-  const p = G.player, [ox, oy] = bowOrigin(yaw), tint = o.tint || (G.curSk && ARROW_TINT[G.curSk]) || null;
+  const p = G.player, [ox, oy] = bowOrigin(yaw), tint = o.tint || (G.curSk && (RUNE_TINT[runePal(G.curSk)] || ARROW_TINT[G.curSk])) || null;
   G.arrows.push({ x: ox, y: oy, dx: Math.cos(yaw), dy: Math.sin(yaw), sx: p.x, sy: p.y, item: C.equip.main, t: 0, sk: G.curSk, tint, ...o });
+  if (!o.side && !o.bolt && !o.knife && runeOf(G.curSk) === 'reach') for (const sd of [-1, 1]) fireArrow(yaw + sd * .2, { ...o, side: true, mult: (o.mult || 1) * .5, big: false, ...(o.hit ? { hit: new Set() } : {}) });   // 확산 룬
   if (tint && !o.bolt) {   // 활 끝 섬광: 색 불꽃 몇 점과 작은 고리
     for (let n = 0; n < 7; n++) { const a = yaw + (Math.random() - .5) * 1.4, v = 2 + Math.random() * 3; G.sparks.push({ x: ox, y: oy, z: AZ, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - .3) * 2, t: 0, life: .22 + Math.random() * .12, color: tint, small: true }); }
     G.fx.push({ type: 'ring', x: ox + Math.cos(yaw) * .2, y: oy + Math.sin(yaw) * .2, t0: G.time, r: o.big ? .7 : .5, col: tint, T: .18 });
@@ -3387,7 +3411,7 @@ const later = (t, fn) => G.skillQ.push({ t, fn, sk: G.curSk });
 function buffRing(color, n = 18) { const p = G.player; burst(p.x, p.y, 1, Math.round(n * .25), color); aura(color, { n: Math.round(n * .7) + 4 }); }
 
 // 숙련도 6·10 helpers
-function foesLine(len, w) { if (G.curSk) { len *= 1.25; w *= AOE; } const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return G.enemies.filter(e => { if (!alive(e)) return false; const dx = e.x - p.x, dy = e.y - p.y, f = dx * c + dy * s, side = Math.abs(-dx * s + dy * c); return f > -.3 && f < len + e.r && side < w + e.r; }); }
+function foesLine(len, w) { if (G.curSk) { len *= 1.25 * (runeOf(G.curSk) === 'reach' ? 1.3 : 1); w *= skAoe(); } const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return G.enemies.filter(e => { if (!alive(e)) return false; const dx = e.x - p.x, dy = e.y - p.y, f = dx * c + dy * s, side = Math.abs(-dx * s + dy * c); return f > -.3 && f < len + e.r && side < w + e.r; }); }
 /* 범위 타격감: the more foes one skill catches in the same moment, the harder it lands */
 function crowdHit(e) {
   const M = G.crowd && G.crowd.t === G.time ? G.crowd : (G.crowd = { t: G.time, n: 0, x: 0, y: 0 });
@@ -3405,7 +3429,7 @@ function crowdHit(e) {
 function avgHit() { const s = C.equip.main ? itemStats(C.equip.main) : FIST; return (s.min + s.max) / 2 * (1 + ST.atk / 100); }
 function bleed(e, t, dps) { if (!alive(e)) return; e.bleedT = Math.max(e.bleedT || 0, t); e.bleedDps = Math.max(e.bleedT > 0 ? e.bleedDps || 0 : 0, dps); }
 function armorDown(e, t, k) { e.breakT = Math.max(e.breakT || 0, t); e.vulnT = Math.max(e.vulnT || 0, t); e.vulnK = Math.max(e.vulnT > 0 ? e.vulnK || 0 : 0, k * .5); }   // 방어도 −X%: shells crack, and the blow lands half that much harder
-function addField(x, y, r, t, o) { const f0 = fxOf(); if (G.curSk) { r *= AOE; if (f0 && (f0.field || f0.area)) pfx(f0.field || f0.area, x, y, { life: Math.min(t, 4), light: .7, r: SKILLS[G.curSk] && SKILLS[G.curSk].tier === 20 ? Math.min(5, r * 1.15) : Math.min(3, r * .85), ...(palOf(f0.pal) ? { palette: palOf(f0.pal) } : {}) }); } G.fields.push({ x, y, r, t, T: t, tick: 0, ...o }); }
+function addField(x, y, r, t, o) { const f0 = fxOf(); if (G.curSk) { r *= skAoe(); if (f0 && (f0.field || f0.area)) pfx(f0.field || f0.area, x, y, { life: Math.min(t, 4), light: .7, r: SKILLS[G.curSk] && SKILLS[G.curSk].tier === 20 ? Math.min(5, r * 1.15) : Math.min(3, r * .85), ...(palOf(f0.pal) ? { palette: palOf(f0.pal) } : {}) }); } G.fields.push({ x, y, r, t, T: t, tick: 0, ...o }); }
 /* 집중 유지 스킬: hold the key that cast it. whirl = spin and walk, beam = a line of light that follows the cursor, draw = pull and let go */
 function startChan(kind, R, max) {
   const p = G.player;
@@ -4468,7 +4492,7 @@ function skFx(kind, x, y, z, o) {
   const key = G.curSk + kind + Math.round(x * 2) + ',' + Math.round(y * 2), now = G.time;
   if (now - (fxSeen.get(key) || -9) < .2) return; fxSeen.set(key, now);
   if (fxSeen.size > 400) fxSeen.clear();
-  const el = kind === 'hit' ? gearElem() : null, pal = palOf(f.pal) || (el ? ELEM_PAL[el] : null);
+  const el = kind === 'hit' ? gearElem() : null, pal = palOf(runePal(G.curSk) || f.pal) || (el ? ELEM_PAL[el] : null);
   // 크기: a hit covers about one foe, an area its blow's own radius, never the whole screen.
   // 단계·랭크(12/1): a higher tier and every rank past the first paint it a little larger, so mastery shows
   const sk = SKILLS[G.curSk], ult = sk && sk.tier === 20, tw = SK_TW[sk ? sk.tier : 3] || 0, rk = Math.max(1, rankOf(G.curSk));
@@ -4679,7 +4703,8 @@ function castSkill(id) {
   glint(p.x + Math.cos(p.yaw) * .45, p.y + Math.sin(p.yaw) * .45, 1.25 + .08 * (rk - 1), ROLE_C[s.role], s.tier >= 10 || rk >= 3);
   p.mp = (p.mp ?? ST.maxMp) - cost;
   skillFx(id, s, cost);
-  G.cds[id] = s.cd * (1 - .04 * (Math.max(1, rankOf(id)) - 1)) * (1 - (ST.cdr || 0) / 100);
+  G.cds[id] = s.cd * (1 - .04 * (Math.max(1, rankOf(id)) - 1)) * (1 - (ST.cdr || 0) / 100) * (runeOf(id) === 'swift' ? .7 : 1);
+  (G.cdFull = G.cdFull || {})[id] = G.cds[id];   // 단축키 칸의 대기 막대가 실제 대기 시간으로 차오르게
   return true;
 }
 
@@ -5218,8 +5243,8 @@ function updateSkillBar() {
   hotSeed();
   const hb = hotbar();
   const html = hb.map((id, i) => {
-    const s = id && SKILLS[id], ok = s && hotUsable(id), cd = ok ? Math.max(0, G.cds[id] || 0) : 0, cdf = s && cd > 0 ? Math.round(cd / (s.cd || 1) * 20) * 5 : 0, mc = s ? manaCost(id) : 0, lowMp = ok && (G.player.mp ?? ST.maxMp) < mc;
-    return `<div class="sk${!ok ? ' off' : ''}${cd > 0 ? ' cd' : ''}${lowMp ? ' nomp' : ''}" data-hot="${i}" ${s ? 'draggable="true"' : ''} style="${s ? `border-color:${ROLE_C[s.role]}` : ''}" title="${s ? s.name + (ok ? '' : ' · ' + (s.w === 'shield' ? '방패 필요' : MASTERY_NAME[s.w] + ' 필요')) : '빈 칸'}">${s ? `<img src="${skillIconURL(id)}" alt="">` : ''}<b>${HOT_KEYS[i]}${i === 0 ? '·우' : ''}</b><span>${s ? s.name : '비어 있음'}</span>${s ? `<em>${mc}</em>` : ''}${cd > 0 ? `<u style="--cd:${cdf}%"></u><i>${cd.toFixed(cd < 1 ? 1 : 0)}</i>` : ''}</div>`;
+    const s = id && SKILLS[id], ok = s && hotUsable(id), cd = ok ? Math.max(0, G.cds[id] || 0) : 0, cdf = s && cd > 0 ? Math.round(Math.min(1, cd / ((G.cdFull && G.cdFull[id]) || s.cd || 1)) * 20) * 5 : 0, mc = s ? manaCost(id) : 0, lowMp = ok && (G.player.mp ?? ST.maxMp) < mc;
+    return `<div class="sk${!ok ? ' off' : ''}${cd > 0 ? ' cd' : ''}${lowMp ? ' nomp' : ''}" data-hot="${i}" ${s ? 'draggable="true"' : ''} style="${s ? `border-color:${ROLE_C[s.role]}` : ''}" title="${s ? s.name + (ok ? '' : ' · ' + (s.w === 'shield' ? '방패 필요' : MASTERY_NAME[s.w] + ' 필요')) : '빈 칸'}">${s ? `<img src="${skillIconURL(id)}" alt="">` : ''}<b>${HOT_KEYS[i]}${i === 0 ? '·우' : ''}</b><span>${s ? s.name : '비어 있음'}</span>${s ? `<em>${mc}</em>` : ''}${s && runeOf(id) ? `<small title="${RUNES[runeOf(id)].n} 룬" style="position:absolute;right:5px;top:5px;width:6px;height:6px;transform:rotate(45deg);background:${RUNES[runeOf(id)].c};box-shadow:0 0 0 1px #17120c"></small>` : ''}${cd > 0 ? `<u style="--cd:${cdf}%"></u><i>${cd.toFixed(cd < 1 ? 1 : 0)}</i>` : ''}</div>`;
   }).join('');
   if (html !== skillBarKey) { bar.innerHTML = html; skillBarKey = html; }
 }
@@ -5247,6 +5272,27 @@ function updateSkillBar() {
 
 /* --- the U window: masteries, and picking / ranking the skills of the weapon in hand --- */
 let hoverSkill = null;
+// 룬 칸: 랭크 3부터 세 룬 중 하나. 누르면 끼우고, 끼운 룬을 다시 누르면 뺀다 (전투 중에는 못 바꿈)
+function runeRow(s, r, calm, box) {
+  const w = document.createElement('div'); w.className = 'runes'; w.style.cssText = 'clear:both;display:flex;gap:4px;margin-top:5px;flex-wrap:wrap';
+  const st = skillState(), cur = (st.runes || {})[s.id];
+  if (r < RUNE_RANK) { w.innerHTML = `<span style="color:#6d6678;font-size: 12px; font-family: Galmuri11, sans-serif">룬: 랭크 ${RUNE_RANK}에 열려요</span>`; return w; }
+  for (const id of runeChoices(s.id)) {
+    const R = RUNES[id], on = cur === id, b = document.createElement('button'); b.type = 'button';
+    b.style.cssText = `font-size: 12px; font-family: Galmuri11, sans-serif;padding:2px 6px;border:1px solid ${R.c} !important;color:${on ? '#17120c' : R.c} !important;background:${on ? R.c : 'rgba(10,8,14,.55)'} !important;cursor:pointer`;
+    b.textContent = `${on ? '◆' : '◇'} ${R.n}`; b.title = `${R.n} 룬 · ${R.d}`;
+    b.addEventListener('pointerenter', () => setStatus(`${R.n} 룬 · ${R.d}`, 3));
+    b.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!calm && cur) { setStatus('룬은 전투가 끝나고 5초 뒤에 바꿀 수 있어요', 1.5); sound('block'); return; }
+      st.runes = st.runes || {}; if (on) delete st.runes[s.id]; else st.runes[s.id] = id;
+      saveDirty = true; sound(on ? 'pick' : 'rare'); setStatus(on ? `${s.name}에서 ${R.n} 룬을 뺐어요` : `${s.name}에 ${R.n} 룬 · ${R.d}`, 2); renderSkills(box); updateSkillBar();
+    });
+    w.appendChild(b);
+  }
+  if (cur && RUNES[cur]) { const d = document.createElement('div'); d.style.cssText = `width:100%;color:${RUNES[cur].c};font-size: 12px; font-family: Galmuri11, sans-serif`; d.textContent = RUNES[cur].d; w.appendChild(d); }
+  return w;
+}
 function renderSkills(box) {
   box.innerHTML = ''; hoverSkill = null;
   const head = document.createElement('div'); head.className = 'thead';
@@ -5287,6 +5333,7 @@ function renderSkills(box) {
           c.addEventListener('pointerenter', () => { hoverSkill = s.id; c.classList.add('hov'); });
           c.addEventListener('pointerleave', () => { if (hoverSkill === s.id) hoverSkill = null; c.classList.remove('hov'); });
           c.innerHTML += `<div style="color:#ffd24a;font-size: 12px; font-family: Galmuri11, sans-serif;margin-top:3px">${hotbar().includes(s.id) ? `단축키 ${HOT_KEYS[hotbar().indexOf(s.id)]}번 · ` : ''}2~9 키 또는 끌어 놓기</div>`;
+          c.appendChild(runeRow(s, r, calm, box));
         }
         if (open) c.addEventListener('click', () => {
           const st = skillState();
@@ -5310,7 +5357,7 @@ function renderSkills(box) {
     }
   }
   const foot = document.createElement('div'); foot.className = 'hint';
-  foot.textContent = '처음 고를 때 포인트 1개가 들어요. 고른 스킬을 다시 누르면 포인트 1개로 랭크가 올라요(최대 5, 랭크마다 효과 +15%, 쿨타임 −4%). 배운 스킬은 같은 단계에 여러 개여도 모두 쓸 수 있어요. 다른 스킬로 바꾸는 건 전투가 끝나고 5초 뒤부터 무료예요.';
+  foot.textContent = '처음 고를 때 포인트 1개가 들어요. 고른 스킬을 다시 누르면 포인트 1개로 랭크가 올라요(최대 5, 랭크마다 효과 +15%, 쿨타임 −4%). 배운 스킬은 같은 단계에 여러 개여도 모두 쓸 수 있어요. 다른 스킬로 바꾸는 건 전투가 끝나고 5초 뒤부터 무료예요. 랭크 3이 되면 룬 하나를 끼울 수 있어요(불꽃·서리·번개는 효과 색도 바뀌어요).';
   body.appendChild(foot);
   $('tclose').addEventListener('click', closeTown);
 }
@@ -5586,6 +5633,20 @@ function enemyTerrain(e, dt) {
   }
   return 1;
 }
+// 룬이 맞힌 적에게: 불타기·느려짐·번개 튐·흡혈·처형 (번개는 dealDamage를 다시 부르지 않고 직접 깎는다)
+let runeSndT = -9;
+function runeHit(e, dmg, rn, sk) {
+  const P = G.player, snd = n => { if (G.time - runeSndT > .12) { runeSndT = G.time; sound(n, sndGain(n, -31)); } };
+  if (rn === 'fire') { e.burn = Math.max(e.burn || 0, 3); e.burnTick = e.burnTick || 0; e.burnDps = Math.max(e.burnDps || 0, dmg * .45 / 3); snd('sk_fire'); }
+  else if (rn === 'frost') { e.slowT = Math.max(e.slowT || 0, 2.5); e.slowK = Math.max(e.slowK || 0, .45); snd('sk_ice'); burst(e.x, e.y, 1, 4, [170, 225, 255]); }
+  else if (rn === 'storm') {
+    const near = G.enemies.filter(o => o !== e && alive(o) && Math.hypot(o.x - e.x, o.y - e.y) < 3.5).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 2);
+    for (const o of near) { const d = Math.max(1, Math.round(dmg * .35)); o.hp -= d; o.flash = .08; wake(o); addFloater(o.x, o.y, 1.4, d, LIGHT_C); G.zaps.push({ a: [e.x, e.y], b: [o.x, o.y], t: .18 }); if (o.hp <= 0) killEnemy(o); }
+    if (near.length) snd('sk_zap');
+  }
+  else if (rn === 'leech') { const h = dmg * .05; if (P.hp < ST.maxHp) { P.hp = Math.min(ST.maxHp, P.hp + h); if (Math.random() < .3) burst(P.x, P.y, 1.2, 2, [224, 80, 122]); } }
+  else if (rn === 'reap' && e.hp <= 0 && G.cds[sk] > 0) { G.cds[sk] = Math.max(0, G.cds[sk] - 1); glint(P.x, P.y, 1.6, RUNES.reap.c, false); }
+}
 function dealDamage(e, handItem, falloff = 1) {
   const b = handItem ? BASES[handItem.base] : FIST, s = handItem ? itemStats(handItem) : FIST;
   const roll = s.min + Math.random() * (s.max - s.min);
@@ -5619,12 +5680,15 @@ function dealDamage(e, handItem, falloff = 1) {
     if (k5 || pasOn('sl_p_combo')) { P0.rhy = (P0.rhy || 0) + 1; if (P0.rhy > 3) { P0.rhy = 0; if (k5) { pas *= 1 + .5 * k5; glint(e.x, e.y, 1.2, '#ffd24a', false); } } else if (P0.rhy === 3 && pasOn('sl_p_combo')) addGroggy(e, 10 * pasOn('sl_p_combo')); }
     const k7 = pasOn('th_p_pierce'); if (k7 && b.kind === 'thrust') { e.vulnT = Math.max(e.vulnT || 0, 4); e.vulnK = Math.max(e.vulnK || 0, .1 * k7); }
     const k8 = pasOn('sm_p_after'); if (k8 && e.stun > 0 && !e.afterQ && e.type !== 'boss') { e.afterQ = 1; later(e.stun, () => { e.afterQ = 0; if (!alive(e)) return; shock(e.x, e.y, { r: 1.8, col: [200, 170, 120], dust: 4 }); for (const o of foesNear(e.x, e.y, 2.2)) { o.slowT = 3; o.slowK = Math.max(o.slowK || 0, Math.min(.7, .4 * k8)); } }); } }
+  const rsk = G.runeSk || G.curSk, rn = rsk ? runeOf(rsk) : null;   // 스킬 룬
+  if (rn === 'reap' && e.hp <= e.maxHp * .35) falloff *= 1.6;
   const skill = pas * (1 + masteryLv(b.kind || 'slash') / 100) * (e.vulnT > 0 ? 1 + (e.vulnK || 0) : 1);   // 숙련도 +1%/lv, 약점 노출 등
   const emp = P0.swingEmp;   // 받아치기·망치질: the next swing carries more
   let dmg = Math.max(1, Math.round((roll * (1 + ST.atk / 100) * (crit ? 2 + (e.judgeT > 0 ? e.judgeK || 0 : 0) : 1) + fire + cold + light) * falloff * groggyMult * (1 - shell) * skill * (emp ? 1 + (emp.k || 0) : 1)));
   if (P0.stored > 0 && !(P0.storeT > 0)) { dmg += Math.round(P0.stored); P0.stored = 0; G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1, t0: G.time }); }
   if (e.riftShield > 0) { dmg = Math.max(1, Math.round(dmg * .15)); glint(e.x, e.y, 3, '#ffe08a', false); }
   e.hp -= dmg; e.flash = .1;
+  if (rn) runeHit(e, dmg, rn, rsk);
   if (!G.curSk) hitPfx(e, crit, fire > cold && fire > light && fire > 0 ? 'fire' : cold > light && cold > 0 ? 'cold' : light > 0 ? 'light' : null);
   if (e.alias === 'mote') { e.elemI = ((e.elemI || 0) + 1) % 3; e.pal = MOTE_PAL[e.elemI]; }   // 떠도는 점: every hit turns it to the next element
   if (P0.leechT > 0) P0.hp = Math.min(ST.maxHp, P0.hp + dmg * (P0.leechK || 0));
@@ -6551,7 +6615,7 @@ function update(dt) {
       if (!alive(e) || (ar.hit && ar.hit.has(e))) continue;
       if (Math.hypot(e.x - ar.x, e.y - ar.y) < e.r + .15) {
         const falloff = ar.noFall || flown <= 4 || pasOn('bw_p_sniper') ? 1 : 1 - .4 * (flown - 4) / 5;
-        wake(e); dealDamage(e, ar.item, falloff * (ar.mult || 1));
+        wake(e); G.runeSk = ar.sk || null; try { dealDamage(e, ar.item, falloff * (ar.mult || 1)); } finally { G.runeSk = null; }
         if (ar.groggy) addGroggy(e, ar.groggy);
         if (ar.sk) { const was = G.curSk; G.curSk = ar.sk; skFx('hit', e.x, e.y, .8); G.curSk = was; }
         if (ar.kb) { const a = Math.atan2(ar.dy, ar.dx); if (e.type !== 'boss') { e.vx += Math.cos(a) * ar.kb; e.vy += Math.sin(a) * ar.kb; } }

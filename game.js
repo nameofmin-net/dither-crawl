@@ -6190,7 +6190,32 @@ function bossDown(e) {
     G.shardFx = { x: e.x, y: e.y, t: 0, from, hz, zone: MAP.zone, auto: bk === 'rift' }; }
   if (e.bossId === 'rift') G.endingAt = G.time + 2.2;
 }
+/* 아이템 필터 (G·메뉴·가방): 고른 등급 이하 장비는 바닥에 떨어지는 대신 그 자리에서 가루로 분해된다.
+   더 좋은 장비(▲)·세트·고유는 늘 떨어진다. 설정은 이 브라우저에 저장 */
+const LOOT_F = ['모두 줍기', '흔함 자동 분해', '레어까지 자동 분해', '유니크까지 자동 분해'];
+let lootF = 0; try { lootF = Math.max(0, Math.min(3, +(localStorage.getItem('dc_lootf') || 0) || 0)); } catch (e) {}
+function lootFiltered(it) {
+  if (!lootF || !it || it.rarity >= lootF || isSet(it)) return false;
+  const b = BASES[it.base]; if (!b || !b.slot || b.fixed) return false;
+  try { return upgradeOf(it) !== 1; } catch (e) { return false; }
+}
+const lootFLabel = () => `아이템 필터: ${LOOT_F[lootF]}`;
+function setLootF(n, quiet) {
+  lootF = (n + LOOT_F.length) % LOOT_F.length; try { localStorage.setItem('dc_lootf', lootF); } catch (e) {}
+  for (const id of ['lootbtn', 'lootFBtn']) if ($(id)) $(id).innerHTML = (id === 'lootbtn' ? lootFLabel() : `필터: ${LOOT_F[lootF].replace(' 자동 분해', '')}`) + ' <kbd>G</kbd>';
+  if (!quiet) { sound('equip'); toast(`${lootFLabel()}<small>${lootF ? `${RARITY[lootF - 1].name} 이하 장비는 떨어지는 자리에서 가루가 돼요 · 더 좋은 장비(▲)·세트는 그대로 떨어져요` : '모든 장비가 바닥에 떨어져요'} · G로 바꿔요</small>`, 3); }
+}
+let autoDust = { n: 0, dust: 0, t: -9 };
+function dustAway(x, y, it) {
+  const got = RARITY[it.rarity].dust; C.dust = (C.dust || 0) + got; saveDirty = true;
+  if (G.time - autoDust.t > 2.5) autoDust = { n: 0, dust: 0, t: G.time };
+  autoDust.n++; autoDust.dust += got; autoDust.t = G.time;
+  setStatus(`필터: 장비 ${autoDust.n}개 자동 분해 · 가루 +${autoDust.dust}`, 2);
+  const c = itemRgb(it);   // 떨어질 자리에서 가루 한 줌이 피어오른다
+  for (let k = 0; k < 9; k++) { const a = Math.random() * 6.283, v = .4 + Math.random() * .8; G.sparks.push({ x: x + Math.cos(a) * .2, y: y + Math.sin(a) * .2, z: .3 + Math.random() * .4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1.2 + Math.random() * 1.4, t: 0, life: .5 + Math.random() * .3, color: k % 3 ? [220, 214, 200] : c, small: true }); }
+}
 function dropAt(x, y, what) {
+  if (what.item && lootFiltered(what.item)) { dustAway(x, y, what.item); return; }
   const a = Math.random() * 6.283, d = .3 + Math.random() * .7;
   let tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d;
   if (!canStand(tx, ty, .3)) { tx = x; ty = y; }
@@ -6463,6 +6488,13 @@ function update(dt) {
   // walking over gold picks it up; items too, while there is room in the bag
   // 줍기: only while you walk — loot that lands around you (a chest's reward) waits until you step to it
   const walking = Math.hypot(p.x - (p._pkx ?? p.x), p.y - (p._pky ?? p.y)) > .001; p._pkx = p.x; p._pky = p.y;
+  // 골드 자석: 가까운 골드는 서 있어도 굴러와서 저절로 주워진다
+  if (!G.over) for (const d of [...G.drops]) {
+    if (!d.gold || d.hop < 1) continue;
+    const dx = p.x - d.x, dy = p.y - d.y, dd = Math.hypot(dx, dy);
+    if (dd < .55) { pickUp(d); continue; }
+    if (dd < 3.6) { d.mag = (d.mag || 0) + dt; const v = Math.min(dd, (1.5 + d.mag * 22) * dt); d.x += dx / dd * v; d.y += dy / dd * v; d.fx = d.x; d.fy = d.y; }
+  }
   if (!G.over && walking) for (const d of [...G.drops]) {
     if (d.hop < .35) continue;
     if (Math.hypot(d.x - p.x, d.y - p.y) < 1.5) {
@@ -10213,6 +10245,8 @@ function sortGrid(list) {   // 정리: biggest first, then by slot and rarity, p
 }
 if ($('sortBag')) $('sortBag').addEventListener('click', () => { sortGrid(C.bag); renderInv(); });
 $('salvC').addEventListener('click', () => salvage(C.bag.map((it, i) => it && it.rarity === 0 ? i : -1).filter(i => i >= 0)));
+if ($('salvR') && !$('lootFBtn')) { const b = document.createElement('button'); b.id = 'lootFBtn'; b.type = 'button'; b.title = '고른 등급 이하 장비는 떨어지는 자리에서 가루로 (G)'; b.addEventListener('click', () => setLootF(lootF + 1)); $('salvR').after(b); }
+setLootF(lootF, true);
 $('salvR').addEventListener('click', () => salvage(C.bag.map((it, i) => it && it.rarity <= 1 ? i : -1).filter(i => i >= 0)));
 ($('panels') || $('inv')).addEventListener('pointerdown', ev => { if (ev.target === ev.currentTarget || ev.target.id === 'inv' || ev.target.id === 'stats') { toggleInv(false); toggleStats(false); } });
 
@@ -10853,6 +10887,7 @@ if ($('menu')) {
     toggleMenu(false);
     if (b.dataset.act === 'ach') { toggleAch(true); return; }
     if (b.dataset.act === 'labels') { setMobLabels(!mobLabels); return; }
+    if (b.dataset.act === 'loot') { setLootF(lootF + 1); return; }
     if (b.dataset.act === 'pet') { cyclePet(); return; }
     if (b.dataset.act === 'full') { toggleFullscreen(); return; }
     if (b.dataset.act === 'title') { try { save(); } catch (e) {} location.reload(); return; }   // 메인 메뉴로: 저장 후 타이틀 화면
@@ -10906,6 +10941,7 @@ addEventListener('keydown', e => {
   else if (k === 'r') { G.castKey = 'r'; useUlt(); }
   else if (k === 'c') { G.castKey = 'c'; useShieldSkill(); }
   else if (k === 't') useRelic();
+  else if (k === 'g') setLootF(lootF + 1);
   else if (k === 'z') swapWeapons();
   else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }

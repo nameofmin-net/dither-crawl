@@ -12,9 +12,11 @@
   document.documentElement.classList.add('touch');
   var m = document.querySelector('meta[name=viewport]');
   function land() { return window.matchMedia ? matchMedia('(orientation: landscape)').matches : innerWidth > innerHeight; }
+  var cssS = 0;   // 짧은 변(CSS px): 처음 device-width일 때 잰 값. 삼성 인터넷처럼 screen을 기기 픽셀로 주는 브라우저도 있어서 screen만 믿지 않는다
   function fit() {
     var L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height), W = Math.round(L * 540 / S);
-    m.setAttribute('content', land() && W > L ? 'width=' + W + ',user-scalable=no' : 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no');
+    if (!cssS) { var cw = document.documentElement.clientWidth || 0; cssS = Math.min(S, cw ? (land() ? cw * S / L : cw) : S); }
+    m.setAttribute('content', land() && cssS < 540 ? 'width=' + W + ',user-scalable=no' : 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no');
   }
   fit(); addEventListener('orientationchange', function () { setTimeout(fit, 60); }); if (screen.orientation) screen.orientation.addEventListener('change', fit);
 })();
@@ -599,7 +601,7 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612011345"></script>
+<script src="map.js?v=202612011416"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -625,12 +627,12 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612011345"></script>
-<script src="items.js?v=202612011345"></script>
-<script src="pfx.js?v=202612011345"></script>
-<script src="pfx-ui.js?v=202612011345"></script>
+<script src="engine.js?v=202612011416"></script>
+<script src="items.js?v=202612011416"></script>
+<script src="pfx.js?v=202612011416"></script>
+<script src="pfx-ui.js?v=202612011416"></script>
 <script>window.TRAIN = true;</script>
-<script src="game.js?v=202612011345"></script>
-<script src="train.js?v=202612011345"></script>
+<script src="game.js?v=202612011416"></script>
+<script src="train.js?v=202612011416"></script>
 </body>
 </html>

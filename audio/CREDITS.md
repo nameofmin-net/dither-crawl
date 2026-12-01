@@ -43,3 +43,7 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
   - Electricity Game Sound Pack: thunder_crack(groundhit·hit 겹침), flash_step(teleport_1)
   - 4 Demon voice(DL DEMON GROWL) + deathboom: dragon_roar · 8-bit platformer sfx(dashwoosh): wave_whoosh · gold-coin-6: coin_ring
   - basic-sound-effects(bell3)·Chimey UI(Chime_LevelUp) + 직접 합성한 합창: holy_descend, holy_bell
+- **강화 망치질 효과음 (12/1, 모두 CC0, OpenGameArt · 사본 github.com/zuujis-cc0/opengameart-sound-effect-9)**
+  - Hammer on Anvil (themightyglider): anvil_ting1·2·3 (세 번 친 녹음을 한 번씩 잘라 씀)
+  - Blacksmith's Hammer (VishwaJai): smith_hammer
+  - Metal Impact Sounds (BMacZero): anvil_tink1·2·3 (clink1~3, 튕겨 다시 닿는 소리), metal_thud (thud3)

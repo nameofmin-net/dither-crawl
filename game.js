@@ -2880,7 +2880,7 @@ html.touch #scene .sskip { display: block; position: absolute; right: 10px; top:
 html.touch #touchui { display: block; }
 html.touch body:has(#panels > .open) #touchui, html.touch body:has(#town.open) #touchui, html.touch body:has(#menu.open) #touchui, html.touch body:has(#achdlg.open) #touchui,
 html.touch body:has(#scene.open) #touchui, html.touch body:has(#bossintro.open) #touchui, html.touch body:has(#opening.open) #touchui, html.touch body:has(#creator.open) #touchui, html.touch body:has(#bigdoll.open) #touchui, html.touch body:has(#deathui) #touchui { display: none; }
-html.touch body:has(#panels > .open) #mbars, html.touch body:has(#town.open) #mbars, html.touch body:has(#menu.open) #mbars, html.touch body:has(#achdlg.open) #mbars, html.touch body:has(#bigdoll.open) #mbars { display: none; }
+html.touch body:has(#panels > .open) #mbars, html.touch body:has(#town.open) #mbars, html.touch body:has(#menu.open) #mbars, html.touch body:has(#achdlg.open) #mbars, html.touch body:has(#bigdoll.open) #mbars, html.touch body:has(#creator.open) #mbars, html.touch body:has(#opening.open) #mbars { display: none; }
 body.pro #touchui .top, body.pro #touchui .tb:not([data-t=atk]):not([data-t=roll]) { display: none; }
 html.touch .box { max-height: calc(100vh - 16px); } html.touch #town.skills #townbox { margin-bottom: 0; max-height: calc(100vh - 16px); }
 html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
@@ -8426,6 +8426,7 @@ function buildLookMenu() {
   const wi = L.wpn || 0;
   const wrow = $('creator') && $('creator').contains(el) ? `<div class="lrow"><span>시작 무기</span>${START_WPN.map((w, i) => `<button class="lsw wsw${wi === i ? ' on' : ''}" data-lk="wpn" data-li="${i}" title="${w.d}"><img src="${iconURL(w.id)}" alt="">${w.n}</button>`).join('')}</div><div class="wdesc">${START_WPN[wi].d}</div>` : '';
   el.innerHTML = wrow + row('머리 색', 'hair', LOOK_HAIR, true) + row('머리 모양', 'style', LOOK_STYLE) + row('피부', 'skin', LOOK_SKIN, true) + row('망토', 'cape', LOOK_CAPE, true);
+  if (window.fitSoon) window.fitSoon();   // 무기 설명 줄이 바뀌면 높이가 바뀜
 }
 // 투구 모양: one look per style, built from the same round pieces as the body (flat parts are thin boxes)
 function drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch) {
@@ -12090,7 +12091,7 @@ function renderTitleSlots() {
     }));
     box.appendChild(titleBtn('obtn omode', `게스트로 입장<small>이 기기에만 저장 · 슬롯 3개</small>`, () => { sound('rare', .6); setSaveMode('guest'); titleView = 'guest'; renderTitleSlots(); }));
     if (st.note) note(st.note);
-    return;
+    fitSoon(); return;
   }
   const google = view === 'google';
   if (google && saveMode !== 'g:' + st.uid) setSaveMode('g:' + st.uid);
@@ -12098,7 +12099,7 @@ function renderTitleSlots() {
   SAVE_KEYS.forEach((key, i) => {
     let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw) info = JSON.parse(raw); } catch (e) {}
     const tag = '슬롯';
-    const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `${tag} ${i + 1} · ${escT(info.name || '모험가')}<small>Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[info.zone] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
+    const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>${tag} ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[info.zone] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
     const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);
     if (info) {   // 캐릭터 삭제: two presses, the second within 3 seconds
       const del = titleBtn('odel', '삭제', () => {
@@ -12124,7 +12125,18 @@ function renderTitleSlots() {
   if (foot.childNodes.length) box.appendChild(foot);
   if (google && (st.busy || st.note)) note(st.busy || st.note);
   else if (!google && can && st.note) note(st.note);
+  fitSoon();
 }
+// 짧은 화면(폰 주소창·아래 막대가 있는 브라우저)에서 타이틀·캐릭터 만들기 상자가 잘리지 않게: 넘치면 통째로 줄임 (scale은 배치를 안 바꿈)
+function fitTall() {
+  for (const [sel, origin] of [['#opening .obox', '50% 50%'], ['#creator .cbox', '100% 50%']]) {
+    const el = document.querySelector(sel); if (!el || !el.offsetParent) continue;
+    const k = Math.min(1, (innerHeight - 12) / el.offsetHeight, (innerWidth - 12) / el.offsetWidth);
+    el.style.transformOrigin = origin; el.style.scale = k < .995 ? k.toFixed(3) : '';
+  }
+}
+const fitSoon = () => requestAnimationFrame(fitTall); window.fitSoon = fitSoon;
+addEventListener('resize', fitSoon); try { document.fonts.ready.then(fitSoon); } catch (e) { /* ignore */ }
 function deleteSlot(i) {
   const key = SAVE_KEYS[i];
   try { localStorage.removeItem(key); } catch (e) {}
@@ -12160,7 +12172,7 @@ function openCreator() {
   keepC = C; C = newCharacter(); C.look = {}; setStartWeapon(0); G.player.yaw = .6;
   $('opening').classList.remove('open'); $('creator').classList.add('open'); window.creatorScene = true;
   { const p = G.player; G.creatorFire = { x: p.x + Math.cos(p.yaw + 1.6) * 1.3, y: p.y + Math.sin(p.yaw + 1.6) * 1.3 }; fires.push(G.creatorFire); p.at = null; p.atk = 0; }
-  $('cname').value = ''; if ($('cname2')) $('cname2').textContent = '모험가'; buildLookMenu();
+  $('cname').value = ''; if ($('cname2')) $('cname2').textContent = '모험가'; buildLookMenu(); fitSoon(); setTimeout(fitTall, 400);
   // 씬: the hero turns slowly in place in the world; a little flourish each time the look changes
   clearInterval(prevT); prevT = setInterval(() => { const p = G.player; if (p.at == null && !(p.walkOut > 0)) p.yaw += .025; }, 30);
 }

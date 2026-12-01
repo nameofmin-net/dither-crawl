@@ -1551,11 +1551,20 @@ function useFerry() {
   if (MAP.town) changeZone(ZONES.findIndex(z => z.ferry), 'ferry', `나룻배를 타고 안개 늪으로<small>${ZONES.find(z => z.ferry).name} · 몬스터 Lv ${areaLevel(ZONES.findIndex(z => z.ferry))}~</small>`);
   else changeZone(-1, 'ferry');
 }
+// which way an exit faces, out of the map (12/1: 출구가 지도 네 변 어디에나 생겨요). Maps from map.js say so (ox, oy);
+// for older ones (마을, 도감) it is east or west, fb
+const exitOut = (ex, fb) => ex.ox != null ? [ex.ox, ex.oy] : [fb, 0];
+// the signpost stands a step back from the gate and off to the side away from the camera, so it never hides the gate
+function signAt(ex) {
+  const [ox, oy] = exitOut(ex, ex.x < 0 ? -1 : 1);
+  let px = -oy, py = ox; if (px + py > 0) { px = -px; py = -py; }
+  return { x: ex.x - ox * 1.2 + px * 1.6, y: ex.y - oy * 1.2 + py * 1.6, ox, oy, px, py };
+}
 function buildSign(ex) {
-  const dir = ex.x < 0 ? -1 : 1;
-  capsule([ex.x - dir * 1.2, ex.y - 1.6, 0], [ex.x - dir * 1.2, ex.y - 1.6, 1.4], .07, .06, () => WOOD_DARK, 'solid');
-  box(ex.x - dir * 1.2 - .1, ex.y - 2.2, 1.0, ex.x - dir * 1.2 + .1, ex.y - 1.0, 1.3, WOOD, 4);
-  castShadow(ex.x - dir * 1.2, ex.y - 1.6, 1, .5);
+  const s = signAt(ex), hx = Math.abs(s.px) * .6 + Math.abs(s.ox) * .1, hy = Math.abs(s.py) * .6 + Math.abs(s.oy) * .1;   // the board runs across the trail
+  capsule([s.x, s.y, 0], [s.x, s.y, 1.4], .07, .06, () => WOOD_DARK, 'solid');
+  box(s.x - hx, s.y - hy, 1.0, s.x + hx, s.y + hy, 1.3, WOOD, 4);
+  castShadow(s.x, s.y, 1, .5);
 }
 /* ---------- 이정표 돌 and 귀환 (기획 「마을과 사냥터」 마을 시설) ---------- */
 // every zone entrance has a waystone: walk up to it once and it remembers the place; F at any waystone (or the one
@@ -1690,7 +1699,7 @@ function bake() {
   resetWorld();
   setClip(0, 0, W - 1, H - 1);
   placeObstacles();
-  mustSee = [...MAP.chests, ...(MAP.ferry ? [MAP.ferry, { x: MAP.ferry.sx, y: MAP.ferry.sy }] : []), ...MAP.exits.map(e => ({ x: e.x - Math.sign(e.x - 30) * 1.2, y: e.y - 1.6 }))].map(m => ({ u: (m.x - m.y) / R2, v: (m.x + m.y) / R2 }));
+  mustSee = [...MAP.chests, ...(MAP.ferry ? [MAP.ferry, { x: MAP.ferry.sx, y: MAP.ferry.sy }] : []), ...MAP.exits.map(signAt)].map(m => ({ u: (m.x - m.y) / R2, v: (m.x + m.y) / R2 }));
   buildWalkGrid();
   zb.fill(-1e9);
   pix.fill(WHITE);
@@ -1827,7 +1836,7 @@ let C = null;      // level, xp, gold, dust, equip, bag
 let ST = null;     // numbers worked out from the equipment
 const newSeeds = () => ZONES.map(() => 1 + Math.floor(Math.random() * 1e6));
 function newCharacter() {
-  const c = { level: 1, xp: 0, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
+  const c = { level: 1, xp: 0, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
   for (const s of SLOTS) c.equip[s.id] = null;
   c.equip.main = makeItem('wpn_1h_001', 0, 1);
   c.stash = Array(STASH_W * STASH_H).fill(null); c.stashGrid = 1; c.bagGrid = 1;
@@ -1840,7 +1849,7 @@ function loadCharacter() {
     if (raw) {
       const c = JSON.parse(raw);
       for (const it of [...Object.values(c.equip), ...c.bag, ...(c.stash || [])]) if (it && it.uid >= itemUid) itemUid = it.uid + 1;
-      if (!c.seeds) c.seeds = newSeeds();
+      if (!c.seeds || c.mapV !== MAP_V) { c.seeds = newSeeds(); c.mapV = MAP_V; }   // 12/1 길 짜는 법이 바뀜: 예전 씨앗의 등불 문·연 상자 자리는 새 길과 안 맞으니 새 씨앗으로
       if (!c.ways) c.ways = [0];
       if (!c.mastery) {   // saves from before 숙련도: count everything so far toward the weapon in hand
         const k = (c.equip.main && BASES[c.equip.main.base] && BASES[c.equip.main.base].kind) || 'slash';
@@ -2449,8 +2458,8 @@ function changeZone(z, side, msg) {
       if (!MAP.town) C.portal = null;   // walked back through: the gate closes behind you
     }
     if (side === 'end') {
-      const ex = MAP.exits.find(e => e.to === from) || MAP.exits[MAP.exits.length - 1], dir = ex.x < MAP.clearings[0].x ? 1 : -1;
-      for (let k = 0; k < 40 && !at; k++) { const x = ex.x + dir * (3 + k * .2), y = ex.y + (Math.random() - .5) * k * .1; if (canStand(x, y, .5)) at = [x, y]; }
+      const ex = MAP.exits.find(e => e.to === from) || MAP.exits[MAP.exits.length - 1], [ox, oy] = exitOut(ex, ex.x < MAP.clearings[0].x ? -1 : 1);
+      for (let k = 0; k < 40 && !at; k++) { const s = 3 + k * .2, j = (Math.random() - .5) * k * .1, x = ex.x - ox * s - oy * j, y = ex.y - oy * s + ox * j; if (canStand(x, y, .5)) at = [x, y]; }
     }
     respawn(true, at);
     if (G.rift && G.rift.z === z) riftPopulate();
@@ -6410,7 +6419,7 @@ const TUT = [
   { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '♥ / ◆', tt: '생명 물약(♥)과 마나 물약(◆)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
   { key: 'I', tk: '가방', tt: '오른쪽 위 가방 버튼을 눌러 떨어진 장비를 끼워 봐요', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => invOpen },
   { key: 'F', text: '등불에 불을 붙이면 거기서 다시 시작하고 물약도 채워져요', done: T => !MAP.town && (G.lit || []).filter(Boolean).length > T.l0 },
-  { key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 동쪽 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 동쪽 끝 사당으로!', done: T => T.u },
+  { key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', done: T => T.u },
 ];
 function tutTick() {
   if (!C || C.tut == null || C.tut >= TUT.length) return;
@@ -10110,14 +10119,14 @@ function drawLanternGlow(l, k) {
 function drawExits() {
   const p = G.player;
   for (const ex of MAP.exits) {
-    const dir = ex.x < MAP.clearings[0].x + 1 ? -1 : 1, back = ex.to === 'town' || (typeof ex.to === 'number' && ex.to < MAP.zone);
+    const [ox, oy] = exitOut(ex, ex.x < MAP.clearings[0].x + 1 ? -1 : 1), back = ex.to === 'town' || (typeof ex.to === 'number' && ex.to < MAP.zone);
     const locked = G.rift ? !G.rift.cleared && ex.to !== 'town' : typeof ex.to === 'number' && !!gateLock(ex.to), pal = locked ? GATE_PAL.lock : back ? GATE_PAL.back : GATE_PAL.next;
     if (p && Math.hypot(ex.x - p.x, ex.y - p.y) < 22) drawGate(ex.x, ex.y, G.time, pal, locked);
     if (locked) continue;
     const col = rgb(...pal[4]), hot = rgb(...pal[3]), step = Math.floor(G.time * 5) % 4;
     for (let k = 0; k < 4; k++) {
-      const x = ex.x - dir * (4.2 - k * .9), pts = [], bright = k === step;
-      for (let t = -.7; t <= .7; t += .07) for (const w of [0, .12]) { const q = project(x - dir * (Math.abs(t) * .6 + w), ex.y + t, .02); pts.push([q.sx, q.sy]); }
+      const cx = ex.x - ox * (4.2 - k * .9), cy = ex.y - oy * (4.2 - k * .9), pts = [], bright = k === step;
+      for (let t = -.7; t <= .7; t += .07) for (const w of [0, .12]) { const b = Math.abs(t) * .6 + w, q = project(cx - ox * b - oy * t, cy - oy * b + ox * t, .02); pts.push([q.sx, q.sy]); }
       drawDots(pts, bright ? hot : col);
     }
   }
@@ -10330,8 +10339,8 @@ function drawLabels() {
     for (const ex of MAP.exits) {
       if (Math.hypot(ex.x - p.x, ex.y - p.y) > 14) continue;
       const q = project(ex.x, ex.y, 3); if (!onView(q)) continue;
-      const [x, y] = toScreen(q.sx, q.sy);
-      want.set('x' + ex.to, { x, y, elite: true, text: (ex.x < p.x ? '◀ ' : '') + ex.label + (!G.rift && gateLock(ex.to) ? ' (잠김)' : G.rift && ex.to !== 'town' ? (G.rift.cleared ? ' · 아래층' : ' · 수호자를 쓰러뜨려요') : '') + (ex.x > p.x ? ' ▶' : '') });
+      const [x, y] = toScreen(q.sx, q.sy), [ox, oy] = exitOut(ex, ex.x < p.x ? -1 : 1), su = ox - oy;   // 화살표: 문이 화면에서 나가는 쪽 (+x는 오른쪽 아래, +y는 왼쪽 아래)
+      want.set('x' + ex.to, { x, y, elite: true, text: (su < 0 ? '◀ ' : '') + ex.label + (!G.rift && gateLock(ex.to) ? ' (잠김)' : G.rift && ex.to !== 'town' ? (G.rift.cleared ? ' · 아래층' : ' · 수호자를 쓰러뜨려요') : '') + (su > 0 ? ' ▶' : '') });
     }
     const fy = ferrySpot();
     if (fy && Math.hypot(fy.x - p.x, fy.y - p.y) < 6) {

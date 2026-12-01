@@ -1,7 +1,8 @@
 'use strict';
 // The Moss Forest: three areas, each its own map, laid out fresh for every run from a seed.
 // A map is open clearings joined by winding paths; everything else is thick forest. The main trail runs from the
-// entrance (low x) to the exit (high x); side trails branch off to dead-end hollows, some looping back.
+// entrance to the exit, both somewhere on the rim of the map and different every run; side trails branch off to
+// dead-end hollows, some looping back.
 window.ZONES = [
   { name: '이끼 숲 어귀', base: 1, spores: false, ruins: false, pois: ['camp', 'stones', 'log'] },
   { name: '포자 골짜기', base: 3, spores: true, ruins: false, pois: ['mushring', 'camp', 'log'] },
@@ -40,6 +41,8 @@ window.ZONES = [
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' }];
 // 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
 window.MAP_K = 1.42;
+// 길 짜는 법의 판 번호: 바뀌면 예전 저장의 구역 씨앗을 새로 뽑는다 (2 = 12/1 시작·출구 랜덤)
+window.MAP_V = 2;
 // 마을과 보스방은 한 번 더 넓게 (12/1): 면적 2배 = 길이 ×√2
 window.ROOM_K = Math.SQRT2;
 window.BOSS_ROOM_R = 12 * ROOM_K;
@@ -54,7 +57,7 @@ function mapRng(seed) {
 
 window.generateZone = function (z, seed) {
   const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
-  const K = MAP_K, cl = v => Math.max(-19 * K, Math.min(19 * K, v));
+  const K = MAP_K;
   const clearings = [], paths = [], links = [];
   const fits = (x, y, r) => x - r > B.x0 + 2 && x + r < B.x1 - 2 && y - r > B.y0 + 2 && y + r < B.y1 - 2;
   const clear = (x, y, r, skip) => clearings.every(c => c === skip || Math.hypot(c.x - x, c.y - y) > c.r + r + 3);
@@ -65,29 +68,88 @@ window.generateZone = function (z, seed) {
     paths.push([[a.x, a.y], m], [m, [b.x, b.y]]);
     links.push([a, b]);
   };
-  // 1. the main trail
-  const n = 8;
-  let y = (R() - .5) * 12 * K;
-  for (let i = 0; i < n; i++) {
-    const x = 3 + i * (((Z.ruins || Z.boss) ? B.x1 - 7 - BOSS_ROOM_R : B.x1 - 11) / (n - 1)) + (R() - .5) * 3;   // 보스 구역은 넓은 방이 들어가게 길을 조금 촘촘히
-    if (i > 0) y = cl(y + (R() - .5) * 26 * K);
-    const r = i === 0 ? 7 : i === n - 1 ? (Z.ruins || Z.boss ? BOSS_ROOM_R : 9) : 7.5 + R() * 4;
-    const big = i === n - 1 && (Z.ruins || Z.boss);   // 보스방: 반지름 ×√2 = 면적 2배. 넓어진 만큼 맵 안쪽으로 당겨 둔다
-    clearings.push(big ? { x: Math.min(x, B.x1 - 4 - r), y: Math.max(B.y0 + 4 + r, Math.min(B.y1 - 4 - r, y)), r, main: i } : { x, y, r, main: i });
-    if (i > 0) link(clearings[i - 1], clearings[i], 9 * K);
+  const segD = (x, y, a, b) => {   // a, b: [x, y] or {x, y}
+    const ax = a.x ?? a[0], ay = a.y ?? a[1], dx = (b.x ?? b[0]) - ax, dy = (b.y ?? b[1]) - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+  };
+  // 1. the main trail (12/1: 시작·출구 자리가 매번 달라요). The entrance clearing sits somewhere on the rim of the map, the
+  //    exit clearing somewhere else on the rim, and the trail winds between them: straight across, round a bend, or out and
+  //    back in a wide V. It is always about as long (예전 왼쪽→오른쪽 길과 같은 길이), so every layout takes as long to cross.
+  const n = 8, bossEnd = !!(Z.ruins || Z.boss), LEN = 150;
+  const radii = [7]; for (let i = 1; i < n - 1; i++) radii.push(7.5 + R() * 4);
+  radii.push(bossEnd ? BOSS_ROOM_R : 9);   // 보스방: 반지름 ×√2 = 면적 2배
+  // a spot on the rim for a clearing of radius r, and the side of the map it faces (o: outwards)
+  const rim = r => {
+    const m = r + 3.5 + R() * 4, x0 = B.x0 + m, x1 = B.x1 - m, y0 = B.y0 + m, y1 = B.y1 - m, w = x1 - x0, h = y1 - y0;
+    let t = R() * 2 * (w + h);
+    if (t < w) return { x: x0 + t, y: y0, o: [0, -1] }; t -= w;
+    if (t < h) return { x: x1, y: y0 + t, o: [1, 0] }; t -= h;
+    if (t < w) return { x: x1 - t, y: y1, o: [0, 1] }; t -= w;
+    return { x: x0, y: y1 - t, o: [-1, 0] };
+  };
+  // eight clearings evenly along S → (bend) → E, nudged off the line; null if they crowd each other or leave the map
+  const lay = (S, E, strict) => {
+    const d = Math.hypot(E.x - S.x, E.y - S.y);
+    let pts = [S, E];
+    if (strict && d < LEN * .9) {   // too close for a straight run: bend through a far point W with |SW| + |WE| = LEN (an ellipse round S and E)
+      const a = LEN / 2, b = Math.sqrt(a * a - d * d / 4), ux = (E.x - S.x) / d, uy = (E.y - S.y) / d;
+      const th = (R() < .5 ? 1 : -1) * (Math.PI / 6 + R() * Math.PI * 2 / 3), ca = a * Math.cos(th), sb = b * Math.sin(th);
+      const W = { x: (S.x + E.x) / 2 + ca * ux - sb * uy, y: (S.y + E.y) / 2 + ca * uy + sb * ux };
+      if (!fits(W.x, W.y, 12)) return null;
+      pts = [S, W, E];
+    }
+    const segs = []; let total = 0;
+    for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y); segs.push([pts[k - 1], pts[k], l]); total += l; }
+    const cs = [];
+    for (let i = 0; i < n; i++) {
+      let s = total * i / (n - 1), k = 0;
+      while (k < segs.length - 1 && s > segs[k][2]) s -= segs[k++][2];
+      const [a, b, l] = segs[k], t = Math.min(1, s / l), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
+      const j = !strict || i === 0 || i === n - 1 ? 0 : (R() - .5) * 14;   // sideways wobble, as the old trail's ups and downs
+      cs.push({ x: a.x + (b.x - a.x) * t - uy * j, y: a.y + (b.y - a.y) * t + ux * j, r: radii[i], main: i });
+    }
+    if (strict) for (let i = 0; i < n; i++) {
+      const c = cs[i];
+      if (!fits(c.x, c.y, c.r)) return null;
+      for (let k = i + 1; k < n; k++) if (Math.hypot(cs[k].x - c.x, cs[k].y - c.y) < (k === i + 1 ? 15 : c.r + cs[k].r + 3)) return null;
+      if (i > 0) for (let k = 0; k < n; k++) if (k !== i && k !== i - 1 && segD(cs[k].x, cs[k].y, cs[i - 1], c) < cs[k].r + 3) return null;   // the trail keeps off the other clearings
+    }
+    return cs;
+  };
+  let S = null, E = null, main = null;
+  for (let t = 0; t < 400 && !main; t++) {
+    S = rim(radii[0]); E = rim(radii[n - 1]);
+    if (Math.hypot(E.x - S.x, E.y - S.y) > 70) main = lay(S, E, true);
   }
-  // 2. side trails to hollows, sometimes two deep
+  if (!main) { S = { x: B.x0 + 10.5, y: 0, o: [-1, 0] }; E = { x: B.x1 - radii[n - 1] - 3.5, y: 0, o: [1, 0] }; main = lay(S, E, false); }   // never seen, but a straight run west → east always fits
+  for (const c of main) { clearings.push(c); if (c.main > 0) link(clearings[c.main - 1], c, 9 * K); }
+  const first = clearings[0], last = clearings[n - 1];
+  // the ways out, at both ends: a short trail from the end clearing to the edge of the map it faces
+  const exits = [];
+  const exitTo = (c, o, to, label) => {
+    const d = o[0] < 0 ? c.x - B.x0 : o[0] > 0 ? B.x1 - c.x : o[1] < 0 ? c.y - B.y0 : B.y1 - c.y, j = (R() - .5) * 2;
+    const ex = { x: c.x + o[0] * (d - 1.5) - o[1] * j, y: c.y + o[1] * (d - 1.5) + o[0] * j, to, label, ox: o[0], oy: o[1] };   // ox, oy: the way the gate faces (out of the map)
+    paths.push([[c.x, c.y], [ex.x, ex.y]]);
+    exits.push(ex);
+  };
+  exitTo(first, S.o, z === 0 ? 'town' : z - 1, z === 0 ? '등불 나루 (마을)' : `구역 ${z} ${ZONES[z - 1].name}`);
+  if (z < ZONES.length - 1) exitTo(last, E.o, z + 1, `구역 ${z + 2} ${ZONES[z + 1].name}`);
+  // 2. side trails to hollows, sometimes two deep, off to either side of the way the trail runs there
+  const heading = i => { const a = clearings[Math.max(0, i - 1)], b = clearings[Math.min(n - 1, i + 1)]; return Math.atan2(b.y - a.y, b.x - a.x); };
+  const offTrail = (x, y, r) => paths.every(([a, b]) => segD(x, y, a, b) > r + 2);
   const order = [1, 2, 3, 4, 5, 6, 1, 3, 5].sort(() => R() - .5);
   let made = 0;
   for (const i of order) {
     if (made >= 9) break;
     let parent = clearings[i];
+    const hd = heading(i);
     for (let depth = 0; depth < 2; depth++) {
       let ok = false;
       for (let t = 0; t < 12 && !ok; t++) {
-        const side = R() < .5 ? -1 : 1, ang = side * Math.PI / 2 + (R() - .5) * 1.3, len = (13 + R() * 6) * K, r = 5.5 + R() * 2.8;
+        const side = R() < .5 ? -1 : 1, ang = hd + side * Math.PI / 2 + (R() - .5) * 1.3, len = (13 + R() * 6) * K, r = 5.5 + R() * 2.8;
         const x = parent.x + Math.cos(ang) * len, yy = parent.y + Math.sin(ang) * len;
-        if (!fits(x, yy, r) || !clear(x, yy, r)) continue;
+        if (!fits(x, yy, r) || !clear(x, yy, r) || !offTrail(x, yy, r)) continue;
         const pocket = { x, y: yy, r, pocket: true };
         clearings.push(pocket); link(parent, pocket, 7); parent = pocket; ok = true; made++;
       }
@@ -122,17 +184,9 @@ window.generateZone = function (z, seed) {
   for (const c of deadEnds) if (R() < .3) putChest(c);
   for (const c of clearings) if (c.main > 0 && c.main < n - 1 && R() < .06) putChest(c);
   if (!chests.length && deadEnds.length) putChest(deadEnds[Math.floor(R() * deadEnds.length)]);
-  // 6. lanterns at the entrance and halfway, the ways out at both ends
-  const first = clearings[0], mid = clearings[Math.floor(n / 2)], last = clearings[n - 1];
+  // 6. lanterns at the entrance and halfway (the ways out were laid with the main trail)
+  const mid = clearings[Math.floor(n / 2)];
   const lanterns = [{ x: first.x - 2, y: first.y - 2.4 }, { x: mid.x - 1.5, y: mid.y - mid.r * .5 }];
-  const exits = [];
-  const exitTo = (c, x, to, label) => {
-    const ex = { x, y: c.y + (R() - .5) * 2, to, label };
-    paths.push([[c.x, c.y], [ex.x, ex.y]]);
-    exits.push(ex);
-  };
-  exitTo(first, B.x0 + 1.5, z === 0 ? 'town' : z - 1, z === 0 ? '등불 나루 (마을)' : `구역 ${z} ${ZONES[z - 1].name}`);
-  if (z < ZONES.length - 1) exitTo(last, B.x1 - 1.5, z + 1, `구역 ${z + 2} ${ZONES[z + 1].name}`);
   const ruins = Z.ruins ? { x: last.x, y: last.y, r: 9 * ROOM_K } : null;
   if (ruins) pois.push({ type: 'ruins', x: last.x, y: last.y, r: last.r, seed: 1 });
   let hideout = null;
@@ -208,7 +262,7 @@ window.generateTown = function () {
   const ex = P(68.5, 1.2);
   return { zone: -1, town: true, seed: 7, name: TOWN_NAME, clearings, paths, pois: [], chests: [], buildings,
     way: P(C0.x + 4.2, C0.y - 3.4), portal: P(C0.x - 4.4, C0.y - 2.6),
-    lanterns: [P(C0.x + 1.6, C0.y - 1.6)], exits: [{ x: ex.x, y: ex.y, to: 0, label: `구역 1 ${ZONES[0].name}` }],
+    lanterns: [P(C0.x + 1.6, C0.y - 1.6)], exits: [{ x: ex.x, y: ex.y, to: 0, label: `구역 1 ${ZONES[0].name}`, ox: 1, oy: 0 }],
     ruins: null, plaza: { x: C0.x, y: C0.y, r: 11 * k }, water: { x: P(33.5, 0).x }, pier,
     well: P(C0.x - 3.2, C0.y + 3), beacon: { x: C0.x - .4, y: C0.y + .6 }, bounds: MAP_BOUNDS, elites: [] };
 };

@@ -2830,6 +2830,8 @@ html.touch #bottom { bottom: auto; top: 104px; left: 260px; right: 260px; justif
 html.touch #bottom > .panel:first-child { position: fixed; bottom: auto; top: 104px; left: 50%; transform: translateX(-50%); white-space: normal; max-width: calc(100vw - 470px); text-align: center; }
 html.touch #tut { white-space: normal; max-width: calc(100vw - 470px); width: max-content; text-align: center; box-sizing: border-box; }
 html.touch #toast { max-width: calc(100vw - 470px); width: max-content; box-sizing: border-box; }
+html.touch body:has(#creator.open) #stage { transform: translate(-12vw, 14vh) scale(1.7); }   /* 터치는 장면이 이미 1.4배 가까워서 */
+html.touch #mini { max-width: 210px !important; max-height: 120px !important; object-fit: contain; }
 html.touch #zonetitle { top: 56%; } html.touch #zonetitle b { font-size: 36px; font-family: Galmuri11, sans-serif; } html.touch #zonetitle b::before, html.touch #zonetitle b::after { display: none; }
 html.touch #tclose, html.touch #menuclose, html.touch #achclose, html.touch #menu kbd { display: none !important; }
 html.touch #menu table.keys:not(.tkeys) { display: none; } #menu table.tkeys { display: none; } html.touch #menu table.tkeys { display: table; }
@@ -6453,7 +6455,9 @@ function drawGoalArrow() {
   const on = Math.floor(G.time * 4) % 2, gold = on ? rgb(255, 214, 90) : rgb(255, 236, 160), dark = rgb(40, 24, 10);
   if (inside) { const b = Math.abs(Math.sin(G.time * 4)) * 5; tri(q.sx, q.sy - 22 - b, Math.PI / 2, 5, gold, dark); return; }
   // keep clear of the HUD: the bottom bar and orbs eat the lower part of the screen, the minimap the top-left
-  const top = viewY + 40, bot = viewY + VH - 215, lft = viewX + 40, rgt = viewX + VW - 40, ccy = (top + bot) / 2;
+  // 터치는 위에 구슬·버튼, 아래에 조이스틱·버튼이 있어 화면 픽셀(레이아웃) 기준으로 비켜 준다
+  const ts = TOUCHY() ? Math.max(innerWidth / VW, innerHeight / VH) : 0;
+  const top = viewY + (ts ? 110 / ts : 40), bot = viewY + VH - (ts ? 150 / ts : 215), lft = viewX + (ts ? 60 / ts : 40), rgt = viewX + VW - (ts ? 60 / ts : 40), ccy = (top + bot) / 2;
   const a = Math.atan2(q.sy - ccy, q.sx - cx), ca = Math.cos(a), sa = Math.sin(a);
   const k = Math.min((rgt - lft) / 2 / Math.abs(ca || 1e-6), (bot - top) / 2 / Math.abs(sa || 1e-6)), pulse = Math.sin(G.time * 5) * 3;
   const x = cx + ca * (k + pulse), y = ccy + sa * (k + pulse);

@@ -599,7 +599,7 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612010218"></script>
+<script src="map.js?v=202612010345"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -607,7 +607,14 @@
   // about 500 x 400 scene pixels on screen at least: wide enough to see the forest around you
   const k = Math.max(1, Math.floor(Math.min(vw * dpr / 500, vh * dpr / 400)));
   const css = k / dpr, S = 13, SQ = Math.SQRT2;
-  const VW = Math.min(960, Math.ceil(vw / css)), VH = Math.min(600, Math.ceil(vh / css));
+  let VW = Math.min(960, Math.ceil(vw / css)), VH = Math.min(600, Math.ceil(vh / css));
+  // 터치(폰·태블릿): 짧은 변에 장면 픽셀 약 280개(태블릿 400). PC처럼 960x540을 다 보이면 폰에선 그림이 너무 작다.
+  // 가로로 돌렸을 때 기준·물리 픽셀로 센다(세로로 열고 돌려도 맞게, 장면 1픽셀 = 물리 픽셀 정수 개)
+  if (document.documentElement.classList.contains('touch')) {
+    const sl = Math.max(screen.width, screen.height), ss = Math.min(screen.width, screen.height);
+    const kp = Math.max(1, Math.round(ss * dpr / (ss < 600 ? 280 : 400)));
+    VW = Math.min(960, Math.ceil(sl * dpr / kp)); VH = Math.min(600, Math.ceil(ss * dpr / kp));
+  }
   // the baked world covers every walkable spot plus half a screen around it, and room above for treetops
   const b = MAP_BOUNDS, us = [], vs = [];
   for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) { us.push((x - y) / SQ); vs.push((x + y) / SQ); }
@@ -618,11 +625,11 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612010218"></script>
-<script src="items.js?v=202612010218"></script>
-<script src="pfx.js?v=202612010218"></script>
+<script src="engine.js?v=202612010345"></script>
+<script src="items.js?v=202612010345"></script>
+<script src="pfx.js?v=202612010345"></script>
 <script>window.TRAIN = true;</script>
-<script src="game.js?v=202612010218"></script>
-<script src="train.js?v=202612010218"></script>
+<script src="game.js?v=202612010345"></script>
+<script src="train.js?v=202612010345"></script>
 </body>
 </html>

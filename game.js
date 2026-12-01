@@ -3642,8 +3642,7 @@ function gainMastery(n) {
     const after = refreshMastery(kind);
     if (after > before) {
       const opens = SKILL_TIERS.filter(t => t > before && t <= after);
-      toast(`${MASTERY_NAME[kind]} 숙련도 ${after}!<small>${MASTERY_NAME[kind]} 피해 +${after}% · 스킬 포인트 +${after - before}${opens.length ? ` · 숙련도 ${opens.join('·')} 스킬을 고를 수 있어요 (U)` : ''}</small>`, 3);
-      sound('level'); G.fx.push({ type: 'pillar', t0: G.time });
+      celebrateMastery(kind, after, () => toast(`${MASTERY_NAME[kind]} 숙련도 ${after}!<small>${MASTERY_NAME[kind]} 피해 +${after}% · 스킬 포인트 +${after - before}${opens.length ? ` · 숙련도 ${opens.join('·')} 스킬을 고를 수 있어요 (U)` : ''}</small>`, 3));
     }
   }
 }
@@ -4643,18 +4642,20 @@ function mobFxPal() { const el = (ZONES[MAP.zone] || {}).elem; return el && el !
 // each spot, every other copy mirrored), and finished frames go back to a pool instead of being thrown away
 const PFX_SHARE = new Map(), PFX_POOL = new Map();
 let PFX_TICK = 0;
-function pfxFrame(L, w, h) {
+function pfxFrame(L, w, h) {   // PFXLIB and PFXUI frames are the same {w, h, color, light}, so one pool serves both
   const a = PFX_POOL.get(w * 4096 + h), f = a && a.pop();
   if (f) { f.refs = 1; return f; }
   const g = L.createFrame(w, h, 0, 0); g.refs = 1; return g;
 }
-function pfxDrop(e) {
-  const f = e.src.frame; if (--f.refs > 0) return;
-  const key = e.w * 4096 + e.h; let a = PFX_POOL.get(key); if (!a) PFX_POOL.set(key, a = []);
+function pfxFree(f) {
+  if (!f || --f.refs > 0) return;
+  const key = f.w * 4096 + f.h; let a = PFX_POOL.get(key); if (!a) PFX_POOL.set(key, a = []);
   if (a.length < 8) a.push(f);
 }
+function pfxDrop(e) { pfxFree(e.src.frame); pfxFree(e.src.back); }
 function pfx(name, x, y, o = {}) {
-  const L = window.PFXLIB; if (!L || !L.fx[name] || !G) return null;
+  // pfx.js(PFXLIB)에 없으면 pfx-ui.js(PFXUI: pixelfx UI 효과·이 게임 전용 효과)에서 찾는다
+  const L0 = window.PFXLIB, U = window.PFXUI, L = L0 && L0.fx[name] ? L0 : U && U.fx[name] ? U : null; if (!L || !G) return null;
   if (PFX.length > 28) pfxDrop(PFX.shift());   // 성능: at most 28 at once, the oldest goes first
   const mod = L.fx[name], meta = mod.meta || {}, [w0, h0] = meta.size || [128, 128], [ox0, oy0] = meta.origin || [w0 / 2, h0 / 2];
   const rot = o.angle || 0, side = Math.ceil(Math.max(w0, h0) * (rot ? 1.5 : 1));
@@ -4664,14 +4665,18 @@ function pfx(name, x, y, o = {}) {
   if (o.r) k = clamp(o.r * 2 * S / (Math.max(w0, h0) * .6), .25, 3);   // the art fills about 60% of its canvas
   // 수명: looping art (auras, tornados) stops by itself after o.life or 1.2 s; nothing lives past its length + 1 s
   const life = o.life ?? (meta.loop ? 1.2 : null), hard = (o.life ?? meta.duration ?? 3) + 1;
-  const key = [name, rot, !!o.flip, o.light ?? .85, o.palette == null ? '' : String(o.palette), k, life, o.delay || 0].join('|');
-  let src = PFX_SHARE.get(key), mirror = false;
-  if (src && src.fresh) { src.frame.refs++; mirror = !rot && (src.copies++ & 1) === 0; }
+  // only plain world effects share (not ones that ride on something, sit on the screen or take their own options)
+  const key = o.follow || o.screen || o.opts ? null : [name, rot, !!o.flip, o.light ?? .85, o.palette == null ? '' : String(o.palette), k, life, o.delay || 0, !!o.layered].join('|');
+  let src = key && PFX_SHARE.get(key), mirror = false;
+  if (src && src.fresh) { src.frame.refs++; if (src.back) src.back.refs++; mirror = !rot && (src.copies++ & 1) === 0; }
   else {
-    const inst = L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, angle: rot, flip: !!o.flip, light: o.light ?? .85, ...(o.palette ? { palette: o.palette } : {}) });
-    src = { inst, frame: pfxFrame(L, w, h), tick: -1, drawnAt: null, fresh: true, copies: 0 }; PFX_SHARE.set(key, src);
+    const inst = L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, angle: rot, flip: !!o.flip, light: o.light ?? .85, ...(o.palette ? { palette: o.palette } : {}), ...(o.opts || {}) });
+    // layered: 뒤 그림(빛기둥·고리의 먼 쪽 반)은 주인공·앞에 선 것 뒤로 (깊이 비교), 앞 그림만 위에 덮는다
+    src = { lib: L, inst, frame: pfxFrame(L, w, h), back: o.layered ? pfxFrame(L, w, h) : null, tick: -1, drawnAt: null, fresh: true, copies: 0 };
+    if (key) PFX_SHARE.set(key, src);
   }
-  const e = { src, x, y, z: o.z || 0, w, h, ox: mirror ? w - 1 - ox : ox, oy, mirror, k, life, hard, t: 0, follow: o.follow, delay: o.delay || 0 };
+  // screen: [가로, 세로] 화면 비율 자리에 고정 (UI 띠)
+  const e = { src, x, y, z: o.z || 0, w, h, ox: mirror ? w - 1 - ox : ox, oy, mirror, screen: o.screen || null, k, life, hard, t: 0, follow: o.follow, delay: o.delay || 0 };
   PFX.push(e); return e;
 }
 function updatePfx(dt) {
@@ -4689,9 +4694,8 @@ function updatePfx(dt) {
 // last frame's picture one frame longer (so a pile of boss smoke slows its own animation a little instead of the game).
 // A frame never drawn yet is always drawn, and so is at least one effect each frame.
 const PFX_BUDGET = 4;
-function pfxRedraw(L, s) {
-  const f = s.frame; L.clearFrame(f); s.inst.draw(f);
-  // the box that has anything in it, so the copy to the screen walks only that
+// the box that has anything in it, so the copy to the screen walks only that
+function pfxBox(f) {
   const C = f.color, Lt = f.light, w = f.w, h = f.h;
   let x0 = w, x1 = -1, y0 = -1, y1 = -1;
   for (let y = 0, n = 0; y < h; y++) {
@@ -4700,51 +4704,61 @@ function pfxRedraw(L, s) {
     if (a < 0) continue;
     if (y0 < 0) y0 = y; y1 = y; if (a < x0) x0 = a; if (b > x1) x1 = b;
   }
-  s.box = y0 < 0 ? null : [x0, y0, x1, y1];
+  return y0 < 0 ? null : [x0, y0, x1, y1];
+}
+function pfxRedraw(s) {
+  const L = s.lib, f = s.frame; L.clearFrame(f);
+  if (s.back) { L.clearFrame(s.back); s.inst.draw(s.back, 'back'); s.inst.draw(f, 'front'); s.backBox = pfxBox(s.back); } else s.inst.draw(f);
+  s.box = pfxBox(f);
 }
 function drawPfx() {
-  const L = window.PFXLIB; if (!L) return;
+  if (!window.PFXLIB && !window.PFXUI) return;
   const vis = [], due = [];
   for (const e of PFX) {
     if (e.delay > 0) continue;
-    const q = project(e.x, e.y, e.z), k = e.k, x0 = Math.round(q.sx - e.ox * k), y0 = Math.round(q.sy - e.oy * k);
+    const q = e.screen ? { sx: viewX + VW * e.screen[0], sy: viewY + VH * e.screen[1], d: 0 } : project(e.x, e.y, e.z), k = e.k, x0 = Math.round(q.sx - e.ox * k), y0 = Math.round(q.sy - e.oy * k);
     const kw = Math.ceil(e.w * k), kh = Math.ceil(e.h * k);
     if (Math.max(clipX0, x0) > Math.min(clipX1, x0 + kw - 1) || Math.max(clipY0, y0) > Math.min(clipY1, y0 + kh - 1)) continue;   // off screen: skip the draw too
-    e.x0 = x0; e.y0 = y0; e.kw = kw; e.kh = kh; vis.push(e);
+    e.x0 = x0; e.y0 = y0; e.kw = kw; e.kh = kh; e.qd = q.d; vis.push(e);
     const s = e.src;
     // the effect's own drawing runs at 30 fps at most; the frame is reused in between (and by every copy sharing it)
-    if (s.dueAt !== PFX_TICK && (s.drawnAt == null || e.t - s.drawnAt >= 1 / 30 || e.t < s.drawnAt)) { s.dueAt = PFX_TICK; due.push(s); }
+    if (s.dueAt !== PFX_TICK && (s.drawnAt == null || e.t - s.drawnAt >= 1 / 30 || e.t < s.drawnAt)) { s.dueAt = PFX_TICK; s.dueT = e.t; due.push(s); }
   }
   if (due.length > 1) due.sort((a, b) => (a.drawnAt == null ? -1 : a.realAt) - (b.drawnAt == null ? -1 : b.realAt));
   const t0 = performance.now();
   for (let n = 0; n < due.length; n++) {
     const s = due[n];
     if (n && s.drawnAt != null && performance.now() - t0 > PFX_BUDGET) { s.dueAt = -1; continue; }
-    pfxRedraw(L, s); s.realAt = performance.now();
-    s.drawnAt = vis.find(e => e.src === s).t;
+    pfxRedraw(s); s.realAt = performance.now(); s.drawnAt = s.dueT;
   }
   for (const e of vis) {
-    const s = e.src, f = s.frame, B = s.box; if (!B) continue;
-    const k = e.k, x0 = e.x0, y0 = e.y0, kw = e.kw, C = f.color, Lt = f.light, w = e.w, inv = 1 / k;
-    // only the screen pixels over the frame's filled box (one pixel spare each side for rounding)
-    const u0 = e.mirror ? w - 1 - B[2] : B[0], u1 = e.mirror ? w - 1 - B[0] : B[2];
-    const xa = Math.max(clipX0, x0 + Math.floor(u0 * k) - 1), xb = Math.min(clipX1, x0 + kw - 1, x0 + Math.ceil((u1 + 1) * k));
-    const ya = Math.max(clipY0, y0 + Math.floor(B[1] * k) - 1), yb = Math.min(clipY1, y0 + e.kh - 1, y0 + Math.ceil((B[3] + 1) * k));
-    if (xa > xb || ya > yb) continue;
+    const s = e.src;
     // walk the screen pixels it covers (not every source pixel k×k times) and sample back into the frame
-    let sx = e.sxMap; if (!sx || sx.k !== k || sx.length !== kw) { sx = e.sxMap = new Int32Array(kw); sx.k = k; for (let x = 0; x < kw; x++) { const u = Math.min(w - 1, (x * inv) | 0); sx[x] = e.mirror ? w - 1 - u : u; } }
-    for (let iy = ya; iy <= yb; iy++) {
-      const row = Math.min(e.h - 1, ((iy - y0) * inv) | 0) * w, prow = iy * W;
-      for (let ix = xa; ix <= xb; ix++) {
-        const n = row + sx[ix - x0], c = C[n], l = Lt[n] & 0xfcfcfc;   // light under 4 per channel is invisible: skip it
-        if (!c && !l) continue;
-        const pi = prow + ix; let d = pix[pi];
-        const ca = c >>> 24;
-        if (ca === 255) d = c;
-        else if (ca) { const a = ca / 255, b1 = 1 - a; d = rgb((c & 255) * a + (d & 255) * b1, ((c >>> 8) & 255) * a + ((d >>> 8) & 255) * b1, ((c >>> 16) & 255) * a + ((d >>> 16) & 255) * b1); }
-        if (l) d = rgb((d & 255) + (l & 255), ((d >>> 8) & 255) + ((l >>> 8) & 255), ((d >>> 16) & 255) + ((l >>> 16) & 255));
-        pix[pi] = d;
-      }
+    let sx = e.sxMap; if (!sx || sx.k !== e.k || sx.length !== e.kw) { sx = e.sxMap = new Int32Array(e.kw); sx.k = e.k; for (let x = 0, inv = 1 / e.k; x < e.kw; x++) { const u = Math.min(e.w - 1, (x * inv) | 0); sx[x] = e.mirror ? e.w - 1 - u : u; } }
+    if (s.back) blitPfx(e, s.back, s.backBox, sx, e.qd + .05);   // 발 자리보다 앞(주인공 몸·앞의 나무)은 안 덮음
+    blitPfx(e, s.frame, s.box, sx, Infinity);
+  }
+}
+function blitPfx(e, f, B, sx, zMax) {
+  if (!B) return;
+  const C = f.color, Lt = f.light, w = e.w, k = e.k, inv = 1 / k, x0 = e.x0, y0 = e.y0;
+  // only the screen pixels over the frame's filled box (one pixel spare each side for rounding)
+  const u0 = e.mirror ? w - 1 - B[2] : B[0], u1 = e.mirror ? w - 1 - B[0] : B[2];
+  const xa = Math.max(clipX0, x0 + Math.floor(u0 * k) - 1), xb = Math.min(clipX1, x0 + e.kw - 1, x0 + Math.ceil((u1 + 1) * k));
+  const ya = Math.max(clipY0, y0 + Math.floor(B[1] * k) - 1), yb = Math.min(clipY1, y0 + e.kh - 1, y0 + Math.ceil((B[3] + 1) * k));
+  for (let iy = ya; iy <= yb; iy++) {
+    const row = Math.min(e.h - 1, ((iy - y0) * inv) | 0) * w, prow = iy * W;
+    for (let ix = xa; ix <= xb; ix++) {
+      const n = row + sx[ix - x0], c = C[n], l = Lt[n] & 0xfcfcfc;   // light under 4 per channel is invisible: skip it
+      if (!c && !l) continue;
+      const pi = prow + ix;
+      if (zb[pi] > zMax) continue;
+      let d = pix[pi];
+      const ca = c >>> 24;
+      if (ca === 255) d = c;
+      else if (ca) { const a = ca / 255, b1 = 1 - a; d = rgb((c & 255) * a + (d & 255) * b1, ((c >>> 8) & 255) * a + ((d >>> 8) & 255) * b1, ((c >>> 16) & 255) * a + ((d >>> 16) & 255) * b1); }
+      if (l) d = rgb((d & 255) + (l & 255), ((d >>> 8) & 255) + ((l >>> 8) & 255), ((d >>> 16) & 255) + ((l >>> 16) & 255));
+      pix[pi] = d;
     }
   }
 }
@@ -5720,10 +5734,14 @@ let hoverSkill = null;
    / 오른쪽: 고른 스킬의 설명·다음 랭크 미리보기·배우기 버튼·단축키 칸 고르기·룬. 노드를 누르면 고르고, 배우기는 오른쪽 버튼(PC는 노드 더블클릭도) */
 let skView = null, skSel = null;
 const KIND_ICON = {};
-function kindIcon(k) {
-  if (k in KIND_ICON) return KIND_ICON[k];
+function kindBase(k) {   // 그 무기 종류(방패)의 첫 장비
   let best = null;
   for (const id in BASES) { const b = BASES[id]; if (b.fixed) continue; if (k === 'shield' ? b.slot === 'off' && !b.kind : b.kind === k && b.slot === 'main') { if (!best || (b.req || 0) < (BASES[best].req || 0)) best = id; } }
+  return best;
+}
+function kindIcon(k) {
+  if (k in KIND_ICON) return KIND_ICON[k];
+  const best = kindBase(k);
   return (KIND_ICON[k] = best ? iconURL(best) : '');
 }
 const SKW_CSS = `
@@ -6488,7 +6506,7 @@ function questEvent(k, e) {
     if (q.k !== k || q.got >= q.n) continue;
     if (q.inRegion && (MAP.region || 0) !== q.r) continue;
     q.got++; saveDirty = true;
-    if (q.got >= q.n) { toast(`의뢰 완료<small>${q.text} · 게시판에서 보상을 받아요</small>`, 2.6); sound('quest_done'); }
+    if (q.got >= q.n) celebrateQuest(() => toast(`의뢰 완료<small>${q.text} · 게시판에서 보상을 받아요</small>`, 2.6));
     else if (q.n <= 6 || q.got % 5 === 0) setStatus(`의뢰 · ${q.text} (${q.got}/${q.n})`, 1.4);
   }
   updateQuestHud();
@@ -6983,9 +7001,9 @@ function paraGain(n) {
   saveDirty = true;
   if (!up) return;
   cloudPoke('lv');
-  const p = G.player; G.fx.push({ type: 'pillar', t0: G.time }); burst(p.x, p.y, 1, 30, [255, 170, 70]); burst(p.x, p.y, 1.6, 12, [255, 240, 200]);
-  toast(`<span style="color:#ffa040">전설 레벨 ${P.lv}!</span><small>전설 포인트 +${up} · P 능력치 창 아래에서 무력·강인·재주·행운에 찍어요</small>`, 3);
-  sound('level'); hud(); if (statsOpen) renderSheet();
+  const lv = P.lv;
+  celebrateLevel(true, () => toast(`<span style="color:#ffa040">전설 레벨 ${lv}!</span><small>전설 포인트 +${up} · P 능력치 창 아래에서 무력·강인·재주·행운에 찍어요</small>`, 3));
+  hud(); if (statsOpen) renderSheet();
 }
 function spendPara(k, n) {
   const P = paraState(), t = PARA.find(x => x.k === k); if (!t) return;
@@ -6993,19 +7011,94 @@ function spendPara(k, n) {
   P.pts[k] = (P.pts[k] || 0) + n; sound('equip'); equipChanged();
 }
 function gainXp(n) {
-  gainMastery(n);
-  if (C.level >= 60) return paraGain(n);
+  if (C.level >= 60) { paraGain(n); gainMastery(n); return; }
   C.xp += n;
+  let ups = 0; const before = ST.maxHp;
   while (C.level < 60 && C.xp >= xpNeed(C.level)) {
-    C.xp -= xpNeed(C.level); C.level++; C.statPoints += 5;
-    const before = ST.maxHp;
+    C.xp -= xpNeed(C.level); C.level++; C.statPoints += 5; ups++;
     ST = computeStats();
     G.player.hp = ST.maxHp;
-    G.fx.push({ type: 'pillar', t0: G.time }); burst(G.player.x, G.player.y, 1, 24, [255, 226, 138]);
-    toast(`레벨 ${C.level}!<small>최대 체력 ${before} → ${ST.maxHp} · 능력치 포인트 +5 (P 능력치 창에서 찍기)</small>`, 2.6);
-    sound('level'); saveDirty = true; cloudPoke('lv');
+    saveDirty = true; cloudPoke('lv');
+  }
+  if (ups) {   // 한 번에 여러 레벨이 올라도 연출은 한 번
+    const lv = C.level, hp = ST.maxHp;
+    celebrateLevel(false, () => toast(`레벨 ${lv}!${ups > 1 ? ` (+${ups})` : ''}<small>최대 체력 ${before} → ${hp} · 능력치 포인트 +${5 * ups} (P 능력치 창에서 찍기)</small>`, 2.6));
   }
   if (C.level >= 60 && C.xp > 0) { const r = C.xp; C.xp = 0; paraGain(r); }   // 60을 찍고 남은 경험치는 전설 레벨로
+  gainMastery(n);   // 레벨업과 같이 오르면 레벨업 연출 뒤에 차례로
+}
+/* 레벨업·숙련도·의뢰 완료 연출 (12/1): pixelfx UI 효과(pfx-ui.js, tools/pfx-ui). 겹치면 하나씩 차례로 (머리 위 같은 자리를 쓰니까)
+   레벨업: 발밑에 금빛이 모였다 빛기둥이 솟고 고리가 타고 오르며 LEVEL UP! 글자가 한 자씩 떨어짐 (전설 레벨은 주황)
+   숙련도: 오른 숙련도의 장비 아이콘이 머리 위에서 하얗게 번쩍 튀어나와 금빛으로 빛나다 떠오르며 흩어짐 + "한손검 숙련도 5" 글자
+   의뢰 완료: 머리 위에 QUEST COMPLETE 띠가 펼쳐지고 금 도장이 쾅 */
+const PARA_PAL = ['#2a0805', '#5c1808', '#9a340e', '#d45e18', '#f58a2c', '#ffbc5e', '#ffe8bc', '#ffffff'];
+const NO_ACTOR = { x: 0, y: 0, mask: { w: 1, h: 1, data: [0] } };   // pixelfx의 기본 인형은 안 그림 (주인공은 게임이 그림)
+const HERO_HEAD_PX = Math.round(1.95 * COS * S);   // 발에서 머리 꼭대기까지 장면 픽셀
+function celebrate(dur, run) {
+  if (!G || !G.player) return;
+  const wait = Math.max(0, (G.celebUntil || 0) - G.time);
+  if (wait > 6) return;   // 너무 밀리면 연출은 건너뜀 (알림 글만 이미 나간 셈)
+  G.celebUntil = G.time + wait + dur;
+  if (wait <= 0) run(); else later(wait, run);
+}
+function celebrateLevel(para, say) {
+  celebrate(2.3, () => {
+    const p = G.player; if (!p) return;
+    say();
+    const e = pfx('level-up', p.x, p.y, { follow: p, layered: true, light: .9, ...(para ? { palette: PARA_PAL } : {}), opts: { actor: NO_ACTOR } });
+    if (!e) G.fx.push({ type: 'pillar', t0: G.time });   // pfx-ui.js가 없을 때: 예전 빛기둥
+    sound('levelup'); padRumble(.25, .5, 160);
+    later(.28, () => {   // 빛기둥이 솟는 순간: 쿵
+      const q = G.player; if (!q) return;
+      G.shake = Math.max(G.shake, .14); padRumble(.6, .6, 140);
+      burst(q.x, q.y, 1, 26, para ? [255, 170, 70] : [255, 226, 138]); burst(q.x, q.y, 1.6, 10, [255, 244, 214]);
+    });
+  });
+}
+// 숙련도 아이콘: 지금 든 그 장비(무기·방패), 없으면 그 무기 종류의 첫 장비
+function masteryIconBase(kind) {
+  const m = C.equip.main, o = C.equip.off;
+  if (kind === 'shield') return o && BASES[o.base] && !BASES[o.base].kind ? o.base : kindBase('shield');
+  return m && BASES[m.base] && BASES[m.base].kind === kind ? m.base : kindBase(kind);
+}
+const ICON_PX = new Map();
+function iconPx(baseId) {   // items.js의 32x32 아이콘을 pixelfx 색(ABGR)으로
+  if (ICON_PX.has(baseId)) return ICON_PX.get(baseId);
+  let v = null;
+  try { const P = iconPixels(baseId), data = new Uint32Array(32 * 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const q = P[y][x]; if (q) data[y * 32 + x] = rgb(q[0], q[1], q[2]); } v = { w: 32, h: 32, data }; } catch (err) {}
+  ICON_PX.set(baseId, v); return v;
+}
+// 한글 글자 띠: 갈무리11 12px을 캔버스에 찍어 0/1 마스크로 (pixelfx drawWord가 테두리·그림자·광택을 입힘)
+const TEXT_MASK = new Map();
+function textMask(str) {
+  if (TEXT_MASK.has(str)) return TEXT_MASK.get(str);
+  let v = null;
+  try {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), font = '12px Galmuri11, sans-serif';
+    x.font = font; const w = Math.ceil(x.measureText(str).width) + 2; c.width = w; c.height = 16;
+    x.font = font; x.textBaseline = 'top'; x.fillStyle = '#fff'; x.fillText(str, 1, 2);
+    const d = x.getImageData(0, 0, w, 16).data; let y0 = 16, y1 = -1;
+    const m = new Uint8Array(w * 16); for (let i = 0; i < w * 16; i++) if (d[i * 4 + 3] >= 128) { m[i] = 1; const y = (i / w) | 0; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (y1 >= y0) v = { w, h: y1 - y0 + 1, data: m.slice(y0 * w, (y1 + 1) * w) };
+  } catch (err) {}
+  if (v || (document.fonts && document.fonts.check('12px Galmuri11'))) TEXT_MASK.set(str, v);   // 글꼴이 늦게 오면 다음에 다시
+  return v;
+}
+function celebrateMastery(kind, lv, say) {
+  celebrate(2.0, () => {
+    const p = G.player; if (!p) return;
+    say();
+    const e = pfx('mastery-up', p.x, p.y, { follow: p, layered: true, light: .9, opts: { icon: iconPx(masteryIconBase(kind)), label: textMask(`${MASTERY_NAME[kind]} 숙련도 ${lv}`), head: HERO_HEAD_PX } });
+    if (!e) G.fx.push({ type: 'pillar', t0: G.time });
+    sound('mastery_up'); padRumble(.3, .4, 110);
+  });
+}
+function celebrateQuest(say) {   // 띠는 머리 위에 (화면 위쪽은 알림 글이 덮어서)
+  celebrate(2.2, () => {
+    const p = G.player; if (!p) return;
+    say();
+    if (pfx('quest-complete', p.x, p.y, { follow: p, z: (HERO_HEAD_PX + 54) / (COS * S), light: .9 })) sound('quest_banner'); else sound('quest_done');
+  });
 }
 
 /* ---------- picking up ---------- */
@@ -11906,6 +11999,13 @@ const SOUNDS2 = {
   sig_boom: [[70, 30, .5, .36, 'sine'], [1400, 200, .4, .24, 'noise'], [180, 90, .3, .12, 'square', .02]],
   squelch: [[300, 120, .1, .08, 'sine'], [900, 400, .08, .05, 'noise']],
   quest_done: [[659, 659, .1, .07, 'triangle'], [880, 880, .1, .07, 'triangle', .08], [1319, 1319, .35, .08, 'triangle', .16]],
+  quest_banner: [[659, 659, .1, .07, 'triangle', .3], [880, 880, .1, .07, 'triangle', .38], [1319, 1319, .35, .08, 'triangle', .46], [110, 50, .25, .22, 'sine', .95],
+    [1760, 1760, .5, .05, 'triangle', 1], [2637, 2637, .5, .03, 'sine', 1]],
+  // 레벨업 신스: 쿵 밑의 낮은 도 → 글자마다 한 음 (솔·도·미·솔·도·미·솔·도) → 도·미·솔 화음과 높은 반짝임
+  levelup: [[131, 131, .7, .16, 'triangle', .28], [262, 262, .45, .05, 'square', .28],
+    ...[392, 523, 659, 784, 1047, 1319, 1568, 2093].flatMap((f, i) => [[f, f, .14, .1, 'triangle', .61 + i * .05], [f * 2, f * 2, .08, .022, 'square', .61 + i * .05]]),
+    [1047, 1047, 1, .075, 'triangle', 1.04], [1319, 1319, 1, .06, 'triangle', 1.04], [1568, 1568, 1, .06, 'triangle', 1.04], [2093, 2093, 1.1, .035, 'sine', 1.04], [3000, 9000, .6, .04, 'noise', 1.04]],
+  mastery_up: [[1568, 1568, .12, .06, 'triangle', .06], [2093, 2093, .55, .065, 'triangle', .14], [3136, 3136, .5, .025, 'sine', .14], [4000, 9000, .4, .03, 'noise', .62]],
   fling: [[600, 2200, .16, .08, 'noise'], [200, 400, .1, .06, 'triangle']],
   hit_slash: [[4200, 1400, .08, .16, 'noise'], [260, 90, .07, .13, 'square']],
   hit_smash: [[150, 42, .18, .34, 'sine'], [900, 260, .13, .2, 'noise'], [90, 60, .1, .1, 'square']],
@@ -11964,6 +12064,13 @@ const SFX = {
   drop5: { L: [[['treasure'], .5], [['sparkle'], .35]], syn: .2, duck: 2.4 },
   rare: { L: [[['sparkle'], .4]], syn: .4 },
   level: { L: [[['flourish'], .5], [['shimmer'], .3, .1]], syn: .5 },
+  // 레벨업 (pixelfx level-up에 박자를 맞춤): 0~.28초 금빛이 모이며 riser가 차오르고 → .28 빛기둥이 솟을 때 쿵+성가 →
+  // .61부터 LEVEL UP! 글자가 한 자씩 떨어질 때마다 한 음씩 (신스) → 1.04 다 앉으면 화음 → 1.24 광택이 훑을 때 반짝
+  levelup: { L: [[['riser'], .34, 0, 3.4], [['boom'], .55, .27], [['deep1'], .4, .27], [['sk_holy'], .42, .28], [['flourish'], .55, .3], [['shimmer'], .32, 1.04], [['sparkle'], .5, 1.24]], syn: .8, rate: [1, 1], duck: 2.6 },
+  // 숙련도: 쇠가 '챙' 울리고 반짝 → 광택이 아이콘을 훑을 때(.62) 반짝
+  mastery_up: { L: [[['clang1', 'clang2', 'clang3'], .32, 0, 1.6], [['shimmer'], .4, .04], [['shim_soft'], .3, .1], [['sparkle'], .5, .62]], syn: .7, rate: [1, 1], duck: 1.2 },
+  // 의뢰 완료 띠: 띠가 휙 펼쳐지고 → 글자 → .95 금 도장 쾅 → 동전·반짝
+  quest_banner: { L: [[['whoosh_m'], .3], [['imp_df'], .55, .95], [['deep1'], .3, .95], [['sparkle'], .45, 1], [['coins1'], .3, 1.02]], syn: .8, rate: [1, 1], duck: 1.6 },
   equip: { L: [[['knife1', 'belt'], .45]], syn: .2 },
   salvage: { L: [[['latch'], .45], [['pot'], .2]], syn: .3 },
   potion: { L: [[['cure'], .55]], syn: .2 },
@@ -12070,12 +12177,12 @@ function sound(kind, vol = 1) {
   if (lp && now - lp.t < .05) { n = ++lp.n; if (n > 3) return; } else lastPlay[kind] = { t: now, n: 0 };
   const thin = vol / (1 + n * .8), jit = 1 + (Math.random() - .5) * .1, S = SFX[kind];
   let played = false;
-  if (S) for (const [names, v, delay = 0] of S.L) {
+  if (S) for (const [names, v, delay = 0, rate] of S.L) {   // rate: 이 겹만 빠르기 고정 (없으면 S.rate 범위에서)
     const buf = SAMPLE[names[Math.floor(Math.random() * names.length)]];
     if (!buf) continue;
     played = true;
     const src = audio.createBufferSource(), g = audio.createGain(), [r0, r1] = S.rate || [.94, 1.06];
-    src.buffer = buf; src.playbackRate.value = r0 + Math.random() * (r1 - r0);
+    src.buffer = buf; src.playbackRate.value = rate || r0 + Math.random() * (r1 - r0);
     g.gain.value = v * thin;
     let node = src;
     if (S.lp) { const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = S.lp; node.connect(f); node = f; }

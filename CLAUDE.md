@@ -1,7 +1,7 @@
 # Dither Crawl — 작업 규칙
 
 ## 구조
-- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → title.js → game.js → cloud.js
+- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → pfx-ui.js → title.js → game.js → cloud.js
 - `gallery.html` — 도감(같은 스크립트 사용)
 - `map.js` (~215줄) — ZONES/REGIONS, 구역·마을·훈련장 맵 생성
 - `engine.js` (~500줄) — 렌더/엔진
@@ -11,8 +11,15 @@
 - `title-bg.jpg` — 타이틀 숲 배경, `fonts/` — 갈무리 9·11·11Bold·14 픽셀 폰트(OFL, `fonts/OFL-Galmuri.md`, KS X 1001 한글 2350자+게임에 쓰는 글자만 남긴 부분집합)
 - 글자 크기 규칙: 갈무리9=10px·20px, 갈무리11=12·24·36·48px(굵게는 11Bold), 갈무리14=15·30px. 크기를 정하는 규칙에 font-family도 같이 적는다(따로 떨어진 font-family만 있는 규칙은 두지 않음)
 - `pfx.js` — pixelfx 라이브러리 번들(1줄로 압축됨). **직접 읽거나 수정하지 않는다.**
+- `pfx-ui.js` — pixelfx 0.3.1 UI 효과(level-up·quest-complete)와 이 게임 전용 효과(mastery-up)를 따로 묶은 번들, `window.PFXUI`. 원본·만드는 법은 `tools/pfx-ui/`(pixelfx 소스 MIT 동봉, `mastery-up.js`, `build.sh`로 다시 묶음). pfx-ui.js도 직접 고치지 말고 tools/pfx-ui에서 고쳐 다시 묶는다
 - `cloud.js` — 구글 로그인 클라우드 저장(index.html만, game.js 뒤). Firebase 프로젝트 dither-66e05(설정값은 공개돼도 되는 값), 로그인은 `vendor/firebase/`(SDK 12.19.0 app·auth, 읽지 말 것)를 필요할 때 import, 저장은 Firestore REST `saves/{uid}/slots/{0..2}`(규칙: 자기 uid만 읽기·쓰기). Pages 주소·localhost에서만 켜짐. 슬롯은 게스트 3개(GUEST_KEYS, 이 기기만)와 구글 3개(gKeys(uid) = `dc-g-{uid}-{i}` 사본 ↔ 클라우드), dc_mode='guest'|'g:{uid}'
 - `audio/music`, `audio/sfx` — mp3. 출처는 `audio/CREDITS.md`
+
+## 연출 규칙: pixelfx 적극 활용
+- 이펙트·연출을 새로 넣거나 키울 때는 **pixelfx(`pfx.js`, `window.PFXLIB`)를 먼저 쓴다.** 손으로 점을 찍는(drawDots) 연출은 맞는 pixelfx 효과가 없을 때나 그 위에 얹는 마무리로만.
+- 번들에 든 효과 목록은 `grep -o 'name:"[A-Za-z -]*"' pfx.js`로 본다(pfx.js를 열어 읽지는 않음). 예: Holy pillar·Star fall·Halo·Blessing·Rune circle·Charge up·Spell charge·Mana burst·Feather burst·Spirit flame.
+- 띄우는 법은 game.js의 `pfx(name, x, y, { z, r(타일 반경), k(배율), life, palette, follow, delay, angle, light, layered, opts })` 하나. PFXLIB에 없으면 PFXUI에서 찾음. `layered: true`면 효과의 뒤 그림이 주인공 뒤로(깊이 비교), `opts`는 효과 고유 옵션(예: `actor: NO_ACTOR`로 pixelfx 기본 인형 안 그림). 원소 색은 `ELEM_PAL`·`VOID_PAL`, 한 번에 28개까지(성능).
+- pixelfx.io에서 사용자가 보여 준 효과가 번들에 없으면, 원본 소스를 raw.githubusercontent.com/patch-gg/pixelfx/main/src/fx/...에서 받아 `tools/pfx-ui/`에 넣고 `entry.js`에 등록해 pfx-ui.js를 다시 묶는다(import를 따라 core도 함께). 새 효과도 pixelfx core(Particles·sparkle·band·drawWord 등)로 `tools/pfx-ui/`에 만든다. 환경 네트워크 허용 목록에 pixelfx.io 있음(12/1 추가).
 
 ## 기획 문서 (claude.ai 아티팩트, 이 저장소에는 없음)
 - 아이템 시스템: https://claude.ai/artifact/B1F7z2gYV2jm1Nm49YTMM8
@@ -75,3 +82,4 @@
 - 2026-12-01: 첫 구역(이끼 숲 어귀) 해질녘 조명 — ZONES[0].light='dusk'(map.js). bake() → setZoneLight → engine setSun(DUSK_LOOK.sun 2.9,.1: 기본 1.3,-.12보다 약 2.2배 긴 그림자, SHADOW_K만큼 촘촘히) + 그림자 색 SHADE1/2 푸른 보라. 매 프레임 추가 작업 없음(렉 때문에 고침): bake 안에서 bakeLeafShadows(잎 그림자를 구워 넣음, LEAF_SHADOWS_BAKED면 drawLeaves가 그림자 안 찍음) → applyShadows 뒤 duskBake: 세상 전체·잎 픽셀·풀잎 색을 햇빛 4단계 LUT(r·g·b 6비트, 밝기로 그늘↔빛을 나눠 금빛 key·보라 amb, 단계는 Bayer 디더, 그림자 방향으로 멈춘 빛줄기)로 한 번 칠하고, 그 뒤 매 프레임 그리는 것(주인공·몹 등)은 setRampGrade로 rampOf가 처음부터 칠해진 색을 냄(DUSK_LOOK.live), 매 프레임 그림자는 칠해진 땅용 색 shLive. 먼지 MOTE_DUSK 금빛. zone 0인 동굴·훈련장은 제외. 도감 zone00.png.
 - 2026-12-01: 풀잎 그리기 빠르게(모든 구역) — 큰 지도 풀잎 약 34만 개를 매 프레임 전부 훑던 drawTufts를 줄별 시작 번호(indexTufts·tuftRows, 풀잎은 줄 순서)+이분 탐색으로 화면 안 것만. 그림은 예전과 픽셀까지 같음(시험으로 확인), 15ms→5ms(헤드리스).
 - 2026-12-01: 맨손 주먹 공격 — FIST.kind 'fist'(KINDS.fist, 숙련도·스킬은 weaponKind()가 'slash'로 셈). fistCombo: 앞 주먹 끝나고 FIST_COMBO_GAP(.45초) 안이면 잽(오른손)→스트레이트(왼손)→훅(FIST_HOOK: 넓은 호 1.25·피해 1.6배·atkCd 1.3배), 왼손에 방패·횃불(G.pro)이면 오른손만(act.hand). 팔은 IK로 fistAt(form, sd, u) 길을 따라감(가드 FIST_GUARD 턱 앞, 어깨 twist), 몸은 ACT_POSES fist/fist_hook/fist_power, 치고 나면 combatT 1.1초까지 가드(p.fistGw). 칼자국 대신 drawPunch(속도선·공기 고리, PUNCH_RAMP). 훅·정권(act.fin/power)은 dealDamage에서 넉백 2배(날려 보냄)·기절 .4·그로기 2.5배·멈칫 +.05·흙먼지 고리, 소리 punch·punch_h·hit_fist_h. 꾹 눌렀다 떼면 정권 지르기(holdRelease mk==='fist': 앞 좁은 부채꼴 2.1~3.2칸). 주먹 죽음은 둔기처럼 날아감. 도감 m_fist가 3연타로 돎, 사운드 탭에 4종.
+- 2026-12-01: 레벨업·숙련도·의뢰 완료 연출 — pixelfx 0.3.1의 level-up·quest-complete와 직접 만든 mastery-up을 pfx-ui.js(window.PFXUI)로 묶음(tools/pfx-ui, build.sh). pfx()가 PFXUI도 찾고 layered(뒤 그림은 zb로 주인공 뒤)·opts·screen 지원, blitPfx로 나눔. celebrate(dur, run) 큐로 겹치면 차례로(G.celebUntil): celebrateLevel(전설 레벨은 PARA_PAL 주황, 레벨 여러 개 올라도 한 번), celebrateMastery(지금 든 장비 아이콘 iconPx(masteryIconBase) + 갈무리11 글자 마스크 textMask "한손검 숙련도 5"), celebrateQuest(의뢰 완료 띠를 머리 위에). gainXp는 레벨 뒤에 gainMastery. 소리 levelup(riser 3.4배속→쿵·성가→글자마다 한 음→화음·반짝, 음악 줄임)·mastery_up(쇠 '챙'+반짝)·quest_banner(휙→도장 쾅·동전). SFX 겹에 4번째 값으로 그 겹만 재생 속도. 도감 공격 모션 탭 맨 위 '연출' 묶음(MOTIONS celeb: level·para·mastery(kind)·quest, 3.6초마다 다시)과 사운드 탭에 levelup·mastery_up·quest_banner.

@@ -2889,7 +2889,9 @@ html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior
 #touchui .tb i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #fff; text-shadow: 0 2px 0 #000; pointer-events: none; }
 #touchui .tb .n { position: absolute; right: 6px; bottom: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffd24a; text-shadow: 0 1px 0 #000; }
 #touchui .top { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; pointer-events: auto; }
-#touchui .top button { height: 42px; min-width: 58px; padding: 0 8px; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
+#touchui .top button { width: 44px; height: 42px; padding: 0; display: flex; align-items: center; justify-content: center; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); box-shadow: 0 2px 0 rgba(0,0,0,.45); font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
+#touchui .top button img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; }
+#touchui .top button:active { filter: brightness(1.4); }
 #touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -6px; top: -8px; min-width: 18px; padding: 1px 3px; background: #e0602a; color: #fff; border: 1px solid #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
 #touchclose { position: fixed; z-index: 70; right: 8px; top: 8px; display: none; height: 46px; padding: 0 16px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
 html.touch #touchclose.on { display: block; }
@@ -2916,13 +2918,32 @@ const TOUCH_BTNS = [
   { id: 'c', r: 396, b: 216, d: 54, k: 'c', aim: true, lab: '<b>C</b><em>방패</em>' },
   { id: 't', r: 462, b: 216, d: 54, k: 't', lab: '<b>T</b><em>유물</em>' },
 ];
+// 위쪽 메뉴 버튼 도트 아이콘(15x15, 2배로 그림): 가방·스킬·능력치·마을 귀환·메뉴·전체화면
+const TOUCH_ICON_PAL = { k: '#1a1008', b: '#a06a32', B: '#6a4220', h: '#c88a48', y: '#f0c850', w: '#fff4d0', c: '#7ad8ff', C: '#2a88d8', r: '#d04a32', R: '#8a2a1a', s: '#f0e0b8', S: '#b8a078', g: '#f2dcaa' };
+const TOUCH_ICONS = {
+  bag: ["...............", ".....kkkkk.....", "....kBkkkBk....", "....kB...Bk....", "..kkkkkkkkkkk..", ".khhhhhhhhhhhk.", ".kbbbbbbbbbbbk.", ".kbBkkkkkkkBbk.", ".kbBkyyyyykBbk.", ".kbBkyywyykBbk.", ".kbBkkkkkkkBbk.", ".kbbbbbbbbbbbk.", ".kbbbbbbbbbbbk.", ".kBBBBBBBBBBBk.", "..kkkkkkkkkkk.."],
+  skill: [".......k.......", "......kck......", "..y...kck...y..", ".....kcwck.....", ".....kcwck.....", "....kcwwwck....", ".kkkcwwwwwckkk.", "kcccwwwwwwwccck", ".kkkcwwwwwckkk.", "....kcwwwck....", ".....kcwck.....", ".....kcwck.....", "..y...kck...y..", "......kck......", ".......k......."],
+  stats: ["...............", ".....kkkkk.....", "....ksssssk....", "...ksswssssk...", "...ksssssssk...", "...ksssssssk...", "....ksssssk....", ".....kkkkk.....", "...kkkkkkkkk...", "..kSSSSSSSSSk..", ".kSSsssssssSSk.", ".kSsssssssssSk.", ".kSsssssssssSk.", ".kSsssssssssSk.", ".kkkkkkkkkkkkk."],
+  town: [".......k.......", "......krk......", ".....krrrk.....", "....krrrrrk....", "...krrrrrrrk...", "..krrrrrrrrrk..", ".kRRRRRRRRRRRk.", "kkkkkkkkkkkkkkk", "..ksssssssssk..", "..ksyysssyysk..", "..ksyysssyysk..", "..kssskkksssk..", "..kssskCksssk..", "..kssskCksssk..", "..kkkkkkkkkkk.."],
+  menu: ["...............", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", "..............."],
+  full: ["...............", ".kkkkk...kkkkk.", ".kgggk...kgggk.", ".kgkk.....kkgk.", ".kgk.......kgk.", ".kkk.......kkk.", "...............", "...............", "...............", ".kkk.......kkk.", ".kgk.......kgk.", ".kgkk.....kkgk.", ".kgggk...kgggk.", ".kkkkk...kkkkk.", "..............."],
+};
+const touchIconCache = {};
+function touchIcon(id) {
+  if (!touchIconCache[id]) {
+    const rows = TOUCH_ICONS[id], c = document.createElement('canvas'); c.width = c.height = 15; const x = c.getContext('2d');
+    rows.forEach((r, Y) => [...r].forEach((ch, X) => { if (ch !== '.') { x.fillStyle = TOUCH_ICON_PAL[ch]; x.fillRect(X, Y, 1, 1); } }));
+    touchIconCache[id] = c.toDataURL();
+  }
+  return touchIconCache[id];
+}
 function buildTouch() {
   if (touch.el || window.GALLERY || !document.documentElement.classList.contains('touch')) return;
   const st = document.createElement('style'); st.id = 'touchcss'; st.textContent = TOUCH_CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'touchui'; touch.el = ui;
   ui.innerHTML = `<div class="zone"><div class="base" style="left:140px;top:calc(100% - 130px)"><div class="knob"></div></div></div>` +
     TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.lab || ''}<u></u><i></i></div>`).join('') +
-    `<div class="top"><button type="button" data-k="i">가방</button><button type="button" data-k="u">스킬</button><button type="button" data-k="p">능력치</button><button type="button" data-k="b">귀환</button><button type="button" data-k="m">메뉴</button><button type="button" data-full="1">⛶</button></div>`;
+    `<div class="top">${[['i', 'bag', '가방'], ['u', 'skill', '스킬'], ['p', 'stats', '능력치'], ['b', 'town', '마을 귀환'], ['m', 'menu', '메뉴'], ['', 'full', '전체화면']].map(([k, ic, nm]) => `<button type="button" ${k ? `data-k="${k}"` : 'data-full="1"'} aria-label="${nm}" title="${nm}"><img src="${touchIcon(ic)}" alt=""></button>`).join('')}</div>`;
   document.body.appendChild(ui);
   const rm = document.createElement('div'); rm.id = 'rotatemsg';
   rm.innerHTML = `<div class="ph"></div><div>화면을 가로로 돌려 주세요</div><button type="button">가로 전체화면으로</button>`;

@@ -2739,6 +2739,7 @@ function mbarsTick(p) {
   B.hp.classList.toggle('low', low); B.hp.classList.toggle('poison', poi); B.xp.classList.toggle('para', !!PL);
   B.hpS.textContent = hpT; B.mpS.textContent = mpT;
   B.lv.innerHTML = PL && PL.lv ? `<small>✦</small><b>${PL.lv}</b>` : `<small>Lv</small><b>${C.level}</b>`;
+  if (B.xpT) B.xpT.textContent = PL ? `Lv 60 · 전설 ${PL.lv} · ${(xf * 100).toFixed(1)}%` : `Lv ${C.level} · 경험치 ${(xf * 100).toFixed(1)}%`;
 }
 // 남은 포인트 알림: stat points (bag) and skill points for the weapon in hand (U), on the menu button too
 function ptsBadges() {
@@ -2814,7 +2815,7 @@ function hudStack(dt) {
     return;
   }
   const tops = touch.el && touch.el.querySelector('.top'), mb = $('mbars');
-  let y = 58;   // 위 버튼 줄·체력 막대 아래
+  let y = Math.round(10 + 48 * (touch.k || 1));   // 위 버튼 줄·체력 막대 아래
   if (bb) {
     const L = (shown(mb) ? R(mb).right : 8) + 12, Rt = (shown(tops) ? R(tops).left : innerWidth) - 12;
     if (Rt - L >= 300) { Object.assign(bb.style, { top: '8px', left: L + 'px', width: (Rt - L) + 'px', transform: 'none' }); if (shown(bb)) y = Math.max(y, R(bb).bottom + 6); }
@@ -2884,29 +2885,54 @@ function touchAim() { const p = G.player, e = p && touchTarget(9); touch.aim = e
 const TOUCH_CSS = `
 html.touch #skillbar, html.touch #keybar, html.touch .potslot, html.touch #xpbig, html.touch #menubtn, html.touch #musicbtn, html.touch #mute { display: none !important; }
 html.touch .orb { display: none !important; }
-html.touch #top { top: 62px; left: 8px; }
-#mbars { position: fixed; left: 8px; top: 8px; z-index: 41; display: none; gap: 6px; padding: 4px 6px 4px 4px; pointer-events: none; background: linear-gradient(#372716 0% 25%, #2c2013 25% 50%, #231a0e 50% 75%, #1b1309 75% 100%); border: 2px solid #8a6230; box-shadow: 0 0 0 1px #120b06, 0 3px 0 rgba(0,0,0,.45); }
+/* 12/1 개편(요즘 모바일 RPG 배치): 왼쪽 위 얇은 막대·돈, 그 아래 구역 이름 띠+작은 지도, 맨 아래 한 줄 경험치, 오른쪽 아래 공격 둘레 스킬.
+   --tk: 기기마다 버튼이 같은 실제 크기가 되게 곱하는 값(touchScale) */
+html.touch #top { top: calc(6px + 50px * var(--tk, 1)); left: 6px; transform: scale(var(--tk, 1)); transform-origin: 0 0; }
+html.touch #top #right { align-items: flex-start; gap: 0; }
+html.touch #top #right > .money { display: none; }
+#mzone { display: none; }
+html.touch #mzone { display: flex; align-items: center; gap: 5px; width: 180px; box-sizing: border-box; padding: 2px 6px; color: #f2e4c4; background: linear-gradient(90deg, rgba(8, 6, 8, .82), rgba(8, 6, 8, .5)); border-top: 1px solid rgba(226, 190, 120, .6); white-space: nowrap; overflow: hidden; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 16px; text-shadow: 0 1px 0 #000; }
+#mzone i { flex: none; font-style: normal; padding: 0 4px; color: #1a1008; background: #e8a040; text-shadow: none; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 14px; }
+#mzone i.safe { background: #7ad070; }
+#mzone span { overflow: hidden; text-overflow: ellipsis; }
+#mbars { position: fixed; left: 6px; top: 6px; z-index: 41; display: none; align-items: center; gap: 6px; pointer-events: none; transform: scale(var(--tk, 1)); transform-origin: 0 0; }
 html.touch #mbars { display: flex; }
-#mbars .lv { width: 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #120b06; border: 1px solid #5a3e1e; color: #e8c870; }
+#mbars .lv { width: 42px; height: 42px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; color: #f2d898; text-shadow: 0 1px 0 #000;
+  background: radial-gradient(circle at 50% 38%, rgba(56, 46, 38, .9), rgba(8, 6, 8, .9) 75%); border: 2px solid rgba(232, 200, 130, .85); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 2px 5px rgba(0, 0, 0, .4); }
 #mbars .lv small { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1; color: #c8a870; }
 #mbars .lv b { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; line-height: 1.1; }
-#mbars .bs { width: 190px; display: flex; flex-direction: column; gap: 3px; justify-content: center; }
-#mbars .bar { position: relative; height: 14px; background: #120b06; border: 1px solid #000; box-shadow: inset 0 0 0 1px #3a2814; overflow: hidden; }
+#mbars .bs { width: 224px; display: flex; flex-direction: column; gap: 2px; }
+#mbars .bar { position: relative; height: 15px; background: rgba(8, 6, 8, .68); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+#mbars .bar.mp { height: 11px; width: 86%; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 #mbars .bar i, #mbars .bar u { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; text-decoration: none; }
 #mbars .bar u { background: #f6e6b8; opacity: .5; }
-#mbars .hp i { background: linear-gradient(#ec624a 0% 34%, #c8321e 34% 68%, #8c1e12 68% 100%); }
-#mbars .hp.poison i { background: linear-gradient(#94d468 0% 34%, #5aa83a 34% 68%, #2e6a1e 68% 100%); }
+#mbars .hp i { background: linear-gradient(#f07a5e 0% 28%, #cc3420 28% 70%, #8c1e12 70% 100%); }
+#mbars .hp.poison i { background: linear-gradient(#94d468 0% 28%, #5aa83a 28% 70%, #2e6a1e 70% 100%); }
 #mbars .hp.low i { animation: mblow .5s steps(2) infinite; } @keyframes mblow { 50% { filter: brightness(1.7); } }
-#mbars .mp i { background: linear-gradient(#7aa4ff 0% 34%, #3a5ee6 34% 68%, #1c3496 68% 100%); }
-#mbars .bar span { position: absolute; inset: 0; text-align: center; color: #fff6dc; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 14px; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; font-variant-numeric: tabular-nums; }
-#mbars .xp { height: 4px; background: #120b06; border: 1px solid #000; } #mbars .xp i { display: block; height: 100%; width: 0; background: #e6b649; } #mbars .xp.para i { background: #ffa040; }
-html.touch #questhud { transform: scale(.82); transform-origin: top right; top: 58px; right: 8px; }
+#mbars .mp i { background: linear-gradient(#86b0ff 0% 28%, #3a62ea 28% 70%, #1c3496 70% 100%); }
+#mbars .bar span { position: absolute; inset: 0; text-align: center; color: #fff6dc; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 15px; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; font-variant-numeric: tabular-nums; }
+#mbars .mp span { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 11px; }
+#mbars .money { display: flex; align-items: center; gap: 3px; margin: 2px 0 0; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important; color: #f2e4c4 !important; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 16px; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
+#mbars .money span { color: #f2e4c4 !important; }
+#mbars .money img { width: 16px; height: 16px; vertical-align: 0; }
+#mxp { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; z-index: 41; display: none; background: rgba(8, 6, 8, .6); pointer-events: none; }
+html.touch #mxp { display: block; }
+#mxp i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #a07a2a, #f0c850); box-shadow: 0 0 4px rgba(240, 200, 80, .55); }
+#mxp.para i { background: linear-gradient(90deg, #b05a20, #ffa040); }
+#mxp span { position: absolute; left: 8px; bottom: 5px; color: #e8d4a8; white-space: nowrap; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 12px; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000; }
+html.touch #questhud { transform: scale(calc(.82 * var(--tk, 1))); transform-origin: top right; top: calc(8px + 48px * var(--tk, 1)); right: 6px; background: linear-gradient(270deg, rgba(8, 6, 8, .8), rgba(8, 6, 8, .35)); border: none; border-right: 2px solid rgba(226, 190, 120, .75); }
 html.touch #bottom { bottom: auto; top: 104px; left: 260px; right: 260px; justify-content: center; }
 html.touch #bottom > .panel:first-child { position: fixed; bottom: auto; top: 104px; left: 50%; transform: translateX(-50%); white-space: normal; max-width: calc(100vw - 470px); text-align: center; }
 html.touch #tut { white-space: normal; max-width: calc(100vw - 470px); width: max-content; text-align: center; box-sizing: border-box; }
+html.touch #tut { max-width: min(480px, calc(100vw - 470px)); font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 17px; }
+html.touch #tut small { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; margin-bottom: 1px; }
+html.touch #tut kbd { font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 15px; padding: 0 5px; margin-right: 5px; }
 html.touch #toast { max-width: calc(100vw - 470px); width: max-content; box-sizing: border-box; }
+html.touch #tut, html.touch #toast, html.touch #bottom > .panel:first-child { background: linear-gradient(90deg, rgba(8, 6, 8, 0), rgba(8, 6, 8, .8) 14%, rgba(8, 6, 8, .8) 86%, rgba(8, 6, 8, 0)) !important; box-shadow: none !important; border-radius: 0 !important;
+  border-style: solid !important; border-width: 1px 0 !important; border-image: linear-gradient(90deg, rgba(226, 190, 120, 0), rgba(226, 190, 120, .75), rgba(226, 190, 120, 0)) 1 !important; padding: 6px 36px !important; }
+html.touch #bottom > .panel:first-child #status { color: #f2e4c4; }
 html.touch body:has(#creator.open) #stage { transform: translate(-12vw, 14vh) scale(1.7); }   /* 터치는 장면이 이미 1.4배 가까워서 */
-html.touch #mini { max-width: 210px !important; max-height: 120px !important; object-fit: contain; }
+html.touch #mini { max-width: 180px !important; max-height: 104px !important; object-fit: contain; border: 1px solid rgba(226, 190, 120, .45) !important; border-top: none !important; background: rgba(8, 6, 8, .5) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, .35) !important; }
 html.touch #zonetitle { top: 56%; } html.touch #zonetitle b { font-size: 36px; font-family: Galmuri11, sans-serif; } html.touch #zonetitle b::before, html.touch #zonetitle b::after { display: none; }
 html.touch #tclose, html.touch #menuclose, html.touch #achclose, html.touch #menu kbd { display: none !important; }
 html.touch #menu table.keys:not(.tkeys) { display: none; } #menu table.tkeys { display: none; } html.touch #menu table.tkeys { display: table; }
@@ -2916,29 +2942,36 @@ html.touch #scene .sskip { display: block; position: absolute; right: 10px; top:
 html.touch #touchui { display: block; }
 html.touch body:has(#panels > .open) #touchui, html.touch body:has(#town.open) #touchui, html.touch body:has(#menu.open) #touchui, html.touch body:has(#achdlg.open) #touchui,
 html.touch body:has(#scene.open) #touchui, html.touch body:has(#bossintro.open) #touchui, html.touch body:has(#opening.open) #touchui, html.touch body:has(#creator.open) #touchui, html.touch body:has(#bigdoll.open) #touchui, html.touch body:has(#deathui) #touchui { display: none; }
-html.touch body:has(#panels > .open) #mbars, html.touch body:has(#town.open) #mbars, html.touch body:has(#menu.open) #mbars, html.touch body:has(#achdlg.open) #mbars, html.touch body:has(#bigdoll.open) #mbars, html.touch body:has(#creator.open) #mbars, html.touch body:has(#opening.open) #mbars { display: none; }
+html.touch body:has(#panels > .open) :is(#mbars, #mxp), html.touch body:has(#town.open) :is(#mbars, #mxp), html.touch body:has(#menu.open) :is(#mbars, #mxp), html.touch body:has(#achdlg.open) :is(#mbars, #mxp), html.touch body:has(#bigdoll.open) :is(#mbars, #mxp), html.touch body:has(#creator.open) :is(#mbars, #mxp), html.touch body:has(#opening.open) :is(#mbars, #mxp), html.touch body:has(#scene.open) #mxp, html.touch body:has(#bossintro.open) #mxp { display: none; }
 body.pro #touchui .top, body.pro #touchui .tb:not([data-t=atk]):not([data-t=roll]) { display: none; }
 html.touch .box { max-height: calc(100vh - 16px); } html.touch #town.skills #townbox { margin-bottom: 0; max-height: calc(100vh - 16px); }
 html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #touchui .zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 72%; pointer-events: auto; touch-action: none; }
-#touchui .base { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; border: 3px solid rgba(232, 200, 112, .55); background: radial-gradient(rgba(20, 14, 8, .25), rgba(20, 14, 8, .5)); opacity: .45; transition: opacity .15s; }
+#touchui .base { position: absolute; width: calc(132px * var(--tk, 1)); height: calc(132px * var(--tk, 1)); margin: calc(-66px * var(--tk, 1)) 0 0 calc(-66px * var(--tk, 1)); border-radius: 50%; border: 2px solid rgba(226, 190, 120, .55);
+  background: radial-gradient(rgba(8, 6, 8, .1) 0 42%, rgba(8, 6, 8, .4)); box-shadow: inset 0 0 0 4px rgba(8, 6, 8, .22); opacity: .5; transition: opacity .15s; }
 #touchui .base.on { opacity: 1; transition: none; }
-#touchui .knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6e2a8, #c8962e 60%, #6a4a1a); box-shadow: 0 3px 0 rgba(0,0,0,.5); }
-#touchui .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; box-sizing: border-box; border: 3px solid #8a6230; color: #f6e6c0; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column;
-  background: radial-gradient(circle at 40% 35%, rgba(86, 61, 36, .92), rgba(36, 25, 14, .92)); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 12px; font-family: Galmuri11, sans-serif; overflow: hidden; }
+#touchui .knob { position: absolute; left: 50%; top: 50%; width: calc(54px * var(--tk, 1)); height: calc(54px * var(--tk, 1)); margin: calc(-27px * var(--tk, 1)) 0 0 calc(-27px * var(--tk, 1)); border-radius: 50%; box-sizing: border-box;
+  background: radial-gradient(circle at 45% 36%, rgba(96, 80, 62, .92), rgba(18, 14, 12, .92) 75%); border: 2px solid rgba(240, 212, 146, .9); box-shadow: 0 2px 5px rgba(0, 0, 0, .5); }
+#touchui .rb { position: absolute; right: 0; bottom: 0; width: 0; height: 0; transform: scale(var(--tk, 1)); transform-origin: 100% 100%; }
+#touchui .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; box-sizing: border-box; border: 2px solid rgba(226, 190, 120, .8); color: #f6e6c0; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  background: radial-gradient(circle at 50% 36%, rgba(58, 48, 40, .82), rgba(10, 8, 10, .84) 74%); box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(0, 0, 0, .5), 0 3px 6px rgba(0, 0, 0, .35); font-size: 12px; font-family: Galmuri11, sans-serif; overflow: hidden; }
+#touchui .tb[data-t=atk] { border-width: 3px; border-color: rgba(244, 214, 150, .95); box-shadow: 0 0 0 2px rgba(0, 0, 0, .5), 0 0 0 7px rgba(226, 190, 120, .2), inset 0 0 20px rgba(0, 0, 0, .6); }
 #touchui .tb.down { filter: brightness(1.45); transform: scale(.94); }
-#touchui .tb.off { opacity: .38; }
+#touchui .tb.off { opacity: .4; }
 #touchui .tb img { width: 64%; height: 64%; image-rendering: pixelated; pointer-events: none; }
+#touchui .tb img.ic { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .6)); }
+#touchui .tb[data-t=atk] img { width: 56%; height: 56%; }
 #touchui .tb b { font-size: 24px; font-family: Galmuri11, sans-serif; line-height: 1; pointer-events: none; }
+#touchui .tb b.pl { opacity: .4; }
 #touchui .tb em { font-style: normal; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; pointer-events: none; }
-#touchui .tb u { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(10, 8, 12, .72) var(--cd, 0%), transparent 0); text-decoration: none; pointer-events: none; }
-#touchui .tb i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #fff; text-shadow: 0 2px 0 #000; pointer-events: none; }
-#touchui .tb .n { position: absolute; right: 6px; bottom: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffd24a; text-shadow: 0 1px 0 #000; }
-#touchui .top { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; pointer-events: auto; }
-#touchui .top button { width: 44px; height: 42px; padding: 0; display: flex; align-items: center; justify-content: center; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); box-shadow: 0 2px 0 rgba(0,0,0,.45); font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
-#touchui .top button img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; }
+#touchui .tb u { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(6, 4, 8, .74) var(--cd, 0%), transparent 0); text-decoration: none; pointer-events: none; }
+#touchui .tb i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #fff; text-shadow: 0 2px 0 #000, 0 0 4px #000; pointer-events: none; }
+#touchui .tb .n { position: absolute; right: 5px; bottom: 1px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffe08a; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
+#touchui .top { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; pointer-events: auto; transform: scale(var(--tk, 1)); transform-origin: 100% 0; }
+#touchui .top button { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; color: #f2dcaa; background: radial-gradient(circle, rgba(8, 6, 8, .5) 0 50%, rgba(8, 6, 8, 0) 71%); box-shadow: none; font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
+#touchui .top button img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .8)); }
 #touchui .top button:active { filter: brightness(1.4); }
-#touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -6px; top: -8px; min-width: 18px; padding: 1px 3px; background: #e0602a; color: #fff; border: 1px solid #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -2px; top: -4px; min-width: 18px; padding: 1px 3px; background: #e0482a; color: #fff; border: 1px solid #000; border-radius: 9px; font-size: 12px; font-family: Galmuri11, sans-serif; }
 #touchclose { position: fixed; z-index: 70; right: 8px; top: 8px; display: none; height: 46px; padding: 0 16px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
 html.touch #touchclose.on { display: block; }
 html.touch #tip, html.touch #tipc { max-width: 46vw; }
@@ -2950,28 +2983,36 @@ html.touch #tip, html.touch #tipc { max-width: 46vw; }
 `;
 // 오른쪽 아래 버튼 자리 (화면 오른쪽·아래에서 중심까지, 지름). k: 보낼 키, aim: 누를 때 가까운 적 겨누기
 const TOUCH_BTNS = [
-  { id: 'atk', r: 100, b: 100, d: 136, aim: true },
-  { id: 'roll', r: 252, b: 54, d: 84, k: ' ', lab: '<b>↻</b><em>구르기</em>' },
-  { id: 'h0', r: 240, b: 162, d: 78, k: '2', aim: true, slot: 0 },
-  { id: 'h1', r: 196, b: 248, d: 78, k: '3', aim: true, slot: 1 },
-  { id: 'h2', r: 108, b: 270, d: 78, k: '4', aim: true, slot: 2 },
-  { id: 'h3', r: 34, b: 214, d: 66, k: '5', aim: true, slot: 3 },
-  { id: 'ult', r: 336, b: 128, d: 70, k: 'r', aim: true, lab: '<b>R</b><em>궁극기</em>' },
-  { id: 'pot', r: 336, b: 44, d: 60, k: '1', lab: '<b style="color:#ff6a5a">♥</b><em>물약</em>' },
-  { id: 'mana', r: 408, b: 44, d: 60, k: 'q', lab: '<b style="color:#6aa8ff">◆</b><em>마나</em>' },
-  { id: 'f', r: 410, b: 124, d: 64, k: 'f', lab: '<b>F</b><em>줍기·대화</em>' },
-  { id: 'z', r: 330, b: 216, d: 54, k: 'z', lab: '<b>Z</b><em>무기</em>' },
-  { id: 'c', r: 396, b: 216, d: 54, k: 'c', aim: true, lab: '<b>C</b><em>방패</em>' },
-  { id: 't', r: 462, b: 216, d: 54, k: 't', lab: '<b>T</b><em>유물</em>' },
+  { id: 'atk', r: 84, b: 84, d: 116, aim: true },
+  { id: 'h0', r: 194, b: 65, d: 58, k: '2', aim: true, slot: 0 },
+  { id: 'h1', r: 186, b: 130, d: 58, k: '3', aim: true, slot: 1 },
+  { id: 'h2', r: 143, b: 179, d: 58, k: '4', aim: true, slot: 2 },
+  { id: 'h3', r: 80, b: 196, d: 58, k: '5', aim: true, slot: 3 },
+  { id: 'roll', r: 268, b: 46, d: 66, k: ' ', ic: 'roll' },
+  { id: 'c', r: 273, b: 135, d: 52, k: 'c', aim: true, ic: 'shield' },
+  { id: 'ult', r: 223, b: 223, d: 58, k: 'r', aim: true, ic: 'burst' },
+  { id: 'f', r: 352, b: 106, d: 56, k: 'f', ic: 'hand' },
+  { id: 'pot', r: 352, b: 38, d: 50, k: '1', ic: 'potH' },
+  { id: 'mana', r: 408, b: 38, d: 50, k: 'q', ic: 'potM' },
+  { id: 'z', r: 464, b: 38, d: 50, k: 'z', ic: 'swap' },
+  { id: 't', r: 520, b: 38, d: 50, k: 't', ic: 'gem' },
 ];
 // 위쪽 메뉴 버튼 도트 아이콘(15x15, 2배로 그림): 가방·스킬·능력치·마을 귀환·메뉴·전체화면
-const TOUCH_ICON_PAL = { k: '#1a1008', b: '#a06a32', B: '#6a4220', h: '#c88a48', y: '#f0c850', w: '#fff4d0', c: '#7ad8ff', C: '#2a88d8', r: '#d04a32', R: '#8a2a1a', s: '#f0e0b8', S: '#b8a078', g: '#f2dcaa' };
+const TOUCH_ICON_PAL = { k: '#1a1008', b: '#a06a32', B: '#6a4220', h: '#c88a48', y: '#f0c850', w: '#fff4d0', c: '#7ad8ff', C: '#2a88d8', r: '#d04a32', R: '#8a2a1a', s: '#f0e0b8', S: '#b8a078', g: '#f2dcaa', p: '#c07ae8', P: '#6a3aa0' };
 const TOUCH_ICONS = {
   bag: ["...............", ".....kkkkk.....", "....kBkkkBk....", "....kB...Bk....", "..kkkkkkkkkkk..", ".khhhhhhhhhhhk.", ".kbbbbbbbbbbbk.", ".kbBkkkkkkkBbk.", ".kbBkyyyyykBbk.", ".kbBkyywyykBbk.", ".kbBkkkkkkkBbk.", ".kbbbbbbbbbbbk.", ".kbbbbbbbbbbbk.", ".kBBBBBBBBBBBk.", "..kkkkkkkkkkk.."],
   skill: [".......k.......", "......kck......", "..y...kck...y..", ".....kcwck.....", ".....kcwck.....", "....kcwwwck....", ".kkkcwwwwwckkk.", "kcccwwwwwwwccck", ".kkkcwwwwwckkk.", "....kcwwwck....", ".....kcwck.....", ".....kcwck.....", "..y...kck...y..", "......kck......", ".......k......."],
   stats: ["...............", ".....kkkkk.....", "....ksssssk....", "...ksswssssk...", "...ksssssssk...", "...ksssssssk...", "....ksssssk....", ".....kkkkk.....", "...kkkkkkkkk...", "..kSSSSSSSSSk..", ".kSSsssssssSSk.", ".kSsssssssssSk.", ".kSsssssssssSk.", ".kSsssssssssSk.", ".kkkkkkkkkkkkk."],
   town: [".......k.......", "......krk......", ".....krrrk.....", "....krrrrrk....", "...krrrrrrrk...", "..krrrrrrrrrk..", ".kRRRRRRRRRRRk.", "kkkkkkkkkkkkkkk", "..ksssssssssk..", "..ksyysssyysk..", "..ksyysssyysk..", "..kssskkksssk..", "..kssskCksssk..", "..kssskCksssk..", "..kkkkkkkkkkk.."],
   menu: ["...............", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", "..............."],
+  roll: ["......kyk......", "......kyyk.....", "....kkgyyyk....", "...kgggyyyyk...", "..kggggyyyk....", ".kgggkkyyk..k..", ".kgwk..kk..kgk.", ".kgwk.....kggk.", ".kgwk.....kggk.", ".kgwk.....kggk.", ".kggwkkkkkgggk.", "..kggwwgggggk..", "...kgggggggk...", "....kkgggkk....", "......kkk......"],
+  potH: ["......kkk......", ".....kbbbk.....", ".....kbbbk.....", ".....kSSSk.....", ".....kSSSk.....", "....kkSSSkk....", "...kSSSSSSSk...", "...kSwSSSSSk...", "..krrwrrrrrrk..", "..krwrrrrrrRk..", "..krrrrrrrRRk..", "..krrrrrrRRRk..", "...krrrrRRRk...", "....krrRRRk....", ".....kkRkk....."],
+  potM: ["......kkk......", ".....kbbbk.....", ".....kbbbk.....", ".....kSSSk.....", ".....kSSSk.....", "....kkSSSkk....", "...kSSSSSSSk...", "...kSwSSSSSk...", "..kccwcccccck..", "..kcwccccccCk..", "..kcccccccCCk..", "..kccccccCCCk..", "...kccccCCCk...", "....kccCCCk....", ".....kkCkk....."],
+  hand: ["......kk.......", ".....kwskkk....", "...kkksskwsk...", "..kwskssksskkk.", "..ksskssksskwsk", "..ksskssksskssk", ".kksskssksskssk", "ksssskssksskssk", "ksssssssssssssk", "ksssssssssSSSSk", ".kssssssssSSSSk", "..ksssssssSSSSk", "..ksssssssSSSSk", "...kksssssSSkk.", ".....kkkkkkk..."],
+  swap: ["..........k....", ".........kgk...", ".........kggk..", ".kkkkkkkkkgggk.", "kgggggggggggggk", "kgggggggggggggk", ".kkkkkkkkkgggk.", "...kyk...kggk..", "..kyyk...kgk...", ".kyyykkkkkkkkk.", "kyyyyyyyyyyyyyk", "kyyyyyyyyyyyyyk", ".kyyykkkkkkkkk.", "..kyyk.........", "...kk.........."],
+  gem: [".......k.......", "......kwk......", ".....kwwwk.....", "....kwwwppk....", "...kwwwppppk...", "..kwwwpppppPk..", ".kwwwppwppPPPk.", "kwwwppwwwPPPPPk", ".kwppppwPPPPPk.", "..kppppPPPPPk..", "...kppPPPPPk...", "....kPPPPPk....", ".....kPPPk.....", "......kPk......", ".......k......."],
+  shield: ["...............", "..kkkkkkkkkkk..", ".khhhhhhhhhhhk.", ".khbbbbbbbbbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", ".khbbyyyyybbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", "..khbbbybbbhk..", "...khbbybbhk...", "....khbybhk....", ".....khbhk.....", "......khk......", ".......k......."],
+  burst: [".......k.......", "......kyk......", "...k..kyk..k...", "..kykkyyykkyk..", "...kykyyykyk...", "...kkyyyyykk...", ".kkyyywwwyyykk.", "kyyyyywwwyyyyyk", ".kkyyywwwyyykk.", "...kkyyyyykk...", "...kykyyykyk...", "..kykkyyykkyk..", "...k..kyk..k...", "......kyk......", ".......k......."],
   full: ["...............", ".kkkkk...kkkkk.", ".kgggk...kgggk.", ".kgkk.....kkgk.", ".kgk.......kgk.", ".kkk.......kkk.", "...............", "...............", "...............", ".kkk.......kkk.", ".kgk.......kgk.", ".kgkk.....kkgk.", ".kgggk...kgggk.", ".kkkkk...kkkkk.", "..............."],
 };
 const touchIconCache = {};
@@ -2987,8 +3028,9 @@ function buildTouch() {
   if (touch.el || window.GALLERY || !document.documentElement.classList.contains('touch')) return;
   const st = document.createElement('style'); st.id = 'touchcss'; st.textContent = TOUCH_CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'touchui'; touch.el = ui;
-  ui.innerHTML = `<div class="zone"><div class="base" style="left:140px;top:calc(100% - 130px)"><div class="knob"></div></div></div>` +
-    TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.lab || ''}<u></u><i></i></div>`).join('') +
+  touchScale();
+  ui.innerHTML = `<div class="zone"><div class="base"><div class="knob"></div></div></div><div class="rb">` +
+    TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.ic ? `<img class="ic" src="${touchIcon(b.ic)}" alt="">` : ''}<u></u><i></i></div>`).join('') + '</div>' +
     `<div class="top">${[['i', 'bag', '가방'], ['u', 'skill', '스킬'], ['p', 'stats', '능력치'], ['b', 'town', '마을 귀환'], ['m', 'menu', '메뉴'], ['', 'full', '전체화면']].filter(b => b[0] || fsAvail()).map(([k, ic, nm]) => `<button type="button" ${k ? `data-k="${k}"` : 'data-full="1"'} aria-label="${nm}" title="${nm}"><img src="${touchIcon(ic)}" alt=""></button>`).join('')}</div>`;
   document.body.appendChild(ui);
   const rm = document.createElement('div'); rm.id = 'rotatemsg';
@@ -3020,12 +3062,14 @@ function buildTouch() {
     armed = null; setTimeout(hideTip, 0);
   }, true);
   // 조이스틱: 왼쪽 아래 영역 어디를 눌러도 그 자리에서 시작
-  const zone = ui.querySelector('.zone'), base = zone.querySelector('.base'), knob = base.querySelector('.knob'), R = 62;
-  let sid = null, ox = 0, oy = 0;
+  const zone = ui.querySelector('.zone'), base = zone.querySelector('.base'), knob = base.querySelector('.knob');
+  let sid = null, ox = 0, oy = 0, R = 56;
+  const rest = () => { const k = touch.k || 1; base.style.left = Math.round(24 + 92 * k) + 'px'; base.style.top = `calc(100% - ${Math.round(24 + 92 * k)}px)`; };
+  rest(); touch.rest = () => { if (sid == null) rest(); };
   const place = (x, y) => { const r = zone.getBoundingClientRect(); base.style.left = (x - r.left) + 'px'; base.style.top = (y - r.top) + 'px'; };
   zone.addEventListener('pointerdown', ev => {
     ev.preventDefault(); ev.stopPropagation(); ensureAudio(); if (sid != null) return;
-    sid = ev.pointerId; try { zone.setPointerCapture(sid); } catch (e) {} ox = ev.clientX; oy = ev.clientY; place(ox, oy); base.classList.add('on'); knob.style.transform = '';
+    sid = ev.pointerId; try { zone.setPointerCapture(sid); } catch (e) {} R = 56 * (touch.k || 1); ox = ev.clientX; oy = ev.clientY; place(ox, oy); base.classList.add('on'); knob.style.transform = '';
   });
   zone.addEventListener('pointermove', ev => {
     if (ev.pointerId !== sid) return; ev.preventDefault(); ev.stopPropagation();
@@ -3034,7 +3078,7 @@ function buildTouch() {
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     const m = Math.hypot(dx, dy) / R; touch.move = m < .18 ? [0, 0] : [dx / R, dy / R];
   });
-  const end = ev => { if (ev.pointerId !== sid) return; ev.stopPropagation(); sid = null; touch.move = [0, 0]; base.classList.remove('on'); knob.style.transform = ''; base.style.left = '140px'; base.style.top = 'calc(100% - 130px)'; };
+  const end = ev => { if (ev.pointerId !== sid) return; ev.stopPropagation(); sid = null; touch.move = [0, 0]; base.classList.remove('on'); knob.style.transform = ''; rest(); };
   zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
   // 버튼: 누르는 동안 키를 누른 것과 같다. 공격은 마우스 왼쪽처럼(누르고 있으면 모으기)
   for (const el of ui.querySelectorAll('.tb')) {
@@ -3058,16 +3102,27 @@ function buildTouch() {
   { const h = document.querySelector('#opening .ohint span'); if (h) h.textContent = '왼쪽 조이스틱 이동 · 오른쪽 버튼 공격 · 메뉴는 오른쪽 위'; }
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 끌기', '이동 (누른 자리에 조이스틱이 생겨요)'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
-      ['스킬 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['R · C · T · Z', '궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체'], ['<b style="color:#ff6a5a">♥</b> · <b style="color:#6aa8ff">◆</b>', '생명 물약 · 마나 물약'],
-      ['F', '줍기 · 상자 · 상인 · 등불 · 이정표'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 가방에서 길게 누르면 분해'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
+      ['공격 둘레 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
+      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 가방에서 길게 누르면 분해'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   // 체력·마나 막대(구슬 대신, 왼쪽 위): 레벨 칸 + 체력(따라 줄어드는 흰 자국) + 마나 + 경험치 줄
   const mb = document.createElement('div'); mb.id = 'mbars';
-  mb.innerHTML = '<div class="lv"></div><div class="bs"><div class="bar hp"><u></u><i></i><span></span></div><div class="bar mp"><i></i><span></span></div><div class="xp"><i></i></div></div>';
+  mb.innerHTML = '<div class="lv"></div><div class="bs"><div class="bar hp"><u></u><i></i><span></span></div><div class="bar mp"><i></i><span></span></div></div>';
   document.body.appendChild(mb);
+  { const m = document.querySelector('#top .money'); if (m) mb.querySelector('.bs').appendChild(m); }   // 골드·가루는 막대 밑으로 (id 그대로라 hud()가 그대로 씀)
+  const xp = document.createElement('div'); xp.id = 'mxp'; xp.innerHTML = '<i></i><span></span>'; document.body.appendChild(xp);   // 맨 아래 한 줄 경험치
+  { const mini = $('mini'); if (mini) { const zn = document.createElement('div'); zn.id = 'mzone'; mini.before(zn); touch.zn = zn; } }   // 지도 위 구역 이름 띠
   touch.bars = { el: mb, lv: mb.querySelector('.lv'), hp: mb.querySelector('.hp'), hpI: mb.querySelector('.hp i'), hpU: mb.querySelector('.hp u'), hpS: mb.querySelector('.hp span'),
-    mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp: mb.querySelector('.xp'), xpI: mb.querySelector('.xp i'), k: '' };
+    mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp, xpI: xp.querySelector('i'), xpT: xp.querySelector('span'), k: '' };
+  addEventListener('resize', touchScale); addEventListener('orientationchange', () => setTimeout(touchScale, 120));
   touch.on = true;
+}
+// 버튼 실제 크기 맞추기: 머리 스크립트가 레이아웃을 넓히면(짧은 변 = 540) 1, 브라우저가 그걸 안 따르면(삼성 인터넷 등) 레이아웃이 좁은 만큼 줄여서
+// 어느 기기든 손가락에 같은 크기로. screen 값이 CSS 픽셀이든 기기 픽셀이든 가로세로 비율만 쓰므로 상관없다
+function touchScale() {
+  const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
+  const k = innerWidth > innerHeight && L && S ? clamp(innerWidth / (540 * L / S), .6, 1) : 1;
+  if (touch.k === k) return; touch.k = k; document.documentElement.style.setProperty('--tk', k.toFixed(3)); if (touch.rest) touch.rest();
 }
 function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
 // 버튼 그림·대기 시간 (0.1초마다), 누르고 있는 동안 계속 겨누기
@@ -3083,16 +3138,21 @@ function touchTick(dt) {
   touch.slots = []; for (let i = 0; i < hb.length && touch.slots.length < 4; i++) if (hb[i] && SKILLS[hb[i]] && hotUsable(hb[i])) touch.slots.push(i);
   for (let i = 0; i < 4; i++) {
     const el = get('h' + i), id = touch.slots[i] != null ? hb[touch.slots[i]] : null, s = id && SKILLS[id], ok = !!s, key = id || '';
-    if (el.dataset.s !== key) { el.dataset.s = key; el.innerHTML = (s ? `<img src="${skillIconURL(id)}" alt="">` : '<em>스킬</em>') + '<u></u><i></i>'; el.style.borderColor = s ? ROLE_C[s.role] : ''; }
+    if (el.dataset.s !== key) { el.dataset.s = key; el.innerHTML = (s ? `<img src="${skillIconURL(id)}" alt="">` : '<b class="pl">+</b>') + '<u></u><i></i>'; el.style.borderColor = s ? ROLE_C[s.role] : ''; }
     el.classList.toggle('off', !ok); cdSet(el, ok ? G.cds[id] || 0 : 0, ok ? (G.cdFull && G.cdFull[id]) || s.cd : 0);
   }
   { const el = get('atk'), w = C.equip.main, k = w ? w.base : ''; if (el.dataset.w !== k) { el.dataset.w = k; el.innerHTML = (w ? `<img src="${iconURL(w.base)}" alt="">` : '<b>✊</b>') + '<u></u><i></i>'; } }
-  { const u = ultId(), el = get('ult'); el.classList.toggle('off', !u); cdSet(el, u ? G.cds[u] || 0 : 0, u ? SKILLS[u].cd : 0); }
-  { const sh = hasShield() ? shieldId() : null, el = get('c'); el.style.display = sh ? '' : 'none'; if (sh) cdSet(el, G.cds[sh] || 0, SKILLS[sh].cd); }
-  get('t').style.display = C.equip.relic ? '' : 'none';
+  const setIc = (el, src, ic) => { if (el.dataset.src === src) return; el.dataset.src = src; el.innerHTML = `<img${ic ? ' class="ic"' : ''} src="${src}" alt=""><u></u><i></i>`; };
+  { const u = ultId(), el = get('ult'); el.classList.toggle('off', !u); setIc(el, u ? skillIconURL(u) : touchIcon('burst'), !u); cdSet(el, u ? G.cds[u] || 0 : 0, u ? SKILLS[u].cd : 0); }
+  { const sh = hasShield() ? shieldId() : null, el = get('c'); el.style.display = sh ? '' : 'none'; if (sh) { setIc(el, skillIconURL(sh)); cdSet(el, G.cds[sh] || 0, SKILLS[sh].cd); } }
+  { const r = C.equip.relic, el = get('t'); el.style.display = r ? '' : 'none'; if (r) { let src = ''; try { src = iconURL(r.base); } catch (e) {} setIc(el, src || touchIcon('gem'), !src); } }
+  if (touch.zn && window.MAP) {   // 지도 위 띠: 마을은 '안전', 구역은 몬스터 레벨
+    const z = MAP.zone, key = (MAP.town ? 't' : z) + '|' + (G.rift ? G.rift.depth : '');
+    if (touch.zn.dataset.k !== key) { touch.zn.dataset.k = key; const nm = ZONES[z] ? ZONES[z].name : '';
+      touch.zn.innerHTML = MAP.town ? `<i class="safe">안전</i><span>${TOWN_NAME}</span>` : G.rift ? `<i>균열 ${G.rift.depth}층</i><span>${nm}</span>` : nm ? `<i>Lv ${areaLevel(z)}</i><span>${nm}</span>` : ''; touch.zn.style.visibility = touch.zn.innerHTML ? '' : 'hidden'; } }
   const potN = (el, n) => { let t = el.querySelector('.n'); if (!t) { t = document.createElement('span'); t.className = 'n'; el.appendChild(t); } t.textContent = Math.floor(n); el.classList.toggle('off', n < 1); };
   potN(get('pot'), C.potions || 0); potN(get('mana'), C.mpots ?? 0);
-  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .5; }
+  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .45; }
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
@@ -4113,6 +4173,83 @@ XFX_DRAW.coins = f => {   // 7픽셀 금화: 어두운 테두리·앞면 금빛�
     if (cw > .93) drawDots([[x0 + 2, y0 - 4], [x0 + 2, y0 - 2], [x0 + 1, y0 - 3], [x0 + 3, y0 - 3], [x0 + 2, y0 - 3]], COIN_C[4]);   // 정면이면 반짝
   }
 };
+// ── 갑옷 틈 찌르기 (12/1): 칼을 허리 옆으로 바짝 당겼다가 한 줄로 곧게 꽂고, 박힌 칼을 비틀어 뽑아요.
+//    꽂힌 자리에 별빛, 등 뒤로 뚫고 나가는 쇳가루, 머리 위 방패 그림이 금 가며 둘로 쪼개져요(방어도 깎임)
+const headZ = e => e.type === 'boss' ? 3.4 : e.type === 'elite' ? 2.4 : 1.7;
+function gapThrust(R) {
+  const p = G.player, e = aimFoe(2.8);
+  if (e) p.yaw = Math.atan2(e.y - p.y, e.x - p.x);
+  p.skAnim = { k: 'pin', t0: G.time, T: .62 }; p.atkCd = Math.max(p.atkCd || 0, .55); p.lockT = Math.max(p.lockT || 0, .3);
+  later(.27, () => {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), t = e && alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < 3.2 + e.r ? e : foesCone(2.6, .6)[0];
+    const hx = t ? t.x - c * t.r * .6 : p.x + c * 2, hy = t ? t.y - s * t.r * .6 : p.y + s * 2;
+    flashLine(p.x + c * .5, p.y + s * .5, hx + c * .9, hy + s * .9, [220, 240, 255], 1.75);
+    xfx({ type: 'glint', x: hx, y: hy, z: 1.75, life: .34 });
+    sound('blade_ring', .35);
+    if (!t) return;
+    armorDown(t, 6, .2 * R); skillHit(t, 1.1);
+    xfx({ type: 'shieldBreak', e: t, life: .85 }); sound('armor_crack', .55);
+    for (let n = 0; n < 12; n++) { const a = p.yaw + (Math.random() - .5) * 1.1, v = 3 + Math.random() * 4; G.sparks.push({ x: t.x, y: t.y, z: 1.45 + Math.random() * .4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - .2) * 3, t: 0, life: .25 + Math.random() * .2, color: n % 3 ? [235, 240, 250] : [255, 220, 140], small: true }); }
+    grit(t.x + c * .3, t.y + s * .3, 6, [170, 176, 188], 2.4);
+    G.shake = Math.max(G.shake, .1);
+    later(.15, () => sound('grind_metal', .3));   // 박힌 칼을 비트는 소리
+  });
+}
+// ── 자루 치기 (12/1): 칼을 거꾸로 쥐고(칼날은 팔뚝을 따라 뒤로) 어깨 뒤로 당겼다가 자루 끝으로 앞을 쾅. 맞은 적 머리 위로 별이 돌아요
+function pommelStrike(R) {
+  const p = G.player, e = aimFoe(2.2);
+  if (e) p.yaw = Math.atan2(e.y - p.y, e.x - p.x);
+  p.skAnim = { k: 'pommel', t0: G.time, T: .6 }; p.atkCd = Math.max(p.atkCd || 0, .55); p.lockT = Math.max(p.lockT || 0, .3);
+  later(.29, () => {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), hits = foesCone(2, .9).slice(0, 2), h = hits[0];
+    const bx = h ? h.x - c * h.r * .5 : p.x + c * 1.15, by = h ? h.y - s * h.r * .5 : p.y + s * 1.15;
+    xfx({ type: 'bonk', x: bx, y: by, z: h ? Math.min(2.1, headZ(h) * .9) : 1.9, life: .22 });
+    G.fx.push({ type: 'ring', x: bx, y: by, t0: G.time, r: .8, col: [255, 245, 220], T: .2 });
+    sound('hit_fist'); sound('clang_big', .3);
+    for (const t of hits) { skillHit(t, .9, 30 * R); xfx({ type: 'dizzy', e: t, life: 1.7 }); if (t.type !== 'boss') { t.vx += c * 3; t.vy += s * 3; } }
+    if (h) { sound('land_thud', .4); G.shake = Math.max(G.shake, .14); }
+  });
+}
+// 꽂힌 자리 별빛: 가로·세로로 길게, 대각으로 짧게. 확 커졌다가 줄어요
+XFX_DRAW.glint = f => {
+  const k = f.t / f.life, q = project(f.x, f.y, f.z), x0 = q.sx | 0, y0 = q.sy | 0, L = Math.round((k < .25 ? k / .25 : 1 - (k - .25) / .75) * 7), core = [], arm = [], tip = [];
+  if (L <= 0) return;
+  for (let i = 1; i <= L; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) (i <= L * .45 ? arm : tip).push([x0 + dx * i, y0 + dy * i]);
+  for (let i = 1; i <= Math.ceil(L / 3); i++) for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) tip.push([x0 + dx * i, y0 + dy * i]);
+  core.push([x0, y0], [x0 + 1, y0], [x0, y0 + 1], [x0 - 1, y0], [x0, y0 - 1]);
+  drawDots(tip, rgb(150, 215, 255)); drawDots(arm, rgb(225, 245, 255)); drawDots(core, rgb(255, 255, 255));
+};
+// 방패 그림(7x8) → 가운데 금이 가고 → 두 쪽으로 갈라져 떨어지며 사라져요
+const SHIELD_ICON = [' XXXXX ', 'XHHMHHX', 'XHHMHHX', 'XHHMHHX', 'XHHMHHX', ' XHMHX ', '  XMX  ', '   X   '];
+XFX_DRAW.shieldBreak = f => {
+  const e = f.e, q = project(e.x, e.y, headZ(e) + .55), x0 = (q.sx | 0) - 3, y0 = (q.sy | 0) - 10, t = f.t;
+  const pop = t < .08, crack = t > .16, sp = clamp((t - .32) / .5, 0, 1), C = { X: rgb(52, 56, 66), H: rgb(176, 184, 198), M: rgb(232, 238, 248) }, by = { X: [], H: [], M: [], W: [], K: [] };
+  SHIELD_ICON.forEach((row, cy) => { for (let cx = 0; cx < 7; cx++) {
+    const ch = row[cx]; if (ch === ' ') continue;
+    const jag = cx === 3 ? (cy % 2 ? -1 : 1) : cx < 3 ? -1 : 1, ox = Math.round(jag * sp * 4), oy = Math.round(sp * sp * 7);
+    if (sp > 0 && bayerAt(x0 + cx, y0 + cy) < sp * 1.1 - .1) continue;
+    const P = [x0 + cx + ox, y0 + cy + oy];
+    if (pop) by.W.push(P); else if (crack && cx === 3 && sp === 0) by.K.push(P); else by[ch].push(P);
+  } });
+  drawDots(by.X, C.X); drawDots(by.H, C.H); drawDots(by.M, C.M); drawDots(by.W, rgb(255, 255, 255)); drawDots(by.K, rgb(255, 120, 70));
+};
+// 쾅: 맞은 자리에서 짧은 선 여섯 줄이 바깥으로 튀어요(만화식 충격선)
+XFX_DRAW.bonk = f => {
+  const k = f.t / f.life, q = project(f.x, f.y, f.z), x0 = q.sx, y0 = q.sy, hi = [], lo = [];
+  for (let n = 0; n < 6; n++) { const a = n / 6 * 6.283 + .3, r0 = 3 + k * 6, r1 = r0 + 4 * (1 - k); for (let r = r0; r <= r1; r += .8) (r < r0 + 1.5 ? hi : lo).push([(x0 + Math.cos(a) * r) | 0, (y0 + Math.sin(a) * r * .7) | 0]); }
+  drawDots(lo, rgb(255, 225, 150)); drawDots(hi, rgb(255, 255, 255));
+};
+// 어지러운 별: 머리 위를 별 셋이 납작한 원으로 돌아요
+XFX_DRAW.dizzy = f => {
+  const e = f.e; if (!alive(e)) return;
+  const q = project(e.x, e.y, headZ(e) + .25), fade = f.life - f.t < .3 ? (f.life - f.t) / .3 : 1, c = [], a5 = [];
+  for (let i = 0; i < 3; i++) {
+    const a = f.t * 7 + i * 2.094, x = (q.sx + Math.cos(a) * 7) | 0, y = (q.sy + Math.sin(a) * 2.2 - 2) | 0;
+    if (bayerAt(x, y) > fade) continue;
+    c.push([x, y]); a5.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  drawDots(a5, rgb(255, 205, 70)); drawDots(c, rgb(255, 255, 230));
+};
 /* 화살이 나오는 곳: the bow hand as the hero was last drawn, so the shot leaves the bow at any facing */
 function bowOrigin(yaw) {
   const p = G.player, h = G._bowHand, ok = h && Math.hypot(h[0] - p.x, h[1] - p.y) < 1;
@@ -4640,9 +4777,9 @@ const SKILL_LIST = [
   { id: 'sl_counter', w: 'slash', tier: 6, role: '탱', name: '반격 자세', cd: 5, d: R => `${(.6 * R).toFixed(1)}초 안에 맞으면 막고 반격 (${Math.round(250 * R)}%)`,
     go: R => { const p = G.player; p.wallT = .6 * R; p.wallK = 2.5 * R; buffRing([220, 220, 240], 12); sound('block'); } },
   { id: 'sl_gap', w: 'slash', tier: 6, role: '디버프', name: '갑옷 틈 찌르기', cd: 6, d: R => `대상 방어도 −${Math.round(20 * R)}%, 6초 (110%)`,
-    go: R => { const e = aimFoe(2.6); startSwing(() => { const t = e && alive(e) ? e : foesCone(2.2, .8)[0]; if (t) { armorDown(t, 6, .2 * R); skillHit(t, 1.1); } }); } },
+    go: R => gapThrust(R) },
   { id: 'sl_pommel', w: 'slash', tier: 6, role: '그로기', name: '자루 치기', cd: 6, d: R => `앞쪽 적 2명 그로기 +${Math.round(30 * R)} (90%)`,
-    go: R => startSwing(() => { for (const e of foesCone(1.8, .9).slice(0, 2)) skillHit(e, .9, 30 * R); sound('hit_fist'); }) },
+    go: R => pommelStrike(R) },
   { id: 'sl_cross', w: 'slash', tier: 10, role: '딜', name: '십자 베기', cd: 7, d: R => `X자로 두 번 베기 (한 번 ${Math.round(160 * R)}%)`,
     go: R => { const cut = (s) => { const p = G.player; G.fx.push({ type: 'smear', kind: 'slash', x: p.x, y: p.y, yaw: p.yaw + s * .35, dir: s, reach: 2.6, t0: G.time, sweep: .12, W: .7, ramp: smearRamp() }); skSwing(); for (const e of foesCone(2.6, .9)) skillHit(e, 1.6 * R); };
       startSwing(() => cut(1)); later(.14, () => cut(-1)); } },
@@ -5221,8 +5358,8 @@ const SKILL_LOOK = {
   sl_upper:   { h: 'uppercut', hr: .7, s: 'sk_whoosh', hs: 'hit_smash', p: 'upper' },
   sl_gale:    { h: 'sword-slash', hr: .55, s: 'sk_whoosh', p: 'lunge' },
   sl_counter: { c: 'parry', cr: .6, s: 'block', p: 'crouch' },
-  sl_gap:      { c: 'hit-flash', cr: .4, h: 'thrust', hr: .5, s: 'sk_stab', hs: 'shell', p: 'lunge' },
-  sl_pommel:  { h: 'blunt-hit', hr: .5, s: 'sk_whoosh', hs: 'thud', p: 'lunge' },
+  sl_gap:      { h: 'thrust', hr: .45, s: 'sk_stab', hs: 'shell' },
+  sl_pommel:  { h: 'blunt-hit', hr: .55, s: 'sk_whoosh', hs: 'thud' },
   sl_cross:   { h: 'double-slash', hr: .8, s: 'sk_whoosh', hs: 'crit', p: 'lunge' },
   sl_vow:     { c: 'divine-shield', cr: .75, s: 'sk_ward', p: 'raise' },
   sl_judge:   { h: 'smite', hr: .8, pal: LP, s: 'sk_holy', p: 'raise' },
@@ -5619,10 +5756,13 @@ function castSkill(id) {
   const cost = manaCost(id);
   if ((p.mp ?? ST.maxMp) < cost) { setStatus('마나가 모자라요', 1); sound('block'); return false; }
   const tw = SK_TW[s.tier] || 0, rk = Math.max(1, rankOf(id));
+  G.lastCast = { id, t: G.time };   // 버프 칸: 이 스킬이 건 효과로 묶어요
   G.skPunch = { id, t: G.time, tw, rk };   // 첫 타격의 무게: armed before go(), since many skills strike inside it
   G.curSk = id; let fail; const look = SKILL_FX[id] || {};
   G.skHush = !!look.snd;   // 스킬 소리: its own cast sound replaces the generic whooshes inside go()
+  const bsnap = {}; for (const k in BUFF_INFO) bsnap[k] = p[k] || 0;
   try { fail = s.go(potency(id)); } finally { G.curSk = null; G.skHush = false; }
+  for (const k in BUFF_INFO) if ((p[k] || 0) > bsnap[k] + .05) { BUFF_SRC[k] = { src: id, T: p[k] }; buffPrev[k] = p[k]; }   // 바로 건 효과는 이 스킬 것
   if (fail) { setStatus(fail, 1); return false; }
   { const f = SKILL_FX[id]; skillPose(s); if (f && f.snd) sound(f.snd, sndGain(f.snd, SK_CAST_DB[tw]));
     if (f && f.castOn && f.cast) pfx(f.cast, p.x, p.y, { z: 0, r: f.cr * (s.tier === 20 ? 1.5 : 1) * (1 + .05 * (rk - 1)), ...(f.fol ? { follow: p } : {}), life: f.life || 1.3, ...(palOf(f.pal) ? { palette: palOf(f.pal) } : {}) });
@@ -5726,7 +5866,9 @@ function swapWeapons() {
 }
 let keybarT = 0;
 function updateKeybar(dt) {
-  const el = $('keybar'); if (!el || (keybarT -= dt) > 0) return; keybarT = .1;
+  if ((keybarT -= dt) > 0) return; keybarT = .1;
+  if (G.player) { buffTrack(G.player); updateBuffBar(); }
+  const el = $('keybar'); if (!el) return;
   const set = (k, name, cd, max, ok) => { const b = el.querySelector(`[data-key="${k}"]`); if (!b) return; b.querySelector('em').textContent = name; b.classList.toggle('off', !ok);
     const f = cd > 0 && max ? Math.min(1, cd / max) : 0; b.style.setProperty('--cd', Math.round(f * 100) + '%'); b.querySelector('i').textContent = cd > 0 ? Math.ceil(cd) : ''; };
   const u = ultId(), sh = hasShield() ? shieldId() : null, rk = C.equip.relic ? relicPower(C.equip.relic) : null;
@@ -5734,6 +5876,95 @@ function updateKeybar(dt) {
   set('c', sh ? SKILLS[sh].name : '방패', sh ? G.cds[sh] : 0, sh ? SKILLS[sh].cd : 0, !!sh);
   set('t', rk ? RELIC_T[rk].name : '유물', G.cds.relicT || 0, rk ? RELIC_T[rk].cd : 0, !!rk);
   set('z', '세트 ' + (C.weaponSet || 1), 0, 0, true);
+}
+/* --- 받고 있는 버프 (12/1): 단축키 위 R·C·T·Z 줄 바로 위에 아이콘. 같은 스킬이 건 효과는 한 칸으로 묶고, 마우스를 올리면 이름·효과·남은 시간 --- */
+const BUFF_INFO = {
+  dashBuffT: { n: '질주', d: () => '이동 속도 +40%' },
+  focusT: { n: '집중', d: () => '치명타 확률 +25%' },
+  smokeT: { n: '연막', d: () => '가까이(3.6칸) 있는 적의 공격이 자주 빗나가요' },
+  wallT: { n: '반격 자세', d: p => `맞으면 막고 ${Math.round((p.wallK || 0) * 100)}%로 반격해요` },
+  guardT: { n: '막기', d: () => '앞에서 오는 피해 −60%' },
+  drT: { n: '피해 감소', d: p => `받는 피해 −${Math.round((p.drK || 0) * 100)}%` },
+  armT: { n: '방어도 강화', d: p => `방어도 +${Math.round((p.armK || 0) * 100)}%` },
+  steadyT: { n: '버티기', d: () => '밀려나지 않아요' },
+  veilT: { n: '장막', d: () => '적이 나를 놓치고 공격도 닿지 않아요' },
+  danceT: { n: '칼춤', d: p => `0.22초마다 주위를 ${Math.round((p.danceK || 0) * 100)}%로 베어요` },
+  spinGuardT: { n: '회오리', d: p => `0.3초마다 주위를 ${Math.round((p.spinK || 0) * 100)}%로 베고, 날아오는 것을 막아요` },
+  reflectT: { n: '반사', d: () => '날아오는 것을 되돌려 보내요' },
+  ripT: { n: '받아치기', d: () => '다음에 받는 공격을 받아쳐요' },
+  storeT: { n: '피해 모으기', d: p => `받은 피해의 ${Math.round((p.storeK || .3) * 100)}%를 모아요 (지금 ${Math.round(p.stored || 0)})` },
+  leechT: { n: '흡혈', d: p => `준 피해의 ${Math.round((p.leechK || 0) * 100)}%만큼 체력을 되찾아요` },
+  barrierT: { n: '보호막', d: p => `피해 ${Math.round(p.barrier || 0)}까지 막아요` },
+  hasteT: { n: '가속', d: () => '공격 속도 2배' },
+  decoyT: { n: '분신', d: () => '적이 분신을 노려요' },
+  counterT: { n: '반격', d: () => '맞으면 바로 되받아 베어요' },
+  rootT: { n: '고정', d: () => '그 자리에 서 있어요 (움직일 수 없음)', neg: true },
+  hungerT: { n: '굶주림', d: () => '처치 뒤 3초 · 체력이 낮을수록 공격이 빨라져요' },
+  giantT: { n: '거인화', d: () => '공격 범위 1.5배' },
+  stormT: { n: '폭풍', d: p => `0.3초마다 주위를 ${Math.round((p.stormK || 0) * 100)}%로 베어요` },
+  phalanxT: { n: '방진', d: () => '날아오는 것을 막아요' },
+  hawkT: { n: '매', d: () => '1초마다 가까운 적에게 매가 내리꽂혀요' },
+  orbitT: { n: '도는 칼날', d: p => `0.4초마다 주위를 ${Math.round((p.orbitK || 0) * 100)}%로 때려요` },
+  iceArmorT: { n: '얼음 갑옷', d: () => '나를 때린 적이 느려져요' },
+  aegisT: { n: '원소 결계', d: () => '1초마다 주위 적을 밀쳐내요' },
+};
+const BUFF_SRC = {}, buffPrev = {};
+function buffTrack(p) {   // 늘어난 타이머를 보고 누가 걸었는지 적어 둬요 (스킬은 방금 쓴 것, 질주·집중은 유물, 굶주림은 패시브)
+  for (const k in BUFF_INFO) {
+    const v = p[k] || 0;
+    if (v > (buffPrev[k] || 0) + .05) BUFF_SRC[k] = { src: k === 'dashBuffT' || k === 'focusT' ? 'relic' : k === 'hungerT' ? 'cl_p_hunger' : G.lastCast && G.time - G.lastCast.t < 3 ? G.lastCast.id : k, T: v };
+    buffPrev[k] = v;
+  }
+}
+const BUFF_CSS = `
+#buffbar { position: fixed; left: 50%; bottom: 204px; transform: translateX(-50%); display: flex; gap: 4px; z-index: 5; pointer-events: auto; }
+#buffbar .bf { position: relative; width: 30px; height: 30px; box-sizing: border-box; border: 2px solid #c8963e; background: rgba(14, 11, 8, .82); box-shadow: 0 0 6px rgba(255, 200, 100, .25); overflow: hidden; cursor: help; }
+#buffbar .bf.neg { border-color: #8a8a96; box-shadow: none; }
+#buffbar .bf img { position: absolute; left: 0; top: 0; width: 26px; height: 26px; image-rendering: pixelated; }
+#buffbar .bf s { position: absolute; left: 0; right: 0; top: 0; background: rgba(0, 0, 0, .55); text-decoration: none; }
+#buffbar .bf i { position: absolute; right: 1px; bottom: 0; font: 10px Galmuri9, sans-serif; font-style: normal; color: #fff; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; z-index: 1; }
+#buffbar .bf.end { animation: bfblink .4s steps(2) infinite; }
+@keyframes bfblink { 50% { opacity: .45; } }
+#tip .bfl { margin-top: 2px; color: #f4efe4; }
+#tip .bfl b { color: #ffd27a; font-weight: normal; }
+#tip .bft { margin-top: 6px; color: #a49c8e; }
+html.touch #buffbar { left: 6px; top: calc(8px + 178px * var(--tk, 1)); bottom: auto; transform: scale(var(--tk, 1)); transform-origin: 0 0; pointer-events: none; }   /* 폰: 지도 밑 (조이스틱을 가리지 않게 눌리지 않음) */
+body:has(#panels > .open) #buffbar, body:has(#scene.open) #buffbar, body:has(#bossintro.open) #buffbar, body:has(#town.open) #buffbar, body:has(#inv.open) #buffbar, body:has(#stats.open) #buffbar, body:has(#menu.open) #buffbar { visibility: hidden; }`;
+let buffKey = '', buffTipSrc = null, buffGroups = [];
+const BUFF_ICON = {};
+function buffIcon(src) {
+  if (src === 'relic') return C.equip.relic ? iconURL(C.equip.relic.base) : '';
+  if (SKILLS[src]) return skillIconURL(src);
+  if (BUFF_ICON[src]) return BUFF_ICON[src];
+  const c = document.createElement('canvas'); c.width = c.height = 13; const g = c.getContext('2d');   // 출처를 모르는 효과: 금빛 마름모
+  for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) { const d = Math.abs(x - 6) + Math.abs(y - 6); if (d > 5) continue; g.fillStyle = d === 5 ? '#5a3a14' : d < 2 ? '#fff2c0' : '#e0a040'; g.fillRect(x, y, 1, 1); }
+  return (BUFF_ICON[src] = c.toDataURL());
+}
+function buffTipHtml(g) {
+  const p = G.player, sk = SKILLS[g.src], name = sk ? sk.name : g.src === 'relic' && C.equip.relic ? RELIC_T[relicPower(C.equip.relic)].name : BUFF_INFO[g.keys[0]].n;
+  const sub = sk ? `${MASTERY_NAME[sk.w] || ''} ${sk.passive ? '패시브' : '스킬'} · ${sk.role}` : g.src === 'relic' ? '유물' : '효과';
+  return `<div class="name" style="color:${g.neg ? '#c8c8d0' : '#ffd27a'}">${name}</div><div class="sub">${sub}</div>` +
+    g.keys.map(k => `<div class="bfl"><b>${BUFF_INFO[k].n}</b> · ${BUFF_INFO[k].d(p)}</div>`).join('') + `<div class="bft">남은 시간 ${g.left.toFixed(1)}초</div>`;
+}
+function updateBuffBar() {
+  let el = $('buffbar');
+  if (!el) {
+    if (!document.body || window.GALLERY) return;
+    const st = document.createElement('style'); st.id = 'buffcss'; st.textContent = BUFF_CSS; document.head.appendChild(st);
+    el = document.createElement('div'); el.id = 'buffbar'; el.setAttribute('aria-label', '받고 있는 버프'); document.body.appendChild(el);
+    el.addEventListener('mousemove', ev => { const b = ev.target.closest('.bf'), g = b && buffGroups.find(x => x.src === b.dataset.src); if (!g) { if (buffTipSrc) { buffTipSrc = null; hideTip(); } return; } buffTipSrc = g.src; $('tip').innerHTML = buffTipHtml(g); $('tip').style.display = 'block'; if ($('tipc')) $('tipc').style.display = 'none'; moveTip(ev); });
+    el.addEventListener('mouseleave', () => { if (buffTipSrc) { buffTipSrc = null; hideTip(); } });
+  }
+  const p = G.player, by = new Map();
+  if (p && !G.over) for (const k in BUFF_INFO) {
+    const v = p[k]; if (!(v > 0) || (k === 'barrierT' && !(p.barrier > 0))) continue;
+    const r = BUFF_SRC[k] || { src: k, T: v }, g = by.get(r.src) || { src: r.src, keys: [], left: 0, T: 0, neg: true };
+    g.keys.push(k); g.left = Math.max(g.left, v); g.T = Math.max(g.T, r.T, v); g.neg = g.neg && !!BUFF_INFO[k].neg; by.set(r.src, g);
+  }
+  buffGroups = [...by.values()];
+  const html = buffGroups.map(g => `<div class="bf${g.neg ? ' neg' : ''}${g.left < 1.5 ? ' end' : ''}" data-src="${g.src}"><img src="${buffIcon(g.src)}" alt=""><s style="height:${Math.round((1 - g.left / g.T) * 20) * 5}%"></s><i>${g.left >= 10 ? Math.round(g.left) : Math.ceil(g.left)}</i></div>`).join('');
+  if (html !== buffKey) { el.innerHTML = html; buffKey = html; }
+  if (buffTipSrc) { const g = buffGroups.find(x => x.src === buffTipSrc); if (g) $('tip').innerHTML = buffTipHtml(g); else { buffTipSrc = null; hideTip(); } }
 }
 /* --- per frame: buffs, cooldowns, traps, the thrown shield, queued hits --- */
 function updateSkills(dt) {
@@ -7033,7 +7264,7 @@ const TUT = [
   { key: '→', text: '동쪽 길로 마을을 나가 이끼 숲으로 가요', done: () => MAP.zone === 0 },
   { key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },
   { key: 'Space', tk: '구르기', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
-  { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '♥ / ◆', tt: '생명 물약(♥)과 마나 물약(◆)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
+  { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '물병', tt: '빨간 물병(생명)과 파란 물병(마나)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
   { id: 'gear', key: 'I', tk: '가방', tt: '오른쪽 위 가방 버튼을 눌러 떨어진 장비를 끼워 봐요', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => G.tutBag },
   { key: 'F', text: '등불에 불을 붙이면 거기서 다시 시작하고 물약도 채워져요', done: T => !MAP.town && (G.lit || []).filter(Boolean).length > T.l0 },
   { key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', done: T => T.u },
@@ -9900,6 +10131,7 @@ function drawHero() {
   const shielded = off && BASES[off.base].slot === 'off';
   const sa = p.spinAnim && G.time - p.spinAnim.t0 < p.spinAnim.T ? (G.time - p.spinAnim.t0) / p.spinAnim.T : -1;
   const ta = p.throwAnim && G.time - p.throwAnim.t0 < p.throwAnim.T ? (G.time - p.throwAnim.t0) / p.throwAnim.T : -1;
+  const kA = p.skAnim && G.time - p.skAnim.t0 < p.skAnim.T ? (G.time - p.skAnim.t0) / p.skAnim.T : -1;
   const yawD = p.yaw + (sa >= 0 ? EASE.outQuad(sa) * 6.283 * (p.spinAnim.dir || 1) : 0) + (pose.flinch ? Math.sin(G.time * 60) * .04 * pose.flinch : 0);
   const fx0 = Math.cos(yawD), fy0 = Math.sin(yawD), sx0 = -fy0, sy0 = fx0, bz = (pose.z || 0) - (pose.crouch || 0) * .4;
   const W0 = (f, s, z) => [p.x + fx0 * f + sx0 * s, p.y + fy0 * f + sy0 * s, z + bz];
@@ -9941,6 +10173,27 @@ function drawHero() {
     if (left) { pose.ikL = hand; pose.ikLW = 1; } else { pose.ikR = hand; pose.ikRW = 1; }
     pose.twist = ta < .35 ? -.5 * sd * EASE.outQuad(ta / .35) : lerp(-.5, .4, EASE.inQuad(Math.min(1, (ta - .35) / .3))) * sd;
     pose.lean = ta < .35 ? -.15 : .3; pose.stance = .45; pose.gaitK = 0;
+  } else if (kA >= 0 && p.roll <= 0 && p.skAnim.k === 'pin') {
+    // 갑옷 틈 찌르기: 허리 옆으로 바짝 당겨 칼끝을 겨누고(0~.38) → 곧게 쭉 꽂고(.38~.5) → 박힌 채 비틀고(.5~.72) → 뽑아 돌아옴
+    const L = gripLen || .9, back = W0(-.3, .32, 1.72), out = W0(.95, .06, 1.78);
+    let hand, lean, tw, st, tilt = 0;
+    if (kA < .38) { const e = EASE.outQuad(kA / .38); hand = lerp3(W0(.2, .35, 1.6), back, e); lean = -.12 * e; tw = -.55 * e; st = lerp(.3, .5, e); }
+    else if (kA < .5) { const e = EASE.outQuart((kA - .38) / .12); hand = lerp3(back, out, e); lean = lerp(-.12, .42, e); tw = lerp(-.55, .25, e); st = lerp(.5, .65, e); }
+    else if (kA < .72) { hand = out; lean = .42; tw = .25; st = .65; tilt = Math.sin((kA - .5) / .22 * Math.PI) * .3; }
+    else { const e = EASE.inOutQuad((kA - .72) / .28); hand = lerp3(out, W0(.2, .35, 1.6), e); lean = .42 * (1 - e); tw = .25 * (1 - e); st = lerp(.65, .3, e); }
+    pose.ikR = hand; pose.ikRW = 1; pose.lean = lean; pose.twist = tw; pose.stance = st; pose.gaitK = 0;
+    tipSet = [hand[0] + (fx0 + sx0 * tilt) * L, hand[1] + (fy0 + sy0 * tilt) * L, hand[2] + .02];
+  } else if (kA >= 0 && p.roll <= 0 && p.skAnim.k === 'pommel') {
+    // 자루 치기: 칼을 거꾸로 쥐고 어깨 뒤로 당겼다가(0~.4) → 자루 끝으로 앞을 쾅(.4~.52) → 잠깐 → 돌아옴. 칼날은 팔뚝을 따라 뒤·위로
+    const L = gripLen || .9, cock = W0(-.15, .42, 2.25), hit = W0(.78, .12, 1.9);
+    let hand, lean, tw, cr = 0;
+    if (kA < .4) { const e = EASE.outQuad(kA / .4); hand = lerp3(W0(.2, .35, 1.6), cock, e); lean = -.18 * e; tw = -.6 * e; }
+    else if (kA < .52) { const e = EASE.inQuad((kA - .4) / .12); hand = lerp3(cock, hit, e); lean = lerp(-.18, .38, e); tw = lerp(-.6, .45, e); cr = .2 * e; }
+    else if (kA < .7) { hand = hit; lean = .38; tw = .45; cr = .2; }
+    else { const e = EASE.inOutQuad((kA - .7) / .3); hand = lerp3(hit, W0(.2, .35, 1.6), e); lean = .38 * (1 - e); tw = .45 * (1 - e); cr = .2 * (1 - e); }
+    pose.ikR = hand; pose.ikRW = 1; pose.lean = lean; pose.twist = tw; pose.crouch = cr; pose.stance = .5; pose.gaitK = 0;
+    const rev = kA < .4 ? lerp(.3, 1, EASE.outQuad(kA / .4)) : kA > .7 ? 1 - EASE.inOutQuad((kA - .7) / .3) * .7 : 1;   // 처음·끝엔 칼끝이 앞으로 반쯤 돌아와요
+    tipSet = [hand[0] + (fx0 * (1 - 2 * rev) * .85 + sx0 * .15) * L, hand[1] + (fy0 * (1 - 2 * rev) * .85 + sy0 * .15) * L, hand[2] + L * .35 * rev];
   } else if (p.charge && kindName !== 'shoot') {
     // 모아베기: the blade drawn back low behind the hip, trembling as it fills
     const k = Math.min(1, p.charge.t / 1.2), j = k >= 1 ? Math.sin(G.time * 70) * .03 : 0;

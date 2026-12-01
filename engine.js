@@ -142,6 +142,7 @@ function sphere(x, y, z, r, c, mode) {
     }
     zb[i] = d;
     if (mode === 'gloss' && l > .9) { pix[i] = rgb(255, 250, 232); continue; }
+    if (mode === 'glow') { pix[i] = rp > 1.6 && nn < .22 ? rgb(255, 252, 240) : ramp[nn > .8 ? 3 : 4]; continue; }   // 스스로 빛남: 그늘 없이 밝게 (무기 장식)
     // figures get flat bands with no dither, so they read as sharp shapes against the textured ground
     if (mode === 'solid') { pix[i] = ramp[clamp(Math.floor(l * 4.4 + .2), 1, 4)]; continue; }
     // 재질별 픽셀 셰이딩 (픽셀 갑옷 기법): 판금은 강한 대비와 띠 모양 반사, 사슬은 고리 무늬와 반짝임,

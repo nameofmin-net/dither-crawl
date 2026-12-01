@@ -105,7 +105,7 @@
     h += `<div class="sec">등급</div><div class="grid">${RARITY.slice(0, 5).map((r, i) => `<button class="${T.rar === i ? 'on' : ''}" data-f="${F(() => T.rar = i)}" style="color:${r.css}">${r.name}</button>`).join('')}${Object.keys(SETS).map(k => `<button class="${T.rar === k ? 'on' : ''}" data-f="${F(() => T.rar = k)}" style="color:${SET_CSS}">${SETS[k].name}</button>`).join('')}</div>`;
     h += `<div class="sec">강화 +${T.enh}</div><div class="grid">${[0, 3, 5, 7, 10, 12, 15].map(n => btn('+' + n, T.enh === n, F(() => { T.enh = n; for (const it of Object.values(C.equip)) if (it) it.enh = n; ST = computeStats(); }))).join('')}</div>`;
     h += `<div class="sec">장비</div><div class="grid">${TABS.map(([id, n]) => btn(n, T.tab === id, F(() => T.tab = id))).join('')}</div>`;
-    h += `<div class="grid">${T.tab === 'sk' ? skills() : list()}</div>`;
+    h += `<div class="grid">${T.tab === 'wpn' ? btn('맨손<small style="opacity:.6"> 격투</small>', !C.equip.main, F(() => { C.equip.main = null; ST = computeStats(); try { hud(); } catch (e) {} })) : ''}${T.tab === 'sk' ? skills() : list()}</div>`;
     h += `<div class="grid" style="margin-top:6px">${btn('장비 모두 벗기', false, F(() => { for (const s of SLOTS) C.equip[s.id] = null; ST = computeStats(); }))}</div></div>`;
     box.innerHTML = h;
   }

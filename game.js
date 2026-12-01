@@ -2776,9 +2776,178 @@ function padRumble(strong, weak, ms) {
   if (!pad.on) return;
   try { const g = navigator.getGamepads()[pad.idx], v = g && g.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) {}
 }
+/* 모바일 터치(12/1): 왼쪽 아래 어디든 누르면 그 자리에 조이스틱, 오른쪽 아래 공격·구르기·스킬 4칸·궁극기·물약·줍기, 위에 창 버튼.
+   공격·스킬을 누르면 가장 가까운 적을 자동으로 겨눈다. 터치 기기(html.touch, index.html 머리 스크립트)에서만 만든다 */
+const touch = { on: false, move: [0, 0], aim: null, aimT: -9, held: new Set(), el: null, t: 0, slots: [] };
+const TOUCHY = () => document.documentElement.classList.contains('touch');
+const stickAim = () => pad.aim != null ? pad.aim : touch.aim;
+function touchTarget(range) {
+  const p = G.player; let best = null, bd = range, bs = 1e9;
+  for (const e of G.enemies) { if (!alive(e) || e.state === 'spawn') continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.r || .5); if (d > bd) continue; const s = d + Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw)) * .8; if (s < bs) { bs = s; best = e; } }
+  return best;
+}
+function touchAim() { const p = G.player, e = p && touchTarget(9); touch.aim = e ? Math.atan2(e.y - p.y, e.x - p.x) : null; touch.aimT = G.time; G.mouse = null; }
+const TOUCH_CSS = `
+html.touch #skillbar, html.touch #keybar, html.touch .potslot, html.touch #xpbig, html.touch #menubtn, html.touch #musicbtn, html.touch #mute { display: none !important; }
+html.touch .orb { transform: scale(.6); transform-origin: top left; top: 12px; bottom: auto; } html.touch #orbL { left: 252px; } html.touch #orbR { left: 344px; right: auto; }
+html.touch #questhud { transform: scale(.82); transform-origin: top right; top: 58px; right: 8px; }
+html.touch #bottom { bottom: auto; top: 104px; left: 260px; right: 260px; justify-content: center; }
+#touchui { position: fixed; inset: 0; z-index: 42; pointer-events: none; display: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.touch #touchui { display: block; }
+html.touch body:has(#panels > .open) #touchui, html.touch body:has(#town.open) #touchui, html.touch body:has(#menu.open) #touchui, html.touch body:has(#achdlg.open) #touchui,
+html.touch body:has(#scene.open) #touchui, html.touch body:has(#bossintro.open) #touchui, html.touch body:has(#opening.open) #touchui, html.touch body:has(#creator.open) #touchui, html.touch body:has(#bigdoll.open) #touchui, html.touch body:has(#deathui) #touchui { display: none; }
+html.touch body:has(#panels > .open) .orb, html.touch body:has(#town.open) .orb, html.touch body:has(#menu.open) .orb, html.touch body:has(#achdlg.open) .orb, html.touch body:has(#bigdoll.open) .orb { display: none; }
+body.pro #touchui .top, body.pro #touchui .tb:not([data-t=atk]):not([data-t=roll]) { display: none; }
+html.touch .box { max-height: calc(100vh - 16px); } html.touch #town.skills #townbox { margin-bottom: 0; max-height: calc(100vh - 16px); }
+html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+#touchui .zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 72%; pointer-events: auto; touch-action: none; }
+#touchui .base { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; border: 3px solid rgba(232, 200, 112, .55); background: radial-gradient(rgba(20, 14, 8, .25), rgba(20, 14, 8, .5)); opacity: .45; transition: opacity .15s; }
+#touchui .base.on { opacity: 1; transition: none; }
+#touchui .knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6e2a8, #c8962e 60%, #6a4a1a); box-shadow: 0 3px 0 rgba(0,0,0,.5); }
+#touchui .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; box-sizing: border-box; border: 3px solid #8a6230; color: #f6e6c0; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  background: radial-gradient(circle at 40% 35%, rgba(86, 61, 36, .92), rgba(36, 25, 14, .92)); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 12px; font-family: Galmuri11, sans-serif; overflow: hidden; }
+#touchui .tb.down { filter: brightness(1.45); transform: scale(.94); }
+#touchui .tb.off { opacity: .38; }
+#touchui .tb img { width: 64%; height: 64%; image-rendering: pixelated; pointer-events: none; }
+#touchui .tb b { font-size: 24px; font-family: Galmuri11, sans-serif; line-height: 1; pointer-events: none; }
+#touchui .tb em { font-style: normal; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; pointer-events: none; }
+#touchui .tb u { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(10, 8, 12, .72) var(--cd, 0%), transparent 0); text-decoration: none; pointer-events: none; }
+#touchui .tb i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #fff; text-shadow: 0 2px 0 #000; pointer-events: none; }
+#touchui .tb .n { position: absolute; right: 6px; bottom: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffd24a; text-shadow: 0 1px 0 #000; }
+#touchui .top { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; pointer-events: auto; }
+#touchui .top button { height: 42px; min-width: 58px; padding: 0 8px; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
+#touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -6px; top: -8px; min-width: 18px; padding: 1px 3px; background: #e0602a; color: #fff; border: 1px solid #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#touchclose { position: fixed; z-index: 70; right: 8px; top: 8px; display: none; height: 46px; padding: 0 16px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
+html.touch #touchclose.on { display: block; }
+html.touch #tip, html.touch #tipc { max-width: 46vw; }
+#rotatemsg { position: fixed; inset: 0; z-index: 5000; opacity: 1 !important; visibility: visible !important; transform: none !important; display: none; flex-direction: column; gap: 18px; align-items: center; justify-content: center; background: #120d08; color: #f2dcaa; text-align: center; padding: 24px; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#rotatemsg .ph { width: 70px; height: 116px; border: 4px solid #e8c870; border-radius: 12px; animation: rot 2.2s ease-in-out infinite; }
+#rotatemsg button { padding: 10px 18px; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+@keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { html.touch #rotatemsg { display: flex; } }
+`;
+// 오른쪽 아래 버튼 자리 (화면 오른쪽·아래에서 중심까지, 지름). k: 보낼 키, aim: 누를 때 가까운 적 겨누기
+const TOUCH_BTNS = [
+  { id: 'atk', r: 100, b: 100, d: 136, aim: true },
+  { id: 'roll', r: 252, b: 54, d: 84, k: ' ', lab: '<b>↻</b><em>구르기</em>' },
+  { id: 'h0', r: 240, b: 162, d: 78, k: '2', aim: true, slot: 0 },
+  { id: 'h1', r: 196, b: 248, d: 78, k: '3', aim: true, slot: 1 },
+  { id: 'h2', r: 108, b: 270, d: 78, k: '4', aim: true, slot: 2 },
+  { id: 'h3', r: 34, b: 214, d: 66, k: '5', aim: true, slot: 3 },
+  { id: 'ult', r: 336, b: 128, d: 70, k: 'r', aim: true, lab: '<b>R</b><em>궁극기</em>' },
+  { id: 'pot', r: 336, b: 44, d: 60, k: '1', lab: '<b style="color:#ff6a5a">♥</b><em>물약</em>' },
+  { id: 'mana', r: 408, b: 44, d: 60, k: 'q', lab: '<b style="color:#6aa8ff">◆</b><em>마나</em>' },
+  { id: 'f', r: 410, b: 124, d: 64, k: 'f', lab: '<b>F</b><em>줍기·대화</em>' },
+  { id: 'z', r: 330, b: 216, d: 54, k: 'z', lab: '<b>Z</b><em>무기</em>' },
+  { id: 'c', r: 396, b: 216, d: 54, k: 'c', aim: true, lab: '<b>C</b><em>방패</em>' },
+  { id: 't', r: 462, b: 216, d: 54, k: 't', lab: '<b>T</b><em>유물</em>' },
+];
+function buildTouch() {
+  if (touch.el || window.GALLERY || !document.documentElement.classList.contains('touch')) return;
+  const st = document.createElement('style'); st.id = 'touchcss'; st.textContent = TOUCH_CSS; document.head.appendChild(st);
+  const ui = document.createElement('div'); ui.id = 'touchui'; touch.el = ui;
+  ui.innerHTML = `<div class="zone"><div class="base" style="left:140px;top:calc(100% - 130px)"><div class="knob"></div></div></div>` +
+    TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.lab || ''}<u></u><i></i></div>`).join('') +
+    `<div class="top"><button type="button" data-k="i">가방</button><button type="button" data-k="u">스킬</button><button type="button" data-k="p">능력치</button><button type="button" data-k="b">귀환</button><button type="button" data-k="m">메뉴</button><button type="button" data-full="1">⛶</button></div>`;
+  document.body.appendChild(ui);
+  const rm = document.createElement('div'); rm.id = 'rotatemsg';
+  rm.innerHTML = `<div class="ph"></div><div>화면을 가로로 돌려 주세요</div><button type="button">가로 전체화면으로</button>`;
+  rm.querySelector('button').addEventListener('click', () => { goFullLand(); });
+  document.body.appendChild(rm);
+  const cl = document.createElement('button'); cl.id = 'touchclose'; cl.type = 'button'; cl.textContent = '✕ 닫기';
+  cl.addEventListener('click', ev => { ev.stopPropagation(); hideTip(); padKey('keydown', 'Escape'); padKey('keyup', 'Escape'); }); document.body.appendChild(cl); touch.close = cl;
+  // 창 안 물건: 손가락으로 한 번 누르면 설명만(손을 떼도 남는다), 같은 것을 한 번 더 누르면 원래 클릭(장착·구매 등), 가방에서 길게 누르면 분해(우클릭)
+  const TIPS = '.bitem, #inv .slot, #town .cell';
+  let armed = null, lp = 0, lpFired = false, lastTouch = 0;
+  addEventListener('pointerleave', ev => { if (ev.pointerType === 'touch' && ev.target.closest && ev.target.closest(TIPS)) ev.stopPropagation(); }, true);
+  addEventListener('pointerdown', ev => {
+    if (ev.pointerType !== 'touch') return; lastTouch = performance.now(); lpFired = false; clearTimeout(lp);
+    const el = ev.target.closest && ev.target.closest(TIPS);
+    if (!el) { if (!ev.target.closest('#tip, #tipc')) hideTip(); return; }
+    if (el.closest('#bag')) lp = setTimeout(() => { lpFired = true; armed = null; hideTip(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); }, 550);
+  }, true);
+  const lpStop = () => clearTimeout(lp);
+  addEventListener('pointerup', lpStop, true); addEventListener('pointercancel', lpStop, true);
+  addEventListener('pointermove', ev => { if (ev.pointerType === 'touch' && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6)) lpStop(); }, true);
+  addEventListener('contextmenu', ev => { if (performance.now() - lastTouch < 1500 && ev.isTrusted) { ev.preventDefault(); ev.stopPropagation(); } }, true);   // 브라우저가 스스로 띄우는 길게 누르기 메뉴는 막는다(위에서 직접 보냄)
+  addEventListener('click', ev => {
+    if (performance.now() - lastTouch > 800) return;
+    const el = ev.target.closest && ev.target.closest(TIPS);
+    if (lpFired) { lpFired = false; ev.stopPropagation(); ev.preventDefault(); return; }
+    if (!el) return;
+    if (armed !== el || !el.isConnected) { armed = el; ev.stopPropagation(); ev.preventDefault(); return; }
+    armed = null; setTimeout(hideTip, 0);
+  }, true);
+  // 조이스틱: 왼쪽 아래 영역 어디를 눌러도 그 자리에서 시작
+  const zone = ui.querySelector('.zone'), base = zone.querySelector('.base'), knob = base.querySelector('.knob'), R = 62;
+  let sid = null, ox = 0, oy = 0;
+  const place = (x, y) => { const r = zone.getBoundingClientRect(); base.style.left = (x - r.left) + 'px'; base.style.top = (y - r.top) + 'px'; };
+  zone.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); ev.stopPropagation(); ensureAudio(); if (sid != null) return;
+    sid = ev.pointerId; try { zone.setPointerCapture(sid); } catch (e) {} ox = ev.clientX; oy = ev.clientY; place(ox, oy); base.classList.add('on'); knob.style.transform = '';
+  });
+  zone.addEventListener('pointermove', ev => {
+    if (ev.pointerId !== sid) return; ev.preventDefault(); ev.stopPropagation();
+    let dx = ev.clientX - ox, dy = ev.clientY - oy; const l = Math.hypot(dx, dy);
+    if (l > R) { ox += dx / l * (l - R); oy += dy / l * (l - R); place(ox, oy); dx = dx / l * R; dy = dy / l * R; }   // 손가락이 멀리 가면 받침이 따라온다
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+    const m = Math.hypot(dx, dy) / R; touch.move = m < .18 ? [0, 0] : [dx / R, dy / R];
+  });
+  const end = ev => { if (ev.pointerId !== sid) return; ev.stopPropagation(); sid = null; touch.move = [0, 0]; base.classList.remove('on'); knob.style.transform = ''; base.style.left = '140px'; base.style.top = 'calc(100% - 130px)'; };
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+  // 버튼: 누르는 동안 키를 누른 것과 같다. 공격은 마우스 왼쪽처럼(누르고 있으면 모으기)
+  for (const el of ui.querySelectorAll('.tb')) {
+    const B = TOUCH_BTNS.find(b => b.id === el.dataset.t); let pid = null;
+    el.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); ev.stopPropagation(); if (pid != null || el.classList.contains('off')) return; pid = ev.pointerId; try { el.setPointerCapture(pid); } catch (e) {}
+      ensureAudio(); el.classList.add('down'); if (B.aim) { touch.held.add(B.id); touchAim(); }
+      const key = B.slot != null ? HOT_KEYS[touch.slots[B.slot]] : B.k; el.dataset.key = key || '';
+      if (B.slot != null && !key) { el.classList.remove('down'); touch.held.delete(B.id); pid = null; return; }
+      if (B.id === 'atk') { const p = G.player; if (G.over) return; if (holdable() && !G.paused && p && !(p.roll > 0) && !p.chan) p.hold = { t: 0 }; else attack(); }
+      else padKey('keydown', key);
+    });
+    const up = ev => {
+      if (ev.pointerId !== pid) return; ev.stopPropagation(); pid = null; el.classList.remove('down'); touch.held.delete(B.id);
+      if (B.id === 'atk') { if (G.player && G.player.hold) holdRelease(); } else padKey('keyup', el.dataset.key || B.k);
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('contextmenu', ev => ev.preventDefault());
+  }
+  for (const b of ui.querySelectorAll('.top button')) b.addEventListener('click', ev => { ev.stopPropagation(); ensureAudio(); if (b.dataset.full) goFullLand(); else { padKey('keydown', b.dataset.k); padKey('keyup', b.dataset.k); } });
+  { const h = document.querySelector('#opening .ohint span'); if (h) h.textContent = '왼쪽 조이스틱 이동 · 오른쪽 버튼 공격 · 메뉴는 오른쪽 위'; }
+  touch.on = true;
+}
+function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
+// 버튼 그림·대기 시간 (0.1초마다), 누르고 있는 동안 계속 겨누기
+function touchTick(dt) {
+  if (!touch.on || !G.player) return;
+  if (touch.held.size) touchAim(); else if (touch.aim != null && G.time - touch.aimT > .35) touch.aim = null;
+  if ((touch.t -= dt) > 0) return; touch.t = .1;
+  touch.close.classList.toggle('on', !!padWin());
+  const ui = touch.el, hb = hotbar(), get = id => ui.querySelector(`[data-t="${id}"]`);
+  const cdSet = (el, cd, max) => { const f = cd > 0 && max ? Math.min(1, cd / max) : 0; el.querySelector('u').style.setProperty('--cd', Math.round(f * 100) + '%'); el.querySelector('i').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : ''; };
+  // 스킬 버튼 넷: 단축키 칸(2~9) 가운데 지금 무기로 쓸 수 있는 것을 앞에서부터
+  touch.slots = []; for (let i = 0; i < hb.length && touch.slots.length < 4; i++) if (hb[i] && SKILLS[hb[i]] && hotUsable(hb[i])) touch.slots.push(i);
+  for (let i = 0; i < 4; i++) {
+    const el = get('h' + i), id = touch.slots[i] != null ? hb[touch.slots[i]] : null, s = id && SKILLS[id], ok = !!s, key = id || '';
+    if (el.dataset.s !== key) { el.dataset.s = key; el.innerHTML = (s ? `<img src="${skillIconURL(id)}" alt="">` : '<em>스킬</em>') + '<u></u><i></i>'; el.style.borderColor = s ? ROLE_C[s.role] : ''; }
+    el.classList.toggle('off', !ok); cdSet(el, ok ? G.cds[id] || 0 : 0, ok ? (G.cdFull && G.cdFull[id]) || s.cd : 0);
+  }
+  { const el = get('atk'), w = C.equip.main, k = w ? w.base : ''; if (el.dataset.w !== k) { el.dataset.w = k; el.innerHTML = (w ? `<img src="${iconURL(w.base)}" alt="">` : '<b>✊</b>') + '<u></u><i></i>'; } }
+  { const u = ultId(), el = get('ult'); el.classList.toggle('off', !u); cdSet(el, u ? G.cds[u] || 0 : 0, u ? SKILLS[u].cd : 0); }
+  { const sh = hasShield() ? shieldId() : null, el = get('c'); el.style.display = sh ? '' : 'none'; if (sh) cdSet(el, G.cds[sh] || 0, SKILLS[sh].cd); }
+  get('t').style.display = C.equip.relic ? '' : 'none';
+  const potN = (el, n) => { let t = el.querySelector('.n'); if (!t) { t = document.createElement('span'); t.className = 'n'; el.appendChild(t); } t.textContent = Math.floor(n); el.classList.toggle('off', n < 1); };
+  potN(get('pot'), C.potions || 0); potN(get('mana'), C.mpots ?? 0);
+  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .5; }
+  const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
+  let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
+  pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
+}
 function moveInput() {
   const k = G.keys;
   let sx = 0, sy = 0;
+  if (touch.move[0] || touch.move[1]) { sx = touch.move[0]; sy = touch.move[1]; const wx = sx + sy, wy = sy - sx, l = Math.hypot(wx, wy); return [wx / l, wy / l]; }
   if (pad.on && (pad.move[0] || pad.move[1])) { sx = pad.move[0]; sy = pad.move[1]; const wx = sx + sy, wy = sy - sx, l = Math.hypot(wx, wy); return [wx / l, wy / l]; }
   if (k.has('w') || k.has('arrowup')) sy -= 1;
   if (k.has('s') || k.has('arrowdown')) sy += 1;
@@ -2791,7 +2960,7 @@ function moveInput() {
 }
 function aimYaw() {
   const p = G.player;
-  if (pad.aim != null) return pad.aim;
+  if (stickAim() != null) return stickAim();
   if (!G.mouse) return p.yaw;
   const g = unproject(G.mouse.x + viewX, G.mouse.y + viewY + 1.2 * COS * S); // aim at chest height
   return Math.atan2(g.y - p.y, g.x - p.x);
@@ -5358,7 +5527,7 @@ function renderSkills(box) {
   const calm = (G.player.combatT || 0) >= 5;
   for (const k of kinds) {
     const h = document.createElement('div'); h.className = 'hint'; h.style.marginTop = '6px';
-    h.innerHTML = `<b style="color:#f4efe4">${MASTERY_NAME[k]}</b> 스킬 · 고른 스킬에 마우스를 올리고 2~9를 누르거나 끌어서 단축키 칸에 놓기 · 단축키 칸 우클릭: 비우기 · 다시 누르면 랭크 업 · 남은 포인트 ${pointsLeft(k)}`;
+    h.innerHTML = `<b style="color:#f4efe4">${MASTERY_NAME[k]}</b> 스킬 · ${TOUCHY() ? '누르면 고르기 · 다시 누르면 랭크 업 · 고른 스킬은 전투 화면 오른쪽 스킬 버튼에 (지금 무기 것 앞에서 4개)' : '고른 스킬에 마우스를 올리고 2~9를 누르거나 끌어서 단축키 칸에 놓기 · 단축키 칸 우클릭: 비우기 · 다시 누르면 랭크 업'} · 남은 포인트 ${pointsLeft(k)}`;
     body.appendChild(h);
     for (const tier of SKILL_TIERS) {
       const list = SKILL_LIST.filter(s => s.w === k && s.tier === tier);
@@ -6629,7 +6798,7 @@ function update(dt) {
       const moving = !!(mx || my);
       // 걸음은 아래에서(벽에 막힌 뒤) 실제로 간 거리로 셈: 여기선 가려던 거리와 방향만 적어 둬요
       if (moving) { p.stepIn = Math.hypot(mx, my) * speed * dt; p.stepDir = Math.atan2(my, mx); }
-      if (p.atk <= 0) p.yaw = pad.aim != null ? pad.aim : G.mouse && !p.goto ? aimYaw() : (mx || my ? Math.atan2(my, mx) : p.yaw);
+      if (p.atk <= 0) p.yaw = stickAim() != null ? stickAim() : G.mouse && !p.goto ? aimYaw() : (mx || my ? Math.atan2(my, mx) : p.yaw);
     }
   }
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -10310,6 +10479,7 @@ function tipCard(it, where, vs, role) {
   const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
   const FOOT = { bag: it.lock ? `클릭: 장착 · ${lk}` : `클릭: 장착 · 우클릭: 분해 (가루 ${r.dust}) · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
+  if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace('우클릭: 분해', '길게 누르기: 분해').replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
   return `${head}<div class="name" style="color:${r.css}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div>
     <div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}</div>
@@ -11001,7 +11171,7 @@ function toCanvas(e) {
   const r = canvas.getBoundingClientRect(), s = Math.max(r.width / VW, r.height / VH);
   return { x: (e.clientX - r.left - (r.width - VW * s) / 2) / s, y: (e.clientY - r.top - (r.height - VH * s) / 2) / s };
 }
-addEventListener('pointermove', e => { G.mouse = toCanvas(e); });
+addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; G.mouse = toCanvas(e); });   // 터치는 조준점이 아니다
 canvas.addEventListener('pointerdown', e => {
   ensureAudio(); canvas.focus({ preventScroll: true });
   G.mouse = toCanvas(e);
@@ -11151,7 +11321,7 @@ addEventListener('keydown', e => {
   G.keys.add(k);
 });
 addEventListener('keyup', e => G.keys.delete(keyOf(e)));
-addEventListener('pointerup', e => { if (e.button === 2) G.keys.delete('rmb'); else if (e.button === 0 && G.player && G.player.hold) holdRelease(); });
+addEventListener('pointerup', e => { if (e.button === 2) G.keys.delete('rmb'); else if (e.button === 0 && G.player && G.player.hold) holdRelease(); if (e.pointerType === 'touch') G.mouse = null; });
 addEventListener('blur', () => G.keys.clear());
 
 /* ---------- sound: CC0 samples layered over the old synth, region music, ambience ---------- */
@@ -11756,6 +11926,7 @@ function deathUI() {
 }
 function frame(now) {
   try { pollPad(); } catch (e) {}
+  try { touchTick(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
   deathUI();
   G.dtLast = clamp((now - last) / 1000, 0, .04); update(G.dtLast);
   updateMusic(clamp((now - last) / 1000, 0, .1));
@@ -11763,6 +11934,8 @@ function frame(now) {
   draw();
   requestAnimationFrame(frame);
 }
+try { buildTouch(); } catch (e) { console.warn(e); }
+if (!window.GALLERY) addEventListener('touchstart', () => { if (touch.el) return; document.documentElement.classList.add('touch'); try { buildTouch(); } catch (e) {} }, { once: true, passive: true });
 requestAnimationFrame(frame);
 addEventListener('beforeunload', save);
 }

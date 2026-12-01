@@ -3,6 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#120d08">
+<script>
+/* 모바일 가로 화면(12/1): 터치 기기에서는 화면 높이가 540px쯤 되도록 레이아웃 너비를 넓혀서(= 페이지 전체를 줄여서) 데스크톱 배치 그대로 보이게.
+   세로면 game.js가 "가로로 돌려 주세요"를 띄운다 */
+(function () {
+  var coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);   // 손가락이 주 입력인 기기만 (터치 되는 노트북은 마우스가 주라 제외)
+  if (!coarse) return;
+  document.documentElement.classList.add('touch');
+  var m = document.querySelector('meta[name=viewport]');
+  function land() { return window.matchMedia ? matchMedia('(orientation: landscape)').matches : innerWidth > innerHeight; }
+  function fit() {
+    var L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height), W = Math.round(L * 540 / S);
+    m.setAttribute('content', land() && W > L ? 'width=' + W + ',user-scalable=no' : 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no');
+  }
+  fit(); addEventListener('orientationchange', function () { setTimeout(fit, 60); }); if (screen.orientation) screen.orientation.addEventListener('change', fit);
+})();
+</script>
 <title>Dither Crawl</title>
 <!-- Rendering engine (engine.js) is from Pixel Plays by Amir Mushich, MIT License. See LICENSE-pixel-plays.txt. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap">
@@ -502,7 +520,7 @@
   #bigdoll button { background: var(--wood); color: #f6e2b0; border: 1px solid #8a6230; padding: 6px 12px; cursor: pointer; font: 700 12px Galmuri11, sans-serif; }
   .lbl.foe { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; padding: 0 3px; background: rgba(16, 12, 8, .55) !important; border: 0 !important;  text-shadow: 0 1px 0 #000; }
 /* 프롤로그: no HUD in the cave, a whispered line under the hero, a black curtain at the end */
-body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):not(#toast):not(script) { visibility: hidden !important; }
+body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):not(#toast):not(#touchui):not(#rotatemsg):not(script) { visibility: hidden !important; }
 #prosay { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 55; color: #e8dcc4; font-size: 20px; font-family: Galmuri9, Galmuri11, sans-serif; letter-spacing: .5px; text-shadow: none; opacity: 0; transition: opacity .6s; pointer-events: none; white-space: nowrap; }
 #problack { position: fixed; inset: 0; z-index: 70; background: #000; display: flex; align-items: center; justify-content: center; animation: pbIn 1s ease; transition: opacity 1.5s; }
 #problack p { color: #b8a890; font-size: 24px; font-family: Galmuri11, sans-serif; }
@@ -701,7 +719,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612010023"></script>
+<script src="map.js?v=202612010112"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -720,10 +738,10 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612010023"></script>
-<script src="items.js?v=202612010023"></script>
-<script src="pfx.js?v=202612010023"></script>
-<script src="title.js?v=202612010023"></script>
-<script src="game.js?v=202612010023"></script>
+<script src="engine.js?v=202612010112"></script>
+<script src="items.js?v=202612010112"></script>
+<script src="pfx.js?v=202612010112"></script>
+<script src="title.js?v=202612010112"></script>
+<script src="game.js?v=202612010112"></script>
 </body>
 </html>

@@ -3,6 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+/* 모바일 가로 화면(12/1): 터치 기기에서는 화면 높이가 540px쯤 되도록 레이아웃 너비를 넓혀서(= 페이지 전체를 줄여서) 데스크톱 배치 그대로 보이게.
+   세로면 game.js가 "가로로 돌려 주세요"를 띄운다 */
+(function () {
+  var coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);   // 손가락이 주 입력인 기기만 (터치 되는 노트북은 마우스가 주라 제외)
+  if (!coarse) return;
+  document.documentElement.classList.add('touch');
+  var m = document.querySelector('meta[name=viewport]');
+  function land() { return window.matchMedia ? matchMedia('(orientation: landscape)').matches : innerWidth > innerHeight; }
+  function fit() {
+    var L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height), W = Math.round(L * 540 / S);
+    m.setAttribute('content', land() && W > L ? 'width=' + W + ',user-scalable=no' : 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no');
+  }
+  fit(); addEventListener('orientationchange', function () { setTimeout(fit, 60); }); if (screen.orientation) screen.orientation.addEventListener('change', fit);
+})();
+</script>
 <title>Dither Crawl</title>
 <!-- Rendering engine (engine.js) is from Pixel Plays by Amir Mushich, MIT License. See LICENSE-pixel-plays.txt. -->
 <style>
@@ -583,7 +599,7 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612010023"></script>
+<script src="map.js?v=202612010112"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -602,11 +618,11 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612010023"></script>
-<script src="items.js?v=202612010023"></script>
-<script src="pfx.js?v=202612010023"></script>
+<script src="engine.js?v=202612010112"></script>
+<script src="items.js?v=202612010112"></script>
+<script src="pfx.js?v=202612010112"></script>
 <script>window.TRAIN = true;</script>
-<script src="game.js?v=202612010023"></script>
-<script src="train.js?v=202612010023"></script>
+<script src="game.js?v=202612010112"></script>
+<script src="train.js?v=202612010112"></script>
 </body>
 </html>

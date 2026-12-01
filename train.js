@@ -52,6 +52,7 @@
 #train button.on{background:#4a3c78;border-color:#8a74d8}#train .grid{display:flex;flex-wrap:wrap}#train .sec{margin:6px 0 2px;color:#a89cc8}#trdps{color:#ffd27a;margin:4px 0}`;
   document.head.appendChild(css);
   const box = document.createElement('div'); box.id = 'train'; document.body.appendChild(box);
+  if (document.documentElement.classList.contains('touch')) box.classList.add('min');   // 폰: 접어 두고 시작(조이스틱 자리를 가리지 않게)
   ['pointerdown', 'mousedown', 'click', 'contextmenu'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
   const TABS = [['wpn', '무기'], ['off', '보조'], ['armor', '방어구'], ['acc', '장신구·유물'], ['sk', '스킬']];
   const btn = (label, on, fn) => `<button class="${on ? 'on' : ''}" data-f="${fn}">${label}</button>`;

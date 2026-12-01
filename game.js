@@ -2734,9 +2734,50 @@ function toast(html, hold = 2.2) { const t = $('toast'); t.innerHTML = html; t.s
 
 /* ---------- helpers ---------- */
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+/* 게임패드(12/1): 표준 배치(엑스박스·듀얼센스). 왼쪽 스틱 이동, 오른쪽 스틱 조준, RT 공격(누르고 있으면 모으기).
+   나머지 버튼은 키보드 키를 누른 것과 똑같이 보낸다 — 창이 열려 있으면 B는 Esc */
+const PAD_KEYS = { 0: ' ', 1: 'f', 2: '3', 3: '4', 4: '5', 5: '6', 6: '2', 10: 'c', 11: 'r', 12: '1', 13: 'q', 14: 't', 15: 'z', 8: 'i', 9: 'm' };
+const PAD_DEAD = .28;
+const pad = { on: false, down: {}, move: [0, 0], aim: null, aimT: -9, rt: false, idx: -1 };
+const padWin = () => invOpen || statsOpen || !!townOpen || ($('menu') && $('menu').classList.contains('open')) || ($('achdlg') && $('achdlg').classList.contains('open')) || ($('bigdoll') && $('bigdoll').classList.contains('open'));
+function padKey(type, key) { dispatchEvent(new KeyboardEvent(type, { key, bubbles: true })); }
+function pollPad() {
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null; for (const g of list || []) if (g && g.connected && g.mapping === 'standard') { gp = g; break; }
+  if (!gp) { if (pad.on) { pad.on = false; pad.move = [0, 0]; pad.aim = null; } return; }
+  if (!pad.on) { pad.on = true; pad.idx = gp.index; if (!window.titleOpen) toast('게임패드 연결됨<small>왼쪽 스틱 이동 · 오른쪽 스틱 조준 · RT 공격 · A 구르기 · B 줍기·대화 · LT·X·Y·LB·RB 스킬 2~6 · RS 궁극기 · LS 방패 · ↑↓ 물약 · ← 유물 · → 무기 교체 · View 가방 · Menu 메뉴</small>', 6); }
+  const ax = gp.axes, dz = v => Math.abs(v) < PAD_DEAD ? 0 : (v - Math.sign(v) * PAD_DEAD) / (1 - PAD_DEAD);
+  pad.move = [dz(ax[0] || 0), dz(ax[1] || 0)];
+  const rx = dz(ax[2] || 0), ry = dz(ax[3] || 0);
+  if (Math.hypot(rx, ry) > .35) { const wx = rx + ry, wy = ry - rx; pad.aim = Math.atan2(wy, wx); pad.aimT = G.time; G.mouse = null; }
+  else if (G.time - pad.aimT > .25) pad.aim = null;
+  if (Math.hypot(pad.move[0], pad.move[1]) > 0) G.mouse = null;   // 패드로 움직이면 마우스 조준을 놓는다
+  const B = gp.buttons, now = {};
+  for (let i = 0; i < B.length; i++) now[i] = !!(B[i] && (B[i].pressed || B[i].value > .5));
+  for (let i = 0; i < B.length; i++) {
+    if (now[i] === !!pad.down[i]) continue;
+    if (i === 7) {   // RT: 마우스 왼쪽 버튼과 같다 (누르면 모으기 시작, 떼면 공격)
+      if (now[i] && !padWin() && !window.titleOpen) { ensureAudio(); if (G.over) { const b = document.querySelector('#deathui button'); if (b) b.click(); } else if (holdable() && !G.paused && G.player && !(G.player.roll > 0) && !G.player.chan) G.player.hold = { t: 0 }; else attack(); }
+      else if (!now[i] && G.player && G.player.hold) holdRelease();
+      continue;
+    }
+    let key = PAD_KEYS[i]; if (key == null) continue;
+    if (now[i]) {
+      if (G.over && i === 0) { const b = document.querySelector('#deathui button'); if (b) { b.click(); continue; } }
+      if (i === 1 && (padWin() || G.scene || G.bossIntro)) key = 'Escape';
+      padKey('keydown', key);
+    } else padKey('keyup', key === ' ' ? ' ' : key);
+  }
+  pad.down = now;
+}
+function padRumble(strong, weak, ms) {
+  if (!pad.on) return;
+  try { const g = navigator.getGamepads()[pad.idx], v = g && g.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) {}
+}
 function moveInput() {
   const k = G.keys;
   let sx = 0, sy = 0;
+  if (pad.on && (pad.move[0] || pad.move[1])) { sx = pad.move[0]; sy = pad.move[1]; const wx = sx + sy, wy = sy - sx, l = Math.hypot(wx, wy); return [wx / l, wy / l]; }
   if (k.has('w') || k.has('arrowup')) sy -= 1;
   if (k.has('s') || k.has('arrowdown')) sy += 1;
   if (k.has('a') || k.has('arrowleft')) sx -= 1;
@@ -2748,6 +2789,7 @@ function moveInput() {
 }
 function aimYaw() {
   const p = G.player;
+  if (pad.aim != null) return pad.aim;
   if (!G.mouse) return p.yaw;
   const g = unproject(G.mouse.x + viewX, G.mouse.y + viewY + 1.2 * COS * S); // aim at chest height
   return Math.atan2(g.y - p.y, g.x - p.x);
@@ -4478,7 +4520,7 @@ function skPunch(x, y) {
   const q = G.skPunch; if (!q || q.id !== G.curSk || q.done || G.time - q.t > 3) return;
   q.done = true;
   const s = SKILLS[q.id], col = hexRGB(ROLE_C[s.role]);
-  G.hitstop = Math.max(G.hitstop, SK_STOP[q.tw] + .004 * (q.rk - 1)); G.shake = Math.max(G.shake, SK_SHAKE[q.tw]);
+  G.hitstop = Math.max(G.hitstop, SK_STOP[q.tw] + .004 * (q.rk - 1)); G.shake = Math.max(G.shake, SK_SHAKE[q.tw]); padRumble(.15 + .2 * q.tw, .3, 60 + 30 * q.tw);
   if (q.tw) { sound('sk_hit' + (q.tw + 1), .85 + .05 * (q.rk - 1)); G.fx.push({ type: 'ring', x, y, t0: G.time, r: .6 + .3 * q.tw, col, T: .28 }); }
   if (q.rk >= 3) for (let n = 0; n < 2 + q.rk * 2; n++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 2.5; G.sparks.push({ x, y, z: .7, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1 + Math.random() * 3, t: 0, life: .3 + Math.random() * .2, color: n % 2 ? col : [255, 240, 200], small: true }); }
 }
@@ -5567,7 +5609,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
     burst(p.x, p.y, 1.1, 8, [170, 220, 255]);
     if (dmg <= 0) { p.iframe = .4; sound('block'); addFloater(p.x, p.y, 2.2, Math.round(ab), rgb(150, 210, 255)); return; }
   }
-  p.hp -= dmg; p.iframe = .6; p.hurt = .25;
+  p.hp -= dmg; p.iframe = .6; p.hurt = .25; padRumble(.55, .3, 140);
   if (A && alive(A) && A.type !== 'boss') { const big = A.type === 'elite' || strong; pfx(['beetle', 'golem', 'armor', 'warden', 'stoneguard', 'obsidian'].some(k => (A.type + (A.kind || '')).includes(k)) ? 'blunt-hit' : 'claw-swipe', p.x, p.y, { z: 1, k: big ? 1.5 : 1, angle: Math.atan2(p.y - A.y, p.x - A.x), palette: mobFxPal() }); }   // 적 근접 공격 효과
   if (p.counterT > 0 && A && alive(A)) { later(.05, () => { if (alive(A)) { smearFx('slash', 2, .6); sound('swish'); dealDamage(A, C.equip.main, p.counterK || 1.2); } }); }   // 불굴
   if (ST.fx.thorns) thornsBack(dmg * .5 * ST.fx.thorns);
@@ -6500,7 +6542,7 @@ function update(dt) {
       const moving = !!(mx || my);
       // 걸음은 아래에서(벽에 막힌 뒤) 실제로 간 거리로 셈: 여기선 가려던 거리와 방향만 적어 둬요
       if (moving) { p.stepIn = Math.hypot(mx, my) * speed * dt; p.stepDir = Math.atan2(my, mx); }
-      if (p.atk <= 0) p.yaw = G.mouse && !p.goto ? aimYaw() : (mx || my ? Math.atan2(my, mx) : p.yaw);
+      if (p.atk <= 0) p.yaw = pad.aim != null ? pad.aim : G.mouse && !p.goto ? aimYaw() : (mx || my ? Math.atan2(my, mx) : p.yaw);
     }
   }
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -11616,6 +11658,7 @@ function deathUI() {
   document.body.appendChild(d);
 }
 function frame(now) {
+  try { pollPad(); } catch (e) {}
   deathUI();
   G.dtLast = clamp((now - last) / 1000, 0, .04); update(G.dtLast);
   updateMusic(clamp((now - last) / 1000, 0, .1));

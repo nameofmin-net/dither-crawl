@@ -1496,7 +1496,7 @@ function drawNpcs() {
       sphere(sx, sy, 2.0, .22, [60, 46, 40], 'solid');
       if (!G.smith.hit) G.smith.hit = 0;
       const blow = sw < 1.2 ? Math.floor(sw / .4) : -1;
-      if (blow >= 0 && ph > .6 && G.smith.hit <= blow) { G.smith.hit = blow + 1; sound('hit_smash', .35); pfx('parry', ax, ay, { z: .75, r: .28 + blow * .05, palette: ELEM_PAL.fire, life: .4 }); for (let i = 0; i < 5; i++) { const a2 = Math.random() * 6.283; G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a2) * 1.2, vy: Math.sin(a2) * 1.2, vz: 2 + Math.random() * 2, t: 0, life: .4, color: [255, 190, 90], small: true }); } }
+      if (blow >= 0 && ph > .6 && G.smith.hit <= blow) { G.smith.hit = blow + 1; sound('anvil_hit', .4); pfx('parry', ax, ay, { z: .75, r: .28 + blow * .05, palette: ELEM_PAL.fire, life: .4 }); for (let i = 0; i < 5; i++) { const a2 = Math.random() * 6.283; G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a2) * 1.2, vy: Math.sin(a2) * 1.2, vz: 2 + Math.random() * 2, t: 0, life: .4, color: [255, 190, 90], small: true }); } }
       continue;
     }
     // 생활 모션: each keeper busies themselves when you are not right beside them, and turns to you when you are
@@ -12164,7 +12164,7 @@ function anvilBurst(b, ok, lv) {
   else burst(ax, ay, .6, 8, [110, 106, 116]);
 }
 let enhArtC = null;
-function enhArt() {
+function enhArt() {   // 모루 픽셀아트 (망치는 enhHammer가 3D로 그려요)
   if (enhArtC) return enhArtC;
   const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); f((X, Y, W, H, col) => { x.fillStyle = col; x.fillRect(X, Y, W, H); }); return c.toDataURL(); };
   const anvil = mk(56, 32, p => {
@@ -12181,23 +12181,96 @@ function enhArt() {
     // stump under it
     for (let y = 28; y < 32; y++) { p(14, y, 33, 1, O); p(15, y, 31, 1, y === 28 ? '#8a5a34' : ((y * 3) & 2) ? '#5e3a20' : '#6c4426'); }
   });
-  const ham = mk(24, 40, p => {
-    const O = '#141218';
-    p(9, 10, 6, 30, O); for (let y = 11; y < 39; y++) p(10, y, 4, 1, y > 30 ? '#4a2e18' : (y & 3) ? '#8a5c34' : '#6e4626');   // handle, leather grip at the end
-    p(11, 11, 1, 20, '#b07c4a');
-    p(1, 1, 22, 11, O);
-    for (let y = 2; y < 11; y++) for (let x = 2; x < 22; x++) p(x, y, 1, 1, y < 4 ? '#c4c0cc' : x < 4 ? '#9a96a4' : y > 8 ? '#44404e' : ((x + y) & 1) ? '#6c6878' : '#76727f');
-    p(2, 2, 2, 9, '#d8d4e0'); p(20, 2, 2, 9, '#58545f');   // striking faces
-    p(9, 5, 6, 2, O);   // wedge
-  });
-  return enhArtC = { anvil, ham };
+  return enhArtC = { anvil };
+}
+// 강화 망치 (12/1 다시 그림): 납작한 그림 대신 3D 모양(가죽 감긴 손잡이·나무 자루·쇠 머리·닦인 때리는 면·쐐기 날·자루 끝 나이테)을
+// 픽셀마다 광선으로 찍어 칠해요. 왼쪽 위 빛·쇠 반짝임·아래 달군 쇠에서 올라오는 화덕 불빛을 받고, 휘두르는 각도마다 빛이 바뀌어 입체로 보여요.
+// 각도(1도)·불빛 단계마다 한 번만 그려 기억해요. 캔버스 픽셀 단위, 쥔 손이 (0, 0)
+let enhHamC = null;
+function enhHammer() {
+  if (enhHamC) return enhHamC;
+  // 모델 공간: x = 자루 방향(쥔 끝 0 → 머리 LH), y = 머리 긴 쪽(− 때리는 면, + 쐐기 날), z = 깊이
+  const LH = 37, HX = 4.2, HZ = 3.8, FY = -11, PY = 10.5, RAD = Math.PI / 180;
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const ramp = a => a.map(s => { const n = parseInt(s.slice(1), 16); return (255 << 24 | (n & 255) << 16 | (n >> 8 & 255) << 8 | n >> 16) >>> 0; });
+  const RAMPS = [
+    ramp(['#1e1008', '#341c0e', '#4c2a14', '#64381a', '#7e4a24', '#98602e', '#b27a3e', '#cc9654', '#e2b272']),   // 0 자루(나무)
+    ramp(['#120c0a', '#22160f', '#342216', '#47301e', '#5a3e28', '#6e4e34', '#846244']),   // 1 손잡이(가죽 감김)
+    ramp(['#16141c', '#24212c', '#34303e', '#464252', '#5a5668', '#726e82', '#8e8a9e', '#aeaabc', '#d2cede', '#f4f2fa']),   // 2 쇠
+    ramp(['#1c1a22', '#34313e', '#524e5e', '#767288', '#9e9ab0', '#c4c0d4', '#e6e4f0', '#ffffff']),   // 3 때리는 면(닦인 쇠)
+    ramp(['#2a1a0e', '#4a3018', '#6e4a26', '#94683a', '#b88a52', '#d8ac70']),   // 4 자루 끝 단면
+    ramp(['#24140e', '#3e2016', '#5e3020', '#84442a', '#ac5c34', '#d27c40', '#f0a456', '#ffcc7a', '#ffeab0', '#fffbe8'])   // 5 화덕 불빛 받은 쇠
+  ];
+  const OUT = (255 << 24 | 20 << 16 | 12 << 8 | 16) >>> 0, SEAM = (255 << 24 | 30 << 16 | 22 << 8 | 26) >>> 0;
+  const rbox = (px, py, pz, bx, by, bz, r) => { const qx = Math.abs(px) - bx + r, qy = Math.abs(py) - by + r, qz = Math.abs(pz) - bz + r;
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r; };
+  const o = { m: 0 };
+  function sdf(x, y, z) {
+    // 자루: 쥐는 쪽이 굵고(가죽 감김) 목은 가늘게, 끝은 살짝 벌어짐
+    const r = 1.75 + .55 * Math.min(1, Math.max(0, (17 - x) / 9)) + (x < 2.4 ? (2.4 - x) * .32 : 0);
+    let d = Math.max(Math.hypot(y, z * 1.1) - r, -.6 - x, x - LH), m = x < 14 ? 1 : 0;
+    // 머리: 몸통 + 때리는 면 쪽 테(조금 넓고 둥근 모) + 쐐기 날(+y로 갈수록 얇아짐)
+    const dB = rbox(x - LH, y + 1.5, z, HX, 7, HZ, 1.2);
+    const dF = rbox(x - LH, y - FY - 1.7, z, HX + .6, 1.7, HZ + .6, 1.4);
+    const half = HX - Math.max(0, y - 4.5) * .62, dP = Math.max(rbox(x - LH, y - (4.5 + PY) / 2, z, HX, (PY - 4.5) / 2, HZ, .5), (Math.abs(x - LH) - Math.max(.55, half)) * .85);
+    const dE = Math.max(Math.hypot(y, z * 1.1) - 1.8, Math.abs(x - LH - HX - .1) - .4);   // 구멍 위로 나온 자루 끝
+    if (dB < d) { d = dB; m = 2; } if (dP < d) { d = dP; m = 2; } if (dF < d) { d = dF; m = y < FY + .7 ? 3 : 2; } if (dE < d) { d = dE; m = 4; }
+    o.m = m; return d;
+  }
+  // ang = 자루가 가리키는 화면 각도(도, 180 = 왼쪽 수평 · 270 = 위). pitch로 자루를 깊이로 살짝 눕혀 머리 윗면이, roll로 때리는 면이 비스듬히 보이게
+  const PITCH = 26 * RAD, ROLL = 22 * RAD, cp = Math.cos(PITCH), sp = Math.sin(PITCH), cr = Math.cos(ROLL), sr = Math.sin(ROLL);
+  const toW = (a, x, y, z) => { const y1 = y * cr - z * sr, z1 = y * sr + z * cr, x2 = x * cp + z1 * sp, z2 = -x * sp + z1 * cp; return [x2 * Math.cos(a) - y1 * Math.sin(a), x2 * Math.sin(a) + y1 * Math.cos(a), z2]; };
+  const toM = (a, x, y, z) => { const x1 = x * Math.cos(a) + y * Math.sin(a), y1 = -x * Math.sin(a) + y * Math.cos(a), x2 = x1 * cp - z * sp, z2 = x1 * sp + z * cp; return [x2, y1 * cr + z2 * sr, -y1 * sr + z2 * cr]; };
+  const nz = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cache = new Map();
+  function render(ang, heat) {
+    const A = Math.round(ang), H4 = Math.round(Math.max(0, Math.min(1, heat)) * 4), key = A * 8 + H4; let c = cache.get(key); if (c) return c;
+    const a = A * RAD, hv = H4 / 4;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const X of [-1.5, LH + HX + 1.5]) for (const Y of [FY - 1.5, PY + 1]) for (const Z of [-HZ - 1, HZ + 1]) { const w = toW(a, X, Y, Z); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
+    x0 = Math.floor(x0) - 1; y0 = Math.floor(y0) - 1; const W = Math.ceil(x1) + 2 - x0, H = Math.ceil(y1) + 2 - y0, N = W * H;
+    const px = new Uint32Array(N), dep = new Float32Array(N), mat = new Uint8Array(N).fill(255);
+    const D = toM(a, 0, 0, 1), V = [-D[0], -D[1], -D[2]];
+    const LK = nz(toM(a, ...nz([-.62, -.8, -.4]))), LF = nz(toM(a, ...nz([.12, 1, .05]))), HK = nz([LK[0] + V[0], LK[1] + V[1], LK[2] + V[2]]);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const O = toM(a, x0 + i + .5, y0 + j + .5, -60); let t = 0, d = 1;
+      for (let s = 0; s < 80 && t < 120; s++) { d = sdf(O[0] + D[0] * t, O[1] + D[1] * t, O[2] + D[2] * t); if (d < .03) break; t += Math.max(d * .9, .03); }
+      if (d >= .03) continue;
+      const X = O[0] + D[0] * t, Y = O[1] + D[1] * t, Z = O[2] + D[2] * t, e = .06;
+      const n = nz([sdf(X + e, Y, Z) - sdf(X - e, Y, Z), sdf(X, Y + e, Z) - sdf(X, Y - e, Z), sdf(X, Y, Z + e) - sdf(X, Y, Z - e)]);
+      sdf(X, Y, Z); const m = o.m, k0 = j * W + i, b = BAY[((y0 + j) & 3) * 4 + ((x0 + i) & 3)] / 16;
+      const dk = Math.max(0, dot(n, LK)), df = Math.max(0, dot(n, LF)), sh = Math.max(0, dot(n, HK)), rim = 1 - Math.max(0, dot(n, V));
+      let v;
+      if (m === 2 || m === 3) v = .14 + dk * .66 + Math.pow(sh, m === 3 ? 28 : 16) * (m === 3 ? 1.2 : .8) - rim * .05;
+      else if (m === 4) v = .25 + dk * .5 + ((Math.hypot(Y, Z) * 2.2 | 0) & 1 ? -.08 : .04) + (Math.abs(Y) < .35 ? -.4 : 0);   // 나이테 + 쐐기 홈
+      else { const th = Math.atan2(Z, Y);   // 나뭇결은 자루를 따라, 가죽은 비스듬히 감김
+        v = .18 + dk * .66 + Math.pow(sh, 9) * .2 + (m === 0 ? (((th + 3.2) * 2.4 + Math.sin(X * .3) * .7 | 0) & 1 ? -.04 : .03) : ((((X * .9 + th * 1.35) % 2 + 2) % 2) < .5 ? -.2 : .02)); }
+      const warm = hv * df * (m === 2 || m === 3 ? 1 : .35), hot = warm > .3 + b * .25;   // 아래를 향한 쇠 면이 달군 쇠 빛을 받아 따뜻하게
+      const R = RAMPS[hot ? 5 : m]; if (hot) v = v * .7 + warm * .45;
+      // 띠 디더: 단계 경계 가까이에서만 섞어 큰 면은 깨끗하게
+      const f = Math.max(0, Math.min(1, v)) * (R.length - 1), fr = f - Math.floor(f);
+      px[k0] = R[Math.min(R.length - 1, Math.floor(f) + (fr > .7 || (fr > .3 && (fr - .3) / .4 > b) ? 1 : 0))]; dep[k0] = t; mat[k0] = m;
+    }
+    // 테두리 + 안쪽 선(머리가 자루 앞을 가리는 곳처럼 깊이가 크게 뛰는 자리의 뒤쪽 픽셀)
+    const out = px.slice(), hd = new Uint8Array(N);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; hd[k] = mat[k] === 2 || mat[k] === 3 ? 1 : 0;
+      if (!px[k]) { if ((i > 0 && px[k - 1]) || (i < W - 1 && px[k + 1]) || (j > 0 && px[k - W]) || (j < H - 1 && px[k + W])) out[k] = OUT; continue; }
+      for (const q of [i > 0 ? k - 1 : -1, i < W - 1 ? k + 1 : -1, j > 0 ? k - W : -1, j < H - 1 ? k + W : -1]) if (q >= 0 && px[q] && dep[k] - dep[q] > 2 && mat[q] !== mat[k]) { out[k] = SEAM; break; } }
+    c = { x0, y0, W, H, px: out, hd };
+    if (cache.size > 500) cache.clear(); cache.set(key, c); return c;
+  }
+  const facePt = ang => toW(ang * RAD, LH, FY - .2, 0);   // 때리는 면 가운데의 화면 위치(쥔 손 기준)
+  return enhHamC = { render, facePt, OUT };
 }
 let enhBusy = false;
 let enhProtect = true;
-// 강화 연출 (12/1 개편): 달군 장비가 모루 위에서 붉게 빛나고, 망치가 크게 들렸다가 세 번 내리쳐요. 맞을 때마다 쇳불꽃(pixelfx parry)과
-// 불티가 튀고 모루 면이 하얗게 달아오르며, 세 번째는 더 크게 들어 올려 가장 세게. 숨 고르는 사이 목표 등급의 빛이 장비로 모이고(spell-charge),
+// 강화 연출 (12/1 개편 → 12/1 망치질 손맛): 달군 장비가 모루 위에서 붉게 빛나고, 입체 망치(enhHammer)가 들렸다가 세 번 내리쳐요.
+// 내려칠 땐 점점 빨라지며 잔상이 남고, 닿는 순간 잠깐 멈칫(세 번째는 길게)하며 망치·장비가 하얗게 번쩍, 화면이 아래로 쿵 흔들리고(폰 진동·패드 떨림),
+// 사방으로 짧은 충격선, 쇳불꽃(pixelfx hit-spark·parry, 세 번째는 hit-flash)과 불꽃 줄기·모루 면을 미끄러지는 불티·검은 쇠 비늘·모루 면 충격 고리가 튀어요.
+// 망치는 튕겨 올랐다가 다시 들리고, 소리는 실제 모루 망치질 녹음(깡 + 쿵 + 튕겨 다시 닿는 팅). 숨 고르는 사이 목표 등급의 빛이 장비로 모이고(spell-charge),
 // 성공이면 그 빛이 터지며(mana-burst, +10부터 holy-pillar) 불티 분수, 실패면 잿빛 연기(smoke-bomb)와 금 가는 소리.
-// 효과와 불티는 3배 픽셀로 그린 작은 캔버스 두 장(색 · 빛) 위에서 — 빛은 screen으로 얹어 디더 점이 반짝여요. 판정 뒤 클릭하면 바로 닫혀요.
+// 효과·불티는 3배 픽셀 캔버스 두 장(색 · 빛, 빛은 screen), 망치는 그 아래 한 장. 판정 뒤 클릭하면 바로 닫혀요.
 function enhPal(hex) {   // 한 가지 색으로 pixelfx 7단 팔레트: 어둠 → 그 색 → 흰빛
   const c = hexRGB(hex), mix = (a, k) => '#' + c.map(v => Math.round(a === 0 ? v * k : v + (255 - v) * k).toString(16).padStart(2, '0')).join('');
   return [mix(0, .18), mix(0, .45), mix(0, .75), hex, mix(1, .35), mix(1, .7), '#ffffff'];
@@ -12207,28 +12280,18 @@ function enhShow(it, from, to, ok, done, saved) {
   if (!$('enhcss')) { const st = document.createElement('style'); st.id = 'enhcss'; st.textContent = `
 #enhfx{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(10,6,4,.72);pointer-events:all;image-rendering:pixelated}
 #enhfx .stage{position:relative;width:260px;height:260px}
-#enhfx .item{position:absolute;left:50%;top:38%;width:72px;height:72px;margin:-36px 0 0 -36px;image-rendering:pixelated;filter:drop-shadow(0 0 6px var(--g))}
+#enhfx .item{position:absolute;left:50%;top:38%;width:72px;height:72px;margin:-36px 0 0 -36px;image-rendering:pixelated;filter:drop-shadow(0 0 6px var(--g));transform-origin:50% 80%}
 #enhfx .anvil{position:absolute;left:50%;top:56%;width:168px;height:96px;margin-left:-84px;image-rendering:pixelated;background-size:100% 100%}
-#enhfx .ham{position:absolute;left:184px;top:2px;width:72px;height:120px;transform-origin:50% 92%;transform:rotate(20deg);image-rendering:pixelated;background-size:100% 100%;z-index:2}
-#enhfx .ham.hit{animation:enhHam .42s linear}
-#enhfx .ham.big{animation:enhHamBig .56s linear}
-@keyframes enhHam{0%{transform:rotate(20deg);animation-timing-function:cubic-bezier(.2,.7,.4,1)}45%{transform:rotate(48deg);animation-timing-function:cubic-bezier(.6,0,1,.6)}78%{transform:rotate(-60deg);animation-timing-function:ease-out}86%{transform:rotate(-50deg)}100%{transform:rotate(20deg)}}
-@keyframes enhHamBig{0%{transform:rotate(20deg);animation-timing-function:cubic-bezier(.2,.7,.4,1)}50%{transform:rotate(78deg);animation-timing-function:cubic-bezier(.7,0,1,.5)}78%{transform:rotate(-62deg);animation-timing-function:ease-out}88%{transform:rotate(-48deg)}100%{transform:rotate(20deg)}}
+#enhfx .hamc{position:absolute;left:-62px;top:-158px;width:384px;height:480px;image-rendering:pixelated;pointer-events:none}
 #enhfx .fxc,#enhfx .fxl{position:absolute;left:-62px;top:-62px;width:384px;height:384px;image-rendering:pixelated;pointer-events:none}
 #enhfx .fxl{mix-blend-mode:screen}
 #enhfx .item.hot{filter:drop-shadow(0 0 5px #ff7a2a) brightness(1.15) sepia(.35) saturate(1.6)}
-#enhfx .item.bump{animation:enhBump .16s ease-out}
-@keyframes enhBump{30%{transform:translateY(3px) scale(1.06,.92)}100%{transform:none}}
 #enhfx .item.lift{animation:enhLift .36s ease-in-out forwards}
 @keyframes enhLift{0%{transform:none}100%{transform:translateY(-8px)}}
 #enhfx .item.pop{animation:enhPop .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes enhPop{0%{transform:translateY(-8px) scale(1.35)}100%{transform:translateY(-4px) scale(1)}}
 #enhfx .item.drop{animation:enhDrop .3s ease-in forwards}
 @keyframes enhDrop{0%{transform:translateY(-8px)}70%{transform:translateY(2px) rotate(-6deg)}100%{transform:translateY(0) rotate(-4deg)}}
-#enhfx .stage.quake{animation:enhShake .1s linear 3}
-#enhfx .spk{display:none}
-#enhfx .shake{animation:enhShake .12s linear 3}
-@keyframes enhShake{25%{transform:translate(-3px,1px)}75%{transform:translate(3px,-1px)}}
 #enhfx .ring{position:absolute;left:50%;top:38%;width:20px;height:20px;margin:-10px 0 0 -10px;border:4px solid var(--g);border-radius:50%;animation:enhRing .7s ease-out forwards}
 @keyframes enhRing{to{width:300px;height:300px;margin:-150px 0 0 -150px;opacity:0;border-width:1px}}
 #enhfx .flash{position:absolute;inset:-40px;background:radial-gradient(var(--g),transparent 65%);opacity:0;animation:enhFlash .6s ease-out}
@@ -12241,36 +12304,138 @@ function enhShow(it, from, to, ok, done, saved) {
   const host = $('town'), ov = document.createElement('div'); ov.id = 'enhfx';
   const g = ok ? ENH_CSS(to) : '#c04030', gPal = enhPal(ok ? ENH_CSS(to) : '#8a8690'), hi = Math.min(15, to);
   ov.style.setProperty('--g', ENH_CSS(Math.max(1, from)));
-  ov.innerHTML = `<div class="stage"><div class="flash" style="display:none"></div><div class="anvil"></div><img class="item hot" src="${iconURL(it.base)}"><div class="ham"></div><canvas class="fxc" width="128" height="128"></canvas><canvas class="fxl" width="128" height="128"></canvas><div class="word"></div></div>`;
+  ov.innerHTML = `<div class="stage"><div class="flash" style="display:none"></div><div class="anvil"></div><img class="item hot" src="${iconURL(it.base)}"><canvas class="hamc" width="128" height="160"></canvas><canvas class="fxc" width="128" height="128"></canvas><canvas class="fxl" width="128" height="128"></canvas><div class="word"></div></div>`;
   host.appendChild(ov);
-  const art = enhArt(); ov.querySelector('.anvil').style.backgroundImage = `url(${art.anvil})`; ov.querySelector('.ham').style.backgroundImage = `url(${art.ham})`;
-  const stage = ov.querySelector('.stage'), ham = ov.querySelector('.ham'), item = ov.querySelector('.item');
+  const art = enhArt(); ov.querySelector('.anvil').style.backgroundImage = `url(${art.anvil})`;
+  const stage = ov.querySelector('.stage'), item = ov.querySelector('.item'), anvilEl = ov.querySelector('.anvil');
   const replay = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
-  // --- the little pixel canvas: stage px (sx, sy) → canvas px ((sx + 62) / 3, (sy + 62) / 3)
-  const W = 128, cc = ov.querySelector('.fxc').getContext('2d'), cl = ov.querySelector('.fxl').getContext('2d');
-  const imC = cc.createImageData(W, W), imL = cl.createImageData(W, W), pc = new Uint32Array(imC.data.buffer), pl = new Uint32Array(imL.data.buffer);
-  const HIT = [67, 43], ITEM = [64, 54], FACE = [64, 71], BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const FX = [], PT = [], GLOW = [];
-  const addFx = (name, x, y, k, pal, life) => { const L = window.PFXLIB; if (!L || !L.fx[name]) return; const mod = L.fx[name], meta = mod.meta || {}, [w, h] = meta.size || [128, 128], [ox, oy] = meta.origin || [w / 2, h / 2];
-    FX.push({ inst: L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, angle: 0, light: .9, ...(pal ? { palette: pal } : {}) }), f: L.createFrame(w, h, 0, 0), w, h, ox, oy, x, y, k, t: 0, life: life ?? (meta.loop ? 1 : null) }); };
+  // --- the little pixel canvases: stage px (sx, sy) → canvas px ((sx + 62) / 3, (sy + 62) / 3). 망치 캔버스는 위로 32픽셀 더 큼
+  const W = 128, cc = ov.querySelector('.fxc').getContext('2d'), cl = ov.querySelector('.fxl').getContext('2d'), ch = ov.querySelector('.hamc').getContext('2d');
+  const imC = cc.createImageData(W, W), imL = cl.createImageData(W, W), imH = ch.createImageData(W, 160), pc = new Uint32Array(imC.data.buffer), pl = new Uint32Array(imL.data.buffer), ph = new Uint32Array(imH.data.buffer);
+  const HIT = [64, 52], ITEM = [64, 54], FACE = [64, 71], BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const FX = [], PT = [], GLOW = [], RING = [];
+  const addFx = (name, x, y, k, pal, life, angle = 0, pre = 0) => { const L = window.PFXLIB; if (!L || !L.fx[name]) return; const mod = L.fx[name], meta = mod.meta || {}, [w, h] = meta.size || [128, 128], [ox, oy] = meta.origin || [w / 2, h / 2];
+    const inst = L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, angle, light: .9, ...(pal ? { palette: pal } : {}) }); if (pre) inst.update(pre);   // pre: 멈칫하는 동안에도 첫 그림이 보이게 조금 앞당김
+    FX.push({ inst, f: L.createFrame(w, h, 0, 0), w, h, ox, oy, x, y, k, t: 0, life: life ?? (meta.loop ? 1 : null) }); };
   const spray = (n, x, y, o) => { for (let i = 0; i < n; i++) { const a = (o.a ?? -Math.PI / 2) + (Math.random() - .5) * (o.spread ?? 3), s = o.v[0] + Math.random() * (o.v[1] - o.v[0]);
     PT.push({ x, y, px: x, py: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: o.g ?? 150, t: 0, life: o.life[0] + Math.random() * (o.life[1] - o.life[0]), col: o.col, to: o.to }); } };
+  const flakes = (n, x, y) => { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.8, s = 18 + Math.random() * 48;   // 검은 쇠 비늘: 달군 쇠 겉껍질이 떨어져 튐
+    PT.push({ x, y, px: x, py: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 230, t: 0, life: .55 + Math.random() * .5, flake: Math.random() < .35 ? 2 : 1 }); } };
   const put = (buf, x, y, r, gg, b, add) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= W) return; const i = y * W + x;
     if (add) { const d = buf[i]; r = Math.min(255, (d & 255) + r); gg = Math.min(255, ((d >>> 8) & 255) + gg); b = Math.min(255, ((d >>> 16) & 255) + b); }
     buf[i] = (255 << 24 | b << 16 | gg << 8 | r) >>> 0; };
   const heat = u => u < .15 ? [255, 255, 230] : u < .4 ? [255, 220, 110] : u < .7 ? [255, 140, 50] : [190, 60, 30];
+  // 망치질 시간표(ms): 들기(ease-out) → 잠깐 머묾 → 내려치기(점점 빨라짐) → 닿아서 멈칫 → 튕겨 오름. 세 번째는 높이 들어 길게 멈칫
+  const HAM = enhHammer(), fp = HAM.facePt(180), PIV = [Math.round(HIT[0] - fp[0]), Math.round(HIT[1] - fp[1])];
+  const EO = u => 1 - (1 - u) ** 3, EI = u => u ** 3, LIN = u => u, EIO = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+  const REST = 206, SEG = [], HITS = [];
+  let tEnd = 80;
+  { let a = REST; const seg = (dur, a1, ease) => { SEG.push({ t0: tEnd, t1: tEnd + dur, a0: a, a1, ease }); tEnd += dur; a = a1; };
+    const UP = [238, 248, 280], RS = [200, 180, 320], HG = [40, 30, 110], DN = [85, 80, 105], ST = [55, 60, 130], BO = [14, 16, 26];
+    for (let k = 0; k < 3; k++) { seg(RS[k], UP[k], EO); seg(HG[k], UP[k] + 3, LIN); seg(DN[k], 180, EI); HITS.push({ t: tEnd, k, stop: ST[k] }); seg(ST[k], 180, LIN); seg(90, 180 + BO[k], EO); }
+    seg(340, REST, EIO); }
+  const angAt = t => { for (const s of SEG) if (t < s.t1) return t < s.t0 ? s.a0 : s.a0 + (s.a1 - s.a0) * s.ease((t - s.t0) / (s.t1 - s.t0)); return REST; };
+  const pivAt = a => [PIV[0] + Math.round((a - 180) / 100 * 2.5), PIV[1] - Math.round((a - 180) / 100 * 5)];   // 들 때 팔도 뒤·위로
+  const HOT = (255 << 24 | 220 << 16 | 244 << 8 | 255) >>> 0, GHOST = (255 << 24 | 190 << 16 | 170 << 8 | 172) >>> 0;
+  const blitHam = (ang, heatK, mode, dens) => {   // mode 0 그대로 · 1 쇠 머리가 하얗게 번쩍 · 2 잔상(디더로 반투명)
+    const s = HAM.render(ang, heatK), [px0, py0] = pivAt(ang), ox = px0 + s.x0, oy = py0 + 32 + s.y0;
+    for (let j = 0; j < s.H; j++) { const y = oy + j; if (y < 0 || y >= 160) continue;
+      for (let i = 0; i < s.W; i++) { const x = ox + i; if (x < 0 || x >= W) continue; const c = s.px[j * s.W + i]; if (!c) continue; const q = y * W + x;
+        if (mode === 2) { if (c === HAM.OUT || ph[q] || BAY[(y & 3) * 4 + (x & 3)] >= dens * 16) continue; ph[q] = GHOST; }
+        else ph[q] = mode === 1 && s.hd[j * s.W + i] ? HOT : c; } } };
+  // 화면 떨림: 무대·대장간 창·뒤 세상을 같이. 첫 프레임은 아래로 쿵, 그다음 사방으로 줄어들며
+  const shakeEls = [stage, $('townbox'), $('c')].filter(Boolean);
+  let shk = null;
+  const kick = (a, T) => { shk = { a, t0: performance.now(), T: T * 1000 }; };
+  const buzz = (ms, s) => { padRumble(s, s * .6, ms * 2.5); if (TOUCHY() && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
+  let burst = null, squash = null, anvT = 0, anvD = 0, flashUntil = 0, freezeTo = 0, heatK = .5, hitI = 0, prevA = [REST, REST], held = false, verdictAt = 0;
+  const strike = (k, el) => {
+    sound(k === 2 ? 'anvil_hit_big' : 'anvil_hit', .85 + k * .1);
+    kick([5, 7, 14][k], [.16, .2, .36][k]); buzz([22, 30, 70][k], [.35, .5, 1][k]);
+    flashUntil = el + [40, 45, 95][k]; freezeTo = el + HITS[k].stop; heatK = [.7, .85, 1][k];
+    addFx('hit-spark', HIT[0], HIT[1] + 1, .3 + k * .06, FORGE, .45, k === 1 ? Math.PI : 0, .03);
+    addFx('parry', HIT[0], HIT[1], .2 + k * .045, FORGE, .5, 0, .02);
+    if (k === 2) addFx('hit-flash', HIT[0], HIT[1] - 2, .34, FORGE, .3, 0, .02);
+    const n = [7, 9, 16][k], a0 = Math.random() * 6.283;   // 충격선: 닿은 자리에서 사방으로 짧은 빛살, 멈칫하는 동안만
+    burst = { until: el + HITS[k].stop + 25, r0: 7 + k, r1: 15 + k * 7, rays: Array.from({ length: n }, (_, i) => [a0 + i / n * 6.283 + (Math.random() - .5) * .3, .7 + Math.random() * .5]) };
+    spray(14 + k * 9, HIT[0], HIT[1], { v: [45, 105 + k * 25], life: [.3, .75], spread: 2.7 });   // 불꽃 줄기: 위로 부채꼴
+    for (const side of [-1, 1]) spray(4 + k * 3, HIT[0] + side * 4, FACE[1] - 1, { a: side > 0 ? 0 : Math.PI, v: [55, 110], life: [.22, .45], spread: .45, g: 40 });   // 모루 면을 미끄러지는 불티
+    flakes(4 + k * 4, HIT[0], HIT[1] + 2);
+    RING.push({ x: HIT[0], y: FACE[1] - 1, t: 0, T: .2 + k * .07, r: 16 + k * 9 });
+    GLOW.push({ x: HIT[0] - 2, y: HIT[1] + 2, r: 9 + k * 3, sq: 1.4, a: 1.2, t: 0, T: .55 });
+    GLOW.push({ x: FACE[0], y: FACE[1], r: 18 + k * 4, sq: 3.2, a: .9, t: 0, T: .7 });
+    squash = { t0: el, a: [.7, .85, 1.3][k] }; anvT = el; anvD = k === 2 ? 6 : 3;
+  };
+  // 판정 전 숨 고르기 · 판정
+  const tLast = HITS[2].t + HITS[2].stop, tHold = tLast + 90, tVerdict = tHold + 380;
+  const hold = () => {   // the item lifts, the grade's light gathers into it
+    held = true; item.style.transform = ''; item.classList.add('lift');
+    addFx('spell-charge', ITEM[0], ITEM[1] - 2, .3 + hi * .006, gPal, .42); sound('sk_charge', .4);
+    for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, r = 26 + Math.random() * 16;
+      PT.push({ x: ITEM[0] + Math.cos(a) * r, y: ITEM[1] + Math.sin(a) * r * .8, px: 0, py: 0, vx: -Math.cos(a) * r / .38, vy: -Math.sin(a) * r * .8 / .38, g: 0, t: 0, life: .36, col: hexRGB(ok ? g : '#9a96a2') }); }
+  };
+  const verdict = () => {
+    verdictAt = performance.now();
+    const w = ov.querySelector('.word');
+    ov.style.setProperty('--g', g); item.classList.remove('lift', 'hot');
+    if (ok) {
+      replay(item, 'pop'); kick(to >= 10 ? 8 : 5, .3); buzz(to >= 10 ? 60 : 35, .6);
+      const fl = ov.querySelector('.flash'); fl.style.display = 'block';
+      for (let k = 0; k < (to >= 10 ? 3 : to >= 7 ? 2 : 1); k++) setTimeout(() => { const r = document.createElement('div'); r.className = 'ring'; stage.appendChild(r); }, k * 120);
+      addFx('mana-burst', ITEM[0], ITEM[1], .3 + hi * .012, gPal, 1);
+      if (to >= 10) addFx('holy-pillar', ITEM[0], FACE[1] - 2, .42 + (hi - 10) * .02, gPal, 1.1);
+      spray(22 + hi * 3, ITEM[0], ITEM[1], { v: [45, 110], life: [.6, 1.1], spread: 2.2, g: 120, col: hexRGB(g) });
+      GLOW.push({ x: ITEM[0], y: ITEM[1], r: 15 + hi * .7, sq: 1, a: .85, t: 0, T: .7, col: hexRGB(g) });
+      sound(to >= 10 ? 'victory' : to >= 7 ? 'rare' : 'level'); sound('sk_ward', .35);
+      w.innerHTML = `<span style="color:${g}">+${to} 성공!</span><small>${BASES[it.base].name}</small>`;
+    } else {
+      ov.classList.add('fail'); replay(item, 'drop'); kick(3, .2); const c = document.createElement('div'); c.className = 'crack'; stage.appendChild(c);
+      addFx('smoke-bomb', ITEM[0], ITEM[1] + 6, .24, ['#16141a', '#2a2830', '#46434e', '#66626e', '#8a8692', '#b0acb8', '#d8d4dc'], .6);
+      if (to < from) addFx('ice-shatter', ITEM[0], ITEM[1], .22, DEATH_PAL.stone, .5);
+      spray(10, ITEM[0], ITEM[1], { v: [15, 45], life: [.4, .8], spread: 2.4, g: 200, col: [120, 116, 126] });
+      sound('fail'); sound('shell', .6); sound('puff', .5);
+      w.innerHTML = `<span style="color:#e05040">실패…</span><small>${to < from ? `+${from} → +${to}` : from >= 7 ? `📜 보호 주문서가 지켜 줬어요 · +${from} 그대로` : `+${from} 그대로`}</small>`;
+    }
+    requestAnimationFrame(() => w.classList.add('on'));
+    setTimeout(finish, ok ? 1300 : 1150);
+  };
+  const FORGE = ELEM_PAL.fire;
   // embers off the hot metal, all through the hammering
-  let emb = 0, last = performance.now(), alive = true, verdictAt = 0;
+  let emb = 0, alive = true;
+  const start = performance.now(); let last = start;
   const frame = now => {
     if (!alive) return;
-    const dt = Math.min(.05, (now - last) / 1000); last = now; pc.fill(0); pl.fill(0);
+    const el = now - start, rdt = Math.min(.05, (now - last) / 1000); last = now;
+    while (hitI < HITS.length && el >= HITS[hitI].t) strike(HITS[hitI++].k, el);
+    if (!held && el >= tHold) hold();
+    if (!verdictAt && el >= tVerdict) verdict();
+    const dt = el < freezeTo ? 0 : rdt;   // 닿은 순간 잠깐 멈칫: 불꽃·효과도 첫 그림에서 멈췄다가 터짐
+    pc.fill(0); pl.fill(0); ph.fill(0);
     if ((emb += dt * (verdictAt ? 6 : 14)) >= 1) { emb = 0; PT.push({ x: ITEM[0] + (Math.random() - .5) * 18, y: ITEM[1] + 6, px: 0, py: 0, vx: (Math.random() - .5) * 6, vy: -10 - Math.random() * 14, g: -4, t: 0, life: .8 + Math.random() * .6, col: null, ember: 1 }); }
+    // 망치: 내려칠 땐 앞 두 프레임 자리에 잔상, 닿은 순간엔 하얗게
+    const ang = angAt(el), hk = heatK * Math.max(0, Math.min(1, 1 - (ang - 180) / 38)), fast = Math.abs(ang - prevA[0]) > 6 && ang < prevA[0];
+    if (fast && (el >= freezeTo || el < flashUntil)) { blitHam(prevA[0], 0, 2, .45); if (prevA[1] - prevA[0] > 6) blitHam((prevA[0] + prevA[1]) / 2, 0, 2, .22); }
+    blitHam(ang, hk, el < flashUntil ? 1 : 0);
+    if (dt > 0 || el >= freezeTo) prevA = [ang, prevA[0]];
+    item.style.filter = el < flashUntil ? 'brightness(3.2) saturate(0)' : '';
+    if (squash && !held) { const u = (el - squash.t0) / 190; if (u >= 1) { squash = null; item.style.transform = ''; }
+      else { const s = squash.a * (1 - u) ** 2 * Math.cos(u * 5); item.style.transform = `translateY(${(s * 3).toFixed(1)}px) scale(${(1 + s * .12).toFixed(3)}, ${(1 - s * .16).toFixed(3)})`; } }
+    anvilEl.style.translate = el - anvT < 70 ? `0 ${anvD}px` : '';
+    if (shk) { const u = (now - shk.t0) / shk.T, A = shk.a * (1 - u) ** 2, first = now - shk.t0 < 40;
+      const tr = u >= 1 ? '' : first ? `0 ${Math.round(A)}px` : `${Math.round((Math.random() * 2 - 1) * A)}px ${Math.round((Math.random() * 2 - 1) * A * .7)}px`;
+      for (const e of shakeEls) e.style.translate = tr; if (u >= 1) shk = null; }
+    if (burst && el < burst.until) for (const [a, l] of burst.rays) { const ca = Math.cos(a), sa = Math.sin(a), r1 = burst.r0 + (burst.r1 - burst.r0) * l;
+      for (let r = burst.r0; r <= r1; r++) { const f = 1 - (r - burst.r0) / (r1 - burst.r0 + 1); if (f < .5 && BAY[(r & 3) * 4 + ((a * 9 | 0) & 3)] >= f * 32) continue; put(pl, HIT[0] + ca * r, HIT[1] + sa * r * .8, 255, 250 * f + 5, 220 * f, true); } }
     // 달아오른 자국: dithered hot spots on the anvil face and the struck metal
     for (const q of GLOW) { q.t += dt; const a = q.a * Math.max(0, 1 - q.t / q.T); if (a <= 0) continue;
       for (let y = Math.max(0, q.y - q.r | 0); y <= Math.min(W - 1, q.y + q.r); y++) for (let x = Math.max(0, q.x - q.r | 0); x <= Math.min(W - 1, q.x + q.r); x++) {
         const d = Math.hypot(x - q.x, (y - q.y) * q.sq) / q.r; if (d >= 1) continue; const v = (1 - d) * a; if (v * 16 <= BAY[(y & 3) * 4 + (x & 3)]) continue;
         const c = q.col || heat(d * .9); put(pl, x, y, c[0] * .8, c[1] * .8, c[2] * .8, true); } }
     for (let i = GLOW.length - 1; i >= 0; i--) if (GLOW[i].t >= GLOW[i].T) GLOW.splice(i, 1);
+    // 모루 면 충격 고리: 납작한 타원이 퍼지며 식음
+    for (const r of RING) { r.t += dt; const u = r.t / r.T; if (u >= 1) continue; const R = 3 + r.r * (1 - (1 - u) ** 2), c = heat(.1 + u * .75), k = 1 - u, n = Math.ceil(R * 5);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = r.x + Math.cos(a) * R, y = r.y + Math.sin(a) * R / 3.6; if (BAY[((y | 0) & 3) * 4 + ((x | 0) & 3)] >= k * 16) continue; put(pl, x, y, c[0] * k, c[1] * k, c[2] * k, true); } }
+    for (let i = RING.length - 1; i >= 0; i--) if (RING[i].t >= RING[i].T) RING.splice(i, 1);
     // pixelfx effects: colour pixels replace, light adds — the same rule the game world uses
     const L = window.PFXLIB;
     for (const e of FX) {
@@ -12282,69 +12447,26 @@ function enhShow(it, from, to, ok, done, saved) {
           if (c >>> 24) pc[y * W + x] = c; if (l & 0xf0f0f0) put(pl, x, y, l & 255, (l >>> 8) & 255, (l >>> 16) & 255, true); } }
     }
     for (let i = FX.length - 1; i >= 0; i--) if (FX[i].inst.done() || FX[i].t > 4) FX.splice(i, 1);
-    // 불티: bright heads on the light layer, a cooler one-pixel trail behind
+    // 불티: 빠른 건 뒤로 꼬리가 긴 줄기, 쇠 비늘은 색 판에 어둡게(막 떨어진 건 잠깐 달아 있음), 모루 면에 닿으면 튕김
     for (const s of PT) {
       s.t += dt; s.px = s.x; s.py = s.y; s.vy += s.g * dt; s.vx *= Math.pow(.5, dt); s.x += s.vx * dt; s.y += s.vy * dt;
-      if (s.y > FACE[1] + 2 && s.vy > 0 && !s.ember) { s.y = FACE[1] + 2; s.vy *= -.35; s.vx *= .6; }   // bounce on the anvil face
+      if (s.y > FACE[1] + 2 && s.vy > 0 && !s.ember) { s.y = FACE[1] + 2; s.vy *= s.flake ? -.3 : -.35; s.vx *= .6; }   // bounce on the anvil face
       const u = s.t / s.life; if (u >= 1) continue;
+      if (s.flake) { if (s.t < .1) put(pl, s.x, s.y, 255, 120, 40, true); else { const v = u < .6 ? 52 : 36; put(pc, s.x, s.y, v, v - 8, v - 2); if (s.flake > 1) put(pc, s.x + 1, s.y, v - 10, v - 16, v - 12); } continue; }
       const c = s.col ? (u < .25 ? [255, 255, 240] : s.col) : s.ember ? (Math.sin(s.t * 20 + s.life * 9) > -.2 ? heat(.45 + u * .5) : null) : heat(u);
       if (!c) continue;
       put(pl, s.x, s.y, c[0], c[1], c[2], true);
-      if (!s.ember && Math.hypot(s.vx, s.vy) > 25) { const tx = (s.x + s.px) / 2, ty = (s.y + s.py) / 2; put(pl, tx, ty, c[0] * .5, c[1] * .4, c[2] * .3, true); }
+      const sp = Math.hypot(s.vx, s.vy);
+      if (!s.ember && sp > 28) { const n = Math.min(4, sp * .032); for (let q = 1; q <= n; q++) { const f = 1 - q / (n + 1); put(pl, s.x - s.vx / sp * q, s.y - s.vy / sp * q, c[0] * f * .8, c[1] * f * .55, c[2] * f * .35, true); } }
     }
     for (let i = PT.length - 1; i >= 0; i--) if (PT[i].t >= PT[i].life) PT.splice(i, 1);
-    cc.putImageData(imC, 0, 0); cl.putImageData(imL, 0, 0);
+    cc.putImageData(imC, 0, 0); cl.putImageData(imL, 0, 0); ch.putImageData(imH, 0, 0);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  // 망치 세 번: impact lands 78% into the swing. Each blow is harder; the third is lifted high and comes down hardest
-  const FORGE = ELEM_PAL.fire;
-  const strike = k => {
-    sound('hit_smash', .65 + k * .17); sound('block', .35 + k * .12); if (k === 2) { sound('thud', .7); replay(stage, 'quake'); }
-    addFx('parry', HIT[0], HIT[1], .2 + k * .045, FORGE, .5);
-    if (k === 2) addFx('hit-flash', HIT[0], HIT[1] - 2, .32, FORGE, .3);
-    spray(12 + k * 8, HIT[0], HIT[1], { v: [40, 95 + k * 20], life: [.35, .8], spread: 2.6 });
-    spray(4 + k * 2, HIT[0], HIT[1], { a: 0, v: [50, 90], life: [.3, .5], spread: .6 });   // a few skitter off sideways
-    GLOW.push({ x: HIT[0] - 2, y: HIT[1] + 2, r: 9 + k * 3, sq: 1.4, a: 1.2, t: 0, T: .55 });
-    GLOW.push({ x: FACE[0], y: FACE[1], r: 18 + k * 4, sq: 3.2, a: .9, t: 0, T: .7 });
-    replay(item, 'bump');
-  };
-  const T0 = 80, BLOW = [[0, 'hit', 420], [380, 'hit', 420], [760, 'big', 560]];
-  BLOW.forEach(([at, cls, dur], k) => setTimeout(() => { if (!alive) return; replay(ham, cls); setTimeout(() => alive && strike(k), dur * .78); }, T0 + at));
-  const tHold = T0 + 760 + 560 * .78 + 40, tVerdict = tHold + 380;
-  setTimeout(() => {   // 숨 고르기: the item lifts, the grade's light gathers into it
-    if (!alive) return; item.classList.remove('bump'); item.classList.add('lift');
-    addFx('spell-charge', ITEM[0], ITEM[1] - 2, .3 + hi * .006, gPal, .42); sound('sk_charge', .4);
-    for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, r = 26 + Math.random() * 16;
-      PT.push({ x: ITEM[0] + Math.cos(a) * r, y: ITEM[1] + Math.sin(a) * r * .8, px: 0, py: 0, vx: -Math.cos(a) * r / .38, vy: -Math.sin(a) * r * .8 / .38, g: 0, t: 0, life: .36, col: hexRGB(ok ? g : '#9a96a2') }); }
-  }, tHold);
-  setTimeout(() => {   // the verdict
-    if (!alive) return; verdictAt = performance.now();
-    const w = ov.querySelector('.word');
-    ov.style.setProperty('--g', g); item.classList.remove('lift', 'hot');
-    if (ok) {
-      replay(item, 'pop');
-      const fl = ov.querySelector('.flash'); fl.style.display = 'block';
-      for (let k = 0; k < (to >= 10 ? 3 : to >= 7 ? 2 : 1); k++) setTimeout(() => { const r = document.createElement('div'); r.className = 'ring'; stage.appendChild(r); }, k * 120);
-      addFx('mana-burst', ITEM[0], ITEM[1], .3 + hi * .012, gPal, 1);
-      if (to >= 10) addFx('holy-pillar', ITEM[0], FACE[1] - 2, .42 + (hi - 10) * .02, gPal, 1.1);
-      spray(22 + hi * 3, ITEM[0], ITEM[1], { v: [45, 110], life: [.6, 1.1], spread: 2.2, g: 120, col: hexRGB(g) });
-      GLOW.push({ x: ITEM[0], y: ITEM[1], r: 15 + hi * .7, sq: 1, a: .85, t: 0, T: .7, col: hexRGB(g) });
-      sound(to >= 10 ? 'victory' : to >= 7 ? 'rare' : 'level'); sound('sk_ward', .35);
-      w.innerHTML = `<span style="color:${g}">+${to} 성공!</span><small>${BASES[it.base].name}</small>`;
-    } else {
-      ov.classList.add('fail'); replay(item, 'drop'); const c = document.createElement('div'); c.className = 'crack'; stage.appendChild(c);
-      addFx('smoke-bomb', ITEM[0], ITEM[1] + 6, .24, ['#16141a', '#2a2830', '#46434e', '#66626e', '#8a8692', '#b0acb8', '#d8d4dc'], .6);
-      if (to < from) addFx('ice-shatter', ITEM[0], ITEM[1], .22, DEATH_PAL.stone, .5);
-      spray(10, ITEM[0], ITEM[1], { v: [15, 45], life: [.4, .8], spread: 2.4, g: 200, col: [120, 116, 126] });
-      sound('fail'); sound('shell', .6); sound('puff', .5);
-      w.innerHTML = `<span style="color:#e05040">실패…</span><small>${to < from ? `+${from} → +${to}` : from >= 7 ? `📜 보호 주문서가 지켜 줬어요 · +${from} 그대로` : `+${from} 그대로`}</small>`;
-    }
-    requestAnimationFrame(() => w.classList.add('on'));
-    setTimeout(finish, ok ? 1300 : 1150);
-  }, tVerdict);
   let closed = false;
-  function finish() { if (closed) return; closed = true; alive = false; ov.remove(); enhBusy = false; done(); }
+  function finish() { if (closed) return; closed = true; alive = false; for (const e of shakeEls) e.style.translate = ''; ov.remove(); enhBusy = false; done(); }
+  setTimeout(() => { if (!closed) finish(); }, tVerdict + 6000);   // 화면이 가려져 그리기가 멈춰도 결과는 들어가게
   ov.addEventListener('click', () => { if (verdictAt && performance.now() - verdictAt > 250) finish(); });   // 판정이 난 뒤엔 클릭으로 바로 닫기
 }
 function changeOption(it, k) {
@@ -13022,6 +13144,9 @@ const SFX = {
   dragon_roar: { L: [[['dragon_roar'], .55], [['sk_fire'], .2, .05]], syn: 0, rate: [.95, 1.02] },
   wave_whoosh: { L: [[['wave_whoosh'], .45]], syn: 0, rate: [.9, 1] },
   coin_ring: { L: [[['coin_ring'], .35]], syn: 0, rate: [.96, 1.1] },
+  // 강화 망치질 (12/1, OpenGameArt CC0 녹음): 모루를 치는 '깡'(Hammer on Anvil) + 망치 몸통 '쿵'(Blacksmith's Hammer) + 튕겨 오른 망치가 다시 닿는 작은 '팅'(Metal Impact Sounds)
+  anvil_hit: { L: [[['anvil_ting1', 'anvil_ting2'], .42], [['smith_hammer'], .5], [['anvil_tink1', 'anvil_tink2', 'anvil_tink3'], .16, .11]], syn: 0, rate: [.96, 1.04] },
+  anvil_hit_big: { L: [[['anvil_ting3'], .5], [['smith_hammer'], .6, 0, .86], [['metal_thud'], .45], [['deep1'], .3], [['anvil_tink1', 'anvil_tink3'], .18, .14]], syn: 0, rate: [.97, 1.02] },
 };
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
 function fetchBuffer(path) {

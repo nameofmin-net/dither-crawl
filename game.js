@@ -5928,7 +5928,7 @@ const BUFF_CSS = `
 #tip .bfl { margin-top: 2px; color: #f4efe4; }
 #tip .bfl b { color: #ffd27a; font-weight: normal; }
 #tip .bft { margin-top: 6px; color: #a49c8e; }
-html.touch #buffbar { display: none; }
+html.touch #buffbar { left: 6px; top: calc(8px + 178px * var(--tk, 1)); bottom: auto; transform: scale(var(--tk, 1)); transform-origin: 0 0; pointer-events: none; }   /* 폰: 지도 밑 (조이스틱을 가리지 않게 눌리지 않음) */
 body:has(#panels > .open) #buffbar, body:has(#scene.open) #buffbar, body:has(#bossintro.open) #buffbar, body:has(#town.open) #buffbar, body:has(#inv.open) #buffbar, body:has(#stats.open) #buffbar, body:has(#menu.open) #buffbar { visibility: hidden; }`;
 let buffKey = '', buffTipSrc = null, buffGroups = [];
 const BUFF_ICON = {};

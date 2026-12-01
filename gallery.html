@@ -116,11 +116,11 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612010011"></script>
-<script src="engine.js?v=202612010011"></script>
-<script src="items.js?v=202612010011"></script>
-<script src="pfx.js?v=202612010011"></script>
-<script src="game.js?v=202612010011"></script>
+<script src="map.js?v=202612010014"></script>
+<script src="engine.js?v=202612010014"></script>
+<script src="items.js?v=202612010014"></script>
+<script src="pfx.js?v=202612010014"></script>
+<script src="game.js?v=202612010014"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -968,7 +968,10 @@ function renderOdds() {
   ${table(['접두어', '효과'], Object.values(AFFIX).map(a => [`<span style="color:rgb(${a.c})">${a.n}</span>`, a.d]))}</section>
   <section><h3>9. 스킬 룬</h3>
   <p>스킬이 랭크 ${RUNE_RANK}이 되면 룬 하나를 끼울 수 있어요(U 창에서 스킬 카드 아래). 스킬마다 고를 수 있는 룬은 역할에 맞춘 넷 중 셋이에요. 불꽃·서리·번개 룬은 그 스킬의 칼자국·화살·타격 이펙트 색도 바꿔요. 바꾸기는 전투가 끝나고 5초 뒤부터예요.</p>
-  ${table(['룬', '효과', '나오는 역할'], Object.entries(RUNES).map(([id, R]) => [`<span style="color:${R.c}">◆ ${R.n}</span>`, R.d, Object.keys(RUNE_POOL).filter(k => RUNE_POOL[k].includes(id)).join(' · ')]))}</section>`;
+  ${table(['룬', '효과', '나오는 역할'], Object.entries(RUNES).map(([id, R]) => [`<span style="color:${R.c}">◆ ${R.n}</span>`, R.d, Object.keys(RUNE_POOL).filter(k => RUNE_POOL[k].includes(id)).join(' · ')]))}</section>
+  <section><h3>10. <span style="color:#ffa040">전설 레벨</span></h3>
+  <p>60레벨이 된 뒤의 경험치는 전설 레벨로 쌓여요. 전설 레벨이 오를 때마다 전설 포인트 1점을 P 능력치 창 아래 네 갈래에 찍어요(갈래마다 최대 ${PARA_CAP}점). 한 단계에 필요한 경험치는 59→60레벨의 ${Math.round(paraNeed(0) / xpNeed(59) * 100)}%에서 시작해 단계마다 1%p씩 늘어요.</p>
+  ${table(['갈래', '1점마다', `${PARA_CAP}점이면`], PARA.map(t => [`<span style="color:${t.c}">${t.n}</span>`, t.d, t.per.map(([id, v]) => fmtOption({ id, v: +(v * PARA_CAP).toFixed(1) })).join(' · ')]))}</section>`;
 }
 window.__gal = { pick, V, tab: goTab };
 </script>

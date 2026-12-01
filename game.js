@@ -1868,7 +1868,7 @@ function computeStats() {
   let armorSum = 0, hpSum = 0, block = 0;
   for (const it of items) { const s = itemStats(it); armorSum += s.armor; hpSum += s.hp; block += s.block; }
   const P = { str: 0, dex: 0, vit: 0, wil: 0, ...(C.stats || {}) }, wb = eq.main ? BASES[eq.main.base] : FIST;
-  const SB = setBonuses(items), oitems = items.concat(SB.pseudo);   // 세트 보너스는 옵션처럼 더해요
+  const SB = setBonuses(items), oitems = items.concat(SB.pseudo, paraPseudo());   // 전설 레벨 포인트도 옵션처럼   // 세트 보너스는 옵션처럼 더해요
   const sb = statBonus(P, wb.stat || '힘');
   const st = {
     armor: Math.round(armorSum * (1 + optSum(oitems, 'armor') / 100)) + P.str,
@@ -2682,7 +2682,7 @@ function drawHudOrbs() {
 // 남은 포인트 알림: stat points (bag) and skill points for the weapon in hand (U), on the menu button too
 function ptsBadges() {
   let sk = 0; try { const k = weaponKind(); sk = pointsLeft(k) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
-  const sp = C.statPoints || 0, key = sp + ':' + sk;
+  const sp = (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0), key = sp + ':' + sk;
   if (ptsBadges.k === key) return; ptsBadges.k = key;
   const set = (el, n) => { if (!el) return; el.classList.toggle('pts', n > 0); if (n > 0) el.dataset.n = n; else delete el.dataset.n; };
   set($('menubtn'), sp + sk); set(document.querySelector('#menu button[data-k="p"]'), sp); set(document.querySelector('#menu button[data-k="u"]'), sk);
@@ -2691,12 +2691,14 @@ function hud() {
   const p = G.player;
   $('hpfill').style.width = Math.max(0, p.hp / ST.maxHp * 100) + '%';
   $('hptext').textContent = `${Math.max(0, Math.ceil(p.hp))}/${ST.maxHp}`; drawHudOrbs();
-  $('lv').innerHTML = `Lv ${C.level}` + (C.statPoints ? ` <span style="color:#c8961e">+${C.statPoints}</span>` : '');
+  const PL = C.level >= 60 ? paraState() : null;
+  $('lv').innerHTML = `Lv ${C.level}` + (PL && PL.lv ? ` <span style="color:#ffa040">✦${PL.lv}</span>` : '') + (C.statPoints || (PL && paraFree()) ? ` <span style="color:#c8961e">+${(C.statPoints || 0) + (PL ? paraFree() : 0)}</span>` : '');
   ptsBadges();
   const need = xpNeed(C.level);
-  $('xpfill').style.width = (C.level >= 60 ? 100 : C.xp / need * 100) + '%';
-  if ($('xpbig')) { $('xpbig').firstElementChild.style.width = (C.level >= 60 ? 100 : C.xp / need * 100) + '%'; $('xpbig').dataset.t = C.level >= 60 ? 'Lv 60 · MAX' : `Lv ${C.level} · ${Math.floor(C.xp / need * 100)}%`; }
-  $('xptext').textContent = C.level >= 60 ? 'MAX' : `${Math.floor(C.xp / need * 100)}%`;
+  const xf = PL ? PL.xp / paraNeed(PL.lv) : C.xp / need;   // 60레벨부터는 전설 레벨 막대
+  $('xpfill').style.width = xf * 100 + '%'; $('xpfill').style.background = PL ? '#ffa040' : '';
+  if ($('xpbig')) { $('xpbig').firstElementChild.style.width = xf * 100 + '%'; $('xpbig').dataset.t = PL ? `Lv 60 · 전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `Lv ${C.level} · ${Math.floor(xf * 100)}%`; }
+  $('xptext').textContent = PL ? `전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `${Math.floor(xf * 100)}%`;
   let pots = '';
   for (let k = 0; k < 3; k++) {
     const f = clamp(C.potions - k, 0, 1);
@@ -6328,9 +6330,39 @@ function dropAt(x, y, what) {
   G.drops.push({ ...what, x: tx, y: ty, fx: x, fy: y, hop: 0, id: Math.random().toString(36).slice(2) });
   if (what.item && what.item.rarity >= 1) sound('drop' + Math.min(5, what.item.rarity));
 }
+/* 전설 레벨(12/1): 60레벨 뒤 경험치는 전설 레벨로 쌓인다. 오를 때마다 전설 포인트 1 → 네 갈래(갈래마다 최대 50)에 P 창에서 찍기 */
+const PARA_CAP = 50;
+const PARA = [
+  { k: 'might', n: '무력', c: '#ff8a5a', per: [['atk', 1]], d: '공격력 +1%' },
+  { k: 'grit', n: '강인', c: '#8fc8ff', per: [['hp', 4], ['armor', .5]], d: '최대 체력 +4 · 방어도 +0.5%' },
+  { k: 'craft', n: '재주', c: '#ffd24a', per: [['crit', .1], ['aspd', .2]], d: '치명타 확률 +0.1%p · 공격 속도 +0.2%' },
+  { k: 'luck', n: '행운', c: '#9be27a', per: [['gold', 1], ['move', .1]], d: '골드 획득 +1% · 이동 속도 +0.1%' },
+];
+const paraNeed = n => Math.round(xpNeed(59) * (.5 + .01 * n));
+const paraState = () => C.para || (C.para = { lv: 0, xp: 0, pts: {} });
+const paraFree = () => { const P = C && C.para; return P ? P.lv - PARA.reduce((a, t) => a + (P.pts[t.k] || 0), 0) : 0; };
+function paraPseudo() {
+  const P = C && C.para; if (!P || !P.lv) return [];
+  const opts = []; for (const t of PARA) { const n = P.pts[t.k] || 0; if (n) for (const [id, v] of t.per) opts.push({ id, v: +(v * n).toFixed(2) }); }
+  return opts.length ? [{ base: null, opts }] : [];
+}
+function paraGain(n) {
+  const P = paraState(); P.xp += n; let up = 0;
+  while (P.xp >= paraNeed(P.lv)) { P.xp -= paraNeed(P.lv); P.lv++; up++; }
+  saveDirty = true;
+  if (!up) return;
+  const p = G.player; G.fx.push({ type: 'pillar', t0: G.time }); burst(p.x, p.y, 1, 30, [255, 170, 70]); burst(p.x, p.y, 1.6, 12, [255, 240, 200]);
+  toast(`<span style="color:#ffa040">전설 레벨 ${P.lv}!</span><small>전설 포인트 +${up} · P 능력치 창 아래에서 무력·강인·재주·행운에 찍어요</small>`, 3);
+  sound('level'); hud(); if (statsOpen) renderSheet();
+}
+function spendPara(k, n) {
+  const P = paraState(), t = PARA.find(x => x.k === k); if (!t) return;
+  n = Math.min(n, paraFree(), PARA_CAP - (P.pts[k] || 0)); if (n <= 0) return;
+  P.pts[k] = (P.pts[k] || 0) + n; sound('equip'); equipChanged();
+}
 function gainXp(n) {
   gainMastery(n);
-  if (C.level >= 60) return;
+  if (C.level >= 60) return paraGain(n);
   C.xp += n;
   while (C.level < 60 && C.xp >= xpNeed(C.level)) {
     C.xp -= xpNeed(C.level); C.level++; C.statPoints += 5;
@@ -6341,6 +6373,7 @@ function gainXp(n) {
     toast(`레벨 ${C.level}!<small>최대 체력 ${before} → ${ST.maxHp} · 능력치 포인트 +5 (P 능력치 창에서 찍기)</small>`, 2.6);
     sound('level');
   }
+  if (C.level >= 60 && C.xp > 0) { const r = C.xp; C.xp = 0; paraGain(r); }   // 60을 찍고 남은 경험치는 전설 레벨로
 }
 
 /* ---------- picking up ---------- */
@@ -10083,9 +10116,18 @@ function renderSheet() {
     <div class="r"><span>능력치</span><b>${C.statPoints ? `<span style="color:#ffd24a">남은 포인트 ${C.statPoints}</span>` : '남은 포인트 0'}</b></div>
     <div class="mainst">${wpn ? `<img src="${iconURL(wpn.base)}" alt="">` : ''}<span>${wpn ? `<b>${BASES[wpn.base].name}</b>` : '맨손'}의 주 능력치</span><em>${mainKeys.map(k => statIcon(k)).join('')}${main}</em></div>
     ${STAT_INFO.map(([k, name]) => `<div class="r stat${mainKeys.includes(k) ? ' main' : ''}"><span>${statIcon(k)}${name} <b>${C.stats[k] || 0}</b>${mainKeys.includes(k) ? '<em class="mt">주</em>' : ''}</span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">${statDesc(k, main)}</div>`).join('')}
-    <div class="hint">경험치 ${C.xp} / ${xpNeed(C.level)}<br>골드 ${C.gold} · 가루 ${C.dust}</div>
+    ${paraSheet()}
+    <div class="hint">${C.level >= 60 ? `전설 경험치 ${paraState().xp} / ${paraNeed(paraState().lv)}` : `경험치 ${C.xp} / ${xpNeed(C.level)}`}<br>골드 ${C.gold} · 가루 ${C.dust}</div>
     <div class="hint">P · Esc: 닫기 · I: 가방도 같이 열기</div>`;
   for (const b of document.querySelectorAll('#sheet .sp')) b.addEventListener('click', () => spendStat(b.dataset.k, +b.dataset.n));
+  for (const b of document.querySelectorAll('#sheet .pp')) b.addEventListener('click', () => spendPara(b.dataset.k, +b.dataset.n));
+}
+// 능력치 창 아래: 전설 레벨과 네 갈래 (60레벨 전에는 한 줄 안내만)
+function paraSheet() {
+  if (C.level < 60) return `<div class="r"><span style="color:#8a8070">전설 레벨</span><b style="color:#8a8070">60레벨부터</b></div>`;
+  const P = paraState(), free = paraFree();
+  return `<div class="r" style="margin-top:6px"><span style="color:#ffa040">✦ 전설 레벨 ${P.lv}</span><b>${free ? `<span style="color:#ffd24a">남은 포인트 ${free}</span>` : '남은 포인트 0'}</b></div>
+    ${PARA.map(t => { const n = P.pts[t.k] || 0, full = n >= PARA_CAP; return `<div class="r stat"><span><b style="color:${t.c}">${t.n}</b> <b>${n}/${PARA_CAP}</b></span><span><button type="button" class="pp" data-k="${t.k}" data-n="1" ${free && !full ? '' : 'disabled'}>+1</button><button type="button" class="pp" data-k="${t.k}" data-n="5" ${free >= 1 && !full ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">1점마다 ${t.d}${n ? ` · 지금 ${t.per.map(([id, v]) => fmtOption({ id, v: +(v * n).toFixed(1) })).join(' · ')}` : ''}</div>`; }).join('')}`;
 }
 function spendStat(k, n) {
   n = Math.min(n, C.statPoints);

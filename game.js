@@ -5685,7 +5685,7 @@ function runeHit(e, dmg, rn, sk) {
   else if (rn === 'frost') { e.slowT = Math.max(e.slowT || 0, 2.5); e.slowK = Math.max(e.slowK || 0, .45); snd('sk_ice'); burst(e.x, e.y, 1, 4, [170, 225, 255]); }
   else if (rn === 'storm') {
     const near = G.enemies.filter(o => o !== e && alive(o) && Math.hypot(o.x - e.x, o.y - e.y) < 3.5).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 2);
-    for (const o of near) { const d = Math.max(1, Math.round(dmg * .35)); o.hp -= d; o.flash = .08; wake(o); addFloater(o.x, o.y, 1.4, d, LIGHT_C); G.zaps.push({ a: [e.x, e.y], b: [o.x, o.y], t: .18 }); if (o.hp <= 0) killEnemy(o); }
+    for (const o of near) { const d = Math.max(1, Math.round(dmg * .35)); o.hp -= d; o.flash = .08; wake(o); o.lastHit = { dmg: d, t: G.time, el: 'light' }; addFloater(o.x, o.y, 1.4, d, LIGHT_C); G.zaps.push({ a: [e.x, e.y], b: [o.x, o.y], t: .18 }); if (o.hp <= 0) killEnemy(o); }
     if (near.length) snd('sk_zap');
   }
   else if (rn === 'leech') { const h = dmg * .05; if (P.hp < ST.maxHp) { P.hp = Math.min(ST.maxHp, P.hp + h); if (Math.random() < .3) burst(P.x, P.y, 1.2, 2, [224, 80, 122]); } }
@@ -5732,6 +5732,8 @@ function dealDamage(e, handItem, falloff = 1) {
   if (P0.stored > 0 && !(P0.storeT > 0)) { dmg += Math.round(P0.stored); P0.stored = 0; G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1, t0: G.time }); }
   if (e.riftShield > 0) { dmg = Math.max(1, Math.round(dmg * .15)); glint(e.x, e.y, 3, '#ffe08a', false); }
   e.hp -= dmg; e.flash = .1;
+  { const skp = (SKILL_FX[rsk] || {}).pal, skEl = (rn && RUNES[rn].pal) || (['fire', 'cold', 'light'].includes(skp) ? skp : null), share = (fire + cold + light) / Math.max(1, roll);
+    e.lastHit = { dmg, crit, t: G.time, sk: !!rsk, el: skEl || (share >= .25 ? (fire >= cold && fire >= light ? 'fire' : cold >= light ? 'cold' : 'light') : null), kind: b.kind }; }   // 마지막 일격: 죽는 모습을 정한다
   if (rn) runeHit(e, dmg, rn, rsk);
   if (!G.curSk) hitPfx(e, crit, fire > cold && fire > light && fire > 0 ? 'fire' : cold > light && cold > 0 ? 'cold' : light > 0 ? 'light' : null);
   if (e.alias === 'mote') { e.elemI = ((e.elemI || 0) + 1) % 3; e.pal = MOTE_PAL[e.elemI]; }   // 떠도는 점: every hit turns it to the next element
@@ -6147,6 +6149,56 @@ function renderQuests(outer) {
   rb.addEventListener('click', () => { if (C.gold < 20) { townMsg('골드가 모자라요.'); return; } C.gold -= 20; Q.board = [makeQuest(), makeQuest(), makeQuest()]; saveDirty = true; sound('coin'); renderTown(); });
   body.appendChild(rb);
 }
+/* 죽는 모습(12/1): 마지막 일격에 따라 — 불은 재가 되어 흩날리고, 냉기는 얼어서 산산조각, 번개는 감전돼 그을린다.
+   원소가 아니어도 아주 세게 맞으면 멀리 날아가고(한 방에 체력의 80% 이상), 훨씬 넘치면(250%↑, 치명타나 스킬) 도트 조각으로 부서진다 */
+function deathStyle(e, bodyC) {
+  if (e.type === 'boss' || e.ev || e.dummy) return null;
+  const lh = e.lastHit && G.time - e.lastHit.t < .6 ? e.lastHit : null, R = (a, b) => a + Math.random() * (b - a);
+  const el = (lh && lh.el) || (e.burn > 0 ? 'fire' : null), over = lh ? lh.dmg / Math.max(1, e.maxHp) : 0, big = e.type === 'elite' ? 1.5 : 1;
+  const L = G.debris || (G.debris = []), cz = (e.r || .5) * 1.1, ba = e.dieA || 0;
+  const piece = (n, o) => { for (let i = 0; i < n; i++) { const a = (o.any ? R(0, 6.283) : ba + R(-1.2, 1.2)), sp = R(o.sp[0], o.sp[1]);
+    L.push({ x: e.x, y: e.y, z: R(o.z[0], o.z[1]) * big, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: R(o.vz[0], o.vz[1]), r: R(o.r[0], o.r[1]) * big, col: o.col[i % o.col.length], mode: o.mode || 'solid', g: o.g ?? 16, drag: o.drag ?? 1, life: R(o.life[0], o.life[1]), t: 0, bounce: o.bounce ?? .35, splat: o.splat, rise: o.rise, flat: o.flat, spin: R(0, 6.28), long: o.long, landed: o.landed }); } };
+  if (L.length > 170) L.splice(0, L.length - 170);
+  if (el === 'fire') {   // 재: 몸이 검게 타며 재가 피어오르고 불티가 날린다, 발밑에 그을음
+    e.t = e.dieT = .55; e.pal = [[18, 14, 12], [58, 46, 40], [190, 96, 40]];   // 몸이 숯빛으로 (그리는 쪽 RECOLOR)
+    piece(12 * big, { any: true, sp: [.2, .9], z: [.3, 1.1], vz: [.6, 1.6], r: [.06, .11], col: [[58, 52, 48], [86, 78, 70], [40, 36, 34]], life: [1.1, 1.8], g: 0, rise: true, drag: .5 });
+    piece(6 * big, { any: true, sp: [.6, 2], z: [.3, .6], vz: [1, 2.5], r: [.03, .05], col: [[34, 28, 26], [60, 40, 30]], life: [2.5, 3.5], bounce: .2 });   // 숯 부스러기
+    for (let i = 0; i < 14 * big; i++) { const a = R(0, 6.283), v = R(.3, 1.4); G.sparks.push({ x: e.x + Math.cos(a) * .3, y: e.y + Math.sin(a) * .3, z: R(.3, 1.2), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(1.5, 3.5), t: 0, life: R(.6, 1.1), color: i % 3 ? [255, 150, 60] : [255, 220, 120], small: true }); }
+    pfx('spirit-flame', e.x, e.y, { z: .2, r: .7 * big, palette: ELEM_PAL.fire, life: .8, light: .8 });
+    sound('sk_fire', sndGain('sk_fire', -29)); return 'fire';
+  }
+  if (el === 'cold') {   // 얼음: 얼어붙었다가 산산조각, 몸은 바로 사라진다
+    e.t = e.dieT = .05;
+    pfx('ice-shatter', e.x, e.y, { z: cz, r: .8 * big, palette: ELEM_PAL.cold, life: .7 });
+    piece(10 * big, { any: true, sp: [2, 5], z: [.4, 1], vz: [2.5, 6], r: [.04, .07], col: ICE_C, mode: 'gloss', life: [.9, 1.4], long: .26, bounce: .4 });
+    piece(8 * big, { any: true, sp: [1, 3.5], z: [.3, .9], vz: [2, 4], r: [.05, .09], col: [bodyC.map(v => Math.round(v * .5 + 90)), [214, 238, 252]], mode: 'shell', life: [.8, 1.2], flat: true, bounce: .3 });
+    G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.4 * big, col: [170, 225, 255], T: .3 });
+    sound('sk_ice', sndGain('sk_ice', -26)); return 'frost';
+  }
+  if (el === 'light') {   // 감전: 떨면서 쓰러지고, 번개가 땅으로 흘러 검은 연기가 오른다
+    e.shockD = true; e.t = e.dieT = .8; e.pal = [[16, 14, 20], [70, 64, 70], [255, 240, 150]];   // 그을린 몸에 번개 빛
+    for (let i = 0; i < 3; i++) { const a = R(0, 6.283), d = R(.8, 1.6); G.zaps.push({ a: [e.x, e.y], b: [e.x + Math.cos(a) * d, e.y + Math.sin(a) * d], t: .22 }); }
+    piece(7 * big, { any: true, sp: [.2, .6], z: [.6, 1.2], vz: [.6, 1.2], r: [.07, .12], col: [[40, 38, 44], [70, 66, 74]], life: [1, 1.5], g: 0, rise: true, drag: .5 });
+    for (let i = 0; i < 12; i++) { const a = R(0, 6.283), v = R(2, 5); G.sparks.push({ x: e.x, y: e.y, z: cz, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(1, 4), t: 0, life: R(.25, .5), color: i % 2 ? [250, 240, 120] : [255, 255, 230], small: true }); }
+    pfx('spark-arc', e.x, e.y, { z: cz, r: .7 * big, palette: ELEM_PAL.light, life: .6 });
+    sound('sk_zap', sndGain('sk_zap', -26)); return 'shock';
+  }
+  if (over >= 2.5 && lh && (lh.crit || lh.sk)) {   // 도트 조각: 몸이 작은 조각으로 터져 나간다
+    e.t = e.dieT = .03;
+    const dk = bodyC.map(v => Math.round(v * .6)), lt = bodyC.map(v => Math.min(255, Math.round(v * 1.25 + 20)));
+    piece(22 * big, { sp: [3, 8], z: [.2, 1.2], vz: [2, 7], r: [.04, .075], col: [bodyC, dk, lt, bodyC], life: [.9, 1.5], bounce: .45 });
+    piece(6, { any: true, sp: [1, 3], z: [.3, .8], vz: [1, 3], r: [.05, .08], col: [[150, 30, 34], [110, 20, 24]], mode: 'gloss', life: [1.5, 2.2], splat: true, bounce: 0 });
+    G.hitstop = Math.max(G.hitstop, .07); G.shake = Math.max(G.shake, .22);
+    sound('shell', .7); return 'shatter';
+  }
+  if (over >= .8 || (lh && lh.crit && over >= .5) || (lh && lh.kind === 'smash' && over >= .5)) {   // 날아감: 맞은 방향으로 크게 호를 그리며 날아가 쿵
+    const W = Math.min(3.4, 1.6 + over * .9) * (e.type === 'elite' ? .6 : 1);
+    e.dieW = Math.max(e.dieW || 1, W); e.t = e.dieT = .8;
+    later(.55, () => { dustRing(e.x + Math.cos(ba) * .9 * e.dieW, e.y + Math.sin(ba) * .9 * e.dieW, 6, .5); sound('thud', .55); });
+    return 'launch';
+  }
+  return null;
+}
 function killEnemy(e) {
   if (e.state === 'dead') return;
   e.state = 'dead'; e.t = e.type === 'boss' ? .35 : .6; G.kills++;
@@ -6162,8 +6214,10 @@ function killEnemy(e) {
   mobDeathFx(e);
   deathBits(e);
   petEggOnKill(e);
-  deathPoof(e, e.type === 'spore' ? CAP : isToad(e) ? TOAD : e.type === 'wisp' ? WISP : e.type === 'lancer' ? LIZ : isBeetle(e) ? BEETLE : e.type === 'bat' ? BAT_C : e.type === 'raider' ? RAIDER_CLOTH : e.type === 'fox' ? FOX_C : MOSS);
-  burst(e.x, e.y, .5, e.type === 'elite' ? 18 : 8, e.type === 'spore' ? CAP : isToad(e) ? TOAD : e.type === 'wisp' ? WISP : e.type === 'lancer' ? LIZ : isBeetle(e) ? BEETLE : e.type === 'bat' ? BAT_C : e.type === 'raider' ? RAIDER_CLOTH : e.type === 'fox' ? FOX_C : MOSS);
+  const bodyC = e.type === 'spore' ? CAP : isToad(e) ? TOAD : e.type === 'wisp' ? WISP : e.type === 'lancer' ? LIZ : isBeetle(e) ? BEETLE : e.type === 'bat' ? BAT_C : e.type === 'raider' ? RAIDER_CLOTH : e.type === 'fox' ? FOX_C : MOSS;
+  const how = deathStyle(e, bodyC);   // 원소·세게 맞은 죽음 (12/1)
+  if (how !== 'shatter' && how !== 'frost') deathPoof(e, bodyC);
+  burst(e.x, e.y, .5, e.type === 'elite' ? 18 : 8, bodyC);
   sound(e.type === 'elite' ? 'kill_big' : 'kill');
   G.hitstop = Math.max(G.hitstop, e.type === 'elite' ? .12 : .04); G.shake = Math.max(G.shake, e.type === 'elite' ? .3 : .1);
   G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time });
@@ -8853,8 +8907,9 @@ function bodyXf(e) {
   A.pf = e.flash || 0;
   let cx = e.x, cy = e.y, lift = 0, tl = 0;
   if (e.state === 'dead' && e.dieA != null) {   // 사망: flung away, a small arc, toppling over as it lands
-    const k = clamp(1 - e.t / .6, 0, 1), W = e.dieW || 1, ease = 1 - (1 - k) * (1 - k);
-    const ox = Math.cos(e.dieA) * ease * .9 * W, oy = Math.sin(e.dieA) * ease * .9 * W;
+    const k = clamp(1 - e.t / (e.dieT || .6), 0, 1), W = e.dieW || 1, ease = 1 - (1 - k) * (1 - k);
+    const jit = e.shockD && k < .8 ? ((Math.floor(G.time * 40) & 1) ? .06 : -.06) : 0;   // 감전: 쓰러지는 동안 떨린다
+    const ox = Math.cos(e.dieA) * ease * .9 * W + jit, oy = Math.sin(e.dieA) * ease * .9 * W;
     lift = Math.sin(Math.min(1, k * 1.4) * Math.PI) * .32 * W; tl = Math.min(1, k * 1.6) * (W < .8 ? .45 : .8);
     return (x, y, z, r) => [x + ox + Math.cos(e.dieA) * tl * z, y + oy + Math.sin(e.dieA) * tl * z, z * (1 - tl * .35) + lift, r];
   }

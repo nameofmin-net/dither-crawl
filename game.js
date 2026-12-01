@@ -5486,92 +5486,245 @@ function updateSkillBar() {
 /* --- the U window: masteries, and picking / ranking the skills of the weapon in hand --- */
 let hoverSkill = null;
 // 룬 칸: 랭크 3부터 세 룬 중 하나. 누르면 끼우고, 끼운 룬을 다시 누르면 뺀다 (전투 중에는 못 바꿈)
-function runeRow(s, r, calm, box) {
-  const w = document.createElement('div'); w.className = 'runes'; w.style.cssText = 'clear:both;display:flex;gap:4px;margin-top:5px;flex-wrap:wrap';
-  const st = skillState(), cur = (st.runes || {})[s.id];
-  if (r < RUNE_RANK) { w.innerHTML = `<span style="color:#6d6678;font-size: 12px; font-family: Galmuri11, sans-serif">룬: 랭크 ${RUNE_RANK}에 열려요</span>`; return w; }
-  for (const id of runeChoices(s.id)) {
-    const R = RUNES[id], on = cur === id, b = document.createElement('button'); b.type = 'button';
-    b.style.cssText = `font-size: 12px; font-family: Galmuri11, sans-serif;padding:2px 6px;border:1px solid ${R.c} !important;color:${on ? '#17120c' : R.c} !important;background:${on ? R.c : 'rgba(10,8,14,.55)'} !important;cursor:pointer`;
-    b.textContent = `${on ? '◆' : '◇'} ${R.n}`; b.title = `${R.n} 룬 · ${R.d}`;
-    b.addEventListener('pointerenter', () => setStatus(`${R.n} 룬 · ${R.d}`, 3));
-    b.addEventListener('click', ev => {
-      ev.stopPropagation();
-      if (!calm && cur) { setStatus('룬은 전투가 끝나고 5초 뒤에 바꿀 수 있어요', 1.5); sound('block'); return; }
-      st.runes = st.runes || {}; if (on) delete st.runes[s.id]; else st.runes[s.id] = id;
-      saveDirty = true; sound(on ? 'pick' : 'rare'); setStatus(on ? `${s.name}에서 ${R.n} 룬을 뺐어요` : `${s.name}에 ${R.n} 룬 · ${R.d}`, 2); renderSkills(box); updateSkillBar();
-    });
-    w.appendChild(b);
-  }
-  if (cur && RUNES[cur]) { const d = document.createElement('div'); d.style.cssText = `width:100%;color:${RUNES[cur].c};font-size: 12px; font-family: Galmuri11, sans-serif`; d.textContent = RUNES[cur].d; w.appendChild(d); }
-  return w;
+/* 스킬 창(12/1 개편) — 디아블로3(룬은 오른쪽 상세에서)·로스트아크(왼쪽 목록+오른쪽 상세·포인트 배지)·디아블로4(단계마다 가지가 뻗는 나무) 참고.
+   왼쪽: 무기 숙련도 탭 8개(아이콘·숙련도·막대·남은 포인트) / 가운데: 숙련도 3·6·10·15·20 단계 나무(노드: 아이콘·이름·랭크 칸, 배우면 역할 색 테두리)
+   / 오른쪽: 고른 스킬의 설명·다음 랭크 미리보기·배우기 버튼·단축키 칸 고르기·룬. 노드를 누르면 고르고, 배우기는 오른쪽 버튼(PC는 노드 더블클릭도) */
+let skView = null, skSel = null;
+const KIND_ICON = {};
+function kindIcon(k) {
+  if (k in KIND_ICON) return KIND_ICON[k];
+  let best = null;
+  for (const id in BASES) { const b = BASES[id]; if (b.fixed) continue; if (k === 'shield' ? b.slot === 'off' && !b.kind : b.kind === k && b.slot === 'main') { if (!best || (b.req || 0) < (BASES[best].req || 0)) best = id; } }
+  return (KIND_ICON[k] = best ? iconURL(best) : '');
 }
+const SKW_CSS = `
+#townbox.skw { width: min(1120px, 96vw); height: min(620px, calc(94vh - 106px)); max-height: none; padding: 12px 14px 16px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; box-sizing: border-box; overflow: hidden; }
+html.touch #townbox.skw { height: calc(100vh - 16px); margin-bottom: 0; }
+.skw .skhead { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; background: linear-gradient(90deg, transparent, #6a4a22 15%, #c8963e 50%, #6a4a22 85%, transparent) bottom / 100% 1px no-repeat; }
+.skw .skhead .t { color: #f2d898; text-shadow: 0 1px 0 #000; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .skhead .wl { color: #b09a74; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .skhead .pt { margin-left: auto; padding: 3px 10px; border: 1px solid #8a6230; background: rgba(10, 7, 4, .6); color: #d8c8a8; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .skhead .pt b { color: #ffd24a; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .skhead .pt.has { border-color: #e0a040; box-shadow: 0 0 8px rgba(255, 190, 70, .35); }
+.skw .skmain { display: grid; grid-template-columns: 150px minmax(0, 1fr) 320px; gap: 10px; min-height: 0; }
+.skw .sktabs { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; padding-right: 2px; }
+.skw .sktab { display: grid; grid-template-columns: 30px 1fr; column-gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid #3e2e1c; background: rgba(10, 7, 4, .45); cursor: pointer; position: relative; color: #c8b898; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .sktab:hover { border-color: #8a6230; }
+.skw .sktab img { grid-row: span 3; width: 30px; height: 30px; image-rendering: pixelated; }
+.skw .sktab.on { border-color: #e8b850; background: linear-gradient(90deg, rgba(232, 184, 80, .24), rgba(232, 184, 80, .04)); color: #fff2cc; }
+.skw .sktab .lv { color: #9a8a6a; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .sktab .bar { height: 3px; background: #2a2016; margin-top: 2px; } .skw .sktab .bar i { display: block; height: 3px; background: #c8961e; }
+.skw .sktab .bdg { position: absolute; right: 4px; top: 4px; min-width: 12px; padding: 0 3px; background: #e0602a; color: #fff; border: 1px solid #000; text-align: center; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .sktab .eq { position: absolute; right: 4px; bottom: 4px; color: #ffd24a; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .sktree { position: relative; display: grid; grid-template-rows: repeat(5, minmax(78px, 1fr)); gap: 2px; min-height: 0; overflow-y: auto; padding: 0 4px; }
+.skw .sktree::before { content: ''; position: absolute; left: 35px; top: 30px; bottom: 30px; width: 2px; background: linear-gradient(#8a6230, #3a2c1a); }
+.skw .tier { display: grid; grid-template-columns: 64px repeat(4, minmax(0, 1fr)); align-items: center; position: relative; }
+.skw .tier::before { content: ''; position: absolute; left: 64px; right: 11%; top: calc(50% - 9px); height: 2px; background: #2e2416; }
+.skw .tier.open::before { background: linear-gradient(90deg, #a07436, #4a3620); }
+.skw .tl { position: relative; z-index: 1; justify-self: center; width: 58px; padding: 4px 0; text-align: center; border: 1px solid #5a4226; background: #1c140c; color: #b09a74; line-height: 1.2; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .tl b { display: block; color: #f2d898; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .tier.open .tl { border-color: #c8963e; box-shadow: 0 0 6px rgba(232, 184, 80, .3); }
+.skw .tier.lock .tl, .skw .tier.lock .tl b { color: #6a5a48; }
+.skw .soon { grid-column: span 4; color: #6d6678; border: 1px dashed #3a3020; padding: 10px; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; position: relative; z-index: 1; background: #120d08; }
+.skw .node { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; position: relative; width: 100%; max-width: 104px; z-index: 1; -webkit-user-select: none; user-select: none; }
+.skw .node .ic { width: 52px; height: 52px; box-sizing: border-box; border: 2px solid #4a3a26; background: #1a130c; position: relative; box-shadow: 0 2px 0 #000; transition: transform .08s; }
+.skw .node:hover .ic { transform: translateY(-1px); border-color: #8a6a40; }
+.skw .node .ic img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.skw .node .nm { color: #a89878; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .pips { display: flex; gap: 2px; } .skw .pips i { width: 8px; height: 4px; background: #2c2218; border: 1px solid #000; } .skw .pips i.on { background: #ffd24a; }
+.skw .node.learned .ic { border-color: var(--rc); box-shadow: 0 0 0 1px #000, 0 0 10px var(--rc); }
+.skw .node.learned .nm { color: #f6ead0; }
+.skw .node.avail .ic img { filter: saturate(.6) brightness(.7); }
+.skw .node.avail.can .ic::after { content: '+'; position: absolute; right: -7px; bottom: -7px; width: 16px; height: 16px; background: #3e8a34; color: #fff; border: 1px solid #000; text-align: center; line-height: 16px; animation: skpls 1.2s ease-in-out infinite; font-size: 12px; font-family: Galmuri11, sans-serif; }
+@keyframes skpls { 50% { background: #62c04e; } }
+.skw .node.lock { cursor: default; } .skw .node.lock .ic img { filter: grayscale(1) brightness(.35); } .skw .node.lock .nm { color: #5a5048; }
+.skw .node.sel .ic { outline: 2px solid #fff2b0; outline-offset: 2px; }
+.skw .node.sel .nm { color: #fff2b0; }
+.skw .node .key { position: absolute; left: -6px; top: -6px; min-width: 10px; padding: 0 3px; background: #17120c; border: 1px solid #c8963e; color: #ffd24a; text-align: center; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .node .rn { position: absolute; right: -4px; top: -4px; width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid #000; }
+.skw .node .onp { position: absolute; left: -6px; top: -6px; padding: 0 3px; background: #1e4a1a; border: 1px solid #9fe0a0; color: #c8f8c0; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .skdet { border: 1px solid #4a3a26; background: rgba(8, 5, 3, .55); padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow-y: auto; }
+.skw .dh { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; }
+.skw .dh .ic { width: 64px; height: 64px; box-sizing: border-box; border: 2px solid var(--rc); box-shadow: 0 0 10px var(--rc); background: #1a130c; }
+.skw .dh .ic img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.skw .dh .nm { color: #fff2cc; text-shadow: 0 1px 0 #000; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .dh .sub { color: #b09a74; margin-top: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .dh .rk { display: flex; gap: 6px; align-items: center; margin-top: 5px; color: #ffd24a; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .dh .rk .pips i { width: 12px; height: 6px; }
+.skw .dd { color: #ece2cc; line-height: 1.5; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .dn { color: #9fe0a0; line-height: 1.5; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .dm { color: #9a8a6a; font-size: 12px; font-family: Galmuri11, sans-serif; } .skw .dm .mp { color: #7aa0ff; }
+.skw .why { color: #e0a060; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .skw .act, #town .skw .act:disabled { width: 100%; padding: 8px 6px; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#town .skw .act.go { border-color: #7ac060 !important; color: #e8ffd8 !important; background: linear-gradient(#3e6a2a, #24401a) !important; }
+.skw .sect { border-top: 1px dashed #3e2e1c; padding-top: 7px; }
+.skw .sect h4 { margin: 0 0 5px; color: #c8a868; font-weight: normal; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .sect h4 small { color: #7d6e58; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .hk { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.skw .hk div { aspect-ratio: 1; position: relative; border: 1px solid #4a3a26; background: #120d08; cursor: pointer; }
+.skw .hk div:hover { border-color: #c8963e; }
+.skw .hk div.me { border-color: #ffd24a; box-shadow: 0 0 6px rgba(255, 210, 74, .5); }
+.skw .hk img { width: 100%; height: 100%; image-rendering: pixelated; display: block; opacity: .55; } .skw .hk div.me img { opacity: 1; }
+.skw .hk b { position: absolute; left: 2px; top: 0; color: #ffd24a; text-shadow: 0 1px 0 #000; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .rnc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.skw .rnc div { padding: 6px 3px; text-align: center; border: 1px solid var(--c); background: rgba(10, 8, 14, .55); color: var(--c); cursor: pointer; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .rnc div.on { background: var(--c); color: #17120c; }
+.skw .rnc div.off { opacity: .4; cursor: default; }
+.skw .rnd { color: var(--c); line-height: 1.5; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .skfoot { color: #8a7a60; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch .skw .skmain { grid-template-columns: 136px minmax(0, 1fr) 300px; }
+html.touch .skw .sktree { grid-template-rows: repeat(5, minmax(72px, 1fr)); }
+html.touch .skw .node .ic { width: 48px; height: 48px; }
+html.touch .skw #tclose { display: none; } html.touch .skw .skhead { padding-right: 120px; }
+html.touch .skw .skdet { gap: 7px; padding: 8px 10px; } html.touch .skw .sktab { padding: 2px 6px; } html.touch .skw .sktab img { width: 26px; height: 26px; }
+`;
 function renderSkills(box) {
-  box.innerHTML = ''; hoverSkill = null;
-  const head = document.createElement('div'); head.className = 'thead';
-  head.innerHTML = `<b style="color:#ffd24a">숙련도와 스킬</b> <span>든 무기를 쓸수록 그 무기 숙련도가 올라요</span><button type="button" id="tclose">닫기 (Esc)</button>`;
+  if (!$('skwcss')) { const st = document.createElement('style'); st.id = 'skwcss'; st.textContent = SKW_CSS; document.head.appendChild(st); }
+  const keepY = (box.querySelector('.sktree') || {}).scrollTop || 0;
+  box.innerHTML = ''; box.classList.add('skw'); hoverSkill = null;
+  const wk = weaponKind(), st = skillState(), calm = (G.player.combatT || 0) >= 5;
+  if (!skView || !MASTERY_KINDS.includes(skView)) skView = wk;
+  const k = skView, list = SKILL_LIST.filter(s => s.w === k);
+  if (!skSel || !SKILLS[skSel] || SKILLS[skSel].w !== k) skSel = (list.find(s => rankOf(s.id) > 0 && !s.passive) || list.find(s => masteryLv(k) >= s.tier) || list[0] || {}).id || null;
+  const M = masteryLv(k), pts = pointsLeft(k), hb = hotbar();
+  const rerender = () => renderSkills(box);
+  // 머리줄
+  const head = document.createElement('div'); head.className = 'skhead';
+  const Mf = M >= 20 ? 1 : clamp((masteryOf(k).xp - masteryNeed(M)) / (masteryNeed(M + 1) - masteryNeed(M) || 1), 0, 1);
+  head.innerHTML = `<span class="t">숙련도와 스킬</span><span class="wl">${MASTERY_NAME[k]} 숙련도 ${M}${M < 20 ? ` (다음까지 ${Math.round(Mf * 100)}%)` : ' · 최대'} · 피해 +${M}% · 든 무기를 쓸수록 오르고 1마다 포인트 1</span><span class="pt${pts > 0 && list.some(s => s.tier <= M && rankOf(s.id) < 5) ? ' has' : ''}">${MASTERY_NAME[k]} 남은 포인트 <b>${pts}</b></span><button type="button" id="tclose">닫기 (U · Esc)</button>`;
   box.appendChild(head);
-  const body = document.createElement('div'); body.className = 'tbody'; body.style.flexDirection = 'column'; body.style.gap = '10px';
-  box.appendChild(body);
-  // all seven masteries
-  const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:repeat(7,1fr);gap:6px';
-  const cur = weaponKind();
-  for (const k of MASTERY_KINDS) {
-    const M = masteryLv(k), m = masteryOf(k), a = masteryNeed(M), b = masteryNeed(M + 1), f = M >= 20 ? 1 : (m.xp - a) / (b - a);
-    const d = document.createElement('div'); d.style.cssText = `border:1px solid ${k === cur || (k === 'shield' && hasShield()) ? '#ffd24a' : '#4a4456'};padding:6px;font-size:12px;font-family:Galmuri11, sans-serif`;
-    d.innerHTML = `<b>${MASTERY_NAME[k]}</b><br>숙련도 ${M}<div style="height:4px;background:#2a2632;margin:4px 0"><div style="height:4px;width:${Math.round(f * 100)}%;background:#c8961e"></div></div><span style="color:#9a93a6">피해 +${M}% · 포인트 ${pointsLeft(k)}</span>`;
-    grid.appendChild(d);
+  const main = document.createElement('div'); main.className = 'skmain'; box.appendChild(main);
+  // 왼쪽: 무기 탭
+  const tabs = document.createElement('div'); tabs.className = 'sktabs'; main.appendChild(tabs);
+  for (const q of MASTERY_KINDS) {
+    const L = masteryLv(q), m = masteryOf(q), a = masteryNeed(L), b = masteryNeed(L + 1), f = L >= 20 ? 1 : clamp((m.xp - a) / (b - a || 1), 0, 1);
+    const p = SKILL_LIST.some(s => s.w === q && s.tier <= L && rankOf(s.id) < 5) ? pointsLeft(q) : 0;   // 쓸 데가 있을 때만 배지
+    const t = document.createElement('div'); t.className = 'sktab' + (q === k ? ' on' : '');
+    const using = q === wk || (q === 'shield' && hasShield());
+    t.innerHTML = `<img src="${kindIcon(q)}" alt=""><span>${MASTERY_NAME[q]}</span><span class="lv">숙련도 ${L}${L >= 20 ? ' · 최대' : ''}</span><div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>${p > 0 ? `<span class="bdg">${p}</span>` : ''}${using ? '<span class="eq">든 무기</span>' : ''}`;
+    t.title = `${MASTERY_NAME[q]} 숙련도 ${L} · ${MASTERY_NAME[q]} 피해 +${L}%${L < 20 ? ` · 다음 숙련도까지 ${Math.round(f * 100)}%` : ''}`;
+    t.addEventListener('click', () => { if (skView === q) return; skView = q; skSel = null; sound('pick'); rerender(); });
+    tabs.appendChild(t);
   }
-  body.appendChild(grid);
-  const kinds = [cur, ...(hasShield() ? ['shield'] : [])];
-  const calm = (G.player.combatT || 0) >= 5;
-  for (const k of kinds) {
-    const h = document.createElement('div'); h.className = 'hint'; h.style.marginTop = '6px';
-    h.innerHTML = `<b style="color:#f4efe4">${MASTERY_NAME[k]}</b> 스킬 · ${TOUCHY() ? '누르면 고르기 · 다시 누르면 랭크 업 · 고른 스킬은 전투 화면 오른쪽 스킬 버튼에 (지금 무기 것 앞에서 4개)' : '고른 스킬에 마우스를 올리고 2~9를 누르거나 끌어서 단축키 칸에 놓기 · 단축키 칸 우클릭: 비우기 · 다시 누르면 랭크 업'} · 남은 포인트 ${pointsLeft(k)}`;
-    body.appendChild(h);
-    for (const tier of SKILL_TIERS) {
-      const list = SKILL_LIST.filter(s => s.w === k && s.tier === tier);
-      const row = document.createElement('div'); row.style.cssText = 'display:grid;grid-template-columns:70px repeat(4,1fr);gap:6px;align-items:stretch';
-      row.innerHTML = `<div style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#9a93a6;padding-top:6px">숙련도 ${tier}${tier === 15 ? '<br>패시브' : tier === 20 ? '<br>궁극기' : ''}</div>`;
-      if (!list.length) { const d = document.createElement('div'); d.style.cssText = 'grid-column:span 4;font-size: 12px; font-family: Galmuri11, sans-serif;color:#6d6678;padding:6px;border:1px dashed #3a3444'; d.textContent = '다음 업데이트에서 열려요'; row.appendChild(d); body.appendChild(row); continue; }
-      const open = masteryLv(k) >= tier, picked = pickOf(k, tier);
-      for (const s of list) {
-        const r = rankOf(s.id), sel = r > 0 || picked === s.id, R = potency(s.id);
-        const c = document.createElement('div');
-        c.style.cssText = `border:1px solid ${sel ? ROLE_C[s.role] : '#3a3444'};background:${sel ? 'rgba(255,255,255,.06)' : 'transparent'};padding:6px;font-size:12px;font-family:Galmuri11, sans-serif;opacity:${open ? 1 : .45};cursor:${open ? 'pointer' : 'default'}`;
-        c.innerHTML = `<img src="${skillIconURL(s.id)}" alt="" style="float:left;width:42px;height:42px;image-rendering:pixelated;margin:0 6px 2px 0">` + `<span style="color:${ROLE_C[s.role]}">${s.role}</span> <b>${s.name}</b>${r ? ` <span style="color:#ffd24a">랭크 ${r}</span>` : ''}${k === 'shield' && sel && cSkill() === s.id ? ' <span style="color:#8fc8ff">[C]</span>' : ''}<br><span style="color:#c9c2d4">${s.d(R)}</span><br>${s.passive ? `<span style="color:#9fe0a0">패시브 · ${s.w === 'shield' ? '방패를' : MASTERY_NAME[s.w] + '을(를)'} 들면 늘 켜짐${picked === s.id ? '' : r ? ' · 눌러서 켜기' : ''}</span>` : `<span style="color:#7aa0ff">마나 ${manaCost(s.id)}</span> · <span style="color:#7d7688">쿨타임 ${(s.cd * (1 - .04 * (Math.max(1, r) - 1))).toFixed(1)}초</span>${tier === 20 && s.w !== 'shield' ? ' · <span style="color:#ffd24a">R 키</span>' : ''}`}`;
-        if (sel && !s.passive) {
-          c.draggable = true; c.title = '끌어서 아래 단축키 칸(2~9)에 놓기';
-          c.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'skill:' + s.id); ev.dataTransfer.effectAllowed = 'copy'; });
-          c.addEventListener('pointerenter', () => { hoverSkill = s.id; c.classList.add('hov'); });
-          c.addEventListener('pointerleave', () => { if (hoverSkill === s.id) hoverSkill = null; c.classList.remove('hov'); });
-          c.innerHTML += `<div style="color:#ffd24a;font-size: 12px; font-family: Galmuri11, sans-serif;margin-top:3px">${hotbar().includes(s.id) ? `단축키 ${HOT_KEYS[hotbar().indexOf(s.id)]}번 · ` : ''}2~9 키 또는 끌어 놓기</div>`;
-          c.appendChild(runeRow(s, r, calm, box));
-        }
-        if (open) c.addEventListener('click', () => {
-          const st = skillState();
-          if (!sel || (s.passive && picked !== s.id)) {
-            if (!r) { if (pointsLeft(k) < 1) { setStatus('스킬 포인트가 없어요 · 숙련도를 올리면 생겨요', 2); return; } st.ranks[s.id] = 1; }
-            (st.picks[k] = st.picks[k] || {})[tier] = s.id;
-            if (s.passive) { setStatus(`${s.name} 패시브를 켰어요`, 1.5); computeStatsSafe(); }
-            else { if (k === 'shield') st.cTier = tier; hotPlace(s.id); }
-          } else if (k === 'shield' && !s.passive && cSkill() !== s.id) {
-            st.cTier = tier; setStatus(`${s.name}을(를) C 키에 놓았어요`, 1.5);
-          } else {
-            if (r >= 5) { setStatus('최대 랭크예요', 1.5); return; }
-            if (pointsLeft(k) < 1) { setStatus('스킬 포인트가 없어요', 1.5); return; }
-            st.ranks[s.id] = r + 1;
-          }
-          saveDirty = true; sound('equip'); renderSkills(box);
-        });
-        row.appendChild(c);
-      }
-      body.appendChild(row);
+  // 가운데: 단계 나무
+  const tree = document.createElement('div'); tree.className = 'sktree'; main.appendChild(tree);
+  const learn = s => {   // 배우기·랭크 올리기·패시브 켜기·C 키 (예전 클릭 동작 그대로)
+    const r = rankOf(s.id), picked = pickOf(k, s.tier), sel = r > 0 || picked === s.id;
+    if (M < s.tier) { setStatus(`${MASTERY_NAME[k]} 숙련도 ${s.tier}에 열려요`, 1.5); sound('block'); return; }
+    if (!sel || (s.passive && picked !== s.id)) {
+      if (!r) { if (pts < 1) { setStatus('스킬 포인트가 없어요 · 숙련도를 올리면 생겨요', 2); sound('block'); return; } st.ranks[s.id] = 1; }
+      (st.picks[k] = st.picks[k] || {})[s.tier] = s.id;
+      if (s.passive) { setStatus(`${s.name} 패시브를 켰어요`, 1.5); computeStatsSafe(); }
+      else { if (k === 'shield') st.cTier = s.tier; hotPlace(s.id); setStatus(r ? `${s.name}` : `${s.name}을(를) 배웠어요${hb.includes(s.id) ? ` · 단축키 ${HOT_KEYS[hb.indexOf(s.id)]}번` : ''}`, 1.8); }
+    } else if (k === 'shield' && !s.passive && cSkill() !== s.id) { st.cTier = s.tier; setStatus(`${s.name}을(를) C 키에 놓았어요`, 1.5); }
+    else {
+      if (r >= 5) { setStatus('최대 랭크예요', 1.5); return; }
+      if (pts < 1) { setStatus('스킬 포인트가 없어요', 1.5); sound('block'); return; }
+      st.ranks[s.id] = r + 1; setStatus(`${s.name} 랭크 ${r + 1}${r + 1 === RUNE_RANK ? ' · 룬을 끼울 수 있어요' : ''}`, 1.8);
+      if (s.passive) computeStatsSafe();
     }
+    saveDirty = true; sound(r + 1 === 5 ? 'rare' : 'equip'); updateSkillBar(); rerender();
+  };
+  for (const tier of SKILL_TIERS) {
+    const sl = list.filter(s => s.tier === tier), open = M >= tier;
+    const row = document.createElement('div'); row.className = 'tier ' + (open ? 'open' : 'lock');
+    row.innerHTML = `<div class="tl"><b>${tier}</b>${tier === 15 ? '패시브' : tier === 20 ? '궁극기' : '숙련도'}${open ? '' : '<br>잠김'}</div>`;
+    if (!sl.length) { row.innerHTML += '<div class="soon">다음 업데이트에서 열려요</div>'; tree.appendChild(row); continue; }
+    for (const s of sl) {
+      const r = rankOf(s.id), picked = pickOf(k, tier), learned = r > 0, rn = runeOf(s.id);
+      const n = document.createElement('div');
+      n.className = 'node ' + (!open ? 'lock' : learned ? 'learned' : 'avail' + (pts > 0 ? ' can' : '')) + (s.id === skSel ? ' sel' : '');
+      n.style.setProperty('--rc', ROLE_C[s.role]);
+      const key = hb.indexOf(s.id), tag = s.passive ? (picked === s.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === s.id ? '<span class="key">C</span>' : tier === 20 && learned ? '<span class="key">R</span>' : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
+      n.innerHTML = `<div class="ic"><img src="${skillIconURL(s.id)}" alt="">${tag}${rn && learned ? `<span class="rn" style="background:${RUNES[rn].c}"></span>` : ''}</div><div class="nm">${s.name}</div><div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div>`;
+      n.title = `${s.name} · ${s.role}`;
+      n.addEventListener('click', () => { if (skSel !== s.id) { skSel = s.id; sound('pick'); rerender(); } });
+      n.addEventListener('dblclick', () => { if (!TOUCHY() && open) learn(s); });
+      if (learned && !s.passive) {
+        n.draggable = true;
+        n.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'skill:' + s.id); ev.dataTransfer.effectAllowed = 'copy'; });
+        n.addEventListener('pointerenter', () => { hoverSkill = s.id; });
+        n.addEventListener('pointerleave', () => { if (hoverSkill === s.id) hoverSkill = null; });
+      }
+      row.appendChild(n);
+    }
+    tree.appendChild(row);
   }
-  const foot = document.createElement('div'); foot.className = 'hint';
-  foot.textContent = '처음 고를 때 포인트 1개가 들어요. 고른 스킬을 다시 누르면 포인트 1개로 랭크가 올라요(최대 5, 랭크마다 효과 +15%, 쿨타임 −4%). 배운 스킬은 같은 단계에 여러 개여도 모두 쓸 수 있어요. 다른 스킬로 바꾸는 건 전투가 끝나고 5초 뒤부터 무료예요. 랭크 3이 되면 룬 하나를 끼울 수 있어요(불꽃·서리·번개는 효과 색도 바뀌어요).';
-  body.appendChild(foot);
+  // 오른쪽: 상세
+  const det = document.createElement('div'); det.className = 'skdet'; main.appendChild(det);
+  const s = SKILLS[skSel];
+  if (s) {
+    const r = rankOf(s.id), picked = pickOf(k, s.tier), learned = r > 0, open = M >= s.tier;
+    const Rn = 1 + .15 * (Math.max(1, r) - 1), cd = r2 => (s.cd * (1 - .04 * (Math.max(1, r2) - 1))).toFixed(1);
+    det.style.setProperty('--rc', ROLE_C[s.role]);
+    const kindTxt = s.passive ? `패시브 · ${s.w === 'shield' ? '방패를' : MASTERY_NAME[s.w] + '을(를)'} 들면 늘 켜짐` : s.tier === 20 && s.w !== 'shield' ? '궁극기 · R 키' : s.w === 'shield' ? '방패 스킬 · C 키 또는 단축키' : '액티브 · 단축키 2~9';
+    let h = `<div class="dh"><div class="ic"><img src="${skillIconURL(s.id)}" alt=""></div><div><div class="nm">${s.name}</div><div class="sub"><span style="color:${ROLE_C[s.role]}">${s.role}</span> · 숙련도 ${s.tier} · ${kindTxt}</div><div class="rk"><span class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</span>랭크 ${r} / 5</div></div></div>`;
+    h += `<div class="dd">${s.d(Rn)}</div>`;
+    if (learned && r < 5) h += `<div class="dn">다음 랭크 ▸ ${s.d(1 + .15 * r)}${s.passive ? '' : ` · 쿨타임 ${cd(r + 1)}초`}</div>`;
+    if (!s.passive) h += `<div class="dm"><span class="mp">마나 ${manaCost(s.id)}</span> · 쿨타임 ${cd(r)}초${r >= 2 ? ` (랭크로 −${(r - 1) * 4}%)` : ''}</div>`;
+    det.innerHTML = h;
+    // 행동 버튼
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'act';
+    let why = '';
+    if (!open) { btn.textContent = `숙련도 ${s.tier}에 열려요`; btn.disabled = true; why = `${MASTERY_NAME[k]} 숙련도 ${M} / ${s.tier}`; }
+    else if (!learned) { btn.textContent = '배우기 · 포인트 1'; btn.disabled = pts < 1; btn.classList.toggle('go', pts > 0); if (pts < 1) why = '스킬 포인트가 없어요 · 이 무기 숙련도를 올리면 생겨요'; }
+    else if (s.passive && picked !== s.id) { btn.textContent = '이 패시브 켜기 (무료)'; btn.classList.add('go'); why = '같은 단계 패시브는 하나만 켜져요'; }
+    else if (k === 'shield' && !s.passive && cSkill() !== s.id) { btn.textContent = 'C 키에 놓기'; btn.classList.add('go'); }
+    else if (r >= 5) { btn.textContent = '최대 랭크'; btn.disabled = true; }
+    else { btn.textContent = `랭크 올리기 ${r} → ${r + 1} · 포인트 1`; btn.disabled = pts < 1; btn.classList.toggle('go', pts > 0); if (pts < 1) why = '스킬 포인트가 없어요'; }
+    btn.addEventListener('click', () => learn(s));
+    det.appendChild(btn);
+    if (why) { const w = document.createElement('div'); w.className = 'why'; w.textContent = why; det.appendChild(w); }
+    // 단축키 칸 (액티브만, 궁극기는 R)
+    if (learned && !s.passive && !(s.tier === 20 && s.w !== 'shield')) {
+      const sec = document.createElement('div'); sec.className = 'sect';
+      const at = hb.indexOf(s.id);
+      sec.innerHTML = `<h4>단축키 칸 <small>${at >= 0 ? `지금 ${HOT_KEYS[at]}번 · ` : ''}누르면 그 칸에 놓아요${TOUCHY() ? '' : ' · 2~9 키·끌어 놓기도 돼요'}</small></h4>`;
+      const g = document.createElement('div'); g.className = 'hk';
+      hb.forEach((id, i) => {
+        const c = document.createElement('div'); c.className = id === s.id ? 'me' : '';
+        c.innerHTML = (id && SKILLS[id] ? `<img src="${skillIconURL(id)}" alt="">` : '') + `<b>${HOT_KEYS[i]}</b>`;
+        c.title = id && SKILLS[id] ? `${HOT_KEYS[i]}번 · ${SKILLS[id].name}` : `${HOT_KEYS[i]}번 · 비어 있음`;
+        c.addEventListener('click', () => {
+          if (id === s.id) { hb[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); setStatus(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); }
+          else { hotPlace(s.id, i); sound('equip'); setStatus(`${s.name} → ${HOT_KEYS[i]}번`, 1.2); }
+          updateSkillBar(); rerender();
+        });
+        g.appendChild(c);
+      });
+      sec.appendChild(g); det.appendChild(sec);
+    }
+    // 룬 (랭크 3부터, 액티브만)
+    if (!s.passive) {
+      const sec = document.createElement('div'); sec.className = 'sect';
+      const cur = (st.runes || {})[s.id];
+      sec.innerHTML = `<h4>룬 <small>${r >= RUNE_RANK ? (calm ? '하나만 끼워요 · 다시 누르면 빼기' : '전투가 끝나고 5초 뒤에 바꿀 수 있어요') : `랭크 ${RUNE_RANK}에 열려요`}</small></h4>`;
+      const g = document.createElement('div'); g.className = 'rnc';
+      for (const id of runeChoices(s.id)) {
+        const R = RUNES[id], on = cur === id, c = document.createElement('div');
+        c.className = (on ? 'on' : '') + (r < RUNE_RANK ? ' off' : ''); c.style.setProperty('--c', R.c);
+        c.textContent = `${on ? '◆' : '◇'} ${R.n}`; c.title = `${R.n} 룬 · ${R.d}`;
+        c.addEventListener('click', () => {
+          if (r < RUNE_RANK) { setStatus(`룬은 랭크 ${RUNE_RANK}부터 끼울 수 있어요`, 1.5); sound('block'); return; }
+          if (!calm && cur) { setStatus('룬은 전투가 끝나고 5초 뒤에 바꿀 수 있어요', 1.5); sound('block'); return; }
+          st.runes = st.runes || {}; if (on) delete st.runes[s.id]; else st.runes[s.id] = id;
+          saveDirty = true; sound(on ? 'pick' : 'rare'); setStatus(on ? `${s.name}에서 ${R.n} 룬을 뺐어요` : `${s.name}에 ${R.n} 룬`, 1.6); updateSkillBar(); rerender();
+        });
+        g.appendChild(c);
+      }
+      sec.appendChild(g);
+      const show = cur && RUNES[cur] ? cur : null;
+      const d = document.createElement('div'); d.className = 'rnd';
+      if (show) { d.style.setProperty('--c', RUNES[show].c); d.textContent = `${RUNES[show].n}: ${RUNES[show].d}`; }
+      else { d.style.setProperty('--c', '#8a7a60'); d.textContent = runeChoices(s.id).map(id => `${RUNES[id].n}: ${RUNES[id].d}`).join(' · '); }
+      sec.appendChild(d); det.appendChild(sec);
+    }
+  } else det.innerHTML = '<div class="dd">스킬을 눌러 보세요</div>';
+  const foot = document.createElement('div'); foot.className = 'skfoot';
+  foot.textContent = TOUCHY() ? '스킬을 누르면 오른쪽에 자세히 · 배우기·랭크·단축키·룬은 오른쪽에서 · 랭크마다 효과 +15%, 쿨타임 −4%'
+    : '스킬을 누르면 오른쪽에 자세히 · 더블클릭: 배우기·랭크 올리기 · 랭크마다 효과 +15%, 쿨타임 −4% · 같은 단계 스킬도 포인트만 있으면 모두 배울 수 있어요';
+  box.appendChild(foot);
+  tree.scrollTop = keepY;
   $('tclose').addEventListener('click', closeTown);
 }
 
@@ -11051,6 +11204,7 @@ function townMsg(t) { townNote = t; const el = $('townnote'); if (el) el.textCon
 function renderTown() {
   const b = townOpen, box = $('townbox');
   if (!b) return;
+  box.classList.toggle('skw', b.type === 'skills');
   if (b.type === 'way') return renderWays(box);
   if (b.type === 'skills') return renderSkills(box);
   box.innerHTML = '';

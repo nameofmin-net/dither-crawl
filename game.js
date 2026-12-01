@@ -2722,7 +2722,7 @@ function hud() {
   $('dust').textContent = C.dust;
 }
 let statusTimer = 0;
-function setStatus(t, hold = 2.4) { $('status').textContent = t; statusTimer = hold; }
+function setStatus(t, hold = 2.4) { $('status').textContent = touchText(t); statusTimer = hold; }
 let toastTimer = 0;
 /* 구역 이름: fades in over the middle of the screen when you arrive, then away */
 function zoneTitle(z) {
@@ -2732,7 +2732,42 @@ function zoneTitle(z) {
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
-function toast(html, hold = 2.2) { const t = $('toast'); t.innerHTML = html; t.style.display = 'block'; toastTimer = hold; }
+function toast(html, hold = 2.2) { const t = $('toast'); t.innerHTML = touchText(html); t.style.display = 'block'; toastTimer = hold; }
+// 터치 화면에선 키보드 키 대신 버튼 이름으로 (안내·알림·상태 글)
+const TOUCH_TXT = [['P 능력치 창', '능력치 창'], ['U 창에서 스킬을 끌어다 놓으세요', '스킬 창 오른쪽 단축키 칸에 놓아요'], ['U 창', '스킬 창'],
+  ['클릭하거나 진열대로 끌면 팔기', '두 번 누르면 팔기'], ['클릭하거나 창고로 끌면 맡겨요.', '두 번 누르면 맡겨요.'], ['I로 열어서', '가방을 열어'], ['I에서 「정리」', '가방에서 「정리」'], ['C 키에', 'C 버튼에'],
+  [' 마우스를 올리고 L을 누르면 풀려요.', ' 잠금은 PC에서 L로 풀어요.'], [' 되돌리려면 Ctrl+Z', ' 「되돌리기」로 되돌려요'], [' (Ctrl+Z)', '']];
+function touchText(t) { if (!TOUCHY() || typeof t !== 'string') return t; for (const [a, b] of TOUCH_TXT) t = t.split(a).join(b); return t; }
+/* 위쪽 글 쌓기(12/1): 안내(#tut)·알림(#toast)·상태 글·보스 막대가 서로 겹치지 않게 위에서부터 차례로 놓는다.
+   터치: 구슬 아래에서 시작, 보스 막대는 구슬과 위 버튼 사이에 들어가면 거기, 안 들어가면 맨 위 칸. PC: 알림을 안내 아래로만 민다 */
+let hudStackT = 0;
+function hudStack(dt) {
+  if ((hudStackT -= dt) > 0) return; hudStackT = .1;
+  const shown = el => !!el && el.getClientRects().length > 0, R = el => el.getBoundingClientRect();
+  const tut = $('tut'), to = $('toast'), bb = $('bossbar'), st = $('status'), sp = st && st.parentElement;
+  if (!TOUCHY()) {
+    let y = shown(bb) ? R(bb).bottom + 8 : 0;
+    if (tut) tut.style.top = shown(tut) && y > 64 ? y + 'px' : '';
+    if (shown(tut)) y = R(tut).bottom + 8;
+    if (to) to.style.top = shown(to) && y > innerHeight * .11 ? y + 'px' : '';
+    return;
+  }
+  const oL = $('orbL'), oR = $('orbR'), tops = touch.el && touch.el.querySelector('.top'), mm = $('mini'), mo = document.querySelector('#top .money');
+  { const x = Math.max(206, ...[mm, mo].filter(shown).map(e => R(e).right + 10)); if (oL) oL.style.left = x + 'px'; if (oR) oR.style.left = (x + 82) + 'px'; }   // 지도 폭이 구역마다 달라서 그 오른쪽에
+  const ob = shown(oR) ? R(oR) : null;
+  let y = ob ? ob.bottom + 6 : 58;
+  if (bb) {
+    const L = (ob ? ob.right : 210) + 12, Rt = (shown(tops) ? R(tops).left : innerWidth) - 12;
+    if (Rt - L >= 300) Object.assign(bb.style, { top: '8px', left: L + 'px', width: (Rt - L) + 'px', transform: 'none' });
+    else { Object.assign(bb.style, { top: y + 'px', left: '50%', width: 'min(420px, calc(100vw - 470px))', transform: 'translateX(-50%)' }); if (shown(bb)) y = R(bb).bottom + 6; }
+  }
+  // 능력치(왼쪽)·가방(오른쪽) 창이 열려 있으면 그 사이 빈 곳 가운데로 (분해·장착 상태 글이 창 밑에 깔리지 않게)
+  let fl = 0, fr = innerWidth;
+  if (statsOpen && shown($('stats'))) fl = R($('stats')).right; if (invOpen && shown($('inv'))) fr = R($('inv')).left;
+  const narrow = fl > 0 || fr < innerWidth;
+  for (const el of [tut, to, sp]) if (el) { el.style.left = narrow ? (fl + fr) / 2 + 'px' : ''; el.style.maxWidth = narrow ? Math.max(160, fr - fl - 24) + 'px' : ''; }
+  for (const el of [tut, to, st && st.textContent ? sp : null]) if (shown(el)) { el.style.top = y + 'px'; y = R(el).bottom + 6; }
+}
 
 /* ---------- helpers ---------- */
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -2789,9 +2824,17 @@ function touchTarget(range) {
 function touchAim() { const p = G.player, e = p && touchTarget(9); touch.aim = e ? Math.atan2(e.y - p.y, e.x - p.x) : null; touch.aimT = G.time; G.mouse = null; }
 const TOUCH_CSS = `
 html.touch #skillbar, html.touch #keybar, html.touch .potslot, html.touch #xpbig, html.touch #menubtn, html.touch #musicbtn, html.touch #mute { display: none !important; }
-html.touch .orb { transform: scale(.6); transform-origin: top left; top: 12px; bottom: auto; } html.touch #orbL { left: 252px; } html.touch #orbR { left: 344px; right: auto; }
+html.touch .orb { transform: scale(.55); transform-origin: top left; top: 10px; bottom: auto; } html.touch #orbL { left: 214px; } html.touch #orbR { left: 296px; right: auto; }
 html.touch #questhud { transform: scale(.82); transform-origin: top right; top: 58px; right: 8px; }
 html.touch #bottom { bottom: auto; top: 104px; left: 260px; right: 260px; justify-content: center; }
+html.touch #bottom > .panel:first-child { position: fixed; bottom: auto; top: 104px; left: 50%; transform: translateX(-50%); white-space: normal; max-width: calc(100vw - 470px); text-align: center; }
+html.touch #tut { white-space: normal; max-width: calc(100vw - 470px); width: max-content; text-align: center; box-sizing: border-box; }
+html.touch #toast { max-width: calc(100vw - 470px); width: max-content; box-sizing: border-box; }
+html.touch #zonetitle { top: 56%; } html.touch #zonetitle b { font-size: 36px; font-family: Galmuri11, sans-serif; } html.touch #zonetitle b::before, html.touch #zonetitle b::after { display: none; }
+html.touch #tclose, html.touch #menuclose, html.touch #achclose, html.touch #menu kbd { display: none !important; }
+html.touch #menu table.keys:not(.tkeys) { display: none; } #menu table.tkeys { display: none; } html.touch #menu table.tkeys { display: table; }
+#scene .sskip { display: none; }
+html.touch #scene .sskip { display: block; position: absolute; right: 10px; top: 8px; z-index: 2; height: 42px; padding: 0 16px; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
 #touchui { position: fixed; inset: 0; z-index: 42; pointer-events: none; display: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.touch #touchui { display: block; }
 html.touch body:has(#panels > .open) #touchui, html.touch body:has(#town.open) #touchui, html.touch body:has(#menu.open) #touchui, html.touch body:has(#achdlg.open) #touchui,
@@ -2915,6 +2958,11 @@ function buildTouch() {
   }
   for (const b of ui.querySelectorAll('.top button')) b.addEventListener('click', ev => { ev.stopPropagation(); ensureAudio(); if (b.dataset.full) goFullLand(); else { padKey('keydown', b.dataset.k); padKey('keyup', b.dataset.k); } });
   { const h = document.querySelector('#opening .ohint span'); if (h) h.textContent = '왼쪽 조이스틱 이동 · 오른쪽 버튼 공격 · 메뉴는 오른쪽 위'; }
+  { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
+    t.innerHTML = [['왼쪽 아래 끌기', '이동 (누른 자리에 조이스틱이 생겨요)'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
+      ['스킬 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['R · C · T · Z', '궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체'], ['<b style="color:#ff6a5a">♥</b> · <b style="color:#6aa8ff">◆</b>', '생명 물약 · 마나 물약'],
+      ['F', '줍기 · 상자 · 상인 · 등불 · 이정표'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 가방에서 길게 누르면 분해'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
+      .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   touch.on = true;
 }
 function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
@@ -2924,6 +2972,7 @@ function touchTick(dt) {
   if (touch.held.size) touchAim(); else if (touch.aim != null && G.time - touch.aimT > .35) touch.aim = null;
   if ((touch.t -= dt) > 0) return; touch.t = .1;
   touch.close.classList.toggle('on', !!padWin());
+  { const ir = invOpen && $('inv') ? $('inv').getBoundingClientRect() : null; touch.close.style.right = ir && ir.width && !townOpen ? Math.round(innerWidth - ir.left + 8) + 'px' : ''; }   // 가방이 오른쪽에 붙어 있으면 그 왼쪽에
   const ui = touch.el, hb = hotbar(), get = id => ui.querySelector(`[data-t="${id}"]`);
   const cdSet = (el, cd, max) => { const f = cd > 0 && max ? Math.min(1, cd / max) : 0; el.querySelector('u').style.setProperty('--cd', Math.round(f * 100) + '%'); el.querySelector('i').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : ''; };
   // 스킬 버튼 넷: 단축키 칸(2~9) 가운데 지금 무기로 쓸 수 있는 것을 앞에서부터
@@ -6285,15 +6334,15 @@ const STORY = [
 ];
 /* ---------- 튜토리얼: chapter 1 teaches the controls one at a time, each step ticks off when you actually do it ---------- */
 const TUT = [
-  { key: 'WASD', text: '걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
+  { key: 'WASD', text: '걸어 보세요', tk: '조이스틱', tt: '화면 왼쪽 아래를 누른 채 끌어서 걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
   { key: 'F', text: '광장 서쪽 게시판의 하엘에게 말을 걸고 1장을 맡아요', done: () => !C.needIntro },
   { key: '→', text: '동쪽 길로 마을을 나가 이끼 숲으로 가요', done: () => MAP.zone === 0 },
-  { key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', done: T => G.kills > T.k0 },
-  { key: 'Space', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
-  { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
-  { key: 'I', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => invOpen },
+  { key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },
+  { key: 'Space', tk: '구르기', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
+  { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '♥ / ◆', tt: '생명 물약(♥)과 마나 물약(◆)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
+  { key: 'I', tk: '가방', tt: '오른쪽 위 가방 버튼을 눌러 떨어진 장비를 끼워 봐요', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => invOpen },
   { key: 'F', text: '등불에 불을 붙이면 거기서 다시 시작하고 물약도 채워져요', done: T => !MAP.town && (G.lit || []).filter(Boolean).length > T.l0 },
-  { key: 'U', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 동쪽 끝 사당으로!', done: T => T.u },
+  { key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 동쪽 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 동쪽 끝 사당으로!', done: T => T.u },
 ];
 function tutTick() {
   if (!C || C.tut == null || C.tut >= TUT.length) return;
@@ -6309,7 +6358,8 @@ function drawTut() {
   if (C.tut == null || C.tut >= TUT.length) { el.style.display = 'none'; return; }
   const s2 = TUT[C.tut];
   el.style.display = ''; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-  el.innerHTML = `<small>안내 ${C.tut + 1}/${TUT.length}</small><kbd>${s2.key}</kbd> ${s2.text}`;
+  const tc = TOUCHY();
+  el.innerHTML = `<small>안내 ${C.tut + 1}/${TUT.length}</small><kbd>${tc && s2.tk || s2.key}</kbd> ${tc && s2.tt || s2.text}`;
 }
 function storyState() {
   if (!C.story) C.story = { ch: 0, on: false };
@@ -6365,7 +6415,9 @@ function playScene(lines, onEnd, opts = {}) {
   closeTown(); if (invOpen) toggleInv(false); if (statsOpen) toggleStats(false);
   G.scene = { lines, i: 0, ch: 0, onEnd, t0: performance.now() }; G.paused = true; G.keys.clear();
   let el = $('scene');
-  if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="lb top"></div><div class="lb bot"></div><div class="sbox"><div class="spor"></div><div class="stxt"><b>나루지기 하엘</b><p></p><small>Space · 클릭: 다음 &nbsp; Esc: 건너뛰기</small></div></div><div class="stitle"></div>'; document.body.appendChild(el);
+  if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="lb top"></div><div class="lb bot"></div><div class="sbox"><div class="spor"></div><div class="stxt"><b>나루지기 하엘</b><p></p><small>Space · 클릭: 다음 &nbsp; Esc: 건너뛰기</small></div></div><div class="stitle"></div><button type="button" class="sskip">건너뛰기 ▸▸</button>'; document.body.appendChild(el);
+    if (TOUCHY()) el.querySelector('.stxt small').textContent = '화면을 누르면 다음';
+    el.querySelector('.sskip').addEventListener('click', ev => { ev.stopPropagation(); sceneEnd(); });
     el.addEventListener('click', () => sceneNext()); el.querySelector('.spor').appendChild(haelPortrait()); }
   el.querySelector('.stitle').textContent = opts.title || '';
   el.classList.add('open'); sceneType();
@@ -10749,7 +10801,7 @@ function salvage(indices) {
 }
 function showUndo() {
   let b = $('undoSalv');
-  if (!b && $('salvR')) { b = document.createElement('button'); b.id = 'undoSalv'; b.type = 'button'; b.textContent = '↶ 되돌리기 (Ctrl+Z)'; b.addEventListener('click', undoSalvage); $('salvR').after(b); }
+  if (!b && $('salvR')) { b = document.createElement('button'); b.id = 'undoSalv'; b.type = 'button'; b.textContent = touchText('↶ 되돌리기 (Ctrl+Z)'); b.addEventListener('click', undoSalvage); $('salvR').after(b); }
   if (!b) return;
   b.style.display = ''; clearTimeout(undoT); undoT = setTimeout(() => { b.style.display = 'none'; lastSalv = null; }, 12000);
 }
@@ -11238,7 +11290,7 @@ function renderTown() {
     dropZone(stockG, D => { if (D.list === C.bag) sell(D.i); });
     body.appendChild(col('진열품', stockG, btnRow(btn(missing > 0 ? `물약 가득 채우기 · ${pp}G` : '물약이 가득 차 있어요', () => { if (pay(pp)) { C.potions = 3; C.mpots = 3; C.mpots = 3; townMsg('물약을 채웠어요.'); renderTown(); } }, missing <= 0)),
       '<div class="hint">진열품은 마을에 올 때마다 바뀌어요.<br>흔함·레어, 가끔 유니크까지만 팔아요.</div>'));
-    body.appendChild(col('가방 · 클릭하거나 진열대로 끌면 팔기', spaceGrid(C.bag, 'sell', (it, i) => sell(i), (D, at) => { if (D.list === G.stock) buy(D.i, at); }), btnRow(btn('가방 정리', () => { sortGrid(C.bag); renderTown(); })),
+    body.appendChild(col(touchText('가방 · 클릭하거나 진열대로 끌면 팔기'), spaceGrid(C.bag, 'sell', (it, i) => sell(i), (D, at) => { if (D.list === G.stock) buy(D.i, at); }), btnRow(btn('가방 정리', () => { sortGrid(C.bag); renderTown(); })),
       btnRow(btn('흔함 모두 팔기', sellAll(0)), btn('레어 이하 모두 팔기', sellAll(1))), note));
   } else if (b.type === 'smith') {
     const eqList = SLOTS.map(sl => C.equip[sl.id]).filter(Boolean);
@@ -11311,7 +11363,7 @@ function renderTown() {
     c2.style.minWidth = '250px';
     body.appendChild(c1); body.appendChild(c2);
   } else if (b.type === 'stash') {
-    body.appendChild(col(`가방 <span class="cnt">${bagCover().filter(v => v >= 0).length}/${BAG_W * BAG_H}칸</span>`, spaceGrid(C.bag, 'stashbag', (it, i) => moveItem(C.bag, i, C.stash), (D, at) => moveItem(D.list, D.i, C.bag, at)), btnRow(btn('가방 정리', () => { sortGrid(C.bag); renderTown(); })), '<div class="hint">클릭하거나 창고로 끌면 맡겨요.</div>'));
+    body.appendChild(col(`가방 <span class="cnt">${bagCover().filter(v => v >= 0).length}/${BAG_W * BAG_H}칸</span>`, spaceGrid(C.bag, 'stashbag', (it, i) => moveItem(C.bag, i, C.stash), (D, at) => moveItem(D.list, D.i, C.bag, at)), btnRow(btn('가방 정리', () => { sortGrid(C.bag); renderTown(); })), `<div class="hint">${touchText('클릭하거나 창고로 끌면 맡겨요.')}</div>`));
     const tabs = btnRow(...[0, 1, 2].map(t => { const b = btn(`창고 ${t + 1}`, () => { C.stashTab = t; C.stash = C.stashTabs[t]; renderTown(); }); if ((C.stashTab || 0) === t) b.classList.add('on'); return b; }));
     body.appendChild(col(`창고 <span class="cnt">${gCover(C.stash).filter(v => v >= 0).length}/${STASH_W * STASH_H}칸</span>`, tabs, spaceGrid(C.stash, 'stash', (it, i) => moveItem(C.stash, i, C.bag), (D, at) => moveItem(D.list, D.i, C.stash, at)), btnRow(btn('창고 정리', () => { sortGrid(C.stash); renderTown(); })), '<div class="hint">창고는 숲에 나가도 그대로 남아요.</div>', note));
   }
@@ -12081,6 +12133,7 @@ function deathUI() {
 function frame(now) {
   try { pollPad(); } catch (e) {}
   try { touchTick(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
+  try { hudStack(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
   deathUI();
   G.dtLast = clamp((now - last) / 1000, 0, .04); update(G.dtLast);
   updateMusic(clamp((now - last) / 1000, 0, .1));

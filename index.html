@@ -363,6 +363,8 @@
   #scene .spor canvas { width: 96px; height: 96px; image-rendering: pixelated; border: 2px solid #7a5a34; border-radius: 0; display: block; }
   #scene .stxt { flex: 1; } #scene .stxt b { color: #ffd890; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; } #scene .stxt p { color: #f4e6c8; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; line-height: 1.6; margin: 6px 0 8px; min-height: 54px; } #scene .stxt small { color: #a88c60; font-size: 12px; font-family: Galmuri11, sans-serif; }
   body:has(#scene.open) #tut, body:has(#scene.open) #questhud { display: none !important; }
+  /* 컷신·보스 등장 동안은 HUD를 치운다(터치에서 구슬·지도가 검은 띠 아래로 삐져나오던 것) */
+  body:has(#scene.open) :is(#top, .orb, #bossbar, #zonetitle, #skillbar, #keybar, #xpbig, #bottom), body:has(#bossintro.open) :is(#top, .orb, #bossbar, #zonetitle, #skillbar, #keybar, #xpbig, #bottom) { visibility: hidden !important; }
   #questhud { position: fixed; right: 14px; top: 150px; z-index: 3; width: 250px; pointer-events: none; font-size: 12px; font-family: Galmuri11, sans-serif; color: #e8dcc0; background: rgba(20,14,10,.72); border: 1px solid #6a4a2a; border-radius: 0; padding: 6px 9px; text-shadow: none; }
   #questhud b { color: #ffd890; font-size: 12px; font-family: Galmuri11, sans-serif; letter-spacing: 1px; }
   #questhud div { margin-top: 3px; } #questhud span { color: #ffd890; float: right; } #questhud .qd { color: #9fe08a; }
@@ -719,7 +721,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612010130"></script>
+<script src="map.js?v=202612010218"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -738,10 +740,10 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612010130"></script>
-<script src="items.js?v=202612010130"></script>
-<script src="pfx.js?v=202612010130"></script>
-<script src="title.js?v=202612010130"></script>
-<script src="game.js?v=202612010130"></script>
+<script src="engine.js?v=202612010218"></script>
+<script src="items.js?v=202612010218"></script>
+<script src="pfx.js?v=202612010218"></script>
+<script src="title.js?v=202612010218"></script>
+<script src="game.js?v=202612010218"></script>
 </body>
 </html>

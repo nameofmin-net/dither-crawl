@@ -414,6 +414,13 @@
   .oslotrow { display: flex; align-items: center; justify-content: center; gap: 8px; } .oslotrow .obtn { margin: 6px 0; }
   .odel { width: 54px; padding: 8px 0; font: 700 12px Galmuri11, sans-serif; color: #d8b0a0; background: linear-gradient(#3a1c16, #22100c); border: 1px solid #6a3424; cursor: pointer; }
   .odel:hover { color: #fff; border-color: #c05040; } .odel.armed { color: #fff; background: linear-gradient(#a02818, #601008); border-color: #ff7050; }
+  /* 타이틀: 구글 계정 / 게스트 고르기, 게스트 → 구글 복사, 아래 줄 작은 버튼 */
+  .ocopy { width: 62px; padding: 8px 0; font: 700 12px Galmuri11, sans-serif; color: #cfe4f6; background: linear-gradient(#1e3044, #0e1826); border: 1px solid #3a5a78; cursor: pointer; }
+  .ocopy:hover { color: #fff; border-color: #78b0e8; }
+  .ofoot { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .osm { min-height: 34px; padding: 6px 14px; font: 12px Galmuri11, sans-serif; color: #f2dcae; letter-spacing: .06em; background: rgba(20,12,6,.72); border: 1px solid #8a6a40; cursor: pointer; text-shadow: 0 1px 2px #000; }
+  .osm:hover { border-color: #e8c870; color: #fff2d0; }
+  .ofoot .onote { margin-top: 0; } .onote { margin-top: 6px; font: 12px Galmuri11, sans-serif; color: #e0c898; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
   .obtn:hover { border-color: #e8c870; color: #fff; } .obtn small { display: block; font-size: 12px; font-family: Galmuri11, sans-serif; color: #c8a868; font-weight: 400; margin-top: 2px; }
   .ohint { margin-top: 26px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #8a7450; letter-spacing: 2px; }
   .cbox { width: 720px; padding: 22px 26px; background: linear-gradient(#281b0f 0% 16.67%, #25180e 16.67% 33.33%, #22160c 33.33% 50%, #1e140a 50% 66.67%, #1b1208 66.67% 83.33%, #180f07 83.33% 100%); border: 3px solid #8a6230; border-radius: 0; box-shadow: 0 0 0 1px #000, 0px 12px 0 10px rgba(0,0,0,0.637), 0px 12px 0 20px rgba(0,0,0,0.425), 0px 12px 0 30px rgba(0,0,0,0.212); color: #e8d4a8; animation: ofade .5s ease; }
@@ -721,7 +728,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612010705"></script>
+<script src="map.js?v=202612010717"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -747,11 +754,11 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612010705"></script>
-<script src="items.js?v=202612010705"></script>
-<script src="pfx.js?v=202612010705"></script>
-<script src="title.js?v=202612010705"></script>
-<script src="game.js?v=202612010705"></script>
-<script src="cloud.js?v=202612010705"></script>
+<script src="engine.js?v=202612010717"></script>
+<script src="items.js?v=202612010717"></script>
+<script src="pfx.js?v=202612010717"></script>
+<script src="title.js?v=202612010717"></script>
+<script src="game.js?v=202612010717"></script>
+<script src="cloud.js?v=202612010717"></script>
 </body>
 </html>

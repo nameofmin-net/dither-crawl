@@ -11616,15 +11616,17 @@ addEventListener('blur', () => G.keys.clear());
 // Samples (Kenney, OpenGameArt, sfx-kit, Beatscribe; all CC0, see audio/CREDITS.md) are fetched on the first click or key.
 // Until a sample has loaded, or if it fails, the synth below plays alone, so the game never goes silent.
 let audio = null, muted = false, musicOn = true, BUS = null;
+let bgQuiet = document.visibilityState === 'hidden';   // 다른 탭·다른 앱으로 가거나 창이 포커스를 잃으면 모든 소리 0 (setBgQuiet)
+const masterLv = () => muted || bgQuiet ? 0 : 1;
 try { muted = localStorage.getItem('dc_mute') === '1'; musicOn = localStorage.getItem('dc_music') !== '0'; } catch (e) {}
 const AUDIO_BASE = window.AUDIO_BASE || 'audio/', MUS_BASE = .38, AMB_BASE = .35;
 const volOf = () => ({ mus: MUS_BASE * musVol, amb: AMB_BASE * musVol });   // music sits under the hits: tracks are levelled to -16 LUFS, ambience to -24
 function ensureAudio() {
-  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  if (audio) { if (audio.state !== 'running' && !bgQuiet) audio.resume().catch(() => {}); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   audio = new AC();
-  const master = audio.createGain(); master.gain.value = muted ? 0 : 1; master.connect(audio.destination);
+  const master = audio.createGain(); master.gain.value = masterLv(); master.connect(audio.destination);
   const comp = audio.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .15;
   const sfx = audio.createGain(); sfx.gain.value = .9 * sfxVol; sfx.connect(comp).connect(master);
   const synth = audio.createGain(); synth.gain.value = 1; synth.connect(sfx);
@@ -11814,7 +11816,7 @@ function synthSound(kind, k, jit) {
 const lastPlay = {};
 const HUSH = new Set(['swish', 'jab', 'heavy', 'draw', 'hum', 'orb', 'puff', 'bow', 'roll', 'growl']);
 function sound(kind, vol = 1) {
-  if (!audio || muted || !BUS) return;
+  if (!audio || muted || bgQuiet || !BUS) return;   // 뒤에 있는 동안 효과음은 아예 안 냄(멈춘 시계에 쌓였다가 돌아올 때 한꺼번에 터지지 않게)
   if (G.skHush && HUSH.has(kind)) return;
   const now = audio.currentTime, lp = lastPlay[kind];
   let n = 0;
@@ -11908,7 +11910,7 @@ function updateMusic(dt) {
 }
 function setMuted(m) {
   muted = m; try { localStorage.setItem('dc_mute', m ? '1' : '0'); } catch (e) {}
-  if (BUS) BUS.master.gain.setTargetAtTime(m ? 0 : 1, audio.currentTime, .05);
+  if (BUS) BUS.master.gain.setTargetAtTime(masterLv(), audio.currentTime, .05);
   const b = $('mute'); if (b) b.textContent = m ? '소리 꺼짐' : '소리 켜짐';
 }
 function setMusic(on) {
@@ -11916,6 +11918,23 @@ function setMusic(on) {
   if (BUS) { BUS.mus.gain.setTargetAtTime(on ? volOf().mus : 0, audio.currentTime, .1); BUS.amb.gain.setTargetAtTime(on ? volOf().amb : 0, audio.currentTime, .1); }
   const b = $('musicbtn'); if (b) b.textContent = on ? '음악 켜짐' : '음악 꺼짐';
 }
+// 다른 탭·앱(화면이 가려짐)이나 다른 창을 누르면(포커스 잃음) 음악·환경음·효과음 모두 조용히, 돌아오면 이어서.
+// 가려진 동안은 AudioContext를 멈춰 배터리도 아낌. 포커스 이벤트를 못 믿는 브라우저도 있어 누르거나 키를 치면 바로 돌아옴.
+function setBgQuiet(q) {
+  if (q === bgQuiet) return;
+  bgQuiet = q;
+  if (!audio || !BUS) return;
+  const t = audio.currentTime, g = BUS.master.gain;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(masterLv(), t, q ? .03 : .2);
+  if (q) setTimeout(() => { if (bgQuiet && document.visibilityState === 'hidden' && audio.state === 'running') audio.suspend().catch(() => {}); }, 250);
+  else if (audio.state !== 'running') audio.resume().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => setBgQuiet(document.visibilityState === 'hidden'));
+addEventListener('blur', () => setBgQuiet(true));
+addEventListener('focus', () => { if (document.visibilityState !== 'hidden') setBgQuiet(false); });
+addEventListener('pagehide', () => setBgQuiet(true));
+addEventListener('pageshow', () => { if (document.visibilityState !== 'hidden') setBgQuiet(false); });
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (bgQuiet && document.visibilityState !== 'hidden') setBgQuiet(false); }, true);
 $('mute').addEventListener('click', () => { ensureAudio(); setMuted(!muted); });
 if ($('musicbtn')) $('musicbtn').addEventListener('click', () => { ensureAudio(); setMusic(!musicOn); });
 setMuted(muted); setMusic(musicOn);

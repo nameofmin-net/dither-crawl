@@ -7,7 +7,15 @@ const W = SCENE.width || 360, H = SCENE.height || 280, S = SCENE.scale || 10; //
 const VW = SCENE.viewWidth || W, VH = SCENE.viewHeight || H;
 const SIN = 0.5, COS = Math.sqrt(3) / 2, R2 = Math.SQRT2;
 const OX = SCENE.ox == null ? W / 2 : SCENE.ox, OY = SCENE.oy == null ? H / 2 + (SCENE.originY || 0) : SCENE.oy;
-const SHADOW_X = SCENE.shadowX == null ? 1.3 : SCENE.shadowX, SHADOW_Y = SCENE.shadowY == null ? -.12 : SCENE.shadowY;
+let SHADOW_X = SCENE.shadowX == null ? 1.3 : SCENE.shadowX, SHADOW_Y = SCENE.shadowY == null ? -.12 : SCENE.shadowY;
+// Dither Crawl: 구역마다 해의 높이를 바꿀 수 있게(해질녘 = 긴 그림자). SHADOW_K = 기본보다 몇 배 긴지(그만큼 촘촘히 찍음)
+const SHADOW_X0 = SHADOW_X, SHADOW_Y0 = SHADOW_Y;
+let SHADOW_K = 1, SHADE1 = [.54, .52, .72], SHADE2 = [.36, .34, .56];
+function setSun(sx, sy, shade1, shade2) {
+  SHADOW_X = sx == null ? SHADOW_X0 : sx; SHADOW_Y = sy == null ? SHADOW_Y0 : sy;
+  SHADOW_K = Math.max(1, Math.hypot(SHADOW_X, SHADOW_Y) / Math.hypot(SHADOW_X0, SHADOW_Y0));
+  SHADE1 = shade1 || [.54, .52, .72]; SHADE2 = shade2 || [.36, .34, .56];
+}
 const canvas = document.getElementById('c');
 canvas.width = VW; canvas.height = VH;
 const ctx = canvas.getContext('2d');
@@ -244,7 +252,7 @@ function box(x0, y0, z0, x1, y1, z1, c, seed = 0) {
 function castShadow(x, y, z, r, strength = 1, dither = .4) {
   if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z *= M.k; r *= M.k; }
   // a tall thing standing on the ground: sweep the blob from its foot out to the tip so the shadow stays attached
-  if (window.BAKING && z > r * .9 && !castShadow.inner) { castShadow.inner = true; const n = Math.min(8, Math.ceil(z / Math.max(.25, r * .6))); for (let k = 0; k < n; k++) castShadow(x, y, z * k / n, r * (1 - k / n * .25), strength, dither); castShadow.inner = false; }
+  if (window.BAKING && z > r * .9 && !castShadow.inner) { castShadow.inner = true; const n = Math.min(Math.ceil(8 * SHADOW_K), Math.ceil(z * SHADOW_K / Math.max(.25, r * .6))); for (let k = 0; k < n; k++) castShadow(x, y, z * k / n, r * (1 - k / n * .25), strength, dither); castShadow.inner = false; }
   const p = project(x + SHADOW_X * z, y + SHADOW_Y * z, 0);
   const rx = r * S * 1.05, ry = rx * SIN + 1;
   const y0 = Math.max(clipY0, Math.floor(p.sy - ry)), y1 = Math.min(clipY1, Math.ceil(p.sy + ry));
@@ -262,8 +270,8 @@ function applyShadows(refZ) {
     if (!s) continue;
     shadowMask[i] = 0;
     if (!ground[i] || zb[i] !== refZ[i]) continue;
-    if (s === 1) tint(i, .54, .52, .72);
-    else tint(i, .36, .34, .56);
+    if (s === 1) tint(i, SHADE1[0], SHADE1[1], SHADE1[2]);
+    else tint(i, SHADE2[0], SHADE2[1], SHADE2[2]);
   }
 }
 // pixel-art edges from the depth buffer. The ground is never touched, so nothing halos around a figure:
@@ -330,10 +338,13 @@ function bucketLeaves() {
     leafBuckets[cy * leafCols + cx].push(leaf);
   }
 }
+// with a low sun, leaves up and left of the view throw their shadows into it, so look that much further
+function shadowReach() { return SHADOW_K > 1 ? [Math.max(0, (SHADOW_X - SHADOW_Y) / R2 * 6 * S), Math.max(0, (SHADOW_X + SHADOW_Y) / R2 * SIN * 6 * S)] : [0, 0]; }
 function visibleLeaves() {
   if (!leafBuckets) return leaves;
-  const out = [], x0 = Math.max(0, Math.floor((clipX0 - 16) / LEAF_CELL)), x1 = Math.min(leafCols - 1, Math.floor((clipX1 + 16) / LEAF_CELL));
-  const rows = leafBuckets.length / leafCols, y0 = Math.max(0, Math.floor((clipY0 - 16) / LEAF_CELL)), y1 = Math.min(rows - 1, Math.floor((clipY1 + 16) / LEAF_CELL));
+  const [rx, ry] = shadowReach();
+  const out = [], x0 = Math.max(0, Math.floor((clipX0 - 16 - rx) / LEAF_CELL)), x1 = Math.min(leafCols - 1, Math.floor((clipX1 + 16) / LEAF_CELL));
+  const rows = leafBuckets.length / leafCols, y0 = Math.max(0, Math.floor((clipY0 - 16 - ry) / LEAF_CELL)), y1 = Math.min(rows - 1, Math.floor((clipY1 + 16) / LEAF_CELL));
   for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const l of leafBuckets[cy * leafCols + cx]) out.push(l);
   return out;
 }
@@ -343,6 +354,7 @@ function drawLeaves(t) {
     const swayX = (Math.sin(t * .9 + leaf.x * .5 + leaf.z * .7) + .55 * Math.sin(t * 2.3 + leaf.k * 1.7)) * reach;
     const dx = Math.round(swayX * .9), dy = Math.round(Math.sin(t * 1.3 + leaf.y + leaf.k) * reach * .45);
     const px = leaf.pixels;
+    if (px.length && (px[0] < clipX0 - 16 || px[1] < clipY0 - 16)) { if (leaf.k % 2 === 0) castShadow(leaf.x + swayX * .12, leaf.y, leaf.z, leaf.r); continue; }   // only its shadow reaches the view
     for (let n = 0; n < px.length; n += 4) {
       const ix = px[n] + dx, iy = px[n + 1] + dy;
       if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
@@ -441,7 +453,7 @@ const pendingShadows = [];
 function flushShadows() {
   for (let i = 0; i < pendingShadows.length; i += 4) {
     const a = pendingShadows[i], ra = pendingShadows[i + 1], c = pendingShadows[i + 2];
-    const n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) / .25));
+    const n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) * SHADOW_K / .25));
     for (let k = 0; k <= n; k++) {
       const t = k / n;
       castShadow(lerp(a[0], c[0], t), lerp(a[1], c[1], t), lerp(a[2], c[2], t), ra * .9, 1, 0);

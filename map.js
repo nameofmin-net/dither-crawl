@@ -4,7 +4,7 @@
 // entrance to the exit, both somewhere on the rim of the map and different every run; side trails branch off to
 // dead-end hollows, some looping back.
 window.ZONES = [
-  { name: '이끼 숲 어귀', base: 1, spores: false, ruins: false, pois: ['camp', 'stones', 'log'] },
+  { name: '이끼 숲 어귀', base: 1, spores: false, ruins: false, pois: ['camp', 'stones', 'log'], light: 'dusk' },   // light: 해질녘 (game.js duskPass)
   { name: '포자 골짜기', base: 3, spores: true, ruins: false, pois: ['mushring', 'camp', 'log'] },
   { name: '무너진 사당', base: 5, spores: true, ruins: true, pois: ['stones', 'mushring', 'camp'] },
   // 안개 늪: behind the shrine the forest sinks into a fog-bound marsh

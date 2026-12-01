@@ -1696,7 +1696,7 @@ function resetWorld() {
 }
 function bake() {
   window.ROD_TIPS = []; window.BAKING = true; queueMicrotask(() => { window.BAKING = false; });   // tall props get attached shadows while baking
-  resetWorld();
+  resetWorld(); setZoneLight();
   setClip(0, 0, W - 1, H - 1);
   placeObstacles();
   mustSee = [...MAP.chests, ...(MAP.ferry ? [MAP.ferry, { x: MAP.ferry.sx, y: MAP.ferry.sy }] : []), ...MAP.exits.map(signAt)].map(m => ({ u: (m.x - m.y) / R2, v: (m.x + m.y) / R2 }));
@@ -10149,6 +10149,7 @@ function drawFires() {
 }
 // bulbs breathe light, and glowing motes drift over the undergrowth
 const GLOW_RGB = [rgb(190, 255, 244), rgb(226, 204, 255), rgb(206, 255, 170), rgb(255, 170, 90)], MOTE = [rgb(170, 250, 230), rgb(214, 190, 255), rgb(240, 246, 170)];
+const MOTE_DUSK = [rgb(255, 222, 150), rgb(255, 186, 120), rgb(252, 240, 200)];   // 해질녘: dust drifting in the low sun
 function drawGlow() {
   const t = G.time;
   for (const g of glowSpots) {
@@ -10168,7 +10169,65 @@ function drawGlow() {
     if (mapDistFast(x, y) < -1.5 && hash(k, 5) > .3) continue;   // most motes stay over the plants
     if (Math.sin(t * 2.3 + k * 1.7) < -.3) continue;          // they blink
     const q = project(x, y, z);
-    drawDots([[q.sx, q.sy]], MOTE[k % 3]);
+    drawDots([[q.sx, q.sy]], (DUSK ? MOTE_DUSK : MOTE)[k % 3]);
+  }
+}
+/* ---------- 해질녘 (ZONES[z].light === 'dusk') ----------
+   The sun hangs low: shadows run long and violet (setSun), the lit side of everything turns gold and the shade cools.
+   duskPass grades the view once the world is drawn, before glows, effects and numbers (they make their own light),
+   through four lookup tables for how much sun a spot gets. The steps between them are Bayer-dithered like the rest
+   of the art: the sun side of the screen is warmer, and slow shafts of light slant through the trees with the shadows. */
+const DUSK_LOOK = {
+  sun: [2.9, .1], sh1: [.52, .49, .78], sh2: [.38, .35, .62],   // shadow offset per unit of height (default 1.3, -.12) and its two tints
+  key: [[1.10, .91, .72], [1.30, .94, .66]],   // the lit side, little sun → full sun
+  amb: [[.72, .75, 1.12], [.80, .80, 1.10]],   // the shaded side
+  lift: [.012, .014, .06], haze: [.06, .022, 0], lo: .06, hi: .6,   // shade lift, warm air on the sun side, where shade turns to light
+  slope: .32, shaft: 1.3,   // screen gradient and light-shaft strength
+};
+let DUSK = null, duskLut = null, duskQ = null;
+function setZoneLight() {
+  const z = !MAP.town && !MAP.cave && !MAP.arena && ZONES[MAP.zone];   // 동굴·훈련장도 zone 0이라 빼고
+  DUSK = z && z.light === 'dusk' ? DUSK_LOOK : null;
+  if (DUSK) setSun(DUSK.sun[0], DUSK.sun[1], DUSK.sh1, DUSK.sh2); else setSun();
+  GRASS.forEach((c, k) => { tuftDark[k] = rgb(c[0] * SHADE1[0], c[1] * SHADE1[1], c[2] * SHADE1[2]); });
+  if (!DUSK) duskLut = null;   // the tables only depend on DUSK_LOOK: kept while it's dusk, let go elsewhere (4 MB)
+}
+function duskColor(key, s) {
+  const D = DUSK, r = ((key >> 12) * 4 + 2) / 255, g = ((key >> 6 & 63) * 4 + 2) / 255, b = ((key & 63) * 4 + 2) / 255;
+  const L = r * .3 + g * .59 + b * .11, u = clamp((L - D.lo) / (D.hi - D.lo), 0, 1), t = u * u * (3 - 2 * u);
+  const o = [r, g, b].map((v, c) => {
+    const key = lerp(D.key[0][c], D.key[1][c], s), amb = lerp(D.amb[0][c], D.amb[1][c], s);
+    return (v * lerp(amb, key, t) + D.lift[c] * (1 - t) + D.haze[c] * s * (.4 + .6 * t)) * 255;
+  });
+  return rgb(Math.max(0, o[0]), Math.max(0, o[1]), Math.max(0, o[2]));
+}
+function duskPass() {
+  const D = DUSK; if (!D) return;
+  if (!duskLut) duskLut = new Uint32Array(4 << 18);   // [sun level][r6 g6 b6], filled as colours turn up
+  // which way the shadows fall on screen; the light comes from the other side
+  const a = project(0, 0, 0), b = project(SHADOW_X, SHADOW_Y, 0), m = Math.hypot(b.sx - a.sx, b.sy - a.sy) || 1, fx = (b.sx - a.sx) / m, fy = (b.sy - a.sy) / m;
+  const half = (Math.abs(VW * fx) + Math.abs(VH * fy)) / 2;
+  // shafts run along the light, so they vary across it: q is the world pixel's place across the light
+  const t = STILL ? 0 : G.time, qa = Math.floor(Math.min(-viewX * fy, -(viewX + VW) * fy) + Math.min(viewY * fx, (viewY + VH) * fx)) - 2;
+  const qn = Math.ceil(Math.abs(VW * fy) + Math.abs(VH * fx)) + 6;
+  if (!duskQ || duskQ.length < qn) duskQ = new Float32Array(qn + 64);
+  for (let k = 0; k < qn; k++) {
+    const q = qa + k, w = Math.sin(q * .019 + t * .13) + .7 * Math.sin(q * .043 - t * .09 + 2) + .5 * Math.sin(q * .0071 + t * .05);
+    duskQ[k] = Math.max(0, w - .9) * D.shaft;
+  }
+  const LUT = duskLut, Q = duskQ, ex = -D.slope * fx / half * 3, bay = new Float32Array(4);
+  for (let y = 0; y < VH; y++) {
+    const wy = viewY + y, row = wy * W + viewX;
+    for (let k = 0; k < 4; k++) bay[k] = BAYER[(wy & 3) * 4 + ((viewX + k) & 3)];
+    // e: sun level ×3, stepped along the row; q: place across the light, stepped too
+    let e = (.5 - D.slope * ((y - VH / 2) * fy - VW / 2 * fx) / half) * 3, q = wy * fx - viewX * fy - qa;
+    for (let x = 0; x < VW; x++, e += ex, q -= fy) {
+      const i = row + x, c = pix[i];
+      let lv = (e + Q[q | 0] * 3 + bay[x & 3]) | 0; lv = lv < 0 ? 0 : lv > 3 ? 3 : lv;
+      const key = lv << 18 | (c >> 2 & 63) << 12 | (c >> 10 & 63) << 6 | (c >> 18 & 63);
+      let o = LUT[key]; if (!o) o = LUT[key] = duskColor(key & 262143, lv / 3);
+      pix[i] = o;
+    }
   }
 }
 function draw() {
@@ -10221,6 +10280,7 @@ function draw() {
   flushShadows();
   applyShadows(bakedZ);
   shadeEdges();
+  duskPass();
   drawGlow();
   if (MAP.region === 1) drawFog();
   if (MAP.cave) drawCaveDrips(G.paused ? 0 : G.dtLast || 1 / 60); else if (MAP.region === 2) drawEmbers(); else if (MAP.region >= 3) drawSky();

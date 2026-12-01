@@ -2943,11 +2943,11 @@ function buildTouch() {
   const ui = document.createElement('div'); ui.id = 'touchui'; touch.el = ui;
   ui.innerHTML = `<div class="zone"><div class="base" style="left:140px;top:calc(100% - 130px)"><div class="knob"></div></div></div>` +
     TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.lab || ''}<u></u><i></i></div>`).join('') +
-    `<div class="top">${[['i', 'bag', '가방'], ['u', 'skill', '스킬'], ['p', 'stats', '능력치'], ['b', 'town', '마을 귀환'], ['m', 'menu', '메뉴'], ['', 'full', '전체화면']].map(([k, ic, nm]) => `<button type="button" ${k ? `data-k="${k}"` : 'data-full="1"'} aria-label="${nm}" title="${nm}"><img src="${touchIcon(ic)}" alt=""></button>`).join('')}</div>`;
+    `<div class="top">${[['i', 'bag', '가방'], ['u', 'skill', '스킬'], ['p', 'stats', '능력치'], ['b', 'town', '마을 귀환'], ['m', 'menu', '메뉴'], ['', 'full', '전체화면']].filter(b => b[0] || fsAvail()).map(([k, ic, nm]) => `<button type="button" ${k ? `data-k="${k}"` : 'data-full="1"'} aria-label="${nm}" title="${nm}"><img src="${touchIcon(ic)}" alt=""></button>`).join('')}</div>`;
   document.body.appendChild(ui);
   const rm = document.createElement('div'); rm.id = 'rotatemsg';
   rm.innerHTML = `<div class="ph"></div><div>화면을 가로로 돌려 주세요</div><button type="button">가로 전체화면으로</button>`;
-  rm.querySelector('button').addEventListener('click', () => { goFullLand(); });
+  rm.querySelector('button').addEventListener('click', () => { goFullLand(); }); if (!fsAvail()) rm.querySelector('button').style.display = 'none';
   document.body.appendChild(rm);
   const cl = document.createElement('button'); cl.id = 'touchclose'; cl.type = 'button'; cl.textContent = '✕ 닫기';
   cl.addEventListener('click', ev => { ev.stopPropagation(); hideTip(); padKey('keydown', 'Escape'); padKey('keyup', 'Escape'); }); document.body.appendChild(cl); touch.close = cl;
@@ -11499,21 +11499,20 @@ function setMobLabels(on) { mobLabels = on; try { localStorage.setItem('dc_moblb
 if ($('lblbtn')) $('lblbtn').textContent = '몬스터 이름표: ' + (on ? '켜짐' : '꺼짐'); toast('몬스터 이름표 ' + (on ? '켜짐' : '꺼짐')); }
 if ($('lblbtn')) $('lblbtn').textContent = '몬스터 이름표: ' + (mobLabels ? '켜짐' : '꺼짐');
 /* 메뉴: every shortcut also as a button */
-// 전체화면: the whole page goes fullscreen (the HUD with it). Inside an embedded frame that forbids it, open the game on its own page instead
-const GAME_URL = 'https://nameofmin-net.github.io/dither-crawl/';
+// 전체화면: 페이지 전체(HUD 포함)를 전체화면으로. 이 화면에서 쓸 수 없으면(전체화면이 막힌 창 안, 아이폰 사파리) 버튼을 아예 숨기고
+// Alt+Enter에는 브라우저 전체화면 안내만 띄운다 — 예전처럼 새 탭을 열면 저장이 따로라 새 게임·소리 없음으로 보였다(12/1)
 const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fsAvail = () => { const d = document, el = d.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen) && (d.fullscreenEnabled === true || d.webkitFullscreenEnabled === true); };
+function fsHint() { toast('이 화면에서는 전체화면을 켤 수 없어요<small>' + (TOUCHY() ? '브라우저 메뉴의 「홈 화면에 추가」로 열면 화면을 꽉 채워요' : '브라우저 전체화면(F11, 맥은 ⌃⌘F)을 써 주세요') + '</small>', 4); }
 function toggleFullscreen() {
   const d = document, el = d.documentElement;
   if (fsOn()) { const ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) ex.call(d); return; }
-  const req = el.requestFullscreen || el.webkitRequestFullscreen, framed = window.top !== window;
-  const blocked = () => {
-    if (framed) { try { save(); } catch (e) {} window.open(GAME_URL, '_blank', 'noopener'); toast('이 창 안에서는 전체화면이 막혀 있어요<small>게임을 새 탭에서 열었어요 · 거기서 다시 눌러 주세요 (새 탭의 저장은 따로예요)</small>', 6); }
-    else toast('이 브라우저는 전체화면을 지원하지 않아요<small>브라우저 메뉴의 전체화면(F11)을 써 주세요</small>', 4);
-  };
-  if (!req || (d.fullscreenEnabled === false && !d.webkitFullscreenEnabled)) return blocked();
-  try { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(blocked); } catch (e) { blocked(); }
+  if (!fsAvail()) return fsHint();
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  try { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(fsHint); } catch (e) { fsHint(); }
 }
 const fsLabel = () => { const b = $('fullbtn'); if (b) b.innerHTML = (fsOn() ? '전체화면 끄기' : '전체화면') + ' <kbd>Alt+Enter</kbd>'; };
+if ($('fullbtn') && !fsAvail()) $('fullbtn').style.display = 'none';
 document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
 function toggleMenu(open = !$('menu').classList.contains('open')) { $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
 if ($('menu')) {
@@ -11530,7 +11529,7 @@ if ($('menu')) {
     if (b.dataset.act === 'pet') { cyclePet(); return; }
     if (b.dataset.act === 'full') { toggleFullscreen(); return; }
     if (b.dataset.act === 'title') { try { save(); } catch (e) {} location.reload(); return; }   // 메인 메뉴로: 저장 후 타이틀 화면
-    if (b.dataset.act) { $(b.dataset.act === 'music' ? 'musicbtn' : 'mute').click(); return; }
+    if (b.dataset.act === 'music' || b.dataset.act === 'mute') { $(b.dataset.act === 'music' ? 'musicbtn' : 'mute').click(); return; }
     dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
   });
 }

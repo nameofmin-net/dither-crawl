@@ -1,7 +1,7 @@
 # Dither Crawl — 작업 규칙
 
 ## 구조
-- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → title.js → game.js
+- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → title.js → game.js → cloud.js
 - `gallery.html` — 도감(같은 스크립트 사용)
 - `map.js` (~215줄) — ZONES/REGIONS, 구역·마을·훈련장 맵 생성
 - `engine.js` (~500줄) — 렌더/엔진
@@ -11,6 +11,7 @@
 - `title-bg.jpg` — 타이틀 숲 배경, `fonts/` — 갈무리 9·11·11Bold·14 픽셀 폰트(OFL, `fonts/OFL-Galmuri.md`, KS X 1001 한글 2350자+게임에 쓰는 글자만 남긴 부분집합)
 - 글자 크기 규칙: 갈무리9=10px·20px, 갈무리11=12·24·36·48px(굵게는 11Bold), 갈무리14=15·30px. 크기를 정하는 규칙에 font-family도 같이 적는다(따로 떨어진 font-family만 있는 규칙은 두지 않음)
 - `pfx.js` — pixelfx 라이브러리 번들(1줄로 압축됨). **직접 읽거나 수정하지 않는다.**
+- `cloud.js` — 구글 로그인 클라우드 저장(index.html만, game.js 뒤). Firebase 프로젝트 dither-66e05(설정값은 공개돼도 되는 값), 로그인은 `vendor/firebase/`(SDK 12.19.0 app·auth, 읽지 말 것)를 필요할 때 import, 저장은 Firestore REST `saves/{uid}/slots/{0..2}`(규칙: 자기 uid만 읽기·쓰기). Pages 주소·localhost에서만 켜짐
 - `audio/music`, `audio/sfx` — mp3. 출처는 `audio/CREDITS.md`
 
 ## 기획 문서 (claude.ai 아티팩트, 이 저장소에는 없음)
@@ -66,3 +67,4 @@
 - 2026-12-01: 폰 위쪽 메뉴 버튼을 글자 대신 도트 아이콘으로 — TOUCH_ICONS(15x15 문자열, TOUCH_ICON_PAL)·touchIcon(id)→dataURL, 가방·스킬(별)·능력치(사람)·마을 귀환(집)·메뉴(≡)·전체화면(모서리) 44x42 버튼에 30px(2배). aria-label·title에 이름. 줄 너비 약 383→294px.
 - 2026-12-01: 전체화면 정리 — fsAvail()(requestFullscreen 있고 fullscreenEnabled 참)일 때만 메뉴 #fullbtn·폰 ⛶·세로 안내의 가로 전체화면 버튼을 보임. 못 쓰는 곳(전체화면이 막힌 창 안·아이폰)이면 숨기고 Alt+Enter는 fsHint(F11·홈 화면에 추가 안내). 예전의 '막히면 새 탭으로 열기'는 뺌(새 탭은 저장이 따로라 새 게임·소리 없음처럼 보였음). 메뉴 버튼 처리에서 music·mute가 아닌 data-act가 소리 끄기로 새던 마지막 줄을 막음.
 - 2026-12-01: 폰 저장 놓침 — beforeunload만으론 폰에서 앱을 밀어 끌 때 저장이 안 됨. visibilitychange(hidden)·pagehide·freeze에 saveNow(), update에서 8초마다 saveNow()(saveAge). saveNow는 autoSaveOk(타이틀·캐릭터 만들기·프롤로그·noSave 아닐 때)만. save()는 바뀐 게 있을 때만 씀(savedStr·savedKey). 도감은 C를 새 캐릭터로 바꿔 쓰므로 noSave(GALLERY)로 저장 금지.
+- 2026-12-01: 구글 로그인 클라우드 저장(cloud.js) — 타이틀 슬롯 아래 #ocloud·메뉴 '클라우드 저장' 칸(#cloudbox)에서 로그인(signInWithPopup, 타이틀·메뉴가 보이면 SDK 미리 읽음). 로그인·페이지 열 때·15초 넘게 가렸다 돌아올 때 sync(): 슬롯마다 dc_cloud.slots[i]{ut,h}로 이 기기·클라우드 중 바뀐 쪽을 받거나 올림, 둘 다 바뀌면 #cloudask(이 기기/클라우드 고르기). 지금 슬롯을 받으면 noSave 후 새로고침. 올리기는 game.js cloudPoke(구역·마을 changeZone, 레벨업·전설 레벨, 에픽 이상·세트 줍기) 30초 묶음, 5분 틱, 화면 가려지면 keepalive 즉시. 올릴 때 currentDocument.updateTime 조건 → 어긋나면 고르기 창. 바뀜 판정은 playT를 뺀 해시(sig). 타이틀에서 지우면 클라우드도 지움(Cloud.deleted). 레벨업도 saveDirty. 시험은 window.CLOUD_TEST(가짜 로그인)+가짜 Firestore.

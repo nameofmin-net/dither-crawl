@@ -1862,6 +1862,8 @@ function save() { if (noSave) return; saveAge = 0; try { const j = JSON.stringif
 // 폰은 앱을 밀어서 끄거나 오래 다른 앱에 있으면 beforeunload가 오지 않는다: 화면이 가려질 때와 8초마다(바뀐 게 있을 때만 씀) 저장
 const autoSaveOk = () => !!C && !noSave && !window.titleOpen && !window.creatorScene && !G.pro;
 function saveNow() { if (autoSaveOk()) save(); }
+// 클라우드 저장(cloud.js)에 알림: 구역·마을·레벨업·좋은 템. cloud.js가 30초 간격으로 묶어서 올린다
+function cloudPoke(why) { try { if (window.Cloud) window.Cloud.poke(why); } catch (e) { /* ignore */ } }
 const xpNeed = l => Math.round(80 * Math.pow(l, 2.25) + 120);
 const mobXp = l => Math.round(6 * Math.pow(l, 1.4) + 6);
 const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg');   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
@@ -2452,7 +2454,7 @@ function changeZone(z, side, msg) {
     loadSet(1); await loadDone();
     G.changing = false;
     zoneTitle(z); if (msg) toast(msg, 2.2);
-    save();
+    save(); cloudPoke(z < 0 ? 'town' : 'zone');
   })();
 }
 // 로딩 화면: a little campfire that catches and grows brighter as the percentage climbs
@@ -6842,6 +6844,7 @@ function paraGain(n) {
   while (P.xp >= paraNeed(P.lv)) { P.xp -= paraNeed(P.lv); P.lv++; up++; }
   saveDirty = true;
   if (!up) return;
+  cloudPoke('lv');
   const p = G.player; G.fx.push({ type: 'pillar', t0: G.time }); burst(p.x, p.y, 1, 30, [255, 170, 70]); burst(p.x, p.y, 1.6, 12, [255, 240, 200]);
   toast(`<span style="color:#ffa040">전설 레벨 ${P.lv}!</span><small>전설 포인트 +${up} · P 능력치 창 아래에서 무력·강인·재주·행운에 찍어요</small>`, 3);
   sound('level'); hud(); if (statsOpen) renderSheet();
@@ -6862,7 +6865,7 @@ function gainXp(n) {
     G.player.hp = ST.maxHp;
     G.fx.push({ type: 'pillar', t0: G.time }); burst(G.player.x, G.player.y, 1, 24, [255, 226, 138]);
     toast(`레벨 ${C.level}!<small>최대 체력 ${before} → ${ST.maxHp} · 능력치 포인트 +5 (P 능력치 창에서 찍기)</small>`, 2.6);
-    sound('level');
+    sound('level'); saveDirty = true; cloudPoke('lv');
   }
   if (C.level >= 60 && C.xp > 0) { const r = C.xp; C.xp = 0; paraGain(r); }   // 60을 찍고 남은 경험치는 전설 레벨로
 }
@@ -6921,6 +6924,7 @@ function pickUp(d) {
     const b = BASES[d.item.base], r = rarOf(d.item);
     setStatus(`주웠다: ${r.name} ${b.name}`);
     sound(d.item.rarity >= 2 ? 'rare' : 'pick');
+    if (d.item.rarity >= 3 || isSet(d.item)) cloudPoke('item');   // 에픽·레전더리·고유·세트
     if (invOpen) renderInv();
   }
   G.drops = G.drops.filter(x => x !== d);
@@ -12082,11 +12086,13 @@ function openTitle() {
 }
 function deleteSlot(i) {
   try { localStorage.removeItem(SAVE_KEYS[i]); } catch (e) {}
+  try { if (window.Cloud) window.Cloud.deleted(i); } catch (e) {}   // 클라우드에 올라간 것도 지움
   sound('salvage');
   if (i === saveSlot) { noSave = true; location.reload(); return; }   // the one loaded right now: start over without writing it back
   openTitle();
 }
 window.pickSlotDbg = (i, f) => pickSlotNow(i, f);
+window.refreshTitle = () => { if (window.titleOpen) openTitle(); };   // cloud.js가 슬롯을 내려받은 뒤 다시 그림
 // 슬롯 고르기: 고른 판자가 빛나고 디더로 어두워진 다음에 들어간다 (title.js)
 function pickSlot(i, filled, btn) {
   if (!window.TitleFx) return pickSlotNow(i, filled);

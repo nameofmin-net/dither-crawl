@@ -57,6 +57,7 @@ const ground = new Uint8Array(W * H);
 const shadowMask = new Uint8Array(W * H);
 const groundZ = new Float32Array(W * H);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+const BAYER_LO = .5 / 16, BAYER_HI = 15.5 / 16;
 const COOL = [46, 38, 84], WARM = [255, 232, 180];
 const SHOE = [226, 222, 212], BARK = [92, 74, 60];
 const GRASS = [[34, 62, 50], [52, 88, 52], [82, 118, 54], [124, 146, 62], [168, 172, 76]];
@@ -113,13 +114,19 @@ function sphere(x, y, z, r, c, mode) {
   if (BODY) { const q = BODY(x, y, z, r); x = q[0]; y = q[1]; z = q[2]; r = q[3]; }
   if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z *= M.k; r *= M.k; }
   const ramp = rampOf(c);
-  const p = project(x, y, z), rp = Math.max(r * S, .75);
-  const y0 = Math.max(clipY0, Math.floor(p.sy - rp)), y1 = Math.min(clipY1, Math.ceil(p.sy + rp));
-  const x0 = Math.max(clipX0, Math.floor(p.sx - rp)), x1 = Math.min(clipX1, Math.ceil(p.sx + rp));
-  for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
-    const dx = (ix + .5 - p.sx) / rp, dy = (iy + .5 - p.sy) / rp, nn = dx * dx + dy * dy;
+  // Dither Crawl: project() inlined (no object per ball; same arithmetic, same pixels)
+  const pu = (x - y) / R2, pv = (x + y) / R2, psx = OX + pu * S, psy = OY + (pv * SIN - z * COS) * S, pd = pv * COS + z * SIN, rp = Math.max(r * S, .75);
+  const y0 = Math.max(clipY0, Math.floor(psy - rp)), y1 = Math.min(clipY1, Math.ceil(psy + rp));
+  const x0 = Math.max(clipX0, Math.floor(psx - rp)), x1 = Math.min(clipX1, Math.ceil(psx + rp));
+  for (let iy = y0; iy <= y1; iy++) {
+   // Dither Crawl: per row, only the span that can be inside the ball (with a pixel spare each end); same pixels
+   const dy = (iy + .5 - psy) / rp, dy2 = dy * dy;
+   if (dy2 > 1) continue;
+   const sq = Math.sqrt(1 - dy2) * rp, xa = Math.max(x0, Math.floor(psx - .5 - sq) - 1), xb = Math.min(x1, Math.ceil(psx - .5 + sq) + 1);
+   for (let ix = xa; ix <= xb; ix++) {
+    const dx = (ix + .5 - psx) / rp, nn = dx * dx + dy2;
     if (nn > 1) continue;
-    const nz = Math.sqrt(1 - nn), d = p.d + r * nz, i = iy * W + ix;
+    const nz = Math.sqrt(1 - nn), d = pd + r * nz, i = iy * W + ix;
     if (d <= zb[i]) continue;
     let l;
     if (TUBE) {   // 매끈한 관: light from the normal with the tube's own direction taken out, so the beads don't show
@@ -191,6 +198,7 @@ function sphere(x, y, z, r, c, mode) {
       pix[i] = ramp[clamp(k, 1, 4)]; continue;
     }
     pix[i] = ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)];
+   }
   }
 }
 function capsule(a, b, r0, r1, colorOf, mode) {
@@ -268,15 +276,25 @@ function castShadow(x, y, z, r, strength = 1, dither = .4) {
   if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z *= M.k; r *= M.k; }
   // a tall thing standing on the ground: sweep the blob from its foot out to the tip so the shadow stays attached
   if (window.BAKING && z > r * .9 && !castShadow.inner) { castShadow.inner = true; const n = Math.min(Math.ceil(8 * SHADOW_K), Math.ceil(z * SHADOW_K / Math.max(.25, r * .6))); for (let k = 0; k < n; k++) castShadow(x, y, z * k / n, r * (1 - k / n * .25), strength, dither); castShadow.inner = false; }
-  const p = project(x + SHADOW_X * z, y + SHADOW_Y * z, 0);
+  // Dither Crawl: same pixels as before, found faster — project() inlined, rows and row ends that can't pass skipped
+  // (the dither term is never below m), and pixels already as dark as this shadow not tested again
+  const tx = x + SHADOW_X * z, ty = y + SHADOW_Y * z, pv = (tx + ty) / R2, psx = OX + (tx - ty) / R2 * S, psy = OY + (pv * SIN - 0 * COS) * S;
   const rx = r * S * 1.05, ry = rx * SIN + 1;
-  const y0 = Math.max(clipY0, Math.floor(p.sy - ry)), y1 = Math.min(clipY1, Math.ceil(p.sy + ry));
-  const x0 = Math.max(clipX0, Math.floor(p.sx - rx)), x1 = Math.min(clipX1, Math.ceil(p.sx + rx));
-  for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
-    const dx = (ix + .5 - p.sx) / rx, dy = (iy + .5 - p.sy) / ry;
-    if (dx * dx + dy * dy + (bayerAt(ix, iy) - .5) * dither > 1) continue;
-    const i = iy * W + ix;
-    if (shadowMask[i] < strength) shadowMask[i] = strength;
+  const y0 = Math.max(clipY0, Math.floor(psy - ry)), y1 = Math.min(clipY1, Math.ceil(psy + ry));
+  const x0 = Math.max(clipX0, Math.floor(psx - rx)), x1 = Math.min(clipX1, Math.ceil(psx + rx));
+  const m = Math.min((BAYER_LO - .5) * dither, (BAYER_HI - .5) * dither);
+  for (let iy = y0; iy <= y1; iy++) {
+    const dy = (iy + .5 - psy) / ry, dy2 = dy * dy;
+    if (dy2 + m > 1) continue;
+    const sq = Math.sqrt(Math.max(0, 1 - dy2 - m)) * rx, xa = Math.max(x0, Math.floor(psx - .5 - sq) - 1), xb = Math.min(x1, Math.ceil(psx - .5 + sq) + 1);
+    const row = iy * W, bay = (iy & 3) * 4;
+    for (let ix = xa; ix <= xb; ix++) {
+      const i = row + ix;
+      if (shadowMask[i] >= strength) continue;
+      const dx = (ix + .5 - psx) / rx;
+      if (dx * dx + dy2 + (BAYER[bay + (ix & 3)] - .5) * dither > 1) continue;
+      shadowMask[i] = strength;
+    }
   }
 }
 function applyShadows(refZ) {
@@ -292,7 +310,8 @@ function applyShadows(refZ) {
 // pixel-art edges from the depth buffer. The ground is never touched, so nothing halos around a figure:
 // an object darkens its own silhouette against the ground, and gets a warm rim only over another object
 function shadeEdges() {
-  for (let iy = Math.max(1, clipY0); iy < Math.min(H - 1, clipY1); iy++) for (let ix = Math.max(1, clipX0); ix < Math.min(W - 1, clipX1); ix++) {
+  const ya = Math.max(1, clipY0), yb = Math.min(H - 1, clipY1), xa = Math.max(1, clipX0), xb = Math.min(W - 1, clipX1);   // Dither Crawl: bounds worked out once
+  for (let iy = ya; iy < yb; iy++) for (let ix = xa; ix < xb; ix++) {
     const i = iy * W + ix, d = zb[i];
     if (d < -1e8 || d === groundZ[i]) continue;
     const a = i - W, b = i + W, c = i - 1, e = i + 1;
@@ -323,7 +342,7 @@ function growGrass() {
     tufts.push({
       ix, iy, i, height, base: Math.round(noise(ix * .09, iy * .18) * 2.2),
       phase: ix * .11 + iy * .19 + hash(ix, iy) * .9,
-      bloom: hash(ix * 7, iy) < .022 ? rgb(...(hash(ix, iy) > .5 ? [250, 246, 226] : [240, 200, 84])) : 0,
+      bloom: hash(ix * 7, iy) < .022 ? rgb(...(hash(ix, iy) > .5 ? [250, 246, 226] : [240, 200, 84])) : 0, g: 0, gt: NaN,
     });
   }
 }
@@ -345,7 +364,8 @@ function drawTufts(t) {
     for (let n = lo; n < end; n++) {
     const tuft = tufts[n];
     if (tuft.ix > clipX1) break;
-    const gust = Math.sin(t * .8 + tuft.phase) + .5 * Math.sin(t * 2.1 + tuft.phase * 2.3);
+    // the wind moves in steps (WIND_FPS), so a tuft's gust is worked out once per step and reused until the next
+    let gust; if (tuft.gt === t) gust = tuft.g; else { gust = tuft.g = Math.sin(t * .8 + tuft.phase) + .5 * Math.sin(t * 2.1 + tuft.phase * 2.3); tuft.gt = t; }
     const colors = staticShadow[tuft.i] ? tuftDark : tuftLit;
     for (let k = 1; k <= tuft.height; k++) {
       const jx = tuft.ix + Math.round(gust * .95 * k / 3), jy = tuft.iy - k;
@@ -360,7 +380,45 @@ function drawTufts(t) {
 // Dither Crawl: on a big scrolling map, leaves are sorted into screen buckets so only nearby ones are looked at
 const LEAF_CELL = 64;
 let leafBuckets = null, leafCols = 0;
+// Dither Crawl: a leaf's captured balls overlap, so many pixels come several times. drawLeaves z-tests a leaf's pixels in
+// order (zb keeps float32), so a later copy that can never win is dropped, and so is an earlier one that the very next
+// copy of its pixel always beats. Same picture, about a third fewer pixels to walk every frame; stored as Float64Array.
+let leafCell = new Int32Array(0), leafFirst = new Int32Array(0), leafCnt = new Int32Array(0), leafStamp = new Int32Array(0), leafGen = 0;
+function compactLeaf(leaf) {
+  const px = leaf.pixels, n = px.length >> 2;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let k = 0; k < n; k++) { const x = px[k * 4], y = px[k * 4 + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  leaf.bb = n ? [x0, y0, x1, y1] : null;   // its box on the baked map: drawLeaves skips clip tests when the box is in view
+  if (px instanceof Float64Array || n < 2) { if (!(px instanceof Float64Array)) leaf.pixels = Float64Array.from(px); return; }
+  const bw = x1 - x0 + 1, size = bw * (y1 - y0 + 1);
+  if (leafStamp.length < size) { leafStamp = new Int32Array(size * 2); leafFirst = new Int32Array(size * 2); leafCnt = new Int32Array(size * 2); leafGen = 0; }
+  if (leafCell.length < n) leafCell = new Int32Array(n * 2);
+  const g = ++leafGen, order = [];
+  // group the fragments by pixel, pixels in the order they first appear, each pixel's fragments in their own order
+  for (let k = 0; k < n; k++) {
+    const c = (px[k * 4 + 1] - y0) * bw + (px[k * 4] - x0); leafCell[k] = c;
+    if (leafStamp[c] !== g) { leafStamp[c] = g; leafCnt[c] = 0; order.push(c); }
+    leafCnt[c]++;
+  }
+  let at = 0; for (const c of order) { leafFirst[c] = at; at += leafCnt[c]; leafCnt[c] = 0; }
+  const seq = new Int32Array(n); for (let k = 0; k < n; k++) { const c = leafCell[k]; seq[leafFirst[c] + leafCnt[c]++] = k; }
+  const out = new Float64Array(n * 4), keep = []; let m = 0;
+  for (const c of order) {
+    const a = leafFirst[c], b = a + leafCnt[c];
+    if (b - a === 1) { const k = seq[a] * 4; out[m++] = px[k]; out[m++] = px[k + 1]; out[m++] = px[k + 2]; out[m++] = px[k + 3]; continue; }
+    keep.length = 0; let lo = -Infinity;
+    for (let q = a; q < b; q++) {
+      const k = seq[q], d = px[k * 4 + 2], f = Math.fround(d);
+      if (d <= lo) continue;   // something before it here already left zb at least this deep: it never draws
+      while (keep.length) { const e = px[keep[keep.length - 1] * 4 + 2]; if (d > Math.max(e, Math.fround(e))) keep.pop(); else break; }   // it always overdraws the one before
+      keep.push(k); lo = Math.max(lo, Math.min(d, f));
+    }
+    for (const k0 of keep) { const k = k0 * 4; out[m++] = px[k]; out[m++] = px[k + 1]; out[m++] = px[k + 2]; out[m++] = px[k + 3]; }
+  }
+  leaf.pixels = out.slice(0, m);
+}
 function bucketLeaves() {
+  for (const leaf of leaves) compactLeaf(leaf);
   leafCols = Math.ceil(W / LEAF_CELL) + 1;
   leafBuckets = Array.from({ length: leafCols * (Math.ceil(H / LEAF_CELL) + 1) }, () => []);
   for (const leaf of leaves) {
@@ -386,7 +444,16 @@ function drawLeaves(t) {
     const dx = Math.round(swayX * .9), dy = Math.round(Math.sin(t * 1.3 + leaf.y + leaf.k) * reach * .45);
     const px = leaf.pixels;
     if (px.length && (px[0] < clipX0 - 16 || px[1] < clipY0 - 16)) { if (leaf.k % 2 === 0 && !LEAF_SHADOWS_BAKED) castShadow(leaf.x + swayX * .12, leaf.y, leaf.z, leaf.r); continue; }   // only its shadow reaches the view
-    for (let n = 0; n < px.length; n += 4) {
+    const bb = leaf.bb, inside = bb && bb[0] + dx >= clipX0 && bb[1] + dy >= clipY0 && bb[2] + dx <= clipX1 && bb[3] + dy <= clipY1;
+    if (inside) {   // Dither Crawl: the whole leaf is in view, so no clip test per pixel (same pixels)
+      const di = dy * W + dx;
+      for (let n = 0; n < px.length; n += 4) {
+        const i = px[n + 1] * W + px[n] + di;
+        if (px[n + 2] <= zb[i]) continue;
+        zb[i] = px[n + 2];
+        pix[i] = px[n + 3];
+      }
+    } else if (!bb || !(bb[2] + dx < clipX0 || bb[3] + dy < clipY0 || bb[0] + dx > clipX1 || bb[1] + dy > clipY1)) for (let n = 0; n < px.length; n += 4) {
       const ix = px[n] + dx, iy = px[n + 1] + dy;
       if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
       const i = iy * W + ix;
@@ -402,14 +469,12 @@ function bakeOcclusion() {
   for (const r of [2, 4]) for (let k = 0; k < 8; k++) {
     offsets.push([Math.round(Math.cos(k * Math.PI / 4) * r), Math.round(Math.sin(k * Math.PI / 4) * r * .7)]);
   }
+  const J = Int32Array.from(offsets, ([ox, oy]) => oy * W + ox), nJ = J.length;   // Dither Crawl: flat index steps (faster, same result)
   for (let iy = 4; iy < H - 4; iy++) for (let ix = 4; ix < W - 4; ix++) {
     const i = iy * W + ix;
     if (!ground[i] || zb[i] !== groundZ[i]) continue;
     let hits = 0;
-    for (const [ox, oy] of offsets) {
-      const j = (iy + oy) * W + ix + ox;
-      if (zb[j] !== groundZ[j]) hits++;
-    }
+    for (let n = 0; n < nJ; n++) { const j = i + J[n]; if (zb[j] !== groundZ[j]) hits++; }
     if (!hits) continue;
     if (hits >= 8) tint(i, .56, .54, .72);
     else if (hits / 8 > bayerAt(ix, iy)) tint(i, .74, .72, .84);

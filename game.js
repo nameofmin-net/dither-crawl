@@ -41,7 +41,7 @@ function mapDist(x, y) {
   for (const c of MAP.clearings) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
   for (const [a, b] of MAP.paths) d = Math.min(d, segDist(x, y, a, b) - 3.1);
   d += (noise(x * .35 + 9, y * .35) - .5) * 1.6;
-  if (MAP.pools) for (const q of MAP.pools) d = Math.max(d, poolEdge(q, x, y) + .45);
+  if (MAP.pools) d = Math.max(d, inPool(x, y, d - .46) + .45);   // same as each pool's edge + .45, the far ones skipped
   if (MAP.water) {
     if (onPier(x, y)) return Math.min(d, Math.max(MAP.pier.x0 - x, x - MAP.pier.x1, MAP.pier.y0 - y, y - MAP.pier.y1) * 2);
     d = Math.max(d, waterLine(y) + .8 - x);
@@ -50,9 +50,23 @@ function mapDist(x, y) {
 }
 // how far inside a marsh pool (x, y) is: positive in the water; the shore wobbles
 const poolEdge = (q, x, y) => q.r + (noise(x * .9 + q.x, y * .9) - .5) * .7 - Math.hypot(x - q.x, y - q.y);
-function inPool(x, y) {
-  let w = -1e9;
-  if (MAP.pools) for (const q of MAP.pools) w = Math.max(w, poolEdge(q, x, y));
+// floor (no lower than -1.25): the caller only cares about values above it, so pools that can't reach it are skipped
+// through a coarse grid; the answer is exact whenever it is above floor (below, anything at or under floor)
+let poolGrid = null;
+function poolCell(x, y) { const G0 = poolGrid; return G0.cells[clamp(Math.floor((y - G0.y0) / 4), 0, G0.h - 1) * G0.w + clamp(Math.floor((x - G0.x0) / 4), 0, G0.w - 1)]; }
+function inPool(x, y, floor) {
+  const P = MAP.pools; let w = -1e9;
+  if (!P) return w;
+  if (floor == null || floor < -1.25) { for (const q of P) w = Math.max(w, poolEdge(q, x, y)); return w; }
+  if (!poolGrid || poolGrid.of !== P) {   // build once per map: each pool in every 4-tile cell its reach touches
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of P) { x0 = Math.min(x0, q.x - q.r - 2); y0 = Math.min(y0, q.y - q.r - 2); x1 = Math.max(x1, q.x + q.r + 2); y1 = Math.max(y1, q.y + q.r + 2); }
+    const gw = Math.max(1, Math.ceil((x1 - x0) / 4)), gh = Math.max(1, Math.ceil((y1 - y0) / 4)), cells = Array.from({ length: gw * gh }, () => []);
+    for (const q of P) { const R = q.r + 1.7;   // ≥ r + .35 (the wobble) + 1.25 (the lowest floor) with room for rounding
+      for (let j = Math.floor((q.y - R - y0) / 4); j <= Math.floor((q.y + R - y0) / 4); j++) for (let i = Math.floor((q.x - R - x0) / 4); i <= Math.floor((q.x + R - x0) / 4); i++) if (i >= 0 && j >= 0 && i < gw && j < gh) cells[j * gw + i].push(q); }
+    poolGrid = { of: P, x0, y0, w: gw, h: gh, cells };
+  }
+  const G0 = poolGrid; if (x < G0.x0 || y < G0.y0 || x >= G0.x0 + G0.w * 4 || y >= G0.y0 + G0.h * 4) return w;
+  for (const q of poolCell(x, y)) w = Math.max(w, poolEdge(q, x, y));
   return w;
 }
 const GRID = .25, GB = MAP_BOUNDS, GW = Math.ceil((GB.x1 - GB.x0) / GRID) + 1, GH = Math.ceil((GB.y1 - GB.y0) / GRID) + 1;
@@ -173,7 +187,7 @@ function groundColor(x, y, ix, iy, i) {
   if (d < 0 && MAP.hazards && MAP.hazards.length) { const z = hazardAt(x, y); if (z && z.w > 0) { kinds[i] = KIND_FLOOR; return hazardColor(z, ix, iy, fine); } }
   if (MAP.region >= 2) return canyonGround(x, y, ix, iy, i, d, fine);
   if (MAP.region === 1) {
-    const w = Math.max(inPool(x, y), swampWater(x, y, d) * 6);
+    const w = Math.max(inPool(x, y, -.55), swampWater(x, y, d) * 6);
     if (w > 0) { kinds[i] = KIND_NONE; return murkColor(x, y, ix, iy, w, fine); }
     if (w > -.55) { kinds[i] = KIND_DIRT; return rampOf(MUD)[clamp(Math.floor(1.4 + (fine - .5) * 1.4 + (noise(x * 4, y * 4) - .5) + (w + .55) * 1.2), 0, 3)]; }   // wet black mud round the water
   }
@@ -881,7 +895,7 @@ function decorateMarsh(lo, hi, inView) {
   for (let gx = lo; gx <= hi; gx += 1.9) for (let gy = lo; gy <= hi; gy += 1.9) {
     const x = gx + (hash(gx, gy) - .5) * 1.5, y = gy + (hash(gy, gx) - .5) * 1.5;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7), pool = inPool(x, y);
+    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7), pool = inPool(x, y, -1.2);
     if (OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + .6)) continue;
     swayOn = d < 2.6 && hash(x * 2.1, y * 4.3) < .6;
     if (MAP.ferry && Math.hypot(x - MAP.ferry.x, y - MAP.ferry.y) < 3.4) continue;   // keep the punt and its post in sight
@@ -4594,44 +4608,100 @@ function mobDeathFx(e) {
   pfx(d[0], e.x, e.y, { z: .4, r: (e.r || .5) * d[1] * (elite ? 1.3 : 1.05), life: .7, ...(pal ? { palette: pal } : {}) });   // 몸 크기에 맞춰
 }
 function mobFxPal() { const el = (ZONES[MAP.zone] || {}).elem; return el && el !== 'all' ? ELEM_PAL[el] : undefined; }
+// 성능: effects asked for in the same tick with the same art, size and timing share one animation (drawn once, shown at
+// each spot, every other copy mirrored), and finished frames go back to a pool instead of being thrown away
+const PFX_SHARE = new Map(), PFX_POOL = new Map();
+let PFX_TICK = 0;
+function pfxFrame(L, w, h) {
+  const a = PFX_POOL.get(w * 4096 + h), f = a && a.pop();
+  if (f) { f.refs = 1; return f; }
+  const g = L.createFrame(w, h, 0, 0); g.refs = 1; return g;
+}
+function pfxDrop(e) {
+  const f = e.src.frame; if (--f.refs > 0) return;
+  const key = e.w * 4096 + e.h; let a = PFX_POOL.get(key); if (!a) PFX_POOL.set(key, a = []);
+  if (a.length < 8) a.push(f);
+}
 function pfx(name, x, y, o = {}) {
   const L = window.PFXLIB; if (!L || !L.fx[name] || !G) return null;
-  if (PFX.length > 28) PFX.shift();   // 성능: at most 28 at once, the oldest goes first
+  if (PFX.length > 28) pfxDrop(PFX.shift());   // 성능: at most 28 at once, the oldest goes first
   const mod = L.fx[name], meta = mod.meta || {}, [w0, h0] = meta.size || [128, 128], [ox0, oy0] = meta.origin || [w0 / 2, h0 / 2];
   const rot = o.angle || 0, side = Math.ceil(Math.max(w0, h0) * (rot ? 1.5 : 1));
   const w = rot ? side * 2 : w0, h = rot ? side * 2 : h0, ox = rot ? side : ox0, oy = rot ? side : oy0;
-  const inst = L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, angle: rot, flip: !!o.flip, light: o.light ?? .85, ...(o.palette ? { palette: o.palette } : {}) });
   // 크기: o.r is the radius in tiles the effect should cover; without it, o.k scales the art as drawn
   let k = (o.k || 1) * PFX_K;
   if (o.r) k = clamp(o.r * 2 * S / (Math.max(w0, h0) * .6), .25, 3);   // the art fills about 60% of its canvas
   // 수명: looping art (auras, tornados) stops by itself after o.life or 1.2 s; nothing lives past its length + 1 s
   const life = o.life ?? (meta.loop ? 1.2 : null), hard = (o.life ?? meta.duration ?? 3) + 1;
-  const e = { inst, x, y, z: o.z || 0, w, h, ox, oy, frame: L.createFrame(w, h, 0, 0), k, life, hard, t: 0, follow: o.follow, delay: o.delay || 0 };
+  const key = [name, rot, !!o.flip, o.light ?? .85, o.palette == null ? '' : String(o.palette), k, life, o.delay || 0].join('|');
+  let src = PFX_SHARE.get(key), mirror = false;
+  if (src && src.fresh) { src.frame.refs++; mirror = !rot && (src.copies++ & 1) === 0; }
+  else {
+    const inst = L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, angle: rot, flip: !!o.flip, light: o.light ?? .85, ...(o.palette ? { palette: o.palette } : {}) });
+    src = { inst, frame: pfxFrame(L, w, h), tick: -1, drawnAt: null, fresh: true, copies: 0 }; PFX_SHARE.set(key, src);
+  }
+  const e = { src, x, y, z: o.z || 0, w, h, ox: mirror ? w - 1 - ox : ox, oy, mirror, k, life, hard, t: 0, follow: o.follow, delay: o.delay || 0 };
   PFX.push(e); return e;
 }
 function updatePfx(dt) {
+  PFX_SHARE.clear(); PFX_TICK++;
   for (const e of PFX) {
     if (e.delay > 0) { e.delay -= dt; continue; }
-    e.t += dt; e.inst.update(dt);
-    if (e.life != null && e.t >= e.life) e.inst.stop();
+    e.t += dt;
+    const s = e.src; s.fresh = false;
+    if (s.tick !== PFX_TICK) { s.tick = PFX_TICK; s.inst.update(dt); if (e.life != null && e.t >= e.life) s.inst.stop(); }
     if (e.follow) { e.x = e.follow.x; e.y = e.follow.y; }
   }
-  for (let i = PFX.length - 1; i >= 0; i--) if (PFX[i].inst.done() || PFX[i].t > PFX[i].hard) PFX.splice(i, 1);
+  for (let i = PFX.length - 1; i >= 0; i--) if (PFX[i].src.inst.done() || PFX[i].t > PFX[i].hard) { pfxDrop(PFX[i]); PFX.splice(i, 1); }
+}
+// 성능: the effects' own drawing gets about 4 ms a frame. Due redraws go stalest first; past the budget the rest keep
+// last frame's picture one frame longer (so a pile of boss smoke slows its own animation a little instead of the game).
+// A frame never drawn yet is always drawn, and so is at least one effect each frame.
+const PFX_BUDGET = 4;
+function pfxRedraw(L, s) {
+  const f = s.frame; L.clearFrame(f); s.inst.draw(f);
+  // the box that has anything in it, so the copy to the screen walks only that
+  const C = f.color, Lt = f.light, w = f.w, h = f.h;
+  let x0 = w, x1 = -1, y0 = -1, y1 = -1;
+  for (let y = 0, n = 0; y < h; y++) {
+    let a = -1, b = -1;
+    for (let x = 0; x < w; x++, n++) if (C[n] || (Lt[n] & 0xfcfcfc)) { if (a < 0) a = x; b = x; }
+    if (a < 0) continue;
+    if (y0 < 0) y0 = y; y1 = y; if (a < x0) x0 = a; if (b > x1) x1 = b;
+  }
+  s.box = y0 < 0 ? null : [x0, y0, x1, y1];
 }
 function drawPfx() {
   const L = window.PFXLIB; if (!L) return;
+  const vis = [], due = [];
   for (const e of PFX) {
     if (e.delay > 0) continue;
     const q = project(e.x, e.y, e.z), k = e.k, x0 = Math.round(q.sx - e.ox * k), y0 = Math.round(q.sy - e.oy * k);
     const kw = Math.ceil(e.w * k), kh = Math.ceil(e.h * k);
-    const xa = Math.max(clipX0, x0), xb = Math.min(clipX1, x0 + kw - 1), ya = Math.max(clipY0, y0), yb = Math.min(clipY1, y0 + kh - 1);
-    if (xa > xb || ya > yb) continue;   // off screen: skip the draw too
-    const f = e.frame;
-    // 성능: the effect's own drawing runs at 30 fps at most; the frame is reused in between
-    if (e.drawnAt == null || e.t - e.drawnAt >= 1 / 30 || e.t < e.drawnAt) { L.clearFrame(f); e.inst.draw(f); e.drawnAt = e.t; }
-    const C = f.color, Lt = f.light, w = e.w, inv = 1 / k;
+    if (Math.max(clipX0, x0) > Math.min(clipX1, x0 + kw - 1) || Math.max(clipY0, y0) > Math.min(clipY1, y0 + kh - 1)) continue;   // off screen: skip the draw too
+    e.x0 = x0; e.y0 = y0; e.kw = kw; e.kh = kh; vis.push(e);
+    const s = e.src;
+    // the effect's own drawing runs at 30 fps at most; the frame is reused in between (and by every copy sharing it)
+    if (s.dueAt !== PFX_TICK && (s.drawnAt == null || e.t - s.drawnAt >= 1 / 30 || e.t < s.drawnAt)) { s.dueAt = PFX_TICK; due.push(s); }
+  }
+  if (due.length > 1) due.sort((a, b) => (a.drawnAt == null ? -1 : a.realAt) - (b.drawnAt == null ? -1 : b.realAt));
+  const t0 = performance.now();
+  for (let n = 0; n < due.length; n++) {
+    const s = due[n];
+    if (n && s.drawnAt != null && performance.now() - t0 > PFX_BUDGET) { s.dueAt = -1; continue; }
+    pfxRedraw(L, s); s.realAt = performance.now();
+    s.drawnAt = vis.find(e => e.src === s).t;
+  }
+  for (const e of vis) {
+    const s = e.src, f = s.frame, B = s.box; if (!B) continue;
+    const k = e.k, x0 = e.x0, y0 = e.y0, kw = e.kw, C = f.color, Lt = f.light, w = e.w, inv = 1 / k;
+    // only the screen pixels over the frame's filled box (one pixel spare each side for rounding)
+    const u0 = e.mirror ? w - 1 - B[2] : B[0], u1 = e.mirror ? w - 1 - B[0] : B[2];
+    const xa = Math.max(clipX0, x0 + Math.floor(u0 * k) - 1), xb = Math.min(clipX1, x0 + kw - 1, x0 + Math.ceil((u1 + 1) * k));
+    const ya = Math.max(clipY0, y0 + Math.floor(B[1] * k) - 1), yb = Math.min(clipY1, y0 + e.kh - 1, y0 + Math.ceil((B[3] + 1) * k));
+    if (xa > xb || ya > yb) continue;
     // walk the screen pixels it covers (not every source pixel k×k times) and sample back into the frame
-    let sx = e.sxMap; if (!sx || sx.k !== k || sx.length !== kw) { sx = e.sxMap = new Int32Array(kw); sx.k = k; for (let x = 0; x < kw; x++) sx[x] = Math.min(w - 1, (x * inv) | 0); }
+    let sx = e.sxMap; if (!sx || sx.k !== k || sx.length !== kw) { sx = e.sxMap = new Int32Array(kw); sx.k = k; for (let x = 0; x < kw; x++) { const u = Math.min(w - 1, (x * inv) | 0); sx[x] = e.mirror ? w - 1 - u : u; } }
     for (let iy = ya; iy <= yb; iy++) {
       const row = Math.min(e.h - 1, ((iy - y0) * inv) | 0) * w, prow = iy * W;
       for (let ix = xa; ix <= xb; ix++) {
@@ -6222,7 +6292,7 @@ function dealDamage(e, handItem, falloff = 1) {
   hitFlare(e, crit, fire > 0 || cold > 0 || light > 0 ? smearRamp() : null);
   e.squash = .14;
   bodyHit(e, a, crit || b.kb > .5);
-  G.hitstop = Math.max(G.hitstop, b.hs * 1.3 + (crit ? .04 : 0)); G.shake = Math.max(G.shake, crit ? .18 : .06 + b.kb * .06);
+  G.hitstop = Math.max(G.hitstop, b.hs * 1.3 + (crit ? .04 : 0)); G.shake = Math.max(G.shake, crit ? .32 : .06 + b.kb * .06);   // 치명타는 크게
   sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
   if (e.hp <= 0) killEnemy(e);
@@ -6419,18 +6489,21 @@ const TUT = [
   { key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },
   { key: 'Space', tk: '구르기', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
   { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '♥ / ◆', tt: '생명 물약(♥)과 마나 물약(◆)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
-  { key: 'I', tk: '가방', tt: '오른쪽 위 가방 버튼을 눌러 떨어진 장비를 끼워 봐요', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => invOpen },
+  { id: 'gear', key: 'I', tk: '가방', tt: '오른쪽 위 가방 버튼을 눌러 떨어진 장비를 끼워 봐요', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => G.tutBag },
   { key: 'F', text: '등불에 불을 붙이면 거기서 다시 시작하고 물약도 채워져요', done: T => !MAP.town && (G.lit || []).filter(Boolean).length > T.l0 },
   { key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', done: T => T.u },
 ];
 function tutTick() {
   if (!C || C.tut == null || C.tut >= TUT.length) return;
   const T = G.tutT || (G.tutT = { x0: G.player.x, y0: G.player.y, k0: G.kills, at: G.time });
-  if (T.step !== C.tut) { T.step = C.tut; T.x0 = G.player.x; T.y0 = G.player.y; T.k0 = G.kills; T.at = G.time; T.l0 = MAP.town ? 99 : (G.lit || []).filter(Boolean).length; T.z0 = MAP.zone; drawTut(); }
+  if (T.step !== C.tut) { T.step = C.tut; G.tutBag = false; T.x0 = G.player.x; T.y0 = G.player.y; T.k0 = G.kills; T.at = G.time; T.l0 = MAP.town ? 99 : (G.lit || []).filter(Boolean).length; T.z0 = MAP.zone; drawTut(); }
   if (T.z0 !== MAP.zone) { T.z0 = MAP.zone; T.l0 = (G.lit || []).filter(Boolean).length; }
   if (C.tut === TUT.length - 1 && G.time - T.at > 7) T.u = true;
   if (G.time - T.at > .6 && TUT[C.tut].done(T)) { C.tut++; saveDirty = true; sound('pick'); drawTut(); }
 }
+// 가방 단계: the game stands still while the bag is open, so tutTick can't see it; the bag ticks the step off itself
+// (끼우면 바로, 열었다 닫기만 해도 닫은 뒤에)
+function tutMark(id) { if (C && C.tut != null && TUT[C.tut] && TUT[C.tut].id === id) { C.tut++; saveDirty = true; sound('pick'); drawTut(); } }
 function drawTut() {
   let el = $('tut');
   if (!el) { el = document.createElement('div'); el.id = 'tut'; document.body.appendChild(el); }
@@ -6976,8 +7049,10 @@ function update(dt) {
   updateShard(dt);
   C.playT = (C.playT || 0) + dt; updateEnding(dt);
   G.shake = Math.max(0, G.shake - dt);
-  if (G.hitstop > 0) { G.hitstop -= dt; return; }
-  G.time += dt;   // time stands still during a hit-stop, effects included
+  // 타격 멈춤 없음: a stop on every blow read as lag, so the world never freezes; what used to stop it shakes the
+  // screen for as long instead (hits and crits set their own, bigger shake where they land)
+  if (G.hitstop > 0) { G.shake = Math.max(G.shake, G.hitstop); G.hitstop = 0; }
+  G.time += dt;
   const p = G.player;
   if (p.scorch > 0 && !G.over) {
     p.hp -= (p.scorchDps || 0) * dt;
@@ -7306,7 +7381,12 @@ function update(dt) {
   // wisp orbs float straight on, over water and reeds, and fade out
   for (const o of G.orbs) {
     o.t += dt; o.x += o.dx * 5.2 * dt; o.y += o.dy * 5.2 * dt;
-    if (o.t > 1.9) { o.dead = true; pfx(o.fire ? 'smoke-bomb' : 'snowflake-burst', o.x, o.y, { z: 1, k: .6 }); continue; }
+    if (o.t > 1.9) {   // 성능: a spinning boss sprays twenty a second; only one puff of art every .35 s, the rest just a few sparks
+      o.dead = true;
+      if (G.time - (G.orbFxT ?? -9) > .35) { G.orbFxT = G.time; pfx(o.fire ? 'smoke-bomb' : 'snowflake-burst', o.x, o.y, { z: 1, k: .6 }); }
+      else burst(o.x, o.y, 1, 4, o.fire ? [120, 112, 118] : [220, 236, 255]);
+      continue;
+    }
     if (Math.hypot(p.x - o.x, p.y - o.y) < .5 && p.iframe <= 0 && !G.over) { o.dead = true; pfx(o.fire ? 'small-explosion' : 'ice-shatter', p.x, p.y, { z: .8, r: .4, life: .4 }); hurtPlayer(hitDamage(o.lvl) * (o.fire ? 2 * .9 : 1.25), o.x, o.y, o.lvl, false, o.src); burst(o.x, o.y, 1, 6, o.fire ? SHELL_HOT : WISP); }
   }
   G.orbs = G.orbs.filter(o => !o.dead);
@@ -10471,7 +10551,7 @@ function drawLabels() {
 /* ---------- inventory and tooltips ---------- */
 let invOpen = false, statsOpen = false;
 function toggleInv(open = !invOpen) {
-  invOpen = open; G.paused = open || statsOpen;
+  invOpen = open; G.paused = open || statsOpen; if (open) G.tutBag = true;
   $('inv').classList.toggle('open', open);
   hideTip();
   if (open) { G.keys.clear(); renderInv(); fitPanels('inv'); }
@@ -10916,7 +10996,7 @@ function equipFromBag(i, want) {
     C.bag = snap; Object.assign(eq, eqSnap); setStatus('벗은 장비를 넣을 가방 자리가 없어요.'); return false;
   }
   sound('equip');
-  equipChanged();
+  equipChanged(); tutMark('gear');
   return true;
 }
 function unequip(slot, at = -1) {

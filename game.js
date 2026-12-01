@@ -29,9 +29,9 @@ const KINDS = {
   staff:  { wind: .13, dur: .07, rec: .16, arc: 0,   from: 1,  slow: .5,  lunge: .05 },   // 지팡이: raise, point, a bolt leaves the head
   fist:   { wind: .05, dur: .07, rec: .1,  arc: .75, from: .35, slow: .62, lunge: .2 },   // 주먹: 턱 앞 가드에서 짧게 당겼다가 곧게 뻗는다
 };
-// 주먹 3연타(12/1): 오른손 잽 → 왼손 스트레이트 → 오른손 훅. 훅은 옆에서 휘감아 넓게 맞히고, 보통 적은 날려 보낸다
-const FIST_HOOK = { wind: .1, dur: .09, rec: .16, arc: 1.25, lunge: .32 }, FIST_COMBO_GAP = .45;
-const fistForm = A => (A.power ? 'power' : A.fin ? 'hook' : 'jab');
+// 주먹 연타(12/1): 오른손 잽 → 왼손 스트레이트 → 오른손 훅(옆에서 휘감아 넓게·묵직하게) → 앞차기 → 날아 차기(마무리, 날려 보냄). fistCombo
+const FIST_HOOK = { wind: .1, dur: .09, rec: .16, arc: 1.25, lunge: .32 }, FIST_COMBO_GAP = .5;
+const fistForm = A => (A.power ? 'power' : A.hook ? 'hook' : 'jab');
 // 주먹이 지나는 길 (몸 기준 앞 f · 옆 s(+오른쪽) · 높이 z). u: 0 = 당긴 자리, 1 = 다 뻗은 자리. 가드는 턱 앞
 const FIST_GUARD = [.34, .2, 2.0];
 function fistAt(form, sd, u) {
@@ -3479,7 +3479,7 @@ let hitPfxT = -9;
 function hitPfx(e, crit, el) {
   if (G.time - hitPfxT < .07 && !crit) return; hitPfxT = G.time;
   const p = G.player, d = screenDir(e.x, e.y, Math.atan2(e.y - p.y, e.x - p.x));
-  const blunt = ST.mainBase.kind === 'smash' || ST.mainBase.kind === 'fist', big = p.act && (p.act.fin || p.act.power) && ST.mainBase.kind === 'fist';
+  const blunt = ST.mainBase.kind === 'smash' || ST.mainBase.kind === 'fist', big = (G.finBlow || (p.act && (p.act.hook || p.act.power))) && ST.mainBase.kind === 'fist';
   pfx(crit ? 'crit-hit' : blunt ? 'blunt-hit' : 'hit-spark', e.x, e.y, { z: .9, ...d, light: .8, k: crit ? 1.15 : big ? 1.3 : 1, ...(el ? { palette: ELEM_PAL[el] } : {}) });
 }
 // 스킬 칼자국 색: 스킬의 원소(있으면), 없으면 역할 색(딜 주황 · 탱 파랑 · 디버프 보라 · 그로기 노랑)
@@ -4027,7 +4027,7 @@ XFX_DRAW.wave = f => {
 };
 
 // ── 잔상: 지금 그린 주인공을 픽셀 그대로 붙잡아 한 색으로 칠해 두고, 디더로 흩어지며 사라지게
-function heroGhost(col, life = .3, dim = 1) {
+function heroGhost(col, life = .3, dim = 1, delay = 0) {   // delay: 몸이 그 자리를 떠난 뒤에 보이게
   // 붙잡는 동안 주인공 둘레의 깊이 버퍼를 비워 둬요 (지난 프레임에 그린 자기 자신에 가려 빈 껍데기만 잡히지 않게)
   const p = G.player, q0 = project(p.x, p.y, 0), q1 = project(p.x, p.y, 3.4);
   const x0 = Math.max(clipX0, (q0.sx - 2.6 * S) | 0), x1 = Math.min(clipX1, (q0.sx + 2.6 * S) | 0), y0 = Math.max(clipY0, (q1.sy - S) | 0), y1 = Math.min(clipY1, (q0.sy + S) | 0);
@@ -4036,7 +4036,7 @@ function heroGhost(col, life = .3, dim = 1) {
   for (let y = y0; y <= y1; y++) { const a = y * W + x0; save.set(zb.subarray(a, a + w), (y - y0) * w); zb.fill(-1e9, a, a + w); }
   const cap = []; capture = cap;
   try { drawHero(); } catch (e) {} finally { capture = null; for (let y = y0; y <= y1; y++) zb.set(save.subarray((y - y0) * w, (y - y0 + 1) * w), y * W + x0); }
-  if (cap.length) xfx({ type: 'ghost', cap, col: hexRGB(col), life, dim });
+  if (cap.length) xfx({ type: 'ghost', cap, col: hexRGB(col), life, dim, t: -delay });
 }
 XFX_DRAW.ghost = f => {
   const k = (1 - f.t / f.life) * f.dim * 1.7 - .35, R = fxRamp(f.col), c = f.cap;   // 처음 40%는 꽉 찬 실루엣, 그 뒤 디더로 흩어짐
@@ -5041,7 +5041,7 @@ function spinKick(k) {
       if (full) { const z = Math.sin(s * Math.PI) * .5; o.z = (o.z || 0) + z; if (z > .02) { o.air = true; o.tuck = .35 * Math.sin(s * Math.PI); } }
       o.crouch += .1 * Math.sin(s * Math.PI); },
     sweep: { R, from: w + d * .12, to: w + d, ang: Math.PI / 2, hit: e => {
-      G.finBlow = true; try { dealDamage(e, hand, mult); } finally { G.finBlow = false; }
+      G.finBlow = true; G.hitSnd = full ? null : 'hit_kick'; try { dealDamage(e, hand, mult); } finally { G.finBlow = false; G.hitSnd = null; }
       addGroggy(e, 10 + 12 * k); shove(e, 4 + 5 * k); pfx('blunt-hit', e.x, e.y, { z: 1.1, k: .9 + .3 * k, light: .7 });
       G.shake = Math.max(G.shake, .12 + .1 * k); padRumble(.3, .25, 70);
     } },
@@ -5050,26 +5050,96 @@ function spinKick(k) {
   p.atkCd = Math.max(p.atkCd, T + .08);
 }
 
+/* 속도감 (12/1 밤): 파고들기·충격선·속도선 */
+// 노리는 적: 조준 방향에서 크게 벗어나지 않은 가까운 적
+const fsAim = r => { const p = G.player, e = aimFoe(r); return e && Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw)) < .9 ? e : null; };
+// 파고들기: 노리는 적이 want칸(몸 둘레 밖)보다 멀면 순식간에 미끄러져 붙어요(max칸까지). 걸리는 시간(초)을 돌려줘요, 안 가면 0
+function fsDashIn(p, tg, want, max = 2.9) {
+  if (!tg || !alive(tg) || p.rootT > 0 || p.dash) return 0;
+  const gap = Math.hypot(tg.x - p.x, tg.y - p.y) - tg.r - want; if (gap < .3) return 0;
+  const len = Math.min(gap, max), T = .06 + .028 * len, a = Math.atan2(tg.y - p.y, tg.x - p.x), c = Math.cos(a), s = Math.sin(a);
+  p.yaw = a; p.dash = { t: T, T, vx: c * len / T, vy: s * len / T, noHit: true, col: [236, 226, 204] };
+  fsSpeed(p.x - c * .5, p.y - s * .5, p.x + c * len, p.y + s * len, T + .17);
+  heroGhost([236, 226, 204], .16, .55, .035); later(T * .5, () => heroGhost([236, 226, 204], .14, .45, .03));
+  dustRing(p.x - c * .3, p.y - s * .3, 4, .3); grit(p.x, p.y, 3, DIRT, 1);
+  sound('fs_dash'); return T;
+}
+// 스킬도 파고들어 시작: 노리는 적이 멀면 먼저 붙고 나서 동작 (붙는 동안엔 다른 공격이 안 나가요)
+function fsGo(want, max, fn) {
+  const p = G.player, dT = fsDashIn(p, fsAim(max + want + 1), want, max);
+  if (!dT) { fn(); return; }
+  p.atkCd = Math.max(p.atkCd || 0, dT + .05); later(dT, fn);
+}
+function fsSpeed(x0, y0, x1, y1, life = .24, col = [236, 226, 204], n = 7) {
+  const a = Math.atan2(y1 - y0, x1 - x0), L = [];
+  for (let i = 0; i < n; i++) L.push([(Math.random() - .5) * 1, .25 + Math.random() * 1.9, Math.random() * .25]);
+  xfx({ type: 'speed', x0, y0, x1, y1, c: Math.cos(a), s: Math.sin(a), L, col, life });
+}
+// 속도선: 지나간 길을 따라 몸 뒤로 늘어지는 가는 빛줄. 머리는 앞으로 뻗고, 꼬리부터 따라잡혀 사라져요
+XFX_DRAW.speed = f => {
+  const u = f.t / f.life, hi = [], lo = [];
+  for (const [o, z, st] of f.L) {
+    const k0 = clamp((u - st) * 1.6, 0, 1), k1 = clamp(.6 + u * 2, 0, 1); if (k0 >= k1 - .02) continue;
+    const px = linePx([lerp(f.x0, f.x1, k0) - f.s * o, lerp(f.y0, f.y1, k0) + f.c * o, z], [lerp(f.x0, f.x1, k1) - f.s * o, lerp(f.y0, f.y1, k1) + f.c * o, z]), N = px.length;
+    px.forEach((q, i) => { const v = i / N; if (bayerAt(q[0], q[1]) > v * 1.4 - u * .5) return; (v > .72 ? hi : lo).push(q); });
+  }
+  drawDots(lo, rgb(f.col[0] * .82, f.col[1] * .82, f.col[2] * .82)); drawDots(hi, rgb(255, 255, 255));
+};
+// 충격선: 주먹·발이 꽂힌 자리에서 사방으로 튀는 짧은 선과 납작한 고리. k: 세기 (.6 잽 · 1 훅·스킬·치명타 · 1.5 마무리)
+function fsPow(e, k, a) {
+  if (e.powT > G.time - .06 && k < 1.4) return; e.powT = G.time;
+  const z = .95 + (e.type === 'elite' ? .3 : e.type === 'boss' ? .9 : 0);
+  xfx({ type: 'pow', x: e.x - Math.cos(a) * e.r * .5, y: e.y - Math.sin(a) * e.r * .5, z, k, life: .09 + .06 * k, seed: Math.random() * 6.283 });
+  if (k >= 1.4) { G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.3 + e.r, col: [255, 236, 190], T: .2 }); G.flash = Math.max(G.flash || 0, .07); padRumble(.6, .35, 90); }
+}
+XFX_DRAW.pow = f => {
+  const u = f.t / f.life, q = project(f.x, f.y, f.z), x0 = q.sx, y0 = q.sy, n = Math.round(6 + 5 * f.k), hi = [], lo = [], ring = [];
+  for (let i = 0; i < n; i++) {
+    const th = f.seed + i / n * 6.283 + Math.sin(i * 7.3) * .25, L = (3 + 6 * f.k) * (1 + .45 * Math.sin(i * 3.7 + f.seed)), r0 = (1.5 + 3.5 * f.k) * (.35 + u * 1.3), r1 = r0 + L * (1 - u * .75);
+    for (let r = r0; r <= r1; r += .7) (r < r0 + L * .45 ? hi : lo).push([Math.round(x0 + Math.cos(th) * r), Math.round(y0 + Math.sin(th) * r * .8)]);
+  }
+  if (f.k >= 1) { const R = (3 + 6 * f.k) * EASE.outQuad(u), N = Math.round(10 + R * 3); for (let i = 0; i < N; i++) { const th = i / N * 6.283, x = Math.round(x0 + Math.cos(th) * R), y = Math.round(y0 + Math.sin(th) * R * .45 + 2); if (bayerAt(x, y) < 1 - u) ring.push([x, y]); } }
+  drawDots(ring, rgb(240, 230, 204)); drawDots(lo, u < .5 ? rgb(255, 232, 170) : rgb(230, 160, 80)); drawDots(hi, rgb(255, 255, 255));
+};
+
+// 강펀치가 꽂히는 순간: 앞의 가장 가까운 적 하나에 큰 한 방(날려 보냄), 주먹 앞으로 충격파가 길게 뻗어 뒤에 선 적들도 밀려나요
+function fsHeavyPunch(R) {
+  const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), fx = p.x + c * 1.05, fy = p.y + s * 1.05;
+  const main = foesCone(2, .55).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  if (main) { G.hitSnd = 'hit_fist_fin'; try { skillHit(main, 2.6 * R, 25); } finally { G.hitSnd = null; } shove(main, 16); fsPow(main, 1.6, p.yaw); }
+  for (const e of foesLine(3.6, .85)) if (e !== main) { skillHit(e, .9 * R, 8); shove(e, 9); }
+  pfx('blunt-hit', fx + c * .4, fy + s * .4, { z: 1.2, k: 1.4, light: .8 });
+  G.fx.push({ type: 'streak', x: p.x, y: p.y, yaw: p.yaw, reach: 4.2, t0: G.time, sweep: .1, ramp: skillRamp('fs_flurry') });
+  G.fx.push({ type: 'ring', x: fx, y: fy, t0: G.time, r: 1.6, col: [255, 226, 170], T: .22 });
+  fsSpeed(fx, fy, p.x + c * 4.6, p.y + s * 4.6, .3, [255, 226, 170], 8);
+  G.flash = Math.max(G.flash || 0, .1); G.shake = Math.max(G.shake, main ? .4 : .2); padRumble(.9, .5, 140);
+  if (!main) sound('hit_fist_h', .5);
+}
 const FIST_SKILLS = [
   // 숙련도 3
-  { id: 'fs_flurry', w: 'fist', tier: 3, role: '딜', name: '연타 주먹', cd: 5, d: R => `앞으로 들어가며 주먹을 빠르게 7번 (한 번 ${Math.round(50 * R)}%)`,
-    go: R => { const n = 7, beats = [];
-      for (let i = 0; i < n; i++) beats.push({ t: .03 + i * .08, w: .03, d: .045, r: .06, hand: i % 2 ? -1 : 1, form: 'jab', off: [((i * 3) % 5 - 2) * .04, ((i * 7) % 5 - 2) * .07], quiet: i % 2 === 1,
-        hit: () => { for (const e of foesCone(1.95, .7)) skillHit(e, .5 * R, 3); } });
-      startMove({ T: .03 + n * .08 + .16, beats, slow: .3, go: { t0: 0, t1: .55, d: .7 }, body: o => { o.lean += .12; o.stance = Math.max(o.stance, .55); } }); } },
+  { id: 'fs_flurry', w: 'fist', tier: 3, role: '딜', name: '강펀치', cd: 5, d: R => `순식간에 파고들어(3.4칸) 허리를 감았다 꽂는 한 방 ${Math.round(260 * R)}%·날려 보냄, 주먹 앞으로 뻗는 충격파 ${Math.round(90 * R)}%`,
+    go: R => void fsGo(1.05, 3.4, () => { const W = .15, D = .08;
+      startMove({ T: W + D + .34, cdK: .7, slow: .2, go: { t0: W - .03, t1: W + D, d: .42 },
+        beats: [{ t: 0, w: W, d: D, r: .32, hand: 1, form: 'power', snd: 'punch_h' }],
+        body: (o, u, mv) => { const t = mv.t;
+          if (t < W) { const k = EASE.outQuad(t / W); o.crouch += .16 * k; o.twist = (o.twist || 0) + .3 * k; o.lean -= .06 * k; }
+          else { const k = Math.sin(clamp((t - W) / .32, 0, 1) * Math.PI); o.lean += .22 * k; o.stance = Math.max(o.stance, .72 * k); o.crouch += .08 * k; } },
+        hits: [{ t: 0, fn: () => { const p = G.player; for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283, d = .7 + Math.random() * .4, hx = p.x - Math.cos(p.yaw) * .2, hy = p.y - Math.sin(p.yaw) * .2;
+            G.sparks.push({ x: hx + Math.cos(a) * d, y: hy + Math.sin(a) * d, z: 1.3 + (Math.random() - .5) * .6, vx: -Math.cos(a) * d * 6, vy: -Math.sin(a) * d * 6, vz: 0, t: 0, life: .15, color: [255, 214, 150], small: true }); } } },
+          { t: W + D * .35, fn: () => fsHeavyPunch(R) }] }); }) },
   { id: 'fs_guard', w: 'fist', tier: 3, role: '탱', name: '철벽 막기', cd: 8, d: R => `${(2 * R).toFixed(1)}초 동안 두 팔을 올려 앞에서 오는 피해 −60%, 막을 때마다 반격 주먹 (${Math.round(100 * R)}%)`,
     go: R => { const p = G.player; p.guardT = Math.max(p.guardT || 0, 2 * R); p.fsGuardT = 2 * R; p.fsGuardK = R; aura([150, 200, 255], { n: 14 }); burst(p.x, p.y, 1.6, 5, [190, 220, 255]); p.combatT = 0; } },
   { id: 'fs_point', w: 'fist', tier: 3, role: '디버프', name: '혈 찌르기', cd: 7, d: R => `손끝으로 혈을 찔러 4초 동안 이동·공격 속도 −${Math.round(Math.min(60, 30 * R))}%, 받는 피해 +10% (130%)`,
-    go: R => { const tg = aimFoe(2.6);
+    go: R => void fsGo(1.2, 3, () => { const tg = aimFoe(2.6);
       startMove({ T: .42, go: { t0: .04, t1: .16, d: .35 }, beats: [{ t: 0, w: .1, d: .06, r: .22, hand: 1, form: 'poke', hit: () => {
         const p = G.player, list = tg && alive(tg) && Math.hypot(tg.x - p.x, tg.y - p.y) < 2.8 + tg.r ? [tg] : foesCone(2.1, .8).slice(0, 2), k = Math.min(.6, .3 * R);
-        for (const e of list) { fsSlow(e, 4, k); e.atkSlowT = Math.max(e.atkSlowT || 0, 4); e.atkSlowK = Math.max(e.atkSlowK || 0, k); fsVuln(e, 4, .1); skillHit(e, 1.3); } } }] }); } },
+        for (const e of list) { fsSlow(e, 4, k); e.atkSlowT = Math.max(e.atkSlowT || 0, 4); e.atkSlowK = Math.max(e.atkSlowK || 0, k); fsVuln(e, 4, .1); skillHit(e, 1.3); } } }] }); }) },
   { id: 'fs_upper', w: 'fist', tier: 3, role: '그로기', name: '어퍼컷', cd: 6, d: R => `몸을 낮췄다가 턱을 쳐올려 띄우기: 1초 무력화, 그로기 +${Math.round(25 * R)} (150%)`,
-    go: R => void startMove({ T: .62, go: { t0: .12, t1: .27, d: .45 },
+    go: R => void fsGo(1.15, 3, () => startMove({ T: .62, go: { t0: .12, t1: .27, d: .45 },
       beats: [{ t: 0, w: .17, d: .09, r: .28, hand: 1, form: 'upper', snd: 'punch_h', hit: () => { for (const e of foesCone(1.9, .8)) { skillHit(e, 1.5, 25 * R); fsLaunch(e, 1.15, .85); } } }],
       body: (o, u, mv) => { const t = mv.t;
         if (t < .17) { const k = EASE.outQuad(t / .17); o.crouch += .3 * k; o.lean += .1 * k; }
-        else { const k = clamp((t - .17) / .3, 0, 1), z = Math.sin(k * Math.PI) * .3; o.crouch += .3 * Math.max(0, 1 - k * 3); o.lean -= .2 * Math.sin(k * Math.PI); o.z = (o.z || 0) + z; if (z > .02) o.air = true; } } }) },
+        else { const k = clamp((t - .17) / .3, 0, 1), z = Math.sin(k * Math.PI) * .3; o.crouch += .3 * Math.max(0, 1 - k * 3); o.lean -= .2 * Math.sin(k * Math.PI); o.z = (o.z || 0) + z; if (z > .02) o.air = true; } } })) },
   // 숙련도 6
   { id: 'fs_dash', w: 'fist', tier: 6, role: '딜', name: '정권 돌진', cd: 6, d: R => `미끄러지듯 2.6칸 들어가며 정권, 길 위의 적 ${Math.round(200 * R)}%·날려 보냄`,
     go: R => { const p = G.player; startMove({ T: .46, cdK: .6, beats: [{ t: 0, w: .05, d: .13, r: .26, hand: 1, form: 'power', snd: 'punch_h' }], body: o => { o.lean += .25; o.stance = Math.max(o.stance, .62); } });
@@ -5085,14 +5155,14 @@ const FIST_SKILLS = [
       sweep: { R: 2.15, from: .1, to: .44, ang: Math.PI / 2, hit: e => { skillHit(e, .9); stunFoe(e, 1); fsSlow(e, 3, Math.min(.7, .4 * R)); dustRing(e.x, e.y, 3, .3); } },
       hits: [{ t: .1, fn: () => { const p = G.player; dustRing(p.x, p.y, 10, 1.6); grit(p.x, p.y, 6, DIRT, 1.4); } }] }) },
   { id: 'fs_head', w: 'fist', tier: 6, role: '그로기', name: '박치기', cd: 6, d: R => `머리를 젖혔다가 들이받아 1.2초 기절, 그로기 +${Math.round(30 * R)} (130%)`,
-    go: R => void startMove({ T: .52, go: { t0: .18, t1: .27, d: .55 },
+    go: R => void fsGo(1.0, 3, () => startMove({ T: .52, go: { t0: .18, t1: .27, d: .55 },
       body: (o, u, mv) => { const t = mv.t;
         if (t < .18) { const k = EASE.outQuad(t / .18); o.lean = lerp(o.lean, -.5, k); o.crouch += .08 * k; o.shift -= .1 * k; }
         else { const k = EASE.outQuad(clamp((t - .18) / .07, 0, 1)), back = clamp((t - .3) / .22, 0, 1); o.lean = lerp(lerp(-.5, .85, k), o.lean, back); o.crouch += .18 * (1 - back); o.shift += .18 * k * (1 - back); } },
       arms: (L, u, W) => { L.R = W([-.05, .42, 1.55]); L.L = W([-.05, -.42, 1.55]); },   // 팔은 뒤로: 온몸을 머리로
       hits: [{ t: .23, fn: () => { const p = G.player; let n = 0;
         for (const e of foesCone(1.65, .6)) { if (n++ >= 2) break; skillHit(e, 1.3, 30 * R); stunFoe(e, 1.2); pfx('star-fall', e.x, e.y, { z: 1.6, r: .45, life: .7 }); }
-        if (n) { G.shake = Math.max(G.shake, .22); sound('hit_fist_h', .8); } else sound('punch_h', .7); } }] }) },
+        if (n) { G.shake = Math.max(G.shake, .22); sound('hit_fist_h', .8); } else sound('punch_h', .7); } }] })) },
   // 숙련도 10
   { id: 'fs_tornado', w: 'fist', tier: 10, role: '딜', name: '회오리 발차기', cd: 8, d: R => `뛰어올라 두 바퀴 돌며 3칸 날아가 닿는 적마다 두 번 차기 (한 번 ${Math.round(140 * R)}%)`,
     go: R => { startMove({ T: .86, lock: true, iframe: .35, slow: 0,
@@ -5107,24 +5177,27 @@ const FIST_SKILLS = [
       startMove({ T: .62, slow: .2, beats: [], body: (o, u) => { const b = Math.sin(Math.min(1, u * 1.3) * Math.PI / 2); o.crouch += .3 * b; o.stance = lerp(o.stance, .75, b); o.lean = lerp(o.lean, .02, b); },
         arms: (L, u, W) => { L.R = W([.05, .42, 1.45]); L.L = W([.05, -.42, 1.45]); },   // 두 주먹을 허리에 붙이고 버티기
         hits: [{ t: .22, fn: () => { const p = G.player; shock(p.x, p.y, { r: 1.5, col: [255, 214, 110], dust: 6 }); cracks(p.x, p.y, 1.2, 5); G.shake = Math.max(G.shake, .2); sound('thud', .8); } }] }); } },
-  { id: 'fs_palm', w: 'fist', tier: 10, role: '디버프', name: '장풍', cd: 8, d: R => `두 손바닥으로 기의 물결을 밀어 보냄: 꿰뚫린 적은 6초 동안 받는 피해 +${Math.round(20 * R)}% (120%)`,
-    go: R => { startMove({ T: .5, go: { t0: .06, t1: .16, d: .25 }, beats: [{ t: 0, w: .12, d: .08, r: .26, hand: 2, form: 'palm', snd: 'punch_h' }], body: o => { o.stance = Math.max(o.stance, .6); o.lean += .1; } });
-      later(.12, () => { const p = G.player; pfx('mana-burst', p.x + Math.cos(p.yaw) * 1.1, p.y + Math.sin(p.yaw) * 1.1, { z: 1.4, r: .32, life: .35, palette: VOID_PAL });
-        swordWave({ W: 1.1, range: 7, speed: 12, mult: 1.2, ramp: skillRamp('fs_palm'), col: [200, 160, 255], quiet: true, onHit: e => { fsVuln(e, 6, Math.min(.5, .2 * R)); } });
-        sound('sk_dark', .6); }); } },
+  { id: 'fs_palm', w: 'fist', tier: 10, role: '디버프', name: '장풍', cd: 8, d: R => `두 손바닥으로 빠른 기의 물결을 쏘아 9칸을 꿰뚫음: 맞은 적은 6초 동안 받는 피해 +${Math.round(20 * R)}% (120%)`,
+    go: R => { startMove({ T: .34, cdK: .6, go: { t0: .03, t1: .08, d: .18 }, beats: [{ t: 0, w: .06, d: .06, r: .2, hand: 2, form: 'palm', snd: 'punch_h' }], body: (o, u, mv) => { o.stance = Math.max(o.stance, .62); o.lean += mv.t < .08 ? .16 : -.12 * Math.sin(clamp((mv.t - .08) / .2, 0, 1) * Math.PI); } });
+      later(.07, () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), mx = p.x + c * 1, my = p.y + s * 1;
+        pfx('mana-burst', mx, my, { z: 1.4, r: .35, life: .24, palette: VOID_PAL }); G.fx.push({ type: 'ring', x: mx, y: my, t0: G.time, r: 1.1, col: [200, 160, 255], T: .18 });
+        swordWave({ W: 1.05, range: 9, speed: 30, mult: 1.2, ramp: skillRamp('fs_palm'), col: [200, 160, 255], quiet: true, onHit: e => { fsVuln(e, 6, Math.min(.5, .2 * R)); fsPow(e, 1, p.yaw); } });
+        fsSpeed(p.x + c * .6, p.y + s * .6, p.x + c * 9, p.y + s * 9, .36, [200, 160, 255], 9);
+        p.dash = { t: .1, T: .1, vx: -c * 3.2, vy: -s * 3.2, noHit: true, col: [200, 160, 255] };   // 반동: 몸이 뒤로 밀려요
+        G.shake = Math.max(G.shake, .14); sound('sk_dark', .6); sound('fs_dash', .7); sound('wave_whoosh', .5); }); } },
   { id: 'fs_axe', w: 'fist', tier: 10, role: '그로기', name: '내려찍기 발차기', cd: 8, d: R => `다리를 머리 위로 올렸다가 내려찍어 땅을 가름: 그로기 +${Math.round(40 * R)} (220%)`,
-    go: R => void startMove({ T: .74, go: { t0: .3, t1: .5, d: .5 },
+    go: R => void fsGo(1.3, 3, () => startMove({ T: .74, go: { t0: .3, t1: .5, d: .5 },
       beats: [{ t: 0, w: .07, d: .45, r: .22, foot: 1, form: 'axe', snd: 'kick' }],
       body: (o, u, mv) => { const s = clamp((mv.t - .07) / .45, 0, 1); if (s > .55) o.crouch += .25 * Math.sin(clamp((s - .55) / .45, 0, 1) * Math.PI / 2); },
       hits: [{ t: .07 + .45 * .97, fn: () => { const p = G.player, x = p.x + Math.cos(p.yaw) * 1.15, y = p.y + Math.sin(p.yaw) * 1.15;
         shock(x, y, { r: 1.6, slam: true, crack: 3, col: [255, 220, 120], dust: 6 }); cleaveLine(p.x, p.y, p.yaw, 2.6, .35, [255, 214, 110]);
         for (const e of foesNear(x, y, 1.6)) skillHit(e, 2.2, 40 * R);
-        G.shake = Math.max(G.shake, .32); sound('kick_h'); sound('sk_earth', .7); } }] }) },
+        G.shake = Math.max(G.shake, .32); sound('kick_h'); sound('sk_earth', .7); } }] })) },
   // 숙련도 15: 패시브 (맨손·권갑일 때)
-  { id: 'fs_p_flow', w: 'fist', tier: 15, role: '딜', passive: true, name: '흐르는 연타', cd: 0, d: R => `주먹 3연타의 훅과 모아 치기 돌려차기 피해 +${Math.round(50 * R)}%` },
+  { id: 'fs_p_flow', w: 'fist', tier: 15, role: '딜', passive: true, name: '흐르는 연타', cd: 0, d: R => `연타의 훅·마무리 날아 차기와 모아 치기 돌려차기 피해 +${Math.round(50 * R)}%` },
   { id: 'fs_p_body', w: 'fist', tier: 15, role: '탱', passive: true, name: '단련된 몸', cd: 0, d: R => `받는 피해 −${Math.round(Math.min(40, 8 * R))}%, 맞으면 다음 주먹 한 번 피해 +${Math.round(30 * R)}%` },
   { id: 'fs_p_vital', w: 'fist', tier: 15, role: '디버프', passive: true, name: '급소 공략', cd: 0, d: R => `주먹·발에 맞은 적은 3초 동안 받는 피해 +${Math.round(Math.min(40, 8 * R))}% (스킬 포함)` },
-  { id: 'fs_p_heavy', w: 'fist', tier: 15, role: '그로기', passive: true, name: '묵직한 주먹', cd: 0, d: R => `주먹·발의 그로기 +${Math.round(60 * R)}%, 훅·돌려차기는 기절 +${(.3 * Math.min(2, R)).toFixed(1)}초` },
+  { id: 'fs_p_heavy', w: 'fist', tier: 15, role: '그로기', passive: true, name: '묵직한 주먹', cd: 0, d: R => `주먹·발의 그로기 +${Math.round(60 * R)}%, 마무리 날아 차기·돌려차기는 기절 +${(.3 * Math.min(2, R)).toFixed(1)}초` },
   // 숙련도 20: 궁극기 (R 키)
   { id: 'fs_u_hundred', w: 'fist', tier: 20, noPillar: true, role: '딜', name: '천 갈래 주먹', cd: 45, d: R => `2초 동안 앞에 주먹 비를 퍼붓고(0.1초마다 ${Math.round(45 * R)}%) 마지막에 큰 정권 한 방 (${Math.round(400 * R)}%)`,
     go: R => { const n = 18, beats = [], t1 = .12 + n * .1;
@@ -5972,7 +6045,7 @@ const SKILL_LOOK = {
   sh_u_subdue:{ c: 'hex-sigil', cr: 2.2, pal: LP, s: 'sk_curse', p: 'raise' },
   sh_u_giant: { a: 'smite', s: 'sk_fall', hs: 'kill_big', p: 'raise' },
   // 격투 — 몸이 무기: 묵직한 타격, 금빛 기, 혈을 짚는 보랏빛 (자세는 격투 몸짓이 직접 맡아요)
-  fs_flurry:   { h: 'blunt-hit', hr: .4, s: 'sk_swing', hs: 'hit_fist' },
+  fs_flurry:   { h: 'crit-hit', hr: .6, s: 'sk_swing_h', hs: 'hit_fist_h' },
   fs_guard:    { c: 'shield-block', cr: .7, s: 'sk_shield' },
   fs_point:    { h: 'hex-sigil', hr: .45, pal: VP, s: 'sk_stab', hs: 'sk_curse' },
   fs_upper:    { h: 'uppercut', hr: .7, s: 'sk_swing_h', hs: 'hit_fist_h' },
@@ -6137,7 +6210,7 @@ const MOTIF_RULES = [
   ['stun', /기절|강타|지진|찍기|밀치기|돌격|발 걸기|올려|자루|망치질|대지|충격|말뚝|넉백/], ['guard', /자세|두르기|올리기|맹세|피|인내|흘려|막|보호|고정|반사|받아|창벽|버티기/],
 ];
 // 격투 스킬은 주먹·발·손바닥 그림을 따로 써요
-const FS_MOTIF = { fs_flurry: 'fists', fs_guard: 'guard', fs_point: 'finger', fs_upper: 'upfist', fs_dash: 'fistdash', fs_breath: 'breath', fs_sweep: 'kick', fs_head: 'stun', fs_tornado: 'kickspin', fs_iron: 'fist',
+const FS_MOTIF = { fs_flurry: 'bigfist', fs_guard: 'guard', fs_point: 'finger', fs_upper: 'upfist', fs_dash: 'fistdash', fs_breath: 'breath', fs_sweep: 'kick', fs_head: 'stun', fs_tornado: 'kickspin', fs_iron: 'fist',
   fs_palm: 'palm', fs_axe: 'axekick', fs_p_flow: 'fists', fs_p_body: 'guard', fs_p_vital: 'finger', fs_p_heavy: 'fist', fs_u_hundred: 'fists', fs_u_vajra: 'breath', fs_u_seal: 'finger', fs_u_dragon: 'upfist' };
 function skillMotif(s) { if (FS_MOTIF[s.id]) return FS_MOTIF[s.id]; const t = s.name + ' ' + s.id; for (const [m, re] of MOTIF_RULES) if (re.test(t)) return m; return 'cut'; }
 // 격투 그림: 주먹(앞에서 본 쥔 손) · 발차기 다리 · 손바닥 · 숨 소용돌이
@@ -6148,6 +6221,7 @@ const legGlyph = (G2, hx, hy, kx, ky, fx, fy) => { const { line, B } = G2; line(
 const FIST_GLYPH = {
   fist: G2 => { fistGlyph(G2, G2.cx, G2.cy); G2.arc(G2.cx, G2.cy, 8, -2.6, -.5, G2.B); },
   fists: G2 => { const { cx, cy, line, B } = G2; fistGlyph(G2, cx - 3, cy + 2, B); fistGlyph(G2, cx + 3, cy - 2); for (const o of [-5, 0]) line(cx - 10, cy + o, cx - 7, cy + o, B); },
+  bigfist: G2 => { const { cx, cy, line, B } = G2; fistGlyph(G2, cx - 3, cy + 1); for (const [dx, dy] of [[8, -6], [10, 0], [8, 6], [4, -9], [4, 9]]) line(cx + 3 + Math.round(dx * .4), cy + 1 + Math.round(dy * .4), cx + 3 + dx, cy + 1 + dy, B); },   // 한 방: 주먹 앞으로 튀는 충격선
   upfist: G2 => { const { cx, cy, line, B } = G2; fistGlyph(G2, cx, cy - 3); for (const o of [-6, 6]) line(cx + o, cy + 8, cx + o, cy + 1, B); line(cx, cy + 9, cx, cy + 6, B); },
   fistdash: G2 => { const { cx, cy, line, B } = G2; fistGlyph(G2, cx + 4, cy); for (const [o, l] of [[-3, 6], [0, 9], [3, 6]]) line(cx - 2 - l, cy + o, cx - 3, cy + o, B); },
   kick: G2 => { const { cx, cy, line, B } = G2; legGlyph(G2, cx - 7, cy + 7, cx - 2, cy + 1, cx + 7, cy - 1); for (const o of [-6, -4]) line(cx - 3, cy + o, cx + 5, cy + o - 1, B); },
@@ -7279,19 +7353,56 @@ function attack() {
   if (ST.mainBase.kind === 'shoot') sound('draw');
   if (ST.mainBase.kind === 'fist') fistCombo(p);
 }
-// 주먹 3연타: 앞 주먹이 끝나고 FIST_COMBO_GAP 안에 다시 치면 이어져요. 셋째는 훅(넓게·세게·한 박자 더 쉼)
-// 왼손이 비었을 때만 양손을 번갈아 써요 (방패·횃불을 든 왼손은 그대로)
+// 주먹 5연타(12/1 밤): 잽 → 스트레이트 → 훅 → 앞차기 → 날아 차기(마무리, 날려 보냄). 앞 동작이 끝나고 FIST_COMBO_GAP 안에 다시 치면 이어져요
+// 노리는 적이 주먹 거리 밖이면(3.4칸 안) 순식간에 파고들어 붙어 쳐요(fsDashIn). 왼손이 비었을 때만 양손을 번갈아 써요 (방패·횃불을 든 왼손은 그대로)
 function fistCombo(p) {
   const A = p.act, cont = p.fistEnd != null && G.time - p.fistEnd < FIST_COMBO_GAP;
-  p.fistN = cont ? ((p.fistN || 0) + 1) % 3 : 0;
-  const two = !C.equip.off && !G.pro;
-  A.hand = two && p.fistN === 1 ? -1 : 1;
-  if (p.fistN === 2) {
+  p.fistN = cont ? ((p.fistN || 0) + 1) % 5 : 0;
+  const n = p.fistN, two = !C.equip.off && !G.pro, sp = clamp(atkIvl() / FIST.interval, .55, 1.2), tg = fsAim(3.4);
+  if (n >= 3) { p.at = null; p.atk = 0; fistKick(p, n === 4, sp, tg); return; }
+  A.hand = two && n === 1 ? -1 : 1;
+  if (n === 2) {
     const ivl = atkIvl() * 1.3, fit = Math.min(1, ivl * .95 / (FIST_HOOK.wind + FIST_HOOK.dur + FIST_HOOK.rec));
-    Object.assign(A, { wind: FIST_HOOK.wind * fit, dur: FIST_HOOK.dur * fit, rec: FIST_HOOK.rec * fit, fin: true, lunge: FIST_HOOK.lunge });
+    Object.assign(A, { wind: FIST_HOOK.wind * fit, dur: FIST_HOOK.dur * fit, rec: FIST_HOOK.rec * fit, hook: true, mult: 1.3, arc: FIST_HOOK.arc, lunge: FIST_HOOK.lunge });
     p.atkCd = ivl;
   }
+  const dT = fsDashIn(p, tg, .35 + (C.equip.main ? BASES[C.equip.main.base].range : FIST.range));
+  if (dT) { A.wind += dT; p.atkCd += dT; }
   p.fistEnd = G.time + A.wind + A.dur + A.rec;
+}
+// 연타 넷째 앞차기(밀어냄) · 다섯째 날아 차기(웅크렸다 몸을 날려 뻗은 발로 꽂는 마무리 한 방: 처음 닿는 데서 멈추고, 맞은 적은 날아가요)
+function fistKick(p, fly, sp, tg) {
+  const hand = C.equip.main;
+  if (!fly) {
+    const dT = fsDashIn(p, tg, 1.3), w = .07 * sp, d = .14 * sp, r = .17 * sp, T = dT + w + d + r;
+    startMove({ T, cdK: .85, slow: .3, go: { t0: dT + w * .5, t1: dT + w + d, d: .3 },
+      beats: [{ t: dT, w, d, r, foot: 1, form: 'front', snd: 'kick' }],
+      hits: [{ t: dT + w + d * .55, fn: () => { G.hitSnd = 'hit_kick'; try { for (const e of foesCone(2, .6)) { wake(e); dealDamage(e, hand, 1.35); shove(e, 3.2); } } finally { G.hitSnd = null; } } }] });
+    p.fistEnd = G.time + T; return;
+  }
+  if (tg) p.yaw = Math.atan2(tg.y - p.y, tg.x - p.x);
+  const d0 = tg ? clamp(Math.hypot(tg.x - p.x, tg.y - p.y) - tg.r - .9, .7, 3.4) : 1.3, pre = .08 * sp, fl = (.15 + .045 * d0) * sp, T = pre + fl + .2 * sp, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  startMove({ T, cdK: .95, slow: 0, iframe: pre + fl * .8,
+    beats: [{ t: 0, w: pre + fl * .25, d: fl * .75 + .05, r: .15 * sp, foot: 1, form: 'front', snd: 'kick_h' }],
+    go: { t0: pre, t1: pre + fl, d: d0, ease: EASE.outQuad },
+    body: (o, u, mv) => { const t = mv.t;
+      if (t < pre) { const k = EASE.outQuad(t / pre); o.crouch += .32 * k; o.lean += .14 * k; }
+      else { const k = clamp((t - pre) / (fl + .06), 0, 1), b = Math.sin(k * Math.PI), z = b * (.42 + .1 * d0); o.z = (o.z || 0) + z; if (z > .02) { o.air = true; o.tuck = .5 * b; } o.lean -= .2 * b; } },
+    tick: mv => {
+      if (mv.hitDone || mv.t < pre + fl * .3 || mv.t > pre + fl + .06) return;
+      const c = Math.cos(mv.yaw), s = Math.sin(mv.yaw), fx = p.x + c * 1.1, fy = p.y + s * 1.1; let hit = 0;
+      for (const e of G.enemies) {   // 뻗은 발끝(몸 앞 1.1칸)에 닿은 적
+        if (!alive(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, fw = dx * c + dy * s, sd = Math.abs(-dx * s + dy * c);
+        if (fw < -.2 || fw > e.r + 1.1 || sd > e.r + .45) continue;
+        hit++; wake(e); G.finBlow = true; G.hitSnd = null; try { dealDamage(e, hand, 2.2); } finally { G.finBlow = false; } addGroggy(e, 12);
+      }
+      if (hit) { mv.hitDone = true; mv.go = null; sound('hit_kick', .6); G.shake = Math.max(G.shake, .34); G.fx.push({ type: 'ring', x: fx, y: fy, t0: G.time, r: 1.5, col: [240, 230, 204], T: .25 }); dustRing(fx, fy, 6, .7); }
+    },
+    hits: [{ t: pre + fl + .03, fn: () => { dustRing(p.x, p.y, 6, .6); sound('leap_land', .35); } }] });
+  later(pre, () => { heroGhost([236, 226, 204], .18, .55, .05); sound('fs_dash', .8); fsSpeed(p.x - c * .4, p.y - s * .4, p.x + c * d0, p.y + s * d0, fl + .18); });
+  later(pre + fl * .5, () => heroGhost([236, 226, 204], .15, .45, .04));
+  dustRing(p.x, p.y, 5, .4);
+  p.fistEnd = G.time + T;
 }
 const ROLL_T = .5;
 function roll() {
@@ -7571,11 +7682,11 @@ function dealDamage(e, handItem, falloff = 1) {
     const k8 = pasOn('sm_p_after'); if (k8 && e.stun > 0 && !e.afterQ && e.type !== 'boss') { e.afterQ = 1; later(e.stun, () => { e.afterQ = 0; if (!alive(e)) return; shock(e.x, e.y, { r: 1.8, col: [200, 170, 120], dust: 4 }); for (const o of foesNear(e.x, e.y, 2.2)) { o.slowT = 3; o.slowK = Math.max(o.slowK || 0, Math.min(.7, .4 * k8)); } }); } }
   const rsk = G.runeSk || G.curSk, rn = rsk ? runeOf(rsk) : null;   // 스킬 룬
   if (rn === 'reap' && e.hp <= e.maxHp * .35) falloff *= 1.6;
-  // 주먹 훅·정권·돌려차기: 날려 보내는 한 방 (맨손·권갑)
-  const fin = b.kind === 'fist' && !G.curSk && (G.finBlow || (P0.atk > 0 && P0.act && (P0.act.fin || P0.act.power)));
+  // 주먹 연타 마무리·돌려차기: 날려 보내는 한 방 (맨손·권갑). 훅은 그보다 한 단계 아래: 묵직하게 밀기만
+  const fin = b.kind === 'fist' && !G.curSk && (G.finBlow || (P0.atk > 0 && P0.act && P0.act.power)), hook = b.kind === 'fist' && !G.curSk && !fin && P0.atk > 0 && P0.act && P0.act.hook;
   if (b.kind === 'fist') {   // 격투 패시브 (숙련도 15)
     const f1 = pasOn('fs_p_flow'), f3 = pasOn('fs_p_vital');
-    if (f1 && fin) pas *= 1 + .5 * f1;
+    if (f1 && (fin || hook)) pas *= 1 + .5 * f1;
     if (f3) fsVuln(e, 3, Math.min(.4, .08 * f3));
   }
   const skill = pas * (1 + masteryLv(b.kind || 'slash') / 100) * (e.vulnT > 0 ? 1 + (e.vulnK || 0) : 1);   // 숙련도 +1%/lv, 약점 노출 등
@@ -7592,7 +7703,7 @@ function dealDamage(e, handItem, falloff = 1) {
   if (P0.leechT > 0) P0.hp = Math.min(ST.maxHp, P0.hp + dmg * (P0.leechK || 0));
   if (emp && emp.g > 1 && e.type !== 'elite' && e.type !== 'boss') stunFoe(e, .5);
   // 밀치기: blunt weapons throw foes much further (more on a crit); a big throw sends them flying (see flung)
-  const heavy = (b.kind === 'smash' ? 2.2 : b.kind === 'cleave' ? 1.3 : fin ? 2 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
+  const heavy = (b.kind === 'smash' ? 2.2 : b.kind === 'cleave' ? 1.3 : fin ? 2 : hook ? 1.3 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
   const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = (6 + b.kb * 8) * heavy * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1);
   e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb;
   if (kb > 13) fling(e);
@@ -7624,10 +7735,12 @@ function dealDamage(e, handItem, falloff = 1) {
   hitFlare(e, crit, fire > 0 || cold > 0 || light > 0 ? smearRamp() : null);
   e.squash = .14;
   bodyHit(e, a, crit || b.kb > .5);
-  G.hitstop = Math.max(G.hitstop, b.hs * 1.3 + (crit ? .04 : 0) + (fin ? .05 : 0)); G.shake = Math.max(G.shake, crit ? .32 : fin ? .16 : .06 + b.kb * .06);   // 치명타는 크게
+  G.hitstop = Math.max(G.hitstop, b.hs * 1.3 + (crit ? .04 : 0) + (fin ? .05 : 0)); G.shake = Math.max(G.shake, crit ? .32 : fin ? .26 : hook ? .14 : .06 + b.kb * .06);   // 치명타는 크게
   if (fin) { stunFoe(e, .4 + .3 * Math.min(2, pasOn('fs_p_heavy'))); shock(e.x, e.y, { r: 1.1, col: [240, 230, 204], dust: 3 }); }
-  if (b.kind === 'fist' && crit) sound(fin ? 'hit_fist_h' : 'hit_fist', .7);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
-  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? (fin ? 'hit_fist_h' : 'hit_fist') : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind ? 'hit_slash' : 'hit_fist');
+  if (b.kind === 'fist') fsPow(e, fin ? 1.5 : hook || crit || G.curSk ? 1 : .6, a);   // 주먹·발이 꽂힌 자리에 터지는 충격선
+  const fsnd = G.hitSnd || (fin ? 'hit_fist_fin' : hook ? 'hit_fist_h' : 'hit_fist');   // G.hitSnd: 발차기 등은 제 소리
+  if (b.kind === 'fist' && crit) sound(fsnd, .75);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
+  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
   if (e.hp <= 0) killEnemy(e);
 }
@@ -8488,7 +8601,7 @@ function update(dt) {
   if (p.dash) {
     p.dash.t -= dt;
     moveBy(p, p.dash.vx * dt, p.dash.vy * dt, .4);
-    G.sparks.push({ x: p.x, y: p.y, z: .3 + Math.random() * .8, vx: -p.dash.vx * .15, vy: -p.dash.vy * .15, vz: .5, t: 0, life: .25, color: [200, 230, 170], small: true });
+    G.sparks.push({ x: p.x, y: p.y, z: .3 + Math.random() * .8, vx: -p.dash.vx * .15, vy: -p.dash.vy * .15, vz: .5, t: 0, life: .25, color: p.dash.col || [200, 230, 170], small: true });
     if (!p.dash.noHit) for (const e of G.enemies) if (alive(e) && !p.hitSet.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + .8) {
       p.hitSet.add(e); wake(e); { const was = G.curSk; G.curSk = p.dash.sk || null; try { if (G.curSk) { skFx('hit', e.x, e.y, .8); glint(e.x, e.y, 1 + (e.r || .5) * .6, ROLE_C[SKILLS[G.curSk].role], false); } dealDamage(e, C.equip.main, p.dash.mult || 1); } finally { G.curSk = was; } }
       if (p.dash.groggy) addGroggy(e, p.dash.groggy);
@@ -8667,13 +8780,13 @@ function update(dt) {
         if (d > reach + e.r) continue;
         const rel = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw), tol = .3 + Math.atan2(e.r, Math.max(d, .3));
         if (d > e.r + .3) {   // 모션 판정: only what the blade has swept through so far, and only as far as the tip has reached
-          if (Math.abs(rel) > (p.act.fin ? FIST_HOOK.arc : kind.arc) + tol - .3) continue;
+          if (Math.abs(rel) > (p.act.arc || kind.arc) + tol - .3) continue;
           const H = SWEEP[kindName];
           if (H && rel * (p.atkDir || 1) > -H + 2 * H * k + tol) continue;
           if (kindName === 'thrust' && d - e.r > .5 + (reach - .5) * Math.min(1, k / .45) + .2) continue;
         }
         p.hitSet.add(e);
-        dealDamage(e, hand, p.act.fin ? 1.6 : 1);
+        dealDamage(e, hand, p.act.mult || 1);
       }
     }
   }
@@ -9921,7 +10034,7 @@ const START_WPN = [
   { id: 'wpn_dg_001', n: '도적', d: '단검 · 빠른 연속 찌르기, 양손에 하나씩' },
   { id: 'wpn_bw_001', n: '사냥꾼', d: '활 · 멀리서 쏘기' },
   { id: 'wpn_st_001', n: '마법사', d: '지팡이 · 원소 탄환과 불·번개·얼음 마법' },
-  { id: 'wpn_fs_001', n: '격투가', d: '권갑 · 주먹 3연타와 발차기, 모아 치면 돌려차기' },
+  { id: 'wpn_fs_001', n: '격투가', d: '권갑 · 파고드는 주먹·발 5연타, 모아 치면 돌려차기' },
 ];
 function setStartWeapon(i) {
   const w = START_WPN[i] || START_WPN[0];
@@ -13646,6 +13759,9 @@ const SOUNDS2 = {
   kick_h: [[700, 160, .18, .1, 'noise'], [160, 80, .1, .06, 'triangle']],
   kick_spin: [[1200, 260, .3, .1, 'noise'], [220, 90, .14, .05, 'triangle']],
   hit_fist_h: [[170, 48, .13, .26, 'sine'], [1100, 300, .09, .14, 'noise'], [80, 55, .08, .08, 'square']],   // 훅·정권이 꽂히는 '퍽'
+  hit_fist_fin: [[150, 36, .2, .3, 'sine'], [2400, 400, .08, .2, 'noise'], [70, 40, .14, .12, 'square']],   // 마무리 한 방 '콰앙'
+  hit_kick: [[160, 60, .1, .24, 'sine'], [900, 260, .07, .12, 'noise']],
+  fs_dash: [[2600, 500, .1, .1, 'noise'], [300, 140, .06, .03, 'triangle']],   // 파고드는 '슉'
   coin: [[1320, 1320, .05, .05, 'square'], [1760, 1760, .09, .05, 'square', .05]],
   level: [[523, 523, .14, .09, 'triangle'], [659, 659, .14, .09, 'triangle', .09], [784, 784, .14, .09, 'triangle', .18], [1047, 1047, .45, .1, 'triangle', .27], [2093, 2093, .4, .03, 'sine', .27], [3000, 6000, .5, .05, 'noise', .27]],
   drop1: [[900, 1400, .12, .05, 'sine']],
@@ -13662,8 +13778,11 @@ const SFX = {
   hit_smash: { L: [[['imp_hh', 'imp_hf'], .75], [['deep1'], .25]], syn: .5 },
   hit_stab: { L: [[['imp_lh'], .55], [['slash2'], .25]], syn: .4 },
   hit_shoot: { L: [[['imp_lf', 'imp_lh'], .5]], syn: .4 },
-  hit_fist: { L: [[['imp_mf', 'imp_ms'], .6], [['cloth1', 'cloth2'], .15]], syn: .45, rate: [1, 1.12] },
-  hit_fist_h: { L: [[['imp_hf', 'imp_df'], .65], [['imp_ms'], .35], [['deep1'], .18, .01]], syn: .45, rate: [.9, 1] },
+  hit_fist: { L: [[['fpunch1', 'fpunch2', 'fpunch3'], .42], [['imp_mf', 'imp_ms'], .42], [['cloth1', 'cloth2'], .12]], syn: .2, rate: [.96, 1.1] },   // fpunch·fsmash·fkick·fdash: tools/punchgen.py로 합성
+  hit_fist_h: { L: [[['fpunch_h1', 'fpunch_h2'], .48], [['imp_hf', 'imp_df'], .5], [['deep1'], .2, .01]], syn: .2, rate: [.92, 1.02] },
+  hit_fist_fin: { L: [[['fsmash'], .6], [['imp_hf'], .45], [['fpunch_h1', 'fpunch_h2'], .3], [['deep1'], .32, .012]], syn: .2, rate: [.95, 1.02] },
+  hit_kick: { L: [[['fkick'], .5], [['imp_ms', 'imp_mf'], .35], [['cloth1', 'cloth2'], .15]], syn: .2, rate: [.94, 1.06] },
+  fs_dash: { L: [[['fdash'], .42], [['cloth1', 'cloth2'], .22]], syn: .2, rate: [.95, 1.12] },
   crit: { L: [[['imp_hh'], .75], [['shimmer'], .3, .02]], syn: .5 },
   shell: { L: [[['clang1', 'clang2', 'clang3'], .45], [['pot'], .22]], syn: .3 },
   block: { L: [[['clang1', 'clang2', 'clang3'], .55]], syn: .25 },

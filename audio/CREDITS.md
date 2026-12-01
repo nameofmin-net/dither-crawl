@@ -47,3 +47,5 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
   - Hammer on Anvil (themightyglider): anvil_ting1·2·3 (세 번 친 녹음을 한 번씩 잘라 씀)
   - Blacksmith's Hammer (VishwaJai): smith_hammer
   - Metal Impact Sounds (BMacZero): anvil_tink1·2·3 (clink1~3, 튕겨 다시 닿는 소리), metal_thud (thud3)
+- **격투 타격음 (12/1 밤, 직접 합성 · CC0)**: `tools/punchgen.py`(numpy로 합성 → ffmpeg로 −16 LUFS·mp3)
+  - fpunch1·2·3 (가벼운 주먹 '팍'), fpunch_h1·2 (묵직한 '퍽'), fsmash (마무리 한 방 '콰앙'), fkick (발차기 적중), fdash (파고드는 '슉')

@@ -9839,10 +9839,15 @@ function weaponLook(item) {
     else if (F === 'broad') Object.assign(L, { bend: 0, wave: false, wide: 1.5, guardW: .3 });
     else if (F === 'rapier') Object.assign(L, { bend: 0, wave: false, wide: .5, guardW: .1, basket: true });
     else if (F === 'falchion') Object.assign(L, { bend: .1, wave: false, wide: 1.35, flare: true });
-    else if (F === 'zwei') Object.assign(L, { bend: 0, wave: false, wide: 1, guardW: .36, spikes: true });
+    else if (F === 'zwei') Object.assign(L, { bend: 0, wave: false, wide: 1, guardW: .36, spikes: false });
     else if (F === 'morning') Object.assign(L, { v: 1 });
     else if (F === 'hammer') Object.assign(L, { v: 2 });
     if (b.blade) L.blade = b.blade;
+    // 지역(티어) 장식: items.js 무기 그림과 같은 표 — 얼음 가시·용암 금·번개·별, 빛 색
+    L.reg = waRegion(b, id); L.tier = waTier(b);
+    const TH = WA_THEME[L.reg]; L.glow = TH.glow; L.acc = TH.acc; L.acc2 = TH.acc2;
+    L.ice = id === 'wpn_2h_002' || b.fixed === 'frost';
+    L.core = L.tier >= 5 || id === 'wpn_2h_002' || id === 'wpn_2h_003' || b.fixed === 'lord' || id === 'uq_twin' ? (b.fixed === 'lord' ? [255, 236, 160] : L.glow) : null;
     weaponLooks.set(id, L);
   }
   return L;
@@ -9854,33 +9859,85 @@ function drawHeld(item, hand, tip, fx, fy) {
   const WL = weaponLook(item);
   const BL = b.blade || WL.blade;   // every base has its own blade colour, shape and fittings
   const side = () => { const dx = tip[0] - hand[0], dy = tip[1] - hand[1], n = Math.hypot(dx, dy) || 1; return [-dy / n, dx / n]; };
-  // a blade that can curve (bend) or ripple (wave): a chain of short capsules from g to tip
-  const bladeChain = (g, w0, w1, col) => {
-    const [cx, cy] = side(), N = 6; let prev = g;
+  // a blade that can curve (bend) or ripple (wave): flat boxes from g to tip.
+  // o.point: 그 뒤로 끝이 뾰족하게 좁아짐, o.flare: 등은 곧고 날 쪽만 부풂(큰칼), o.waves: 물결 수
+  const bladeChain = (g, w0, w1, col, o = {}) => {
+    const [cx, cy] = side(), N = o.n || 6, W = t => { let w = lerp(w0, w1, t) * 1.25; if (o.point && t > o.point) w *= lerp(1, .22, (t - o.point) / (1 - o.point)); return w; };
+    let prev = g;
     for (let k = 1; k <= N; k++) {
-      const t = k / N, base = lerp3(g, tip, t), off = WL.bend * Math.sin(t * Math.PI) * .9 + (WL.wave ? Math.sin(t * 18) * .035 : 0);
+      const t = k / N, base = lerp3(g, tip, t), off = WL.bend * Math.sin(t * Math.PI) * .9 + (WL.wave ? Math.sin(t * (o.waves || 18)) * .035 : 0) + (o.flare ? W(t) - w0 * 1.25 : 0);
       const q = [base[0] + cx * off, base[1] + cy * off, base[2]];
-      { const H = [(q[0] - prev[0]) / 2, (q[1] - prev[1]) / 2, (q[2] - prev[2]) / 2], hl = Math.hypot(...H) || 1, wd = lerp(w0, w1, t - .5 / N) * 1.25;
+      { const H = [(q[0] - prev[0]) / 2, (q[1] - prev[1]) / 2, (q[2] - prev[2]) / 2], hl = Math.hypot(...H) || 1, wd = W(t - .5 / N);
         const dn = [H[0] / hl, H[1] / hl, H[2] / hl], th = [dn[1] * 0 - dn[2] * cy, dn[2] * cx - dn[0] * 0, dn[0] * cy - dn[1] * cx];   // 납작한 칼날: wide across, thin through
         obb(lerp3(prev, q, .5), [cx * wd, cy * wd, 0], [th[0] * .018, th[1] * .018, th[2] * .018], [H[0] * 1.08, H[1] * 1.08, H[2] * 1.08], col, 'blade'); }
       prev = q;
     }
     if (WL.spikes) for (let k = 1; k <= 3; k++) { const q = lerp3(g, tip, k / 4); capsule(q, [q[0] - cx * .16, q[1] - cy * .16, q[2] + .04], .035, .01, () => col, 'solid'); }
     if (WL.edge) { const q = lerp3(g, tip, .55); sphere(q[0], q[1], q[2] + .02, .045, WL.edge, 'gloss'); }
+    decoBlade(g, w0 * 1.25, o);
   };
+  // 지역 장식 (날 위): 숲 덩굴·늪 감은 끈·협곡 톱니·성채 금 상감·서리 얼음 가시·화산 용암 금·폭풍 번개·별빛 반짝임
+  const decoBlade = (g, w, o) => {
+    const R = WL.reg, [cx, cy] = side(), at = t => lerp3(g, tip, t), G0 = WL.glow;
+    const on = (t, j, dz = 0) => { const q = at(t); return [q[0] + cx * j, q[1] + cy * j, q[2] + dz]; };
+    if (WL.core) for (let k = 0; k < 7; k++) { const q = at(.08 + k * .11); sphere(q[0], q[1], q[2], .022, WL.core, 'glow'); }   // 빛나는 홈
+    if (R === 0 && WL.tier === 0 && b.form) for (let k = 0; k < 5; k++) { const q = on(.03 + k * .045, Math.sin(k * 1.9) * w * .9, .01); sphere(q[0], q[1], q[2], .026, k % 2 ? WL.acc : WL.acc2, 'solid'); }
+    if (R === 1) for (const t of [.04, .1]) capsule(on(t, -w * 1.05), on(t, w * 1.05), .026, .026, () => WL.acc2, 'leather');
+    if (R === 2 && o.teeth !== false) for (let k = 0; k < 4; k++) { const q = on(.22 + k * .13, -w * (o.flare ? 1 : .95)); capsule(q, [q[0] - cx * .05, q[1] - cy * .05, q[2] + .03], .022, .006, () => BL, 'solid'); }
+    if (R === 4) { const q = at(.05); sphere(q[0], q[1], q[2], .034, WL.acc, 'plate'); }
+    if (R === 3 || WL.ice) for (const [t, sd] of [[.28, 1], [.46, -1], [.64, 1], [.8, -1]]) { const q = on(t, sd * w * .9); capsule(q, [q[0] + cx * sd * .09, q[1] + cy * sd * .09, q[2] + .06], .03, .006, () => [214, 244, 255], 'ice'); }
+    if (R === 5) for (let k = 0; k < 6; k++) { const q = on(.1 + k * .12, (k % 2 ? 1 : -1) * w * .3); sphere(q[0], q[1], q[2], .022, G0, 'glow'); }
+    if (R === 6) { let pq = on(.08, 0); for (let k = 1; k <= 6; k++) { const q = on(.08 + k * .12, (k % 2 ? 1 : -1) * w * .5); capsule(pq, q, .014, .014, () => G0, 'glow'); pq = q; } }
+    if (R === 7) { const tw = (Math.sin(G.time * 3 + id.length) + 1) / 2, q = on(.7, w + .12, .08); sphere(q[0], q[1], q[2], .018 + tw * .022, G0, 'glow'); }
+    if (WL.tier >= 5 && Math.random() < .12) { const q = at(.2 + Math.random() * .7); G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: .5 + Math.random() * .5, t: 0, life: .4, color: G0, small: true }); }
+  };
+  const gripBack = (len, r, col) => { const d = [hand[0] - tip[0], hand[1] - tip[1], hand[2] - tip[2]], n = Math.hypot(...d) || 1, e = [hand[0] + d[0] / n * len, hand[1] + d[1] / n * len, hand[2] + d[2] / n * len]; dynamicAdd(hand, e, r, r, () => col, 'leather'); return e; };
   const pommel = () => { if (WL.gem) sphere(hand[0] - (tip[0] - hand[0]) * .08, hand[1] - (tip[1] - hand[1]) * .08, hand[2] - (tip[2] - hand[2]) * .08, .055, WL.gem, 'gloss'); };
-  if (b.kind === 'stab') { const g = grip(.2, b.grip || WL.grip || REED, .06); bladeChain(g, .06, .02, BL); pommel(); }
+  if (b.kind === 'stab') {   // 단검: 모양마다 날밑·날 — 송곳(고리 날밑·바늘 날), 물결(한쪽이 넓은 날밑·굽이친 날), 낫칼(앞으로 휜 두꺼운 날), 잎(넓은 잎 날)
+    const F = b.form, gc = b.guard || WL.guard, [cx, cy] = side();
+    const g = grip(.24, b.grip || WL.grip || REED, .055);
+    const e = gripBack(.07, .05, b.grip || WL.grip || REED); sphere(e[0], e[1], e[2], F === 'kukri' ? .065 : .05, gc, 'plate');
+    if (F === 'stiletto') {
+      sphere(g[0], g[1], g[2], .06, gc, 'plate'); capsule([g[0] - cx * .08, g[1] - cy * .08, g[2]], [g[0] + cx * .08, g[1] + cy * .08, g[2]], .025, .025, () => gc, 'plate');
+      bladeChain(g, .045, .03, BL, { point: .3 });
+    } else if (F === 'kris') {
+      capsule([g[0] - cx * .05, g[1] - cy * .05, g[2]], [g[0] + cx * .13, g[1] + cy * .13, g[2] + .03], .035, .02, () => gc, 'plate');
+      bladeChain(g, .085, .04, BL, { point: .7, waves: 16 });
+    } else if (F === 'kukri') {
+      capsule([g[0] - cx * .05, g[1] - cy * .05, g[2]], [g[0] + cx * .05, g[1] + cy * .05, g[2]], .035, .035, () => gc, 'plate');
+      bladeChain(g, .07, .1, BL, { point: .78 });
+    } else {
+      capsule([g[0] - cx * .09, g[1] - cy * .09, g[2]], [g[0] + cx * .09, g[1] + cy * .09, g[2]], .03, .03, () => gc, 'plate');
+      bladeChain(g, .085, .05, BL, { point: .5 });
+    }
+    pommel();
+  }
   else if (b.kind === 'slash') {
     const g = grip(.13, b.grip || WL.grip || GRIP, .065);
     const [cx0, cy0] = side(), gw = WL.guardW, cx = cx0 * gw, cy = cy0 * gw;
     capsule([g[0] - cx, g[1] - cy, g[2]], [g[0] + cx, g[1] + cy, g[2] + (WL.v === 2 ? .06 : 0)], .045, .045, () => b.guard || WL.guard, 'plate');
     if (WL.basket) sphere(g[0], g[1], g[2], .09, b.guard || WL.guard, 'plate');   // 바구니 손잡이
-    bladeChain(g, .075 * WL.wide, .045 * WL.wide, BL); pommel();
-  } else if (b.kind === 'cleave') {
-    const g = grip(.18, b.grip || WL.grip || WOOD_DARK, .07);
-    const [cx0, cy0] = side(), cx = cx0 * (WL.guardW + .08), cy = cy0 * (WL.guardW + .08);
-    capsule([g[0] - cx, g[1] - cy, g[2]], [g[0] + cx, g[1] + cy, g[2]], .05, .05, () => b.guard || WL.guard, 'plate');
-    bladeChain(g, (WL.flare ? .08 : .11) * WL.wide, (WL.flare ? .12 : .06) * WL.wide, BL); pommel();
+    bladeChain(g, .075 * WL.wide, .045 * WL.wide, BL, { point: .85 }); pommel();
+  } else if (b.kind === 'cleave') {   // 대검: 손 뒤로 긴 두 손 손잡이와 머리, 넓은 날밑, 한손검보다 훨씬 넓은 날
+    const F = b.form, gc = b.guard || WL.guard, gcol = b.grip || WL.grip || WOOD_DARK, [cx0, cy0] = side();
+    const g = grip(.18, gcol, .07);
+    const e = gripBack(.16, .065, gcol); sphere(e[0], e[1], e[2], F === 'falchion' ? .07 : .09, gc, 'plate');
+    if (WL.gem) sphere(e[0], e[1], e[2] + .03, .05, WL.gem, 'gloss');
+    const gw = F === 'zwei' ? .32 : F === 'falchion' ? .17 : WL.guardW + .12, ux = (tip[0] - g[0]), uy = (tip[1] - g[1]), uz = (tip[2] - g[2]), un = Math.hypot(ux, uy, uz) || 1;
+    capsule([g[0] - cx0 * gw, g[1] - cy0 * gw, g[2]], [g[0] + cx0 * gw, g[1] + cy0 * gw, g[2]], .05, .05, () => gc, 'plate');
+    for (const sd of [-1, 1]) {   // 날밑 끝: 츠바이는 칼날 쪽으로 휘고 혹, 큰칼은 손 쪽으로
+      const p0 = [g[0] + cx0 * gw * sd, g[1] + cy0 * gw * sd, g[2]], k = F === 'falchion' ? -.07 : .1;
+      const p1 = [p0[0] + ux / un * k + cx0 * sd * .03, p0[1] + uy / un * k + cy0 * sd * .03, p0[2] + uz / un * k];
+      capsule(p0, p1, .045, .035, () => gc, 'plate'); sphere(p1[0], p1[1], p1[2], .045, gc, 'plate');
+    }
+    if (F === 'zwei') {   // 리카소: 날 뿌리를 가죽으로 감고 걸쇠 둘, 그 위로 곧고 넓은 날
+      const r1 = lerp3(g, tip, .2);
+      dynamicAdd(g, r1, .058, .058, () => gcol, 'leather');
+      capsule([r1[0] - cx0 * .13, r1[1] - cy0 * .13, r1[2]], [r1[0] + cx0 * .13, r1[1] + cy0 * .13, r1[2]], .03, .03, () => gc, 'plate');
+      bladeChain(r1, .125, .105, BL, { point: .8 });
+    } else if (F === 'falchion') bladeChain(g, .085, .16, BL, { flare: true, point: .86 });   // 큰칼: 끝으로 넓어지는 식칼
+    else bladeChain(g, .12 * WL.wide, .095 * WL.wide, BL, { point: .82 });
+    pommel();
   } else if (b.kind === 'smash') {
     const g = lerp3(hand, tip, .78);
     dynamicAdd(hand, g, .06, .07, () => b.shaft || WOOD, 'wood');
@@ -9919,6 +9976,17 @@ function drawHeld(item, hand, tip, fx, fy) {
     const back = [hand[0] - ux * .75, hand[1] - uy * .75, hand[2] - uz * .75], head = [tip[0] - ux * .1, tip[1] - uy * .1, tip[2] - uz * .1];
     dynamicAdd(back, head, .045, .055, () => b.shaft || WOOD, 'wood');
     const px = -uy * .12, py = ux * .12, F = b.form;
+    { // 지역 장식 (자루와 머리): 쇠 띠, 잎, 붉은 술, 얼음 가시, 용암 금, 번개, 도는 별
+      const R = WL.reg, T = WL.tier, on = (k, j = 0, dz = 0) => [hand[0] + ux * k + px * j, hand[1] + uy * k + py * j, hand[2] + uz * k + dz];
+      if (T >= 3) for (const k of [GRIP_LEN.staff - .2, GRIP_LEN.staff - .3]) { const q = on(k); sphere(q[0], q[1], q[2], .06, R === 4 ? WL.acc : WL.guard, 'plate'); }
+      if (R === 0 && !b.fixed) for (const [k, j] of [[.3, 1], [.42, -1]]) { const q = on(k, j * .45); sphere(q[0], q[1], q[2], .035, WL.acc, 'solid'); }
+      if (R === 1 && !b.fixed) for (const k of [.32, .4]) { const q = on(k); sphere(q[0], q[1], q[2], .058, WL.acc2, 'leather'); }
+      if (R === 2 && !b.fixed) { const q = on(GRIP_LEN.staff - .25, .5); capsule(q, [q[0], q[1], q[2] - .28], .035, .02, () => WL.acc, 'cloth'); }
+      if (R === 3 || b.fixed === 'frost') for (const sd of [-1, 0, 1]) { const q = on(GRIP_LEN.staff - .12, sd * 1.2); capsule(q, [q[0] + px * sd * .9, q[1] + py * sd * .9, q[2] + .26 - Math.abs(sd) * .08], .035, .006, () => [214, 244, 255], 'ice'); }
+      if (R === 5) for (let k = 0; k < 4; k++) { const q = on(.1 + k * .17); sphere(q[0], q[1], q[2], .03, WL.glow, 'glow'); }
+      if (R === 6 && Math.random() < .3) { const a = Math.random() * 6.283; G.sparks.push({ x: tip[0] + Math.cos(a) * .2, y: tip[1] + Math.sin(a) * .2, z: tip[2] + .1, vx: -Math.cos(a) * .6, vy: -Math.sin(a) * .6, vz: .3, t: 0, life: .25, color: [210, 230, 255], small: true }); }
+      if (R === 7 || T >= 8) for (let k = 0; k < 2; k++) { const a = G.time * 2.2 + k * Math.PI; sphere(tip[0] + Math.cos(a) * .24, tip[1] + Math.sin(a) * .24, tip[2] + .1 + Math.sin(a * 1.3) * .06, .03, WL.glow, 'glow'); }
+    }
     if (F === 'crystal') {   // 수정 지팡이: a tall faceted crystal standing on the shaft instead of a claw
       const oc = staffOrb(b), gl = .7 + Math.sin(G.time * 4) * .1;
       obb([tip[0], tip[1], tip[2] + .2], [px * .9, py * .9, 0], [-py * .9, px * .9, 0], [ux * .05, uy * .05, .26], oc, 'ice');
@@ -9979,18 +10047,42 @@ function drawHeld(item, hand, tip, fx, fy) {
 }
 function drawBow(p, hand, handR, look, k) {
   const fx = look.fx, fy = look.fy, c = [hand[0] + fx * .1, hand[1] + fy * .1, hand[2]];
-  const bb = C.equip.main ? BASES[C.equip.main.base] : {}, F = bb.form, H = F === 'long' ? 1.02 : .78, LIMB = bb.limb || WOOD;
-  // 굽은활: the tips flick forward again past the grip curve; 장궁: taller and gentler
-  const pt = t => { const bow = F === 'long' ? .16 * (1 - t * t) : .22 * (1 - t * t), rec = F === 'recurve' ? Math.max(0, Math.abs(t) - .7) * .5 : 0; return [c[0] + fx * (bow - rec), c[1] + fy * (bow - rec), c[2] + H * t]; };
+  const it = C.equip.main, bb = it ? BASES[it.base] : {}, id = it ? it.base : '', F = bb.form;
+  const WL = it && bb.kind ? weaponLook(it) : { reg: 0, tier: 0, glow: [255, 240, 200], acc: [200, 80, 50], acc2: [110, 40, 30] }, R = WL.reg;
+  // 모양: 장궁은 크고 완만·가늘고, 굽은활은 끝이 앞으로 다시 휘고, 각궁은 손잡이가 들어간 M자에 끝(귀)이 꺾이고, 버들 활은 수수한 D자
+  const comp = id === 'wpn_bw_002' || id === 'wpn_bw_004', long = F === 'long' || id === 'wpn_bw_003' || id === 'wpn_bw_005' || bb.fixed === 'frost';
+  const H = long ? 1.1 : F === 'recurve' ? .8 : comp ? .76 : .84, TH = long ? .042 : F === 'recurve' || comp ? .056 : .05;
+  const LIMB = bb.limb || (R ? WA_THEME[R].wood : WOOD);
+  const bowF = t => { const a = Math.abs(t);
+    if (long) return .15 * (1 - t * t);
+    if (F === 'recurve') return .22 * (1 - t * t) + Math.max(0, a - .7) * .8;
+    if (comp) return .21 * (1 - t * t) - .07 * Math.exp(-t * t * 25) + Math.max(0, a - .78) * 1.1;
+    return .22 * (1 - t * t); };
+  const pt = t => { const bw = bowF(t); return [c[0] + fx * bw, c[1] + fy * bw, c[2] + H * t]; };
   let prev = pt(-1);
-  for (let k2 = 1; k2 <= 8; k2++) { const q = pt(-1 + k2 / 4); capsule(prev, q, .05, .05, () => k2 % 4 === 0 ? WOOD_DARK : LIMB, 'wood'); prev = q; }
-  if (bb.form) { sphere(c[0] + fx * .2, c[1] + fy * .2, c[2], .055, bb.string && bb.string[0] !== 230 ? bb.string : [180, 140, 90], 'leather'); }
+  for (let k2 = 1; k2 <= 10; k2++) { const t = -1 + k2 / 5, q = pt(t), th = TH * (1.15 - Math.abs(t) * .4); capsule(prev, q, th, th, () => (comp && k2 % 5 === 2 ? [232, 220, 190] : k2 === 5 || k2 === 6 ? WOOD_DARK : LIMB), 'wood'); prev = q; }
+  // 손잡이 감개, 끝 마디
+  const gripC = comp ? (id === 'wpn_bw_004' ? [40, 34, 44] : WL.acc) : bb.string && bb.string[0] !== 230 ? bb.string : [150, 104, 64];
+  { const g = pt(0); sphere(g[0], g[1], g[2], TH * 1.25, gripC, 'leather'); }
+  const tipC = F === 'recurve' || WL.tier >= 3 ? (R === 4 || R === 6 ? WL.acc : WL.guard || [200, 180, 110]) : [232, 220, 190];
+  for (const t of [-1, 1]) { const q = pt(t); sphere(q[0], q[1], q[2], TH * 1.1, tipC, F === 'recurve' || WL.tier >= 3 ? 'plate' : 'solid'); }
+  // 지역 장식
+  if (id === 'wpn_bw_003' || bb.fixed === 'frost' || R === 3) for (const t of [-1, 1]) { const q = pt(t); capsule(q, [q[0] + fx * .12, q[1] + fy * .12, q[2] + t * .18], .035, .008, () => [214, 244, 255], 'ice'); }   // 서리뿔
+  if (id === 'wpn_bw_004') for (const sd of [-1, 1]) { const g = pt(0); capsule([g[0] - fy * sd * .04, g[1] + fx * sd * .04, g[2] - .04], [g[0] - fy * sd * .06, g[1] + fx * sd * .06, g[2] - .3], .035, .012, () => [34, 30, 40], 'solid'); }   // 까마귀 깃털
+  if (R === 0 && WL.tier === 0 && bb.form) for (const t of [-.5, .45]) { const q = pt(t); sphere(q[0] - fy * .03, q[1] + fx * .03, q[2], .03, WL.acc, 'solid'); }   // 잎
+  if (R === 1 && bb.form) for (const t of [-.55, .55]) { const q = pt(t); sphere(q[0], q[1], q[2], TH * 1.15, WL.acc2, 'leather'); }
+  if (R === 2 && !comp) { const g = pt(0); capsule(g, [g[0] - fy * .03, g[1] + fx * .03, g[2] - .26], .03, .015, () => WL.acc, 'cloth'); }   // 붉은 술
+  if (R === 4) { const g = pt(0); sphere(g[0] + fx * .04, g[1] + fy * .04, g[2] + .02, .04, WL.glow, 'gloss'); }
+  if (R === 5) for (const t of [-.7, -.35, .35, .7]) { const q = pt(t); sphere(q[0], q[1], q[2], .024, WL.glow, 'glow'); }   // 용암 금
+  if (R === 7 || id === 'wpn_bw_005') for (const t of [-1, 1]) { const q = pt(t), tw = (Math.sin(G.time * 3 + t * 2) + 1) / 2; sphere(q[0] + fx * .05, q[1] + fy * .05, q[2] + t * .08, .02 + tw * .02, WL.glow, 'glow'); }   // 끝의 별
   castShadow(c[0], c[1], c[2], .25, 1, 0);
   const top = pt(1), bot = pt(-1), drawn = k > 0;
   const mid = drawn ? handR : [c[0] - fx * .02, c[1] - fy * .02, c[2]];
-  const SC = bb.string || [230, 220, 196];
-  capsule(top, mid, .015, .015, () => SC, 'solid');
-  capsule(mid, bot, .015, .015, () => SC, 'solid');
+  const lit = R >= 5 || bb.fixed === 'frost' || id === 'wpn_bw_004';   // 불·번개·별·눈보라 시위는 빛난다
+  const SC = lit ? (bb.string && bb.string[0] !== 230 ? bb.string : WL.glow) : bb.string || [230, 220, 196];
+  capsule(top, mid, .015, .015, () => SC, lit ? 'glow' : 'solid');
+  capsule(mid, bot, .015, .015, () => SC, lit ? 'glow' : 'solid');
+  if (R === 6 && Math.random() < .25) { const q = lerp3(top, mid, Math.random()); G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: (Math.random() - .5) * .8, vy: (Math.random() - .5) * .8, vz: .4, t: 0, life: .22, color: [210, 230, 255], small: true }); }
   if (drawn) {   // the nocked arrow lies from the string hand over the bow hand
     const tipA = [c[0] + fx * .3, c[1] + fy * .3, c[2]];
     capsule(handR, tipA, .025, .025, () => [200, 180, 140], 'solid');

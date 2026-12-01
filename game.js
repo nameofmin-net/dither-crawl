@@ -2739,6 +2739,7 @@ function mbarsTick(p) {
   B.hp.classList.toggle('low', low); B.hp.classList.toggle('poison', poi); B.xp.classList.toggle('para', !!PL);
   B.hpS.textContent = hpT; B.mpS.textContent = mpT;
   B.lv.innerHTML = PL && PL.lv ? `<small>✦</small><b>${PL.lv}</b>` : `<small>Lv</small><b>${C.level}</b>`;
+  if (B.xpT) B.xpT.textContent = PL ? `Lv 60 · 전설 ${PL.lv} · ${(xf * 100).toFixed(1)}%` : `Lv ${C.level} · 경험치 ${(xf * 100).toFixed(1)}%`;
 }
 // 남은 포인트 알림: stat points (bag) and skill points for the weapon in hand (U), on the menu button too
 function ptsBadges() {
@@ -2814,7 +2815,7 @@ function hudStack(dt) {
     return;
   }
   const tops = touch.el && touch.el.querySelector('.top'), mb = $('mbars');
-  let y = 58;   // 위 버튼 줄·체력 막대 아래
+  let y = Math.round(10 + 48 * (touch.k || 1));   // 위 버튼 줄·체력 막대 아래
   if (bb) {
     const L = (shown(mb) ? R(mb).right : 8) + 12, Rt = (shown(tops) ? R(tops).left : innerWidth) - 12;
     if (Rt - L >= 300) { Object.assign(bb.style, { top: '8px', left: L + 'px', width: (Rt - L) + 'px', transform: 'none' }); if (shown(bb)) y = Math.max(y, R(bb).bottom + 6); }
@@ -2884,29 +2885,54 @@ function touchAim() { const p = G.player, e = p && touchTarget(9); touch.aim = e
 const TOUCH_CSS = `
 html.touch #skillbar, html.touch #keybar, html.touch .potslot, html.touch #xpbig, html.touch #menubtn, html.touch #musicbtn, html.touch #mute { display: none !important; }
 html.touch .orb { display: none !important; }
-html.touch #top { top: 62px; left: 8px; }
-#mbars { position: fixed; left: 8px; top: 8px; z-index: 41; display: none; gap: 6px; padding: 4px 6px 4px 4px; pointer-events: none; background: linear-gradient(#372716 0% 25%, #2c2013 25% 50%, #231a0e 50% 75%, #1b1309 75% 100%); border: 2px solid #8a6230; box-shadow: 0 0 0 1px #120b06, 0 3px 0 rgba(0,0,0,.45); }
+/* 12/1 개편(요즘 모바일 RPG 배치): 왼쪽 위 얇은 막대·돈, 그 아래 구역 이름 띠+작은 지도, 맨 아래 한 줄 경험치, 오른쪽 아래 공격 둘레 스킬.
+   --tk: 기기마다 버튼이 같은 실제 크기가 되게 곱하는 값(touchScale) */
+html.touch #top { top: calc(6px + 50px * var(--tk, 1)); left: 6px; transform: scale(var(--tk, 1)); transform-origin: 0 0; }
+html.touch #top #right { align-items: flex-start; gap: 0; }
+html.touch #top #right > .money { display: none; }
+#mzone { display: none; }
+html.touch #mzone { display: flex; align-items: center; gap: 5px; width: 180px; box-sizing: border-box; padding: 2px 6px; color: #f2e4c4; background: linear-gradient(90deg, rgba(8, 6, 8, .82), rgba(8, 6, 8, .5)); border-top: 1px solid rgba(226, 190, 120, .6); white-space: nowrap; overflow: hidden; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 16px; text-shadow: 0 1px 0 #000; }
+#mzone i { flex: none; font-style: normal; padding: 0 4px; color: #1a1008; background: #e8a040; text-shadow: none; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 14px; }
+#mzone i.safe { background: #7ad070; }
+#mzone span { overflow: hidden; text-overflow: ellipsis; }
+#mbars { position: fixed; left: 6px; top: 6px; z-index: 41; display: none; align-items: center; gap: 6px; pointer-events: none; transform: scale(var(--tk, 1)); transform-origin: 0 0; }
 html.touch #mbars { display: flex; }
-#mbars .lv { width: 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #120b06; border: 1px solid #5a3e1e; color: #e8c870; }
+#mbars .lv { width: 42px; height: 42px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; color: #f2d898; text-shadow: 0 1px 0 #000;
+  background: radial-gradient(circle at 50% 38%, rgba(56, 46, 38, .9), rgba(8, 6, 8, .9) 75%); border: 2px solid rgba(232, 200, 130, .85); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 2px 5px rgba(0, 0, 0, .4); }
 #mbars .lv small { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1; color: #c8a870; }
 #mbars .lv b { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; line-height: 1.1; }
-#mbars .bs { width: 190px; display: flex; flex-direction: column; gap: 3px; justify-content: center; }
-#mbars .bar { position: relative; height: 14px; background: #120b06; border: 1px solid #000; box-shadow: inset 0 0 0 1px #3a2814; overflow: hidden; }
+#mbars .bs { width: 224px; display: flex; flex-direction: column; gap: 2px; }
+#mbars .bar { position: relative; height: 15px; background: rgba(8, 6, 8, .68); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+#mbars .bar.mp { height: 11px; width: 86%; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 #mbars .bar i, #mbars .bar u { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; text-decoration: none; }
 #mbars .bar u { background: #f6e6b8; opacity: .5; }
-#mbars .hp i { background: linear-gradient(#ec624a 0% 34%, #c8321e 34% 68%, #8c1e12 68% 100%); }
-#mbars .hp.poison i { background: linear-gradient(#94d468 0% 34%, #5aa83a 34% 68%, #2e6a1e 68% 100%); }
+#mbars .hp i { background: linear-gradient(#f07a5e 0% 28%, #cc3420 28% 70%, #8c1e12 70% 100%); }
+#mbars .hp.poison i { background: linear-gradient(#94d468 0% 28%, #5aa83a 28% 70%, #2e6a1e 70% 100%); }
 #mbars .hp.low i { animation: mblow .5s steps(2) infinite; } @keyframes mblow { 50% { filter: brightness(1.7); } }
-#mbars .mp i { background: linear-gradient(#7aa4ff 0% 34%, #3a5ee6 34% 68%, #1c3496 68% 100%); }
-#mbars .bar span { position: absolute; inset: 0; text-align: center; color: #fff6dc; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 14px; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; font-variant-numeric: tabular-nums; }
-#mbars .xp { height: 4px; background: #120b06; border: 1px solid #000; } #mbars .xp i { display: block; height: 100%; width: 0; background: #e6b649; } #mbars .xp.para i { background: #ffa040; }
-html.touch #questhud { transform: scale(.82); transform-origin: top right; top: 58px; right: 8px; }
+#mbars .mp i { background: linear-gradient(#86b0ff 0% 28%, #3a62ea 28% 70%, #1c3496 70% 100%); }
+#mbars .bar span { position: absolute; inset: 0; text-align: center; color: #fff6dc; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 15px; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; font-variant-numeric: tabular-nums; }
+#mbars .mp span { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 11px; }
+#mbars .money { display: flex; align-items: center; gap: 3px; margin: 2px 0 0; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important; color: #f2e4c4 !important; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 16px; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
+#mbars .money span { color: #f2e4c4 !important; }
+#mbars .money img { width: 16px; height: 16px; vertical-align: 0; }
+#mxp { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; z-index: 41; display: none; background: rgba(8, 6, 8, .6); pointer-events: none; }
+html.touch #mxp { display: block; }
+#mxp i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #a07a2a, #f0c850); box-shadow: 0 0 4px rgba(240, 200, 80, .55); }
+#mxp.para i { background: linear-gradient(90deg, #b05a20, #ffa040); }
+#mxp span { position: absolute; left: 8px; bottom: 5px; color: #e8d4a8; white-space: nowrap; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 12px; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000; }
+html.touch #questhud { transform: scale(calc(.82 * var(--tk, 1))); transform-origin: top right; top: calc(8px + 48px * var(--tk, 1)); right: 6px; background: linear-gradient(270deg, rgba(8, 6, 8, .8), rgba(8, 6, 8, .35)); border: none; border-right: 2px solid rgba(226, 190, 120, .75); }
 html.touch #bottom { bottom: auto; top: 104px; left: 260px; right: 260px; justify-content: center; }
 html.touch #bottom > .panel:first-child { position: fixed; bottom: auto; top: 104px; left: 50%; transform: translateX(-50%); white-space: normal; max-width: calc(100vw - 470px); text-align: center; }
 html.touch #tut { white-space: normal; max-width: calc(100vw - 470px); width: max-content; text-align: center; box-sizing: border-box; }
+html.touch #tut { max-width: min(480px, calc(100vw - 470px)); font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 17px; }
+html.touch #tut small { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; margin-bottom: 1px; }
+html.touch #tut kbd { font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 15px; padding: 0 5px; margin-right: 5px; }
 html.touch #toast { max-width: calc(100vw - 470px); width: max-content; box-sizing: border-box; }
+html.touch #tut, html.touch #toast, html.touch #bottom > .panel:first-child { background: linear-gradient(90deg, rgba(8, 6, 8, 0), rgba(8, 6, 8, .8) 14%, rgba(8, 6, 8, .8) 86%, rgba(8, 6, 8, 0)) !important; box-shadow: none !important; border-radius: 0 !important;
+  border-style: solid !important; border-width: 1px 0 !important; border-image: linear-gradient(90deg, rgba(226, 190, 120, 0), rgba(226, 190, 120, .75), rgba(226, 190, 120, 0)) 1 !important; padding: 6px 36px !important; }
+html.touch #bottom > .panel:first-child #status { color: #f2e4c4; }
 html.touch body:has(#creator.open) #stage { transform: translate(-12vw, 14vh) scale(1.7); }   /* 터치는 장면이 이미 1.4배 가까워서 */
-html.touch #mini { max-width: 210px !important; max-height: 120px !important; object-fit: contain; }
+html.touch #mini { max-width: 180px !important; max-height: 104px !important; object-fit: contain; border: 1px solid rgba(226, 190, 120, .45) !important; border-top: none !important; background: rgba(8, 6, 8, .5) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, .35) !important; }
 html.touch #zonetitle { top: 56%; } html.touch #zonetitle b { font-size: 36px; font-family: Galmuri11, sans-serif; } html.touch #zonetitle b::before, html.touch #zonetitle b::after { display: none; }
 html.touch #tclose, html.touch #menuclose, html.touch #achclose, html.touch #menu kbd { display: none !important; }
 html.touch #menu table.keys:not(.tkeys) { display: none; } #menu table.tkeys { display: none; } html.touch #menu table.tkeys { display: table; }
@@ -2916,29 +2942,36 @@ html.touch #scene .sskip { display: block; position: absolute; right: 10px; top:
 html.touch #touchui { display: block; }
 html.touch body:has(#panels > .open) #touchui, html.touch body:has(#town.open) #touchui, html.touch body:has(#menu.open) #touchui, html.touch body:has(#achdlg.open) #touchui,
 html.touch body:has(#scene.open) #touchui, html.touch body:has(#bossintro.open) #touchui, html.touch body:has(#opening.open) #touchui, html.touch body:has(#creator.open) #touchui, html.touch body:has(#bigdoll.open) #touchui, html.touch body:has(#deathui) #touchui { display: none; }
-html.touch body:has(#panels > .open) #mbars, html.touch body:has(#town.open) #mbars, html.touch body:has(#menu.open) #mbars, html.touch body:has(#achdlg.open) #mbars, html.touch body:has(#bigdoll.open) #mbars, html.touch body:has(#creator.open) #mbars, html.touch body:has(#opening.open) #mbars { display: none; }
+html.touch body:has(#panels > .open) :is(#mbars, #mxp), html.touch body:has(#town.open) :is(#mbars, #mxp), html.touch body:has(#menu.open) :is(#mbars, #mxp), html.touch body:has(#achdlg.open) :is(#mbars, #mxp), html.touch body:has(#bigdoll.open) :is(#mbars, #mxp), html.touch body:has(#creator.open) :is(#mbars, #mxp), html.touch body:has(#opening.open) :is(#mbars, #mxp), html.touch body:has(#scene.open) #mxp, html.touch body:has(#bossintro.open) #mxp { display: none; }
 body.pro #touchui .top, body.pro #touchui .tb:not([data-t=atk]):not([data-t=roll]) { display: none; }
 html.touch .box { max-height: calc(100vh - 16px); } html.touch #town.skills #townbox { margin-bottom: 0; max-height: calc(100vh - 16px); }
 html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #touchui .zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 72%; pointer-events: auto; touch-action: none; }
-#touchui .base { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; border: 3px solid rgba(232, 200, 112, .55); background: radial-gradient(rgba(20, 14, 8, .25), rgba(20, 14, 8, .5)); opacity: .45; transition: opacity .15s; }
+#touchui .base { position: absolute; width: calc(132px * var(--tk, 1)); height: calc(132px * var(--tk, 1)); margin: calc(-66px * var(--tk, 1)) 0 0 calc(-66px * var(--tk, 1)); border-radius: 50%; border: 2px solid rgba(226, 190, 120, .55);
+  background: radial-gradient(rgba(8, 6, 8, .1) 0 42%, rgba(8, 6, 8, .4)); box-shadow: inset 0 0 0 4px rgba(8, 6, 8, .22); opacity: .5; transition: opacity .15s; }
 #touchui .base.on { opacity: 1; transition: none; }
-#touchui .knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f6e2a8, #c8962e 60%, #6a4a1a); box-shadow: 0 3px 0 rgba(0,0,0,.5); }
-#touchui .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; box-sizing: border-box; border: 3px solid #8a6230; color: #f6e6c0; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column;
-  background: radial-gradient(circle at 40% 35%, rgba(86, 61, 36, .92), rgba(36, 25, 14, .92)); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 12px; font-family: Galmuri11, sans-serif; overflow: hidden; }
+#touchui .knob { position: absolute; left: 50%; top: 50%; width: calc(54px * var(--tk, 1)); height: calc(54px * var(--tk, 1)); margin: calc(-27px * var(--tk, 1)) 0 0 calc(-27px * var(--tk, 1)); border-radius: 50%; box-sizing: border-box;
+  background: radial-gradient(circle at 45% 36%, rgba(96, 80, 62, .92), rgba(18, 14, 12, .92) 75%); border: 2px solid rgba(240, 212, 146, .9); box-shadow: 0 2px 5px rgba(0, 0, 0, .5); }
+#touchui .rb { position: absolute; right: 0; bottom: 0; width: 0; height: 0; transform: scale(var(--tk, 1)); transform-origin: 100% 100%; }
+#touchui .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; box-sizing: border-box; border: 2px solid rgba(226, 190, 120, .8); color: #f6e6c0; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  background: radial-gradient(circle at 50% 36%, rgba(58, 48, 40, .82), rgba(10, 8, 10, .84) 74%); box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(0, 0, 0, .5), 0 3px 6px rgba(0, 0, 0, .35); font-size: 12px; font-family: Galmuri11, sans-serif; overflow: hidden; }
+#touchui .tb[data-t=atk] { border-width: 3px; border-color: rgba(244, 214, 150, .95); box-shadow: 0 0 0 2px rgba(0, 0, 0, .5), 0 0 0 7px rgba(226, 190, 120, .2), inset 0 0 20px rgba(0, 0, 0, .6); }
 #touchui .tb.down { filter: brightness(1.45); transform: scale(.94); }
-#touchui .tb.off { opacity: .38; }
+#touchui .tb.off { opacity: .4; }
 #touchui .tb img { width: 64%; height: 64%; image-rendering: pixelated; pointer-events: none; }
+#touchui .tb img.ic { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .6)); }
+#touchui .tb[data-t=atk] img { width: 56%; height: 56%; }
 #touchui .tb b { font-size: 24px; font-family: Galmuri11, sans-serif; line-height: 1; pointer-events: none; }
+#touchui .tb b.pl { opacity: .4; }
 #touchui .tb em { font-style: normal; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; pointer-events: none; }
-#touchui .tb u { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(10, 8, 12, .72) var(--cd, 0%), transparent 0); text-decoration: none; pointer-events: none; }
-#touchui .tb i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #fff; text-shadow: 0 2px 0 #000; pointer-events: none; }
-#touchui .tb .n { position: absolute; right: 6px; bottom: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffd24a; text-shadow: 0 1px 0 #000; }
-#touchui .top { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; pointer-events: auto; }
-#touchui .top button { width: 44px; height: 42px; padding: 0; display: flex; align-items: center; justify-content: center; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); box-shadow: 0 2px 0 rgba(0,0,0,.45); font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
-#touchui .top button img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; }
+#touchui .tb u { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(6, 4, 8, .74) var(--cd, 0%), transparent 0); text-decoration: none; pointer-events: none; }
+#touchui .tb i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #fff; text-shadow: 0 2px 0 #000, 0 0 4px #000; pointer-events: none; }
+#touchui .tb .n { position: absolute; right: 5px; bottom: 1px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffe08a; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
+#touchui .top { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; pointer-events: auto; transform: scale(var(--tk, 1)); transform-origin: 100% 0; }
+#touchui .top button { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; color: #f2dcaa; background: radial-gradient(circle, rgba(8, 6, 8, .5) 0 50%, rgba(8, 6, 8, 0) 71%); box-shadow: none; font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
+#touchui .top button img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .8)); }
 #touchui .top button:active { filter: brightness(1.4); }
-#touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -6px; top: -8px; min-width: 18px; padding: 1px 3px; background: #e0602a; color: #fff; border: 1px solid #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -2px; top: -4px; min-width: 18px; padding: 1px 3px; background: #e0482a; color: #fff; border: 1px solid #000; border-radius: 9px; font-size: 12px; font-family: Galmuri11, sans-serif; }
 #touchclose { position: fixed; z-index: 70; right: 8px; top: 8px; display: none; height: 46px; padding: 0 16px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
 html.touch #touchclose.on { display: block; }
 html.touch #tip, html.touch #tipc { max-width: 46vw; }
@@ -2950,28 +2983,36 @@ html.touch #tip, html.touch #tipc { max-width: 46vw; }
 `;
 // 오른쪽 아래 버튼 자리 (화면 오른쪽·아래에서 중심까지, 지름). k: 보낼 키, aim: 누를 때 가까운 적 겨누기
 const TOUCH_BTNS = [
-  { id: 'atk', r: 100, b: 100, d: 136, aim: true },
-  { id: 'roll', r: 252, b: 54, d: 84, k: ' ', lab: '<b>↻</b><em>구르기</em>' },
-  { id: 'h0', r: 240, b: 162, d: 78, k: '2', aim: true, slot: 0 },
-  { id: 'h1', r: 196, b: 248, d: 78, k: '3', aim: true, slot: 1 },
-  { id: 'h2', r: 108, b: 270, d: 78, k: '4', aim: true, slot: 2 },
-  { id: 'h3', r: 34, b: 214, d: 66, k: '5', aim: true, slot: 3 },
-  { id: 'ult', r: 336, b: 128, d: 70, k: 'r', aim: true, lab: '<b>R</b><em>궁극기</em>' },
-  { id: 'pot', r: 336, b: 44, d: 60, k: '1', lab: '<b style="color:#ff6a5a">♥</b><em>물약</em>' },
-  { id: 'mana', r: 408, b: 44, d: 60, k: 'q', lab: '<b style="color:#6aa8ff">◆</b><em>마나</em>' },
-  { id: 'f', r: 410, b: 124, d: 64, k: 'f', lab: '<b>F</b><em>줍기·대화</em>' },
-  { id: 'z', r: 330, b: 216, d: 54, k: 'z', lab: '<b>Z</b><em>무기</em>' },
-  { id: 'c', r: 396, b: 216, d: 54, k: 'c', aim: true, lab: '<b>C</b><em>방패</em>' },
-  { id: 't', r: 462, b: 216, d: 54, k: 't', lab: '<b>T</b><em>유물</em>' },
+  { id: 'atk', r: 84, b: 84, d: 116, aim: true },
+  { id: 'h0', r: 194, b: 65, d: 58, k: '2', aim: true, slot: 0 },
+  { id: 'h1', r: 186, b: 130, d: 58, k: '3', aim: true, slot: 1 },
+  { id: 'h2', r: 143, b: 179, d: 58, k: '4', aim: true, slot: 2 },
+  { id: 'h3', r: 80, b: 196, d: 58, k: '5', aim: true, slot: 3 },
+  { id: 'roll', r: 268, b: 46, d: 66, k: ' ', ic: 'roll' },
+  { id: 'c', r: 273, b: 135, d: 52, k: 'c', aim: true, ic: 'shield' },
+  { id: 'ult', r: 223, b: 223, d: 58, k: 'r', aim: true, ic: 'burst' },
+  { id: 'f', r: 352, b: 106, d: 56, k: 'f', ic: 'hand' },
+  { id: 'pot', r: 352, b: 38, d: 50, k: '1', ic: 'potH' },
+  { id: 'mana', r: 408, b: 38, d: 50, k: 'q', ic: 'potM' },
+  { id: 'z', r: 464, b: 38, d: 50, k: 'z', ic: 'swap' },
+  { id: 't', r: 520, b: 38, d: 50, k: 't', ic: 'gem' },
 ];
 // 위쪽 메뉴 버튼 도트 아이콘(15x15, 2배로 그림): 가방·스킬·능력치·마을 귀환·메뉴·전체화면
-const TOUCH_ICON_PAL = { k: '#1a1008', b: '#a06a32', B: '#6a4220', h: '#c88a48', y: '#f0c850', w: '#fff4d0', c: '#7ad8ff', C: '#2a88d8', r: '#d04a32', R: '#8a2a1a', s: '#f0e0b8', S: '#b8a078', g: '#f2dcaa' };
+const TOUCH_ICON_PAL = { k: '#1a1008', b: '#a06a32', B: '#6a4220', h: '#c88a48', y: '#f0c850', w: '#fff4d0', c: '#7ad8ff', C: '#2a88d8', r: '#d04a32', R: '#8a2a1a', s: '#f0e0b8', S: '#b8a078', g: '#f2dcaa', p: '#c07ae8', P: '#6a3aa0' };
 const TOUCH_ICONS = {
   bag: ["...............", ".....kkkkk.....", "....kBkkkBk....", "....kB...Bk....", "..kkkkkkkkkkk..", ".khhhhhhhhhhhk.", ".kbbbbbbbbbbbk.", ".kbBkkkkkkkBbk.", ".kbBkyyyyykBbk.", ".kbBkyywyykBbk.", ".kbBkkkkkkkBbk.", ".kbbbbbbbbbbbk.", ".kbbbbbbbbbbbk.", ".kBBBBBBBBBBBk.", "..kkkkkkkkkkk.."],
   skill: [".......k.......", "......kck......", "..y...kck...y..", ".....kcwck.....", ".....kcwck.....", "....kcwwwck....", ".kkkcwwwwwckkk.", "kcccwwwwwwwccck", ".kkkcwwwwwckkk.", "....kcwwwck....", ".....kcwck.....", ".....kcwck.....", "..y...kck...y..", "......kck......", ".......k......."],
   stats: ["...............", ".....kkkkk.....", "....ksssssk....", "...ksswssssk...", "...ksssssssk...", "...ksssssssk...", "....ksssssk....", ".....kkkkk.....", "...kkkkkkkkk...", "..kSSSSSSSSSk..", ".kSSsssssssSSk.", ".kSsssssssssSk.", ".kSsssssssssSk.", ".kSsssssssssSk.", ".kkkkkkkkkkkkk."],
   town: [".......k.......", "......krk......", ".....krrrk.....", "....krrrrrk....", "...krrrrrrrk...", "..krrrrrrrrrk..", ".kRRRRRRRRRRRk.", "kkkkkkkkkkkkkkk", "..ksssssssssk..", "..ksyysssyysk..", "..ksyysssyysk..", "..kssskkksssk..", "..kssskCksssk..", "..kssskCksssk..", "..kkkkkkkkkkk.."],
   menu: ["...............", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", ".kkkkkkkkkkkkk.", ".kgggggggggggk.", ".kkkkkkkkkkkkk.", "...............", "..............."],
+  roll: ["......kyk......", "......kyyk.....", "....kkgyyyk....", "...kgggyyyyk...", "..kggggyyyk....", ".kgggkkyyk..k..", ".kgwk..kk..kgk.", ".kgwk.....kggk.", ".kgwk.....kggk.", ".kgwk.....kggk.", ".kggwkkkkkgggk.", "..kggwwgggggk..", "...kgggggggk...", "....kkgggkk....", "......kkk......"],
+  potH: ["......kkk......", ".....kbbbk.....", ".....kbbbk.....", ".....kSSSk.....", ".....kSSSk.....", "....kkSSSkk....", "...kSSSSSSSk...", "...kSwSSSSSk...", "..krrwrrrrrrk..", "..krwrrrrrrRk..", "..krrrrrrrRRk..", "..krrrrrrRRRk..", "...krrrrRRRk...", "....krrRRRk....", ".....kkRkk....."],
+  potM: ["......kkk......", ".....kbbbk.....", ".....kbbbk.....", ".....kSSSk.....", ".....kSSSk.....", "....kkSSSkk....", "...kSSSSSSSk...", "...kSwSSSSSk...", "..kccwcccccck..", "..kcwccccccCk..", "..kcccccccCCk..", "..kccccccCCCk..", "...kccccCCCk...", "....kccCCCk....", ".....kkCkk....."],
+  hand: ["......kk.......", ".....kwskkk....", "...kkksskwsk...", "..kwskssksskkk.", "..ksskssksskwsk", "..ksskssksskssk", ".kksskssksskssk", "ksssskssksskssk", "ksssssssssssssk", "ksssssssssSSSSk", ".kssssssssSSSSk", "..ksssssssSSSSk", "..ksssssssSSSSk", "...kksssssSSkk.", ".....kkkkkkk..."],
+  swap: ["..........k....", ".........kgk...", ".........kggk..", ".kkkkkkkkkgggk.", "kgggggggggggggk", "kgggggggggggggk", ".kkkkkkkkkgggk.", "...kyk...kggk..", "..kyyk...kgk...", ".kyyykkkkkkkkk.", "kyyyyyyyyyyyyyk", "kyyyyyyyyyyyyyk", ".kyyykkkkkkkkk.", "..kyyk.........", "...kk.........."],
+  gem: [".......k.......", "......kwk......", ".....kwwwk.....", "....kwwwppk....", "...kwwwppppk...", "..kwwwpppppPk..", ".kwwwppwppPPPk.", "kwwwppwwwPPPPPk", ".kwppppwPPPPPk.", "..kppppPPPPPk..", "...kppPPPPPk...", "....kPPPPPk....", ".....kPPPk.....", "......kPk......", ".......k......."],
+  shield: ["...............", "..kkkkkkkkkkk..", ".khhhhhhhhhhhk.", ".khbbbbbbbbbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", ".khbbyyyyybbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", "..khbbbybbbhk..", "...khbbybbhk...", "....khbybhk....", ".....khbhk.....", "......khk......", ".......k......."],
+  burst: [".......k.......", "......kyk......", "...k..kyk..k...", "..kykkyyykkyk..", "...kykyyykyk...", "...kkyyyyykk...", ".kkyyywwwyyykk.", "kyyyyywwwyyyyyk", ".kkyyywwwyyykk.", "...kkyyyyykk...", "...kykyyykyk...", "..kykkyyykkyk..", "...k..kyk..k...", "......kyk......", ".......k......."],
   full: ["...............", ".kkkkk...kkkkk.", ".kgggk...kgggk.", ".kgkk.....kkgk.", ".kgk.......kgk.", ".kkk.......kkk.", "...............", "...............", "...............", ".kkk.......kkk.", ".kgk.......kgk.", ".kgkk.....kkgk.", ".kgggk...kgggk.", ".kkkkk...kkkkk.", "..............."],
 };
 const touchIconCache = {};
@@ -2987,8 +3028,9 @@ function buildTouch() {
   if (touch.el || window.GALLERY || !document.documentElement.classList.contains('touch')) return;
   const st = document.createElement('style'); st.id = 'touchcss'; st.textContent = TOUCH_CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'touchui'; touch.el = ui;
-  ui.innerHTML = `<div class="zone"><div class="base" style="left:140px;top:calc(100% - 130px)"><div class="knob"></div></div></div>` +
-    TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.lab || ''}<u></u><i></i></div>`).join('') +
+  touchScale();
+  ui.innerHTML = `<div class="zone"><div class="base"><div class="knob"></div></div></div><div class="rb">` +
+    TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.ic ? `<img class="ic" src="${touchIcon(b.ic)}" alt="">` : ''}<u></u><i></i></div>`).join('') + '</div>' +
     `<div class="top">${[['i', 'bag', '가방'], ['u', 'skill', '스킬'], ['p', 'stats', '능력치'], ['b', 'town', '마을 귀환'], ['m', 'menu', '메뉴'], ['', 'full', '전체화면']].filter(b => b[0] || fsAvail()).map(([k, ic, nm]) => `<button type="button" ${k ? `data-k="${k}"` : 'data-full="1"'} aria-label="${nm}" title="${nm}"><img src="${touchIcon(ic)}" alt=""></button>`).join('')}</div>`;
   document.body.appendChild(ui);
   const rm = document.createElement('div'); rm.id = 'rotatemsg';
@@ -3020,12 +3062,14 @@ function buildTouch() {
     armed = null; setTimeout(hideTip, 0);
   }, true);
   // 조이스틱: 왼쪽 아래 영역 어디를 눌러도 그 자리에서 시작
-  const zone = ui.querySelector('.zone'), base = zone.querySelector('.base'), knob = base.querySelector('.knob'), R = 62;
-  let sid = null, ox = 0, oy = 0;
+  const zone = ui.querySelector('.zone'), base = zone.querySelector('.base'), knob = base.querySelector('.knob');
+  let sid = null, ox = 0, oy = 0, R = 56;
+  const rest = () => { const k = touch.k || 1; base.style.left = Math.round(24 + 92 * k) + 'px'; base.style.top = `calc(100% - ${Math.round(24 + 92 * k)}px)`; };
+  rest(); touch.rest = () => { if (sid == null) rest(); };
   const place = (x, y) => { const r = zone.getBoundingClientRect(); base.style.left = (x - r.left) + 'px'; base.style.top = (y - r.top) + 'px'; };
   zone.addEventListener('pointerdown', ev => {
     ev.preventDefault(); ev.stopPropagation(); ensureAudio(); if (sid != null) return;
-    sid = ev.pointerId; try { zone.setPointerCapture(sid); } catch (e) {} ox = ev.clientX; oy = ev.clientY; place(ox, oy); base.classList.add('on'); knob.style.transform = '';
+    sid = ev.pointerId; try { zone.setPointerCapture(sid); } catch (e) {} R = 56 * (touch.k || 1); ox = ev.clientX; oy = ev.clientY; place(ox, oy); base.classList.add('on'); knob.style.transform = '';
   });
   zone.addEventListener('pointermove', ev => {
     if (ev.pointerId !== sid) return; ev.preventDefault(); ev.stopPropagation();
@@ -3034,7 +3078,7 @@ function buildTouch() {
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     const m = Math.hypot(dx, dy) / R; touch.move = m < .18 ? [0, 0] : [dx / R, dy / R];
   });
-  const end = ev => { if (ev.pointerId !== sid) return; ev.stopPropagation(); sid = null; touch.move = [0, 0]; base.classList.remove('on'); knob.style.transform = ''; base.style.left = '140px'; base.style.top = 'calc(100% - 130px)'; };
+  const end = ev => { if (ev.pointerId !== sid) return; ev.stopPropagation(); sid = null; touch.move = [0, 0]; base.classList.remove('on'); knob.style.transform = ''; rest(); };
   zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
   // 버튼: 누르는 동안 키를 누른 것과 같다. 공격은 마우스 왼쪽처럼(누르고 있으면 모으기)
   for (const el of ui.querySelectorAll('.tb')) {
@@ -3058,16 +3102,27 @@ function buildTouch() {
   { const h = document.querySelector('#opening .ohint span'); if (h) h.textContent = '왼쪽 조이스틱 이동 · 오른쪽 버튼 공격 · 메뉴는 오른쪽 위'; }
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 끌기', '이동 (누른 자리에 조이스틱이 생겨요)'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
-      ['스킬 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['R · C · T · Z', '궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체'], ['<b style="color:#ff6a5a">♥</b> · <b style="color:#6aa8ff">◆</b>', '생명 물약 · 마나 물약'],
-      ['F', '줍기 · 상자 · 상인 · 등불 · 이정표'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 가방에서 길게 누르면 분해'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
+      ['공격 둘레 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
+      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 가방에서 길게 누르면 분해'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   // 체력·마나 막대(구슬 대신, 왼쪽 위): 레벨 칸 + 체력(따라 줄어드는 흰 자국) + 마나 + 경험치 줄
   const mb = document.createElement('div'); mb.id = 'mbars';
-  mb.innerHTML = '<div class="lv"></div><div class="bs"><div class="bar hp"><u></u><i></i><span></span></div><div class="bar mp"><i></i><span></span></div><div class="xp"><i></i></div></div>';
+  mb.innerHTML = '<div class="lv"></div><div class="bs"><div class="bar hp"><u></u><i></i><span></span></div><div class="bar mp"><i></i><span></span></div></div>';
   document.body.appendChild(mb);
+  { const m = document.querySelector('#top .money'); if (m) mb.querySelector('.bs').appendChild(m); }   // 골드·가루는 막대 밑으로 (id 그대로라 hud()가 그대로 씀)
+  const xp = document.createElement('div'); xp.id = 'mxp'; xp.innerHTML = '<i></i><span></span>'; document.body.appendChild(xp);   // 맨 아래 한 줄 경험치
+  { const mini = $('mini'); if (mini) { const zn = document.createElement('div'); zn.id = 'mzone'; mini.before(zn); touch.zn = zn; } }   // 지도 위 구역 이름 띠
   touch.bars = { el: mb, lv: mb.querySelector('.lv'), hp: mb.querySelector('.hp'), hpI: mb.querySelector('.hp i'), hpU: mb.querySelector('.hp u'), hpS: mb.querySelector('.hp span'),
-    mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp: mb.querySelector('.xp'), xpI: mb.querySelector('.xp i'), k: '' };
+    mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp, xpI: xp.querySelector('i'), xpT: xp.querySelector('span'), k: '' };
+  addEventListener('resize', touchScale); addEventListener('orientationchange', () => setTimeout(touchScale, 120));
   touch.on = true;
+}
+// 버튼 실제 크기 맞추기: 머리 스크립트가 레이아웃을 넓히면(짧은 변 = 540) 1, 브라우저가 그걸 안 따르면(삼성 인터넷 등) 레이아웃이 좁은 만큼 줄여서
+// 어느 기기든 손가락에 같은 크기로. screen 값이 CSS 픽셀이든 기기 픽셀이든 가로세로 비율만 쓰므로 상관없다
+function touchScale() {
+  const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
+  const k = innerWidth > innerHeight && L && S ? clamp(innerWidth / (540 * L / S), .6, 1) : 1;
+  if (touch.k === k) return; touch.k = k; document.documentElement.style.setProperty('--tk', k.toFixed(3)); if (touch.rest) touch.rest();
 }
 function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
 // 버튼 그림·대기 시간 (0.1초마다), 누르고 있는 동안 계속 겨누기
@@ -3083,16 +3138,21 @@ function touchTick(dt) {
   touch.slots = []; for (let i = 0; i < hb.length && touch.slots.length < 4; i++) if (hb[i] && SKILLS[hb[i]] && hotUsable(hb[i])) touch.slots.push(i);
   for (let i = 0; i < 4; i++) {
     const el = get('h' + i), id = touch.slots[i] != null ? hb[touch.slots[i]] : null, s = id && SKILLS[id], ok = !!s, key = id || '';
-    if (el.dataset.s !== key) { el.dataset.s = key; el.innerHTML = (s ? `<img src="${skillIconURL(id)}" alt="">` : '<em>스킬</em>') + '<u></u><i></i>'; el.style.borderColor = s ? ROLE_C[s.role] : ''; }
+    if (el.dataset.s !== key) { el.dataset.s = key; el.innerHTML = (s ? `<img src="${skillIconURL(id)}" alt="">` : '<b class="pl">+</b>') + '<u></u><i></i>'; el.style.borderColor = s ? ROLE_C[s.role] : ''; }
     el.classList.toggle('off', !ok); cdSet(el, ok ? G.cds[id] || 0 : 0, ok ? (G.cdFull && G.cdFull[id]) || s.cd : 0);
   }
   { const el = get('atk'), w = C.equip.main, k = w ? w.base : ''; if (el.dataset.w !== k) { el.dataset.w = k; el.innerHTML = (w ? `<img src="${iconURL(w.base)}" alt="">` : '<b>✊</b>') + '<u></u><i></i>'; } }
-  { const u = ultId(), el = get('ult'); el.classList.toggle('off', !u); cdSet(el, u ? G.cds[u] || 0 : 0, u ? SKILLS[u].cd : 0); }
-  { const sh = hasShield() ? shieldId() : null, el = get('c'); el.style.display = sh ? '' : 'none'; if (sh) cdSet(el, G.cds[sh] || 0, SKILLS[sh].cd); }
-  get('t').style.display = C.equip.relic ? '' : 'none';
+  const setIc = (el, src, ic) => { if (el.dataset.src === src) return; el.dataset.src = src; el.innerHTML = `<img${ic ? ' class="ic"' : ''} src="${src}" alt=""><u></u><i></i>`; };
+  { const u = ultId(), el = get('ult'); el.classList.toggle('off', !u); setIc(el, u ? skillIconURL(u) : touchIcon('burst'), !u); cdSet(el, u ? G.cds[u] || 0 : 0, u ? SKILLS[u].cd : 0); }
+  { const sh = hasShield() ? shieldId() : null, el = get('c'); el.style.display = sh ? '' : 'none'; if (sh) { setIc(el, skillIconURL(sh)); cdSet(el, G.cds[sh] || 0, SKILLS[sh].cd); } }
+  { const r = C.equip.relic, el = get('t'); el.style.display = r ? '' : 'none'; if (r) { let src = ''; try { src = iconURL(r.base); } catch (e) {} setIc(el, src || touchIcon('gem'), !src); } }
+  if (touch.zn && window.MAP) {   // 지도 위 띠: 마을은 '안전', 구역은 몬스터 레벨
+    const z = MAP.zone, key = (MAP.town ? 't' : z) + '|' + (G.rift ? G.rift.depth : '');
+    if (touch.zn.dataset.k !== key) { touch.zn.dataset.k = key; const nm = ZONES[z] ? ZONES[z].name : '';
+      touch.zn.innerHTML = MAP.town ? `<i class="safe">안전</i><span>${TOWN_NAME}</span>` : G.rift ? `<i>균열 ${G.rift.depth}층</i><span>${nm}</span>` : nm ? `<i>Lv ${areaLevel(z)}</i><span>${nm}</span>` : ''; touch.zn.style.visibility = touch.zn.innerHTML ? '' : 'hidden'; } }
   const potN = (el, n) => { let t = el.querySelector('.n'); if (!t) { t = document.createElement('span'); t.className = 'n'; el.appendChild(t); } t.textContent = Math.floor(n); el.classList.toggle('off', n < 1); };
   potN(get('pot'), C.potions || 0); potN(get('mana'), C.mpots ?? 0);
-  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .5; }
+  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .45; }
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
@@ -7033,7 +7093,7 @@ const TUT = [
   { key: '→', text: '동쪽 길로 마을을 나가 이끼 숲으로 가요', done: () => MAP.zone === 0 },
   { key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },
   { key: 'Space', tk: '구르기', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
-  { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '♥ / ◆', tt: '생명 물약(♥)과 마나 물약(◆)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
+  { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '물병', tt: '빨간 물병(생명)과 파란 물병(마나)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
   { id: 'gear', key: 'I', tk: '가방', tt: '오른쪽 위 가방 버튼을 눌러 떨어진 장비를 끼워 봐요', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => G.tutBag },
   { key: 'F', text: '등불에 불을 붙이면 거기서 다시 시작하고 물약도 채워져요', done: T => !MAP.town && (G.lit || []).filter(Boolean).length > T.l0 },
   { key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', done: T => T.u },

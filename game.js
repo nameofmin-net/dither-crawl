@@ -14,7 +14,7 @@ const WATER = [[30, 52, 76], [40, 72, 98], [58, 98, 124], [150, 196, 206]];
 const HP_RED = rgb(200, 58, 44), HP_BG = rgb(60, 52, 58), WHITE = rgb(255, 255, 255), HURT = rgb(236, 70, 52), GROGGY_Y = rgb(255, 210, 60);
 const FIRE_C = rgb(255, 140, 50), COLD_C = rgb(140, 200, 255), LIGHT_C = rgb(250, 240, 120), SPORE_C = rgb(196, 210, 120);
 const TRAIL = [rgb(255, 246, 214), rgb(255, 226, 150), rgb(236, 188, 96)];
-const FIST = { name: '맨손', kind: 'fist', min: 2, max: 4, interval: .3, range: .8, kb: .3, hs: .04, groggy: 2 };   // 맨손: 주먹 (숙련도·스킬은 예전처럼 한손검으로 셈, weaponKind)
+const FIST = { name: '맨손', kind: 'fist', min: 2, max: 4, interval: .3, range: .8, kb: .3, hs: .04, groggy: 2 };   // 맨손: 주먹 (권갑과 같은 격투 숙련도·스킬, weaponKind)
 // how each kind of weapon swings: duration cap, hit arc (half angle), when in the swing it can hit, move speed while swinging
 const SWEEP = { slash: 1.3, cleave: 1.7, stab: .5 };   // half-width of the drawn blade sweep (weaponTip)
 const KINDS = {
@@ -37,6 +37,10 @@ const FIST_GUARD = [.34, .2, 2.0];
 function fistAt(form, sd, u) {
   if (form === 'hook') { const th = lerp(1.75, -.2, u); return [.15 + Math.cos(th) * .85, Math.sin(th) * .85 * sd, lerp(2.08, 1.78, u)]; }   // 옆에서 크게 휘감아 가운데로
   if (form === 'power') return [lerp(-.08, 1.32, u), lerp(.4, .02, u) * sd, lerp(2.02, 1.74, u)];   // 정권: 허리 뒤까지 당겼다가 길게
+  if (form === 'upper') { const e = u * u * (3 - 2 * u); return [lerp(.16, .58, u) + Math.sin(u * Math.PI) * .12, lerp(.36, .1, u) * sd, lerp(1.2, 2.8, e)]; }   // 어퍼컷: 허리 옆에서 턱 위로 쳐올리기
+  if (form === 'palm') return [lerp(.08, 1.14, u), lerp(.3, .16, u) * sd, lerp(1.9, 1.84, u)];   // 장타: 두 손바닥을 가슴 앞에서 함께 밀기
+  if (form === 'poke') return [lerp(.14, 1.24, u), lerp(.26, .03, u) * sd, lerp(2.08, 2.18, u)];   // 혈 찌르기: 손끝으로 목 높이를 곧게
+  if (form === 'hammer') { const a = u * Math.PI * .5; return [.12 + Math.sin(a) * .85, lerp(.22, .06, u) * sd, 1.2 + Math.cos(a) * 1.6]; }   // 내려치기: 머리 위에서 앞 아래로
   return [lerp(.12, 1.18, u), lerp(.3, .04, u) * sd, lerp(1.98, 1.8, u)];   // 잽·스트레이트: 턱 앞에서 곧게
 }
 
@@ -3682,15 +3686,17 @@ function drawPillar(f) {
 // No classes: the weapon in your hand is your skill set. Using a weapon raises its mastery (1~20, apart from the
 // character level); every mastery level adds +1% damage with that weapon and a skill point. At mastery 3, 6, 10, 15
 // and 20 you pick one of four roles (딜·탱·디버프·그로기) — this build fills mastery 3 for all six weapons and the shield.
-const MASTERY_KINDS = ['stab', 'slash', 'cleave', 'smash', 'thrust', 'shoot', 'staff', 'shield'];
-const MASTERY_NAME = { stab: '짧은검', slash: '한손검', cleave: '양손검', smash: '둔기·도끼', thrust: '창', shoot: '활', staff: '지팡이', shield: '방패' };
+const MASTERY_KINDS = ['stab', 'slash', 'cleave', 'smash', 'thrust', 'shoot', 'staff', 'fist', 'shield'];
+const MASTERY_NAME = { stab: '짧은검', slash: '한손검', cleave: '양손검', smash: '둔기·도끼', thrust: '창', shoot: '활', staff: '지팡이', fist: '격투', shield: '방패' };
+const holdTxt = k => (k === 'fist' ? '맨손이나 권갑' : k === 'shield' ? '방패를' : MASTERY_NAME[k] + '을(를)');   // "…들어야 / 들면" 앞에 붙는 말
+const needTxt = k => (k === 'fist' ? '맨손이나 권갑이어야 쓸 수 있어요' : `${holdTxt(k)} 들어야 쓸 수 있어요`);
 const SKILL_TIERS = [3, 6, 10, 15, 20], SLOT_OF_TIER = { 3: 'rmb', 6: 'q', 10: 'e', 20: 'r' }, SLOT_KEYS = { rmb: '우클릭', q: 'Q', e: 'E', r: 'R', c: 'C' };
 const cumXp = L => { let s = 0; const f = Math.floor(L); for (let l = 1; l < f; l++) s += xpNeed(l); return s + (L - f) * xpNeed(f); };
 const masteryNeed = M => M <= 1 ? 0 : cumXp(1.6 * M);   // 빠른 숙련: 예전 2.25 → 1.6 (필요 경험치 약 1/3)
 function masteryOf(kind) { C.mastery = C.mastery || {}; return C.mastery[kind] || (C.mastery[kind] = { xp: 0, lv: 1 }); }
 function refreshMastery(kind) { const m = masteryOf(kind); let M = 1; while (M < 20 && m.xp >= masteryNeed(M + 1)) M++; m.lv = M; return M; }
 const masteryLv = kind => masteryOf(kind).lv || 1;
-const weaponKind = () => (C.equip.main ? BASES[C.equip.main.base].kind : 'slash') || 'slash';   // 맨손 주먹도 숙련도·스킬은 한손검
+const weaponKind = () => (C.equip.main ? BASES[C.equip.main.base].kind : 'fist') || 'slash';   // 맨손·권갑은 격투 (12/1)
 const hasShield = () => { const o = C.equip.off; return !!o && BASES[o.base].slot === 'off' && !BASES[o.base].kind; };
 function gainMastery(n) {
   const kinds = [weaponKind()];
@@ -3985,7 +3991,7 @@ XFX_DRAW.none = () => {};
 function swordWave(o = {}) {
   const p = G.player, yaw = o.yaw ?? p.yaw;
   const f = xfx({ type: 'wave', x: p.x + Math.cos(yaw) * .5, y: p.y + Math.sin(yaw) * .5, yaw, d: 0, W: o.W || 2, sp: o.speed || 14, range: o.range || 7, mult: o.mult || 1, groggy: o.groggy || 0,
-    hit: o.hit || new Set(), boss: o.boss || 1, ramp: o.ramp || smearRamp(), col: o.col || [255, 214, 150], life: 9 });
+    hit: o.hit || new Set(), boss: o.boss || 1, ramp: o.ramp || smearRamp(), col: o.col || [255, 214, 150], life: 9, onHit: o.onHit });
   f.wind = !!o.wind; f.push = o.push || 5; f.tick = waveTick; if (!o.quiet) { sound('wave_whoosh', .85); sound('cleave_big', .6); }
   return f;
 }
@@ -3998,7 +4004,7 @@ function waveTick(f, dt) {
   for (const e of G.enemies) {
     if (!alive(e) || f.hit.has(e)) continue;
     const dx = e.x - cx, dy = e.y - cy, fw = dx * c + dy * s, sd = -dx * s + dy * c, bk = Math.min(1, (sd / W) ** 2) * W * .45;
-    if (Math.abs(sd) < W + e.r && Math.abs(fw + bk) < .5 + e.r) { f.hit.add(e); skillHit(e, f.mult * (e.type === 'elite' || e.type === 'boss' ? f.boss : 1), f.groggy); shove(e, f.push || 5); burst(e.x, e.y, 1, 6, f.col); if (f.wind) dustRing(e.x, e.y, 6, .5); }
+    if (Math.abs(sd) < W + e.r && Math.abs(fw + bk) < .5 + e.r) { f.hit.add(e); if (f.onHit) f.onHit(e); skillHit(e, f.mult * (e.type === 'elite' || e.type === 'boss' ? f.boss : 1), f.groggy); shove(e, f.push || 5); burst(e.x, e.y, 1, 6, f.col); if (f.wind) dustRing(e.x, e.y, 6, .5); }
   }
   if (Math.random() < dt * 40) { const u = Math.random() * 2 - 1, x = cx - s * u * W - c * u * u * W * .45, y = cy + c * u * W - s * u * u * W * .45; G.dusts && G.dusts.push({ x, y, z: .1, vx: c * 1.5, vy: s * 1.5, t: 0, life: .35, r0: .08, r1: .18, c: [168, 150, 124] }); }
   if (Math.random() < dt * 30) for (const sd of [-1, 1]) G.sparks.push({ x: cx - s * sd * W - c * W * .45, y: cy + c * sd * W - s * W * .45, z: .8, vx: c * 2 + (Math.random() - .5), vy: s * 2 + (Math.random() - .5), vz: Math.random() - .3, t: 0, life: .22, color: f.col, small: true });
@@ -4752,22 +4758,12 @@ function holdRelease() {
   const p = G.player, h = p && p.hold; if (!h) return; p.hold = null;
   if (h.t < HOLD_MIN || G.over || p.roll > 0) { attack(); return; }
   const k = Math.min(1, (h.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), hand = C.equip.main, b = hand ? BASES[hand.base] : null;
+  if (ST.mainBase.kind === 'fist') { spinKick(k); return; }   // 격투: 모아 치면 돌려차기
   startSwing(null); p.shot = true; p.yaw = aimYaw();
   const mk = ST.mainBase.kind;
   if (mk !== 'shoot' && mk !== 'staff') {   // 근접 모아치기
     const mult = 1.4 + 1.4 * k, hit = e => { wake(e); dealDamage(e, hand, mult); if (e.type !== 'boss') { const a = Math.atan2(e.y - p.y, e.x - p.x); e.vx += Math.cos(a) * (3 + 4 * k); e.vy += Math.sin(a) * (3 + 4 * k); } };
-    if (mk === 'fist') {   // 정권 지르기: 허리까지 당겼다가 한 걸음 깊게 들어가며 곧게 — 앞으로 공기가 터져 좁고 길게 꿰뚫고, 날려 보내요
-      Object.assign(p.act, { wind: .11, dur: .09, rec: .2, power: true, hand: 1, lunge: .45 + .35 * k });
-      const L = 2.1 + 1.1 * k;
-      later(.11 + .04, () => {
-        if (G.over) return; const fx = Math.cos(p.yaw), fy = Math.sin(p.yaw);
-        for (const e of foesCone(L, .42)) { hit(e); addGroggy(e, 8 + 14 * k); }
-        G.fx.push({ type: 'streak', x: p.x, y: p.y, yaw: p.yaw, reach: L - .4, t0: G.time, sweep: .08, ramp: Math.max(ST.fire, ST.cold, ST.light) > 0 ? smearRamp() : PUNCH_RAMP });
-        G.fx.push({ type: 'ring', x: p.x + fx * 1.2, y: p.y + fy * 1.2, t0: G.time, r: 1 + .5 * k, col: [240, 230, 204], T: .28 });
-        dustRing(p.x + fx * .4, p.y + fy * .4, 4 + Math.round(4 * k), .5);
-        G.shake = Math.max(G.shake, .12 + .12 * k); G.hitstop = Math.max(G.hitstop, .04 + .03 * k); sound('punch_h'); sound('thud', .5 + .4 * k);
-      });
-    } else if (mk === 'smash') {   // 내려찍기: a ring of broken ground round the blow
+    if (mk === 'smash') {   // 내려찍기: a ring of broken ground round the blow
       const fx = p.x + Math.cos(p.yaw) * .9, fy = p.y + Math.sin(p.yaw) * .9, R2_ = 1.6 + 1.2 * k;
       later(.12, () => { shock(fx, fy, { r: R2_, slam: true, col: [220, 190, 140] }); pfx('small-explosion', fx, fy, { r: R2_ * .5, life: .5 }); dustRing(fx, fy, 10, R2_ * .8); for (const e of foesNear(fx, fy, R2_)) { hit(e); addGroggy(e, 10 + 15 * k); } G.shake = Math.max(G.shake, .15 + .2 * k); sound('kill_big', .8); });
     } else if (mk === 'thrust') {   // 꿰뚫기: a lunge and a long line through everything ahead
@@ -4855,6 +4851,324 @@ const STAFF_SKILLS = [
     go: R => { const p = G.player; for (let k = 0; k < 12; k++) later(.1 + k * .25, () => { const near = foesNear(p.x, p.y, 6), e = near[Math.floor(Math.random() * near.length)];
       const a = Math.random() * 6.283, r = 1 + Math.random() * 4, x = e ? e.x : p.x + Math.cos(a) * r, y = e ? e.y : p.y + Math.sin(a) * r; skyStrike(x, y, R, 1.2, 15 * R, 1.3); }); } },
 ];
+/* ---------- 격투 (12/1): 맨손·권갑의 몸짓과 스킬 ----------
+   한 동작(p.mv)은 박자(beat)들의 목록이에요. 박자 하나 = 손(hand 1 오른손 · -1 왼손 · 2 두 손)이나 발(foot 1 · -1) 하나가
+   당기고(w) → 뻗고(d) → 돌아오는(r) 한 번. 손은 fistAt, 발은 kickAt 길을 따라가고(다리는 heroFigure의 IK로 무릎이 접혀요),
+   몸(웅크림·기울기·비틀기·뜀·돌기)은 박자와 동작의 body·spin이 정해요. 맞히기는 박자가 뻗기 시작하는 순간(hit),
+   돌려차기처럼 다리로 휩쓰는 동작은 다리가 실제로 지나간 각도(sweep)로 맞혀요 */
+const LEG = .6;
+// 약화는 이미 걸린 게 끝났으면 새 값으로, 걸려 있으면 더 센 쪽으로
+const fsVuln = (e, t, k) => { e.vulnK = Math.max(e.vulnT > 0 ? e.vulnK || 0 : 0, k); e.vulnT = Math.max(e.vulnT || 0, t); };
+const fsSlow = (e, t, k) => { e.slowK = Math.max(e.slowT > 0 ? e.slowK || 0 : 0, k); e.slowT = Math.max(e.slowT || 0, t); };   // 허벅지·정강이 한 마디 (칸)
+// 발이 지나는 길 (몸 기준 앞 · 옆(+오른쪽) · 땅에서 높이). u: 0 = 딛고 있는 자리, 1 = 다 찬 자리
+function kickAt(form, sd, u) {
+  const kk = (a, b) => clamp((u - a) / (b - a), 0, 1);
+  if (form === 'side') { const c = EASE.outQuad(kk(0, .3)), x = EASE.outQuad(kk(.3, 1)); return [lerp(lerp(0, .3, c), -.02, x), lerp(lerp(.2, .42, c), 1.16, x) * sd, lerp(lerp(.12, 1, c), 1.3, x)]; }   // 옆으로 곧게 (돌려차기)
+  if (form === 'sweep') { const c = EASE.outQuad(kk(0, .3)); return [lerp(.05, .3, c), lerp(.2, 1.18, c) * sd, lerp(.12, .2, c)]; }   // 낮게 옆으로 뻗어 땅을 쓸기
+  if (form === 'axe') {   // 내려찍기: 곧게 편 다리를 머리 위까지 올렸다가 발뒤꿈치로 내리찍기
+    const th = u < .55 ? lerp(.12, 2.75, EASE.outQuad(u / .55)) : lerp(2.75, .62, EASE.inQuad((u - .55) / .45)), L = 1.15;
+    return [Math.sin(th) * L * .95, .16 * sd, 1.28 - Math.cos(th) * L];
+  }
+  if (form === 'knee') { const c = EASE.outQuad(u); return [lerp(0, .34, c), .18 * sd, lerp(.12, .8, c)]; }
+  if (form === 'round') { const c = EASE.outQuad(kk(0, .35)), x = EASE.outQuad(kk(.35, 1)); return [lerp(lerp(0, .32, c), .92, x), lerp(lerp(.2, .4, c), .6, x) * sd, lerp(lerp(.12, .95, c), 1.36, x)]; }
+  const c = EASE.outQuad(kk(0, .4)), x = EASE.outQuart(kk(.4, 1));   // front: 무릎을 접어 올렸다가 앞으로 곧게
+  return [lerp(lerp(0, .36, c), 1.2, x), lerp(.2, .12, x) * sd, lerp(lerp(.12, .86, c), 1.32, x)];
+}
+// 어깨 비틀기 (당긴 자리, 다 뻗은 자리)
+const FS_TW = { jab: [.25, -.45], hook: [.6, -.75], power: [.55, -.6], upper: [.35, -.5], palm: [.25, -.05], poke: [.3, -.5], hammer: [.2, -.3] };
+function beatPhase(b, lt) {
+  if (lt < 0 || lt > b.w + b.d + b.r) return null;
+  if (lt < b.w) return { ph: 'w', e: EASE.outQuad(lt / b.w), u: 0 };
+  if (lt < b.w + b.d) { const k = (lt - b.w) / b.d; return { ph: 'd', e: 1, u: b.foot || b.ease === 'lin' ? k : EASE.outQuart(k) }; }
+  return { ph: 'r', e: 1 - EASE.inOutQuad((lt - b.w - b.d) / b.r), u: 1 };
+}
+const fsOneHand = () => !!(G.pro || (C.equip.off && BASES[C.equip.off.base].slot === 'off'));   // 왼손에 방패·횃불: 오른손만
+// 동작 시작. o: { T, beats, body(o, u, mv), arms(L, u, W, mv), spin(mv) → 라디안, go: { t0, t1, d }, sweep, hits: [{ t, fn }], lock, iframe, slow }
+function startMove(o) {
+  const p = G.player;
+  if (p.mv) p.mv.cancel = true;
+  const mv = { ...o, t: 0, yaw: p.yaw, gone: 0, sk: G.curSk, id: (G.mvId = (G.mvId || 0) + 1), hitN: new Map(), swA: null, swAcc: 0 };
+  if (fsOneHand()) for (const b of mv.beats || []) if (b.hand === -1 || b.hand === 2) b.hand = 1;
+  p.mv = mv; p.atk = 0; p.act = null; p.onRelease = null; p.swingSk = null; p.sPose = null; p.charge = null; p.goto = null; p.queued = false; p.hold = null;
+  p.atkCd = Math.max(p.atkCd || 0, mv.T * (o.cdK ?? .8)); p.combatT = 0;
+  if (o.lock) { p.lockT = Math.max(p.lockT || 0, mv.T); p.vx = p.vy = 0; }
+  if (o.iframe) p.iframe = Math.max(p.iframe, o.iframe);
+  (mv.beats || []).forEach((b, i) => {
+    b.i = i;
+    later(b.t + b.w, () => { if (mv.cancel) return; beatFx(b, mv); if (b.hit) b.hit(b, mv); });
+  });
+  for (const h of o.hits || []) later(h.t, () => { if (!mv.cancel) h.fn(mv); });
+  return mv;
+}
+// 박자가 뻗는 순간: 바람 소리, 주먹 바람 줄(drawPunch)
+function beatFx(b, mv) {
+  const p = G.player, ramp = mv.sk ? skillRamp(mv.sk) : Math.max(ST.fire, ST.cold, ST.light) > 0 ? smearRamp() : PUNCH_RAMP, yaw = p.yaw + mvSpin(mv);
+  if (b.hand) {
+    if (!b.quiet) sound(b.snd || (b.form === 'jab' || b.form === 'poke' ? 'punch' : 'punch_h'), b.vol || 1);
+    for (const sd of b.hand === 2 ? [1, -1] : [b.hand]) G.fx.push({ type: 'punch', x: p.x, y: p.y, yaw, hand: sd, form: b.form, dur: b.d, lunge: 0, t0: G.time, ramp, os: b.off ? b.off[0] * sd : 0, oz: b.off ? b.off[1] : 0 });
+  }
+  if (b.foot && !b.quiet) sound(b.snd || 'kick', b.vol || 1);
+}
+const mvSpin = mv => (mv && mv.spin ? mv.spin(mv) : 0);
+// 한 바퀴(turns) 돌기: t0~t1 동안, 끝나면 처음 보던 쪽을 다시 봐요
+const spinOver = (t0, t1, turns, dir = 1) => mv => -dir * turns * 6.283 * (1 - EASE.inOutQuad(clamp((mv.t - t0) / (t1 - t0), 0, 1)));
+function moveTick(p, dt) {
+  const mv = p.mv; if (!mv) return;
+  if (mv.cancel || p.roll > 0 || p.leap || G.over) { mv.cancel = true; p.mv = null; return; }   // 끊긴 동작: 남은 타격도 안 나가요
+  mv.t += dt;
+  if (mv.t >= mv.T) { p.mv = null; if (mv.end) mv.end(mv); return; }
+  p.yaw = mv.yaw;
+  const was = G.curSk; G.curSk = mv.sk || null;
+  try {
+    if (mv.go) {   // 몸이 앞으로 들어가요 (벽·나무에 막히면 멈춤)
+      const g = mv.go, k = clamp((mv.t - g.t0) / (g.t1 - g.t0), 0, 1), want = g.d * (g.ease ? g.ease(k) : EASE.outQuad(k)), step = want - mv.gone;
+      if (step > 0) { const c = Math.cos(mv.yaw), s = Math.sin(mv.yaw), nx = p.x + c * step, ny = p.y + s * step; if (canStand(nx, ny, .4)) { p.x = nx; p.y = ny; } mv.gone = want; }
+    }
+    if (mv.sweep) sweepTick(p, mv);
+    if (mv.tick) mv.tick(mv, dt);
+  } finally { G.curSk = was; }
+}
+// 다리가 휩쓴 각도 안에 든 적을 맞혀요. 한 바퀴를 다 돌면 같은 적을 또 맞힐 수 있어요
+function sweepTick(p, mv) {
+  const S = mv.sweep; if (mv.t < S.from || mv.t > S.to) { mv.swA = null; return; }
+  const a1 = mv.yaw + mvSpin(mv) + (typeof S.ang === 'function' ? S.ang(mv) : S.ang || 0);
+  if (mv.swA == null) { mv.swA = a1; return; }
+  const da = a1 - mv.swA, a0 = mv.swA; mv.swA = a1; mv.swAcc += Math.abs(da);
+  const R = S.R * (mv.sk ? skAoe() : 1);
+  for (const e of G.enemies) {
+    if (!alive(e)) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > R + e.r) continue;
+    const last = mv.hitN.get(e); if (last != null && mv.swAcc - last < 5.4) continue;
+    const th = Math.atan2(e.y - p.y, e.x - p.x), rel = da >= 0 ? ((th - a0) % 6.283 + 6.283) % 6.283 : ((a0 - th) % 6.283 + 6.283) % 6.283;
+    if (rel <= Math.abs(da) + Math.atan2(e.r, Math.max(d, .3)) || d < e.r + .45) { mv.hitN.set(e, mv.swAcc); wake(e); S.hit(e, mv); }
+  }
+}
+// 몸: 싸움 자세(무릎 굽히고 앞으로), 손 박자는 어깨를 비틀고 앞으로 실리고, 발 박자는 몸을 뒤로 젖혀 균형을 잡아요
+function mvBody(p, o) {
+  const mv = p.mv, u = clamp(mv.t / mv.T, 0, 1), fade = clamp(Math.min(mv.t / .07, (mv.T - mv.t) / .14), 0, 1);
+  o.gaitK = (o.gaitK || 0) * (1 - .8 * fade); o.look = 0;
+  o.crouch = lerp(o.crouch || 0, .24, fade); o.lean = lerp(o.lean || 0, .16, fade); o.stance = lerp(o.stance ?? .2, .42, fade); o.shift = lerp(o.shift || 0, .04, fade);
+  let tw = 0;
+  for (const b of mv.beats || []) {
+    const ph = beatPhase(b, mv.t - b.t); if (!ph) continue;
+    if (b.hand) {
+      const T = FS_TW[b.form] || FS_TW.jab, sd = b.hand === 2 ? 0 : b.hand, k = ph.ph === 'd' ? 1 : ph.e;
+      tw += (ph.ph === 'w' ? T[0] * ph.e : ph.ph === 'd' ? lerp(T[0], T[1], ph.u) : T[1] * ph.e) * sd;
+      o.lean += (ph.ph === 'w' ? -.08 * ph.e : .16 * k); o.shift += (ph.ph === 'w' ? -.06 * ph.e : .1 * k);
+    }
+    if (b.foot) {
+      const k = ph.ph === 'd' ? 1 : ph.e, axe = b.form === 'axe' && ph.ph !== 'w' && ph.u > .55;
+      o.lean = lerp(o.lean, b.form === 'sweep' ? .38 : axe ? .3 : -.24, k); o.crouch = lerp(o.crouch, b.form === 'sweep' ? .62 : .05, k); o.stance = lerp(o.stance, b.form === 'sweep' ? .5 : .08, k); o.shift = lerp(o.shift, b.form === 'sweep' ? 0 : -.08, k);
+    }
+  }
+  o.twist = (o.twist || 0) + tw;
+  if (mv.body) mv.body(o, u, mv);
+}
+// 손·발 자리 (drawHero가 IK 목표로 써요). W0: 몸 기준 → 세상 자리 (돌기 포함)
+function mvLimbs(mv, W0) {
+  const W = q => W0(q[0], q[1], q[2]), guard = s => W0(FIST_GUARD[0], FIST_GUARD[1] * s, FIST_GUARD[2]), one = fsOneHand();
+  const o = { R: guard(1), Rw: 1, L: guard(-1), Lw: one ? 0 : 1, kick: null };
+  if (mv.arms) mv.arms(o, clamp(mv.t / mv.T, 0, 1), W, mv);
+  for (const b of mv.beats || []) {
+    const ph = beatPhase(b, mv.t - b.t); if (!ph) continue;
+    if (b.hand) for (const sd of b.hand === 2 ? [1, -1] : [b.hand]) {
+      const path = u => { const q = fistAt(b.form, sd, u); return W(b.off ? [q[0], q[1] + b.off[0] * sd, q[2] + b.off[1]] : q); };
+      const pos = ph.ph === 'w' ? lerp3(guard(sd), path(0), ph.e) : ph.ph === 'd' ? path(ph.u) : lerp3(guard(sd), path(1), ph.e);
+      if (sd > 0) { o.R = pos; o.Rw = 1; } else { o.L = pos; o.Lw = 1; }
+    }
+    if (b.foot) o.kick = { side: b.foot, at: kickAt(b.form, b.foot, ph.ph === 'w' ? 0 : ph.ph === 'd' ? ph.u : lerp(.4, 1, ph.e)), w: ph.ph === 'd' ? 1 : ph.e, out: b.out || 0,
+      trail: ph.ph === 'd' || (ph.ph === 'r' && ph.e > .75), id: mv.id * 64 + b.i };
+  }
+  return o;
+}
+// 발 궤적: 무릎~발끝이 지나간 자리를 칼자국처럼 이어 칠해요 (차는 순간만)
+function kickTrailAdd(lg, kick, ramp) {
+  if (!lg || !kick || !kick.trail) return;
+  const L = G.kickTr || (G.kickTr = []), last = L[L.length - 1];
+  if (last && last.t === G.time && last.id === kick.id) return;
+  L.push({ k: lg.knee.slice(), f: lg.toe.slice(), t: G.time, id: kick.id, ramp }); if (L.length > 40) L.shift();
+}
+function drawKickFx() {
+  const L = G.kickTr; if (!L || !L.length) return;
+  while (L.length && G.time - L[0].t > .3) L.shift();
+  for (let i = 1; i < L.length; i++) {
+    const a0 = L[i - 1], a1 = L[i]; if (a0.id !== a1.id) continue;
+    const age = G.time - a1.t, LIFE = .16; if (age > LIFE) continue;
+    const Rm = a1.ramp, m = Rm.length, Q = (e, k) => project(lerp(e.k[0], e.f[0], k), lerp(e.k[1], e.f[1], k), lerp(e.k[2], e.f[2], k));
+    const A = Q(a0, .3), B = Q(a0, 1.12), C2 = Q(a1, 1.12), D = Q(a1, .3), fade = age / LIFE;
+    const shade = (v, q, ix, iy) => { if ((.55 + .45 * q) * (1 - fade) < bayerAt(ix, iy) * .95) return 0; return Rm[m - 1 - clamp(Math.round((1 - q) * 3 + fade * 3.2), 0, m - 1)]; };
+    fillTri([A.sx, A.sy, 0, 0], [B.sx, B.sy, 0, 1], [C2.sx, C2.sy, 1, 1], shade); fillTri([A.sx, A.sy, 0, 0], [C2.sx, C2.sy, 1, 1], [D.sx, D.sy, 1, 0], shade);
+  }
+}
+// 띄우기: 포물선으로 솟았다 떨어지는 동안 꼼짝 못 해요 (정예는 반쯤, 보스는 안 떠요)
+function fsLaunch(e, H = 1.1, T = .8) {
+  if (!alive(e) || e.type === 'boss') return;
+  const k = e.type === 'elite' ? .5 : 1; e.upT = e.upT0 = T * (.6 + .4 * k); e.upH = H * k; stunFoe(e, e.upT + .2);
+}
+// 철벽 막기: 막으면서 때린 적에게 짧은 반격 주먹
+function fsCounter(A) {
+  const p = G.player; if (!alive(A) || G.over || Math.hypot(A.x - p.x, A.y - p.y) > 2.6 + A.r) return;
+  p.yaw = Math.atan2(A.y - p.y, A.x - p.x);
+  const was = G.curSk; G.curSk = 'fs_guard';
+  try { startMove({ T: .26, cdK: 0, slow: .7, beats: [{ t: 0, w: .03, d: .06, r: .14, hand: 1, form: 'jab', snd: 'punch_h', hit: () => { if (alive(A)) skillHit(A, p.fsGuardK || 1, 6); } }] }); pfx('parry', p.x + Math.cos(p.yaw) * .5, p.y + Math.sin(p.yaw) * .5, { z: 1.4, r: .45, life: .4 }); }
+  finally { G.curSk = was; }
+}
+// 이어지는 효과: 호흡(회복), 금강신(금빛), 금강 기공(보호막이 끝나면 터짐)
+function fsTick(p, dt) {
+  if (p.fsBreathT > 0) { const h = Math.min(p.fsBreathT, dt); p.hp = Math.min(ST.maxHp, p.hp + (p.fsBreathHps || 0) * h); if (Math.random() < dt * 8) G.sparks.push({ x: p.x + (Math.random() - .5) * .8, y: p.y + (Math.random() - .5) * .8, z: .2, vx: 0, vy: 0, vz: 1.4 + Math.random(), t: 0, life: .5, color: [150, 230, 170], small: true }); }
+  if (p.fsIronT > 0 && Math.random() < dt * 14) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * .45, y: p.y + Math.sin(a) * .45, z: .3 + Math.random() * 1.6, vx: 0, vy: 0, vz: .9, t: 0, life: .4, color: Math.random() < .5 ? [255, 214, 110] : [255, 246, 200], small: true }); }
+  const V = p.fsVajra;
+  if (V && (!(p.barrier > 0) || !(p.barrierT > 0))) {
+    p.fsVajra = null;
+    const was = G.curSk; G.curSk = 'fs_u_vajra';
+    try {
+      shock(p.x, p.y, { r: 3.2, slam: true, col: [255, 214, 110], dust: 10 }); pfx('holy-pillar', p.x, p.y, { r: 1.4, life: .9, palette: ELEM_PAL.light });
+      G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 3.4, col: [255, 226, 140], T: .45, slam: true });
+      for (const e of foesNear(p.x, p.y, 3)) { skillHit(e, 2.5 * V.k, 20); shove(e, 12); }
+      G.shake = Math.max(G.shake, .4); sound('kill_big'); sound('sk_holy', .8);
+    } finally { G.curSk = was; }
+  }
+}
+// 모아 치기 → 돌려차기: 몸을 한 바퀴(꽉 모으면 뛰어올라 두 바퀴) 돌리며 옆으로 곧게 뻗은 다리로 둘레를 휩쓸어요
+function spinKick(k) {
+  const p = G.player, full = k >= 1, turns = full ? 2 : 1, w = .07, d = full ? .56 : .3, r = .16, T = w + d + r, hand = C.equip.main;
+  const mult = full ? 1.7 : 1.5 + 1.2 * k, R = 1.95 + .7 * k;
+  p.yaw = aimYaw();
+  startMove({ T, cdK: 1.05, slow: .2,
+    beats: [{ t: 0, w, d, r, foot: 1, form: 'side', snd: full ? 'kick_spin' : 'kick_h' }],
+    spin: spinOver(w * .4, w + d, turns),
+    body: (o, u, mv) => { const s = clamp((mv.t - w) / d, 0, 1);
+      if (full) { const z = Math.sin(s * Math.PI) * .5; o.z = (o.z || 0) + z; if (z > .02) { o.air = true; o.tuck = .35 * Math.sin(s * Math.PI); } }
+      o.crouch += .1 * Math.sin(s * Math.PI); },
+    sweep: { R, from: w + d * .12, to: w + d, ang: Math.PI / 2, hit: e => {
+      G.finBlow = true; try { dealDamage(e, hand, mult); } finally { G.finBlow = false; }
+      addGroggy(e, 10 + 12 * k); shove(e, 4 + 5 * k); pfx('blunt-hit', e.x, e.y, { z: 1.1, k: .9 + .3 * k, light: .7 });
+      G.shake = Math.max(G.shake, .12 + .1 * k); padRumble(.3, .25, 70);
+    } },
+    hits: [{ t: w + d, fn: () => { if (full) { G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: R, col: [240, 230, 204], T: .3 }); dustRing(p.x, p.y, 10, R * .7); sound('thud', .7); } } }] });
+  dustRing(p.x, p.y, 5 + Math.round(4 * k), .6); grit(p.x, p.y, 4, DIRT, 1.2);
+  p.atkCd = Math.max(p.atkCd, T + .08);
+}
+
+const FIST_SKILLS = [
+  // 숙련도 3
+  { id: 'fs_flurry', w: 'fist', tier: 3, role: '딜', name: '연타 주먹', cd: 5, d: R => `앞으로 들어가며 주먹을 빠르게 7번 (한 번 ${Math.round(50 * R)}%)`,
+    go: R => { const n = 7, beats = [];
+      for (let i = 0; i < n; i++) beats.push({ t: .03 + i * .08, w: .03, d: .045, r: .06, hand: i % 2 ? -1 : 1, form: 'jab', off: [((i * 3) % 5 - 2) * .04, ((i * 7) % 5 - 2) * .07], quiet: i % 2 === 1,
+        hit: () => { for (const e of foesCone(1.95, .7)) skillHit(e, .5 * R, 3); } });
+      startMove({ T: .03 + n * .08 + .16, beats, slow: .3, go: { t0: 0, t1: .55, d: .7 }, body: o => { o.lean += .12; o.stance = Math.max(o.stance, .55); } }); } },
+  { id: 'fs_guard', w: 'fist', tier: 3, role: '탱', name: '철벽 막기', cd: 8, d: R => `${(2 * R).toFixed(1)}초 동안 두 팔을 올려 앞에서 오는 피해 −60%, 막을 때마다 반격 주먹 (${Math.round(100 * R)}%)`,
+    go: R => { const p = G.player; p.guardT = Math.max(p.guardT || 0, 2 * R); p.fsGuardT = 2 * R; p.fsGuardK = R; aura([150, 200, 255], { n: 14 }); burst(p.x, p.y, 1.6, 5, [190, 220, 255]); p.combatT = 0; } },
+  { id: 'fs_point', w: 'fist', tier: 3, role: '디버프', name: '혈 찌르기', cd: 7, d: R => `손끝으로 혈을 찔러 4초 동안 이동·공격 속도 −${Math.round(Math.min(60, 30 * R))}%, 받는 피해 +10% (130%)`,
+    go: R => { const tg = aimFoe(2.6);
+      startMove({ T: .42, go: { t0: .04, t1: .16, d: .35 }, beats: [{ t: 0, w: .1, d: .06, r: .22, hand: 1, form: 'poke', hit: () => {
+        const p = G.player, list = tg && alive(tg) && Math.hypot(tg.x - p.x, tg.y - p.y) < 2.8 + tg.r ? [tg] : foesCone(2.1, .8).slice(0, 2), k = Math.min(.6, .3 * R);
+        for (const e of list) { fsSlow(e, 4, k); e.atkSlowT = Math.max(e.atkSlowT || 0, 4); e.atkSlowK = Math.max(e.atkSlowK || 0, k); fsVuln(e, 4, .1); skillHit(e, 1.3); } } }] }); } },
+  { id: 'fs_upper', w: 'fist', tier: 3, role: '그로기', name: '어퍼컷', cd: 6, d: R => `몸을 낮췄다가 턱을 쳐올려 띄우기: 1초 무력화, 그로기 +${Math.round(25 * R)} (150%)`,
+    go: R => void startMove({ T: .62, go: { t0: .12, t1: .27, d: .45 },
+      beats: [{ t: 0, w: .17, d: .09, r: .28, hand: 1, form: 'upper', snd: 'punch_h', hit: () => { for (const e of foesCone(1.9, .8)) { skillHit(e, 1.5, 25 * R); fsLaunch(e, 1.15, .85); } } }],
+      body: (o, u, mv) => { const t = mv.t;
+        if (t < .17) { const k = EASE.outQuad(t / .17); o.crouch += .3 * k; o.lean += .1 * k; }
+        else { const k = clamp((t - .17) / .3, 0, 1), z = Math.sin(k * Math.PI) * .3; o.crouch += .3 * Math.max(0, 1 - k * 3); o.lean -= .2 * Math.sin(k * Math.PI); o.z = (o.z || 0) + z; if (z > .02) o.air = true; } } }) },
+  // 숙련도 6
+  { id: 'fs_dash', w: 'fist', tier: 6, role: '딜', name: '정권 돌진', cd: 6, d: R => `미끄러지듯 2.6칸 들어가며 정권, 길 위의 적 ${Math.round(200 * R)}%·날려 보냄`,
+    go: R => { const p = G.player; startMove({ T: .46, cdK: .6, beats: [{ t: 0, w: .05, d: .13, r: .26, hand: 1, form: 'power', snd: 'punch_h' }], body: o => { o.lean += .25; o.stance = Math.max(o.stance, .62); } });
+      startDash(2.6, { mult: 2 * R, kb: 12, groggy: 10 });
+      G.fx.push({ type: 'streak', x: p.x, y: p.y, yaw: p.yaw, reach: 3, t0: G.time, sweep: .12, ramp: skillRamp('fs_dash') }); later(.05, () => heroGhost([255, 190, 120], .22, .55)); } },
+  { id: 'fs_breath', w: 'fist', tier: 6, role: '탱', name: '호흡 가다듬기', cd: 14, d: R => `숨을 고르며 3초 동안 최대 체력 ${Math.round(15 * R)}% 회복, 받는 피해 −20%`,
+    go: R => { const p = G.player; p.fsBreathT = 3; p.fsBreathHps = ST.maxHp * .15 * R / 3; p.drT = Math.max(p.drT || 0, 3); p.drK = Math.max(p.drK || 0, .2); buffRing([150, 230, 170], 18);
+      startMove({ T: 1.1, slow: .45, beats: [], body: (o, u) => { const b = Math.sin(u * Math.PI); o.crouch += .14 * b; o.stance = lerp(o.stance, .62, b); o.lean = lerp(o.lean, 0, b); },
+        arms: (L, u, W) => { const up = u < .45 ? EASE.inOutQuad(u / .45) : 1 - EASE.inOutQuad((u - .45) / .55);   // 손바닥을 가슴까지 들어 올렸다가 아랫배로 눌러 내려요
+          for (const sd of [1, -1]) { const q = W([.3, .32 * sd, lerp(1.45, 2.25, up)]); if (sd > 0) L.R = q; else L.L = q; } } }); } },
+  { id: 'fs_sweep', w: 'fist', tier: 6, role: '디버프', name: '다리 후리기', cd: 7, d: R => `낮게 한 바퀴 돌며 둘레를 쓸어 넘어뜨림: 1초 기절, 3초 동안 이동 −${Math.round(Math.min(70, 40 * R))}% (90%)`,
+    go: R => void startMove({ T: .6, beats: [{ t: 0, w: .08, d: .36, r: .16, foot: 1, form: 'sweep', snd: 'kick' }], spin: spinOver(.06, .44, 1),
+      sweep: { R: 2.15, from: .1, to: .44, ang: Math.PI / 2, hit: e => { skillHit(e, .9); stunFoe(e, 1); fsSlow(e, 3, Math.min(.7, .4 * R)); dustRing(e.x, e.y, 3, .3); } },
+      hits: [{ t: .1, fn: () => { const p = G.player; dustRing(p.x, p.y, 10, 1.6); grit(p.x, p.y, 6, DIRT, 1.4); } }] }) },
+  { id: 'fs_head', w: 'fist', tier: 6, role: '그로기', name: '박치기', cd: 6, d: R => `머리를 젖혔다가 들이받아 1.2초 기절, 그로기 +${Math.round(30 * R)} (130%)`,
+    go: R => void startMove({ T: .52, go: { t0: .18, t1: .27, d: .55 },
+      body: (o, u, mv) => { const t = mv.t;
+        if (t < .18) { const k = EASE.outQuad(t / .18); o.lean = lerp(o.lean, -.5, k); o.crouch += .08 * k; o.shift -= .1 * k; }
+        else { const k = EASE.outQuad(clamp((t - .18) / .07, 0, 1)), back = clamp((t - .3) / .22, 0, 1); o.lean = lerp(lerp(-.5, .85, k), o.lean, back); o.crouch += .18 * (1 - back); o.shift += .18 * k * (1 - back); } },
+      arms: (L, u, W) => { L.R = W([-.05, .42, 1.55]); L.L = W([-.05, -.42, 1.55]); },   // 팔은 뒤로: 온몸을 머리로
+      hits: [{ t: .23, fn: () => { const p = G.player; let n = 0;
+        for (const e of foesCone(1.65, .6)) { if (n++ >= 2) break; skillHit(e, 1.3, 30 * R); stunFoe(e, 1.2); pfx('star-fall', e.x, e.y, { z: 1.6, r: .45, life: .7 }); }
+        if (n) { G.shake = Math.max(G.shake, .22); sound('hit_fist_h', .8); } else sound('punch_h', .7); } }] }) },
+  // 숙련도 10
+  { id: 'fs_tornado', w: 'fist', tier: 10, role: '딜', name: '회오리 발차기', cd: 8, d: R => `뛰어올라 두 바퀴 돌며 3칸 날아가 닿는 적마다 두 번 차기 (한 번 ${Math.round(140 * R)}%)`,
+    go: R => { startMove({ T: .86, lock: true, iframe: .35, slow: 0,
+      beats: [{ t: .06, w: .06, d: .32, r: .04, foot: 1, form: 'side', snd: 'kick_spin' }, { t: .44, w: .04, d: .3, r: .1, foot: -1, form: 'side', snd: 'kick_h' }],
+      spin: spinOver(.06, .8, 2), go: { t0: .05, t1: .78, d: 3.2, ease: k => k },
+      body: (o, u, mv) => { const s = clamp((mv.t - .05) / .74, 0, 1), z = Math.sin(s * Math.PI) * .95; o.z = (o.z || 0) + z; if (z > .02) { o.air = true; o.tuck = .4 * Math.sin(s * Math.PI); } },
+      sweep: { R: 1.75, from: .1, to: .78, ang: mv => (mv.t < .42 ? Math.PI / 2 : -Math.PI / 2), hit: e => skillHit(e, 1.4 * R, 6) },
+      hits: [{ t: .8, fn: () => { const p = G.player; dustRing(p.x, p.y, 8, .8); sound('leap_land', .5); } }] });
+      for (let k = 1; k <= 3; k++) later(k * .16, () => heroGhost([255, 190, 120], .2, .5)); } },
+  { id: 'fs_iron', w: 'fist', tier: 10, role: '탱', name: '금강신', cd: 15, d: R => `5초 동안 받는 피해 −${Math.round(Math.min(60, 35 * R))}%, 밀려나지 않고 몸에서 금빛이 피어올라요`,
+    go: R => { const p = G.player; p.drT = Math.max(p.drT || 0, 5); p.drK = Math.max(p.drK || 0, Math.min(.6, .35 * R)); p.steadyT = Math.max(p.steadyT || 0, 5); p.fsIronT = 5; buffRing([255, 214, 110], 24);
+      startMove({ T: .62, slow: .2, beats: [], body: (o, u) => { const b = Math.sin(Math.min(1, u * 1.3) * Math.PI / 2); o.crouch += .3 * b; o.stance = lerp(o.stance, .75, b); o.lean = lerp(o.lean, .02, b); },
+        arms: (L, u, W) => { L.R = W([.05, .42, 1.45]); L.L = W([.05, -.42, 1.45]); },   // 두 주먹을 허리에 붙이고 버티기
+        hits: [{ t: .22, fn: () => { const p = G.player; shock(p.x, p.y, { r: 1.5, col: [255, 214, 110], dust: 6 }); cracks(p.x, p.y, 1.2, 5); G.shake = Math.max(G.shake, .2); sound('thud', .8); } }] }); } },
+  { id: 'fs_palm', w: 'fist', tier: 10, role: '디버프', name: '장풍', cd: 8, d: R => `두 손바닥으로 기의 물결을 밀어 보냄: 꿰뚫린 적은 6초 동안 받는 피해 +${Math.round(20 * R)}% (120%)`,
+    go: R => { startMove({ T: .5, go: { t0: .06, t1: .16, d: .25 }, beats: [{ t: 0, w: .12, d: .08, r: .26, hand: 2, form: 'palm', snd: 'punch_h' }], body: o => { o.stance = Math.max(o.stance, .6); o.lean += .1; } });
+      later(.12, () => { const p = G.player; pfx('mana-burst', p.x + Math.cos(p.yaw) * 1.1, p.y + Math.sin(p.yaw) * 1.1, { z: 1.4, r: .32, life: .35, palette: VOID_PAL });
+        swordWave({ W: 1.1, range: 7, speed: 12, mult: 1.2, ramp: skillRamp('fs_palm'), col: [200, 160, 255], quiet: true, onHit: e => { fsVuln(e, 6, Math.min(.5, .2 * R)); } });
+        sound('sk_dark', .6); }); } },
+  { id: 'fs_axe', w: 'fist', tier: 10, role: '그로기', name: '내려찍기 발차기', cd: 8, d: R => `다리를 머리 위로 올렸다가 내려찍어 땅을 가름: 그로기 +${Math.round(40 * R)} (220%)`,
+    go: R => void startMove({ T: .74, go: { t0: .3, t1: .5, d: .5 },
+      beats: [{ t: 0, w: .07, d: .45, r: .22, foot: 1, form: 'axe', snd: 'kick' }],
+      body: (o, u, mv) => { const s = clamp((mv.t - .07) / .45, 0, 1); if (s > .55) o.crouch += .25 * Math.sin(clamp((s - .55) / .45, 0, 1) * Math.PI / 2); },
+      hits: [{ t: .07 + .45 * .97, fn: () => { const p = G.player, x = p.x + Math.cos(p.yaw) * 1.15, y = p.y + Math.sin(p.yaw) * 1.15;
+        shock(x, y, { r: 1.6, slam: true, crack: 3, col: [255, 220, 120], dust: 6 }); cleaveLine(p.x, p.y, p.yaw, 2.6, .35, [255, 214, 110]);
+        for (const e of foesNear(x, y, 1.6)) skillHit(e, 2.2, 40 * R);
+        G.shake = Math.max(G.shake, .32); sound('kick_h'); sound('sk_earth', .7); } }] }) },
+  // 숙련도 15: 패시브 (맨손·권갑일 때)
+  { id: 'fs_p_flow', w: 'fist', tier: 15, role: '딜', passive: true, name: '흐르는 연타', cd: 0, d: R => `주먹 3연타의 훅과 모아 치기 돌려차기 피해 +${Math.round(50 * R)}%` },
+  { id: 'fs_p_body', w: 'fist', tier: 15, role: '탱', passive: true, name: '단련된 몸', cd: 0, d: R => `받는 피해 −${Math.round(Math.min(40, 8 * R))}%, 맞으면 다음 주먹 한 번 피해 +${Math.round(30 * R)}%` },
+  { id: 'fs_p_vital', w: 'fist', tier: 15, role: '디버프', passive: true, name: '급소 공략', cd: 0, d: R => `주먹·발에 맞은 적은 3초 동안 받는 피해 +${Math.round(Math.min(40, 8 * R))}% (스킬 포함)` },
+  { id: 'fs_p_heavy', w: 'fist', tier: 15, role: '그로기', passive: true, name: '묵직한 주먹', cd: 0, d: R => `주먹·발의 그로기 +${Math.round(60 * R)}%, 훅·돌려차기는 기절 +${(.3 * Math.min(2, R)).toFixed(1)}초` },
+  // 숙련도 20: 궁극기 (R 키)
+  { id: 'fs_u_hundred', w: 'fist', tier: 20, noPillar: true, role: '딜', name: '천 갈래 주먹', cd: 45, d: R => `2초 동안 앞에 주먹 비를 퍼붓고(0.1초마다 ${Math.round(45 * R)}%) 마지막에 큰 정권 한 방 (${Math.round(400 * R)}%)`,
+    go: R => { const n = 18, beats = [], t1 = .12 + n * .1;
+      for (let i = 0; i < n; i++) beats.push({ t: .12 + i * .1, w: .025, d: .045, r: .035, hand: i % 2 ? -1 : 1, form: i % 3 === 2 ? 'hook' : 'jab', off: [((i * 5) % 7 - 3) * .05, ((i * 3) % 7 - 3) * .09], quiet: i % 3 !== 0,
+        hit: () => { const p = G.player; for (const e of foesCone(2.3, .8)) skillHit(e, .45 * R, 2);
+          for (let g = 0; g < 2; g++) G.fx.push({ type: 'punch', x: p.x, y: p.y, yaw: p.yaw, hand: g ? 1 : -1, form: 'jab', dur: .05, lunge: .15, t0: G.time + g * .03, ramp: skillRamp('fs_u_hundred'), os: (Math.random() - .5) * 1.1, oz: (Math.random() - .5) * .9 }); } });
+      beats.push({ t: t1 + .08, w: .14, d: .1, r: .3, hand: 1, form: 'power', snd: 'punch_h', hit: () => { const p = G.player, x = p.x + Math.cos(p.yaw) * 1.4, y = p.y + Math.sin(p.yaw) * 1.4;
+        for (const e of foesCone(3, .7)) { skillHit(e, 4 * R, 20); shove(e, 14); }
+        pfx('big-explosion', x, y, { r: 1.3, life: .8, palette: ELEM_PAL.fire }); G.fx.push({ type: 'streak', x: p.x, y: p.y, yaw: p.yaw, reach: 3.2, t0: G.time, sweep: .1, ramp: skillRamp('fs_u_hundred') });
+        G.shake = Math.max(G.shake, .45); sound('kill_big'); padRumble(.8, .4, 200); } });
+      startMove({ T: t1 + .62, lock: true, iframe: t1 + .3, beats, body: o => { o.stance = Math.max(o.stance, .62); o.lean += .1; o.crouch += .06; } }); } },
+  { id: 'fs_u_vajra', w: 'fist', tier: 20, role: '탱', name: '금강 기공', cd: 50, d: R => `6초 동안 최대 체력 ${Math.round(35 * R)}% 보호막, 깨지거나 끝나면 터져 둘레 ${Math.round(250 * R)}%·밀쳐냄`,
+    go: R => { const p = G.player; p.barrier = ST.maxHp * .35 * R; p.barrierT = 6; p.fsVajra = { k: R }; buffRing([255, 214, 110], 30);
+      startMove({ T: .8, slow: .2, beats: [], body: (o, u) => { const b = Math.sin(u * Math.PI); o.crouch += .3 * b; o.stance = lerp(o.stance, .7, b); },
+        arms: (L, u, W) => { const up = u < .5 ? EASE.outQuad(u / .5) : 1 - EASE.inQuad((u - .5) / .5); L.R = W([lerp(.05, .35, up), lerp(.42, .2, up), lerp(1.45, 2.55, up)]); L.L = W([lerp(.05, .35, up), lerp(-.42, -.2, up), lerp(1.45, 2.55, up)]); },
+        hits: [{ t: .4, fn: () => { const p = G.player; shock(p.x, p.y, { r: 1.8, col: [255, 214, 110], dust: 8 }); G.shake = Math.max(G.shake, .25); } }] }); } },
+  { id: 'fs_u_seal', w: 'fist', tier: 20, noPillar: true, role: '디버프', name: '일곱 혈 봉인', cd: 45, d: R => `대상의 혈 일곱 곳을 연달아 찔러 3초 동안 꼼짝 못 하게(보스는 이동 −60%) 하고 8초 동안 받는 피해 +${Math.round(Math.min(80, 40 * R))}% (한 번 ${Math.round(60 * R)}%)`,
+    go: R => { const p = G.player, tg = aimFoe(4.5) || foesNear(p.x, p.y, 3).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (!tg) return '대상이 없어요';
+      p.yaw = Math.atan2(tg.y - p.y, tg.x - p.x); const gap = Math.max(0, Math.hypot(tg.x - p.x, tg.y - p.y) - tg.r - .85), beats = [], Z = [.42, -.3, .15, -.4, .3, -.1, 0];
+      for (let i = 0; i < 7; i++) beats.push({ t: .16 + i * .075, w: .03, d: .045, r: .05, hand: i % 2 ? -1 : 1, form: 'poke', off: [(i % 3 - 1) * .1, Z[i]], quiet: i % 2 === 1,
+        hit: () => { if (!alive(tg)) return; skillHit(tg, .6 * R, 4); G.fx.push({ type: 'star', x: tg.x + (Math.random() - .5) * .4, y: tg.y + (Math.random() - .5) * .4, z: 1 + Z[i], t0: G.time }); } });
+      const tS = .16 + 7 * .075 + .06;
+      beats.push({ t: tS, w: .1, d: .08, r: .26, hand: 2, form: 'palm', snd: 'punch_h', hit: () => { if (!alive(tg)) return;
+        if (tg.type === 'boss') { fsSlow(tg, 3, .6); } else { tg.stun = Math.max(tg.stun || 0, tg.type === 'elite' ? 1.8 : 3); tg.vx = tg.vy = 0; }
+        fsVuln(tg, 8, Math.min(.8, .4 * R)); skillHit(tg, .6 * R, 10);
+        pfx('hex-sigil', tg.x, tg.y, { z: 1.2, r: 1, life: 1.2, palette: VOID_PAL }); G.fx.push({ type: 'ring', x: tg.x, y: tg.y, t0: G.time, r: 1.4, col: [200, 140, 255], T: .4 }); sound('sk_curse'); G.shake = Math.max(G.shake, .2); } });
+      startMove({ T: tS + .5, lock: true, iframe: tS + .3, beats, go: { t0: 0, t1: .14, d: gap }, body: o => { o.stance = Math.max(o.stance, .55); o.lean += .08; } }); } },
+  { id: 'fs_u_dragon', w: 'fist', tier: 20, noPillar: true, role: '그로기', name: '용오름 주먹', cd: 40, d: R => `땅을 박차고 솟구치며 쳐올려 둘레의 적을 띄움(그로기 +${Math.round(30 * R)}), 내려오며 충격파 (모두 ${Math.round(350 * R)}%, 그로기 +${Math.round(60 * R)})`,
+    go: R => { const T = 1.2;
+      startMove({ T, lock: true, iframe: 1.1,
+        beats: [{ t: .16, w: .04, d: .3, r: .5, hand: 1, form: 'upper', snd: 'punch_h' }],
+        spin: spinOver(.18, .62, 1),
+        body: (o, u, mv) => { const t = mv.t;
+          if (t < .16) { const k = EASE.outQuad(t / .16); o.crouch += .4 * k; o.lean += .15 * k; return; }
+          const up = clamp((t - .16) / .36, 0, 1), down = clamp((t - .78) / .2, 0, 1), z = 2.4 * EASE.outQuad(up) * (1 - EASE.inQuad(down));
+          o.z = (o.z || 0) + z; if (z > .02) { o.air = true; o.tuck = .3 * up * (1 - down); } o.lean = lerp(o.lean, -.25, up * (1 - down));
+          if (t > .98) { const k = clamp((t - .98) / .22, 0, 1); o.crouch += .55 * Math.sin((1 - k) * Math.PI / 2); o.lean += .35 * (1 - k); } },
+        hits: [{ t: .18, fn: () => { const p = G.player; for (const e of foesNear(p.x, p.y, 2.6)) { skillHit(e, 1.5 * R, 30 * R); fsLaunch(e, 2.3, 1.1); }
+            pfx('fire-tornado', p.x, p.y, { r: 1.3, life: .9, palette: ELEM_PAL.light, follow: p }); dustRing(p.x, p.y, 12, 1.4); G.shake = Math.max(G.shake, .25); sound('sk_whirl', .8); } },
+          { t: .98, fn: () => { const p = G.player; shock(p.x, p.y, { r: 3, slam: true, crack: 4, col: [255, 214, 110], dust: 10 }); pfx('ground-slam', p.x, p.y, { r: 1.6, life: .8, palette: ELEM_PAL.light });
+            for (const e of foesNear(p.x, p.y, 3)) { skillHit(e, 2 * R, 30 * R); shove(e, 8); }
+            G.shake = Math.max(G.shake, .45); sound('kill_big'); sound('slam_big', .7); padRumble(.8, .4, 200); } }] }); } },
+];
+
 const SKILL_LIST = [
   // 짧은검: 빠르고 치고 빠지기
   { id: 'st_shadow', w: 'stab', tier: 3, role: '딜', name: '그림자 걸음', cd: 6, d: R => `조준한 적 뒤로 순간이동해 찌르기 (${Math.round(250 * R)}%)`,
@@ -5177,6 +5491,7 @@ const SKILL_LIST = [
     go: R => { const p = G.player, e = aimFoe(7), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4; addField(x, y, 2.6, .5, { col: [200, 214, 236] }); sound('draw'); later(.5, () => { shock(x, y, { r: 2.6, slam: true, col: [220, 230, 245] }); G.shake = Math.max(G.shake, .6); sound('hit_smash'); for (const t of foesNear(x, y, 2.6)) skillHit(t, 2.2 * R, 80 * R); }); } },
 ];
 SKILL_LIST.push(...STAFF_SKILLS);
+SKILL_LIST.push(...FIST_SKILLS);
 const SKILLS = Object.fromEntries(SKILL_LIST.map(s => [s.id, s]));
 // 숙련도 15 패시브: on only while its weapon (or the shield) is in hand, and only the one picked at that tier
 function computeStatsSafe() { try { ST = computeStats(); } catch (e) {} }
@@ -5656,6 +5971,23 @@ const SKILL_LOOK = {
   sh_u_fort:  { c: 'holy-pillar', cr: 1.2, s: 'sk_holy', p: 'raise' },
   sh_u_subdue:{ c: 'hex-sigil', cr: 2.2, pal: LP, s: 'sk_curse', p: 'raise' },
   sh_u_giant: { a: 'smite', s: 'sk_fall', hs: 'kill_big', p: 'raise' },
+  // 격투 — 몸이 무기: 묵직한 타격, 금빛 기, 혈을 짚는 보랏빛 (자세는 격투 몸짓이 직접 맡아요)
+  fs_flurry:   { h: 'blunt-hit', hr: .4, s: 'sk_swing', hs: 'hit_fist' },
+  fs_guard:    { c: 'shield-block', cr: .7, s: 'sk_shield' },
+  fs_point:    { h: 'hex-sigil', hr: .45, pal: VP, s: 'sk_stab', hs: 'sk_curse' },
+  fs_upper:    { h: 'uppercut', hr: .7, s: 'sk_swing_h', hs: 'hit_fist_h' },
+  fs_dash:     { h: 'blunt-hit', hr: .6, s: 'sk_charge', hs: 'hit_fist_h' },
+  fs_breath:   { c: 'blessing', cr: .9, fol: 1, life: 2, s: 'sk_ward' },
+  fs_sweep:    { h: 'blunt-hit', hr: .45, s: 'sk_sweep', hs: 'thud' },
+  fs_head:     { h: 'blunt-hit', hr: .6, s: 'sk_bash', hs: 'groggy' },
+  fs_tornado:  { h: 'blunt-hit', hr: .55, s: 'sk_whirl', hs: 'hit_fist_h' },
+  fs_iron:     { c: 'charge-up', cr: .9, pal: LP, s: 'sk_ward' },
+  fs_palm:     { h: 'hex-sigil', hr: .5, pal: VP, s: 'sk_dark', hs: 'thud' },
+  fs_axe:      { a: 'ground-slam', h: 'blunt-hit', hr: .7, s: 'sk_swing_h', hs: 'hit_fist_h' },
+  fs_u_hundred:{ h: 'blunt-hit', hr: .45, s: 'sk_charge', hs: 'hit_fist' },
+  fs_u_vajra:  { c: 'holy-pillar', cr: 1.2, pal: LP, s: 'sk_holy' },
+  fs_u_seal:   { h: 'hit-flash', hr: .4, pal: VP, s: 'sk_curse', hs: 'sk_tick' },
+  fs_u_dragon: { c: 'charge-up', cr: 1, pal: LP, h: 'uppercut', hr: .8, s: 'sk_charge', hs: 'hit_fist_h' },
 };
 const BLOOD_PAL = ['#2a0a0e', '#5c1018', '#8f1a22', '#c42a2a', '#e8584a', '#f8a08a', '#ffffff'];
 const STEEL_PAL = ['#16161c', '#34343e', '#5a5a66', '#8a8a96', '#c0bcae', '#e8e2d0', '#ffffff'];   // 화살비: falling arrowheads in grey steel and pale wood
@@ -5795,7 +6127,7 @@ function cSkill() { const st = skillState(), pk = st.picks.shield || {}; if (st.
 /* ---------- skill icons: a 28 px pixel badge per skill. A bevelled disc in the role colour with a gilt rim,
    the motif of what the skill does in the middle (dash, spin, guard, mark, stun, shot, cloud, charge…),
    and the weapon it belongs to in the corner, drawn with the item icons' own pixels. ---------- */
-const SKILL_ICON_WEAPON = { stab: 'wpn_dg_001', slash: 'wpn_1h_001', cleave: 'wpn_2h_001', smash: 'wpn_mc_001', thrust: 'wpn_sp_001', shoot: 'wpn_bw_001', staff: 'wpn_st_001', shield: 'shd_001' };
+const SKILL_ICON_WEAPON = { stab: 'wpn_dg_001', slash: 'wpn_1h_001', cleave: 'wpn_2h_001', smash: 'wpn_mc_001', thrust: 'wpn_sp_001', shoot: 'wpn_bw_001', staff: 'wpn_st_001', fist: 'wpn_fs_001', shield: 'shd_001' };
 const MOTIF_RULES = [
   ['rain', /화살비/], ['drop', /출혈|피\b|광전사/], ['eye', /약점|노출|표식|표적|심판|지정/], ['shout', /함성|외침|도발|위압|울림/],
   ['quake', /지진|대지|진동|충격/], ['leap', /도약|장대|뛰기/], ['hammer', /망치|강타|내려찍기|찍기|박기/], ['reflect', /반사|반격|받아치기|흘려|되돌아/],
@@ -5804,7 +6136,29 @@ const MOTIF_RULES = [
   ['cloud', /연막|지대|장막|덫|화살비/], ['dash', /돌진|도약|걸음|장대|후퇴|뛰기/], ['mark', /표식|노출|약점|깨기|찌그러|틈|다리|심판|위압|함성|표적|출혈|해제|외침|도발|뼈/],
   ['stun', /기절|강타|지진|찍기|밀치기|돌격|발 걸기|올려|자루|망치질|대지|충격|말뚝|넉백/], ['guard', /자세|두르기|올리기|맹세|피|인내|흘려|막|보호|고정|반사|받아|창벽|버티기/],
 ];
-function skillMotif(s) { const t = s.name + ' ' + s.id; for (const [m, re] of MOTIF_RULES) if (re.test(t)) return m; return 'cut'; }
+// 격투 스킬은 주먹·발·손바닥 그림을 따로 써요
+const FS_MOTIF = { fs_flurry: 'fists', fs_guard: 'guard', fs_point: 'finger', fs_upper: 'upfist', fs_dash: 'fistdash', fs_breath: 'breath', fs_sweep: 'kick', fs_head: 'stun', fs_tornado: 'kickspin', fs_iron: 'fist',
+  fs_palm: 'palm', fs_axe: 'axekick', fs_p_flow: 'fists', fs_p_body: 'guard', fs_p_vital: 'finger', fs_p_heavy: 'fist', fs_u_hundred: 'fists', fs_u_vajra: 'breath', fs_u_seal: 'finger', fs_u_dragon: 'upfist' };
+function skillMotif(s) { if (FS_MOTIF[s.id]) return FS_MOTIF[s.id]; const t = s.name + ' ' + s.id; for (const [m, re] of MOTIF_RULES) if (re.test(t)) return m; return 'cut'; }
+// 격투 그림: 주먹(앞에서 본 쥔 손) · 발차기 다리 · 손바닥 · 숨 소용돌이
+const fistGlyph = (G2, x, y, f) => { const { line, px, D, B, W } = G2; f = f || W;
+  for (let yy = -3; yy <= 3; yy++) line(x - 4 + (Math.abs(yy) === 3 ? 1 : 0), y + yy, x + 4 - (Math.abs(yy) === 3 ? 1 : 0), y + yy, f);
+  for (const k of [-2, 0, 2]) { px(x + k, y - 3, D); px(x + k, y - 2, D); } line(x - 3, y + 1, x + 1, y + 1, D); line(x - 2, y + 4, x + 2, y + 4, B); };
+const legGlyph = (G2, hx, hy, kx, ky, fx, fy) => { const { line, B } = G2; line(hx, hy, kx, ky); line(hx + 1, hy, kx + 1, ky); line(kx, ky, fx, fy); line(kx, ky + 1, fx, fy + 1); line(fx, fy - 2, fx, fy + 2, B); line(fx + 1, fy - 2, fx + 1, fy + 2, B); };
+const FIST_GLYPH = {
+  fist: G2 => { fistGlyph(G2, G2.cx, G2.cy); G2.arc(G2.cx, G2.cy, 8, -2.6, -.5, G2.B); },
+  fists: G2 => { const { cx, cy, line, B } = G2; fistGlyph(G2, cx - 3, cy + 2, B); fistGlyph(G2, cx + 3, cy - 2); for (const o of [-5, 0]) line(cx - 10, cy + o, cx - 7, cy + o, B); },
+  upfist: G2 => { const { cx, cy, line, B } = G2; fistGlyph(G2, cx, cy - 3); for (const o of [-6, 6]) line(cx + o, cy + 8, cx + o, cy + 1, B); line(cx, cy + 9, cx, cy + 6, B); },
+  fistdash: G2 => { const { cx, cy, line, B } = G2; fistGlyph(G2, cx + 4, cy); for (const [o, l] of [[-3, 6], [0, 9], [3, 6]]) line(cx - 2 - l, cy + o, cx - 3, cy + o, B); },
+  kick: G2 => { const { cx, cy, line, B } = G2; legGlyph(G2, cx - 7, cy + 7, cx - 2, cy + 1, cx + 7, cy - 1); for (const o of [-6, -4]) line(cx - 3, cy + o, cx + 5, cy + o - 1, B); },
+  kickspin: G2 => { const { cx, cy, arc, B } = G2; arc(cx, cy, 8, -2.8, 1.4, B); legGlyph(G2, cx - 5, cy + 6, cx - 1, cy, cx + 7, cy - 2); },
+  axekick: G2 => { const { cx, cy, line, B } = G2; legGlyph(G2, cx - 7, cy - 6, cx, cy - 8, cx + 4, cy + 4); line(cx - 6, cy + 8, cx + 9, cy + 8, B); line(cx + 4, cy + 8, cx + 2, cy + 5, B); line(cx + 5, cy + 8, cx + 8, cy + 6, B); },
+  finger: G2 => { const { cx, cy, line, dot, B, W } = G2; for (let yy = 0; yy <= 4; yy++) line(cx - 8, cy + 2 + yy, cx - 3, cy + 2 + yy, B); line(cx - 3, cy + 3, cx + 5, cy - 5, W); line(cx - 3, cy + 4, cx + 5, cy - 4, W);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + .4; dot(cx + 7 + Math.round(Math.cos(a) * 3), cy - 7 + Math.round(Math.sin(a) * 3), B); } dot(cx + 7, cy - 7, W); },
+  palm: G2 => { const { cx, cy, line, arc, B } = G2; for (let yy = -1; yy <= 5; yy++) line(cx - 8, cy + yy, cx - 3, cy + yy); for (const o of [-8, -6, -4]) line(cx + o + 1, cy - 6, cx + o + 1, cy - 1); line(cx - 2, cy + 1, cx, cy - 1);
+    arc(cx - 2, cy + 2, 6, -.8, .8, B); arc(cx - 2, cy + 2, 9, -.7, .7, B); },
+  breath: G2 => { const { cx, cy, arc, dot, B } = G2; arc(cx, cy, 8, -.4, 3.6); arc(cx + 1, cy + 1, 5, 2.6, 6.6, B); arc(cx, cy, 2, 0, 6.3); dot(cx + 8, cy - 4, B); dot(cx - 8, cy + 3, B); },
+};
 const skillIconCache = new Map();
 // every skill gets its own icon: skills that share a motif, weapon and tier are told apart by a variant
 // (mirrored, a ring of sparks, a second small glyph) and by an accent colour from their name
@@ -5861,6 +6215,7 @@ function skillIconURL(id) {
   else if (m === 'shot') { line(cx - 8, cy + 6, cx + 6, cy - 6); line(cx + 6, cy - 6, cx + 2, cy - 6); line(cx + 6, cy - 6, cx + 6, cy - 2); line(cx - 8, cy + 6, cx - 8, cy + 3, B); line(cx - 8, cy + 6, cx - 5, cy + 6, B); }
   else if (m === 'cloud') { arc(cx - 3, cy + 1, 3, 2.6, 5.5); arc(cx + 2, cy - 1, 4, 3.6, 6.6); arc(cx + 5, cy + 2, 2.5, 4.8, 8); line(cx - 6, cy + 4, cx + 7, cy + 4); line(cx - 4, cy + 7, cx + 4, cy + 7, B); }
   else if (m === 'charge') { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + .3; line(cx + Math.round(Math.cos(a) * 8), cy + Math.round(Math.sin(a) * 8), cx + Math.round(Math.cos(a) * 4), cy + Math.round(Math.sin(a) * 4), B); } arc(cx, cy, 2, 0, 6.3); dot(cx, cy); }
+  else if (FIST_GLYPH[m]) FIST_GLYPH[m]({ cx, cy, line, arc, dot, px, W, B, D });
   else { arc(cx - 2, cy + 6, 9, -1.4, -.1); arc(cx - 2, cy + 6, 7, -1.3, -.2, B); }
   flipX = false;
   const vv = Math.floor(v / 2) % 4;
@@ -5910,7 +6265,7 @@ function useSlot(slot) {
   const id = slotSkill(slot);
   if (!id && slot[0] === 'h') {
     const want = hotbar()[+slot.slice(1)], s = want && SKILLS[want];
-    setStatus(!s ? `${HOT_KEYS[+slot.slice(1)]}번 칸이 비어 있어요 · U 창에서 스킬을 끌어다 놓으세요` : s.w === 'shield' ? '방패를 들어야 쓸 수 있어요' : `${MASTERY_NAME[s.w]}을(를) 들어야 쓸 수 있어요`, 1.5);
+    setStatus(!s ? `${HOT_KEYS[+slot.slice(1)]}번 칸이 비어 있어요 · U 창에서 스킬을 끌어다 놓으세요` : s.w === 'shield' ? '방패를 들어야 쓸 수 있어요' : needTxt(s.w), 1.5);
     return;
   }
   if (!id) {
@@ -5970,7 +6325,7 @@ function ultCut(s) {
   const p = G.player, col = hexRGB(ROLE_C[s.role]);
   G.slowT = Math.max(G.slowT || 0, .55); G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, .35); G.flash = Math.max(G.flash || 0, .25);
   for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283, r = 2.4 + (k % 3) * .5; G.sparks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: .4 + (k % 4) * .4, vx: -Math.cos(a) * r * 3.2, vy: -Math.sin(a) * r * 3.2, vz: 0, t: 0, life: .3, color: col, small: k % 2 === 0 }); }
-  later(.12, () => { G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 3.4, col, T: .45, slam: true }); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 5.5, col: [255, 244, 214], T: .6 }); burst(p.x, p.y, 1.2, 30, col); G.fx.push({ type: 'pillar', t0: G.time }); sound('heavy'); });
+  later(.12, () => { G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 3.4, col, T: .45, slam: true }); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 5.5, col: [255, 244, 214], T: .6 }); burst(p.x, p.y, 1.2, 30, col); if (!s.noPillar) G.fx.push({ type: 'pillar', t0: G.time }); sound('heavy'); });   // 몸짓 궁극기(격투)는 빛기둥이 동작을 가리지 않게 빼요
   sound('level');
   const el = $('ultcut'); if (!el || G.demo) return;
   el.style.setProperty('--uc', ROLE_C[s.role]);
@@ -6093,6 +6448,9 @@ const BUFF_INFO = {
   orbitT: { n: '도는 칼날', d: p => `0.4초마다 주위를 ${Math.round((p.orbitK || 0) * 100)}%로 때려요` },
   iceArmorT: { n: '얼음 갑옷', d: () => '나를 때린 적이 느려져요' },
   aegisT: { n: '원소 결계', d: () => '1초마다 주위 적을 밀쳐내요' },
+  fsGuardT: { n: '철벽 막기', d: p => `앞에서 오는 피해 −60%, 막을 때마다 반격 주먹 ${Math.round((p.fsGuardK || 1) * 100)}%` },
+  fsBreathT: { n: '호흡', d: p => `1초마다 체력 ${Math.round(p.fsBreathHps || 0)} 회복` },
+  fsIronT: { n: '금강신', d: () => '단단한 몸: 밀려나지 않고 받는 피해가 줄어요' },
 };
 const BUFF_SRC = {}, buffPrev = {};
 function buffTrack(p) {   // 늘어난 타이머를 보고 누가 걸었는지 적어 둬요 (스킬은 방금 쓴 것, 질주·집중은 유물, 굶주림은 패시브)
@@ -6157,7 +6515,7 @@ function updateSkills(dt) {
   const p = G.player;
   for (const id in G.cds) if (G.cds[id] > 0) G.cds[id] -= dt;
   updateKeybar(dt);
-  for (const k of ['lockT', 'dashBuffT', 'focusT', 'smokeT', 'wallT', 'guardT', 'drT', 'armT', 'steadyT', 'veilT', 'danceT', 'spinGuardT', 'reflectT', 'ripT', 'storeT', 'leechT', 'barrierT', 'aimT', 'hasteT', 'decoyT', 'counterT', 'rootT', 'nimbleT', 'hungerT', 'giantT', 'stormT', 'phalanxT', 'hawkT', 'orbitT']) if (p[k] > 0) p[k] -= dt;
+  for (const k of ['lockT', 'dashBuffT', 'focusT', 'smokeT', 'wallT', 'guardT', 'drT', 'armT', 'steadyT', 'veilT', 'danceT', 'spinGuardT', 'reflectT', 'ripT', 'storeT', 'leechT', 'barrierT', 'aimT', 'hasteT', 'decoyT', 'counterT', 'rootT', 'nimbleT', 'hungerT', 'giantT', 'stormT', 'phalanxT', 'hawkT', 'orbitT', 'fsGuardT', 'fsIronT', 'fsBreathT']) if (p[k] > 0) p[k] -= dt;
   if (p.iceArmorT > 0) p.iceArmorT -= dt;
   if (p.aegisT > 0) { p.aegisT -= dt; if ((p.aegisTick -= dt) <= 0) { p.aegisTick = 1; shock(p.x, p.y, { r: 2.4, col: [200, 160, 255] }); pfx('mana-burst', p.x, p.y, { r: 1.6, palette: VOID_PAL, life: .6 }); for (const e of foesNear(p.x, p.y, 2.4)) { wake(e); shove(e, 8); } } }   // 원소 결계
   if (p.stormT > 0 && (p.stormTick -= dt) <= 0) { p.stormTick = .3; p.atkDir = 1; smearFx('cleave', 2.3, .8); G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); spinBody(.3); sound('swish'); for (const e of foesNear(p.x, p.y, 2.3)) skillHit(e, p.stormK); }
@@ -6179,6 +6537,8 @@ function updateSkills(dt) {
   if (p.aimT > 0 && p.aimT0) gatherTick(dt, Math.min(1, 1 - p.aimT / p.aimT0), [150, 210, 255], [p.x + Math.cos(p.yaw) * .55, p.y + Math.sin(p.yaw) * .55, 1.1]);
   if (p.chan) chanTick(p, dt);
   if (p.hold) holdTick(p, dt);
+  if (p.mv) moveTick(p, dt);
+  if (p.fsBreathT > 0 || p.fsIronT > 0 || p.fsVajra) fsTick(p, dt);
   if (p.charge) {   // 모아베기: hold the key, let go to cut
     const ch = p.charge; ch.t += dt;
     const held = G.keys.has(ch.key) || G.demoHold;
@@ -6423,7 +6783,7 @@ function rivalMelee(e, dt, dx, dy, dist, spd) {
 }
 // 모험가의 스킬: my own weapon's skills, read off its name, with a violet floor warning first (보스 패턴 장치 재사용)
 function rivalSkill(e, dx, dy, dist) {
-  const kind = (e.melee === 'fist' ? 'slash' : e.melee) || 'shoot', p = G.player, top = (C.rivalWins || 0) >= 3 ? 20 : 10;   // 맨손이면 한손검 스킬
+  const kind = e.melee || 'shoot', p = G.player, top = (C.rivalWins || 0) >= 3 ? 20 : 10;   // 맨손·권갑이면 격투 스킬
   const pool = SKILL_LIST.filter(s => s.w === kind && !s.passive && s.tier <= top);
   if (!pool.length) return;
   const sk = pool[Math.floor(Math.random() * pool.length)], F = SKILL_FX[sk.id] || {}, a = Math.atan2(dy, dx);
@@ -6434,6 +6794,7 @@ function rivalSkill(e, dx, dy, dist) {
   else if (kind === 'shoot') for (let k = -1; k <= 1; k++) sigAdd(e, { ...base, shape: 'line', x: e.x, y: e.y, a: a + k * .3, len: 10, w: .55 });
   else if (kind === 'slash') sigAdd(e, { ...base, shape: 'cone', x: e.x, y: e.y, a, arc: 2.2, len: Math.max(4, Math.min(dist + 1.5, 6)) });
   else if (kind === 'stab') sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 1.7, T: .85 });
+  else if (kind === 'fist') sigAdd(e, { ...base, shape: 'circle', x: e.x, y: e.y, r1: Math.max(2.6, Math.min(dist + 1, 3.4)), T: .9 });   // 격투: 제자리 돌려차기가 둘레를 휩쓸어요
   else sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 2.7 });   // cleave, smash: a big blow where I stand
   if (F.cast) pfx(F.cast, e.x, e.y, { z: 1, k: 1.5, palette: VOID_PAL });
   pfx('spell-charge', e.x, e.y, { z: 1.2, k: 1.2, palette: VOID_PAL });
@@ -6797,7 +7158,7 @@ function renderSkills(box) {
     const r = rankOf(s.id), picked = pickOf(k, s.tier), learned = r > 0, open = M >= s.tier;
     const Rn = 1 + .15 * (Math.max(1, r) - 1), cd = r2 => (s.cd * (1 - .04 * (Math.max(1, r2) - 1))).toFixed(1);
     det.style.setProperty('--rc', ROLE_C[s.role]);
-    const kindTxt = s.passive ? `패시브 · ${s.w === 'shield' ? '방패를' : MASTERY_NAME[s.w] + '을(를)'} 들면 늘 켜짐` : s.tier === 20 && s.w !== 'shield' ? '궁극기 · R 키' : s.w === 'shield' ? '방패 스킬 · C 키 또는 단축키' : '액티브 · 단축키 2~9';
+    const kindTxt = s.passive ? `패시브 · ${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐` : s.tier === 20 && s.w !== 'shield' ? '궁극기 · R 키' : s.w === 'shield' ? '방패 스킬 · C 키 또는 단축키' : '액티브 · 단축키 2~9';
     let h = `<div class="dh"><div class="ic"><img src="${skillIconURL(s.id)}" alt=""></div><div><div class="nm">${s.name}</div><div class="sub"><span style="color:${ROLE_C[s.role]}">${s.role}</span> · 숙련도 ${s.tier} · ${kindTxt}</div><div class="rk"><span class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</span>랭크 ${r} / 5</div></div></div>`;
     h += `<div class="dd">${s.d(Rn)}</div>`;
     if (learned && r < 5) h += `<div class="dn">다음 랭크 ▸ ${s.d(1 + .15 * r)}${s.passive ? '' : ` · 쿨타임 ${cd(r + 1)}초`}</div>`;
@@ -6901,6 +7262,7 @@ function attack() {
   const p = G.player;
   if (G.over || G.paused || p.roll > 0 || p.chan) return;
   if (p.lockT > 0) return;
+  if (p.mv) { if (p.mv.t < p.mv.T * .8) { p.queued = true; return; } p.mv = null; }   // 격투 몸짓이 거의 끝나야 다음 주먹
   if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .14) { p.queued = true; return; } p.leap = null; }   // 착지 뒤 잠깐이 지나면 바로 이어 치기
   if (p.atk > 0 || p.atkCd > 0) { p.queued = true; return; }
   p.yaw = aimYaw();
@@ -7064,6 +7426,8 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   { const m = pasOn('sl_p_mate'); if (m && hasShield()) raw *= 1 - .1 * m; }
   { const en = pasOn('cl_p_endure'); if (en && p.hp < ST.maxHp * .3) raw *= 1 - Math.min(.6, .25 * en); }
   { const ar = pasOn('th_p_arm'); if (ar) raw *= 1 - .1 * ar; }
+  { const bd = pasOn('fs_p_body'); if (bd) { raw *= 1 - Math.min(.4, .08 * bd); p.emp = { n: 1, k: .3 * bd, g: 1 }; } }   // 단련된 몸: 덜 아프고, 맞으면 다음 주먹이 세게
+  if (p.fsGuardT > 0 && A && alive(A) && G.time - (p.fsCtrT || -9) > .3) { p.fsCtrT = G.time; later(.06, () => fsCounter(A)); }   // 철벽 막기: 막으면서 반격 주먹
   let dmg = raw;
   const blk = ST.block ? ST.block + 5 * pasOn('sl_p_mate') + 10 * pasOn('sh_p_wall') : 0;
   if (blk && Math.random() * 100 < blk) {
@@ -7207,7 +7571,14 @@ function dealDamage(e, handItem, falloff = 1) {
     const k8 = pasOn('sm_p_after'); if (k8 && e.stun > 0 && !e.afterQ && e.type !== 'boss') { e.afterQ = 1; later(e.stun, () => { e.afterQ = 0; if (!alive(e)) return; shock(e.x, e.y, { r: 1.8, col: [200, 170, 120], dust: 4 }); for (const o of foesNear(e.x, e.y, 2.2)) { o.slowT = 3; o.slowK = Math.max(o.slowK || 0, Math.min(.7, .4 * k8)); } }); } }
   const rsk = G.runeSk || G.curSk, rn = rsk ? runeOf(rsk) : null;   // 스킬 룬
   if (rn === 'reap' && e.hp <= e.maxHp * .35) falloff *= 1.6;
-  const skill = pas * (1 + masteryLv(b === FIST ? weaponKind() : b.kind || 'slash') / 100) * (e.vulnT > 0 ? 1 + (e.vulnK || 0) : 1);   // 숙련도 +1%/lv, 약점 노출 등
+  // 주먹 훅·정권·돌려차기: 날려 보내는 한 방 (맨손·권갑)
+  const fin = b.kind === 'fist' && !G.curSk && (G.finBlow || (P0.atk > 0 && P0.act && (P0.act.fin || P0.act.power)));
+  if (b.kind === 'fist') {   // 격투 패시브 (숙련도 15)
+    const f1 = pasOn('fs_p_flow'), f3 = pasOn('fs_p_vital');
+    if (f1 && fin) pas *= 1 + .5 * f1;
+    if (f3) fsVuln(e, 3, Math.min(.4, .08 * f3));
+  }
+  const skill = pas * (1 + masteryLv(b.kind || 'slash') / 100) * (e.vulnT > 0 ? 1 + (e.vulnK || 0) : 1);   // 숙련도 +1%/lv, 약점 노출 등
   const emp = P0.swingEmp;   // 받아치기·망치질: the next swing carries more
   let dmg = Math.max(1, Math.round((roll * (1 + ST.atk / 100) * (crit ? 2 + (e.judgeT > 0 ? e.judgeK || 0 : 0) : 1) + fire + cold + light) * falloff * groggyMult * (1 - shell) * skill * (emp ? 1 + (emp.k || 0) : 1)));
   if (P0.stored > 0 && !(P0.storeT > 0)) { dmg += Math.round(P0.stored); P0.stored = 0; G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1, t0: G.time }); }
@@ -7221,7 +7592,6 @@ function dealDamage(e, handItem, falloff = 1) {
   if (P0.leechT > 0) P0.hp = Math.min(ST.maxHp, P0.hp + dmg * (P0.leechK || 0));
   if (emp && emp.g > 1 && e.type !== 'elite' && e.type !== 'boss') stunFoe(e, .5);
   // 밀치기: blunt weapons throw foes much further (more on a crit); a big throw sends them flying (see flung)
-  const fin = b === FIST && !G.curSk && P0.atk > 0 && P0.act && (P0.act.fin || P0.act.power);   // 주먹 훅·정권: 날려 보내는 한 방
   const heavy = (b.kind === 'smash' ? 2.2 : b.kind === 'cleave' ? 1.3 : fin ? 2 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
   const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = (6 + b.kb * 8) * heavy * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1);
   e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb;
@@ -7233,7 +7603,7 @@ function dealDamage(e, handItem, falloff = 1) {
   if (e.type === 'lancer' && e.state === 'windup') { e.state = 'retreat'; e.t = .3; }
   if (e.type === 'raider' && e.state === 'aim') { e.state = 'chase'; e.cd = 1; }
   if ((e.type === 'elite' || e.type === 'boss') && e.state !== 'groggy' && e.lock <= 0) {
-    e.gauge += b.groggy * (e.type === 'boss' ? .7 : 2) * (crit ? 1.5 : 1) * (fin ? 2.5 : 1) * (emp && emp.g || 1) * pasGroggy();
+    e.gauge += b.groggy * (e.type === 'boss' ? .7 : 2) * (crit ? 1.5 : 1) * (fin ? 2.5 : 1) * (emp && emp.g || 1) * pasGroggy() * (b.kind === 'fist' ? 1 + .6 * pasOn('fs_p_heavy') : 1);
     if (e.gauge >= 100) { e.gauge = 100; e.state = 'groggy'; e.t = 4; e.vx = e.vy = 0; setStatus('그로기! 4초 동안 받는 피해 +50%'); sound('groggy'); }
   }
   if (cold > 0) e.slow = 1;
@@ -7255,7 +7625,7 @@ function dealDamage(e, handItem, falloff = 1) {
   e.squash = .14;
   bodyHit(e, a, crit || b.kb > .5);
   G.hitstop = Math.max(G.hitstop, b.hs * 1.3 + (crit ? .04 : 0) + (fin ? .05 : 0)); G.shake = Math.max(G.shake, crit ? .32 : fin ? .16 : .06 + b.kb * .06);   // 치명타는 크게
-  if (fin) { stunFoe(e, .4); shock(e.x, e.y, { r: 1.1, col: [240, 230, 204], dust: 3 }); }
+  if (fin) { stunFoe(e, .4 + .3 * Math.min(2, pasOn('fs_p_heavy'))); shock(e.x, e.y, { r: 1.1, col: [240, 230, 204], dust: 3 }); }
   if (b.kind === 'fist' && crit) sound(fin ? 'hit_fist_h' : 'hit_fist', .7);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
   sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? (fin ? 'hit_fist_h' : 'hit_fist') : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
@@ -8192,7 +8562,7 @@ function update(dt) {
       }
       const kind = KINDS[ST.mainBase.kind];
       const ph = p.atk > 0 ? swingPhase(p).phase : null;
-      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1);
+      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1) * (p.mv ? p.mv.slow ?? .35 : 1);
       const ice = MAP.hazards && MAP.hazards.length ? hazardAt(p.x, p.y, 'ice') : null;
       if (ice && ice.w > 0) {   // 빙판: you keep sliding and steer slowly (기획 '움직임 제한')
         const k = 1 - Math.pow(.25, dt);
@@ -8206,7 +8576,7 @@ function update(dt) {
       const moving = !!(mx || my);
       // 걸음은 아래에서(벽에 막힌 뒤) 실제로 간 거리로 셈: 여기선 가려던 거리와 방향만 적어 둬요
       if (moving) { p.stepIn = Math.hypot(mx, my) * speed * dt; p.stepDir = Math.atan2(my, mx); }
-      if (p.atk <= 0) p.yaw = stickAim() != null ? stickAim() : G.mouse && !p.goto ? aimYaw() : (mx || my ? Math.atan2(my, mx) : p.yaw);
+      if (p.atk <= 0 && !p.mv) p.yaw = stickAim() != null ? stickAim() : G.mouse && !p.goto ? aimYaw() : (mx || my ? Math.atan2(my, mx) : p.yaw);
     }
   }
   p.x += p.vx * dt; p.y += p.vy * dt;
@@ -8353,6 +8723,7 @@ function update(dt) {
     }
     const ex0 = e.x, ey0 = e.y;
     e.flash = Math.max(0, e.flash - dt);
+    if (e.upT > 0) e.upT -= dt;   // 띄우기 (격투 어퍼컷·용오름)
     e.slow = Math.max(0, e.slow - dt);
     e.lock = Math.max(0, e.lock - dt);
     const edt = dt * (e.atkSlowT > 0 ? 1 - (e.atkSlowK || 0) : 1) * (e.type === 'boss' && e.awake && alive(e) ? bossTempo(e) : 1);   // 위압·진동 지대: everything it does comes slower; 보스는 더 빠르게
@@ -9550,6 +9921,7 @@ const START_WPN = [
   { id: 'wpn_dg_001', n: '도적', d: '단검 · 빠른 연속 찌르기, 양손에 하나씩' },
   { id: 'wpn_bw_001', n: '사냥꾼', d: '활 · 멀리서 쏘기' },
   { id: 'wpn_st_001', n: '마법사', d: '지팡이 · 원소 탄환과 불·번개·얼음 마법' },
+  { id: 'wpn_fs_001', n: '격투가', d: '권갑 · 주먹 3연타와 발차기, 모아 치면 돌려차기' },
 ];
 function setStartWeapon(i) {
   const w = START_WPN[i] || START_WPN[0];
@@ -9682,7 +10054,7 @@ function smoothPose(p, o) {
   const now = G.time, S = p.poseS || (p.poseS = { t: now, x: {}, v: {} }), dt = clamp(now - S.t, 0, .05); S.t = now;
   if (o.free || p.roll > 0) { for (const k in POSE_SPRING) { if (o[k] != null) S.x[k] = o[k]; S.v[k] = 0; } return o; }
   if (dt <= 0) { for (const k in POSE_SPRING) if (o[k] != null && S.x[k] != null) o[k] = S.x[k]; return o; }   // drawn twice in one frame: same pose
-  const cutting = p.atk > 0 && p.act && swingPhase(p).phase === 'cut', tight = cutting ? 2.4 : p.atk > 0 ? 1.5 : 1;
+  const cutting = p.atk > 0 && p.act && swingPhase(p).phase === 'cut', tight = cutting || p.mv ? 2.4 : p.atk > 0 ? 1.5 : 1;
   for (const k in POSE_SPRING) {
     const target = o[k]; if (target == null) continue;
     if (S.x[k] == null) { S.x[k] = target; S.v[k] = 0; continue; }
@@ -9708,6 +10080,11 @@ function heroPoseRaw(p) {
   if (p.roll > 0) return o;
   if (p.leap) return leapPose(p, o);
   applySkillPose(p, o);
+  if (p.mv) mvBody(p, o);
+  else if (p.hold && p.hold.t > HOLD_MIN * .5 && ST.mainBase.kind === 'fist') {   // 돌려차기를 모으는 중: 몸을 낮추고 어깨를 감아 둬요
+    const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1));
+    o.crouch = lerp(o.crouch || 0, .36, k); o.twist = lerp(o.twist || 0, .7, k); o.stance = lerp(o.stance ?? .2, .52, k); o.lean = lerp(o.lean || 0, .08, k); o.gaitK = (o.gaitK || 0) * (1 - .5 * k); o.look = 0;
+  }
   if (p.dash) { const k = Math.sin(clamp(1 - p.dash.t / p.dash.T, 0, 1) * Math.PI); o.lean = lerp(o.lean || 0, p.dash.vx * Math.cos(p.yaw) + p.dash.vy * Math.sin(p.yaw) < 0 ? -.35 : .7, k); o.crouch = (o.crouch || 0) + .2 * k; o.stance = lerp(o.stance || .2, .55, k); o.gaitK = (o.gaitK || 0) * (1 - k); }
   if (p.charge) { const k = Math.min(1, p.charge.t / .25); o.crouch = lerp(o.crouch || 0, .42, k); o.lean = lerp(o.lean || 0, -.2, k); o.stance = lerp(o.stance || .2, .5, k); o.gaitK = (o.gaitK || 0) * .3; }
   if (p.hurt > 0 && !(p.atk > 0)) { const k = Math.sin(p.hurt / .25 * Math.PI); o.lean = (o.lean || 0) - .45 * k; o.crouch = (o.crouch || 0) + .12 * k; o.armR = (o.armR || 0) + .5 * k; o.armL = (o.armL || 0) + .6 * k; o.bendR = (o.bendR || .2) + .5 * k; o.bendL = (o.bendL || .2) + .5 * k; o.flinch = k; }
@@ -9849,21 +10226,40 @@ function heroFigure(px, py, yaw, pose, t) {
     const lift = F.lift, heelUp = F.heel * .09 * K;   // 발끝으로 차고 나가기: the heel comes up, the toe stays down
     const tk = pose.tuck || 0;   // 공중에서 무릎 당기기: 발이 엉덩이 쪽으로 올라오고 조금 뒤로
     const gb = pose.air ? 0 : base;   // 공중: 발이 땅에 붙지 않고 몸과 함께 떠요
-    const fa = lerp(rest, F.x * rc, K) - tk * (side > 0 ? .05 : .22), fb = side * .2 + F.x * rs * K, fz = .12 + lift * K + heelUp - gb + tk * (side > 0 ? .62 : .42);
+    let fa = lerp(rest, F.x * rc, K) - tk * (side > 0 ? .05 : .22), fb = side * .2 + F.x * rs * K, fz = .12 + lift * K + heelUp - gb + tk * (side > 0 ? .62 : .42);
     // 골반: the hips turn a little against the shoulders (counter-twist), so the trunk winds up between them
-    const hTw = pitch ? 0 : -(pose.twist || 0) * .35, hip = P(hipA - Math.sin(hTw) * side * .15, side * .15 * Math.cos(hTw), hipZ);
-    const footZ = pose.free ? fz : Math.max(.12 - gb, fz), foot = P(fa, fb, footZ);
+    const hTw = pitch ? 0 : -(pose.twist || 0) * .35, hx = hipA - Math.sin(hTw) * side * .15, hy = side * .15 * Math.cos(hTw), hip = P(hx, hy, hipZ);
+    let footZ = pose.free ? fz : Math.max(.12 - gb, fz), foot = P(fa, fb, footZ);
     // the knee sits between hip and foot, pushed forward: more when the leg is lifted
-    const knee = P((hipA + fa) / 2 + .14 + crouch * .2 + lift * .55 * K + tk * .32, side * .21 + (fb - side * .2) * .5, (hipZ + footZ) / 2 + .02 - crouch * .05 + tk * .12);
+    let knee = P((hipA + fa) / 2 + .14 + crouch * .2 + lift * .55 * K + tk * .32, side * .21 + (fb - side * .2) * .5, (hipZ + footZ) / 2 + .02 - crouch * .05 + tk * .12);
+    // 발차기 (12/1 격투): 발을 목표 자리로 보내고, 무릎은 두 마디 IK로 앞·위로 접혀요 (허벅지·정강이 LEG)
+    const kk = pose.kick && pose.kick.side === side && pose.kick.w > 0 ? pose.kick : null;
+    let kDir = null;
+    if (kk) {
+      const w = clamp(kk.w, 0, 1);
+      let tx = lerp(fa, kk.at[0], w), ty = lerp(fb, kk.at[1], w), tz = lerp(footZ, kk.at[2] - gb, w);
+      let dx = tx - hx, dy = ty - hy, dz = tz - hipZ, d = Math.hypot(dx, dy, dz) || 1e-3; const max = 2 * LEG - .02;
+      if (d > max) { tx = hx + dx / d * max; ty = hy + dy / d * max; tz = hipZ + dz / d * max; dx = tx - hx; dy = ty - hy; dz = tz - hipZ; d = max; }
+      const ux = dx / d, uy = dy / d, uz = dz / d;
+      let nx = 1, ny = side * (kk.out || 0), nz = .35; const dt0 = nx * ux + ny * uy + nz * uz; nx -= ux * dt0; ny -= uy * dt0; nz -= uz * dt0;
+      let nl = Math.hypot(nx, ny, nz); if (nl < .05) { nx = 0; ny = 0; nz = 1; nl = 1; } nx /= nl; ny /= nl; nz /= nl;
+      const h = Math.sqrt(Math.max(0, LEG * LEG - d * d / 4)), kn = [hx + dx / 2 + nx * h, hy + dy / 2 + ny * h, hipZ + dz / 2 + nz * h];
+      fa = tx; fb = ty; footZ = tz; foot = P(fa, fb, footZ); knee = lerp3(knee, P(kn[0], kn[1], kn[2]), w);
+      const sx2 = fa - kn[0], sy2 = fb - kn[1], sz2 = footZ - kn[2], sl = Math.hypot(sx2, sy2, sz2) || 1; kDir = [sx2 / sl, sy2 / sl, sz2 / sl, w];
+    }
     add(hip, knee, .17, .13, legs);
     const sandal = t.footKind === 'sandal';
     if (t.boot && !sandal) add(knee, foot, t.footKind === 'greave' ? .16 : .15, .12, boot, t.bootMat); else add(knee, foot, .13, .1, sandal ? skin : legs);
     if (sandal) add(lerp3(knee, foot, .82), lerp3(knee, foot, .88), .11, .11, boot, 'cloth');   // 짚신 끈
     if (t.bootTrim) add(lerp3(knee, foot, .15), lerp3(knee, foot, .22), .17, .17, () => t.bootTrim);
     // 발목: 든 발은 처음엔 발끝이 아래로(차고 나간 뒤), 내딛기 직전엔 발끝이 들려요(뒤꿈치로 딛기)
-    const tz = footZ - .04 - heelUp - F.toe * .07 * K, toe = P(fa + .18 - Math.abs(F.toe) * .04 * K, fb, pose.free ? tz : Math.max(.08 - gb, tz));
+    const tz = footZ - .04 - heelUp - F.toe * .07 * K;
+    let toe = P(fa + .18 - Math.abs(F.toe) * .04 * K, fb, pose.free || kk ? tz : Math.max(.08 - gb, tz));
+    if (kDir) toe = lerp3(toe, P(fa + kDir[0] * .17, fb + kDir[1] * .17, footZ + kDir[2] * .17), kDir[3]);   // 찬 발: 발끝을 곧게 펴요
     add(foot, toe, t.boot ? .12 : .1, t.boot ? .11 : .09, t.boot ? boot : t.bare ? skin : () => SHOE, t.boot ? t.bootMat : 'solid');
+    limbs[side > 0 ? 'R' : 'L'] = { knee, foot, toe };
   };
+  const limbs = {};
   leg(1, -stance * 1.2, gaitFoot(g, 1, rk, gS)); leg(-1, stance * 2, gaitFoot(g, -1, rk, gS));
   const tm = t.mat || 'solid';
   add(P(hipA, 0, hipZ), neck, .3, .32, shirt, tm);
@@ -9911,7 +10307,7 @@ function heroFigure(px, py, yaw, pose, t) {
     if (t.tabard) add(P(shA + .17, 0, shZ - .12), P(hipA + .19, 0, hipZ - .18), .12, .07, () => t.tabard);   // a cloth panel down the front
     if (t.emblem) add(P(shA + .29, 0, shZ - .22), P(shA + .29, 0, shZ - .22), .075, .075, () => t.emblem);
     if (t.gauntlet) { add(lerp3(elbowR, handR, .3), lerp3(elbowR, handR, .45), .14, .14, () => t.gauntlet, t.gloveMat === 'leather' ? 'leather' : 'plate'); add(lerp3(elbowL, handL, .3), lerp3(elbowL, handL, .45), .14, .14, () => t.gauntlet, t.gloveMat === 'leather' ? 'leather' : 'plate'); }
-    if (t.knee) for (const kn of [-1, 1]) add(P(hipA + .2 + crouch * .2, kn * .21, (hipZ + .12) / 2 + .04), P(hipA + .2 + crouch * .2, kn * .21, (hipZ + .12) / 2 + .04), .1, .1, () => t.knee, 'plate');
+    if (t.knee) for (const kn of [-1, 1]) { const L = kn > 0 ? limbs.R : limbs.L, q = L && pose.kick && pose.kick.side === kn ? L.knee : P(hipA + .2 + crouch * .2, kn * .21, (hipZ + .12) / 2 + .04); add(q, q, .1, .1, () => t.knee, 'plate'); }   // 무릎 보호대: 찬 다리는 무릎을 따라가요
   }
   if (!pitch) {   // 디테일: tunic skirt flaring over the hips, a cross strap with a pouch, a nose, hair that swings behind
     const sk = () => t.stripe, sw = Math.sin(g) * .05 * K;
@@ -9958,7 +10354,7 @@ function heroFigure(px, py, yaw, pose, t) {
     add(P(shA - .05, .3, shZ + .04), P(shA - .05, -.3, shZ + .04), .1, .1, () => t.capeEdge);   // the clasp band at the collar
   }
   if (t.relic) { add(P(hipA, -.32, hipZ + .02), P(hipA + .02, -.36, hipZ - .14), .02, .02, () => [214, 176, 96]); add(P(hipA + .02, -.37, hipZ - .22), P(hipA + .02, -.37, hipZ - .22), .1, .1, () => t.relic); }
-  return { handR, handL, head, fx, fy, sx, sy };
+  return { handR, handL, elbowR, elbowL, head, fx, fy, sx, sy, legR: limbs.R, legL: limbs.L };
 }
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 // two-bone arm: from shoulder S to the target T (blended in by w), elbow pushed toward `out` (the arm's own side) and down
@@ -10039,6 +10435,32 @@ function weaponLook(item) {
     weaponLooks.set(id, L);
   }
   return L;
+}
+// 권갑 (12/1 격투): 두 주먹에 끼운 모습. 팔뚝 방향(팔꿈치 → 주먹)을 따라 그려요
+//  knuckle 손가락 마디 위 쇠막대와 징 · cestus 손등에 감은 가죽끈과 징 · claw 주먹 앞으로 뻗은 갈퀴 세 가닥 · gauntlet 주먹과 팔뚝을 덮는 철갑
+function drawKnuckles(item, fig, both) {
+  const b = BASES[item.base], form = b.form || 'knuckle', BL = b.blade || [180, 184, 192], GR = b.grip || [120, 84, 52];
+  for (const sd of both ? [1, -1] : [1]) {
+    const h = sd > 0 ? fig.handR : fig.handL, el = sd > 0 ? fig.elbowR : fig.elbowL; if (!h || !el) continue;
+    let ux = h[0] - el[0], uy = h[1] - el[1], uz = h[2] - el[2]; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+    let cx = -uy, cy = ux; const cl = Math.hypot(cx, cy); if (cl < .2) { cx = fig.sx; cy = fig.sy; } else { cx /= cl; cy /= cl; }
+    const at = (k, s = 0, z = 0) => [h[0] + ux * k + cx * s, h[1] + uy * k + cy * s, h[2] + uz * k + z];
+    if (form === 'claw') {
+      capsule(at(-.04, -.07), at(-.04, .07), .1, .1, () => GR, 'leather');
+      for (const s of [-.055, 0, .055]) capsule(at(.06, s, .02), at(.44, s * 1.6, .06), .034, .012, () => BL, 'blade');
+    } else if (form === 'gauntlet') {
+      sphere(...at(.01), .135, BL, 'plate'); capsule(at(-.1), at(-.34), .12, .11, () => BL, 'plate');
+      capsule(at(.08, -.07, .04), at(.08, .07, .04), .035, .035, () => GR, 'plate');
+    } else if (form === 'cestus') {
+      capsule(at(-.04), at(-.24), .11, .105, () => GR, 'leather');
+      for (const s of [-.06, .06]) sphere(...at(.09, s, .03), .036, BL, 'gloss');
+    } else {
+      capsule(at(.09, -.09), at(.09, .09), .05, .05, () => BL, 'plate');
+      for (const s of [-.06, 0, .06]) sphere(...at(.13, s), .032, BL, 'gloss');
+      capsule(at(-.02, -.07, -.05), at(-.02, .07, -.05), .03, .03, () => GR, 'leather');
+    }
+    if (sd > 0 || both) enhGlow(item, at(-.15), at(.15));
+  }
 }
 function drawHeld(item, hand, tip, fx, fy) {
   const b = item ? BASES[item.base] : null, id = item ? item.base : 'fist';
@@ -10320,7 +10742,7 @@ function drawHero() {
   const sa = p.spinAnim && G.time - p.spinAnim.t0 < p.spinAnim.T ? (G.time - p.spinAnim.t0) / p.spinAnim.T : -1;
   const ta = p.throwAnim && G.time - p.throwAnim.t0 < p.throwAnim.T ? (G.time - p.throwAnim.t0) / p.throwAnim.T : -1;
   const kA = p.skAnim && G.time - p.skAnim.t0 < p.skAnim.T ? (G.time - p.skAnim.t0) / p.skAnim.T : -1;
-  const yawD = p.yaw + (sa >= 0 ? EASE.outQuad(sa) * 6.283 * (p.spinAnim.dir || 1) : 0) + (pose.flinch ? Math.sin(G.time * 60) * .04 * pose.flinch : 0);
+  const yawD = p.yaw + (sa >= 0 ? EASE.outQuad(sa) * 6.283 * (p.spinAnim.dir || 1) : 0) + (p.mv ? mvSpin(p.mv) : 0) + (pose.flinch ? Math.sin(G.time * 60) * .04 * pose.flinch : 0);
   const fx0 = Math.cos(yawD), fy0 = Math.sin(yawD), sx0 = -fy0, sy0 = fx0, bz = (pose.z || 0) - (pose.crouch || 0) * .4;
   const W0 = (f, s, z) => [p.x + fx0 * f + sx0 * s, p.y + fy0 * f + sy0 * s, z + bz];
   if (kindName === 'shoot' && p.roll <= 0) {
@@ -10347,8 +10769,18 @@ function drawHero() {
   }
   let tipSet = null, leapW = null;
   const twoHand = !shielded && main && (kindName === 'cleave' || kindName === 'smash' || kindName === 'thrust');
-  const gripLen = main ? GRIP_LEN[kindName] || .9 : 0;
-  if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
+  const gripLen = main && kindName !== 'fist' ? GRIP_LEN[kindName] || .9 : 0;
+  if (p.mv && p.roll <= 0) {
+    // 격투 몸짓: 손은 박자대로 주먹 길을, 발은 발차기 길을 따라가요 (쉬는 손은 턱 앞 가드)
+    const L = mvLimbs(p.mv, W0);
+    pose.ikR = L.R; pose.ikRW = L.Rw; if (L.Lw) { pose.ikL = L.L; pose.ikLW = L.Lw; }
+    if (L.kick) pose.kick = L.kick;
+  } else if (p.hold && p.hold.t > HOLD_MIN * .5 && kindName === 'fist' && p.roll <= 0) {
+    // 돌려차기 모으기: 두 주먹은 턱 앞, 찰 발(오른발)을 살짝 들어 무릎을 접어 둬요
+    const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1)), j = p.hold.t >= HOLD_FULL ? Math.sin(G.time * 70) * .02 : 0;
+    pose.ikR = W0(FIST_GUARD[0] - .05, FIST_GUARD[1], FIST_GUARD[2] + j); pose.ikRW = 1; if (!shielded && !G.pro) { pose.ikL = W0(FIST_GUARD[0] + .04, -FIST_GUARD[1], FIST_GUARD[2] - .05); pose.ikLW = 1; }
+    pose.kick = { side: 1, at: [-.3, .26, .3 + .12 * k], w: .7 * k, out: .3 };
+  } else if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
     // 돌기: the weapon held straight out to the side while the whole body turns
     const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = W0(.3, .55 * side, 1.75), tip = W0(.35, (.55 + gripLen) * side, 1.55);
     pose.ikR = hand; pose.ikRW = 1; if (twoHand) { pose.ikL = W0(.32, .35, 1.75); pose.ikLW = 1; }
@@ -10418,7 +10850,11 @@ function drawHero() {
     const ta = Math.atan2(tip[1] - p.y, tip[0] - p.x);
     pose.twist = clamp(angDiff(ta, p.yaw), -1.3, 1.3) * (kn === 'thrust' ? .2 : .45) * w;
   }
-  if (kindName === 'fist' && !ph) {   // 주먹 가드: 치고 난 뒤 잠깐 두 주먹을 턱 앞에 올려 둬요 (1초쯤 지나면 내림, 뛰면 반쯤)
+  if (kindName === 'fist' && !ph && !p.mv && p.fsGuardT > 0 && p.roll <= 0) {   // 철벽 막기: 두 팔뚝을 얼굴 앞에 세워 막아요 (반격할 땐 오른손이 나가요)
+    const k = clamp(p.fsGuardT / .15, 0, 1);
+    pose.ikR = W0(.42, .1, 2.42); pose.ikRW = k; if (!shielded && !G.pro) { pose.ikL = W0(.46, -.08, 2.3); pose.ikLW = k; }
+    pose.twist = (pose.twist || 0) * (1 - k); p.fistGw = k;
+  } else if (kindName === 'fist' && !ph && !p.mv && !(p.hold && p.hold.t > HOLD_MIN * .5)) {   // 주먹 가드: 치고 난 뒤 잠깐 두 주먹을 턱 앞에 올려 둬요 (1초쯤 지나면 내림, 뛰면 반쯤)
     const gw = sa < 0 && ta < 0 && !p.charge && p.roll <= 0 && !MAP.town ? clamp((1.1 - (p.combatT ?? 9)) / .45, 0, 1) * (1 - (p.gaitK || 0) * .4) : 0;
     p.fistGw = gw;
     if (gw > 0) { pose.ikR = W0(FIST_GUARD[0], FIST_GUARD[1], FIST_GUARD[2]); pose.ikRW = gw; if (!shielded && !G.pro) { pose.ikL = W0(FIST_GUARD[0], -FIST_GUARD[1], FIST_GUARD[2]); pose.ikLW = gw; } }
@@ -10440,7 +10876,9 @@ function drawHero() {
     if (leapW.b > 0) t = lerp3(t, weaponTip(p, kindName, h, reachOf(main), null, fig.fx, fig.fy), leapW.b);
     tipMain = t; if (p === G.player) leapTrail(p.leap, h, t);
   }
-  if (!thrownMain) { drawHeld(main, fig.handR, tipMain, fig.fx, fig.fy); enhGlow(main, fig.handR, tipMain); }
+  if (p.mv && pose.kick) kickTrailAdd(pose.kick.side > 0 ? fig.legR : fig.legL, pose.kick, p.mv.sk ? skillRamp(p.mv.sk) : Math.max(ST.fire, ST.cold, ST.light) > 0 ? smearRamp() : PUNCH_RAMP);
+  if (kindName === 'fist') { if (main) drawKnuckles(main, fig, !shielded && !G.pro); }
+  else if (!thrownMain) { drawHeld(main, fig.handR, tipMain, fig.fx, fig.fy); enhGlow(main, fig.handR, tipMain); }
   enhAura(p);
   if (off) {
     const ob = BASES[off.base];
@@ -10517,9 +10955,9 @@ function drawStreak(f) {
 const PUNCH_RAMP = ['#2c2620', '#5e5040', '#9a8668', '#cbb894', '#eadfc6', '#f8f3e8', '#ffffff'].map(h => rgb(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)));
 function drawPunch(f) {
   const u = G.time - f.t0, T = Math.max(f.dur, .02), head = EASE.outQuart(clamp(u / T, 0, 1)), fade = clamp((u - T) / .12, 0, 1), R = f.ramp;
-  if (u > T + .2) return;
-  const fx = Math.cos(f.yaw), fy = Math.sin(f.yaw), sx = -fy, sy = fx, go = f.lunge * head, hook = f.form === 'hook', big = f.form !== 'jab';
-  const at = v => { const q = fistAt(f.form, f.hand, v); return project(f.x + fx * (q[0] + go) + sx * q[1], f.y + fy * (q[0] + go) + sy * q[1], q[2] - .1); };
+  if (u > T + .2 || u < 0) return;
+  const fx = Math.cos(f.yaw), fy = Math.sin(f.yaw), sx = -fy, sy = fx, go = f.lunge * head, hook = f.form === 'hook', big = f.form !== 'jab' && f.form !== 'poke', os = f.os || 0, oz = f.oz || 0;
+  const at = v => { const q = fistAt(f.form, f.hand, v); return project(f.x + fx * (q[0] + go) + sx * (q[1] + os), f.y + fy * (q[0] + go) + sy * (q[1] + os), q[2] - .1 + oz); };
   if (fade < 1) {
     const v1 = head, v0 = lerp(Math.max(0, head - (hook ? .8 : .55)), v1, fade), N = hook ? 16 : 9, offs = hook ? [0, 1, -1] : [0, 1.5, -1.5];
     let prev = at(v0);
@@ -10630,7 +11068,7 @@ function drawLeapFx() {
 }
 const PX_SPARK = [rgb(255, 255, 255), rgb(255, 243, 166), rgb(255, 226, 107), rgb(255, 138, 42)];
 function drawAttackFx() {
-  drawLeapFx(); drawXfx();
+  drawLeapFx(); drawXfx(); drawKickFx();
   for (const f of G.fx) {
     if (f.type === 'smear') drawSmear(f);
     else if (f.type === 'streak') drawStreak(f);
@@ -10708,7 +11146,8 @@ function bodyXf(e) {
   }
   const s = 1 + A.sq, w = 1 / Math.sqrt(s);
   const sh = A.shiver > 0 ? (Math.floor(G.time * 40) & 1 ? .05 : -.05) : 0;
-  return (x, y, z, r) => [cx + (x - cx) * w + A.lx * z + sh, cy + (y - cy) * w + A.ly * z, z * s, r * (.5 + .5 * w)];
+  const up = e.upT > 0 && e.upT0 ? Math.sin(Math.PI * (1 - e.upT / e.upT0)) * (e.upH || 1) : 0;   // 띄워진 몸: 포물선으로 솟았다가 떨어져요
+  return (x, y, z, r) => [cx + (x - cx) * w + A.lx * z + sh, cy + (y - cy) * w + A.ly * z, z * s + up, r * (.5 + .5 * w)];
 }
 function withBody(fn) { return function (e) { if (BODY || !e) return fn.apply(this, arguments); BODY = bodyXf(e); try { return fn.apply(this, arguments); } finally { BODY = null; } }; }
 
@@ -13203,6 +13642,9 @@ const SOUNDS2 = {
   jab: [[1800, 500, .07, .09, 'noise'], [300, 160, .06, .08, 'square']],
   punch: [[2200, 700, .06, .07, 'noise'], [340, 190, .04, .04, 'triangle']],   // 주먹이 공기를 가르는 짧은 '퓻'
   punch_h: [[1500, 380, .1, .09, 'noise'], [240, 120, .07, .05, 'triangle']],
+  kick: [[900, 220, .14, .08, 'noise'], [200, 110, .08, .05, 'triangle']],   // 다리가 크게 휘는 '휘익'
+  kick_h: [[700, 160, .18, .1, 'noise'], [160, 80, .1, .06, 'triangle']],
+  kick_spin: [[1200, 260, .3, .1, 'noise'], [220, 90, .14, .05, 'triangle']],
   hit_fist_h: [[170, 48, .13, .26, 'sine'], [1100, 300, .09, .14, 'noise'], [80, 55, .08, .08, 'square']],   // 훅·정권이 꽂히는 '퍽'
   coin: [[1320, 1320, .05, .05, 'square'], [1760, 1760, .09, .05, 'square', .05]],
   level: [[523, 523, .14, .09, 'triangle'], [659, 659, .14, .09, 'triangle', .09], [784, 784, .14, .09, 'triangle', .18], [1047, 1047, .45, .1, 'triangle', .27], [2093, 2093, .4, .03, 'sine', .27], [3000, 6000, .5, .05, 'noise', .27]],
@@ -13233,6 +13675,9 @@ const SFX = {
   jab: { L: [[['swish_s', 'swish_m'], .35]], syn: .3 },
   punch: { L: [[['whoosh_s'], .3], [['cloth1', 'cloth2'], .22]], syn: .3, rate: [1.25, 1.45] },
   punch_h: { L: [[['whoosh_m'], .38], [['cloth1', 'cloth2'], .28]], syn: .3, rate: [1, 1.1] },
+  kick: { L: [[['whoosh_m'], .42], [['cloth1', 'cloth2'], .3]], syn: .3, rate: [.8, .9] },
+  kick_h: { L: [[['aswing1', 'aswing2'], .4], [['whoosh_m'], .3], [['cloth1', 'cloth2'], .3, .02]], syn: .25, rate: [.85, .95] },
+  kick_spin: { L: [[['whoosh_big', 'whoosh_big2'], .42], [['cloth1', 'cloth2'], .32], [['aswing1', 'aswing2'], .25, .12]], syn: .2, rate: [.95, 1.05] },
   heavy: { L: [[['aswing1', 'aswing2'], .5]], syn: .2 },
   bow: { L: [[['bow1', 'bow2'], .6]], syn: .2 },
   draw: { L: [[['draw'], .35]], syn: .1 },
@@ -13380,7 +13825,7 @@ function synthSound(kind, k, jit) {
 }
 // the same sound fired many times in one moment (a whirlwind hitting six foes) is thinned so it doesn't clip
 const lastPlay = {};
-const HUSH = new Set(['swish', 'jab', 'punch', 'punch_h', 'heavy', 'draw', 'hum', 'orb', 'puff', 'bow', 'roll', 'growl']);
+const HUSH = new Set(['swish', 'jab', 'punch', 'punch_h', 'kick', 'heavy', 'draw', 'hum', 'orb', 'puff', 'bow', 'roll', 'growl']);
 function sound(kind, vol = 1) {
   if (!audio || muted || bgQuiet || !BUS) return;   // 뒤에 있는 동안 효과음은 아예 안 냄(멈춘 시계에 쌓였다가 돌아올 때 한꺼번에 터지지 않게)
   if (G.skHush && HUSH.has(kind)) return;

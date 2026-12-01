@@ -15,6 +15,16 @@ function setSun(sx, sy, shade1, shade2) {
   SHADOW_X = sx == null ? SHADOW_X0 : sx; SHADOW_Y = sy == null ? SHADOW_Y0 : sy;
   SHADOW_K = Math.max(1, Math.hypot(SHADOW_X, SHADOW_Y) / Math.hypot(SHADOW_X0, SHADOW_Y0));
   SHADE1 = shade1 || [.54, .52, .72]; SHADE2 = shade2 || [.36, .34, .56];
+  LEAF_SHADOWS_BAKED = false;
+}
+function setShade(shade1, shade2) { SHADE1 = shade1; SHADE2 = shade2; }
+// leaf shadows are normally cast every frame so they sway; a zone can bake them once instead (cheaper, and with a low
+// sun the sway barely shows): call while baking, before the shadows are applied
+let LEAF_SHADOWS_BAKED = false;
+function bakeLeafShadows() {
+  castShadow.inner = true;   // a leaf floats: no sweep down to the ground
+  for (const l of leaves) if (l.k % 2 === 0) castShadow(l.x, l.y, l.z, l.r);
+  castShadow.inner = false; LEAF_SHADOWS_BAKED = true;
 }
 const canvas = document.getElementById('c');
 canvas.width = VW; canvas.height = VH;
@@ -54,12 +64,17 @@ const GRADIENT_Y = COS / (S * SIN), EDGE = .28;
 
 const rgb = (r, g, b) => (255 << 24 | Math.min(255, b | 0) << 16 | Math.min(255, g | 0) << 8 | Math.min(255, r | 0)) >>> 0;
 // hue-shifted ramp: shadows drift to violet, lights drift to warm yellow
-const ramps = new WeakMap();
+let ramps = new WeakMap();
+// Dither Crawl: a zone's light can recolour every ramp built from here on (해질녘: things drawn each frame get the grade
+// the baked world got once). Setting it forgets the ramps made so far.
+let RAMP_GRADE = null;
+function setRampGrade(fn) { RAMP_GRADE = fn || null; ramps = new WeakMap(); }
 function rampOf(c) {
   let ramp = ramps.get(c);
   if (ramp) return ramp;
   const mix = (m, tint, k) => rgb(lerp(c[0] * m, tint[0], k), lerp(c[1] * m, tint[1], k), lerp(c[2] * m, tint[2], k));
   ramp = [mix(.4, COOL, .34), mix(.62, COOL, .18), mix(.84, COOL, .05), mix(1, WARM, 0), mix(1.1, WARM, .22)];
+  if (RAMP_GRADE) ramp = ramp.map(RAMP_GRADE);
   ramps.set(c, ramp);
   return ramp;
 }
@@ -312,9 +327,24 @@ function growGrass() {
     });
   }
 }
+// Dither Crawl: a big map has hundreds of thousands of tufts. They are in row order (growGrass), so a start index per
+// pixel row finds the ones in view without walking the whole list every frame; same tufts, same order as before
+let tuftRows = null, tuftKey = null;
+function indexTufts() {
+  for (let k = 1; k < tufts.length; k++) if (tufts[k].iy < tufts[k - 1].iy || (tufts[k].iy === tufts[k - 1].iy && tufts[k].ix < tufts[k - 1].ix)) { tufts.sort((a, b) => a.iy - b.iy || a.ix - b.ix); break; }
+  tuftRows = new Int32Array(H + 2);
+  for (let iy = 0, k = 0; iy <= H + 1; iy++) { while (k < tufts.length && tufts[k].iy < iy) k++; tuftRows[iy] = k; }
+  tuftKey = [tufts.length, tufts[0], tufts[tufts.length - 1]];
+}
 function drawTufts(t) {
-  for (const tuft of tufts) {
-    if (tuft.ix < clipX0 || tuft.ix > clipX1 || tuft.iy < clipY0 || tuft.iy - 4 > clipY1) continue;
+  if (!tuftKey || tuftKey[0] !== tufts.length || tuftKey[1] !== tufts[0] || tuftKey[2] !== tufts[tufts.length - 1]) indexTufts();
+  const r0 = Math.max(0, clipY0), r1 = Math.min(H, clipY1 + 4);
+  for (let iy = r0; iy <= r1; iy++) {
+    const end = tuftRows[iy + 1]; let lo = tuftRows[iy], hi = end;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (tufts[m].ix < clipX0) lo = m + 1; else hi = m; }
+    for (let n = lo; n < end; n++) {
+    const tuft = tufts[n];
+    if (tuft.ix > clipX1) break;
     const gust = Math.sin(t * .8 + tuft.phase) + .5 * Math.sin(t * 2.1 + tuft.phase * 2.3);
     const colors = staticShadow[tuft.i] ? tuftDark : tuftLit;
     for (let k = 1; k <= tuft.height; k++) {
@@ -323,6 +353,7 @@ function drawTufts(t) {
       const j = jy * W + jx;
       if ((kinds[j] !== KIND_GRASS && kinds[j] !== KIND_NONE) || zb[j] !== groundZ[j]) continue;
       pix[j] = tuft.bloom && k === tuft.height ? tuft.bloom : colors[clamp(tuft.base + k + (gust > 1 ? 1 : 0), 1, 4)];
+    }
     }
   }
 }
@@ -339,7 +370,7 @@ function bucketLeaves() {
   }
 }
 // with a low sun, leaves up and left of the view throw their shadows into it, so look that much further
-function shadowReach() { return SHADOW_K > 1 ? [Math.max(0, (SHADOW_X - SHADOW_Y) / R2 * 6 * S), Math.max(0, (SHADOW_X + SHADOW_Y) / R2 * SIN * 6 * S)] : [0, 0]; }
+function shadowReach() { return SHADOW_K > 1 && !LEAF_SHADOWS_BAKED ? [Math.max(0, (SHADOW_X - SHADOW_Y) / R2 * 6 * S), Math.max(0, (SHADOW_X + SHADOW_Y) / R2 * SIN * 6 * S)] : [0, 0]; }
 function visibleLeaves() {
   if (!leafBuckets) return leaves;
   const [rx, ry] = shadowReach();
@@ -354,7 +385,7 @@ function drawLeaves(t) {
     const swayX = (Math.sin(t * .9 + leaf.x * .5 + leaf.z * .7) + .55 * Math.sin(t * 2.3 + leaf.k * 1.7)) * reach;
     const dx = Math.round(swayX * .9), dy = Math.round(Math.sin(t * 1.3 + leaf.y + leaf.k) * reach * .45);
     const px = leaf.pixels;
-    if (px.length && (px[0] < clipX0 - 16 || px[1] < clipY0 - 16)) { if (leaf.k % 2 === 0) castShadow(leaf.x + swayX * .12, leaf.y, leaf.z, leaf.r); continue; }   // only its shadow reaches the view
+    if (px.length && (px[0] < clipX0 - 16 || px[1] < clipY0 - 16)) { if (leaf.k % 2 === 0 && !LEAF_SHADOWS_BAKED) castShadow(leaf.x + swayX * .12, leaf.y, leaf.z, leaf.r); continue; }   // only its shadow reaches the view
     for (let n = 0; n < px.length; n += 4) {
       const ix = px[n] + dx, iy = px[n + 1] + dy;
       if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
@@ -363,7 +394,7 @@ function drawLeaves(t) {
       zb[i] = px[n + 2];
       pix[i] = px[n + 3];
     }
-    if (leaf.k % 2 === 0) castShadow(leaf.x + swayX * .12, leaf.y, leaf.z, leaf.r);
+    if (leaf.k % 2 === 0 && !LEAF_SHADOWS_BAKED) castShadow(leaf.x + swayX * .12, leaf.y, leaf.z, leaf.r);
   }
 }
 function bakeOcclusion() {

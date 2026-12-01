@@ -3917,11 +3917,12 @@ function drawRocks() {
 const XFX_DRAW = {};
 function xfx(o) { const L = G.xfx || (G.xfx = []), f = { t: 0, sk: G.curSk, ...o }; L.push(f); if (L.length > 48) L.shift(); return f; }
 function updateXfx(dt) {
+  if (G.player && (G.hawk || G.player.hawkT > 0)) hawkTick(dt);
   const L = G.xfx; if (!L || !L.length) return;
   for (const f of L) { f.t += dt; if (f.tick && f.t >= 0) { const was = G.curSk; G.curSk = f.sk || null; try { f.tick(f, dt); } finally { G.curSk = was; } } }
   G.xfx = L.filter(f => f.t < f.life);
 }
-function drawXfx() { if (G.xfx) for (const f of G.xfx) if (f.t >= 0) XFX_DRAW[f.type](f); }
+function drawXfx() { if (G.hawk) drawHawk(); if (G.xfx) for (const f of G.xfx) if (f.t >= 0) XFX_DRAW[f.type](f); }
 // 두 점 사이의 화면 픽셀
 function linePx(a, b) { const A = project(a[0], a[1], a[2]), B = project(b[0], b[1], b[2]), n = Math.max(1, Math.ceil(Math.max(Math.abs(B.sx - A.sx), Math.abs(B.sy - A.sy)))), out = []; for (let i = 0; i <= n; i++) out.push([Math.round(lerp(A.sx, B.sx, i / n)), Math.round(lerp(A.sy, B.sy, i / n))]); return out; }
 const hexOf = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
@@ -3991,7 +3992,7 @@ function swordWave(o = {}) {
   const p = G.player, yaw = o.yaw ?? p.yaw;
   const f = xfx({ type: 'wave', x: p.x + Math.cos(yaw) * .5, y: p.y + Math.sin(yaw) * .5, yaw, d: 0, W: o.W || 2, sp: o.speed || 14, range: o.range || 7, mult: o.mult || 1, groggy: o.groggy || 0,
     hit: o.hit || new Set(), boss: o.boss || 1, ramp: o.ramp || smearRamp(), col: o.col || [255, 214, 150], life: 9, onHit: o.onHit });
-  f.tick = waveTick; if (!o.quiet) { sound('wave_whoosh', .85); sound('cleave_big', .6); }
+  f.wind = !!o.wind; f.push = o.push || 5; f.tick = waveTick; if (!o.quiet) { sound('wave_whoosh', .85); sound('cleave_big', .6); }
   return f;
 }
 const waveW = (f, k) => f.W * (.7 + .3 * Math.min(1, k * 5));
@@ -4003,12 +4004,13 @@ function waveTick(f, dt) {
   for (const e of G.enemies) {
     if (!alive(e) || f.hit.has(e)) continue;
     const dx = e.x - cx, dy = e.y - cy, fw = dx * c + dy * s, sd = -dx * s + dy * c, bk = Math.min(1, (sd / W) ** 2) * W * .45;
-    if (Math.abs(sd) < W + e.r && Math.abs(fw + bk) < .5 + e.r) { f.hit.add(e); if (f.onHit) f.onHit(e); skillHit(e, f.mult * (e.type === 'elite' || e.type === 'boss' ? f.boss : 1), f.groggy); shove(e, 5); burst(e.x, e.y, 1, 6, f.col); }
+    if (Math.abs(sd) < W + e.r && Math.abs(fw + bk) < .5 + e.r) { f.hit.add(e); if (f.onHit) f.onHit(e); skillHit(e, f.mult * (e.type === 'elite' || e.type === 'boss' ? f.boss : 1), f.groggy); shove(e, f.push || 5); burst(e.x, e.y, 1, 6, f.col); if (f.wind) dustRing(e.x, e.y, 6, .5); }
   }
   if (Math.random() < dt * 40) { const u = Math.random() * 2 - 1, x = cx - s * u * W - c * u * u * W * .45, y = cy + c * u * W - s * u * u * W * .45; G.dusts && G.dusts.push({ x, y, z: .1, vx: c * 1.5, vy: s * 1.5, t: 0, life: .35, r0: .08, r1: .18, c: [168, 150, 124] }); }
   if (Math.random() < dt * 30) for (const sd of [-1, 1]) G.sparks.push({ x: cx - s * sd * W - c * W * .45, y: cy + c * sd * W - s * W * .45, z: .8, vx: c * 2 + (Math.random() - .5), vy: s * 2 + (Math.random() - .5), vz: Math.random() - .3, t: 0, life: .22, color: f.col, small: true });
 }
 XFX_DRAW.wave = f => {
+  if (f.wind) return drawWindWave(f);
   const c = Math.cos(f.yaw), s = Math.sin(f.yaw), k = clamp(f.d / f.range, 0, 1), fade = f.end != null ? 1 - (f.t - f.end) / .14 : 1 - Math.max(0, k - .85) / .15 * .5;
   const W = waveW(f, k), R = f.ramp, n = R.length, N = 18;
   for (const [back, dim] of [[1.15, .32], [.6, .6], [0, 1]]) {   // 잔상 두 겹 + 본체
@@ -4256,6 +4258,197 @@ XFX_DRAW.dizzy = f => {
   }
   drawDots(a5, rgb(255, 205, 70)); drawDots(c, rgb(255, 255, 230));
 };
+// ── 법사 (12/1): 화염구·서리 고리·돌풍·연쇄 번개를 평타와 다르게. 맞는 순간 흔들림·소리를 크게
+const staffTip = () => { const p = G.player; return [p.x + Math.cos(p.yaw) * .7, p.y + Math.sin(p.yaw) * .7, 1.5]; };
+// 화염구: 지팡이 끝에 불이 확 모였다가 큰 불덩이(꼬리 불꽃·불티)가 날아가 터져요. 폭발·불고리·숯 조각·흔들림
+function fireballBoom(x, y, mult) {
+  pfx('big-explosion', x, y, { r: 1.5, life: 1.3, palette: ELEM_PAL.fire });
+  pfx('fire-ring', x, y, { z: 0, r: 1.7, life: .8, palette: ELEM_PAL.fire });
+  shock(x, y, { r: 1.8, col: [255, 150, 70] });
+  for (let n = 0; n < 18; n++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; G.sparks.push({ x, y, z: .5 + Math.random() * .6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 5, t: 0, life: .5 + Math.random() * .5, color: n % 3 ? [255, 170, 60] : [255, 235, 150], small: n % 2 === 0 }); }
+  grit(x, y, 8, [70, 46, 34], 2.6);
+  G.shake = Math.max(G.shake, .3); G.flash = Math.max(G.flash || 0, .1);
+  sound('fireball_boom');
+  for (const e of foesNear(x, y, 1.8)) { skillHit(e, mult); shove(e, 4); }
+}
+function castFireball(R) {
+  const p = G.player, sp = ST.fx && ST.fx.split, [tx, ty, tz] = staffTip();
+  startSwing(null);
+  pfx('spell-charge', tx, ty, { z: tz, r: .5, life: .28, palette: ELEM_PAL.fire });
+  burst(tx, ty, tz, 10, [255, 170, 70]); glint(tx, ty, tz, [255, 190, 90], true);
+  for (const da of sp ? [0, -.32, .32] : [0]) { const m = da ? .7 * sp : 1; spellBolt(p.yaw + da, { col: [255, 140, 50], r: da ? .24 : .32, fireball: true, speed: 11, burst: (x, y) => fireballBoom(x, y, 1.7 * R * m) }); }
+}
+function drawFireball(a) {
+  const r = a.r || .32, z = 1.15, fl = Math.sin(G.time * 40 + a.t * 13) * .03;
+  for (const [b, k, c] of [[.9, .75, [255, 120, 40]], [1.6, .55, [230, 78, 30]], [2.3, .38, [180, 48, 26]]]) { const j = (Math.random() - .5) * .08; sphere(a.x - a.dx * b * r - a.dy * j, a.y - a.dy * b * r + a.dx * j, z + .04 * b, r * k + fl, c, 'solid'); }   // 꼬리 불꽃
+  sphere(a.x, a.y, z, r + .06 + fl, [255, 110, 40], 'solid'); sphere(a.x, a.y, z + .02, r * .82, [255, 196, 80], 'gloss'); sphere(a.x - .03, a.y - .03, z + .06, r * .42, [255, 250, 215], 'gloss');
+  for (let n = 0; n < 2; n++) G.sparks.push({ x: a.x - a.dx * r, y: a.y - a.dy * r, z: z + (Math.random() - .3) * r, vx: -a.dx * 2 + (Math.random() - .5) * 1.5, vy: -a.dy * 2 + (Math.random() - .5) * 1.5, vz: 1 + Math.random() * 1.5, t: 0, life: .3 + Math.random() * .2, color: Math.random() < .5 ? [255, 200, 90] : [255, 120, 40], small: true, float: true });
+  if (Math.random() < .25) G.sparks.push({ x: a.x - a.dx * r * 2, y: a.y - a.dy * r * 2, z: z + .2, vx: 0, vy: 0, vz: .8, t: 0, life: .5, color: [90, 80, 80], small: true, float: true });   // 연기
+}
+// 서리 고리: 지팡이를 내리찍는 순간 발밑에서 얼음 고리가 퍼지고, 고리 가장자리를 따라 얼음 가시가 솟아요. 맞은 적은 얼어붙는 빛
+function frostRing(R) {
+  const p = G.player, RR = 2.6 * (G.curSk ? skAoe() : 1);
+  later(.13, () => {
+    xfx({ type: 'icering', x: p.x, y: p.y, R: RR, life: 1.1 });
+    for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + p.yaw; pfx('ice-spikes', p.x + Math.cos(a) * RR * .8, p.y + Math.sin(a) * RR * .8, { z: 0, r: .55, life: .9, delay: .03 + k * .015, palette: ELEM_PAL.cold }); }
+    for (let n = 0; n < 16; n++) { const a = Math.random() * 6.283, d = RR * (.4 + Math.random() * .6); G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * .5, vy: Math.sin(a) * .5, vz: .6 + Math.random() * .8, t: 0, life: .7 + Math.random() * .5, color: n % 2 ? [220, 245, 255] : [150, 210, 255], small: true, float: true }); }   // 찬 김
+    G.shake = Math.max(G.shake, .22); G.flash = Math.max(G.flash || 0, .06);
+    sound('frost_burst');
+    let fz = 0;
+    for (const e of foesNear(p.x, p.y, 2.6)) { e.slowT = 3; e.slowK = Math.min(.7, .4 * R); skillHit(e, .8 * R); if (fz++ < 4) pfx('freeze', e.x, e.y, { z: 0, r: .7, life: 1.1, palette: ELEM_PAL.cold }); }
+  });
+}
+XFX_DRAW.icering = f => {
+  const k = f.t / f.life, grow = EASE.outQuad(Math.min(1, f.t / .22)), r = f.R * grow, fade = k < .55 ? 1 : 1 - (k - .55) / .45, edge = [], hi = [], frost = [];
+  const N = Math.max(24, Math.round(r * 26));
+  for (let i = 0; i < N; i++) {
+    const a = i / N * 6.283;
+    for (const [dr, list] of [[0, hi], [-.12, edge], [.08, edge]]) { const q = project(f.x + Math.cos(a) * (r + dr), f.y + Math.sin(a) * (r + dr), .03), ix = q.sx | 0, iy = q.sy | 0; if (bayerAt(ix, iy) < fade * (list === hi ? 1.1 : .8)) list.push([ix, iy]); }
+  }
+  for (let n = 0; n < r * r * 22; n++) {   // 안쪽 서리: 성긴 점이 반짝이다 녹아요
+    const a = (n * 2.399) % 6.283, d = r * Math.sqrt(((n * 37) % 97) / 97), q = project(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, .02), ix = q.sx | 0, iy = q.sy | 0;
+    if (bayerAt(ix, iy) < fade * .55) frost.push([ix, iy]);
+  }
+  drawDots(frost, rgb(190, 230, 250)); drawDots(edge, rgb(120, 190, 240)); drawDots(hi, rgb(240, 252, 255));
+};
+// 돌풍: 앞으로 바람 칼날 세 장이 부채꼴로 날아가요. 낮게 깔린 초승달 선 몇 겹 + 흙먼지·잎. 맞으면 크게 밀려나요
+function gustBlast(R) {
+  const p = G.player, hit = new Set(), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  startSwing(null);
+  for (const da of [-.42, 0, .42]) swordWave({ yaw: p.yaw + da, W: da ? .85 : 1.15, range: 3.8, speed: 12, mult: .7 * R, groggy: 18 * R, hit, col: [215, 240, 225], wind: true, push: 10, quiet: true });
+  pfx('leaf-storm', p.x + c * 1.4, p.y + s * 1.4, { z: .1, r: 1.2, life: .6 });
+  dustRing(p.x + c * .6, p.y + s * .6, 10, .9);
+  sound('gust_blast'); G.shake = Math.max(G.shake, .15);
+}
+function drawWindWave(f) {
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw), k = clamp(f.d / f.range, 0, 1), fade = f.end != null ? 1 - (f.t - f.end) / .14 : 1 - Math.max(0, k - .75) / .25 * .7, W = waveW(f, k), hi = [], lo = [], N = 16;
+  for (const [back, z, dim] of [[0, .3, 1], [.22, .85, .9], [.45, 1.4, .7], [.8, .55, .45]]) {
+    const d = f.d - back; if (d < 0) continue;
+    const cx = f.x + c * d, cy = f.y + s * d; let prev = null;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N * 2 - 1, lat = u * W * (1 - back * .25), bk = u * u * W * .55, pt = [cx - c * bk - s * lat, cy - s * bk + c * lat, z + (1 - u * u) * .12];
+      if (prev) for (const [ix, iy] of linePx(prev, pt)) { const e = (1 - Math.abs(u)) * dim * fade; if (e < bayerAt(ix, iy) * .7) continue; if (e > .45) { hi.push([ix, iy]); lo.push([ix, iy + 1]); } else lo.push([ix, iy]); }
+      prev = pt;
+    }
+  }
+  drawDots(lo, rgb(165, 215, 195)); drawDots(hi, rgb(245, 255, 250));
+}
+// 연쇄 번개: 대상 사이를 지그재그 번개가 잇고(0.045초마다 다시 꺾임), 첫 대상엔 우르릉 쾅
+function arcBolt(a, b, col = [170, 210, 255], life = .26) { return xfx({ type: 'arc', a, b, col, life, pts: null, jt: -1 }); }
+XFX_DRAW.arc = f => {
+  if (!f.pts || f.t - f.jt > .045) { f.jt = f.t; const N = 9, pts = []; for (let i = 0; i <= N; i++) { const u = i / N, w = i && i < N ? .32 : 0; pts.push([lerp(f.a[0], f.b[0], u) + (Math.random() - .5) * w, lerp(f.a[1], f.b[1], u) + (Math.random() - .5) * w, lerp(f.a[2], f.b[2], u) + (Math.random() - .5) * w * .9]); } f.pts = pts; }
+  if (f.t / f.life > .55 && Math.floor(f.t * 30) % 2) return;   // 끝날 무렵 깜빡
+  const core = [], glow = [];
+  for (let i = 0; i < f.pts.length - 1; i++) for (const [ix, iy] of linePx(f.pts[i], f.pts[i + 1])) { core.push([ix, iy]); glow.push([ix + 1, iy], [ix - 1, iy], [ix, iy + 1], [ix, iy - 1]); }
+  drawDots(glow, rgb(...f.col)); drawDots(core, rgb(255, 255, 255));
+};
+function chainLightning(R) {
+  const p = G.player, first = aimFoe(7) || foesCone(7, .8)[0]; if (!first) return '대상이 없어요';
+  startSwing(null);
+  let from = staffTip(); const hit = new Set();
+  pfx('spark-arc', from[0], from[1], { z: from[2], r: .4, life: .3, palette: ELEM_PAL.light });
+  for (let n = 0, e = first; n < 5 && e; n++) {
+    hit.add(e); const t = e, f0 = from;
+    later(n * .07, () => { if (!alive(t)) return; arcBolt(f0, [t.x, t.y, 1.1]); arcBolt(f0, [t.x, t.y, 1.2], [120, 160, 255], .18); skillHit(t, 1.1 * R * Math.pow(.85, n));
+      sound(n ? 'sk_zap' : 'zap_crack', n ? .6 : 1); G.shake = Math.max(G.shake, n ? .08 : .16); if (!n) G.flash = Math.max(G.flash || 0, .08); });
+    from = [e.x, e.y, 1.1]; e = foesNear(e.x, e.y, 3.5).filter(q => !hit.has(q)).sort((a, b) => Math.hypot(a.x - from[0], a.y - from[1]) - Math.hypot(b.x - from[0], b.y - from[1]))[0];
+  }
+}
+// ── 궁수 (12/1): 덫·넉백 화살·물러서며 쏘기·정령 매
+// 덫: 던진 덫이 포물선으로 날아가 '철컥' 놓이고, 톱니 턱 두 쪽이 벌어진 채 가끔 반짝여요. 밟으면 턱이 확 닫히며 쾅
+function throwTrap(R) {
+  const p = G.player, d = 2.4, tx = p.x + Math.cos(p.yaw) * d, ty = p.y + Math.sin(p.yaw) * d, ok = canStand(tx, ty, .3), x = ok ? tx : p.x, y = ok ? ty : p.y;
+  throwBody();
+  xfx({ type: 'traptoss', x0: p.x + Math.cos(p.yaw) * .4, y0: p.y + Math.sin(p.yaw) * .4, x1: x, y1: y, yaw: p.yaw, life: .28 });
+  later(.28, () => { G.traps.push({ x, y, t: 12, R, yaw: p.yaw, set: G.time }); sound('metal_step', .8); sound('latch', .5); dustRing(x, y, 5, .35); });
+}
+function drawTrapJaws(x, y, yaw, close, glow) {   // close 0 = 벌어짐, 1 = 닫힘(턱이 서서 맞물림)
+  const c = Math.cos(yaw), s = Math.sin(yaw), th = close * Math.PI * .5, r = .58, N = 26,
+    M = glow ? [214, 190, 132] : [140, 142, 152], D = glow ? [150, 120, 70] : [62, 64, 74], T = glow ? [255, 248, 214] : [232, 232, 240];
+  castShadow(x, y, .05, .75); castShadow(x, y, .04, .45);   // 덫 밑 짙은 그늘
+  const at = (lx, ly, lift) => { const side = ly >= 0 ? 1 : -1, off = Math.abs(ly), h = off * Math.cos(th), z = .04 + lift + off * Math.sin(th); return [x + c * lx - s * side * h, y + s * lx + c * side * h, z]; };   // 경첩은 덫 방향 줄
+  for (let i = 0; i < N; i++) {   // 쇠 테두리(바깥 어두운 테 + 안쪽 밝은 테)
+    const a = i / N * 6.283, [px, py, pz] = at(Math.cos(a) * r, Math.sin(a) * r * .8, 0);
+    sphere(px, py, pz, .085, D, 'solid');
+    const [qx, qy, qz] = at(Math.cos(a) * (r - .07), Math.sin(a) * (r - .07) * .8, .02);
+    sphere(qx, qy, qz, .06, M, 'gloss');
+  }
+  for (let i = 0; i < N; i += 2) {   // 톱니: 안쪽을 향한 흰 이빨, 벌어졌을 땐 위로 솟음
+    const a = (i + .5) / N * 6.283, rr = r - .2, [px, py, pz] = at(Math.cos(a) * rr, Math.sin(a) * rr * .8, .1 * (1 - close) + .04);
+    sphere(px, py, pz, .055, T, 'gloss');
+  }
+  const [bx, by] = at(0, 0, 0);
+  sphere(bx, by, .04, .16, D, 'solid'); sphere(bx, by, .08, .1, glow ? [255, 220, 140] : [206, 168, 98], 'gloss');   // 가운데 발판
+  for (const k of [-1, 1]) sphere(x + c * k * r, y + s * k * r, .06, .1, D, 'gloss');   // 양쪽 용수철 경첩
+  capsule([x - c * (r + .05), y - s * (r + .05), .04], [x - c * (r + .45), y - s * (r + .45), .03], .03, .03, () => [96, 92, 86], 'solid');   // 사슬
+  sphere(x - c * (r + .5), y - s * (r + .5), .04, .07, [80, 78, 74], 'solid');   // 말뚝
+}
+XFX_DRAW.traptoss = f => { const k = f.t / f.life, x = lerp(f.x0, f.x1, k), y = lerp(f.y0, f.y1, k), z = .9 + Math.sin(k * Math.PI) * 1.1 - k * .8; sphere(x, y, z, .12, [140, 140, 148], 'gloss'); sphere(x, y, z + .05, .06, [220, 222, 230], 'gloss'); };
+function trapSnap(tr, e) {
+  tr.snap = G.time; tr.e = e; tr.hold = e.type === 'boss' ? 2 * tr.R : 2 * tr.R;
+  sound('clang_big', .7); sound('hit_stab'); sound('armor_crack', .35);
+  for (let n = 0; n < 10; n++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3; G.sparks.push({ x: tr.x, y: tr.y, z: .3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 3, t: 0, life: .3, color: n % 2 ? [255, 240, 200] : [255, 200, 110], small: true }); }
+  pfx('root-snare', tr.x, tr.y, { z: 0, r: .7, life: Math.min(2.5, tr.hold) });
+  dustRing(tr.x, tr.y, 8, .6); G.shake = Math.max(G.shake, .14);
+}
+// 넉백 화살: 뭉툭한 쇠뭉치 화살촉. 날아가며 공기 고리를 남기고, 맞으면 쿵 + 적이 흙먼지를 끌며 밀려나요
+function knockArrow(R) {
+  const p = G.player;
+  fireArrow(p.yaw, { mult: 1.2, groggy: 15 * R, kb: 12, big: true, blunt: true, onHit: (e, ar) => {
+    const a = Math.atan2(ar.dy, ar.dx);
+    pfx('blunt-hit', e.x, e.y, { z: 1, r: .8, life: .5 }); shock(e.x, e.y, { r: 1.1, col: [255, 210, 150] });
+    sound('boom_dull', .6); G.shake = Math.max(G.shake, .18);
+    if (e.type !== 'boss') { fling(e); xfx({ type: 'skid', e, yaw: a, life: .5 }).tick = skidTick; }
+  } });
+}
+XFX_DRAW.skid = () => {};
+function skidTick(f, dt) { const e = f.e; if (!alive(e) || Math.random() > dt * 40) return; G.dusts && G.dusts.push({ x: e.x - Math.cos(f.yaw) * e.r, y: e.y - Math.sin(f.yaw) * e.r, z: .05, vx: -Math.cos(f.yaw) * .8, vy: -Math.sin(f.yaw) * .8, t: 0, life: .45, r0: .1, r1: .26, c: [176, 158, 130] }); }
+// 물러서며 쏘기: 낮게 뒤로 뛰며(잔상 둘) 공중에서 한 발, 착지하며 미끄러진 자국
+function backShot(R) {
+  const p = G.player;
+  heroGhost([150, 200, 255], .28, .8);
+  startLeap('back', 3, { back: true, S: { H: .7, pre: .03, air: .32, land: .14, flip: 0 } });
+  later(.07, () => heroGhost([150, 200, 255], .24, .6));
+  later(.12, () => { fireArrow(p.yaw, { mult: 1.5 * R }); sound('bow'); });
+  later(.36, () => dustRing(p.x, p.y, 6, .5));
+}
+// 정령 매: 하늘빛 매가 머리 위를 돌다가 1초마다 가까운 적에게 내리꽂혀 쪼고 돌아와요
+function hawkTick(dt) {
+  const p = G.player;
+  if (!(p.hawkT > 0)) { G.hawk = null; return; }
+  const H = G.hawk || (G.hawk = { x: p.x, y: p.y, z: 3, a: 0, mode: 'orbit', t: 0, yaw: 0 });
+  H.t += dt; H.a += dt * 2.6;
+  const ox = p.x + Math.cos(H.a) * 1.5, oy = p.y + Math.sin(H.a) * 1.5, oz = 2.7 + Math.sin(G.time * 3) * .15;
+  let tx = ox, ty = oy, tz = oz, k = Math.min(1, dt * 7);
+  if (H.mode === 'dive') {
+    const e = H.e; if (!alive(e)) { H.mode = 'orbit'; }
+    else { tx = e.x; ty = e.y; tz = 1.1; k = Math.min(1, dt * 16);
+      if (Math.hypot(H.x - e.x, H.y - e.y) < .35 && H.z < 1.5) { H.mode = 'back'; H.t = 0; const was = G.curSk; G.curSk = 'bw_u_hawk'; try { skillHit(e, H.K); } finally { G.curSk = was; } pfx('feather-burst', e.x, e.y, { z: 1, r: .5, life: .5, palette: ELEM_PAL.cold }); burst(e.x, e.y, 1.2, 8, [170, 225, 255]); sound('hit_stab', .8); sound('sk_whoosh', .4); } }
+  } else if (H.mode === 'back' && H.t > .35) H.mode = 'orbit';
+  const px = H.x, py = H.y; H.x = lerp(H.x, tx, k); H.y = lerp(H.y, ty, k); H.z = lerp(H.z, tz, k);
+  if (Math.hypot(H.x - px, H.y - py) > .002) H.yaw = Math.atan2(H.y - py, H.x - px);
+  if (Math.random() < dt * (H.mode === 'dive' ? 60 : 16)) G.sparks.push({ x: H.x - Math.cos(H.yaw) * .5, y: H.y - Math.sin(H.yaw) * .5, z: H.z, vx: 0, vy: 0, vz: -.3, t: 0, life: H.mode === 'dive' ? .3 : .5, color: Math.random() < .5 ? [170, 225, 255] : [255, 255, 255], small: true, float: true });   // 깃털빛 꼬리
+}
+function hawkDive(e, K) { const H = G.hawk; if (!H || !alive(e)) return false; H.mode = 'dive'; H.e = e; H.K = K; H.t = 0; sound('sk_whoosh', .6); return true; }
+function drawHawk() {   // 몸길이 약 1.3칸·날개 폭 약 2.4칸: 주인공 머리 위에서 한눈에 매로 보이게
+  const H = G.hawk; if (!H) return;
+  const c = Math.cos(H.yaw), s = Math.sin(H.yaw), dive = H.mode === 'dive', fl = dive ? -.5 : Math.sin(G.time * 11), K = 1.9,
+    B = [86, 160, 230], L = [214, 242, 255], Dk = [40, 88, 160], Gd = [255, 214, 120];
+  const P = (f, sd, z) => [H.x + c * f * K - s * sd * K, H.y + s * f * K + c * sd * K, H.z + z * K];
+  castShadow(H.x, H.y, .15, dive ? .4 : .6);
+  for (const sd of [-1, 1]) {   // 날개: 안쪽 깃(밝은 앞 가장자리)과 바깥 칼깃(어두운 끝), 위아래로 퍼덕임
+    const span = dive ? .34 : .64, A = project(...P(.1, sd * .05, 0)), Bq = project(...P(-.16, sd * .05, 0)),
+      E = project(...P(.02, sd * span * .55, fl * .18)), C = project(...P(-.08, sd * span, fl * .34)), Dq = project(...P(-.26, sd * span * .78, fl * .26));
+    const light = (v, q) => (q < .28 ? rgb(...L) : rgb(...B)), dark = (v, q) => (q > .55 ? rgb(...Dk) : rgb(...B));
+    fillTri([A.sx, A.sy, 0, 0], [Bq.sx, Bq.sy, 1, 0], [E.sx, E.sy, 0, 1], light);
+    fillTri([E.sx, E.sy, 0, 0], [Bq.sx, Bq.sy, 1, 0], [C.sx, C.sy, 0, 1], dark); fillTri([Bq.sx, Bq.sy, 0, 0], [Dq.sx, Dq.sy, 1, 0], [C.sx, C.sy, 0, 1], dark);
+  }
+  capsule(P(-.24, 0, -.01), P(.12, 0, .02), .055, .075, () => B, 'gloss');   // 몸
+  for (const sd of [-1, 0, 1]) capsule(P(-.24, 0, -.01), P(-.44, sd * .07, -.03), .04, .03, () => (sd ? Dk : L), 'solid');   // 부채꼴 꽁지
+  sphere(...P(.19, 0, .06), .075, L, 'gloss'); sphere(...P(.22, .035, .09), .018, [20, 30, 60], 'solid');   // 머리·눈
+  capsule(P(.25, 0, .05), P(.31, 0, .02), .03, .012, () => Gd, 'solid');   // 굽은 부리
+  if (dive) for (const sd of [-1, 1]) capsule(P(-.02, sd * .04, -.08), P(.08, sd * .05, -.16), .02, .015, () => Gd, 'solid');   // 내리꽂을 땐 발톱을 앞으로
+}
 /* 화살이 나오는 곳: the bow hand as the hero was last drawn, so the shot leaves the bow at any facing */
 function bowOrigin(yaw) {
   const p = G.player, h = G._bowHand, ok = h && Math.hypot(h[0] - p.x, h[1] - p.y) < 1;
@@ -4467,7 +4660,7 @@ function fireBolt(p, hand) {
   const b = hand ? BASES[hand.base] : null, col = staffOrb(b);
   G.arrows.push({ x: p.x + Math.cos(p.yaw) * .7, y: p.y + Math.sin(p.yaw) * .7, dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), sx: p.x, sy: p.y, item: hand, t: 0,
     bolt: true, col, speed: 15, range: (b && b.range) || 7, noFall: true, r: .14,
-    burst: (x, y) => splash(x, y, .95, .35, hand, col) });   // 일반 공격도 살짝 터져요: a small pop, 35% to whoever stands close
+    burst: (x, y) => { splash(x, y, .95, .35, hand, col); G.shake = Math.max(G.shake, .05); } });   // 일반 공격도 살짝 터져요: a small pop, 35% to whoever stands close
 }
 // 터짐: hits everyone within r (bar the one already struck straight on) for a share of a normal hit
 function splash(x, y, r, share, hand, col, skip) {
@@ -4612,23 +4805,16 @@ function aimSpot(max) {
 const STAFF_SKILLS = [
   // 숙련도 3
   { id: 'sf_fire', w: 'staff', tier: 3, role: '딜', name: '화염구', cd: 4, d: R => `터지는 불덩이를 날림, 맞은 자리 주변 ${Math.round(170 * R)}%`,
-    go: R => { const p = G.player; startSwing(null); const sp = ST.fx && ST.fx.split; for (const da of sp ? [0, -.32, .32] : [0]) { const m = da ? .7 * sp : 1; spellBolt(p.yaw + da, { col: [255, 140, 50], r: .3, burst: (x, y) => { shock(x, y, { r: 1.6, col: [255, 150, 70] }); pfx('small-explosion', x, y, { r: 1.1, life: .8 }); for (const e of foesNear(x, y, 1.6)) skillHit(e, 1.7 * R * m); sound('kill_big', .6); } }); } } },
+    go: R => castFireball(R) },
   { id: 'sf_ward', w: 'staff', tier: 3, role: '탱', name: '마력 보호막', cd: 10, d: R => `5초 동안 최대 체력 ${Math.round(18 * R)}% 보호막`,
     go: R => { const p = G.player; p.barrier = ST.maxHp * .18 * R; p.barrierT = 5; buffRing([150, 200, 255], 22); } },
   { id: 'sf_frost', w: 'staff', tier: 3, role: '디버프', name: '서리 고리', cd: 7, d: R => `주변 적 3초 동안 이동 −${Math.round(Math.min(70, 40 * R))}% (${Math.round(80 * R)}%)`,
-    go: R => { const p = G.player; shock(p.x, p.y, { r: 2.6, col: [170, 225, 255] }); for (const e of foesNear(p.x, p.y, 2.6)) { e.slowT = 3; e.slowK = Math.min(.7, .4 * R); skillHit(e, .8 * R); } } },
+    go: R => frostRing(R) },
   { id: 'sf_gust', w: 'staff', tier: 3, role: '그로기', name: '돌풍', cd: 6, d: R => `앞쪽 부채꼴을 바람으로 밀쳐내고 그로기 +${Math.round(18 * R)} (70%)`,
-    go: R => { const p = G.player; startSwing(null); for (let k = 0; k < 14; k++) { const a = p.yaw + (Math.random() - .5) * 1.4, v = 6 + Math.random() * 4; G.sparks.push({ x: p.x + Math.cos(a) * .6, y: p.y + Math.sin(a) * .6, z: .5 + Math.random(), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 0, t: 0, life: .35, color: [220, 240, 230], small: true }); }
-      for (const e of foesCone(3.2, .75)) { skillHit(e, .7 * R, 18 * R); shove(e, 10); } } },
+    go: R => gustBlast(R) },
   // 숙련도 6
   { id: 'sf_chain', w: 'staff', tier: 6, role: '딜', name: '연쇄 번개', cd: 5, d: R => `가까운 적에게 번개, 5명까지 옮겨 붙음 (한 번 ${Math.round(110 * R)}%)`,
-    go: R => { const p = G.player; let from = [p.x + Math.cos(p.yaw) * .8, p.y + Math.sin(p.yaw) * .8], hit = new Set();
-      const first = aimFoe(7) || foesCone(7, .8)[0]; if (!first) return '대상이 없어요';
-      startSwing(null);
-      for (let n = 0, e = first; n < 5 && e; n++) {
-        hit.add(e); const t = e, f0 = from; later(n * .07, () => { G.zaps.push({ a: f0, b: [t.x, t.y], t: .2, col: [255, 255, 255] }, { a: f0, b: [(f0[0] + t.x) / 2 + .3, (f0[1] + t.y) / 2 - .2], t: .16, col: [170, 210, 255] }); skillHit(t, 1.1 * R * Math.pow(.85, n)); });
-        from = [e.x, e.y]; e = foesNear(e.x, e.y, 3.5).filter(q => !hit.has(q)).sort((a, b) => Math.hypot(a.x - from[0], a.y - from[1]) - Math.hypot(b.x - from[0], b.y - from[1]))[0];
-      } } },
+    go: R => chainLightning(R) },
   { id: 'sf_blink', w: 'staff', tier: 6, role: '탱', name: '점멸', cd: 6, d: R => `조준한 쪽으로 ${(4 + R).toFixed(1)}칸 순간이동, 0.5초 무적`,
     go: R => { const p = G.player, L = 4 + R; let d = L; while (d > .5 && !canStand(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, .4)) d -= .25;
       pfx('blink-out', p.x, p.y, { z: 1, r: .6, life: .5 }); p.x += Math.cos(p.yaw) * d; p.y += Math.sin(p.yaw) * d; p.iframe = Math.max(p.iframe, .5); pfx('blink-in', p.x, p.y, { z: 1, r: .6, life: .5 }); } },
@@ -5050,11 +5236,11 @@ const SKILL_LIST = [
   { id: 'bw_multi', w: 'shoot', tier: 3, role: '딜', name: '다중 사격', cd: 5, d: R => `부채꼴로 화살 5발 (한 발 ${Math.round(110 * R)}%)`,
     go: R => { const p = G.player; for (let k = -2; k <= 2; k++) fireArrow(p.yaw + k * .17, { mult: 1.1 * R }); sound('bow'); G.fx.push({ type: 'twang', x: p.x + Math.cos(p.yaw) * .4, y: p.y + Math.sin(p.yaw) * .4, yaw: p.yaw, t0: G.time }); } },
   { id: 'bw_back', w: 'shoot', tier: 3, role: '탱', name: '물러서며 쏘기', cd: 6, d: R => `뒤로 뛰며 한 발 (${Math.round(150 * R)}%)`,
-    go: R => { const p = G.player; startDash(3, { back: true, noHit: true, T: .22 }); fireArrow(p.yaw, { mult: 1.5 * R }); sound('bow'); } },
+    go: R => backShot(R) },
   { id: 'bw_trap', w: 'shoot', tier: 3, role: '디버프', name: '덫 설치', cd: 8, d: R => `밟으면 ${(2 * R).toFixed(1)}초 속박 (12초 동안 놓여 있음)`,
-    go: R => { const p = G.player, d = 2.2, tx = p.x + Math.cos(p.yaw) * d, ty = p.y + Math.sin(p.yaw) * d; G.traps.push({ x: canStand(tx, ty, .3) ? tx : p.x, y: canStand(tx, ty, .3) ? ty : p.y, t: 12, R }); const tr = G.traps[G.traps.length - 1]; pfx('heavy-landing', tr.x, tr.y, { r: .45, life: .6 }); sound('equip'); } },
+    go: R => throwTrap(R) },
   { id: 'bw_kb', w: 'shoot', tier: 3, role: '그로기', name: '넉백 화살', cd: 6, d: R => `맞은 적을 밀쳐내고 그로기 +${Math.round(15 * R)} (120%)`,
-    go: R => { fireArrow(G.player.yaw, { mult: 1.2, groggy: 15 * R, kb: 10, big: true }); } },
+    go: R => knockArrow(R) },
   // 방패: C 슬롯
   { id: 'sh_throw', w: 'shield', tier: 3, role: '딜', name: '방패 던지기', cd: 7, d: R => `적 3명에게 튕기는 방패 (${Math.round(150 * R)}%)`,
     go: R => { const p = G.player, e = aimFoe(7) || foesNear(p.x, p.y, 7)[0]; if (!e) return '대상이 없어요'; G.discs.push({ x: p.x, y: p.y, z: 1, tgt: e, left: 3, mult: 1.5 * R, hit: new Set(), back: false, spin: 0 }); throwBody('shield'); skSwing(); } },
@@ -5290,7 +5476,7 @@ const SKILL_LIST = [
   { id: 'bw_u_barrage', w: 'shoot', tier: 20, role: '딜', name: '폭발 연사', cd: 45, d: R => `3초 동안 터지는 화살 20발 난사 (한 발 ${Math.round(70 * R)}% + 폭발 ${Math.round(40 * R)}%)`,
     go: R => { for (let k = 0; k < 20; k++) later(k * .15, () => { const p = G.player; fireArrow(p.yaw + (Math.random() - .5) * .3, { mult: .7 * R, burst: (x, y) => { shock(x, y, { r: 1.2, col: [255, 160, 80] }); for (const e of foesNear(x, y, 1.3)) skillHit(e, .4 * R); } }); sound('sk_boomshot', sndGain('sk_boomshot', -27)); }); } },
   { id: 'bw_u_hawk', w: 'shoot', tier: 20, role: '탱', name: '정령 매', cd: 50, d: R => `${(10 * R).toFixed(1)}초 동안 매가 적의 공격 절반을 끌고, 1초마다 쪼기 (${Math.round(60 * R)}%)`,
-    go: R => { const p = G.player; p.decoyT = 10 * R; p.decoyCol = [150, 220, 255]; p.hawkT = 10 * R; p.hawkK = .6 * R; p.hawkTick = 0; burst(p.x, p.y, 2, 22, [150, 220, 255]); sound('level'); } },
+    go: R => { const p = G.player; p.decoyT = 10 * R; p.decoyCol = [150, 220, 255]; p.hawkT = 10 * R; p.hawkK = .6 * R; p.hawkTick = .5; G.hawk = { x: p.x, y: p.y, z: .8, a: p.yaw, mode: 'orbit', t: 0, yaw: p.yaw }; pfx('feather-burst', p.x, p.y, { z: 1.2, r: .9, life: .8, palette: ELEM_PAL.cold }); burst(p.x, p.y, 2, 22, [150, 220, 255]); sound('level'); sound('sk_whoosh', .7); } },
   { id: 'bw_u_sky', w: 'shoot', tier: 20, role: '디버프', name: '하늘 화살', cd: 50, d: R => `조준한 넓은 곳에 5초 화살비, 이동 −${Math.round(Math.min(70, 40 * R))}%`,
     go: R => { const p = G.player, e = aimFoe(9), x = e ? e.x : p.x + Math.cos(p.yaw) * 5, y = e ? e.y : p.y + Math.sin(p.yaw) * 5; addField(x, y, 4, 5, { rain: true, slowK: Math.min(.7, .4 * R), dps: avgHit() * .5 * R, col: [236, 226, 200] }); for (let k = 0; k < 5; k++) later(k * .06, () => { fireArrow(p.yaw - 1.2 + k * .1, { mult: .1, range: 2 }); sound('bow'); }); } },
   { id: 'bw_u_cannon', w: 'shoot', tier: 20, role: '그로기', name: '관통 광선', cd: 45, d: R => `누르고 있는 동안 조준한 쪽으로 꿰뚫는 빛줄기, 0.12초마다 ${Math.round(40 * R)}%·그로기 +${Math.round(6 * R)} (최대 3초)`,
@@ -5736,8 +5922,8 @@ const SKILL_LOOK = {
   th_u_thunder:{ a: 'thunderclap', h: 'zap-hit', hr: .8, s: 'sk_charge', hs: 'sk_zap' },
   // 활 — 바람과 깃
   bw_multi:   { h: 'hit-spark', hr: .45, s: 'sk_volley' },
-  bw_back:     { c: 'heavy-landing', cr: .6, h: 'hit-spark', hr: .45, s: 'sk_dodge' },
-  bw_trap:    { f: 'root-snare', s: 'salvage', p: 'crouch' },
+  bw_back:     { h: 'hit-spark', hr: .45, s: 'sk_dodge' },
+  bw_trap:    { s: 'sk_throw' },
   bw_kb:       { h: 'blunt-hit', hr: .7, s: 'sk_knock', hs: 'thud', p: 'crouch' },
   bw_pierce:   { h: 'thrust', hr: .6, s: 'sk_pierce', hs: 'hit_stab', p: 'lunge' },
   bw_smoke:   { a: 'smoke-bomb', s: 'sk_smoke' },
@@ -5752,10 +5938,10 @@ const SKILL_LOOK = {
   bw_u_sky:   { f: 'star-fall', s: 'sk_volley', p: 'raise' },
   bw_u_cannon:{ h: 'zap-hit', hr: .45, pal: LP, s: 'sk_beam_on', hs: 'hit_shoot', p: 'crouch' },
   // 지팡이 — 원소를 부리는 법사
-  sf_fire:    { h: 'hit-spark', hr: .45, pal: FP, s: 'sk_fire', hs: 'hit_fist', p: 'lunge' },
+  sf_fire:    { h: 'hit-spark', hr: .45, pal: FP, s: 'sk_fire', p: 'lunge' },
   sf_ward:    { c: 'divine-shield', cr: .8, pal: CP, s: 'sk_ward', p: 'raise' },
-  sf_frost:   { c: 'frost-nova', cr: 2.4, h: 'ice-shatter', hr: .45, s: 'sk_ice', p: 'slam' },
-  sf_gust:    { c: 'leaf-storm', cr: 1, h: 'hit-spark', hr: .4, s: 'sk_whoosh', hs: 'thud', p: 'lunge' },
+  sf_frost:   { h: 'ice-shatter', hr: .45, s: 'sk_ice', p: 'slam' },
+  sf_gust:    { h: 'hit-spark', hr: .4, s: 'sk_whoosh', hs: 'thud', p: 'lunge' },
   sf_chain:   { h: 'zap-hit', hr: .55, s: 'sk_zap', hs: 'sk_zap', p: 'lunge' },
   sf_blink:   { s: 'sk_blink' },
   sf_burn:    { f: 'fire-ring', s: 'sk_fire', p: 'raise' },
@@ -6334,7 +6520,7 @@ function updateSkills(dt) {
   if (p.aegisT > 0) { p.aegisT -= dt; if ((p.aegisTick -= dt) <= 0) { p.aegisTick = 1; shock(p.x, p.y, { r: 2.4, col: [200, 160, 255] }); pfx('mana-burst', p.x, p.y, { r: 1.6, palette: VOID_PAL, life: .6 }); for (const e of foesNear(p.x, p.y, 2.4)) { wake(e); shove(e, 8); } } }   // 원소 결계
   if (p.stormT > 0 && (p.stormTick -= dt) <= 0) { p.stormTick = .3; p.atkDir = 1; smearFx('cleave', 2.3, .8); G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); spinBody(.3); sound('swish'); for (const e of foesNear(p.x, p.y, 2.3)) skillHit(e, p.stormK); }
   if (p.orbitT > 0 && (p.orbitTick -= dt) <= 0) { p.orbitTick = .4; const a = G.time * 9; for (let k = 0; k < 2; k++) burst(p.x + Math.cos(a + k * 3.14) * 1.6, p.y + Math.sin(a + k * 3.14) * 1.6, .9, 5, [220, 230, 245]); sound('hit_fist', .5); for (const e of foesNear(p.x, p.y, 2)) skillHit(e, p.orbitK); }
-  if (p.hawkT > 0 && (p.hawkTick -= dt) <= 0) { p.hawkTick = 1; const e = foesNear(p.x, p.y, 7).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (e) { G.zaps.push({ a: [e.x - .8, e.y - .8], b: [e.x, e.y], t: .15, col: [150, 220, 255] }); burst(e.x, e.y, 1.4, 8, [150, 220, 255]); skillHit(e, p.hawkK); } }
+  if (p.hawkT > 0 && (p.hawkTick -= dt) <= 0) { p.hawkTick = 1; const e = foesNear(p.x, p.y, 7).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (e && !hawkDive(e, p.hawkK)) { burst(e.x, e.y, 1.4, 8, [150, 220, 255]); skillHit(e, p.hawkK); } }
   if (p.decoyT > 0 && Math.random() < dt * 14) { const a = G.time * 3 + (Math.random() < .5 ? 0 : 3.14); G.sparks.push({ x: p.x + Math.cos(a) * 1.3, y: p.y + Math.sin(a) * 1.3, z: .3 + Math.random() * 1.2, vx: 0, vy: 0, vz: .6, t: 0, life: .4, color: p.decoyCol || [120, 96, 170], small: true }); }
   if (p.giantT > 0 && Math.random() < dt * 6) aura([255, 200, 120], { n: 6 });
   if (p.hasteT > 0 && Math.random() < dt * 10) G.sparks.push({ x: p.x, y: p.y, z: 1, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 1, t: 0, life: .3, color: [255, 170, 110], small: true });
@@ -6389,12 +6575,13 @@ function updateSkills(dt) {
   for (const tr of G.traps) {
     tr.t -= dt;
     for (const e of G.enemies) if (alive(e) && !tr.used && Math.hypot(e.x - tr.x, e.y - tr.y) < e.r + .35) {
-      tr.used = true; wake(e); sound('hit_stab');
+      tr.used = true; wake(e);
       if (e.type === 'boss') { e.slowT = 2 * tr.R; e.slowK = .5; } else stunFoe(e, 2 * tr.R);
-      burst(tr.x, tr.y, .3, 10, [150, 140, 120]);
+      trapSnap(tr, e); G.trapsShut = (G.trapsShut || []).concat([tr]);
     }
   }
   G.traps = G.traps.filter(t => t.t > 0 && !t.used);
+  if (G.trapsShut) G.trapsShut = G.trapsShut.filter(t => G.time - t.snap < Math.min(3, t.hold) + .4);
   for (const d of G.discs) {
     d.spin += dt * 20;
     const tgt = d.back ? p : d.tgt, dx = tgt.x - d.x, dy = tgt.y - d.y, dist = Math.hypot(dx, dy), v = 16 * dt;
@@ -6436,7 +6623,8 @@ function drawSkillFx() {
   if (p.wallT > 0) { const pts = []; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283 + t * 9, q = project(p.x + Math.cos(a) * 1.1, p.y + Math.sin(a) * 1.1, 1); pts.push([q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]); } drawDots(pts, rgb(240, 236, 220)); }
   if (p.armT > 0 && Math.floor(t * 6) % 2) ring(p.x, p.y, .7, 16, [190, 196, 210], true);
   if (p.steadyT > 0) ring(p.x, p.y, .6, 12, [230, 210, 160], true);
-  for (const tr of G.traps) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; sphere(tr.x + Math.cos(a) * .22, tr.y + Math.sin(a) * .22, .05, .05, [150, 146, 140], 'gloss'); } sphere(tr.x, tr.y, .04, .08, [110, 90, 70], 'solid'); }
+  for (const tr of G.traps) drawTrapJaws(tr.x, tr.y, tr.yaw || 0, 0, (G.time - (tr.set || 0)) % 1.4 < .12);   // 덫: 벌어진 턱, 1.4초마다 반짝
+  for (const tr of G.trapsShut || []) { const u = (G.time - tr.snap) / .08, e = tr.e, x = e && alive(e) ? e.x : tr.x, y = e && alive(e) ? e.y : tr.y; drawTrapJaws(x, y, tr.yaw || 0, Math.min(1, u), u < 1.5); }
   for (const d of G.discs) { sphere(d.x, d.y, d.z, .22, BASES[C.equip.off ? C.equip.off.base : 'shd_001'].color || [150, 120, 90], 'solid'); sphere(d.x + Math.cos(d.spin) * .12, d.y + Math.sin(d.spin) * .12, d.z + .05, .07, [220, 220, 230], 'gloss'); }
   if (p.barrier > 0) drawShieldDome(p, t);
   if (p.veilT > 0) { const pts = []; for (let k = 0; k < 40; k++) { const a = k * 2.4 + t * 2, r = .3 + (k % 5) * .1, q = project(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, .2 + (k % 9) * .17); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(70, 60, 110)); }
@@ -10574,7 +10762,7 @@ function drawHero() {
     if (!ph && !(p.aimT > 0)) hR = rest;
     pose.ikL = bowH; pose.ikLW = 1; pose.ikR = hR; pose.ikRW = up > 0 || ph ? Math.max(.6, up) : 0;
     pose.twist = -.25 * up;
-    if (p.leap && p.leap.phase === 'air') { pose.ikLW = 0; pose.ikRW = 0; pose.twist = 0; }   // 공중제비: 팔은 몸을 따라 돌아요
+    if (p.leap && p.leap.phase === 'air' && p.leap.flip) { pose.ikLW = 0; pose.ikRW = 0; pose.twist = 0; }   // 공중제비: 팔은 몸을 따라 돌아요
     const fig = heroFigure(p.x, p.y, yawD, pose, look);
     drawBow(p, fig.handL, fig.handR, fig, draw > .02 ? draw : 0);
     return;
@@ -11840,6 +12028,7 @@ function draw() {
   drawSpikes();
   for (const a of G.arrows) {   // a longer, thicker shaft with a bright steel head and pale fletching, so it reads at a glance
     if (a.spear) continue;
+    if (a.fireball) { drawFireball(a); continue; }
     if (a.bolt) {   // 원소 구슬: a bright core in a soft shell of its colour
       const c = a.col || [255, 150, 60], r = a.r || .14, wob = Math.sin(G.time * 30 + a.t * 9) * .015;
       sphere(a.x, a.y, 1.15, r + .05 + wob, c.map(v => Math.round(v * .7)), 'solid'); sphere(a.x, a.y, 1.17, r, c, 'gloss'); sphere(a.x - .02, a.y - .02, 1.2, r * .45, [255, 255, 240], 'gloss');
@@ -11847,7 +12036,7 @@ function draw() {
       continue;
     }
     if (a.charged) { drawEnergyArrow(a.x, a.y, a.dx, a.dy, a.charged, 1); continue; }
-    if (a.tint) { drawSkillArrow(a); continue; }
+    if (a.tint) { drawSkillArrow(a); if (a.blunt) { sphere(a.x, a.y, AZ, .1, [130, 118, 104], 'gloss'); if (Math.random() < .6) G.sparks.push({ x: a.x - a.dx * .3, y: a.y - a.dy * .3, z: AZ + (Math.random() - .5) * .3, vx: -a.dx * 2 - a.dy * (Math.random() - .5) * 3, vy: -a.dy * 2 + a.dx * (Math.random() - .5) * 3, vz: 0, t: 0, life: .2, color: [255, 236, 210], small: true, float: true }); } continue; }   // 넉백 화살: 쇠뭉치 촉 + 갈라지는 바람
     const big = a.big || (a.mult || 1) > 1.4, w = big ? .06 : .045;
     capsule([a.x - a.dx * .9, a.y - a.dy * .9, AZ], [a.x - a.dx * .12, a.y - a.dy * .12, AZ], w, w, () => [214, 176, 112], 'solid');
     capsule([a.x - a.dx * .16, a.y - a.dy * .16, AZ], [a.x + a.dx * .08, a.y + a.dy * .08, AZ], w * 1.9, .02, () => [236, 240, 250], 'gloss');
@@ -13580,6 +13769,10 @@ const SFX = {
   grind: { L: [[['grind_metal'], .4]], syn: 0, rate: [.9, 1.05] },
   // 번개 낙하 · 신내림 · 발도 · 순간이동 · 용 · 검기 · 동전 (12/1: 샘플을 자르고 겹쳐 만듦, 신내림 합창은 직접 합성)
   thunder: { L: [[['thunder_crack'], .5]], syn: .25 },
+  fireball_boom: { L: [[['boom'], .75], [['boom_dull'], .55, .02], [['crush'], .3, .04]], syn: .3, duck: .3 },
+  frost_burst: { L: [[['crush'], .45], [['blade_ring'], .3, .03, 1.5], [['shimmer'], .5, .05]], syn: .2 },
+  gust_blast: { L: [[['wave_whoosh'], .8], [['whoosh_big'], .55, .03], [['sk_whoosh'], .4]], syn: .2 },
+  zap_crack: { L: [[['thunder_crack'], .45], [['sk_zap'], .6]], syn: .2 },
   thunder_crack: { L: [[['thunder_crack'], .6]], syn: 0, rate: [.9, 1.08] },
   holy_descend: { L: [[['holy_descend'], .5]], syn: 0, rate: [.98, 1.02], duck: 1.2 },
   holy_bell: { L: [[['holy_bell'], .45]], syn: 0, rate: [.97, 1.04] },

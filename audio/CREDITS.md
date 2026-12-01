@@ -36,3 +36,10 @@
 
 pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 게임 자체 코드이고, 샘플 밑에 얇게 깔려요.
 - **직접 합성 (Dither Crawl, CC0)**: sk_* 22종 (스킬 소리: 바람·회전·불·얼음·번개·전기·어둠·빛·대지·모으기·광선·순간이동·방패·화살 연사·낙하·보호막·저주·던지기·함성·연기·다단 타격). tools/sfxgen.py로 다시 만들 수 있어요.
+- **점프·양손검·스타일 스킬 효과음 (12/1, 모두 CC0, OpenGameArt · 사본 github.com/zuujis-cc0)**
+  - Medieval Sound Effects · Weapon Textures/Impacts: whoosh_big·whoosh_big2(Axe Swing), blade_ring(Sabre Draw Fast), clang_big, katana_draw, katana_sheath
+  - Various Sound Effects (0·8): jump_whump, land_heavy, rubble(break_stone), crush, boom_dull, grind_stone, grind_metal
+  - Dog-O SFX: land_thud · Low Rumbling: rumble · Metal Footsteps on Concrete: metal_step
+  - Electricity Game Sound Pack: thunder_crack(groundhit·hit 겹침), flash_step(teleport_1)
+  - 4 Demon voice(DL DEMON GROWL) + deathboom: dragon_roar · 8-bit platformer sfx(dashwoosh): wave_whoosh · gold-coin-6: coin_ring
+  - basic-sound-effects(bell3)·Chimey UI(Chime_LevelUp) + 직접 합성한 합창: holy_descend, holy_bell

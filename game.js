@@ -3491,7 +3491,7 @@ function drawRodBolts() {
       G.rodNext = G.time + 2.5 + Math.random() * 4;
       const near = ROD_TIPS.filter(r => Math.hypot(r.x - p.x, r.y - p.y) < 16);
       if (near.length) { const r = near[Math.random() * near.length | 0]; G.rodBolt = { ...r, t0: G.time, sd: Math.random() * 1e3 };
-        sound('sk_thunder', .25 + Math.max(0, .35 - Math.hypot(r.x - p.x, r.y - p.y) * .02)); G.shake = Math.max(G.shake || 0, .05);
+        sound('thunder_crack', .18 + Math.max(0, .4 - Math.hypot(r.x - p.x, r.y - p.y) * .025)); G.shake = Math.max(G.shake || 0, .05);
         for (let i = 0; i < 10; i++) { const a = Math.random() * 6.283; G.sparks.push({ x: r.x, y: r.y, z: r.z, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, vz: 1 + Math.random() * 2, t: 0, life: .35, color: [200, 230, 255], small: true }); } }
     }
     if (!G.rodBolt || G.time - G.rodBolt.t0 > .5) return;
@@ -3719,6 +3719,367 @@ function startDash(len, opts = {}) {
   p.hitSet = new Set(); p.iframe = Math.max(p.iframe, T + .05); G.shake = Math.max(G.shake, .1);
   dustRing(p.x - Math.cos(a) * .3, p.y - Math.sin(a) * .3, 4, .25); grit(p.x, p.y, 4, DIRT, 1.2);
 }
+/* 도약 (12/1): 뛰어오르는 스킬은 정말로 뛰어요. 웅크림 → 차고 오름(무기를 머리 위로) → 꼭대기에서 잠깐 → 무기를 내리치며 떨어짐 → 착지(눌림·충격) → 일어섬.
+   몸 높이·무기 자세·발밑 그림자·착지 표시·떨어지는 칼자국·착지 충격을 이 하나가 맡아요.
+   무기 자세(grip): over 머리 위에서 내려베기 · plant 칼끝을 아래로 꽂기 · spear 창을 앞으로 · plunge 창을 아래로 내리꽂기 · bow 활(뒤로 공중제비) */
+const LEAP_STYLE = {
+  cleave:  { H: 2.3, pre: .13, air: .5, land: .34, peak: .5, grip: 'over' },
+  titan:   { H: 3.7, pre: .14, air: .72, land: .5, peak: .55, grip: 'over' },
+  smash:   { H: 1.5, pre: .1, air: .38, land: .3, peak: .48, grip: 'over' },
+  plant:   { H: 1.4, pre: .1, air: .38, land: .42, peak: .5, grip: 'plant' },
+  hop:     { H: .55, pre: .07, air: .22, land: .55, peak: .5, grip: 'plant' },
+  lunge:   { H: .8, pre: .05, air: .26, land: .2, peak: .42, grip: 'spear' },
+  vault:   { H: 2.3, pre: .1, air: .46, land: .3, peak: .5, grip: 'plunge' },
+  thunder: { H: 3.9, pre: .14, air: .64, land: .42, peak: .56, grip: 'plunge' },
+  back:    { H: 1.6, pre: .05, air: .44, land: .24, peak: .5, grip: 'bow', flip: -1 },
+};
+// 뛰어갈 거리: 조준한 적 바로 앞까지 (없으면 기본 거리)
+function leapAim(max, def, gap = .7) { const p = G.player, e = aimFoe(max); return e ? clamp(Math.hypot(e.x - p.x, e.y - p.y) - e.r - gap, 0, max) : def; }
+function startLeap(style, len, o = {}) {
+  const p = G.player, S = { ...LEAP_STYLE[style], ...(o.S || {}) }, a = p.yaw + (o.back ? Math.PI : 0), c = Math.cos(a), s = Math.sin(a);
+  if (G.echoing || (p.leap && p.leap.phase !== 'land')) {   // 메아리(같은 스킬 한 번 더)·공중: 몸은 그대로, 내려치는 충격만 앞쪽에
+    if (o.onLand) { const x = p.x + c * Math.min(len, 1.2), y = p.y + s * Math.min(len, 1.2); o.onLand(x, y, { ...S, echo: true }); }
+    return;
+  }
+  // 착지할 곳: 서 있을 수 있고, 가는 길이 깊은 숲·벽 속을 지나지 않는 데까지만
+  const ok = d => { if (!canStand(p.x + c * d, p.y + s * d, .4)) return false; for (let t = .5; t < d; t += .5) if (blockedBy(p.x + c * t, p.y + s * t) > 1) return false; return true; };
+  let d = Math.max(0, len); while (d > 0 && !ok(d)) d = Math.max(0, d - .25);
+  p.leap = { style, ...S, t: 0, at: 0, lt: 0, x0: p.x, y0: p.y, tx: p.x + c * d, ty: p.y + s * d, phase: 'pre', onLand: o.onLand, path: o.path, sk: G.curSk,
+    trail: [], hit: new Set(), ramp: smearRamp(), col: G.curSk ? hexRGB(ROLE_C[SKILLS[G.curSk].role]) : [255, 230, 170] };
+  p.dash = null; p.atk = 0; p.at = null; p.queued = false; p.onRelease = null; p.swingSk = null; p.sPose = null; p.charge = null; p.goto = null; p.vx = p.vy = 0;
+  p.iframe = Math.max(p.iframe, S.pre + S.air + .1);
+}
+// 몸 높이: 빠르게 솟았다가 꼭대기에서 머물고, 떨어질 땐 점점 빨라져요
+function leapZ(L) {
+  if (!L || L.phase !== 'air') return 0;
+  const u = clamp(L.at / L.air, 0, 1), k = L.peak;
+  return u < k ? L.H * EASE.outQuad(u / k) : L.H * (1 - Math.pow((u - k) / (1 - k), 2.4));
+}
+function leapTick(p, dt) {
+  const L = p.leap, was = G.curSk; G.curSk = L.sk || null;
+  try {
+    L.t += dt; p.vx = p.vy = 0;
+    if (L.phase === 'pre') { if (L.t >= L.pre) { L.phase = 'air'; leapTakeoff(p, L); } return; }
+    if (L.phase === 'air') {
+      L.at += dt; const u = clamp(L.at / L.air, 0, 1);
+      p.x = lerp(L.x0, L.tx, u); p.y = lerp(L.y0, L.ty, u);
+      if (L.path) for (const e of G.enemies) if (alive(e) && !L.hit.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + .9) { L.hit.add(e); skillHit(e, L.path.mult || 1, L.path.groggy || 0); if (L.path.kb) shove(e, L.path.kb); }
+      if (u > L.peak && !L.fell) { L.fell = true; sound('leap_fall', L.H >= 2 ? 1 : .75); }
+      if (u > L.peak && L.H >= 1.2 && Math.random() < dt * 45) {   // 떨어지는 몸에서 위로 흩어지는 바람 줄
+        const z = leapZ(L); G.sparks.push({ x: p.x + (Math.random() - .5) * .7, y: p.y + (Math.random() - .5) * .7, z: z + .6 + Math.random() * 1.4, vx: 0, vy: 0, vz: 5 + Math.random() * 3, t: 0, life: .16, color: [236, 240, 255], float: true });
+      }
+      if (u >= 1) { L.phase = 'land'; leapLand(p, L); }
+      return;
+    }
+    L.lt += dt; if (L.lt >= L.land) p.leap = null;
+  } finally { G.curSk = was; }
+}
+function leapTakeoff(p, L) {
+  const big = L.H >= 2;
+  dustRing(p.x, p.y, big ? 9 : 6, big ? .5 : .35, [168, 150, 124]); grit(p.x, p.y, big ? 8 : 4, DIRT, big ? 1.6 : 1.1);
+  G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: big ? 1.5 : 1, col: [240, 232, 210], T: .24 });
+  G.shake = Math.max(G.shake, big ? .12 : .06); padRumble(.2, .3, 60);
+  sound('leap_up', big ? 1 : .8);
+}
+function leapLand(p, L) {
+  p.x = L.tx; p.y = L.ty;
+  const big = L.H >= 2, huge = L.H >= 3.2;
+  G.shake = Math.max(G.shake, huge ? .6 : big ? .4 : .22); G.hitstop = Math.max(G.hitstop, huge ? .09 : big ? .06 : .035); padRumble(huge ? .9 : .6, .8, huge ? 220 : 130);
+  dustRing(p.x, p.y, huge ? 16 : big ? 11 : 7, huge ? 1.5 : big ? 1 : .7, [176, 158, 130]);
+  sound(huge ? 'slam_big' : 'leap_land', big ? 1 : .75);
+  if (L.onLand) L.onLand(p.x, p.y, L);
+}
+// 돌덩이: 큰 착지·땅 가르기에서 튀어 오르는 바위 조각 (작은 공으로 그려서 그림자·깊이가 맞아요)
+function rocks(x, y, n, o = {}) {
+  G.rocks = G.rocks || [];
+  const col = o.col || ROCK_TONE();
+  for (let k = 0; k < n; k++) {
+    const a = (o.yaw != null ? o.yaw + (Math.random() - .5) * (o.spread || 1.2) : Math.random() * 6.283), v = (o.v || 2.2) * (.5 + Math.random() * .8);
+    G.rocks.push({ x: x + Math.cos(a) * .2, y: y + Math.sin(a) * .2, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (o.vz || 5) * (.6 + Math.random() * .6), t: 0, life: 1 + Math.random() * .6, r: (o.r || .12) * (.6 + Math.random() * .8), c: col[k % col.length] });
+  }
+  if (G.rocks.length > 60) G.rocks.splice(0, G.rocks.length - 60);
+}
+const ROCK_TONE = () => { const g = MAP && MAP.region; return g === 3 ? [[200, 214, 226], [150, 160, 176], [120, 126, 140]] : g === 2 || g === 5 ? [[150, 96, 78], [112, 76, 64], [176, 124, 96]] : [[132, 124, 116], [104, 96, 88], [160, 150, 136]]; };
+function updateRocks(dt) {
+  if (!G.rocks || !G.rocks.length) return;
+  for (const b of G.rocks) {
+    b.t += dt; if (b.rest) continue;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= 20 * dt;
+    if (b.z <= 0) { b.z = 0; if (Math.abs(b.vz) < 2) { b.rest = true; b.vz = 0; } else { b.vz = -b.vz * .3; b.vx *= .45; b.vy *= .45; if (Math.random() < .5) G.sparks.push({ x: b.x, y: b.y, z: .05, vx: 0, vy: 0, vz: .8, t: 0, life: .2, color: DIRT, small: true }); } }
+  }
+  G.rocks = G.rocks.filter(b => b.t < b.life);
+}
+function drawRocks() {
+  if (!G.rocks) return;
+  for (const b of G.rocks) { const k = b.t / b.life, r = b.r * (k > .7 ? 1 - (k - .7) / .3 : 1); if (r > .02) sphere(b.x, b.y, b.z + r, r, b.c, 'rough'); }
+}
+/* ---------- 스킬 연출 2 (12/1, pixelfx.io 참고): 하늘 번개 · 땅 갈라짐 · 검기 · 잔상 · 섬광 줄 · 발도 칼선 · 용 · 신내림 빛 · 동전 ----------
+   한 목록(G.xfx, 최대 48개)에서 돌고, 칠은 fxRamp의 7단계 색과 4x4 Bayer 디더로만 (부드러운 그라데이션 없음). */
+const XFX_DRAW = {};
+function xfx(o) { const L = G.xfx || (G.xfx = []), f = { t: 0, sk: G.curSk, ...o }; L.push(f); if (L.length > 48) L.shift(); return f; }
+function updateXfx(dt) {
+  const L = G.xfx; if (!L || !L.length) return;
+  for (const f of L) { f.t += dt; if (f.tick && f.t >= 0) { const was = G.curSk; G.curSk = f.sk || null; try { f.tick(f, dt); } finally { G.curSk = was; } } }
+  G.xfx = L.filter(f => f.t < f.life);
+}
+function drawXfx() { if (G.xfx) for (const f of G.xfx) if (f.t >= 0) XFX_DRAW[f.type](f); }
+// 두 점 사이의 화면 픽셀
+function linePx(a, b) { const A = project(a[0], a[1], a[2]), B = project(b[0], b[1], b[2]), n = Math.max(1, Math.ceil(Math.max(Math.abs(B.sx - A.sx), Math.abs(B.sy - A.sy)))), out = []; for (let i = 0; i <= n; i++) out.push([Math.round(lerp(A.sx, B.sx, i / n)), Math.round(lerp(A.sy, B.sy, i / n))]); return out; }
+const hexOf = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+// 색 하나로 pixelfx 팔레트 (어둠 → 그 색 → 흰빛, 7단계)
+function palFrom(col) { const d = [28, 24, 30], m = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)); col = hexRGB(col); return [m(d, col, .38), m(d, col, .62), m(d, col, .82), col, m(col, [255, 255, 255], .35), m(col, [255, 252, 236], .68), [255, 255, 255]].map(hexOf); }
+const lumOf = v => ((v & 255) * .3 + (v >> 8 & 255) * .59 + (v >> 16 & 255) * .11) / 255;
+const onClip = (ix, iy) => ix >= clipX0 && iy >= clipY0 && ix <= clipX1 && iy <= clipY1;
+
+// ── 하늘에서 떨어지는 번개: 지그재그 줄기와 곁가지, 세 번 번쩍이고, 땅에 닿은 자리가 하얗게 터지며 '콰르릉'
+function boltPath(x, y, k) {
+  const top = 8.5 + Math.random() * 2, sx = x + (Math.random() - .5) * 1.4, sy = y - .4 - Math.random() * .8, pts = [], br = [];
+  for (let i = 0; i <= 12; i++) { const u = i / 12, w = i && i < 12 ? .55 * k * (1 - u * .7) : 0; pts.push([lerp(sx, x, u) + (Math.random() - .5) * w, lerp(sy, y, u) + (Math.random() - .5) * w * .5, top * (1 - u)]); }
+  for (let n = 0; n < 2 + (k > 1 ? 1 : 0); n++) { let q = pts[3 + Math.floor(Math.random() * 7)]; const a = Math.random() * 6.283, seg = [q]; for (let j = 0; j < 3; j++) { q = [q[0] + Math.cos(a) * .4 * k + (Math.random() - .5) * .25, q[1] + Math.sin(a) * .25 * k, Math.max(.2, q[2] - .5 - Math.random() * .6)]; seg.push(q); } br.push(seg); }
+  return { pts, br };
+}
+function boltDown(x, y, k = 1, col = [255, 238, 150], quiet) {
+  xfx({ type: 'bolt', x, y, k, col, life: .45, path: boltPath(x, y, k), re: 0 });
+  pfx('zap-hit', x, y, { z: .3, r: .9 * k, palette: ELEM_PAL.light, life: .7 });   // (lightning-strike 그림은 0.7초 모았다가 떨어져서 여기엔 늦어요)
+  G.fx.push({ type: 'ring', x, y, t0: G.time, r: 1.5 * k, col, T: .3 });
+  for (let n = 0; n < Math.round(10 * k); n++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; G.sparks.push({ x, y, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 5, t: 0, life: .3 + Math.random() * .25, color: n % 3 ? col : [255, 255, 255], small: n % 2 === 0 }); }
+  G.flash = Math.max(G.flash || 0, .1 + .08 * k); G.shake = Math.max(G.shake, .12 * k);
+  if (!quiet) sound('thunder_crack', clamp(.5 + .3 * k, .45, 1));
+}
+XFX_DRAW.bolt = f => {
+  if (f.t - f.re > .045) { f.re = f.t; f.path = boltPath(f.x, f.y, f.k); }   // 번쩍일 때마다 모양이 바뀜
+  if (!(f.t < .08 || (f.t > .11 && f.t < .2) || f.t > .24)) return;
+  const fade = f.t > .24 ? 1 - (f.t - .24) / .21 : 1, R = fxRamp(f.col), core = [], glow = [], halo = [], thick = f.k >= 1;
+  const add = (a, b, th) => { for (const [ix, iy] of linePx(a, b)) { if (fade < 1 && bayerAt(ix, iy) > fade) continue; core.push([ix, iy]); if (th) core.push([ix + 1, iy]); glow.push([ix - 1, iy], [ix + (th ? 2 : 1), iy]); if (bayerAt(ix, iy) < .35 * fade) halo.push([ix - 2, iy], [ix + (th ? 3 : 2), iy]); } };
+  const P = f.path.pts; for (let i = 1; i < P.length; i++) add(P[i - 1], P[i], thick);
+  for (const s of f.path.br) for (let i = 1; i < s.length; i++) add(s[i - 1], s[i], false);
+  if (f.t < .14) { const r = .7 * f.k; for (let dy = -r; dy <= r; dy += .1) for (let dx = -r; dx <= r; dx += .1) { const d = Math.hypot(dx, dy) / r; if (d > 1) continue; const q = project(f.x + dx, f.y + dy, .02); (d < .5 ? core : glow).push([q.sx | 0, q.sy | 0]); } }
+  drawDots(halo, R[3]); drawDots(glow, R[5]); drawDots(core, R[6]);
+};
+
+// ── 땅 가르기: 착지·내려베기 앞으로 땅이 쩍 갈라지며 속이 잠깐 달아오르고, 갈라진 길을 따라 흙먼지가 차례로 튀어요
+function cleaveLine(x, y, yaw, len, w = .4, col) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), pts = []; let off = 0;
+  for (let d = .3; d <= len; d += .28) { off = clamp(off + (Math.random() - .5) * .35, -.35, .35); pts.push([x + c * d - s * off, y + s * d + c * off]); }
+  if (pts.length < 2) return;
+  const f = xfx({ type: 'fissure', pts, life: 1.3, col: col || [255, 170, 90], w, n: 0 });
+  f.tick = f => { const k = Math.min(pts.length, Math.floor(f.t / .022) + 1); while (f.n < k) { const q = pts[f.n++]; if (f.n % 2) { dustRing(q[0], q[1], 2, .2); grit(q[0], q[1], 2, DIRT, 1); } if (f.n === pts.length) { rocks(q[0], q[1], 5, { yaw, spread: 1.4, v: 2 }); dustRing(q[0], q[1], 6, .5); } } };
+  sound('ground_crack', .8);
+}
+XFX_DRAW.fissure = f => {
+  const n = Math.min(f.pts.length, Math.floor(f.t / .022) + 1), heat = 1 - clamp((f.t - .1) / .6, 0, 1), fade = clamp((f.life - f.t) / .45, 0, 1), R = fxRamp(f.col), dark = [], hot = [], core = [];
+  for (let i = 1; i < n; i++) {
+    const a = f.pts[i - 1], b = f.pts[i], wide = i < f.pts.length * .55 && f.w > .3;
+    for (const [ix, iy] of linePx([a[0], a[1], .02], [b[0], b[1], .02])) {
+      if (fade < 1 && bayerAt(ix, iy) > fade) continue;
+      dark.push([ix, iy + 1], [ix + 1, iy + 1]); if (wide) dark.push([ix, iy - 1], [ix + 1, iy + 2]);
+      if (heat > bayerAt(ix, iy) * .9) { hot.push([ix, iy], [ix + 1, iy]); if (heat > .55 && i > n - 5) core.push([ix, iy]); } else dark.push([ix, iy], [ix + 1, iy]);
+    }
+  }
+  drawDots(dark, rgb(34, 26, 24)); drawDots(hot, R[4]); drawDots(core, R[6]);
+};
+
+// ── 모으기 (거신의 일격): 빛 알갱이가 치켜든 칼로 빨려 들어와요
+function titanGather(p) {
+  const f = xfx({ type: 'none', life: .6 });
+  f.tick = (f, dt) => { const k = f.t / .6; gatherTick(dt, Math.min(1, k * 1.1), [255, 190, 90], [p.x + Math.cos(p.yaw) * .3, p.y + Math.sin(p.yaw) * .3, 2.2]); if (Math.random() < dt * 20) G.sparks.push({ x: p.x + (Math.random() - .5) * 1.4, y: p.y + (Math.random() - .5) * 1.4, z: .1, vx: 0, vy: 0, vz: 2 + Math.random() * 3, t: 0, life: .3, color: [255, 180, 90], small: true }); if (f.t > .58) gatherEnd(); };
+  p.sPose = { k: 'raise', t0: G.time, T: .7 };
+}
+XFX_DRAW.none = () => {};
+
+// ── 검기: 넓은 초승달 모양의 칼바람이 땅 위를 날아가며 지나는 적을 모두 베어요 (잔상 두 겹, 끝으로 갈수록 흩어짐)
+function swordWave(o = {}) {
+  const p = G.player, yaw = o.yaw ?? p.yaw;
+  const f = xfx({ type: 'wave', x: p.x + Math.cos(yaw) * .5, y: p.y + Math.sin(yaw) * .5, yaw, d: 0, W: o.W || 2, sp: o.speed || 14, range: o.range || 7, mult: o.mult || 1, groggy: o.groggy || 0,
+    hit: o.hit || new Set(), boss: o.boss || 1, ramp: o.ramp || smearRamp(), col: o.col || [255, 214, 150], life: 9 });
+  f.tick = waveTick; sound('wave_whoosh', .85); sound('cleave_big', .6);
+  return f;
+}
+const waveW = (f, k) => f.W * (.7 + .3 * Math.min(1, k * 5));
+function waveTick(f, dt) {
+  if (f.end != null) return;
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+  f.d += f.sp * dt; const k = f.d / f.range, cx = f.x + c * f.d, cy = f.y + s * f.d, W = waveW(f, k);
+  if (k >= 1 || blockedBy(cx, cy) > 1.2) { f.end = f.t; f.life = f.t + .14; if (k < 1) { burst(cx, cy, .9, 12, f.col); sound('block', .6); } return; }
+  for (const e of G.enemies) {
+    if (!alive(e) || f.hit.has(e)) continue;
+    const dx = e.x - cx, dy = e.y - cy, fw = dx * c + dy * s, sd = -dx * s + dy * c, bk = Math.min(1, (sd / W) ** 2) * W * .45;
+    if (Math.abs(sd) < W + e.r && Math.abs(fw + bk) < .5 + e.r) { f.hit.add(e); skillHit(e, f.mult * (e.type === 'elite' || e.type === 'boss' ? f.boss : 1), f.groggy); shove(e, 5); burst(e.x, e.y, 1, 6, f.col); }
+  }
+  if (Math.random() < dt * 40) { const u = Math.random() * 2 - 1, x = cx - s * u * W - c * u * u * W * .45, y = cy + c * u * W - s * u * u * W * .45; G.dusts && G.dusts.push({ x, y, z: .1, vx: c * 1.5, vy: s * 1.5, t: 0, life: .35, r0: .08, r1: .18, c: [168, 150, 124] }); }
+  if (Math.random() < dt * 30) for (const sd of [-1, 1]) G.sparks.push({ x: cx - s * sd * W - c * W * .45, y: cy + c * sd * W - s * W * .45, z: .8, vx: c * 2 + (Math.random() - .5), vy: s * 2 + (Math.random() - .5), vz: Math.random() - .3, t: 0, life: .22, color: f.col, small: true });
+}
+XFX_DRAW.wave = f => {
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw), k = clamp(f.d / f.range, 0, 1), fade = f.end != null ? 1 - (f.t - f.end) / .14 : 1 - Math.max(0, k - .85) / .15 * .5;
+  const W = waveW(f, k), R = f.ramp, n = R.length, N = 18;
+  for (const [back, dim] of [[1.15, .32], [.6, .6], [0, 1]]) {   // 잔상 두 겹 + 본체
+    const d = f.d - back; if (d < 0) continue;
+    const cx = f.x + c * d, cy = f.y + s * d, pts = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N * 2 - 1, lat = u * W, bk = u * u * W * .45, hh = (.74 * Math.pow(1 - u * u, .6) + .06) * (back ? .85 : 1);   // 세로로 선 칼바람 판: 가운데가 가장 높고 양끝은 뒤로 휘며 가늘어짐
+      const px = cx - c * bk - s * lat, py = cy - s * bk + c * lat, F = project(px, py, .82 + hh), B = project(px - c * .12, py - s * .12, Math.max(.05, .82 - hh));
+      pts.push([F.sx, F.sy, i / N, 0], [B.sx, B.sy, i / N, 1]);
+    }
+    const shade = (v, q, ix, iy) => { const edge = 1 - Math.abs(v * 2 - 1), mid = 1 - Math.abs(q * 2 - 1); if (Math.min(1, edge * 2.4) * (.3 + .7 * mid) * dim * fade < bayerAt(ix, iy) * .8 + .05) return 0; return R[n - 1 - clamp(Math.round((1 - mid) * 3.6 + (1 - dim) * 2.2 + (1 - edge) * 1.6), 0, n - 1)]; };
+    for (let i = 0; i < N; i++) { const a = pts[i * 2], b = pts[i * 2 + 1], cc = pts[i * 2 + 2], dd = pts[i * 2 + 3]; fillTri(a, b, cc, shade); fillTri(b, dd, cc, shade); }
+  }
+};
+
+// ── 잔상: 지금 그린 주인공을 픽셀 그대로 붙잡아 한 색으로 칠해 두고, 디더로 흩어지며 사라지게
+function heroGhost(col, life = .3, dim = 1) {
+  // 붙잡는 동안 주인공 둘레의 깊이 버퍼를 비워 둬요 (지난 프레임에 그린 자기 자신에 가려 빈 껍데기만 잡히지 않게)
+  const p = G.player, q0 = project(p.x, p.y, 0), q1 = project(p.x, p.y, 3.4);
+  const x0 = Math.max(clipX0, (q0.sx - 2.6 * S) | 0), x1 = Math.min(clipX1, (q0.sx + 2.6 * S) | 0), y0 = Math.max(clipY0, (q1.sy - S) | 0), y1 = Math.min(clipY1, (q0.sy + S) | 0);
+  if (x1 < x0 || y1 < y0) return;
+  const w = x1 - x0 + 1, save = new Float32Array(w * (y1 - y0 + 1));
+  for (let y = y0; y <= y1; y++) { const a = y * W + x0; save.set(zb.subarray(a, a + w), (y - y0) * w); zb.fill(-1e9, a, a + w); }
+  const cap = []; capture = cap;
+  try { drawHero(); } catch (e) {} finally { capture = null; for (let y = y0; y <= y1; y++) zb.set(save.subarray((y - y0) * w, (y - y0 + 1) * w), y * W + x0); }
+  if (cap.length) xfx({ type: 'ghost', cap, col: hexRGB(col), life, dim });
+}
+XFX_DRAW.ghost = f => {
+  const k = (1 - f.t / f.life) * f.dim * 1.7 - .35, R = fxRamp(f.col), c = f.cap;   // 처음 40%는 꽉 찬 실루엣, 그 뒤 디더로 흩어짐
+  for (let n = 0; n < c.length; n += 4) {
+    const ix = c[n], iy = c[n + 1]; if (!onClip(ix, iy) || bayerAt(ix, iy) > k) continue;
+    const i = iy * W + ix;
+    pix[i] = R[clamp(Math.round(2.5 + lumOf(c[n + 3]) * 4.2), 0, 6)];
+  }
+};
+// ── 섬광 줄: 순간이동한 두 자리를 잇는 빛줄기
+function flashLine(x0, y0, x1, y1, col = [255, 214, 110], z = .9) {
+  xfx({ type: 'fline', a: [x0, y0, z], b: [x1, y1, z], col, life: .24 });
+  for (let n = 0; n < 6; n++) { const u = Math.random(); G.sparks.push({ x: lerp(x0, x1, u), y: lerp(y0, y1, u), z, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: Math.random() * 2, t: 0, life: .25, color: col, small: true }); }
+}
+XFX_DRAW.fline = f => {
+  const k = f.t / f.life, R = fxRamp(f.col), core = [], side = [], px = linePx(f.a, f.b), N = px.length;
+  px.forEach(([ix, iy], i) => { const v = i / N; if (v < k * 1.3 - .2 || bayerAt(ix, iy) > 1.15 - k) return; (k < .4 ? core : side).push([ix, iy]); side.push([ix, iy - 1], [ix, iy + 1]); });
+  drawDots(side, R[4]); drawDots(core, R[6]);
+};
+
+// ── 발도 칼선: 대상 몸을 가로지르는 가는 선 여러 개. 처음엔 희미하다가 칼집에 넣는 순간(f.pop) 하얗게 번쩍이며 벌어져요
+function cutMarks(e, n, col = [255, 250, 235]) {
+  const L = []; for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI, l = (e.r + .6) * (1 + Math.random() * .6), z = .5 + Math.random() * 1.1, ox = (Math.random() - .5) * e.r, oy = (Math.random() - .5) * e.r * .6; L.push([[e.x + ox - Math.cos(a) * l, e.y + oy - Math.sin(a) * l * .5, z + l * .35 * Math.sign(Math.random() - .5)], [e.x + ox + Math.cos(a) * l, e.y + oy + Math.sin(a) * l * .5, z]]); }
+  return xfx({ type: 'cuts', e, L, col, life: 2, pop: null });
+}
+XFX_DRAW.cuts = f => {
+  const R = fxRamp(f.col), hi = [], lo = [], p0 = f.pop, u = p0 == null ? 0 : f.t - p0; if (u > .45) return;
+  const grow = p0 == null ? Math.min(1, f.t / .06) : 1;
+  for (const [a, b] of f.L) for (const [ix, iy] of linePx(a, [lerp(a[0], b[0], grow), lerp(a[1], b[1], grow), lerp(a[2], b[2], grow)])) {
+    if (p0 == null) { if (bayerAt(ix, iy) < .55) hi.push([ix, iy]); continue; }
+    if (bayerAt(ix, iy) > 1 - u / .45) continue;
+    hi.push([ix, iy]); if (u < .2) lo.push([ix, iy - 1], [ix, iy + 1]);
+  }
+  drawDots(lo, R[4]); drawDots(hi, R[6]);
+};
+
+// ── 용: 창끝에서 푸른 용이 튀어나와 몸을 굽이치며 일직선으로 날아가고, 지나는 적을 물어뜯고, 끝에서 빛 알갱이로 흩어져요
+const DRAGON_RAMP = [[16, 44, 58], [24, 84, 96], [36, 138, 140], [78, 198, 178], [160, 240, 214], [232, 255, 244]].map(c => rgb(...c));
+const DRAGON_GOLD = [rgb(150, 100, 30), rgb(230, 180, 70), rgb(255, 236, 150)];
+const DRAGON_GREY = [150, 150, 150];
+function dragonThrust(x, y, yaw, len, mult) {
+  const f = xfx({ type: 'dragon', x, y, yaw, len, life: 1.2, hit: new Set(), mult });
+  f.tick = (f, dt) => {
+    const hs = dragonHeadS(f), c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+    if (f.t < .7) for (const e of G.enemies) if (alive(e) && !f.hit.has(e)) { const dx = e.x - f.x, dy = e.y - f.y, fw = dx * c + dy * s, sd = Math.abs(-dx * s + dy * c); if (fw > -.3 && fw < hs + e.r && sd < 1.1 + e.r) { f.hit.add(e); skillHit(e, f.mult); shove(e, 7); burst(e.x, e.y, 1.1, 10, [150, 245, 220]); } }
+    if (Math.random() < dt * 50) { const P = dragonPt(f, Math.random() * 3.5); G.sparks.push({ x: P[0], y: P[1], z: P[2], vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: Math.random() * 1.5, t: 0, life: .35, color: Math.random() < .3 ? [255, 236, 150] : [150, 245, 220], small: true }); }
+    if (f.t > .85 && !f.gone) { f.gone = true; const P = dragonPt(f, 0); burst(P[0], P[1], P[2], 26, [160, 240, 214]); pfx('mana-burst', P[0], P[1], { z: P[2] - .4, r: 1.3, palette: palFrom([80, 210, 190]), life: .8 }); }
+  };
+  sound('dragon_roar', .9); later(.04, () => sound('sk_thunder', .6));
+}
+const dragonHeadS = f => { const u = f.t / .5; return u < 1 ? f.len * EASE.outQuad(u) : f.len + (f.t - .5) * 2.5; };
+function dragonPt(f, d) {   // 머리에서 d만큼 뒤의 몸: 좌우·위아래 물결이 몸을 따라 뒤로 흘러요
+  const s0 = dragonHeadS(f) - d, c = Math.cos(f.yaw), s = Math.sin(f.yaw), env = Math.min(1, d / .8);
+  const sway = Math.sin(s0 * 1.2 - f.t * 10) * .85 * env, lift = Math.sin(s0 * .95 - f.t * 8 + 1) * .5 * env + (f.t > .55 ? (f.t - .55) * 1.6 * (1 - env * .5) : 0);
+  return [f.x + c * s0 - s * sway, f.y + s * s0 + c * sway, 1.5 + lift];
+}
+XFX_DRAW.dragon = f => {
+  const fade = f.t > .85 ? 1 - (f.t - .85) / .35 : 1, hs = dragonHeadS(f), N = 22, SEG = .25, cap = [], top = [], shadows = [];
+  const H = dragonPt(f, 0), Nk = dragonPt(f, .35), dl = Math.hypot(H[0] - Nk[0], H[1] - Nk[1], H[2] - Nk[2]) || 1, dir = [(H[0] - Nk[0]) / dl, (H[1] - Nk[1]) / dl, (H[2] - Nk[2]) / dl], sd = [-dir[1], dir[0], 0];
+  const at = (b, f2, s2, u) => [b[0] + dir[0] * f2 + sd[0] * s2, b[1] + dir[1] * f2 + sd[1] * s2, b[2] + dir[2] * f2 + u];
+  capture = cap;
+  try {
+    for (let i = N - 1; i >= 0; i--) { const d = .45 + i * SEG; if (hs - d < .05) continue; const P = dragonPt(f, d), r = .5 * (1 - i / N * .8) + .05; sphere(P[0], P[1], P[2], r, DRAGON_GREY, 'solid'); if (i % 4 === 1 && fade > .5) shadows.push([P[0], P[1], r]); if (i % 2 === 0) top.push([P[0], P[1], P[2] + r * .95, r]); }
+    sphere(H[0], H[1], H[2], .48, DRAGON_GREY, 'solid');
+    capsule(at(H, .1, 0, .06), at(H, .85, 0, -.02), .3, .18, () => DRAGON_GREY, 'solid');   // 주둥이
+    capsule(at(H, .05, 0, -.22), at(H, .72, 0, -.46), .16, .1, () => DRAGON_GREY, 'solid');   // 벌린 턱
+    for (const sg of [-1, 1]) capsule(at(H, -.1, sg * .2, .3), at(H, -.85, sg * .4, .85), .1, .03, () => DRAGON_GREY, 'solid');   // 뿔
+  } finally { capture = null; }
+  for (const [x, y, r] of shadows) castShadow(x, y, 0, r * 1.1, 1, .3);   // 땅에 비친 그림자로 높이가 읽혀요
+  const gi = new Map(); rampOf(DRAGON_GREY).forEach((v, j) => gi.set(v, j));
+  const body = new Set(), glow = [];
+  for (let n = 0; n < cap.length; n += 4) {
+    const ix = cap[n], iy = cap[n + 1]; if (!onClip(ix, iy) || (fade < 1 && bayerAt(ix, iy) > fade)) continue;
+    const i = iy * W + ix; if (cap[n + 2] <= zb[i]) continue; zb[i] = cap[n + 2]; body.add(i);
+    const j0 = gi.get(cap[n + 3]), j = clamp(j0 == null ? Math.round(lumOf(cap[n + 3]) * 5) : j0 + 1, 0, 5);
+    pix[i] = DRAGON_RAMP[j > 1 && j < 5 && (ix + iy * 2) % 5 === 0 ? j - 1 : j];   // 비늘 무늬
+  }
+  for (const i of body) for (const o of [-1, 1, -W, W, -2, 2, -2 * W]) { const k = i + o; if (!body.has(k) && bayerAt(k % W, (k / W) | 0) < .55 * fade) glow.push([k % W, (k / W) | 0]); }   // 몸을 두른 빛
+  drawDots(glow, DRAGON_RAMP[4]);
+  if (fade < .3) return;
+  const mane = [], eye = [], wh = [];
+  for (const [x, y, z, r] of top) { const q = project(x, y, z); mane.push([q.sx | 0, q.sy | 0], [q.sx | 0, (q.sy | 0) - 1]); if (r > .2) mane.push([(q.sx | 0) - 1, (q.sy | 0) - 2]); }
+  for (const sg of [-1, 1]) { const q = project(...at(H, .12, sg * .2, .14)); eye.push([q.sx | 0, q.sy | 0]); let w0 = at(H, .48, sg * .1, 0); for (let k = 1; k <= 6; k++) { const w1 = at(H, .48 - k * .16, sg * (.1 + k * .09), -.1 + Math.sin(f.t * 16 + k + sg) * .1); for (const p2 of linePx(w0, w1)) if (bayerAt(p2[0], p2[1]) < 1 - k * .12) wh.push(p2); w0 = w1; } }
+  drawDots(mane, DRAGON_GOLD[1]); drawDots(wh, DRAGON_GOLD[2]); drawDots(eye, rgb(255, 80, 60));
+};
+
+// ── 신내림: 하늘에서 빛줄기가 꽂히고, 그 빛이 기둥이 되어 몸을 감싼 뒤 위로 걷혀요. 발밑엔 빛 고리, 큰 것은 깃털과 머리 위 고리
+function descend(col, big) {
+  const p = G.player; col = hexRGB(col);
+  xfx({ type: 'descend', p, col, big: !!big, life: big ? 1.3 : .95 });
+  const pal = palFrom(col);
+  pfx('holy-pillar', p.x, p.y, { r: big ? 1.25 : .95, palette: pal, life: big ? 1.3 : .95, follow: p });
+  if (big) { pfx('feather-burst', p.x, p.y, { z: 1.4, r: 1.2, palette: pal, life: 1.6 }); pfx('halo', p.x, p.y, { z: 2.1, r: .45, palette: pal, life: 1.8, follow: p }); }
+  for (let n = 0; n < (big ? 16 : 9); n++) { const a = Math.random() * 6.283, r = .3 + Math.random() * .6; G.sparks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: .1 + Math.random() * .6, vx: 0, vy: 0, vz: 1.5 + Math.random() * 2.5, t: 0, life: .7 + Math.random() * .4, color: n % 3 ? col : [255, 255, 240], small: true, float: true }); }
+  sound(big ? 'holy_descend' : 'holy_bell', big ? .8 : .6);
+}
+XFX_DRAW.descend = f => {
+  const p = f.p, R = fxRamp(f.col), u = f.t, top = 9;
+  const drop = clamp(u / .12, 0, 1), close = clamp((u - (f.life - .35)) / .35, 0, 1), wid = (f.big ? .62 : .48) * (u < .12 ? .25 : u < .3 ? lerp(1.35, 1, (u - .12) / .18) : 1) * (1 - close * .8);
+  const zLo = lerp(top, 0, EASE.outQuad(drop)) + close * top * .9, base = project(p.x, p.y, 0), hw = Math.max(1, Math.round(project(p.x + wid, p.y - wid, 0).sx - base.sx));
+  const yTop = Math.round(project(p.x, p.y, top).sy), yBot = Math.round(project(p.x, p.y, zLo).sy), edge = [], fill = [], core = [], scroll = Math.floor(u * 90);
+  for (let dx = -hw; dx <= hw; dx++) {
+    const ix = Math.round(base.sx) + dx, e = Math.abs(dx) / hw, isEdge = Math.abs(dx) === hw, ph = (dx * 7 + 13) & 15;
+    for (let iy = yTop; iy <= yBot; iy++) {
+      if (!onClip(ix, iy)) continue;
+      if (isEdge) { if (bayerAt(ix, iy) < 1 - close) edge.push([ix, iy]); continue; }
+      if (u < .16 && e < .5) { core.push([ix, iy]); continue; }   // 꽂히는 순간: 가운데가 하얗게 꽉 참
+      const run = (iy + scroll + ph * 3) % 16;   // 위로 흘러가는 빛 줄무늬
+      if (run < 3 * (1 - close) * (e > .6 ? 1.4 : 1)) (run < 1 ? core : fill).push([ix, iy]);
+    }
+  }
+  drawDots(fill, R[5]); drawDots(edge, R[4]); drawDots(core, R[6]);
+  const rr = (f.big ? 1.3 : 1) * (u < .25 ? EASE.outQuad(u / .25) : 1), ring = [];   // 발밑 빛 고리 (돌면서 끊긴 점선)
+  for (let n = 0; n < 40; n++) { if ((n + Math.floor(u * 30)) % 4 === 0) continue; const a = n / 40 * 6.283, q = project(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, .03); if (bayerAt(q.sx | 0, q.sy | 0) < 1 - close) ring.push([q.sx | 0, q.sy | 0]); }
+  drawDots(ring, u < .4 ? R[6] : R[4]);
+};
+
+// ── 동전: 골드를 주우면 금화 몇 닢이 빙글빙글 돌며 튀어 올랐다가 몸으로 빨려 들어와요
+function coinPop(x, y, n) {
+  const p = G.player, cs = [];
+  for (let k = 0; k < n; k++) { const a = (k + Math.random() * .6) / n * 6.283, v = 1.6 + Math.random() * 1.4; cs.push({ x, y, z: .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4.5 + Math.random() * 2.5, sp: Math.random() * 6, ws: 14 + Math.random() * 8, d: k * .03 }); }
+  const f = xfx({ type: 'coins', cs, life: .9 });
+  f.tick = (f, dt) => { for (const c of f.cs) { if (c.got || f.t < c.d) continue; c.sp += c.ws * dt; if (f.t < .32 + c.d) { c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.vz -= 16 * dt; } else { const tx = p.x, ty = p.y, tz = 1, k = Math.min(1, dt * 14); c.x = lerp(c.x, tx, k); c.y = lerp(c.y, ty, k); c.z = lerp(c.z, tz, k); if (Math.hypot(c.x - tx, c.y - ty) < .2) { c.got = true; G.sparks.push({ x: tx, y: ty, z: 1.1, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 2, t: 0, life: .25, color: [255, 236, 140], small: true }); } } } };
+  sound('coin_ring', .45);
+}
+const COIN_C = [rgb(120, 70, 14), rgb(200, 140, 30), rgb(255, 210, 70), rgb(255, 244, 180), rgb(255, 255, 255)];
+XFX_DRAW.coins = f => {   // 7픽셀 금화: 어두운 테두리·앞면 금빛·왼쪽 위 빛·가운데 새김, 정면일 때 반짝 별
+  for (const c of f.cs) {
+    if (c.got || f.t < c.d) continue;
+    const q = project(c.x, c.y, c.z), x0 = q.sx | 0, y0 = q.sy | 0, cw = Math.cos(c.sp), rx = Math.abs(cw) * 2.6 + .45, face = cw > 0;
+    const In = (dx, dy) => (dx / rx) * (dx / rx) + (dy / 3.1) * (dy / 3.1) <= 1;
+    const rim = [], mid = [], hi = [], mark = [];
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      if (!In(dx, dy)) continue;
+      const P = [x0 + dx, y0 + dy];
+      if (!In(dx - 1, dy) || !In(dx + 1, dy) || !In(dx, dy - 1) || !In(dx, dy + 1)) rim.push(P);
+      else if (face && dx < 0 && dy < 0 && !In(dx - 2, dy) ) hi.push(P);
+      else if (face && rx > 2 && dx === 0 && Math.abs(dy) <= 1) mark.push(P);
+      else mid.push(P);
+    }
+    drawDots(rim, COIN_C[0]); drawDots(mid, face ? COIN_C[2] : COIN_C[1]); drawDots(hi, COIN_C[3]); drawDots(mark, COIN_C[1]);
+    if (cw > .93) drawDots([[x0 + 2, y0 - 4], [x0 + 2, y0 - 2], [x0 + 1, y0 - 3], [x0 + 3, y0 - 3], [x0 + 2, y0 - 3]], COIN_C[4]);   // 정면이면 반짝
+  }
+};
 /* 화살이 나오는 곳: the bow hand as the hero was last drawn, so the shot leaves the bow at any facing */
 function bowOrigin(yaw) {
   const p = G.player, h = G._bowHand, ok = h && Math.hypot(h[0] - p.x, h[1] - p.y) < 1;
@@ -3749,7 +4110,44 @@ function drawSkillArrow(a) {
   if (Math.random() < .8) G.sparks.push({ x: a.x - a.dx * .9, y: a.y - a.dy * .9, z: AZ, vx: -a.dx * 2 + (Math.random() - .5), vy: -a.dy * 2 + (Math.random() - .5), vz: Math.random() - .5, t: 0, life: .25, color: c, small: true });
 }
 const later = (t, fn) => G.skillQ.push({ t, fn, sk: G.curSk });
-function buffRing(color, n = 18) { const p = G.player; burst(p.x, p.y, 1, Math.round(n * .25), color); aura(color, { n: Math.round(n * .7) + 4 }); }
+// 섬광 난무 한 번 (단검): 지금 자리에 잔상을 남기고, 대상 둘레의 다른 쪽에 번쩍 나타나 찌르기. 다섯 번이면 별 모양으로 사방을 돌아요
+function flashStrike(t, a, k, R) {
+  const p = G.player, ok = alive(t), cx = ok ? t.x : p.x + Math.cos(p.yaw) * 1.2, cy = ok ? t.y : p.y + Math.sin(p.yaw) * 1.2, rr = (ok ? t.r : .5) + .75, last = k === 4;
+  heroGhost([255, 206, 96], .32);
+  const ox = p.x, oy = p.y, nx = cx + Math.cos(a) * rr, ny = cy + Math.sin(a) * rr;
+  if (canStand(nx, ny, .4)) { p.x = nx; p.y = ny; }
+  flashLine(ox, oy, p.x, p.y);
+  p.yaw = Math.atan2(cy - p.y, cx - p.x); p.atkDir = -(p.atkDir || 1);
+  pfx('blink-in', p.x, p.y, { z: 1, r: .4, life: .35, light: .35 });
+  smearFx('stab', 1.9, .5); sound('flash_step', .6); skSwing();
+  for (const e of foesCone(1.9 + (ok ? t.r : 0), .9)) skillHit(e, .5 * R, last ? 30 * R : 0);
+  if (last) { G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, .25); later(.12, () => { sound('katana_sheath', .8); if (alive(t)) { pfx('double-slash', t.x, t.y, { z: 1, r: .85, life: .5, light: .5 }); burst(t.x, t.y, 1, 14, [255, 220, 120]); } }); }
+}
+// 발도 (한손검): 칼을 허리에 붙이고 숨을 고르다가(약 0.9초) — 번쩍, 적들 사이를 지나 저쪽에 서 있고, 칼집에 '착' 넣는 순간 모두 갈라져요
+function iaido(R, n, mult, groggy) {
+  const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), tg = foesCone(5.5, .75).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 4);
+  if (!tg.length) return '대상이 없어요';
+  p.lockT = 1.35; p.iframe = Math.max(p.iframe, 1.4); p.sPose = { k: 'iai', t0: G.time, T: .92 };
+  for (const e of tg) { wake(e); stunFoe(e, 1.3); }
+  const glow = xfx({ type: 'none', life: .9 }); glow.tick = (f, dt) => { gatherTick(dt, Math.min(1, f.t / .8), [235, 240, 255], [p.x - s * .25 + c * .1, p.y + c * .25 + s * .1, .9]); if (f.t > .88) gatherEnd(); if (Math.random() < dt * 14) G.dusts && G.dusts.push({ x: p.x + (Math.random() - .5) * 3, y: p.y + (Math.random() - .5) * 3, z: .1, vx: -c * 1.2, vy: -s * 1.2, t: 0, life: .5, r0: .06, r1: .12, c: [190, 196, 210] }); };
+  sound('sk_charge', .5);
+  later(.9, () => {   // 번쩍: 대상들을 꿰뚫고 맨 뒤 적 너머로
+    const far = Math.max(...tg.map(e => (e.x - p.x) * c + (e.y - p.y) * s + e.r)) + 1.1, x0 = p.x, y0 = p.y;
+    let d = Math.min(7, far); while (d > 0 && !canStand(x0 + c * d, y0 + s * d, .4)) d -= .25;
+    for (let u = 0; u < d; u += 1.1) { p.x = x0 + c * u; p.y = y0 + s * u; heroGhost([200, 220, 255], .5, .62 - u / d * .3); }
+    p.x = x0 + c * d; p.y = y0 + s * d; p.sPose = { k: 'lunge', t0: G.time, T: .45 };
+    flashLine(x0, y0, p.x, p.y, [235, 240, 255], 1);
+    G.flash = Math.max(G.flash || 0, .45); G.hitstop = Math.max(G.hitstop, .12); G.shake = Math.max(G.shake, .2);
+    sound('katana_draw', .9); sound('sk_swing_h', .5);
+    const marks = tg.map(e => cutMarks(e, n));
+    later(.42, () => {   // 칼집에 '착' → 칼선이 번쩍 벌어지며 한꺼번에
+      sound('katana_sheath', 1); G.shake = Math.max(G.shake, .4); G.hitstop = Math.max(G.hitstop, .08);
+      marks.forEach(m => { m.pop = m.t; m.life = m.t + .5; });
+      tg.forEach((e, i) => { if (!alive(e)) return; burst(e.x, e.y, 1, 18, [235, 240, 255]); pfx('crit-hit', e.x, e.y, { z: 1, r: .9, life: .5 }); for (let k = 0; k < n; k++) later(k * .025 + i * .01, () => { if (alive(e)) skillHit(e, mult, groggy); }); });
+    });
+  });
+}
+function buffRing(color, n = 18) { const p = G.player; burst(p.x, p.y, 1, Math.round(n * .25), color); aura(color, { n: Math.round(n * .7) + 4 }); descend(color, n >= 26 || (G.curSk && SKILLS[G.curSk] && SKILLS[G.curSk].tier === 20)); }   // 버프: 하늘에서 빛이 내려와요 (신내림)
 
 // 숙련도 6·10 helpers
 function foesLine(len, w) { if (G.curSk) { len *= 1.25 * (runeOf(G.curSk) === 'reach' ? 1.3 : 1); w *= skAoe(); } const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return G.enemies.filter(e => { if (!alive(e)) return false; const dx = e.x - p.x, dy = e.y - p.y, f = dx * c + dy * s, side = Math.abs(-dx * s + dy * c); return f > -.3 && f < len + e.r && side < w + e.r; }); }
@@ -3830,8 +4228,8 @@ function chanTick(p, dt) {
         const e = pool.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
         if (e) {
           ch.done.add(e); const a = Math.atan2(e.y - p.y, e.x - p.x), bx = e.x + Math.cos(a) * (e.r + .6), by = e.y + Math.sin(a) * (e.r + .6);
-          pfx('blink-out', p.x, p.y, { z: 1, r: .5, palette: VOID_PAL, life: .5 });
-          if (canStand(bx, by, .4)) { p.x = bx; p.y = by; }
+          pfx('blink-out', p.x, p.y, { z: 1, r: .5, palette: VOID_PAL, life: .5 }); heroGhost([130, 100, 200], .3); const ox = p.x, oy = p.y;
+          if (canStand(bx, by, .4)) { p.x = bx; p.y = by; } flashLine(ox, oy, p.x, p.y, [170, 140, 240]);
           p.yaw = a + Math.PI; p.atkDir = -(p.atkDir || 1); p.iframe = Math.max(p.iframe, .2);
           pfx('blink-in', p.x, p.y, { z: 1, r: .5, palette: VOID_PAL, life: .5 }); smearFx('stab', 1.6, .5); sound('sk_blink', .6);
           skillHit(e, .9 * ch.R);
@@ -4025,10 +4423,8 @@ function holdRelease() {
 function spellBolt(yaw, o) { const p = G.player; fireArrow(yaw, { bolt: true, speed: 13, range: 9, noFall: true, col: [255, 150, 60], r: .22, ...o }); }
 // one lightning strike from the sky onto a spot
 function skyStrike(x, y, R, mult, groggy = 0, r = 1.2) {
-  G.zaps.push({ a: [x + (Math.random() - .5) * .6, y - 2.2], b: [x, y], t: .18, col: [255, 255, 255] }, { a: [x - .4, y - 1.2], b: [x + .2, y - .4], t: .14, col: [190, 220, 255] });
-  pfx('lightning-strike', x, y, { r: r * .9, palette: ELEM_PAL.light, life: .6 });
+  boltDown(x, y, clamp(r * .75, .7, 1.2));   // 하늘에서 번개가 꽂히며 '콰르릉'
   for (const e of foesNear(x, y, r)) skillHit(e, mult * R, groggy);
-  G.shake = Math.max(G.shake, .12); sound('sk_thunder', .6);
 }
 // where the cursor points, at most `max` tiles away and never inside a wall
 function aimSpot(max) {
@@ -4117,18 +4513,23 @@ const SKILL_LIST = [
     go: R => startSwing(() => { for (const e of foesCone(2.2, .9)) skillHit(e, 1.3, 20 * R); }) },
   // 양손검: 넓고 무겁게
   { id: 'cl_spin', w: 'cleave', tier: 3, role: '딜', name: '두 바퀴 베기', cd: 6, d: R => `두 번 돌며 주변 베기 (한 바퀴 ${Math.round(150 * R)}%)`,
-    go: R => { const spin = () => { const p = G.player; G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); skFx('area', p.x, p.y, .3, { r: 2.6 }); spinBody(.28); skSwing(1); for (const e of foesNear(p.x, p.y, 2.6)) skillHit(e, 1.5 * R); };
-      spin(); later(.28, spin); G.player.iframe = Math.max(G.player.iframe, .2); } },
+    go: R => { const spin = k => { const p = G.player; G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); skFx('area', p.x, p.y, .3, { r: 2.6 }); spinBody(.28); skSwing(1); sound('cleave_big', .55 + k * .25);
+        dustRing(p.x, p.y, 8 + k * 6, 1 + k * .5, [168, 150, 124]); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 2.6 + k * .5, col: [255, 214, 150], T: .3, slam: !!k }); G.shake = Math.max(G.shake, .1 + k * .12);
+        for (const e of foesNear(p.x, p.y, 2.6)) { skillHit(e, 1.5 * R); if (k) shove(e, 6); } };
+      spin(0); later(.28, () => spin(1)); G.player.iframe = Math.max(G.player.iframe, .2); } },
   { id: 'cl_brace', w: 'cleave', tier: 3, role: '탱', name: '버티기 자세', cd: 10, d: R => `${(2 * R).toFixed(1)}초 동안 밀리지 않고 받는 피해 −30%`,
-    go: R => { const p = G.player; p.steadyT = 2 * R; p.drT = 2 * R; p.drK = .3; buffRing([230, 210, 160], 20); sound('thud'); } },
+    go: R => { const p = G.player; p.steadyT = 2 * R; p.drT = 2 * R; p.drK = .3; buffRing([230, 210, 160], 20); sound('sword_plant'); cracks(p.x + Math.cos(p.yaw) * .6, p.y + Math.sin(p.yaw) * .6, 1.4, 6); dustRing(p.x, p.y, 8, .7); } },
   { id: 'cl_break', w: 'cleave', tier: 3, role: '디버프', name: '갑옷 깨기', cd: 7, d: R => `앞쪽 적 방어 −30%·받는 피해 +${Math.round(10 * R)}%, 5초 (130%)`,
-    go: R => startSwing(() => { for (const e of foesCone(2.4, .8)) { e.breakT = 5; e.vulnT = 5; e.vulnK = Math.max(e.vulnT > 0 ? e.vulnK || 0 : 0, .1 * R); skillHit(e, 1.3); } }) },
+    go: R => startSwing(() => { let n = 0; for (const e of foesCone(2.4, .8)) { e.breakT = 5; e.vulnT = 5; e.vulnK = Math.max(e.vulnT > 0 ? e.vulnK || 0 : 0, .1 * R); skillHit(e, 1.3); n++;
+        grit(e.x, e.y, 10, [196, 200, 212], 1.6); for (let k = 0; k < 8; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3; G.sparks.push({ x: e.x, y: e.y, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 3, t: 0, life: .35, color: k % 2 ? [230, 236, 250] : [255, 220, 140], small: k % 3 === 0 }); } cutMarks(e, 3, [255, 236, 200]).pop = 0; }
+      if (n) { sound('armor_crack', .9); G.hitstop = Math.max(G.hitstop, .06); } }) },
   { id: 'cl_shoulder', w: 'cleave', tier: 3, role: '그로기', name: '어깨 돌격', cd: 6, d: R => `들이받아 밀어내기, 그로기 +${Math.round(20 * R)}`,
-    go: R => { startDash(2.6, { mult: .8, groggy: 20 * R, kb: 9 }); skSwing(1); } },
+    go: R => { startDash(2.6, { mult: .8, groggy: 20 * R, kb: 9 }); skSwing(1); for (let k = 1; k <= 2; k++) later(k * .07, () => heroGhost([255, 190, 120], .25, .6)); dustRing(G.player.x, G.player.y, 6, .5); } },
   // 둔기 (도끼도 여기에): 묵직하게 눌러 넘어뜨리기
   { id: 'sm_leap', w: 'smash', tier: 3, role: '딜', name: '돌진 망치', cd: 6, d: R => `달려들어 내려치기, 주변 ${Math.round(220 * R)}%`,
-    go: R => { startDash(3.2, { noHit: true, T: .24, onEnd: () => { const p = G.player; shock(p.x + Math.cos(p.yaw) * .9, p.y + Math.sin(p.yaw) * .9, { slam: true }); G.shake = Math.max(G.shake, .3); sound('hit_smash');
-      for (const e of foesNear(p.x + Math.cos(p.yaw) * .9, p.y + Math.sin(p.yaw) * .9, 2.2)) skillHit(e, 2.2 * R); } }); startSwing(null); } },
+    go: R => startLeap('smash', leapAim(4.5, 3.2), { onLand: (x0, y0) => { const p = G.player, x = x0 + Math.cos(p.yaw) * .9, y = y0 + Math.sin(p.yaw) * .9;
+      shock(x, y, { slam: true, crack: 9 }); rocks(x, y, 8, { v: 2.4 }); sound('hit_smash'); sound('rubble', .6);
+      for (const e of foesNear(x, y, 2.2)) skillHit(e, 2.2 * R); } }) },
   { id: 'sm_iron', w: 'smash', tier: 3, role: '탱', name: '철갑 두르기', cd: 12, d: R => `5초 동안 방어도 +${Math.round(50 * R)}%`,
     go: R => { const p = G.player; p.armT = 5; p.armK = .5 * R; buffRing([180, 184, 196], 22); sound('shell'); } },
   { id: 'sm_bone', w: 'smash', tier: 3, role: '디버프', name: '뼈 울림', cd: 7, d: R => `대상 이동 −${Math.round(Math.min(70, 40 * R))}%, 3초 (120%)`,
@@ -4138,7 +4539,8 @@ const SKILL_LIST = [
       G.shake = Math.max(G.shake, .25); for (const e of foesCone(3.4, .7)) skillHit(e, 1.2, 20 * R); }) },
   // 창: 거리를 재며 꿰뚫기
   { id: 'th_leap', w: 'thrust', tier: 3, role: '딜', name: '도약 찌르기', cd: 6, d: R => `뛰어들며 찌르기 (${Math.round(230 * R)}%)`,
-    go: R => { startDash(4.2, { mult: 2.3 * R, T: .22 }); G.fx.push({ type: 'streak', kind: 'thrust', x: G.player.x, y: G.player.y, yaw: G.player.yaw, dir: 1, reach: 4.6, t0: G.time, sweep: .14, W: .5, ramp: smearRamp() }); skSwing(); } },
+    go: R => { const p = G.player; startLeap('lunge', 4.2, { path: { mult: 2.3 * R }, onLand: (x, y) => { G.fx.push({ type: 'streak', kind: 'thrust', x, y, yaw: p.yaw, dir: 1, reach: 2.2, t0: G.time, sweep: .1, W: .5, ramp: smearRamp() }); dustRing(x, y, 5, .5); } });
+      G.fx.push({ type: 'streak', kind: 'thrust', x: p.x, y: p.y, yaw: p.yaw, dir: 1, reach: 4.6, t0: G.time + .05, sweep: .2, W: .5, ramp: smearRamp() }); } },
   { id: 'th_wall', w: 'thrust', tier: 3, role: '탱', name: '창벽', cd: 8, d: R => `${(1 + .2 * (R - 1) / .15).toFixed(1)}초 안에 맞으면 막고 반격 (${Math.round(200 * R)}%)`,
     go: R => { const p = G.player; p.wallT = 1 + .2 * (R - 1) / .15; p.wallK = 2 * R; buffRing([220, 220, 230], 14); sound('block'); } },
   { id: 'th_pull', w: 'thrust', tier: 3, role: '디버프', name: '끌어당기기', cd: 7, d: R => `대상을 끌어오고 ${Math.round(Math.min(70, 40 * R))}% 감속, 2초`,
@@ -4184,8 +4586,10 @@ const SKILL_LIST = [
     go: R => { const p = G.player; p.veilT = 3 * R; burst(p.x, p.y, 1, 20, [70, 60, 110]); sound('puff'); } },
   { id: 'st_knives', w: 'stab', tier: 10, role: '디버프', name: '단검 투척', cd: 6, d: R => `부채꼴로 단검 3개, 맞으면 3초 동안 이동 −30% (한 개 ${Math.round(90 * R)}%)`,
     go: R => { const p = G.player; throwBody(); for (let k = -1; k <= 1; k++) fireArrow(p.yaw + k * .22, { mult: .9 * R, range: 8, knife: true, onHit: e => { e.slowT = 3; e.slowK = Math.max(e.slowK || 0, .3); } }); skSwing(); } },
-  { id: 'st_frenzy', w: 'stab', tier: 10, role: '그로기', name: '난도질', cd: 7, d: R => `5번 연달아 찌르기, 마지막에 그로기 +${Math.round(30 * R)} (한 번 ${Math.round(50 * R)}%)`,
-    go: R => { startSwing(null); for (let k = 0; k < 5; k++) later(k * .1, () => { const p = G.player; p.atkDir *= -1; smearFx('stab', 1.9, .5); skSwing(); for (const e of foesCone(1.9, .9)) skillHit(e, .5 * R, k === 4 ? 30 * R : 0); }); } },
+  { id: 'st_frenzy', w: 'stab', tier: 10, role: '그로기', name: '난도질', cd: 7, d: R => `대상 주위를 순간이동하며 사방에서 5번 찌르기, 마지막에 그로기 +${Math.round(30 * R)} (한 번 ${Math.round(50 * R)}%)`,
+    go: R => { const p0 = G.player, t = aimFoe(5) || foesCone(3, 1)[0]; if (!t) return '대상이 없어요';
+      const a0 = Math.atan2(p0.y - t.y, p0.x - t.x) + Math.PI; p0.lockT = .66; p0.iframe = Math.max(p0.iframe, .72); startSwing(null);
+      for (let k = 0; k < 5; k++) later(k * .12, () => flashStrike(t, a0 + k * 2.513, k, R)); } },
   // 한손검
   { id: 'sl_gale', w: 'slash', tier: 6, role: '딜', name: '질풍 베기', cd: 7, d: R => `앞으로 3번 돌진하며 베기 (한 번 ${Math.round(110 * R)}%)`,
     go: R => { for (let k = 0; k < 3; k++) later(k * .24, () => { startDash(2.4, { mult: 1.1 * R }); smearFx('slash', 2, .6); skSwing(); }); } },
@@ -4205,23 +4609,31 @@ const SKILL_LIST = [
   { id: 'sl_round', w: 'slash', tier: 10, role: '그로기', name: '회전 베기', cd: 6, d: R => `주변 적 모두 그로기 +${Math.round(15 * R)} (100%)`,
     go: R => { spinFx(); skSwing(); for (const e of foesNear(G.player.x, G.player.y, 2.4)) skillHit(e, 1, 15 * R); } },
   // 양손검
-  { id: 'cl_charge', w: 'cleave', tier: 6, role: '딜', name: '모아베기', cd: 6, d: R => `Q를 누르고 있다 떼면 베기, 오래 모을수록 강함 (최대 ${Math.round(300 * R)}%)`,
+  { id: 'cl_charge', w: 'cleave', tier: 6, role: '딜', name: '모아베기', cd: 6, d: R => `Q를 누르고 있다 떼면 베기, 오래 모을수록 강함 (최대 ${Math.round(300 * R)}%), 반 넘게 모으면 검기가 날아감 (최대 ${Math.round(200 * R)}%)`,
     go: R => { const p = G.player; p.charge = { t: 0, R, key: G.castKey || 'q' }; sound('draw'); } },
   { id: 'cl_plant', w: 'cleave', tier: 6, role: '탱', name: '검 꽂기', cd: 9, d: R => `주변 적 3초 둔화, ${(3 * R).toFixed(1)}초 동안 받는 피해 −20%`,
-    go: R => { const p = G.player; addField(p.x, p.y, 2.8, 3, { slowK: .4, col: [230, 210, 160] }); p.drT = 3 * R; p.drK = .2; G.shake = Math.max(G.shake, .25); shock(p.x, p.y, { slam: true }); sound('thud'); } },
+    go: R => startLeap('hop', 0, { onLand: (x, y) => { const p = G.player; addField(x, y, 2.8, 3, { slowK: .4, col: [230, 210, 160] }); p.drT = 3 * R; p.drK = .2; G.shake = Math.max(G.shake, .25);
+      shock(x, y, { slam: true, crack: 9 }); sound('sword_plant'); rocks(x, y, 5, { v: 1.6, vz: 4 }); later(.08, () => sound('blade_ring', .6));
+      G.fx.push({ type: 'ring', x, y, t0: G.time, r: 2.8, col: [230, 210, 160], T: .6 }); } }) },
   { id: 'cl_cry', w: 'cleave', tier: 6, role: '디버프', name: '전장의 함성', cd: 10, d: R => `주변 적 ${(2 * R).toFixed(1)}초 공포 (보스는 공격력 −20%)`,
-    go: R => { const p = G.player; for (const e of foesNear(p.x, p.y, 5)) { wake(e); if (e.type === 'boss') { e.weakT = 2 * R; e.weakK = Math.max(e.weakK || 0, .2); } else e.fearT = 2 * R * (e.type === 'elite' ? .5 : 1); } buffRing([255, 120, 90], 26); G.shake = Math.max(G.shake, .2); sound('growl'); } },
+    go: R => { const p = G.player; for (const e of foesNear(p.x, p.y, 5)) { wake(e); if (e.type === 'boss') { e.weakT = 2 * R; e.weakK = Math.max(e.weakK || 0, .2); } else e.fearT = 2 * R * (e.type === 'elite' ? .5 : 1); shove(e, 5); } buffRing([255, 120, 90], 26); G.shake = Math.max(G.shake, .3); sound('growl'); sound('rumble', .5);
+      for (let k = 0; k < 3; k++) later(k * .1, () => { G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 2.4 + k * 1.3, col: [255, 150, 110], T: .4, slam: k === 0 }); dustRing(p.x, p.y, 10, 1 + k * .9, [170, 150, 130]); }); p.sPose = { k: 'raise', t0: G.time, T: .6 }; } },
   { id: 'cl_leap', w: 'cleave', tier: 6, role: '그로기', name: '도약 내려베기', cd: 7, d: R => `뛰어올라 내려베기, 착지 주변 그로기 +${Math.round(35 * R)} (140%)`,
-    go: R => { startSwing(null); startDash(3.4, { noHit: true, T: .3, onEnd: () => { const p = G.player, x = p.x + Math.cos(p.yaw) * .8, y = p.y + Math.sin(p.yaw) * .8; shock(x, y, { slam: true }); G.shake = Math.max(G.shake, .35); skSwing(1);
-      for (const e of foesNear(x, y, 2.2)) skillHit(e, 1.4, 35 * R); } }); } },
-  { id: 'cl_giant', w: 'cleave', tier: 10, role: '딜', name: '거인 베기', cd: 8, d: R => `한 방 ${Math.round(260 * R)}%, 정예와 보스에게는 1.5배`,
-    go: R => startSwing(() => { G.shake = Math.max(G.shake, .3); for (const e of foesCone(2.6, .8)) skillHit(e, 2.6 * R * (e.type === 'elite' || e.type === 'boss' ? 1.5 : 1)); }) },
+    go: R => startLeap('cleave', leapAim(5, 3.4), { onLand: (x0, y0) => { const p = G.player, x = x0 + Math.cos(p.yaw) * .9, y = y0 + Math.sin(p.yaw) * .9;
+      shock(x, y, { slam: true, r: 2.4, crack: 8 }); rocks(x, y, 9, { v: 2.6 }); cleaveLine(x0, y0, p.yaw, 3, .35); sound('rubble', .7);
+      for (const e of foesNear(x, y, 2.2)) skillHit(e, 1.4, 35 * R); } }) },
+  { id: 'cl_giant', w: 'cleave', tier: 10, role: '딜', name: '거인 베기', cd: 8, d: R => `크게 가로로 베어 넓은 검기를 날림, 한 방 ${Math.round(260 * R)}%, 정예와 보스에게는 1.5배`,
+    go: R => startSwing(() => { const hit = new Set(); G.shake = Math.max(G.shake, .3); G.hitstop = Math.max(G.hitstop, .05);
+      for (const e of foesCone(2.6, 1)) { hit.add(e); skillHit(e, 2.6 * R * (e.type === 'elite' || e.type === 'boss' ? 1.5 : 1)); }
+      swordWave({ W: 2.3, range: 7.5, speed: 15, mult: 2.6 * R, boss: 1.5, hit }); smearFx('cleave', 3, .8); }) },
   { id: 'cl_blood', w: 'cleave', tier: 10, role: '탱', name: '광전사의 피', cd: 14, d: R => `8초 동안 준 피해의 ${Math.round(10 * R)}%만큼 체력 회복`,
     go: R => { const p = G.player; p.leechT = 8; p.leechK = .1 * R; buffRing([220, 60, 60], 22); sound('growl'); } },
   { id: 'cl_dread', w: 'cleave', tier: 10, role: '디버프', name: '위압', cd: 10, d: R => `주변 적 공격 속도 −${Math.round(Math.min(60, 25 * R))}%, 6초`,
     go: R => { const p = G.player; for (const e of foesNear(p.x, p.y, 5.5)) { wake(e); e.atkSlowT = 6; e.atkSlowK = Math.min(.6, .25 * R); } buffRing([150, 90, 200], 24); sound('growl'); } },
   { id: 'cl_stomp', w: 'cleave', tier: 10, role: '그로기', name: '대지 찍기', cd: 8, d: R => `주변 원형 그로기 +${Math.round(25 * R)} (110%)`,
-    go: R => startSwing(() => { const p = G.player; for (let k = 0; k < 3; k++) later(k * .08, () => shock(p.x, p.y, { slam: true, r: 3 })); G.shake = Math.max(G.shake, .35); sound('hit_smash'); for (const e of foesNear(p.x, p.y, 2.8)) skillHit(e, 1.1, 25 * R); }) },
+    go: R => startLeap('plant', .6, { onLand: (x, y) => { for (let k = 0; k < 3; k++) later(k * .09, () => { shock(x, y, { slam: k === 0, r: 1.4 + k * .8, crack: 10 }); if (k) dustRing(x, y, 8, 1 + k * .8); });
+      rocks(x, y, 10, { v: 2.4 }); sound('sword_plant'); sound('rubble', .8); later(.1, () => sound('rumble', .5));
+      for (const e of foesNear(x, y, 2.8)) skillHit(e, 1.1, 25 * R); } }) },
   // 둔기
   { id: 'sm_whirl', w: 'smash', tier: 6, role: '딜', name: '철퇴 윈드휠', cd: 7, d: R => `누르고 있는 동안 철퇴를 돌리며 움직이고 주변을 계속 강타 (0.3초마다 ${Math.round(55 * R)}%, 최대 4초, 마나를 계속 씀)`,
     go: R => { startChan('whirl', R, 4); } },
@@ -4248,7 +4660,9 @@ const SKILL_LIST = [
     go: R => { G.fx.push({ type: 'streak', kind: 'thrust', x: G.player.x, y: G.player.y, yaw: G.player.yaw, dir: 1, reach: 3, t0: G.time, sweep: .12, W: .45, ramp: smearRamp() }); skSwing();
       const t = aimFoe(3.2) || foesLine(3.2, .8)[0]; if (t) { t.slowT = 4; t.slowK = Math.min(.7, .4 * R); skillHit(t, 1); } } },
   { id: 'th_vault', w: 'thrust', tier: 6, role: '그로기', name: '장대 뛰기', cd: 7, d: R => `뛰어올라 착지 주변 그로기 +${Math.round(30 * R)} (120%)`,
-    go: R => { startDash(4, { noHit: true, T: .32, onEnd: () => { const p = G.player; shock(p.x, p.y, { slam: true }); G.shake = Math.max(G.shake, .3); skSwing(1); for (const e of foesNear(p.x, p.y, 2)) skillHit(e, 1.2, 30 * R); } }); } },
+    go: R => startLeap('vault', leapAim(5, 4, .3), { onLand: (x0, y0) => { const p = G.player, x = x0 + Math.cos(p.yaw) * .6, y = y0 + Math.sin(p.yaw) * .6;
+      shock(x, y, { slam: true, crack: 8 }); rocks(x, y, 7, { v: 2.2 }); sound('sword_plant', .9);
+      for (const e of foesNear(x, y, 2)) skillHit(e, 1.2, 30 * R); } }) },
   { id: 'th_javelin', w: 'thrust', tier: 10, role: '딜', name: '번개 줄기', cd: 7, d: R => `누르고 있는 동안 창끝에서 번개가 앞쪽 적에게 튀고, 3명까지 옮겨 붙음 (0.22초마다 ${Math.round(45 * R)}%, 최대 3초)`,
     go: R => { startChan('chain', R, 3); } },
   { id: 'th_twirl', w: 'thrust', tier: 10, role: '탱', name: '회오리 창', cd: 9, d: R => `${(2 * R).toFixed(1)}초 동안 창을 돌려 날아오는 것을 막고 주변 타격`,
@@ -4271,7 +4685,8 @@ const SKILL_LIST = [
   { id: 'bw_snipe', w: 'shoot', tier: 10, role: '딜', name: '모아쏘기', cd: 7, d: R => `누르고 있다 떼면 발사, 오래 모을수록 세고 끝까지 모으면 꿰뚫음 (${Math.round(150 * R)}%~${Math.round(450 * R)}%)`,
     go: R => { startChan('draw', R, 1.6); } },
   { id: 'bw_leap', w: 'shoot', tier: 10, role: '탱', name: '후퇴 도약', cd: 8, d: R => `크게 뒤로 뛰고 착지한 자리 3초 감속 지대 (이동 −${Math.round(Math.min(70, 40 * R))}%)`,
-    go: R => { startDash(5, { back: true, noHit: true, T: .3, onEnd: () => { const p = G.player; addField(p.x, p.y, 2.4, 3, { slowK: Math.min(.7, .4 * R), col: [140, 200, 160] }); } }); } },
+    go: R => { const p = G.player, x0 = p.x, y0 = p.y; sound('bow'); fireArrow(p.yaw, { mult: .6 });
+      startLeap('back', 5, { back: true, onLand: () => { addField(x0, y0, 2.4, 3, { slowK: Math.min(.7, .4 * R), col: [140, 200, 160] }); } }); } },
   { id: 'bw_rain', w: 'shoot', tier: 10, role: '디버프', name: '화살비', cd: 9, d: R => `조준한 곳에 5초 화살비, 이동 −${Math.round(Math.min(70, 30 * R))}%, 조금씩 피해`,
     go: R => { const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4; addField(x, y, 2.4, 5, { slowK: Math.min(.7, .3 * R), dps: avgHit() * .3 * R, col: [236, 226, 200], rain: true }); sound('bow'); } },
   { id: 'bw_seek', w: 'shoot', tier: 10, role: '그로기', name: '유도 화살', cd: 8, d: R => `따라가는 화살 5발, 한 발마다 그로기 +${Math.round(8 * R)} (한 발 ${Math.round(60 * R)}%)`,
@@ -4337,16 +4752,24 @@ const SKILL_LIST = [
     go: R => { const p = G.player; p.drT = 4; p.drK = .7; p.counterT = 4; p.counterK = 1.2 * R; p.steadyT = 4; buffRing([255, 220, 150], 30); G.shake = Math.max(G.shake, .2); sound('block'); } },
   { id: 'sl_u_subdue', w: 'slash', tier: 20, role: '디버프', name: '굴복의 검', cd: 45, d: R => `주변 적 6초 동안 공격력·이동 −${Math.round(Math.min(60, 30 * R))}%`,
     go: R => { const p = G.player; startSwing(null); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 4.5, col: [199, 155, 255], T: .5, slam: true }); sound('growl'); for (const e of foesNear(p.x, p.y, 4.5)) { wake(e); e.weakT = 6; e.weakK = Math.min(.6, .3 * R); e.slowT = 6; e.slowK = Math.min(.6, .3 * R); burst(e.x, e.y, 1.4, 6, [199, 155, 255]); } } },
-  { id: 'sl_u_flurry', w: 'slash', tier: 20, role: '그로기', name: '천 번 베기', cd: 40, d: R => `한 적을 2초 동안 10번 베기, 한 번마다 그로기 +${Math.round(8 * R)} (한 번 ${Math.round(50 * R)}%)`,
-    go: R => { const t = aimFoe(3) || foesCone(2.2, 1)[0]; if (!t) return '대상이 없어요'; for (let k = 0; k < 10; k++) later(k * .2, () => { const p = G.player; if (!alive(t)) return; p.yaw = Math.atan2(t.y - p.y, t.x - p.x); p.atkDir *= -1; smearFx('slash', 1.9, .5); skSwing(); skillHit(t, .5 * R, 8 * R); }); } },
+  { id: 'sl_u_flurry', w: 'slash', tier: 20, role: '그로기', name: '천 번 베기', cd: 40, d: R => `발도: 1초 숨을 고른 뒤 앞쪽 적 4명까지 꿰뚫고 지나가, 칼집에 넣는 순간 10번씩 베임. 한 번마다 그로기 +${Math.round(8 * R)} (한 번 ${Math.round(50 * R)}%)`,
+    go: R => iaido(R, 10, .5 * R, 8 * R) },
   { id: 'cl_u_exec', w: 'cleave', tier: 20, role: '딜', name: '처형인의 일격', cd: 45, d: R => `앞쪽 적에게 잃은 체력에 비례한 큰 한 방 (${Math.round(250 * R)}%~${Math.round(750 * R)}%)`,
-    go: R => startSwing(() => { G.shake = Math.max(G.shake, .4); G.hitstop = Math.max(G.hitstop, .1); sound('hit_smash'); for (const e of foesCone(2.8, .8).slice(0, 3)) { const miss = 1 - Math.max(0, e.hp) / (e.maxHp || e.hp || 1); skillHit(e, (2.5 + 5 * miss) * R); burst(e.x, e.y, 1, 14, [220, 40, 50]); } }) },
+    go: R => startSwing(() => { const p = G.player; G.shake = Math.max(G.shake, .45); G.hitstop = Math.max(G.hitstop, .12); G.slowT = Math.max(G.slowT || 0, .45); G.flash = Math.max(G.flash || 0, .2); sound('hit_smash'); sound('armor_crack', .8);
+      cleaveLine(p.x, p.y, p.yaw, 3.2, .5, [255, 60, 60]); heroGhost([255, 60, 70], .35, .7);
+      for (const e of foesCone(2.8, .8).slice(0, 3)) { const miss = 1 - Math.max(0, e.hp) / (e.maxHp || e.hp || 1); skillHit(e, (2.5 + 5 * miss) * R); burst(e.x, e.y, 1, 18, [220, 40, 50]); cutMarks(e, 2, [255, 90, 90]).pop = 0; } }) },
   { id: 'cl_u_storm', w: 'cleave', tier: 20, role: '탱', name: '칼날 폭풍', cd: 55, d: R => `5초 동안 돌며 움직이고 받는 피해 −40%, 주변 계속 베기 (${Math.round(70 * R)}%)`,
     go: R => { const p = G.player; p.stormT = 5; p.stormK = .7 * R; p.stormTick = 0; p.drT = 5; p.drK = .4; skSwing(); } },
   { id: 'cl_u_rift', w: 'cleave', tier: 20, role: '디버프', name: '대지 가르기', cd: 45, d: R => `앞으로 땅을 갈라 줄 위의 적 방어도 −${Math.round(40 * R)}%, 6초 (${Math.round(150 * R)}%)`,
-    go: R => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); startSwing(() => { for (let k = 1; k <= 7; k++) later(k * .05, () => { shock(p.x + c * k, p.y + s * k, { r: 1, col: [200, 160, 110], dust: 3 }); }); G.shake = Math.max(G.shake, .35); sound('thud'); for (const e of foesLine(7.5, 1)) { skillHit(e, 1.5 * R); armorDown(e, 6, .4 * R); } }); } },
+    go: R => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); p.sPose = { k: 'slam', t0: G.time, T: .5 }; startSwing(() => { cleaveLine(p.x + c * .6, p.y + s * .6, p.yaw, 7.5, .7, [255, 150, 70]); sound('rumble', .9);
+      for (let k = 1; k <= 7; k++) later(k * .045, () => { shock(p.x + c * k, p.y + s * k, { r: 1, col: [200, 160, 110], dust: 3 }); rocks(p.x + c * k, p.y + s * k, 3, { v: 1.4, vz: 6 }); if (k % 3 === 0) sound('rubble', .5); });
+      G.shake = Math.max(G.shake, .45); sound('thud'); for (const e of foesLine(7.5, 1)) { skillHit(e, 1.5 * R); armorDown(e, 6, .4 * R); } }); } },
   { id: 'cl_u_titan', w: 'cleave', tier: 20, role: '그로기', name: '거신의 일격', cd: 55, d: R => `0.6초 모아 초대형 내려베기, 그로기 +${Math.round(100 * R)} (${Math.round(350 * R)}%)`,
-    go: R => { const p = G.player; p.aimT = p.aimT0 = .6; sound('draw'); later(.6, () => startSwing(() => { const x = p.x + Math.cos(p.yaw) * 1.6, y = p.y + Math.sin(p.yaw) * 1.6; shock(x, y, { r: 3.2, slam: true }); G.shake = Math.max(G.shake, .7); G.hitstop = Math.max(G.hitstop, .14); sound('hit_smash'); for (const e of foesNear(x, y, 3.2)) skillHit(e, 3.5 * R, 100 * R); })); } },
+    go: R => { const p = G.player; p.aimT = p.aimT0 = .6; sound('draw'); titanGather(p); later(.6, () => { p.aimT = 0; startLeap('titan', leapAim(5, 3), { onLand: (x0, y0, L) => { const x = x0 + Math.cos(p.yaw) * 1.2, y = y0 + Math.sin(p.yaw) * 1.2;
+      shock(x, y, { r: 3.2, slam: true, crack: 14, n: 20 }); G.shake = Math.max(G.shake, .75); G.hitstop = Math.max(G.hitstop, .14); G.flash = Math.max(G.flash || 0, .3);
+      rocks(x, y, 18, { v: 3.4, vz: 7, r: .16 }); cleaveLine(x0, y0, p.yaw, 6, .5); sound('rumble', .9); later(.05, () => sound('rubble'));
+      for (let k = 0; k < 2; k++) G.fx.push({ type: 'ring', x, y, t0: G.time + k * .08, r: 3.6 + k * 1.6, col: k ? [255, 244, 214] : [255, 170, 90], T: .5, slam: !k });
+      for (const e of foesNear(x, y, 3.2)) skillHit(e, 3.5 * R, 100 * R); } }); }); } },
   { id: 'sm_u_meteor', w: 'smash', tier: 20, role: '딜', name: '운석 낙하', cd: 55, d: R => `조준한 곳에 0.9초 뒤 운석, 넓은 범위 (${Math.round(400 * R)}%)`,
     go: R => { const p = G.player, e = aimFoe(9), x = e ? e.x : p.x + Math.cos(p.yaw) * 5, y = e ? e.y : p.y + Math.sin(p.yaw) * 5; addField(x, y, 3.5, .9, { col: [255, 110, 60] }); startSwing(null); later(.28, () => pfx('meteor', x, y, { k: 1.5, light: .95 })); later(.9, () => { shock(x, y, { r: 3.5, slam: true, col: [255, 160, 80] }); burst(x, y, 1, 40, [255, 140, 60]); G.shake = Math.max(G.shake, .8); G.hitstop = Math.max(G.hitstop, .12); sound('hit_smash'); for (const t of foesNear(x, y, 3.5)) skillHit(t, 4 * R, 30); }); } },
   { id: 'sm_u_giant', w: 'smash', tier: 20, role: '탱', name: '거인의 분노', cd: 60, d: R => `${(10 * R).toFixed(1)}초 동안 몸집이 커지고 받는 피해 −30%, 스킬 범위 +50%`,
@@ -4356,13 +4779,19 @@ const SKILL_LIST = [
   { id: 'sm_u_aval', w: 'smash', tier: 20, role: '그로기', name: '산사태', cd: 45, d: R => `앞으로 3번 내려찍기, 매번 그로기 +${Math.round(40 * R)} (한 번 ${Math.round(130 * R)}%)`,
     go: R => { for (let k = 0; k < 3; k++) later(k * .45, () => startSwing(() => { const p = G.player, d = 1.4 + k * 1.1, x = p.x + Math.cos(p.yaw) * d, y = p.y + Math.sin(p.yaw) * d; shock(x, y, { slam: true }); G.shake = Math.max(G.shake, .35); sound('hit_smash'); for (const e of foesNear(x, y, 1.9)) skillHit(e, 1.3 * R, 40 * R); })); } },
   { id: 'th_u_dragon', w: 'thrust', tier: 20, role: '딜', name: '용 찌르기', cd: 45, d: R => `긴 일직선 거대 찌르기 (${Math.round(350 * R)}%)`,
-    go: R => { const p = G.player; p.aimT = p.aimT0 = .35; sound('draw'); later(.35, () => { startSwing(null); G.fx.push({ type: 'streak', kind: 'thrust', x: p.x, y: p.y, yaw: p.yaw, dir: 1, reach: 9, t0: G.time, sweep: .12, W: .9, ramp: smearRamp() }); for (let k = 1; k <= 9; k++) burst(p.x + Math.cos(p.yaw) * k, p.y + Math.sin(p.yaw) * k, 1, 3, [255, 220, 140]); G.shake = Math.max(G.shake, .4); skSwing(1); for (const e of foesLine(9, .9)) skillHit(e, 3.5 * R); }); } },
+    go: R => { const p = G.player; p.aimT = p.aimT0 = .35; sound('draw'); later(.35, () => { startSwing(null); G.fx.push({ type: 'streak', kind: 'thrust', x: p.x, y: p.y, yaw: p.yaw, dir: 1, reach: 9, t0: G.time, sweep: .12, W: .9, ramp: smearRamp() }); G.shake = Math.max(G.shake, .4); G.hitstop = Math.max(G.hitstop, .06); skSwing(1);
+      let len = 9; while (len > 3 && blockedBy(p.x + Math.cos(p.yaw) * len, p.y + Math.sin(p.yaw) * len) > 1.5) len -= .5;
+      dragonThrust(p.x + Math.cos(p.yaw) * .9, p.y + Math.sin(p.yaw) * .9, p.yaw, len, 3.5 * R); }); } },   // 창끝에서 용이 튀어나와 일직선으로
   { id: 'th_u_phalanx', w: 'thrust', tier: 20, role: '탱', name: '철벽 창진', cd: 50, d: R => `${(6 * R).toFixed(1)}초 동안 날아오는 공격을 모두 막고, 앞쪽 피해 −60%`,
     go: R => { const p = G.player; p.phalanxT = 6 * R; p.guardT = Math.max(p.guardT || 0, 6 * R); buffRing([200, 214, 236], 28); sound('block'); } },
   { id: 'th_u_rain', w: 'thrust', tier: 20, role: '디버프', name: '천 개의 창', cd: 50, d: R => `조준한 곳에 4초 창비, 그 안의 적 방어도 −${Math.round(30 * R)}%, 6초`,
     go: R => { const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4; startSwing(null); addField(x, y, 3, 4, { rain: true, dps: avgHit() * .6 * R, col: [210, 214, 226] }); sound('bow'); for (const t of foesNear(x, y, 3)) { wake(t); armorDown(t, 6, .3 * R); } } },
   { id: 'th_u_thunder', w: 'thrust', tier: 20, role: '그로기', name: '천둥 낙하', cd: 50, d: R => `높이 뛰어 내리꽂기, 그로기 +${Math.round(80 * R)} (${Math.round(250 * R)}%)`,
-    go: R => { const p = G.player, e = aimFoe(7), len = e ? Math.min(7, Math.max(0, Math.hypot(e.x - p.x, e.y - p.y) - .6)) : 4; startDash(len, { noHit: true, T: .35, onEnd: () => { shock(p.x, p.y, { r: 2.6, slam: true, col: [255, 240, 160] }); for (let k = 0; k < 4; k++) { const a = k * 1.57 + .4; G.zaps.push({ a: [p.x, p.y], b: [p.x + Math.cos(a) * 2.2, p.y + Math.sin(a) * 2.2], t: .2, col: [255, 240, 160] }); } G.shake = Math.max(G.shake, .6); sound('hit_smash'); for (const t of foesNear(p.x, p.y, 2.6)) skillHit(t, 2.5 * R, 80 * R); } }); sound('roll'); } },
+    go: R => { const p = G.player; startLeap('thunder', leapAim(7, 4, .2), { onLand: (x0, y0) => { const x = x0 + Math.cos(p.yaw) * .5, y = y0 + Math.sin(p.yaw) * .5;
+      boltDown(x, y, 1.3); shock(x, y, { r: 2.6, slam: true, col: [255, 240, 160], crack: 12 }); rocks(x, y, 12, { v: 3, vz: 6 }); G.flash = Math.max(G.flash || 0, .35);
+      for (let k = 0; k < 6; k++) { const a = k * 1.047 + .4, r = 2 + (k % 2) * .8; G.zaps.push({ a: [x, y], b: [x + Math.cos(a) * r, y + Math.sin(a) * r], t: .25, col: [255, 240, 160] }); }
+      later(.12, () => { for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, r = 1.2 + Math.random() * 1.4; boltDown(x + Math.cos(a) * r, y + Math.sin(a) * r, .7); } });
+      G.shake = Math.max(G.shake, .65); for (const t of foesNear(x, y, 2.6)) skillHit(t, 2.5 * R, 80 * R); } }); } },
   { id: 'bw_u_barrage', w: 'shoot', tier: 20, role: '딜', name: '폭발 연사', cd: 45, d: R => `3초 동안 터지는 화살 20발 난사 (한 발 ${Math.round(70 * R)}% + 폭발 ${Math.round(40 * R)}%)`,
     go: R => { for (let k = 0; k < 20; k++) later(k * .15, () => { const p = G.player; fireArrow(p.yaw + (Math.random() - .5) * .3, { mult: .7 * R, burst: (x, y) => { shock(x, y, { r: 1.2, col: [255, 160, 80] }); for (const e of foesNear(x, y, 1.3)) skillHit(e, .4 * R); } }); sound('sk_boomshot', sndGain('sk_boomshot', -27)); }); } },
   { id: 'bw_u_hawk', w: 'shoot', tier: 20, role: '탱', name: '정령 매', cd: 50, d: R => `${(10 * R).toFixed(1)}초 동안 매가 적의 공격 절반을 끌고, 1초마다 쪼기 (${Math.round(60 * R)}%)`,
@@ -4665,7 +5094,7 @@ const SKILL_LOOK = {
   st_dance:   { h: 'dagger-flurry', hr: .45, s: 'sk_whirl', hs: 'sk_tick', p: 'flurry' },
   st_veil:    { c: 'shadow-tendrils', cr: .9, pal: VP, s: 'sk_dark', p: 'crouch' },
   st_knives:  { h: 'hit-spark', hr: .4, s: 'sk_throw', hs: 'hit_stab', p: 'throw' },
-  st_frenzy:  { h: 'dagger-flurry', hr: .5, s: 'sk_whoosh', hs: 'sk_tick', p: 'flurry' },
+  st_frenzy:  { h: 'dagger-flurry', hr: .45, s: 'sk_blink', hs: 'sk_tick' },
   st_u_haste: { c: 'charge-up', cr: .8, pal: VP, s: 'sk_charge', p: 'raise' },
   st_u_clones:{ c: 'smoke-bomb', cr: 1.2, pal: VP, s: 'sk_blink', p: 'raise' },
   st_u_mark:  { h: 'curse', hr: .6, pal: VP, s: 'sk_curse', p: 'raise' },
@@ -4686,26 +5115,26 @@ const SKILL_LOOK = {
   sl_u_storm: { h: 'sword-slash', hr: .6, pal: LP, s: 'sk_volley', hs: 'hit_slash', p: 'lunge' },
   sl_u_unyield:{ c: 'divine-shield', cr: .85, pal: LP, s: 'sk_shield', p: 'raise' },
   sl_u_subdue:{ c: 'mana-burst', cr: 2.4, pal: LP, s: 'sk_holy', p: 'raise' },
-  sl_u_flurry:{ h: 'double-slash', hr: .5, s: 'sk_whoosh', hs: 'sk_tick', p: 'flurry' },
+  sl_u_flurry:{ h: 'sword-slash', hr: .5, pal: LP, hs: 'sk_tick' },
   // 양손검 — 무겁고 뜨겁게
   cl_spin:    { a: 'spin-slash', s: 'sk_whirl', hs: 'hit_slash', p: 'spin' },
   cl_brace:   { c: 'heavy-landing', cr: .9, s: 'sk_earth', p: 'stomp' },
   cl_break:    { c: 'charge-up', cr: .6, h: 'heavy-cleave', hr: .8, s: 'sk_heavy', hs: 'shell', p: 'slam' },
   cl_shoulder:{ h: 'blunt-hit', hr: .6, s: 'sk_whoosh', hs: 'thud', p: 'lunge' },
   cl_charge:  { h: 'heavy-cleave', hr: 1.1, pal: FP, s: 'sk_charge', hs: 'crit' },
-  cl_plant:   { c: 'earth-spike', cr: 1.4, s: 'sk_earth', p: 'slam' },
+  cl_plant:   { a: 'earth-spike' },
   cl_cry:     { c: 'thunderclap', cr: 2.2, pal: FP, s: 'sk_cry', p: 'raise' },
-  cl_leap:    { a: 'heavy-landing', h: 'heavy-cleave', hr: .8, s: 'sk_whoosh', hs: 'hit_smash', p: 'leap' },
-  cl_giant:   { h: 'heavy-cleave', hr: 1.3, pal: FP, s: 'sk_whoosh', hs: 'crit', p: 'slam' },
+  cl_leap:    { a: 'heavy-landing', h: 'heavy-cleave', hr: .8, hs: 'hit_smash' },
+  cl_giant:   { h: 'heavy-cleave', hr: 1.1, pal: FP, s: 'sk_heavy', hs: 'crit', p: 'spin' },
   cl_blood:   { c: 'spirit-flame', cr: .7, pal: 'blood', s: 'sk_fire', p: 'raise' },
   cl_dread:   { c: 'implosion', cr: 2, pal: 'blood', s: 'sk_cry', p: 'raise' },
-  cl_stomp:   { a: 'ground-slam', s: 'sk_earth', p: 'slam' },
+  cl_stomp:   { a: 'ground-slam' },
   cl_u_exec:  { h: 'scythe-reap', hr: 1.3, s: 'sk_dark', hs: 'crit', p: 'slam' },
   cl_u_storm: { c: 'fire-tornado', cr: 1.3, fol: 1, life: 5, s: 'sk_whirl', hs: 'hit_slash' },
   cl_u_rift:  { a: 'earth-spike', h: 'heavy-cleave', hr: .6, s: 'sk_earth', p: 'slam' },
-  cl_u_titan: { a: 'ground-slam', h: 'heavy-cleave', hr: 1.2, pal: FP, s: 'sk_charge', hs: 'kill_big', p: 'slam' },
+  cl_u_titan: { a: 'ground-slam', h: 'heavy-cleave', hr: 1.2, pal: FP, s: 'sk_charge', hs: 'kill_big' },
   // 둔기 — 대지를 울리는 소리
-  sm_leap:    { a: 'ground-slam', s: 'sk_whoosh', p: 'leap' },
+  sm_leap:    { a: 'hammer-smash' },
   sm_iron:    { c: 'shield-block', cr: .85, s: 'sk_shield', p: 'raise' },
   sm_bone:     { h: 'blunt-hit', hr: .6, s: 'sk_heavy', hs: 'groggy', p: 'slam' },
   sm_quake:   { a: 'quake', s: 'sk_earth', p: 'slam' },
@@ -4722,22 +5151,22 @@ const SKILL_LOOK = {
   sm_u_collapse:{ f: 'quake', a: 'dirt-explosion', s: 'sk_earth', p: 'slam' },
   sm_u_aval:  { a: 'earth-spike', s: 'sk_earth', hs: 'hit_smash', p: 'slam' },
   // 창 — 번개처럼 곧게
-  th_leap:    { h: 'thrust', hr: .8, s: 'sk_whoosh', p: 'leap' },
+  th_leap:    { h: 'thrust', hr: .8, s: 'sk_stab' },
   th_wall:    { c: 'spark-arc', cr: .7, life: 1, s: 'sk_zap', p: 'crouch' },
   th_pull:    { h: 'whip-crack', hr: .8, s: 'sk_throw', hs: 'hit_stab', p: 'throw' },
   th_shaft:   { a: 'spear-sweep', s: 'sk_whoosh', hs: 'thud' },
   th_flurry:  { h: 'thrust', hr: .55, s: 'sk_whoosh', hs: 'sk_tick', p: 'flurry' },
   th_sweep:   { a: 'spear-sweep', s: 'sk_whoosh', p: 'spin' },
   th_leg:      { c: 'spark-arc', cr: .5, h: 'zap-hit', hr: .45, s: 'sk_stab', hs: 'sk_zap', p: 'lunge' },
-  th_vault:   { a: 'heavy-landing', s: 'sk_whoosh', p: 'leap' },
+  th_vault:   { a: 'heavy-landing' },
   th_javelin: { c: 'charge-up', cr: .6, h: 'zap-hit', hr: .45, s: 'sk_thunder', p: 'crouch' },
   th_twirl:   { c: 'electrified', cr: .9, fol: 1, life: 2, s: 'sk_whirl', hs: 'sk_zap' },
   th_skewer:   { h: 'thrust', hr: .7, s: 'sk_stab', hs: 'splat', p: 'lunge' },
   th_stake:   { h: 'thrust', hr: .85, s: 'sk_whoosh', hs: 'kill_big', p: 'lunge' },
-  th_u_dragon:{ c: 'charge-up', cr: .9, h: 'zap-hit', hr: .7, s: 'sk_thunder', p: 'lunge' },
+  th_u_dragon:{ c: 'charge-up', cr: .9, h: 'zap-hit', hr: .7, s: 'sk_charge', p: 'lunge' },
   th_u_phalanx:{ c: 'shield-block', cr: 1.1, s: 'sk_shield', p: 'stomp' },
   th_u_rain:  { f: 'lightning-strike', h: 'zap-hit', hr: .5, s: 'sk_thunder', hs: 'sk_zap', p: 'raise' },
-  th_u_thunder:{ a: 'thunderclap', h: 'lightning-strike', hr: .9, s: 'sk_thunder', p: 'leap' },
+  th_u_thunder:{ a: 'thunderclap', h: 'zap-hit', hr: .8, s: 'sk_charge', hs: 'sk_zap' },
   // 활 — 바람과 깃
   bw_multi:   { h: 'hit-spark', hr: .45, s: 'sk_volley' },
   bw_back:     { c: 'heavy-landing', cr: .6, h: 'hit-spark', hr: .45, s: 'sk_dodge' },
@@ -4748,7 +5177,7 @@ const SKILL_LOOK = {
   bw_mark:     { h: 'hex-sigil', hr: .5, s: 'sk_markshot', hs: 'sk_curse' },
   bw_heavy:   { h: 'crit-hit', hr: .8, s: 'draw', hs: 'hit_smash', p: 'crouch' },
   bw_snipe:   { h: 'bullet-impact', hr: .9, s: 'draw', hs: 'crit', p: 'crouch' },
-  bw_leap:     { f: 'thorns', s: 'sk_dodge' },
+  bw_leap:     { f: 'thorns' },
   bw_rain:    { f: 'icicle-fall', pal: 'steel', s: 'sk_volley', hs: 'hit_shoot' },
   bw_seek:    { h: 'hit-spark', hr: .5, s: 'sk_volley' },
   bw_u_barrage: { h: 'small-explosion', hr: .8, pal: FP, s: 'sk_volley', hs: 'kill_big', p: 'raise' },
@@ -4847,7 +5276,7 @@ function skFx(kind, x, y, z, o) {
 }
 // 스킬 동작: leap, slam, raise, crouch, lunge (spin uses spinBody)
 function skillPose(s) {
-  const f = SKILL_FX[s.id], p = G.player; if (!f || !f.pose) return;
+  const f = SKILL_FX[s.id], p = G.player; if (!f || !f.pose || p.leap) return;
   if (f.pose === 'spin') { spinBody(.35); return; }
   p.sPose = { k: f.pose, t0: G.time, T: { leap: .55, slam: .5, raise: .6, crouch: .55, lunge: .35, throw: .45, upper: .5, flurry: .6, stomp: .5 }[f.pose] };
 }
@@ -4873,7 +5302,49 @@ function applySkillPose(p, o) {
     o.lean = (o.lean || 0) + .35 * bell; o.stance = lerp(o.stance || .2, .62, bell); o.twist = (o.twist || 0) + .32 * w * bell; o.armR = lerp(o.armR || 0, 1.45 + .35 * Math.sin(u * Math.PI * 10 + 1), bell); o.shift = (o.shift || 0) + .08 * w * bell; }
   else if (sp.k === 'stomp') { const up = u < .4, k = up ? EASE.outQuad(u / .4) : (u - .4) / .6;   // 발 구르기: 발끝으로 몸을 세웠다가 쿵 내려앉기
     o.z = (o.z || 0) + (up ? .2 * k : .2 * Math.max(0, 1 - k * 4)); o.crouch = (o.crouch || 0) + (up ? 0 : .5 * Math.sin(Math.min(1, k * 1.6) * Math.PI)); o.armR = lerp(o.armR || 0, up ? .9 : .5, bell); o.armL = lerp(o.armL || 0, up ? .9 : .4, bell); o.stance = lerp(o.stance || .2, .7, bell); o.lean = (o.lean || 0) + (up ? -.1 * k : .18 * (1 - k)); }
+  else if (sp.k === 'iai') { const k = Math.min(1, u / .22), br = Math.sin(G.time * 5) * .02;   // 발도 자세: 낮게, 앞발 크게, 칼 쥔 손은 허리 뒤로
+    o.crouch = (o.crouch || 0) + .55 * k + br; o.lean = (o.lean || 0) + .32 * k; o.stance = lerp(o.stance || .2, .85, k); o.twist = (o.twist || 0) - .5 * k; o.armR = lerp(o.armR || 0, -.25, k); o.armL = lerp(o.armL || 0, .5, k); o.gaitK = 0; }
   else if (sp.k === 'lunge') { o.lean = (o.lean || 0) + .65 * bell; o.stance = lerp(o.stance || .2, .7, bell); o.crouch = (o.crouch || 0) + .2 * bell; o.armR = lerp(o.armR || 0, 1.55, bell); }
+}
+// 도약 몸짓: 웅크렸다가 쭉 펴며 뛰고, 공중에선 무릎을 당겼다가, 꼭대기에서 몸을 젖히고, 내리치며 앞으로 숙여 떨어진 뒤 깊이 눌려 착지
+function leapPose(p, o) {
+  const L = p.leap; o.gaitK = 0; o.look = 0; o.twist = 0;
+  if (L.phase === 'pre') { const k = EASE.outQuad(clamp(L.t / L.pre, 0, 1)); o.crouch = lerp(o.crouch || 0, .62, k); o.lean = lerp(o.lean || 0, .38, k); o.stance = lerp(o.stance ?? .2, .42, k); o.z = 0; return o; }
+  if (L.phase === 'air') {
+    const u = clamp(L.at / L.air, 0, 1), up = u < L.peak, k = up ? u / L.peak : (u - L.peak) / (1 - L.peak);
+    o.z = leapZ(L); o.stance = .32; o.air = true;
+    o.crouch = up ? lerp(.02, .22, k) : lerp(.22, .12, k);
+    o.tuck = up ? Math.sin(Math.min(1, k * 1.5) * Math.PI / 2) * .6 : .6 * (1 - EASE.inQuad(k));
+    o.lean = up ? lerp(.15, -.22, EASE.outQuad(k)) : lerp(-.22, .55, EASE.inQuad(k));   // 꼭대기에서 몸을 젖혔다가 내리치며 앞으로
+    if (L.grip === 'spear') { o.lean = .35; o.stance = .55; o.tuck = .35 * Math.sin(u * Math.PI); }
+    if (L.flip) { const f = EASE.inOutQuad(u); o.pitch = L.flip * 6.283 * f; o.pivotZ = 1.15; o.free = true; o.lean = 0; o.tuck = .75 * Math.sin(u * Math.PI); o.crouch = .45 * Math.sin(u * Math.PI); o.armR = .4 + 1.6 * Math.sin(u * Math.PI); o.armL = 1.1 + .8 * Math.sin(u * Math.PI); }
+    return o;
+  }
+  const k = clamp(L.lt / L.land, 0, 1), back = EASE.inOutQuad(clamp((k - .35) / .65, 0, 1)), deep = L.grip === 'spear' || L.grip === 'bow' ? .45 : .72;
+  o.crouch = lerp(deep, o.crouch || 0, back); o.lean = lerp(L.grip === 'bow' ? .2 : .6, o.lean || 0, back); o.stance = lerp(.62, o.stance ?? .2, back);
+  o.z = -.06 * Math.sin(Math.min(1, k * 4) * Math.PI) * (1 - back);
+  return o;
+}
+// 도약 중 무기: 몸 기준 (앞 f, 옆 s, 높이 z)의 손 자리와 칼끝 각도 t(앞=0°, 위=90°, 뒤=180°), 손이 무기를 잡는 정도 w, 평소 자리와 섞는 정도 b
+const LEAP_GRIP = {
+  over:   { A: { f: .3, z: 1.25, t: 210 }, B: { f: .02, z: 2.75, t: 150 }, C: { f: .82, t: -62 } },
+  plant:  { A: { f: .3, z: 1.25, t: 210 }, B: { f: .1, z: 2.7, t: 88 }, C: { f: .62, t: -84 } },
+  spear:  { A: { f: -.18, z: 1.5, t: -4 }, B: { f: .72, z: 1.55, t: -9 }, C: { f: .72, z: 1.5, t: -9 } },
+  plunge: { A: { f: .2, z: 1.35, t: 28 }, B: { f: .12, z: 2.7, t: 14 }, C: { f: .55, t: -86 } },
+};
+function leapGrip(L, gl) {
+  const K = LEAP_GRIP[L.grip] || LEAP_GRIP.over, A = K.A, B = K.B, C = { ...K.C };
+  if (C.z == null) C.z = Math.max(1.05, .1 + gl * Math.abs(Math.sin(C.t * Math.PI / 180)) + .29);   // 착지 때 칼끝이 바닥에 닿는 높이
+  const mix = (P, Q, k, bulge = 0) => ({ f: lerp(P.f, Q.f, k) + bulge * Math.sin(k * Math.PI) * .35, z: lerp(P.z, Q.z, k) + bulge * Math.sin(k * Math.PI) * .25, t: lerp(P.t, Q.t, k) });
+  if (L.phase === 'pre') { const k = EASE.outQuad(clamp(L.t / L.pre, 0, 1)); return { ...A, w: k, b: 1 - k }; }
+  if (L.phase === 'air') {
+    const u = clamp(L.at / L.air, 0, 1);
+    if (u < L.peak) return { ...mix(A, B, EASE.inOutQuad(u / L.peak)), w: 1, b: 0 };
+    const q = (u - L.peak) / (1 - L.peak), m = L.grip === 'spear' ? 1 : Math.pow(q, 2.2);   // 내려치기는 거의 끝에 몰아서: 떨어지는 마지막 순간 확
+    return { ...mix(B, C, m, L.grip === 'over' ? 1 : 0), w: 1, b: 0 };
+  }
+  const k = clamp(L.lt / L.land, 0, 1), back = EASE.inOutQuad(clamp((k - .4) / .6, 0, 1));
+  return { ...C, w: 1 - back, b: back };
 }
 // the weapon's element (기획: 속성 전환): gear that leans on one element dresses every skill in it
 function gearElem() { const f = ST.fire || 0, c = ST.cold || 0, l = ST.light || 0, m = Math.max(f, c, l); return m < 12 ? null : m === f ? 'fire' : m === c ? 'cold' : 'light'; }
@@ -5026,6 +5497,8 @@ function skillFx(id, s, cost) {
 }
 function castSkill(id) {
   const p = G.player, s = SKILLS[id];
+  if (p.lockT > 0) return false;
+  if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .12) return false; p.leap = null; }   // 공중에서는 다른 스킬을 못 써요
   p.yaw = aimYaw(); p.combatT = 0; p.swingEmp = null; p.charge = null;
   G.castRole = s.role;
   const cost = manaCost(id);
@@ -5152,7 +5625,7 @@ function updateSkills(dt) {
   const p = G.player;
   for (const id in G.cds) if (G.cds[id] > 0) G.cds[id] -= dt;
   updateKeybar(dt);
-  for (const k of ['dashBuffT', 'focusT', 'smokeT', 'wallT', 'guardT', 'drT', 'armT', 'steadyT', 'veilT', 'danceT', 'spinGuardT', 'reflectT', 'ripT', 'storeT', 'leechT', 'barrierT', 'aimT', 'hasteT', 'decoyT', 'counterT', 'rootT', 'nimbleT', 'hungerT', 'giantT', 'stormT', 'phalanxT', 'hawkT', 'orbitT']) if (p[k] > 0) p[k] -= dt;
+  for (const k of ['lockT', 'dashBuffT', 'focusT', 'smokeT', 'wallT', 'guardT', 'drT', 'armT', 'steadyT', 'veilT', 'danceT', 'spinGuardT', 'reflectT', 'ripT', 'storeT', 'leechT', 'barrierT', 'aimT', 'hasteT', 'decoyT', 'counterT', 'rootT', 'nimbleT', 'hungerT', 'giantT', 'stormT', 'phalanxT', 'hawkT', 'orbitT']) if (p[k] > 0) p[k] -= dt;
   if (p.iceArmorT > 0) p.iceArmorT -= dt;
   if (p.aegisT > 0) { p.aegisT -= dt; if ((p.aegisTick -= dt) <= 0) { p.aegisTick = 1; shock(p.x, p.y, { r: 2.4, col: [200, 160, 255] }); pfx('mana-burst', p.x, p.y, { r: 1.6, palette: VOID_PAL, life: .6 }); for (const e of foesNear(p.x, p.y, 2.4)) { wake(e); shove(e, 8); } } }   // 원소 결계
   if (p.stormT > 0 && (p.stormTick -= dt) <= 0) { p.stormTick = .3; p.atkDir = 1; smearFx('cleave', 2.3, .8); G.fx.push({ type: 'spin', x: p.x, y: p.y, t0: G.time, ramp: smearRamp() }); spinBody(.3); sound('swish'); for (const e of foesNear(p.x, p.y, 2.3)) skillHit(e, p.stormK); }
@@ -5181,7 +5654,8 @@ function updateSkills(dt) {
     if (ch.t > .25 && Math.random() < dt * 8) G.sparks.push({ x: p.x + (Math.random() - .5), y: p.y + (Math.random() - .5), z: .2, vx: 0, vy: 0, vz: 2 + Math.random() * 2, t: 0, life: .3, color: ch.t >= 1.2 ? [255, 240, 150] : [255, 180, 90], small: true });
     if (ch.t >= (G.demoHold ? 1.2 : 1.6) || (!held && ch.t > .3)) {
       const k = Math.min(1, ch.t / 1.2), R = ch.R; p.charge = null;
-      startSwing(() => { G.shake = Math.max(G.shake, .15 + k * .3); for (const e of foesCone(2.8, .9)) skillHit(e, (1 + 2 * k) * R); });
+      startSwing(() => { const hit = new Set(); G.shake = Math.max(G.shake, .15 + k * .3); for (const e of foesCone(2.8, .9)) { hit.add(e); skillHit(e, (1 + 2 * k) * R); }
+        if (k >= .6) { const was = G.curSk; G.curSk = 'cl_charge'; try { swordWave({ W: 1.4 + 1.1 * k, range: 4 + 4 * k, speed: 13 + 4 * k, mult: (.6 + 1.4 * k) * R, hit }); } finally { G.curSk = was; } if (k >= 1) { G.hitstop = Math.max(G.hitstop, .07); G.flash = Math.max(G.flash || 0, .12); } } });   // 잘 모으면 검기가 날아가요
     }
   }
   for (const f of G.fields) {
@@ -5888,6 +6362,8 @@ function drawJab(f) {
 function attack() {
   const p = G.player;
   if (G.over || G.paused || p.roll > 0 || p.chan) return;
+  if (p.lockT > 0) return;
+  if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .14) { p.queued = true; return; } p.leap = null; }   // 착지 뒤 잠깐이 지나면 바로 이어 치기
   if (p.atk > 0 || p.atkCd > 0) { p.queued = true; return; }
   p.yaw = aimYaw();
   const kind = KINDS[ST.mainBase.kind];
@@ -5906,6 +6382,8 @@ const ROLL_T = .5;
 function roll() {
   const p = G.player;
   if (G.over || G.paused || p.roll > 0 || p.pull > 0) return;   // a tongue round you: no rolling out of it
+  if (p.lockT > 0) return;
+  if (p.leap) { if (p.leap.phase !== 'land') return; p.leap = null; }   // 공중에선 못 구르고, 착지하자마자는 굴러서 끊을 수 있어요
   // 바람길: a second charge that recharges on its own
   const spare = (ST.fx.roll2 || 0) >= 1 && p.rollCd > 0 && !(p.rollCd2 > 0);
   if (p.rollCd > 0 && !spare) return;
@@ -6932,7 +7410,7 @@ function bagFit(it, skip = -1) {   // first top-left where it fits, column by co
 function bagPut(it, prefer = -1) { const i = prefer >= 0 && bagFitsAt(it, prefer) ? prefer : bagFit(it); if (i >= 0) C.bag[i] = it; return i; }
 function bagSpace(it) { return bagFit(it || { base: '' }); }
 function pickUp(d) {
-  if (d.gold) { C.gold += d.gold; sound('coin'); }
+  if (d.gold) { C.gold += d.gold; sound('coin'); coinPop(d.x, d.y, clamp(Math.round(Math.log2(d.gold + 1)), 2, 7)); }
   else {
     const i = bagFit(d.item);
     if (i < 0) { setStatus('가방에 들어갈 자리가 없어요. I로 열어서 정리하거나 분해하세요.'); return false; }
@@ -6999,6 +7477,8 @@ function update(dt) {
       if (ph.phase === 'cut' && !G.over) moveBy(p, Math.cos(p.yaw) * lunge / A.dur * dt, Math.sin(p.yaw) * lunge / A.dur * dt, .4);
     }
   }
+  if (p.leap) leapTick(p, dt);
+  updateRocks(dt); updateXfx(dt);
   if (p.dash) {
     p.dash.t -= dt;
     moveBy(p, p.dash.vx * dt, p.dash.vy * dt, .4);
@@ -7052,7 +7532,10 @@ function update(dt) {
     if (d > .05) { p.x += dx / d * step; p.y += dy / d * step; }
     if (p.pull <= 0 || d < .1) { p.pull = 0; p.puller = null; }
   } else if (!G.over) {
-    if (p.roll > 0) {
+    if (p.leap || p.lockT > 0) {
+      // 도약·순간이동 난무·발도 중: 몸은 스킬이 옮겨요 (조작·밀림 없음)
+      p.vx = p.vy = 0;
+    } else if (p.roll > 0) {
       // fast out of the dive, slowing as you come up
       const k = 1 - p.roll / ROLL_T, sp = k < ROLL_LAND ? 12 : k < ROLL_UP ? 9.5 - (k - ROLL_LAND) * 6 : 6.5 * (1 - (k - ROLL_UP) / (1 - ROLL_UP)) + 1;
       const k2 = 1 - (p.roll - dt) / ROLL_T;
@@ -7354,7 +7837,7 @@ function updateIcicles(dt) {
       shock(c.x, c.y, { r: 1.2, col: ec, n: 6 });
       if (c.rock) { G.shake = Math.max(G.shake, .25); burst(c.x, c.y, .3, 14, [150, 96, 70]); sound('rock_fall'); }
       else if (c.el === 'fire') G.flames.push({ x: c.x, y: c.y, r: .9, t: 2, T: 2, lvl: c.lvl, tick: 0, src: 'boss' });
-      if (c.el === 'light') G.zaps.push({ a: [c.x, c.y - 3], b: [c.x, c.y], t: .14, col: [255, 245, 180] });
+      if (c.el === 'light') { G.zaps.push({ a: [c.x, c.y - 3], b: [c.x, c.y], t: .14, col: [255, 245, 180] }); sound('thunder_crack', .4); }
       if (c.bolt) { G.zaps.push({ a: [c.x + .6, c.y - 6], b: [c.x - .3, c.y - 2.5], t: .2, col: [255, 255, 255] }, { a: [c.x - .3, c.y - 2.5], b: [c.x, c.y], t: .2, col: [255, 255, 255] }); G.flash = Math.max(G.flash || 0, .35); sound('thunder'); }
       for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 2; G.bits.push({ x: c.x, y: c.y, z: .3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 2, t: 0, life: .6, big: k < 3, c: k % 2 ? [230, 244, 255] : ec }); }
       if (c.rock || c.bolt) for (const e of G.enemies) if (Math.hypot(e.x - c.x, e.y - c.y) < (c.r || 1.05) + e.r * .5) envHit(e, .3, c.bolt ? [255, 240, 140] : [220, 170, 130], c.bolt ? '낙뢰가 적을 맞혔어요!' : '낙석이 적을 덮쳤어요!');
@@ -7442,6 +7925,7 @@ function sigWarnFx(g) {
 function sigBoomFx(g) {
   const f = g.fx || SIG_FX[g.who]; if (!f) return;
   const n = g.shape === 'line' ? (g.len > 10 ? 2 : 1) : g.shape === 'donut' ? 5 : g.shape === 'cone' ? 3 : g.r1 > 2.5 ? 4 : 1;
+  if (f.boom.includes('lightning-strike')) sound('thunder_crack', .75);
   sigSpots(g, n).forEach(([x, y], i) => pfx(f.boom[i % f.boom.length], x, y, { r: sigFxR(g), delay: i * .04, light: .85, ...(f.boom[i % f.boom.length] === 'scythe-reap' || f.boom[i % f.boom.length] === 'heavy-cleave' ? screenDir(x, y, g.a || 0) : {}) }));
 }
 function bossSignature(e, dt) {
@@ -8577,6 +9061,7 @@ function heroPose(p) {
 function heroPoseRaw(p) {
   const o = heroPoseBase(p);
   if (p.roll > 0) return o;
+  if (p.leap) return leapPose(p, o);
   applySkillPose(p, o);
   if (p.dash) { const k = Math.sin(clamp(1 - p.dash.t / p.dash.T, 0, 1) * Math.PI); o.lean = lerp(o.lean || 0, p.dash.vx * Math.cos(p.yaw) + p.dash.vy * Math.sin(p.yaw) < 0 ? -.35 : .7, k); o.crouch = (o.crouch || 0) + .2 * k; o.stance = lerp(o.stance || .2, .55, k); o.gaitK = (o.gaitK || 0) * (1 - k); }
   if (p.charge) { const k = Math.min(1, p.charge.t / .25); o.crouch = lerp(o.crouch || 0, .42, k); o.lean = lerp(o.lean || 0, -.2, k); o.stance = lerp(o.stance || .2, .5, k); o.gaitK = (o.gaitK || 0) * .3; }
@@ -8717,19 +9202,21 @@ function heroFigure(px, py, yaw, pose, t) {
   const leg = (side, rest, F) => {
     // F: gaitFoot — x along the way you're going (stance part moves back exactly as fast as the body goes forward)
     const lift = F.lift, heelUp = F.heel * .09 * K;   // 발끝으로 차고 나가기: the heel comes up, the toe stays down
-    const fa = lerp(rest, F.x * rc, K), fb = side * .2 + F.x * rs * K, fz = .12 + lift * K + heelUp - base;
+    const tk = pose.tuck || 0;   // 공중에서 무릎 당기기: 발이 엉덩이 쪽으로 올라오고 조금 뒤로
+    const gb = pose.air ? 0 : base;   // 공중: 발이 땅에 붙지 않고 몸과 함께 떠요
+    const fa = lerp(rest, F.x * rc, K) - tk * (side > 0 ? .05 : .22), fb = side * .2 + F.x * rs * K, fz = .12 + lift * K + heelUp - gb + tk * (side > 0 ? .62 : .42);
     // 골반: the hips turn a little against the shoulders (counter-twist), so the trunk winds up between them
     const hTw = pitch ? 0 : -(pose.twist || 0) * .35, hip = P(hipA - Math.sin(hTw) * side * .15, side * .15 * Math.cos(hTw), hipZ);
-    const footZ = pose.free ? fz : Math.max(.12 - base, fz), foot = P(fa, fb, footZ);
+    const footZ = pose.free ? fz : Math.max(.12 - gb, fz), foot = P(fa, fb, footZ);
     // the knee sits between hip and foot, pushed forward: more when the leg is lifted
-    const knee = P((hipA + fa) / 2 + .14 + crouch * .2 + lift * .55 * K, side * .21 + (fb - side * .2) * .5, (hipZ + footZ) / 2 + .02 - crouch * .05);
+    const knee = P((hipA + fa) / 2 + .14 + crouch * .2 + lift * .55 * K + tk * .32, side * .21 + (fb - side * .2) * .5, (hipZ + footZ) / 2 + .02 - crouch * .05 + tk * .12);
     add(hip, knee, .17, .13, legs);
     const sandal = t.footKind === 'sandal';
     if (t.boot && !sandal) add(knee, foot, t.footKind === 'greave' ? .16 : .15, .12, boot, t.bootMat); else add(knee, foot, .13, .1, sandal ? skin : legs);
     if (sandal) add(lerp3(knee, foot, .82), lerp3(knee, foot, .88), .11, .11, boot, 'cloth');   // 짚신 끈
     if (t.bootTrim) add(lerp3(knee, foot, .15), lerp3(knee, foot, .22), .17, .17, () => t.bootTrim);
     // 발목: 든 발은 처음엔 발끝이 아래로(차고 나간 뒤), 내딛기 직전엔 발끝이 들려요(뒤꿈치로 딛기)
-    const tz = footZ - .04 - heelUp - F.toe * .07 * K, toe = P(fa + .18 - Math.abs(F.toe) * .04 * K, fb, pose.free ? tz : Math.max(.08 - base, tz));
+    const tz = footZ - .04 - heelUp - F.toe * .07 * K, toe = P(fa + .18 - Math.abs(F.toe) * .04 * K, fb, pose.free ? tz : Math.max(.08 - gb, tz));
     add(foot, toe, t.boot ? .12 : .1, t.boot ? .11 : .09, t.boot ? boot : t.bare ? skin : () => SHOE, t.boot ? t.bootMat : 'solid');
   };
   leg(1, -stance * 1.2, gaitFoot(g, 1, rk, gS)); leg(-1, stance * 2, gaitFoot(g, -1, rk, gS));
@@ -9088,6 +9575,7 @@ function drawHero() {
     heroFigure(p.x, p.y, p.yaw + look2, wakePose(t), look); return;
   }
   const pose = heroPose(p);
+  if (p.leap && p.leap.phase === 'air') castShadow(p.x, p.y, 0, .5 * (1 - .4 * clamp((pose.z || 0) / 4, 0, 1)), 2, .25);   // 발밑 그림자: 높이 뜰수록 작게
   const main = C.equip.main, off = C.equip.off, kindName = ST.mainBase.kind;
   const ph = p.atk > 0 && p.act ? swingPhase(p) : null;
   const reachOf = it => .6 + (it ? BASES[it.base].range : FIST.range);
@@ -9114,11 +9602,12 @@ function drawHero() {
     if (!ph && !(p.aimT > 0)) hR = rest;
     pose.ikL = bowH; pose.ikLW = 1; pose.ikR = hR; pose.ikRW = up > 0 || ph ? Math.max(.6, up) : 0;
     pose.twist = -.25 * up;
+    if (p.leap && p.leap.phase === 'air') { pose.ikLW = 0; pose.ikRW = 0; pose.twist = 0; }   // 공중제비: 팔은 몸을 따라 돌아요
     const fig = heroFigure(p.x, p.y, yawD, pose, look);
     drawBow(p, fig.handL, fig.handR, fig, draw > .02 ? draw : 0);
     return;
   }
-  let tipSet = null;
+  let tipSet = null, leapW = null;
   const twoHand = !shielded && main && (kindName === 'cleave' || kindName === 'smash' || kindName === 'thrust');
   const gripLen = main ? GRIP_LEN[kindName] || .9 : 0;
   if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
@@ -9140,6 +9629,12 @@ function drawHero() {
     const hand = W0(-.15, .45, 1.6 + j);
     pose.ikR = hand; pose.ikRW = 1; if (twoHand) { pose.ikL = W0(-.05, .25, 1.65); pose.ikLW = 1; }
     pose.twist = -.6; tipSet = W0(-.15 - gripLen * .8, .45 + gripLen * .35, 1.6 + gripLen * .45 + j);
+  } else if (p.leap && p.roll <= 0) {
+    // 도약: 몸 기준 자리에 손을 두고 칼끝 방향을 정해요. 착지 뒤엔 평소 자세로 섞여 돌아와요
+    const lg = leapGrip(p.leap, gripLen || 1), tr = lg.t * Math.PI / 180, ct = Math.cos(tr), st = Math.sin(tr);
+    const hand = W0(lg.f, .1, lg.z), dir = [fx0 * ct, fy0 * ct, st];
+    pose.ikR = hand; pose.ikRW = lg.w; if (twoHand) { pose.ikL = [hand[0] - dir[0] * .22, hand[1] - dir[1] * .22, hand[2] - dir[2] * .22]; pose.ikLW = lg.w; }
+    pose.twist = 0; leapW = { dir, b: lg.b };
   } else if (ph && p.roll <= 0) {
     // the hand rides the weapon: put it one weapon-length back from the tip, toward the chest
     const kn = p.offTurn ? 'stab' : kindName, it = p.offTurn ? off : main, b = bladeK(ph), w = 1 - b.rest;
@@ -9163,7 +9658,13 @@ function drawHero() {
   };
   const thrownMain = (ta >= .5 && p.throwAnim.hide === 'main') || G.hammers.length || G.arrows.some(a => a.spear);
   const thrownShield = (ta >= .5 && p.throwAnim.hide === 'shield') || G.discs.length;
-  const tipMain = tipSet ? [fig.handR[0] + tipSet[0] - pose.ikR[0], fig.handR[1] + tipSet[1] - pose.ikR[1], fig.handR[2] + tipSet[2] - pose.ikR[2]] : tipOf(kindName, fig.handR, reachOf(main), !p.offTurn);
+  let tipMain = tipSet ? [fig.handR[0] + tipSet[0] - pose.ikR[0], fig.handR[1] + tipSet[1] - pose.ikR[1], fig.handR[2] + tipSet[2] - pose.ikR[2]] : tipOf(kindName, fig.handR, reachOf(main), !p.offTurn);
+  if (leapW) {
+    const h = fig.handR, d = leapW.dir; let t = [h[0] + d[0] * gripLen, h[1] + d[1] * gripLen, h[2] + d[2] * gripLen];
+    if (t[2] < .02) t = lerp3(h, t, clamp((h[2] - .02) / Math.max(.01, h[2] - t[2]), 0, 1));   // 땅에 박힌 칼: 바닥 위로 나온 만큼만 보여요
+    if (leapW.b > 0) t = lerp3(t, weaponTip(p, kindName, h, reachOf(main), null, fig.fx, fig.fy), leapW.b);
+    tipMain = t; if (p === G.player) leapTrail(p.leap, h, t);
+  }
   if (!thrownMain) { drawHeld(main, fig.handR, tipMain, fig.fx, fig.fy); enhGlow(main, fig.handR, tipMain); }
   enhAura(p);
   if (off) {
@@ -9296,8 +9797,32 @@ function drawTwang(f) {
   drawDots(pts, rgb(255, 255, 255));
   drawDots([[q.sx - dy / l * 3, q.sy + dx / l * 3], [q.sx + dy / l * 3, q.sy - dx / l * 3]], rgb(240, 230, 200));
 }
+// 도약 칼자국: 떨어지며 내리치는 동안 손잡이~칼끝이 지나간 자리를 띠로 남겨요 (칼끝 쪽 60%만, 금방 식어 사라짐)
+function leapTrail(L, h, t) {
+  if (!L || L.trailT === G.time) return;
+  const u = L.phase === 'air' ? L.at / L.air : 0;
+  if (!(L.phase === 'air' && u > L.peak + .05) && !(L.phase === 'land' && L.lt < .05)) return;
+  L.trailT = G.time; L.trail.push({ h: h.slice(), t: t.slice(), time: G.time }); if (L.trail.length > 14) L.trail.shift();
+}
+function drawLeapFx() {
+  const p = G.player, L = p && p.leap; if (!L) return;
+  if (L.phase !== 'land' && L.H >= 1.2 && Math.hypot(L.tx - L.x0, L.ty - L.y0) > .5) {   // 착지 표시: 내려앉을 자리에 조여드는 점선 고리
+    const u = L.phase === 'pre' ? 0 : clamp(L.at / L.air, 0, 1), r = lerp(1.6, .55, EASE.inQuad(u)), R = fxRamp(L.col), pts = [], spin = Math.floor(G.time * 24);
+    for (let n = 0; n < 30; n++) { if ((n + spin) % 5 === 0) continue; const a = n / 30 * 6.283, q = project(L.tx + Math.cos(a) * r, L.ty + Math.sin(a) * r, .03); pts.push([q.sx, q.sy]); }
+    drawDots(pts, u > .75 ? R[6] : R[4]);
+  }
+  const tr = L.trail, n = tr.length, Rm = L.ramp, m = Rm.length; if (n < 2) return;
+  for (let i = 1; i < n; i++) {
+    const a0 = tr[i - 1], a1 = tr[i], age = G.time - a1.time; if (age > .2) continue;
+    const Q = (e, k) => { const q = project(lerp(e.h[0], e.t[0], k), lerp(e.h[1], e.t[1], k), lerp(e.h[2], e.t[2], k)); return q; };
+    const A = Q(a0, .4), B = Q(a0, 1.08), C2 = Q(a1, 1.08), D = Q(a1, .4), v0 = (i - 1) / (n - 1), v1 = i / (n - 1), fade = age / .2;
+    const shade = (v, q, ix, iy) => { if (v * (1 - fade) < bayerAt(ix, iy) * .9) return 0; return Rm[m - 1 - clamp(Math.round((1 - q) * 3 + fade * 3 + (1 - v) * 1.5), 0, m - 1)]; };
+    fillTri([A.sx, A.sy, v0, 0], [B.sx, B.sy, v0, 1], [C2.sx, C2.sy, v1, 1], shade); fillTri([A.sx, A.sy, v0, 0], [C2.sx, C2.sy, v1, 1], [D.sx, D.sy, v1, 0], shade);
+  }
+}
 const PX_SPARK = [rgb(255, 255, 255), rgb(255, 243, 166), rgb(255, 226, 107), rgb(255, 138, 42)];
 function drawAttackFx() {
+  drawLeapFx(); drawXfx();
   for (const f of G.fx) {
     if (f.type === 'smear') drawSmear(f);
     else if (f.type === 'streak') drawStreak(f);
@@ -10272,7 +10797,7 @@ function draw() {
     const k = l.t / l.T, x = lerp(l.x0, l.x1, k), y = lerp(l.y0, l.y1, k), z = .6 + Math.sin(k * Math.PI) * 2.2;
     sphere(x, y, z, .16, SPORE, 'solid'); castShadow(x, y, z, .16, 1, 0);
   }
-  if (G.pet) { MOBSCALE = { x: G.pet.x, y: G.pet.y, k: PETS[petKind()] && PETS[petKind()].fly ? 1.4 : 1.8 }; try { drawPet(); } finally { MOBSCALE = null; } } drawDebris(); drawSparks();
+  if (G.pet) { MOBSCALE = { x: G.pet.x, y: G.pet.y, k: PETS[petKind()] && PETS[petKind()].fly ? 1.4 : 1.8 }; try { drawPet(); } finally { MOBSCALE = null; } } drawDebris(); drawSparks(); drawRocks();
   const windT = STILL ? 0 : Math.floor(G.time * WIND_FPS) / WIND_FPS;
   drawLeaves(windT);
   drawTufts(windT);
@@ -11832,6 +12357,30 @@ const SFX = {
   sk_hit3: { L: [[['imp_hf'], .5], [['deep1'], .28, .01]], syn: 0, rate: [.85, .95] },
   sk_hit4: { L: [[['imp_hf'], .55], [['deep1'], .45], [['boom'], .3, .02]], syn: 0, rate: [.8, .9] },
   sk_mastered: { L: [[['shim_soft'], .28], [['sparkle'], .12, .04]], syn: 0, rate: [1.05, 1.15] },
+  // 도약·대지 (12/1, OpenGameArt CC0 샘플): 차고 오름 · 떨어지는 바람 · 착지 · 큰 착지 · 돌 무너짐 · 땅울림 · 땅 갈라짐 · 칼 울림 · 갑옷 깨짐 · 칼 꽂기 · 큰 휘두르기
+  leap_up: { L: [[['jump_whump'], .5], [['cloth1', 'cloth2'], .3, .02]], syn: 0, rate: [.92, 1.02] },
+  leap_fall: { L: [[['whoosh_big', 'whoosh_big2'], .5]], syn: 0, rate: [.9, 1] },
+  leap_land: { L: [[['land_heavy'], .55], [['imp_df'], .3], [['rubble'], .18, .03]], syn: 0, rate: [.92, 1.02] },
+  slam_big: { L: [[['land_heavy'], .6], [['boom_dull'], .5], [['rubble'], .4, .05], [['deep1'], .3]], syn: 0, rate: [.85, .92] },
+  rubble: { L: [[['rubble'], .45]], syn: 0, rate: [.9, 1.1] },
+  rumble: { L: [[['rumble'], .55]], syn: 0, rate: [.9, 1] },
+  ground_crack: { L: [[['crush'], .5], [['grind_stone'], .4, .03]], syn: 0, rate: [.88, 1] },
+  blade_ring: { L: [[['blade_ring'], .45]], syn: 0, rate: [.96, 1.04] },
+  armor_crack: { L: [[['clang_big'], .5], [['crush'], .35, .01]], syn: 0, rate: [.9, 1] },
+  sword_plant: { L: [[['metal_step'], .45], [['crush'], .35], [['land_thud'], .35]], syn: 0, rate: [.9, 1] },
+  cleave_big: { L: [[['whoosh_big', 'whoosh_big2'], .5], [['aswing1', 'aswing2'], .25]], syn: 0, rate: [.85, .95] },
+  grind: { L: [[['grind_metal'], .4]], syn: 0, rate: [.9, 1.05] },
+  // 번개 낙하 · 신내림 · 발도 · 순간이동 · 용 · 검기 · 동전 (12/1: 샘플을 자르고 겹쳐 만듦, 신내림 합창은 직접 합성)
+  thunder: { L: [[['thunder_crack'], .5]], syn: .25 },
+  thunder_crack: { L: [[['thunder_crack'], .6]], syn: 0, rate: [.9, 1.08] },
+  holy_descend: { L: [[['holy_descend'], .5]], syn: 0, rate: [.98, 1.02], duck: 1.2 },
+  holy_bell: { L: [[['holy_bell'], .45]], syn: 0, rate: [.97, 1.04] },
+  flash_step: { L: [[['flash_step'], .4], [['swish_s'], .25]], syn: 0, rate: [1, 1.2] },
+  katana_draw: { L: [[['katana_draw'], .55], [['sk_whoosh'], .3, .02]], syn: 0, rate: [.98, 1.04] },
+  katana_sheath: { L: [[['katana_sheath'], .6]], syn: 0, rate: [.98, 1.02] },
+  dragon_roar: { L: [[['dragon_roar'], .55], [['sk_fire'], .2, .05]], syn: 0, rate: [.95, 1.02] },
+  wave_whoosh: { L: [[['wave_whoosh'], .45]], syn: 0, rate: [.9, 1] },
+  coin_ring: { L: [[['coin_ring'], .35]], syn: 0, rate: [.96, 1.1] },
 };
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
 function fetchBuffer(path) {

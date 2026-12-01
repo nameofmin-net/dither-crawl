@@ -116,12 +116,12 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612011300"></script>
-<script src="engine.js?v=202612011300"></script>
-<script src="items.js?v=202612011300"></script>
-<script src="pfx.js?v=202612011300"></script>
-<script src="pfx-ui.js?v=202612011300"></script>
-<script src="game.js?v=202612011300"></script>
+<script src="map.js?v=202612011314"></script>
+<script src="engine.js?v=202612011314"></script>
+<script src="items.js?v=202612011314"></script>
+<script src="pfx.js?v=202612011314"></script>
+<script src="pfx-ui.js?v=202612011314"></script>
+<script src="game.js?v=202612011314"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -146,6 +146,13 @@ const MOTIONS = [
   { id: 'm_roll', name: '구르기', sub: 'Space', equip: ['wpn_1h_001'], roll: true, desc: '땅을 박차고 몸을 거의 수평으로 던진 뒤, 손과 어깨로 땅을 짚고 몸을 말아 앞으로 한 바퀴 구르고, 웅크린 자세에서 다음 걸음으로 일어난다. 착지할 때 흙먼지와 쿵 소리. 0.42초 무적.' },
   { id: 'm_walk', name: '달리기', sub: 'WASD', equip: ['wpn_1h_001'], walk: true, desc: '뒤꿈치로 딛고, 디딘 발은 땅에 박힌 채 몸이 그 위를 지나가고, 발끝으로 차고 나가면 뒤꿈치가 엉덩이 쪽으로 차올랐다가 앞으로 뻗는다. 달릴 땐 디딘 발 위에서 몸이 눌렸다가 차고 나가며 잠깐 뜨고, 느려지면(늪·공격 중) 디딘 시간이 길어져 걷기로 바뀐다. 팔은 다리와 엇갈려 흔들고, 옆이나 뒤로 가면 발도 그쪽으로 디딘다. 멈추면 숨 쉬듯 살짝 들썩인다.' },
   { id: 'm_walk_sh', name: '달리기 (방패)', sub: '방패를 들면 왼팔은 고정', equip: ['wpn_1h_001', 'shd_001'], walk: true, desc: '방패를 든 왼팔은 앞에 고정하고 오른팔과 다리만 움직인다.' },
+  // 연출 (12/1): 레벨업·숙련도·의뢰 완료 — pixelfx UI 효과(pfx-ui.js). 게임과 같은 함수(celebrateLevel·celebrateMastery·celebrateQuest)를 그대로 틀어요
+  { id: 'c_level', name: '레벨업', sub: 'pixelfx level-up · 빛기둥과 LEVEL UP!', equip: ['wpn_1h_001'], celeb: 'level', emoji: '✨', desc: '발밑으로 금빛이 모였다가 빛기둥이 솟고, 고리가 기둥을 타고 오르며 LEVEL UP! 글자가 한 자씩 떨어져 튕긴 뒤 광택이 훑고 지나간다. 빛기둥 뒤쪽은 주인공 뒤로 그려진다.' },
+  { id: 'c_para', name: '전설 레벨업', sub: '60레벨 뒤 · 주황 빛기둥', equip: ['wpn_1h_001'], celeb: 'para', emoji: '🔥', desc: '60레벨을 찍은 뒤 전설 레벨이 오를 때. 같은 연출을 주황·붉은 색으로.' },
+  { id: 'c_mastery', name: '숙련도 오름 · 한손검', sub: '든 무기 아이콘이 머리 위에', equip: ['wpn_1h_001'], celeb: 'mastery', kind: 'slash', desc: '오른 숙련도의 장비(지금 든 무기)가 머리 위에서 두 배 크기로 하얗게 번쩍 튀어나와, 금빛 테두리·뒤로 도는 빛살·광택·반짝이로 빛나다가 위로 떠오르며 흩어진다. 위에는 "한손검 숙련도 5" 글자.' },
+  { id: 'c_mastery_bw', name: '숙련도 오름 · 활', sub: '든 무기 아이콘이 머리 위에', equip: ['wpn_bw_001'], celeb: 'mastery', kind: 'shoot', desc: '활을 들고 있으면 활 아이콘이 떠올라요. 무기마다 그 무기의 아이콘이 나와요.' },
+  { id: 'c_mastery_sh', name: '숙련도 오름 · 방패', sub: '방패 숙련도는 방패 아이콘', equip: ['wpn_1h_001', 'shd_001'], celeb: 'mastery', kind: 'shield', desc: '방패 숙련도가 오르면 든 방패의 아이콘이 떠올라요.' },
+  { id: 'c_quest', name: '의뢰 완료', sub: 'pixelfx quest-complete · 머리 위 띠', equip: ['wpn_1h_001'], celeb: 'quest', emoji: '📜', desc: '의뢰 목표를 다 채우는 순간 머리 위에 붉은 띠가 가운데서 펼쳐지고, QUEST COMPLETE가 한 자씩 찍힌 뒤 금 도장이 쾅 찍히고 별이 튄다. 그리고 띠가 말려 사라진다.' },
 ];
 // 무기 숙련도 3·6·10 스킬: each one plays on a loop against the dummy
 const SKILL_WEAPON = { stab: 'wpn_dg_001', slash: 'wpn_1h_001', cleave: 'wpn_2h_001', smash: 'wpn_mc_001', thrust: 'wpn_sp_001', shoot: 'wpn_bw_001', staff: 'wpn_st_001', shield: 'wpn_1h_001' };
@@ -299,7 +306,7 @@ const SOUND_GROUPS = [
   ['적', [['growl', '적이 알아챔', '모든 적 (높낮이가 매번 달라요)', OGA], ['kill', '처치', '일반 적', OGA], ['kill_big', '정예 · 보스 처치', '정예 · 보스', OGA + ' + ' + KIT], ['splat', '철퍽', '포자 · 두꺼비', OGA],
     ['puff', '연기', '여우 · 사라지기', KIT], ['thud', '쿵', '무거운 적 착지 · 돌진', KIT], ['groggy', '그로기', '게이지가 가득 찼을 때', KIT], ['hurt', '내가 맞음', '플레이어', KIT + ' + ' + KEN], ['croak', '개굴', '두꺼비 (신스)', '게임 자체 신스'], ['orb', '구슬 · 방어막', '도깨비불 · 보호막', OGA]]],
   ['아이템 · 마을', [['coin', '골드 줍기', '골드', KEN], ['pick', '아이템 줍기', 'F', KEN + ' + ' + KIT], ['drop1', '매직 드랍', '파랑', KIT], ['drop2', '레어 드랍', '노랑', KIT], ['drop3', '에픽 드랍', '보라', KIT],
-    ['drop4', '레전더리 드랍', '주황', KIT], ['drop5', '고유 드랍', '고유 · 보물', BEAT + ' + ' + KIT], ['rare', '반짝임', '좋은 것 발견', KIT], ['level', '레벨 업', '레벨 · 숙련도', KIT], ['equip', '장착', '가방', KEN], ['salvage', '분해', '대장장이', KEN],
+    ['drop4', '레전더리 드랍', '주황', KIT], ['drop5', '고유 드랍', '고유 · 보물', BEAT + ' + ' + KIT], ['rare', '반짝임', '좋은 것 발견', KIT], ['level', '짧은 팡파르 (예전 레벨 업)', '버프 스킬 · 등불 켜기 · 이야기 보상 등', KIT], ['levelup', '레벨업 (새)', '레벨·전설 레벨 · LEVEL UP! 연출 박자', KIT], ['mastery_up', '숙련도 오름 (새)', '숙련도 · 장비 아이콘 연출', KIT], ['quest_banner', '의뢰 완료 (새)', '의뢰 완료 띠 · 도장', KIT], ['equip', '장착', '가방', KEN], ['salvage', '분해', '대장장이', KEN],
     ['potion', '물약', '1', OGA], ['hum', '등불 · 이정표', '등불 켜기', KIT], ['gate', '구역 이동', '출구 · 귀환', OGA], ['oar', '노 젓기', '나룻배 (신스)', '게임 자체 신스']]],
   ['지형 · 기믹', [['wall_slam', '벽꿍', '날려보낸 적이 벽에 박힘', '게임 자체 신스'], ['fling', '날려보내기', '둔기·방패 큰 넉백', '게임 자체 신스'], ['lava_hiss', '용암 지글', '잿빛 화산 용암', '게임 자체 신스'],
     ['trap_warn', '함정 경고', '성채 함정 덜컹', '게임 자체 신스'], ['trap_spike', '함정 가시', '성채 함정', '게임 자체 신스'], ['rock_fall', '낙석', '붉은 협곡', '게임 자체 신스'], ['thunder', '낙뢰', '폭풍 첨탑 · 번개 패턴', '게임 자체 신스'],
@@ -447,7 +454,7 @@ function pick(id) {
   } else if (V.tab === 'motion') {
     const m = MOTIONS.find(x => x.id === id);
     setupHero(m.equip, rarN());
-    if (!m.roll && !m.walk) placeDummy(m.far); else G.enemies = [];
+    if (!m.roll && !m.walk && !m.celeb) placeDummy(m.far); else G.enemies = [];
     bakeScene();
   } else if (V.tab === 'map') {
     const m = MAPS.find(x => x.id === id);
@@ -530,7 +537,8 @@ function buildList() {
     group(list, '고유 (기획 6종 · 어디서나 아주 드물게)', ids(b => b.fixed === 'plan'));
     group(list, '고유 (보스에게서만)', ids(b => !!b.fixed && b.fixed !== 'plan'));
   } else if (V.tab === 'motion') {
-    group(list, '공격과 움직임', MOTIONS.filter(m => !m.skill).map(m => card(m.id, m.name, m.sub, m.equip[0] && !m.roll ? iconURL(m.equip[0]) : null, m.roll ? '🌀' : '✊')));
+    group(list, '연출 · 레벨업·숙련도·의뢰 완료', MOTIONS.filter(m => m.celeb).map(m => card(m.id, m.name, m.sub, m.kind ? iconURL(m.equip[m.kind === 'shield' ? 1 : 0]) : null, m.emoji)));
+    group(list, '공격과 움직임', MOTIONS.filter(m => !m.skill && !m.celeb).map(m => card(m.id, m.name, m.sub, m.equip[0] && !m.roll ? iconURL(m.equip[0]) : null, m.roll ? '🌀' : '✊')));
     for (const k of MASTERY_KINDS) group(list, `스킬 · ${MASTERY_NAME[k]} (숙련도 3·6·10·20)`, MOTIONS.filter(m => m.skill && SKILLS[m.skill].w === k).map(m => card(m.id, m.name, `${SKILLS[m.skill].tier} · ${SKILLS[m.skill].role}`, skillIconURL(m.skill))));
   } else if (V.tab === 'map') {
     { // 맵 이동: jump straight to any zone scene, plus to each group of props
@@ -619,7 +627,7 @@ function renderSide() {
   }
   if (V.tab === 'motion') {
     ctrl.appendChild(button(V.slow ? '느리게 (1/4)' : '보통 속도', V.slow, () => { V.slow = !V.slow; renderSide(); }));
-    for (const [k, n] of [['', '속성 없음'], ['fire', '불'], ['cold', '냉기'], ['light', '번개']]) ctrl.appendChild(button(n, V.element === k, () => { V.element = k; pick(V.sel); }));
+    if (!(MOTIONS.find(x => x.id === V.sel) || {}).celeb) for (const [k, n] of [['', '속성 없음'], ['fire', '불'], ['cold', '냉기'], ['light', '번개']]) ctrl.appendChild(button(n, V.element === k, () => { V.element = k; pick(V.sel); }));
   }
   if (V.tab === 'story' && V.sel !== 'pro_wake' && V.sel !== 'shard_back') for (const [k, n] of [['loop', '순환'], ['idle', '날갯짓'], ['charge', '불 모으기'], ['breath', '숨결'], ['wake', '깨어나기']]) ctrl.appendChild(button(n, (V.dmode || 'loop') === k, () => { V.dmode = k; V.dt0 = G.time; renderSide(); }));
   if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
@@ -648,6 +656,13 @@ function renderSide() {
       `<hr><div class="desc">${b.desc}</div><div class="id">${V.sel}${V.rarity && !b.fixed ? ' · 옵션은 뽑을 때마다 달라지는 예시예요' : ''}</div>`;
   } else if (V.tab === 'motion') {
     const m = MOTIONS.find(x => x.id === V.sel), K = KINDS[ST.mainBase.kind];
+    if (m.celeb) {
+      const R = m.celeb === 'quest' ? [['띠', '가운데서 양옆으로 펼쳐짐 (0~0.3초)'], ['글자', 'QUEST COMPLETE를 한 자씩 찍음'], ['도장', '0.95초에 금 도장 쾅 · 별 · 동전 소리'], ['자리', '머리 위 (화면 위쪽은 알림 글 자리라서)'], ['길이', '2.6초']]
+        : m.celeb === 'mastery' ? [['나옴', '머리 위에서 두 배 크기로 하얗게 번쩍 → 제 크기로 떠오름'], ['빛남', '금빛 테두리 · 뒤로 도는 빛살 · 대각선 광택 · 반짝이'], ['글자', `"${MASTERY_NAME[m.kind]} 숙련도 5" (갈무리11에 테두리·그림자)`], ['사라짐', '1.85초부터 위로 떠오르며 디더로 흩어짐'], ['소리', '쇠가 챙 · 반짝 (광택 때 한 번 더)'], ['길이', '2.5초']]
+        : [['모으기', '0~0.28초 · 발밑으로 금빛 줄기가 모임 (riser)'], ['빛기둥', '0.28초 · 솟으며 화면 흔들림 · 쿵 + 성가'], ['글자', '0.5초부터 LEVEL UP! 한 자씩 떨어져 튕김 · 한 음씩'], ['광택', '1.24초 · 글자를 훑고 반짝'], ['길이', '3.2초 · 겹치면 다음 연출은 2.3초 뒤']];
+      cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub}</div>` + rows(R) + `<hr><div class="desc">${m.desc}</div><div class="id">레벨업·숙련도·의뢰 완료가 한꺼번에 일어나면 하나씩 차례로 나와요. 효과음 켜기로 소리도 들어 보세요.</div>`;
+      return;
+    }
     const L = m.walk ? [['걸음', '움직인 거리로 셈 · 5.2칸/초에서 초당 약 3.5걸음'], ['보폭', '걸을 때 1칸 → 달릴 때 1.5칸 (빨라지면 더 길게)'], ['디딘 발', '몸이 가는 만큼 뒤로 · 미끄러지지 않음'], ['팔 흔들기', '다리와 엇갈림']] : m.roll ? [['길이', '0.5초 (던지기 · 착지 · 구르기 · 일어나기)'], ['무적', '0.42초'], ['재사용', '0.8초']] :
       [['예비 동작', `${Math.round(K.wind * 1000)}ms`], ['휘두르기', `${Math.round(K.dur * 1000)}ms`], ['마무리', `${Math.round(K.rec * 1000)}ms`], ['몸이 들어가는 거리', `${K.lunge}칸`], ['맞는 순간 멈춤', `${Math.round(ST.mainBase.hs * 1300)}ms`]];
     cardEl.innerHTML = `<div class="name">${m.name}</div><div class="sub">${m.sub}</div>` + rows(L) + `<hr><div class="desc">${m.desc}</div><div class="id">공격 속도가 빨라지면 세 단계가 같은 비율로 짧아져요. 속성 버튼은 잔상과 불꽃 색을 보여줘요.</div>`;
@@ -705,7 +720,14 @@ function frame(now) {
       if (!midCombo) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.vx = p.vy = 0; p.yaw = FACE; PFX.length = 0; G.fields = []; G.skillQ = []; p.sPose = null; }
       const e = G.enemies[0];
       if (e) { const d = m.far ? 4.5 : 1.75; e.x = p.x + Math.cos(p.yaw) * d; e.y = p.y + Math.sin(p.yaw) * d; e.vx = e.vy = 0; }
-      if (m.walk) nextAct = loopT + 1e9;
+      if (m.celeb) {   // 연출: 3.6초마다 다시
+        G.celebUntil = 0; G.shake = 0; const quiet = () => {};
+        if (m.celeb === 'level' || m.celeb === 'para') celebrateLevel(m.celeb === 'para', quiet);
+        else if (m.celeb === 'mastery') celebrateMastery(m.kind, 5, quiet);
+        else celebrateQuest(quiet);
+        nextAct = loopT + 3.6;
+      }
+      else if (m.walk) nextAct = loopT + 1e9;
       else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
       else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; castSkill(m.skill); nextAct = loopT + (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9); }
       else if (m.combo) { p.atkCd = 0; attack(); nextAct = loopT + (p.fistN === m.combo - 1 ? ST.interval * 1.3 + .8 : ST.interval + .04) * (V.slow ? 4 : 1); }

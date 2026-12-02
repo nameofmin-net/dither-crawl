@@ -3498,7 +3498,8 @@ function mobScaleOf(e) {
     if (e.wokeAt == null) return k * .9;
     const t = clamp((G.time - e.wokeAt) / 1.3, 0, 1);
     return k * (t < 1 ? .9 + .1 * EASE.outQuad(t) + Math.sin(t * Math.PI) * .12 : 1);
-  } return (MOB_SCALE[e.type] || 1) * (e.type !== 'elite' && e.ename ? 1.15 : 1); }
+  } if (e.ev === 'rival') return 1;   // 차원 너머의 모험가: 나와 같은 몸집 (약탈자 1.6배를 빌려 쓰지 않음)
+  return (MOB_SCALE[e.type] || 1) * (e.type !== 'elite' && e.ename ? 1.15 : 1); }
 function manaCost(id) { const s = SKILLS[id]; return Math.round((6 + (s.tier || 1) * 1.1 + Math.min(10, s.cd || 0) * .8) * (runeOf(id) === 'swift' ? .75 : 1)); }
 /* 디아블로식 구슬: two dithered glass orbs in the bottom corners, life on the left, mana on the right */
 const ORB_N = 72;
@@ -8670,11 +8671,11 @@ function evWorld(dt) {
   const wins = C.rivalWins || 0, L = C.level || 1;
   spawnEnemy('raider', x, y, L);
   const e = G.enemies[G.enemies.length - 1];
-  Object.assign(e, { ev: 'rival', ename: RIVAL_NAME, pal: [[30, 14, 60], [110, 70, 200], [230, 210, 255]], alias: null, frost: false, r: .5, awake: true, state: 'spawn', t: 1.1, evCd: 3, cd: 1.5 });
+  Object.assign(e, { ev: 'rival', ename: RIVAL_NAME, pal: [[30, 14, 60], [110, 70, 200], [230, 210, 255]], alias: null, frost: false, r: .45, awake: true, state: 'spawn', t: 1.1, evCd: 3, cd: 1.5 });   // 몸집이 나와 같으니 판정도 사람 크기
   e.hp = e.maxHp = Math.round(e.maxHp * 9 * (1 + wins * .12));
   { const k = ST.mainBase.kind; if (k !== 'shoot' && k !== 'staff') { e.melee = k; e.reach = .6 + (C.equip.main ? BASES[C.equip.main.base].range : FIST.range); } }   // 나와 같은 무기 종류로 싸움   // 나와 같은 레벨, 이길수록 조금씩 더 단단해짐
-  pfx('rune-circle', x, y, { z: .1, k: 2, palette: VOID_PAL, life: 1.4 }); pfx('blink-in', x, y, { z: 1, k: 2, palette: VOID_PAL, delay: .5 });
-  G.shake = Math.max(G.shake, .3); sound('rift_warp', .8);
+  pfx('rune-circle', x, y, { z: .1, k: 1, palette: VOID_PAL, life: 1.1 }); pfx('blink-in', x, y, { z: .8, k: .9, palette: VOID_PAL, delay: .5 });   // 사람 크기 틈 (예전 2배는 몸보다 훨씬 컸음)
+  G.shake = Math.max(G.shake, .12); sound('rift_warp', .7);
   toast(`<b>${RIVAL_NAME}</b> Lv ${L}${wins ? ` · ${wins + 1}번째 만남` : ''}<small>“${pickLine(RIVAL_HELLO)}”</small>`, 4);
 }
 function goblinAI(e, dt, dx, dy, dist, spd) {
@@ -8698,7 +8699,7 @@ function goblinAI(e, dt, dx, dy, dist, spd) {
 function evTick(e, dt, dx, dy, dist) {
   if (e.ev !== 'rival' || !alive(e)) return;
   { const h = rivalHero(e); if (!e.melee) { const aim = e.state === 'aim', loose = e.state === 'loose'; h.atk = aim || loose ? 1 : 0; h.act = { wind: .75, dur: .05, rec: .35, kind: 'shoot' }; h.at = aim ? .75 - Math.max(0, e.t) : loose ? .8 + (.35 - Math.max(0, e.t)) : 0; } }
-  if (Math.random() < dt * 10) G.sparks.push({ x: e.x + (Math.random() - .5) * .6, y: e.y + (Math.random() - .5) * .6, z: .3 + Math.random() * 1.4, vx: 0, vy: 0, vz: .8, t: 0, life: .6, color: Math.random() < .5 ? [150, 100, 255] : [230, 210, 255], small: true });
+  if (Math.random() < dt * 3) G.sparks.push({ x: e.x + (Math.random() - .5) * .45, y: e.y + (Math.random() - .5) * .45, z: .3 + Math.random() * 1, vx: 0, vy: 0, vz: .6, t: 0, life: .45, color: Math.random() < .5 ? [150, 100, 255] : [230, 210, 255], small: true });   // 몸에서 이는 보라 불티: 가끔만
   e.skCd = (e.skCd ?? 4) - dt;
   if (e.skCd <= 0 && dist < 9 && !e.swing && !G.over && !(e.stun > 0)) { e.skCd = 5 + Math.random() * 3; rivalSkill(e, dx, dy, dist); return; }
   e.evCd -= dt;
@@ -8706,11 +8707,11 @@ function evTick(e, dt, dx, dy, dist) {
   e.evCd = 2.6 + Math.random() * 1.6;
   if (dist > 8 || dist < 2 || Math.random() < .4) {   // 차원 걸음: 틈을 열고 내 곁으로
     for (let k = 0; k < 20; k++) { const a = Math.random() * 6.283, d = 4 + Math.random() * 2, nx = G.player.x + Math.cos(a) * d, ny = G.player.y + Math.sin(a) * d;
-      if (canStand(nx, ny, .8)) { pfx('blink-out', e.x, e.y, { z: 1, k: 1.3, palette: VOID_PAL }); e.x = nx; e.y = ny; pfx('blink-in', nx, ny, { z: 1, k: 1.3, palette: VOID_PAL }); sound('rift_warp', .4); e.state = 'chase'; e.cd = .5; break; } }
+      if (canStand(nx, ny, .8)) { pfx('blink-out', e.x, e.y, { z: .8, k: .75, palette: VOID_PAL }); e.x = nx; e.y = ny; pfx('blink-in', nx, ny, { z: .8, k: .75, palette: VOID_PAL }); sound('rift_warp', .35); e.state = 'chase'; e.cd = .5; break; } }
   } else if (!e.melee) {   // 부채꼴 세 발
     const a0 = Math.atan2(dy, dx); e.yaw = a0;
     for (let k = -1; k <= 1; k++) { const a = a0 + k * .22; G.foeArrows.push({ x: e.x + Math.cos(a) * .5, y: e.y + Math.sin(a) * .5, dx: Math.cos(a), dy: Math.sin(a), t: 0, lvl: e.lvl, src: 'normal' }); }
-    pfx('spell-charge', e.x, e.y, { z: 1, k: 1, palette: VOID_PAL }); sound('bow');
+    pfx('spell-charge', e.x, e.y, { z: .9, k: .7, palette: VOID_PAL }); sound('bow');
   }
 }
 // 차원 너머의 모험가: drawn with the hero's own body and gear (swapped in for a moment), white hair and a violet cape
@@ -8737,7 +8738,7 @@ function rivalMelee(e, dt, dx, dy, dist, spd) {
       S.hit = true;
       const p = G.player, ddx = p.x - e.x, ddy = p.y - e.y, d = Math.hypot(ddx, ddy), off = Math.abs(angDiff(Math.atan2(ddy, ddx), e.yaw));
       if (d < reach + .4 && off < Math.max(.6, K.arc) && p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * 1.2, e.x, e.y, e.lvl, e.melee === 'smash' || e.melee === 'cleave', 'normal');
-      pfx(SWING_FX[e.melee] || (e.melee === 'fist' ? 'blunt-hit' : 'sword-slash'), e.x + Math.cos(e.yaw) * reach * .6, e.y + Math.sin(e.yaw) * reach * .6, { z: 1, k: 1.2, angle: e.yaw, palette: VOID_PAL });
+      pfx(SWING_FX[e.melee] || (e.melee === 'fist' ? 'blunt-hit' : 'sword-slash'), e.x + Math.cos(e.yaw) * reach * .6, e.y + Math.sin(e.yaw) * reach * .6, { z: .8, k: .8, angle: e.yaw, palette: VOID_PAL });
       sound(e.melee === 'fist' ? 'punch' : 'swish');
     }
     if (S.t >= A.wind + A.dur + A.rec) { e.swing = null; h.atk = 0; h.act = null; e.cd = .5 + Math.random() * .6; }
@@ -8755,16 +8756,16 @@ function rivalSkill(e, dx, dy, dist) {
   if (!pool.length) return;
   const sk = pool[Math.floor(Math.random() * pool.length)], F = SKILL_FX[sk.id] || {}, a = Math.atan2(dy, dx);
   const fx = { warn: 'rune-circle', boom: [F.area || F.hit || 'mana-burst', F.hit || 'hit-spark'] };
-  const base = { T: 1.05, col: [170, 110, 255], mul: sk.tier >= 20 ? 2.4 : 1.6, fx, who: 'rival', lvl: e.lvl };
-  e.yaw = a;
-  if (kind === 'thrust') sigAdd(e, { ...base, shape: 'line', x: e.x, y: e.y, a, len: 7.5, w: .75 });
-  else if (kind === 'shoot') for (let k = -1; k <= 1; k++) sigAdd(e, { ...base, shape: 'line', x: e.x, y: e.y, a: a + k * .3, len: 10, w: .55 });
-  else if (kind === 'slash') sigAdd(e, { ...base, shape: 'cone', x: e.x, y: e.y, a, arc: 2.2, len: Math.max(4, Math.min(dist + 1.5, 6)) });
-  else if (kind === 'stab') sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 1.7, T: .85 });
-  else if (kind === 'fist') sigAdd(e, { ...base, shape: 'circle', x: e.x, y: e.y, r1: Math.max(2.6, Math.min(dist + 1, 3.4)), T: .9 });   // 격투: 제자리 돌려차기가 둘레를 휩쓸어요
-  else sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 2.7 });   // cleave, smash: a big blow where I stand
-  if (F.cast) pfx(F.cast, e.x, e.y, { z: 1, k: 1.5, palette: VOID_PAL });
-  pfx('spell-charge', e.x, e.y, { z: 1.2, k: 1.2, palette: VOID_PAL });
+  const base = { T: 1.05, col: [170, 110, 255], mul: sk.tier >= 20 ? 2.4 : 1.6, fx, who: 'rival', lvl: e.lvl, soft: true };   // soft: 보스보다 작은 예고·폭발 이펙트
+  e.yaw = a;   // 범위는 내 스킬만큼 (사람 몸집에 맞춰 보스 크기에서 약 2할 줄임)
+  if (kind === 'thrust') sigAdd(e, { ...base, shape: 'line', x: e.x, y: e.y, a, len: 6, w: .6 });
+  else if (kind === 'shoot') for (let k = -1; k <= 1; k++) sigAdd(e, { ...base, shape: 'line', x: e.x, y: e.y, a: a + k * .3, len: 8, w: .45 });
+  else if (kind === 'slash') sigAdd(e, { ...base, shape: 'cone', x: e.x, y: e.y, a, arc: 2.2, len: Math.max(3.2, Math.min(dist + 1.2, 4.8)) });
+  else if (kind === 'stab') sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 1.4, T: .85 });
+  else if (kind === 'fist') sigAdd(e, { ...base, shape: 'circle', x: e.x, y: e.y, r1: Math.max(2.2, Math.min(dist + .8, 2.9)), T: .9 });   // 격투: 제자리 돌려차기가 둘레를 휩쓸어요
+  else sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 2.2 });   // cleave, smash: a big blow where I stand
+  if (F.cast) pfx(F.cast, e.x, e.y, { z: 0, r: F.cr, life: F.life || 1.3, palette: VOID_PAL });   // 내가 그 스킬을 쓸 때와 같은 크기
+  pfx('spell-charge', e.x, e.y, { z: .9, k: .7, palette: VOID_PAL });
   if (e.melee) later(base.T - K_WIND(e.melee), () => { if (alive(e)) e.swing = { t: 0, skill: true }; });
   setStatus(`${RIVAL_NAME}: 「${sk.name}」!`, 1.6); sound('sig_warn', .7);
 }
@@ -8906,9 +8907,9 @@ function evDeath(e) {
     toast(`<b>보물 고블린</b>을 잡았어요!<small>금화 ${g} · 장비 4개${sc ? ' · 📜 보호 주문서 1장' : ''}</small>`, 3); sound('victory');
   } else if (e.ev === 'rival') {
     C.rivalWins = (C.rivalWins || 0) + 1;
-    pfx('implosion', e.x, e.y, { z: 1, k: 2, palette: VOID_PAL }); pfx('blink-out', e.x, e.y, { z: 1, k: 2.2, palette: VOID_PAL, delay: .3 });
-    for (let k = 0; k < 3; k++) later(k * .15, () => G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time }));
-    G.slowT = Math.max(G.slowT || 0, 1); G.flash = Math.max(G.flash || 0, .35);
+    pfx('implosion', e.x, e.y, { z: .8, k: .7, palette: VOID_PAL }); pfx('blink-out', e.x, e.y, { z: .8, k: .8, palette: VOID_PAL, delay: .3 });   // 사람 크기로 틈에 빨려 듦
+    G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.5, col: [200, 170, 255] });
+    G.slowT = Math.max(G.slowT || 0, .6); G.flash = Math.max(G.flash || 0, .15);
     for (let k = 0; k < 2; k++) dropAt(e.x, e.y, { item: rollDrop('elite', e.lvl + 1) });
     dropAt(e.x, e.y, { gold: Math.round(3 * Math.pow(1.07, e.lvl - 1) * 12 * (1 + ST.gold / 100)) });
     gainXp(mobXp(e.lvl) * 8);
@@ -10969,13 +10970,13 @@ function sigWarnFx(g) {
   const f = g.fx || SIG_FX[g.who]; if (!f) return;
   const [x, y] = sigSpots(g, 1)[0];
   if (g.shape === 'inverse') { for (const q of g.safe || []) pfx('halo', q.x, q.y, { life: g.T, r: q.r || 1.2, light: .9 }); pfx(f.warn, g.x, g.y, { life: g.T, r: 1.6 }); return; }
-  pfx(f.warn, x, y, { life: g.T, r: sigFxR(g) * .8, light: .6 });
+  pfx(f.warn, x, y, { life: g.T, r: sigFxR(g) * (g.soft ? .55 : .8), light: g.soft ? .3 : .6 });
 }
 function sigBoomFx(g) {
   const f = g.fx || SIG_FX[g.who]; if (!f) return;
-  const n = g.shape === 'line' ? (g.len > 10 ? 2 : 1) : g.shape === 'donut' ? 5 : g.shape === 'cone' ? 3 : g.r1 > 2.5 ? 4 : 1;
+  const n0 = g.shape === 'line' ? (g.len > 10 ? 2 : 1) : g.shape === 'donut' ? 5 : g.shape === 'cone' ? 3 : g.r1 > 2.5 ? 4 : 1, n = g.soft ? Math.min(n0, 2) : n0;   // soft(차원 너머의 모험가): 터지는 그림 둘까지, 작고 덜 밝게
   if (f.boom.includes('lightning-strike')) sound('thunder_crack', .75);
-  sigSpots(g, n).forEach(([x, y], i) => pfx(f.boom[i % f.boom.length], x, y, { r: sigFxR(g), delay: i * .04, light: .85, ...(f.boom[i % f.boom.length] === 'scythe-reap' || f.boom[i % f.boom.length] === 'heavy-cleave' ? screenDir(x, y, g.a || 0) : {}) }));
+  sigSpots(g, n).forEach(([x, y], i) => pfx(f.boom[i % f.boom.length], x, y, { r: sigFxR(g) * (g.soft ? .7 : 1), delay: i * .04, light: g.soft ? .45 : .85, ...(f.boom[i % f.boom.length] === 'scythe-reap' || f.boom[i % f.boom.length] === 'heavy-cleave' ? screenDir(x, y, g.a || 0) : {}) }));
 }
 function bossSignature(e, dt) {
   const p = G.player, id = e.bossId || e.kind || 'ordun', frac = e.hp / e.maxHp;
@@ -11011,12 +11012,12 @@ function updateSigs(dt) {
     g.done = true; sigBoomFx(g);
     const col = g.col, cx = g.shape === 'line' ? g.x + Math.cos(g.a) * g.len / 2 : g.shape === 'cone' ? g.x + Math.cos(g.a) * g.len * .5 : g.x,
       cy = g.shape === 'line' ? g.y + Math.sin(g.a) * g.len / 2 : g.shape === 'cone' ? g.y + Math.sin(g.a) * g.len * .5 : g.y;
-    shock(cx, cy, { r: g.r1 || g.len * .5 || 2, col, n: 8, slam: !!(g.meteor || g.roots || g.rocks || g.shape === 'inverse') });
-    G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요
+    shock(cx, cy, { r: g.r1 || g.len * .5 || 2, col, n: g.soft ? 5 : 8, slam: !!(g.meteor || g.roots || g.rocks || g.shape === 'inverse') });
+    G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : g.soft ? .1 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요
     {   // 터지는 소리(빠져 있던 것)·땅울림·밀림·진동: 큰 기술은 크게, 한 프레임에 여러 줄이 터져도 소리는 한 번
       const big = !!(g.roots || g.meteor || g.rocks || g.shape === 'inverse'), near = clamp(1.3 - Math.hypot(cx - p.x, cy - p.y) / 14, .3, 1), inS = sigInside(g, p.x, p.y);
       if (G._sigSnd !== G.time && !g.bolt) { G._sigSnd = G.time; sound(big ? 'sig_boom_b' : 'sig_boom_s', (big ? 1 : .65) * (inS ? 1 : near)); }   // 번개 줄기는 sigBoomFx의 천둥이 그 소리
-      fsQuake('v', (big ? 6.5 : 2.6) * near, big ? .65 : .3, big ? 10 : 16);
+      fsQuake('v', (big ? 6.5 : g.soft ? 1.5 : 2.6) * near, big ? .65 : .3, big ? 10 : 16);
       if (big) { padRumble(.9 * near, .7, 420); if (Math.hypot(cx - p.x, cy - p.y) > .5) fsKick(Math.atan2(p.y - cy, p.x - cx), 4 * near); if (g.meteor || g.shape === 'inverse') fsFocus(cx, cy, .5, { life: .3, n: 26, al: .5 }); }
       else padRumble(.35 * near, .35, 130);
     }
@@ -11025,7 +11026,7 @@ function updateSigs(dt) {
     if (g.rocks) { const n0 = G.spikes.length; bruteSlabs(g.x, g.y, g.a, Math.round(g.len / .85), .85); if (g.who === 'rift') tintSlabs(n0, RIFT_SLAB); dustRing(g.x + Math.cos(g.a) * 1.5, g.y + Math.sin(g.a) * 1.5, 10, 1.4); }
     if (g.roots) for (let k = 0; k < 20; k++) { const b = k / 20 * 6.283; G.spikes.push({ x: g.x + Math.cos(b) * 3, y: g.y + Math.sin(b) * 3, a: b, t: -k * .01 }); }
     if (g.meteor || g.shape === 'inverse') G.flash = Math.max(G.flash || 0, .3);
-    for (const e of G.enemies) if (e.type !== 'boss' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');
+    for (const e of G.enemies) if (e.type !== 'boss' && e.ev !== 'rival' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');   // 모험가는 제 스킬에 안 맞음
     if (p.roll <= 0 && sigInside(g, p.x, p.y)) { hurtPlayer(hitDamage(g.lvl) * g.mul, cx, cy, g.lvl, true, 'boss'); if (g.el === 'cold') p.chill = 2; }
   }
   G.sigs = G.sigs.filter(g => g.t < g.T + .35);

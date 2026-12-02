@@ -18,7 +18,7 @@
     { kind: 'stab', tag: '단검', role: '근접 · 빠른 연타', diff: 3, lore: '빠르게 여러 번 찌르는 단검. 그림자를 밟아 적 뒤로 돌아가고, 분신과 함께 난도질해요.', skills: ['st_shadow', 'st_frenzy', 'st_u_clones'] },
     { kind: 'shoot', tag: '활', role: '원거리 · 물리', diff: 2, lore: '멀리서 쏘는 활. 여러 발을 흩뿌리고, 화살비를 내리고, 정령 매를 부려요.', skills: ['bw_multi', 'bw_rain', 'bw_u_hawk'] },
     { kind: 'staff', tag: '지팡이', role: '원거리 · 원소', diff: 2, lore: '원소 탄환을 쏘는 지팡이. 불덩이·연쇄 번개·눈보라로 무리를 한꺼번에 태우고 얼려요.', skills: ['sf_fire', 'sf_chain', 'sf_u_blizzard'] },
-    { kind: 'fist', tag: '권갑', role: '근접 · 몸놀림', diff: 3, lore: '파고드는 주먹·발 5연타. 꾹 모았다 돌려차고, 용오름 주먹으로 적을 하늘로 띄워요.', skills: ['fs_flurry', 'fs_tornado', 'fs_u_dragon'] },
+    { kind: 'fist', tag: '권갑', role: '근접 · 몸놀림', diff: 3, lore: '파고드는 주먹·발 5연타. 궁극기엔 등 뒤의 금빛 천수 불상이 천 개의 팔로 주먹을 쏟아부어요.', skills: ['fs_flurry', 'fs_tornado', 'fs_u_hundred'] },
   ];
   // 자리: 불을 가운데 둔 화면 좌표 (U 오른쪽, V 화면 아래 = 카메라 쪽, 칸). face: 불(0)~카메라(1) 사이 어디를 볼지
   const SEATS = [
@@ -282,9 +282,8 @@
   function demoHit(s) {
     const a = s.actor, kind = CLS[s.i].kind, fx = Math.cos(a.yaw), fy = Math.sin(a.yaw), reach = .6 + BASES[s.C.equip.main.base].range;
     sound(kind === 'shoot' ? 'bow' : kind === 'staff' ? 'orb' : kind === 'fist' ? 'punch' : kind === 'cleave' || kind === 'smash' ? 'heavy' : 'swish', .55);
-    // 근접은 칼자국(drawHero)에 칼끝 불꽃만 (평타 큰 효과 heavy-cleave 등은 이 확대에선 화면을 덮어요)
-    if (SWING_FX[kind]) pfx(kind === 'smash' ? 'blunt-hit' : 'hit-spark', a.x + fx * reach * .8, a.y + fy * reach * .8, { z: .9, ...screenDir(a.x, a.y, a.yaw), k: .8, light: .8 });
-    else if (kind === 'fist') pfx('blunt-hit', a.x + fx * .9, a.y + fy * .9, { z: 1.3, ...screenDir(a.x, a.y, a.yaw), k: .7, light: .5 });
+    // 근접은 칼자국(drawHero)에 칼끝 불꽃만 (평타 큰 효과 heavy-cleave·blunt-hit은 이 확대에선 흰 빛 덩이로 화면을 덮어요)
+    if (SWING_FX[kind] || kind === 'fist') pfx('hit-spark', a.x + fx * (kind === 'fist' ? .9 : reach * .8), a.y + fy * (kind === 'fist' ? .9 : reach * .8), { z: kind === 'fist' ? 1.3 : .9, ...screenDir(a.x, a.y, a.yaw), k: .8, light: .8 });
     else {   // 활·지팡이: 화살·원소 구슬을 쏘아 보내요 (G.arrows에 camp 표시, 움직임은 tick에서)
       const o = { x: a.x + fx * .7, y: a.y + fy * .7, dx: fx, dy: fy, sx: a.x, sy: a.y, item: s.C.equip.main, t: 0, camp: kind === 'staff' ? 9 : 15 };
       if (kind === 'staff') Object.assign(o, { bolt: true, col: ELEM[(s.combo - 1 + 3) % 3], r: .14 });

@@ -4060,6 +4060,11 @@ function buildTouch() {
 function touchScale() {
   const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
   const k = innerWidth > innerHeight && L && S ? clamp(innerWidth / (540 * L / S), .6, 1) : 1;
+  // 큰 창(마을·가방·능력치·메뉴·툴팁): 화면을 꽉 채우고 글자·칸·버튼을 1.4배로 (창 안이 290x820px보다 작아지지 않을 만큼까지: 아이폰 SE처럼 좁은 화면)
+  // 머리 스크립트가 레이아웃을 짧은 변 540px로 넓힌 폰만 키움(태블릿·넓히지 못한 브라우저는 글자가 이미 제 크기)
+  const wide = /width=\d/.test((document.querySelector('meta[name=viewport]') || {}).content || '');
+  const wk = wide ? Math.max(k, Math.min(1.4 * k, innerHeight / 290, innerWidth / 820)) : 1, R = document.documentElement.style;
+  R.setProperty('--wk', wk.toFixed(3)); R.setProperty('--ww', (innerWidth / wk).toFixed(1) + 'px'); R.setProperty('--wh', (innerHeight / wk).toFixed(1) + 'px');
   if (touch.k === k) return; touch.k = k; document.documentElement.style.setProperty('--tk', k.toFixed(3)); if (touch.rest) touch.rest();
 }
 function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
@@ -4069,7 +4074,6 @@ function touchTick(dt) {
   if (touch.held.size) touchAim(); else if (touch.aim != null && G.time - touch.aimT > .35) touch.aim = null;
   if ((touch.t -= dt) > 0) return; touch.t = .1;
   touch.close.classList.toggle('on', !!padWin());
-  { const ir = invOpen && $('inv') ? $('inv').getBoundingClientRect() : null; touch.close.style.right = ir && ir.width && !townOpen ? Math.round(innerWidth - ir.left + 8) + 'px' : ''; }   // 가방이 오른쪽에 붙어 있으면 그 왼쪽에
   const ui = touch.el, hb = hotbar(), get = id => ui.querySelector(`[data-t="${id}"]`);
   const cdSet = (el, cd, max) => { const f = cd > 0 && max ? Math.min(1, cd / max) : 0; el.querySelector('u').style.setProperty('--cd', Math.round(f * 100) + '%'); el.querySelector('i').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : ''; };
   // 스킬 버튼 넷: 단축키 칸(2~9) 가운데 지금 무기로 쓸 수 있는 것을 앞에서부터
@@ -14546,8 +14550,11 @@ function toggleStats(open = !statsOpen) {
   hideTip();
   if (open) { G.keys.clear(); renderSheet(); winClose(el, () => toggleStats(false), 'P · Esc'); fitPanels('stats'); }
 }
+// 폰의 큰 창은 CSS로 1.4배 키워 그린다(--wk): 화면 좌표 ↔ 창 안 좌표를 바꿀 때 곱하는 배율
+const uiK = el => (el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1) || 1;
 function fitPanels(keep) {
   const P = $('panels'); if (!P || !(invOpen && statsOpen)) return;
+  if (TOUCHY()) { if (keep === 'inv') toggleStats(false); else toggleInv(false); return; }   // 폰은 창 하나가 화면을 다 쓴다
   if (P.scrollWidth > P.clientWidth + 1) { if (keep === 'inv') toggleStats(false); else toggleInv(false); setStatus('화면이 좁아서 한 창씩 열어요', 1.6); }
 }
 function cellHTML(it) {
@@ -14641,7 +14648,7 @@ function renderInv() {
   bag.style.gridTemplateColumns = `repeat(${BAG_W}, ${BAG_CELL}px)`; bag.style.gridTemplateRows = `repeat(${BAG_H}, ${BAG_CELL}px)`;
   winClose($('inv'), () => toggleInv(false), 'I · Esc');
   const cov = bagCover();
-  const cellAt = ev => { const r = bag.getBoundingClientRect(), off = invDrag ? invDrag.off : [0, 0]; const x = Math.floor((ev.clientX - r.left) / BAG_CELL) - off[0], y = Math.floor((ev.clientY - r.top) / BAG_CELL) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };
+  const cellAt = ev => { const r = bag.getBoundingClientRect(), off = invDrag ? invDrag.off : [0, 0], C1 = BAG_CELL * uiK(bag); const x = Math.floor((ev.clientX - r.left) / C1) - off[0], y = Math.floor((ev.clientY - r.top) / C1) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };
   for (let i = 0; i < BAG_W * BAG_H; i++) {   // the empty grid underneath
     const el = document.createElement('div'); el.className = 'bcell' + (cov[i] >= 0 ? ' used' : '');
     el.style.gridColumn = (i % BAG_W) + 1; el.style.gridRow = ((i / BAG_W) | 0) + 1;
@@ -14664,7 +14671,7 @@ function renderInv() {
     el.draggable = true;
     el.addEventListener('dragstart', ev => {
       hideTip(); wantSlot(it, true); const r = el.getBoundingClientRect();
-      invDrag = { from: 'bag', i, it, off: [Math.floor((ev.clientX - r.left) / BAG_CELL), Math.floor((ev.clientY - r.top) / BAG_CELL)] };
+      invDrag = { from: 'bag', i, it, off: [Math.floor((ev.clientX - r.left) / (BAG_CELL * uiK(el))), Math.floor((ev.clientY - r.top) / (BAG_CELL * uiK(el)))] };
       ev.dataTransfer.setData('text/plain', 'bag'); ev.dataTransfer.effectAllowed = 'move';
       setTimeout(() => el.classList.add('lift'), 0);
     });
@@ -14941,7 +14948,8 @@ function showTip(it, ev, where) {
 function moveTip(ev) {
   // the card under the mouse sits next to the cursor, the worn one beyond it, both on whichever side has room
   const t = $('tip'), c = $('tipc'), two = c && c.style.display === 'block', gap = 6;
-  const w = t.offsetWidth, h = t.offsetHeight, wc = two ? c.offsetWidth : 0, hc = two ? c.offsetHeight : 0, W = w + (two ? gap + wc : 0);
+  const k = uiK(t);   // 폰은 툴팁도 창처럼 키워 그림(transform)
+  const w = t.offsetWidth * k, h = t.offsetHeight * k, wc = two ? c.offsetWidth * k : 0, hc = two ? c.offsetHeight * k : 0, W = w + (two ? gap + wc : 0);
   let right = ev.clientX + 18 + W <= innerWidth - 8;
   if (!right && ev.clientX - 18 - W < 8) right = ev.clientX < innerWidth / 2;
   const x = right ? ev.clientX + 18 : ev.clientX - 18 - w;
@@ -15491,7 +15499,7 @@ function spaceGrid(list, where, onClick, onDrop) {
     const [w, h] = itemSize(it), x0 = at % W, y0 = (at / W) | 0;
     for (let y = y0; y < Math.min(H, y0 + h); y++) for (let x = x0; x < Math.min(W, x0 + w); x++) cells[y * W + x].classList.add('hv', ok ? 'ok' : 'no');
   };
-  const cellAt = ev => { const r = g.getBoundingClientRect(), off = townDrag && townDrag.list === list ? townDrag.off : [0, 0]; const x = Math.floor((ev.clientX - r.left) / CELL) - off[0], y = Math.floor((ev.clientY - r.top) / CELL) - off[1]; return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; };
+  const cellAt = ev => { const r = g.getBoundingClientRect(), off = townDrag && townDrag.list === list ? townDrag.off : [0, 0], C1 = CELL * uiK(g); const x = Math.floor((ev.clientX - r.left) / C1) - off[0], y = Math.floor((ev.clientY - r.top) / C1) - off[1]; return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; };
   list.forEach((it, i) => {
     if (!it) return;
     const [w, h] = itemSize(it), el = document.createElement('div');
@@ -15507,7 +15515,7 @@ function spaceGrid(list, where, onClick, onDrop) {
     el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); });
     el.addEventListener('click', () => { hideTip(); onClick(it, i); });
     el.draggable = true;
-    el.addEventListener('dragstart', ev => { hideTip(); const r = el.getBoundingClientRect(); townDrag = { list, i, it, off: [Math.floor((ev.clientX - r.left) / CELL), Math.floor((ev.clientY - r.top) / CELL)] }; ev.dataTransfer.setData('text/plain', where); ev.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('lift'), 0); });
+    el.addEventListener('dragstart', ev => { hideTip(); const r = el.getBoundingClientRect(), C1 = CELL * uiK(el); townDrag = { list, i, it, off: [Math.floor((ev.clientX - r.left) / C1), Math.floor((ev.clientY - r.top) / C1)] }; ev.dataTransfer.setData('text/plain', where); ev.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('lift'), 0); });
     el.addEventListener('dragend', () => { el.classList.remove('lift'); townDrag = null; hover(-1); });
     g.appendChild(el);
   });
@@ -15602,7 +15610,7 @@ function renderTown() {
   head.className = 'thead';
   head.innerHTML = `<b style="color:${rgbCss(HOUSE[b.type].sign)}">${b.name}</b> <span>${b.npc}</span><i class="talk">“${b.talk || (b.talk = pickOne(NPC_TALK[b.type] || ['…']))}”</i><span class="money"><img src="${iconURL('gold')}" alt=""> ${C.gold} &nbsp;<img src="${iconURL('dust')}" alt=""> ${C.dust}</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
   box.appendChild(head);
-  const body = document.createElement('div'); body.className = 'tbody';
+  const body = document.createElement('div'); body.className = 'tbody t-' + b.type;   // t-shop·t-smith…: 폰 배치(ui.css 14)
   box.appendChild(body);
   const note = document.createElement('div'); note.id = 'townnote'; note.className = 'hint'; note.textContent = townNote;
   const sellAll = maxR => () => {
@@ -15646,7 +15654,7 @@ function renderTown() {
       // 강화 창: 재료 + 장비 → 지금과 다음 단계 수치 비교 → 안내 한 줄 → 수수료 → 큰 강화 버튼
       if (en < ENH_MAX) {
         const [g, d] = enhCost(it), nx = { ...it, enh: en + 1 }, cur = statLines(it), nxt = statLines(nx), rate = Math.round(enhRate(en) * 100);
-        const slot = (src, n, tag) => `<div style="position:relative;width:52px;height:52px;background:#14111a;border:2px solid #5a4a36;display:flex;align-items:center;justify-content:center"><img src="${src}" alt="" style="width:40px;height:40px;image-rendering:pixelated">${n != null ? `<span style="position:absolute;right:3px;bottom:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#f4efe4">${n}</span>` : ''}${tag ? `<span style="position:absolute;right:3px;top:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:${ENH_CSS(en)}">${tag}</span>` : ''}</div>`;
+        const slot = (src, n, tag) => `<div class="eslot" style="position:relative;width:52px;height:52px;background:#14111a;border:2px solid #5a4a36;display:flex;align-items:center;justify-content:center"><img src="${src}" alt="" style="width:40px;height:40px;image-rendering:pixelated">${n != null ? `<span style="position:absolute;right:3px;bottom:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#f4efe4">${n}</span>` : ''}${tag ? `<span style="position:absolute;right:3px;top:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:${ENH_CSS(en)}">${tag}</span>` : ''}</div>`;
         const row = (k, v0, v1) => `<div style="display:grid;grid-template-columns:1fr auto 18px auto;gap:4px;align-items:center;padding:3px 6px;border-top:1px solid #2c2530"><span style="color:#c8bca8">${k}</span><span style="text-align:right">${v0}</span><span style="text-align:center;color:#8a7a62">▶</span><span style="color:#8fe07a">${v1}</span></div>`;
         const diff = cur.map(([k, v], i) => nxt[i] && nxt[i][1] !== v ? row(k, v, nxt[i][1]) : '').join('');
         const risky = en >= 7, scroll = risky && enhProtect && (C.scrolls || 0) > 0;
@@ -15654,14 +15662,17 @@ function renderTown() {
           : scroll ? '<span style="color:#9ad8ff">보호 주문서를 한 장 써요. 실패해도 단계가 그대로예요.</span>' : '<span style="color:#ff8a6a">안전 구간이 아니에요. 실패하면 한 단계 내려가요.</span>';
         rows.push(`<div style="background:#1a161e;border:2px solid #4a3c2c;margin-top:8px">
           <div style="text-align:center;padding:6px;border-bottom:2px solid #4a3c2c;color:#ffd24a">+${en} ${BASES[it.base].name} 강화</div>
-          <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0">${slot(iconURL('dust'), `${C.dust || 0}/${d}`)}<span style="font-size: 24px; font-family: Galmuri11, sans-serif;color:#c8bca8">+</span>${slot(iconURL(it.base), null, en ? '+' + en : '')}</div>
+          <div class="enhvis" style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0">${slot(iconURL('dust'), `${C.dust || 0}/${d}`)}<span style="font-size: 24px; font-family: Galmuri11, sans-serif;color:#c8bca8">+</span>${slot(iconURL(it.base), null, en ? '+' + en : '')}</div>
           ${row('강화 단계', '+' + en, '+' + (en + 1))}${diff}<div style="display:flex;justify-content:space-between;padding:3px 6px;border-top:1px solid #2c2530"><span style="color:#c8bca8">성공 확률</span><span style="color:${rate >= 70 ? '#8fe07a' : rate >= 40 ? '#ffd24a' : '#ff8a6a'}">${rate}%</span></div>
           <div style="text-align:center;padding:8px 4px;font-size: 12px; font-family: Galmuri11, sans-serif;border-top:1px solid #2c2530">${warn}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 10px;border-top:1px solid #2c2530"><span style="color:#c8bca8">수수료</span><span><img src="${iconURL('gold')}" alt="" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated"> ${g.toLocaleString()}</span></div>
         </div>`);
         const go = btn('강화 시작', () => enhance(it)); go.style.cssText += ';width:100%;padding:10px;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;margin-top:6px';
         if (C.gold < g || (C.dust || 0) < d) { go.disabled = true; go.textContent = C.gold < g ? '골드가 모자라요' : '강화 가루가 모자라요'; }
-        rows.push(btnRow(go));
+        { const r = btnRow(go); r.classList.add('go'); rows.push(r);   // 폰: 칸 아래에 붙어 늘 보이고, 성공 확률·수수료를 버튼 위 한 줄로(표가 길어 가려지니)
+          const sm = document.createElement('div'); sm.className = 'gosum';
+          sm.innerHTML = `성공 <b style="color:${rate >= 70 ? '#8fe07a' : rate >= 40 ? '#ffd24a' : '#ff8a6a'}">${rate}%</b> · <img class="mi" src="${iconURL('gold')}" alt="">${g.toLocaleString()} · 가루 ${d}${risky ? (scroll ? ' · <span style="color:#9ad8ff">보호 주문서</span>' : ' · <span style="color:#ff8a6a">실패하면 −1</span>') : ''}`;
+          r.prepend(sm); }
       } else rows.push('<div class="hint" style="color:#ff9a5a">최대 강화 (+15)</div>');
       rows.push(btnRow(btn(`📜 보호 주문서 ${C.scrolls || 0}장 · ${enhProtect ? '쓰기 켜짐' : '쓰기 꺼짐'}`, () => { enhProtect = !enhProtect; renderTown(); })));
       rows.push('<div class="hint">보호 주문서: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 보스·저주받은 상자·보물 고블린에서 얻고 떠돌이 상인이 팔아요.</div>');

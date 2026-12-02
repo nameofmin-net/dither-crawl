@@ -23,6 +23,7 @@ const drCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
 // ── 자세 기본값 (몸 좌표: f 앞 · s 옆 · h 높이, 단위는 칸 × K) ─────────────────────
 // hov 몸 높이 · rear 목을 세운 높이 · headF 머리가 가슴에서 앞으로 · pitch 고개(+ 아래) · jaw 입 · ch 숨 모으기 · amp 몸 물결 ·
 // wing 날개 펼침 · beat 날갯짓 박자(라디안) · flap 날갯짓 크기 · curl 꼬리 말림 · reach 앞발 뻗기 · slump 땅에 엎드림 · spin 꼬리 휘두르기(몸 돌림)
+const DR_WSPAN = 1.6, DR_WCHORD = 1.3, DR_WTH = 1.3;   // 날개 크기: 폭(바깥으로) · 너비(뒤로) · 뼈 굵기 배율
 const DR_POSE = { hov: 1.7, rear: 2.5, headF: 2, pitch: .3, jaw: .25, ch: 0, amp: .55, wing: .75, flap: .6, curl: 1, reach: 0, slump: 0, lean: 0, eye: 1 };
 
 // 용 한 마리 그리기. D: { x, y, z0, yaw(몸), look(머리가 보는 쪽, 세상 각도), K, t, P(자세), ph(몸 물결 위상), beat, fl(맞은 번쩍임), warn, k(쓰러져 줄어듦 1→0), ghost }
@@ -100,17 +101,21 @@ function drawVoidDragon(D) {
   }
   // ── 날개: 어깨 뒤에서 팔뼈·손목·손가락뼈 넷, 그 사이 찢긴 막 (fillTriZ로 깊이 비교) ──
   const wingTips = [];
-  { const wsp = P.wing, beat = D.beat || 0, fa = P.flap * Math.sin(beat), root = [chest[0] - .3, 0, chest[2] + .32];
+  { const wsp = P.wing, beat = D.beat || 0, sb = Math.sin(beat), root = [chest[0] - .3, 0, chest[2] + .32];
+    const fa = P.flap * (sb > 0 ? sb : sb * .6);   // 날개가 커서 내려치기는 덜 깊게
+    const SPN = DR_WSPAN, CHD = DR_WCHORD, TH = DR_WTH;   // 12/3 날개를 몸에 맞게 크게: 펼친 폭이 몸·꼬리 길이보다 길게
+    const flo = .3 - z0 / (K * k || 1), FM = .7;   // 바닥: 날개 끝이 땅 밑으로 들어가지 않고 땅 위에 눕듯 휘어요
     for (const s2 of [-1, 1]) {
-      const fold = .3 + .7 * wsp, R0 = [root[0], s2 * .32, root[2]];
+      const fold = .3 + .7 * wsp, R0 = [root[0], s2 * .36, root[2] + .05];
       const wp = (a, b, bend = 0) => { const al = .25 + fa + bend * Math.sin(beat - .7) * P.flap - (1 - wsp) * .55, ca2 = Math.cos(al), sa2 = Math.sin(al);   // 날개 판 위 (a 바깥, b 뒤) → 몸 좌표
-        return [R0[0] - b, R0[1] + s2 * a * fold * ca2, R0[2] + a * fold * sa2 + (1 - wsp) * b * .25]; };
-      const el = wp(1.05, -.25, .1), wr = wp(2.25, .25, .25);
-      const F = [[4.7, 1.0], [4.0, 2.3], [3.05, 3.15], [1.95, 3.45]].map(([a, b], n) => [wp(a * .55 + 1.0, b * .5 + .2, .45 + n * .1), wp(a, b, .9 + n * .15)]);   // 손가락: 가운데 마디 · 끝
-      const tail = drAdd(pts[Math.min(NB - 1, 15)].p, [0, 0, pts[Math.min(NB - 1, 15)].r * .6]);   // 막의 안쪽 끝은 몸통 뒤쪽
-      tube(R0, el, .13, .1, DR_C.scD); tube(el, wr, .1, .075, DR_C.scD); ball(el, .1, DR_C.plate, 'plate');
-      tube(wr, drAdd(wr, [.05, s2 * .05, .32]), .06, .01, DR_C.hornL);   // 엄지 발톱
-      for (const [m, e] of F) { tube(wr, m, .06, .045, DR_C.scD); tube(m, e, .045, .015, DR_C.scD); }
+        let z = R0[2] + a * fold * sa2 + (1 - wsp) * b * .25; if (z < flo + FM) z = flo + FM * Math.exp((z - flo - FM) / FM);
+        return [R0[0] - b, R0[1] + s2 * a * fold * ca2, z]; };
+      const el = wp(1.05 * SPN, -.25 * CHD, .1), wr = wp(2.25 * SPN, .25 * CHD, .25);
+      const F = [[4.7, 1.0], [4.0, 2.3], [3.05, 3.15], [1.95, 3.45]].map(([a, b], n) => { a *= SPN; b *= CHD; return [wp(a * .55 + SPN, b * .5 + .2, .45 + n * .1), wp(a, b, .9 + n * .15)]; });   // 손가락: 가운데 마디 · 끝
+      const ti = Math.min(NB - 1, 19), tail = drAdd(pts[ti].p, [0, 0, pts[ti].r * .6]);   // 막의 안쪽 끝은 몸통 뒤쪽(꼬리 시작)
+      tube(R0, el, .13 * TH, .1 * TH, DR_C.scD); tube(el, wr, .1 * TH, .075 * TH, DR_C.scD); ball(el, .1 * TH, DR_C.plate, 'plate');
+      tube(wr, drAdd(wr, [.05, s2 * .05, .32 * TH]), .06 * TH, .01, DR_C.hornL);   // 엄지 발톱
+      for (const [m, e] of F) { tube(wr, m, .06 * TH, .045 * TH, DR_C.scD); tube(m, e, .045 * TH, .015 * TH, DR_C.scD); }
       // 막
       const PR = v => { let w = Wv(v); if (BODY) w = BODY(w[0], w[1], w[2], 1); if (MOBSCALE) { const M = MOBSCALE; w = [M.x + (w[0] - M.x) * M.k, M.y + (w[1] - M.y) * M.k, w[2] * M.k]; } const q = project(w[0], w[1], w[2]); return [q.sx, q.sy, q.d]; };   // 몸과 같이 휘고 커지게
       const tri = (A, B, Cc, edge) => {   // edge: B–C 사이가 바깥 가장자리 (가운데가 처지고 찢겨요)
@@ -400,7 +405,7 @@ function drawDragonBoss(e) {
   if (dead || e.state === 'groggy') e.jz = lerp(e.jz || 0, 0, 1 - Math.exp(-dt * 5));
   const k = dead ? clamp(e.t / 1.6, 0, 1) : 1; if (k <= .02) return;
   const warn = /W$/.test(e.state || '') && Math.floor(t * 12) % 2 === 1;
-  const out = drawVoidDragon({ x: e.x, y: e.y, z0: e.jz || 0, yaw: e.yaw, look: e.look ?? e.yaw, K: window.GALLERY ? 1 : DRB_K, t, P, ph: R.ph, beat: R.beat, fl: e.flash > 0, warn, k, drip: dead ? null : drDrop });
+  const out = drawVoidDragon({ x: e.x, y: e.y, z0: e.jz || 0, yaw: e.yaw, look: e.look ?? e.yaw, K: window.GALLERY ? .88 : DRB_K, t, P, ph: R.ph, beat: R.beat, fl: e.flash > 0, warn, k, drip: dead ? null : drDrop });
   R.mouth = out.mouth; R.out = out; e.heartW = out.chest;
   if (!window.GALLERY && !dead && P.flap > .6 && P.wing > .8) {   // 날갯짓: 내려치는 박자마다 바람 소리와 땅의 먼지 고리
     const b = Math.sin(R.beat); if (b < -.95 && !R.gust) { R.gust = true; sound('gust_blast', .25); dustRing(e.x, e.y, 10, 1.8 + (e.jz || 0) * .2, [120, 104, 150]); } if (b > 0) R.gust = false;

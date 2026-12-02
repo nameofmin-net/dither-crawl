@@ -3204,7 +3204,7 @@ function darkPass() {
   const lights = [];
   const hq = G._bowHand ? project(...G._bowHand) : project(p.x, p.y, 1.3);
   lights.push([hq.sx - viewX, hq.sy - viewY - 6, 120 * fl]);
-  if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 210 + (P.phase === 'breath' ? 200 : 0)]); }
+  if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 270 + (P.phase === 'breath' ? 200 : 0)]); }
   const flash = P ? P.flash : 0, fade = P ? P.fade : 0, BLACK = 0xff060404;
   if (fade >= 1) { for (let y = 0; y < VH; y++) pix.fill(BLACK, (viewY + y) * W + viewX, (viewY + y) * W + viewX + VW); return; }
   if (flash > .7 && fade <= 0) return;   /* 하얗게 타는 순간: no darkness to work out at all */

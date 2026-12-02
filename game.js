@@ -6534,15 +6534,16 @@ const FIST_SKILLS = [
   { id: 'fs_p_vital', w: 'fist', tier: 15, role: '디버프', passive: true, name: '급소 공략', cd: 0, d: R => `주먹·발에 맞은 적은 3초 동안 받는 피해 +${Math.round(Math.min(40, 8 * R))}% (스킬 포함)` },
   { id: 'fs_p_heavy', w: 'fist', tier: 15, role: '그로기', passive: true, name: '묵직한 주먹', cd: 0, d: R => `주먹·발의 그로기 +${Math.round(60 * R)}%, 마무리 날아 차기·돌려차기는 기절 +${(.3 * Math.min(2, R)).toFixed(1)}초` },
   // 숙련도 20: 궁극기 (R 키)
-  { id: 'fs_u_hundred', w: 'fist', tier: 20, noPillar: true, role: '딜', name: '천 갈래 주먹', cd: 45, d: R => `등 뒤에 천수 불상이 솟아 천 개의 팔로 2초 동안 주먹을 비처럼 쏟아붓고(0.1초마다 ${Math.round(45 * R)}%), 마지막에 불상이 거대한 주먹을 내리꽂음 (${Math.round(400 * R)}%)`,
-    go: R => { const n = 18, beats = [], t1 = .12 + n * .1, B = fsBuddha(t1 + 1.1, { rise: .3, eyeAt: .22 });
+  { id: 'fs_u_hundred', w: 'fist', tier: 20, noPillar: true, role: '딜', name: '천 갈래 주먹', cd: 45, d: R => `등 뒤에 천수 불상이 솟아 천 개의 팔로 2초 동안 묵직한 주먹을 쏟아붓고(0.2초마다 ${Math.round(90 * R)}%), 마지막에 불상이 거대한 주먹을 내리꽂음 (${Math.round(400 * R)}%)`,
+    go: R => { const n = 9, beats = [], t1 = .12 + n * .2, B = fsBuddha(t1 + 1.1, { rise: .3, eyeAt: .22 });
       { const p = G.player; fsFocus(p.x + Math.cos(p.yaw) * 1.8, p.y + Math.sin(p.yaw) * 1.8, 1, { life: t1 + .1, al: .26, n: 22, r0: S * 3 }); }   // 총난타 동안 화면 가장자리에서 집중선
-      for (let i = 0; i < n; i++) beats.push({ t: .12 + i * .1, w: .025, d: .045, r: .035, hand: i % 2 ? -1 : 1, form: i % 3 === 2 ? 'hook' : 'jab', off: [((i * 5) % 7 - 3) * .05, ((i * 3) % 7 - 3) * .09], quiet: i % 3 !== 0,
-        hit: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const e of foesCone(2.6, .85)) { skillHit(e, .45 * R, 2); shove(e, 1.2); }
-          fsQuake(p.yaw, 1.5 + i * .14, .09, 28);   // 갈수록 세게 흔들려요
-          if (i % 3 === 0) { G.shake = Math.max(G.shake, .12 + i * .005); fsKick(p.yaw, 2.5 + i * .1); }
-          for (let g = 0; g < 3; g++) { const sd = (i + g) % 2 ? 1 : -1, dd = 1.1 + Math.random() * 1.5, side = (Math.random() - .5) * 1.7 * dd / 2.6, x = p.x + c * dd - s * side, y = p.y + s * dd + c * side, z = .55 + Math.random() * 1.1;   // 총난타: 불상의 팔이 0.03초마다
-            bdArm(B, [x, y, z], { sd, shape: 1, fs: .85, th: .13, wind: .02, ext: .04, hold: .03, ret: .09, delay: g * .033, front: .5, lit: .15, k: .4 }); } } });
+      // 총난타: 0.2초마다 한 방씩 묵직하게(예전 0.1초의 절반 횟수, 한 방 피해는 두 배). 주인공 주먹 + 불상 팔 셋이 0.07초 간격으로 크게 들었다 꽂혀요
+      for (let i = 0; i < n; i++) beats.push({ t: .12 + i * .2, w: .05, d: .06, r: .07, hand: i % 2 ? -1 : 1, form: i % 3 === 2 ? 'hook' : 'jab', off: [((i * 5) % 7 - 3) * .05, ((i * 3) % 7 - 3) * .09], snd: i % 3 === 2 ? 'punch_h' : null,
+        hit: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const e of foesCone(2.6, .85)) { skillHit(e, .9 * R, 4); shove(e, 2.2); if (e.type !== 'boss') e.hitFrz = Math.max(e.hitFrz || 0, .06); }
+          fsQuake(p.yaw, 2.4 + i * .3, .13, 22);   // 갈수록 세게 흔들려요
+          G.shake = Math.max(G.shake, .16 + i * .012); fsKick(p.yaw, 3.2 + i * .2);
+          for (let g = 0; g < 3; g++) { const sd = (i + g) % 2 ? 1 : -1, dd = 1.1 + Math.random() * 1.5, side = (Math.random() - .5) * 1.7 * dd / 2.6, x = p.x + c * dd - s * side, y = p.y + s * dd + c * side, z = .55 + Math.random() * 1.1;
+            bdArm(B, [x, y, z], { sd, shape: 1, fs: 1.15, th: .18, wind: .06, ext: .05, hold: .06, ret: .15, delay: g * .066, front: .5, lit: .15, k: .8 }); } } });
       beats.push({ t: t1 + .08, w: .14, d: .1, r: .3, hand: 1, form: 'power', snd: 'punch_h', hit: () => { const p = G.player, x = p.x + Math.cos(p.yaw) * 1.4, y = p.y + Math.sin(p.yaw) * 1.4;
         for (const e of foesCone(3.6, .75)) { skillHit(e, 4 * R, 20); shove(e, 18); }
         pfx('big-explosion', x, y, { r: 1.8, life: .8, palette: GOLD_PAL }); G.fx.push({ type: 'streak', x: p.x, y: p.y, yaw: p.yaw, reach: 4.4, t0: G.time, sweep: .1, ramp: skillRamp('fs_u_hundred') });

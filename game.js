@@ -1929,47 +1929,57 @@ function drawGate(x, y, t, pal = GATE_PAL.lamp, still = false) {
 }
 function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} ${ZONES[z].name}`; }
 function renderWays(box) {
+  // 12/2 PC UI: 긴 버튼 줄 대신 지역마다 한 줄(지역 이름 + 구역 칸 셋), 균열 던전·상점은 왼쪽 칸에. 화면 높이 안에 다 들어감
   box.innerHTML = '';
   const head = document.createElement('div');
   head.className = 'thead';
-  head.innerHTML = `<b style="color:rgb(${RUNE_C.join(',')})">이정표 돌</b> <span>가 본 구역 입구로 바로 가요</span><button type="button" id="tclose">닫기 (Esc)</button>`;
+  head.innerHTML = `<b style="color:rgb(${RUNE_C.join(',')})">이정표 돌</b> <span>가 본 구역 입구로 바로 가요</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
   box.appendChild(head);
-  const body = document.createElement('div'); body.className = 'tbody'; body.style.flexDirection = 'column';
+  const body = document.createElement('div'); body.className = 'tbody waysb';
   box.appendChild(body);
   const ways = C.ways || [0];
   const go = z => () => { closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</small>`); };
-  const row = (label, sub, z, here) => { const b = btn(`${label}  ·  ${sub}`, go(z), here); b.style.textAlign = 'left'; b.style.width = '100%'; return b; };
-  if (!MAP.town) body.appendChild(row(wayDest(-1), '상점·대장간·창고', -1, false));
+  const side = document.createElement('div'); side.className = 'wayside';
+  const sbtn = (html, fn, off) => { const b = btn(html, fn, off); b.className = 'waybtn'; side.appendChild(b); return b; };
+  const shead = t => { const h = document.createElement('h3'); h.textContent = t; side.appendChild(h); };
+  if (!MAP.town) { shead('마을'); sbtn(`<b>${wayDest(-1)}</b><small>상점·대장간·창고</small>`, go(-1)); }
   if (MAP.town && (C.ways || []).length >= 3) {   // 균열 던전: from town only, once a few waystones are known
-    const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '10px 0 4px'; h.textContent = `균열 던전 · 최고 ${C.riftBest || 0}층 · 내려갈수록 강한 적과 좋은 보상`;
-    body.appendChild(h);
-    const rb = (d, t) => { const b = btn(t, () => { closeTown(); startRift(d); }); b.style.textAlign = 'left'; b.style.width = '100%'; body.appendChild(b); };
-    rb(1, `균열 1층부터  ·  Lv ${riftLevel(1)}`);
-    if ((C.riftBest || 0) >= 5) { const d = Math.floor(C.riftBest / 5) * 5; rb(d, `균열 ${d}층부터  ·  Lv ${riftLevel(d)}`); }
+    shead('균열 던전');
+    const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '0 0 6px'; h.textContent = `최고 ${C.riftBest || 0}층 · 내려갈수록 강한 적과 좋은 보상`; side.appendChild(h);
+    const rb = (d, t) => sbtn(t, () => { closeTown(); startRift(d); });
+    rb(1, `<b>균열 1층부터</b><small>Lv ${riftLevel(1)}</small>`);
+    if ((C.riftBest || 0) >= 5) { const d = Math.floor(C.riftBest / 5) * 5; rb(d, `<b>균열 ${d}층부터</b><small>Lv ${riftLevel(d)}</small>`); }
     // 균열 상점: shards from guardians buy sure things
-    const h2 = document.createElement('div'); h2.className = 'hint'; h2.style.margin = '8px 0 4px'; h2.textContent = `균열 상점 · 가진 조각 ${C.riftShards || 0}개`; body.appendChild(h2);
+    shead('균열 상점');
+    const h2 = document.createElement('div'); h2.className = 'hint'; h2.style.margin = '0 0 6px'; h2.textContent = `가진 조각 ${C.riftShards || 0}개`; side.appendChild(h2);
     const L = Math.min(LV_CAP, C.level || 1);
-    const buy = (cost, label, make) => { const b = btn(`${label}  ·  조각 ${cost}개`, () => {
+    const buy = (cost, label, make) => { const b = sbtn(`<b>${label}</b><small>조각 ${cost}개</small>`, () => {
       if ((C.riftShards || 0) < cost) { setStatus('균열 조각이 모자라요', 2); sound('fail'); return; }
       const it = make(); if (it && bagPut(it) < 0) { setStatus('가방에 자리가 없어요', 2); sound('fail'); return; }
       C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${BASES[it.base].name} 획득` : '구매했어요', 2.5); renderWays(box);
-    }); b.style.textAlign = 'left'; b.style.width = '100%'; body.appendChild(b); };
+    }); if ((C.riftShards || 0) < cost) b.classList.add('poor'); };
     const pool = () => Object.keys(BASES).filter(id => !BASES[id].fixed && BASES[id].slot);
     buy(12, '에픽 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 3, L)); });
     buy(30, '레전더리 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, L)); });
     buy(80, '고유 장비 (계획된 6종 중 하나)', () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, L));
     buy(5, '강화 가루 30개', () => { C.dust = (C.dust || 0) + 30; return null; });
   }
+  if (side.childNodes.length) body.appendChild(side);
+  const map = document.createElement('div'); map.className = 'waymap'; body.appendChild(map);
   REGIONS.forEach((R, r) => {
     const zs = ZONES.map((Z, z) => z).filter(z => (ZONES[z].region || 0) === r);
-    const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '10px 0 4px'; h.textContent = R.name;
-    body.appendChild(h);
-    if (r === 0 && (C.bossGone || []).length) { const n = document.createElement('div'); n.className = 'hint'; n.style.fontSize = '12px'; n.textContent = '☠ 표시: 이번 길에서 잡은 보스예요. 등불에서 길을 바꾸면 다시 나와요.'; body.appendChild(n); }
+    const row = document.createElement('div'); row.className = 'wayrow';
+    row.innerHTML = `<span class="rn">${R.name}</span>`;
     for (const z of zs) {
-      const nd = (C.bossGone || []).filter(k => k.startsWith(`${z}:${C.seeds[z]}:`)).length;
-      if (ways.includes(z)) { const r0 = row(wayDest(z), `Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)}${nd ? `  ·  ☠ 보스 처치${nd > 1 ? ' ×' + nd : ''}` : ''}`, z, z === MAP.zone); if (nd) r0.title = '이번 길에서 잡은 보스는 등불에서 길을 바꿀 때까지 다시 나오지 않아요'; body.appendChild(r0); }
-      else { const d = document.createElement('div'); d.className = 'hint'; d.textContent = `구역 ${z + 1} ${ZONES[z].name} · 아직 이정표 돌을 만지지 않았어요`; body.appendChild(d); }
+      const nd = (C.bossGone || []).filter(k => k.startsWith(`${z}:${C.seeds[z]}:`)).length, here = z === MAP.zone;
+      if (ways.includes(z)) {
+        const b = btn(`<b>구역 ${z + 1} · ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)}${here ? ' · 지금 여기' : ''}${nd ? ` · ☠${nd > 1 ? '×' + nd : ''}` : ''}</small>`, go(z), here);
+        b.className = 'waybtn' + (here ? ' here' : '');
+        if (nd) b.title = '☠ 이번 길에서 잡은 보스예요. 등불에서 길을 바꿀 때까지 다시 나오지 않아요';
+        row.appendChild(b);
+      } else { const d = document.createElement('div'); d.className = 'waybtn lock'; d.innerHTML = `<b>구역 ${z + 1} · ${ZONES[z].name}</b><small>이정표 돌을 아직 못 만졌어요</small>`; row.appendChild(d); }
     }
+    map.appendChild(row);
   });
   $('tclose').addEventListener('click', closeTown);
 }
@@ -3604,8 +3614,10 @@ function hud() {
   $('mpots').innerHTML = mp;
   const left = G.enemies.filter(e => e.state !== 'dead').length;
   const z = MAP.zone, opened = G.chests.filter(c => c.open).length, found = MAP.pois.filter(p => p.found).length;
-  if (MAP.town) $('info').textContent = `${TOWN_NAME} · 마을 · 상인 앞에서 F · 동쪽 길로 숲`;
-  else $('info').textContent = (G.rift ? `균열 ${G.rift.depth}층${G.rift.cleared ? ' · 수호자 처치' : ''} · ` : '') + `구역 ${z + 1} ${ZONES[z].name} · 몬스터 Lv ${areaLevel(z)} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}`;
+  // 12/2 PC UI: 지도 밑 구역 띠 — 이름 한 줄(굵게) + 레벨·남은 적·발견·상자 한 줄 (폰은 #mzone이 따로)
+  const inf = MAP.town ? `<b>${TOWN_NAME}</b><small>마을 · 상인 앞에서 F · 길 끝으로 숲</small>`
+    : `<b>${G.rift ? `균열 ${G.rift.depth}층 · ` : ''}구역 ${z + 1} ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}${G.rift && G.rift.cleared ? ' · 수호자 처치' : ''} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}</small>`;
+  if (inf !== hudInfoS) { hudInfoS = inf; $('info').innerHTML = inf; }
   $('gold').textContent = C.gold;
   $('dust').textContent = C.dust;
 }
@@ -3629,11 +3641,14 @@ function touchText(t) { if (!TOUCHY() || typeof t !== 'string') return t; for (c
 /* 위쪽 글 쌓기(12/1): 안내(#tut)·알림(#toast)·상태 글·보스 막대가 서로 겹치지 않게 위에서부터 차례로 놓는다.
    터치: 구슬 아래에서 시작, 보스 막대는 구슬과 위 버튼 사이에 들어가면 거기, 안 들어가면 맨 위 칸. PC: 알림을 안내 아래로만 민다 */
 let hudStackT = 0;
+let hudInfoS = '';
 function hudStack(dt) {
   if ((hudStackT -= dt) > 0) return; hudStackT = .1;
   const shown = el => !!el && el.getClientRects().length > 0, R = el => el.getBoundingClientRect();
   const tut = $('tut'), to = $('toast'), bb = $('bossbar'), st = $('status'), sp = st && st.parentElement;
   if (!TOUCHY()) {
+    const qh = $('questhud'), rt = $('right');   // 12/2 PC UI: 의뢰 목록은 오른쪽 위 지도·구역 띠 밑으로
+    if (qh && rt && shown(rt)) qh.style.top = Math.round(R(rt).bottom + 10) + 'px';
     let y = shown(bb) ? R(bb).bottom + 8 : 0;
     if (tut) tut.style.top = shown(tut) && y > 64 ? y + 'px' : '';
     if (shown(tut)) y = R(tut).bottom + 8;
@@ -8997,7 +9012,7 @@ function renderSkills(box) {
   // 머리줄
   const head = document.createElement('div'); head.className = 'skhead';
   const Mf = M >= 20 ? 1 : clamp((masteryOf(k).xp - masteryNeed(M)) / (masteryNeed(M + 1) - masteryNeed(M) || 1), 0, 1);
-  head.innerHTML = `<span class="t">숙련도와 스킬</span><span class="wl">${MASTERY_NAME[k]} 숙련도 ${M}${M < 20 ? ` (다음까지 ${Math.round(Mf * 100)}%)` : ' · 최대'} · 피해 +${M}% · 든 무기를 쓸수록 오르고 1마다 포인트 1</span><span class="pt${pts > 0 && list.some(s => s.tier <= M && rankOf(s.id) < 5) ? ' has' : ''}">${MASTERY_NAME[k]} 남은 포인트 <b>${pts}</b></span><button type="button" id="tclose">닫기 (U · Esc)</button>`;
+  head.innerHTML = `<span class="t">숙련도와 스킬</span><span class="wl">${MASTERY_NAME[k]} 숙련도 ${M}${M < 20 ? ` (다음까지 ${Math.round(Mf * 100)}%)` : ' · 최대'} · 피해 +${M}% · 든 무기를 쓸수록 오르고 1마다 포인트 1</span><span class="pt${pts > 0 && list.some(s => s.tier <= M && rankOf(s.id) < 5) ? ' has' : ''}">${MASTERY_NAME[k]} 남은 포인트 <b>${pts}</b></span><button type="button" id="tclose" class="xbtn" title="닫기 (U · Esc)" aria-label="닫기"></button>`;
   box.appendChild(head);
   const main = document.createElement('div'); main.className = 'skmain'; box.appendChild(main);
   // 왼쪽: 무기 탭
@@ -14511,6 +14526,12 @@ function drawLabels() {
 
 /* ---------- inventory and tooltips ---------- */
 let invOpen = false, statsOpen = false;
+// 12/2 PC UI: 창마다 오른쪽 위에 ✕ 닫기 (폰은 #touchclose 하나로 닫으니 숨김)
+function winClose(win, fn, keys) {
+  const box = win && win.querySelector('.box'); if (!box || box.querySelector(':scope > .xbtn')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'xbtn'; b.title = `닫기 (${keys || 'Esc'})`; b.setAttribute('aria-label', '닫기');
+  b.addEventListener('click', ev => { ev.stopPropagation(); fn(); }); box.appendChild(b);
+}
 function toggleInv(open = !invOpen) {
   invOpen = open; G.paused = open || statsOpen; if (open) G.tutBag = true;
   $('inv').classList.toggle('open', open);
@@ -14523,7 +14544,7 @@ function toggleStats(open = !statsOpen) {
   statsOpen = open; G.paused = open || invOpen;
   el.classList.toggle('open', open);
   hideTip();
-  if (open) { G.keys.clear(); renderSheet(); fitPanels('stats'); }
+  if (open) { G.keys.clear(); renderSheet(); winClose(el, () => toggleStats(false), 'P · Esc'); fitPanels('stats'); }
 }
 function fitPanels(keep) {
   const P = $('panels'); if (!P || !(invOpen && statsOpen)) return;
@@ -14534,7 +14555,7 @@ function cellHTML(it) {
   return `<img src="${iconURL(it.base)}" alt="">`;
 }
 let invDrag = null;
-const BAG_CELL = 36;
+let BAG_CELL = 36;   // 가방 칸 크기: PC 40(12/2 UI), 폰 36
 function bagHover(at, it, ok) {   // shade the cells a dragged item would cover: green fits, red does not
   const bag = $('bag'); if (!bag) return;
   for (const c of bag.querySelectorAll('.bcell.hv')) c.classList.remove('hv', 'ok', 'no');
@@ -14616,6 +14637,9 @@ function renderInv() {
   }
   const bag = $('bag');
   bag.innerHTML = '';
+  BAG_CELL = TOUCHY() ? 36 : 40;
+  bag.style.gridTemplateColumns = `repeat(${BAG_W}, ${BAG_CELL}px)`; bag.style.gridTemplateRows = `repeat(${BAG_H}, ${BAG_CELL}px)`;
+  winClose($('inv'), () => toggleInv(false), 'I · Esc');
   const cov = bagCover();
   const cellAt = ev => { const r = bag.getBoundingClientRect(), off = invDrag ? invDrag.off : [0, 0]; const x = Math.floor((ev.clientX - r.left) / BAG_CELL) - off[0], y = Math.floor((ev.clientY - r.top) / BAG_CELL) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };
   for (let i = 0; i < BAG_W * BAG_H; i++) {   // the empty grid underneath
@@ -14628,7 +14652,7 @@ function renderInv() {
     const [w, h] = itemSize(it), el = document.createElement('div');
     el.className = 'bitem';
     el.style.gridColumn = `${(i % BAG_W) + 1} / span ${w}`; el.style.gridRow = `${((i / BAG_W) | 0) + 1} / span ${h}`;
-    el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * 30}px;height:${Math.min(w, h) * 30}px">`;
+    el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * (BAG_CELL - 6)}px;height:${Math.min(w, h) * (BAG_CELL - 6)}px">`;
     el.style.borderColor = itemCss(it);
     el.style.background = `color-mix(in srgb, ${itemCss(it)} 14%, #221a12)`;
     itemMarks(el, it, 'bag');
@@ -14665,6 +14689,7 @@ function renderInv() {
     } else unequip(D.slot, at);
   };
   $('bagcount').textContent = `${cov.filter(v => v >= 0).length}/${BAG_W * BAG_H}칸`;
+  if ($('invmoney')) $('invmoney').innerHTML = `<img src="${iconURL('gold')}" alt=""> ${C.gold.toLocaleString()} <img src="${iconURL('dust')}" alt=""> ${(C.dust || 0).toLocaleString()}`;
   renderSheet();
 }
 // 능력치 창 도트 아이콘 (9x9, 2배로 그림): 속성 셋과 능력치 넷
@@ -14708,28 +14733,30 @@ function renderSheet() {
     const v = Math.max(-50, Math.min(75, (resOf[e] || 0) - pen)), col = v >= 75 ? '#ffd24a' : v < 0 ? '#ff5a48' : '#f4efe4';
     return `<b style="color:${col}" title="${ELEM_NAME[e]} 저항 ${v}%: 받는 ${ELEM_NAME[e]} 피해 −${Math.max(0, v)}% (최대 75%)${pen ? ` · 레벨 ${C.level > 50 ? 51 : 31}부터 −${pen}%` : ''}">${v}%<u style="--f:${Math.max(0, v) / 75 * 100}%;--c:rgb(${ELEM_C[e].join(',')})"></u></b>`;
   };
-  $('sheet').innerHTML = `<h3>${C.name || '모험가'} Lv ${C.level}</h3>
-    <div class="r"><span>최대 체력</span><b>${ST.maxHp}</b></div>
-    <div class="r"><span>방어도</span><b>${ST.armor} (같은 레벨 피해 −${dr}%)</b></div>
-    <div class="r"><span>초당 피해</span><b>${ST.dps.toFixed(1)}</b></div>
+  // 12/2 PC UI: 디아블로4 능력치 창처럼 맨 위에 큰 수치 셋(초당 피해·최대 체력·방어도), 그 밑에 나머지를 두 줄 칸으로
+  $('sheet').innerHTML = `<h3>${C.name || '모험가'} <span class="lvl">Lv ${C.level}</span></h3>
+    <div class="tiles"><div class="tl atk"><span>초당 피해</span><b>${ST.dps.toFixed(1)}</b></div><div class="tl hp"><span>최대 체력</span><b>${ST.maxHp}</b></div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>방어도</span><b>${ST.armor}</b><small>피해 −${dr}%</small></div></div>
+    <div class="sec">공격 · 방어</div>
+    <div class="r2">
     <div class="r"><span>공격 간격</span><b>${ST.interval.toFixed(2)}초${ST.dual ? ' (쌍수)' : ''}</b></div>
     <div class="r"><span>치명타</span><b>${ST.crit}% · ×2</b></div>
     <div class="r"><span>막기</span><b>${ST.block}%</b></div>
     <div class="r"><span>이동 속도</span><b>+${ST.move}%</b></div>
     <div class="r"><span>스킬 재사용</span><b>−${ST.cdr || 0}%</b></div>
+    </div>
     ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r"><span style="color:${SET_CSS}">${SETS[k].name}</span><b style="color:${n >= 2 ? SET_CSS : 'inherit'}">${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}
+    <div class="sec">속성</div>
     <div class="elem">
       <span></span>${EL.map(e => `<span class="eh">${statIcon(e, ELEM_NAME[e])}${ELEM_NAME[e]}</span>`).join('')}
       <span>속성 피해</span>${EL.map(e => `<b title="${ELEM_NAME[e]} 피해 +${dmgOf[e] || 0}%">+${dmgOf[e] || 0}%</b>`).join('')}
       <span>저항</span>${EL.map(resCell).join('')}
     </div>
-    <hr style="border:0;border-top:1px dashed var(--line);margin:8px 0">
-    <div class="r"><span>능력치</span><b>${C.statPoints ? `<span style="color:#ffd24a">남은 포인트 ${C.statPoints}</span>` : '남은 포인트 0'}</b></div>
+    <div class="sec">능력치 <b>${C.statPoints ? `<span style="color:#ffd24a">남은 포인트 ${C.statPoints}</span>` : '남은 포인트 0'}</b></div>
     <div class="mainst">${wpn ? `<img src="${iconURL(wpn.base)}" alt="">` : ''}<span>${wpn ? `<b>${BASES[wpn.base].name}</b>` : '맨손'}의 주 능력치</span><em>${mainKeys.map(k => statIcon(k)).join('')}${main}</em></div>
     ${STAT_INFO.map(([k, name]) => `<div class="r stat${mainKeys.includes(k) ? ' main' : ''}"><span>${statIcon(k)}${name} <b>${C.stats[k] || 0}</b>${mainKeys.includes(k) ? '<em class="mt">주</em>' : ''}</span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">${statDesc(k, main)}</div>`).join('')}
     ${paraSheet()}
     <div class="hint">${C.level >= 60 ? `전설 경험치 ${paraState().xp} / ${paraNeed(paraState().lv)}` : `경험치 ${C.xp} / ${xpNeed(C.level)}`}<br>골드 ${C.gold} · 가루 ${C.dust}</div>
-    <div class="hint">P · Esc: 닫기 · I: 가방도 같이 열기</div>`;
+    <div class="hint">${TOUCHY() ? '' : '<kbd>P</kbd> 닫기 · <kbd>I</kbd> 가방도 같이 열기'}</div>`;
   for (const b of document.querySelectorAll('#sheet .sp')) b.addEventListener('click', () => spendStat(b.dataset.k, +b.dataset.n));
   for (const b of document.querySelectorAll('#sheet .pp')) b.addEventListener('click', () => spendPara(b.dataset.k, +b.dataset.n));
 }
@@ -14846,13 +14873,13 @@ function deltaTag(d, dir, fmt) {
 }
 // one card. role 'main': the item under the mouse, marked against vs (the worn one). role 'cur': the worn one, marking what would go
 function tipCard(it, where, vs, role) {
-  const b = BASES[it.base], r = rarOf(it);
+  // 12/2 PC UI: 디아블로4·PoE처럼 등급 색 머리띠(아이콘·이름·종류) → 큰 대표 수치(초당 피해·방어도) → 수치 → 옵션(◆) → 설명 → 레벨·판매가 → 조작 칩
+  const b = BASES[it.base], r = rarOf(it), rc = itemCss(it);
   const mine = statNums(it), theirs = vs && role === 'main' ? statNums(vs) : null;
-  const lines = statLines(it).map(([k, v]) => {
-    let tag = '';
-    if (theirs && mine[k]) tag = theirs[k] ? deltaTag(mine[k][0] - theirs[k][0], mine[k][1], mine[k][2]) : '<em class="up">새로</em>';
-    return `<div class="r"><span>${k}</span><b>${v}${tag}</b></div>`;
-  }).join('');
+  const bigK = b.kind ? '초당 피해' : mine['방어도'] ? '방어도' : null;
+  const tagOf = k => theirs && mine[k] ? (theirs[k] ? deltaTag(mine[k][0] - theirs[k][0], mine[k][1], mine[k][2]) : '<em class="up">새로</em>') : '';
+  const lines = statLines(it).filter(([k]) => k !== bigK).map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}${tagOf(k)}</b></div>`).join('');
+  const big = bigK ? `<div class="big"><b>${mine[bigK][2](mine[bigK][0])}</b><span>${bigK}</span>${tagOf(bigK)}</div>` : '';
   const om = vs ? optMap(vs) : null, mo = optMap(it);
   let opts = it.opts.map(o => {
     const def = OPTIONS[o.id], f = x => (def.step ? x.toFixed(1) : Math.round(x)) + def.unit;
@@ -14863,15 +14890,17 @@ function tipCard(it, where, vs, role) {
   }).join('');
   if (role === 'main' && vs) opts += vs.opts.filter(o => !(o.id in mo)).map(o => `<div class="opt lost"><em class="down">없어짐</em>${fmtOption(o)}</div>`).join('');
   const fx = itemFx(it);
-  const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
+  const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
   const FOOT = { bag: `클릭: 장착 · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
+  const chips = t => t.replace(/^(클릭|한 번 더 누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
-  return `${head}<div class="name" style="color:${r.css}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div>
-    <div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}</div>
-    ${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
-    (role === 'cur' ? '' : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="foot">${FOOT[where] || '클릭: 주우러 가기'}</div>`);
+  const kind = isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}`;
+  const req = `아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
+  return `${head}<div class="th" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div><div class="sub">${kind}</div></span></div>
+    ${big}${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
+    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div><div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`);
 }
 // 세트 장비 설명: 몇 개 끼었는지, 2·4세트 보너스 (켜진 줄은 밝은 초록)
 function setLines(it) {
@@ -14900,10 +14929,11 @@ function showTip(it, ev, where) {
   if (cur === it) cur = null;
   $('tip').innerHTML = tipCard(it, where, cur, 'main');
   $('tip').style.display = 'block';
+  rimTip($('tip'), it);
   const c = tipCmpEl();
   if (c) {
-    if (cur) { c.innerHTML = tipCard(cur, 'equipped', it, 'cur'); c.style.display = 'block'; }
-    else if (slot) { const sn = (SLOTS.find(x => x.id === slot) || {}).name || slot; c.innerHTML = `<div class="tag">착용 중</div><div class="sub" style="margin:4px 0 0">${sn} 칸이 비어 있어요</div>`; c.style.display = 'block'; }
+    if (cur) { c.innerHTML = tipCard(cur, 'equipped', it, 'cur'); c.style.display = 'block'; rimTip(c, cur); }
+    else if (slot) { const sn = (SLOTS.find(x => x.id === slot) || {}).name || slot; c.innerHTML = `<div class="tag">착용 중</div><div class="sub" style="margin:4px 0 0">${sn} 칸이 비어 있어요</div>`; c.style.display = 'block'; rimTip(c, null); }
     else c.style.display = 'none';
   }
   moveTip(ev);
@@ -14919,7 +14949,9 @@ function moveTip(ev) {
   t.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; t.style.top = top(h) + 'px';
   if (two) { const xc = right ? x + w + gap : x - gap - wc; c.style.left = Math.max(8, Math.min(xc, innerWidth - wc - 8)) + 'px'; c.style.top = top(hc) + 'px'; }
 }
-function hideTip() { $('tip').style.display = 'none'; if ($('tipc')) $('tipc').style.display = 'none'; }
+// 12/2 PC UI: 장비 툴팁 테두리를 등급 색으로 (디아블로4처럼). 버프·스킬 툴팁은 원래 청동 테두리
+function rimTip(el, it) { if (!el) return; if (it) el.style.setProperty('border-color', `color-mix(in srgb, ${itemCss(it)} 75%, #2a1a0a)`, 'important'); else el.style.removeProperty('border-color'); }
+function hideTip() { $('tip').style.display = 'none'; rimTip($('tip'), null); if ($('tipc')) { $('tipc').style.display = 'none'; rimTip($('tipc'), null); } }
 function equipChanged() {
   const hpFrac = G.player.hp / ST.maxHp;
   ST = computeStats();
@@ -15449,7 +15481,7 @@ function dropZone(el, fn) {
   el.addEventListener('drop', ev => { ev.preventDefault(); el.classList.remove('over'); const D = townDrag; townDrag = null; if (D) fn(D); });
 }
 function spaceGrid(list, where, onClick, onDrop) {
-  const [W, H] = gridDims(list), CELL = 30, g = document.createElement('div');
+  const [W, H] = gridDims(list), CELL = TOUCHY() ? 30 : 34, g = document.createElement('div');   // PC는 칸을 조금 크게 (12/2 UI)
   g.className = 'sgrid'; g.style.gridTemplateColumns = `repeat(${W}, ${CELL}px)`; g.style.gridTemplateRows = `repeat(${H}, ${CELL}px)`;
   const cov = gCover(list), cells = [];
   for (let i = 0; i < W * H; i++) { const el = document.createElement('div'); el.className = 'bcell'; el.style.gridColumn = (i % W) + 1; el.style.gridRow = ((i / W) | 0) + 1; g.appendChild(el); cells.push(el); }
@@ -15465,10 +15497,11 @@ function spaceGrid(list, where, onClick, onDrop) {
     const [w, h] = itemSize(it), el = document.createElement('div');
     el.className = 'bitem';
     el.style.gridColumn = `${(i % W) + 1} / span ${w}`; el.style.gridRow = `${((i / W) | 0) + 1} / span ${h}`;
-    el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * 26}px;height:${Math.min(w, h) * 26}px">`;
+    el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * (CELL - 4)}px;height:${Math.min(w, h) * (CELL - 4)}px">`;
     el.style.borderColor = itemCss(it);
     el.style.background = `color-mix(in srgb, ${itemCss(it)} 14%, #221a12)`;
     itemMarks(el, it, where);
+    if (where === 'smith' && it === smithSel) el.classList.add('sel');
     el.addEventListener('pointerenter', ev => { hoverItem = where === 'buy' ? null : it; showTip(it, ev, where); });
     el.addEventListener('pointermove', moveTip);
     el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); });
@@ -15489,12 +15522,13 @@ function spaceGrid(list, where, onClick, onDrop) {
   return g;
 }
 function itemGrid(list, where, onClick, cols = 8, drag) {
-  const g = document.createElement('div');
-  g.className = 'grid'; g.style.gridTemplateColumns = `repeat(${cols}, 46px)`;
+  const g = document.createElement('div'), wide = where === 'buy';   // 진열품: 칸마다 이름·가격표 (12/2 PC UI, 디아블로4 상인처럼)
+  g.className = 'grid' + (wide ? ' shop' : ''); g.style.gridTemplateColumns = wide ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(${cols}, 46px)`;
   list.forEach((it, i) => {
     const el = document.createElement('div');
-    el.className = 'cell' + (where === 'smith' || where === 'smitheq' ? (it && it === smithSel ? ' sel' : '') : '');
-    el.innerHTML = cellHTML(it);
+    el.className = 'cell' + (wide ? ' wide' : '') + (where === 'smith' || where === 'smitheq' ? (it && it === smithSel ? ' sel' : '') : '');
+    el.innerHTML = cellHTML(it) + (wide && it ? `<span class="nm" style="color:${itemCss(it)}">${BASES[it.base].name}<small>${rarOf(it).name} ${BASES[it.base].type}</small></span><span class="pr${C.gold < buyPrice(it) ? ' no' : ''}"><img src="${iconURL('gold')}" alt="">${buyPrice(it).toLocaleString()}</span>` : wide ? '<span class="nm sold">팔렸어요</span>' : '');
+    if (wide && it) itemMarks(el, it, 'buy');
     if (it) {
       el.style.borderColor = itemCss(it);
       el.style.background = `color-mix(in srgb, ${itemCss(it)} 12%, #221f28)`;
@@ -15566,7 +15600,7 @@ function renderTown() {
   box.innerHTML = '';
   const head = document.createElement('div');
   head.className = 'thead';
-  head.innerHTML = `<b style="color:${rgbCss(HOUSE[b.type].sign)}">${b.name}</b> <span>${b.npc}</span><i class="talk">“${b.talk || (b.talk = pickOne(NPC_TALK[b.type] || ['…']))}”</i><span class="money"><img src="${iconURL('gold')}" alt=""> ${C.gold} &nbsp;<img src="${iconURL('dust')}" alt=""> ${C.dust}</span><button type="button" id="tclose">닫기 (Esc)</button>`;
+  head.innerHTML = `<b style="color:${rgbCss(HOUSE[b.type].sign)}">${b.name}</b> <span>${b.npc}</span><i class="talk">“${b.talk || (b.talk = pickOne(NPC_TALK[b.type] || ['…']))}”</i><span class="money"><img src="${iconURL('gold')}" alt=""> ${C.gold} &nbsp;<img src="${iconURL('dust')}" alt=""> ${C.dust}</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
   box.appendChild(head);
   const body = document.createElement('div'); body.className = 'tbody';
   box.appendChild(body);
@@ -15589,7 +15623,7 @@ function renderTown() {
       C.bag[j] = it; G.stock[i] = null; townMsg(`샀다: ${BASES[it.base].name}`); renderTown();
     };
     const sell = i => { const it = C.bag[i]; if (it.lock) { townMsg('잠긴 장비는 팔 수 없어요 · L로 풀기'); sound('fail'); return; } C.gold += sellPrice(it); C.bag[i] = null; saveDirty = true; sound('coin'); townMsg(`팔았다: ${BASES[it.base].name} +${sellPrice(it)}G`); renderTown(); };
-    const stockG = itemGrid(G.stock, 'buy', (it, i) => buy(i), 4, 'stock');
+    const stockG = itemGrid(G.stock, 'buy', (it, i) => buy(i), 2, 'stock');
     if (b.merch) { const sp = scrollPrice(); body.appendChild(col('📜 강화 보호 주문서', `<div class="hint">+7부터 강화가 실패해도 단계가 내려가지 않게 지켜 줘요.<br>지금 ${C.scrolls || 0}장 있어요.</div>`, btnRow(btn(`한 장 사기 · ${sp}G`, () => { if (!pay(sp)) return; C.scrolls = (C.scrolls || 0) + 1; C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; sound('coin'); townMsg('보호 주문서를 샀어요.'); renderTown(); })))); }
     dropZone(stockG, D => { if (D.list === C.bag) sell(D.i); });
     body.appendChild(col('진열품', stockG, btnRow(btn(missing > 0 ? `물약 가득 채우기 · ${pp}G` : '물약이 가득 차 있어요', () => { if (pay(pp)) { C.potions = 3; C.mpots = 3; C.mpots = 3; townMsg('물약을 채웠어요.'); renderTown(); } }, missing <= 0)),
@@ -15597,17 +15631,18 @@ function renderTown() {
     body.appendChild(col(touchText('가방 · 클릭하거나 진열대로 끌면 팔기'), spaceGrid(C.bag, 'sell', (it, i) => sell(i), (D, at) => { if (D.list === G.stock) buy(D.i, at); }), btnRow(btn('가방 정리', () => { sortGrid(C.bag); renderTown(); })),
       btnRow(btn('흔함 모두 팔기', sellAll(0)), btn('레어 이하 모두 팔기', sellAll(1))), note));
   } else if (b.type === 'smith') {
+    // 12/2 PC UI: 세 칸 — 왼쪽 장비 고르기(끼고 있는 것 + 진짜 가방 격자), 가운데 강화, 오른쪽 옵션 변경. 900px 높이 화면에 다 들어가게
     const eqList = SLOTS.map(sl => C.equip[sl.id]).filter(Boolean);
-    const bagList = C.bag.map(it => it || null);
     const pick = it => { smithSel = it; renderTown(); };
-    body.appendChild(col('끼고 있는 장비', eqList.length ? itemGrid(eqList, 'smitheq', pick, 4) : '<div class="hint">옵션이 있는 장비가 없어요.</div>',
-      '<h3 style="margin-top:12px">가방</h3>', itemGrid(bagList, 'smith', pick)));
-    let card = '<div class="hint">장비를 고르세요.<br>· 강화: 가루와 골드로 +1씩 올려요 (최대 +15). 높을수록 잘 실패하고, +7부터는 실패하면 한 단계 내려가요.<br>· 옵션 변경: 레어 이상 장비의 옵션 하나만 골라 새 옵션으로 바꿔요.<br>· 모두 다시 뽑기: 옵션을 전부 새로 뽑아요.</div>';
-    const it = smithSel, rows = [];
+    body.classList.add('smithb');
+    body.appendChild(col('끼고 있는 장비', eqList.length ? itemGrid(eqList, 'smitheq', pick, 5) : '<div class="hint">끼고 있는 장비가 없어요.</div>',
+      '<h3 style="margin-top:12px">가방</h3>', spaceGrid(C.bag, 'smith', pick)));
+    let card = '<div class="hint">왼쪽에서 장비를 고르세요.<br>· 강화: 가루와 골드로 +1씩 올려요 (최대 +15). 높을수록 잘 실패하고, +7부터는 실패하면 한 단계 내려가요.<br>· 옵션 변경: 레어 이상 장비의 옵션 하나만 골라 새 옵션으로 바꿔요.<br>· 모두 다시 뽑기: 옵션을 전부 새로 뽑아요.</div>';
+    const it = smithSel, rows = [], orows = [];
     if (it) {
-      const r = rarOf(it), en = it.enh || 0;
-      card = `<div class="tcard"><div class="name" style="color:${r.css}">${en ? `<span style="color:${ENH_CSS(en)}">+${en}</span> ` : ''}${BASES[it.base].name}</div><div class="sub">${r.name} · 아이템 레벨 ${it.ilvl}</div>` +
-        (en >= ENH_MAX ? statLines(it).map(([k, v]) => `<div class="opt">${k} ${v}</div>`).join('') : it.opts.map(o => `<div class="opt" style="color:#8cc4ff">${fmtOption(o)}</div>`).join('')) + '</div>';   /* 수치는 아래 강화 표에서 지금 ▶ 다음으로 보여 줘요 */
+      const r = rarOf(it), en = it.enh || 0, rc = itemCss(it);
+      card = `<div class="selcard" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${en ? `<span style="color:${ENH_CSS(en)}">+${en}</span> ` : ''}${BASES[it.base].name}</div><div class="sub">${r.name} ${BASES[it.base].type} · 아이템 레벨 ${it.ilvl}</div></span></div>` +
+        (en >= ENH_MAX ? '<div class="tcard">' + statLines(it).map(([k, v]) => `<div class="opt">${k} ${v}</div>`).join('') + '</div>' : '');   /* 수치는 아래 강화 표에서 지금 ▶ 다음으로 보여 줘요 */
       // 강화 창: 재료 + 장비 → 지금과 다음 단계 수치 비교 → 안내 한 줄 → 수수료 → 큰 강화 버튼
       if (en < ENH_MAX) {
         const [g, d] = enhCost(it), nx = { ...it, enh: en + 1 }, cur = statLines(it), nxt = statLines(nx), rate = Math.round(enhRate(en) * 100);
@@ -15629,20 +15664,25 @@ function renderTown() {
         rows.push(btnRow(go));
       } else rows.push('<div class="hint" style="color:#ff9a5a">최대 강화 (+15)</div>');
       rows.push(btnRow(btn(`📜 보호 주문서 ${C.scrolls || 0}장 · ${enhProtect ? '쓰기 켜짐' : '쓰기 꺼짐'}`, () => { enhProtect = !enhProtect; renderTown(); })));
-      rows.push('<div class="hint" style="font-size: 12px; font-family: Galmuri11, sans-serif">보호 주문서: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 보스·저주받은 상자·보물 고블린에서 얻고 떠돌이 상인이 팔아요.</div>');
+      rows.push('<div class="hint">보호 주문서: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 보스·저주받은 상자·보물 고블린에서 얻고 떠돌이 상인이 팔아요.</div>');
       if (it.rarity >= 1 && it.opts.length) {
-        const price = optChangePrice(it);
-        it.opts.forEach((o, k) => rows.push(btnRow(btn(`바꾸기 · ${price}G · 가루 2 — ${fmtOption(o)}`, () => changeOption(it, k)))));
-        rows.push(btnRow(btn(`모두 다시 뽑기 · ${rerollPrice(it)}G`, () => {
+        const price = optChangePrice(it), canPay = C.gold >= price && (C.dust || 0) >= 2;
+        orows.push(`<div class="hint" style="margin:0 0 6px">옵션 하나만 골라 새로 뽑아요 · <img class="mi" src="${iconURL('gold')}" alt="">${price.toLocaleString()} · 가루 2</div>`);
+        it.opts.forEach((o, k) => { const d = document.createElement('div'); d.className = 'orow'; d.innerHTML = `<span>${fmtOption(o)}</span>`; const b2 = btn('바꾸기', () => changeOption(it, k), !canPay); b2.title = `${price}G · 가루 2`; d.appendChild(b2); orows.push(d); });
+        const rb = btn(`모두 다시 뽑기 · ${rerollPrice(it).toLocaleString()}G`, () => {
           if (!pay(rerollPrice(it))) return;
           it.opts = rollOptions(BASES[it.base], it.rarity);
           sound('rare'); townMsg('망치 소리와 함께 옵션이 바뀌었어요.'); smithChanged(it); renderTown();
-        })));
-      }
+        }, C.gold < rerollPrice(it)); rb.style.width = '100%';
+        orows.push(btnRow(rb));
+      } else orows.push('<div class="hint">흔함 장비는 옵션이 없어요. 레어 이상만 바꿀 수 있어요.</div>');
     }
-    const c2 = col('강화 · 옵션 변경', card, ...rows, note);
-    c2.style.minWidth = '300px';
+    const c2 = col('강화', card, ...rows);
+    c2.className = 'smithmid';
     body.appendChild(c2);
+    const c3 = col('옵션 변경', ...(it ? orows : ['<div class="hint">장비를 고르면 옵션을 하나씩 바꿀 수 있어요.</div>']), note);
+    c3.className = 'smithopt';
+    body.appendChild(c3);
   } else if (b.type === 'luck') {
     const odds = RARITY.map((r, i) => (LUCK_WEIGHTS[i] ? `<span style="color:${r.css}">${r.name} ${LUCK_WEIGHTS[i]}%</span>` : '')).filter(Boolean).join(' · ');
     const buttons = LUCK_KINDS.map(([kind, name]) => btn(`${name} · ${LUCK_PRICE}G`, () => {
@@ -15758,11 +15798,17 @@ function toggleFullscreen() {
 const fsLabel = () => { const b = $('fullbtn'); if (b) b.innerHTML = (fsOn() ? '전체화면 끄기' : '전체화면') + ' <kbd>Alt+Enter</kbd>'; };
 if ($('fullbtn') && !fsAvail()) $('fullbtn').style.display = 'none';
 document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
-function toggleMenu(open = !$('menu').classList.contains('open')) { $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
+function menuTab(k) {
+  for (const t of document.querySelectorAll('#menu .mtabs button')) t.classList.toggle('on', t.dataset.tab === k);
+  for (const sct of document.querySelectorAll('#menu .mtab')) sct.classList.toggle('on', sct.dataset.tab === k);
+}
+function toggleMenu(open = !$('menu').classList.contains('open')) { if (open && !$('menu').classList.contains('open')) menuTab('game'); $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
 if ($('menu')) {
   $('menubtn').addEventListener('click', () => toggleMenu());
   if ($('achclose')) { $('achclose').addEventListener('click', () => toggleAch(false)); $('achdlg').addEventListener('click', ev => { if (ev.target.id === 'achdlg') toggleAch(false); }); }
   $('menuclose').addEventListener('click', () => toggleMenu(false));
+  // 12/2 PC UI: 메뉴를 게임·설정·조작 탭으로 나눠 화면 높이 안에 (예전엔 한 장에 다 있어서 아래가 잘렸다)
+  for (const t of $('menu').querySelectorAll('.mtabs button')) t.addEventListener('click', ev => { ev.stopPropagation(); menuTab(t.dataset.tab); });
   $('menu').addEventListener('click', ev => { if (ev.target.id === 'menu') toggleMenu(false); });
 
   for (const b of $('menu').querySelectorAll('button[data-k],button[data-act]')) b.addEventListener('click', () => {

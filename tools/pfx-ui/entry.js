@@ -19,5 +19,7 @@ import * as forceField from "./pixelfx/src/fx/scifi/force-field.js";
 import * as magicCircleCast from "./pixelfx/src/fx/arcane/magic-circle-cast.js";
 import * as boulder from "./pixelfx/src/fx/nature/boulder.js";
 import * as burning from "./pixelfx/src/fx/status/burning.js";
+// 보물 고블린 차원문 (12/2): pixelfx 원본 그대로
+import * as portal from "./pixelfx/src/fx/arcane/portal.js";
 
-window.PFXUI = { fx: { "level-up": levelUp, "quest-complete": questComplete, "mastery-up": masteryUp, "fire-breath": fireBreath, "flamethrower": flamethrower, "campfire": campfire, "blizzard-vortex": blizzardVortex, "ice-crystal": iceCrystal, "frost-breath": frostBreath, "blizzard": blizzard, "storm-cloud": stormCloud, "ball-lightning": ballLightning, "force-field": forceField, "magic-circle-cast": magicCircleCast, "boulder": boulder, "burning": burning }, createFx, createFrame, clearFrame };
+window.PFXUI = { fx: { "level-up": levelUp, "quest-complete": questComplete, "mastery-up": masteryUp, "fire-breath": fireBreath, "flamethrower": flamethrower, "campfire": campfire, "blizzard-vortex": blizzardVortex, "ice-crystal": iceCrystal, "frost-breath": frostBreath, "blizzard": blizzard, "storm-cloud": stormCloud, "ball-lightning": ballLightning, "force-field": forceField, "magic-circle-cast": magicCircleCast, "boulder": boulder, "burning": burning, "portal": portal }, createFx, createFrame, clearFrame };

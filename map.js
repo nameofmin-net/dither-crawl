@@ -278,7 +278,7 @@ window.generateZone = function (z, seed) {
   }
   // 5. treasure: rare, mostly at the end of side trails
   const chests = [];
-  const tier = () => { const t = R(); return t < .04 ? 2 : t < .2 ? 1 : 0; };   // 0 wood, 1 iron, 2 gold
+  const tier = () => { const t = R(); return t < .01 ? 4 : t < .04 ? 3 : t < .11 ? 2 : t < .27 ? 1 : 0; };   // 0 나무 73%, 1 쇠 16%, 2 은 7%, 3 자수정 3%, 4 황금 1% (game.js CHEST)
   const putChest = c => {
     const a = R() * 6.283, d = c.r * .45;
     chests.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, tier: tier(), yaw: R() * 6.283 });

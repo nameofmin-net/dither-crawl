@@ -3012,7 +3012,7 @@ function populate() {
     const c = MAP.elites[0];
     spawnEnemy('boss', c.x, c.y, Math.min(LV_CAP, areaLevel(z) + 2));
     const q = G.enemies[G.enemies.length - 1];
-    q.hp = q.maxHp = Math.round(q.maxHp * (Z.boss === 'rift' ? 60 : 42) / 30);
+    q.hp = q.maxHp = Math.round(q.maxHp * (Z.boss === 'rift' ? 36 : 42) / 30);   // 마지막 보스는 첫 모습 36 → 용 34 → 참모습 36 (dragon.js)
     Object.assign(q, LATE_BOSS[Z.boss], { bossId: Z.boss });
   }
   if (Z.boss === 'frost') {   // the frost giant sits on his throne at the end of the trail
@@ -3055,6 +3055,7 @@ function setupChests() {
 // 잡은 보스는 길이 바뀔 때(등불에서 새 길)까지 다시 나오지 않아요: keyed by zone, its layout seed and home spot
 const bossKey = e => `${C.zone}:${C.seeds[C.zone]}:${Math.round(e.hx ?? e.x)},${Math.round(e.hy ?? e.y)}`;
 function respawn(fresh, at) {
+  if (window.finaleRespawn) finaleRespawn(fresh);   // 마지막 보스 장면·용 치우기 (dragon.js)
   ST = computeStats();
   G.player = newPlayer(at);
   G.floaters = []; G.sparks = []; G.spikes = []; G.arrows = []; G.lobs = []; G.orbs = []; G.mists = []; G.ashes = []; G.clones = []; G.bombs = []; G.flames = []; G.foeArrows = []; G.fields = []; G.hammers = []; G.poofs = []; G.bits = []; G.dusts = []; G.cracks = []; G.icicles = []; G.sigs = []; G.clouds = []; G.zaps = []; G.fx = []; G.pxs = []; G.motes = []; G.spins = [];
@@ -3162,15 +3163,15 @@ function proTick(dt) {
   } else if (P.phase === 'fight') {
     if (p.at != null && !P.swing && Math.hypot(p.x - D.x, p.y - D.y) < 13) { P.swing = true; P.hits++; addFloater(D.x - 2, D.y, 2.5, 0, rgb(200, 200, 200)); burst(D.x - 2.2, D.y, 1.5, 6, [255, 220, 160]); sound('block'); if (P.hits === 2) proSay('…상처 하나 나지 않는다.', 2.5); }
     if (p.at == null) P.swing = false;
-    if (P.t > 9 || P.hits >= 5) { P.phase = 'charge'; P.t = 0; sound('growl', 1); proSay('가슴의 불빛이… 부풀어 오른다.', 1.6); }
+    if (P.t > 9 || P.hits >= 5) { P.phase = 'charge'; P.t = 0; sound('growl', 1); proSay('목구멍 깊은 곳에서 보랏빛이… 차오른다.', 1.6); }
   } else if (P.phase === 'charge') {
     P.beam = false; P.ch = Math.min(1, P.t / 1.3); G.shake = Math.max(G.shake, .08 + P.ch * .2);
-    if (Math.random() < .7) { const M = P.mouth || [D.x, D.y, 5], a = Math.random() * 6.283; G.sparks.push({ x: M[0] + Math.cos(a) * 2, y: M[1] + Math.sin(a) * 2, z: M[2] + (Math.random() - .5) * 2, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, vz: 0, t: 0, life: .45, color: [255, 140, 240], small: true }); }
+    if (Math.random() < .7) { const M = P.mouth || [D.x, D.y, 5], a = Math.random() * 6.283; G.sparks.push({ x: M[0] + Math.cos(a) * 2, y: M[1] + Math.sin(a) * 2, z: M[2] + (Math.random() - .5) * 2, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 4, vz: 0, t: 0, life: .45, color: Math.random() < .3 ? [240, 200, 255] : [176, 90, 255], small: true }); }
     if (P.t > 1.4) { P.phase = 'breath'; P.t = 0; P.ch = 0; sound('sk_whoosh', 1); sound('kill_big', .8); proSay('', .1); }
   } else if (P.phase === 'breath') {
     const M = P.mouth || [D.x, D.y, 4], mx = M[0], my = M[1];
-    P.beam = true;   /* 자홍 광선: drawn in drawBeamFx; where it lands the floor bursts into magenta flame */
-    for (let k = 0; k < 8; k++) { const a = Math.random() * 6.283, d = Math.random() * (1.5 + P.t * 4), v = 2 + Math.random() * 5; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, small: true, color: Math.random() < .3 ? [255, 200, 250] : Math.random() < .5 ? [230, 90, 220] : [150, 60, 170] }); }
+    P.beam = true;   /* 틈의 보라 숨결: drawProBeam; where it lands the floor bursts into violet flame */
+    for (let k = 0; k < 8; k++) { const a = Math.random() * 6.283, d = Math.random() * (1.5 + P.t * 4), v = 2 + Math.random() * 5; G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 4, t: 0, life: .45 + Math.random() * .4, small: true, color: Math.random() < .3 ? [236, 200, 255] : Math.random() < .5 ? [170, 80, 255] : [90, 36, 150] }); }
     G.shake = Math.max(G.shake, .7); P.flash = Math.min(1, P.t / 1.4);
     if (P.t > 1.5 && !P.fell) { P.fell = true; sound('kill_big', 1); p.hp = 1; }
     if (P.t > 1.6) { P.phase = 'dark'; P.t = 0; }
@@ -3203,7 +3204,7 @@ function darkPass() {
   const lights = [];
   const hq = G._bowHand ? project(...G._bowHand) : project(p.x, p.y, 1.3);
   lights.push([hq.sx - viewX, hq.sy - viewY - 6, 120 * fl]);
-  if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 210 + (P.phase === 'breath' ? 200 : 0)]); }
+  if (P && P.dragon && P.rise > 0) { const q = project(P.dragon.x, P.dragon.y, 3); lights.push([q.sx - viewX, q.sy - viewY, 40 + P.rise * 270 + (P.phase === 'breath' ? 200 : 0)]); }
   const flash = P ? P.flash : 0, fade = P ? P.fade : 0, BLACK = 0xff060404;
   if (fade >= 1) { for (let y = 0; y < VH; y++) pix.fill(BLACK, (viewY + y) * W + viewX, (viewY + y) * W + viewX + VW); return; }
   if (flash > .7 && fade <= 0) return;   /* 하얗게 타는 순간: no darkness to work out at all */
@@ -3231,85 +3232,17 @@ function darkPass() {
     }
   }
 }
-// 용: a mountain of dark scales, the neck rearing up out of the hall's far wall, two embers for eyes
-function drawDragon() {   /* 검보라 용: hovering on great ribbed wings, a long whip of a tail, a magenta beam for breath */
-  const P = G.pro, D = P && P.dragon, p = G.player; if (!D || !p) return;
-  const r = P.rise, t = G.time, S = P.S || 3.2, f = D.f != null ? D.f : (D.f = Math.atan2(p.y - D.y, p.x - D.x)), ch = P.ch || 0;
-  const fx = Math.cos(f), fy = Math.sin(f), lift = r * 2.4 + Math.sin(t * 2.2) * .25 * r;
-  const W3 = (u, v, z) => [D.x + (fx * u - fy * v) * S, D.y + (fy * u + fx * v) * S, (z + lift) * S];
-  const body = [42, 30, 48], dark = [26, 18, 32], hi = [96, 66, 110], memA = [150, 64, 120], memB = [70, 30, 66], rib = [34, 22, 40], edge = [230, 120, 190];
-  const cap = (a, b, r0, r1, c, m = 'solid') => capsule(a, b, r0 * S, r1 * S, () => c, m);
-  // 몸통: lean, chest high, hips low
-  for (let k = 0; k <= 14; k++) {   /* 겹겹의 몸: overlapping rings along a gently curving spine, belly plates lighter, a seam of shadow between each */
-    const u = .9 - k * .17, wv = Math.sin(t * 1.4 - k * .3) * .06 * k / 14, rad = .32 + Math.sin((k / 14) * 3.1416) * .26 - (k > 10 ? (k - 10) * .03 : 0), z0 = 1.35 - k * .03 + Math.sin(k / 14 * 3.1416) * .12;
-    const c = W3(u, wv, z0); sphere(c[0], c[1], c[2], rad * S, k % 2 ? body : [52, 36, 60], 'gloss');
-    const bp = W3(u + .02, wv, z0 - rad * .55); sphere(bp[0], bp[1], bp[2], rad * .55 * S, k % 2 ? hi : [80, 56, 92], 'solid');
-  }
-  // 다리: hanging claws
-  for (const s2 of [-1, 1]) { const k = W3(.5, s2 * .45, .9), hnd = W3(.9, s2 * .5, .3 + Math.sin(t * 2 + s2) * .05); cap(k, hnd, .16, .1, dark); cap(W3(-1.1, s2 * .4, .8), W3(-.9, s2 * .55, .05), .2, .12, dark); }
-  // 꼬리: a long whip that sways and curls at the end into a little fin
-  let prev = W3(-1.4, 0, 1);
-  for (let k = 1; k <= 12; k++) { const u = -1.4 - k * .38, sw = Math.sin(t * 1.4 - k * .45) * .12 * k, cu = k > 9 ? (k - 9) * .35 : 0, nx = W3(u + cu, sw + cu * .8, 1 - k * .09 + cu * .3); cap(prev, nx, .22 - k * .014, .2 - k * .014, body); prev = nx; }
-  for (const s2 of [-1, 1]) cap(prev, [prev[0] - fy * s2 * .4 * S, prev[1] + fx * s2 * .4 * S, prev[2] + .2 * S], .08, .02, memA);
-  // 날개: two great fans, arm bone then four finger ribs, the skin between dithered rose and plum, a bright rim on the trailing edge
-  const fs = P.phase === 'charge' ? 6.5 : P.phase === 'breath' ? 4 : 3.4, amp = .5 + r * 1.1;
-  const fl = lag => r > 0 || P.phase !== 'walk' ? Math.sin(t * fs - lag) : -.6;   /* the beat rolls from shoulder to tip */
-  const NF = 6;
-  for (const s2 of [-1, 1]) {
-    const sh = W3(.4, s2 * .45, 1.6), el = W3(-.1, s2 * (1.6 + r * .4), 2.5 + fl(0) * .8 * amp), wr = W3(-.45, s2 * (3 + r * .8), 3.4 + fl(.35) * 1.5 * amp);
-    cap(sh, el, .16, .12, rib); cap(el, wr, .12, .08, rib);
-    // 손가락뼈: six curved ribs, each a short chain of segments so it bends with the beat
-    const fingers = [];
-    for (let k = 0; k < NF; k++) {
-      const q = k / (NF - 1), ang = -.25 - q * 2.1, len = 4.4 - q * 1.6, lag = .6 + q * .5, pts = [wr];
-      for (let n = 1; n <= 6; n++) { const u = n / 6, bend = Math.sin(u * 1.6) * .35 * (1 - q * .5), a = ang - u * u * (.55 + q * .25);
-        const du = Math.cos(a) * len * u, dv = Math.sin(-a) * len * u + 0, dz = fl(lag + u * .4) * (1.2 + q * .3) * amp * u - q * 1.2 * u + Math.sin(u * 3.1416) * (.5 - q * .3);
-        pts.push(W3(-.45 + Math.sin(a) * len * u * .8 - q * .6 * u, s2 * (3 + r * .8 + Math.cos(a + 1.57) * 0 + Math.abs(Math.cos(a)) * len * u * (1 - q * .3)), 3.4 + fl(.35) * 1.5 * amp + dz)); }
-      fingers.push(pts);
-    }
-    fingers.push([wr, W3(-1.2, s2 * 2.2, 1.6 + fl(1.2) * .6 * amp), W3(-1.8, s2 * 1.2, 1.1 + fl(1.3) * .4 * amp)]);   // the inner edge back to the hip
-    const mA = [], mB = [], mE = [];
-    const quad = (A, B, Cc, Dd, edgeOn) => { for (let u = 0; u <= 1; u += .03) for (let w = 0; w <= 1; w += .03) {
-      const x = (A[0] * (1 - u) + B[0] * u) * (1 - w) + (Dd[0] * (1 - u) + Cc[0] * u) * w, y = (A[1] * (1 - u) + B[1] * u) * (1 - w) + (Dd[1] * (1 - u) + Cc[1] * u) * w, z = (A[2] * (1 - u) + B[2] * u) * (1 - w) + (Dd[2] * (1 - u) + Cc[2] * u) * w;
-      const q2 = project(x, y, z), pt = [q2.sx | 0, q2.sy | 0]; (edgeOn && u > .93 ? mE : (pt[0] + pt[1]) & 1 ? mA : mB).push(pt); } };
-    for (let k = 0; k < fingers.length - 1; k++) { const F = fingers[k], Gn = fingers[k + 1], m = Math.min(F.length, Gn.length);
-      for (let n = 0; n < m - 1; n++) { const sag = n === m - 2 ? .82 : 1;   // 가장자리 물결: the skin sags between the finger tips
-        const C2 = Gn[n + 1], B2 = F[n + 1], mid = [(B2[0] + C2[0]) / 2, (B2[1] + C2[1]) / 2, (B2[2] + C2[2]) / 2], c0 = F[0];
-        quad(F[n], B2, sag < 1 ? [c0[0] + (C2[0] - c0[0]) * sag + (mid[0] - C2[0]) * .1, c0[1] + (C2[1] - c0[1]) * sag, c0[2] + (C2[2] - c0[2]) * sag] : C2, Gn[n], n === m - 2); } }
-    // 몸쪽 막: shoulder, elbow and wrist to the hip
-    quad(sh, el, wr, W3(-1.8, s2 * 1.2, 1.1), false);
-    drawDots(mB, rgb(...memB)); drawDots(mA, rgb(...memA)); drawDots(mE, rgb(...edge));
-    for (const F of fingers.slice(0, NF)) for (let n = 0; n < F.length - 1; n++) cap(F[n], F[n + 1], Math.max(.02, .07 - n * .009), Math.max(.015, .06 - n * .009), rib);
-    cap(wr, [wr[0], wr[1], wr[2] + .35 * S], .07, .02, [200, 190, 200], 'gloss');   // 엄지 발톱
-  }
-  // 목과 머리: an S of neck, a narrow skull with swept horns, eyes like coals
-  const roar = P.phase === 'fight' ? Math.max(0, Math.sin(t * 1.1)) ** 6 : 0, snap = Math.sin(t * 7) * .25 * roar; P.roar = roar;
-  const n1 = W3(1.3 - ch * .3 - roar * .3, snap, 2 + ch * .3 + roar * .4), hd = W3(2 - ch * .7 + roar * .3, snap * 1.6, 2.5 + r * .2 + ch * .5 + roar * .2), sn = W3(2.8 - ch * .7 + roar * .45, snap * 2, 2.2 + r * .1 + ch * .5 + roar * .1), jaw = P.phase === 'breath' ? .32 : .06 + roar * .3;
-  { const n0 = W3(.85, 0, 1.5); for (let k = 0; k <= 10; k++) { const u = k / 10, a1 = 1 - u, b1 = u;   /* 목: a chain of rings bent through n1 */
-      const x = a1 * a1 * n0[0] + 2 * a1 * b1 * n1[0] + b1 * b1 * hd[0], y = a1 * a1 * n0[1] + 2 * a1 * b1 * n1[1] + b1 * b1 * hd[1], z = a1 * a1 * n0[2] + 2 * a1 * b1 * n1[2] + b1 * b1 * hd[2];
-      sphere(x, y, z, (.3 - u * .1) * S, k % 2 ? body : [52, 36, 60], 'gloss'); sphere(x, y, z - (.16 - u * .05) * S, (.15 - u * .05) * S, k % 2 ? hi : [80, 56, 92], 'solid'); } }
-  cap(hd, sn, .22, .1, body, 'gloss'); cap([hd[0], hd[1], hd[2] - .12 * S], [sn[0], sn[1], sn[2] - (.12 + jaw) * S], .14, .06, dark);
-  for (const s2 of [-1, 1]) { cap([hd[0] - fy * s2 * .12 * S, hd[1] + fx * s2 * .12 * S, hd[2] + .1 * S], W3(1.3 - ch * .7, s2 * .3, 3 + r * .2 + ch * .5), .06, .02, [170, 150, 170], 'gloss'); }
-  for (let k = 0; k < 7; k++) { const b = W3(1.6 - k * .45, 0, (k < 2 ? 2.3 : 1.55 - k * .04) + .05); cap(b, [b[0], b[1], b[2] + .22 * S], .05, .01, memA); }   // 등 지느러미
-  if (r > .2) { const blink = Math.floor(t * 3) % 19 === 0, e = W3(2.35 - ch * .7, 0, 2.6 + r * .15 + ch * .5); for (const s2 of [-1, 1]) sphere(e[0] - fy * s2 * .1 * S, e[1] + fx * s2 * .1 * S, e[2], .045 * S, blink ? dark : [255, 120, 230], 'gloss'); }
-  if (ch > 0) sphere(sn[0], sn[1], sn[2], (.08 + ch * .14) * S, [255, 150, 240], 'gloss');
-  P.mouth = sn; P.chestZ = W3(.6, 0, 1.3);
-  if (G.pro === P && !window.GALLERY) {
-    if (roar > .9 && !P.roared) { P.roared = true; sound('growl', 1); G.shake = Math.max(G.shake, .35); } if (roar < .2) P.roared = false;
-    const beat = Math.sin(t * fs); if (beat < -.95 && !P.gust && r > .5) { P.gust = true; G.shake = Math.max(G.shake, .18);   /* 날갯바람: each downbeat throws a ring of grit off the floor */
-      for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283, d = 2 + Math.random() * 3; G.sparks.push({ x: D.x + Math.cos(a) * d, y: D.y + Math.sin(a) * d, z: .1, vx: Math.cos(a) * 9, vy: Math.sin(a) * 9, vz: .8, t: 0, life: .5, color: [150, 120, 100], small: true }); } }
-    if (beat > 0) P.gust = false;
-  }
-}
+// 용: 하늘을 가른 용 아그나르 (12/2 새로 그림) — 그림은 dragon.js의 drawVoidDragon
+function drawDragon() { if (window.drawProDragon) drawProDragon(); }
 function drawProBeam() {
   const P = G.pro, p = G.player; if (!P || P.phase !== 'breath' || !P.mouth) return;
   const a = project(...P.mouth), b = project(p.x, p.y, .2), core = [], glow = [], n = Math.max(20, Math.hypot(b.sx - a.sx, b.sy - a.sy) | 0), BW = 2.5 + Math.sin(G.time * 40) * .8;
   for (let i = 0; i <= n; i++) { const u = i / n, x = a.sx + (b.sx - a.sx) * u, y = a.sy + (b.sy - a.sy) * u, w = BW + u * 4; core.push([x | 0, y | 0], [x | 0, (y | 0) + 1], [x | 0, (y | 0) - 1]); for (let k = 1; k <= w; k++) if ((i + k) % 2 === 0) glow.push([x | 0, (y | 0) - k], [x | 0, (y | 0) + k]); }
-  drawDots(glow, rgb(220, 80, 210)); drawDots(core, rgb(255, 220, 255));
-  const fl = [[], [], []], R = 1 + Math.min(1, P.t / .7) * 4.2;   /* 자홍 불길: tongues of flame licking up round where the beam lands */
+  drawDots(glow, rgb(160, 70, 250)); drawDots(core, rgb(242, 220, 255));
+  const fl = [[], [], []], R = 1 + Math.min(1, P.t / .7) * 4.2;   /* 보라 불길: tongues of flame licking up round where the beam lands */
   for (let k = 0; k < 700; k++) { const a1 = k * 2.39996, d = Math.sqrt((k * .618) % 1) * R, h = (1 - d / R) * (2.6 + Math.sin(G.time * 9 + k) * .8) * Math.random();
     const q = project(p.x + Math.cos(a1) * d, p.y + Math.sin(a1) * d * .8, h); fl[h > 1.6 ? 0 : h > .6 ? 1 : 2].push([q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]); }
-  drawDots(fl[2], rgb(120, 40, 140)); drawDots(fl[1], rgb(220, 80, 210)); drawDots(fl[0], rgb(255, 190, 250));
+  drawDots(fl[2], rgb(70, 26, 120)); drawDots(fl[1], rgb(160, 70, 240)); drawDots(fl[0], rgb(232, 196, 255));
 }
 function drawTorch() {
   const h = G._bowHand; if (!h) return;
@@ -3879,7 +3812,8 @@ const MOB_SCALE = { raider: 1.6, lancer: 1.55, beetle: 1.65, bat: 1.35, horn: 1.
 const BOSS_SCALE = { rift: 1.75, ashlord: 1.6, keeper: 1.6, frost: 1.5, redback: 1.55 };
 function mobScaleOf(e) {
   if (e.type === 'boss') {   // 보스: much bigger; on waking it rears up from a crouch to full height
-    const k = BOSS_SCALE[e.bossId] || BOSS_SCALE[e.kind] || 1.45;
+    if (e.kind === 'dragon') return 1;   // 용은 제 크기로 그려요 (dragon.js DRB_K)
+    const k = (BOSS_SCALE[e.bossId] || BOSS_SCALE[e.kind] || 1.45) * (e.trueForm ? 1.12 : 1);   // 참모습은 조금 더 크게
     if (e.wokeAt == null) return k * .9;
     const t = clamp((G.time - e.wokeAt) / 1.3, 0, 1);
     return k * (t < 1 ? .9 + .1 * EASE.outQuad(t) + Math.sin(t * Math.PI) * .12 : 1);
@@ -4761,7 +4695,7 @@ function drawGlint(f) {
   drawDots([[cx, cy]], rgb(255, 255, 255));
   if (u < .05) drawDots([[cx + 1, cy + 1], [cx - 1, cy - 1], [cx + 1, cy - 1], [cx - 1, cy + 1]], R[5]);
 }
-const alive = e => e.state !== 'spawn' && e.state !== 'dead' && e.state !== 'under';   // 'under': the queen below the water
+const alive = e => e.state !== 'spawn' && e.state !== 'dead' && e.state !== 'under' && !e.offstage;   // offstage: 마지막 보스가 틈으로 물러나 있는 동안 (dragon.js)   // 'under': the queen below the water
 
 /* ---------- the attack act (timing after pixelfx's acts: wind-up the other way, a snap, a freeze, follow-through) ---------- */
 const EASE = {
@@ -5096,7 +5030,7 @@ function bossTempo(e) {
 }
 // 보스 목소리 (12/2): 깨어날 때·격노·대표기·부르기는 포효(roar), 기술 준비는 으르렁(grunt), 쓰러질 때 비명(die).
 // 같은 보스는 으르렁 .7초·포효 1.6초 안에 다시 안 내요. 멀리 있으면 작게
-const BOSS_VOX = { ordun: 'ordun', keeper: 'keeper', queen: 'queen', brute: 'queen', redback: 'redback', lord: 'lord', frost: 'frost', ashlord: 'ashlord', stormward: 'stormward', rift: 'rift' };
+const BOSS_VOX = { ordun: 'ordun', keeper: 'keeper', queen: 'queen', brute: 'queen', redback: 'redback', lord: 'lord', frost: 'frost', ashlord: 'ashlord', stormward: 'stormward', rift: 'rift', dragon: 'dragon' };
 const voxOf = e => BOSS_VOX[e.bossId] || BOSS_VOX[e.kind] || 'ordun';
 function bossVoice(e, what, vol = 1) {
   if (!e || e.type !== 'boss') return;
@@ -10348,7 +10282,7 @@ function showEnding() {
   const m = Math.floor((C.playT || 0) / 60), h = Math.floor(m / 60);
   const el = document.createElement('div'); el.id = 'ending';
   el.innerHTML = `<div class="box"><div class="et">별빛 틈이 닫혔어요</div>
-    <p>깨진 밤하늘이 다시 이어지고, 틈에서 새어 나오던 것들이 잠잠해졌어요.<br>광장의 큰 등불이 여덟 조각을 모두 되찾아 다시 타올라요.</p>
+    <p>깨진 밤하늘이 다시 이어지고, 하늘을 가른 용도 틈의 주인도 틈 너머로 흩어졌어요.<br>광장의 큰 등불이 여덟 조각을 모두 되찾아 다시 타올라요.</p>
     <p class="say">하엘: "${STORY[STORY.length - 1].outro.join(' ')}"</p>
     <table><tr><td>레벨</td><td>${C.level}</td></tr><tr><td>플레이 시간</td><td>${h}시간 ${m % 60}분</td></tr><tr><td>쓰러뜨린 적</td><td>${C.killsTotal || 0}</td></tr><tr><td>보스 처치</td><td>${C.bossKills || 0}번</td></tr><tr><td>틈을 닫은 횟수</td><td>${C.cleared}번</td></tr></table>
     <p class="sm">Dither Crawl · 끝까지 함께해 줘서 고마워요</p><button id="endok">계속 모험하기</button></div>`;
@@ -10503,8 +10437,8 @@ const STORY = [
     intro: ['첨탑의 수호자는 원래 하늘의 금을 막으려고 세운 거래요.', '그런데 조각을 지키다 보니 자기가 막아야 할 게 뭔지 잊어버렸나 봐요. 깨워 줘요.'],
     outro: ['수호자가 쓰러지면서 하늘의 금이 더 크게 벌어졌어요. 이제 틈 안이 보여요.', '마지막 조각은… 틈 그 자체 안에 있어요. 거기 있는 건 지금까지의 주인들을 다 합친 것 같은 무언가래요.'] },
   { boss: 'rift', title: '마지막 장 · 틈을 닫다', gold: 2600, xp: 16000,
-    intro: ['돌아오지 못할 수도 있다는 거 알아요. 그래도 부탁해요.', '모든 조각이 모이면 등불이 틈을 비출 거예요. 빛이 닿으면 틈은 닫혀요. …그렇게 전해져 내려와요.'],
-    outro: ['보세요, 광장의 등불이 다시 타올라요! 하늘의 금도 사라졌어요.', '나루 사람들은 이 밤을 오래 기억할 거예요. 당신 이름도요. 고마워요, 정말로.'] },
+    intro: ['돌아오지 못할 수도 있다는 거 알아요. 그래도 부탁해요.', '처음 깨어났을 때 용을 봤다고 했죠? 그날 밤 하늘을 가른 게 그 용이라면… 틈 너머에서 온 거예요. 틈의 주인이 부르면 또 올 거예요.', '모든 조각이 모이면 등불이 틈을 비출 거예요. 빛이 닿으면 틈은 닫혀요. …그렇게 전해져 내려와요.'],
+    outro: ['그 용까지 다시 나왔다고요…? 하늘을 가른 것도, 그 용을 부른 것도 다 틈의 주인이었군요.', '보세요, 광장의 등불이 다시 타올라요! 하늘의 금도 사라졌어요.', '나루 사람들은 이 밤을 오래 기억할 거예요. 당신 이름도요. 고마워요, 정말로.'] },
 ];
 // 이야기 장 이름표 (12/2 새 던전): 장도 번호(C.story.ch)로 저장돼요. 저장할 때의 장 줄(sids)로, 지금 하고 있던 장의 보스를 지금 줄에서 찾아
 // 거기로 옮겨요. 그 사이에 새로 끼어든 장은 이미 지나간 것으로 쳐요(예전 저장이 앞의 새 던전으로 되돌아가 막히지 않게).
@@ -10566,9 +10500,12 @@ const BOSS_LINE = {
   ashlord: '나는 불을 삼켰고, 이제 불이 나다.',
   stormward: '하늘의 금을 지키라 했다. …무엇으로부터였지?',
   rift: '조각들이 모두 너를 따라왔구나. 이제 나에게 돌아올 시간이다.',
+  dragon: '내 숨결을 견딘 것은… 너 하나였다.',
+  rift_true: '지킨다고 했지. 그래, 아무도 이 틈을 닫지 못하게.',
 };
 function bossIntro(e) {
-  const id = e.bossId || e.kind || 'ordun', B = bossOf(e);
+  if (window.finaleIntro && finaleIntro(e)) return;   // 용을 부르던 중에 죽고 다시 왔으면 곧바로 용을 불러요 (dragon.js)
+  const id = e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun', B = bossOf(e);
   C.bossSeen = C.bossSeen || {}; const first = !C.bossSeen[id]; C.bossSeen[id] = 1; saveDirty = true;
   G.bossIntro = { e, t0: performance.now(), T: first ? 3400 : 1800 }; G.paused = true; G.keys.clear();
   let el = $('bossintro');
@@ -10766,6 +10703,7 @@ function deathStyle(e, bodyC) {
 }
 function killEnemy(e) {
   if (e.state === 'dead') return;
+  if (window.finaleKill && finaleKill(e)) return;   // 마지막 보스의 첫 쓰러짐·용·물러나 있는 동안 (dragon.js)
   e.state = 'dead'; e.t = e.type === 'boss' ? .35 : .6; G.kills++;
   affixOnDeath(e);
   { const P0 = G.player; e.dieA = P0 ? Math.atan2(e.y - P0.y, e.x - P0.x) : 0; e.dieW = isBeetle(e) || e.type === 'elite' ? .5 : e.type === 'bat' || e.type === 'spore' || e.type === 'wisp' ? 1.3 : 1; }   // 쓰러짐: 맞은 쪽 반대로 튕겨 나가요 C.killsTotal = (C.killsTotal || 0) + 1;
@@ -10816,8 +10754,10 @@ const BOSSES = {
   stormward: { name: '번개빛 수호자', home: '폭풍 첨탑의 주인', uq: ['uq_storm', 'uq_storm2', 'uq_storm3'], uqChance: .2 },
   riftlord: { name: '균열의 군주', home: '균열 심층', uq: [], uqChance: 0 },
   rift: { name: '틈을 지키는 것', home: '별빛 틈 · 마지막 보스', uq: ['uq_rift', 'uq_rift2', 'uq_rift3'], uqChance: .25 },
+  dragon: { name: '하늘을 가른 용 아그나르', home: '틈 너머 · 마지막 보스의 짐승', uq: [], uqChance: 0 },   // dragon.js: 틈을 지키는 것이 처음 쓰러지면 불러내요
+  rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3'], uqChance: .25 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
 };
-const bossOf = e => BOSSES[e.bossId || e.kind || 'ordun'];
+const bossOf = e => BOSSES[e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun'];
 // a boss goes out big (after pixelfx's big-explosion and shatter-death): a long freeze on a white body, a huge poof,
 // three shock rings one after another, a second smaller burst a beat later, a shower of stars and a long shake
 function bossDeathFx(e, tint) {
@@ -11235,7 +11175,7 @@ function update(dt) {
     p.mp = Math.min(ST.maxMp, (p.mp ?? ST.maxMp) + (ST.maxMp * (p.combatT > 3 ? .09 : .04) + (ST.mregen || 0)) * dt);
     if (p.mheal > 0) { const h = Math.min(p.mheal, dt); p.mp = Math.min(ST.maxMp, p.mp + ST.maxMp * .6 * h / 1.5); p.mheal -= h; }
     drawHudOrbs();
-    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt);
+    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt); if (window.dragonFxTick) dragonFxTick(dt);
   }
 
   // player movement
@@ -11663,6 +11603,7 @@ function sigBoomFx(g) {
   sigSpots(g, n).forEach(([x, y], i) => pfx(f.boom[i % f.boom.length], x, y, { r: sigFxR(g) * (g.soft ? .7 : 1), delay: i * .04, light: g.soft ? .45 : .85, ...(f.boom[i % f.boom.length] === 'scythe-reap' || f.boom[i % f.boom.length] === 'heavy-cleave' ? screenDir(x, y, g.a || 0) : {}) }));
 }
 function bossSignature(e, dt) {
+  if (e.offstage || e.kind === 'dragon') return;   // 용의 대표기 하늘 가르기는 dragon.js가 기술 순서에 넣어요
   const p = G.player, id = e.bossId || e.kind || 'ordun', frac = e.hp / e.maxHp;
   if (Math.hypot(p.x - e.x, p.y - e.y) > 16) return;
   e.sigCd = (e.sigCd == null ? 5 : e.sigCd) - dt;
@@ -11748,10 +11689,12 @@ const RIFT_STAGE = [
   { at: .75, name: '2단계 · 늪과 등딱지', pool: ['cleave', 'dash', 'ice', 'cleave'] },
   { at: .5, name: '3단계 · 성채와 화산', pool: ['shield', 'lava', 'dash', 'leap'] },
   { at: .25, name: '마지막 단계 · 폭풍', pool: ['pads', 'lava', 'shield', 'cleave', 'leap', 'dash', 'ice'] },
+  { at: -1, name: '참모습', pool: ['breath', 'rain', 'breath', 'cleave', 'leap', 'dash', 'pads', 'lava'] },   // 용의 불을 삼킨 뒤 (dragon.js finaleTrue)
 ];
 function riftSpecial(e, dt, dx, dy, dist) {
   const p = G.player, frac = e.hp / e.maxHp;
   let st = 0; for (let k = 0; k < RIFT_STAGE.length; k++) if (frac <= RIFT_STAGE[k].at) st = k;
+  if (e.trueForm) st = 4;
   if ((e.stage || 0) !== st) {   // a new stage: the crack flares, everything stops for a beat
     e.stage = st; e.rs = null; e.jz = 0; e.riftCd = 2.2; e.stageAt = G.time;
     { const h = e.heartW || [e.x, e.y, 6]; pfx('implosion', h[0], h[1], { z: h[2], r: 2.6, palette: VOID_PAL }); pfx('dark-explosion', e.x, e.y, { r: 2.6, palette: VOID_PAL, delay: .35 }); pfx('star-fall', e.x, e.y, { r: 3.2, palette: VOID_PAL, delay: .45 }); }   // 새 흔적이 붙는 순간: 심장으로 빨려 들었다가 터져요
@@ -11763,6 +11706,7 @@ function riftSpecial(e, dt, dx, dy, dist) {
   if (e.riftShield > 0) e.riftShield -= dt;
   if (e.rs) {   // a special in progress
     const r = e.rs; r.t -= dt;
+    if (r.k === 'tbreath' && window.rwTrueTick) return rwTrueTick(e, r, dt);   // 참모습: 가슴의 일식에서 내뿜는 숨결 (dragon.js)
     if (r.k === 'leap') {   // 두르감: it heaves itself up and comes down on the red ring, rock bursting up round where it lands
       const u = clamp(1 - r.t / r.T, 0, 1), m = u * u * (3 - 2 * u);
       e.x = lerp(r.sx, r.lx, m); e.y = lerp(r.sy, r.ly, m); e.jz = Math.sin(u * Math.PI) * 3.2 + (u < .2 ? -u * 2 : 0);
@@ -11788,6 +11732,7 @@ function riftSpecial(e, dt, dx, dy, dist) {
   const pool = RIFT_STAGE[e.stage || 0].pool, k = pool[Math.floor(Math.random() * pool.length)];
   e.riftCd = st >= 3 ? 3.2 : 4.5;
   if (k === 'ice') return false;   // the normal pattern rolls the icicles itself
+  if ((k === 'breath' || k === 'rain') && window.rwTrueSpecial) return rwTrueSpecial(e, k, dx, dy);
   if (k === 'cleave') {   // 두르감의 대지 가르기: three lines of rock split out toward you, all at once; stand between them
     const a = Math.atan2(dy, dx); e.yaw = a;
     for (let q = -1; q <= 1; q++) sigAdd(e, { shape: 'line', x: e.x, y: e.y, a: a + q * .42, len: 11, w: .8, T: 1.1, col: [236, 164, 92], mul: 2.2, rocks: true });
@@ -11816,6 +11761,8 @@ function riftSpecial(e, dt, dx, dy, dist) {
 }
 function updateBoss(e, dt, dx, dy, dist, spd) {
   const p = G.player;
+  if (e.offstage) return;   // 틈으로 물러나 있는 동안은 마지막 장면(dragon.js)이 움직여요
+  if (e.kind === 'dragon') return window.updateDragon && updateDragon(e, dt, dx, dy, dist, spd);
   if (e.kind === 'brute') return updateBrute(e, dt, dx, dy, dist, spd);
   if (e.kind === 'rift') for (const s of G.spikes) if (e.rs) s.t += dt;   // 특수 공격 동안에도 솟은 바위는 가라앉아요
   if (e.kind === 'rift' && e.awake && riftSpecial(e, dt, dx, dy, dist)) return;
@@ -14650,6 +14597,7 @@ function drawSpikes() {
   G.spikes = G.spikes.filter(s => s.t < .9);
 }
 function drawBossTelegraph(e) {
+  if (e.kind === 'dragon' || e.offstage) return;   // 용의 예고는 dragon.js drawDragonFx
   // fat 2x2 dots: the boss's blows hurt, so their warning has to read at a glance
   const fat = pts => { const out = []; for (const [x, y] of pts) out.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]); return out; };
   const tick = Math.floor(G.time * 12);
@@ -15070,8 +15018,8 @@ function updateCamera() {
   const p = G.player;
   // 타이틀 카메라: on the title screen the view drifts slowly around the hero, swinging out over the forest and back
   const tt = performance.now() / 1000, ti = window.titleOpen;
-  const BI = (G.bossIntro && G.bossIntro.e) || G.killCam;
-  const camp = window.Camp && Camp.camAt(), cs = window.creatorScene, q = camp ? camp : cs ? project(p.x, p.y, 1) : ti ? project(p.x + Math.cos(tt * .09) * 7 + 3, p.y + Math.sin(tt * .13) * 5, 1) : BI ? project(BI.x, BI.y, 1.4) : project(p.x, p.y, 1);
+  const BI = (G.bossIntro && G.bossIntro.e) || G.killCam || G.finCam;   // finCam: 마지막 보스 장면 (dragon.js)
+  const camp = window.Camp && Camp.camAt(), cs = window.creatorScene, q = camp ? camp : cs ? project(p.x, p.y, 1) : ti ? project(p.x + Math.cos(tt * .09) * 7 + 3, p.y + Math.sin(tt * .13) * 5, 1) : BI ? project(BI.x, BI.y, BI.camZ || 1.4) : project(p.x, p.y, 1);
   const want = cs ? [q.sx - VW / 2, q.sy - VH / 2] : [q.sx - VW / 2, q.sy - VH / 2];
   if (!G.cam) G.cam = want.slice();
   const ease = camp ? .055 : cs ? .08 : ti ? .02 : BI ? .09 : G.camEaseT > 0 ? .04 : .16; if (G.camEaseT > 0) G.camEaseT -= 1 / 60;
@@ -15268,7 +15216,7 @@ function draw() {
   drawBeacons();
   drawOrbs();
   for (const c of G.clouds) { const col = c.col || SPORE_C; ring(c.x, c.y, c.r, 26, col, true); ring(c.x, c.y, c.r * .55, 14, col, true); }
-  drawAshes(); drawClones(); drawFireFx(); drawRecall(); drawMotes(); drawWeather(); drawSkillFx();
+  drawAshes(); drawClones(); drawFireFx(); if (window.drawDragonFx) drawDragonFx(); drawRecall(); drawMotes(); drawWeather(); drawSkillFx();
   for (const l of G.lobs) ring(l.x1, l.y1, 1.1, 24, HURT, true);
   for (const e of G.enemies) {
     drawCanyonMarks(e);
@@ -15336,7 +15284,7 @@ function toScreen(sx, sy) {
 }
 const labelEls = new Map();
 function drawBossBar() {
-  const b = G.enemies.find(e => e.type === 'boss' && e.awake && e.state !== 'dead');
+  const b = G.enemies.find(e => e.type === 'boss' && e.awake && e.state !== 'dead' && !e.offstage);
   const el = $('bossbar');
   if (!b || Math.hypot(b.x - G.player.x, b.y - G.player.y) > 20) { el.style.display = 'none'; return; }
   el.style.display = 'block';
@@ -17059,6 +17007,7 @@ const BOSS_VOX_ADD = {
   ashlord: { roar: [[['sk_fire'], .34, .1], [['boom_dull'], .2]], grunt: [[['sk_fire'], .18]], die: [[['boom'], .42, 1.4], [['sk_fire'], .35, 1.45]] },
   stormward: { roar: [[['thunder_crack'], .3, .2], [['sk_zap'], .18, .05]], grunt: [[['sk_zap'], .16]], die: [[['holy_descend'], .3, .5], [['thunder_crack'], .4, 1.2]] },
   rift: { roar: [[['sk_dark'], .3], [['rumble'], .3, .1]], grunt: [[['sk_dark'], .16]], die: [[['sk_dark'], .35], [['boom'], .45, 2.1], [['rumble'], .4, 2.2]] },
+  dragon: { roar: [[['dragon_roar'], .3, .05], [['rumble'], .3, .15]], grunt: [[['growl'], .25]], die: [[['dragon_roar'], .3, 0, .7], [['land_heavy'], .5, 1.5, .8], [['rubble'], .4, 1.6], [['sk_dark'], .35, 2]] },
   brood: { roar: [[['cloth1', 'cloth2'], .25, .1, .7], [['insect_tick'], .3, .3, .8]], grunt: [[['insect_tick'], .2]], die: [[['wet1', 'wet2'], .4, .3, .7], [['land_heavy'], .45, 1.5, .8], [['insect_die'], .3, 1.6, .7]] },   // 거미 여왕 (dungeon.js)
   gobking: { roar: [[['coins1', 'coins2'], .3, .05], [['coin_ring'], .22, .25]], grunt: [[['coindrop'], .16]], die: [[['coins1', 'coins2'], .45, .4], [['coindrop'], .35, .9], [['land_heavy'], .45, 1.5, .9], [['coin_ring'], .3, 1.7]] },   // 고블린 왕: 금화 짤그락
   sandwhale: { roar: [[['sand_slide'], .3, .1, .8], [['rumble'], .3, .2]], grunt: [[['sand_shh'], .18, 0, .8]], die: [[['sand_slide'], .45, .5, .7], [['land_heavy'], .5, 1.4, .7], [['rumble'], .4, 1.5]] },
@@ -18433,6 +18382,7 @@ function rwIK(sh, hd, L1, L2, pole) {
 }
 // 자세 목표: hands (local f, s, h) and the body's lean, head tilt (+ forward/down, − thrown back), the heart's opening and a slump
 function rwPose(e, t) {
+  if (e.finPose) return { ...e.finPose };   // 마지막 장면·참모습 숨결 (dragon.js)
   const st = e.state, sw = Math.sin(t * 1.3), sw2 = Math.cos(t * 1.05), since = t - (e._rwAt || 0), fr = e._rwFrom;
   if (e.rs && e.rs.k === 'leap') return { L: [-.05, -.8, 2.65], R: [-.05, .8, 2.65], lean: -.1, head: -.25, open: 1.3, slump: 0 };
   if (e.rs && e.rs.k === 'dash') return { L: [-.8, -.55, 1.5], R: [-.8, .55, 1.5], lean: .5, head: .15, open: 1.1, slump: 0, snap: 14 };
@@ -18446,7 +18396,8 @@ function rwPose(e, t) {
   return { L: [.74 + sw2 * .05 - m * .35, -.78, 1.02 + sw * .08], R: [.56 - sw2 * .05 - m * .35, .88, 2.08 - sw * .08], lean: .05 + m * .15, head: 0, open: 1, slump: 0 };
 }
 function drawRiftWarden(e) {
-  const t = G.time, dead = e.state === 'dead', fl = e.flash > 0, st = e.stage || 0, k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1;
+  if (e.fade != null && e.fade <= .02) return;   // 틈으로 물러나 있음 (dragon.js)
+  const t = G.time, dead = e.state === 'dead', fl = e.flash > 0, st = e.stage || 0, k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : e.fade != null ? Math.max(.05, e.fade) : 1;   // fade: 심장 속으로 오그라들며 물러나요
   const warn = /W$/.test(e.state || '') && Math.floor(t * 12) % 2 === 1, Z = 1.95, fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
   // 자세: ease toward this state's target (time since the last drawing; a slam comes down fast)
   const dt = clamp(t - (e._rwT == null ? t : e._rwT), 0, .1); e._rwT = t;
@@ -18609,7 +18560,7 @@ function drawRiftWarden(e) {
       tube(L3(...c), L3(c[0] + Math.cos(a) * .03, c[1] + Math.sin(a) * .03, c[2] + .13 + (j % 2) * .08), .034, .008, nu(2, RW_GOLD), 'gloss'); }
     ball(L3(hc[0] + .19, 0, ch + .02), .035, fl ? FLASH : [230, 40, 60], 'gloss');
   }
-  if (st >= 3) {   // 마지막 단계: 번개빛 수호자의 빛 깃털 날개가 등에서 펼쳐져요
+  if (st === 3) {   // 마지막 단계: 번개빛 수호자의 빛 깃털 날개가 등에서 펼쳐져요 (참모습은 용의 날개로)
     const tipsW = [], beat = Math.sin(t * 2.6) * .1;
     for (const sd of [-1, 1]) for (let f = 0; f < 5; f++) {   // 깃털 다섯이 부채처럼: 위로 갈수록 길고 끝은 금빛
       const th = -.35 + f * .27 + beat * (1 - f * .15), len = .95 + f * .12 - (f === 4 ? .15 : 0), b = [-.2, sd * .16, 1.76 - f * .02];
@@ -18622,6 +18573,7 @@ function drawRiftWarden(e) {
       for (let j = 1; j <= m; j++) { const u = j / m, jt = (hash(j + ((t * 14) | 0), 9) - .5) * 9 * Math.sin(u * Math.PI), q = { sx: lerp(a.sx, b.sx, u), sy: lerp(a.sy, b.sy, u) + jt, d: Math.min(a.d, b.d) - .5 }; zLine(p0, q, rgb(170, 210, 255)); p0 = q; }
     }
   }
+  if (st >= 4 && window.rwTrueMarks) rwTrueMarks(e, { L3, ball, tube, pp, Z, k, fl, t, hc, nu, dead });   // 참모습: 용의 뿔·날개·꼬리·보라 침 (dragon.js)
   // 세 원소 구슬: fire, frost and lightning circling its waist, each with a short tail
   for (let n = 0; n < 3; n++) {
     const el = ['fire', 'cold', 'light'][n], at = a => [e.x + Math.cos(a) * 1.15 * Z * k, e.y + Math.sin(a) * 1.15 * Z * k, (1.3 + Math.sin(t * 2 + n * 2) * .12 + hov) * Z * k], a = t * .9 + n * 2.094;
@@ -19098,7 +19050,7 @@ function mobDrawer(e) {
   if (e.ev === 'rival') return drawRival;
   if (e.ev === 'goblin') return drawGoblin;
   if (e.alias && A[e.alias]) return A[e.alias];
-  const B = { lord: drawThroneLord, ashlord: drawAshLord, stormward: drawStormGuardian, rift: drawRiftWarden };
+  const B = { lord: drawThroneLord, ashlord: drawAshLord, stormward: drawStormGuardian, rift: drawRiftWarden, dragon: window.drawDragonBoss };
   if (e.bossId && B[e.bossId]) return B[e.bossId];
   if (e.kind === 'frost' && e.type === 'boss') return drawFrostGiant;
   if (e.kind === 'brute') return drawBrute;

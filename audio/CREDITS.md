@@ -54,4 +54,5 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
   - CC0 Deep Monster Roar (trazzz123), Bear Growls (AntumDeluge), Wolf Monster Sound, Monster Spawn / Rune Summon Sound
   - Insect Sounds (붉은등: 아주 늦춘 벌레 울음), 25 sounds from Avalanche minigame (big_monster_death·wraith_death·howl)
   - Demon Voice (Demon Lord: growl·snarl·fight grunt·dies), Ghost Voice Pack (Sorth, 말이 없는 망령 신음)
+- **보물 고블린 목소리 (12/2, CC0, 위 Demon Voice)**: `tools/gobvox.py`가 bossvox와 반대로 빠르고 높게 돌려 → `gob_laugh`(짧은 기합을 잘게 잘라 음을 올리며 되풀이한 낄낄 웃음)·`gob_squeak1·2`(맞을 때 깩)·`gob_shriek`(깜짝)·`gob_die`(쓰러짐). 나머지(gob_burst·gob_coins·gob_portal)는 기존 샘플을 겹쳐 게임 안에서 만듦
 - **보스 타격음 (12/2)**: boss_slam·boss_slam_big·boss_fall·boss_lift·boss_whirl·boss_roll·boss_splash·boss_nova·boss_drop(_ice·_fire)·sig_boom_s·sig_boom_b·hurt_boss — 위 샘플(land_heavy·boom·boom_dull·deep1·crush·rubble·rumble·grind_stone·whoosh_big·wet·slime·bubble·sk_*)을 겹쳐 게임 안에서 만듦(새 파일 없음)

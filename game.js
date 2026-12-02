@@ -9041,24 +9041,179 @@ function evWorld(dt) {
   G.shake = Math.max(G.shake, .3); sound('rift_warp', .8);
   toast(`<b>${RIVAL_NAME}</b> Lv ${L}${wins ? ` · ${wins + 1}번째 만남` : ''}<small>“${pickLine(RIVAL_HELLO)}”</small>`, 4);
 }
-function goblinAI(e, dt, dx, dy, dist, spd) {
-  const p = G.player;
-  if (dist < 11) e.evT += dt;
-  if (e.hp < e.lastHp) {   // 맞을 때마다 금화를 흘림
-    if (Math.random() < .5) dropAt(e.x, e.y, { gold: Math.max(1, Math.round(2 * Math.pow(1.07, e.lvl - 1))) });
-    e.lastHp = e.hp;
-  }
-  if (Math.random() < dt * 8) G.sparks.push({ x: e.x + (Math.random() - .5) * .5, y: e.y + (Math.random() - .5) * .5, z: 1, vx: 0, vy: 0, vz: 1.2, t: 0, life: .5, color: Math.random() < .5 ? [255, 220, 90] : [255, 250, 200], small: true });
-  if (e.evT > 16) {   // 너무 오래 쫓기면 틈으로 도망
-    pfx('blink-out', e.x, e.y, { z: 1, k: 1.6, palette: ELEM_PAL.light }); burst(e.x, e.y, 1, 16, [255, 220, 90]);
-    e.state = 'dead'; e.t = 0; toast('보물 고블린이 도망쳤어요…', 2.2); return;
-  }
-  let ax = 0, ay = 0;
-  if (dist < 9) { ax = -dx / (dist || 1); ay = -dy / (dist || 1); ax += Math.sin(G.time * 2 + e.bob) * .5; ay += Math.cos(G.time * 2 + e.bob) * .5; }
-  else if (Math.hypot(e.hx - e.x, e.hy - e.y) > 3) { ax = e.hx - e.x; ay = e.hy - e.y; }
-  const m = Math.hypot(ax, ay);
-  if (m > .01) { const s = (dist < 9 ? 4.4 : 1.6) * spd; e.x += ax / m * s * dt; e.y += ay / m * s * dt; e.yaw = Math.atan2(ay, ax); e.stride = (e.stride || 0) + dt * 12; }
+// ── 보물 고블린 (12/2 다듬음): 혼자 동전을 깨물며 쉬다가(idle) 들키면 깜짝 뛰고(startle, '!') 달아나요(run). 달리는 동안 자루의 터진
+// 구멍으로 동전이 새고(1.4초마다 진짜 골드 한 줌), 맞을 때마다 움찔하며 동전이 튀어요(절반은 골드). 쫓긴 지 GOB_PORTAL_AT초면 멈춰
+// 서서 금빛 차원문을 열고(portal, GOB_PORTAL_T초) 엉덩이를 흔들며 놀리다 뛰어들어 사라져요 — 그동안이 마지막 기회. 기절시키면(daze,
+// 1.2초까지·깨어난 뒤 1.5초는 다시 안 걸림) 열던 문이 닫혀요. 벽에 막히면 옆으로 비켜 달아나요
+const GOB_PORTAL_AT = 14, GOB_PORTAL_T = 2.2, GOB_RUN = 4.4;
+const GOB_PAL = ['#2a1a06', '#5a3a0c', '#9a6614', '#d69a22', '#ffc83c', '#ffe680', '#fff6cc', '#ffffff'];   // 금빛 차원문·불티
+const GOB_K = 1.1, gobK = e => (window.GALLERY ? 1 : mobScaleOf(e)) * GOB_K;   // 그림 크기 (도감은 MOBSCALE 없이 그려요)
+const gobOk = (x, y, r) => canStand(x, y, r) && !overPit(x, y, .2);   // 고블린이 디딜 수 있는 곳 (물길·낭떠러지 띠는 다리로만)
+function gobMode(e, m) { if (e.gm !== m) { e.gm = m; e.gmT = 0; } }
+// 자루 입구(위)와 터진 구멍(아래 뒤): 그림의 자리와 맞춰서
+function gobSackAt(e, hole) { const k = gobK(e), fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), f = hole ? -.48 : .05, h = hole ? .66 : 1.4; return [e.x + fx * f * k, e.y + fy * f * k, h * k]; }
+// 동전: 빙글빙글 돌며 튀어 오르고, 땅에 몇 번 튀었다가 눕고, 깜빡이다 사라져요 (진짜 골드는 dropAt으로 따로)
+function gobCoinFx() {
+  let f = G.gobCoinF;
+  if (!f || !G.xfx || !G.xfx.includes(f)) f = G.gobCoinF = xfx({ type: 'gobcoins', cs: [], life: 1e9, idle: 0, keep: true, tick: gobCoinTick });
+  return f;
 }
+function gobCoins(x, y, z, n, o = {}) {
+  const f = gobCoinFx(), [s0, s1] = o.sp || [1, 2.6], [v0, v1] = o.vz || [3, 5.5];
+  for (let k = 0; k < n; k++) {
+    const a = o.dir != null ? o.dir + (Math.random() - .5) * (o.spread ?? 1.4) : Math.random() * 6.283, v = s0 + Math.random() * (s1 - s0);
+    f.cs.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: v0 + Math.random() * (v1 - v0), sp: Math.random() * 6, ws: 12 + Math.random() * 10, d: f.t + (o.delay || 0) * Math.random(), age: 0, nb: 0, life: (o.life || 1.1) * (.8 + Math.random() * .4) });
+  }
+  if (f.cs.length > 90) f.cs.splice(0, f.cs.length - 90);
+}
+XFX_DRAW.gobcoins = f => {
+  const up = [], rim = [], mid = [], hi = [];
+  for (const c of f.cs) {
+    if (c.hide || f.t < c.d) continue;
+    if (!c.flat) { up.push(c); continue; }
+    const q = project(c.x, c.y, .02), x0 = q.sx | 0, y0 = q.sy | 0;   // 누운 금화: 납작한 타원
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -3; dx <= 3; dx++) { const e2 = (dx / 3.2) ** 2 + (dy / 1.5) ** 2; if (e2 > 1) continue; (e2 > .55 || dy === 1 ? rim : dx < 0 && dy < 0 ? hi : mid).push([x0 + dx, y0 + dy]); }
+  }
+  drawDots(rim, COIN_C[1]); drawDots(mid, COIN_C[2]); drawDots(hi, COIN_C[3]);
+  if (up.length) XFX_DRAW.coins({ t: 1e9, cs: up });
+};
+function gobCoinTick(f, dt) {
+  for (const c of f.cs) {
+    if (f.t < c.d) continue;
+    c.age += dt;
+    if (!c.flat) {
+      c.vz -= 16 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.sp += c.ws * dt;
+      if (c.z <= .06) { c.z = .06; if (c.vz < -2.2 && c.nb < 2) { c.vz = -c.vz * .38; c.vx *= .55; c.vy *= .55; c.ws *= .6; c.nb++; } else c.flat = true; }
+    }
+    c.hide = c.age > c.life - .35 && ((c.age * 18) | 0) % 2 === 0;
+  }
+  f.cs = f.cs.filter(c => c.age <= c.life);
+  f.idle = f.cs.length ? 0 : f.idle + dt; if (f.idle > 3) f.life = 0;
+}
+// '!' 깜짝: 머리 위에 노란 느낌표가 튀어 올랐다 사라져요
+function gobAlert(e) { xfx({ type: 'gobalert', e, life: .7 }); }
+XFX_DRAW.gobalert = f => {
+  const e = f.e, k = gobK(e), u = f.t / f.life, q = project(e.x, e.y, 1.55 * k + Math.min(1, u * 6) * .25), x0 = q.sx | 0, y0 = (q.sy | 0) - (u < .15 ? 2 : 0);
+  if (u > .7 && ((f.t * 20) | 0) % 2) return;
+  const bar = [], dark = [];
+  for (let y = -6; y <= 1; y++) if (y !== -1) for (let x = 0; x < 2; x++) bar.push([x0 + x, y0 + y]);
+  for (const [x, y] of bar) for (const [a, b] of [[-1, 0], [2, 0], [0, -1], [0, 1]]) dark.push([x + (a === 2 ? 1 : a), y + b]);
+  drawDots(dark, rgb(70, 40, 10)); drawDots(bar, rgb(255, 220, 70)); drawDots([[x0, y0 - 6], [x0, y0 - 5]], rgb(255, 255, 230));
+};
+function gobStartle(e) {
+  const p = G.player; gobMode(e, 'startle');
+  if (p) e.yaw = Math.atan2(p.y - e.y, p.x - e.x);   // 깜짝: 우선 이쪽을 보고
+  gobAlert(e); sound('gob_shriek'); sound('coin', .6);
+  const m = gobSackAt(e); gobCoins(m[0], m[1], m[2], 4, { sp: [.6, 1.8], vz: [3.5, 5.5] });
+}
+function gobHurt(e) {
+  e.gobHitT = G.time;
+  const h = gobSackAt(e, Math.random() < .5), p = G.player, a = p ? Math.atan2(e.y - p.y, e.x - p.x) : 0;
+  gobCoins(h[0], h[1], h[2], 3 + (Math.random() * 3 | 0), { dir: a, spread: 2.4, sp: [1.2, 3], vz: [2.5, 5] });
+  if (G.time - (e.gobSqT || -9) > .3) { e.gobSqT = G.time; sound('gob_squeak'); sound('coin', .5); }
+  if (!window.GALLERY && Math.random() < .5) dropAt(e.x, e.y, { gold: Math.max(1, Math.round(2 * Math.pow(1.07, e.lvl - 1))) });   // 맞을 때마다 금화를 흘림
+}
+function goblinAI(e, dt, dx, dy, dist, spd) {
+  e.gmT = (e.gmT || 0) + dt;
+  if (!e.gm) gobStartle(e);   // 막 깼어요 (가까이 왔거나 맞아서)
+  if (dist < 11) e.evT += dt;
+  if (e.hp < e.lastHp) { gobHurt(e); e.lastHp = e.hp; }
+  if (Math.random() < dt * 8) G.sparks.push({ x: e.x + (Math.random() - .5) * .5, y: e.y + (Math.random() - .5) * .5, z: 1, vx: 0, vy: 0, vz: 1.2, t: 0, life: .5, color: Math.random() < .5 ? [255, 220, 90] : [255, 250, 200], small: true });
+  // 기절: 비틀거리고, 열던 문은 닫혀요
+  e.gobNoStun = Math.max(0, (e.gobNoStun || 0) - dt);
+  if (e.stun > 0) {
+    if (e.gobNoStun > 0) e.stun = 0;
+    else {
+      if (e.gm !== 'daze') { e.stun = Math.min(e.stun, 1.2); if (e.gm === 'portal') gobPortalClose(e, true); gobMode(e, 'daze'); xfx({ type: 'dizzy', e, life: e.stun }); sound('gob_squeak', .8); }
+      e.stun -= dt;
+      if (e.stun <= 0) { e.stun = 0; e.gobNoStun = 1.5; gobMode(e, 'run'); }
+      return;
+    }
+  }
+  if (e.gm === 'portal') { gobPortalTick(e, dt, dx, dy); return; }
+  if (e.gm === 'startle') { if (e.gmT < .45) return; gobMode(e, 'run'); }
+  if (e.evT > GOB_PORTAL_AT && e.gm !== 'daze') { gobPortalOpen(e, dx, dy); return; }
+  let ax = 0, ay = 0, s = 0;
+  if (dist < 9) {
+    if (e.gm === 'idle') { gobStartle(e); return; }
+    gobMode(e, 'run'); s = GOB_RUN;
+    const a0 = Math.atan2(-dy, -dx) + Math.sin(G.time * 2 + e.bob) * .45, side = e.gobSide || 1;   // 달아나며 좌우로 갈팡질팡
+    let a = a0;
+    for (const o of [0, .5, 1, 1.6, 2.2]) { const ok = q => gobOk(e.x + Math.cos(q) * 1.1, e.y + Math.sin(q) * 1.1, e.r || .5);   // 벽·물길에 막히면 옆으로
+      if (ok(a0 + o * side)) { a = a0 + o * side; break; } if (o && ok(a0 - o * side)) { a = a0 - o * side; e.gobSide = -side; break; } }
+    ax = Math.cos(a); ay = Math.sin(a);
+    // 자루 구멍으로 새는 동전, 가끔은 진짜 골드 한 줌
+    e.gobDrip = (e.gobDrip || 0) - dt;
+    if (e.gobDrip <= 0) { e.gobDrip = .1 + Math.random() * .1; const h = gobSackAt(e, true); gobCoins(h[0], h[1], h[2], 1, { dir: e.yaw + Math.PI, spread: 1.6, sp: [.3, 1.2], vz: [.5, 2], life: .9 }); }
+    e.gobGold = (e.gobGold ?? .8) - dt;
+    if (e.gobGold <= 0) { e.gobGold = 1.4; const h = gobSackAt(e, true); dropAt(h[0], h[1], { gold: Math.max(1, Math.round(Math.pow(1.07, e.lvl - 1) * (1 + ST.gold / 100))) }); sound('coin', .35); }
+    if (G.time - (e.gobVoT || 0) > 2.6 && dist > 4 && Math.random() < dt * 1.2) { e.gobVoT = G.time; sound('gob_laugh', .7); }   // 멀찍이서 낄낄
+  } else if (Math.hypot(e.hx - e.x, e.hy - e.y) > 3) { gobMode(e, 'home'); s = 1.6; ax = e.hx - e.x; ay = e.hy - e.y; }
+  else gobMode(e, 'idle');
+  const m = Math.hypot(ax, ay);
+  if (m > .01 && s) {   // 벽·물가를 뚫지 않게: 막히면 한 축으로 미끄러져요 (이미 끼어 있으면 그냥 빠져나가게)
+    const v = s * spd * dt, nx = e.x + ax / m * v, ny = e.y + ay / m * v, r = e.r || .5, free = !gobOk(e.x, e.y, r);
+    if (free || gobOk(nx, ny, r)) { e.x = nx; e.y = ny; } else if (gobOk(nx, e.y, r)) e.x = nx; else if (gobOk(e.x, ny, r)) e.y = ny;
+    e.yaw = Math.atan2(ay, ax); e.stride = (e.stride || 0) + dt * (s > 2 ? 13 : 7);
+  }
+}
+// 차원문: 달아나던 쪽(막히면 옆)에 금빛 문이 열리고, 고블린은 이쪽을 보고 놀리다 마지막 0.35초에 뛰어들어요
+function gobPortalOpen(e, dx, dy) {
+  // 차원문은 비스듬히 뒤 옆에 (바로 뒤면 화면에서 고블린을 가려요), 벽이면 다른 쪽
+  const k = gobK(e), a0 = Math.atan2(-dy, -dx), sd = e.gobSide || 1, D = 1.5 * k;
+  let px = e.x + Math.cos(a0 + sd) * D, py = e.y + Math.sin(a0 + sd) * D;
+  for (const o of [1, -1, .6, -.6, 1.5, -1.5, 0, 2.2, -2.2]) { const x = e.x + Math.cos(a0 + o * sd) * D, y = e.y + Math.sin(a0 + o * sd) * D; if (canStand(x, y, .4)) { px = x; py = y; break; } }
+  gobMode(e, 'portal');
+  e.gp = { x: px, y: py, fx: pfx('portal', px, py, { z: 0, k: .4 * k, palette: GOB_PAL, life: GOB_PORTAL_T + .3, light: .5 }) };
+  pfx('rune-circle', px, py, { z: .05, r: .7 * k, palette: GOB_PAL, life: GOB_PORTAL_T, light: .4 });
+  pfx('spell-charge', px, py, { z: .9, k: .45 * k, palette: GOB_PAL, light: .4 });
+  sound('gob_portal'); later(.25, () => { if (alive(e) && e.gm === 'portal') sound('gob_laugh'); });
+  if (!window.GALLERY) toast('<b>보물 고블린</b>이 차원문을 열어요!<small>닫히기 전에 잡아요</small>', 2);
+}
+function gobPortalClose(e, burst2) {
+  const P = e.gp; if (!P) return; e.gp = null;
+  if (P.fx) P.fx.life = Math.min(P.fx.life ?? 1e9, P.fx.t);
+  if (burst2) { pfx('implosion', P.x, P.y, { z: .8, k: .7, palette: GOB_PAL }); sound('poof', .6); }
+}
+function gobPortalTick(e, dt, dx, dy) {
+  const P = e.gp, end = GOB_PORTAL_T - .35;
+  if (!P) { gobMode(e, 'run'); return; }
+  if (e.gmT < end) { e.yaw = Math.atan2(dy, dx); return; }   // 이쪽을 보고 메롱
+  const u = clamp((e.gmT - end) / .35, 0, 1); e.yaw = Math.atan2(P.y - e.y, P.x - e.x);
+  e.x = lerp(e.x, P.x, Math.min(1, dt * 9)); e.y = lerp(e.y, P.y, Math.min(1, dt * 9));
+  if (u >= 1) gobEscape(e);
+}
+function gobEscape(e) {
+  const P = e.gp || { x: e.x, y: e.y };
+  gobPortalClose(e, false);
+  pfx('blink-out', P.x, P.y, { z: 1, k: 1.4, palette: GOB_PAL }); pfx('implosion', P.x, P.y, { z: 1, k: .8, palette: GOB_PAL, delay: .1 }); burst(P.x, P.y, 1, 16, [255, 220, 90]);
+  sound('gob_portal', .7); sound('gob_laugh', .8);
+  e.state = 'dead'; e.t = 0; e.gm = 'gone';
+  if (!window.GALLERY) toast('보물 고블린이 차원문 너머로 도망쳤어요…<small>다음엔 더 빨리 잡아요</small>', 2.4);
+}
+// 잡았다: 자루가 펑 터져 금화가 분수처럼 솟고, 빈 자루가 털썩 떨어져요
+function gobDeathFx(e) {
+  gobPortalClose(e, false);
+  const k = gobK(e), m = gobSackAt(e);
+  // 연기 기둥 없이 금빛만: 고리 섬광 + 반짝이 + 금화 분수가 주인공 (big-explosion은 화면을 다 덮어서 안 씀)
+  pfx('mana-burst', m[0], m[1], { z: m[2] * .7, k: .8 * k, palette: GOB_PAL, light: .6 }); pfx('hit-flash', m[0], m[1], { z: m[2] * .7, k: .6 * k, palette: GOB_PAL, light: .5 });
+  burst(e.x, e.y, 1.5, 40, [255, 220, 90]);
+  pfx('star-fall', e.x, e.y, { z: .2, k: .7 * k, palette: GOB_PAL, delay: .15, light: .5 });
+  gobCoins(m[0], m[1], m[2], 26, { sp: [1.2, 4.2], vz: [5, 9], life: 1.6 });
+  later(.12, () => gobCoins(m[0], m[1], m[2] * .8, 18, { sp: [.6, 3], vz: [6, 10], life: 1.5, delay: .25 }));
+  xfx({ type: 'gobsack', x: e.x - Math.cos(e.yaw) * .3 * k, y: e.y - Math.sin(e.yaw) * .3 * k, yaw: e.yaw, k, life: 4.5 });
+  G.slowT = Math.max(G.slowT || 0, .6); G.flash = Math.max(G.flash || 0, .25); G.shake = Math.max(G.shake, .35); G.hitstop = Math.max(G.hitstop, .1);
+  sound('gob_die'); sound('gob_burst'); later(.35, () => sound('gob_coins'));
+}
+// 빈 자루: 납작하게 주저앉은 자루, 찢어진 입구에 금화 두어 닢. 마지막엔 땅으로 꺼져요
+XFX_DRAW.gobsack = f => {
+  const k = f.k, sink = f.t > f.life - .6 ? (f.t - (f.life - .6)) / .6 : 0, drop = f.t < .25 ? (1 - f.t / .25) * 1.2 : 0, fx = Math.cos(f.yaw), fy = Math.sin(f.yaw), sx = -fy, sy = fx;
+  const P = (a, s2, h) => [f.x + (fx * a + sx * s2) * k, f.y + (fy * a + sy * s2) * k, (h + drop - sink * .3) * k];
+  const B = (c, r, col, md = 'cloth') => sphere(c[0], c[1], c[2], r * k, col, md);
+  B(P(0, 0, .05), .3, GOB_C.sack); B(P(-.18, .12, .04), .24, GOB_C.sack); B(P(.15, -.1, .04), .22, GOB_C.sackd); B(P(.05, .2, .06), .18, GOB_C.sack);
+  B(P(.32, .05, .06), .12, GOB_C.sackd); for (let n = 0; n < 5; n++) B(P(-.05 + Math.cos(n * 1.3) * .3, Math.sin(n * 1.3) * .32, .12), .03, GOB_C.rope, 'solid');
+  if (f.t > .3) for (const [a, s2] of [[.42, .08], [.38, -.06], [.5, -.02]]) B(P(a, s2, .03), .045, GOB_C.gold, 'gloss');
+};
 function evTick(e, dt, dx, dy, dist) {
   if (e.ev !== 'rival' || !alive(e)) return;
   { const h = rivalHero(e); if (!e.melee) { const aim = e.state === 'aim', loose = e.state === 'loose'; h.atk = aim || loose ? 1 : 0; h.act = { wind: .75, dur: .05, rec: .35, kind: 'shoot' }; h.at = aim ? .75 - Math.max(0, e.t) : loose ? .8 + (.35 - Math.max(0, e.t)) : 0; } }
@@ -9245,10 +9400,12 @@ function toggleAch(open = !$('achdlg').classList.contains('open')) { if (open) r
 function evDeath(e) {
   C.ac = C.ac || {}; C.ac[e.ev] = (C.ac[e.ev] || 0) + 1;
   if (e.ev === 'goblin') {
-    pfx('big-explosion', e.x, e.y, { z: .5, k: 2, palette: ELEM_PAL.light }); burst(e.x, e.y, 1.5, 40, [255, 220, 90]);
+    gobDeathFx(e);   // 자루가 펑: 금화 분수·빈 자루·잠깐 느려짐
     const g = Math.round(3 * Math.pow(1.07, e.lvl - 1) * 40 * (1 + ST.gold / 100));
-    for (let k = 0; k < 10; k++) later(k * .05, () => dropAt(e.x, e.y, { gold: Math.ceil(g / 10) }));
-    for (let k = 0; k < 4; k++) later(.2 + k * .1, () => dropAt(e.x, e.y, { item: rollDrop('elite', e.lvl + 1) }));
+    for (let k = 0; k < 10; k++) later(.12 + k * .05, () => { dropAt(e.x, e.y, { gold: Math.ceil(g / 10) });   // 골드 무더기는 둘레에 고리처럼 흩어져요
+      const d = G.drops[G.drops.length - 1], a = k / 10 * 6.283 + Math.random() * .5, r = 1 + Math.random() * 1.3;
+      if (d && d.gold && canStand(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, .3)) { d.x = e.x + Math.cos(a) * r; d.y = e.y + Math.sin(a) * r; } });
+    for (let k = 0; k < 4; k++) later(.45 + k * .12, () => dropAt(e.x, e.y, { item: rollDrop('elite', e.lvl + 1) }));
     const sc = Math.random() < .5 ? 1 : 0; C.scrolls = (C.scrolls || 0) + sc;
     toast(`<b>보물 고블린</b>을 잡았어요!<small>금화 ${g} · 장비 4개${sc ? ' · 📜 보호 주문서 1장' : ''}</small>`, 3); sound('victory');
   } else if (e.ev === 'rival') {
@@ -12281,31 +12438,168 @@ function drawRaider(e) {
   if (drawn > 0) capsule(nock, [nock[0] + fx * .7, nock[1] + fy * .7, nock[2]], .02, .02, () => [255, 160, 80], 'solid');
   castShadow(e.x, e.y, z + 1, .35, 1, 0);
 }
-// 보물 고블린: a hunched little green thief, long ears, a huge patched gold sack on its back that bounces as it runs, coins spilling
+// 보물 고블린 (12/2 새로, 사용자가 보여 준 그림 둘 참고: 털 망토에 왕관 쓴 고블린 왕 · 칼이 삐져나온 자루를 멘 누런 도둑)
+// 등이 잔뜩 굽은 작은 도둑. 큰 머리를 앞으로 내밀고 긴 귀·매부리코·이를 드러낸 웃음·노란 눈, 훔친 왕관을 삐딱하게 얹고 흰 털 목도리.
+// 등에는 제 몸보다 큰 기운 자루(밧줄로 동여맴, 입구엔 금화 더미·칼자루·금잔, 밑엔 터진 구멍)를 메고 한 손으로 자루 목을 움켜쥐어요.
+// 모습 e.gm: idle 동전을 깨물며 두리번 · startle 깜짝 뛰기 · run 종종걸음(자루가 한 박자 늦게 출렁) · home 집으로 어슬렁
+// · portal 차원문 앞에서 엉덩이를 흔들며 놀리다 뛰어듦 · daze 기절해 비틀. 맞으면 움찔(e.gobHitT), 죽으면 자루는 터지고(evDeath) 몸만
+const GOB_C = { skin: [208, 186, 84], skd: [142, 118, 50], vest: [84, 58, 78], vestd: [58, 40, 56], cape: [176, 40, 44], ear: [214, 132, 110], sack: [194, 114, 60], sackd: [132, 74, 40], patch: [112, 90, 58],
+  rope: [214, 182, 116], fur: [240, 236, 226], nose: [204, 150, 86], socket: [56, 44, 24], gold: [255, 204, 70], gem: [228, 46, 60], goldd: [196, 140, 40], loin: [112, 76, 50], claw: [238, 228, 200],
+  eye: [255, 236, 90], mouth: [62, 24, 30], tooth: [246, 240, 214], steel: [200, 204, 218], grip: [92, 58, 40], tongue: [222, 96, 116], hole: [44, 24, 18] };
+function goblinLook(e, m, mt, t, g) {   // 모습마다 자세 수치: 숙임 ln · 깡충 hop · 옆 흔들 sw · 고개 hy(돌림)·hp(숙임) · 입 jaw · 귀 ear(1 쫑긋, −1 뒤로)
+  const o = { ln: .66, hop: 0, sw: 0, hy: 0, hp: 0, jaw: .15, ear: 0, crown: 0, sb: 0, ss: 0, hand: 'coin', step: 0, tongue: 0, dive: 0 };
+  if (m === 'idle') {
+    const c = (t + (e.bob || 0)) % 3.6;
+    o.sb = Math.sin(t * 2.4) * .015;
+    if (c < 1.4) { o.hy = Math.sin(c * 4.4) * .55; o.hand = 'coin'; }   // 두리번
+    else if (c < 2.6) { o.hand = 'bite'; o.hp = .12; o.jaw = .15 + .4 * Math.max(0, Math.sin((c - 1.4) * 15)); }   // 동전 깨물기
+    else { const u = c - 2.6; o.hand = 'rub'; o.hop = Math.abs(Math.sin(u * 9.4)) * .05 * (u < .7 ? 1 : 0); o.sb = Math.abs(Math.sin(u * 9.4 - .8)) * .09 * (u < .8 ? 1 : 0); o.jaw = .35; o.ear = .4; }   // 자루를 흔들어 짤랑
+  } else if (m === 'startle') {
+    const u = clamp(mt / .45, 0, 1), up = Math.sin(u * Math.PI);
+    o.hop = up * .36; o.ln = lerp(.1, .66, u); o.jaw = .7; o.ear = 1; o.crown = up * .12; o.sb = Math.sin(u * Math.PI - .7) * .16; o.hand = 'up'; o.hp = -.25 * up;
+  } else if (m === 'run' || m === 'home') {
+    const k = m === 'run' ? 1 : .55;
+    o.ln = .66 + .22 * k + Math.sin(g * 2) * .03; o.hop = Math.abs(Math.sin(g)) * .07 * k; o.sw = Math.sin(g) * .05 * k; o.step = k;
+    o.ear = -k; o.jaw = .2 + .25 * k; o.sb = (Math.abs(Math.sin(g - .9)) * .11 + .01) * k; o.ss = Math.sin(g - .9) * .06 * k; o.hand = 'pump'; o.hy = Math.sin(t * 1.7) * .15 * (1 - k);
+  } else if (m === 'portal') {
+    const end = GOB_PORTAL_T - .35;
+    if (mt < end) { o.ln = .45; o.sw = Math.sin(t * 13) * .11; o.hand = 'wave'; o.jaw = .55; o.tongue = 1; o.hy = Math.sin(t * 2.5) * .25; o.ear = .3 + Math.sin(t * 13) * .3; o.sb = Math.abs(Math.sin(t * 13)) * .04; o.step = -1; }
+    else { const u = clamp((mt - end) / .35, 0, 1); o.dive = u; o.ln = .5 + u * .7; o.hop = Math.sin(u * Math.PI) * .45; o.hand = 'up'; o.ear = -1; o.jaw = .6; o.sb = -.1 * u; }
+  } else if (m === 'daze') {
+    o.ln = .75 + Math.sin(t * 5) * .08; o.sw = Math.sin(t * 4) * .09; o.hp = .38 + Math.sin(t * 3) * .1; o.hy = Math.sin(t * 2.3) * .45; o.jaw = .45; o.ear = -.6; o.hand = 'hang'; o.sb = -.04;
+  }
+  return o;
+}
 function drawGoblin(e) {
+  const t = G.time, K = GOB_K, dead = e.state === 'dead', fl = e.flash > 0;
+  const m = e.state === 'spawn' ? 'idle' : e.gm || (e.awake ? 'run' : 'idle'), mt = e.gmT || 0, g = e.stride || 0;
   let z = 0, sq = 1;
   if (e.state === 'spawn') z = -(e.t / .7) * 1;
-  if (e.state === 'dead') sq = Math.max(.05, Math.min(1, e.t / .35));
-  const fl = e.flash > 0, skin = fl ? FLASH : [96, 150, 60], skinD = fl ? FLASH : [60, 100, 40], cloth = fl ? FLASH : [110, 70, 40];
-  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
-  const P = (f, s2, h) => [e.x + fx * f + sx * s2, e.y + fy * f + sy * s2, z + h * sq];
-  const g = e.stride || 0, st = Math.sin(g) * .22, hop = Math.abs(Math.sin(g)) * .08;
-  for (const side of [-1, 1]) { capsule(P(0, side * .1, .42 + hop), P(side * st, side * .12, .04), .06, .055, () => skinD, 'solid'); sphere(...P(side * st + .05, side * .12, .04), .07, cloth, 'solid'); }
-  capsule(P(-.02, 0, .45 + hop), P(.1, 0, .82 + hop), .17, .15, () => cloth, 'cloth');   // ragged vest, leaning forward
-  sphere(...P(.2, 0, 1 + hop), .21, skin, 'solid');   // big head
-  sphere(...P(.33, 0, .94 + hop), .06, skinD, 'solid');   // nose
-  for (const side of [-1, 1]) capsule(P(.17, side * .12, 1.04 + hop), P(.05, side * .38, 1.16 + hop), .05, .015, () => skin, 'solid');   // long ears
-  sphere(...P(.31, -.07, 1.02 + hop), .03, [255, 230, 90], 'solid'); sphere(...P(.31, .07, 1.02 + hop), .03, [255, 230, 90], 'solid');   // greedy yellow eyes
-  for (const side of [-1, 1]) capsule(P(.08, side * .16, .8 + hop), P(-.12, side * .26, 1.05 + hop), .045, .04, () => skin, 'solid');   // arms up, clutching the sack
-  // the sack: bounces a beat behind the body
-  const sb = Math.abs(Math.sin(g - .7)) * .14, bag = fl ? FLASH : [196, 150, 70], bagD = fl ? FLASH : [140, 100, 46];
-  sphere(...P(-.38, 0, .86 + sb), .27, bag, 'leather');
-  sphere(...P(-.36, .1, .98 + sb), .1, bagD, 'solid');   // a patch
-  capsule(P(-.38, 0, 1.1 + sb), P(-.36, 0, 1.22 + sb), .1, .05, () => bagD, 'solid');   // tied neck
-  for (let k = 0; k < 4; k++) { const a = k * 1.6 + G.time * 3; sphere(...P(-.36 + Math.cos(a) * .08, Math.sin(a) * .08, 1.27 + sb), .055, fl ? FLASH : [255, 214, 70], 'gloss'); }   // coins heaped at the mouth
-  if (!fl && Math.floor(G.time * 6 + e.bob) % 3 === 0) { const q = project(...P(-.35, 0, 1.6 + sb)); drawDots([[q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]], rgb(255, 250, 200)); }   // a glint
-  castShadow(e.x, e.y, z + .8, .4, 1, 0);
+  if (dead) sq = Math.max(.05, Math.min(1, e.t / .35));
+  const P = goblinLook(e, m, mt, t, g), hk = e.gobHitT != null && !dead ? clamp(1 - (t - e.gobHitT) / .28, 0, 1) : 0;   // 움찔: 뒤로 젖히고 눈 질끈
+  P.ln -= hk * .32; P.hp -= hk * .35; P.jaw = Math.max(P.jaw, hk * .8); P.ear = lerp(P.ear, 1, hk); P.sb += hk * .13; z += P.hop * K * sq;
+  const C = c => fl ? FLASH : c, M = md => fl ? 'solid' : md;
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx, sk = 1 - P.dive * .7;   // 차원문으로 뛰어들며 작아져요
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * K * sk, e.y + (fy * f + sy * s2) * K * sk, z + h * K * sq * sk];
+  const HIP = .46, cl = Math.cos(P.ln), sl = Math.sin(P.ln), hipH = HIP - P.step * .04;
+  const L = (f, s2, h) => { const dh = h - HIP; return [f * cl + dh * sl, s2 + dh * P.sw, hipH - f * sl + dh * cl]; };   // 엉덩이를 축으로 숙임·옆 흔들
+  const R3 = a => W3(a[0], a[1], a[2]), Bp = (f, s2, h) => R3(L(f, s2, h));
+  const ks = K * sq * sk, ball = (c, r, col, md = 'solid') => sphere(c[0], c[1], c[2], r * ks, C(col), M(md));
+  const tube = (a, b, r0, r1, col, md = 'solid') => taper(a, b, r0 * ks, r1 * ks, C(col), M(md));
+  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], mix = (a, b, u) => a.map((v, j) => lerp(v, b[j], u));
+  const G_ = GOB_C;
+  // 다리: 가늘고 안짱다리로 굽은 무릎, 넓적한 맨발에 발가락 셋·발톱
+  for (const sd of [-1, 1]) {
+    const hip = L(0, sd * .1, HIP), ph = g + (sd < 0 ? Math.PI : 0);
+    let foot = [.02 + sd * .02, sd * .17, 0];
+    if (P.step > 0) foot = [Math.sin(ph) * .3 * P.step, sd * .16, Math.max(0, -Math.cos(ph)) * .17 * P.step];
+    else if (P.step < 0) foot = [0, sd * .2, Math.max(0, Math.sin(t * 13 + (sd < 0 ? Math.PI : 0))) * .07];   // 놀리며 제자리 깡총
+    if (m === 'daze') foot = [Math.sin(t * 4 + sd) * .06, sd * .21, 0];
+    foot[2] += P.hop * .7 / K;
+    const ik = rwIK(hip, foot, .27, .27, [1, sd * .7, .15]), kn = R3(ik.el), an = R3(ik.wr), a = ik.wr;
+    tube(R3(hip), kn, .075, .055, G_.skin); tube(kn, an, .055, .045, G_.skin); ball(kn, .055, G_.skd);
+    ball(R3([a[0] - .02, a[1], a[2] + .035]), .06, G_.skd); ball(R3([a[0] + .09, a[1] + sd * .02, a[2] + .035]), .072, G_.skin);
+    for (let n = 0; n < 3; n++) { const o = (n - 1) * .05, tp = [a[0] + .14, a[1] + sd * .03 + o, a[2] + .03], tip = [a[0] + .24, a[1] + sd * .05 + o * 1.5, Math.max(.012, a[2] + .012)];
+      tube(R3(tp), R3(tip), .036, .02, G_.skin); ball(R3([tip[0] + .02, tip[1], tip[2]]), .017, G_.claw); }
+  }
+  // 허리: 누더기 허리 두르개와 밧줄 띠, 옆에 작은 동전 주머니, 앞뒤로 펄럭이는 자락
+  ball(Bp(0, 0, .6), .15, G_.loin, 'cloth');
+  for (let n = 0; n < 10; n++) { const q = n / 10 * 6.283; ball(Bp(Math.cos(q) * .15, Math.sin(q) * .16, .67), .034, G_.rope); }
+  ball(Bp(.04, -.17, .6), .06, G_.loin, 'leather'); ball(Bp(.04, -.17, .67), .03, G_.rope);
+  for (const [ff, o, len] of [[.12, -.06, .22], [.13, .06, .19], [-.13, -.05, .2], [-.12, .07, .23]]) {
+    const top = L(ff, o, .62), flap = Math.sin(g * 2 + o * 20) * .05 * P.step - Math.sign(ff) * P.step * .06;
+    tube(R3(top), R3([top[0] + flap + Math.sign(ff) * .03, top[1], top[2] - len]), .055, .028, G_.loin, 'cloth');
+  }
+  // 몸통: 볼록한 배, 굽은 등, 앙상한 어깨
+  const br = Math.sin(t * 3) * .008;
+  ball(Bp(.07, 0, .76 + br), .165, G_.skin); ball(Bp(-.02, 0, .8), .17, G_.vest, 'cloth'); ball(Bp(-.02, 0, .93), .155, G_.vest, 'cloth'); ball(Bp(-.1, 0, .95), .14, G_.vestd, 'cloth');   // 볼록한 배 위로 벌어진 조끼
+  for (const sd of [-1, 1]) { ball(Bp(.04, sd * .12, .84), .1, G_.vest, 'cloth'); ball(Bp(-.02, sd * .16, .97), .08, G_.vest, 'cloth'); }
+  // 훔친 왕의 붉은 망토: 어깨에서 등 뒤로 (자루에 반쯤 가려요), 깃은 흰 털
+  for (const sd of [-1, 1]) { const a0 = L(-.06, sd * .17, .98), sw2 = Math.sin(g * 2 + sd) * .05 * P.step; tube(R3(a0), R3([a0[0] - .22 - .12 * P.step, a0[1] + sd * .1, a0[2] - .34 + .12 * P.step + sw2]), .07, .05, G_.cape, 'cloth'); }
+  for (let n = 0; n < 6; n++) { const q = Math.PI / 2 + n / 5 * Math.PI; ball(Bp(Math.cos(q) * .1 - .05, Math.sin(q) * .17, 1.02), .06, G_.fur, 'fur'); }
+  // 머리: 앞으로 쑥 내민 큰 머리 (hy 돌림, hp 숙임)
+  const hpE = P.hp - P.ln * .8, ch = Math.cos(P.hy), shy = Math.sin(P.hy), cp = Math.cos(hpE), sp = Math.sin(hpE), H0 = [.22, 0, 1.08], HS = 1.35;   // 숙인 만큼 고개를 들어 앞을 봐요
+  const Hl = (f, s2, h) => { f *= HS; s2 *= HS; h *= HS; const f1 = f * ch - s2 * shy, s1 = f * shy + s2 * ch; return L(H0[0] + f1 * cp + h * sp, H0[1] + s1, H0[2] + h * cp - f1 * sp); }, H = (f, s2, h) => R3(Hl(f, s2, h));
+  const hb = (c, r, col, md) => ball(c, r * HS, col, md), ht = (a, b, r0, r1, col, md) => tube(a, b, r0 * HS, r1 * HS, col, md);   // 머리 부품은 HS배
+  tube(Bp(.04, 0, .97), H(-.02, 0, -.06), .065, .06, G_.skin);
+  hb(H(0, 0, 0), .19, G_.skin); hb(H(-.07, 0, .035), .165, G_.skin);
+  for (const sd of [-1, 1]) { hb(H(.13, sd * .065, .055), .062, G_.skd); hb(H(.1, sd * .1, -.04), .08, G_.skin); }   // 눈두덩·볼
+  for (const sd of [-1, 1]) {   // 눈: 노랗게 빛나고, 맞으면 질끈
+    hb(H(.15, sd * .075, .025), .056, G_.socket);   // 움푹한 눈구멍
+    if (hk > .4 || dead) ht(H(.19, sd * .045, .02), H(.185, sd * .11, .03), .016, .016, [30, 22, 14]);
+    else hb(H(.185, sd * .075, .025), .038, fl ? FLASH : m === 'daze' ? [230, 200, 120] : G_.eye, fl ? 'solid' : 'glow');
+  }
+  ht(H(.17, 0, .02), H(.33, 0, -.06), .058, .036, G_.nose); hb(H(.345, 0, -.09), .042, G_.nose); hb(H(.24, .04, -.005), .018, G_.skd);   // 매부리코·사마귀
+  const jw = P.jaw;
+  for (let n = 0; n <= 6; n++) { const o = (n - 3) / 3, q = H(.17 - o * o * .05, o * .13, -.1 - (1 - o * o) * (.015 + jw * .04)); hb(q, .03 + (1 - o * o) * jw * .02, G_.mouth); }   // 귀까지 찢어진 웃음
+  ht(H(.17, -.1, -.075), H(.195, 0, -.088), .024, .022, G_.tooth); ht(H(.195, 0, -.088), H(.17, .1, -.075), .022, .024, G_.tooth);   // 하얀 이빨 줄 (작게 보여도 웃음으로 읽혀요)
+  hb(H(.06, 0, -.14 - jw * .06), .085, G_.skin);   // 아래턱
+  for (const sd of [-1, 1]) ht(H(.13, sd * .07, -.15 - jw * .06), H(.155, sd * .075, -.085 - jw * .04), .022, .009, G_.tooth);   // 아랫니 엄니
+  if (P.tongue) hb(H(.19, 0, -.16 - jw * .05), .042, G_.tongue);   // 메롱
+  for (const sd of [-1, 1]) {   // 긴 귀: 달릴 땐 뒤로 젖혀 펄럭, 놀라면 쫑긋
+    const e0 = [-.14, sd * .5, .07], eUp = [-.06, sd * .4, .3], eBack = [-.34, sd * .36, .03];
+    let tip = P.ear >= 0 ? mix(e0, eUp, P.ear) : mix(e0, eBack, -P.ear);
+    tip = [tip[0], tip[1], tip[2] + Math.sin(g * 2 + sd) * .05 * P.step];
+    const root = [-.02, sd * .15, .04];
+    ht(H(...root), H(...tip), .075, .012, G_.skin); ht(H(root[0] + .03, root[1] * 1.08, root[2]), H(...mix(root, tip, .8).map((v, j) => j === 0 ? v + .03 : v)), .042, .01, G_.ear);
+    if (sd < 0) { const er = mix(root, tip, .32); hb(H(er[0] + .02, er[1], er[2] - .07), .026, G_.gold, 'gloss'); }   // 금귀고리
+  }
+  // 훔친 왕관: 머리 위에 삐딱하게, 달리면 덜컹
+  { const roll = .38 + Math.sin(g * 2) * .1 * P.step + Math.sin(t * 13) * .1 * (P.step < 0 ? 1 : 0), cr = Math.cos(roll), sr = Math.sin(roll), c0 = [-.03, .03, .16 + P.crown];
+    const Cw = (a, rr, h) => H(c0[0] + Math.cos(a) * rr, c0[1] + Math.sin(a) * rr * cr - h * sr, c0[2] + Math.sin(a) * rr * sr + h * cr);
+    for (let n = 0; n < 10; n++) hb(Cw(n / 10 * 6.283, .115, 0), .034, G_.gold, 'gloss');
+    for (let n = 0; n < 5; n++) { const a = n / 5 * 6.283 + .3; ht(Cw(a, .115, 0), Cw(a, .11, .1), .028, .01, G_.gold, 'gloss'); hb(Cw(a, .108, .11), .019, G_.gold, 'gloss'); }
+    hb(Cw(.3, .125, .025), .032, G_.gem, 'gloss');
+  }
+  // 자루: 엉덩이에 비스듬히 기대 등에 메요. 몸보다 한 박자 늦게 출렁(sb)·옆으로 흔들(ss)
+  const sackC = add(L(-.12, 0, .95), [-.34 - P.sb * .25, P.ss, .02 + P.sb]), ts = P.ln * .35, ct = Math.cos(ts), st = Math.sin(ts);
+  const Sl = (f, s2, h) => [sackC[0] + f * ct + h * st, sackC[1] + s2, sackC[2] - f * st + h * ct], Sp = (f, s2, h) => R3(Sl(f, s2, h));
+  const NECK = Sl(.07, 0, .42);
+  // 팔: 길고 앙상하게. 오른손(+)은 어깨 너머로 자루 목을 움켜쥐고, 왼손(−)은 모습마다 (동전·깨물기·흔들기·손 흔들기…)
+  for (const sd of [-1, 1]) {
+    const sh = L(-.02, sd * .17, .97);
+    let tg;
+    if (sd > 0) tg = add(NECK, [.03, .03, -.03]);
+    else {
+      const hd = P.hand;
+      if (hd === 'pump') tg = add(sh, [.14 + Math.sin(g + Math.PI) * .24, -.1, -.3 + Math.max(0, Math.sin(g + Math.PI)) * .12]);
+      else if (hd === 'bite') tg = add(Hl(.2, 0, -.11), [.05, -.03, -.03]);
+      else if (hd === 'rub') tg = add(sh, [.2 + Math.cos(t * 9) * .04, .06, -.3 + Math.sin(t * 9) * .03]);
+      else if (hd === 'up') tg = add(sh, [.06, -.18, .34]);
+      else if (hd === 'wave') tg = add(sh, [.1, -.2 + Math.sin(t * 16) * .1, .38]);
+      else if (hd === 'hang') tg = add(sh, [.12, -.04 + Math.sin(t * 4) * .04, -.42]);
+      else tg = add(sh, [.26, .07, -.16]);   // 동전을 눈앞에 들고
+    }
+    const ik = rwIK(sh, tg, .25, .25, [-.3, sd * .8, -.4]), el = R3(ik.el), wr = R3(ik.wr), u = ik.u;
+    tube(R3(sh), el, .05, .042, G_.skin); tube(el, wr, .044, .038, G_.skin); ball(el, .045, G_.skin); ball(wr, .055, G_.skd);
+    for (let n = 0; n < 3; n++) { const o = (n - 1) * .035, side = [u[1] * sd, -u[0] * sd, 0]; tube(wr, R3(add(add(ik.wr, u, .085), side, o / .035 * .03)), .022, .012, G_.skd); }
+    if (sd < 0) {   // 금팔찌, 손에 쥔 금화
+      for (let n = 0; n < 6; n++) { const q = n / 6 * 6.283, a2 = add(ik.wr, u, -.05); ball(R3([a2[0] + Math.cos(q) * .035 * Math.abs(u[1] || .5), a2[1] + Math.sin(q) * .035, a2[2] + Math.cos(q) * .035]), .018, G_.gold, 'gloss'); }
+      if (P.hand === 'coin' || P.hand === 'bite' || P.hand === 'wave') { const cn = R3(add(ik.wr, u, .07)); ball(cn, .042, G_.gold, 'gloss');
+        if (!fl && !dead && Math.floor(t * 5 + (e.bob || 0)) % 4 === 0) { const q = partProj(cn, 0); drawDots([[q.sx | 0, (q.sy | 0) - 2], [(q.sx | 0) - 1, (q.sy | 0) - 2], [(q.sx | 0) + 1, (q.sy | 0) - 2], [q.sx | 0, (q.sy | 0) - 3], [q.sx | 0, (q.sy | 0) - 1]], rgb(255, 252, 220)); } }
+    }
+  }
+  if (!dead) {   // 죽으면 자루는 터져 사라져요 (evDeath)
+    ball(Sp(0, 0, 0), .36, G_.sack, 'cloth'); ball(Sp(-.03, 0, -.17), .31, G_.sack, 'cloth');
+    ball(Sp(.04, .19, .09), .19, G_.sack, 'cloth'); ball(Sp(-.1, -.18, .02), .21, G_.sack, 'cloth'); ball(Sp(-.17, .09, -.07), .22, G_.sack, 'cloth'); ball(Sp(.0, -.1, .22), .19, G_.sack, 'cloth');   // 속이 꽉 차 울퉁불퉁
+    if (!fl) { partMarks(Sp(0, 0, 0), .36 * ks, 61, { patches: 2, patchC: G_.patch }); partMarks(Sp(-.17, .09, -.07), .22 * ks, 67, { patches: 1, patchC: G_.sackd }); }   // 기운 자국
+    for (let n = 0; n < 12; n++) { const q = n / 12 * 6.283; ball(Sp(Math.cos(q) * .37, Math.sin(q) * .38, .02 + Math.cos(q) * .05), .028, G_.rope); }   // 동여맨 밧줄
+    for (const sd of [-1, 1]) tube(Sp(.28, sd * .13, .17), Bp(.1, sd * .12, .88), .028, .024, G_.rope);   // 멜빵
+    tube(Sp(.03, 0, .29), Sp(.06, 0, .42), .12, .09, G_.sackd, 'cloth');   // 묶은 목
+    for (let n = 0; n < 8; n++) { const q = n / 8 * 6.283; ball(Sp(.045 + Math.cos(q) * .1, Math.sin(q) * .1, .36), .024, G_.rope); }
+    tube(Sp(.13, .06, .36), Sp(.18 + P.ss, .1, .22 - P.sb * .4), .02, .016, G_.rope);   // 늘어진 끈
+    ball(Sp(.07, 0, .46), .105, G_.sackd, 'cloth');   // 벌어진 입구
+    for (let k = 0; k < 7; k++) ball(Sp(.07 + Math.cos(k * 2.4) * .065, Math.sin(k * 2.4) * .065, .52 + (k % 3) * .025), .042, G_.gold, 'gloss');   // 넘치는 금화
+    { const a = Sl(.02, .06, .48), b = Sl(-.1, .19, .76), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], dl = Math.hypot(...d), pr = [d[1] / dl, -d[0] / dl, 0], gc = add(a, d, .12 / dl);   // 칼자루
+      tube(R3(a), R3(b), .026, .024, G_.grip, 'leather'); tube(R3(add(gc, pr, -.1)), R3(add(gc, pr, .1)), .024, .024, G_.steel, 'plate'); ball(R3(add(b, d, .03 / dl)), .036, G_.gold, 'gloss'); }
+    tube(Sp(.13, -.07, .45), Sp(.15, -.08, .55), .016, .016, G_.gold, 'gloss'); ball(Sp(.16, -.08, .6), .048, G_.gold, 'gloss'); ball(Sp(.16, -.08, .64), .038, G_.goldd);   // 금잔
+    ball(Sp(-.25, -.08, -.32), .065, G_.hole); ball(Sp(-.28, -.09, -.35), .026, G_.gold, 'gloss');   // 터진 구멍: 여기로 동전이 새요
+    if (!fl && Math.floor(t * 6 + (e.bob || 0)) % 3 === 0) { const q = partProj(Sp(.07, 0, .64), 0); drawDots([[q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0], [q.sx | 0, (q.sy | 0) - 1]], rgb(255, 250, 200)); }   // 반짝
+  }
+  castShadow(e.x - fx * .2 * K, e.y - fy * .2 * K, 0, .52 * K * sk, 1, 0);
 }
+// 자루 구멍 자리 (동전이 새는 곳): 그림과 같은 계산을 간단히
+function gobHole(e) { const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw); return [e.x - fx * .85, e.y - fy * .85, .45]; }
 function drawCanyonMarks(e) {
   const tick = Math.floor(G.time * 12);
   if (e.type === 'raider' && e.state === 'aim') {
@@ -16724,6 +17018,14 @@ const SFX = {
   dragon_roar: { L: [[['dragon_roar'], .55], [['sk_fire'], .2, .05]], syn: 0, rate: [.95, 1.02] },
   wave_whoosh: { L: [[['wave_whoosh'], .45]], syn: 0, rate: [.9, 1] },
   coin_ring: { L: [[['coin_ring'], .35]], syn: 0, rate: [.96, 1.1] },
+  // 보물 고블린 (12/2): 목소리는 tools/gobvox.py (OpenGameArt CC0 악마 목소리를 빠르게 돌려 작고 높게), 나머지는 있던 샘플을 겹침
+  gob_laugh: { L: [[['gob_laugh'], .5]], syn: 0, rate: [.96, 1.08] },
+  gob_squeak: { L: [[['gob_squeak1', 'gob_squeak2'], .45]], syn: 0, rate: [.95, 1.12] },
+  gob_shriek: { L: [[['gob_shriek'], .5], [['coins1', 'coins2'], .3, .05]], syn: 0, rate: [.97, 1.05] },
+  gob_die: { L: [[['gob_die'], .55]], syn: 0, rate: [.98, 1.02] },
+  gob_burst: { L: [[['boom'], .45], [['poof'], .4], [['coins1', 'coins2'], .5, .02], [['coindrop'], .4, .08]], syn: .2, rate: [.95, 1.05] },
+  gob_coins: { L: [[['coins1'], .45], [['coins2'], .4, .12], [['coindrop'], .4, .25], [['coin_ring'], .3, .3], [['coins1'], .3, .45, .9]], syn: 0, rate: [.92, 1.1] },
+  gob_portal: { L: [[['sk_blink'], .4], [['shimmer'], .35, .05], [['riser'], .25, 0, 1.4]], syn: .3, rate: [.9, 1] },
   // 강화 망치질 (12/1, OpenGameArt CC0 녹음): 모루를 치는 '깡'(Hammer on Anvil) + 망치 몸통 '쿵'(Blacksmith's Hammer) + 튕겨 오른 망치가 다시 닿는 작은 '팅'(Metal Impact Sounds)
   anvil_hit: { L: [[['anvil_ting1', 'anvil_ting2'], .42], [['smith_hammer'], .5], [['anvil_tink1', 'anvil_tink2', 'anvil_tink3'], .16, .11]], syn: 0, rate: [.96, 1.04] },
   anvil_hit_big: { L: [[['anvil_ting3'], .5], [['smith_hammer'], .6, 0, .86], [['metal_thud'], .45], [['deep1'], .3], [['anvil_tink1', 'anvil_tink3'], .18, .14]], syn: 0, rate: [.97, 1.02] },

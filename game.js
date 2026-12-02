@@ -232,7 +232,7 @@ function hazardAt(x, y, kind) {
 }
 function hazardColor(z, ix, iy, fine) {
   const w = z.w;
-  if (z.h.kind === 'web' && window.DN) return DN.hazColor(z, ix, iy, fine);   // 끈끈이 거미줄 바닥 (dungeon.js)
+  if ((z.h.kind === 'web' || z.h.kind === 'caltrop') && window.DN) return DN.hazColor(z, ix, iy, fine);   // 끈끈이 거미줄 바닥·마름쇠 바닥 (dungeon.js)
   if (z.h.kind === 'lava') {
     if (w < .18) return fine < .5 ? rgb(20, 16, 18) : rgb(46, 30, 28);                                  // cooled black crust at the lip
     const t = Math.min(1, (w - .18) * 1.6) + (noise(ix * .21, iy * .37) - .5) * .5;
@@ -1304,6 +1304,7 @@ function placeObstacles() {
     return;
   }
   if (MAP.bossGate) gateObstacles();
+  if (MAP.den && window.DN && DN.obstacles) DN.obstacles();   // 새 던전: 보스방 금화 더미·땅굴 구멍 (dungeon.js)
   const offGate = (x, y, m) => !MAP.bossGate || Math.hypot(x - MAP.bossGate.x, y - MAP.bossGate.y) > GATE_HS + 4.6 + m;   // 보스방 문 앞은 비워 둠
   const byFire = (x, y, m) => GATE_FIRES.some(f => Math.hypot(f.x - x, f.y - y) < m + .6);
   for (const c of MAP.clearings) {
@@ -1802,8 +1803,8 @@ function nearFerry() {
   const f = ferrySpot(), p = G.player;
   return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null;
 }
-// 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 거미 동굴은 오르둔, 거미 동굴 → 늪은 아르케나, 늪 → 협곡은 두르감
-const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 2: { boss: 'queen', text: '협곡으로 가는 길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 4: { boss: 'redback', text: '성채로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
+// 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 거미 동굴은 오르둔, 거미 동굴 → 늪은 아르케나, 늪 → 고블린 소굴은 두르감, 고블린 소굴 → 협곡은 짤그락
+const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 9: { boss: 'queen', text: '고블린 굴로 가는 늪 둑길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 2: { boss: 'gobking', text: '협곡으로 나가는 굴 끝이 고블린 나무 창살로 막혀 있어요 · 고블린 왕 짤그락을 쓰러뜨리면 열려요' }, 4: { boss: 'redback', text: '성채로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
 function gateLock(to) {
   const Z = ZONES[to]; if (!Z) return null;
   const r = Z.region || 0, g = GATES[r];
@@ -2448,7 +2449,7 @@ function phaseGo() {
   P.st = 'go'; P.t = 0; P.n = 0;
   P.oC = new Uint32Array(n); P.oZ = new Float32Array(n); P.oG = new Float32Array(n); P.oK = new Uint8Array(n);
   for (let k = 0; k < n; k++) { const i = P.I[k]; P.oC[k] = bakedPix[i]; P.oZ[k] = bakedZ[i]; P.oG[k] = groundZ[i]; P.oK[k] = kinds[i]; }
-  sound(P.pit ? 'phase_crumble' : P.kind === 'lava' ? 'lava_hiss' : P.kind === 'bog' ? 'pit_splash' : P.kind === 'trap' ? 'trap_spike' : P.kind === 'web' ? 'web_snare' : 'phase_crumble');
+  sound(P.pit ? 'phase_crumble' : P.kind === 'lava' ? 'lava_hiss' : P.kind === 'bog' ? 'pit_splash' : P.kind === 'trap' ? 'trap_spike' : P.kind === 'web' ? 'web_snare' : P.kind === 'caltrop' ? 'caltrop_scatter' : 'phase_crumble');
   G.shake = Math.max(G.shake, .6); padRumble(1, .8, 400);
   if (P.pit) {   // the ground that falls away stops you at once; whoever stands on it is thrown clear (or goes down with it)
     const cells = []; P.cells = cells;
@@ -2478,6 +2479,7 @@ function phaseGo() {
     else if (P.kind === 'trap') { pfx('dirt-explosion', x, y, { r: .9, life: .5 }); dustRing(x, y, 8, .8, P.L.dust); }
     else if (P.kind === 'thorn') { pfx('thorns', x, y, { r: r * .8, life: 1 }); pfx('root-snare', x, y, { r: r * .6, life: .8 }); }
     else if (P.kind === 'web' && window.DN) { pfx('root-snare', x, y, { r: r * .8, life: .9, palette: DN.WEB_PAL }); pfx('feather-burst', x, y, { r: r * .6, life: .6, palette: DN.WEB_PAL }); }
+    else if (P.kind === 'caltrop' && window.DN) DN.caltropPop(x, y, r);
     else if (MAP.region === 3) pfx('ice-shatter', x, y, { r: r * .8, palette: ELEM_PAL.cold, life: .7 });
     else if (MAP.region === 7) pfx('dark-explosion', x, y, { r: r * .7, palette: VOID_PAL, life: .7 });
     else pfx('dirt-explosion', x, y, { r: r * .8, life: .7 });
@@ -2504,12 +2506,12 @@ function phaseTick(dt) {
     while (P.n < P.I.length && P.O[P.n] <= k) { const i = P.I[P.n]; bakedPix[i] = P.C[P.n]; bakedZ[i] = P.Z[P.n]; groundZ[i] = P.G[P.n]; kinds[i] = P.K[P.n]; P.n++; }
     if (P.pit && Math.random() < dt * 30) { const q = P.marks[Math.floor(Math.random() * P.marks.length)]; if (q) G.sparks.push({ x: q[0], y: q[1], z: .05, vx: 0, vy: 0, vz: 1.2 + Math.random(), t: 0, life: .5, color: P.L.dust, small: true }); }
     if (k >= 1) phaseDone();
-  } else if (P.kind === 'thorn') {   // 가시덤불: slow and a sting while you stand in it (rolling through is safe)
-    const p = G.player, z = hazardAt(p.x, p.y, 'thorn'), inT = z && z.w > .1;
+  } else if (P.kind === 'thorn' || P.kind === 'caltrop') {   // 가시덤불·마름쇠: slow and a sting while you stand in it (rolling through is safe)
+    const p = G.player, z = hazardAt(p.x, p.y, P.kind), inT = z && z.w > .1;
     G.thornSlow = inT;
     if (inT && p.roll <= 0 && !(p.iframe > 0) && !G.over) {
       p.hp -= ST.maxHp * .05 * dt; p.combatT = 0; p.thornT = (p.thornT || 0) + dt;
-      if (p.thornT > .7) { p.thornT = 0; sound('hurt', .5); setStatus('가시덤불! 구르기로 빠져나가요', 1.2); }
+      if (p.thornT > .7) { p.thornT = 0; sound('hurt', .5); setStatus(P.kind === 'caltrop' ? '마름쇠! 구르기로 빠져나가요' : '가시덤불! 구르기로 빠져나가요', 1.2); }
       if (p.hp <= 0) { p.hp = 0; G.over = true; p.heal = 0; sound('fail'); setStatus(deathText(), 1e9); }
     } else p.thornT = 0;
   }
@@ -2821,7 +2823,7 @@ const LV_CAP = 60;   // the highest monster level so far (the end of the red can
 const areaLevel = a => G.rift && a === G.rift.z ? G.rift.L : a < 0 ? 1 : Math.min(LV_CAP - 1, ZONES[a].base + Math.min(2, C.clears || 0));
 // keys for things found or opened on this layout of this zone
 const spotKey = (kind, i) => `${kind}${MAP.zone}:${MAP.seed}:${i}`;
-const restState = type => type === 'spore' || type === 'wisp' || type === 'eggsac' ? 'idle' : 'chase';
+const restState = type => type === 'spore' || type === 'wisp' || type === 'eggsac' || type === 'gobkeg' ? 'idle' : 'chase';
 const isToad = e => e.type === 'toad' || e.kind === 'toad';
 // 레벨 색: red when the foe outlevels you, orange a little above, green below, cream even
 const lvColor = e => { const dl = (e.lvl || 1) - (C.level || 1); return dl >= 3 ? '#ff5a48' : dl >= 1 ? '#ffb070' : dl <= -3 ? '#6ad070' : dl <= -1 ? '#b8e090' : '#f0e4c8'; };
@@ -9575,13 +9577,14 @@ function dealDamage(e, handItem, falloff = 1) {
   const fire = roll * ST.fire / 100 * (1 - R.fire / 100), cold = roll * ST.cold / 100 * (1 - R.cold / 100), light = roll * ST.light / 100 * (1 - R.light / 100);
   const groggyMult = e.state === 'groggy' ? 1.5 : 1;
   let shell = armorCut(e, b);   // 붉은 협곡: shells turn part of the blow aside
-  if (e.alias === 'warden' && e.state !== 'groggy' && !(e.shieldBroken > 0)) {   // 녹슨 파수꾼: the shield takes blows from the front
+  if ((e.alias === 'warden' || (e.dn === 'gobshield' && e.state !== 'rec' && e.state !== 'bash')) && e.state !== 'groggy' && !(e.shieldBroken > 0)) {   // 녹슨 파수꾼·고블린 방패병: the shield takes blows from the front
     const fa = Math.atan2(P0.y - e.y, P0.x - e.x);
     if (Math.abs(angDiff(fa, e.yaw)) < 1.1) {
       shell = 1 - (1 - shell) * (b.kind === 'smash' ? .55 : .2);
       e.shieldHp = (e.shieldHp == null ? 4 : e.shieldHp) - (b.kind === 'smash' ? 2 : 1);
       glint(e.x + Math.cos(e.yaw) * .4, e.y + Math.sin(e.yaw) * .4, 1, '#e8e8f0', false); sound('block');
-      if (e.shieldHp <= 0) { e.shieldBroken = 6; e.shieldHp = 4; burst(e.x, e.y, 1, 14, [150, 84, 50]); setStatus('파수꾼의 방패가 깨졌다!'); }
+      if (e.dn && window.DN && DN.blocked) DN.blocked(e);
+      if (e.shieldHp <= 0) { e.shieldBroken = 6; e.shieldHp = 4; burst(e.x, e.y, 1, 14, [150, 84, 50]); setStatus(e.dn === 'gobshield' ? '고블린 방패가 쪼개졌다!' : '파수꾼의 방패가 깨졌다!'); }
     }
   }
   let pas = 1;   // 숙련도 15 패시브
@@ -9830,13 +9833,17 @@ const STORY = [
     outro: ['실이 아직 붙어 있네요… 떼어 줄게요. 따뜻해요.', '고치에 갇혀 있던 사람들도 몇 나루로 돌아왔어요. 그중 늪의 뱃사공이 그러는데, 검은물 웅덩이 바닥에서도 같은 빛이 깜빡인대요.'] },
   { boss: 'queen', title: '3장 · 검은물 아래', gold: 260, xp: 600,
     intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 돌 망치에 박아 넣었대요. 그 망치로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.'],
-    outro: ['망치에 박혀 그렇게 두들겨 맞고도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 두 조각만큼 밝아졌어요. 다음은… 협곡이에요. 거기 사람들은 불을 훔쳐 가는 벌레 얘기를 해요.'] },
+    outro: ['망치에 박혀 그렇게 두들겨 맞고도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 세 조각만큼 밝아졌어요. 그런데 사공이 그러는데, 늪 둑 너머 바위산에서 밤마다 북소리랑 낄낄대는 소리가 들린대요.', '늪에서 반짝이는 걸 건져 가는 작은 녀석들을 봤대요. 그쪽으로 조각 하나가 굴러갔을지도 몰라요.'] },
+  // 12/2 새 던전 둘째: 늪과 협곡 사이의 고블린 소굴
+  { boss: 'gobking', title: '4장 · 반짝이 왕의 굴', gold: 330, xp: 950,
+    intro: ['늪 둑 너머 바위산 속에 고블린들이 굴을 파고 들어앉았어요. 반짝이는 건 뭐든 훔쳐다 쌓아 둔대요.', '거기 왕이라는 짤그락이 등불 조각을 냄비 왕관 앞에 박아 넣고 자랑하고 다닌대요.', '겁이 많아서 금화 더미 속에 숨어 부하들만 내보낸대요. 부하들을 쓰러뜨리면 약이 올라 튀어나올 거예요. 화약통 근처에선 조심하고요!'],
+    outro: ['왕관에서 떼어 낸 조각이 아직도 짤그락거리는 것 같아요. 후후.', '훔친 물건 중엔 협곡 사람들 광차도 있었대요. 협곡에선 요즘 불을 훔쳐 가는 벌레 얘기를 해요. 다음은 협곡이에요.'] },
   { boss: 'redback', title: '4장 · 붉은 등껍질', gold: 420, xp: 1400,
     intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.'],
     outro: ['등껍질 조각이 아직도 뜨겁네요!', '협곡 너머 성채에서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
   { boss: 'lord', title: '5장 · 빈 왕좌', gold: 640, xp: 2800,
     intro: ['무너진 성채의 성주는 오래전에 죽었어요. 그런데 조각이 떨어진 날부터 다시 걷기 시작했대요.', '등불의 불이 빈 갑옷을 움직이고 있는 거예요. 불을 되찾으면 그도 쉴 수 있을 거예요.'], 
-    outro: ['성주가… 고맙다고 했다고요? 그 사람도 원래는 나루를 지키던 사람이었대요.', '이제 절반이에요. 고원은 춥지만, 조각이 얼음 속에서 빛나는 게 멀리서도 보인대요.'] },
+    outro: ['성주가… 고맙다고 했다고요? 그 사람도 원래는 나루를 지키던 사람이었대요.', '조각이 제법 모였어요. 고원은 춥지만, 조각이 얼음 속에서 빛나는 게 멀리서도 보인대요.'] },
   { boss: 'frost', title: '6장 · 얼음 속의 불', gold: 900, xp: 4600,
     intro: ['서리 거인 이스베른이 조각을 얼음 속에 가뒀어요. 녹지 않게 하려고 고원 전체를 얼려 버렸죠.', '빙판에서는 미끄러워요. 서두르지 말고 한 발씩.'],
     outro: ['얼음이 녹으면서 조각이 노래하는 것 같았다고요? …등불 소리예요. 옛날엔 밤마다 들렸어요.', '다음 조각은 화산에 있어요. 거기는 원래 불의 땅이라, 조각이 너무 커졌을지도 몰라요.'] },
@@ -9852,6 +9859,8 @@ const STORY = [
 ];
 // 이야기 장 이름표 (12/2 새 던전): 장도 번호(C.story.ch)로 저장돼요. 저장할 때의 장 줄(sids)로, 지금 하고 있던 장의 보스를 지금 줄에서 찾아
 // 거기로 옮겨요. 그 사이에 새로 끼어든 장은 이미 지나간 것으로 쳐요(예전 저장이 앞의 새 던전으로 되돌아가 막히지 않게).
+// 장 번호는 줄 순서대로 다시 매겨요 (새 던전이 사이에 끼어들어도 '1장·2장…'이 이어지게, '마지막 장'은 그대로)
+STORY.forEach((c, i) => { c.title = c.title.replace(/^\d+장/, `${i + 1}장`); });
 const LEGACY_STORY = ['ordun', 'queen', 'redback', 'lord', 'frost', 'ashlord', 'stormward', 'rift'];
 function migrateStory(c) {
   const old = c.sids || LEGACY_STORY, now = STORY.map(ch => ch.boss);
@@ -14317,15 +14326,15 @@ function drawExits() {
 function drawFires() {
   const t = G.time;
   for (const f of fires) {
-    const q = project(f.x, f.y, .1);
+    const q = project(f.x, f.y, f.z || .1);   // z: 벽 횃불처럼 높이 걸린 불 (dungeon.js)
     if (q.sx < clipX0 - 10 || q.sx > clipX1 + 10 || q.sy < clipY0 - 30 || q.sy > clipY1 + 10) continue;
-    const fl = Math.floor(t * 10), pts = [[], [], []];
+    const fl = Math.floor(t * 10 + (f.ph || 0)), pts = [[], [], []], sm = f.small ? .6 : 1;
     for (let k = 0; k < 14; k++) {
-      const h = hash(k, fl % 7), dx = Math.round((hash(k, 3) - .5) * 6), dy = Math.round(h * 7 + (k % 3));
-      pts[dy > 5 ? 2 : dy > 2 ? 1 : 0].push([q.sx + dx * (1 - dy / 12), q.sy - 1 - dy]);
+      const h = hash(k, fl % 7), dx = Math.round((hash(k, 3) - .5) * 6 * sm), dy = Math.round((h * 7 + (k % 3)) * sm);
+      pts[dy > 5 * sm ? 2 : dy > 2 * sm ? 1 : 0].push([q.sx + dx * (1 - dy / 12), q.sy - 1 - dy]);
     }
     drawDots(pts[0], rgb(255, 120, 50)); drawDots(pts[1], rgb(255, 190, 80)); drawDots(pts[2], rgb(255, 240, 170));
-    if (!STILL) for (let k = 0; k < 3; k++) { const e = (t * .7 + k / 3) % 1; drawDots([[q.sx + Math.round(Math.sin(t * 2 + k * 2) * 3), q.sy - 8 - Math.round(e * 18)]], rgb(255, 170, 70)); }
+    if (!STILL) for (let k = 0; k < (f.small ? 1 : 3); k++) { const e = (t * .7 + k / 3) % 1; drawDots([[q.sx + Math.round(Math.sin(t * 2 + k * 2) * 3), q.sy - 8 - Math.round(e * 18)]], rgb(255, 170, 70)); }
   }
 }
 // bulbs breathe light, and glowing motes drift over the undergrowth
@@ -14604,7 +14613,7 @@ function drawLabels() {
     }
     // 몬스터 이름·레벨: over every live foe near you; red when it outlevels you, green when it is well below
     for (const e of (mobLabels ? G.enemies : [])) {
-      if (!alive(e) || e.type === 'boss' || e.type === 'elite' || e.ename || e.dn === 'spiderling') continue;   // elites and named foes already carry their own label (새끼 거미는 떼라서 이름 없이)
+      if (!alive(e) || e.type === 'boss' || e.type === 'elite' || e.ename || e.dn === 'spiderling' || e.dn === 'gobkeg') continue;   // elites and named foes already carry their own label (새끼 거미는 떼라서 이름 없이)
       const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > (e.awake ? 9 : 5.5)) continue;
       const q = project(e.x, e.y, (e.type === 'elite' || e.ename ? 2.6 : 1.9) * (e.r > .8 ? 1.2 : 1)); if (!onView(q)) continue;
       const [x, y] = toScreen(q.sx, q.sy), dl = (e.lvl || 1) - (C.level || 1);
@@ -16262,6 +16271,7 @@ const BOSS_VOX_ADD = {
   stormward: { roar: [[['thunder_crack'], .3, .2], [['sk_zap'], .18, .05]], grunt: [[['sk_zap'], .16]], die: [[['holy_descend'], .3, .5], [['thunder_crack'], .4, 1.2]] },
   rift: { roar: [[['sk_dark'], .3], [['rumble'], .3, .1]], grunt: [[['sk_dark'], .16]], die: [[['sk_dark'], .35], [['boom'], .45, 2.1], [['rumble'], .4, 2.2]] },
   brood: { roar: [[['cloth1', 'cloth2'], .25, .1, .7], [['insect_tick'], .3, .3, .8]], grunt: [[['insect_tick'], .2]], die: [[['wet1', 'wet2'], .4, .3, .7], [['land_heavy'], .45, 1.5, .8], [['insect_die'], .3, 1.6, .7]] },   // 거미 여왕 (dungeon.js)
+  gobking: { roar: [[['coins1', 'coins2'], .3, .05], [['coin_ring'], .22, .25]], grunt: [[['coindrop'], .16]], die: [[['coins1', 'coins2'], .45, .4], [['coindrop'], .35, .9], [['land_heavy'], .45, 1.5, .9], [['coin_ring'], .3, 1.7]] },   // 고블린 왕: 금화 짤그락
 };
 function BOSS_VOX_SFX() {
   const o = {};

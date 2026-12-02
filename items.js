@@ -354,6 +354,10 @@ const BASES = {
     blade: [232, 222, 206], desc: '아르케나의 휘어진 독니를 뽑아 자루를 감은 단검이에요. 빠르게 찌를수록 급소가 잘 보여요. 거미 여왕 아르케나에게서만 나와요.' },
   uq_brood2: { mat: 'cloth', name: '은실 잣는 장갑', type: '장갑', slot: 'hands', req: 1, fixed: 'brood', armor: 6, hp: 16, imp: { aspd: 7, move: 6 }, color: [206, 196, 222], color2: [150, 40, 60], icon: 'arm_gl_001',
     desc: '여왕의 방에 걸린 은빛 실로 짠 장갑이에요. 가볍고 질겨서 손이 저절로 빨라져요. 거미 여왕 아르케나에게서만 나와요.' },
+  uq_gobking: { name: '짤그락의 방울 홀', type: '둔기', slot: 'main', hands: 1, req: 1, fixed: 'gobking', min: 18, max: 25, interval: .44, range: 1.3, stat: '힘', kb: 1.2, hs: .11, groggy: 12, kind: 'smash', imp: { gold: 30, crit: 4 }, icon: 'wpn_mc_001',
+    head: [240, 196, 76], shaft: [196, 148, 56], desc: '짤그락이 흔들며 부하를 부르던 금 방울 홀이에요. 때릴 때마다 짤랑, 금화가 더 잘 떨어져요. 고블린 왕 짤그락에게서만 나와요.' },
+  uq_gobking2: { mat: 'plate', name: '짤그락의 냄비 왕관', type: '투구', slot: 'head', req: 1, fixed: 'gobking', armor: 12, hp: 24, imp: { gold: 25, hp: 20, res_fire: 10 }, color: [176, 112, 66], icon: 'arm_hd_001',
+    desc: '찌그러진 구리 냄비에 숟가락·포크·금 가시를 꽂아 만든 왕관이에요. 우스꽝스럽지만 단단하고, 쓰면 반짝이는 게 눈에 잘 띄어요. 고블린 왕 짤그락에게서만 나와요.' },
   uq_lord2: { name: '왕좌 수호 대검', type: '양손검', slot: 'main', hands: 2, req: 1, fixed: 'lord', min: 40, max: 54, interval: .52, range: 1.9, stat: '힘', kb: 1.1, hs: .1, groggy: 12, kind: 'cleave', imp: { light: 12, armor: 10 }, icon: 'wpn_2h_002',
     blade: [200, 206, 220], desc: '빈 왕좌 옆에 꽂혀 있던 의장 대검이에요. 휘두르면 번개가 칼등을 타고 흘러요. 빈 왕좌의 성주에게서만 나와요.' },
   uq_frost2: { name: '눈보라 장궁', type: '활', slot: 'main', hands: 2, req: 1, fixed: 'frost', min: 24, max: 33, interval: .42, range: 11, stat: '민첩', kb: .3, hs: .03, groggy: 4, kind: 'shoot', imp: { cold: 18, crit: 4 }, icon: 'wpn_bw_003',
@@ -813,7 +817,7 @@ const WA_THEME = {
   6: { acc: [255, 232, 120], acc2: [80, 110, 200], glow: [204, 230, 255], metal: [170, 200, 250], wood: [68, 74, 100], grip: [60, 66, 90], guard: [226, 204, 120] },   // 폭풍 첨탑: 번개 무늬
   7: { acc: [218, 168, 255], acc2: [100, 64, 168], glow: [248, 216, 255], metal: [200, 170, 255], wood: [70, 52, 100], grip: [60, 46, 90], guard: [214, 184, 255] },   // 별빛 틈: 별·떠 있는 조각
 };
-const WA_FIXED = { brood: 1, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
+const WA_FIXED = { brood: 1, gobking: 1, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
 const WA_PLAN = { uq_horn: 0, uq_ash: 5, uq_twin: 7, uq_split: 5 };
 const waRegion = (b, id) => (b.fixed ? (WA_PLAN[id] != null ? WA_PLAN[id] : WA_FIXED[b.fixed] || 0) : b.region || 0);
 const waTier = b => (b.fixed ? 8 : WA_TIER[b.region || 0]);
@@ -1244,6 +1248,13 @@ function waMace(K, b, id, reg, t) {
     shaft(30);
     K.part((s, r) => s >= 26 && s <= 56 && Math.abs(r) <= 1.4 + (s - 26) * .17 && Math.hypot(s - 51, r) <= 6.6 + (s < 51 ? 12 : 0), (s, r, top, bot) => (bot ? 'L' : top ? 'l' : (s + r * 2) % 9 === 0 ? 'L' : 'l'));
     for (const [s, r] of [[42, -3], [48, 2], [52, -3], [37, 1]]) { K.px(s, r, 'L'); K.px(s + 1, r + 1, 'W'); }
+  } else if (b.fixed === 'gobking') {   // 짤그락의 방울 홀: 금 자루 끝에 입이 벌어진 큰 방울, 양옆 작은 방울 둘, 보석
+    shaft(41);
+    K.part((s, r) => s >= 41 && s <= 54 && Math.abs(r) <= 2 + Math.pow((s - 41) / 13, 2.2) * 5.4, (s, r, top, bot) => (s >= 53 || top ? 'E' : bot ? 'd' : Math.abs(r) < 1 && s > 45 && s < 49 ? 'd' : 's'));
+    K.disc(56, 0, 1.5, (s, r, top, bot) => (bot ? 'd' : 'S'));   // 방울 추
+    for (const sd of [-1, 1]) { K.line(42, sd * 2, 44, sd * 6, 'd'); K.disc(45, sd * 7.4, 1.8, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's')); }
+    K.disc(38.5, 0, 1.8, (s, r, top) => (top ? 'O' : 'o'));
+    K.star(52, -11, true);
   } else if (F === 'morning') {   // 가시 철퇴(숲은 나무 몽둥이에 쇠못)
     const wood = (b.region || 0) === 0;
     shaft(38);

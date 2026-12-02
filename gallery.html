@@ -137,13 +137,13 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612021424"></script>
-<script src="engine.js?v=202612021424"></script>
-<script src="items.js?v=202612021424"></script>
-<script src="pfx.js?v=202612021424"></script>
-<script src="pfx-ui.js?v=202612021424"></script>
-<script src="dungeon.js?v=202612021424"></script>
-<script src="game.js?v=202612021424"></script>
+<script src="map.js?v=202612021516"></script>
+<script src="engine.js?v=202612021516"></script>
+<script src="items.js?v=202612021516"></script>
+<script src="pfx.js?v=202612021516"></script>
+<script src="pfx-ui.js?v=202612021516"></script>
+<script src="dungeon.js?v=202612021516"></script>
+<script src="game.js?v=202612021516"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -245,6 +245,8 @@ const MAPS = [
   { id: 'a_5', marsh: true, name: '구역 5 장면', sub: '썩은 갈대밭', shot: 'gallery-shots/zone04.png', desc: '갈대가 키를 넘는 늪 한가운데. 갈대 창병과 서리불 도깨비가 섞이고, 안개 두꺼비가 짙은 안개를 뿜는다.' },
   { id: 'a_6', marsh: true, name: '구역 6 장면', sub: '검은물 웅덩이', shot: 'gallery-shots/zone05.png', desc: '늪의 끝, 검은물 웅덩이. 두르감이 돌 망치를 메고 어슬렁대는 진흙 바닥이다.' },
   { id: 'a_8', marsh: true, name: '보스 · 검은물 거한 두르감', sub: '검은물 웅덩이', shot: 'gallery-shots/boss3.png', desc: '멀리서 뛰어오른 두르감이 내려앉으며 둘레로 바위판이 솟는 순간. 그림자 원이 보이면 바로 밖으로 빠져야 한다. 내려찍기는 앞으로 바위판이 줄지어 솟으니 옆으로 비킨다.' },
+  { id: 'z_gb1', name: '구역 9 장면', sub: '고블린 굴 어귀', shot: 'gallery-shots/goblin1.png', desc: '고블린 소굴의 첫 구역. 늪 둑 너머 바위산 속 땅굴이에요. 버팀목에 걸린 횃불 둘레만 따뜻하고, 바닥엔 지푸라기·뼈·떨어진 금화, 머리 위로 깃발 줄, 곳곳에 화약통. 갱도 구덩이는 널빤지 다리로 건너요 (2026-12-02).' },
+  { id: 'z_gb2', name: '구역 10 장면', sub: '짤그락의 보물굴', shot: 'gallery-shots/goblin2.png', desc: '고블린 소굴의 보스 구역. 나무 창살문(F)을 올리고 들어서면 방 한가운데 훔친 금화 더미와 해골 왕좌, 벽을 따라 땅굴 구멍 넷이 있어요. 왕 짤그락은 더미 속에 숨어 구멍으로 부하를 보내요 (2026-12-02).' },
   { id: 'a_9', canyon: true, name: '구역 7 장면', sub: '협곡 어귀', shot: 'gallery-shots/zone06.png', desc: '두르감의 웅덩이를 지나면 땅이 말라 붉은 협곡이 된다. 마른 강바닥이 길이 되고, 사암 첨탑이 늘어서 있다.' },
   { id: 'a_10', canyon: true, name: '구역 8 장면', sub: '마른 강바닥', shot: 'gallery-shots/zone07.png', desc: '불씨 박쥐가 섞이는 강바닥. 정예 용광로 갑충이 거인의 뼈 근처를 지킨다.' },
   { id: 'z_8', name: '구역 9 장면', sub: '붉은등 둥지', shot: 'gallery-shots/zone08.png', desc: '붉은 협곡의 구역 9. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
@@ -486,7 +488,7 @@ function pick(id) {
     applyRegion(cave ? 'cave' : MAP.region || 0);
   }
   groundAt = town ? [MAP.plaza.x + 2, MAP.plaza.y + 2] : cave ? [MAP.hall.x - 2.2, MAP.hall.y - 2.2] : [MAP.clearings[0].x, MAP.clearings[0].y];   // 동굴: the far wall of the dragon's hall sits behind it
-  if (reg === 8) { const c = MAP.clearings.filter(c => !c.cut && !c.gallery).sort((a, b) => b.r - a.r)[0]; if (c) groundAt = [c.x, c.y]; }   // 굴: 가장 넓은 빈터 바닥
+  if (reg === 8 || reg === 9) { const c = MAP.clearings.filter(c => !c.cut && !c.gallery).sort((a, b) => b.r - a.r)[0]; if (c) groundAt = [c.x, c.y]; }   // 굴: 가장 넓은 빈터 바닥
   if (marsh) MAP.pools = info.pool ? [{ x: groundAt[0] + (id === 'm_ferry' ? 0 : .1), y: groundAt[1] + (id === 'm_ferry' ? 0 : .1), r: id === 'm_ferry' ? 2.4 : 2.1 }] : [];
   if (canyon && !MAP.clearings.some(c => c.gallery)) MAP.clearings.push({ x: -6, y: -6, r: 13, gallery: true });   // the canyon's open floor under the subject
   if (where !== 'town') buildWalkGrid();
@@ -539,7 +541,7 @@ function pick(id) {
     if (id === 'merchant') { G.enemies = []; G.merch = { x: at, y: at, yaw: .785, stock: [] }; }
     if (G.enemies[0]) { const E0 = G.enemies[0];   // 특수 이벤트: the game's own looks and moves
       if (id === 'goblin') Object.assign(E0, { type: 'fox', kind: undefined, ev: 'goblin', ename: '보물 고블린', pal: [[70, 46, 10], [200, 150, 40], [255, 236, 150]], r: .5, evT: -1e9, lastHp: E0.hp, hp: 1e9, maxHp: 1e9 });
-      if (window.DN && DN.GAL && DN.GAL[id]) DN.galSpawn(id, id === 'brood' ? -2.4 : at);   // 던전 몹: 게임의 spawnEnemy 그대로
+      if (window.DN && DN.GAL && DN.GAL[id]) DN.galSpawn(id, DN.GAL[id].type === '보스' ? -2.4 : at);   // 던전 몹: 게임의 spawnEnemy 그대로
       if (id === 'rival') { Object.assign(E0, { type: 'raider', kind: undefined, ev: 'rival', ename: '차원 너머의 모험가', pal: null, r: .5, evCd: 3, skCd: 2, cd: 1 }); const k = ST.mainBase.kind; if (k !== 'shoot') { E0.melee = k; E0.reach = 1.6; } } }
     bakeScene();
   }
@@ -628,6 +630,7 @@ function buildList() {
     group(list, '이끼 숲의 적', Object.entries(ENEMIES).filter(([, e]) => !e.marsh && !e.canyon && !e.frost && !e.reg && !e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     for (const r of [8]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '안개 늪의 적', Object.entries(ENEMIES).filter(([, e]) => e.marsh).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    for (const r of [9]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '붉은 협곡의 적', Object.entries(ENEMIES).filter(([, e]) => e.canyon).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '서리 고원의 적', Object.entries(ENEMIES).filter(([, e]) => e.frost).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     for (const r of [4, 5, 6, 7]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
@@ -1023,6 +1026,7 @@ function frame(now) {
     // each loop ends with the death poof, so it is on the page too
     if (!galOwnDeath(e)) { const ph = G.time % 4; if (V.lastPh != null && ph < V.lastPh) deathPoof(e, [150, 150, 170], e.type === 'boss' ? 2.6 : 0); V.lastPh = ph; }   // 틈을 지키는 것은 7초 순환 끝에 심장으로 빨려 들며 사라져요
     updatePoofs(dt); drawPoofs();
+    if (e.dn && window.DN && DN.galOver) DN.galOver(e, dt);   // 던전: 예고·고리·pixelfx는 그림자 뒤에 (dungeon.js)
     drawCanyonMarks(e);
     if (e.state === 'windup' && e.type !== 'lancer') drawTelegraph(e);
     if (G.mists && G.mists.length) drawMists();

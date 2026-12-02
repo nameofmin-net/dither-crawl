@@ -16,11 +16,15 @@ window.ZONES = [
   { id: 'marsh1', name: '안개 늪 어귀', base: 10, region: 1, elem: 'cold', kinds: ['toad', 'lancer'], pois: ['wreck', 'stilts', 'camp'], ferry: true },
   { id: 'marsh2', name: '썩은 갈대밭', base: 12, region: 1, elem: 'cold', kinds: ['toad', 'lancer', 'wisp'], pois: ['stilts', 'wreck', 'stones'] },
   { id: 'marsh3', name: '검은물 웅덩이', base: 14, region: 1, elem: 'cold', kinds: ['toad', 'lancer', 'wisp'], pois: ['wreck', 'stilts'], lighthouse: true, boss: 'queen' },
+  // 고블린 소굴 (12/2 새 던전 둘째): 늪 둑 너머 바위산 속 땅굴. Lv 15~19, 주제 '떼로 몰려오는 졸개'. 두르감을 쓰러뜨리면 열리고,
+  // 고블린 왕 짤그락을 쓰러뜨려야 협곡으로 나가요. 왕은 금화 더미 속에 숨어 부하들만 내보내다 가끔 튀어나와요 (dungeon.js)
+  { id: 'goblin1', name: '고블린 굴 어귀', base: 15, region: 9, kinds: ['gobgrunt', 'gobbomber', 'gobgrunt', 'gobshield'], pois: ['junk', 'stew', 'bones'], den: 'goblin' },
+  { id: 'goblin2', name: '짤그락의 보물굴', base: 17, region: 9, kinds: ['gobgrunt', 'gobbomber', 'gobshield', 'gobdrum'], pois: ['junk', 'hoard', 'stew'], den: 'goblin', boss: 'gobking' },
   // 붉은 협곡: past the queen's pools the ground dries out into orange cliffs and an old riverbed
-  // 기획: Lv 16~24, 불 지역, 주제 '단단한 적'. 여왕을 쓰러뜨리면 열림
-  { id: 'canyon1', name: '협곡 어귀', base: 16, region: 2, elem: 'fire', kinds: ['beetle', 'raider'], pois: ['bones', 'cart', 'tower'] },
-  { id: 'canyon2', name: '마른 강바닥', base: 18, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['cart', 'tower', 'bones'] },
-  { id: 'canyon3', name: '붉은등 둥지', base: 21, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['bones', 'tower'], boss: 'redback' },
+  // 기획: Lv 16~24 (12/2 고블린 소굴이 앞에 들어와 18~24), 불 지역, 주제 '단단한 적'. 고블린 왕을 쓰러뜨리면 열림
+  { id: 'canyon1', name: '협곡 어귀', base: 18, region: 2, elem: 'fire', kinds: ['beetle', 'raider'], pois: ['bones', 'cart', 'tower'] },
+  { id: 'canyon2', name: '마른 강바닥', base: 20, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['cart', 'tower', 'bones'] },
+  { id: 'canyon3', name: '붉은등 둥지', base: 22, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['bones', 'tower'], boss: 'redback' },
   // 무너진 성채 (기획 4): 폭풍 속 폐허 성. Lv 24~32, 번개, 주제 '막는 적'. 붉은등을 쓰러뜨리면 열림
   { id: 'castle1', name: '무너진 성문', base: 24, region: 4, elem: 'light', kinds: ['warden', 'armor'], pois: ['stones', 'cairn', 'camp'] },
   { id: 'castle2', name: '번개 맞은 탑', base: 26, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'bones', 'camp'] },
@@ -43,7 +47,7 @@ window.ZONES = [
   { id: 'rift3', name: '틈의 중심', base: 58, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'icefall'], boss: 'rift', float: true },
 ];
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' },
-  { name: '거미 동굴', verb: '거미줄을 치는 중…', den: 'spider' }];
+  { name: '거미 동굴', verb: '거미줄을 치는 중…', den: 'spider' }, { name: '고블린 소굴', verb: '땅굴을 파는 중…', den: 'goblin' }];
 // 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
 window.MAP_K = 1.42;
 // 길 짜는 법의 판 번호: 바뀌면 예전 저장의 구역 씨앗을 새로 뽑는다 (2 = 12/1 시작·출구 랜덤, 3 = 12/2 지형 장치·보스방 길목)
@@ -54,7 +58,7 @@ window.BOSS_ROOM_R = 12 * ROOM_K;
 window.MAP_BOUNDS = { x0: -6, x1: Math.round(108 * MAP_K), y0: -Math.round(32 * MAP_K), y1: Math.round(32 * MAP_K) };
 window.POI_NAMES = { camp: '버려진 야영지', stones: '선돌 고리', log: '쓰러진 거목', mushring: '빛버섯 고리', ruins: '무너진 사당', holes: '검은물 둥지',
   wreck: '부서진 나룻배', stilts: '버려진 장대집', lighthouse: '가라앉은 등대', bones: '거인의 뼈', cart: '버려진 광차', tower: '약탈자 망루', icefall: '얼어붙은 폭포', mammoth: '얼음 속 거수', cairn: '눈 덮인 돌탑',
-  cocoons: '매달린 고치들', eggs: '빛나는 알 무더기' };
+  cocoons: '매달린 고치들', eggs: '빛나는 알 무더기', junk: '고블린 고물 더미', hoard: '훔친 보물 더미', stew: '끓는 고블린 솥' };
 
 // 지형 장치 (12/2): 지역마다 큰 길을 한 번 가로지르는 띠 하나 — 숲 개울, 늪 물길, 협곡 낭떠러지, 고원 얼음 틈, 성채 해자, 화산 용암 강,
 // 첨탑 구름 낭떠러지, 별빛 틈. 다리 하나로만 건너요: 옆길·옆 공터·고리 길은 이 띠를 피해서 깔아서 다리가 길목이 돼요.
@@ -65,6 +69,7 @@ window.GAP_OF = {
   4: { kind: 'moat', hw: 2.0, bw: 1.6, name: '해자', bridge: '돌다리' }, 5: { kind: 'lava', hw: 2.2, bw: 1.5, name: '용암 강', bridge: '현무암 다리' },
   6: { kind: 'sky', hw: 2.7, bw: 1.3, name: '구름 낭떠러지', bridge: '밧줄 다리' }, 7: { kind: 'void', hw: 2.5, bw: 1.3, name: '별빛 틈', bridge: '빛의 다리' },
   8: { kind: 'chasm', hw: 2.3, bw: 1.25, name: '깊은 틈', bridge: '거미줄 다리' },
+  9: { kind: 'shaft', hw: 2.2, bw: 1.3, name: '갱도 구덩이', bridge: '널빤지 다리' },
 };
 // 선분·꺾은선 계산 (map.js와 game.js가 같이 써요). 점은 [x, y]나 {x, y}
 window.GEO = (() => {

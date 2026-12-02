@@ -91,6 +91,8 @@ function hash(x, y) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
+// Dither Crawl 12/2: 보스 몸에 쓰는 싼 결 — 나무결(bark)·돌(rock)·이끼(moss)는 픽셀마다 sin 해시 대신 이 표를 봐요 (64x64, 화면 픽셀에 붙음)
+const GRAIN_T = (() => { const a = new Float32Array(4096); for (let i = 0; i < 4096; i++) a[i] = hash(i & 63, i >> 6); return a; })();
 function noise(x, y) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = ease(x - ix), fy = ease(y - iy);
   return lerp(lerp(hash(ix, iy), hash(ix + 1, iy), fx), lerp(hash(ix, iy + 1), hash(ix + 1, iy + 1), fx), fy);
@@ -122,6 +124,7 @@ const VOID_TEX = (() => {
   for (let k = 0; k < 150; k++) { const x = rnd() * N | 0, y = rnd() * N | 0, r = rnd(); T[y * N + x] = r < .55 ? 4 : r < .85 ? 5 : 6; }
   return T;
 })();
+let GHOST = null;   // Dither Crawl 12/2 망령: [y0, 1/(y1-y0)] — below screen row y0 a ball fades out in Bayer dither, gone by y1
 let TUBE = null;   // set by capsule(): the tube's axis in screen space
 let capture = null; // when set, sphere() records pixels instead of drawing them
 let RECOLOR = null;   // when set, every colour a creature is drawn with is swapped onto its region's palette
@@ -146,6 +149,7 @@ function sphere(x, y, z, r, c, mode) {
     if (nn > 1) continue;
     const nz = Math.sqrt(1 - nn), d = pd + r * nz, i = iy * W + ix;
     if (d <= zb[i]) continue;
+    if (GHOST && BAYER[(iy & 3) * 4 + (ix & 3)] < (iy - GHOST[0]) * GHOST[1]) continue;
     let l, vz = nz;   // vz: how much the surface faces the camera (the tube's own direction taken out) — the void's rim
     if (TUBE) {   // 매끈한 관: light from the normal with the tube's own direction taken out, so the beads don't show
       const t = dx * TUBE[0] + dy * TUBE[1] + nz * TUBE[2]; let mx = dx - t * TUBE[0], my = dy - t * TUBE[1], mz = nz - t * TUBE[2];
@@ -153,6 +157,7 @@ function sphere(x, y, z, r, c, mode) {
       l = clamp(-.55 * mx - .6 * my + .58 * mz, 0, 1); vz = mz;
     } else l = clamp(-.55 * dx - .6 * dy + .58 * nz, 0, 1);
     if (mode === 'rough') l += (hash(ix, iy) - .5) * .55;
+    else if (mode === 'rock') l += (GRAIN_T[(iy & 63) * 64 + (ix & 63)] - .5) * .55;
     if (dy > .35) l = Math.max(l, .12 + dy * .24); // warm light bouncing off the ground
     if (capture) {
       capture.push(ix, iy, d, ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)]);
@@ -190,10 +195,26 @@ function sphere(x, y, z, r, c, mode) {
       if (l > .72 && ((ix + iy) & 1)) { pix[i] = rgb(250, 252, 255); continue; }
       pix[i] = ramp[clamp(k, 1, 4)]; continue;
     }
+    if (mode === 'bark') {    // 나무껍질(보스): 나무와 같은 낮은 대비와 결, 결은 표에서
+      let k = Math.floor(l * 3.4 + .8);
+      if (GRAIN_T[(iy & 63) * 64 + ((ix >> 1) & 63)] < .18) k -= 1;
+      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+    }
+    if (mode === 'moss') {    // 이끼(보스): 털처럼 들쭉날쭉한 가장자리와 얼룩, 표에서
+      const g = GRAIN_T[(iy & 63) * 64 + (ix & 63)];
+      if (nn > .7 && GRAIN_T[(ix & 63) * 64 + ((iy + 17) & 63)] < .35) continue;
+      pix[i] = ramp[clamp(Math.floor(l * 4.2 + .3 + (g - .5) * 1.1), 1, 4)]; continue;
+    }
     if (mode === 'wood') {    // 나무: 낮은 대비, 결 따라 어두운 줄
       let k = Math.floor(l * 3.4 + .8);
       if (hash(ix >> 1, iy) < .18) k -= 1;
       pix[i] = ramp[clamp(k, 1, 4)]; continue;
+    }
+    if (mode === 'lacq') {    // 옻칠한 갑각(보스): 단단한 띠, 아주 작은 흰 광, 위쪽 테두리는 밝게·나머지 테두리는 어둡게
+      if (l > .955) { pix[i] = rgb(255, 240, 226); continue; }
+      let k = Math.floor(l * 4.6 + .1);
+      if (TUBE ? vz < .42 : nn > .84) k = !TUBE && dy < -.3 && l > .5 ? 4 : Math.min(k, 1);
+      pix[i] = ramp[clamp(k, 0, 4)]; continue;
     }
     if (mode === 'shell') {   // 갑각: 단단한 띠, 마디 선, 위쪽에 짧은 광
       let k = Math.floor(l * 5 - .2);

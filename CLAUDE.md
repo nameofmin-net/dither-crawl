@@ -1,7 +1,7 @@
 # Dither Crawl — 작업 규칙
 
 ## 구조
-- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → pfx-ui.js → title.js → game.js → cloud.js
+- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → pfx-ui.js → title.js → game.js → camp.js → cloud.js
 - `gallery.html` — 도감(같은 스크립트 사용)
 - `gallery-skills/` — 도감 '스킬 GIF' 탭 움짤(스킬 id.gif, 240x180·25fps). `node tools/skillgif/record.js [id 앞 글자…]`로 찍음(Playwright+ffmpeg, 전부 약 3분). 스킬 연출을 고치면 그 스킬만 다시 찍는다(예: `… record.js fs_`)
 - `map.js` (~215줄) — ZONES/REGIONS, 구역·마을·훈련장 맵 생성
@@ -9,6 +9,7 @@
 - `items.js` (~1370줄) — 아이템 데이터. 무기 아이콘 그림(weaponArt)도 여기
 - `game.js` (~10,850줄, 855KB) — 게임 로직 전부. **통째로 읽지 말 것.** `grep -n`으로 위치를 찾고 `offset/limit`로 필요한 구간만 읽는다.
 - `title.js` — 타이틀 화면 도트 연출(제목·문장을 캔버스에 직접 그림, 디더 등장/전환). game.js가 `window.TitleFx`로 부름. 도감은 안 읽음
+- `camp.js` — 캐릭터 만들기 장면 '모닥불 야영지'(index.html만, game.js 뒤, `window.Camp`). 밤의 마을 광장 모닥불 둘레에 여덟 직업(START_WPN 순서, SEATS·POSES)이 앉거나 서 있고, 고르기(pick) → 직업 미리보기(preview: 불 앞으로 걸어 나와 평타 시범, 오른쪽에 무기·대표 스킬 GIF) → 꾸미기(custom: 기존 #creator .cbox) 차례. 사람은 drawRival처럼 G.player·C·ST를 바꿔 끼워 그림, 밤은 화면 픽셀 디더 패스(night). game.js는 openCreator·creatorTick·draw·updateCamera·keydown·cback·cstart·closeTitle에서 window.Camp가 있을 때만 부름(도감·훈련장엔 없음)
 - `title-bg.jpg` — 타이틀 숲 배경, `fonts/` — 갈무리 9·11·11Bold·14 픽셀 폰트(OFL, `fonts/OFL-Galmuri.md`, KS X 1001 한글 2350자+게임에 쓰는 글자만 남긴 부분집합)
 - 글자 크기 규칙: 갈무리9=10px·20px, 갈무리11=12·24·36·48px(굵게는 11Bold), 갈무리14=15·30px. 크기를 정하는 규칙에 font-family도 같이 적는다(따로 떨어진 font-family만 있는 규칙은 두지 않음)
 - `pfx.js` — pixelfx 라이브러리 번들(1줄로 압축됨). **직접 읽거나 수정하지 않는다.**
@@ -105,3 +106,4 @@
 - 2026-12-02: 불상 키우기(사용자: 팔 굵기·규모 더 넓게) — bdK 게임 1.4→1.9·도감 1→1.12, 등 뒤로 물러서는 거리 offK=√(k/예전), 치는 손 bdHK(B)=예전 대비 배율, 팔 굵기 BD_ARMK 1.45·쉬는 팔 th .26/.16·손 hs .68/.64, 부채 팔 길이 1.85~2.25(옆 1.8~2.15). 커지니 뒤쪽 나무 잎·그림자가 불상 위에 얼룩져서: 앞·옆 모습 불상은 잎·그림자 다음에 그림(draw(): heroMaskOn/Off로 주인공을 그릴 때 깊이가 바뀐 칸을 FS_HM에 기억 → fsInkA가 그 칸은 건너뜀), 깊이는 높을수록 앞(BD_DZ 선 몸의 3배, 치는 팔 barm은 flat), 몸 속 그늘은 어두운 색 대신 옅게(R[max(2,v)]). 빠르게: 기의 손은 모양을 크기·각도(96단계)별로 재 둔 점 목록(fsHandPts, FS_HAND_C 500개)으로 찍음(fsHandSoft) — 불상 그리기 3.3→1.9ms(헤드리스). 도감 GIF fs_u_* CROP=20,2,240,180.
 - 2026-12-02: 천 갈래 주먹 묵직하게(사용자: 조금 더 천천히, 10번이면 5번만) — 총난타 18박(0.1초)→9박(0.2초), 한 방 45%→90%(총 피해 같음), 박마다 소리·화면 떨림·카메라 밀림·맞은 적 .06초 굳음, 불상 팔은 박마다 셋(0.066초 간격, fs 1.15·th .18·k .8, 크게 들었다 꽂음).
 - 2026-12-02: 보스 2페이즈 지형 — 문 달린 보스방의 보스가 격노(체력 50%, bossRage)하면 phaseStart: 바뀔 자리가 지역 색으로 디더 깜빡·금이 번짐(drawPhase, 1.8초 PHASE_WARN) → phaseGo에서 바닥이 차례로 바뀜(1.1초). PHASE_LOOK: 숲 가시덤불(hazard 'thorn': 느려짐 ×.6·초당 최대 체력 5%, 구르면 안전, 뿌리 아치는 굽기 때 그려 둠)·늪 진창·협곡/첨탑 가장자리 무너짐(bite: 화로 사이)·서리/균열 구멍(hole)·성채 함정 발판·화산 용암. planPhase(굽기 전, 문·출구·화로·소품 피함, offPit이 그 자리 장식 막음)·prepPhase(굽기 끝: 바뀔 픽셀 색·깊이·kinds를 순서대로 P.I/C/Z/G/K/O, 구멍 벽은 PX_DEPTH×3으로 깊어 보이게). 무너질 땐 gapGrid·walkGrid에 찍어 막고(overPit·pitFall 그대로), 그 위 주인공은 안쪽으로 밀려나며 8% 피해, 일반 몹은 fallInto로 떨어짐, 보스·날짐승은 안쪽으로. 죽고 돌아오면(보스 살아 있으면) phaseReset으로 픽셀·격자·hazard·LAVA·raged 원래대로. 소리 phase_quake·phase_crumble.
+- 2026-12-02: 캐릭터 만들기 개편 '모닥불 야영지'(camp.js) — 프롤로그 뒤 openCreator가 Camp.open(): 밤의 광장(MAP.plaza 남동쪽 F) 모닥불(pfx campfire) 둘레에 여덟 직업이 저마다 자세(칼 가는 검사·대검에 기댄 대검사·가부좌 수도사·창 세운 파수꾼·상자 위 단검 던지기 도적·무릎 꿇고 시위 당기는 사냥꾼·원소 불꽃 띄운 마법사·섀도복싱 격투가). heroFigure에 앉기(pose.hipZ·pose.legs{R,L}{at,n,toe}·pose.seat). 직업 옷 CLASS_OUTFIT(heroLook, 빈 부위만). 마우스 올리면 금빛 테두리(capture), 누르면(폰은 탭) 일어나 불 앞(stage, 뒷줄은 via로 돌아 나옴)에서 평타 3번(활·지팡이는 G.arrows에 camp 표시 탄), #campui 오른쪽에 설명·시작 무기·다루기·대표 스킬 셋(gallery-skills GIF). '이 직업으로' → creatorUse(i,x,y,yaw) 꾸미기(직업 줄 '◂ 직업 바꾸기'), 뒤로 = backToPreview. 모험 시작은 Camp.leave(확대 풀기)+걸어 나감+TitleFx.veil(디더 막) → startAdventure. 키: ←→ 고르기·Enter·Esc. 카메라 확대는 #stage CSS transform(layout), 클릭 판정은 화면→장면 좌표(pickAt). 야영지 동안 G.paused(이야기 장면이 풀어 둔 것), tick이 불티·pfx를 돌림.

@@ -3954,7 +3954,7 @@ function buildTouch() {
   rm.querySelector('button').addEventListener('click', () => { goFullLand(); }); if (!fsAvail()) rm.querySelector('button').style.display = 'none';
   document.body.appendChild(rm);
   const cl = document.createElement('button'); cl.id = 'touchclose'; cl.type = 'button'; cl.textContent = '✕ 닫기';
-  cl.addEventListener('click', ev => { ev.stopPropagation(); hideTip(); padKey('keydown', 'Escape'); padKey('keyup', 'Escape'); }); document.body.appendChild(cl); touch.close = cl;
+  cl.addEventListener('click', ev => { ev.stopPropagation(); hideTip(); setSalvMode(false, true); padKey('keydown', 'Escape'); padKey('keyup', 'Escape'); }); document.body.appendChild(cl); touch.close = cl;
   // 창 안 물건: 손가락으로 한 번 누르면 설명만(손을 떼도 남는다), 같은 것을 한 번 더 누르면 원래 클릭(장착·구매 등). 길게 누르기로 분해하던 것은 뺌(잘못 눌러 장비가 사라짐)
   const TIPS = '.bitem, #inv .slot, #town .cell';
   let armed = null, lastTouch = 0;
@@ -3970,6 +3970,7 @@ function buildTouch() {
     if (performance.now() - lastTouch > 800) return;
     const el = ev.target.closest && ev.target.closest(TIPS);
     if (!el) return;
+    if (salvMode && el.closest('#inv')) { armed = null; return; }   // 분해 모드: 설명 먼저 띄우지 않고 바로(에픽 이상은 분해 모드가 한 번 더 묻는다)
     if (armed !== el || !el.isConnected) { armed = el; ev.stopPropagation(); ev.preventDefault(); return; }
     armed = null; setTimeout(hideTip, 0);
   }, true);
@@ -4021,7 +4022,7 @@ function buildTouch() {
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 조이스틱', '이동 · 메뉴 「조이스틱 조정」에서 자리·크기, 고정/누른 자리'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
       ['공격 둘레 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
-      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 분해는 가방 아래 버튼으로'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
+      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 분해는 가방의 「분해」를 누르고 장비를 눌러요'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   // 체력·마나 막대(구슬 대신, 왼쪽 위): 레벨 칸 + 체력(따라 줄어드는 흰 자국) + 마나 + 경험치 줄
   const mb = document.createElement('div'); mb.id = 'mbars';
@@ -14579,7 +14580,7 @@ function drawLabels() {
 }
 
 /* ---------- inventory and tooltips ---------- */
-let invOpen = false, statsOpen = false;
+let invOpen = false, statsOpen = false, salvMode = false;   // salvMode: 가방의 분해 모드(망치 커서)
 // 12/2 PC UI: 창마다 오른쪽 위에 ✕ 닫기 (폰은 #touchclose 하나로 닫으니 숨김)
 function winClose(win, fn, keys) {
   const box = win && win.querySelector('.box'); if (!box || box.querySelector(':scope > .xbtn')) return;
@@ -14589,7 +14590,7 @@ function winClose(win, fn, keys) {
 function toggleInv(open = !invOpen) {
   invOpen = open; G.paused = open || statsOpen; if (open) G.tutBag = true;
   $('inv').classList.toggle('open', open);
-  hideTip();
+  hideTip(); if (!open) setSalvMode(false, true);
   if (open) { G.keys.clear(); renderInv(); fitPanels('inv'); }
 }
 // 능력치 창: 가방과 따로 열고 닫는다. 둘 다 열면 나란히, 화면이 좁아 안 들어가면 먼저 연 창을 닫는다
@@ -14679,9 +14680,9 @@ function renderInv() {
       el.addEventListener('pointerenter', ev => showTip(it, ev, 'equipped'));
       el.addEventListener('pointermove', moveTip);
       el.addEventListener('pointerleave', hideTip);
-      el.addEventListener('click', () => { unequip(s.id); });
+      el.addEventListener('click', () => { if (salvMode) { setStatus('끼고 있는 장비는 분해 안 돼요. 먼저 벗어 주세요.', 1.8); sound('fail'); return; } unequip(s.id); });
       el.draggable = true;
-      el.addEventListener('dragstart', ev => { hideTip(); invDrag = { from: 'equip', slot: s.id, it }; ev.dataTransfer.setData('text/plain', 'eq'); ev.dataTransfer.effectAllowed = 'move'; });
+      el.addEventListener('dragstart', ev => { if (salvMode) { ev.preventDefault(); return; } hideTip(); invDrag = { from: 'equip', slot: s.id, it }; ev.dataTransfer.setData('text/plain', 'eq'); ev.dataTransfer.effectAllowed = 'move'; });
       el.addEventListener('dragend', () => { invDrag = null; bagHover(-1); });
     }
     el.addEventListener('dragover', ev => { if (invDrag && invDrag.from === 'bag') { ev.preventDefault(); el.classList.add('over'); } });
@@ -14690,7 +14691,7 @@ function renderInv() {
     eq.appendChild(el);
   }
   const bag = $('bag');
-  bag.innerHTML = '';
+  bag.innerHTML = ''; salvUI();
   BAG_CELL = TOUCHY() ? 36 : 40;
   bag.style.gridTemplateColumns = `repeat(${BAG_W}, ${BAG_CELL}px)`; bag.style.gridTemplateRows = `repeat(${BAG_H}, ${BAG_CELL}px)`;
   winClose($('inv'), () => toggleInv(false), 'I · Esc');
@@ -14710,13 +14711,15 @@ function renderInv() {
     el.style.borderColor = itemCss(it);
     el.style.background = `color-mix(in srgb, ${itemCss(it)} 14%, #221a12)`;
     itemMarks(el, it, 'bag');
-    el.addEventListener('pointerenter', ev => { hoverItem = it; if (it.fresh) { delete it.fresh; saveDirty = true; const n = el.querySelector('.nw'); if (n) n.remove(); } showTip(it, ev, 'bag'); wantSlot(it, true); });
+    if (salvArm === it && performance.now() - salvArmAt < SALV_ARM_T * 1000) el.classList.add('arm');
+    el.addEventListener('pointerenter', ev => { hoverItem = it; if (it.fresh) { delete it.fresh; saveDirty = true; const n = el.querySelector('.nw'); if (n) n.remove(); } showTip(it, ev, 'bag'); wantSlot(it, !salvMode); });
     el.addEventListener('pointermove', moveTip);
     el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); wantSlot(null, false); });
-    el.addEventListener('click', () => { wantSlot(null, false); equipFromBag(i); });
-    el.addEventListener('contextmenu', ev => ev.preventDefault());   // 우클릭 분해는 뺌(잘못 눌러 장비가 사라짐). 브라우저 메뉴만 막는다
+    el.addEventListener('click', () => { wantSlot(null, false); if (salvMode) salvClick(i, el); else equipFromBag(i); });
+    el.addEventListener('contextmenu', ev => ev.preventDefault());   // 우클릭 분해는 뺌(잘못 눌러 장비가 사라짐). 브라우저 메뉴만 막는다(분해 모드에선 우클릭 = 모드 끝)
     el.draggable = true;
     el.addEventListener('dragstart', ev => {
+      if (salvMode) { ev.preventDefault(); return; }
       hideTip(); wantSlot(it, true); const r = el.getBoundingClientRect();
       invDrag = { from: 'bag', i, it, off: [Math.floor((ev.clientX - r.left) / BAG_CELL), Math.floor((ev.clientY - r.top) / BAG_CELL)] };
       ev.dataTransfer.setData('text/plain', 'bag'); ev.dataTransfer.effectAllowed = 'move';
@@ -14948,7 +14951,11 @@ function tipCard(it, where, vs, role) {
   const FOOT = { bag: `클릭: 장착 · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
-  const chips = t => t.replace(/^(클릭|한 번 더 누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
+  if (salvMode) {   // 분해 모드: 가방 장비는 누르면 분해, 끼고 있는 건 안 됨
+    FOOT.bag = it.lock ? (TOUCHY() ? '잠긴 장비 · 분해 안 돼요' : '잠긴 장비 · 분해 안 돼요 · L 풀기') : `${TOUCHY() ? '누르기' : '클릭'}: 분해 · 가루 ${RARITY[it.rarity].dust}${salvPrecious(it) ? ' · 두 번 눌러야 해요' : ''}`;
+    FOOT.equipped = '끼고 있는 장비는 분해 안 돼요';
+  }
+  const chips = t => t.replace(/^(클릭|한 번 더 누르기|누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
   const kind = isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}`;
   const req = `아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
@@ -15056,32 +15063,153 @@ function unequip(slot, at = -1) {
   equipChanged();
   return true;
 }
-let lastSalv = null, undoT = 0;
-function salvage(indices) {
+// 분해 되돌리기: 분해한 묶음을 쌓아 두고 Ctrl+Z(·되돌리기 버튼) 한 번에 하나씩 되돌린다. 마지막 분해 12초 뒤 사라짐
+let salvUndo = [], undoT = 0;
+function salvage(indices, hit) {
   let got = 0, kept = 0; const gone = [];
   for (const i of indices) { const it = C.bag[i]; if (!it) continue; if (it.lock) { kept++; continue; } got += RARITY[it.rarity].dust; gone.push([i, it]); C.bag[i] = null; }
-  if (!got) { if (kept) { setStatus('잠긴 장비예요. 마우스를 올리고 L을 누르면 풀려요.', 2); sound('fail'); } return; }
+  if (!got) { if (kept) { setStatus('잠긴 장비예요. 마우스를 올리고 L을 누르면 풀려요.', 2); sound('fail'); } return 0; }
   C.dust += got; saveDirty = true;
-  lastSalv = { gone, dust: got };
+  salvUndo.push({ gone, dust: got }); if (salvUndo.length > 30) salvUndo.shift();
   setStatus(`분해해서 가루 ${got}개를 얻었어요.${kept ? ` 잠긴 ${kept}개는 남겼어요.` : ''} 되돌리려면 Ctrl+Z`);
-  sound('salvage');
+  sound(hit ? (gone[0][1].rarity >= 3 ? 'salv_hit_big' : 'salv_hit') : 'salvage');
   renderInv(); hud(); hideTip(); showUndo();
+  return got;
 }
 function showUndo() {
   let b = $('undoSalv');
-  if (!b && $('salvR')) { b = document.createElement('button'); b.id = 'undoSalv'; b.type = 'button'; b.textContent = touchText('↶ 되돌리기 (Ctrl+Z)'); b.addEventListener('click', undoSalvage); $('salvR').after(b); }
+  if (!b && $('salvR')) { b = document.createElement('button'); b.id = 'undoSalv'; b.type = 'button'; b.addEventListener('click', undoSalvage); $('salvR').after(b); }
   if (!b) return;
-  b.style.display = ''; clearTimeout(undoT); undoT = setTimeout(() => { b.style.display = 'none'; lastSalv = null; }, 12000);
+  b.textContent = touchText(`↶ 되돌리기${salvUndo.length > 1 ? ` ${salvUndo.length}` : ''} (Ctrl+Z)`);
+  b.style.display = ''; clearTimeout(undoT); undoT = setTimeout(() => { b.style.display = 'none'; salvUndo = []; }, 12000);
 }
 function undoSalvage() {
-  const L = lastSalv; if (!L) return;
+  const L = salvUndo[salvUndo.length - 1]; if (!L) return;
   if (C.dust < L.dust) { setStatus('가루를 이미 써서 되돌릴 수 없어요.', 2); sound('fail'); return; }
+  salvUndo.pop();
   let back = 0, dust = 0;
   for (const [i, it] of L.gone) if (bagPut(it, i) >= 0) { back++; dust += RARITY[it.rarity].dust; }
-  C.dust -= dust; lastSalv = null; saveDirty = true;
-  if ($('undoSalv')) $('undoSalv').style.display = 'none';
+  C.dust -= dust; saveDirty = true;
+  if (salvUndo.length) showUndo(); else if ($('undoSalv')) $('undoSalv').style.display = 'none';
   setStatus(back === L.gone.length ? `분해를 되돌렸어요 (${back}개).` : `자리가 모자라 ${back}개만 되돌렸어요.`, 2);
   sound('equip'); renderInv(); hud();
+}
+/* 12/2 분해 모드(디아블로3 대장장이 분해처럼): 가방 머리의 「분해」 버튼(X)을 누르면 커서가 망치로 바뀌고, 누르는 장비마다 바로 가루로.
+   에픽 이상·세트·고유는 한 번 더 눌러야(2.5초 안), 잠긴 장비·끼고 있는 장비는 안 됨. 끝내기: 버튼 다시·X·Esc·우클릭·창 밖 누르기·창 닫기.
+   폰: 버튼을 누르고 장비를 누르면 바로(설명 먼저 띄우기를 건너뜀). 실수는 「되돌리기」로 */
+const SALV_ARM_T = 2.5, salvPrecious = it => it.rarity >= 3 || isSet(it);
+let salvArm = null, salvArmAt = 0, salvOffAt = 0;
+const HAMMER_ROWS = [
+  '................',
+  '......kk........',
+  '.....kggk.......',
+  '....kwwggk......',
+  '...kwwssGk......',
+  '..kwwssdk.......',
+  '.kgwssdLk.......',
+  '.kggsdlLLk......',
+  '..kgGkklLLk.....',
+  '...kk..klLRk....',
+  '........krRRk...',
+  '.........krRLk..',
+  '..........klLLk.',
+  '...........klLLk',
+  '............klk.',
+  '.............k..',
+];
+const HAMMER_PAL = { k: '#120a04', w: '#fbf4e2', s: '#c8ceda', d: '#788092', g: '#e8b84a', G: '#8a5a1c', l: '#8a5030', L: '#4a2812', r: '#d8302a', R: '#8a1c18' };
+const hammerURL = (() => { const m = {}; return k => m[k] || (m[k] = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 16 * k; const g = c.getContext('2d');
+  HAMMER_ROWS.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = HAMMER_PAL[ch]; g.fillRect(x * k, y * k, k, k); } }));
+  return c.toDataURL();
+})()); })();
+const SALV_CSS = () => `
+html.salv #panels, html.salv #panels *:not(button):not(button *) { cursor: url(${hammerURL(2)}) 10 10, pointer !important; cursor: image-set(url(${hammerURL(2)}) 1x, url(${hammerURL(4)}) 2x) 10 10, pointer !important; }
+html.salv #bag .bitem.locked, html.salv #equip .slot { cursor: not-allowed !important; }
+#salvMode { float: right; display: inline-flex; align-items: center; gap: 5px; margin-top: 1px; }
+#salvMode img { width: 16px; height: 16px; image-rendering: pixelated; }
+#salvMode kbd { margin-left: 2px; }
+html.touch #salvMode kbd { display: none; }
+html.salv #salvMode { border-color: #ff8a4a !important; color: #fff0dc !important; background: linear-gradient(#8a3418, #5a1c0c) !important; box-shadow: 0 0 0 2px rgba(255, 120, 60, .35), inset 0 1px 0 rgba(255, 200, 150, .4) !important; animation: salvBtn 1.2s steps(2) infinite; }
+@keyframes salvBtn { 50% { box-shadow: 0 0 0 3px rgba(255, 120, 60, .6), inset 0 1px 0 rgba(255, 200, 150, .4); } }
+#salvnote { display: none; margin: 6px 0 0; padding: 4px 8px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffd2b4; background: rgba(120, 36, 16, .55); border: 1px solid #a04424; }
+#salvnote img { width: 16px; height: 16px; image-rendering: pixelated; vertical-align: -3px; margin-right: 4px; }
+html.salv #salvnote { display: block; }
+html.salv #bag { outline: 2px dashed rgba(255, 128, 64, .75); outline-offset: 3px; }
+html.salv #bag .bitem:not(.locked):hover { filter: brightness(1.25); box-shadow: inset 0 0 0 40px rgba(255, 80, 30, .28), 0 0 0 2px #ff7a3a; z-index: 4; }
+html.salv #bag .bitem.locked { opacity: .45; }
+html.salv #equip .slot img { filter: grayscale(.5) brightness(.7); }
+#bag .bitem.arm { z-index: 5; outline: 2px solid #ff4a2a; outline-offset: -2px; animation: salvArm .36s steps(2) infinite; }
+#bag .bitem.arm::before { content: '한 번 더'; position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); z-index: 6; white-space: nowrap; padding: 1px 3px; font-size: 10px; font-family: Galmuri9, sans-serif; color: #fff; background: #a81c10; border: 1px solid #ffb090; pointer-events: none; }
+@keyframes salvArm { 50% { box-shadow: inset 0 0 0 40px rgba(255, 60, 30, .45); } }
+.salvfx { position: fixed; pointer-events: none; z-index: 56; }
+.salvfx .fl { position: absolute; inset: 0; background: #fff6e0; animation: salvFl .24s steps(3) forwards; }
+@keyframes salvFl { from { opacity: .9; } to { opacity: 0; transform: scale(.6); } }
+.salvfx .hm { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -10px 0 0 -10px; background: center / 32px 32px no-repeat; image-rendering: pixelated; transform-origin: 84% 88%; animation: salvHm .34s steps(6) forwards; }
+@keyframes salvHm { 0% { transform: rotate(55deg); opacity: 1; } 40% { transform: rotate(-10deg); opacity: 1; } 60% { transform: rotate(0deg); opacity: 1; } 100% { transform: rotate(0deg); opacity: 0; } }
+.salvfx i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: var(--c); animation: salvSp .6s cubic-bezier(.15, .7, .4, 1) forwards; }
+@keyframes salvSp { 70% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+.salvfx b { position: absolute; left: 50%; top: calc(50% - 8px); display: flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #a8e2ff; text-shadow: 0 1px 0 #000, 0 0 3px #000; transform: translateX(-50%); animation: salvUp .9s .08s ease-out both; }
+.salvfx b img { width: 16px; height: 16px; image-rendering: pixelated; }
+@keyframes salvUp { 0% { transform: translate(-50%, 4px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(-50%, -26px); opacity: 0; } }
+`;
+function setSalvMode(on, quiet) {
+  on = !!on && invOpen;
+  if (salvMode === on) return;
+  salvMode = on; salvArm = null;
+  if (!on) salvOffAt = performance.now();
+  document.documentElement.classList.toggle('salv', on);
+  const b = $('salvMode'); if (b) b.innerHTML = salvBtnHTML();
+  for (const e of document.querySelectorAll('#bag .bitem.arm')) e.classList.remove('arm');
+  hideTip(); wantSlot(null, false);
+  if (!quiet) sound(on ? 'salv_on' : 'pick');
+  if (on) setStatus(touchText(TOUCHY() ? '분해 모드: 누르는 장비가 가루가 돼요. 끝내려면 「분해 끝」' : '분해 모드: 누르는 장비가 가루가 돼요. 끝내려면 X · Esc · 우클릭'), 2.4);
+}
+const salvBtnHTML = () => `<img src="${hammerURL(1)}" alt="">${salvMode ? '분해 끝' : '분해'}<kbd>${salvMode ? 'Esc' : 'X'}</kbd>`;
+// 가방 머리 오른쪽의 「분해」 버튼과 모드 안내 줄 (renderInv가 부름: 처음 한 번만 만든다)
+function salvUI() {
+  if (!$('salvcss')) { const st = document.createElement('style'); st.id = 'salvcss'; st.textContent = SALV_CSS(); document.head.appendChild(st); }
+  const bag = $('bag'), h = bag && bag.parentNode.querySelector('h3');
+  if (h && !$('salvMode')) {
+    const b = document.createElement('button'); b.id = 'salvMode'; b.type = 'button'; b.title = '분해 모드: 누르는 장비마다 가루로 (X)'; b.innerHTML = salvBtnHTML();
+    b.addEventListener('click', ev => { ev.stopPropagation(); setSalvMode(!salvMode); });
+    h.before(b);
+  }
+  if (bag && !$('salvnote')) {
+    const n = document.createElement('div'); n.id = 'salvnote';
+    n.innerHTML = `<img src="${hammerURL(1)}" alt="">${TOUCHY() ? '누르는 장비가 가루로 · 에픽 이상은 두 번 · 실수는 「되돌리기」' : '누르는 장비가 가루로 · 에픽 이상은 두 번 · 끝내기 Esc · 우클릭'}`;
+    ($('invmoney') || bag).after(n);
+  }
+}
+// 장비 하나를 망치로: 귀한 건 먼저 표시만, 다시 누르면 분해 + 망치·가루 튀는 연출
+function salvClick(i, el) {
+  const it = C.bag[i]; if (!it) return;
+  if (it.lock) { setStatus(touchText('잠긴 장비는 분해 안 돼요. 마우스를 올리고 L을 누르면 풀려요.'), 2); sound('fail'); return; }
+  const now = performance.now();
+  if (salvPrecious(it) && (salvArm !== it || now - salvArmAt > SALV_ARM_T * 1000)) {
+    for (const e of document.querySelectorAll('#bag .bitem.arm')) e.classList.remove('arm');
+    salvArm = it; salvArmAt = now; el.classList.add('arm');
+    setTimeout(() => { if (salvArm === it && performance.now() - salvArmAt >= SALV_ARM_T * 1000 - 20) { salvArm = null; el.classList.remove('arm'); } }, SALV_ARM_T * 1000);
+    setStatus(`${isSet(it) ? '세트' : RARITY[it.rarity].name} 장비예요. 한 번 더 누르면 분해해요.`, SALV_ARM_T);
+    sound('salv_arm'); return;
+  }
+  salvArm = null;
+  const R = el.getBoundingClientRect(), col = itemCss(it), got = salvage([i], true);
+  if (got) salvBurst(R, col, got, salvPrecious(it));
+}
+function salvBurst(R, col, got, big) {
+  const fx = document.createElement('div'); fx.className = 'salvfx';
+  fx.style.cssText = `left:${R.left}px;top:${R.top}px;width:${R.width}px;height:${R.height}px`;
+  let h = `<div class="fl"></div><div class="hm" style="background-image:url(${hammerURL(2)})"></div>`;
+  const n = big ? 18 : 11, sp = Math.max(R.width, R.height) * (big ? .9 : .7);
+  for (let k = 0; k < n; k++) {
+    const a = k / n * 6.283 + Math.random() * .5, d = sp * (.55 + Math.random() * .6);
+    const c = k % 3 === 2 ? '#a8e2ff' : col;
+    h += `<i style="--c:${c};--dx:${Math.round(Math.cos(a) * d / 2) * 2}px;--dy:${Math.round((Math.sin(a) * d + d * .25) / 2) * 2}px;animation-delay:${(Math.random() * .06).toFixed(2)}s"></i>`;
+  }
+  h += `<b><img src="${iconURL('dust')}" alt="">+${got}</b>`;
+  fx.innerHTML = h; document.body.appendChild(fx);
+  setTimeout(() => fx.remove(), 950);
 }
 function sortGrid(list) {   // 정리: biggest first, then by slot and rarity, packed column by column
   const items = list.filter(Boolean).sort((a, b) => itemArea(b) - itemArea(a) || String(BASES[a.base].slot).localeCompare(String(BASES[b.base].slot)) || b.rarity - a.rarity);
@@ -15094,7 +15222,8 @@ $('salvC').addEventListener('click', () => salvage(C.bag.map((it, i) => it && it
 if ($('salvR') && !$('lootFBtn')) { const b = document.createElement('button'); b.id = 'lootFBtn'; b.type = 'button'; b.title = '고른 등급 이하 장비는 떨어지는 자리에서 가루로 (G)'; b.addEventListener('click', () => setLootF(lootF + 1)); $('salvR').after(b); }
 setLootF(lootF, true);
 $('salvR').addEventListener('click', () => salvage(C.bag.map((it, i) => it && it.rarity <= 1 ? i : -1).filter(i => i >= 0)));
-($('panels') || $('inv')).addEventListener('pointerdown', ev => { if (ev.target === ev.currentTarget || ev.target.id === 'inv' || ev.target.id === 'stats') { toggleInv(false); toggleStats(false); } });
+($('panels') || $('inv')).addEventListener('pointerdown', ev => { if (ev.target === ev.currentTarget || ev.target.id === 'inv' || ev.target.id === 'stats') { if (salvMode) { setSalvMode(false); return; } toggleInv(false); toggleStats(false); } });   // 분해 모드면 창 밖을 눌러도 모드만 끝
+addEventListener('contextmenu', ev => { if (salvMode || performance.now() - salvOffAt < 400) { ev.preventDefault(); ev.stopPropagation(); setSalvMode(false); } }, true);   // 분해 모드: 우클릭 = 모드 끝
 
 /* ---------- 등불 나루: the shop, the smith, the lucky box stall, the storehouse ---------- */
 const rgbCss = c => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
@@ -15896,7 +16025,7 @@ addEventListener('keydown', e => {
     e.preventDefault(); if (e.repeat) return;
     const id = hoverSkill; hotPlace(id, HOT_KEYS.indexOf(k)); skillBarKey = ''; sound('equip'); setStatus(`${SKILLS[id].name} → ${k}번`, 1.2); updateSkillBar(); renderTown(); return;
   }
-  if ((e.ctrlKey || e.metaKey) && k === 'z' && lastSalv && invOpen) { e.preventDefault(); undoSalvage(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'z' && salvUndo.length && invOpen) { e.preventDefault(); undoSalvage(); return; }
   if (k === 'l' && hoverItem && (invOpen || townOpen) && !e.repeat) { e.preventDefault(); toggleLock(hoverItem); hoverItem = null; return; }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) return;
@@ -15907,6 +16036,8 @@ addEventListener('keydown', e => {
   if (townOpen && townOpen.type === 'skills' && ['u', 'i', 'tab', 'p', 'm', 'y'].includes(k)) { closeTown(); if (k === 'u') return; }
   if (k === 'y' && !townOpen && !G.over) { toggleAch(true); return; }
   if ($('menu') && $('menu').classList.contains('open')) { if (k === 'escape' || k === 'm') toggleMenu(false); return; }
+  if (invOpen && !townOpen && k === 'x') { setSalvMode(!salvMode); return; }   // 분해 모드 켜고 끄기
+  if (salvMode && k === 'escape') { setSalvMode(false); return; }
   if (k === 'm' && !townOpen && !invOpen && !statsOpen) return toggleMenu(true);
   if (k === 'i' || k === 'tab') return toggleInv();
   if (k === 'p' && !townOpen) return toggleStats();
@@ -16094,6 +16225,11 @@ const SFX = {
   quest_banner: { L: [[['whoosh_m'], .3], [['imp_df'], .55, .95], [['deep1'], .3, .95], [['sparkle'], .45, 1], [['coins1'], .3, 1.02]], syn: .8, rate: [1, 1], duck: 1.6 },
   equip: { L: [[['knife1', 'belt'], .45]], syn: .2 },
   salvage: { L: [[['latch'], .45], [['pot'], .2]], syn: .3 },
+  // 분해 모드(12/2): 망치 들기 · 귀한 장비 한 번 더 묻기 · 망치로 쾅(작은 모루 소리+걸쇠+가루 풀썩) · 에픽 이상은 모루 '챙'까지
+  salv_on: { L: [[['smith_hammer'], .22], [['anvil_tink2'], .14, .04]], syn: 0, rate: [1.05, 1.1] },
+  salv_arm: { L: [[['anvil_tink1'], .2], [['latch'], .18, .02]], syn: 0, rate: [1.2, 1.25] },
+  salv_hit: { L: [[['anvil_tink1', 'anvil_tink2', 'anvil_tink3'], .3], [['latch'], .32, .01], [['poof'], .22, .04]], syn: 0, rate: [.94, 1.08] },
+  salv_hit_big: { L: [[['anvil_ting1', 'anvil_ting2'], .3], [['smith_hammer'], .34], [['latch'], .3, .01], [['poof'], .3, .04], [['shim_soft'], .18, .08]], syn: 0, rate: [.96, 1.03] },
   potion: { L: [[['cure'], .55]], syn: .2 },
   growl: { L: [[['growl'], .4]], syn: .3, rate: [.75, 1.25] },
   puff: { L: [[['poof'], .4]], syn: .3 },

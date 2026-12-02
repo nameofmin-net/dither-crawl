@@ -55,3 +55,4 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
   - Insect Sounds (붉은등: 아주 늦춘 벌레 울음), 25 sounds from Avalanche minigame (big_monster_death·wraith_death·howl)
   - Demon Voice (Demon Lord: growl·snarl·fight grunt·dies), Ghost Voice Pack (Sorth, 말이 없는 망령 신음)
 - **보스 타격음 (12/2)**: boss_slam·boss_slam_big·boss_fall·boss_lift·boss_whirl·boss_roll·boss_splash·boss_nova·boss_drop(_ice·_fire)·sig_boom_s·sig_boom_b·hurt_boss — 위 샘플(land_heavy·boom·boom_dull·deep1·crush·rubble·rumble·grind_stone·whoosh_big·wet·slime·bubble·sk_*)을 겹쳐 게임 안에서 만듦(새 파일 없음)
+- **거미 동굴 (12/2, 모두 CC0)**: `tools/dnsfx.py`가 bossvox와 같은 OpenGameArt CC0 벌레 녹음(Insect Sounds)을 잘라 −20 LUFS mp3로 → `insect_tick`(다리 딸깍)·`insect_hiss`(쉭)·`insect_die`(죽음). 거미 여왕 목소리 `bv_brood_{roar·grunt·die}`는 `tools/bossvox.py`(brood). 나머지 거미 소리(sp_*·web_*·egg_*·poison_*·brood_*)는 기존 샘플을 겹쳐 게임 안에서 만듦(dungeon.js DN.SFX)

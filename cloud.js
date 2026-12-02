@@ -32,7 +32,7 @@
   const devName = () => document.documentElement.classList.contains('touch') ? (Math.min(screen.width, screen.height) < 600 ? '폰' : '태블릿') : 'PC';
   const ago = ts => { const s = Math.max(0, (Date.now() - Date.parse(ts)) / 1000); return s < 60 ? '방금' : s < 3600 ? `${Math.floor(s / 60)}분 전` : s < 86400 ? `${Math.floor(s / 3600)}시간 전` : `${Math.floor(s / 86400)}일 전`; };
   const zoneName = z => z == null ? '' : z < 0 ? (typeof TOWN_NAME !== 'undefined' ? TOWN_NAME : '마을') : ((ZONES[z] || ZONES[0]).name);
-  const sumOf = raw => { try { const c = JSON.parse(raw); return { name: c.name || '모험가', lv: c.level | 0, para: (c.para && c.para.lv) | 0, zone: c.zone }; } catch (e) { return { name: '?', lv: 0, para: 0 }; } };
+  const sumOf = raw => { try { const c = JSON.parse(raw); return { name: c.name || '모험가', lv: c.level | 0, para: (c.para && c.para.lv) | 0, zone: window.zoneNow ? zoneNow(c, c.zone) : c.zone }; } catch (e) { return { name: '?', lv: 0, para: 0 }; } };
   const sumText = s => `${s.name} · Lv ${s.lv}${s.para ? ' ✦' + s.para : ''}${s.zone != null ? ' · ' + zoneName(s.zone) : ''}`;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function say(msg, hold = 2.6) { note = msg; render(); if (inGame() && typeof toast === 'function') toast(msg, hold); }

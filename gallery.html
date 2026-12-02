@@ -137,12 +137,13 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612021334"></script>
-<script src="engine.js?v=202612021334"></script>
-<script src="items.js?v=202612021334"></script>
-<script src="pfx.js?v=202612021334"></script>
-<script src="pfx-ui.js?v=202612021334"></script>
-<script src="game.js?v=202612021334"></script>
+<script src="map.js?v=202612021423"></script>
+<script src="engine.js?v=202612021423"></script>
+<script src="items.js?v=202612021423"></script>
+<script src="pfx.js?v=202612021423"></script>
+<script src="pfx-ui.js?v=202612021423"></script>
+<script src="dungeon.js?v=202612021423"></script>
+<script src="game.js?v=202612021423"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -238,6 +239,8 @@ const MAPS = [
   { id: 'a_1', name: '구역 1 장면', sub: '이끼 숲 어귀', shot: 'gallery-shots/zone00.png', desc: '갈림길과 옆 공터가 있는 첫 구역. 해질녘이라 해가 낮게 깔려 그림자가 보랏빛으로 길게 눕고, 햇빛 받는 쪽은 금빛으로 물든다.' },
   { id: 'a_2', name: '구역 2 장면', sub: '포자 골짜기', shot: 'gallery-shots/zone01.png', desc: '포자 버섯이 섞이는 골짜기. 갈림길마다 옆 공터와 발견 장소가 숨어 있다.' },
   { id: 'a_3', name: '구역 3 장면', sub: '무너진 사당', shot: 'gallery-shots/zone02.png', desc: '마지막 빈터의 무너진 사당. 돌바닥과 기둥 사이에 정예가 지킨다.' },
+  { id: 'z_sp1', name: '구역 4 장면', sub: '거미줄 굴 어귀', shot: 'gallery-shots/spider1.png', desc: '거미 동굴의 첫 구역. 천장 틈으로 떨어지는 빛줄기와 빛나는 알 무더기 둘레만 밝고 나머지는 보랏빛 어둠이에요. 바닥엔 둥근 거미줄, 천장에서 고치가 실에 매달려 있고, 깊은 틈은 거미줄 다리로만 건너요 (2026-12-02).' },
+  { id: 'z_sp2', name: '구역 5 장면', sub: '여왕의 고치 방', shot: 'gallery-shots/spider2.png', desc: '거미 동굴의 보스 구역. 거미줄 장막(F로 찢기)을 지나면 여왕의 방이에요. 들어서면 등 뒤로 장막이 다시 엉켜 닫혀요 (2026-12-02).' },
   { id: 'a_4', marsh: true, name: '구역 4 장면', sub: '안개 늪 어귀', shot: 'gallery-shots/zone03.png', desc: '사당 동쪽으로 내려오면 나오는 늪의 입구. 안개가 천천히 흘러가고, 입구 옆에 마을로 가는 나룻배가 매여 있다. 혀 두꺼비가 혀를 쏘아 끌어당긴다.' },
   { id: 'a_5', marsh: true, name: '구역 5 장면', sub: '썩은 갈대밭', shot: 'gallery-shots/zone04.png', desc: '갈대가 키를 넘는 늪 한가운데. 갈대 창병과 서리불 도깨비가 섞이고, 안개 두꺼비가 짙은 안개를 뿜는다.' },
   { id: 'a_6', marsh: true, name: '구역 6 장면', sub: '검은물 웅덩이', shot: 'gallery-shots/zone05.png', desc: '늪의 끝, 검은물 웅덩이. 두르감이 돌 망치를 메고 어슬렁대는 진흙 바닥이다.' },
@@ -268,8 +271,10 @@ const MAPS = [
   { id: 'a_11', canyon: true, name: '보스 · 붉은등 우두머리', sub: '구역 9 붉은등 둥지', shot: 'gallery-shots/boss4.png', desc: '등딱지를 닫고 구르기 직전의 붉은등 우두머리. 닫힌 등딱지는 피해를 90% 막는다.' },
   { id: 'a_7', marsh: true, name: '숨은 보스 · 등대지기 망령 하르벤', sub: '가라앉은 등대 (35%)', shot: 'gallery-shots/boss2.png', desc: '구역 6 구석 등대 앞에 가끔 나타나는 하르벤이 등불 빛줄기를 쓸기 직전. 붉은 부채꼴이 빛줄기가 지나갈 자리예요.' },
 ];
+// 구역 번호는 지금 지도 순서로 (던전이 끼어들면 뒤 구역 번호가 밀려요)
+for (const m of MAPS) { if (!/^(z|a)_\d+$/.test(m.id) || !/^구역 \d+ 장면$/.test(m.name)) continue; const i = ZONES.findIndex(z => z.name === m.sub); if (i < 0) continue; m.name = `구역 ${i + 1} 장면`; m.desc = m.desc.replace(/구역 \d+/, `구역 ${i + 1}`); }
 // 새로 그린 보스는 제 순환 안에서 쓰러지거나(오르둔·틈) 쓰러지는 장면이 없어서 4초마다 펑 터뜨리지 않아요
-const galOwnDeath = e => e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord');
+const galOwnDeath = e => (window.DN && e.dn && DN.galOwnDeath(e)) || e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord');
 const ENEMIES = {
   horn:  { name: '이끼뿔', type: '일반 적', icon: '🌿', desc: '이끼가 덮인 뿔짐승. 잠깐 몸을 붉게 떨다가 곧장 돌진해요. 돌진 전에 때리면 끊겨요.', rows: [['체력', '30 (Lv 1)'], ['돌진 피해', '18 (Lv 1)'], ['특징', '돌진 전 붉은 점선 예고'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
   elite: { name: '큰뿔 이끼뿔', type: '정예', icon: '🐗', desc: '이끼뿔 무리의 우두머리. 두 번 이어서 돌진하고, 그로기 게이지를 채우면 4초 동안 쓰러져요.', rows: [['체력', '일반의 5배'], ['피해', '일반의 1.5배'], ['특징', '연속 돌진 · 그로기 게이지'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
@@ -316,7 +321,8 @@ const ENEMIES = {
   merchant: { ev: true, name: '떠돌이 상인 미로', type: '특수 이벤트', icon: '🎒', desc: '큰 짐을 진 떠돌이 상인. F로 말을 걸면 마을 잡화점보다 좋은 물건(레어~전설, 유니크 2개 이상) 6개를 팔아요. 다른 곳으로 가면 사라져요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
   keeper: { marsh: true, name: '등대지기 망령 하르벤', type: '숨은 보스', icon: '🏮', desc: '가라앉은 등대를 떠나지 못한 등대지기. 검은물 웅덩이 구석의 등대 앞에 가끔(35%) 나타나요. 등불 빛줄기로 부채꼴을 쓸고, 발밑에 검은 물을 솟구치게 하고, 안개 속으로 사라졌다 옆에 나타나 빛구슬을 사방으로 터뜨려요. 지역 레벨보다 3 높아요.', rows: [['체력', '일반의 30배'], ['빛줄기', '부채꼴 2.3라디안을 1.15초에 쓸기 · 구르기로 넘기'], ['검은 물', '원 5개(절반 아래 7개)'], ['빛구슬 고리', '14개(절반 아래 18개)'], ['보상', '고유 「등대지기의 등불」 25% · 유니크 이상 3개'], ['나오는 곳', '구역 6 구석의 가라앉은 등대 (35%)']] },
 };
-const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift' };
+if (window.DN && DN.GAL) Object.assign(ENEMIES, DN.GAL);   // 던전 (dungeon.js): 거미 동굴…
+const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift', brood: 'brood' };
 const ENEMY_TYPE = id => id in LATE_ELITE ? 'elite' : id in LATE_BOSS ? 'boss' : MOB_ALIAS[id] ? MOB_ALIAS[id].base : ENEMY_TYPE0(id);
 const ENEMY_TYPE0 = id => id === 'etoad' || id === 'efurnace' || id === 'efrost' ? 'elite' : id === 'keeper' || id === 'queen' || id === 'redback' || id === 'frost' ? 'boss' : id === 'wolf' ? 'fox' : id === 'golem' ? 'beetle' : id;
 const ENEMY_KIND = id => id in LATE_ELITE ? LATE_ELITE[id] : id in LATE_BOSS ? LATE_BOSS[id] : ENEMY_KIND0(id);
@@ -355,6 +361,7 @@ const SOUND_GROUPS = [
     ['boss_splash', '검은 물 솟음', '하르벤 검은 물', OGA], ['boss_nova', '구슬 고리', '하르벤·번개빛 수호자 순간이동 뒤', OGA], ['boss_drop', '떨어짐', '낙석 · 번개 발판', OGA],
     ['boss_drop_ice', '고드름', '이스베른 고드름', OGA], ['boss_drop_fire', '불덩이', '재의 군주 불덩이 비 · 용암 칸', OGA], ['sig_boom_s', '대표기 터짐', '줄·부채꼴 대표기', OGA],
     ['sig_boom_b', '대표기 큰 터짐', '뿌리 감옥 · 대지 가르기 · 운석 · 별 붕괴', OGA], ['hurt_boss', '보스한테 맞음', '보스 공격에 맞을 때', OGA]]],
+  ...(window.DN && DN.GAL_SOUNDS ? DN.GAL_SOUNDS(BVOX) : []),
   ['팡파르', [['boss_in', '보스 등장', '보스가 깨어날 때', BEAT], ['victory', '보스 처치', '보스가 쓰러질 때', BEAT], ['fail', '쓰러짐', '플레이어가 쓰러질 때', BEAT]]],
 ];
 const MUSIC_LIST = [['town', '등불 나루 (마을)', 'Plains · 100 BPM'], ['forest', '이끼 숲 (구역 1·2)', 'Forest · 85 BPM'], ['shrine', '무너진 사당 (구역 3)', 'Castle · 95 BPM'], ['marsh', '안개 늪', 'Underground · 80 BPM'],
@@ -479,6 +486,7 @@ function pick(id) {
     applyRegion(cave ? 'cave' : MAP.region || 0);
   }
   groundAt = town ? [MAP.plaza.x + 2, MAP.plaza.y + 2] : cave ? [MAP.hall.x - 2.2, MAP.hall.y - 2.2] : [MAP.clearings[0].x, MAP.clearings[0].y];   // 동굴: the far wall of the dragon's hall sits behind it
+  if (reg === 8) { const c = MAP.clearings.filter(c => !c.cut && !c.gallery).sort((a, b) => b.r - a.r)[0]; if (c) groundAt = [c.x, c.y]; }   // 굴: 가장 넓은 빈터 바닥
   if (marsh) MAP.pools = info.pool ? [{ x: groundAt[0] + (id === 'm_ferry' ? 0 : .1), y: groundAt[1] + (id === 'm_ferry' ? 0 : .1), r: id === 'm_ferry' ? 2.4 : 2.1 }] : [];
   if (canyon && !MAP.clearings.some(c => c.gallery)) MAP.clearings.push({ x: -6, y: -6, r: 13, gallery: true });   // the canyon's open floor under the subject
   if (where !== 'town') buildWalkGrid();
@@ -531,6 +539,7 @@ function pick(id) {
     if (id === 'merchant') { G.enemies = []; G.merch = { x: at, y: at, yaw: .785, stock: [] }; }
     if (G.enemies[0]) { const E0 = G.enemies[0];   // 특수 이벤트: the game's own looks and moves
       if (id === 'goblin') Object.assign(E0, { type: 'fox', kind: undefined, ev: 'goblin', ename: '보물 고블린', pal: [[70, 46, 10], [200, 150, 40], [255, 236, 150]], r: .5, evT: -1e9, lastHp: E0.hp, hp: 1e9, maxHp: 1e9 });
+      if (window.DN && DN.GAL && DN.GAL[id]) DN.galSpawn(id, id === 'brood' ? -2.4 : at);   // 던전 몹: 게임의 spawnEnemy 그대로
       if (id === 'rival') { Object.assign(E0, { type: 'raider', kind: undefined, ev: 'rival', ename: '차원 너머의 모험가', pal: null, r: .5, evCd: 3, skCd: 2, cd: 1 }); const k = ST.mainBase.kind; if (k !== 'shoot') { E0.melee = k; E0.reach = 1.6; } } }
     bakeScene();
   }
@@ -617,6 +626,7 @@ function buildList() {
     group(list, '배경음악 · 환경음 (지역마다 바뀌어요)', MUSIC_LIST.map(([k, name, sub]) => card('s_' + k, name, sub, null, '♫')));
   } else {
     group(list, '이끼 숲의 적', Object.entries(ENEMIES).filter(([, e]) => !e.marsh && !e.canyon && !e.frost && !e.reg && !e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    for (const r of [8]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '안개 늪의 적', Object.entries(ENEMIES).filter(([, e]) => e.marsh).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '붉은 협곡의 적', Object.entries(ENEMIES).filter(([, e]) => e.canyon).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '서리 고원의 적', Object.entries(ENEMIES).filter(([, e]) => e.frost).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
@@ -815,7 +825,8 @@ function frame(now) {
       const e = G.enemies[0], t = G.time;
       e.yaw = t * .6; e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw);
       const ph = t % 4;
-      if (e.kind === 'keeper') {
+      if (e.dn && window.DN) DN.galFrame(e, t, dt);   // 던전 몹·보스 (dungeon.js)
+      else if (e.kind === 'keeper') {
         e.yaw = .8 + Math.sin(t * .4) * .3;
         const bp = t % 8, a = e.yaw;
         e.a0 = a - 1.15; e.a1 = a + 1.15; e.beam = null; e.pools = null; e.bx = null;
@@ -984,7 +995,7 @@ function frame(now) {
       } else if (e.type === 'spore') { e.state = ph > 3 ? 'puff' : 'idle'; e.t = .6 - (ph - 3) * .6; }
       else if (e.type !== 'wisp' && e.type !== 'lancer' && e.kind !== 'toad' && e.type !== 'toad' && !isBeetle(e) && e.type !== 'bat' && e.type !== 'raider' && e.type !== 'fox') { e.state = ph > 2.8 ? 'windup' : 'chase'; e.t = .65 - (ph - 2.8) * .5; }
       if (e.type === 'elite') e.gauge = (t * 12) % 100;
-      if (e.type !== 'boss' && e.type !== 'wisp' && e.type !== 'lancer' && e.kind !== 'toad' && e.type !== 'toad' && !isBeetle(e) && e.type !== 'bat' && e.type !== 'raider' && e.type !== 'fox') e.type === 'spore' ? drawSpore(e) : (mobDrawer(e) || drawHorn)(e);
+      if (!e.dn && e.type !== 'boss' && e.type !== 'wisp' && e.type !== 'lancer' && e.kind !== 'toad' && e.type !== 'toad' && !isBeetle(e) && e.type !== 'bat' && e.type !== 'raider' && e.type !== 'fox') e.type === 'spore' ? drawSpore(e) : (mobDrawer(e) || drawHorn)(e);
     }
   }
   const windT = still ? 0 : Math.floor(G.time * WIND_FPS) / WIND_FPS;
@@ -1015,7 +1026,7 @@ function frame(now) {
     drawCanyonMarks(e);
     if (e.state === 'windup' && e.type !== 'lancer') drawTelegraph(e);
     if (G.mists && G.mists.length) drawMists();
-    if (e.type === 'boss' && e.kind !== 'redback') e.kind === 'keeper' ? drawKeeperTelegraph(e) : e.kind === 'queen' ? drawQueenMark(e) : drawBossTelegraph(e);
+    if (e.type === 'boss' && e.kind !== 'redback' && !e.dn) e.kind === 'keeper' ? drawKeeperTelegraph(e) : e.kind === 'queen' ? drawQueenMark(e) : drawBossTelegraph(e);
     if (e.type === 'lancer') drawLancerMark(e);
     if (e.type === 'fox') drawFoxMark(e);
     if ((e.kind === 'toad' || e.type === 'toad') && (e.state === 'aim' || e.state === 'fogW')) drawToadMark(e);

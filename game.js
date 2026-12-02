@@ -232,6 +232,7 @@ function hazardAt(x, y, kind) {
 }
 function hazardColor(z, ix, iy, fine) {
   const w = z.w;
+  if (z.h.kind === 'web' && window.DN) return DN.hazColor(z, ix, iy, fine);   // 끈끈이 거미줄 바닥 (dungeon.js)
   if (z.h.kind === 'lava') {
     if (w < .18) return fine < .5 ? rgb(20, 16, 18) : rgb(46, 30, 28);                                  // cooled black crust at the lip
     const t = Math.min(1, (w - .18) * 1.6) + (noise(ix * .21, iy * .37) - .5) * .5;
@@ -351,6 +352,7 @@ const BRIDGE_STYLE = { stream: 'wood', channel: 'wood', gorge: 'rope', sky: 'rop
 const ROPE_C = [176, 150, 100];
 function deckColor(br, x, y, ix, iy, i, fine) {
   const { b, u, v } = br, st = BRIDGE_STYLE[b.kind], av = Math.abs(v), edge = av > b.bw - .14, bay = bayerAt(ix, iy);
+  if (st === 'web' && window.DN) return DN.deck(br, x, y, ix, iy, u, v, b, edge, bay);   // 거미줄 다리 (dungeon.js)
   if (st === 'wood' || st === 'rope') {
     const q = (u + 60) * 2.3, pl = Math.floor(q), f = q - pl;
     if (st === 'rope' && !edge && Math.abs(u) < b.hl - .5 && hash(pl, 7) < .1) return null;          // 빠진 널: the drop shows through
@@ -580,10 +582,10 @@ function canyonGround(x, y, ix, iy, i, d, fine) {
     const band = Math.sin((x + y * .6) * .9 + noise(x * .2, y * .2) * 5);
     if (band > .975 && noise(x * .15 + 60, y * .15) > .55 && ((ix + iy) & 1)) return rgb(...ROCK_RED[3]);
     // 마른 풀: a few dry straw blades in the cracks
-    if (!MAP.cave && noise(x * 1.7 + 30, y * 1.7) > .78 && fine > .7 && (iy & 1)) return rgb(196, 160, 96);
+    if (!MAP.cave && !MAP.den && noise(x * 1.7 + 30, y * 1.7) > .78 && fine > .7 && (iy & 1)) return rgb(196, 160, 96);
     return rgb(...ROCK_RED[clamp(Math.floor(1 + n * 2.2 - clamp(d / 4, 0, 1) + (bayerAt(ix, iy) - .5) * .8 + (fine - .5) * .5), 0, 3)]);
   }
-  if (MAP.cave) return caveFloor(x, y, ix, iy, i, d, fine);
+  if (MAP.cave || MAP.den) return caveFloor(x, y, ix, iy, i, d, fine);
   const onPath = pathDistFast(x, y) < 1.3 + noise(x * 2, y * 2) * .7;
   if (onPath || noise(x * .5 + 3, y * .5) > .7) {   // the dry riverbed: pale sand, mud cracked into plates
     kinds[i] = KIND_DIRT;
@@ -602,6 +604,7 @@ function canyonGround(x, y, ix, iy, i, d, fine) {
 // 동굴 바닥: dark wet gravel, flat slabs of bedrock, and shallow puddles that catch the torchlight
 function caveFloor(x, y, ix, iy, i, d, fine) {
   kinds[i] = KIND_DIRT;
+  if (MAP.den && window.DN) { const w = DN.floor(x, y, ix, iy, d, fine); if (w) return w; }   // 새 던전 (dungeon.js): 바닥의 거미줄 등
   const pud = noise(x * .45 + 17, y * .45 - 9) + (noise(x * 2.2, y * 2.2) - .5) * .12;
   if (pud > .7 && d < -.6) {   // 물웅덩이: black water, a lighter rim, a few glints
     kinds[i] = KIND_NONE;
@@ -1175,7 +1178,7 @@ function decorateField() {
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
   const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)); };   // nothing grows in the river or out over the drop
-  if (MAP.cave) decorateCave(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
+  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
@@ -1247,8 +1250,9 @@ function drawFeature(o) {
     capsule([x + .05, y, 1.5], [x - .5, y - .2, 2.1], .08, .03, () => [84, 78, 64], 'solid');
     for (let k = 0; k < 6; k++) { const a = k * 1.05 + v * 4, d = r * (1 + hash(k, sd) * .4); capsule([x + Math.cos(a) * d, y + Math.sin(a) * d, 0], [x + Math.cos(a) * d * 1.1, y + Math.sin(a) * d * 1.1, .5 + hash(sd, k) * .4], .04, .02, () => [118, 120, 70], 'solid'); }
     for (let z = .3; z < 1.9; z += .4) castShadow(x, y, z, r * .5);
-  } else if (MAP.cave) {   // 동굴: a clump of dripstone standing out on the floor
+  } else if (MAP.cave || MAP.den) {   // 동굴: a clump of dripstone standing out on the floor
     growStalagmite(x, y, 1.1 + v * .9, r * .9, sd, false); growStalagmite(x + r * .7, y - r * .4, .5 + v * .4, r * .45, sd + 1, false);
+    if (MAP.den && window.DN) DN.feature(x, y, r, sd);
   } else if (rg === 2) {   // 붉은 협곡: a banded sandstone hoodoo with a cap rock
     for (let z = 0; z < 1.5; z += .16) sphere(x, y, z + .1, r * (1 - z * .32) * (1 + .08 * Math.sin(z * 9)), ROCK_RED[(z * 6 | 0) % 2 + 1], 'rough');
     sphere(x, y, 1.6, r * .9, ROCK_RED[3], 'rough');
@@ -1364,6 +1368,7 @@ const TENT = [150, 120, 84], TENT_DARK = [120, 92, 64], ASH = [70, 64, 66], STON
 const fires = [];   // campfires burning on the map, drawn every frame
 function poiObstacles(p) {
   canyonPoiObstacles(p);
+  if (window.DN) DN.poiObstacles(p);
   const R = mapRng(p.seed);
   if (p.type === 'camp') OBSTACLES.push({ kind: 'none', x: p.x - 1.2, y: p.y - 1, r: 1.1, pass: true });
   else if (p.type === 'stones') for (let k = 0; k < 6; k++) {
@@ -1394,6 +1399,7 @@ const LH_STONE = [[184, 176, 160], [150, 84, 70]], LAMP_C = [255, 214, 130];
 const beacons = [];   // lighthouse lamps: a sweeping beam drawn every frame
 function buildPoi(p) {
   buildCanyonPoi(p);
+  if (window.DN) DN.buildPoi(p);
   const R = mapRng(p.seed);
   if (p.type === 'camp') {
     // a sagging A-frame tent, a cold bedroll, a ring of stones round a fire that someone left burning
@@ -1796,8 +1802,8 @@ function nearFerry() {
   const f = ferrySpot(), p = G.player;
   return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null;
 }
-// 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 늪은 오르둔, 늪 → 협곡은 두르감
-const GATES = { 1: { boss: 'ordun', text: '안개 늪으로 가는 길이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 2: { boss: 'queen', text: '협곡으로 가는 길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 4: { boss: 'redback', text: '성채로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
+// 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 거미 동굴은 오르둔, 거미 동굴 → 늪은 아르케나, 늪 → 협곡은 두르감
+const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 2: { boss: 'queen', text: '협곡으로 가는 길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 4: { boss: 'redback', text: '성채로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
 function gateLock(to) {
   const Z = ZONES[to]; if (!Z) return null;
   const r = Z.region || 0, g = GATES[r];
@@ -1966,7 +1972,7 @@ function renderWays(box) {
   }
   if (side.childNodes.length) body.appendChild(side);
   const map = document.createElement('div'); map.className = 'waymap'; body.appendChild(map);
-  REGIONS.forEach((R, r) => {
+  REGIONS.map((R, r) => [R, r]).sort((a, b) => ZONES.findIndex(Z => (Z.region || 0) === a[1]) - ZONES.findIndex(Z => (Z.region || 0) === b[1])).forEach(([R, r]) => {   // 지역은 길 순서대로 (거미 동굴은 숲 다음)
     const zs = ZONES.map((Z, z) => z).filter(z => (ZONES[z].region || 0) === r);
     const row = document.createElement('div'); row.className = 'wayrow';
     row.innerHTML = `<span class="rn">${R.name}</span>`;
@@ -1990,6 +1996,7 @@ function buildBridges() {
   for (const b of BRIDGES) {
     const st = BRIDGE_STYLE[b.kind], c = b.c, s = b.s, px = -s, py = c, L = b.hl + .3, W2 = b.bw;
     const at = (u, v, z) => [b.x + c * u + px * v, b.y + s * u + py * v, z];
+    if (st === 'web' && window.DN) { DN.buildBridge(b, at, L, W2); continue; }
     if (st === 'wood' || st === 'rope') {
       for (const sd of [-1, 1]) capsule(at(-L, sd * (W2 - .08), -.13), at(L, sd * (W2 - .08), -.13), .12, .12, () => WOOD_DARK, 'solid');   // stringers under the planks
       if (st === 'wood') {
@@ -2117,8 +2124,8 @@ const nearDoor = () => { const D = G.door, p = G.player; return D && p && !G.ove
 function openDoor() {
   const D = G.door; if (!D || D.state !== 'shut') return;
   D.state = 'opening'; D.slow = D.st.kind === 'seal' ? 1.2 : 1.8; D.rum = 0;
-  sound(D.st.kind === 'lift' ? 'gate_lift' : D.st.kind === 'seal' ? 'rift_warp' : 'door_open'); G.shake = Math.max(G.shake, .2); padRumble(.5, .4, 300);
-  setStatus(D.st.kind === 'seal' ? '봉인이 풀린다…' : '문이 열린다…', 1.8);
+  sound(D.st.kind === 'lift' ? 'gate_lift' : D.st.kind === 'seal' ? 'rift_warp' : D.st.kind === 'web' ? 'web_tear' : 'door_open'); G.shake = Math.max(G.shake, .2); padRumble(.5, .4, 300);
+  setStatus(D.st.kind === 'seal' ? '봉인이 풀린다…' : D.st.kind === 'web' ? '거미줄 장막을 찢는다…' : '문이 열린다…', 1.8);
   if (D.st.kind === 'seal') pfx('magic-circle-cast', D.g.x, D.g.y, { z: 1.4, r: 2.2, palette: VOID_PAL, life: 1.2 });
 }
 function doorTick(dt) {
@@ -2180,7 +2187,8 @@ function drawBossDoor() {
     const lift = e * 3.05;
     for (let w = -HS + .2; w <= HS - .1; w += .45) { const z0 = lift, z1 = Math.min(3.05, lift + 3.05); if (z1 - z0 > .05) capsule([g.x + p[0] * w, g.y + p[1] * w, z0], [g.x + p[0] * w, g.y + p[1] * w, z1], .07, .07, () => st.door, 'solid'); if (z0 < .3) sphere(g.x + p[0] * w, g.y + p[1] * w, z0 + .05, .1, st.band, 'gloss'); }
     for (let z = .55 + lift; z < 3.05; z += .75) capsule([g.x - p[0] * HS, g.y - p[1] * HS, z], [g.x + p[0] * HS, g.y + p[1] * HS, z], .06, .06, () => st.door, 'solid');
-  } else if (t < 1) {   // 별빛 봉인: a sheet of starlight between the pillars, rune rings on it, thinning away as it opens
+  } else if (st.kind === 'web') { if (window.DN) DN.drawWebGate(g, p, HS, e); }   // 거미줄 장막 (dungeon.js)
+  else if (t < 1) {   // 별빛 봉인: a sheet of starlight between the pillars, rune rings on it, thinning away as it opens
     const pts = [], hot = [], k = 1 - e;
     for (let w = -HS; w <= HS; w += .09) for (let z = .05; z < 3.05; z += .11) {
       const b = hash(w * 31, z * 17), s = Math.sin(w * 3 + z * 2 + G.time * 3);
@@ -2400,7 +2408,7 @@ function prepPhase() {
       const i = iy * W + ix; if (!pure(i) || kinds[i] === KIND_PIT) continue;
       const g = unproject(ix + .5, iy + .5), z = hazardAt(g.x, g.y); if (!z || z.w < -1.1 || mapDistFast(g.x, g.y) >= 0) continue;
       if (P.kind === 'lava') lava.push(i, g.x, g.y, z.w);
-      if (z.w > 0) ent.set(i, [shade(i, hazardColor(z, ix, iy, hash(ix, iy))), bakedZ[i], KIND_FLOOR, clamp(1 - z.w / (z.h.r * .85), 0, 1) * .85 + hash(ix * 3, iy) * .15]);
+      if (z.w > 0) ent.set(i, [shade(i, MAP.den && window.DN ? DN.gradePx(hazardColor(z, ix, iy, hash(ix, iy)), i) : hazardColor(z, ix, iy, hash(ix, iy))), bakedZ[i], KIND_FLOOR, clamp(1 - z.w / (z.h.r * .85), 0, 1) * .85 + hash(ix * 3, iy) * .15]);
     }
     MAP.hazards = keep;
   }
@@ -2440,7 +2448,7 @@ function phaseGo() {
   P.st = 'go'; P.t = 0; P.n = 0;
   P.oC = new Uint32Array(n); P.oZ = new Float32Array(n); P.oG = new Float32Array(n); P.oK = new Uint8Array(n);
   for (let k = 0; k < n; k++) { const i = P.I[k]; P.oC[k] = bakedPix[i]; P.oZ[k] = bakedZ[i]; P.oG[k] = groundZ[i]; P.oK[k] = kinds[i]; }
-  sound(P.pit ? 'phase_crumble' : P.kind === 'lava' ? 'lava_hiss' : P.kind === 'bog' ? 'pit_splash' : P.kind === 'trap' ? 'trap_spike' : 'phase_crumble');
+  sound(P.pit ? 'phase_crumble' : P.kind === 'lava' ? 'lava_hiss' : P.kind === 'bog' ? 'pit_splash' : P.kind === 'trap' ? 'trap_spike' : P.kind === 'web' ? 'web_snare' : 'phase_crumble');
   G.shake = Math.max(G.shake, .6); padRumble(1, .8, 400);
   if (P.pit) {   // the ground that falls away stops you at once; whoever stands on it is thrown clear (or goes down with it)
     const cells = []; P.cells = cells;
@@ -2469,6 +2477,7 @@ function phaseGo() {
     else if (P.kind === 'bog') pfx('acid-splash', x, y, { r: r * .7, palette: BOG_PAL, life: .7 });
     else if (P.kind === 'trap') { pfx('dirt-explosion', x, y, { r: .9, life: .5 }); dustRing(x, y, 8, .8, P.L.dust); }
     else if (P.kind === 'thorn') { pfx('thorns', x, y, { r: r * .8, life: 1 }); pfx('root-snare', x, y, { r: r * .6, life: .8 }); }
+    else if (P.kind === 'web' && window.DN) { pfx('root-snare', x, y, { r: r * .8, life: .9, palette: DN.WEB_PAL }); pfx('feather-burst', x, y, { r: r * .6, life: .6, palette: DN.WEB_PAL }); }
     else if (MAP.region === 3) pfx('ice-shatter', x, y, { r: r * .8, palette: ELEM_PAL.cold, life: .7 });
     else if (MAP.region === 7) pfx('dark-explosion', x, y, { r: r * .7, palette: VOID_PAL, life: .7 });
     else pfx('dirt-explosion', x, y, { r: r * .8, life: .7 });
@@ -2541,7 +2550,7 @@ function resetWorld() {
 }
 function bake() {
   window.ROD_TIPS = []; window.BAKING = true; queueMicrotask(() => { window.BAKING = false; });   // tall props get attached shadows while baking
-  resetWorld(); setZoneLight();
+  resetWorld(); setZoneLight(); if (window.DN) DN.resetBake();
   setClip(0, 0, W - 1, H - 1);
   placeObstacles();
   // 지형 장치: the bridges (both ends and the middle) and the boss gate must never sit behind a big plant either
@@ -2588,7 +2597,7 @@ function bake() {
   bakeOcclusion();
   staticShadow.set(shadowMask);
   applyShadows(groundZ);
-  if (DUSK) duskBake();
+  if (DUSK) duskBake(); else if (MAP.den && window.DN) DN.lightBake();   // 굴의 빛 (dungeon.js)
   finishPitFx();
   bakedPix.set(pix);
   bakedZ.set(zb);
@@ -2703,6 +2712,7 @@ function newCharacter() {
   c.equip.main = makeItem('wpn_1h_001', 0, 1);
   c.stash = Array(STASH_W * STASH_H).fill(null); c.stashGrid = 1; c.bagGrid = 1;
   c.stashTabs = [c.stash, Array(STASH_W * STASH_H).fill(null), Array(STASH_W * STASH_H).fill(null)]; c.stashTab = 0;
+  c.zids = zoneIds(); try { c.sids = STORY.map(ch => ch.boss); } catch (e) {}   // 12/2: 구역·이야기 장 이름표 (migrateZones·migrateStory)
   return c;
 }
 function loadCharacter() {
@@ -2721,6 +2731,7 @@ function loadCharacter() {
       if (!c.skills) c.skills = { picks: {}, ranks: {} };
       if (c.stats && c.stats.wil == null) c.stats.wil = 0;   // 의지 came later
       while (c.seeds.length < ZONES.length) c.seeds.push(1 + Math.floor(Math.random() * 1e6));   // new zones since this save
+      migrateZones(c); migrateStory(c);   // 12/2 새 던전: 사이에 끼어든 구역·이야기 장에 맞춰 번호를 옮겨요
       return c;
     }
   } catch (e) { /* storage blocked or broken: start fresh */ }
@@ -2810,7 +2821,7 @@ const LV_CAP = 60;   // the highest monster level so far (the end of the red can
 const areaLevel = a => G.rift && a === G.rift.z ? G.rift.L : a < 0 ? 1 : Math.min(LV_CAP - 1, ZONES[a].base + Math.min(2, C.clears || 0));
 // keys for things found or opened on this layout of this zone
 const spotKey = (kind, i) => `${kind}${MAP.zone}:${MAP.seed}:${i}`;
-const restState = type => type === 'spore' || type === 'wisp' ? 'idle' : 'chase';
+const restState = type => type === 'spore' || type === 'wisp' || type === 'eggsac' ? 'idle' : 'chase';
 const isToad = e => e.type === 'toad' || e.kind === 'toad';
 // 레벨 색: red when the foe outlevels you, orange a little above, green below, cream even
 const lvColor = e => { const dl = (e.lvl || 1) - (C.level || 1); return dl >= 3 ? '#ff5a48' : dl >= 1 ? '#ffb070' : dl <= -3 ? '#6ad070' : dl <= -1 ? '#b8e090' : '#f0e4c8'; };
@@ -2919,7 +2930,7 @@ function affixOnDeath(e) {
 // Lv12까지는 그대로, 그 뒤 레벨마다 +7.5%: 레벨에 맞는 장비(에픽·강화 레벨/4)로 지역 보스 평타 약 30대, 마지막 보스 약 45대
 const bossHpGrow = L => 1 + .075 * Math.max(0, L - 12);
 function spawnEnemy(type, x, y, L) {
-  const reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
+  const type0 = type, reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;
   if (type === 'wolf') type = 'fox'; else if (type === 'golem') type = 'beetle'; else if (A) type = A.base;
   const pal = A ? A.pal : (REGION_MOB_PAL[reg] || null);
@@ -2934,6 +2945,7 @@ function spawnEnemy(type, x, y, L) {
   if (A) { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * (A.hp || 1)); if (A.r) e.r = A.r; }
   if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * (1 + G.rift.depth * .04)); }
   if (frost) { const e = G.enemies[G.enemies.length - 1]; if (type === 'fox') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.r = .5; } if (type === 'beetle') { e.hp = e.maxHp = Math.round(e.maxHp * 1.2); e.r = .7; } }
+  if (window.DN) DN.spawned(G.enemies[G.enemies.length - 1], type0);   // 새 던전의 몹 (dungeon.js)
   if (type === 'elite' && !MAP.town && !window.GALLERY) rollAffixes(G.enemies[G.enemies.length - 1]);
 }
 // fill the zone with packs: one in each clearing on the trail, some in the side pockets
@@ -2989,7 +3001,7 @@ function populate() {
     q.hp = q.maxHp = Math.round(q.maxHp * 40 / 30);   // 기획: 지역 보스 체력 ×40
     Object.assign(q, { kind: 'queen', r: 1.3, noclip: true, state: 'up' });
   }
-  const LATE_BOSS = { queen: { kind: 'brute', r: 1.35, state: 'chase' }, lord: { kind: 'redback', r: 1.5, state: 'chase' }, ashlord: { kind: 'ashlord', r: 1.6, state: 'chase' }, stormward: { kind: 'keeper', r: 1.1 }, rift: { kind: 'rift', r: 1.6, state: 'chase' } };
+  const LATE_BOSS = { queen: { kind: 'brute', r: 1.35, state: 'chase' }, lord: { kind: 'redback', r: 1.5, state: 'chase' }, ashlord: { kind: 'ashlord', r: 1.6, state: 'chase' }, stormward: { kind: 'keeper', r: 1.1 }, rift: { kind: 'rift', r: 1.6, state: 'chase' }, ...(window.DN ? DN.LATE_BOSS : {}) };
   if (LATE_BOSS[Z.boss]) {   // 성주 · 재의 군주 · 번개빛 수호자 · 틈을 지키는 것
     const c = MAP.elites[0];
     spawnEnemy('boss', c.x, c.y, Math.min(LV_CAP, areaLevel(z) + 2));
@@ -3024,9 +3036,10 @@ function populate() {
     if ((MAP.ruins || Z.boss) && c === MAP.elites[0]) continue;   // the shrine belongs to the boss
     for (let k = 0; k < 30; k++) {
       const x = c.x + (Math.random() - .5) * k * .3, y = c.y + (Math.random() - .5) * k * .3;
-      if (canStand(x, y, 1)) { spawnEnemy('elite', x, y, Math.min(LV_CAP, areaLevel(z) + 1)); if (Z.region === 1) Object.assign(G.enemies[G.enemies.length - 1], { kind: 'toad', r: .95 }); if (Z.region === 2) Object.assign(G.enemies[G.enemies.length - 1], { kind: 'furnace', r: .95 }); if (Z.region === 3) Object.assign(G.enemies[G.enemies.length - 1], { kind: 'toad', r: 1 }); if (ELITE_OF[Z.region]) { const el = G.enemies[G.enemies.length - 1], d = ELITE_OF[Z.region]; Object.assign(el, { kind: d.kind, r: d.r, ename: d.name }); } break; }
+      if (canStand(x, y, 1)) { spawnEnemy('elite', x, y, Math.min(LV_CAP, areaLevel(z) + 1)); if (G.enemies[G.enemies.length - 1].dn) break; if (Z.region === 1) Object.assign(G.enemies[G.enemies.length - 1], { kind: 'toad', r: .95 }); if (Z.region === 2) Object.assign(G.enemies[G.enemies.length - 1], { kind: 'furnace', r: .95 }); if (Z.region === 3) Object.assign(G.enemies[G.enemies.length - 1], { kind: 'toad', r: 1 }); if (ELITE_OF[Z.region]) { const el = G.enemies[G.enemies.length - 1], d = ELITE_OF[Z.region]; Object.assign(el, { kind: d.kind, r: d.r, ename: d.name }); } break; }
     }
   }
+  if (window.DN) DN.populated(Z);   // 거미 동굴: 알주머니
   G.cleared = false;
 }
 function setupChests() {
@@ -3039,6 +3052,7 @@ function respawn(fresh, at) {
   ST = computeStats();
   G.player = newPlayer(at);
   G.floaters = []; G.sparks = []; G.spikes = []; G.arrows = []; G.lobs = []; G.orbs = []; G.mists = []; G.ashes = []; G.clones = []; G.bombs = []; G.flames = []; G.foeArrows = []; G.fields = []; G.hammers = []; G.poofs = []; G.bits = []; G.dusts = []; G.cracks = []; G.icicles = []; G.sigs = []; G.clouds = []; G.zaps = []; G.fx = []; G.pxs = []; G.motes = []; G.spins = [];
+  if (window.DN) DN.reset();
   if (fresh) { G.drops = []; G.lit = MAP.lanterns.map((l, k) => k === 0 || k <= (C.cp || 0)); populate(); if (!G.rift) { const gone = C.bossGone || []; G.enemies = G.enemies.filter(e => e.type !== 'boss' || !gone.includes(bossKey(e))); } setupChests(); evRoll(); }
   else for (const e of G.enemies) if (e.awake && e.state !== 'dead') {
     // the forest settles while you are away: woken packs go home and heal
@@ -3058,7 +3072,7 @@ function restartRun() {
   C.seeds[C.zone] = 1 + Math.floor(Math.random() * 1e6);
   const key = `${C.zone}:`;
   C.opened = C.opened.filter(k => !k.slice(1).startsWith(key)); C.found = C.found.filter(k => !k.slice(1).startsWith(key));
-  changeZone(C.zone, 'start', `${['숲', '늪', '협곡'][ZONES[C.zone].region || 0]}의 길이 바뀌었어요<small>${ZONES[C.zone].name} · 몬스터 Lv ${areaLevel(C.zone)}~${Math.min(LV_CAP, areaLevel(C.zone) + 1)}</small>`);
+  changeZone(C.zone, 'start', `${REGIONS[ZONES[C.zone].region || 0].name}의 길이 바뀌었어요<small>${ZONES[C.zone].name} · 몬스터 Lv ${areaLevel(C.zone)}~${Math.min(LV_CAP, areaLevel(C.zone) + 1)}</small>`);
 }
 // walk to another zone: generate it, bake it behind a curtain, and drop the hero at the right edge
 /* ---------- 균열 던전: endless floors on known maps, each with its own twists; kill the guardian to go deeper ---------- */
@@ -4556,7 +4570,7 @@ function drawRodBolts() {
 }
 function drawWeather() {
   drawRodBolts();
-  const p = G.player; if (!p || window.GALLERY || MAP.cave) return;   // 동굴엔 반딧불 없음
+  const p = G.player; if (!p || window.GALLERY || MAP.cave || MAP.den) return;   // 동굴엔 반딧불 없음
   const reg = MAP.town ? -1 : (ZONES[MAP.zone] ? ZONES[MAP.zone].region || 0 : 0), t = G.time, W = 46;
   const h = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
   const wrap = (v, c) => c + ((v - c) % W + W * 1.5) % W - W / 2;
@@ -9809,29 +9823,41 @@ function updateQuestHud() {
 const STORY = [
   { boss: 'ordun', title: '1장 · 뿌리 속의 불씨', gold: 120, xp: 200,
     intro: ['광장의 큰 등불 봤어요? 백 년 동안 꺼진 적이 없는 불인데… 요즘 자꾸 흔들려요.', '사흘 전 밤, 하늘에 금이 가는 걸 봤어요. 그때 불꽃이 여러 조각으로 튀어 나갔죠.', '한 조각은 숲 동쪽 무너진 사당으로 떨어졌어요. 거기 사는 뿌리 거인 오르둔이 삼켜 버렸대요. 되찾아 줄래요?'],
-    outro: ['이 따뜻한 빛… 맞아요, 등불의 조각이에요!', '등불이 조금 밝아졌어요. 그런데 늪 쪽에서도 같은 빛을 봤다는 뱃사공 얘기가 있어요.'] },
-  { boss: 'queen', title: '2장 · 검은물 아래', gold: 260, xp: 600,
+    outro: ['이 따뜻한 빛… 맞아요, 등불의 조각이에요!', '그런데 이상해요. 요즘 사당 쪽에서 하얀 실이 바람을 타고 나루까지 날아와요.', '조각 하나가 사당 뒤 바위틈 아래 거미 굴로 굴러떨어졌대요. 늪으로 가는 길도 그 굴을 지나야 해요.'] },
+  // 12/2 새 던전: 숲과 늪 사이의 거미 동굴
+  { boss: 'brood', title: '2장 · 고치 속의 빛', gold: 180, xp: 380,
+    intro: ['사당 뒤 바위틈 아래엔 거미 굴이 있어요. 옛날부터 나루 아이들은 근처에도 안 갔죠.', '거기 사는 거미 여왕 아르케나가 조각을 고치에 감싸 품고 있대요. 그 빛으로 벌레랑 길 잃은 사람을 꾀어 들인다나 봐요.', '하얀 덩어리가 날아오면 굴러서 피해요. 맞으면 발이 묶여요. 알주머니는 터지기 전에 깨 버리고요.'],
+    outro: ['실이 아직 붙어 있네요… 떼어 줄게요. 따뜻해요.', '고치에 갇혀 있던 사람들도 몇 나루로 돌아왔어요. 그중 늪의 뱃사공이 그러는데, 검은물 웅덩이 바닥에서도 같은 빛이 깜빡인대요.'] },
+  { boss: 'queen', title: '3장 · 검은물 아래', gold: 260, xp: 600,
     intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 돌 망치에 박아 넣었대요. 그 망치로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.'],
     outro: ['망치에 박혀 그렇게 두들겨 맞고도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 두 조각만큼 밝아졌어요. 다음은… 협곡이에요. 거기 사람들은 불을 훔쳐 가는 벌레 얘기를 해요.'] },
-  { boss: 'redback', title: '3장 · 붉은 등껍질', gold: 420, xp: 1400,
+  { boss: 'redback', title: '4장 · 붉은 등껍질', gold: 420, xp: 1400,
     intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.'],
     outro: ['등껍질 조각이 아직도 뜨겁네요!', '협곡 너머 성채에서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
-  { boss: 'lord', title: '4장 · 빈 왕좌', gold: 640, xp: 2800,
+  { boss: 'lord', title: '5장 · 빈 왕좌', gold: 640, xp: 2800,
     intro: ['무너진 성채의 성주는 오래전에 죽었어요. 그런데 조각이 떨어진 날부터 다시 걷기 시작했대요.', '등불의 불이 빈 갑옷을 움직이고 있는 거예요. 불을 되찾으면 그도 쉴 수 있을 거예요.'], 
     outro: ['성주가… 고맙다고 했다고요? 그 사람도 원래는 나루를 지키던 사람이었대요.', '이제 절반이에요. 고원은 춥지만, 조각이 얼음 속에서 빛나는 게 멀리서도 보인대요.'] },
-  { boss: 'frost', title: '5장 · 얼음 속의 불', gold: 900, xp: 4600,
+  { boss: 'frost', title: '6장 · 얼음 속의 불', gold: 900, xp: 4600,
     intro: ['서리 거인 이스베른이 조각을 얼음 속에 가뒀어요. 녹지 않게 하려고 고원 전체를 얼려 버렸죠.', '빙판에서는 미끄러워요. 서두르지 말고 한 발씩.'],
     outro: ['얼음이 녹으면서 조각이 노래하는 것 같았다고요? …등불 소리예요. 옛날엔 밤마다 들렸어요.', '다음 조각은 화산에 있어요. 거기는 원래 불의 땅이라, 조각이 너무 커졌을지도 몰라요.'] },
-  { boss: 'ashlord', title: '6장 · 재의 왕관', gold: 1250, xp: 7000,
+  { boss: 'ashlord', title: '7장 · 재의 왕관', gold: 1250, xp: 7000,
     intro: ['재의 군주는 조각을 먹고 스스로 불이 되었어요. 땅이 용암으로 변하는 게 그 때문이에요.', '용암을 피하되, 그 녀석의 졸개들은 용암으로 밀어 넣어 버려요.'],
     outro: ['이 조각은 거의 등불만큼 밝아요…! 손 데지 않았어요?', '마지막 두 조각은 하늘 가까이에 있어요. 폭풍 첨탑의 번개빛 수호자가 지키고 있대요.'] },
-  { boss: 'stormward', title: '7장 · 번개를 붙잡은 탑', gold: 1700, xp: 10000,
+  { boss: 'stormward', title: '8장 · 번개를 붙잡은 탑', gold: 1700, xp: 10000,
     intro: ['첨탑의 수호자는 원래 하늘의 금을 막으려고 세운 거래요.', '그런데 조각을 지키다 보니 자기가 막아야 할 게 뭔지 잊어버렸나 봐요. 깨워 줘요.'],
     outro: ['수호자가 쓰러지면서 하늘의 금이 더 크게 벌어졌어요. 이제 틈 안이 보여요.', '마지막 조각은… 틈 그 자체 안에 있어요. 거기 있는 건 지금까지의 주인들을 다 합친 것 같은 무언가래요.'] },
   { boss: 'rift', title: '마지막 장 · 틈을 닫다', gold: 2600, xp: 16000,
     intro: ['돌아오지 못할 수도 있다는 거 알아요. 그래도 부탁해요.', '모든 조각이 모이면 등불이 틈을 비출 거예요. 빛이 닿으면 틈은 닫혀요. …그렇게 전해져 내려와요.'],
     outro: ['보세요, 광장의 등불이 다시 타올라요! 하늘의 금도 사라졌어요.', '나루 사람들은 이 밤을 오래 기억할 거예요. 당신 이름도요. 고마워요, 정말로.'] },
 ];
+// 이야기 장 이름표 (12/2 새 던전): 장도 번호(C.story.ch)로 저장돼요. 저장할 때의 장 줄(sids)로, 지금 하고 있던 장의 보스를 지금 줄에서 찾아
+// 거기로 옮겨요. 그 사이에 새로 끼어든 장은 이미 지나간 것으로 쳐요(예전 저장이 앞의 새 던전으로 되돌아가 막히지 않게).
+const LEGACY_STORY = ['ordun', 'queen', 'redback', 'lord', 'frost', 'ashlord', 'stormward', 'rift'];
+function migrateStory(c) {
+  const old = c.sids || LEGACY_STORY, now = STORY.map(ch => ch.boss);
+  if (c.story && old.join() !== now.join()) { const ch = c.story.ch | 0; c.story.ch = ch >= old.length ? now.length : Math.max(0, now.indexOf(old[ch])); }
+  c.sids = now; return c;
+}
 /* ---------- 튜토리얼: chapter 1 teaches the controls one at a time, each step ticks off when you actually do it ---------- */
 const TUT = [
   { key: 'WASD', text: '걸어 보세요', tk: '조이스틱', tt: '왼쪽 아래 조이스틱을 누른 채 끌어서 걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
@@ -10090,12 +10116,12 @@ function killEnemy(e) {
   { const P = G.player; if (pasOn('cl_p_hunger')) P.hungerT = 3; if (e.assassinT > 0) { for (const id in G.cds) if (SKILLS[id] && SKILLS[id].w === 'stab') G.cds[id] = 0; setStatus('암살 표식! 짧은검 스킬 재사용 초기화', 1.5); } }
   if (e.riftBoss) riftCleared(e);
   if (e.type === 'boss') { bossDown(e); return; }
-  mobDeathTrick(e);
+  mobDeathTrick(e); if (e.dn && window.DN) DN.death(e);
   if (e.ev) evDeath(e);
   mobDeathFx(e);
   deathBits(e);
   petEggOnKill(e);
-  const bodyC = e.type === 'spore' ? CAP : isToad(e) ? TOAD : e.type === 'wisp' ? WISP : e.type === 'lancer' ? LIZ : isBeetle(e) ? BEETLE : e.type === 'bat' ? BAT_C : e.type === 'raider' ? RAIDER_CLOTH : e.type === 'fox' ? FOX_C : MOSS;
+  const bodyC = e.dn && window.DN ? DN.bodyC(e) : e.type === 'spore' ? CAP : isToad(e) ? TOAD : e.type === 'wisp' ? WISP : e.type === 'lancer' ? LIZ : isBeetle(e) ? BEETLE : e.type === 'bat' ? BAT_C : e.type === 'raider' ? RAIDER_CLOTH : e.type === 'fox' ? FOX_C : MOSS;
   const how = deathStyle(e, bodyC);   // 원소·세게 맞은 죽음 (12/1)
   if (how !== 'shatter' && how !== 'frost' && how !== 'fall') deathPoof(e, bodyC);
   if (how !== 'fall') burst(e.x, e.y, .5, e.type === 'elite' ? 18 : 8, bodyC);
@@ -10107,14 +10133,14 @@ function killEnemy(e) {
   p.mp = Math.min(ST.maxMp, (p.mp ?? 0) + 3);
   if (ST.onkill) p.hp = Math.min(ST.maxHp, p.hp + ST.onkill);
   C.potions = Math.min(3, C.potions + (e.type === 'elite' ? 1 : .12)); C.mpots = Math.min(3, (C.mpots ?? 3) + (e.type === 'elite' ? 1 : .1));
-  gainXp(Math.round(mobXp(e.lvl) * (e.type === 'elite' ? 5 : 1) * riftMul('xp')));   // 일반 몹 경험치 ×0.65 보정은 12/1에 되돌림(원래대로 ×1)
+  gainXp(Math.round(mobXp(e.lvl) * (e.type === 'elite' ? 5 : 1) * (e.xpK ?? 1) * riftMul('xp')));   // 일반 몹 경험치 ×0.65 보정은 12/1에 되돌림(원래대로 ×1)
   // loot
   const src = e.type === 'elite' ? 'elite' : 'normal';
-  if (Math.random() < GOLD_CHANCE[src]) {
+  if (!e.noLoot && Math.random() < GOLD_CHANCE[src]) {
     const g = Math.max(1, Math.round(3 * Math.pow(1.07, e.lvl - 1) * (.6 + Math.random() * .8) * (src === 'elite' ? 5 : 1) * (1 + ST.gold / 100)));
     dropAt(e.x, e.y, { gold: g });
   }
-  if (Math.random() < DROP_CHANCE[src] * riftMul('loot')) dropAt(e.x, e.y, { item: rollDrop(src, e.lvl) });
+  if (!e.noLoot && Math.random() < DROP_CHANCE[src] * riftMul('loot')) dropAt(e.x, e.y, { item: rollDrop(src, e.lvl) });
   if (src === 'elite' && Math.random() < .5) dropAt(e.x, e.y, { item: rollDrop(src, e.lvl) });
   saveDirty = true;
   hud();
@@ -10551,7 +10577,7 @@ function update(dt) {
     p.mp = Math.min(ST.maxMp, (p.mp ?? ST.maxMp) + (ST.maxMp * (p.combatT > 3 ? .09 : .04) + (ST.mregen || 0)) * dt);
     if (p.mheal > 0) { const h = Math.min(p.mheal, dt); p.mp = Math.min(ST.maxMp, p.mp + ST.maxMp * .6 * h / 1.5); p.mheal -= h; }
     drawHudOrbs();
-    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt);
+    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt);
   }
 
   // player movement
@@ -10589,7 +10615,7 @@ function update(dt) {
       }
       const kind = KINDS[ST.mainBase.kind];
       const ph = p.atk > 0 ? swingPhase(p).phase : null;
-      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1) * (G.thornSlow ? .6 : 1) * (p.mv ? p.mv.slow ?? .35 : 1);
+      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1) * (G.thornSlow ? .6 : 1) * (p.webK || 1) * (p.mv ? p.mv.slow ?? .35 : 1);
       const ice = MAP.hazards && MAP.hazards.length ? hazardAt(p.x, p.y, 'ice') : null;
       if (ice && ice.w > 0) {   // 빙판: you keep sliding and steer slowly (기획 '움직임 제한')
         const k = 1 - Math.pow(.25, dt);
@@ -10774,6 +10800,7 @@ function update(dt) {
     else if (e.ev === 'rival' && e.melee && !(e.stun > 0)) rivalMelee(e, edt, dx, dy, dist, spd);
     else if (e.stun > 0 && e.state !== 'groggy') { e.stun -= dt; }
     else if (e.fearT > 0 && e.state !== 'groggy') { const a = Math.atan2(-dy, -dx); e.vx = Math.cos(a) * 3.2 * spd; e.vy = Math.sin(a) * 3.2 * spd; e.yaw = a; }   // 공포: it runs
+    else if (e.dn && window.DN) { DN.ai(e, edt, dx, dy, dist, spd); if (e.type === 'boss' && e.awake && !G.over) bossSignature(e, edt); }   // 새 던전의 몹 (dungeon.js)
     else {
     if (e.state === 'chase' && JABBERS.has(e.type) && !G.over) {   // up close, a quick swipe with no warning
       e.jabCd = (e.jabCd == null ? .6 + Math.random() : e.jabCd) - edt;
@@ -10998,7 +11025,7 @@ function bossSignature(e, dt) {
   else if (id === 'rift') { const safe = [];
     for (let k = 0; k < 3; k++) { const b = Math.random() * 6.283, d = 2.5 + Math.random() * 4; safe.push({ x: e.x + Math.cos(b) * d, y: e.y + Math.sin(b) * d, r: 1.3 }); }
     sigAdd(e, { shape: 'inverse', x: e.x, y: e.y, r1: 9, safe, T: 2.4, col: [200, 160, 255], mul: 3.2 }); }
-  else return;
+  else if (!(window.DN && DN.sig(e, id, a))) return;
   toast(`${bossOf(e).name}<small>${SIG_INFO[id] || ''}</small>`, 1.8); sound('sig_warn'); bossVoice(e, 'roar', .95); e.flash = Math.max(e.flash || 0, .12);
 }
 function updateSigs(dt) {
@@ -11026,7 +11053,7 @@ function updateSigs(dt) {
     if (g.roots) for (let k = 0; k < 20; k++) { const b = k / 20 * 6.283; G.spikes.push({ x: g.x + Math.cos(b) * 3, y: g.y + Math.sin(b) * 3, a: b, t: -k * .01 }); }
     if (g.meteor || g.shape === 'inverse') G.flash = Math.max(G.flash || 0, .3);
     for (const e of G.enemies) if (e.type !== 'boss' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');
-    if (p.roll <= 0 && sigInside(g, p.x, p.y)) { hurtPlayer(hitDamage(g.lvl) * g.mul, cx, cy, g.lvl, true, 'boss'); if (g.el === 'cold') p.chill = 2; }
+    if (p.roll <= 0 && sigInside(g, p.x, p.y)) { hurtPlayer(hitDamage(g.lvl) * g.mul, cx, cy, g.lvl, true, 'boss'); if (g.el === 'cold') p.chill = 2; if (g.web && window.DN) DN.snare(1.4); }
   }
   G.sigs = G.sigs.filter(g => g.t < g.T + .35);
 }
@@ -14385,6 +14412,7 @@ function draw() {
   }
   for (const e of G.enemies) { SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null; SHARD_E = null;
   MOBSCALE = null;
+  if (window.DN) DN.drawWorld();   // 새 던전: 실 뭉치·끈끈이 그물·독 웅덩이·예고 (dungeon.js)
   for (const o of G.orbs) { const z = 1 + Math.sin(o.t * 9) * .06; sphere(o.x, o.y, z, .14, o.fire ? [255, 170, 80] : [170, 220, 255], 'gloss'); castShadow(o.x, o.y, z, .12, 1, .4); }
   drawSpikes();
   for (const a of G.arrows) {   // a longer, thicker shaft with a bright steel head and pale fletching, so it reads at a glance
@@ -14417,7 +14445,7 @@ function draw() {
   if (heroMask) { FS_HM = heroMask; try { drawBuddhas(true); } finally { FS_HM = null; } }   // 앞·옆 모습 불상: 잎·그림자 위에(얼룩지지 않게), 주인공 자리는 비우고
   drawGlow();
   if (MAP.region === 1) drawFog();
-  if (MAP.cave) drawCaveDrips(G.paused ? 0 : G.dtLast || 1 / 60); else if (MAP.region === 2) drawEmbers(); else if (MAP.region >= 3) drawSky();
+  if (MAP.cave || MAP.den) drawCaveDrips(G.paused ? 0 : G.dtLast || 1 / 60); else if (MAP.region === 2) drawEmbers(); else if (MAP.region >= 3) drawSky();
   drawAshDark(); drawEndingFx();
   drawMists();
   drawBeacons();
@@ -14556,7 +14584,7 @@ function drawLabels() {
     }
     // 몬스터 이름·레벨: over every live foe near you; red when it outlevels you, green when it is well below
     for (const e of (mobLabels ? G.enemies : [])) {
-      if (!alive(e) || e.type === 'boss' || e.type === 'elite' || e.ename) continue;   // elites and named foes already carry their own label
+      if (!alive(e) || e.type === 'boss' || e.type === 'elite' || e.ename || e.dn === 'spiderling') continue;   // elites and named foes already carry their own label (새끼 거미는 떼라서 이름 없이)
       const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > (e.awake ? 9 : 5.5)) continue;
       const q = project(e.x, e.y, (e.type === 'elite' || e.ename ? 2.6 : 1.9) * (e.r > .8 ? 1.2 : 1)); if (!onView(q)) continue;
       const [x, y] = toScreen(q.sx, q.sy), dl = (e.lvl || 1) - (C.level || 1);
@@ -14566,7 +14594,7 @@ function drawLabels() {
     const gd = G.door;
     if (gd && gd.state === 'shut' && Math.hypot(gd.g.x - p.x, gd.g.y - p.y) < 9) {   // 보스방 문
       const q = project(gd.g.x, gd.g.y, 5.4), [x, y] = toScreen(q.sx, q.sy);
-      want.set('door', { x, y, elite: true, text: `${nearDoor() ? 'F: ' : ''}${gd.st.kind === 'seal' ? '봉인 풀기' : '문 열기'} · ${gd.st.name}` });
+      want.set('door', { x, y, elite: true, text: `${nearDoor() ? 'F: ' : ''}${gd.st.kind === 'seal' ? '봉인 풀기' : gd.st.kind === 'web' ? '거미줄 찢기' : '문 열기'} · ${gd.st.name}` });
     }
     const pq = portalSpot();
     if (pq && Math.hypot(pq.x - p.x, pq.y - p.y) < 7) {
@@ -16213,6 +16241,7 @@ const BOSS_VOX_ADD = {
   ashlord: { roar: [[['sk_fire'], .34, .1], [['boom_dull'], .2]], grunt: [[['sk_fire'], .18]], die: [[['boom'], .42, 1.4], [['sk_fire'], .35, 1.45]] },
   stormward: { roar: [[['thunder_crack'], .3, .2], [['sk_zap'], .18, .05]], grunt: [[['sk_zap'], .16]], die: [[['holy_descend'], .3, .5], [['thunder_crack'], .4, 1.2]] },
   rift: { roar: [[['sk_dark'], .3], [['rumble'], .3, .1]], grunt: [[['sk_dark'], .16]], die: [[['sk_dark'], .35], [['boom'], .45, 2.1], [['rumble'], .4, 2.2]] },
+  brood: { roar: [[['cloth1', 'cloth2'], .25, .1, .7], [['insect_tick'], .3, .3, .8]], grunt: [[['insect_tick'], .2]], die: [[['wet1', 'wet2'], .4, .3, .7], [['land_heavy'], .45, 1.5, .8], [['insect_die'], .3, 1.6, .7]] },   // 거미 여왕 (dungeon.js)
 };
 function BOSS_VOX_SFX() {
   const o = {};
@@ -16389,7 +16418,15 @@ const SFX = {
   sig_boom_s: { L: [[['boom_dull'], .5], [['deep1'], .35, .01], [['rubble'], .25, .03]], syn: .3, rate: [.9, 1] },
   sig_boom_b: { L: [[['boom'], .6], [['deep1'], .5, .01], [['crush'], .35, .02], [['rumble'], .4, .08]], syn: .3, rate: [.85, .92], duck: .8 },
   hurt_boss: { L: [[['imp_hf', 'imp_hh'], .55], [['deep1'], .35, .01], [['cloth1', 'cloth2'], .3]], syn: .3, rate: [.9, 1] },
+  ...(window.DN ? DN.SFX : {}),   // 새 던전 (dungeon.js)
 };
+// 새 던전 (dungeon.js): 지역·몹·보스 표에 끼워 넣기
+if (window.DN) {
+  Object.assign(REGION_LOOK, DN.LOOK); Object.assign(PIT_LOOK, DN.PIT); Object.assign(BRIDGE_STYLE, DN.BRIDGE); Object.assign(GATE_STYLE, DN.GATE); Object.assign(PHASE_LOOK, DN.PHASE);
+  for (const r in DN.RES) REGION_RES[r] = DN.RES[r];
+  Object.assign(KIND_RES, DN.KIND_RES); Object.assign(MOB_NAMES, DN.MOB_NAMES); Object.assign(MOB_SCALE, DN.MOB_SCALE); Object.assign(BOSS_SCALE, DN.BOSS_SCALE);
+  Object.assign(BOSSES, DN.BOSSES); Object.assign(BOSS_LINE, DN.BOSS_LINE); Object.assign(BOSS_TINT, DN.BOSS_TINT); Object.assign(BOSS_VOX, DN.BOSS_VOX); Object.assign(SIG_INFO, DN.SIG_INFO);
+}
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
 function fetchBuffer(path) {
   return fetch(AUDIO_BASE + path).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
@@ -16474,6 +16511,7 @@ function musicWanted() {
   if (MAP.region === 7 && G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss_final';
   if (G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss';
   if (MAP.town) return 'town';
+  if (MAP.den && window.DN) return DN.MUSIC[MAP.den] || 'shrine';
   return MAP.region === 1 ? 'marsh' : MAP.region === 2 ? 'canyon' : MAP.region === 3 ? 'frost' : MAP.region === 4 ? 'shrine' : MAP.region === 5 ? 'canyon' : MAP.region === 6 ? 'spire' : MAP.region === 7 ? 'rift' : MAP.zone === 2 ? 'shrine' : 'forest';
 }
 function ambWanted() {
@@ -16750,7 +16788,7 @@ function renderTitleSlots() {
   SAVE_KEYS.forEach((key, i) => {
     let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw) info = JSON.parse(raw); } catch (e) {}
     const tag = '슬롯';
-    const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>${tag} ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[info.zone] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
+    const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>${tag} ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[zoneNow(info, info.zone)] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
     const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);
     if (info) {   // 캐릭터 삭제: two presses, the second within 3 seconds
       const del = titleBtn('odel', '삭제', () => {
@@ -18223,6 +18261,7 @@ function drawDummy(e) {
 }
 function mobDrawer(e) {
   if (e.dummy) return drawDummy;
+  if (e.dn && window.DN) return DN.drawer(e);
   const A = { warden: drawWarden, armor: drawStruckArmor, xbow: drawCrossbowman, slime: drawLavaSlime, crow: drawAshCrow, obsidian: drawObsidianGolem,
     thunderbird: drawThunderbird, stoneguard: drawRuneStone, windsprite: drawWindSprite, mote: drawMote, mirror: drawMirrorShade, shard: drawStarShard };
   if (e.ev === 'rival') return drawRival;

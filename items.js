@@ -350,6 +350,10 @@ const BASES = {
     desc: '우두머리의 붉은 등딱지를 통째로 떼어 낸 방패예요. 불길을 튕겨 내요. 붉은등 우두머리에게서만 나와요.' },
   uq_redback2: { name: '집게발 쌍단검', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, fixed: 'redback', min: 11, max: 15, interval: .18, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 3, kind: 'stab', imp: { crit: 8, fire: 8 }, icon: 'wpn_dg_001',
     blade: [220, 90, 60], desc: '집게발 끝을 갈아 만든 단검이에요. 찌른 자리가 불에 덴 듯 화끈거려요. 붉은등 우두머리에게서만 나와요.' },
+  uq_brood: { name: '여왕의 독니', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, fixed: 'brood', min: 8, max: 12, interval: .18, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 3, kind: 'stab', imp: { crit: 7, aspd: 6 }, icon: 'wpn_dg_001',
+    blade: [232, 222, 206], desc: '아르케나의 휘어진 독니를 뽑아 자루를 감은 단검이에요. 빠르게 찌를수록 급소가 잘 보여요. 거미 여왕 아르케나에게서만 나와요.' },
+  uq_brood2: { mat: 'cloth', name: '은실 잣는 장갑', type: '장갑', slot: 'hands', req: 1, fixed: 'brood', armor: 6, hp: 16, imp: { aspd: 7, move: 6 }, color: [206, 196, 222], color2: [150, 40, 60], icon: 'arm_gl_001',
+    desc: '여왕의 방에 걸린 은빛 실로 짠 장갑이에요. 가볍고 질겨서 손이 저절로 빨라져요. 거미 여왕 아르케나에게서만 나와요.' },
   uq_lord2: { name: '왕좌 수호 대검', type: '양손검', slot: 'main', hands: 2, req: 1, fixed: 'lord', min: 40, max: 54, interval: .52, range: 1.9, stat: '힘', kb: 1.1, hs: .1, groggy: 12, kind: 'cleave', imp: { light: 12, armor: 10 }, icon: 'wpn_2h_002',
     blade: [200, 206, 220], desc: '빈 왕좌 옆에 꽂혀 있던 의장 대검이에요. 휘두르면 번개가 칼등을 타고 흘러요. 빈 왕좌의 성주에게서만 나와요.' },
   uq_frost2: { name: '눈보라 장궁', type: '활', slot: 'main', hands: 2, req: 1, fixed: 'frost', min: 24, max: 33, interval: .42, range: 11, stat: '민첩', kb: .3, hs: .03, groggy: 4, kind: 'shoot', imp: { cold: 18, crit: 4 }, icon: 'wpn_bw_003',
@@ -809,7 +813,7 @@ const WA_THEME = {
   6: { acc: [255, 232, 120], acc2: [80, 110, 200], glow: [204, 230, 255], metal: [170, 200, 250], wood: [68, 74, 100], grip: [60, 66, 90], guard: [226, 204, 120] },   // 폭풍 첨탑: 번개 무늬
   7: { acc: [218, 168, 255], acc2: [100, 64, 168], glow: [248, 216, 255], metal: [200, 170, 255], wood: [70, 52, 100], grip: [60, 46, 90], guard: [214, 184, 255] },   // 별빛 틈: 별·떠 있는 조각
 };
-const WA_FIXED = { queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
+const WA_FIXED = { brood: 1, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
 const WA_PLAN = { uq_horn: 0, uq_ash: 5, uq_twin: 7, uq_split: 5 };
 const waRegion = (b, id) => (b.fixed ? (WA_PLAN[id] != null ? WA_PLAN[id] : WA_FIXED[b.fixed] || 0) : b.region || 0);
 const waTier = b => (b.fixed ? 8 : WA_TIER[b.region || 0]);
@@ -955,6 +959,16 @@ function waDagger(K, b, id, reg, t) {
     };
     one(); K.mirror(); one();
     if (twin) { K.star(8, -16, true); K.star(42, 13, false); } else { K.px(34, -5, 'o'); K.px(41, 3, 'o'); }
+    return;
+  }
+  if (b.fixed === 'brood') {   // 여왕의 독니: 안으로 휜 뼈빛 송곳니, 붉은 띠 셋, 실 감은 자루
+    waGrip(K, 11, 21, -1, 1);
+    waPommel(K, 9, 0, 2.4, true);
+    waGuard(K, 21, 3.2, 1.6, { curl: -1.5 });
+    const cv = u => Math.sin(u * Math.PI * .75) * 4.2 - u * u * 1.5;
+    waBlade(K, 23, 51, u => 3 * (1 - u * .82) + .25, cv, {});
+    for (const u of [.18, .38, .58]) { const sx = 23 + u * 28, c = Math.round(cv(u)); for (let r = -2; r <= 2; r++) K.px(sx, c + r, 'h'); K.px(sx + 1, c - 1, 'h'); }
+    K.px(50, Math.round(cv(.97)), 'o'); K.px(51, Math.round(cv(.99)) + 1, 'O');   // 끝에 맺힌 독
     return;
   }
   let s0 = 25, s1 = 48, hw = 2;

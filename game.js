@@ -173,6 +173,7 @@ function overPit(x, y, m = 0) {
 }
 // 장식·소품 자리: not in the band (or off the island), with m to spare. Before the grids exist (placeObstacles) it measures the band itself
 function offPit(x, y, m) {
+  if (PHASE && phaseArea(x, y) > -m) return false;   // 2페이즈에 무너지거나 덮일 자리
   if (!PITS) return true;
   if (GAPS.length && gapDistFast(x, y) > -m) return false;
   return !(FLOAT && mapDistFast(x, y) > ISLE_EDGE - m * .5);
@@ -252,6 +253,12 @@ function hazardColor(z, ix, iy, fine) {
     if (w < .14) return rgb(230, 210, 255);
     if (w < .28) return bayerAt(ix, iy) < .5 ? rgb(150, 100, 230) : rgb(110, 70, 200);
     return fine > .97 ? rgb(255, 255, 255) : fine > .93 ? rgb(190, 170, 255) : rgb(14, 8, 34);
+  }
+  if (z.h.kind === 'thorn') {   // 가시덤불: dark soil under a tangle of roots, pale thorns, a few red berries
+    if (w < .14) return fine < .5 ? rgb(46, 36, 26) : rgb(62, 48, 34);
+    const n = noise(ix * .13 + z.h.x, iy * .26), m = noise(iy * .17, ix * .11 + z.h.y), root = Math.abs(fracP(n * 5) - .5) < .11 || Math.abs(fracP(m * 4) - .5) < .08;
+    if (root) return fine > .94 ? rgb(226, 216, 180) : bayerAt(ix, iy) < .45 ? rgb(112, 80, 52) : rgb(86, 60, 40);
+    return fine > .992 ? rgb(200, 50, 60) : fine > .9 ? rgb(70, 110, 54) : bayerAt(ix, iy) < .35 ? rgb(30, 24, 20) : rgb(44, 34, 26);
   }
   if (w < .12) return rgb(232, 244, 252);                                                                   // frost rim
   const streak = Math.abs(((ix + iy * .5) % 23) - 11) < 1 && fine < .7;
@@ -2183,7 +2190,11 @@ function pitFall(e, mx, my, flying) {
   const m = Math.hypot(mx, my); if (m < 1e-4) return false;
   const ux = mx / m, uy = my / m, r = e.r || .5;
   if (canStand(e.x + mx, e.y + my, r) || !overPit(e.x + ux * (r + 1.1), e.y + uy * (r + 1.1))) return false;
-  const L = PIT_LOOK[PIT_KIND] || {}, F = e.fall = { dx: ux, dy: uy, sp: clamp(sp * .3, .9, 2.2), kind: PIT_KIND, water: L.lvl != null, lvl: L.lvl || 0 };
+  fallInto(e, ux, uy, clamp(sp * .3, .9, 2.2));
+  return true;
+}
+function fallInto(e, ux, uy, sp) {
+  const r = e.r || .5, L = PIT_LOOK[PIT_KIND] || {}, F = e.fall = { dx: ux, dy: uy, sp, kind: PIT_KIND, water: L.lvl != null, lvl: L.lvl || 0 };
   e.vx = e.vy = 0; e.flungT = 0;
   if (e.type === 'elite' || e.ename) e.lastHit = Object.assign({}, e.lastHit, { dmg: e.hp });
   killEnemy(e);
@@ -2199,7 +2210,6 @@ function pitFall(e, mx, my, flying) {
   grit(e.x + ux * r, e.y + uy * r, 6, F.kind === 'lava' ? [60, 40, 36] : DIRT, .8);   // the lip crumbles where it went over
   G.shake = Math.max(G.shake, .12);
   if (!G.fallSaid) { G.fallSaid = true; setStatus(`${mobName(e)}이 ${PIT_FALL_TXT[F.kind] || '떨어졌어요'}! 밀쳐서 떨어뜨리면 한 번에 쓰러져요`, 2.6); }
-  return true;
 }
 // how a fallen foe's body moves: over the lip, then down (into the water it sinks, past the drop it is gone)
 function fallXf(e) {
@@ -2235,6 +2245,267 @@ function pitHints() {
   else if (!S.l && MAP.hazards && MAP.hazards.some(h => h.lake && Math.hypot(h.x - p.x, h.y - p.y) < h.r)) { S.l = 1; setStatus('얼어붙은 호수 · 발이 미끄러워요', 2.6); }
   else if (!S.v && MAP.hazards && MAP.hazards.some(h => h.field && Math.hypot(h.x - p.x, h.y - p.y) < h.r + 3.5)) { S.v = 1; setStatus('용암 지대 · 갈라진 틈은 구르기로 건너요', 2.8); }
 }
+/* ---------- 보스 2페이즈 지형 (12/2): 보스가 격노하면(체력 50%) 보스방 바닥이 지역마다 바뀌어요. 금이 가며 1.8초 예고 → 무너지거나
+   차오름. 협곡·첨탑은 가장자리가 무너져 낭떠러지, 서리·균열은 바닥에 구멍, 화산은 용암, 늪은 진창, 성채는 함정 발판, 숲은 가시 뿌리.
+   새 픽셀은 굽기 때 미리 계산해 두고(prepPhase) 그 순간 구운 그림에 차례로 써 넣어요. 죽고 돌아오면 원래대로 ---------- */
+const PHASE_LOOK = {
+  0: { kind: 'thorn', n: 5, r: [1.9, 2.5], say: '가시 뿌리가 바닥을 뚫고 솟아요! 덤불에선 느려지고 찔려요', crack: [40, 30, 20], warn: [190, 240, 120], dust: [92, 74, 52] },
+  1: { kind: 'bog', n: 5, r: [2.3, 3.1], say: '검은 물이 차올라요! 진창에선 느려져요', crack: [20, 26, 18], warn: [160, 200, 90], dust: [70, 74, 52] },
+  2: { kind: 'bite', n: 5, D: [3.6, 4.8], say: '땅이 갈라져요! 가장자리에서 물러나요', crack: [34, 16, 12], warn: [255, 236, 190], dust: [176, 110, 76] },
+  3: { kind: 'hole', n: 6, r: [1.7, 2.4], say: '얼음판이 갈라져요! 금 간 곳에서 비켜요', crack: [70, 110, 150], warn: [220, 246, 255], dust: [214, 232, 246] },
+  4: { kind: 'trap', n: 8, r: [1.3, 1.3], say: '바닥 함정이 깨어나요! 덜컹거리면 비켜요', crack: [40, 30, 34], warn: [255, 80, 60], dust: [120, 116, 128] },
+  5: { kind: 'lava', n: 7, r: [1.7, 2.5], say: '용암이 차올라요! 빛나는 금에서 물러나요', crack: [40, 20, 16], warn: [255, 150, 40], dust: [70, 56, 52] },
+  6: { kind: 'bite', n: 5, D: [4, 5.4], say: '발판이 부서져요! 가장자리에서 물러나요', crack: [90, 96, 130], warn: [255, 255, 255], dust: [200, 204, 220] },
+  7: { kind: 'hole', n: 6, r: [1.8, 2.6], say: '바닥이 깨져 별빛 틈이 열려요!', crack: [40, 24, 70], warn: [210, 160, 255], dust: [120, 90, 190] },
+};
+const PHASE_WARN = 1.8, PHASE_GO = 1.1;
+const BOG_PAL = ['#141a12', '#24301e', '#3a4a2c', '#5a6a3a', '#8c9a5a', '#c8d09a', '#ffffff'];
+let PHASE = null;
+const phaseJag = (x, y) => (noise(x * .9 + 17, y * .9 - 3) - .5) * .6;
+// how far inside the ground that will fall away (x, y) is: positive inside
+function phasePd(x, y) {
+  const P = PHASE; if (!P || !P.pit) return -9;
+  const R0 = P.room, dx = x - R0.x, dy = y - R0.y, rad = Math.hypot(dx, dy);
+  if (rad > R0.r + 3.5) return -9;
+  let best = -9;
+  for (const s of P.shapes) {
+    let v;
+    if (s.bite) { const da = Math.abs(angDiff(Math.atan2(dy, dx), s.a)); if (da > s.w * 1.3) continue; v = rad - (R0.r + 1.5 - (s.D + 1.5) * Math.sqrt(Math.max(0, 1 - (da / s.w) ** 2))); }
+    else { const q = Math.hypot(x - s.x, y - s.y); if (q > s.r + 1.5) continue; v = s.r - q; }
+    if (v > -1.5) v += phaseJag(x, y);
+    if (v > best) best = v;
+  }
+  return best;
+}
+// the planned area (pits or patches): decorations keep out of it
+function phaseArea(x, y) {
+  const P = PHASE; if (!P) return -9;
+  if (P.pit) return phasePd(x, y);
+  let best = -9;
+  for (const h of P.haz) { const v = h.r * (h.kind === 'lava' ? 1.25 : 1) + .4 - (h.kind === 'trap' ? Math.max(Math.abs(x - h.x), Math.abs(y - h.y)) : Math.hypot(x - h.x, y - h.y)); if (v > best) best = v; }
+  return best;
+}
+// 굽기 전에: where the pits / patches go — round the boss room, never by the door, the way out, the braziers or anything standing there
+function planPhase() {
+  PHASE = null; if (G) G.thornSlow = false;
+  const g = MAP.bossGate; if (!g || MAP.town || window.GALLERY) return;
+  const L = PHASE_LOOK[MAP.region || 0]; if (!L) return;
+  const R0 = g.room, R = mapRng(MAP.seed * 31 + MAP.zone * 7 + 5), ga = Math.atan2(g.y - R0.y, g.x - R0.x);
+  const outs = MAP.exits.filter(e => Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r + 12), xas = outs.map(e => Math.atan2(e.y - R0.y, e.x - R0.x));
+  const P = PHASE = { room: R0, L, kind: L.kind, pit: L.kind === 'bite' || L.kind === 'hole', shapes: [], haz: [], arches: [], marks: [], st: 'idle', t: 0 };
+  const free = (x, y, r) => Math.hypot(x - g.x, y - g.y) > r + 5 && !outs.some(e => Math.hypot(e.x - x, e.y - y) < r + 4.5)
+    && !OBSTACLES.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 1.1) && !(MAP.hazards || []).some(h => Math.hypot(h.x - x, h.y - y) < h.r + r + 1)
+    && !MAP.chests.some(c => Math.hypot(c.x - x, c.y - y) < r + 2) && !MAP.pois.some(q => Math.hypot(q.x - x, q.y - y) < r + 3) && offGapExact(x, y, r + 1.5)
+    && !MAP.lanterns.some(q => Math.hypot(q.x - x, q.y - y) < r + 2) && !GATE_FIRES.some(f => Math.hypot(f.x - x, f.y - y) < r + 1.6);
+  if (L.kind === 'bite') {   // 가장자리: a bite out of the rim between each pair of braziers
+    const fa = GATE_FIRES.map(f => Math.atan2(Math.sin(f.a), Math.cos(f.a))).sort((a, b) => a - b), cands = [];
+    for (let k = 0; k < fa.length; k++) { const a0 = fa[k], a1 = k + 1 < fa.length ? fa[k + 1] : fa[0] + 6.283, gap = a1 - a0; if (gap > .3 && gap < 1.2) cands.push({ a: a0 + gap / 2, half: gap / 2 }); }
+    for (const c of cands.sort(() => R() - .5)) {
+      if (P.shapes.length >= L.n) break;
+      if (Math.abs(angDiff(c.a, ga)) < .8 || xas.some(a => Math.abs(angDiff(c.a, a)) < .7)) continue;
+      const s = { bite: true, a: c.a, w: Math.max(.12, c.half - 1.5 / (R0.r - 1.7)), D: L.D[0] + R() * (L.D[1] - L.D[0]) };
+      P.shapes.push(s);
+      const hit = [...OBSTACLES, ...MAP.chests.map(c2 => ({ x: c2.x, y: c2.y, r: 1 })), ...(MAP.hazards || [])].some(o => o.r < 4 && Math.hypot(o.x - R0.x, o.y - R0.y) < R0.r + 1 && phasePd(o.x, o.y) > -(o.r + 1));
+      if (hit) P.shapes.pop();
+    }
+  } else {   // 구멍·웅덩이·함정·덤불: scattered through the room, the middle left clear for the fight
+    for (let k = 0; k < 160 && P.shapes.length < L.n; k++) {
+      const r = L.r[0] + R() * (L.r[1] - L.r[0]), a = R() * 6.283, d = 5.4 + r + R() * Math.max(.1, R0.r - 3 - 2 * r - 5.4), x = R0.x + Math.cos(a) * d, y = R0.y + Math.sin(a) * d;
+      if (!free(x, y, r) || P.shapes.some(s => Math.hypot(s.x - x, s.y - y) < s.r + r + 2.2)) continue;
+      P.shapes.push({ x, y, r });
+    }
+    if (!P.pit) for (const s of P.shapes) {
+      const h = { kind: L.kind, x: s.x, y: s.y, r: s.r, sx: L.kind === 'lava' ? .6 + R() * .8 : 1, ang: L.kind === 'trap' ? .785 : R() * 3.14, ph: R() * 3.2, phase: true };
+      P.haz.push(h);
+      if (L.kind === 'thorn') for (let j = 0; j < 6; j++) {   // roots that arch up out of the thicket
+        const a = R() * 6.283, b = a + 1.6 + R() * 1.8, ra = s.r * (.25 + R() * .5), rb = s.r * (.3 + R() * .55);
+        P.arches.push({ a: [s.x + Math.cos(a) * ra, s.y + Math.sin(a) * ra], b: [s.x + Math.cos(b) * rb, s.y + Math.sin(b) * rb], h: .8 + R() * 1, w: .15 + R() * .07, d: R() * .35 });
+      }
+    }
+  }
+  if (!P.shapes.length) { PHASE = null; return; }
+  // 금: jagged lines that creep along each outline while it warns
+  for (const s of P.shapes) {
+    const pts = [];
+    if (s.bite) for (let t = -1; t <= 1.001; t += .02) { const a = s.a + s.w * t, rin = R0.r + 1.5 - (s.D + 1.5) * Math.sqrt(Math.max(0, 1 - t * t)); if (rin > R0.r - .3) continue; pts.push([R0.x + Math.cos(a) * rin, R0.y + Math.sin(a) * rin]); }
+    else for (let t = 0; t < 6.283; t += .12 / s.r) pts.push([s.x + Math.cos(t) * s.r * (L.kind === 'trap' ? 1 : .92), s.y + Math.sin(t) * s.r * (L.kind === 'trap' ? 1 : .92)]);
+    if (L.kind === 'trap') { pts.length = 0; for (let t = -1; t <= 1; t += .1) for (const [u, v] of [[t, -1], [t, 1], [-1, t], [1, t]]) pts.push([s.x + u * s.r, s.y + v * s.r]); }
+    for (let k = 0; k < pts.length; k++) { const q = pts[k], j = (noise(q[0] * 2.1, q[1] * 2.1) - .5) * .35; P.marks.push([q[0] + j, q[1] - j, k / pts.length]); }
+    // a few cracks running in from the outline
+    for (let c = 0; c < 3; c++) { const q = pts[Math.floor(R() * pts.length)], cx = s.bite ? R0.x : s.x, cy = s.bite ? R0.y : s.y, n = 8 + Math.floor(R() * 8);
+      if (q) for (let k = 1; k <= n; k++) { const f = k / n * (s.bite ? .25 : .7); P.marks.push([q[0] + (cx - q[0]) * f + (R() - .5) * .2, q[1] + (cy - q[1]) * f + (R() - .5) * .2, .3 + k / n * .7]); } }
+  }
+}
+// 굽기 끝에: the new pixels for the whole change, in the order they appear (the edge first for a collapse, the middle first for a pool)
+function prepPhase() {
+  const P = PHASE; if (!P) return;
+  const R0 = P.room, m = R0.r + 3.5;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const [dx, dy] of [[-m, -m], [m, -m], [-m, m], [m, m]]) { const q = project(R0.x + dx, R0.y + dy, 0); x0 = Math.min(x0, q.sx); y0 = Math.min(y0, q.sy); x1 = Math.max(x1, q.sx); y1 = Math.max(y1, q.sy); }
+  x0 = clamp(Math.floor(x0), 0, W - 1); x1 = clamp(Math.ceil(x1), 0, W - 1); y0 = clamp(Math.floor(y0), 1, H - 1); y1 = clamp(Math.ceil(y1), 1, H - 1);
+  const bw = x1 - x0 + 1, ent = new Map(), lava = [];
+  const shade = (i, c) => { if (!staticShadow[i]) return c; const was = pix[i]; pix[i] = c; const s = staticShadow[i] === 1 ? SHADE1 : SHADE2; tint(i, s[0], s[1], s[2]); const o = pix[i]; pix[i] = was; return o; };
+  const pure = i => ground[i] && bakedZ[i] === groundZ[i];
+  if (P.pit) {
+    const top = new Int32Array(bw).fill(y0 - 1), isPit = new Uint8Array(bw * (y1 - y0 + 1)), fxWas = pitFxL; pitFxL = null;
+    for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+      const i = iy * W + ix, c = ix - x0, base = kinds[i] === KIND_PIT;
+      let v = -9;
+      if (!base) { const g = unproject(ix + .5, iy + .5); if (mapDistFast(g.x, g.y) < 1) v = phasePd(g.x, g.y);
+        if (v > 0) { isPit[(iy - y0) * bw + c] = 1;
+          if (pure(i)) { groundDz = 0; const col = pitColor(g.x, g.y, ix, iy, i, (iy - top[c]) * PX_DEPTH * 3, hash(ix, iy), v), z = (g.x + g.y) / R2 * COS + groundDz; groundDz = 0;
+            ent.set(i, [shade(i, col), z, KIND_PIT, clamp(1 - v / 3.2, 0, 1) * .82 + hash(ix * 3, iy) * .18]); }
+          continue; } }
+      if (base) { isPit[(iy - y0) * bw + c] = 2; continue; }
+      top[c] = iy;
+    }
+    pitFxL = fxWas;
+    // the lips: a lit rim on the far side, a dark broken edge on the near side
+    for (let iy = y0 + 1; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+      const i = iy * W + ix, me = isPit[(iy - y0) * bw + ix - x0], up = isPit[(iy - 1 - y0) * bw + ix - x0];
+      if (!me === !up || (me !== 1 && up !== 1)) continue;
+      if (me && pure(i - W) && !up) { const e0 = ent.get(i), c = bakedPix[i - W]; ent.set(i - W, [rgb(Math.min(255, (c & 255) * 1.16 + 14), Math.min(255, (c >> 8 & 255) * 1.14 + 12), Math.min(255, (c >> 16 & 255) * 1.08 + 8)), bakedZ[i - W], kinds[i - W], e0 ? e0[3] : .5]); }
+      else if (!me && up && pure(i)) { const e0 = ent.get(i - W), c = bakedPix[i]; ent.set(i, [rgb((c & 255) * .62, (c >> 8 & 255) * .6, (c >> 16 & 255) * .7), bakedZ[i], kinds[i], e0 ? e0[3] : .5]); }
+    }
+  } else {
+    const keep = MAP.hazards; MAP.hazards = P.haz;
+    for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+      const i = iy * W + ix; if (!pure(i) || kinds[i] === KIND_PIT) continue;
+      const g = unproject(ix + .5, iy + .5), z = hazardAt(g.x, g.y); if (!z || z.w < -1.1 || mapDistFast(g.x, g.y) >= 0) continue;
+      if (P.kind === 'lava') lava.push(i, g.x, g.y, z.w);
+      if (z.w > 0) ent.set(i, [shade(i, hazardColor(z, ix, iy, hash(ix, iy))), bakedZ[i], KIND_FLOOR, clamp(1 - z.w / (z.h.r * .85), 0, 1) * .85 + hash(ix * 3, iy) * .15]);
+    }
+    MAP.hazards = keep;
+  }
+  if (P.arches.length) {   // 가시 뿌리: drawn once here into the picture, kept as changed pixels (they pop up arch by arch, the ground under them stays ground)
+    const cw = [clipX0, clipY0, clipX1, clipY1]; setClip(x0, y0, x1, y1);
+    for (const A of P.arches) {
+      let prev = null;
+      for (let t = 0; t <= 1.001; t += 1 / 8) {
+        const x = lerp(A.a[0], A.b[0], t), y = lerp(A.a[1], A.b[1], t), z = Math.sin(Math.PI * t) * A.h - .1, r = A.w * (1 - t * .5), cur = [x, y, z];
+        if (prev) capsule(prev, cur, prev.r, r, () => [132, 98, 60], 'wood');
+        if (t > 0 && t < 1 && hash(t * 9, A.h * 7) < .7) sphere(x + r * .7, y - r * .7, z + r * .6, .06, [236, 226, 190], 'solid');
+        cur.r = r; prev = cur;
+      }
+      const qa = project(A.a[0], A.a[1], 0), qb = project(A.b[0], A.b[1], 0), ax0 = Math.max(x0, Math.min(qa.sx, qb.sx) - 8 | 0), ax1 = Math.min(x1, Math.max(qa.sx, qb.sx) + 8 | 0);
+      const ay0 = Math.max(y0, Math.min(qa.sy, qb.sy) - A.h * S - 8 | 0), ay1 = Math.min(y1, Math.max(qa.sy, qb.sy) + 8 | 0);
+      for (let iy = ay0; iy <= ay1; iy++) for (let ix = ax0, i = iy * W + ax0; ix <= ax1; ix++, i++) {
+        if (pix[i] === bakedPix[i] && zb[i] === bakedZ[i]) continue;
+        const e0 = ent.get(i); ent.set(i, [pix[i], zb[i], e0 ? e0[2] : kinds[i], .45 + A.d * 1.2 + hash(ix, iy) * .05, groundZ[i]]);
+        pix[i] = bakedPix[i]; zb[i] = bakedZ[i];
+      }
+    }
+    setClip(...cw);
+  }
+  const order = [...ent.keys()].sort((a, b) => ent.get(a)[3] - ent.get(b)[3]), n = order.length;
+  P.I = new Int32Array(n); P.C = new Uint32Array(n); P.Z = new Float32Array(n); P.G = new Float32Array(n); P.K = new Uint8Array(n); P.O = new Float32Array(n);
+  order.forEach((i, k) => { const e = ent.get(i); P.I[k] = i; P.C[k] = e[0]; P.Z[k] = e[1]; P.G[k] = e[4] != null ? e[4] : e[1]; P.K[k] = e[2]; P.O[k] = e[3]; });
+  P.lava = new Float32Array(lava);
+}
+function phaseStart(boss) {
+  const P = PHASE; if (!P || P.st !== 'idle') return;
+  P.st = 'warn'; P.t = 0; P.boss = boss; P.rum = 0;
+  sound('phase_quake'); G.shake = Math.max(G.shake, .45); padRumble(.6, .5, 600);
+  later(.7, () => { if (PHASE === P && P.st !== 'idle') setStatus(P.L.say, 3); });
+}
+function phaseGo() {
+  const P = PHASE, R0 = P.room, n = P.I.length;
+  P.st = 'go'; P.t = 0; P.n = 0;
+  P.oC = new Uint32Array(n); P.oZ = new Float32Array(n); P.oG = new Float32Array(n); P.oK = new Uint8Array(n);
+  for (let k = 0; k < n; k++) { const i = P.I[k]; P.oC[k] = bakedPix[i]; P.oZ[k] = bakedZ[i]; P.oG[k] = groundZ[i]; P.oK[k] = kinds[i]; }
+  sound(P.pit ? 'phase_crumble' : P.kind === 'lava' ? 'lava_hiss' : P.kind === 'bog' ? 'pit_splash' : P.kind === 'trap' ? 'trap_spike' : 'phase_crumble');
+  G.shake = Math.max(G.shake, .6); padRumble(1, .8, 400);
+  if (P.pit) {   // the ground that falls away stops you at once; whoever stands on it is thrown clear (or goes down with it)
+    const cells = []; P.cells = cells;
+    const i0 = Math.max(0, Math.floor((R0.x - R0.r - 4 - GB.x0) / GRID)), i1 = Math.min(GW - 1, Math.ceil((R0.x + R0.r + 4 - GB.x0) / GRID));
+    const j0 = Math.max(0, Math.floor((R0.y - R0.r - 4 - GB.y0) / GRID)), j1 = Math.min(GH - 1, Math.ceil((R0.y + R0.r + 4 - GB.y0) / GRID));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * GW + i, v = phasePd(GB.x0 + i * GRID, GB.y0 + j * GRID); if (v <= -.6) continue;
+      cells.push(k, gapGrid[k], walkGrid[k]); gapGrid[k] = Math.max(gapGrid[k], v); walkGrid[k] = Math.max(walkGrid[k], v + .45);
+    }
+    const toMiddle = o => { const a = Math.atan2(R0.y - o.y, R0.x - o.x); for (let s = .3; s < 10; s += .3) { const x = o.x + Math.cos(a) * s, y = o.y + Math.sin(a) * s; if (phasePd(x, y) < -1 && canStand(x, y, (o.r || .4))) { o.x = x; o.y = y; return true; } } return false; };
+    const p = G.player;
+    if (phasePd(p.x, p.y) > -.8 && toMiddle(p)) {
+      p.safeX = p.x; p.safeY = p.y; const d = Math.max(1, Math.round(ST.maxHp * .08)); p.hp = Math.max(1, p.hp - d);
+      addFloater(p.x, p.y, 1.8, d, rgb(255, 120, 100)); sound('hurt', .8); dustRing(p.x, p.y, 8, .6, P.L.dust); setStatus('발밑이 무너졌어요! 간신히 뛰어 건넜어요', 2.2);
+    }
+    for (const e of G.enemies) {
+      if (!alive(e) || phasePd(e.x, e.y) <= -.4) continue;
+      if (e.type === 'boss' || e.ev || e.dummy || e.flying || e.noclip || e.type === 'wisp') toMiddle(e);
+      else { const a = Math.atan2(e.y - R0.y, e.x - R0.x); fallInto(e, Math.cos(a), Math.sin(a), 1.2); }
+    }
+  }
+  P.shapes.forEach((s, k) => later(k * .1 + .05, () => {
+    if (PHASE !== P || P.st === 'idle') return;
+    const x = s.bite ? R0.x + Math.cos(s.a) * (R0.r - s.D * .45) : s.x, y = s.bite ? R0.y + Math.sin(s.a) * (R0.r - s.D * .45) : s.y, r = s.bite ? s.D * .5 : s.r;
+    if (P.kind === 'lava') { pfx('flame-pillar', x, y, { r: r * .6, palette: ELEM_PAL.fire, life: .9 }); burst(x, y, .3, 14, [255, 150, 50]); }
+    else if (P.kind === 'bog') pfx('acid-splash', x, y, { r: r * .7, palette: BOG_PAL, life: .7 });
+    else if (P.kind === 'trap') { pfx('dirt-explosion', x, y, { r: .9, life: .5 }); dustRing(x, y, 8, .8, P.L.dust); }
+    else if (P.kind === 'thorn') { pfx('thorns', x, y, { r: r * .8, life: 1 }); pfx('root-snare', x, y, { r: r * .6, life: .8 }); }
+    else if (MAP.region === 3) pfx('ice-shatter', x, y, { r: r * .8, palette: ELEM_PAL.cold, life: .7 });
+    else if (MAP.region === 7) pfx('dark-explosion', x, y, { r: r * .7, palette: VOID_PAL, life: .7 });
+    else pfx('dirt-explosion', x, y, { r: r * .8, life: .7 });
+    grit(x, y, 8, P.L.dust, r);
+  }));
+}
+function phaseDone() {
+  const P = PHASE; P.st = 'done'; P.t = 0;
+  if (P.haz.length) MAP.hazards.push(...P.haz);
+  if (P.lava.length) {   // the new seams join the lava painted every frame (both lists stay in screen order)
+    P.oldLava = LAVA; const a = LAVA, b = P.lava, out = new Float32Array(a.length + b.length); let i = 0, j = 0, o = 0;
+    while (i < a.length || j < b.length) { const fromA = j >= b.length || (i < a.length && a[i] <= b[j]); const s = fromA ? a : b, k = fromA ? i : j; out.set(s.subarray(k, k + 4), o); o += 4; if (fromA) i += 4; else j += 4; }
+    LAVA = out;
+  }
+}
+function phaseTick(dt) {
+  const P = PHASE; if (!P || P.st === 'idle') return;
+  P.t += dt;
+  if (P.st === 'warn') {
+    if ((P.rum -= dt) <= 0) { P.rum = .1; G.shake = Math.max(G.shake, .12); const q = P.marks[Math.floor(Math.random() * P.marks.length)]; if (q) grit(q[0], q[1], 2, P.L.dust, .7); }
+    if (P.t >= PHASE_WARN) phaseGo();
+  } else if (P.st === 'go') {
+    const k = Math.min(1, P.t / PHASE_GO);
+    while (P.n < P.I.length && P.O[P.n] <= k) { const i = P.I[P.n]; bakedPix[i] = P.C[P.n]; bakedZ[i] = P.Z[P.n]; groundZ[i] = P.G[P.n]; kinds[i] = P.K[P.n]; P.n++; }
+    if (P.pit && Math.random() < dt * 30) { const q = P.marks[Math.floor(Math.random() * P.marks.length)]; if (q) G.sparks.push({ x: q[0], y: q[1], z: .05, vx: 0, vy: 0, vz: 1.2 + Math.random(), t: 0, life: .5, color: P.L.dust, small: true }); }
+    if (k >= 1) phaseDone();
+  } else if (P.kind === 'thorn') {   // 가시덤불: slow and a sting while you stand in it (rolling through is safe)
+    const p = G.player, z = hazardAt(p.x, p.y, 'thorn'), inT = z && z.w > .1;
+    G.thornSlow = inT;
+    if (inT && p.roll <= 0 && !(p.iframe > 0) && !G.over) {
+      p.hp -= ST.maxHp * .05 * dt; p.combatT = 0; p.thornT = (p.thornT || 0) + dt;
+      if (p.thornT > .7) { p.thornT = 0; sound('hurt', .5); setStatus('가시덤불! 구르기로 빠져나가요', 1.2); }
+      if (p.hp <= 0) { p.hp = 0; G.over = true; p.heal = 0; sound('fail'); setStatus(deathText(), 1e9); }
+    } else p.thornT = 0;
+  }
+}
+// back as it was (you died and came back, the boss healed): pixels, the walk grid, the new hazards and lava
+function phaseReset() {
+  const P = PHASE; if (!P || P.st === 'idle') return;
+  if (P.oC) for (let k = 0; k < P.I.length; k++) { const i = P.I[k]; bakedPix[i] = P.oC[k]; bakedZ[i] = P.oZ[k]; groundZ[i] = P.oG[k]; kinds[i] = P.oK[k]; }
+  if (P.cells) for (let k = 0; k < P.cells.length; k += 3) { gapGrid[P.cells[k]] = P.cells[k + 1]; walkGrid[P.cells[k]] = P.cells[k + 2]; }
+  if (MAP.hazards) MAP.hazards = MAP.hazards.filter(h => !h.phase);
+  if (P.oldLava) LAVA = P.oldLava;
+  if (P.boss) P.boss.raged = false;
+  Object.assign(P, { st: 'idle', t: 0, n: 0, oC: null, cells: null, oldLava: null, boss: null });
+  G.thornSlow = false;
+}
+// live: the glow and the cracks while it warns
+function drawPhase() {
+  const P = PHASE; if (!P || P.st === 'idle') return;
+  const R0 = P.room, q0 = project(R0.x, R0.y, 0); if (q0.sx < clipX0 - 400 || q0.sx > clipX1 + 400 || q0.sy < clipY0 - 260 || q0.sy > clipY1 + 260) return;
+  if (P.st === 'warn' || (P.st === 'go' && P.t < .3)) {
+    // the ground that is about to go glows through a dither that thickens and throbs, cracks creep along its outline
+    const k = P.st === 'warn' ? Math.min(1, P.t / (PHASE_WARN * .8)) : 1, a = (.12 + .3 * k) * (.75 + .25 * Math.sin(P.t * 18)), w = P.L.warn, I = P.I;
+    for (let n = 0; n < I.length; n++) {
+      const i = I[n]; if (zb[i] !== bakedZ[i] || P.G[n] !== P.Z[n]) continue;   // (not where a root will stand)
+      const ix = i % W, iy = (i / W) | 0; if (ix < clipX0 || ix > clipX1 || iy < clipY0 || iy > clipY1 || bayerAt(ix, iy) > a) continue;
+      const c = pix[i]; pix[i] = rgb(((c & 255) + w[0]) >> 1, ((c >> 8 & 255) + w[1]) >> 1, ((c >> 16 & 255) + w[2]) >> 1);
+    }
+    const pts = [], lit = [], fl = Math.floor(G.time * 14) & 1;
+    for (const q of P.marks) { if (q[2] > k) continue; const s = project(q[0], q[1], .02), x = s.sx | 0, y = s.sy | 0; pts.push([x, y], [x + 1, y]); if (fl && hash(q[0] * 9, q[1] * 7) < .35) lit.push([x, y - 1]); }
+    drawDots(pts, rgb(...P.L.crack)); drawDots(lit, rgb(...w));
+  }
+}
 function resetWorld() {
   DOOR_SHUT = false; GATE_FIRES.length = 0;
   OBSTACLES.length = 0; tufts.length = 0; leaves.length = 0; glowSpots.length = 0; fires.length = 0; beacons.length = 0;
@@ -2250,6 +2521,7 @@ function bake() {
   const keepSeen = [...(MAP.bridges || []).flatMap(b => [-1, 0, 1].map(k => ({ x: b.x + Math.cos(b.ang) * b.hl * k, y: b.y + Math.sin(b.ang) * b.hl * k }))), ...(MAP.bossGate ? [MAP.bossGate] : [])];
   mustSee = [...MAP.chests, ...(MAP.ferry ? [MAP.ferry, { x: MAP.ferry.sx, y: MAP.ferry.sy }] : []), ...MAP.exits.map(signAt), ...keepSeen].map(m => ({ u: (m.x - m.y) / R2, v: (m.x + m.y) / R2 }));
   buildWalkGrid();
+  planPhase();
   zb.fill(-1e9);
   pix.fill(WHITE);
   const lavaOn = MAP.region === 5 && MAP.hazards && MAP.hazards.length; lavaPx = [];
@@ -2294,6 +2566,7 @@ function bake() {
   bakedPix.set(pix);
   bakedZ.set(zb);
   LAVA = new Float32Array(lavaPx); lavaPx = null;
+  prepPhase();
 }
 // 용암 디테일: the seams are repainted every frame: slow churning flow, drifting black crust plates with hot cracks,
 // bubbles that swell and pop, a crusted lip with embers, and a flickering warm glow thrown on the ground round them
@@ -2739,6 +3012,7 @@ function respawn(fresh, at) {
     e.awake = false; e.x = e.hx; e.y = e.hy; e.hp = e.maxHp; e.state = restState(e.type); e.gauge = 0; e.burn = 0;
   }
   if (fresh) G.pitSaid = false;
+  if (PHASE && PHASE.st !== 'idle' && PHASE.boss && alive(PHASE.boss)) phaseReset();   // 보스가 살아 있으면 2페이즈 지형도 원래대로
   setupBossDoor();   // 보스방 문: 보스가 살아 있으면 닫힌 채로 (죽고 돌아와도 다시 닫혀 있음)
   G.over = false;
   G.area = areaAt(G.player.x, G.player.y);
@@ -4291,6 +4565,7 @@ function bossRage(e) {   // 격노: a roar, three red rings, a hard shake; from 
   sound('growl'); sound('kill_big', .5); G.shake = Math.max(G.shake, .35); G.hitstop = Math.max(G.hitstop, .12); e.flash = .2;
   for (let k = 0; k < 3; k++) later(k * .11, () => G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.6 + k * 1.3, col: [255, 70, 40], T: .5 }));
   if (!window.GALLERY) setStatus(`${bossOf(e).name} — 격노! 더 빨라져요`, 2.4);
+  if (G.door && G.door.boss === e) phaseStart(e);   // 2페이즈: 보스방 바닥이 바뀌어요
 }
 function wake(e) { if (!e.awake) { e.awake = true; e.cd = .6 + Math.random(); } }
 function skillHit(e, mult, groggy = 0) { if (!alive(e)) return;
@@ -9999,7 +10274,7 @@ function update(dt) {
     p.mp = Math.min(ST.maxMp, (p.mp ?? ST.maxMp) + (ST.maxMp * (p.combatT > 3 ? .09 : .04) + (ST.mregen || 0)) * dt);
     if (p.mheal > 0) { const h = Math.min(p.mheal, dt); p.mp = Math.min(ST.maxMp, p.mp + ST.maxMp * .6 * h / 1.5); p.mheal -= h; }
     drawHudOrbs();
-    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt);
+    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt);
   }
 
   // player movement
@@ -10037,7 +10312,7 @@ function update(dt) {
       }
       const kind = KINDS[ST.mainBase.kind];
       const ph = p.atk > 0 ? swingPhase(p).phase : null;
-      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1) * (p.mv ? p.mv.slow ?? .35 : 1);
+      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1) * (G.thornSlow ? .6 : 1) * (p.mv ? p.mv.slow ?? .35 : 1);
       const ice = MAP.hazards && MAP.hazards.length ? hazardAt(p.x, p.y, 'ice') : null;
       if (ice && ice.w > 0) {   // 빙판: you keep sliding and steer slowly (기획 '움직임 제한')
         const k = 1 - Math.pow(.25, dt);
@@ -13495,7 +13770,7 @@ function draw() {
   MAP.lanterns.forEach((l, k) => drawLantern(l, G.lit[k]));
   for (const c of G.chests) drawChest(c);
   drawEvents();
-  drawPortal(); drawBossDoor(); drawBridgeLights();
+  drawPortal(); drawBossDoor(); drawBridgeLights(); drawPhase();
   drawNpcs(); drawBeacon();
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
@@ -15295,6 +15570,9 @@ const SFX = {
   pit_fall: { L: [[['faller'], .4], [['whoosh_m'], .28]], syn: 0, rate: [.95, 1.08] },
   pit_splash: { L: [[['wet1', 'wet2'], .55, 0, .7], [['bubble'], .4, .1], [['wet1', 'wet2'], .3, .05, 1.3]], syn: 0 },
   pit_thud: { L: [[['deep1'], .28], [['rubble'], .2, .05]], syn: 0, rate: [.8, .9], lp: 700 },
+  // 보스 2페이즈 지형 (12/2): 땅이 울리고(예고) 무너짐
+  phase_quake: { L: [[['rumble'], .6], [['deep1'], .45], [['grind_stone'], .3, .1, .7], [['rubble'], .3, .35]], syn: 0, rate: [.8, .86], duck: .4 },
+  phase_crumble: { L: [[['rubble'], .6], [['boom'], .42], [['land_heavy'], .38, .03], [['whoosh_big'], .25, .06, .8], [['deep1'], .35, .12]], syn: 0, rate: [.85, .95], duck: .45 },
 };
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
 function fetchBuffer(path) {

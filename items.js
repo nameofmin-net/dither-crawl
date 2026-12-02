@@ -529,16 +529,47 @@ function setBonuses(items) {
 /* ---------- numbers an item gives ---------- */
 const ilvlScale = l => Math.pow(1.075, l - 1);
 const hpScale = l => Math.pow(1.065, l - 1);
+/* 밸런스 점검(12/2): 무기 위력은 아이템 레벨 하나로 정해요.
+   예전엔 지역 바탕 수치(뒤 지역일수록 최대 2.6배)에 아이템 레벨 곡선(×1.075/레벨)이 또 곱해졌고, 첫 지역 바탕은 어디서나 떨어져서
+   같은 구역·같은 레벨 양손검이 2.6배까지 차이 났어요. 이제는 종류마다 첫 지역 평균(WPN_MEAN[종류:0]) × 레벨 단계 wpnTier(종류, ilvl)이고,
+   바탕마다 개성은 그 지역 평균 대비 ±12%까지만(긴 칼·느린 칼이 조금 더 세게). 지역에 맞는 무기의 곡선은 예전과 ±10% 안 */
+const WPN_VAR = [.88, 1.12];
+let WPN_MEAN = null; const WPN_K = new Map();
+const wpnAvg = b => (b.min + b.max) / 2;
+const wpnRegion = b => (b.fixed ? WA_FIXED[b.fixed] || 0 : b.region || 0);   // 고유는 떨구는 보스의 지역(계획 고유는 숲)
+function wpnMeans() {   // 종류·지역별 평균 (양손 베기 ×.85를 적용한 뒤 값)
+  if (WPN_MEAN) return WPN_MEAN;
+  const acc = {};
+  for (const id in BASES) { const q = BASES[id]; if (!q.kind || q.fixed || q.slot !== 'main') continue; const k = q.kind + ':' + (q.region || 0); (acc[k] = acc[k] || []).push(wpnAvg(q)); }
+  WPN_MEAN = {}; for (const k in acc) WPN_MEAN[k] = acc[k].reduce((a, v) => a + v, 0) / acc[k].length;
+  return WPN_MEAN;
+}
+// 레벨 단계: 예전 지역 바탕의 오름(숲 1 → 별빛 틈 2.3~3.1, 종류마다 다름)을 레벨에 고르게 편 것. 별빛 틈 첫 구역이 Lv55
+function wpnTier(kind, l) {
+  const M = wpnMeans(), r0 = M[kind + ':0'], r7 = M[kind + ':7'];
+  return 1 + (r0 && r7 ? (r7 / r0 - 1) / 54 : .025) * (l - 1);
+}
+function wpnScale(b) {
+  if (WPN_K.has(b)) return WPN_K.get(b);
+  const WPN_MEAN = wpnMeans(), ref = WPN_MEAN[b.kind + ':0'], reg = WPN_MEAN[b.kind + ':' + wpnRegion(b)] || ref;
+  const k = ref ? ref * Math.max(WPN_VAR[0], Math.min(WPN_VAR[1], wpnAvg(b) / reg)) / wpnAvg(b) : 1;
+  WPN_K.set(b, k); return k;
+}
+// 캐릭터 레벨보다 높은 장비는 (캐릭터 레벨 + ILVL_OVER)만큼만 힘을 내요. 레벨이 오르면 제 힘이 돌아와요. game.js가 itemLvCap을 바꿔 끼움
+const ILVL_OVER = 3;
+let itemLvCap = () => Infinity;
+const effIlvl = it => Math.max(1, Math.min(it.ilvl, itemLvCap()));
 function itemStats(it) {
-  const b = BASES[it.base], r = RARITY[it.rarity], s = ilvlScale(it.ilvl);
+  const b = BASES[it.base], r = RARITY[it.rarity], L = effIlvl(it), s = ilvlScale(L);
   const out = { armor: 0, hp: 0, block: 0 };
   if (isWeapon(b)) {
-    out.min = Math.max(1, Math.round(b.min * s * r.mult));
-    out.max = Math.max(out.min, Math.round(b.max * s * r.mult));
+    const w = s * wpnScale(b) * wpnTier(b.kind, L) * r.mult;
+    out.min = Math.max(1, Math.round(b.min * w));
+    out.max = Math.max(out.min, Math.round(b.max * w));
     out.interval = b.interval;
   }
   if (b.armor) out.armor = Math.round(b.armor * s);
-  if (b.hp) out.hp = Math.round(b.hp * hpScale(it.ilvl));
+  if (b.hp) out.hp = Math.round(b.hp * hpScale(L));
   const en = it.enh || 0;   // 강화: +5% damage / +6% armour and health per level
   if (en) { if (out.min) { out.min = Math.round(out.min * (1 + en * .05)); out.max = Math.max(out.min, Math.round(out.max * (1 + en * .05))); } out.armor = Math.round(out.armor * (1 + en * .06)); out.hp = Math.round(out.hp * (1 + en * .06)); }
   if (b.block) out.block = b.block;

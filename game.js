@@ -2694,6 +2694,8 @@ let SAVE_KEY = SAVE_KEYS[saveSlot];
 let musVol = 1, sfxVol = 1; try { musVol = +(localStorage.getItem('dc_musvol') ?? 1); sfxVol = +(localStorage.getItem('dc_sfxvol') ?? 1); } catch (e) {}
 let C = null;      // level, xp, gold, dust, equip, bag
 let ST = null;     // numbers worked out from the equipment
+// 캐릭터 레벨 + ILVL_OVER보다 높은 장비는 그 레벨만큼만 힘을 내요 (items.js effIlvl, 12/2). 도감은 새 캐릭터(레벨 1)를 쓰니 상한 없음
+itemLvCap = () => (C && !window.GALLERY ? (C.level || 1) + ILVL_OVER : Infinity);
 const newSeeds = () => ZONES.map(() => 1 + Math.floor(Math.random() * 1e6));
 function newCharacter() {
   const c = { level: 1, xp: 0, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
@@ -2912,6 +2914,10 @@ function affixOnDeath(e) {
   }
   burst(e.x, e.y, .6, 20, AFFIX.split.c);
 }
+// 밸런스 점검(12/2): 보스 체력은 레벨이 오를수록 더 붙어요. 능력치 포인트(레벨마다 공격력 +4~5%)·강화·등급·숙련도·치명이 곱해져서
+// 플레이어 힘이 몹 체력 곡선보다 빨리 커, 같은 레벨 보스를 평타 몇 대에 잡았어요(Lv15 약 25대 → Lv58 약 6대).
+// Lv12까지는 그대로, 그 뒤 레벨마다 +7.5%: 레벨에 맞는 장비(에픽·강화 레벨/4)로 지역 보스 평타 약 30대, 마지막 보스 약 45대
+const bossHpGrow = L => 1 + .075 * Math.max(0, L - 12);
 function spawnEnemy(type, x, y, L) {
   const reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;
@@ -2919,7 +2925,7 @@ function spawnEnemy(type, x, y, L) {
   const pal = A ? A.pal : (REGION_MOB_PAL[reg] || null);
   const hpMult = type === 'boss' ? 30 : type === 'beetle' ? 1.4 : type === 'bat' ? .5 : type === 'fox' ? .6 : type === 'raider' ? .85 : type === 'lancer' ? .9 : type === 'elite' ? 5 : type === 'spore' ? .8 : type === 'wisp' ? .7 : type === 'toad' ? 1.15 : 1;
   // 밸런스 점검(11/28): gear outgrows ×1.09 per level, so past Lv24 enemies grow a little faster, and the old ×1.6→×1.25 cliff at Lv24 is gone
-  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? 1 : 1.6));
+  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) : 1.6));
   G.enemies.push({ type, lvl: L, x, y, hx: x, hy: y, vx: 0, vy: 0, yaw: Math.random() * 6.28, hp, maxHp: hp,
     r: type === 'boss' ? 1.6 : type === 'elite' ? .82 : type === 'spore' ? .5 : type === 'wisp' ? .45 : type === 'toad' ? .6 : type === 'lancer' || type === 'raider' ? .45 : type === 'beetle' ? .6 : type === 'bat' ? .4 : type === 'fox' ? .42 : .55, noclip: type === 'bat', awake: false, phase: 0,
     state: restState(type), t: 0, cd: (type === 'spore' || type === 'wisp' ? 1.8 : 1) + Math.random(), flash: 0, dx: 0, dy: 0, hitPlayer: false, bob: Math.random() * 6,
@@ -14986,7 +14992,7 @@ function tipCard(it, where, vs, role) {
   const chips = t => t.replace(/^(클릭|한 번 더 누르기|누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
   const kind = isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}`;
-  const req = `아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
+  const eff = effIlvl(it), req = `아이템 레벨 ${it.ilvl}${eff < it.ilvl ? ` <span style="color:#ffb347">(지금은 ${eff}만큼 · Lv ${it.ilvl - ILVL_OVER}부터 제 힘)</span>` : ''} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
   return `${head}<div class="th" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div><div class="sub">${kind}</div></span></div>
     ${big}${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
     (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div><div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`);

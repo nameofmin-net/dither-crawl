@@ -720,9 +720,9 @@ function renderSide() {
   }
   if (V.tab === 'story' && V.sel !== 'pro_wake' && V.sel !== 'shard_back') for (const [k, n] of [['loop', '순환'], ['idle', '날갯짓'], ['charge', '불 모으기'], ['breath', '숨결'], ['wake', '깨어나기']]) ctrl.appendChild(button(n, (V.dmode || 'loop') === k, () => { V.dmode = k; V.dt0 = G.time; renderSide(); }));
   if (V.tab === 'enemy' && V.sel === 'rift') for (const [k, n] of [[null, '단계 순환'], [0, '1단계'], [1, '2단계'], [2, '3단계'], [3, '마지막 단계']]) ctrl.appendChild(button(n, (V.rstage ?? null) === k, () => { V.rstage = k; renderSide(); }));   // 틈을 지키는 것: 단계마다 붙는 흔적
-  if (V.tab === 'enemy' && V.sel === 'goblin') for (const [k, n] of GAL_GOB_MODES) ctrl.appendChild(button(n, (V.gmode || 'loop') === k, () => { V.gmode = k; V.gPrev = null; pick(V.sel); }));   // 보물 고블린: 순환·모습 하나씩
   if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
   if (V.tab === 'map' && V.sel === 'p_lantern') ctrl.appendChild(button(V.lit ? '켜진 등불' : '꺼진 등불', V.lit, () => { V.lit = !V.lit; renderSide(); }));
+  if (V.tab === 'enemy' && V.sel === 'goblin') for (const [k, n] of GAL_GOB_MODES) ctrl.appendChild(button(n, (V.gmode || 'loop') === k, () => { V.gmode = k; V.gPrev = null; pick(V.sel); }));   // 보물 고블린: 순환·모습 하나씩
 
   if (V.tab === 'items') {
     const b = BASES[V.sel], it = C.equip.main && C.equip.main.base === V.sel ? C.equip.main : C.equip.off && C.equip.off.base === V.sel ? C.equip.off : C.equip[b.slot === 'ring' ? 'ring1' : b.slot];

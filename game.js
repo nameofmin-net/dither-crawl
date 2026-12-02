@@ -3680,7 +3680,7 @@ function padRumble(strong, weak, ms) {
   if (!pad.on) return;
   try { const g = navigator.getGamepads()[pad.idx], v = g && g.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) {}
 }
-/* 모바일 터치(12/1): 왼쪽 아래 어디든 누르면 그 자리에 조이스틱, 오른쪽 아래 공격·구르기·스킬 4칸·궁극기·물약·줍기, 위에 창 버튼.
+/* 모바일 터치(12/1): 왼쪽 아래 조이스틱(12/2: 기본은 고정, 메뉴 「조이스틱 조정」에서 누른 자리·자리·크기 — joyCfg), 오른쪽 아래 공격·구르기·스킬 4칸·궁극기·물약·줍기, 위에 창 버튼.
    공격·스킬을 누르면 가장 가까운 적을 자동으로 겨눈다. 터치 기기(html.touch, index.html 머리 스크립트)에서만 만든다 */
 const touch = { on: false, move: [0, 0], aim: null, aimT: -9, held: new Set(), el: null, t: 0, slots: [] };
 const TOUCHY = () => document.documentElement.classList.contains('touch');
@@ -3756,10 +3756,12 @@ body.pro #touchui .top, body.pro #touchui .tb:not([data-t=atk]):not([data-t=roll
 html.touch .box { max-height: calc(100vh - 16px); } html.touch #town.skills #townbox { margin-bottom: 0; max-height: calc(100vh - 16px); }
 html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #touchui .zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 72%; pointer-events: auto; touch-action: none; }
-#touchui .base { position: absolute; width: calc(132px * var(--tk, 1)); height: calc(132px * var(--tk, 1)); margin: calc(-66px * var(--tk, 1)) 0 0 calc(-66px * var(--tk, 1)); border-radius: 50%; border: 2px solid rgba(226, 190, 120, .55);
+#touchui .base { position: absolute; width: calc(132px * var(--tk, 1) * var(--js, 1)); height: calc(132px * var(--tk, 1) * var(--js, 1)); margin: calc(-66px * var(--tk, 1) * var(--js, 1)) 0 0 calc(-66px * var(--tk, 1) * var(--js, 1)); border-radius: 50%; border: 2px solid rgba(226, 190, 120, .55);
   background: radial-gradient(rgba(8, 6, 8, .1) 0 42%, rgba(8, 6, 8, .4)); box-shadow: inset 0 0 0 4px rgba(8, 6, 8, .22); opacity: .5; transition: opacity .15s; }
+#touchui.jfix .base { opacity: .68; }
 #touchui .base.on { opacity: 1; transition: none; }
-#touchui .knob { position: absolute; left: 50%; top: 50%; width: calc(54px * var(--tk, 1)); height: calc(54px * var(--tk, 1)); margin: calc(-27px * var(--tk, 1)) 0 0 calc(-27px * var(--tk, 1)); border-radius: 50%; box-sizing: border-box;
+#touchui.jedit .zone { visibility: hidden; }
+#touchui .knob { position: absolute; left: 50%; top: 50%; width: calc(54px * var(--tk, 1) * var(--js, 1)); height: calc(54px * var(--tk, 1) * var(--js, 1)); margin: calc(-27px * var(--tk, 1) * var(--js, 1)) 0 0 calc(-27px * var(--tk, 1) * var(--js, 1)); border-radius: 50%; box-sizing: border-box;
   background: radial-gradient(circle at 45% 36%, rgba(96, 80, 62, .92), rgba(18, 14, 12, .92) 75%); border: 2px solid rgba(240, 212, 146, .9); box-shadow: 0 2px 5px rgba(0, 0, 0, .5); }
 #touchui .rb { position: absolute; right: 0; bottom: 0; width: 0; height: 0; transform: scale(var(--tk, 1)); transform-origin: 100% 100%; }
 #touchui .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; box-sizing: border-box; border: 2px solid rgba(226, 190, 120, .8); color: #f6e6c0; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column;
@@ -3784,12 +3786,102 @@ html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior
 #touchclose { position: fixed; z-index: 70; right: 8px; top: 8px; display: none; height: 46px; padding: 0 16px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
 html.touch #touchclose.on { display: block; }
 html.touch #tip, html.touch #tipc { max-width: 46vw; }
+/* 조이스틱 조정 창(12/2): 화면을 살짝 어둡게, 놓을 수 있는 칸(왼쪽 아래 .zone과 같은 42%x72%) 점선, 끌어서 옮기는 조이스틱, 오른쪽에 고정/누른 자리·크기·완료 */
+#joyedit { position: fixed; inset: 0; z-index: 75; display: none; background: rgba(6, 4, 8, .42); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#joyedit.on { display: block; }
+#joyedit .area { position: absolute; left: 0; bottom: 0; width: 42%; height: 72%; box-sizing: border-box; border-top: 2px dashed rgba(232, 200, 112, .55); border-right: 2px dashed rgba(232, 200, 112, .55); background: rgba(232, 200, 112, .06); pointer-events: none; }
+#joyedit .area span { position: absolute; left: 10px; top: 8px; color: rgba(242, 228, 196, .8); text-shadow: 0 1px 0 #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#joyedit .jb { position: absolute; border-radius: 50%; box-sizing: border-box; border: 2px solid #f0d492; transform: translate(-50%, 50%); pointer-events: none;
+  background: radial-gradient(rgba(8, 6, 8, .1) 0 42%, rgba(8, 6, 8, .4)); box-shadow: 0 0 0 3px rgba(240, 212, 146, .25), inset 0 0 0 4px rgba(8, 6, 8, .22); }
+#joyedit .jb.drag { box-shadow: 0 0 0 5px rgba(240, 212, 146, .45), 0 0 18px rgba(240, 212, 146, .5), inset 0 0 0 4px rgba(8, 6, 8, .22); }
+#joyedit .jb i { position: absolute; left: 50%; top: 50%; width: 41%; height: 41%; transform: translate(-50%, -50%); border-radius: 50%; box-sizing: border-box;
+  background: radial-gradient(circle at 45% 36%, rgba(96, 80, 62, .92), rgba(18, 14, 12, .92) 75%); border: 2px solid rgba(240, 212, 146, .9); }
+#joyedit .pan { position: absolute; left: 71%; top: 50%; width: 252px; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; text-align: center; color: #ecdcbc;
+  transform: translate(-50%, -50%) scale(var(--tk, 1)); background: linear-gradient(#281d11, #181009); border: 2px solid #6a5030; box-shadow: 0 0 0 1px #000, 0 6px 0 rgba(0, 0, 0, .45); }
+#joyedit .pan b { color: #e8c870; font-weight: normal; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#joyedit .pan p { margin: 0; opacity: .8; line-height: 16px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#joyedit .row { display: flex; gap: 6px; align-items: center; justify-content: center; }
+#joyedit .row em { min-width: 46px; font-style: normal; color: #ffe08a; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#joyedit button { flex: 1; height: 40px; padding: 0 6px; border: 1px solid #8a6a40; border-radius: 0; color: #ecdcbc; background: linear-gradient(#47341e, #2d1e10); font-size: 12px; font-family: Galmuri11, sans-serif; }
+#joyedit button.sel { border-color: #e8c870; color: #fff2d0; background: linear-gradient(#6a4c24, #3e2a12); box-shadow: inset 0 0 0 1px #e8c870; }
+#joyedit button.ok { border-color: #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); }
+#joyedit button:active { filter: brightness(1.3); }
 #rotatemsg { position: fixed; inset: 0; z-index: 5000; opacity: 1 !important; visibility: visible !important; transform: none !important; display: none; flex-direction: column; gap: 18px; align-items: center; justify-content: center; background: #120d08; color: #f2dcaa; text-align: center; padding: 24px; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
 #rotatemsg .ph { width: 70px; height: 116px; border: 4px solid #e8c870; border-radius: 12px; animation: rot 2.2s ease-in-out infinite; }
 #rotatemsg button { padding: 10px 18px; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { html.touch #rotatemsg { display: flex; } }
 `;
+// 조이스틱 설정(12/2, localStorage dc_joy): fix 고정(받침은 제자리, 왼쪽 아래 어디를 눌러도 받침 중심에서 손가락 쪽으로) / 아니면 누른 자리에 생김.
+// x·y는 받침 중심이 .zone 왼쪽·아래에서 떨어진 거리(--tk 1 기준 px, null이면 기본 자리), s는 크기 배율(받침·손잡이·끄는 반경)
+const JOY_DEF = { fix: true, x: null, y: null, s: 1 }, JOY_S = [.7, 1.5];
+let joyCfg = { ...JOY_DEF };
+try { const j = JSON.parse(localStorage.getItem('dc_joy') || 'null'); if (j && typeof j === 'object') joyCfg = { ...JOY_DEF, ...j }; } catch (e) {}
+joyCfg.s = clamp(+joyCfg.s || 1, JOY_S[0], JOY_S[1]);
+const joyLabel = () => '조이스틱 조정 (' + (joyCfg.fix ? '고정' : '누른 자리') + ')';
+// 지금 화면에서 받침 중심 [왼쪽에서, 아래에서] — 받침이 .zone(42% x 72%) 밖으로 안 나가게
+function joyHome() {
+  const k = touch.k || 1, s = joyCfg.s, br = 66 * k * s + 4, r = touch.el && touch.el.getBoundingClientRect();
+  const W = (r && r.width || innerWidth) * .42, H = (r && r.height || innerHeight) * .72, def = 24 + (66 * s + 26) * k;
+  const x = joyCfg.x != null ? joyCfg.x * k : def, y = joyCfg.y != null ? joyCfg.y * k : def;
+  return [Math.round(clamp(x, br, Math.max(br, W - br))), Math.round(clamp(y, br, Math.max(br, H - br)))];
+}
+function joyApply() {
+  if (!touch.el) return;
+  touch.el.style.setProperty('--js', joyCfg.s.toFixed(2)); touch.el.classList.toggle('jfix', !!joyCfg.fix);
+  if (touch.rest) touch.rest(); const b = $('joybtn'); if (b) b.textContent = joyLabel();
+}
+// 조이스틱 조정 창: 메뉴를 닫고 게임은 멈춘 채, 진짜 HUD 위에서 끌어서 옮기고 크기·방식을 고른다. 완료하면 저장하고 게임으로
+function joyEdit() {
+  if (!touch.el) return;
+  let ed = $('joyedit');
+  if (!ed) {
+    ed = document.createElement('div'); ed.id = 'joyedit';
+    ed.innerHTML = `<div class="area"><span>이 안에 놓을 수 있어요</span></div><div class="jb"><i></i></div><div class="pan"><b>조이스틱 조정</b><p>조이스틱을 끌어서 옮겨요</p>` +
+      `<div class="row"><button type="button" data-j="fix">고정</button><button type="button" data-j="float">누른 자리</button></div><p class="md"></p>` +
+      `<div class="row"><button type="button" data-j="-">작게</button><em></em><button type="button" data-j="+">크게</button></div>` +
+      `<div class="row"><button type="button" data-j="reset">처음대로</button><button type="button" class="ok" data-j="ok">완료</button></div></div>`;
+    document.body.appendChild(ed);
+    const jb = ed.querySelector('.jb'), em = ed.querySelector('em'), md = ed.querySelector('.md');
+    ed.draw = () => {
+      const [x, y] = joyHome(), d = Math.round(132 * (touch.k || 1) * joyCfg.s);
+      Object.assign(jb.style, { left: x + 'px', bottom: y + 'px', width: d + 'px', height: d + 'px' });
+      em.textContent = Math.round(joyCfg.s * 100) + '%';
+      ed.querySelector('[data-j=fix]').classList.toggle('sel', !!joyCfg.fix); ed.querySelector('[data-j=float]').classList.toggle('sel', !joyCfg.fix);
+      md.textContent = joyCfg.fix ? '늘 이 자리에 있어요 · 왼쪽 아래 어디를 눌러도 이 조이스틱으로 움직여요' : '누른 자리에 생겨요 · 손을 떼면 이 자리로 돌아와요';
+    };
+    // 끌기: 받침 위에서 시작하면 잡은 자리 그대로, 다른 데를 누르면 그 자리로 옮겨 와서 끈다
+    let pid = null, offX = 0, offY = 0;
+    const moveTo = ev => {
+      const r = ed.getBoundingClientRect(), k = touch.k || 1;
+      joyCfg.x = (ev.clientX - r.left + offX) / k; joyCfg.y = (r.bottom - ev.clientY + offY) / k;
+      const [x, y] = joyHome(); joyCfg.x = x / k; joyCfg.y = y / k; ed.draw();
+    };
+    ed.addEventListener('pointerdown', ev => {
+      if (ev.target.closest('.pan') || pid != null) return; ev.preventDefault();
+      const r = ed.getBoundingClientRect(), [x, y] = joyHome(), dx = r.left + x - ev.clientX, dy = ev.clientY - (r.bottom - y);
+      const on = Math.hypot(dx, dy) < 66 * (touch.k || 1) * joyCfg.s * 1.25; offX = on ? dx : 0; offY = on ? dy : 0;
+      pid = ev.pointerId; try { ed.setPointerCapture(pid); } catch (e) {} jb.classList.add('drag'); moveTo(ev);
+    });
+    ed.addEventListener('pointermove', ev => { if (ev.pointerId === pid) { ev.preventDefault(); moveTo(ev); } });
+    const end = ev => { if (ev.pointerId !== pid) return; pid = null; jb.classList.remove('drag'); };
+    ed.addEventListener('pointerup', end); ed.addEventListener('pointercancel', end);
+    ed.addEventListener('contextmenu', ev => ev.preventDefault());
+    for (const b of ed.querySelectorAll('button')) b.addEventListener('click', ev => {
+      ev.stopPropagation(); const j = b.dataset.j;
+      if (j === 'fix' || j === 'float') joyCfg.fix = j === 'fix';
+      else if (j === '-' || j === '+') {
+        const k = touch.k || 1, [x, y] = joyHome();   // 크기를 바꿔도 중심은 그 자리 (기본 자리였으면 고정해 둠)
+        joyCfg.s = clamp(Math.round((joyCfg.s + (j === '+' ? .1 : -.1)) * 10) / 10, JOY_S[0], JOY_S[1]); joyCfg.x = x / k; joyCfg.y = y / k;
+      }
+      else if (j === 'reset') joyCfg = { ...JOY_DEF };
+      else if (j === 'ok') { try { localStorage.setItem('dc_joy', JSON.stringify(joyCfg)); } catch (e) {} ed.classList.remove('on'); touch.el.classList.remove('jedit'); joyApply(); toggleMenu(false); return; }
+      ed.draw(); joyApply();
+    });
+    addEventListener('resize', () => { if (ed.classList.contains('on')) ed.draw(); });
+  }
+  G.paused = true; G.keys.clear(); touch.move = [0, 0]; touch.el.classList.add('jedit'); ed.classList.add('on'); ed.draw();
+}
 // 오른쪽 아래 버튼 자리 (화면 오른쪽·아래에서 중심까지, 지름). k: 보낼 키, aim: 누를 때 가까운 적 겨누기
 const TOUCH_BTNS = [
   { id: 'atk', r: 84, b: 84, d: 116, aim: true },
@@ -3866,22 +3958,26 @@ function buildTouch() {
     if (armed !== el || !el.isConnected) { armed = el; ev.stopPropagation(); ev.preventDefault(); return; }
     armed = null; setTimeout(hideTip, 0);
   }, true);
-  // 조이스틱: 왼쪽 아래 영역 어디를 눌러도 그 자리에서 시작
+  // 조이스틱: 왼쪽 아래 영역 어디를 눌러도 움직인다. 고정(joyCfg.fix)이면 받침은 제자리, 아니면 누른 자리에 받침이 생기고 손가락이 멀리 가면 따라온다
   const zone = ui.querySelector('.zone'), base = zone.querySelector('.base'), knob = base.querySelector('.knob');
   let sid = null, ox = 0, oy = 0, R = 56;
-  const rest = () => { const k = touch.k || 1; base.style.left = Math.round(24 + 92 * k) + 'px'; base.style.top = `calc(100% - ${Math.round(24 + 92 * k)}px)`; };
+  const rest = () => { const [x, y] = joyHome(); base.style.left = x + 'px'; base.style.top = `calc(100% - ${y}px)`; };
   rest(); touch.rest = () => { if (sid == null) rest(); };
   const place = (x, y) => { const r = zone.getBoundingClientRect(); base.style.left = (x - r.left) + 'px'; base.style.top = (y - r.top) + 'px'; };
-  zone.addEventListener('pointerdown', ev => {
-    ev.preventDefault(); ev.stopPropagation(); ensureAudio(); if (sid != null) return;
-    sid = ev.pointerId; try { zone.setPointerCapture(sid); } catch (e) {} R = 56 * (touch.k || 1); ox = ev.clientX; oy = ev.clientY; place(ox, oy); base.classList.add('on'); knob.style.transform = '';
-  });
-  zone.addEventListener('pointermove', ev => {
-    if (ev.pointerId !== sid) return; ev.preventDefault(); ev.stopPropagation();
+  const steer = ev => {
     let dx = ev.clientX - ox, dy = ev.clientY - oy; const l = Math.hypot(dx, dy);
-    if (l > R) { ox += dx / l * (l - R); oy += dy / l * (l - R); place(ox, oy); dx = dx / l * R; dy = dy / l * R; }   // 손가락이 멀리 가면 받침이 따라온다
+    if (l > R) { if (!joyCfg.fix) { ox += dx / l * (l - R); oy += dy / l * (l - R); place(ox, oy); } dx = dx / l * R; dy = dy / l * R; }   // 누른 자리 방식은 받침이 따라오고, 고정은 손잡이만 테두리에 붙는다
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     const m = Math.hypot(dx, dy) / R; touch.move = m < .18 ? [0, 0] : [dx / R, dy / R];
+  };
+  zone.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); ev.stopPropagation(); ensureAudio(); if (sid != null) return;
+    sid = ev.pointerId; try { zone.setPointerCapture(sid); } catch (e) {} R = 56 * (touch.k || 1) * joyCfg.s; base.classList.add('on'); knob.style.transform = '';
+    if (joyCfg.fix) { rest(); const r = zone.getBoundingClientRect(), [x, y] = joyHome(); ox = r.left + x; oy = r.bottom - y; steer(ev); }
+    else { ox = ev.clientX; oy = ev.clientY; place(ox, oy); }
+  });
+  zone.addEventListener('pointermove', ev => {
+    if (ev.pointerId !== sid) return; ev.preventDefault(); ev.stopPropagation(); steer(ev);
   });
   const end = ev => { if (ev.pointerId !== sid) return; ev.stopPropagation(); sid = null; touch.move = [0, 0]; base.classList.remove('on'); knob.style.transform = ''; rest(); };
   zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
@@ -3905,8 +4001,10 @@ function buildTouch() {
   }
   for (const b of ui.querySelectorAll('.top button')) b.addEventListener('click', ev => { ev.stopPropagation(); ensureAudio(); if (b.dataset.full) goFullLand(); else { padKey('keydown', b.dataset.k); padKey('keyup', b.dataset.k); } });
   { const h = document.querySelector('#opening .ohint span'); if (h) h.textContent = '왼쪽 조이스틱 이동 · 오른쪽 버튼 공격 · 메뉴는 오른쪽 위'; }
+  { const g = document.querySelector('#menu .mgrid'); if (g) { const b = document.createElement('button'); b.type = 'button'; b.id = 'joybtn'; b.textContent = joyLabel();
+    b.addEventListener('click', ev => { ev.stopPropagation(); toggleMenu(false); joyEdit(); }); const t = g.querySelector('[data-act=title]'); if (t) t.before(b); else g.appendChild(b); } }
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
-    t.innerHTML = [['왼쪽 아래 끌기', '이동 (누른 자리에 조이스틱이 생겨요)'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
+    t.innerHTML = [['왼쪽 아래 조이스틱', '이동 · 메뉴 「조이스틱 조정」에서 자리·크기, 고정/누른 자리'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
       ['공격 둘레 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
       ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 분해는 가방 아래 버튼으로'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
@@ -3920,7 +4018,8 @@ function buildTouch() {
   touch.bars = { el: mb, lv: mb.querySelector('.lv'), hp: mb.querySelector('.hp'), hpI: mb.querySelector('.hp i'), hpU: mb.querySelector('.hp u'), hpS: mb.querySelector('.hp span'),
     mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp, xpI: xp.querySelector('i'), xpT: xp.querySelector('span'), k: '' };
   addEventListener('resize', touchScale); addEventListener('orientationchange', () => setTimeout(touchScale, 120));
-  touch.on = true;
+  addEventListener('resize', () => { if (touch.rest) touch.rest(); });   // 화면 크기가 바뀌면 조이스틱을 칸 안으로 다시
+  touch.on = true; joyApply();
 }
 // 버튼 실제 크기 맞추기: 머리 스크립트가 레이아웃을 넓히면(짧은 변 = 540) 1, 브라우저가 그걸 안 따르면(삼성 인터넷 등) 레이아웃이 좁은 만큼 줄여서
 // 어느 기기든 손가락에 같은 크기로. screen 값이 CSS 픽셀이든 기기 픽셀이든 가로세로 비율만 쓰므로 상관없다
@@ -9566,7 +9665,7 @@ const STORY = [
 ];
 /* ---------- 튜토리얼: chapter 1 teaches the controls one at a time, each step ticks off when you actually do it ---------- */
 const TUT = [
-  { key: 'WASD', text: '걸어 보세요', tk: '조이스틱', tt: '화면 왼쪽 아래를 누른 채 끌어서 걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
+  { key: 'WASD', text: '걸어 보세요', tk: '조이스틱', tt: '왼쪽 아래 조이스틱을 누른 채 끌어서 걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
   { key: 'F', text: '광장 서쪽 게시판의 하엘에게 말을 걸고 1장을 맡아요', done: () => !C.needIntro },
   { key: '→', text: '동쪽 길로 마을을 나가 이끼 숲으로 가요', done: () => MAP.zone === 0 },
   { key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },

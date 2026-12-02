@@ -1,0 +1,150 @@
+/* PC UI 개편 (12/2): 디아블로4·패스 오브 엑자일·로스트아크·라스트 에포크와 나란히 놓고 다듬은 것.
+   - 창마다 오른쪽 위 ✕, 장비 툴팁(등급 색 머리띠·아이콘·큰 대표 수치·조작 칩), 능력치 큰 수치 셋, 가방 칸 키우기
+   - 지도는 오른쪽 위(구역 이름 띠·골드·의뢰가 그 밑), 마을·메뉴 창이 열리면 아래 HUD를 치움(창을 덮던 것)
+   - 메뉴는 게임·설정·조작 탭, 상점 진열품에 이름·가격표, 대장간 세 칸, 이정표는 지역 표
+   폰(html.touch)은 따로 손보니 크기·배치는 html:not(.touch)로만 바꾼다. 글자 크기 규칙(갈무리9=10·20, 11=12·24, 14=15)은 그대로. */
+
+/* ---------- 1. ✕ 닫기 ---------- */
+.xbtn, #town button.xbtn, #inv button.xbtn, #stats button.xbtn {
+  flex: none; width: 30px !important; height: 30px !important; padding: 0 !important; margin: 0; font-size: 0 !important; cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23f2dcaa' d='M0 0h2v1h-2zM6 0h2v1h-2zM1 1h2v1h-2zM5 1h2v1h-2zM2 2h4v1h-4zM3 3h2v1h-2zM3 4h2v1h-2zM2 5h4v1h-4zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM6 7h2v1h-2z'/%3E%3C/svg%3E") center / 16px 16px no-repeat, linear-gradient(#563d24 0% 33%, #48321c 33% 66%, #392614 66% 100%) !important;
+  border: 1px solid #8a6230 !important; border-radius: 0 !important; box-shadow: inset 0 1px 0 rgba(246,214,150,.35), 0 1px 0 #000 !important; image-rendering: pixelated; }
+.xbtn:hover, #town button.xbtn:hover, #inv button.xbtn:hover, #stats button.xbtn:hover {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff6dc' d='M0 0h2v1h-2zM6 0h2v1h-2zM1 1h2v1h-2zM5 1h2v1h-2zM2 2h4v1h-4zM3 3h2v1h-2zM3 4h2v1h-2zM2 5h4v1h-4zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM6 7h2v1h-2z'/%3E%3C/svg%3E") center / 16px 16px no-repeat, linear-gradient(#8a3a24 0% 33%, #6e2c1a 33% 66%, #521e10 66% 100%) !important; border-color: #e8c870 !important; }
+#inv .box > .xbtn, #stats .box > .xbtn { position: absolute; top: 14px; right: 14px; z-index: 3; }
+#town .thead > .xbtn { margin-left: auto; align-self: center; } #town .thead .money + .xbtn { margin-left: 10px; }
+#town .skw .skhead .xbtn { margin-left: 8px; }
+html.touch .xbtn { display: none !important; }
+/* 메뉴·도전 과제의 아래 '닫기' 버튼도 PC에서는 오른쪽 위 ✕로 */
+html:not(.touch) #menuclose, html:not(.touch) #achclose {
+  position: absolute; top: 14px; right: 16px; display: block; width: 30px !important; height: 30px !important; padding: 0 !important; margin: 0 !important; font-size: 0 !important; color: transparent;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23f2dcaa' d='M0 0h2v1h-2zM6 0h2v1h-2zM1 1h2v1h-2zM5 1h2v1h-2zM2 2h4v1h-4zM3 3h2v1h-2zM3 4h2v1h-2zM2 5h4v1h-4zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM6 7h2v1h-2z'/%3E%3C/svg%3E") center / 16px 16px no-repeat, linear-gradient(#563d24 0% 33%, #48321c 33% 66%, #392614 66% 100%) !important;
+  border: 1px solid #8a6230 !important; box-shadow: inset 0 1px 0 rgba(246,214,150,.35), 0 1px 0 #000 !important; image-rendering: pixelated; cursor: pointer; }
+html:not(.touch) #menuclose:hover, html:not(.touch) #achclose:hover { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff6dc' d='M0 0h2v1h-2zM6 0h2v1h-2zM1 1h2v1h-2zM5 1h2v1h-2zM2 2h4v1h-4zM3 3h2v1h-2zM3 4h2v1h-2zM2 5h4v1h-4zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM6 7h2v1h-2z'/%3E%3C/svg%3E") center / 16px 16px no-repeat, linear-gradient(#8a3a24 0% 33%, #6e2c1a 33% 66%, #521e10 66% 100%) !important; border-color: #e8c870 !important; }
+
+/* ---------- 2. 마을·메뉴·도전 과제 창이 열리면 아래 HUD를 치움 (대장간·이정표 창 아래를 물약 칸·경험치 막대·구슬이 덮었다) ---------- */
+html:not(.touch) body:has(#town.open:not(.skills)) :is(.orb, .potslot, #xpbig, #keybar, #bottom, #top),
+html:not(.touch) body:has(#menu.open) :is(.potslot, #xpbig, #keybar, #skillbar, #bottom),
+html:not(.touch) body:has(#achdlg.open) :is(.potslot, #xpbig, #keybar, #skillbar, #bottom) { visibility: hidden; }
+
+/* ---------- 3. 조작 칩 (툴팁·안내 글) ---------- */
+#tip kbd, #tipc kbd, .hint kbd, #sheet kbd { display: inline-block; padding: 0 5px; margin: 0 1px; border: 1px solid #8a6a40; border-bottom-width: 2px; background: #1a120a; color: #e8c870;
+  font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 14px; font-style: normal; vertical-align: 1px; }
+
+/* ---------- 4. 장비 툴팁: 등급 색 머리띠(아이콘·이름·종류) → 큰 대표 수치 → 수치 → ◆ 옵션 → 설명 → 레벨·판매가 → 조작 칩 ---------- */
+html:not(.touch) #tip, html:not(.touch) #tipc { width: 300px; }
+#tip .th, #tipc .th { display: flex; gap: 10px; align-items: center; margin: -10px -12px 8px; padding: 10px 12px 9px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 30%, #1a120a), color-mix(in srgb, var(--rc) 6%, #1a120a)); border-bottom: 1px solid color-mix(in srgb, var(--rc) 55%, #120b06); }
+#tipc .tag + .th { margin-top: 2px; }
+#tip .ti, #tipc .ti, .selcard .ti { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 2px solid; background: radial-gradient(circle at 50% 40%, #3a2a1a, #150e08); box-shadow: inset 0 0 0 2px rgba(0,0,0,.5); }
+#tip .ti img, #tipc .ti img, .selcard .ti img { width: 32px; height: 32px; image-rendering: pixelated; }
+#tip .tn, #tipc .tn, .selcard .tn { min-width: 0; }
+#tip .th .sub, #tipc .th .sub { margin: 2px 0 0; color: #d8c49c; }
+#tip .big, #tipc .big { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; }
+#tip .big b, #tipc .big b { font-size: 24px; font-family: Galmuri11, sans-serif; font-weight: 700; line-height: 1; color: #fff6dc; text-shadow: 0 2px 0 #000; }
+#tip .big span, #tipc .big span { color: #b09a74; }
+#tip .big em, #tipc .big em { margin-left: auto; }
+#tip .opt::before, #tipc .opt::before { content: '◆'; display: inline-block; width: 13px; color: #6a86b0; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; vertical-align: 1px; }
+#tip .opt.fx::before, #tipc .opt.fx::before { color: #c86a3a; }
+#tip .req, #tipc .req { margin-top: 7px; color: #9a8462; }
+#tip .foot, #tipc .foot { margin: 7px -12px -10px; padding: 6px 12px 7px; background: rgba(0,0,0,.3); border-top: 1px solid #4a3620; color: #c8b490; }
+
+/* ---------- 5. 가방 ---------- */
+html:not(.touch) #inv .box > div:nth-child(2) { width: 404px; }
+html:not(.touch) #inv #equip { margin: 0 auto; }
+#invmoney { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 6px; color: #ffd98a; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+#invmoney img { width: 16px; height: 16px; image-rendering: pixelated; } #invmoney img + img, #invmoney img:nth-of-type(2) { margin-left: 10px; }
+#inv .hint.tc { display: none; } html.touch #inv .hint.pc { display: none; } html.touch #inv .hint.tc { display: block; }
+#inv .btns { margin-top: 8px; }
+.cell .ib { position: absolute; width: 14px; height: 14px; background: center / 14px 14px no-repeat; image-rendering: pixelated; pointer-events: none; z-index: 3; }
+.cell .ib.up { left: 1px; top: 1px; } .cell .ib.nw { right: 1px; top: 1px; } .cell .ib.lk { right: 1px; bottom: 1px; }
+#town .cell .ib.up { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%207%207%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8ffb0%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8ffb0%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8ffb0%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23b8ffb0%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233fbf4a%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3C%2Fsvg%3E"); }
+#town .cell .ib.nw { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%207%207%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffd23a%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffd23a%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffd23a%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffd23a%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23ffd23a%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23fffbe0%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3C%2Fsvg%3E"); }
+#town .cell .ib.lk { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%207%207%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%221%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%233a1c04%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23e8b040%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%220%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%230e0804%22%2F%3E%3C%2Fsvg%3E"); }
+.sgrid .bitem.sel { outline: 2px solid #ffe28a; outline-offset: -2px; z-index: 4; }
+
+/* ---------- 6. 능력치: 큰 수치 셋 + 묶음 제목 ---------- */
+html:not(.touch) #sheet { width: 300px; }
+#sheet h3 .lvl { color: #e8c870; margin-left: 4px; }
+#sheet .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 6px; }
+#sheet .tl { padding: 6px 4px 5px; text-align: center; background: linear-gradient(#2c1f12, #160e07); border: 1px solid #6a4a22; box-shadow: inset 0 1px 0 rgba(246,214,150,.18), inset 0 0 0 1px #0c0703; }
+#sheet .tl span { display: block; color: #b09a74; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#sheet .tl b { display: block; margin-top: 2px; font-size: 24px; font-family: Galmuri11, sans-serif; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #000; }
+#sheet .tl small { display: block; margin-top: 2px; color: #8fdc6a; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#sheet .tl.atk b { color: #ffb080; } #sheet .tl.hp b { color: #ff8a7a; } #sheet .tl.def b { color: #a8c8ff; }
+#sheet .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 4px; padding: 2px 6px 3px 8px; border-left: 3px solid #e8b84a;
+  background: linear-gradient(90deg, rgba(138,98,48,.45), rgba(138,98,48,0)); color: #f2d898; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#sheet .sec b { font-weight: normal; }
+#sheet .r2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+#sheet .sec + .elem { border-top: 0; margin-top: 0; padding-top: 2px; }
+
+/* ---------- 7. HUD: 지도는 오른쪽 위, 그 밑에 구역 이름 띠·골드, 의뢰 목록은 그 밑 (hudStack이 자리를 맞춤) ---------- */
+html:not(.touch) #top { justify-content: flex-end; }
+html:not(.touch) #top #right #mini { order: 0; }
+html:not(.touch) #top #right #info { display: block !important; order: 1; max-width: 300px; padding: 4px 10px 5px; text-align: right; }
+html:not(.touch) #top #right .money { order: 2; }
+html:not(.touch) #top #info b { display: block; color: #f2d898 !important; font-weight: 700; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html:not(.touch) #top #info small { display: block; color: #c8b088; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+html:not(.touch) #top .panel::before, html:not(.touch) #top .panel::after { display: none; }
+
+/* ---------- 8. 메뉴: 게임·설정·조작 탭 ---------- */
+#menu .box { position: relative; }
+html:not(.touch) #menu .box { width: 520px; }
+#menu .mtabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 2px solid #6a5030; }
+#menu .mtabs button { flex: 1; padding: 7px 0 6px; margin-bottom: -2px; border-bottom-color: #6a5030; color: #b8a07a; }
+#menu .mtabs button.on { background: linear-gradient(#6e522f 0% 33%, #5a4226 33% 66%, #47341e 66% 100%); color: #fff2d0; border-color: #e8c870 #e8c870 #47341e; }
+#menu .mtab { display: none; } #menu .mtab.on { display: block; }
+#menu .mtab > h3:first-child { margin-top: 0 !important; }
+#menu .mtab .mgrid + .hint, #menu .mtab .vol + .mgrid { margin-top: 10px; }
+html:not(.touch) #menu table.keys { width: 100%; }
+html:not(.touch) #menu .keys td { padding: 4px 10px 4px 0; border-bottom: 1px dashed rgba(138,106,64,.35); }
+
+/* ---------- 9. 마을 창 머리줄 ---------- */
+.thead { align-items: center; }
+.thead .money { display: flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid #6a4a22; background: rgba(10,7,4,.55); color: #ffd98a !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+.thead .money img { width: 16px; height: 16px; image-rendering: pixelated; }
+
+/* ---------- 10. 상점: 진열품마다 이름·가격표 ---------- */
+#town .grid.shop { gap: 6px; width: 380px; }
+#town .cell.wide { width: auto; height: 52px; justify-content: flex-start; gap: 8px; padding: 0 8px 0 6px; overflow: hidden; }
+#town .cell.wide img { flex: none; width: 36px; height: 36px; }
+#town .cell.wide .nm { flex: 1; min-width: 0; font-size: 12px; font-family: Galmuri11, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#town .cell.wide .nm small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#town .cell.wide .nm.sold { color: #5e4c34; text-align: center; }
+#town .cell.wide .pr { flex: none; display: flex; align-items: center; gap: 3px; color: #ffd98a; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+#town .cell.wide .pr img { width: 14px; height: 14px; }
+#town .cell.wide .pr.no { color: #ff7a6a; }
+#town .cell.wide.req { filter: saturate(.5); }
+
+/* ---------- 11. 대장간: 고르기 · 강화 · 옵션 변경 세 칸 ---------- */
+html:not(.touch) #town .tbody.smithb { gap: 18px; align-items: stretch; }
+html:not(.touch) #town .smithmid { width: 320px; }
+html:not(.touch) #town .smithopt { width: 270px; }
+.selcard { display: flex; gap: 10px; align-items: center; padding: 8px; margin-bottom: 4px; border: 1px solid #7a5a28; background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 24%, transparent), transparent); }
+.selcard .name { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; font-weight: 800; text-shadow: 0 1px 0 #000; }
+.selcard .sub { color: #b09a74; margin-top: 2px; }
+#town .orow { display: flex; align-items: center; gap: 8px; padding: 5px 2px 5px 6px; border-top: 1px solid rgba(138,98,48,.35); color: #8cc4ff; }
+#town .orow span { flex: 1; min-width: 0; }
+#town .orow button { flex: none; padding: 3px 10px !important; }
+img.mi { width: 14px; height: 14px; vertical-align: -2px; image-rendering: pixelated; }
+
+/* ---------- 12. 이정표: 지역마다 한 줄 + 왼쪽에 균열 던전·상점 ---------- */
+#town .tbody.waysb { align-items: flex-start; gap: 18px; }
+#town .wayside { width: 240px; display: flex; flex-direction: column; gap: 4px; }
+#town .wayside h3 { margin: 6px 0 4px !important; } #town .wayside h3:first-child { margin-top: 0 !important; }
+#town .waymap { display: grid; gap: 4px; }
+#town .wayrow { display: grid; grid-template-columns: 76px repeat(3, 180px); gap: 4px; align-items: stretch; }
+#town .wayrow .rn { align-self: center; color: #e8c870; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .waybtn { display: block; width: 100%; min-height: 40px; text-align: left; padding: 5px 9px !important; }
+#town .waybtn b { display: block; color: #f2dcaa; font-weight: normal; font-size: 12px; font-family: Galmuri11, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#town .waybtn small { display: block; color: #b09a74; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#town .waybtn.lock { border: 1px dashed #4a3620; background: rgba(0,0,0,.25); }
+#town .waybtn.lock b, #town .waybtn.lock small { color: #5e4c34; }
+#town button.waybtn.here:disabled { opacity: 1; border-color: #e8c870 !important; box-shadow: inset 0 1px 0 rgba(246,214,150,.5), 0 0 0 2px rgba(232,200,112,.3) !important; }
+#town button.waybtn.here small { color: #e8c870; }
+#town button.waybtn.poor { opacity: .55; }
+
+/* ---------- 13. 도전 과제 ---------- */
+#achdlg .box { position: relative; }
+#achdlg h3 { padding-right: 40px; }
+#menu #cloudbox { margin-bottom: 12px; }

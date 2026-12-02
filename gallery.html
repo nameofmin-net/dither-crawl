@@ -137,12 +137,12 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612020526"></script>
-<script src="engine.js?v=202612020526"></script>
-<script src="items.js?v=202612020526"></script>
-<script src="pfx.js?v=202612020526"></script>
-<script src="pfx-ui.js?v=202612020526"></script>
-<script src="game.js?v=202612020526"></script>
+<script src="map.js?v=202612020527"></script>
+<script src="engine.js?v=202612020527"></script>
+<script src="items.js?v=202612020527"></script>
+<script src="pfx.js?v=202612020527"></script>
+<script src="pfx-ui.js?v=202612020527"></script>
+<script src="game.js?v=202612020527"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -322,10 +322,10 @@ const ENEMY_KIND0 = id => id === 'etoad' || id === 'efrost' ? 'toad' : id === 'e
 const TABS = [['items', '아이템'], ['motion', '공격 모션'], ['gifs', '스킬 GIF'], ['map', '맵'], ['enemy', '적'], ['pet', '펫'], ['story', '프롤로그'], ['sound', '사운드'], ['odds', '확률']];
 const FIRST = { story: 'pro_dragon', pet: 'pet_1',  items: 'wpn_1h_001', motion: 'm_1h', map: 'p_fern', enemy: 'horn', sound: 's_hit_slash' };
 // every sound the game plays, with where it comes from. All samples are CC0 (audio/CREDITS.md); the synth layer is the game's own.
-const PUNCH = '직접 합성 (tools/punchgen.py)', KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', MINTO = 'MintoDog 8bit Action (OpenGameArt)';
+const PUNCH = '직접 합성 (tools/punchgen.py)', BELL = '직접 합성 (tools/bellgen.py)', KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', MINTO = 'MintoDog 8bit Action (OpenGameArt)';
 const SOUND_GROUPS = [
   ['타격', [['hit_slash', '베기 적중', '한손검 · 도끼 · 양손검', KEN + ' + ' + KIT], ['hit_smash', '내려찍기 적중', '둔기 · 땅 찍기 스킬', KIT + ' + ' + OGA], ['hit_stab', '찌르기 적중', '단검 · 창', KIT + ' + ' + KEN], ['hit_shoot', '화살 적중', '활', KIT],
-    ['hit_fist', '주먹 · 방패 치기', '맨손 잽·스트레이트 · 격투 스킬 · 방패 스킬', PUNCH + ' + ' + KIT], ['hit_fist_h', '훅 적중', '격투 연타 셋째 · 박치기 등', PUNCH + ' + ' + KIT + ' + ' + OGA], ['hit_fist_fin', '마무리 한 방', '날아 차기 · 꽉 모은 돌려차기 · 강펀치', PUNCH + ' + ' + KIT], ['hit_kick', '발차기 적중', '앞차기 · 돌려차기', PUNCH + ' + ' + KIT], ['crit', '치명타', '모든 무기', KIT], ['shell', '껍질에 막힘', '딱정벌레 · 거북 등', MED + ' + ' + KEN], ['block', '막기 · 받아치기', '방패 · 쳐내기', MED]]],
+    ['hit_fist', '주먹 · 방패 치기', '맨손 잽·스트레이트 · 격투 스킬 · 방패 스킬', PUNCH + ' + ' + KIT], ['hit_fist_h', '훅 적중', '격투 연타 셋째 · 박치기 등', PUNCH + ' + ' + KIT + ' + ' + OGA], ['hit_fist_fin', '마무리 한 방', '날아 차기 · 꽉 모은 돌려차기 · 강펀치', PUNCH + ' + ' + KIT], ['hit_kick', '발차기 적중', '앞차기 · 돌려차기', PUNCH + ' + ' + KIT], ['fs_bell', '범종 (천수)', '천수 불상 · 천 갈래 주먹 · 금강신 · 호흡 기합', BELL], ['fs_ding', '싱잉볼 (천수)', '철벽 막기 · 호흡 · 장풍 · 일곱 혈 봉인', BELL], ['crit', '치명타', '모든 무기', KIT], ['shell', '껍질에 막힘', '딱정벌레 · 거북 등', MED + ' + ' + KEN], ['block', '막기 · 받아치기', '방패 · 쳐내기', MED]]],
   ['무기 · 움직임', [['swish', '휘두르기', '가벼운 무기', MED], ['jab', '빠른 찌르기', '단검 · 창', KIT], ['punch', '주먹 내지르기', '맨손 잽·스트레이트', KIT + ' + ' + KEN], ['punch_h', '훅 · 정권 내지르기', '맨손 · 권갑', KIT + ' + ' + KEN], ['kick', '발차기', '격투 스킬 · 다리 후리기 · 내려찍기', KIT + ' + ' + KEN], ['kick_h', '센 발차기', '돌려차기 · 회오리 발차기', MED + ' + ' + KIT + ' + ' + KEN], ['fs_dash', '파고들기', '격투 연타·스킬이 떨어진 적에게 붙을 때 · 장풍', PUNCH + ' + ' + KEN], ['kick_spin', '뛰어 돌려차기', '꽉 모은 돌려차기', MED + ' + ' + KEN], ['heavy', '무거운 휘두르기', '양손 · 둔기', MED], ['bow', '활 쏘기', '활', MED], ['draw', '시위 당기기', '활 · 저격', MED],
     ['roll', '구르기', 'Space', KEN + ' + ' + KIT], ['step', '발소리', '숲 · 협곡 · 마을', KEN], ['step_wet', '젖은 발소리', '안개 늪', KEN + ' + ' + OGA]]],
   ['적', [['growl', '적이 알아챔', '모든 적 (높낮이가 매번 달라요)', OGA], ['kill', '처치', '일반 적', OGA], ['kill_big', '정예 · 보스 처치', '정예 · 보스', OGA + ' + ' + KIT], ['splat', '철퍽', '포자 · 두꺼비', OGA],
@@ -759,18 +759,19 @@ function frame(now) {
       }
       else if (m.walk) nextAct = loopT + 1e9;
       else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
-      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 2.6, fs_u_vajra: 3.2, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
+      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 2.6, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
       else if (m.kick) { p.atkCd = 0; p.hold = { t: 0 }; galKickAt = loopT + 1.2 * (V.slow ? 4 : 1); nextAct = loopT + 2.6 * (V.slow ? 4 : 1); }
       else if (m.combo) { p.atkCd = 0; attack(); nextAct = loopT + (p.fistN === m.combo - 1 ? ST.interval * 1.3 + .8 : ST.interval + .04) * (V.slow ? 4 : 1); }
       else { p.atkCd = 0; attack(); nextAct = loopT + ST.interval + .55; }
     }
     const sdt = V.slow ? dt * .25 : dt;
     if (m.kick && p.hold && galKickAt != null && loopT >= galKickAt) { galKickAt = null; holdRelease(); }   // 돌려차기: 꽉 모았다가 떼기
+    if (m.skill === 'fs_u_vajra' && p.fsVajra && loopT >= nextAct - 2.5) p.barrierT = 0;   // 천수 불상: 6초를 다 기다리지 않고 보호막을 끝내 손바닥 비를 보여 줘요
     if (!still) update(sdt);
     if (m.walk && !still) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; gaitAdvance(p, 5.2 * sdt, 5.2, sdt, 0); p.gaitK = 1; }
     for (const e of G.enemies) { e.state = 'stun'; e.t = 9; e.hp = e.maxHp; }
     if (p.roll <= 0) p.yaw = FACE;
-    drawHero();
+    drawBuddhas(true); drawHero();
     for (const e of G.enemies) (mobDrawer(e) || drawHorn)(e);
     for (const a of G.arrows) capsule([a.x - a.dx * .45, a.y - a.dy * .45, 1.05], [a.x, a.y, 1.05], .03, .03, () => [200, 180, 140], 'solid');
     drawSparks();
@@ -958,6 +959,7 @@ function frame(now) {
     if (e.type === 'elite') { e.hp = .7; drawBar(e); }
   }
   present();
+  if (V.tab === 'motion') { const [sx, sy] = camShakeXY(); if (sx || sy) ctx.putImageData(image, Math.round(sx / 2), Math.round(sy / 2)); }   // 화면 떨림·밀림도 도감에서 보이게
   requestAnimationFrame(frame);
 }
 $g('foot').textContent = `지금 들어간 것: 아이템 ${Object.keys(BASES).length}종 · 공격과 움직임 ${MOTIONS.length}종 · 맵 그래픽 ${MAPS.length}종 · 적 ${Object.keys(ENEMIES).length}종`;

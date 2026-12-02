@@ -137,12 +137,12 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612022245"></script>
-<script src="engine.js?v=202612022245"></script>
-<script src="items.js?v=202612022245"></script>
-<script src="pfx.js?v=202612022245"></script>
-<script src="pfx-ui.js?v=202612022245"></script>
-<script src="game.js?v=202612022245"></script>
+<script src="map.js?v=202612022247"></script>
+<script src="engine.js?v=202612022247"></script>
+<script src="items.js?v=202612022247"></script>
+<script src="pfx.js?v=202612022247"></script>
+<script src="pfx-ui.js?v=202612022247"></script>
+<script src="game.js?v=202612022247"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -317,7 +317,7 @@ const ENEMIES = {
   goblin: { ev: true, name: '보물 고블린', type: '특수 이벤트', icon: '💰', desc: '사냥터에 들어갈 때 15% 확률로 맵 어딘가에 나타나요. 가까이 가면 도망치고, 맞을 때마다 금화를 흘려요. 16초 넘게 쫓기면 틈으로 사라져요. 잡으면 금화 40배와 정예급 장비 4개가 쏟아져요.', rows: [['체력', '일반의 4배'], ['나오는 곳', '모든 사냥터 (15%)']] },
   rival: { ev: true, name: '차원 너머의 모험가', type: '특수 이벤트', icon: '🌀', desc: '다른 세계에서 틈을 넘어온 모험가. 내 장비와 같은 모습에 흰 머리, 보라 망토를 했어요. 내 레벨로 나타나 내 무기 종류로 싸우고, 내 무기 스킬을 바닥 예고와 함께 써요. 쓰러뜨릴 때마다 다음엔 더 단단해지고, 3번 이기면 궁극기도 써요. 쓰러지면 원래 세계로 돌아가며 한마디 남겨요.', rows: [['레벨', '내 레벨'], ['체력', '9배 × 만날수록 +12%'], ['나오는 곳', '4레벨부터 사냥터 (30%, 20~55초 뒤)']] },
   cursed: { ev: true, name: '저주받은 상자', type: '특수 이벤트', icon: '📦', desc: '역병 웅덩이 위, 썩은 판자에 녹슨 테를 두른 상자. 땅에서 솟은 촉수들이 둘레에서 꿈틀거리고, 뚜껑의 눈이 나를 따라 굴러가요. F로 열면 저주가 풀려 그 지역 몬스터가 두 번 몰려와요(6마리, 6~9마리 · 모두 12~15마리). 모두 물리치면 상자가 열리고 유니크 이상 장비 3개와 금화가 나오고 물약이 가득 차요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
-  merchant: { ev: true, name: '떠돌이 상인 미로', type: '특수 이벤트', icon: '🎒', desc: '큰 짐을 진 떠돌이 상인. F로 말을 걸면 마을 잡화점보다 좋은 물건(레어~전설, 유니크 2개 이상) 6개를 팔아요. 다른 곳으로 가면 사라져요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
+  merchant: { ev: true, name: '떠돌이 상인 미로', type: '특수 이벤트', icon: '🎒', desc: '짙은 남색 두건과 목도리를 두르고 가죽 멜빵·주머니를 찬 길손. 나무 틀 배낭(침낭·냄비·등불)을 내려놓고 앞에 깔개를 펴 물건을 늘어놓았어요. 혼자 있을 땐 동전을 튕기며 둘레를 둘러보고, 다가가면 돌아보며 손을 흔들어 인사해요. F로 말을 걸면 마을 잡화점보다 좋은 물건(레어~전설, 유니크 2개 이상) 6개를 팔아요. 다른 곳으로 가면 사라져요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
   keeper: { marsh: true, name: '등대지기 망령 하르벤', type: '숨은 보스', icon: '🏮', desc: '가라앉은 등대를 떠나지 못한 등대지기. 검은물 웅덩이 구석의 등대 앞에 가끔(35%) 나타나요. 등불 빛줄기로 부채꼴을 쓸고, 발밑에 검은 물을 솟구치게 하고, 안개 속으로 사라졌다 옆에 나타나 빛구슬을 사방으로 터뜨려요. 지역 레벨보다 3 높아요.', rows: [['체력', '일반의 30배'], ['빛줄기', '부채꼴 2.3라디안을 1.15초에 쓸기 · 구르기로 넘기'], ['검은 물', '원 5개(절반 아래 7개)'], ['빛구슬 고리', '14개(절반 아래 18개)'], ['보상', '고유 「등대지기의 등불」 25% · 유니크 이상 3개'], ['나오는 곳', '구역 6 구석의 가라앉은 등대 (35%)']] },
 };
 const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift' };
@@ -344,6 +344,8 @@ const SOUND_GROUPS = [
   ['지형 · 기믹', [['wall_slam', '벽꿍', '날려보낸 적이 벽에 박힘', '게임 자체 신스'], ['fling', '날려보내기', '둔기·방패 큰 넉백', '게임 자체 신스'], ['lava_hiss', '용암 지글', '잿빛 화산 용암', '게임 자체 신스'],
     ['trap_warn', '함정 경고', '성채 함정 덜컹', '게임 자체 신스'], ['trap_spike', '함정 가시', '성채 함정', '게임 자체 신스'], ['rock_fall', '낙석', '붉은 협곡', '게임 자체 신스'], ['thunder', '낙뢰', '폭풍 첨탑 · 번개 패턴', '게임 자체 신스'],
     ['rift_warp', '균열 이동', '별빛 틈', '게임 자체 신스'], ['squelch', '진창 발소리', '안개 늪 진창', '게임 자체 신스'], ['sig_warn', '보스 패턴 예고', '보스 전용 패턴', '게임 자체 신스']]],
+  ['특수 이벤트 · 보물 고블린', [['gob_laugh', '고블린 낄낄', '도망치며 · 차원문 열 때', 'OpenGameArt CC0 악마 목소리를 빠르고 높게 (tools/gobvox.py)'], ['gob_squeak', '고블린 꽥', '맞을 때 · 기절', 'OpenGameArt CC0 악마 목소리를 빠르고 높게 (tools/gobvox.py)'], ['gob_shriek', '고블린 깜짝', '들켰을 때', 'OpenGameArt CC0 악마 목소리를 빠르고 높게 (tools/gobvox.py)' + ' + ' + KEN], ['gob_die', '고블린 비명', '잡혔을 때', 'OpenGameArt CC0 악마 목소리를 빠르고 높게 (tools/gobvox.py)'],
+    ['gob_burst', '자루 펑', '잡혔을 때', KIT + ' + ' + KEN], ['gob_coins', '금화 쏟아짐', '잡힌 뒤', KEN + ' + ' + KIT + ' + ' + OGA], ['gob_portal', '차원문', '차원문 열고 닫힐 때', '게임 자체 신스 + ' + KIT]]],
   ['이야기', [['shard_fly', '조각 날아감', '조각 건네기', '게임 자체 신스'], ['beacon_flare', '큰 등불 타오름', '조각 건네기 · 엔딩', '게임 자체 신스'], ['quest_done', '의뢰 완료', '의뢰 게시판', '게임 자체 신스']]],
   ['보스', [['bv_ordun_roar', '오르둔 포효', '뿌리 거인 오르둔 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_ordun_grunt', '오르둔 으르렁', '뿌리 거인 오르둔 · 기술 준비', BVOX], ['bv_ordun_die', '오르둔 비명', '뿌리 거인 오르둔 · 쓰러질 때', BVOX],
     ['bv_keeper_roar', '하르벤 포효', '등대지기 망령 하르벤 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_keeper_grunt', '하르벤 으르렁', '등대지기 망령 하르벤 · 기술 준비', BVOX], ['bv_keeper_die', '하르벤 비명', '등대지기 망령 하르벤 · 쓰러질 때', BVOX],
@@ -541,6 +543,50 @@ function pick(id) {
   renderSide();
 }
 
+/* ---------- 보물 고블린 (12/2): 게임의 그림·동전·차원문 그대로. 순환(쉬기 → 깜짝 → 도망(맞으면 동전) → 기절 → 도망 → 차원문으로 도망 → 돌아와 → 잡힘) 또는 한 모습만 ---------- */
+Object.assign(ENEMIES.goblin, { desc: '사냥터에 들어갈 때 15% 확률로 맵 어딘가에 나타나요. 등이 굽은 작은 도둑이 훔친 왕관을 삐딱하게 쓰고 제 몸보다 큰 자루(금화 더미·칼자루·금잔이 삐져나옴)를 메고 다녀요. 혼자 동전을 깨물며 두리번거리다 들키면 깜짝 뛰고(!) 달아나요. 달리는 동안 자루의 터진 구멍으로 동전이 새고, 맞을 때마다 움찔하며 동전이 튀어요. 오래 쫓기면 멈춰 서서 옆에 금빛 차원문을 열고 이쪽을 보며 혀를 내밀고 놀리다 뛰어들어요 — 그동안이 마지막 기회예요. 기절시키면 열던 문이 닫혀요. 잡으면 자루가 펑 터져 금화가 분수처럼 솟고 빈 자루가 털썩 떨어져요 (2026-12-02 새로 그림).', rows: [['체력', '일반의 4배'], ['도망', '9칸 안에 오면 · 벽에 막히면 옆으로 비켜요'], ['흘리는 골드', '맞을 때 50% · 달리는 동안 1.4초마다 한 줌'], ['차원문', '11칸 안에서 쫓긴 지 14초 → 2.2초 동안 열고 뛰어듦 · 기절시키면 닫힘'], ['기절', '1.2초까지 · 깨어난 뒤 1.5초는 다시 안 걸림'], ['보상', '금화 40배(둘레에 흩어짐) · 정예급 장비 4개 · 보호 주문서 50%'], ['나오는 곳', '모든 사냥터 (15%)']] });   // 새 고블린 설명 (12/2)
+const GAL_GOB_MODES = [['loop', '순환'], ['idle', '쉬기 (동전 깨물기)'], ['run', '도망 (맞으면 동전)'], ['portal', '차원문으로 도망'], ['daze', '기절'], ['dead', '잡힘 (자루 펑)']];
+const GOB_CYC = [['idle', 2.8], ['startle', .5], ['run', 2.4], ['daze', 1.2], ['run', 1], ['portal', 2.2], ['gone', .5], ['back', .45], ['run', 1.2], ['dead', 1.6]];
+function galGoblin(e, t, dt) {
+  V.lastPh = null;   // 4초마다 터지는 펑 대신 제 순환 끝에 자루가 터져요
+  const mode = V.gmode || 'loop', H = [e.hx, e.hy];
+  let m = mode, mt;
+  if (mode === 'loop') { const tot = GOB_CYC.reduce((a, c) => a + c[1], 0), c = t % tot; let acc = 0; for (const [k, d] of GOB_CYC) { if (c < acc + d) { m = k; mt = c - acc; break; } acc += d; } }
+  else mt = mode === 'portal' ? t % 3.2 : mode === 'dead' ? t % 2.4 : t;
+  if (mode === 'portal' && mt > 2.7) m = 'gone';
+  const enter = V.gPrev !== m || (V.gPrevT != null && mt < V.gPrevT); V.gPrev = m; V.gPrevT = mt;
+  const hero = G.player || { x: 0, y: 0 }, dx = hero.x - e.x, dy = hero.y - e.y;
+  e.awake = true; e.state = 'chase'; e.gm = m; e.gmT = mt; e.hp = e.maxHp = 1e9;
+  if (enter) {
+    if (m === 'idle' || m === 'startle' || m === 'portal' || m === 'back' || m === 'daze') { e.x = H[0]; e.y = H[1]; }
+    if (m === 'startle') { e.yaw = Math.atan2(dy, dx); gobAlert(e); sound('gob_shriek'); const q = gobSackAt(e); gobCoins(q[0], q[1], q[2], 4, { sp: [.6, 1.8], vz: [3.5, 5.5] }); }
+    if (m === 'daze') { xfx({ type: 'dizzy', e, life: 1.2 }); e.flash = .12; gobHurt(e); }
+    if (m === 'portal') { e.gm = null; gobPortalOpen(e, dx, dy); }
+    if (m === 'back') pfx('blink-in', H[0], H[1], { z: 1, k: 1.2, palette: GOB_PAL });
+    if (m === 'dead') { e.flash = .1; gobDeathFx(e); }
+    e.gHits = 0;
+  }
+  if (m === 'idle') e.yaw = V.gyaw ?? .785;
+  if (m === 'run') {   // 집 둘레를 빙글빙글 달아나요: 동전이 새고, 두 번 맞아요
+    const a = t * 1.25; e.x = H[0] + Math.cos(a) * 1.25; e.y = H[1] + Math.sin(a) * 1.25; e.yaw = V.gyaw ?? a + Math.PI / 2; e.stride = (e.stride || 0) + dt * 13;
+    e.gobDrip = (e.gobDrip || 0) - dt; if (e.gobDrip <= 0) { e.gobDrip = .1 + Math.random() * .1; const h = gobSackAt(e, true); gobCoins(h[0], h[1], h[2], 1, { dir: e.yaw + Math.PI, spread: 1.6, sp: [.3, 1.2], vz: [.5, 2], life: .9 }); }
+    if ((mode === 'run' ? mt % 2.2 : mt) > .9 && e.gHits === 0 || (mode === 'run' ? mt % 2.2 : mt) > 1.7 && e.gHits === 1) { e.gHits++; e.flash = .12; gobHurt(e); }
+    if (mode === 'run' && mt % 2.2 < .1) e.gHits = 0;
+  }
+  if (m === 'daze') e.yaw = V.gyaw ?? .785;
+  if (m === 'portal') { if (!e.gp) gobPortalOpen(e, dx, dy); e.gm = 'portal'; e.gmT = mt; gobPortalTick(e, dt, dx, dy); if (V.gyaw != null && mt < GOB_PORTAL_T - .35) e.yaw = V.gyaw; }
+  if (m === 'gone' || (m === 'back' && mt < .15)) return;
+  if (m === 'back') { e.gm = 'idle'; e.state = 'chase'; e.yaw = .785; }
+  if (m === 'dead') { if (mt > .6) return; e.state = 'dead'; e.t = .6 - mt; }
+  e.flash = Math.max(0, (e.flash || 0) - dt);
+  drawGoblin(e);
+}
+function galGoblinFx(dt) {
+  updateXfx(dt); updatePfx(dt);
+  for (const s of G.sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z = Math.max(0, s.z + s.vz * dt); s.vz -= (s.float ? 0 : 18) * dt; }
+  G.sparks = G.sparks.filter(s => s.t < s.life);
+  drawPfx(); drawXfx(); drawSparks();
+}
 /* ---------- side panel ---------- */
 // 등급 버튼: 0~4는 그 등급, 'set'은 레전더리 수치에 세트를 입힌 것
 const rarN = () => V.rarity === 'set' ? 4 : V.rarity;
@@ -680,6 +726,7 @@ function renderSide() {
   if (V.tab === 'enemy' && V.sel === 'rift') for (const [k, n] of [[null, '단계 순환'], [0, '1단계'], [1, '2단계'], [2, '3단계'], [3, '마지막 단계']]) ctrl.appendChild(button(n, (V.rstage ?? null) === k, () => { V.rstage = k; renderSide(); }));   // 틈을 지키는 것: 단계마다 붙는 흔적
   if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
   if (V.tab === 'map' && V.sel === 'p_lantern') ctrl.appendChild(button(V.lit ? '켜진 등불' : '꺼진 등불', V.lit, () => { V.lit = !V.lit; renderSide(); }));
+  if (V.tab === 'enemy' && V.sel === 'goblin') for (const [k, n] of GAL_GOB_MODES) ctrl.appendChild(button(n, (V.gmode || 'loop') === k, () => { V.gmode = k; V.gPrev = null; pick(V.sel); }));   // 보물 고블린: 순환·모습 하나씩
 
   if (V.tab === 'items') {
     const b = BASES[V.sel], it = C.equip.main && C.equip.main.base === V.sel ? C.equip.main : C.equip.off && C.equip.off.base === V.sel ? C.equip.off : C.equip[b.slot === 'ring' ? 'ring1' : b.slot];
@@ -814,7 +861,16 @@ function frame(now) {
     }
     else if (V.tab === 'pet') { const P = G.pet; if (P) { const ph = G.time % 5, w = ph < 3; P.yaw = G.time * .5; P.spd = w ? 5 : 0; if (w) P.stride += dt * 16; P.joy = ph > 4.4 && ph < 4.9 ? .5 - (ph - 4.4) : 0; MOBSCALE = { x: 0, y: 0, k: PETS[C.pet] && PETS[C.pet].fly ? 2.4 : 3 }; try { drawPet(); } finally { MOBSCALE = null; } } }
     else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); } if ((MAPS.find(x => x.id === V.sel) || {}).lantern) { G.lit = [V.lit]; drawLantern({ x: 0, y: 0 }, V.lit); } if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
-    else if (!G.enemies[0]) { if (G.curse) galCurse(G.curse); drawEvents(); }   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
+    else if (!G.enemies[0]) {   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
+      if (G.merch && V.sel === 'merchant') {   // 상인: 10초 순환 — 멀리(동전 튕기기·둘러보기) → 다가옴(돌아보며 손 흔들기) → 거래 거리(깔개 쪽 손바닥)
+        const m = G.merch, c = G.time % 10, r = c < 4.4 ? 9 : c < 7 ? 4.3 : 2;
+        if (c < 4.4) m.hello = 0;
+        m.t0 = ((-Math.floor(G.time / 10) * 10) % 4.8 + 4.8) % 4.8;   // 순환 첫머리에 동전 튕기기
+        m.demo = { x: m.x + Math.cos(.785) * r, y: m.y + Math.sin(.785) * r };
+      }
+      if (G.curse) galCurse(G.curse);
+      drawEvents();
+    }
     else {
       const e = G.enemies[0], t = G.time;
       e.yaw = t * .6; e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw);
@@ -932,6 +988,7 @@ function frame(now) {
       } else if (e.type === 'bat') {
         e.state = 'chase'; e.flap = t * 14; const a = t * 1.2; e.x = e.hx + Math.cos(a) * 1.2; e.y = e.hy + Math.sin(a) * 1.2; e.yaw = a + Math.PI / 2;
         (mobDrawer(e) || drawBat)(e);
+      } else if (e.ev === 'goblin') { galGoblin(e, t, dt);
       } else if (e.type === 'fox') {
         const fp = t % 3.4;
         if (fp < 1.9) { e.state = 'chase'; const a = fp * 1.4; e.x = e.hx + Math.cos(a) * .8; e.y = e.hy + Math.sin(a) * .8; e.yaw = a + Math.PI / 2; e.stride = t * 13; }
@@ -1016,6 +1073,7 @@ function frame(now) {
     // each loop ends with the death poof, so it is on the page too
     if (!galOwnDeath(e)) { const ph = G.time % 4; if (V.lastPh != null && ph < V.lastPh) deathPoof(e, [150, 150, 170], e.type === 'boss' ? 2.6 : 0); V.lastPh = ph; }   // 틈을 지키는 것은 7초 순환 끝에 심장으로 빨려 들며 사라져요
     updatePoofs(dt); drawPoofs();
+    if (e.ev === 'goblin') galGoblinFx(dt);   // 보물 고블린: 동전·차원문·불티
     drawCanyonMarks(e);
     if (e.state === 'windup' && e.type !== 'lancer') drawTelegraph(e);
     if (G.mists && G.mists.length) drawMists();

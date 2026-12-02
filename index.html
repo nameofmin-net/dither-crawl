@@ -754,7 +754,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
   <table class="keys">
     <tr><td>WASD</td><td>이동</td></tr><tr><td>클릭 · J</td><td>공격</td></tr><tr><td>우클릭 · 2~9</td><td>스킬 (U 창에서 단축키 칸으로 끌어 놓기)</td></tr>
     <tr><td>Space · Shift · K</td><td>구르기</td></tr><tr><td>R · C · T · Z</td><td>궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체</td></tr><tr><td>1 / Q</td><td>물약 / 마나 물약</td></tr><tr><td>I · Tab</td><td>가방 (끌어서 장착·정리)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr>
-    <tr><td>U</td><td>숙련도·스킬</td></tr><tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>3초 뒤 마을로 귀환</td></tr><tr><td>G</td><td>아이템 필터 (고른 등급 이하 장비 자동 분해)</td></tr><tr><td>게임패드</td><td>왼쪽 스틱 이동 · 오른쪽 스틱 조준 · RT 공격 · A 구르기 · B 줍기·대화(창 닫기) · LT·X·Y·LB·RB 스킬 2~6 · RS 궁극기 · LS 방패 · ↑↓ 물약 · ← 유물 · → 무기 교체 · View 가방 · Menu 메뉴</td></tr><tr><td>Esc · M</td><td>창 닫기 · 메뉴</td></tr><tr><td>Alt+Enter</td><td>전체화면 켜기/끄기</td></tr>
+    <tr><td>U</td><td>숙련도·스킬</td></tr><tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>3초 정신집중 뒤 마을로 귀환 (다시 누르면 취소)</td></tr><tr><td>G</td><td>아이템 필터 (고른 등급 이하 장비 자동 분해)</td></tr><tr><td>게임패드</td><td>왼쪽 스틱 이동 · 오른쪽 스틱 조준 · RT 공격 · A 구르기 · B 줍기·대화(창 닫기) · LT·X·Y·LB·RB 스킬 2~6 · RS 궁극기 · LS 방패 · ↑↓ 물약 · ← 유물 · → 무기 교체 · View 가방 · Menu 메뉴</td></tr><tr><td>Esc · M</td><td>창 닫기 · 메뉴</td></tr><tr><td>Alt+Enter</td><td>전체화면 켜기/끄기</td></tr>
   </table>
   <button id="menuclose" style="margin-top:10px">닫기 (Esc)</button>
 </div></div>
@@ -778,7 +778,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612021002"></script>
+<script src="map.js?v=202612021154"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -804,13 +804,13 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612021002"></script>
-<script src="items.js?v=202612021002"></script>
-<script src="pfx.js?v=202612021002"></script>
-<script src="pfx-ui.js?v=202612021002"></script>
-<script src="title.js?v=202612021002"></script>
-<script src="game.js?v=202612021002"></script>
-<script src="camp.js?v=202612021002"></script>
-<script src="cloud.js?v=202612021002"></script>
+<script src="engine.js?v=202612021154"></script>
+<script src="items.js?v=202612021154"></script>
+<script src="pfx.js?v=202612021154"></script>
+<script src="pfx-ui.js?v=202612021154"></script>
+<script src="title.js?v=202612021154"></script>
+<script src="game.js?v=202612021154"></script>
+<script src="camp.js?v=202612021154"></script>
+<script src="cloud.js?v=202612021154"></script>
 </body>
 </html>

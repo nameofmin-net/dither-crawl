@@ -1836,8 +1836,9 @@ function buildSign(ex) {
 }
 /* ---------- 이정표 돌 and 귀환 (기획 「마을과 사냥터」 마을 시설) ---------- */
 // every zone entrance has a waystone: walk up to it once and it remembers the place; F at any waystone (or the one
-// in town) opens the list of places you can step to. Holding B for three seconds takes you home and leaves a lantern
-// gate where you stood; the gate in town takes you straight back to it.
+// in town) opens the list of places you can step to. Pressing B (phone: the house button) starts a three-second channel
+// that runs on its own and takes you home, leaving a lantern gate where you stood; the gate in town takes you straight
+// back to it. Pressing again, attacking, rolling or getting hit breaks it (walking doesn't).
 const RUNE_C = [140, 230, 255], WAY_STONE = [118, 120, 128];
 function buildWaystone(w) {
   for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + .3; sphere(w.x + Math.cos(a) * .55, w.y + Math.sin(a) * .55, .05, .13, STONE_GREY, 'rough'); }
@@ -1865,13 +1866,29 @@ function usePortal() {
   if (MAP.town) { const P = C.portal; changeZone(P.zone, 'portal', `등불 문을 지나 돌아왔어요<small>${ZONES[P.zone].name}</small>`); }
   else changeZone(-1, 'portal', `등불 문을 지나 ${TOWN_NAME}으로<small>마을 광장의 등불 문으로 다시 돌아갈 수 있어요</small>`);
 }
+function startRecall() {
+  const p = G.player;
+  if (!p || G.over || G.changing) return;
+  if (p.recallOn) { cancelRecall('귀환을 멈췄어요'); return; }
+  if (MAP.town) { setStatus('이미 마을이에요', 1.2); return; }
+  p.recallOn = true; p.recall = 0; sound('hum');
+}
+function cancelRecall(msg) {
+  const p = G.player; if (!p || !p.recallOn) return;
+  p.recallOn = false; p.recall = 0; if (msg) setStatus(msg, 1.6);
+}
 function updateRecall(dt) {
   const p = G.player;
-  if (MAP.town || G.over || G.changing || !G.keys.has('b') || p.atk > 0 || p.roll > 0 || p.pull > 0) { p.recall = 0; return; }
-  p.recall = (p.recall || 0) + dt;
+  if (!p.recallOn) { p.recall = 0; return; }
+  if (MAP.town || G.over || G.changing) { p.recallOn = false; p.recall = 0; return; }
+  if (p.atk > 0 || p.roll > 0 || p.pull > 0) {   // 누른 때 휘두르던 중이면 끝나고 시작, 집중하다가 공격·구르기를 하면 끊김
+    if (p.recall > 0) cancelRecall('귀환이 끊겼어요');
+    return;
+  }
+  p.recall += dt;
   if (Math.random() < dt * 20) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * .7, y: p.y + Math.sin(a) * .7, z: .1, vx: 0, vy: 0, vz: 2.5, t: 0, life: .5, color: LAMP_C, small: true }); }
   if (p.recall >= 3) {
-    p.recall = 0;
+    p.recall = 0; p.recallOn = false;
     C.portal = { zone: MAP.zone, seed: MAP.seed, x: p.x, y: p.y }; saveDirty = true;
     sound('level');
     changeZone(-1, 'portal', `귀환 · ${TOWN_NAME}<small>떠난 자리에 등불 문이 남았어요 · 광장의 등불 문으로 돌아가요</small>`);
@@ -3311,7 +3328,7 @@ function changeZone(z, side, msg) {
 const LOAD_TIPS = [
   '팁 · 구르기를 하는 동안에는 공격을 맞지 않아요. 바닥에 경고가 보이면 굴러서 피하세요.',
   '팁 · 등불을 켜 두면 쓰러졌을 때 거기서 다시 일어날 수 있어요.',
-  '팁 · B를 3초 누르고 있으면 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
+  '팁 · B(폰은 위쪽 집 버튼)를 누르면 3초 정신집중 뒤 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
   '팁 · +7부터는 강화에 실패하면 한 단계 내려가요. 보호 주문서가 막아 줘요.',
   '팁 · 한 번 잡은 보스는 등불에서 길을 바꾸기 전까지 다시 나오지 않아요.',
   '팁 · 균열 조각을 모아 이정표 돌의 균열 상점에서 확실한 장비를 살 수 있어요.',
@@ -3782,6 +3799,8 @@ html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior
 #touchui .top button { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; color: #f2dcaa; background: radial-gradient(circle, rgba(8, 6, 8, .5) 0 50%, rgba(8, 6, 8, 0) 71%); box-shadow: none; font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
 #touchui .top button img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .8)); }
 #touchui .top button:active { filter: brightness(1.4); }
+#touchui .top button.on::before { content: ''; position: absolute; inset: 1px; border-radius: 50%; background: conic-gradient(#ffc45a var(--rc, 0%), rgba(255, 196, 90, .2) 0); -webkit-mask: radial-gradient(circle, transparent 0 17px, #000 18px); mask: radial-gradient(circle, transparent 0 17px, #000 18px); pointer-events: none; }
+#touchui .top button.on img { filter: drop-shadow(0 0 4px #ffc45a) drop-shadow(0 2px 0 rgba(0, 0, 0, .8)); }
 #touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -2px; top: -4px; min-width: 18px; padding: 1px 3px; background: #e0482a; color: #fff; border: 1px solid #000; border-radius: 9px; font-size: 12px; font-family: Galmuri11, sans-serif; }
 #touchclose { position: fixed; z-index: 70; right: 8px; top: 8px; display: none; height: 46px; padding: 0 16px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
 html.touch #touchclose.on { display: block; }
@@ -4060,6 +4079,8 @@ function touchTick(dt) {
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
+  { const b = ui.querySelector('.top button[data-k="b"]'), p = G.player, on = !!(p && p.recallOn);   // 귀환 집중: 집 버튼 둘레가 3초 동안 차오름
+    if (b) { b.classList.toggle('on', on); if (on) b.style.setProperty('--rc', Math.round(Math.min(1, (p.recall || 0) / 3) * 100) + '%'); } }
 }
 function moveInput() {
   const k = G.keys;
@@ -9330,7 +9351,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (p.iframe > 0 || G.over || p.veilT > 0) return;
   if (p.iceArmorT > 0 && G.atkE && alive(G.atkE)) { G.atkE.slowT = Math.max(G.atkE.slowT || 0, 1); G.atkE.slowK = Math.max(G.atkE.slowK || 0, .4); }   // 얼음 갑옷
   if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
-  if (p.recall > 0) { p.recall = 0; setStatus('맞아서 귀환이 끊겼어요', 1.6); }
+  if (p.recallOn) cancelRecall('맞아서 귀환이 끊겼어요');
   p.combatT = 0;
   const A = G.atkE;
   if (A && alive(A)) {   // the enemy swinging right now (not its projectiles)
@@ -15803,6 +15824,7 @@ addEventListener('keydown', e => {
   else if (k === 'c') { G.castKey = 'c'; useShieldSkill(); }
   else if (k === 't') useRelic();
   else if (k === 'g') setLootF(lootF + 1);
+  else if (k === 'b') startRecall();
   else if (k === 'z') swapWeapons();
   else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }

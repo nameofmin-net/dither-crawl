@@ -232,7 +232,7 @@ function hazardAt(x, y, kind) {
 }
 function hazardColor(z, ix, iy, fine) {
   const w = z.w;
-  if ((z.h.kind === 'web' || z.h.kind === 'caltrop') && window.DN) return DN.hazColor(z, ix, iy, fine);   // 끈끈이 거미줄 바닥·마름쇠 바닥 (dungeon.js)
+  if ((z.h.kind === 'web' || z.h.kind === 'caltrop' || z.h.kind === 'quicksand') && window.DN) return DN.hazColor(z, ix, iy, fine);   // 끈끈이 거미줄 바닥·마름쇠 바닥·모래 늪 (dungeon.js)
   if (z.h.kind === 'lava') {
     if (w < .18) return fine < .5 ? rgb(20, 16, 18) : rgb(46, 30, 28);                                  // cooled black crust at the lip
     const t = Math.min(1, (w - .18) * 1.6) + (noise(ix * .21, iy * .37) - .5) * .5;
@@ -516,6 +516,7 @@ const REGION_LOOK = {
 function drawSky() {
   const k = (REGION_LOOK[MAP.region] || {}).sky;
   if (k === 'snow') drawSnow(); else if (k === 'ash') { drawEmbers(); drawAsh(); } else if (k === 'storm') drawStorm(); else if (k === 'stars') drawStars();
+  else if (k && window.DN && DN.SKY && DN.SKY[k]) DN.SKY[k]();   // 모래 바다: 날리는 모래 (dungeon.js)
 }
 function drawAshDark() {
   const k = G.ashDark || 0; if (k <= .02 || !G.player) return;
@@ -569,6 +570,7 @@ function drawSnow() {
 // the cliff faces: layered rock, every band its own tone
 const strata = z => ROCK_RED[clamp(1 + Math.floor((Math.sin(z * 3.1) + Math.sin(z * 7.3 + 1)) * .9 + 1.2), 0, 4)];
 function canyonGround(x, y, ix, iy, i, d, fine) {
+  if (MAP.desert && window.DN && DN.sand) { const w = DN.sand(x, y, ix, iy, i, d, fine); if (w) return w; }   // 모래 바다: 모래 언덕·바람 물결 (dungeon.js)
   if (d >= 0) {   // outside the open ground: bare red rock with a few cracks
     kinds[i] = KIND_NONE;
     const n = noise(x * .35, y * .35), crack = noise(x * 2.6 + 4, y * 2.6) > .8 && fine > .35;
@@ -711,7 +713,7 @@ function growSpire(x, y, scale, seed) {
   if (MAP.region === 4) { growRuinWall(x, y, scale, seed); return; }
   if (MAP.region === 6) { growStormSpire(x, y, scale, seed); return; }
   if (MAP.region === 7) { growStarShards(x, y, scale, seed); return; }
-  if ([2, 5].includes(ZONES[MAP.zone] ? ZONES[MAP.zone].region || 0 : 2)) { // 후두: wind-carved sandstone (성채·첨탑·틈은 쌓은 돌덩이 그대로) — a banded column that pinches at the neck, a darker cap stone, rubble at its foot
+  if ([2, 5, 10].includes(ZONES[MAP.zone] ? ZONES[MAP.zone].region || 0 : 2)) { // 후두: wind-carved sandstone (성채·첨탑·틈은 쌓은 돌덩이 그대로) — a banded column that pinches at the neck, a darker cap stone, rubble at its foot
     const w = (.8 + hash(seed, 1) * .45) * scale, H = (2.6 + hash(seed, 2) * 2.2) * scale, lean = [(hash(seed, 3) - .5) * .4 * scale, (hash(seed, 4) - .5) * .4 * scale];
     const col = z => strata(z + seed * .1), segs = 3 + Math.floor(hash(seed, 5) * 2);
     let z0 = 0, r0 = w;
@@ -1178,7 +1180,7 @@ function decorateField() {
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
   const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)); };   // nothing grows in the river or out over the drop
-  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
+  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
@@ -1253,6 +1255,7 @@ function drawFeature(o) {
   } else if (MAP.cave || MAP.den) {   // 동굴: a clump of dripstone standing out on the floor
     growStalagmite(x, y, 1.1 + v * .9, r * .9, sd, false); growStalagmite(x + r * .7, y - r * .4, .5 + v * .4, r * .45, sd + 1, false);
     if (MAP.den && window.DN) DN.feature(x, y, r, sd);
+  } else if (MAP.desert && window.DN && DN.desertFeature) { DN.desertFeature(x, y, r, v, sd);   // 모래 바다: 반쯤 묻힌 석상 (dungeon.js)
   } else if (rg === 2) {   // 붉은 협곡: a banded sandstone hoodoo with a cap rock
     for (let z = 0; z < 1.5; z += .16) sphere(x, y, z + .1, r * (1 - z * .32) * (1 + .08 * Math.sin(z * 9)), ROCK_RED[(z * 6 | 0) % 2 + 1], 'rough');
     sphere(x, y, 1.6, r * .9, ROCK_RED[3], 'rough');
@@ -1804,7 +1807,7 @@ function nearFerry() {
   return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null;
 }
 // 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 거미 동굴은 오르둔, 거미 동굴 → 늪은 아르케나, 늪 → 고블린 소굴은 두르감, 고블린 소굴 → 협곡은 짤그락
-const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 9: { boss: 'queen', text: '고블린 굴로 가는 늪 둑길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 2: { boss: 'gobking', text: '협곡으로 나가는 굴 끝이 고블린 나무 창살로 막혀 있어요 · 고블린 왕 짤그락을 쓰러뜨리면 열려요' }, 4: { boss: 'redback', text: '성채로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
+const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 9: { boss: 'queen', text: '고블린 굴로 가는 늪 둑길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 2: { boss: 'gobking', text: '협곡으로 나가는 굴 끝이 고블린 나무 창살로 막혀 있어요 · 고블린 왕 짤그락을 쓰러뜨리면 열려요' }, 10: { boss: 'redback', text: '모래 바다로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 4: { boss: 'sandwhale', text: '성채로 가는 길이 모래 폭풍에 막혀 있어요 · 고래뼈 분지의 모래고래 우르사크를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 5: { boss: 'frost', text: '화산으로 가는 길이 막혀 있어요 · 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
 function gateLock(to) {
   const Z = ZONES[to]; if (!Z) return null;
   const r = Z.region || 0, g = GATES[r];
@@ -3059,6 +3062,7 @@ function respawn(fresh, at) {
   else for (const e of G.enemies) if (e.awake && e.state !== 'dead') {
     // the forest settles while you are away: woken packs go home and heal
     e.awake = false; e.x = e.hx; e.y = e.hy; e.hp = e.maxHp; e.state = restState(e.type); e.gauge = 0; e.burn = 0;
+    if (e.dn && window.DN && DN.restState) { const s = DN.restState(e); if (s) e.state = s; }   // 땅속 몹은 다시 모래 속으로 (dungeon.js)
   }
   if (fresh) G.pitSaid = false;
   if (PHASE && PHASE.st !== 'idle' && PHASE.boss && alive(PHASE.boss)) phaseReset();   // 보스가 살아 있으면 2페이즈 지형도 원래대로
@@ -9840,7 +9844,11 @@ const STORY = [
     outro: ['왕관에서 떼어 낸 조각이 아직도 짤그락거리는 것 같아요. 후후.', '훔친 물건 중엔 협곡 사람들 광차도 있었대요. 협곡에선 요즘 불을 훔쳐 가는 벌레 얘기를 해요. 다음은 협곡이에요.'] },
   { boss: 'redback', title: '4장 · 붉은 등껍질', gold: 420, xp: 1400,
     intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.'],
-    outro: ['등껍질 조각이 아직도 뜨겁네요!', '협곡 너머 성채에서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
+    outro: ['등껍질 조각이 아직도 뜨겁네요!', '협곡 남쪽 끝은 모래 바다로 이어져요. 요즘 그 길로 간 대상들이 돌아오지 않는대요.', '모래 밑에서 무언가 빛을 삼켰다는 소문이에요. 성채로 가려면 어차피 그 모래를 건너야 해요.'] },
+  // 12/2 새 던전 셋째: 협곡과 성채 사이의 모래 바다
+  { boss: 'sandwhale', title: '6장 · 모래 밑의 노래', gold: 520, xp: 2000,
+    intro: ['모래 바다엔 낙타를 탄 도적 떼가 몰려다녀요. 먼지 구름이 다가오면 떼예요. 한 마리씩 떼어 놓고 싸워요.', '그런데 도적들도 무서워하는 게 있대요. 모래 밑을 헤엄치는 거대한 고래, 우르사크요. 조각을 삼킨 뒤로 솟구칠 때마다 등에서 빛이 난대요.', '모래가 불룩 솟거나 지느러미가 보이면 바로 피해요. 땅속에서 튀어나와요.'],
+    outro: ['모래 냄새가 나는 조각이네요. 우르사크 배 속엔 대상들 짐도 잔뜩 있었대요. 그중에 성채의 깃발이 있었고요.', '사막 북쪽 끝, 폭풍이 걸린 언덕 위에 무너진 성채가 있어요. 거기서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
   { boss: 'lord', title: '5장 · 빈 왕좌', gold: 640, xp: 2800,
     intro: ['무너진 성채의 성주는 오래전에 죽었어요. 그런데 조각이 떨어진 날부터 다시 걷기 시작했대요.', '등불의 불이 빈 갑옷을 움직이고 있는 거예요. 불을 되찾으면 그도 쉴 수 있을 거예요.'], 
     outro: ['성주가… 고맙다고 했다고요? 그 사람도 원래는 나루를 지키던 사람이었대요.', '조각이 제법 모였어요. 고원은 춥지만, 조각이 얼음 속에서 빛나는 게 멀리서도 보인대요.'] },
@@ -14613,9 +14621,9 @@ function drawLabels() {
     }
     // 몬스터 이름·레벨: over every live foe near you; red when it outlevels you, green when it is well below
     for (const e of (mobLabels ? G.enemies : [])) {
-      if (!alive(e) || e.type === 'boss' || e.type === 'elite' || e.ename || e.dn === 'spiderling' || e.dn === 'gobkeg') continue;   // elites and named foes already carry their own label (새끼 거미는 떼라서 이름 없이)
+      if (!alive(e) || e.type === 'boss' || e.type === 'elite' || (e.ename && !e.labelZ) || e.dn === 'spiderling' || e.dn === 'gobkeg') continue;   // elites and named foes already carry their own label (새끼 거미는 떼라서 이름 없이)
       const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > (e.awake ? 9 : 5.5)) continue;
-      const q = project(e.x, e.y, (e.type === 'elite' || e.ename ? 2.6 : 1.9) * (e.r > .8 ? 1.2 : 1)); if (!onView(q)) continue;
+      const q = project(e.x, e.y, e.labelZ || (e.type === 'elite' || e.ename ? 2.6 : 1.9) * (e.r > .8 ? 1.2 : 1)); if (!onView(q)) continue;   // labelZ: 키 큰 몹(낙타 도적)은 머리 위로
       const [x, y] = toScreen(q.sx, q.sy), dl = (e.lvl || 1) - (C.level || 1);
       const color = lvColor(e);
       want.set('foe' + G.enemies.indexOf(e), { x, y, d2: d, elite: true, foe: true, color, text: `Lv ${e.lvl || 1} ${mobName(e)}` });
@@ -16272,6 +16280,7 @@ const BOSS_VOX_ADD = {
   rift: { roar: [[['sk_dark'], .3], [['rumble'], .3, .1]], grunt: [[['sk_dark'], .16]], die: [[['sk_dark'], .35], [['boom'], .45, 2.1], [['rumble'], .4, 2.2]] },
   brood: { roar: [[['cloth1', 'cloth2'], .25, .1, .7], [['insect_tick'], .3, .3, .8]], grunt: [[['insect_tick'], .2]], die: [[['wet1', 'wet2'], .4, .3, .7], [['land_heavy'], .45, 1.5, .8], [['insect_die'], .3, 1.6, .7]] },   // 거미 여왕 (dungeon.js)
   gobking: { roar: [[['coins1', 'coins2'], .3, .05], [['coin_ring'], .22, .25]], grunt: [[['coindrop'], .16]], die: [[['coins1', 'coins2'], .45, .4], [['coindrop'], .35, .9], [['land_heavy'], .45, 1.5, .9], [['coin_ring'], .3, 1.7]] },   // 고블린 왕: 금화 짤그락
+  sandwhale: { roar: [[['sand_slide'], .3, .1, .8], [['rumble'], .3, .2]], grunt: [[['sand_shh'], .18, 0, .8]], die: [[['sand_slide'], .45, .5, .7], [['land_heavy'], .5, 1.4, .7], [['rumble'], .4, 1.5]] },   // 모래고래 (dungeon.js)
 };
 function BOSS_VOX_SFX() {
   const o = {};
@@ -16455,6 +16464,7 @@ if (window.DN) {
   Object.assign(REGION_LOOK, DN.LOOK); Object.assign(PIT_LOOK, DN.PIT); Object.assign(BRIDGE_STYLE, DN.BRIDGE); Object.assign(GATE_STYLE, DN.GATE); Object.assign(PHASE_LOOK, DN.PHASE);
   for (const r in DN.RES) REGION_RES[r] = DN.RES[r];
   Object.assign(KIND_RES, DN.KIND_RES); Object.assign(MOB_NAMES, DN.MOB_NAMES); Object.assign(MOB_SCALE, DN.MOB_SCALE); Object.assign(BOSS_SCALE, DN.BOSS_SCALE);
+  Object.assign(POI_NAMES, DN.POI_NAMES);
   Object.assign(BOSSES, DN.BOSSES); Object.assign(BOSS_LINE, DN.BOSS_LINE); Object.assign(BOSS_TINT, DN.BOSS_TINT); Object.assign(BOSS_VOX, DN.BOSS_VOX); Object.assign(SIG_INFO, DN.SIG_INFO);
 }
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
@@ -16542,6 +16552,7 @@ function musicWanted() {
   if (G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss';
   if (MAP.town) return 'town';
   if (MAP.den && window.DN) return DN.MUSIC[MAP.den] || 'shrine';
+  if (window.DN && DN.MUSIC_REG && DN.MUSIC_REG[MAP.region]) return DN.MUSIC_REG[MAP.region];
   return MAP.region === 1 ? 'marsh' : MAP.region === 2 ? 'canyon' : MAP.region === 3 ? 'frost' : MAP.region === 4 ? 'shrine' : MAP.region === 5 ? 'canyon' : MAP.region === 6 ? 'spire' : MAP.region === 7 ? 'rift' : MAP.zone === 2 ? 'shrine' : 'forest';
 }
 function ambWanted() {

@@ -137,13 +137,13 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612021516"></script>
-<script src="engine.js?v=202612021516"></script>
-<script src="items.js?v=202612021516"></script>
-<script src="pfx.js?v=202612021516"></script>
-<script src="pfx-ui.js?v=202612021516"></script>
-<script src="dungeon.js?v=202612021516"></script>
-<script src="game.js?v=202612021516"></script>
+<script src="map.js?v=202612021622"></script>
+<script src="engine.js?v=202612021622"></script>
+<script src="items.js?v=202612021622"></script>
+<script src="pfx.js?v=202612021622"></script>
+<script src="pfx-ui.js?v=202612021622"></script>
+<script src="dungeon.js?v=202612021622"></script>
+<script src="game.js?v=202612021622"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -250,6 +250,8 @@ const MAPS = [
   { id: 'a_9', canyon: true, name: '구역 7 장면', sub: '협곡 어귀', shot: 'gallery-shots/zone06.png', desc: '두르감의 웅덩이를 지나면 땅이 말라 붉은 협곡이 된다. 마른 강바닥이 길이 되고, 사암 첨탑이 늘어서 있다.' },
   { id: 'a_10', canyon: true, name: '구역 8 장면', sub: '마른 강바닥', shot: 'gallery-shots/zone07.png', desc: '불씨 박쥐가 섞이는 강바닥. 정예 용광로 갑충이 거인의 뼈 근처를 지킨다.' },
   { id: 'z_8', name: '구역 9 장면', sub: '붉은등 둥지', shot: 'gallery-shots/zone08.png', desc: '붉은 협곡의 구역 9. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
+  { id: 'z_ds1', name: '구역 14 장면', sub: '불모래 언덕', shot: 'gallery-shots/desert1.png', desc: '모래 바다의 첫 구역. 붉은 협곡 남쪽 끝에서 하늘이 확 열리고, 바람 물결이 진 모래 언덕 사이로 사암 기둥·묻힌 열주·오아시스·부서진 대상 수레가 있어요. 길에는 낙타 도적 떼가 돌아다니고, 모래 밑에는 전갈·독사·개미지옥이 숨어 있어요. 모래가 꺼진 골은 모래 늪이라 널빤지 다리로만 건너요 (2026-12-02).' },
+  { id: 'z_ds2', name: '구역 15 장면', sub: '고래뼈 분지', shot: 'gallery-shots/desert2.png', desc: '모래 바다의 보스 구역. 무너진 성문(F)을 지나면 거대한 고래 갈비뼈가 둥글게 두른 분지예요. 한가운데 모래 밑에서 우르사크가 헤엄쳐요 — 체력이 반쯤 깎이면 모래 폭풍이 불고 바닥 곳곳이 모래 늪으로 꺼져요 (2026-12-02).' },
   { id: 'z_9', name: '구역 10 장면', sub: '무너진 성문', shot: 'gallery-shots/zone09.png', desc: '무너진 성채의 구역 10. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_10', name: '구역 11 장면', sub: '번개 맞은 탑', shot: 'gallery-shots/zone10.png', desc: '무너진 성채의 구역 11. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_11', name: '구역 12 장면', sub: '빈 왕좌의 방', shot: 'gallery-shots/zone11.png', desc: '무너진 성채의 구역 12. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
@@ -632,6 +634,7 @@ function buildList() {
     group(list, '안개 늪의 적', Object.entries(ENEMIES).filter(([, e]) => e.marsh).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     for (const r of [9]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '붉은 협곡의 적', Object.entries(ENEMIES).filter(([, e]) => e.canyon).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    for (const r of [10]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '서리 고원의 적', Object.entries(ENEMIES).filter(([, e]) => e.frost).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     for (const r of [4, 5, 6, 7]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '특수 이벤트', Object.entries(ENEMIES).filter(([, e]) => e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));

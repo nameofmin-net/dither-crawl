@@ -97,9 +97,15 @@ VOX = {
         'grunt': ([('growl2', .66, 0, .94, 0, 1), ('ghost1', .7, .4, 1.3, 0, .35)], ECHO, 1.6),
         'die': ([('dies', .58, 0, 3.0, 0, 1), ('incarnate', .8, 1.0, 5.0, .3, .5), ('ghost3', .6, 0, 2.6, .6, .4)], ECHO, 5.2),
     },
+    'sandwhale': {   # 모래고래 (12/2): 합성 고래 노래(dnsfx whale_moan)를 늦추고 깊은 울음·망령을 아래에 깔아 넓게 울림
+        'roar': ([('@whale_moan', .82, 0, 2.6, 0, 1), ('deep_roar', .62, .15, 3.0, .25, .55), ('ghost5', .55, 0, 2.2, .1, .25)], ECHO + ',lowpass=f=2400', 3.8),
+        'grunt': ([('@whale_moan', 1.05, .35, 1.7, 0, 1), ('deep_roar', .72, .2, 1.4, 0, .4)], HALL + ',lowpass=f=2400', 1.7),
+        'die': ([('@whale_moan', .64, 0, 2.6, 0, 1), ('@whale_moan', .52, .5, 2.6, 1.3, .55), ('bigdeath', .6, 0, 2.0, .3, .45), ('deep_roar', .5, .2, 3.0, .7, .35)], ECHO + ',lowpass=f=2000', 5.0),
+    },
 }
 
 def fetch(name):
+    if name.startswith('@'): return os.path.join(OUT, name[1:] + '.mp3')   # 이미 만든 소리(tools/dnsfx.py 합성 등)
     n, path = FILES[name]; os.makedirs(SRC, exist_ok=True)
     f = os.path.join(SRC, name + os.path.splitext(path)[1])
     if not os.path.exists(f):

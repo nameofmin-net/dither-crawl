@@ -358,6 +358,10 @@ const BASES = {
     head: [240, 196, 76], shaft: [196, 148, 56], desc: '짤그락이 흔들며 부하를 부르던 금 방울 홀이에요. 때릴 때마다 짤랑, 금화가 더 잘 떨어져요. 고블린 왕 짤그락에게서만 나와요.' },
   uq_gobking2: { mat: 'plate', name: '짤그락의 냄비 왕관', type: '투구', slot: 'head', req: 1, fixed: 'gobking', armor: 12, hp: 24, imp: { gold: 25, hp: 20, res_fire: 10 }, color: [176, 112, 66], icon: 'arm_hd_001',
     desc: '찌그러진 구리 냄비에 숟가락·포크·금 가시를 꽂아 만든 왕관이에요. 우스꽝스럽지만 단단하고, 쓰면 반짝이는 게 눈에 잘 띄어요. 고블린 왕 짤그락에게서만 나와요.' },
+  uq_whale: { name: '우르사크의 뼈작살', type: '창', slot: 'main', hands: 2, req: 1, fixed: 'sandwhale', min: 26, max: 36, interval: .38, range: 2.7, stat: '힘+민첩', kb: .7, hs: .07, groggy: 7, kind: 'thrust', imp: { atk: 10, res_fire: 12 }, icon: 'wpn_sp_002',
+    blade: [236, 222, 190], shaft: [138, 100, 66], orb: [255, 184, 60], desc: '우르사크의 등에 박혀 있던 옛 작살을 고래뼈로 다시 깎은 거예요. 미늘이 셋이라 한 번 물면 놓지 않아요. 모래고래 우르사크에게서만 나와요.' },
+  uq_whale2: { name: '모래 노래 고둥', type: '목걸이', slot: 'neck', req: 1, fixed: 'sandwhale', imp: { res_fire: 18, mp: 30, move: 6 }, icon: 'acc_nk_002',
+    desc: '우르사크의 숨구멍 곁에 박혀 있던 소라 고둥에 실을 꿴 목걸이예요. 귀에 대면 모래 바다 밑 노래가 들리고, 발걸음이 모래 위를 미끄러지듯 가벼워져요. 모래고래 우르사크에게서만 나와요.' },
   uq_lord2: { name: '왕좌 수호 대검', type: '양손검', slot: 'main', hands: 2, req: 1, fixed: 'lord', min: 40, max: 54, interval: .52, range: 1.9, stat: '힘', kb: 1.1, hs: .1, groggy: 12, kind: 'cleave', imp: { light: 12, armor: 10 }, icon: 'wpn_2h_002',
     blade: [200, 206, 220], desc: '빈 왕좌 옆에 꽂혀 있던 의장 대검이에요. 휘두르면 번개가 칼등을 타고 흘러요. 빈 왕좌의 성주에게서만 나와요.' },
   uq_frost2: { name: '눈보라 장궁', type: '활', slot: 'main', hands: 2, req: 1, fixed: 'frost', min: 24, max: 33, interval: .42, range: 11, stat: '민첩', kb: .3, hs: .03, groggy: 4, kind: 'shoot', imp: { cold: 18, crit: 4 }, icon: 'wpn_bw_003',
@@ -817,7 +821,7 @@ const WA_THEME = {
   6: { acc: [255, 232, 120], acc2: [80, 110, 200], glow: [204, 230, 255], metal: [170, 200, 250], wood: [68, 74, 100], grip: [60, 66, 90], guard: [226, 204, 120] },   // 폭풍 첨탑: 번개 무늬
   7: { acc: [218, 168, 255], acc2: [100, 64, 168], glow: [248, 216, 255], metal: [200, 170, 255], wood: [70, 52, 100], grip: [60, 46, 90], guard: [214, 184, 255] },   // 별빛 틈: 별·떠 있는 조각
 };
-const WA_FIXED = { brood: 1, gobking: 1, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
+const WA_FIXED = { brood: 1, gobking: 1, sandwhale: 2, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
 const WA_PLAN = { uq_horn: 0, uq_ash: 5, uq_twin: 7, uq_split: 5 };
 const waRegion = (b, id) => (b.fixed ? (WA_PLAN[id] != null ? WA_PLAN[id] : WA_FIXED[b.fixed] || 0) : b.region || 0);
 const waTier = b => (b.fixed ? 8 : WA_TIER[b.region || 0]);
@@ -1327,6 +1331,12 @@ function waSpear(K, b, id, reg, t) {
   } else if (id === 'wpn_sp_003' || b.fixed === 'stormward') {   // 고드름 창·천둥 창: 길게 빛나는 결정 끝
     K.part((s, r) => s >= 39 && s <= 58 && Math.abs(r - .5) <= Math.min(2.8, (58 - s) * .2 + .2, (s - 38) * .6), (s, r, top, bot) => (top ? 'O' : bot ? 'G' : 'o'));
     if (b.fixed) { K.line(44, -6, 48, -3, 'x'); K.line(48, -3, 47, -1, 'x'); K.line(50, 6, 54, 3, 'O'); K.star(55, -9, true); }
+  } else if (b.fixed === 'sandwhale') {   // 우르사크의 뼈작살: 고래뼈를 깎은 넓은 작살촉, 미늘 넷, 감은 밧줄, 호박빛 조각
+    K.part((s, r) => s >= 40 && s <= 58 && Math.abs(r - .5) <= Math.min(3.2, (58 - s) * .3 + .3, (s - 39) * .9), (s, r, top, bot) => (top ? 'E' : bot ? 'd' : (s + r) % 7 === 0 ? 'S' : 's'));
+    for (const [s0, sd] of [[45, -1], [45, 1], [50, -1], [50, 1]]) K.stroke([[s0 + 2, .5 + sd * 2.2], [s0 - 2.5, .5 + sd * 5.2]], [1, .3], (s, r, top) => (top ? 'E' : 'S'));
+    for (let s = 20; s <= 36; s += 2) K.px(s, s % 4 ? -1.5 : 2.5, 'q');
+    K.line(26, -2, 29, -7, 'q'); K.line(29, -7, 33, -8, 'q');
+    K.disc(39.5, .5, 1.7, (s, r, top) => (top ? 'O' : 'o'));
   } else if (id === 'uq_horn') {   // 이끼여왕의 뿔: 꼬인 뿔 창끝, 이끼
     K.part((s, r) => s >= 35 && s <= 58 && Math.abs(r - .5 - Math.sin(s * .7) * .5) <= (58 - s) * .16 + .4, (s, r, top, bot) => ((s + r) % 4 === 0 ? 'H' : top ? 'h' : bot ? 'H' : 'h'));
     for (const [s, r] of [[36, -3], [38, 4], [34, 5], [40, -3], [33, -2]]) K.px(s, r, 'a');

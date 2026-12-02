@@ -25,13 +25,17 @@ window.ZONES = [
   { id: 'canyon1', name: '협곡 어귀', base: 18, region: 2, elem: 'fire', kinds: ['beetle', 'raider'], pois: ['bones', 'cart', 'tower'] },
   { id: 'canyon2', name: '마른 강바닥', base: 20, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['cart', 'tower', 'bones'] },
   { id: 'canyon3', name: '붉은등 둥지', base: 22, region: 2, elem: 'fire', kinds: ['beetle', 'bat', 'raider'], pois: ['bones', 'tower'], boss: 'redback' },
-  // 무너진 성채 (기획 4): 폭풍 속 폐허 성. Lv 24~32, 번개, 주제 '막는 적'. 붉은등을 쓰러뜨리면 열림
-  { id: 'castle1', name: '무너진 성문', base: 24, region: 4, elem: 'light', kinds: ['warden', 'armor'], pois: ['stones', 'cairn', 'camp'] },
-  { id: 'castle2', name: '번개 맞은 탑', base: 26, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'bones', 'camp'] },
-  { id: 'castle3', name: '빈 왕좌의 방', base: 29, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'cairn'], boss: 'lord' },
-  // 서리 고원 (기획 5): Lv 32~40, 냉기, 주제 '움직임 제한'. 성주를 쓰러뜨리면 열림
-  { id: 'frost1', name: '눈보라 고개', base: 32, region: 3, elem: 'cold', kinds: ['wolf', 'golem'], pois: ['cairn', 'mammoth', 'stones'] },
-  { id: 'frost2', name: '얼어붙은 호수', base: 34, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['icefall', 'cairn', 'camp'], lake: true },   // lake: 큰 공터 하나가 통째로 얼음판 (game.js placeObstacles)
+  // 모래 바다 (12/2 새 던전 셋째): 협곡 남쪽 끝에서 이어지는 사막. Lv 24~28, 불, 주제 '땅 밑과 떼'. 붉은등을 쓰러뜨리면 열리고,
+  // 모래고래 우르사크를 쓰러뜨려야 성채로 가는 길이 열려요. 땅속에서 튀어나오는 전갈·독사·개미지옥, 낙타 탄 도적 떼 (dungeon.js)
+  { id: 'desert1', name: '불모래 언덕', base: 24, region: 10, elem: 'fire', kinds: ['scorp', 'viper', 'scorp'], pois: ['caravan', 'oasis', 'pillars'], desert: true },
+  { id: 'desert2', name: '고래뼈 분지', base: 26, region: 10, elem: 'fire', kinds: ['scorp', 'viper', 'scorp', 'viper'], pois: ['pillars', 'caravan', 'oasis'], desert: true, boss: 'sandwhale' },
+  // 무너진 성채 (기획 4): 폭풍 속 폐허 성. Lv 24~32 (12/2 사막이 앞에 들어와 28~32), 번개, 주제 '막는 적'. 우르사크를 쓰러뜨리면 열림
+  { id: 'castle1', name: '무너진 성문', base: 28, region: 4, elem: 'light', kinds: ['warden', 'armor'], pois: ['stones', 'cairn', 'camp'] },
+  { id: 'castle2', name: '번개 맞은 탑', base: 30, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'bones', 'camp'] },
+  { id: 'castle3', name: '빈 왕좌의 방', base: 32, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'cairn'], boss: 'lord' },
+  // 서리 고원 (기획 5): Lv 32~40 (12/2 33~37), 냉기, 주제 '움직임 제한'. 성주를 쓰러뜨리면 열림
+  { id: 'frost1', name: '눈보라 고개', base: 33, region: 3, elem: 'cold', kinds: ['wolf', 'golem'], pois: ['cairn', 'mammoth', 'stones'] },
+  { id: 'frost2', name: '얼어붙은 호수', base: 35, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['icefall', 'cairn', 'camp'], lake: true },   // lake: 큰 공터 하나가 통째로 얼음판 (game.js placeObstacles)
   { id: 'frost3', name: '거인의 옥좌', base: 37, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['mammoth', 'icefall'], boss: 'frost' },
   // 잿빛 화산 (기획 6): Lv 40~48, 불, 주제 '바닥 피하기'
   { id: 'volcano1', name: '재 내리는 비탈', base: 40, region: 5, elem: 'fire', kinds: ['slime', 'crow'], pois: ['bones', 'cairn', 'camp'] },
@@ -47,7 +51,8 @@ window.ZONES = [
   { id: 'rift3', name: '틈의 중심', base: 58, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'icefall'], boss: 'rift', float: true },
 ];
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' },
-  { name: '거미 동굴', verb: '거미줄을 치는 중…', den: 'spider' }, { name: '고블린 소굴', verb: '땅굴을 파는 중…', den: 'goblin' }];
+  { name: '거미 동굴', verb: '거미줄을 치는 중…', den: 'spider' }, { name: '고블린 소굴', verb: '땅굴을 파는 중…', den: 'goblin' },
+  { name: '모래 바다', verb: '모래를 쌓는 중…' }];
 // 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
 window.MAP_K = 1.42;
 // 길 짜는 법의 판 번호: 바뀌면 예전 저장의 구역 씨앗을 새로 뽑는다 (2 = 12/1 시작·출구 랜덤, 3 = 12/2 지형 장치·보스방 길목)
@@ -70,6 +75,7 @@ window.GAP_OF = {
   6: { kind: 'sky', hw: 2.7, bw: 1.3, name: '구름 낭떠러지', bridge: '밧줄 다리' }, 7: { kind: 'void', hw: 2.5, bw: 1.3, name: '별빛 틈', bridge: '빛의 다리' },
   8: { kind: 'chasm', hw: 2.3, bw: 1.25, name: '깊은 틈', bridge: '거미줄 다리' },
   9: { kind: 'shaft', hw: 2.2, bw: 1.3, name: '갱도 구덩이', bridge: '널빤지 다리' },
+  10: { kind: 'sink', hw: 2.4, bw: 1.3, name: '모래 구렁', bridge: '밧줄 다리' },
 };
 // 선분·꺾은선 계산 (map.js와 game.js가 같이 써요). 점은 [x, y]나 {x, y}
 window.GEO = (() => {
@@ -330,7 +336,7 @@ window.generateZone = function (z, seed) {
     }
   }
   return { zone: z, seed, name: REGIONS[Z.region || 0].name, region: Z.region || 0, clearings, paths, pois, chests, lanterns, exits, ruins, pools, ferry, holes, hideout, way, bounds: B,
-    gaps, bridges, bossGate, float: !!Z.float, den: Z.den || null,
+    gaps, bridges, bossGate, float: !!Z.float, den: Z.den || null, desert: !!Z.desert,
     elites: [last, ...(z > 0 && deadEnds.length ? [deadEnds[Math.floor(R() * deadEnds.length)]] : [])] };
 };
 window.MAP = generateZone(0, 1);

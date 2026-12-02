@@ -20,6 +20,9 @@ SFX = {
     'gd_die': ([('dies', 1.8, .65, 1.25, 0, 1), ('wraith', 1.3, 0, .6, .06, .6)], 'highpass=f=250,lowpass=f=7000', .62),
     'boar_snort': ([('snarl3', .78, .1, .45, 0, 1, 'lowpass=f=2200'), ('grunt2', .82, .38, .7, .05, .6, 'lowpass=f=1800')], 'highpass=f=60', .55),
     'boar_squeal': ([('wraith', 1.05, 0, .7, 0, 1), ('snarl2', 1.3, .25, .95, .04, .45)], 'highpass=f=200', .8),
+    # 사막 (12/2): 낙타 울음(곰 으르렁을 조금 높여 목 떨림), 도적 기합
+    'camel_bawl': ([('bear1', 1.18, 0, .8, 0, 1), ('snarl2', 1.25, .2, .9, .05, .35)], 'highpass=f=160,tremolo=f=23:d=0.5,lowpass=f=3800', 1.0),
+    'bandit_hyah': ([('grunt2', 1.22, .3, .72, 0, 1), ('grunt1', 1.3, .12, .45, .03, .4)], 'highpass=f=220,equalizer=f=1600:t=q:w=1:g=3', .5),
 }
 
 # 합성 소리: 이름: (만드는 함수(t 배열) → 파형, 전체 필터, 길이)
@@ -36,10 +39,48 @@ def _horn(t):   # 뿔나팔: 낮은 음 짧게 → 높은 음 길게, 떨림, �
     ph = 2 * np.pi * np.cumsum(f) / B.SR; saw = sum(np.sin(ph * h) / h ** 1.15 for h in range(1, 14))
     env = np.minimum(1, t / .07) * np.where((t > .36) & (t < .46), .45, 1) * np.minimum(1, (1.55 - t) / .3).clip(0, 1)
     r = np.random.default_rng(5); return saw * env + r.standard_normal(len(t)) * .05 * env
+def _grains(r, n, rate, sharp=60):   # 모래알: 드문드문 짧은 딸깍
+    c = np.zeros(n); k = int(n / B.SR * rate); idx = r.choice(n, k, replace=False); c[idx] = r.uniform(.3, 1.6, k) * r.choice([-1, 1], k)
+    return np.convolve(c, np.exp(-np.arange(sharp) / (sharp / 5)), 'same')
+def _leaky(x, a):   # 한 극 저역 통과 (a 클수록 낮게)
+    y = np.zeros(len(x)); v = 0.0
+    for i in range(len(x)): v = a * v + (1 - a) * x[i]; y[i] = v
+    return y
+def _sand(t):   # 모래가 쏴: 거친 쉬익 + 모래알
+    r = np.random.default_rng(11); n = r.standard_normal(len(t)); env = np.minimum(1, t / .025) * np.exp(-t / .3)
+    return (n * .6 + _grains(r, len(t), 900)) * env
+def _pour(t):   # 모래가 흘러내림: 부풀었다 잦아드는 쏴아 + 알갱이
+    r = np.random.default_rng(12); n = r.standard_normal(len(t)); u = t / t[-1]
+    env = np.sin(np.pi * np.clip(u, 0, 1)) ** .7 * (1 + .25 * np.sin(2 * np.pi * 3.1 * t))
+    return (n * .5 + _grains(r, len(t), 1400)) * env
+def _hiss(t):   # 뱀 쉬익: 높은 숨 + 혀 떨림
+    r = np.random.default_rng(13); n = r.standard_normal(len(t)); env = np.minimum(1, t / .06) * np.clip((.85 - t) / .35, 0, 1)
+    return n * env * (1 + .35 * np.sin(2 * np.pi * 31 * t))
+def _moan(t):   # 고래 노래: 낮게 올라갔다 길게 내려오는 울음, 배음·숨
+    u = t / t[-1]; f = 78 + 72 * np.sin(np.pi * np.clip(u * 1.15, 0, 1)) ** 1.5 - 18 * u
+    f = f * (1 + .012 * np.sin(2 * np.pi * 4.2 * t)); ph = 2 * np.pi * np.cumsum(f) / B.SR
+    v = sum(np.sin(ph * h + h * .7) * (.9 ** h) / h ** .6 for h in range(1, 9))
+    r = np.random.default_rng(14); env = np.minimum(1, t / .35) * np.clip((t[-1] - t) / .6, 0, 1)
+    return (v + _leaky(r.standard_normal(len(t)), .96) * 1.5) * env
+def _blowhole(t):   # 숨구멍 분수: 쿵 + 터져 나오는 모래 바람
+    r = np.random.default_rng(15); n = r.standard_normal(len(t))
+    thump = np.sin(2 * np.pi * np.cumsum(48 + 40 * np.exp(-t / .06)) / B.SR) * np.exp(-t / .16)
+    gush = (_leaky(n, .7) * 2.5 + n * .35) * np.minimum(1, t / .03) * np.exp(-t / .42)
+    return thump * 1.2 + gush + _grains(r, len(t), 500) * np.exp(-t / .5) * .7
+def _inhale(t):   # 들이쉼: 점점 세지고 밝아지는 바람
+    r = np.random.default_rng(16); n = r.standard_normal(len(t)); u = np.clip(t / 1.55, 0, 1)
+    low = _leaky(n, .93) * 4; env = u ** 1.6 * np.clip((1.75 - t) / .2, 0, 1)
+    return (low * (1 - u * .6) + n * .25 * u) * env
 SYN = {
     'fuse': (_fuse, 'highpass=f=2200,lowpass=f=9000', 1.2),
     'war_drum': (_drum, 'lowpass=f=3500', .7),
     'war_horn': (_horn, 'lowpass=f=2600,aecho=0.8:0.6:90|210:0.3|0.18', 1.9),
+    'sand_shh': (_sand, 'highpass=f=700,lowpass=f=7500', .75),
+    'sand_slide': (_pour, 'highpass=f=350,lowpass=f=6000', 1.4),
+    'snake_hiss': (_hiss, 'highpass=f=2800,lowpass=f=11000', .9),
+    'whale_moan': (_moan, 'lowpass=f=2200,aecho=0.8:0.7:130|290:0.35|0.2', 2.6),
+    'whale_spout': (_blowhole, 'lowpass=f=5200', 1.1),
+    'whale_suck': (_inhale, 'highpass=f=120,lowpass=f=6500', 1.8),
 }
 
 def build(name):

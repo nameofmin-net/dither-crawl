@@ -1087,6 +1087,44 @@ Object.assign(DN.SFX, {
   king_slam: { L: [[['land_heavy'], .5], [['boom_dull'], .45], [['holy_bell'], .28, 0, 1.6], [['coins1', 'coins2'], .35, .03], [['rubble'], .3, .05]], syn: 0, rate: [.9, 1], duck: .4 },
   king_bell: { L: [[['holy_bell'], .32, 0, 1.8], [['coin_ring'], .22, .02, 1.2]], syn: 0, rate: [.97, 1.05] },
 });
+Object.assign(DN.SFX, {   // 사막 (12/2): 재료 sand_shh·sand_slide·snake_hiss·camel_bawl·bandit_hyah·whale_moan·whale_spout·whale_suck은 tools/dnsfx.py
+  sand_dig: { L: [[['sand_shh'], .3, 0, .8], [['rubble'], .16, .05, 1.3]], syn: 0, rate: [.85, 1.1] },
+  sand_rumble: { L: [[['rumble'], .42, 0, 1.2], [['sand_slide'], .3, .05, 1.1]], syn: 0, rate: [.9, 1.05] },
+  sand_burst: { L: [[['sand_shh'], .5, 0, 1.05], [['boom_dull'], .32], [['rubble'], .28, .02, 1.2]], syn: 0, rate: [.9, 1.08] },
+  sand_hiss: { L: [[['sand_shh'], .3, 0, 1.3], [['snake_hiss'], .22, .03]], syn: 0, rate: [.92, 1.1] },
+  scorp_hiss: { L: [[['insect_hiss'], .45, 0, .8], [['insect_tick'], .25, .02, .9]], syn: 0, rate: [.9, 1.08] },
+  scorp_click: { L: [[['insect_tick'], .35, 0, .85], [['insect_tick'], .25, .07, 1.1]], syn: 0, rate: [.9, 1.15] },
+  scorp_snap: { L: [[['knife1'], .38, 0, 1.4], [['insect_tick'], .35, 0, .7], [['imp_lh'], .3, .01]], syn: .2, rate: [.92, 1.08] },
+  scorp_sting: { L: [[['whoosh_s'], .35, 0, 1.3], [['knife1'], .38, .03, .9], [['wet1', 'wet2'], .3, .04, 1.3]], syn: .2, rate: [.92, 1.08] },
+  scorp_die: { L: [[['insect_die'], .5, 0, .85], [['crush'], .28, .02, 1.2], [['sand_shh'], .22, .05]], syn: 0, rate: [.9, 1.1] },
+  viper_hiss: { L: [[['snake_hiss'], .48]], syn: 0, rate: [.9, 1.12] },
+  viper_spit: { L: [[['wet1', 'wet2'], .42, 0, 1.2], [['snake_hiss'], .3, 0, 1.3], [['whoosh_s'], .25]], syn: 0, rate: [.92, 1.08] },
+  antlion_click: { L: [[['insect_tick'], .42, 0, .65], [['insect_tick'], .32, .09, .7], [['insect_tick'], .26, .17, .75]], syn: 0, rate: [.92, 1.05] },
+  antlion_snap: { L: [[['imp_mh'], .45], [['knife1'], .38, 0, .85], [['insect_hiss'], .28, .02, .7], [['crush'], .3, .02]], syn: .2, rate: [.9, 1.02] },
+  antlion_die: { L: [[['insect_die'], .55, 0, .6], [['sand_slide'], .4, .1], [['crush'], .3, .05, .9]], syn: 0, rate: [.92, 1.05] },
+  sand_throw: { L: [[['whoosh_m'], .32], [['sand_shh'], .25, 0, 1.3]], syn: 0, rate: [.92, 1.1] },
+  sand_thud: { L: [[['land_thud'], .42], [['sand_shh'], .35, 0, .9], [['rubble'], .18, .02, 1.2]], syn: 0, rate: [.9, 1.1] },
+  sand_pour: { L: [[['sand_slide'], .4]], syn: 0, rate: [.9, 1.05] },
+  hoof_trot: { L: [[['step3', 'step5'], .3, 0, 1.4], [['step2', 'step6'], .26, .11, 1.5], [['step3', 'step5'], .28, .27, 1.4], [['step2', 'step6'], .24, .38, 1.5], [['sand_shh'], .12, .05, 1.4]], syn: 0, rate: [.92, 1.08] },
+  camel_grunt: { L: [[['camel_bawl'], .48]], syn: 0, rate: [.9, 1.1] },
+  bandit_yell: { L: [[['bandit_hyah'], .5]], syn: 0, rate: [.92, 1.1] },
+  camel_charge: { L: [[['camel_bawl'], .42, 0, 1.08], [['bandit_hyah'], .4, .05], [['rumble'], .3, .1, 1.4], [['step3', 'step5'], .28, .12, .8]], syn: 0, rate: [.95, 1.05] },
+  lance_hit: { L: [[['imp_hf', 'imp_hh'], .5], [['knife1'], .35, 0, .8], [['land_thud'], .3, .01]], syn: .2, rate: [.9, 1] },
+  camel_die: { L: [[['camel_bawl'], .55, 0, .78], [['land_heavy'], .4, .35], [['sand_shh'], .3, .38]], syn: 0, rate: [.95, 1.05] },
+  bow_draw: { L: [[['draw'], .35]], syn: 0, rate: [.95, 1.08] },
+  bow_shot: { L: [[['bow1', 'bow2'], .42]], syn: 0, rate: [.92, 1.08] },
+  whale_swim: { L: [[['sand_slide'], .32, 0, .7], [['rumble'], .3, 0, .8]], syn: 0, rate: [.9, 1.05] },
+  whale_breach: { L: [[['boom_dull'], .45], [['whale_spout'], .5, 0, .8], [['sand_slide'], .5, .02, .85], [['wave_whoosh'], .38, .05, .8], [['rumble'], .35]], syn: 0, rate: [.95, 1.02], duck: .5 },
+  whale_land: { L: [[['land_heavy'], .6], [['boom'], .45], [['sand_slide'], .5, 0, .8], [['rubble'], .38, .04]], syn: 0, rate: [.9, 1], duck: .6 },
+  whale_puff: { L: [[['whale_spout'], .42, 0, 1.25]], syn: 0, rate: [.95, 1.05] },
+  whale_blow: { L: [[['whale_spout'], .6, 0, .85], [['sand_slide'], .35, .05, 1.2], [['whoosh_big'], .3, .02]], syn: 0, rate: [.95, 1.05], duck: .3 },
+  whale_inhale: { L: [[['whale_suck'], .6], [['wave_whoosh'], .25, .2, .6]], syn: 0, rate: [.97, 1.03] },
+  whale_chomp: { L: [[['crush'], .55], [['imp_hh'], .5], [['land_heavy'], .4], [['wet1', 'wet2'], .3, .02, .7]], syn: 0, rate: [.9, 1], duck: .4 },
+  whale_tail: { L: [[['whoosh_big'], .45, 0, .8], [['slam'], .5, .1], [['sand_shh'], .4, .12, .8]], syn: 0, rate: [.92, 1.02] },
+  whale_roll: { L: [[['rumble'], .5], [['sand_slide'], .45, 0, .8], [['land_heavy'], .42, .3]], syn: 0, rate: [.92, 1.02] },
+  whale_dive: { L: [[['sand_slide'], .55, 0, .8], [['whale_moan'], .3, .15, 1.2], [['rumble'], .35]], syn: 0, rate: [.95, 1.02] },
+  whale_wave: { L: [[['sand_slide'], .42, 0, 1.1], [['wave_whoosh'], .32], [['rumble'], .22]], syn: 0, rate: [.9, 1.08] },
+});
 DN.LIGHT.goblin = { D: [.34, .29, .29], DA: [7, 4, 4], L: [1.1, 1, .84], LA: [20, 10, 0], amb: .18, live: .72, clear: .3, shafts: false, shade: [[.62, .52, .5], [.46, .4, .4]] };
 
 const GOLD = [[150, 100, 30], [206, 150, 44], [244, 200, 80], [255, 236, 160]];
@@ -2364,5 +2402,1516 @@ DN.galFrame = (e, t, dt) => {
 DN.galOver2 = e => {
   if (e.dn === 'gobkeg' && e.state === 'dead' && !e.boomed) ring(e.x, e.y, 2.3, 34, Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true);
   if (e.dn === 'gobking' && e.state === 'under' && e.sub === 'riseW') ring(e.x, e.y, 2.9, 40, HURT, true);
+};
+})();
+
+/* ======================================================================================================
+   던전 셋째 · 모래 바다 (12/2): 협곡 남쪽 끝에서 성채까지 이어지는 사막. 굴이 아니라 하늘이 열린 지역 (MAP.desert).
+   붉은 협곡의 모양(사암 기둥·바위·덤불)을 모래 색으로 쓰고, 바닥은 모래 언덕·바람 물결, 볼거리는 오아시스·대상 수레·묻힌 열주.
+   ====================================================================================================== */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2;
+/* ---------- 1. 지역 표 ---------- */
+const SANDR = [[120, 78, 44], [160, 110, 64], [196, 148, 90], [222, 180, 118], [240, 208, 148], [252, 234, 190]];
+const STONE = [[96, 58, 34], [146, 94, 56], [188, 132, 80], [222, 172, 112], [244, 214, 160]];
+DN.SANDR = SANDR;
+Object.assign(DN.LOOK, { 10: { rock: STONE, sand: [236, 204, 148], thorn: [104, 78, 52], scrub: [[96, 92, 50], [132, 124, 64], [178, 162, 92]], grass: [[150, 108, 62], [182, 136, 82], [208, 164, 104], [228, 190, 128], [244, 214, 160]], sky: 'sand' } });
+DN.RES[10] = { fire: 25, cold: -15, light: 0 };   // 사막 것들은 더위엔 강하고 추위에 약해요
+DN.REGION_WORD[10] = '모래 바다'; DN.MUSIC_REG = Object.assign(DN.MUSIC_REG || {}, { 10: 'canyon' });
+DN.GATE[10] = { kind: 'lift', stone: [196, 148, 92], door: [96, 66, 40], band: [70, 56, 40], fire: [255, 170, 80], name: '사암 아치 창살문', glow: [255, 190, 110] };
+DN.PIT.sink = { depth: 5.5, wall: [[96, 58, 34], [132, 86, 52], [170, 118, 74], [206, 154, 100]], deep: [30, 18, 10] };
+DN.BRIDGE.sink = 'rope';
+Object.assign(DN.POI_NAMES, { caravan: '버려진 대상 수레', oasis: '오아시스', pillars: '모래에 묻힌 열주' });
+
+/* ---------- 2. 바닥: 열린 땅은 바람 물결 진 모래, 그 밖은 바람받이는 밝고 미끄럼면은 그늘진 모래 언덕 ---------- */
+const sandPx = (t, ix, iy) => rgb(...SANDR[clamp(Math.floor(t + (bayerAt(ix, iy) - .5) * .9), 0, 5)]);
+// 언덕 하나: 바람 쪽으로 완만히 올라가다 등성이에서 가파르게 떨어져요. f = 언덕 안 위치(0~1), 등성이는 RIDGE
+const RIDGE = .74;
+function duneAt(x, y) {
+  const u = (x * .66 + y * .34) * .085 + noise(x * .045 + 9, y * .045 - 3) * 1.6 + noise(x * .16, y * .16) * .12;
+  return u - Math.floor(u);
+}
+function oases() {
+  if (MAP._oases !== undefined) return MAP._oases;
+  return (MAP._oases = MAP.pois.filter(p => p.type === 'oasis').map(p => ({ x: p.x, y: p.y, r: Math.min(2.8, Math.max(1.9, p.r * .36)), seed: p.seed })));
+}
+DN.oases = oases;
+DN.sand = (x, y, ix, iy, i, d, fine) => {
+  for (const o of oases()) {   // 오아시스: 물·젖은 모래·풀 띠
+    const dd = Math.hypot(x - o.x, y - o.y), rr = o.r * (1 + (noise(x * .9 + o.seed % 50, y * .9) - .5) * .35);
+    if (dd < rr) {
+      kinds[i] = KIND_NONE;
+      if (dd > rr - .22) return rgb(70, 92, 84);
+      if (noise(x * 1.1 + 3, y * 3.6) > .74 && fine > .55) return rgb(190, 236, 226);
+      return rgb(...(bayerAt(ix, iy) < clamp((rr - dd) / 1.4, 0, 1) ? [30, 92, 104] : [52, 128, 128]));
+    }
+    if (dd < rr + .45) { kinds[i] = KIND_DIRT; return rgb(...(bayerAt(ix, iy) < .5 ? [130, 96, 58] : [150, 112, 68])); }
+    if (dd < rr + 1.8 + noise(x * .8, y * .8) * 1.2) { kinds[i] = KIND_GRASS; const t = noise(x * 1.3, y * 1.3) + (fine - .5) * .5; return rgb(...[[70, 104, 44], [96, 132, 56], [132, 160, 70], [176, 184, 96]][clamp(Math.floor(t * 4), 0, 3)]); }
+  }
+  if (d >= 0) {   // 모래 언덕: 열린 땅 가장자리에서 솟아올라 멀리까지 물결쳐요
+    kinds[i] = KIND_NONE;
+    if (noise(x * .11 + 70, y * .11) > .74 + d * .004) {   // 바람에 깎인 사암 바닥이 드러난 곳
+      const n = noise(x * .6, y * .6), crack = noise(x * 2.4 + 4, y * 2.4) > .79 && fine > .3;
+      if (crack) return rgb(...STONE[0]);
+      const band = Math.sin((x * .3 + y * .9) * 1.6 + noise(x * .3, y * .3) * 3);
+      return rgb(...STONE[clamp(Math.floor(1.6 + n * 1.8 + band * .45 + (bayerAt(ix, iy) - .5) * .8), 0, 4)]);
+    }
+    const f = duneAt(x, y), rim = clamp(1 - d / 2.2, 0, 1);
+    let t;
+    if (f < RIDGE) t = 2.2 + f / RIDGE * 2.3;   // 바람받이: 올라갈수록 밝게
+    else t = 1.1 + (1 - (f - RIDGE) / (1 - RIDGE)) * .6;   // 미끄럼면: 그늘
+    if (Math.abs(f - RIDGE) < .012) return rgb(...SANDR[f < RIDGE ? 5 : 1]);   // 등성이 선
+    if (f < RIDGE && Math.sin((x * .66 + y * .34) * 5.1 + noise(x * .4, y * .4) * 4) > .93 && (iy & 1)) t -= .8;   // 잔물결
+    t = lerp(t, 3.4, rim * .55);
+    return sandPx(t + (fine - .5) * .35, ix, iy);
+  }
+  kinds[i] = KIND_DIRT;
+  const onPath = pathDistFast(x, y) < 1.2 + noise(x * 2, y * 2) * .6;
+  if (fine > .992) return rgb(...(fine > .997 ? STONE[0] : STONE[1]));   // 자갈
+  const rip = Math.sin((x * .8 + y * .52) * 6.2 + noise(x * .45, y * .45) * 7);
+  let t = 2.9 + (noise(x * .35, y * .35) - .5) * 1.1 + clamp((d + 1.6) / 1.6, 0, 1) * .7;   // 가장자리는 언덕 밑자락이라 조금 밝아요
+  if (onPath) {   // 다져진 길: 조금 어둡고, 낙타 발자국이 띄엄띄엄
+    t -= .45;
+    const g = Math.floor((x + y) * 1.3), cx = Math.floor(x * 1.3) + .5, cy = Math.floor(y * 1.3) + .5;
+    if (hash(cx, cy) < .18 && Math.hypot(x * 1.3 - cx, y * 1.3 - cy) < .16) return rgb(...SANDR[1]);
+    void g;
+  }
+  if (rip > .9) t += .9; else if (rip < -.94 && (ix & 1)) t -= .8;
+  return sandPx(t + (fine - .5) * .4, ix, iy);
+};
+
+/* ---------- 3. 장식: 사암 후두·바위·마른 덤불·바랜 뼈 ---------- */
+const BONE = [[188, 176, 150], [226, 216, 192], [248, 242, 226]];
+// 바랜 뼈: 갈비뼈 아치 여럿과 긴 머리뼈 (짐승이 쓰러진 자리)
+function bleachedBones(x, y, a, sc, seed) {
+  const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
+  for (let k = 0; k < 5; k++) {   // 등뼈를 따라 갈비뼈가 양쪽으로 휘어 올라요
+    const t = (k - 2) * .32 * sc, bx = x + ca * t, by = y + sa * t, h = (.5 - Math.abs(k - 2) * .07) * sc;
+    for (const s of [-1, 1]) {
+      if (hash(seed, k * 2 + (s > 0 ? 1 : 0)) < .18) continue;   // 부러져 없는 것도
+      const m = [bx + px * s * .38 * sc, by + py * s * .38 * sc, h], e = [bx + px * s * .62 * sc, by + py * s * .62 * sc, .04];
+      capsule([bx, by, .08], m, .045 * sc, .04 * sc, () => BONE[1], 'solid'); capsule(m, e, .04 * sc, .025 * sc, () => BONE[k & 1 ? 0 : 1], 'solid');
+    }
+    sphere(bx, by, .08, .07 * sc, BONE[0], 'solid');
+  }
+  const hx = x + ca * 1.05 * sc, hy = y + sa * 1.05 * sc;   // 머리뼈: 긴 주둥이, 움푹한 눈구멍
+  capsule([hx, hy, .16 * sc], [hx + ca * .42 * sc, hy + sa * .42 * sc, .09 * sc], .16 * sc, .08 * sc, () => BONE[1], 'solid');
+  sphere(hx + px * .09 * sc, hy + py * .09 * sc, .24 * sc, .05 * sc, [60, 44, 34], 'solid'); sphere(hx - px * .09 * sc, hy - py * .09 * sc, .24 * sc, .05 * sc, [60, 44, 34], 'solid');
+  castShadow(x, y, .25 * sc, .7 * sc, .6);
+}
+DN.bleachedBones = bleachedBones;
+// 마른 풀 포기: 가는 잎이 사방으로 늘어져요
+function dryTuft(x, y, sc, seed) {
+  for (let k = 0; k < 9; k++) { const a = hash(seed, k) * TAU, l = (.3 + hash(k, seed) * .3) * sc;
+    capsule([x, y, .02], [x + Math.cos(a) * l, y + Math.sin(a) * l, (.25 + hash(seed, k + 9) * .3) * sc], .03 * sc, .01, () => k % 3 ? [196, 168, 98] : [150, 126, 70], 'solid'); }
+}
+DN.decorateDesert = (lo, hi, inView) => {
+  // 1. 사암 후두와 탁상 바위: 열린 땅 뒤쪽 모래 언덕 위에 드문드문
+  for (let gx = lo; gx <= hi; gx += 5.6) for (let gy = lo; gy <= hi; gy += 5.6) {
+    const x = gx + (hash(gx, gy + 1) - .5) * 3.6, y = gy + (hash(gy + 1, gx) - .5) * 3.6;
+    if (!inView(x, y)) continue;
+    const d = mapDistFast(x, y);
+    if (d < 2.4 || d > 10 || hash(x * 1.7, y * 2.9) > .38) continue;
+    const sc = .9 + hash(x, y) * .7;
+    if (hidesWalkable(x, y, 4.2 * sc, 2.6 * sc) || OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + 2.2 * sc)) continue;
+    growSpire(x, y, sc, (x * 17 + y * 5) | 0);
+    OBSTACLES.push({ kind: 'none', x, y, r: 1.2 * sc });
+  }
+  // 2. 가장자리: 바위·마른 덤불·풀 포기·바랜 뼈, 열린 땅엔 아주 가끔 돌멩이
+  for (let gx = lo; gx <= hi; gx += 2.1) for (let gy = lo; gy <= hi; gy += 2.1) {
+    const x = gx + (hash(gx, gy) - .5) * 1.6, y = gy + (hash(gy, gx) - .5) * 1.6;
+    if (!inView(x, y)) continue;
+    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7);
+    if (oases().some(o => Math.hypot(x - o.x, y - o.y) < o.r + 1)) continue;
+    if (d < .7) {
+      if (d < -1.2 && roll < .025) sphere(x, y, .07, .13, STONE[2], 'rough');
+      else if (d < -1.2 && roll < .034) dryTuft(x, y, .8, seed);
+      else if (d < -2 && roll < .038) bleachedBones(x, y, hash(seed, 3) * TAU, .7, seed);
+      continue;
+    }
+    if (OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + .6)) continue;
+    if (d > 1.9) { if (roll < .03) growBoulder(x, y, .4, seed); continue; }
+    swayOn = false;
+    const big = !hidesWalkable(x, y, 1.6);
+    if (roll < .24) growBoulder(x, y, (big ? .5 : .3) + hash(y, x) * .3, seed);
+    else if (roll < .42) growThornBush(x, y, big ? 1.1 : .7, seed);
+    else if (roll < .6) dryTuft(x, y, big ? 1.2 : .9, seed);
+    else if (roll < .66) bleachedBones(x, y, hash(seed, 3) * TAU, big ? 1 : .75, seed);
+    else if (roll < .74 && big && !hidesWalkable(x, y, 2.4)) growSpire(x, y, .5 + hash(x, y) * .2, seed);
+  }
+  swayOn = true;
+};
+// 지역 랜드마크: 모래에 반쯤 묻힌 거대한 석상 머리 (눈을 감고, 금이 가고, 코가 깨졌어요)
+DN.desertFeature = (x, y, r, v, sd) => {
+  const R0 = r * 1.5, a = hash(sd, 1) * .8 - .4, fx = Math.cos(a + 2.36), fy = Math.sin(a + 2.36), sx = -fy, sy = fx;   // 얼굴은 화면 쪽(남서)을 봐요
+  const at = (f, s, z) => [x + fx * f * R0 + sx * s * R0, y + fy * f * R0 + sy * s * R0, z * R0];
+  const S = [[150, 104, 66], [186, 138, 88], [214, 170, 112], [236, 204, 150]];
+  for (let z = 0; z < 1.3; z += .14) { const c = at(-.05, 0, z + .1); sphere(c[0], c[1], c[2], R0 * (.62 - z * .12) * (1 + .04 * Math.sin(z * 11)), S[1 + ((z * 7 | 0) % 2)], 'rough'); }
+  const brow = at(.42, 0, 1.0); capsule(at(.38, -.36, .98), at(.38, .36, .98), R0 * .1, R0 * .1, () => S[2], 'rough');
+  for (const s of [-1, 1]) { const e = at(.5, s * .2, .86); capsule(e, at(.5, s * .32, .84), R0 * .045, R0 * .03, () => [70, 46, 30], 'solid'); }   // 감은 눈
+  capsule(at(.45, 0, .9), at(.66, .02, .6), R0 * .09, R0 * .12, () => S[2], 'rough');   // 코 (끝이 깨짐)
+  sphere(...at(.62, .07, .58), R0 * .05, S[0], 'rough');
+  capsule(at(.52, -.14, .42), at(.52, .14, .42), R0 * .05, R0 * .05, () => S[0], 'solid');   // 입술
+  capsule(at(.1, -.5, .95), at(-.05, -.6, .6), R0 * .12, R0 * .08, () => S[1], 'rough');   // 귀
+  capsule(at(.1, .5, .95), at(-.05, .6, .6), R0 * .12, R0 * .08, () => S[1], 'rough');
+  capsule(at(-.1, -.3, 1.35), at(.28, .25, .7), R0 * .02, R0 * .02, () => [80, 52, 34], 'solid');   // 금
+  for (let k = 0; k < 7; k++) { const q = hash(sd, k + 4) * TAU, dd = R0 * (.75 + hash(k, sd) * .25); sphere(x + Math.cos(q) * dd, y + Math.sin(q) * dd, .05, R0 * (.18 + hash(sd, k + 9) * .1), SANDR[3], 'solid'); }   // 둘레에 쌓인 모래
+  void brow; void v;
+  for (let z = .3; z < 1.3; z += .35) castShadow(x, y, z * R0, R0 * .6);
+};
+
+/* ---------- 4. 볼거리: 버려진 대상 수레 · 오아시스 · 모래에 묻힌 열주 ---------- */
+const WOOD = [[84, 58, 36], [118, 84, 52], [150, 110, 70]], CANVAS = [[168, 140, 104], [206, 182, 140], [232, 214, 178]], CLAY = [[150, 84, 52], [184, 110, 66], [212, 140, 88]];
+const po0 = DN.poiObstacles, bp0 = DN.buildPoi;
+DN.poiObstacles = p => {
+  if (!MAP.desert) return po0(p);
+  const R = mapRng(p.seed);
+  if (p.type === 'caravan') { p.a = R() * TAU; OBSTACLES.push({ kind: 'none', x: p.x, y: p.y, r: 1.25 }); }
+  else if (p.type === 'oasis') { const o = oases().find(q => q.seed === p.seed); OBSTACLES.push({ kind: 'none', x: p.x, y: p.y, r: o ? o.r - .25 : 2, pass: true });
+    p.palms = []; for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + R() * .9, d = (o ? o.r : 2.2) + .6 + R() * 1.2; p.palms.push([p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, R()]); }
+    for (const q of p.palms) OBSTACLES.push({ kind: 'none', x: q[0], y: q[1], r: .35 }); }
+  else if (p.type === 'pillars') { p.a = R() * Math.PI; p.cols = [];
+    for (let k = 0; k < 5; k++) { const t = (k - 2) * 1.7, h = k === 1 ? -1 : R() < .3 ? .8 + R() * .8 : 2.4 + R() * .9; p.cols.push([p.x + Math.cos(p.a) * t - 1.4 * Math.sin(p.a), p.y + Math.sin(p.a) * t + 1.4 * Math.cos(p.a), h]); }
+    for (const c of p.cols) if (c[2] > 0) OBSTACLES.push({ kind: 'none', x: c[0], y: c[1], r: .5 }); }
+};
+// 대추야자: 마디진 줄기가 휘어 올라가고, 꼭대기에서 깃털 잎이 늘어져요
+function growPalm(x, y, sc, seed) {
+  const lean = hash(seed, 1) * TAU, L = (2.6 + hash(seed, 2) * 1.2) * sc, lx = Math.cos(lean) * .7 * sc, ly = Math.sin(lean) * .7 * sc;
+  const P = t => [x + lx * t * t, y + ly * t * t, L * t];
+  for (let k = 0; k < 12; k++) { const a = P(k / 12), b = P((k + 1) / 12); capsule(a, b, (.2 - k * .006) * sc, (.19 - k * .006) * sc, () => k & 1 ? [120, 88, 56] : [146, 108, 66], 'rough'); }
+  const top = P(1);
+  swaying(top[0], top[1], top[2], seed * 5 + 3, .6 * sc, () => {
+    for (let f = 0; f < 9; f++) {   // 잎: 위로 솟았다 늘어지는 곡선, 양옆으로 작은 잎
+      const a = f / 9 * TAU + hash(seed, f + 4) * .4, reach = (1.4 + hash(f, seed) * .5) * sc, ca = Math.cos(a), sa = Math.sin(a);
+      let prev = top;
+      for (let k = 1; k <= 6; k++) { const t = k / 6, q = [top[0] + ca * reach * t, top[1] + sa * reach * t, top[2] + (.5 * t - 1.3 * t * t) * sc];
+        capsule(prev, q, .05 * sc, .035 * sc, () => [74, 112, 52], 'solid');
+        if (k > 1) for (const s of [-1, 1]) capsule(q, [q[0] - sa * s * .32 * sc + ca * .1, q[1] + ca * s * .32 * sc + sa * .1, q[2] - .22 * sc], .03 * sc, .01, () => k & 1 ? [96, 140, 60] : [124, 166, 72], 'solid');
+        prev = q; }
+    }
+    for (let k = 0; k < 5; k++) { const a = k * 1.3; sphere(top[0] + Math.cos(a) * .18 * sc, top[1] + Math.sin(a) * .18 * sc, top[2] - .25 * sc, .1 * sc, k & 1 ? [176, 96, 44] : [140, 70, 34], 'gloss'); }   // 대추 송이
+  });
+  castShadow(top[0], top[1], top[2], 1.5 * sc, .7); castShadow(x, y, .5, .3 * sc);
+}
+DN.growPalm = growPalm;
+DN.buildPoi = p => {
+  if (!MAP.desert) return bp0(p);
+  const R = mapRng(p.seed + 7);
+  if (p.type === 'caravan') {   // 바퀴 하나 빠져 기운 수레, 찢긴 천 덮개, 쏟아진 상자·항아리, 짐 끌던 낙타의 뼈
+    const a = p.a, ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca, tilt = .35;
+    const at = (u, v, z) => [p.x + ca * u + px * v, p.y + sa * u + py * v, z + (v < 0 ? (v + .7) * tilt * .5 : 0)];
+    for (let u = -1.1; u <= 1.11; u += .22) capsule(at(u, -.6, .55), at(u, .6, .55), .09, .09, () => WOOD[(u * 9 | 0) & 1 ? 1 : 2], 'solid');   // 바닥 널
+    for (const v of [-.6, .6]) capsule(at(-1.15, v, .62), at(1.15, v, .62), .07, .07, () => WOOD[0], 'solid');
+    for (const [u, v] of [[-.8, .62], [.8, .62]]) {   // 남은 바퀴 둘
+      const c = at(u, v + .1, .42); for (let k = 0; k < 12; k++) { const q = k / 12 * TAU, q2 = (k + 1) / 12 * TAU;
+        capsule([c[0] + ca * Math.cos(q) * .42, c[1] + sa * Math.cos(q) * .42, c[2] + Math.sin(q) * .42], [c[0] + ca * Math.cos(q2) * .42, c[1] + sa * Math.cos(q2) * .42, c[2] + Math.sin(q2) * .42], .05, .05, () => WOOD[0], 'solid'); }
+      sphere(c[0], c[1], c[2], .08, [60, 56, 54], 'solid'); }
+    capsule(at(-.8, -.75, .05), at(-.4, -1.2, .02), .38, .38, () => WOOD[1], 'solid');   // 빠진 바퀴는 옆에 누워서
+    for (let k = 0; k <= 6; k++) {   // 천 덮개: 활대 위로, 한쪽은 찢겨 늘어짐
+      const u = -1 + k * .33, torn = k > 3;
+      let prev = null;
+      for (let j = 0; j <= 8; j++) { const q = j / 8 * Math.PI, v = -Math.cos(q) * .66, z = .62 + Math.sin(q) * .9 * (torn && j > 5 ? .55 : 1); const c = at(u, v, z);
+        if (prev) capsule(prev, c, .12, .12, () => CANVAS[torn ? 0 : 1 + (j & 1)], 'solid'); prev = c; }
+    }
+    for (let k = 0; k < 4; k++) { const u = (R() - .3) * 2.4, v = 1 + R() * .9, c = at(u, v, 0), s = .22 + R() * .12; box(c[0] - s, c[1] - s, 0, c[0] + s, c[1] + s, s * 1.6, WOOD[1 + (k & 1)], k + 3); }   // 쏟아진 상자
+    for (let k = 0; k < 4; k++) { const u = (R() - .5) * 2.6, v = -1.2 - R() * .8, c = at(u, v, 0), lying = R() < .5;   // 항아리 (넘어진 것도)
+      if (lying) capsule([c[0], c[1], .2], [c[0] + .45, c[1] + .2, .16], .2, .12, () => CLAY[1], 'solid');
+      else { sphere(c[0], c[1], .28, .22, CLAY[1], 'solid'); capsule([c[0], c[1], .42], [c[0], c[1], .62], .1, .08, () => CLAY[2], 'solid'); } }
+    bleachedBones(p.x + ca * 2.4 - px * .2, p.y + sa * 2.4 - py * .2, a, 1.1, p.seed);
+    castShadow(p.x, p.y, 1, 1.5);
+  } else if (p.type === 'oasis') {   // 대추야자 넷, 물가의 갈대와 바위
+    for (const q of p.palms || []) growPalm(q[0], q[1], .9 + q[2] * .3, (q[0] * 31 + q[1] * 7) | 0);
+    const o = oases().find(q => q.seed === p.seed);
+    if (o) for (let k = 0; k < 5; k++) { const a = k * 1.4 + R(), d = o.r + .1; if (k < 3) growReeds(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, .8, (o.seed + k) | 0); else growBoulder(o.x + Math.cos(a) * (d + .3), o.y + Math.sin(a) * (d + .3), .35, k + 9); }
+  } else if (p.type === 'pillars') {   // 사암 열주: 선 기둥·부러진 기둥·쓰러진 기둥, 두 기둥을 잇는 들보
+    const S = [[166, 118, 74], [198, 150, 98], [226, 186, 132]];
+    for (const [cx, cy, h] of p.cols || []) {
+      if (h < 0) {   // 쓰러진 기둥: 마디마디 굴러 흩어짐
+        for (let k = 0; k < 3; k++) { const u = k * .95 + .4, c = [cx + Math.cos(p.a + .5) * u, cy + Math.sin(p.a + .5) * u, .34]; capsule([c[0] - Math.cos(p.a + .5) * .4, c[1] - Math.sin(p.a + .5) * .4, .34], [c[0] + Math.cos(p.a + .5) * .4, c[1] + Math.sin(p.a + .5) * .4, .34], .36, .36, () => S[1 + (k & 1)], 'rough'); }
+        continue;
+      }
+      box(cx - .55, cy - .55, 0, cx + .55, cy + .55, .3, S[0], 5);   // 주춧돌
+      for (let z = .3; z < h; z += .22) sphere(cx, cy, z, .4 - (z > h - .3 ? .05 : 0), S[((z / .22) | 0) % 2 ? 1 : 2], 'rough');   // 홈 파인 기둥
+      if (h > 2) box(cx - .5, cy - .5, h, cx + .5, cy + .5, h + .28, S[2], 6);   // 머리
+      else sphere(cx + .1, cy, h + .1, .3, S[1], 'rough');   // 부러진 끝
+      for (let z = .4; z < h; z += .5) castShadow(cx, cy, z, .45);
+    }
+    const c0 = (p.cols || []).filter(c => c[2] > 2);
+    if (c0.length >= 2) { const [a, b] = c0; const z = Math.min(a[2], b[2]) + .28; box(Math.min(a[0], b[0]) - .4, Math.min(a[1], b[1]) - .4, z, Math.max(a[0], b[0]) + .4, Math.max(a[1], b[1]) + .4, z + .35, S[1], 8); }
+    for (let k = 0; k < 6; k++) sphere(p.x + (R() - .5) * 5, p.y + (R() - .5) * 5, .08, .12 + R() * .14, S[1], 'rough');   // 부스러기
+  }
+};
+
+/* ---------- 5. 하늘: 바람에 날리는 모래 줄 ---------- */
+DN.SKY = Object.assign(DN.SKY || {}, {
+  sand() {
+    if (STILL) return;
+    const t = G.time, a = [], b = [], storm = G.sandStorm || 0;
+    const n = 54 + Math.round(storm * 90);
+    for (let k = 0; k < n; k++) {
+      const sp = 70 + hash(k, 1) * 90 + storm * 80, len = 2 + Math.floor(hash(k, 4) * 4 + storm * 4);
+      const x = ((hash(k, 2) * (W + 60) + t * sp) % (W + 60)) - 30, y = ((hash(k, 3) * H + t * sp * .22 + Math.sin(t * 1.7 + k) * 4) % H + H) % H;
+      const L = hash(k, 5) < .3 ? b : a;
+      for (let j = 0; j < len; j++) L.push([(x - j) | 0, (y - j * .22) | 0]);
+    }
+    drawDots(a, rgb(222, 186, 124)); drawDots(b, rgb(250, 228, 180));
+  },
+});
+})();
+
+/* ======================================================================================================
+   모래 바다의 몹: 모래 전갈(파고들었다 튀어나와요) · 모래 독사(머리만 내밀고 독을 뱉어요) · 개미지옥(정예, 깔때기로 빨아들여요)
+   · 낙타 도적 떼(창기병·궁기병·두목: 길을 따라 떼로 돌아다니다 달려들어요)
+   ====================================================================================================== */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2, SANDR = DN.SANDR;
+Object.assign(DN.MOBS, {
+  scorp:       { hp: .78, r: .55 },
+  viper:       { hp: .5, r: .45 },
+  camellancer: { hp: 1.15, r: .72 },
+  camelarcher: { hp: .9, r: .72 },
+});
+Object.assign(DN.MOB_SCALE, { scorp: 1.45, viper: 1.5, camellancer: 1.3, camelarcher: 1.3, antlion: 1.3 });
+Object.assign(DN.MOB_NAMES, { scorp: '모래 전갈', viper: '모래 독사', camellancer: '낙타 창기병', camelarcher: '낙타 궁기병', antlion: '개미지옥' });
+DN.ELITE[10] = { dn: 'antlion', name: '개미지옥', r: 1 };
+const DESERT = new Set(['scorp', 'viper', 'camellancer', 'camelarcher', 'antlion']);
+const isCamel = e => e.dn === 'camellancer' || e.dn === 'camelarcher';
+DN.isCamel = isCamel;
+const face = (e, a, r, dt) => { e.yaw += clamp(angDiff(a, e.yaw), -r * dt, r * dt); };
+// 걸음: 벽이면 옆으로 미끄러져요 (땅속에서도 벽은 못 지나가요)
+function step(e, a, v, r = .4) {
+  for (const da of [0, .7, -.7, 1.4, -1.4]) { const nx = e.x + Math.cos(a + da) * v, ny = e.y + Math.sin(a + da) * v; if (canStand(nx, ny, r)) { e.x = nx; e.y = ny; e.stride = (e.stride || 0) + v * 6; return true; } }
+  return false;
+}
+const hitP = (e, mul, strong, push) => DN.gobHit(e, mul, strong, push);
+function say(e, what, v = .5) { if (G.time - (e._sayT || -9) < .6) return; e._sayT = G.time; sound(what, v); }
+const near = (x, y, r) => clamp(1.3 - Math.hypot(G.player.x - x, G.player.y - y) / r, .2, 1);
+function sandBurst(x, y, k = 1, o = {}) {   // 모래가 확 터져 올라요
+  pfx('dirt-explosion', x, y, { r: .9 * k, life: .55, palette: o.pal || SAND_PAL });
+  dustRing(x, y, Math.round(8 * k), .55 * k, SANDR[3]);
+  for (let j = 0; j < 10 * k; j++) { const a = Math.random() * TAU, v = 1 + Math.random() * 2.5 * k; G.sparks.push({ x, y, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 2 + Math.random() * 3 * k, t: 0, life: .5 + Math.random() * .3, color: SANDR[2 + (j % 3)], small: j % 3 > 0 }); }
+}
+const SAND_PAL = ['#3c2414', '#784826', '#a8703c', '#d0a060', '#ecc888', '#fae6b8', '#ffffff'];
+DN.SAND_PAL = SAND_PAL; DN.sandBurst = sandBurst;
+// 땅속을 지나가는 자리: 모래가 불룩 솟고 알갱이가 튀어요
+function wake(e, dt, k = 1) {
+  if (Math.random() < dt * 22 * k) { const a = Math.random() * TAU; G.sparks.push({ x: e.x + Math.cos(a) * .25, y: e.y + Math.sin(a) * .25, z: .05, vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2, vz: 1.2 + Math.random() * 1.5, t: 0, life: .4, color: SANDR[2 + (Math.random() * 3 | 0)], small: true }); }
+  const L = e.trail || (e.trail = []); if (!L.length || Math.hypot(L[L.length - 1][0] - e.x, L[L.length - 1][1] - e.y) > .35) { L.push([e.x, e.y, G.time]); if (L.length > 14) L.shift(); }
+}
+const busyN = (dn, states) => G.enemies.filter(o => o.dn === dn && alive(o) && states.includes(o.state)).length;
+
+/* ---------- 모래 전갈: 땅속을 파고 다가와 모래를 터뜨리며 솟아올라요. 위에선 집게 두 번·꼬리 독침, 한참 싸우면 다시 파고들어요 ---------- */
+const SC = { riseW: .6, rise: .36, pinchW: .38, pinch: .24, stingW: .62, sting: .26, burrowW: .55 };
+function aiScorp(e, dt, dx, dy, dist, spd) {
+  const p = G.player;
+  if (e.state === 'under') {
+    if (e.sub === 'lurk') { if (Math.random() < dt * .6) wake(e, dt, .4); if (e.awake) { e.sub = 'dig'; e.t = 3.5 + Math.random(); } return; }
+    if (e.sub === 'dig') {   // 모래 속으로 다가와요 (조금 비스듬히)
+      const a = Math.atan2(dy, dx) + Math.sin(G.time * 2 + e.bob) * .35; face(e, a, 6, dt);
+      if (dist > 1.3) step(e, e.yaw, 5 * spd * dt, .35); wake(e, dt);
+      if (Math.random() < dt * 1.2) sound('sand_dig', .25 * near(e.x, e.y, 14));
+      if ((dist < 1.5 || e.t <= 0) && busyN('scorp', ['riseW']) < 2 && !G.over) { e.sub = 'riseW'; e.t = SC.riseW; sound('sand_rumble', .5 * near(e.x, e.y, 12)); }
+      return;
+    }
+    if (e.sub === 'riseW') { wake(e, dt, 2.5); if (e.t <= 0) { e.state = 'rise'; e.sub = null; e.t = SC.rise; e.hitPlayer = false; e.trail = null; sandBurst(e.x, e.y, 1); sound('sand_burst', .7 * near(e.x, e.y, 12)); say(e, 'scorp_hiss', .5); } return; }
+    return;
+  }
+  if (e.state === 'rise') {
+    if (!e.hitPlayer && dist < 1.45 && p.roll <= 0 && !G.over) { e.hitPlayer = true; hitP(e, 1.05, true, 4); }
+    if (e.t <= 0) { e.state = 'chase'; e.cd = .5; e.upT0 = G.time; e.hpUp = e.hp; }
+    return;
+  }
+  if (e.state === 'groggy') { if (e.t <= 0) { e.state = 'chase'; e.gauge = 0; e.lock = 10; } return; }
+  if (e.state === 'chase') {
+    e.cd -= dt; face(e, Math.atan2(dy, dx), 7, dt);
+    if (dist > 1.4) step(e, Math.atan2(dy, dx), 2.9 * spd * dt, .45);
+    if (Math.random() < dt * .3) say(e, 'scorp_click', .3);
+    const up = G.time - (e.upT0 || 0);
+    if ((up > 6 + (e.bob % 2) || e.hp < (e.hpUp || e.maxHp) - e.maxHp * .35) && e.cd < .3) { e.state = 'burrowW'; e.t = SC.burrowW; sound('sand_dig', .6); return; }
+    if (e.cd <= 0 && dist < 2.2 && !G.over) {
+      if (Math.random() < .4 && dist < 2.1) { e.state = 'stingW'; e.t = SC.stingW; say(e, 'scorp_hiss', .55); }
+      else { e.state = 'pinchW'; e.t = SC.pinchW; e.snaps = 2; }
+    }
+  } else if (e.state === 'pinchW') { face(e, Math.atan2(dy, dx), 10, dt); if (e.t <= 0) { e.state = 'pinch'; e.t = SC.pinch; e.hitPlayer = false; sound('scorp_snap', .55); } }
+  else if (e.state === 'pinch') {
+    step(e, e.yaw, 3.4 * spd * dt, .45);
+    if (!e.hitPlayer && dist < e.r + .95 && p.roll <= 0 && !G.over && Math.abs(angDiff(Math.atan2(dy, dx), e.yaw)) < 1.1) { e.hitPlayer = true; hitP(e, .62, false); }
+    if (e.t <= 0) { if (--e.snaps > 0) { e.state = 'pinchW'; e.t = .14; } else { e.state = 'chase'; e.cd = 1 + Math.random() * .6; } }
+  } else if (e.state === 'stingW') { face(e, Math.atan2(dy, dx), 9, dt); if (e.t <= 0) { e.state = 'sting'; e.t = SC.sting; e.hitPlayer = false; sound('scorp_sting', .6); } }
+  else if (e.state === 'sting') {
+    step(e, e.yaw, 4.2 * spd * dt * (e.t > .12 ? 1 : 0), .45);
+    if (!e.hitPlayer && dist < e.r + 1.35 && p.roll <= 0 && !G.over && Math.abs(angDiff(Math.atan2(dy, dx), e.yaw)) < .8) { e.hitPlayer = true; hitP(e, .95, true); DN.poison(2.6, e.lvl, 1.1); pfx('acid-splash', p.x, p.y, { r: .5, life: .35, palette: DN.POISON_PAL }); }
+    if (e.t <= 0) { e.state = 'chase'; e.cd = 1.3 + Math.random() * .6; }
+  } else if (e.state === 'burrowW') {
+    if (Math.random() < dt * 30) wake(e, dt, 3);
+    if (e.t <= 0) { e.state = 'under'; e.sub = 'dig'; e.t = 2.2 + Math.random() * 1.5; sandBurst(e.x, e.y, .6); e.yaw += Math.PI * (Math.random() - .5); }
+  }
+}
+
+/* ---------- 모래 독사: 늘 모래 속을 헤엄치다 5~7칸 떨어진 곳에서 머리를 쳐들고 독을 뱉어요. 다가오면 물고, 맞으면 숨기도 ---------- */
+function aiViper(e, dt, dx, dy, dist, spd) {
+  const p = G.player;
+  if (e.state === 'under') {
+    if (e.sub === 'lurk') { if (e.awake) { e.sub = 'swim'; e.t = 1.6; } return; }
+    if (e.sub === 'swim') {   // 노리는 자리로: 플레이어 둘레 5~7칸
+      if (e.goal == null || e.t <= 0) { const a = Math.atan2(-dy, -dx) + (Math.random() - .5) * 2.4, d = 5 + Math.random() * 2; e.goal = [p.x + Math.cos(a) * d, p.y + Math.sin(a) * d]; e.t = 2.4; }
+      const gx = e.goal[0] - e.x, gy = e.goal[1] - e.y, gd = Math.hypot(gx, gy); face(e, Math.atan2(gy, gx) + Math.sin(G.time * 9) * .5, 8, dt);
+      if (gd > .4) { if (!step(e, e.yaw, 6 * spd * dt, .3)) e.goal = null; } wake(e, dt, .7);
+      if ((gd < .5 || e.t <= .2) && dist > 2.5 && busyN('viper', ['up', 'spitW', 'popW']) < 3) { e.sub = 'popW'; e.t = .42; sound('sand_hiss', .4 * near(e.x, e.y, 12)); }
+      return;
+    }
+    if (e.sub === 'popW') { wake(e, dt, 2); if (e.t <= 0) { e.state = 'up'; e.sub = null; e._popAt = G.time; e.t = 3.2; e.spits = 2; e.cd = .35; e.trail = null; sandBurst(e.x, e.y, .55); say(e, 'viper_hiss', .5); } }
+    return;
+  }
+  if (e.state === 'groggy') { if (e.t <= 0) { e.state = 'up'; e.t = 1.5; e.gauge = 0; e.lock = 10; } return; }
+  if (e.hp < (e.hpSeen ?? e.hp) && (e.state === 'up' || e.state === 'spitW') && Math.random() < .35) { e.hpSeen = e.hp; e.state = 'sinkW'; e.t = .16; return; }   // 맞으면 놀라 숨기도 해요
+  e.hpSeen = e.hp;
+  if (e.state === 'up') {
+    face(e, Math.atan2(dy, dx), 6, dt); e.cd -= dt;
+    if (dist < 1.9 && e.cd <= .2 && !G.over) { e.state = 'biteW'; e.t = .3; say(e, 'viper_hiss', .6); return; }
+    if (e.cd <= 0 && e.spits > 0 && dist < 10 && !G.over) { e.state = 'spitW'; e.t = .5; return; }
+    if (e.t <= 0 || (e.spits <= 0 && e.cd <= 0)) { e.state = 'sinkW'; e.t = .3; }
+  } else if (e.state === 'spitW') {
+    face(e, Math.atan2(dy, dx), 10, dt);
+    if (e.t <= 0) {
+      e.state = 'up'; e.spits--; e.cd = 1.1; e.t = Math.max(e.t, 1.2);
+      const a = Math.atan2(dy, dx), lead = Math.min(.5, dist / 12);
+      DN.shoot({ x: e.x + Math.cos(a) * .4, y: e.y + Math.sin(a) * .4, z: 1, arc: true, sx: e.x, sy: e.y, tx: p.x + (p.vx || 0) * lead, ty: p.y + (p.vy || 0) * lead, life: .55 + dist * .045, hgt: 1.6, kind: 'poison', lvl: e.lvl, mul: .7 });
+      sound('viper_spit', .6);
+    }
+  } else if (e.state === 'biteW') { face(e, Math.atan2(dy, dx), 12, dt); if (e.t <= 0) { e.state = 'bite'; e.t = .2; e.hitPlayer = false; sound('scorp_snap', .45); } }
+  else if (e.state === 'bite') {
+    if (!e.hitPlayer && dist < e.r + 1.2 && p.roll <= 0 && !G.over) { e.hitPlayer = true; hitP(e, .8, false); DN.poison(2.2, e.lvl); }
+    if (e.t <= 0) { e.state = 'up'; e.cd = .9; }
+  } else if (e.state === 'sinkW') { if (e.t <= 0) { e.state = 'under'; e.sub = 'swim'; e.goal = null; e.t = 1.4 + Math.random(); sandBurst(e.x, e.y, .4); sound('sand_dig', .4); } }
+}
+
+/* ---------- 개미지옥 (정예): 깔때기 모래 구덩이 가운데 숨어 들어오는 걸 빨아들이고 큰 턱으로 물어요. 멀면 모래 덩이를 던지고, 반쯤 다치면 옮겨 가요 ---------- */
+const PIT_R = 3.4;
+function aiAntlion(e, dt, dx, dy, dist, spd) {
+  const p = G.player;
+  e.pitK = clamp((e.pitK || 0) + dt * (e.state === 'under' && e.sub === 'move' ? -1.5 : .9), 0, 1);
+  if (e.state === 'under') {
+    if (e.sub === 'lurk') { if (e.awake) { e.state = 'pit'; e.cd = 1; } return; }
+    if (e.sub === 'move') {   // 다른 자리로 파고 가요
+      if (!e.goal) { for (let k = 0; k < 30; k++) { const a = Math.random() * TAU, d = 5 + Math.random() * 3, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (canStand(x, y, 1.4) && mapDist(x, y) < -1.5) { e.goal = [x, y]; break; } } e.goal = e.goal || [e.x, e.y]; }
+      const gx = e.goal[0] - e.x, gy = e.goal[1] - e.y, gd = Math.hypot(gx, gy); face(e, Math.atan2(gy, gx), 6, dt);
+      if (gd > .3) step(e, e.yaw, 5.5 * spd * dt, .5); wake(e, dt, 2);
+      if (gd < .4 || e.t <= 0) { e.state = 'pit'; e.sub = null; e.goal = null; e.cd = 1.2; e.trail = null; sandBurst(e.x, e.y, 1.2); sound('sand_burst', .7 * near(e.x, e.y, 14)); }
+    }
+    return;
+  }
+  if (e.state === 'groggy') { if (e.t <= 0) { e.state = 'pit'; e.gauge = 0; e.lock = 10; } return; }
+  if (e.state === 'pit') {
+    e.cd -= dt; face(e, Math.atan2(dy, dx), 4, dt);
+    if (!e.moved && e.hp < e.maxHp * .5) { e.moved = true; e.state = 'under'; e.sub = 'move'; e.t = 3; sound('sand_dig', .7); setStatus('개미지옥이 모래 속으로 옮겨 가요!', 1.6); return; }
+    if (dist < 1.9 && e.cd <= .4 && !G.over) { e.state = 'snapW'; e.t = .45; sound('antlion_click', .7); return; }
+    if (e.cd <= 0 && dist > 3.4 && dist < 10 && !G.over) { e.state = 'tossW'; e.t = .55; return; }
+  } else if (e.state === 'snapW') { face(e, Math.atan2(dy, dx), 12, dt); if (e.t <= 0) { e.state = 'snap'; e.t = .24; e.hitPlayer = false; sound('antlion_snap', .8); } }
+  else if (e.state === 'snap') {
+    if (!e.hitPlayer && dist < 2.1 && p.roll <= 0 && !G.over) { e.hitPlayer = true; hitP(e, 1.3, true, 3); pfx('blunt-hit', p.x, p.y, { r: .6, life: .3 }); }
+    if (e.t <= 0) { e.state = 'pit'; e.cd = 1.2; }
+  } else if (e.state === 'tossW') {
+    face(e, Math.atan2(dy, dx), 8, dt);
+    if (e.t <= 0) {
+      e.state = 'pit'; e.cd = 2.6 + Math.random();
+      for (let k = 0; k < 3; k++) { const a = Math.random() * TAU, r = k ? .8 + Math.random() * 1.4 : 0;
+        later(k * .12, () => DN.shoot({ x: e.x, y: e.y, z: .6, arc: true, sx: e.x, sy: e.y, tx: p.x + Math.cos(a) * r, ty: p.y + Math.sin(a) * r, life: .75 + dist * .03, hgt: 2.6, kind: 'clod', lvl: e.lvl, mul: .9 })); }
+      sound('sand_throw', .6); sandBurst(e.x, e.y, .5);
+    }
+  }
+}
+// 깔때기: 안에 들어오면 가운데로 끌려가요 (구르면 안 끌려요)
+function pitsTick(dt) {
+  const p = G.player; let inPit = false;
+  for (const e of G.enemies) {
+    if (e.dn !== 'antlion' || e.state === 'dead' || !(e.pitK > .3) || !e.awake) continue;
+    const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), R = PIT_R * e.pitK;
+    if (d > R || d < .6 || G.over) continue;
+    inPit = true;
+    if (p.roll > 0) continue;
+    const pull = (1.4 + (1 - d / R) * 2.6) * dt, nx = p.x + dx / d * pull, ny = p.y + dy / d * pull;
+    if (canStand(nx, ny, .3)) { p.x = nx; p.y = ny; }
+    if (!G.pitSaid) { G.pitSaid = true; setStatus('개미지옥에 빨려 들어가요! 구르기로 빠져나가요', 2.2); }
+  }
+  if (inPit && Math.random() < dt * 3) sound('sand_pour', .3);
+  return inPit;
+}
+
+/* ---------- 낙타 도적 떼: 길을 따라 떼로 돌아다니다(먼지 구름), 가까이 오면 뿔나팔을 불고 달려들어요 ---------- */
+// 길 그래프: 길 조각 둘이 이어진 빈터 사이를 이어요 (map.js link가 [a, m], [m, b]로 넣어요)
+function roads() {
+  if (MAP._roads) return MAP._roads;
+  const C = MAP.clearings, at = pt => C.findIndex(c => Math.abs(c.x - pt[0]) < .01 && Math.abs(c.y - pt[1]) < .01), N = C.map(() => []);
+  const room = MAP.bossGate ? MAP.bossGate.room : null, inRoom = c => room && Math.hypot(c.x - room.x, c.y - room.y) < room.r + 1;
+  for (let k = 0; k + 1 < MAP.paths.length; k++) {
+    const A = MAP.paths[k], B = MAP.paths[k + 1]; if (A[1] !== B[0]) continue;
+    const i = at(A[0]), j = at(B[1]); if (i < 0 || j < 0 || i === j || inRoom(C[i]) || inRoom(C[j])) continue;
+    N[i].push({ to: j, via: A[1] }); N[j].push({ to: i, via: A[1] });
+  }
+  return (MAP._roads = { C, N });
+}
+const BAND_FORM = [[0, 0], [-1.8, -1.5], [-1.8, 1.5], [-3.6, -.4], [-3.6, 2.2], [-3.4, -2.6]];
+function newBand(c0, L, n, R) {
+  const band = { id: Math.random(), node: c0, home: c0, route: [], members: [], engaged: false, lostT: 0 };
+  for (let k = 0; k < n; k++) {
+    const t = k === 0 || R() < .5 ? 'camellancer' : 'camelarcher', c = roads().C[c0];
+    let x = c.x, y = c.y; for (let q = 0; q < 30; q++) { const a = R() * TAU, d = R() * (c.r - 1.5); if (canStand(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, .9)) { x = c.x + Math.cos(a) * d; y = c.y + Math.sin(a) * d; break; } }
+    spawnEnemy(t, x, y, L + (k === 0 ? 1 : 0)); const e = G.enemies[G.enemies.length - 1];
+    e.band = band; e.slot = k; band.members.push(e);
+    if (k === 0) { e.chief = true; e.ename = '도적 두목'; e.labelZ = 4.6; e.hp = e.maxHp = Math.round(e.maxHp * 1.7); e.dn = 'camellancer'; }
+  }
+  if (band.members.length && band.members.every(m => m.dn === 'camellancer') && n > 2) { const m = band.members[n - 1]; m.dn = 'camelarcher'; m.type = 'camelarcher'; }
+  (G.dnBands || (G.dnBands = [])).push(band);
+  return band;
+}
+function bandNext(b) {
+  const { C, N } = roads(), nb = N[b.node]; if (!nb || !nb.length) return;
+  const opts = nb.filter(q => q.to !== b.prev); const q = (opts.length ? opts : nb)[Math.floor(Math.random() * (opts.length || nb.length))];
+  b.prev = b.node; b.node = q.to; b.route = [q.via, [C[q.to].x, C[q.to].y]];
+}
+function bandsTick(dt) {
+  const p = G.player;
+  for (const b of G.dnBands || []) {
+    b.members = b.members.filter(m => m.state !== 'dead');
+    if (!b.members.length) continue;
+    const L = b.members.find(m => m.chief) || b.members[0];
+    const awake = b.members.some(m => m.awake || (!G.over && !MAP.town && Math.hypot(p.x - m.x, p.y - m.y) < 11));
+    if (awake && !b.engaged) {   // 떼가 알아챘어요: 모두 깨어 뿔나팔
+      b.engaged = true; b.lostT = 0;
+      for (const m of b.members) { if (!m.awake) { m.awake = true; m.cd = .6 + Math.random() * .8; } m.state = 'chase'; }
+      sound('horn_blow', .8 * near(L.x, L.y, 26)); setStatus('낙타 도적 떼가 달려와요! 한 마리씩 떼어 놓고 싸워요', 2.4);
+      if (b.members.length > 1) for (const m of b.members) m.hasteT = 4;
+    }
+    if (b.engaged) {   // 멀리 떠나면 다시 길로 돌아가요
+      const d = Math.hypot(p.x - L.x, p.y - L.y);
+      b.lostT = d > 26 || MAP.town ? b.lostT + dt : 0;
+      if (b.lostT > 5) { b.engaged = false; for (const m of b.members) { m.awake = false; m.state = 'chase'; m.hp = m.maxHp; m.hasteT = 0; } const { C } = roads(); b.node = C.reduce((bi, c, i) => Math.hypot(c.x - L.x, c.y - L.y) < Math.hypot(C[bi].x - L.x, C[bi].y - L.y) ? i : bi, 0); b.route = [[C[b.node].x, C[b.node].y]]; }
+      continue;
+    }
+    // 길 따라 가기: 우두머리는 다음 빈터로, 나머지는 쐐기 모양으로 뒤따라요
+    if (!b.route.length) bandNext(b);
+    const tg = b.route[0]; if (!tg) continue;
+    const gx = tg[0] - L.x, gy = tg[1] - L.y, gd = Math.hypot(gx, gy);
+    if (gd < 1.2) { b.route.shift(); continue; }
+    face(L, Math.atan2(gy, gx), 2.2, dt);
+    if (!step(L, L.yaw, 3.4 * dt, .6)) { L.yaw += 1.2; b.route = []; }
+    for (const m of b.members) {
+      if (m === L) continue;
+      const o = BAND_FORM[m.slot % BAND_FORM.length], ca = Math.cos(L.yaw), sa = Math.sin(L.yaw);
+      let tx = L.x + ca * o[0] - sa * o[1], ty = L.y + sa * o[0] + ca * o[1];
+      if (!canStand(tx, ty, .6)) { tx = L.x - ca * (1.6 + m.slot * .9); ty = L.y - sa * (1.6 + m.slot * .9); }
+      const mx = tx - m.x, my = ty - m.y, md = Math.hypot(mx, my);
+      if (md > .25) { face(m, Math.atan2(my, mx), 4, dt); step(m, Math.atan2(my, mx), Math.min(md, (3.4 + Math.min(2, md) * 1.2) * dt), .6); }
+      else face(m, L.yaw, 3, dt);
+    }
+    // 먼지 구름: 떼가 지나가는 자리마다
+    for (const m of b.members) if (Math.random() < dt * 6) G.sparks.push({ x: m.x - Math.cos(m.yaw) * .8 + (Math.random() - .5) * .6, y: m.y - Math.sin(m.yaw) * .8 + (Math.random() - .5) * .6, z: .1, vx: -Math.cos(m.yaw) * .6, vy: -Math.sin(m.yaw) * .6, vz: .5 + Math.random() * .6, t: 0, life: .9, color: SANDR[3], small: false });
+    if (Math.random() < dt * .8 && Math.hypot(p.x - L.x, p.y - L.y) < 22) sound('hoof_trot', .35 * near(L.x, L.y, 22));
+  }
+  G.dnBands = (G.dnBands || []).filter(b => b.members.length);
+}
+// 창기병: 멀리 돌아 자리를 잡고 → 창을 내리고(예고 줄) → 일직선으로 내달려 지나가고 → 크게 돌아 다시. 바로 옆이면 창으로 찌르기
+// 궁기병: 6~9칸을 두고 둘레를 빙빙 돌며 활을 당겨(예고 줄) 쏘고, 다가오면 달아나요
+const CA = { chargeW: .62, charge: 1.05, wheel: 1.1, stabW: .42, stab: .2, drawW: .6 };
+function aiCamel(e, dt, dx, dy, dist, spd) {
+  const p = G.player, Hk = e.hasteT > 0 ? 1.25 : 1; if (e.hasteT > 0) e.hasteT -= dt;
+  if (e.state === 'groggy') { if (e.t <= 0) { e.state = 'chase'; e.gauge = 0; e.lock = 10; } return; }
+  if (e.dn === 'camelarcher') {
+    if (e.state === 'chase') {
+      e.cd -= dt * Hk;
+      if (e.side == null) e.side = Math.random() < .5 ? -1 : 1;
+      const want = dist < 4 ? 1.6 : dist > 9 ? -1 : 0, a = Math.atan2(dy, dx) + Math.PI + e.side * (1.35 - want * .45);
+      const tx = p.x + Math.cos(a) * 7.5, ty = p.y + Math.sin(a) * 7.5, mv = Math.atan2(ty - e.y, tx - e.x);
+      face(e, mv, 3.2, dt); if (!step(e, e.yaw, (dist < 4 ? 6.2 : 4.6) * spd * Hk * dt, .6)) e.side = -e.side;
+      if (e.cd <= 0 && dist < 11 && dist > 2.5 && !G.over) { e.state = 'drawW'; e.t = CA.drawW; e.aim = Math.atan2(dy, dx); sound('bow_draw', .45 * near(e.x, e.y, 14)); }
+    } else if (e.state === 'drawW') {   // 서서 활을 당겨요: 화살 줄이 나를 따라와요
+      e.aim = e.aim + clamp(angDiff(Math.atan2(dy, dx), e.aim), -2 * dt, 2 * dt); face(e, e.aim + .9 * (e.side || 1), 3, dt);
+      if (e.t <= 0) {
+        e.state = 'chase'; e.cd = 1.6 + Math.random() * .8;
+        const vol = e.band && e.band.members.some(m => m.chief && m.state !== 'dead') && Math.random() < .35;
+        for (const s of vol ? [-.16, 0, .16] : [0]) { const a = e.aim + s; G.foeArrows.push({ x: e.x + Math.cos(a) * .6, y: e.y + Math.sin(a) * .6, dx: Math.cos(a), dy: Math.sin(a), t: 0, lvl: e.lvl, src: 'normal' }); }
+        sound('bow_shot', .55 * near(e.x, e.y, 14));
+      }
+    }
+    return;
+  }
+  // 창기병 (두목도)
+  if (e.state === 'chase') {
+    e.cd -= dt * Hk;
+    if (e.chief && !e.rallied && e.hp < e.maxHp * .6) { e.rallied = true; e.state = 'rally'; e.t = 1.1; return; }
+    if (dist < 2.1 && e.cd <= .6 && !G.over) { e.state = 'stabW'; e.t = CA.stabW; return; }
+    // 내달릴 자리 잡기: 나를 기준으로 7~9칸 떨어진 곳을 돌아요
+    if (e.side == null) e.side = Math.random() < .5 ? -1 : 1;
+    const a = Math.atan2(-dy, -dx) + e.side * .9, tx = p.x + Math.cos(a) * 8, ty = p.y + Math.sin(a) * 8, mv = Math.atan2(ty - e.y, tx - e.x);
+    face(e, dist > 6 ? Math.atan2(dy, dx) : mv, 3, dt); step(e, e.yaw, 5 * spd * Hk * dt, .6);
+    if (e.cd <= 0 && dist > 4.5 && dist < 12 && !G.over && Math.abs(angDiff(Math.atan2(dy, dx), e.yaw)) < .9) {
+      const busy = G.enemies.filter(o => o !== e && o.dn === 'camellancer' && (o.state === 'chargeW' || o.state === 'charge')).length;
+      if (busy < 1 || (e.chief && busy < 2)) { e.state = 'chargeW'; e.t = CA.chargeW; e.aim = Math.atan2(dy, dx); say(e, 'camel_grunt', .6); sound('bandit_yell', .5 * near(e.x, e.y, 16)); }
+    }
+  } else if (e.state === 'chargeW') { e.aim += clamp(angDiff(Math.atan2(dy, dx), e.aim), -1.5 * dt, 1.5 * dt); face(e, e.aim, 8, dt); if (e.t <= 0) { e.state = 'charge'; e.t = CA.charge; e.hitPlayer = false; e.yaw = e.aim; sound('camel_charge', .7 * near(e.x, e.y, 16)); } }
+  else if (e.state === 'charge') {
+    const v = 11.5 * spd * Hk * dt, nx = e.x + Math.cos(e.yaw) * v, ny = e.y + Math.sin(e.yaw) * v;
+    if (canStand(nx, ny, .6)) { e.x = nx; e.y = ny; e.stride = (e.stride || 0) + v * 6; } else { e.t = 0; G.shake = Math.max(G.shake, .1); sandBurst(e.x + Math.cos(e.yaw) * .8, e.y + Math.sin(e.yaw) * .8, .6); }
+    if (Math.random() < dt * 30) G.sparks.push({ x: e.x - Math.cos(e.yaw) * .8, y: e.y - Math.sin(e.yaw) * .8, z: .1, vx: -Math.cos(e.yaw) * 2 + (Math.random() - .5), vy: -Math.sin(e.yaw) * 2 + (Math.random() - .5), vz: 1 + Math.random(), t: 0, life: .6, color: SANDR[3 + (Math.random() * 2 | 0)], small: Math.random() < .5 });
+    if (!e.hitPlayer && dist < e.r + .8 && p.roll <= 0 && !G.over) {
+      e.hitPlayer = true; hitP(e, 1.35, true, 0);
+      if (!(p.steadyT > 0)) { const s = Math.sign(angDiff(Math.atan2(dy, dx), e.yaw)) || 1, k = e.yaw + s * 1.2; p.vx += Math.cos(k) * 9; p.vy += Math.sin(k) * 9; }
+      sound('lance_hit', .8); fsKick(e.yaw, 3); G.shake = Math.max(G.shake, .22);
+    }
+    if (e.t <= 0) { e.state = 'wheel'; e.t = CA.wheel; e.side = Math.random() < .5 ? -1 : 1; }
+  } else if (e.state === 'wheel') {   // 크게 돌아 다시 자리 잡기
+    e.yaw += e.side * 2.6 * dt; step(e, e.yaw, 6.5 * spd * dt * (e.t / CA.wheel + .3), .6);
+    if (e.t <= 0) { e.state = 'chase'; e.cd = 1 + Math.random() * 1.2; }
+  } else if (e.state === 'stabW') { face(e, Math.atan2(dy, dx) + .5, 8, dt); if (e.t <= 0) { e.state = 'stab'; e.t = CA.stab; e.hitPlayer = false; sound('gd_stab', .55); } }
+  else if (e.state === 'stab') {
+    if (!e.hitPlayer && dist < e.r + 1.5 && p.roll <= 0 && !G.over) { e.hitPlayer = true; hitP(e, .9, false, 3); }
+    if (e.t <= 0) { e.state = 'chase'; e.cd = .8 + Math.random() * .6; }
+  } else if (e.state === 'rally') {   // 두목: 창을 치켜들고 외치면 떼가 빨라져요
+    if (e.t < .7 && !e.yelled) { e.yelled = true; sound('horn_blow', .9 * near(e.x, e.y, 20)); for (const m of (e.band ? e.band.members : [])) if (m.state !== 'dead') { m.hasteT = 6; m.flash = .12; }
+      pfx('mana-burst', e.x, e.y, { r: 1.2, life: .6, palette: SAND_PAL }); setStatus('도적 두목이 외쳐요! 떼가 빨라져요', 2); }
+    if (e.t <= 0) { e.state = 'chase'; e.cd = .4; }
+  }
+}
+
+/* ---------- 몹 갈래 ---------- */
+const sp0 = DN.spawned;
+DN.spawned = (e, type0) => {
+  sp0(e, type0);
+  if (e.dn === 'scorp' || e.dn === 'viper') { e.state = 'under'; e.sub = 'lurk'; }
+  else if (isCamel(e)) e.labelZ = 3.9;
+  else if (e.dn === 'antlion') { e.state = 'under'; e.sub = 'lurk'; e.pitK = 1; e.noclip = true; }
+};
+const rs1 = DN.restState;
+DN.restState = e => { if (e.dn === 'scorp' || e.dn === 'viper' || e.dn === 'antlion') { e.sub = 'lurk'; e.trail = null; e.goal = null; return 'under'; } return rs1 ? rs1(e) : null; };
+const ai1 = DN.ai;
+DN.ai = (e, dt, dx, dy, dist, spd) => {
+  if (!DESERT.has(e.dn)) return ai1(e, dt, dx, dy, dist, spd);
+  if (e.dn === 'scorp') aiScorp(e, dt, dx, dy, dist, spd);
+  else if (e.dn === 'viper') aiViper(e, dt, dx, dy, dist, spd);
+  else if (e.dn === 'antlion') aiAntlion(e, dt, dx, dy, dist, spd);
+  else aiCamel(e, dt, dx, dy, dist, spd);
+};
+const de1 = DN.death;
+DN.death = e => {
+  if (!DESERT.has(e.dn)) return de1(e);
+  if (isCamel(e)) { sound('camel_die', .8); sandBurst(e.x, e.y, .9); }
+  else if (e.dn === 'antlion') { sound('antlion_die', 1); sandBurst(e.x, e.y, 1.4); }
+  else { sound(e.dn === 'viper' ? 'viper_hiss' : 'scorp_die', .6); sandBurst(e.x, e.y, .5); }
+};
+const tk1 = DN.tick;
+DN.tick = dt => {
+  tk1(dt); if (!MAP.desert) return;
+  bandsTick(dt);
+  const inPit = pitsTick(dt), p = G.player;
+  if (p && inPit) p.webK = (p.webK || 1) * .75;
+  if (p && p.sandT > 0) { p.sandT -= dt; p.webK = (p.webK || 1) * .7; }   // 모래 덩이에 맞으면 잠깐 느려요
+  if (DN.whaleTick) DN.whaleTick(dt);
+};
+const rs2 = DN.reset;
+DN.reset = () => { rs2(); if (!window.GALLERY) for (const b of G.dnBands || []) { b.engaged = false; b.route = []; b.node = b.home; b.lostT = 0; } };
+const pp1 = DN.populated;
+DN.populated = Z => {
+  if (!Z || !MAP.desert) return pp1(Z);
+  G.dnBands = [];
+  const R = Math.random, L = Math.min(LV_CAP, areaLevel(MAP.zone)), { C, N } = roads();
+  const start = MAP.lanterns[0] || C[0], ok = C.map((c, i) => N[i].length && Math.hypot(c.x - start.x, c.y - start.y) > 22 && (!MAP.bossGate || Math.hypot(c.x - MAP.bossGate.room.x, c.y - MAP.bossGate.room.y) > MAP.bossGate.room.r + 6) ? i : -1).filter(i => i >= 0);
+  const nb = MAP.bossGate ? 2 : 3;
+  for (let k = 0; k < nb && ok.length; k++) { const i = ok.splice(Math.floor(R() * ok.length), 1)[0]; newBand(i, L, 4 + (R() < .5 ? 1 : 0), R); }
+};
+DN.roads = roads; DN.aiCamel = aiCamel; DN.PIT_R = PIT_R;
+})();
+
+/* ======================================================================================================
+   모래 바다의 몹 그리기: 땅속 둔덕 · 모래 전갈 · 모래 독사 · 개미지옥(깔때기) · 낙타와 도적
+   ====================================================================================================== */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2, SANDR = DN.SANDR;
+const SCO = { shell: [194, 136, 66], shellD: [138, 86, 42], band: [86, 50, 26], leg: [158, 104, 52], claw: [176, 108, 50], clawD: [112, 62, 30], sting: [255, 196, 90], eye: [24, 16, 14] };
+const VIP = { body: [218, 184, 124], bodyD: [164, 126, 78], dia: [106, 72, 42], belly: [238, 222, 184], eye: [255, 216, 60], horn: [126, 96, 62], mouth: [150, 44, 56], fang: [242, 238, 224] };
+const ANT = { body: [126, 106, 82], bodyD: [82, 66, 52], hair: [168, 146, 112], jaw: [92, 42, 28], jawL: [196, 128, 74], eye: [20, 16, 14] };
+const CAM = { fur: [206, 166, 114], furD: [162, 122, 82], furL: [228, 198, 152], hoof: [70, 56, 44], nose: [122, 92, 66], eye: [30, 22, 18] };
+const RIDER = {
+  camellancer: { robe: [224, 210, 172], robeD: [178, 158, 122], cape: [58, 64, 116], capeD: [38, 42, 82], wrap: [234, 226, 198], veil: [52, 46, 60], pen: [58, 64, 116] },
+  camelarcher: { robe: [212, 192, 152], robeD: [160, 140, 108], cape: [130, 74, 44], capeD: [92, 50, 30], wrap: [226, 208, 172], veil: [72, 54, 44], pen: [130, 74, 44] },
+  chief:       { robe: [206, 194, 172], robeD: [150, 138, 118], cape: [170, 36, 36], capeD: [112, 22, 26], wrap: [42, 38, 48], veil: [30, 26, 32], pen: [170, 36, 36], gold: [242, 198, 82] },
+};
+const SKIN = [178, 124, 86], WOODC = [128, 92, 58], STEEL = [206, 206, 212], STRIPES = [[164, 46, 42], [232, 216, 172], [54, 62, 124], [232, 216, 172]], TASSEL = [236, 188, 62];
+const dirOf = (fx, fy, sx, sy, f, s, h) => { const d = [fx * f + sx * s, fy * f + sy * s, h], m = Math.hypot(...d) || 1; return d.map(v => v / m); };
+const add = (a, d, k) => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
+const mix = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+// 움직이는 빠르기 (그릴 때 걸음 크기에 씀)
+function speedOf(e) { const t = G.time, dt = t - (e._vT ?? t); if (dt > 0 && dt < .2) { const v = Math.hypot(e.x - e._vx, e.y - e._vy) / dt; e._spd = lerp(e._spd || 0, v, Math.min(1, dt * 10)); } e._vT = t; e._vx = e.x; e._vy = e.y; return e._spd || 0; }
+
+/* ---------- 땅속 둔덕: 모래가 불룩 솟아 지나간 자리를 따라 꺼져요 ---------- */
+function mound(e, r, k = 1) {
+  const sh = k > 1 ? (Math.random() - .5) * .06 * k : 0;
+  if (e.trail) for (const [x, y, t0] of e.trail) { const a = 1 - (G.time - t0) / 1.1; if (a > 0) sphere(x, y, -r * .55, r * .55 * a + .02, SANDR[(x * 7 + y * 3 | 0) & 1 ? 3 : 2], 'rough'); }
+  sphere(e.x + sh, e.y - sh, -r * (.62 - .12 * (k - 1)), r * k, SANDR[4], 'rough');
+  castShadow(e.x + sh, e.y - sh, r * .5 * k, r * .8 * k, 1, .5);
+  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + e.bob + G.time * (k > 1 ? 3 : .3); sphere(e.x + Math.cos(a) * r * .7 + sh, e.y + Math.sin(a) * r * .7, -r * .35, r * .35, SANDR[i & 1 ? 4 : 2], 'rough'); }
+}
+
+/* ---------- 모래 전갈 ---------- */
+function drawScorp(e) {
+  const st = e.state, fl = e.flash > 0, col = c => fl ? FLASH : c, dead = st === 'dead';
+  if (st === 'under') {
+    const k = e.sub === 'riseW' ? 1.2 + (1 - e.t / .6) * .5 : e.sub === 'lurk' ? .7 : 1;
+    mound(e, .34, k);
+    if (e.sub === 'lurk' || e.sub === 'riseW') {   // 꼬리 끝만 빼꼼
+      const w = Math.sin(G.time * 3 + e.bob) * .04, h = e.sub === 'riseW' ? .32 : .14;
+      const a = [e.x - Math.cos(e.yaw) * .1, e.y - Math.sin(e.yaw) * .1, -.05], b = [a[0] + w, a[1] - w, h];
+      taper(a, b, .05, .035, SCO.shellD, 'lacq'); sphere(b[0], b[1], b[2], .045, SCO.shell, 'lacq'); taper(b, [b[0] + Math.cos(e.yaw) * .08, b[1] + Math.sin(e.yaw) * .08, b[2] - .05], .02, .004, SCO.sting, 'glow');
+    }
+    return;
+  }
+  const spd = speedOf(e), run = clamp(spd / 3, 0, 1.4), g = (e.stride || 0) * .9;
+  let zo = 0;
+  if (st === 'rise') { const u = clamp(1 - e.t / .36, 0, 1); zo = -.75 * (1 - u) * (1 - u); }
+  if (st === 'burrowW') { const u = clamp(1 - e.t / .55, 0, 1); zo = -.8 * u * u; mound(e, .34, 1 + u * .4); }
+  const curl = dead ? clamp(1 - e.t / .35, 0, 1) : 0, gro = st === 'groggy' || e.stun > 0;
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx, H = (gro ? .14 : .22) - curl * .06 + Math.abs(Math.sin(g * 2)) * .015 * run;
+  const P = (f, s, h) => [e.x + fx * f + sx * s, e.y + fy * f + sy * s, zo + h];
+  // 다리 여덟
+  const FF = [.42, .22, 0, -.2], FS = [.42, .52, .52, .44];
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const hip = P(.2 - i * .09, sd * .12, H - .02), A = (i & 1) === (sd > 0 ? 0 : 1), ph = g + (A ? 0 : Math.PI);
+    let ff = FF[i] + Math.sin(ph) * .12 * run, fs = sd * FS[i], fh = Math.max(0, Math.cos(ph)) * .12 * run;
+    if (curl) { ff = lerp(ff, .05 - i * .05, curl); fs = lerp(fs, sd * .16, curl); fh = lerp(fh, H + .08, curl); }
+    const foot = P(ff, fs, fh - zo * (1 - curl)), { el } = rwIK(hip, foot, .26, .3, [sx * sd * .6, sy * sd * .6, 1.2]);
+    taper(hip, el, .045, .034, col(SCO.leg), 'lacq'); taper(el, foot, .032, .012, col(SCO.leg), 'solid'); sphere(el[0], el[1], el[2], .036, col(SCO.shellD), 'lacq');
+  }
+  // 집게 두 개: 평소엔 앞으로 벌렸다 오므렸다, 노릴 땐 치켜들고 벌려요
+  const snap = st === 'pinch' ? clamp(1 - e.t / .24, 0, 1) : 0, wide = st === 'pinchW' ? 1 : 0;
+  for (const sd of [-1, 1]) {
+    const sh = P(.28, sd * .1, H + .02);
+    let tg = P(.62 + snap * .25 - curl * .3, sd * (.3 + wide * .1 - snap * .12 - curl * .15), H + .08 + wide * .22 - snap * .1);
+    if (gro) tg = P(.5, sd * .36, .08);
+    const r = rwIK(sh, tg, .22, .24, [sx * sd * .5, sy * sd * .5, 1]);
+    taper(sh, r.el, .05, .045, col(SCO.claw), 'lacq'); taper(r.el, r.wr, .05, .06, col(SCO.claw), 'lacq');
+    const hand = add(r.wr, r.u, .08); capsule(r.wr, hand, .075, .07, () => col(SCO.claw), 'lacq');
+    const op = (st === 'pinchW' ? .55 : st === 'pinch' ? .5 * (1 - snap) : .18 + Math.max(0, Math.sin(G.time * 4 + sd + e.bob)) * .2) * (1 - curl);
+    const ba = Math.atan2(r.u[1], r.u[0]);
+    for (const q of [-1, 1]) {
+      const a = ba + q * op * (q === sd ? 1 : .4), d = [Math.cos(a), Math.sin(a), r.u[2] * .5 - .05];
+      const f0 = [hand[0] + sx * q * .025, hand[1] + sy * q * .025, hand[2]], f1 = add(f0, d, .17);
+      taper(f0, f1, .035, .008, col(q === sd ? SCO.clawD : SCO.claw), 'lacq');
+    }
+  }
+  // 머리가슴 · 등판 다섯
+  capsule(P(.04, 0, H), P(.3, 0, H - .01), .15, .13, () => col(SCO.shell), 'lacq');
+  for (const sd of [-1, 1]) sphere(...P(.26, sd * .035, H + .11), .025, SCO.eye, 'gloss');
+  for (let i = 0; i < 5; i++) { const c = P(-.04 - i * .1, 0, H + .02 - curl * .03); sphere(c[0], c[1], c[2], .16 - i * .008, col(i & 1 ? SCO.shellD : SCO.shell), 'lacq'); sphere(c[0], c[1], c[2] + .12 - i * .006, .03, col(SCO.band), 'lacq'); }
+  // 꼬리: 다섯 마디가 등 위로 둥글게 말려 있다가, 찌를 땐 머리 너머로 확 내려꽂아요
+  let cA = .58, len = .13;
+  if (st === 'stingW') { cA = .66; len = .12; }
+  if (st === 'sting') { const u = clamp(1 - e.t / .26, 0, 1); cA = lerp(.66, .78, Math.sin(u * Math.PI)); len = lerp(.12, .17, Math.sin(u * Math.PI)); }
+  if (gro) { cA = .25; }
+  if (curl) cA = lerp(cA, .2, curl);
+  let ph2 = st === 'stingW' ? .45 : .6, p0 = P(-.5, 0, H + .05), sw = Math.sin(G.time * 2.2 + e.bob) * .03 * (st === 'chase' ? 1 : .4);
+  for (let i = 0; i < 6; i++) {
+    const d = [-fx * Math.cos(ph2) + sx * sw * i, -fy * Math.cos(ph2) + sy * sw * i, Math.sin(ph2)], p1 = add(p0, d, len), r0 = .085 - i * .007;
+    if (i < 5) { capsule(p0, p1, r0, r0 - .006, () => col(i & 1 ? SCO.shellD : SCO.shell), 'lacq'); p0 = p1; ph2 += cA; continue; }
+    // 독침: 둥근 독주머니와 바늘, 찌르기 직전 빛나요
+    const glow = st === 'stingW' || st === 'sting';
+    sphere(p0[0], p0[1], p0[2], .08, col(glow && Math.floor(G.time * 16) & 1 ? SCO.sting : SCO.shell), glow ? 'glow' : 'lacq');
+    taper(p0, add(p0, d, .16), .04, .004, col(glow ? [255, 236, 170] : SCO.clawD), glow ? 'glow' : 'solid');
+  }
+  if (zo > -.4) castShadow(e.x, e.y, zo + H, .48, 1, .4);
+}
+
+/* ---------- 모래 독사: 모래 속 똬리에서 목만 쳐들어요 ---------- */
+function drawViper(e) {
+  const st = e.state, fl = e.flash > 0, col = c => fl ? FLASH : c, dead = st === 'dead';
+  if (st === 'under') { mound(e, .3, e.sub === 'popW' ? 1.3 + (1 - e.t / .42) * .4 : e.sub === 'lurk' ? .6 : .9); return; }
+  if (st !== e._st0) { e._st0 = st; e._stAt = G.time; e._stT = e.t; }
+  const since = G.time - (e._stAt || 0), u0 = e._stT ? clamp(1 - e.t / e._stT, 0, 1) : 1;
+  let rise = 1, back = 0, fwd = 0, open = 0, look = .2;
+  if (st === 'up') { rise = clamp((G.time - (e._popAt || 0)) / .22, 0, 1); }
+  if (st === 'spitW') { back = Math.sin(u0 * Math.PI * .5) * .3; open = u0 > .7 ? 1 : 0; look = -.25; }
+  if (st === 'biteW') { back = .25 * u0; open = .6; }
+  if (st === 'bite') { fwd = Math.sin(u0 * Math.PI) * .75; open = 1 - u0; look = .5; }
+  if (st === 'sinkW') { rise = 1 - u0; }
+  if (st === 'groggy') { rise = .5; look = .8; }
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const P = (f, s, h) => [e.x + fx * f + sx * s, e.y + fy * f + sy * s, h];
+  // 모래 위로 드러난 똬리와 목 둘레 모래
+  for (let j = 0; j < 9; j++) { const a = e.yaw + Math.PI * .4 + j * .42, r = .42 + Math.sin(j * 1.3) * .05; sphere(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, -.06, .1 - j * .005, col(j % 3 === 1 ? VIP.dia : VIP.body), 'gloss'); }
+  for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + e.bob; sphere(e.x + Math.cos(a) * .2, e.y + Math.sin(a) * .2, -.07, .1, SANDR[j & 1 ? 4 : 3], 'rough'); }
+  if (dead) {   // 쓰러져 늘어짐
+    const k = clamp(e.t / .35, 0, 1);
+    for (let i = 0; i < 9; i++) { const c = P(i * .1 * (1.2 - k * .2), Math.sin(i * .9) * .1, .07 + k * (i / 9) * .4); sphere(c[0], c[1], c[2], .09 - i * .003, col(i % 3 === 1 ? VIP.dia : VIP.body), 'gloss'); }
+    return;
+  }
+  // 목: S자로 굽은 줄. 뒤로 젖혔다 앞으로 쭉
+  const Hh = (1.1 - (st === 'groggy' ? .45 : 0)) * rise - .25 * (1 - rise), N = 10, pts = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, f = -Math.sin(u * Math.PI) * .12 - back * u * u + fwd * u * u * 1.1 + Math.sin(u * Math.PI * 2 + G.time * 2) * .02;
+    const s = Math.sin(u * Math.PI * 1.6 + e.bob) * .1 * (1 - u * .5);
+    pts.push(P(f, s, -.25 + u * (Hh + .25 - fwd * .35 * u)));
+  }
+  for (let i = 0; i < N; i++) {
+    const a = pts[i], b = pts[i + 1], r = .15 - i * .005;
+    capsule(a, b, r, r - .003, () => col(i % 3 === 1 ? VIP.bodyD : VIP.body), 'gloss');
+    if (i % 3 === 1) sphere(...mix(a, b, .5).map((v, j) => v + (j === 2 ? r * .7 : 0)), r * .45, col(VIP.dia), 'gloss');   // 마름모 무늬
+    sphere(...add(mix(a, b, .5), [fx, fy, 0], r * .55), r * .55, col(VIP.belly), 'gloss');   // 배 비늘
+  }
+  // 머리: 넓적한 삼각 머리, 눈 위 작은 뿔, 벌린 입·송곳니
+  const hd = pts[N], la = look, d = [fx * Math.cos(la), fy * Math.cos(la), -Math.sin(la)];
+  const tip = add(hd, d, .3);
+  capsule(hd, tip, .13, .07, () => col(VIP.body), 'gloss');
+  for (const sd of [-1, 1]) {
+    sphere(hd[0] + sx * sd * .08 + d[0] * .06, hd[1] + sy * sd * .08 + d[1] * .06, hd[2] + .01, .095, col(VIP.bodyD), 'gloss');   // 넓적한 뺨
+    const ey = [hd[0] + sx * sd * .1 + d[0] * .12, hd[1] + sy * sd * .1 + d[1] * .12, hd[2] + .07];
+    sphere(ey[0], ey[1], ey[2], .038, fl ? FLASH : VIP.eye, 'glow');
+    taper([ey[0], ey[1], ey[2] + .02], [ey[0] + sx * sd * .03, ey[1] + sy * sd * .03, ey[2] + .14], .032, .004, col(VIP.horn), 'solid');
+  }
+  sphere(...add(hd, [0, 0, 1], .09), .06, col(VIP.dia), 'gloss');   // 정수리 무늬
+  if (open > .05) {
+    const jd = [d[0], d[1], d[2] - open * .9], m = Math.hypot(...jd), j = jd.map(v => v / m), jt = add(hd, j, .27);
+    capsule([hd[0], hd[1], hd[2] - .04], jt, .09, .05, () => col(VIP.belly), 'gloss');
+    sphere(...mix(hd, mix(tip, jt, .5), .55), .05, VIP.mouth, 'solid');
+    for (const sd of [-1, 1]) { const f0 = [tip[0] - d[0] * .05 + sx * sd * .045, tip[1] - d[1] * .05 + sy * sd * .045, tip[2] - .03]; taper(f0, [f0[0], f0[1], f0[2] - .11], .02, .003, VIP.fang, 'solid'); }
+  }
+  castShadow(hd[0], hd[1], hd[2], .14, 1, .5);
+}
+
+/* ---------- 개미지옥: 깔때기 한가운데에서 큰 턱만 내밀어요 ---------- */
+function drawAntlion(e) {
+  const st = e.state, fl = e.flash > 0, col = c => fl ? FLASH : c, dead = st === 'dead';
+  if (st === 'under') { if (e.sub === 'move') mound(e, .5, 1.1); return; }
+  MOBSCALE = { x: e.x, y: e.y, k: 1.4 };   // 정예라 몸집을 따로 키워요
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  let zo = -.06, op = .45 + Math.sin(G.time * 1.6 + e.bob) * .12, lunge = 0, pitch = 0;
+  if (st === 'snapW') { const u = clamp(1 - e.t / .45, 0, 1); zo = -.06 + u * .16; op = .5 + u * .55; pitch = -.2 * u; }
+  if (st === 'snap') { const u = clamp(1 - e.t / .24, 0, 1); zo = .1; op = lerp(1.05, .02, Math.min(1, u * 2.5)); lunge = Math.sin(u * Math.PI) * .55; }
+  if (st === 'tossW') { const u = clamp(1 - e.t / .55, 0, 1); pitch = u < .8 ? -u * .4 : .5; op = .3; }
+  if (st === 'groggy') { zo = .05; op = .9; pitch = .3; }
+  if (dead) { zo = -.06 - (1 - clamp(e.t / .5, 0, 1)) * .7; op = 1.1; }
+  const P = (f, s, h) => [e.x + fx * (f + lunge) + sx * s, e.y + fy * (f + lunge) + sy * s, zo + h];
+  // 몸: 털 난 둥근 배(거의 묻힘) · 가슴 · 머리
+  sphere(...P(-.6, 0, -.12), .5, col(ANT.bodyD), 'fur');
+  sphere(...P(-.18, 0, .04), .32, col(ANT.body), 'fur');
+  for (let q = 0; q < 7; q++) { const a = q / 7 * TAU; const c = P(-.45 + Math.cos(a) * .3, Math.sin(a) * .34, .22); taper(c, [c[0] + Math.cos(a) * .08, c[1] + Math.sin(a) * .08, c[2] + .18], .03, .006, col(ANT.hair), 'fur'); }
+  const hd = P(.2, 0, .14 - pitch * .2); sphere(hd[0], hd[1], hd[2], .23, col(ANT.body), 'fur');
+  for (const sd of [-1, 1]) { sphere(...P(.36, sd * .12, .26 - pitch * .25), .045, ANT.eye, 'gloss'); sphere(...P(.38, sd * .13, .28 - pitch * .25), .015, [240, 230, 200], 'glow'); }
+  // 앞다리: 모래를 긁어요
+  for (const sd of [-1, 1]) { const a = P(-.05, sd * .26, .05), sc = Math.sin(G.time * 6 + sd) * .06, b = P(.25 + sc, sd * .55, .16), c = P(.45 + sc, sd * .52, -.02); taper(a, b, .05, .035, col(ANT.bodyD), 'solid'); taper(b, c, .035, .01, col(ANT.bodyD), 'solid'); }
+  // 큰 턱: 낫처럼 휜 넷 마디, 안쪽에 가시
+  for (const sd of [-1, 1]) {
+    let p0 = P(.36, sd * .1, .12 - pitch * .25), a = e.yaw + sd * op, z = .04 + pitch * -.2;
+    for (let i = 0; i < 4; i++) {
+      const d = [Math.cos(a), Math.sin(a), z], p1 = add(p0, d, .17), r = .055 - i * .011;
+      taper(p0, p1, r, Math.max(.008, r - .011), col(i < 2 ? ANT.jaw : ANT.jawL), 'lacq');
+      if (i > 0 && i < 3) { const ia = a - sd * Math.PI / 2; taper(p1, [p1[0] + Math.cos(ia) * .07, p1[1] + Math.sin(ia) * .07, p1[2]], .018, .003, col(ANT.jawL), 'solid'); }
+      p0 = p1; a -= sd * .42; z -= .05;
+    }
+  }
+}
+
+/* ---------- 낙타와 도적 ---------- */
+function camelPose(e) {
+  const s = e.state, T = { lean: 0, bank: 0, hR: [.25, .26, .34], hL: [.32, -.12, .18], lance: [.35, 0, 1], neck: 0, look: 0, slump: 0, snap: 10 };
+  const arch = e.dn === 'camelarcher';
+  if (arch) { T.hL = [.22, -.3, .24]; T.hR = [.3, .1, .16]; }
+  if (s === 'chase' || s === 'wheel') T.lean = .12;
+  if (s === 'wheel') T.bank = (e.side || 1) * .25;
+  if (s === 'chargeW') { const u = clamp(1 - e.t / .62, 0, 1); T.lance = [lerp(.35, 1, u), 0, lerp(1, -.08, u)]; T.hR = [.15, .26, .3]; T.lean = .3 * u; T.neck = .3 * u; T.snap = 14; }
+  if (s === 'charge') { T.lance = [1, 0, -.06]; T.hR = [.22, .24, .26]; T.lean = .45; T.neck = .55; T.snap = 20; }
+  if (s === 'stabW') { T.lance = [.75, .4, -.4]; T.hR = [-.12, .3, .36]; T.lean = -.05; T.snap = 16; }
+  if (s === 'stab') { T.lance = [.75, .5, -.45]; T.hR = [.42, .42, .2]; T.lean = .25; T.snap = 40; }
+  if (s === 'rally') { T.lance = [.08, 0, 1]; T.hR = [.1, .3, .78]; T.lean = -.1; T.look = 0; T.snap = 14; }
+  if (arch && s === 'drawW') { const la = angDiff(e.aim ?? e.yaw, e.yaw), u = clamp(1 - e.t / .6, 0, 1); T.hL = [Math.cos(la) * .5, Math.sin(la) * .5, .46]; T.hR = [Math.cos(la) * (.25 - u * .2), Math.sin(la) * (.25 - u * .2) + .05, .46]; T.look = la; T.snap = 14; }
+  if (s === 'groggy' || e.stun > 0) { T.slump = 1; T.hR = [.2, .2, .1]; T.hL = [.2, -.2, .1]; T.lance = [.6, .2, -.6]; }
+  if (s === 'dead') { T.slump = 1.4; T.lean = -.3; T.snap = 20; }
+  return T;
+}
+function drawCamel(e) {
+  const fl = e.flash > 0, col = c => fl ? FLASH : c, st = e.state, dead = st === 'dead', C = e.chief ? RIDER.chief : RIDER[e.dn] || RIDER.camellancer;
+  const t = G.time, dt = clamp(t - (e._gT ?? t), 0, .1); e._gT = t; const S = bossEase(e, camelPose(e), dt);
+  const spd = speedOf(e), run = clamp(spd / 4.5, 0, 1.6), g = (e.stride || 0) * .5, sq = dead ? clamp(e.t / .5, .25, 1) : 1;
+  const gro = st === 'groggy' || e.stun > 0, fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const bob = Math.abs(Math.sin(g * 2)) * .05 * Math.min(1, run), H0 = (gro ? .78 : 1.12) + bob, bank = S.bank;
+  const P = (f, s, h) => [e.x + fx * f + sx * (s + bank * h * .2), e.y + fy * f + sy * (s + bank * h * .2), h * sq];
+  // 다리 넷: 낙타는 같은 쪽 앞뒤 다리를 함께 내딛어요 (측대보)
+  for (const [f0, sd] of [[.46, -1], [.46, 1], [-.5, -1], [-.5, 1]]) {
+    const a = g + (sd > 0 ? Math.PI : 0), sw = Math.sin(a) * .34 * run, lift = Math.max(0, Math.cos(a)) * .22 * run;
+    const hp = P(f0, sd * .16, H0 - .1), ft = P(f0 + sw, sd * .2, gro ? .0 : lift), kn = P(f0 + sw * .55 + (f0 > 0 ? .06 : -.08), sd * .19, gro ? .18 : .52 + lift * .5);
+    taper(hp, kn, f0 > 0 ? .1 : .12, .05, col(CAM.furD), 'fur'); sphere(kn[0], kn[1], kn[2], .055, col(CAM.furD), 'fur');
+    taper(kn, ft, .045, .04, col(CAM.fur), 'solid'); sphere(ft[0] + fx * .04, ft[1] + fy * .04, ft[2] + .03, .065, col(CAM.hoof), 'solid');
+  }
+  // 몸 · 혹 · 꼬리
+  capsule(P(-.56, 0, H0 + .06), P(.45, 0, H0 + .1), .32, .34, () => col(CAM.fur), 'fur');
+  sphere(...P(-.02, 0, H0 - .08), .3, col(CAM.furD), 'fur');
+  sphere(...P(-.1, 0, H0 + .36), .3, col(CAM.furL), 'fur');
+  { const a = P(-.84, 0, H0 + .16), b = P(-.98, Math.sin(t * 3 + e.bob) * .06, H0 - .25); taper(a, b, .04, .025, col(CAM.furD), 'fur'); sphere(b[0], b[1], b[2] - .04, .05, col([90, 64, 44]), 'fur'); }
+  // 목: 앞으로 낮게 나갔다가 위로 굽어 머리
+  const nk = S.neck || 0, N0 = P(.58, 0, H0 + .08), N1 = P(.92 + nk * .15, 0, H0 - .02 - nk * .1), N2 = P(1.06 + nk * .25, 0, H0 + .32 - nk * .25), hd = P(1.12 + nk * .32, 0, H0 + .58 - nk * .38);
+  capsule(N0, N1, .17, .12, () => col(CAM.fur), 'fur'); capsule(N1, N2, .12, .1, () => col(CAM.fur), 'fur'); capsule(N2, hd, .1, .1, () => col(CAM.furL), 'fur');
+  for (let q = 0; q < 4; q++) { const c = mix(N0, N2, q / 4); taper([c[0], c[1], c[2] - .1], [c[0] - fx * .04, c[1] - fy * .04, c[2] - .26], .05, .015, col(CAM.furD), 'fur'); }   // 목 아래 털
+  const ln = (S.look || 0) * .3, hx = Math.cos(e.yaw + ln), hy = Math.sin(e.yaw + ln), sn = [hd[0] + hx * .3, hd[1] + hy * .3, hd[2] - .07];
+  capsule(hd, sn, .12, .085, () => col(CAM.furL), 'fur');
+  sphere(sn[0] + hx * .03, sn[1] + hy * .03, sn[2] - .04, .07, col(CAM.nose), 'solid');   // 늘어진 입술
+  for (const sd of [-1, 1]) {
+    sphere(hd[0] + hx * .08 - hy * sd * .09, hd[1] + hy * .08 + hx * sd * .09, hd[2] + .05, .028, CAM.eye, 'gloss');
+    taper([hd[0] - hx * .04 - hy * sd * .08, hd[1] - hy * .04 + hx * sd * .08, hd[2] + .08], [hd[0] - hx * .1 - hy * sd * .15, hd[1] - hy * .1 + hx * sd * .15, hd[2] + .16], .035, .01, col(CAM.furD), 'fur');
+  }
+  // 굴레·고삐 술
+  sphere(hd[0] + hx * .12, hd[1] + hy * .12, hd[2] + .02, .1, col(STRIPES[0]), 'leather');
+  // 안장 깔개: 혹을 덮고 양옆으로 늘어진 줄무늬 천 + 술
+  obb(P(-.1, 0, H0 + .58), [fx * .3, fy * .3, 0], [sx * .3, sy * .3, 0], [0, 0, .05], col(STRIPES[0]), 'cloth');
+  for (const sd of [-1, 1]) for (let q = 0; q < 4; q++) {
+    const c = P(-.32 + q * .15, sd * .36, H0 + .22);
+    obb(c, [fx * .075, fy * .075, 0], [sx * .03, sy * .03, 0], [0, 0, .24], col(STRIPES[q]), 'cloth');
+    const sw2 = Math.sin(t * 6 + q + sd) * .03 * (1 + run);
+    sphere(c[0] - fx * sw2, c[1] - fy * sw2, (H0 - .06) * sq, .035, col(TASSEL), 'cloth');
+  }
+  // 탄 도적
+  const sl = S.slump, lean = S.lean - sl * .2, seat = P(-.08, 0, H0 + .64);
+  const R = (f, s, h) => [seat[0] + fx * f + sx * s, seat[1] + fy * f + sy * s, seat[2] + h * sq];
+  for (const sd of [-1, 1]) {   // 다리: 혹 양옆으로 늘어뜨려 등자에
+    const hp = R(0, sd * .12, .05), kn = R(.22, sd * .34, -.12), ft = R(.12, sd * .38, -.5);
+    taper(hp, kn, .08, .065, col(C.robeD), 'cloth'); taper(kn, ft, .06, .05, col(C.robeD), 'cloth');
+    capsule(ft, R(.24, sd * .38, -.52), .055, .045, () => col([70, 50, 38]), 'leather');
+  }
+  sphere(...R(0, 0, .1), .17, col(C.robe), 'cloth');
+  const chest = R(.06 + lean * .26, 0, .46 - lean * .08 - sl * .1);
+  capsule(R(0, 0, .12), chest, .17, .18, () => col(C.robe), 'cloth');
+  sphere(...R(.02 + lean * .1, 0, .2), .175, col(C.cape), 'cloth');   // 허리 띠
+  // 망토: 달리면 뒤로 날려요
+  const fly = clamp(run, 0, 1.4);
+  for (let q = 0; q < 6; q++) { const fl2 = Math.sin(t * 9 + q * .9) * .04 * (1 + fly); const c = R(-.14 - q * (.08 + fly * .07) + lean * .2, fl2, .44 - q * (.1 - fly * .055)); sphere(c[0], c[1], c[2], .17 - q * .012, col(q & 1 ? C.capeD : C.cape), 'cloth'); }
+  if (e.dn === 'camelarcher') {   // 등에 화살통
+    const a = R(-.16, .1, .28), b = R(-.2, .14, .66); capsule(a, b, .055, .06, () => col([110, 70, 44]), 'leather');
+    for (let q = -1; q <= 1; q++) taper(b, [b[0] - fx * .03 + sx * q * .03, b[1] - fy * .03 + sy * q * .03, b[2] + .14], .02, .008, col([236, 230, 220]), 'cloth');
+  }
+  // 머리: 터번·얼굴 가리개·눈만 빼꼼
+  const hdR = R(.08 + lean * .32, 0, .66 - lean * .12 - sl * .2), lk = e.yaw + (S.look || 0) * .6, lx = Math.cos(lk), ly = Math.sin(lk);
+  sphere(hdR[0], hdR[1], hdR[2], .13, col(SKIN), 'solid');
+  sphere(hdR[0] - lx * .01, hdR[1] - ly * .01, hdR[2] + .06, .145, col(C.wrap), 'cloth');
+  sphere(hdR[0] + lx * .05, hdR[1] + ly * .05, hdR[2] - .05, .11, col(C.veil), 'cloth');
+  for (const sd of [-1, 1]) sphere(hdR[0] + lx * .12 - ly * sd * .045, hdR[1] + ly * .12 + lx * sd * .045, hdR[2] + .015, .02, fl ? FLASH : [250, 236, 200], 'glow');
+  { const a = [hdR[0] - lx * .1, hdR[1] - ly * .1, hdR[2] + .08], w = Math.sin(t * 8 + e.bob) * .05 * (1 + fly); taper(a, [a[0] - lx * (.22 + fly * .2) + ly * w, a[1] - ly * (.22 + fly * .2) - lx * w, a[2] - .2 + fly * .08], .05, .02, col(C.wrap), 'cloth'); }   // 터번 꼬리
+  if (e.chief) { sphere(hdR[0], hdR[1], hdR[2] + .2, .04, col(C.gold), 'gloss'); taper([hdR[0], hdR[1], hdR[2] + .2], [hdR[0] - lx * .14, hdR[1] - ly * .14, hdR[2] + .42], .045, .01, col([236, 60, 50]), 'fur'); }
+  // 팔
+  const wr = [];
+  for (const [j, sd] of [[0, -1], [1, 1]]) {
+    const sh = R(.06 + lean * .26, sd * .18, .42 - lean * .08 - sl * .1), tg = j ? S.hR : S.hL, hp = R(tg[0], tg[1], tg[2]);
+    const r = rwIK(sh, hp, .24, .24, [-fx * .3 + sx * sd * .7, -fy * .3 + sy * sd * .7, -.5]);
+    taper(sh, r.el, .065, .055, col(C.robe), 'cloth'); taper(r.el, r.wr, .055, .045, col(C.robeD), 'cloth'); sphere(r.wr[0], r.wr[1], r.wr[2], .05, col(SKIN), 'solid');
+    wr.push(r.wr);
+  }
+  zLine(project(...wr[0]), project(sn[0] - hx * .1, sn[1] - hy * .1, sn[2] + .04), rgb(80, 56, 40));   // 고삐
+  if (e.dn === 'camellancer') {   // 창: 깃발 달린 긴 창
+    const L = S.lance, d = dirOf(fx, fy, sx, sy, L[0], L[1], L[2]), w = wr[1], back = add(w, d, -.8), tip = add(w, d, 1.9);
+    capsule(back, tip, .03, .026, () => col(WOODC), 'wood'); taper(tip, add(tip, d, .3), .06, .004, fl ? FLASH : STEEL, 'blade');
+    const fA = add(w, d, 1.55), flap = Math.sin(t * 12 + e.bob) * .05 * (1 + fly);
+    for (let q = 0; q < 4; q++) sphere(fA[0] - fx * (.07 + q * .07 * (1 + fly * .4)) + sx * flap * q, fA[1] - fy * (.07 + q * .07 * (1 + fly * .4)) + sy * flap * q, fA[2] - .03 - q * .035 + fly * q * .02, .07 - q * .012, col(e.chief ? (q & 1 ? C.gold : C.pen) : C.pen), 'cloth');
+  } else {   // 활: 왼손에 세워 들고, 당기면 시위가 오른손까지
+    const la = (S.look || 0), d = [Math.cos(e.yaw + la), Math.sin(e.yaw + la), 0], up = [0, 0, 1], w = wr[0], ends = [];
+    let prev = null;
+    for (let q = -3; q <= 3; q++) { const u = q / 3, p = [w[0] - d[0] * .14 * u * u, w[1] - d[1] * .14 * u * u, w[2] + up[2] * .4 * u]; if (prev) capsule(prev, p, .025, .025, () => col([110, 72, 40]), 'wood'); if (q === -3 || q === 3) ends.push(p); prev = p; }
+    const drawing = st === 'drawW', mid = drawing ? wr[1] : mix(ends[0], ends[1], .5);
+    zLine(project(...ends[0]), project(...mid), rgb(236, 230, 210)); zLine(project(...mid), project(...ends[1]), rgb(236, 230, 210));
+    if (drawing) { const a0 = wr[1], a1 = add(w, d, .15); capsule(a0, a1, .015, .015, () => col([200, 170, 120]), 'wood'); taper(a1, add(a1, d, .1), .035, .004, STEEL, 'blade'); }
+  }
+  if (e.chief) {   // 두목: 등에 세운 큰 깃발
+    const a = R(-.18, -.12, .2), b = R(-.24, -.14, 1.55); capsule(a, b, .03, .03, () => col(WOODC), 'wood'); sphere(b[0], b[1], b[2] + .03, .05, col(C.gold), 'gloss');
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const w = Math.sin(t * 7 - i * .8) * .07 * (1 + fly) * (i / 3);
+      const c = [b[0] - fx * (.12 + i * .13 * (1 + fly * .3)) + sx * w, b[1] - fy * (.12 + i * .13 * (1 + fly * .3)) + sy * w, b[2] - .1 - j * .14];
+      sphere(c[0], c[1], c[2], .085, col(i === 1 && j === 1 ? C.gold : (i + j) & 1 ? C.cape : C.capeD), 'cloth');
+    }
+  }
+  castShadow(e.x, e.y, H0 * sq, .95, 1, .3);
+}
+
+/* ---------- 그리기 갈래 ---------- */
+const DRAW = { scorp: drawScorp, viper: drawViper, antlion: drawAntlion, camellancer: drawCamel, camelarcher: drawCamel };
+const dr1 = DN.drawer;
+DN.drawer = e => DRAW[e.dn] || dr1(e);
+const bc1 = DN.bodyC;
+DN.bodyC = e => e.dn === 'scorp' ? SCO.shell : e.dn === 'viper' ? VIP.body : e.dn === 'antlion' ? ANT.body : DRAW[e.dn] ? CAM.fur : bc1(e);
+// 깔때기 모래 구덩이: 화면 칸마다 땅 위 자리로 되돌려 색칠 (깊이 비교라 서 있는 몸 위엔 안 칠해요)
+function drawPit(e) {
+  const R = DN.PIT_R * (e.pitK || 0); if (R < .3) return;
+  const q0 = project(e.x, e.y, 0), x0 = Math.max(clipX0, Math.floor(q0.sx - R * S - 1)), x1 = Math.min(clipX1, Math.ceil(q0.sx + R * S + 1)), y0 = Math.max(clipY0, Math.floor(q0.sy - R * S * SIN - 1)), y1 = Math.min(clipY1, Math.ceil(q0.sy + R * S * SIN + 1));
+  const t = G.time, pal = SANDR.map(c => rgb(...c)), dark = rgb(70, 46, 28), al = clamp(e.pitK * 1.3, 0, 1);
+  for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+    const g = unproject(ix + .5, iy + .5), dx = g.x - e.x, dy = g.y - e.y, r = Math.hypot(dx, dy); if (r >= R) continue;
+    const b = bayerAt(ix, iy); if (r > R - .5 && b > al * (R - r) / .5) continue;
+    let c;
+    if (r < .38) c = b < .6 ? dark : pal[0];
+    else {
+      const u = r / R, slope = 1 - u, lit = dx / r * slope * 1.6, flow = ((r * 2.2 + t * .8 + Math.sin(Math.atan2(dy, dx) * 5) * .15) % 1 + 1) % 1;
+      let v = .6 + u * 2.6 + lit + (flow < .12 ? .7 : 0) + (u > .9 ? .8 : 0);
+      v = clamp(v + b - .5, 0, 5); c = pal[v | 0];
+    }
+    const d = project(g.x, g.y, .03).d; fsInk(ix, iy, d, c);
+  }
+}
+const dw2 = DN.drawWorld;
+DN.drawWorld = () => {
+  dw2(); if (!MAP.desert && !window.GALLERY) return;
+  const tick = Math.floor(G.time * 12);
+  for (const e of G.enemies) {
+    if (e.dn === 'antlion' && e.state !== 'dead' && e.pitK > .05) drawPit(e);
+    if (!DRAW[e.dn] || e.state === 'dead') continue;
+    if (e.dn === 'scorp' && e.state === 'under' && e.sub === 'riseW') ring(e.x, e.y, 1.35, 36, HURT, true);
+    else if (e.dn === 'camellancer' && e.state === 'chargeW') lineMark(e.x, e.y, e.aim, 11, .5, HURT, tick);
+    else if (e.dn === 'camelarcher' && e.state === 'drawW') lineMark(e.x, e.y, e.aim, Math.min(11, Math.hypot(G.player.x - e.x, G.player.y - e.y) + 1), .08, rgb(255, 220, 150), tick);
+    else if (e.dn === 'antlion' && e.state === 'snapW') ring(e.x, e.y, 2.1, 40, HURT, true);
+  }
+};
+// 모래 덩이 (개미지옥이 던져요): 떨어질 자리에 고리, 닿으면 퍽
+const sl1 = DN.shotLand, sh1 = DN.shotHit, ds1 = DN.drawShot;
+DN.shotLand = s => {
+  if (s.kind !== 'clod') return sl1 && sl1(s);
+  DN.sandBurst(s.x, s.y, .55); sound('sand_thud', .45);
+  const p = G.player; if (p.roll <= 0 && !G.over && Math.hypot(p.x - s.x, p.y - s.y) < .95) { hurtPlayer(hitDamage(s.lvl) * (s.mul || .9), s.x, s.y, s.lvl, false, 'normal'); p.sandT = Math.max(p.sandT || 0, .9); }
+};
+DN.shotHit = s => s.kind === 'clod' ? null : sh1 && sh1(s);
+DN.drawShot = s => {
+  if (s.kind === 'arrow') {   // 도감의 궁기병 화살 (게임에선 G.foeArrows)
+    const L = .5, t = [s.x - s.dx * L, s.y - s.dy * L, s.z || 1.1], h = [s.x, s.y, s.z || 1.1];
+    taper(t, h, .025, .02, [150, 110, 70], 'solid'); taper(h, [h[0] + s.dx * .14, h[1] + s.dy * .14, h[2]], .05, .005, [200, 200, 210], 'lacq');
+    for (const sd of [-1, 1]) taper(t, [t[0] - s.dy * sd * .07 + s.dx * .1, t[1] + s.dx * sd * .07 + s.dy * .1, t[2] + .02], .03, .01, [220, 70, 50], 'solid');
+    return;
+  }
+  if (s.kind !== 'clod') return ds1 && ds1(s);
+  sphere(s.x, s.y, s.z, .17, SANDR[2], 'rough'); sphere(s.x + .06, s.y - .05, s.z + .07, .1, SANDR[3], 'rough');
+  if (s.arc) ring(s.tx, s.ty, .95, 24, HURT, true);
+  castShadow(s.x, s.y, s.z, .14, 1, .5);
+};
+DN.drawCamel = drawCamel; DN.drawScorp = drawScorp; DN.mound = mound;
+})();
+
+/* ======================================================================================================
+   모래 바다의 보스: 모래고래 우르사크 — 모래 속을 헤엄치는 거대한 고래. 등엔 삼킨 도시의 무너진 열주와 도적 깃발,
+   그 틈에 박힌 등불 조각. 모래 밑에선 등지느러미와 폐허만 모래를 가르며 다가와요.
+   헤엄 → (뛰어오르기: 줄 예고 → 포물선으로 솟았다 반대쪽에 쿵 | 솟아 물기: 발밑 고리 → 입 벌리고 솟음) → 드러난 동안(때릴 틈)
+   꼬리 내려치기·몸 굴리기·숨구멍 모래 분수·빨아들였다 덥석 → 다시 잠수. 70%·35%에 전갈을 부르고, 격노(50%)하면 모래 폭풍과 모래 늪.
+   ====================================================================================================== */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2, SANDR = DN.SANDR;
+const WL = 10.6, RK = 1.8;   // 몸길이 · 굵기 배율
+const WU = [0, .1, .24, .42, .6, .76, .88, .96, 1], WR = [.2, .4, .7, .96, 1.06, 1.02, .9, .72, .5];   // 꼬리 → 주둥이 굵기
+const rAt = u => { for (let i = 1; i < WU.length; i++) if (u <= WU[i]) return lerp(WR[i - 1], WR[i], (u - WU[i - 1]) / (WU[i] - WU[i - 1])) * RK; return WR[WR.length - 1] * RK; };
+const WC = { hide: [154, 128, 96], back: [118, 96, 72], belly: [226, 208, 170], plate: [132, 112, 90], plateD: [96, 80, 64], barn: [210, 196, 164], eye: [255, 184, 60], mouth: [104, 34, 34], baleen: [238, 224, 188], stone: [216, 178, 122], stoneD: [168, 128, 80], flag: [176, 46, 40], pole: [112, 82, 54], fin: [136, 112, 84] };
+const SURFACED = new Set(['up', 'tailW', 'tail', 'rollW', 'roll', 'blowW', 'blow', 'inhaleW', 'inhale', 'chompW', 'chomp', 'callW']);
+const WA = { breachW: 1.0, breach: 1.25, bulge: .9, surface: .55, tailW: .75, tail: .32, rollW: .7, roll: .45, blowW: .6, blow: .7, inhaleW: .45, inhale: 1.9, chompW: .22, chomp: .3, diveW: .75, callW: 1.1 };
+DN.WA = WA;
+Object.assign(DN.BOSSES, { sandwhale: { name: '모래고래 우르사크', home: '모래 바다의 주인', uq: ['uq_whale', 'uq_whale2'], uqChance: .2 } });
+Object.assign(DN.BOSS_LINE, { sandwhale: '우우우우… (모래 밑 깊은 곳에서 노래가 울려요. 등 위의 폐허가 천천히 솟아올라요)' });
+Object.assign(DN.BOSS_TINT, { sandwhale: [[150, 126, 96], [255, 184, 60]] });
+Object.assign(DN.BOSS_VOX, { sandwhale: 'sandwhale' });
+Object.assign(DN.LATE_BOSS, { sandwhale: { kind: 'sandwhale', r: 2.6, state: 'up', dn: 'sandwhale', noclip: true } });
+Object.assign(DN.SIG_INFO, { sandwhale: '모래 해일 — 세 갈래로 밀려오는 모래 물결 줄을 피해요' });
+Object.assign(DN.KIND_RES, { sandwhale: { fire: 25, cold: -15 } });
+DN.BOSS_SCALE.sandwhale = 1;
+DN.PHASE[10] = { kind: 'quicksand', n: 5, r: [1.9, 2.6], say: '모래가 꺼져 모래 늪이 생겼어요! 빠지면 느려지고 빨려 들어가요 · 구르면 빠져나가요', crack: [150, 108, 62], warn: [255, 226, 160], dust: [222, 180, 118] };
+
+const room = e => MAP.bossGate && !window.GALLERY ? MAP.bossGate.room : { x: e.hx, y: e.hy, r: 12 };
+function keepIn(e, x, y, m = 3) { const R = room(e), dx = x - R.x, dy = y - R.y, d = Math.hypot(dx, dy), lim = Math.max(1, R.r - m); return d > lim ? [R.x + dx / d * lim, R.y + dy / d * lim] : [x, y]; }
+const near = (x, y, r = 14) => clamp(1.3 - Math.hypot(G.player.x - x, G.player.y - y) / r, .25, 1);
+const hurt = (e, mul, x, y) => hurtPlayer(hitDamage(e.lvl) * 2 * mul, x, y, e.lvl, true, 'boss');
+function pushP(x, y, v) { const p = G.player; if (p.steadyT > 0) return; const a = Math.atan2(p.y - y, p.x - x); p.vx += Math.cos(a) * v; p.vy += Math.sin(a) * v; }
+const fwd = (e, f, s = 0) => { const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw); return [e.x + fx * f - fy * s, e.y + fy * f + fx * s]; };
+const mouthAt = e => fwd(e, .5 * WL), tailAt = e => fwd(e, -.48 * WL), blowAt = e => fwd(e, .26 * WL);
+const rollAt = e => fwd(e, 0, (e.side || 1) * 2.3);
+const ROLL_R = 3.7, TAIL_R = 3.2, CHOMP_R = 3.6, SURF_R = 3.2;
+// 모래 분수·튀는 모래
+function spray(x, y, n, v, z = .2, col) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, s = Math.random() * v; G.sparks.push({ x: x + Math.cos(a) * .4, y: y + Math.sin(a) * .4, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 3 + Math.random() * 5, t: 0, life: .7 + Math.random() * .5, color: col || SANDR[2 + (k % 4)], small: k % 3 > 0 }); } }
+// 뛰어오를 줄: 지금 자리에서 나를 지나 반대쪽까지 (방 안으로)
+function breachLine(e, a) {
+  const p = G.player, d = [Math.cos(a), Math.sin(a)];
+  let S = keepIn(e, p.x - d[0] * 8, p.y - d[1] * 8, 1.6), E = keepIn(e, p.x + d[0] * 8, p.y + d[1] * 8, 1.6);
+  if (Math.hypot(E[0] - S[0], E[1] - S[1]) < 7) { const R = room(e); S = [R.x - d[0] * (R.r - 2), R.y - d[1] * (R.r - 2)]; E = [R.x + d[0] * (R.r - 2), R.y + d[1] * (R.r - 2)]; }
+  e.bS = S; e.bE = E; e.bA = Math.atan2(E[1] - S[1], E[0] - S[0]);
+}
+function startBreach(e, T, quiet) {
+  e.state = 'breach'; e.sub = null; const len = Math.hypot(e.bE[0] - e.bS[0], e.bE[1] - e.bS[1]);
+  e.t = e.bT = T * Math.sqrt(len / 16); e.hitS = e.hitE = false; e.quiet = !!quiet; e.yaw = e.bA;
+  sound('whale_breach', 1.1 * near(e.bS[0], e.bS[1])); DN.sandBurst(e.bS[0], e.bS[1], 1.6); spray(e.bS[0], e.bS[1], 26, 4);
+  if (!quiet) bossVoice(e, 'roar', .85);
+}
+// 포물선 위의 점 (뛰어오르기): s 0 = 출발점, 1 = 떨어지는 점, 밖은 모래 속으로 깊이
+function arcAt(e, s) {
+  const S = e.bS, E = e.bE, len = Math.hypot(E[0] - S[0], E[1] - S[1]), H = Math.min(4.2, 1.6 + len * .16);
+  const z = s < 0 ? s * len * 1.1 : s > 1 ? -(s - 1) * len * 1.1 : 4 * H * s * (1 - s);
+  return [lerp(S[0], E[0], s), lerp(S[1], E[1], s), z];
+}
+function summon(e) {
+  const p = G.player, n = e.raged ? 4 : 3;
+  for (let k = 0; k < n; k++) {
+    const a = k / n * TAU + Math.random(), x = p.x + Math.cos(a) * 3.6, y = p.y + Math.sin(a) * 3.6; if (!canStand(x, y, .6)) continue;
+    spawnEnemy('scorp', x, y, Math.max(1, e.lvl - 2)); const s = G.enemies[G.enemies.length - 1];
+    Object.assign(s, { awake: true, state: 'under', sub: 'riseW', t: .7 + k * .22, noLoot: true, xpK: .35, gobWave: true });
+  }
+  setStatus('우르사크의 노래에 모래 전갈들이 깨어나요!', 2); fsQuake('v', 3, .6, 9);
+}
+
+DN.aiWhale = (e, dt, dx, dy, dist, spd) => {
+  const p = G.player, rg = !!e.raged;
+  if (!e.started) { e.started = true; e.state = 'up'; e.upT = 2.6; e.cd = .9; e.moves = 0; }
+  if (SURFACED.has(e.state)) e.upT = (e.upT || 0) - dt;
+  if (rg && !e.stormed && !window.GALLERY) { e.stormed = true; G.sandStorm = 1; }
+  const wantCall = (e.called || 0) < 2 && e.hp < e.maxHp * (e.called ? .35 : .7);
+  const st = e.state;
+  if (st === 'groggy') { if (e.t <= 0) { e.state = 'diveW'; e.t = WA.diveW; e.gauge = 0; e.lock = 10; sound('whale_dive', .9); } return; }
+  if (st === 'up') {
+    e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -(rg ? 1.5 : 1.1) * dt, (rg ? 1.5 : 1.1) * dt);
+    if (wantCall) { e.called = (e.called || 0) + 1; e.state = 'callW'; e.t = WA.callW; e.done = false; bossVoice(e, 'roar', 1.1); return; }
+    e.cd -= dt;
+    if (e.upT <= 0 && e.cd < .4) { e.state = 'diveW'; e.t = WA.diveW; sound('whale_dive', near(e.x, e.y)); bossVoice(e, 'grunt', .8); return; }
+    if (e.cd <= 0 && !G.over) {
+      const c = Math.cos(e.yaw), s = Math.sin(e.yaw), lf = dx * c + dy * s, ls = -dx * s + dy * c;
+      e.done = false;
+      if (lf < -2.4) { e.state = 'tailW'; e.t = WA.tailW; bossVoice(e, 'grunt'); }
+      else if (Math.abs(ls) < 3.6 && Math.abs(lf) < 3.4 && dist < 4.4) { e.state = 'rollW'; e.t = WA.rollW; e.side = ls >= 0 ? 1 : -1; bossVoice(e, 'grunt'); }
+      else if (lf > 1.5 && Math.abs(ls) < lf * 1.1 + 1 && !e.inhaled && dist < 11) { e.inhaled = true; e.state = 'inhaleW'; e.t = WA.inhaleW; bossVoice(e, 'roar', .8); }
+      else { e.state = 'blowW'; e.t = WA.blowW; sound('whale_puff', .8); }
+    }
+  } else if (st === 'tailW') { if (e.t <= 0) { e.state = 'tail'; e.t = WA.tail; } }
+  else if (st === 'tail') {
+    if (!e.done && e.t <= WA.tail - .1) { e.done = true; const q = tailAt(e); bossImpact(q[0], q[1], 1.6, { snd: 'whale_tail' }); DN.sandBurst(q[0], q[1], 1.4); spray(q[0], q[1], 18, 4);
+      if (p.roll <= 0 && Math.hypot(p.x - q[0], p.y - q[1]) < TAIL_R) { hurt(e, 2.1, q[0], q[1]); pushP(q[0], q[1], 9); } }
+    if (e.t <= 0) { e.state = 'up'; e.cd = rg ? .55 : .9; }
+  } else if (st === 'rollW') { if (e.t <= 0) { e.state = 'roll'; e.t = WA.roll; sound('whale_roll', 1); } }
+  else if (st === 'roll') {
+    if (!e.done && e.t <= WA.roll * .45) { e.done = true; const q = rollAt(e); bossImpact(q[0], q[1], 1.7, { snd: 'boss_slam_big' }); DN.sandBurst(q[0], q[1], 1.6); spray(q[0], q[1], 22, 4.5);
+      if (p.roll <= 0 && Math.hypot(p.x - q[0], p.y - q[1]) < ROLL_R) { hurt(e, 2.2, q[0], q[1]); pushP(q[0], q[1], 10); } }
+    if (e.t <= 0) { e.state = 'up'; e.cd = rg ? .6 : 1; }
+  } else if (st === 'blowW') { if (e.t <= 0) { e.state = 'blow'; e.t = WA.blow; e.done = false; } }
+  else if (st === 'blow') {   // 숨구멍에서 모래 분수: 하늘로 솟은 모래 덩이가 내 둘레에 떨어져요
+    if (!e.done) {
+      e.done = true; const b = blowAt(e), n = rg ? 9 : 7;
+      sound('whale_blow', 1); pfx('dirt-explosion', b[0], b[1], { z: 1.4, r: 1.1, life: .6, palette: DN.SAND_PAL }); fsQuake('v', 2.5, .4, 12);
+      for (let k = 0; k < 40; k++) G.sparks.push({ x: b[0] + (Math.random() - .5) * .5, y: b[1] + (Math.random() - .5) * .5, z: 1.4, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 7 + Math.random() * 6, t: 0, life: 1 + Math.random() * .6, color: SANDR[2 + (k % 4)], small: k % 2 > 0 });
+      for (let k = 0; k < n; k++) { const a = Math.random() * TAU, r = k ? 1 + Math.random() * 3.6 : 0, tx = p.x + Math.cos(a) * r + (p.vx || 0) * .3 * !k, ty = p.y + Math.sin(a) * r + (p.vy || 0) * .3 * !k;
+        DN.shoot({ arc: true, sx: b[0], sy: b[1], x: b[0], y: b[1], tx, ty, life: 1.05 + k * .09, hgt: 6.5, kind: 'clod', big: true, lvl: e.lvl, mul: 2.4, src: 'boss' }); }
+    }
+    if (e.t <= 0) { e.state = 'up'; e.cd = rg ? .8 : 1.3; }
+  } else if (st === 'inhaleW') { if (e.t <= 0) { e.state = 'inhale'; e.t = WA.inhale; sound('whale_inhale', 1); } }
+  else if (st === 'inhale') {   // 입을 크게 벌려 빨아들여요: 앞쪽이면 끌려가요 (구르면 덜)
+    const m = mouthAt(e), mx = m[0] - p.x, my = m[1] - p.y, md = Math.hypot(mx, my), inCone = Math.abs(angDiff(Math.atan2(p.y - e.y, p.x - e.x), e.yaw)) < 1.05;
+    if (inCone && md < 11 && md > .8 && !G.over) { const v = (2.2 + (11 - md) * .28) * (p.roll > 0 ? .35 : 1) * dt, nx = p.x + mx / md * v, ny = p.y + my / md * v; if (canStand(nx, ny, .3)) { p.x = nx; p.y = ny; } if (!e.pullSaid) { e.pullSaid = true; setStatus('우르사크가 빨아들여요! 옆으로 빠져나가요', 1.8); } }
+    for (let k = 0; k < 3; k++) { const a = e.yaw + (Math.random() - .5) * 2, r = 3 + Math.random() * 7, x = m[0] + Math.cos(a) * r, y = m[1] + Math.sin(a) * r; G.sparks.push({ x, y, z: .1 + Math.random() * .6, vx: (m[0] - x) * 1.6, vy: (m[1] - y) * 1.6, vz: .5, t: 0, life: .55, color: SANDR[3 + (k % 3)], small: true }); }
+    if (e.t <= 0) { e.state = 'chompW'; e.t = WA.chompW; }
+  } else if (st === 'chompW') { if (e.t <= 0) { e.state = 'chomp'; e.t = WA.chomp; e.done = false; } }
+  else if (st === 'chomp') {
+    if (!e.done) { e.done = true; const m = mouthAt(e); bossImpact(m[0], m[1], 1.8, { snd: 'whale_chomp' }); fsFocus(m[0], m[1], 1, { life: .25, n: 22, al: .5 });
+      if (p.roll <= 0 && Math.hypot(p.x - m[0], p.y - m[1]) < CHOMP_R) { hurt(e, 2.8, m[0], m[1]); pushP(m[0], m[1], 10); } }
+    if (e.t <= 0) { e.state = 'up'; e.cd = rg ? .6 : 1; }
+  } else if (st === 'callW') {
+    if (!e.done && e.t <= .5) { e.done = true; summon(e); bossImpact(e.x, e.y, .9, { snd: 'sand_rumble', rocks: false }); }
+    if (e.t <= 0) { e.state = 'up'; e.cd = .6; e.upT = Math.max(e.upT, 1.6); }
+  } else if (st === 'diveW') {
+    if (Math.random() < dt * 20) spray(e.x + (Math.random() - .5) * 4, e.y + (Math.random() - .5) * 4, 2, 2);
+    if (e.t <= 0) { e.state = 'under'; e.sub = 'swim'; e.t = (rg ? 1.5 : 2.3) + Math.random() * .8; e.side = Math.random() < .5 ? -1 : 1; e.moves = (e.moves || 0) + 1; e.inhaled = false; DN.sandBurst(e.x, e.y, 1.4); }
+  } else if (st === 'under') {
+    if (e.sub === 'swim') {   // 나를 빙 돌며 헤엄쳐요: 등지느러미와 폐허가 모래를 갈라요
+      if (wantCall) { e.called = (e.called || 0) + 1; bossVoice(e, 'roar', 1.1); summon(e); }
+      const a = Math.atan2(e.y - p.y, e.x - p.x) + e.side * .9, g = keepIn(e, p.x + Math.cos(a) * 7, p.y + Math.sin(a) * 7, 2.6), gx = g[0] - e.x, gy = g[1] - e.y;
+      e.yaw += clamp(angDiff(Math.atan2(gy, gx), e.yaw), -3 * dt, 3 * dt);
+      const v = (rg ? 8.5 : 7) * dt, nx = e.x + Math.cos(e.yaw) * v, ny = e.y + Math.sin(e.yaw) * v, k = keepIn(e, nx, ny, 2.4); e.x = k[0]; e.y = k[1];
+      if ((e.rumT = (e.rumT || 0) - dt) <= 0) { e.rumT = .55; sound('whale_swim', .55 * near(e.x, e.y, 16)); }
+      if (Math.random() < dt * 30) { const q = fwd(e, WL * .1 + Math.random() * WL * .2, (Math.random() - .5) * 1.6); G.sparks.push({ x: q[0], y: q[1], z: .05, vx: (Math.random() - .5), vy: (Math.random() - .5), vz: 1.5 + Math.random() * 2, t: 0, life: .5, color: SANDR[2 + (Math.random() * 3 | 0)], small: true }); }
+      if (e.t <= 0 && !G.over) {
+        if (e.moves % 2 === 1) { e.sub = 'breachW'; e.t = rg ? .8 : WA.breachW; breachLine(e, Math.atan2(p.y - e.y, p.x - e.x)); e.x = e.bS[0]; e.y = e.bS[1]; e.yaw = e.bA; sound('sand_rumble', .9 * near(e.x, e.y, 16)); }
+        else { e.sub = 'bulge'; e.t = WA.bulge; sound('sand_rumble', 1); bossVoice(e, 'grunt', .8); }
+      }
+    } else if (e.sub === 'breachW') {
+      if (Math.random() < dt * 25) spray(e.bS[0], e.bS[1], 2, 2.5);
+      if (e.t <= 0) startBreach(e, WA.breach);
+    } else if (e.sub === 'bulge') {   // 발밑이 불룩: 처음엔 나를 따라오다 멈춰요
+      if (e.t > .35) { const k = 1 - Math.exp(-dt * 9), q = keepIn(e, lerp(e.x, p.x, k), lerp(e.y, p.y, k), 1.5); e.x = q[0]; e.y = q[1]; }
+      if (Math.random() < dt * 40) { const a = Math.random() * TAU, r = Math.random() * SURF_R; spray(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 1, 1.5, .05); }
+      G.shake = Math.max(G.shake, .08);
+      if (e.t <= 0) {
+        e.state = 'surface'; e.sub = null; e.t = WA.surface; e.yaw = Math.atan2(dy, dx) + Math.PI * .5 * (Math.random() < .5 ? 1 : -1);
+        bossImpact(e.x, e.y, 2, { snd: 'whale_breach' }); DN.sandBurst(e.x, e.y, 2.2); spray(e.x, e.y, 40, 6); bossVoice(e, 'roar', .9);
+        if (p.roll <= 0 && dist < SURF_R) { hurt(e, 2.4, e.x, e.y); pushP(e.x, e.y, 11); }
+      }
+    } else if (e.sub === 'tsu') {   // 대표기 모래 해일: 세 번째 물결을 타고 뛰어올라요
+      if (e.t <= 0 && e.tsu) { e.bS = e.tsu.S; e.bE = e.tsu.E; e.bA = e.tsu.a; e.x = e.bS[0]; e.y = e.bS[1]; startBreach(e, 1.05, true); e.tsu = null; }
+    }
+  } else if (st === 'surface') { if (e.t <= 0) { e.state = 'up'; e.upT = rg ? 4.6 : 5.6; e.cd = .8; } }
+  else if (st === 'breach') {
+    const len = Math.hypot(e.bE[0] - e.bS[0], e.bE[1] - e.bS[1]), Lf = WL / len, tau = clamp(1 - e.t / e.bT, 0, 1), sh = tau * (1 + Lf), mid = arcAt(e, sh - .45 * Lf);
+    e.x = clamp(mid[0], Math.min(e.bS[0], e.bE[0]), Math.max(e.bS[0], e.bE[0])); e.y = clamp(mid[1], Math.min(e.bS[1], e.bE[1]), Math.max(e.bS[1], e.bE[1])); e.yaw = e.bA;
+    if (!e.hitS && tau > .04) { e.hitS = true; if (!e.quiet) { bossImpact(e.bS[0], e.bS[1], 1.1, { snd: false }); if (p.roll <= 0 && Math.hypot(p.x - e.bS[0], p.y - e.bS[1]) < 2.2) { hurt(e, 1.6, e.bS[0], e.bS[1]); pushP(e.bS[0], e.bS[1], 7); } } }
+    if (!e.hitE && sh >= 1) { e.hitE = true; const E = e.bE; bossImpact(E[0], E[1], 2.3, { snd: 'whale_land' }); DN.sandBurst(E[0], E[1], 2.2); spray(E[0], E[1], 40, 6);
+      if (!e.quiet && p.roll <= 0 && Math.hypot(p.x - E[0], p.y - E[1]) < 2.9) { hurt(e, 2.6, E[0], E[1]); pushP(E[0], E[1], 9); } }
+    if (tau > .1 && tau < .9 && Math.random() < dt * 40) { const q = arcAt(e, sh - Math.random() * Lf); if (q[2] > .5) G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 0, t: 0, life: .8, color: SANDR[2 + (Math.random() * 3 | 0)], small: Math.random() < .6 }); }
+    if (e.t <= 0) {
+      e.x = e.bE[0]; e.y = e.bE[1];
+      if (rg && !e.second && !e.quiet) { e.second = true; e.state = 'under'; e.sub = 'breachW'; e.t = .6; breachLine(e, e.bA + (Math.random() < .5 ? 1 : -1) * (1.2 + Math.random() * .6)); e.x = e.bS[0]; e.y = e.bS[1]; e.yaw = e.bA; }
+      else { e.second = false; e.state = 'under'; e.sub = 'swim'; e.t = 1.1 + Math.random() * .7; e.side = Math.random() < .5 ? -1 : 1; e.moves = (e.moves || 0) + 1; }
+    }
+  }
+};
+const aiW0 = DN.ai;
+DN.ai = (e, dt, dx, dy, dist, spd) => e.dn === 'sandwhale' ? DN.aiWhale(e, dt, dx, dy, dist, spd) : aiW0(e, dt, dx, dy, dist, spd);
+
+// 대표기 '모래 해일': 나를 지나는 세 갈래 모래 물결(줄 예고)이 차례로 밀려오고, 마지막 물결을 타고 우르사크가 솟아 지나가요
+const sgW0 = DN.sig;
+DN.sig = (e, id, a) => {
+  if (id !== 'sandwhale') return sgW0(e, id, a);
+  if (!(e.state === 'under' && e.sub === 'swim')) { e.sigCd = 1.5; return false; }   // 헤엄칠 때만 (드러난 동안은 때릴 틈)
+  const p = G.player, a0 = Math.random() * TAU;
+  for (let k = 0; k < 3; k++) {
+    const ang = a0 + k * Math.PI / 3, off = (Math.random() - .5) * 2.4, Q = [p.x - Math.sin(ang) * off, p.y + Math.cos(ang) * off], T = 1.35 + k * .55;
+    const S = keepIn(e, Q[0] - Math.cos(ang) * 9, Q[1] - Math.sin(ang) * 9, 1.5), E = keepIn(e, Q[0] + Math.cos(ang) * 9, Q[1] + Math.sin(ang) * 9, 1.5), len = Math.hypot(E[0] - S[0], E[1] - S[1]);
+    sigAdd(e, { shape: 'line', x: S[0], y: S[1], a: Math.atan2(E[1] - S[1], E[0] - S[0]), len, w: 1.15, T, col: [255, 214, 150], mul: 2.3, sand: true, fx: { warn: 'quake', boom: ['dirt-explosion', 'ground-slam'] } });
+    if (k === 2) e.tsu = { S, E, a: Math.atan2(E[1] - S[1], E[0] - S[0]) };
+  }
+  e.state = 'under'; e.sub = 'tsu'; e.t = 1.35 + 2 * .55 - .45;
+  return true;
+};
+
+// 매 프레임: 모래 해일 줄이 터지면 줄을 따라 모래가 솟구쳐요 · 모래 늪(2페이즈)에 빠지면 느려지고 끌려 들어가요
+DN.whaleTick = dt => {
+  const p = G.player;
+  if (G.sigs) for (const g of G.sigs) if (g.sand && g.done && !g.fxd) { g.fxd = true; for (let s = .5; s < g.len; s += 1.4) { const x = g.x + Math.cos(g.a) * s, y = g.y + Math.sin(g.a) * s; later(s * .02, () => { DN.sandBurst(x, y, .7); spray(x, y, 5, 2.5); }); } sound('whale_wave', 1); }
+  if (typeof PHASE !== 'undefined' && PHASE && PHASE.kind === 'quicksand' && PHASE.st === 'done' && p && !G.over) {
+    for (const h of PHASE.haz) if (Math.random() < dt * 6) { const a = Math.random() * TAU, r = h.r * (.6 + Math.random() * .4), x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r; G.sparks.push({ x, y, z: .02, vx: (h.x - x) * .9, vy: (h.y - y) * .9, vz: .2, t: 0, life: .9, color: SANDR[1 + (Math.random() * 2 | 0)], small: true }); }
+    const z = hazardAt(p.x, p.y, 'quicksand');
+    if (z && z.w > .1 && p.roll <= 0 && !(p.iframe > 0)) {
+      p.webK = (p.webK || 1) * .45;
+      const hx = z.h.x - p.x, hy = z.h.y - p.y, hd = Math.hypot(hx, hy); if (hd > .3) { const v = 1.15 * dt, nx = p.x + hx / hd * v, ny = p.y + hy / hd * v; if (canStand(nx, ny, .3)) { p.x = nx; p.y = ny; } }
+      p.hp -= ST.maxHp * .04 * dt; p.combatT = 0; if (p.hp <= 0) { p.hp = 1; }
+      if ((p.qsT = (p.qsT || 0) - dt) <= 0) { p.qsT = 2; setStatus('모래 늪! 구르기로 빠져나가요', 1.4); sound('sand_pour', .5); }
+    }
+  }
+  if (G.sandStorm && !G.enemies.some(e => e.dn === 'sandwhale' && e.state !== 'dead')) G.sandStorm = Math.max(0, G.sandStorm - dt * .3);
+};
+const rsW = DN.reset;
+DN.reset = () => { rsW(); G.sandStorm = 0; };
+// 모래 늪 바닥 색: 축축하게 어두운 모래가 가운데로 소용돌이쳐요
+const hzW = DN.hazColor;
+DN.hazColor = (z, ix, iy, fine) => {
+  if (z.h.kind !== 'quicksand') return hzW(z, ix, iy, fine);
+  const w = z.w, b = bayerAt(ix, iy), g = unproject(ix + .5, iy + .5), dx = g.x - z.h.x, dy = g.y - z.h.y, r = Math.hypot(dx, dy);
+  if (w < .16) return b < .5 ? rgb(236, 202, 140) : rgb(214, 172, 110);   // 무너지는 가장자리: 밝은 모래 테
+  const sw = ((Math.atan2(dy, dx) / TAU * 3 + r * .9) % 1 + 1) % 1, deep = clamp(w / (z.h.r * .8), 0, 1);
+  const v = 2.6 - deep * 1.6 + (sw < .22 ? .7 : 0) + (b - .5) * .8;
+  return v > 2.2 ? rgb(176, 130, 80) : v > 1.5 ? rgb(146, 104, 62) : v > .8 ? rgb(118, 82, 48) : rgb(84, 56, 34);
+};
+
+/* ---------- 그리기 ---------- */
+function whalePose(e) {
+  const s = e.state, t = G.time, T = { v: [-2.1, 0, .3, 0, 0, 0], snap: 4 };   // [가운데 높이, 들림, 흔들림, 꼬리 들기, 입, 옆 굴림]
+  const u = (k) => clamp(1 - e.t / k, 0, 1);
+  if (s === 'under') { T.v = [e.sub === 'bulge' ? -1.6 - (1 - u(WA.bulge)) * .4 : -2.05, 0, .35, 0, 0, 0]; T.snap = e.sub === 'bulge' ? 8 : 4; }
+  else if (s === 'surface') { const k = EASE.outQuad(u(WA.surface)); T.v = [lerp(-2.4, .1, k), lerp(.55, .12, k), .05, 0, lerp(1, .35, k), 0]; T.snap = 40; }
+  else if (s === 'up') { T.v = [.06 + Math.sin(t * 1.4) * .04, .03, .06, 0, .06 + Math.max(0, Math.sin(t * .7)) * .08, 0]; T.snap = 6; }
+  else if (s === 'tailW') { T.v = [.12, -.06, .02, u(WA.tailW) * 1.1, .1, 0]; T.snap = 8; }
+  else if (s === 'tail') { T.v = [.04, .02, .02, -.18, .1, 0]; T.snap = 34; }
+  else if (s === 'rollW') { T.v = [.14, .02, .02, 0, .15, -.55 * (e.side || 1)]; T.snap = 8; }
+  else if (s === 'roll') { T.v = [.0, .0, .02, .2, .2, 1.1 * (e.side || 1)]; T.snap = 26; }
+  else if (s === 'blowW') { T.v = [.18 + u(WA.blowW) * .1, .04, .02, 0, 0, 0]; T.snap = 8; }
+  else if (s === 'blow') { T.v = [.04, .02, .02, .1, .05, 0]; T.snap = 18; }
+  else if (s === 'inhaleW') { T.v = [.12, .12, .02, 0, .7, 0]; T.snap = 10; }
+  else if (s === 'inhale') { T.v = [.12, .14 + Math.sin(t * 9) * .02, .03, 0, 1, 0]; T.snap = 10; }
+  else if (s === 'chompW') { T.v = [.14, .16, .02, 0, 1.15, 0]; T.snap = 22; }
+  else if (s === 'chomp') { T.v = [.02, -.04, .02, 0, 0, 0]; T.snap = 45; }
+  else if (s === 'callW') { T.v = [.16, .4, .04, .3, .9, 0]; T.snap = 7; }
+  else if (s === 'diveW') { const k = u(WA.diveW); T.v = [lerp(.05, -2.4, k * k), -.32 * Math.sin(k * Math.PI), .1, .4 * k, 0, 0]; T.snap = 30; }
+  else if (s === 'groggy') { T.v = [-.12, -.06, .02, -.1, .45, .42]; T.snap = 5; }
+  else if (s === 'dead') { const k = clamp(1 - e.t / 1.6, 0, 1); T.v = [-.2 - k * 2.4, -.1, 0, 0, .5, .5]; T.snap = 3; }
+  return T;
+}
+// 등뼈 점 열셋 (꼬리 → 주둥이): 평소엔 몸 방향으로 눕고, 뛰어오를 땐 포물선을 따라 흘러요
+function spine(e, V) {
+  const N = 12, P = [];
+  if (e.state === 'breach' && e.bS) {
+    const len = Math.hypot(e.bE[0] - e.bS[0], e.bE[1] - e.bS[1]), Lf = WL / len, tau = clamp(1 - e.t / e.bT, 0, 1), sh = tau * (1 + Lf);
+    for (let i = 0; i <= N; i++) { const u = i / N; P.push(arcAt(e, sh - (1 - u) * Lf)); }
+  } else {
+    const [zc, pitch, wig, tl] = V, fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), t = G.time;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, f = (u - .55) * WL, s = Math.sin(u * 4.2 - t * 3.2) * wig * (1 - u) * (1 - u) * 1.4;
+      const z = zc + f * sp + (u < .38 ? tl * ((.38 - u) / .38) ** 2 * 2.6 : 0);
+      P.push([e.x + fx * f * cp - fy * s, e.y + fy * f * cp + fx * s, z]);
+    }
+  }
+  return P;
+}
+function drawWhale(e) {
+  MOBSCALE = null;   // 크기는 몸길이로 직접 (뛰어오를 때 포물선이 일그러지지 않게)
+  const t = G.time, dt = clamp(t - (e._gT ?? t), 0, .1); e._gT = t;
+  const S = bossEase(e, whalePose(e), dt), V = S.v, jaw = Math.max(0, V[4]), roll = V[5], fl = e.flash > 0, col = c => fl ? c.map(v => Math.round(v + (255 - v) * .45)) : c;   // 몸이 커서 하얗게 다 덮지 않고 밝게만
+  const P = spine(e, V), N = P.length - 1;
+  // 몸의 틀: 점마다 앞(d)·옆(s)·위(up) — 굴리면 위·옆이 돌아요
+  const F = P.map((q, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(N, i + 1)], d0 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], m = Math.hypot(...d0) || 1, d = d0.map(v => v / m);
+    let sd = [-d[1], d[0], 0]; const sm = Math.hypot(sd[0], sd[1]) || 1; sd = [sd[0] / sm, sd[1] / sm, 0];
+    let up = [d[1] * sd[2] - d[2] * sd[1], d[2] * sd[0] - d[0] * sd[2], d[0] * sd[1] - d[1] * sd[0]]; if (up[2] < 0) up = up.map(v => -v);
+    const cr = Math.cos(roll), sr = Math.sin(roll), u2 = [up[0] * cr + sd[0] * sr, up[1] * cr + sd[1] * sr, up[2] * cr + sd[2] * sr], s2 = [sd[0] * cr - up[0] * sr, sd[1] * cr - up[1] * sr, sd[2] * cr - up[2] * sr];
+    return { p: q, d, s: s2, up: u2, r: rAt(i / N) };
+  });
+  const at = (i, f, s, h) => { const A = F[i]; return [A.p[0] + A.d[0] * f + A.s[0] * s + A.up[0] * h, A.p[1] + A.d[1] * f + A.s[1] * s + A.up[1] * h, A.p[2] + A.d[2] * f + A.s[2] * s + A.up[2] * h]; };
+  const iu = u => Math.round(u * N);
+  // 몸통 (가장 높은 곳이 모래 밑이면 몸은 안 그려요)
+  let topZ = -9; for (const A of F) topZ = Math.max(topZ, A.p[2] + A.r);
+  if (topZ > -.05) {
+    for (let i = 0; i < N; i++) capsule(F[i].p, F[i + 1].p, F[i].r, F[i + 1].r, () => col(WC.hide), 'solid');
+    // 등: 짙은 등줄기 띠 · 배: 밝은 띠 (턱 아래 주름 포함)
+    for (let i = 0; i < N; i++) { const a = at(i, 0, 0, F[i].r * .36), b = at(i + 1, 0, 0, F[i + 1].r * .36); capsule(a, b, F[i].r * .7, F[i + 1].r * .7, () => col(WC.back), 'rough'); }
+    for (let i = 3; i < N; i++) { const a = at(i, 0, 0, -F[i].r * .42), b = at(i + 1, 0, 0, -F[i + 1].r * .42); capsule(a, b, F[i].r * .66, F[i + 1].r * .66, () => col(WC.belly), 'solid'); }
+    for (let i = iu(.72); i < N; i++) for (const sd of [-1, 1]) { const a = at(i, 0, sd * F[i].r * .35, -F[i].r * .82), b = at(i + 1, 0, sd * F[i + 1].r * .35, -F[i + 1].r * .82); zLine(project(...a), project(...b), rgb(170, 150, 120)); }   // 턱 아래 주름
+    // 등 바위판·따개비
+    for (let k = 0; k < 16; k++) {
+      const u = .26 + hash(k, 3) * .56, i = iu(u), sd = (hash(k, 5) - .5) * 1.1, A = F[i], h = Math.sqrt(Math.max(0, 1 - sd * sd)) * A.r * .92, q = at(i, (hash(k, 7) - .5) * .4, sd * A.r, h);
+      sphere(q[0] - A.up[0] * .12, q[1] - A.up[1] * .12, q[2] - A.up[2] * .12, (.16 + hash(k, 9) * .14) * RK, col(k & 1 ? WC.plate : WC.plateD), 'rock');
+      if (k % 3 === 0) for (let j = 0; j < 3; j++) sphere(q[0] + (hash(k, j) - .5) * .4, q[1] + (hash(j, k) - .5) * .4, q[2] + .18, .07, col(WC.barn), 'rough');
+    }
+    // 꼬리지느러미 두 갈래
+    { const A = F[0]; for (const sd of [-1, 1]) { let prev = A.p; for (let j = 1; j <= 4; j++) { const v = j / 4, q = at(0, -.25 - v * .9, sd * v * 1.45 * RK, v * .2 + (V[3] > .4 ? v * .4 : 0)); capsule(prev, q, (.3 - v * .2) * RK, (.3 - v * .22) * RK * .9, () => col(WC.fin), 'rough'); prev = q; } } }
+    // 가슴지느러미: 헤엄치면 저어요
+    { const i = iu(.66), A = F[i], fl2 = Math.sin(t * 3) * .25 + (e.state === 'breach' ? .5 : 0); for (const sd of [-1, 1]) { const r0 = at(i, 0, sd * A.r * .78, -A.r * .35), q1 = at(i, -.6, sd * (A.r + .9), -A.r * .5 + fl2), q2 = at(i, -1.2, sd * (A.r + 1.6), -A.r * .55 + fl2 * 1.5); capsule(r0, q1, .32 * RK, .2 * RK, () => col(WC.fin), 'rough'); capsule(q1, q2, .2 * RK, .05, () => col(WC.fin), 'rough'); } }
+    // 머리: 입 선(웃는 듯한 고래수염), 벌리면 아래턱이 내려가요
+    const ih = iu(.72), H = F[N];
+    const jw = jaw * .55;
+    if (jaw > .05) {   // 벌린 입 속: 검붉은 목구멍과 흰 고래수염 가닥
+      for (let i = ih; i < N; i++) { const a = at(i, 0, 0, -F[i].r * (.15 + jw * .4)), b = at(i + 1, 0, 0, -F[i + 1].r * (.15 + jw * .4)); capsule(a, b, F[i].r * .62, F[i + 1].r * .55, () => WC.mouth, 'solid'); }
+      for (let i = ih; i <= N; i++) for (const sd of [-1, 1]) { const top = at(i, 0, sd * F[i].r * .72, -F[i].r * .2), bot = at(i, jw * .3, sd * F[i].r * .7, -F[i].r * (.25 + jw * 1.1)); zLine(project(...top), project(...bot), rgb(...WC.baleen)); }
+    }
+    for (let i = ih; i < N; i++) { const dn = jw * ((i - ih) / (N - ih)) * 1.6; const a = at(i, 0, 0, -F[i].r * .55 - dn * F[i].r), b = at(i + 1, 0, 0, -F[i + 1].r * .55 - jw * ((i + 1 - ih) / (N - ih)) * 1.6 * F[i + 1].r); capsule(a, b, F[i].r * .55, F[i + 1].r * .5, () => col(WC.belly), 'rough'); }
+    for (let i = ih; i < N; i++) for (const sd of [-1, 1]) { const a = at(i, 0, sd * F[i].r * .9, -F[i].r * .3), b = at(i + 1, 0, sd * F[i + 1].r * .9, -F[i + 1].r * .3); capsule(a, b, .09, .09, () => [62, 44, 36], 'solid'); if ((i & 1) === 0) sphere(a[0], a[1], a[2] - .1, .07, col(WC.baleen), 'solid'); }   // 입 선과 고래수염
+    for (const sd of [-1, 1]) {   // 호박빛 눈
+      const q = at(iu(.84), 0, sd * F[iu(.84)].r * .9, F[iu(.84)].r * .02), sh = e.state === 'groggy' || e.state === 'dead';
+      sphere(q[0], q[1], q[2], .32, col([70, 52, 40]), 'solid'); sphere(q[0] + F[iu(.84)].s[0] * sd * .1, q[1] + F[iu(.84)].s[1] * sd * .1, q[2] + .04, .21, sh ? [120, 100, 80] : fl ? FLASH : WC.eye, sh ? 'solid' : 'glow');
+    }
+    // 숨구멍: 분수 땐 모래를 뿜어요
+    { const q = at(iu(.8), 0, 0, F[iu(.8)].r * .96); sphere(q[0], q[1], q[2], .14, [70, 54, 42], 'solid'); if (e.state === 'blowW') sphere(q[0], q[1], q[2] + .15, .12 + Math.random() * .08, SANDR[4], 'rough'); }
+  }
+  // 모래 밑: 몸을 따라 길게 솟은 모래 둔덕이 움직여요
+  if (e.state === 'under' || (e.state === 'diveW' && V[0] < -1)) for (let i = 1; i < N; i += 1) { const A = F[i], k = A.r / RK; sphere(A.p[0], A.p[1], -.62 * k, .95 * k, SANDR[i & 1 ? 3 : 4], 'rough'); }
+  // 등지느러미: 모래 밑에서도 이것이 모래를 갈라요
+  { const i = iu(.4), A = F[i], b0 = at(i, .4, 0, A.r * .8), b1 = at(i, -.5, 0, A.r * .8), tip = at(i, -1.4, 0, A.r + 1.5); taper(b0, tip, .34 * RK, .05, col(WC.fin), 'rough'); taper(b1, tip, .24 * RK, .05, col(WC.back), 'rough'); }
+  // 등의 폐허: 무너진 열주 둘·걸친 돌·찢긴 도적 깃발·박힌 등불 조각
+  { const i = iu(.54), A = F[i], base = at(i, 0, 0, A.r * .9), up = A.up;
+    const col1 = at(i, .7, -.65, A.r * .88), col2 = at(i, -.5, .7, A.r * .88), top1 = add3(col1, up, 2.3), top2 = add3(col2, up, 1.5);
+    for (const [a, b] of [[col1, top1], [col2, top2]]) { capsule(a, b, .32, .29, () => col(WC.stone), 'rough'); for (let k = 1; k < 4; k++) { const q = [lerp(a[0], b[0], k / 4), lerp(a[1], b[1], k / 4), lerp(a[2], b[2], k / 4)]; sphere(q[0], q[1], q[2], .33, col(WC.stoneD), 'rough'); } }   // 홈 파인 기둥
+    for (const q of [top1, col1]) obb(q, A.d.map(v => v * .44), A.s.map(v => v * .44), up.map(v => v * .1), col(WC.stoneD), 'rough');
+    obb(add3(top2, up, .14), A.d.map(v => v * .85), A.s.map(v => v * .3), up.map(v => v * .14), col(WC.stoneD), 'rough');   // 걸친 돌
+    const pb = at(i, -1.3, .2, A.r * .85), pt = add3(add3(pb, up, 3), A.d, -.7); capsule(pb, pt, .06, .05, () => col(WC.pole), 'wood');
+    for (let q = 0; q < 5; q++) for (let j = 0; j < 3; j++) { const w = Math.sin(t * 6 - q) * .1 * q; const c = add3(add3(add3(pt, A.d, -(.18 + q * .2)), up, -.14 - j * .24), A.s, w); if (!(q >= 3 && j === 2) && !(q === 4 && j === 1)) sphere(c[0], c[1], c[2], .14, col((q + j) & 1 ? WC.flag : [130, 34, 30]), 'cloth'); }
+    const sh = add3(add3(base, up, .45), A.d, .15), gl = .5 + .5 * Math.sin(t * 3);
+    taper(add3(sh, up, -.3), add3(sh, up, .7), .24, .03, fl ? FLASH : [255, 200 + gl * 40, 100 + gl * 60], 'glow');
+    if (e.state !== 'dead') e.shardAt = [sh[0], sh[1], sh[2] + .3];
+  }
+  // 모래와 몸이 만나는 자리: 둘레에 밀려난 모래 둔덕
+  if (e.state !== 'breach') for (let i = 0; i <= N; i += 1) { const A = F[i], h = A.p[2]; if (h + A.r < -.1 || h - A.r > .2) continue; const w = Math.sqrt(Math.max(0, A.r * A.r - h * h)) + .15; for (const sd of [-1, 1]) sphere(A.p[0] + A.s[0] * sd * w, A.p[1] + A.s[1] * sd * w, -.36, .52, SANDR[(i + (sd > 0 ? 1 : 0)) & 1 ? 2 : 3], 'rough'); }
+  if (e.state === 'breach') { const m = F[iu(.5)].p; castShadow(m[0], m[1], Math.max(0, m[2]), 2.2, 1, .3); }
+}
+const add3 = (a, d, k) => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
+const drW = DN.drawer;
+DN.drawer = e => e.dn === 'sandwhale' ? drawWhale : drW(e);
+DN.WH = { WA, WL, arcAt, blowAt, tailAt, mouthAt, rollAt, spray };   // 도감 순환이 써요
+const deWh = DN.death;
+DN.death = e => {   // 쓰러지면 모래 속으로 가라앉으며 온몸에서 모래가 솟아요
+  if (e.dn !== 'sandwhale') return deWh(e);
+  sound('whale_dive', 1.2);
+  for (let i = 0; i < 7; i++) { const q = fwd(e, (i / 6 - .5) * WL * .9); later(i * .14, () => { DN.sandBurst(q[0], q[1], 1.3); spray(q[0], q[1], 10, 3); }); }
+};
+const bcW = DN.bodyC;
+DN.bodyC = e => e.dn === 'sandwhale' ? WC.hide : bcW(e);
+// 예고: 뛰어오를 줄 · 솟을 자리 · 꼬리·굴림·덥석 범위
+const dwW = DN.drawWorld;
+DN.drawWorld = () => {
+  dwW();
+  const tick = Math.floor(G.time * 12);
+  for (const e of G.enemies) {
+    if (e.dn !== 'sandwhale' || e.state === 'dead') continue;
+    if (e.state === 'under' && e.sub === 'breachW' && e.bS) { const len = Math.hypot(e.bE[0] - e.bS[0], e.bE[1] - e.bS[1]); lineMark(e.bS[0], e.bS[1], e.bA, len, 1.1, HURT, tick); ring(e.bE[0], e.bE[1], 2.9, 44, HURT, true); ring(e.bS[0], e.bS[1], 2.2, 36, HURT, true); }
+    else if (e.state === 'under' && e.sub === 'bulge') ring(e.x, e.y, SURF_R, 44, HURT, false);
+    else if (e.state === 'tailW') { const q = tailAt(e); ring(q[0], q[1], TAIL_R, 40, HURT, true); }
+    else if (e.state === 'rollW') { const q = rollAt(e); ring(q[0], q[1], ROLL_R, 44, HURT, true); }
+    else if (e.state === 'inhale' || e.state === 'chompW') { const q = mouthAt(e); ring(q[0], q[1], CHOMP_R, 40, e.state === 'chompW' ? rgb(255, 236, 220) : HURT, true); }
+  }
+};
+
+/* ---------- 고래뼈 분지: 보스방 먼 쪽을 두른 거대한 갈비뼈와 머리뼈 (굽기) ---------- */
+const BONE2 = [[240, 220, 178], [222, 196, 150], [186, 158, 114], [150, 124, 88]];
+function bigRib(x, y, a, h, lean, seed) {   // 땅에서 곧게 솟다 안쪽으로 둥글게 휘어 내려오는 갈비뼈 하나
+  let prev = null;
+  const N = 14, bend = .72 + hash(seed, 5) * .18, sx = -Math.sin(a), sy = Math.cos(a), tw = (hash(seed, 7) - .5) * .5;
+  for (let k = 0; k <= N; k++) {
+    const v = k / N, th = v * Math.PI * bend;   // 활 모양: 처음엔 위로, 끝은 안쪽으로 기울어 내려옴
+    const out = (1 - Math.cos(th)) * h * lean, z = Math.sin(th) * h, sd = Math.sin(v * Math.PI) * tw;
+    const r = (.42 - v * .26) * (.85 + h / 9) * (k === 0 ? 1.25 : 1);
+    const q = [x + Math.cos(a) * out + sx * sd, y + Math.sin(a) * out + sy * sd, z - .25];
+    if (prev) capsule(prev, q, prev.r, r, () => BONE2[k === 1 ? 2 : (k * 7 + seed) % 5 === 0 ? 1 : 0], 'solid');
+    q.r = r; prev = q;
+    if (k === N && hash(seed, 2) < .45) sphere(q[0], q[1], q[2] - .08, r * 1.35, BONE2[2], 'rough');   // 부러진 끝
+  }
+  sphere(x, y, -.1, .62 * (.85 + h / 9), BONE2[3], 'rough');   // 모래에 묻힌 뿌리
+  castShadow(x + Math.cos(a) * h * lean * .5, y + Math.sin(a) * h * lean * .5, h * .55, 1.1, .7);
+}
+const ddW = DN.decorateDesert;
+DN.decorateDesert = (lo, hi, inView) => {
+  ddW(lo, hi, inView);
+  const g = MAP.bossGate; if (!g || ZONES[MAP.zone].boss !== 'sandwhale') return;
+  const R0 = g.room, ga = Math.atan2(g.y - R0.y, g.x - R0.x);
+  for (let k = 0; k < 13; k++) {
+    const a = -Math.PI * .75 + (k - 6) * .26, x = R0.x + Math.cos(a) * (R0.r + .8), y = R0.y + Math.sin(a) * (R0.r + .8);
+    if (!inView(x, y) || Math.abs(angDiff(a, ga)) < .7) continue;
+    const far = -(Math.cos(a) + Math.sin(a)) / Math.SQRT2;   // 1 = 화면 위쪽(먼 쪽)
+    bigRib(x, y, a + Math.PI, far > .5 ? 4.4 + hash(k, 1) * 1.4 : 1.5 + hash(k, 1) * .6, far > .5 ? .62 : .5, k);
+  }
+  { const a = -Math.PI * .75, x = R0.x + Math.cos(a) * (R0.r + 3.4), y = R0.y + Math.sin(a) * (R0.r + 3.4);   // 먼 쪽에 반쯤 묻힌 머리뼈
+    if (inView(x, y) && Math.abs(angDiff(a, ga)) > .7) {
+      for (let k = 0; k < 6; k++) { const f = (k - 2.5) * .7; sphere(x - Math.sin(a) * f, y + Math.cos(a) * f, .5 - Math.abs(k - 2.5) * .12, 1.2 - Math.abs(k - 2.5) * .14, BONE2[k & 1], 'solid'); }
+      for (const sd of [-1, 1]) sphere(x - Math.sin(a) * sd * 1.1 + Math.cos(a) * -.6, y + Math.cos(a) * sd * 1.1 + Math.sin(a) * -.6, .9, .36, [70, 54, 40], 'solid');
+    } }
+};
+})();
+
+/* ---------- 모래 바다 도감 (gallery.html 적 탭): 게임 그대로의 몸과 예고를 순환으로 ---------- */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2, DESERT = new Set(['scorp', 'viper', 'antlion', 'camellancer', 'camelarcher', 'sandwhale']);
+Object.assign(DN.GAL, {
+  scorp: { reg: 10, name: '모래 전갈', type: '일반 적', icon: '🦂', desc: '모래 속을 파고 다가오는 누런 전갈. 가만히 있을 땐 모래 위로 꼬리 끝만 빼꼼 나와 있고, 깨면 모래가 불룩 솟으며 다가와요. 빨간 고리가 보이면 곧 모래를 터뜨리며 솟아올라 들이받아요. 위에선 집게로 두 번 집고, 꼬리를 치켜들면 독침(독). 한참 싸우거나 많이 맞으면 다시 모래 속으로 파고들어요.', rows: [['체력', '보통의 0.78배'], ['솟아오르기', '반경 1.35칸 · 1.05배 · 밀쳐내요'], ['집게', '0.62배 두 번'], ['독침', '0.95배 · 독 2.6초'], ['나오는 곳', '모래 바다 (구역 14·15) · 우르사크가 깨우기도']] },
+  viper: { reg: 10, name: '모래 독사', type: '일반 적', icon: '🐍', desc: '뿔 달린 모래빛 독사. 늘 모래 속을 헤엄쳐 다니다 5~7칸 떨어진 곳에서 고개를 쳐들고 독을 두 번 뱉어요. 가까이 가면 물고(독), 맞으면 놀라 다시 숨기도 해요. 고개를 내민 3초가 때릴 틈이에요.', rows: [['체력', '보통의 0.5배'], ['독 뱉기', '0.7배 · 포물선 · 떨어진 자리에 독'], ['물기', '0.8배 · 독 2.2초'], ['나오는 곳', '모래 바다']] },
+  antlion: { reg: 10, name: '개미지옥', type: '정예', icon: '🕳', desc: '깔때기 모래 구덩이 가운데 숨은 큰 턱 벌레. 구덩이(반경 3.4칸)에 들어서면 가운데로 끌려 들어가고 느려져요(구르면 버텨요). 가운데 가까이 가면 턱을 벌렸다(빨간 고리) 크게 물고, 멀면 모래 덩이 셋을 던져요(맞으면 잠깐 느려져요). 체력이 반쯤 깎이면 모래 속으로 파고들어 다른 자리에 새 구덩이를 파요.', rows: [['빨아들이기', '구덩이 안 · 느려짐 ×0.75'], ['물기', '반경 2.1칸 · 1.3배 · 밀쳐내요'], ['모래 덩이', '0.9배 셋 · 느려짐 0.9초'], ['옮겨 가기', '체력 50%에 한 번'], ['나오는 곳', '모래 바다']] },
+  camellancer: { reg: 10, name: '낙타 창기병', type: '일반 적', icon: '🐪', desc: '터번에 얼굴 가리개를 한 도적이 낙타를 타고 긴 창을 들었어요. 네다섯이 한 떼로 길을 따라 돌아다니다(먼지·발굽 소리) 하나라도 나를 보면 뿔나팔을 불고 다 같이 달려들어요. 8칸쯤 떨어져 빙빙 돌다 창을 내리면(긴 빨간 줄) 곧게 돌진해 지나가고, 크게 돌아 다시 와요. 붙으면 창으로 찔러요. 떼마다 깃발을 단 도적 두목(체력 1.7배)이 있어요 — 두목이 다치면 떼 전체가 빨라져요.', rows: [['체력', '보통의 1.15배 · 두목은 1.7배 더'], ['돌진', '1.35배 · 11칸 줄 예고 · 한 번에 하나(두목이 있으면 둘)'], ['찌르기', '붙었을 때'], ['떼', '4~5기 · 26칸 넘게 떨어지면 돌아가요'], ['나오는 곳', '모래 바다']] },
+  camelarcher: { reg: 10, name: '낙타 궁기병', type: '일반 적', icon: '🏹', desc: '활과 화살통을 멘 낙타 도적. 7~8칸 거리를 두고 나를 빙 돌며, 멈춰 활을 당기면(옅은 줄이 나를 따라와요) 화살을 쏴요. 두목이 살아 있으면 가끔 세 발을 부채꼴로. 다가가면 낙타를 몰아 달아나요 — 창기병이 돌진한 틈에 쫓아가세요.', rows: [['체력', '보통의 0.9배'], ['화살', '일반 화살 · 두목이 있으면 35%는 세 발'], ['거리', '7.5칸을 지켜요 · 4칸 안이면 달아남'], ['나오는 곳', '모래 바다']] },
+  sandwhale: { reg: 10, name: '모래고래 우르사크', type: '보스', icon: '🐋', desc: '모래 바다의 주인. 등에 옛 신전의 기둥과 깃발을 얹은 채 모래 속을 헤엄치는 거대한 고래예요. 바위 비늘과 따개비, 호박빛 눈, 고래수염 입, 등의 폐허 사이에 등불 조각. 고래뼈 분지 한가운데서 드러나 있는 동안만 때릴 수 있어요 — 꼬리로 뒤를 내려치고, 옆으로 몸을 굴려 깔아뭉개고, 숨구멍으로 모래 분수를 뿜어 내 둘레에 모래 덩이를 떨어뜨리고, 입을 크게 벌려 빨아들였다 덥석 물어요(모두 빨간 원). 그다음 모래 속으로 잠수해 나를 빙빙 돌다가, 발밑이 불룩해지면 솟아오르거나 줄 예고를 따라 모래 위로 크게 뛰어올라 반대편에 떨어져요. 체력 70%·35%에 노래로 모래 전갈을 깨워요.', rows: [['드러남', '약 4~5초 · 이때만 때릴 틈'], ['꼬리·굴리기', '2.1배·2.2배 · 반경 3.2·3.7칸'], ['모래 분수', '2.4배 모래 덩이 7개 (격노 9개)'], ['빨아들이기·물기', '앞쪽이면 끌려가요 · 2.8배'], ['솟아오르기', '발밑이 불룩 → 반경 3.2칸 · 2.4배'], ['뛰어오르기', '줄 예고 · 출발 1.6배 · 떨어지는 자리 2.6배 (격노하면 두 번)'], ['모래 해일', '대표기 · 세 갈래 모래 물결 줄 · 마지막 물결을 타고 뛰어올라요'], ['2페이즈', '모래 폭풍 · 바닥 다섯 곳이 모래 늪 — 빨려 들고 느려지고 따끔 · 구르면 빠져나와요'], ['등불 조각', '등의 폐허 사이'], ['나오는 곳', '모래 바다 · 고래뼈 분지']] },
+});
+const gs0 = DN.galSpawn;
+DN.galSpawn = (id, at) => {
+  if (!DESERT.has(id)) return gs0(id, at);
+  G.enemies = []; DN.reset();
+  if (id === 'sandwhale') { spawnEnemy('boss', at, at, 27); Object.assign(G.enemies[0], DN.LATE_BOSS.sandwhale, { bossId: 'sandwhale' }); }
+  else if (id === 'antlion') { spawnEnemy('elite', at, at, 25); Object.assign(G.enemies[0], { dn: 'antlion', ename: '개미지옥', r: 1, kind: 'antlion', pal: null }); }
+  else spawnEnemy(id, at, at, 24);
+  const e = G.enemies[0]; Object.assign(e, { awake: true, hx: e.x, hy: e.y, state: 'chase', sub: null, t: 0, cd: 9, yaw: .785, flash: 0, pitK: 1 });
+};
+const gsd0 = DN.GAL_SOUNDS, TOOL = '합성 (tools/dnsfx.py)', MIX = '기존 샘플 겹침';
+DN.GAL_SOUNDS = SRC => [...gsd0(SRC), ['던전 · 모래 바다', [
+  ['sand_rumble', '모래 우르릉', '전갈이 솟기 전 · 우르사크 잠수', MIX], ['sand_burst', '모래 터짐', '전갈·독사·개미지옥이 솟을 때', TOOL + ' + ' + MIX], ['sand_pour', '모래 흘러내림', '모래 늪 · 개미지옥', TOOL],
+  ['scorp_snap', '집게 딱', '모래 전갈 · 독사 물기', MIX], ['scorp_sting', '독침', '모래 전갈', MIX], ['scorp_die', '전갈 죽음', '모래 전갈', 'OpenGameArt CC0 벌레 녹음 + ' + MIX],
+  ['viper_hiss', '독사 쉬익', '모래 독사', TOOL], ['viper_spit', '독 뱉기', '모래 독사', TOOL + ' + ' + MIX], ['antlion_snap', '큰 턱 물기', '개미지옥', MIX], ['sand_throw', '모래 덩이 던지기', '개미지옥 · 우르사크', MIX],
+  ['hoof_trot', '낙타 발굽', '돌아다니는 도적 떼', MIX], ['camel_grunt', '낙타 울음', '낙타 도적', '곰 으르렁(OpenGameArt CC0)을 높여 (tools/dnsfx.py)'], ['bandit_yell', '도적 기합', '창기병 돌진', '악마 목소리(OpenGameArt CC0) (tools/dnsfx.py)'], ['camel_charge', '낙타 돌진', '창기병', MIX], ['bow_shot', '활 쏘기', '궁기병', MIX],
+  ['whale_swim', '모래 헤엄', '우르사크 잠수 중', MIX], ['whale_breach', '모래 위로 솟구침', '우르사크', TOOL + ' + ' + MIX], ['whale_land', '떨어지며 쿵', '우르사크 뛰어오르기', MIX], ['whale_blow', '숨구멍 모래 분수', '우르사크', TOOL + ' + ' + MIX],
+  ['whale_inhale', '빨아들이기', '우르사크', TOOL], ['whale_chomp', '덥석 물기', '우르사크', MIX], ['whale_tail', '꼬리 내려치기', '우르사크', MIX], ['whale_dive', '잠수', '우르사크', TOOL + ' + ' + MIX], ['whale_wave', '모래 해일', '우르사크 대표기', MIX],
+  ['bv_sandwhale_roar', '우르사크 노래', '깨어날 때 · 뛰어오를 때 · 전갈 깨우기', SRC], ['bv_sandwhale_grunt', '우르사크 웅웅', '기술 준비 · 잠수', SRC], ['bv_sandwhale_die', '우르사크 마지막 노래', '쓰러질 때', SRC]]]];
+const go0 = DN.galOwnDeath;
+DN.galOwnDeath = e => go0(e) || DESERT.has(e.dn);
+const gl0 = DN.galShotLand;
+DN.galShotLand = s => {
+  if (s.kind === 'clod') { DN.sandBurst(s.x, s.y, s.big ? .9 : .55); sound('sand_thud', .35); return; }
+  if (s.kind === 'arrow') { dustRing(s.x, s.y, 3, .2); return; }
+  if (gl0) gl0(s);
+};
+// 순환 표: [[상태, 길이], …] → 지금 상태·남은 시간·지난 시간
+function seg(L, t) { let u = t, i = 0; while (i < L.length - 1 && u >= L[i][1]) { u -= L[i][1]; i++; } return { st: L[i][0], T: L[i][1], u, rest: Math.max(0, L[i][1] - u), i }; }
+const total = L => L.reduce((a, b) => a + b[1], 0);
+function trail(e) { const L = e.trail || (e.trail = []); if (!L.length || Math.hypot(L[L.length - 1][0] - e.x, L[L.length - 1][1] - e.y) > .35) { L.push([e.x, e.y, G.time]); if (L.length > 14) L.shift(); } }
+const SCO_L = [['dig', 1.4], ['riseW', .6], ['rise', .36], ['chase', .5], ['pinchW', .38], ['pinch', .24], ['pinchW', .14], ['pinch', .24], ['chase', .3], ['stingW', .62], ['sting', .26], ['chase', .4], ['burrowW', .55], ['lurk', .4]];
+const VIP_L = [['swim', 1.4], ['popW', .42], ['up', .6], ['spitW', .5], ['up', .6], ['biteW', .3], ['bite', .2], ['up', .5], ['sinkW', .3], ['swim2', .5]];
+const ANT_L = [['pit', 1.5], ['snapW', .45], ['snap', .24], ['pit', .8], ['tossW', .55], ['pit', 1.2], ['groggy', 1], ['pit', .3]];
+const LAN_L = [['circle', 1.6], ['chargeW', .62], ['charge', .6], ['wheel', 1.1], ['back', 1], ['stabW', .42], ['stab', .2], ['chase', .6]];
+const ARC_L = [['circle', 1.8], ['drawW', .6], ['loose', .8], ['drawW', .6], ['loose', 1.2]];
+const WA_ = () => DN.WH.WA;
+const WHA_L = () => { const A = WA_(); return [['up', 1.4], ['blowW', A.blowW], ['blow', A.blow], ['up', .5], ['tailW', A.tailW], ['tail', A.tail], ['up', .4], ['inhaleW', A.inhaleW], ['inhale', 1.3], ['chompW', A.chompW], ['chomp', A.chomp], ['up', .4], ['rollW', A.rollW], ['roll', A.roll], ['diveW', A.diveW], ['swim', 1.6], ['bulge', A.bulge], ['surface', A.surface], ['up', .5], ['breachW', A.breachW], ['breach', A.breach], ['groggy', 1.2], ['dead', 1.6]]; };
+const gf0 = DN.galFrame;
+DN.galFrame = (e, t, dt) => {
+  if (!DESERT.has(e.dn)) return gf0(e, t, dt);
+  const once = (key, f) => { if (e._g !== key) { e._g = key; f(); } };
+  const F = .785, P = G.player, fx = Math.cos(F), fy = Math.sin(F), at = (f, s = 0) => [e.hx + fx * f - fy * s, e.hy + fy * f + fx * s];
+  const put = q => { e.x = q[0]; e.y = q[1]; };
+  e.flash = 0; e.sub = null; e.hasteT = 0; e.yaw = F;
+  if (e.dn === 'scorp') {   // 6초: 모래 속 접근 → 고리 → 솟구침 → 집게 둘 → 독침 → 파고들기
+    const S = seg(SCO_L, t % total(SCO_L));
+    if (S.i === 0) { e._g = null; e.trail = null; }
+    if (S.st === 'dig') { e.state = 'under'; e.sub = 'dig'; put(at(-2.6 + S.u / S.T * 2.6, Math.sin(S.u * 3) * .5)); e.yaw = F + Math.cos(S.u * 3) * .4; trail(e); }
+    else if (S.st === 'riseW') { e.state = 'under'; e.sub = 'riseW'; e.t = S.rest; put(at(0)); trail(e); }
+    else if (S.st === 'lurk') { e.state = 'under'; e.sub = 'lurk'; put(at(-2.6)); }
+    else {
+      put(at(0)); e.state = S.st; e.t = S.rest;
+      if (S.st === 'rise') once('rise', () => { e.trail = null; DN.sandBurst(e.x, e.y, 1); sound('sand_burst', .5); });
+      if (S.st === 'pinch') { put(at(S.u / S.T * .4)); once('p' + S.i, () => sound('scorp_snap', .45)); }
+      if (S.st === 'sting') { put(at(S.u / S.T * .3)); once('st', () => sound('scorp_sting', .5)); }
+      if (S.st === 'chase') e.stride = t * 6;
+      if (S.st === 'burrowW' && S.rest < .05) once('bur', () => DN.sandBurst(e.x, e.y, .6));
+    }
+  } else if (e.dn === 'viper') {   // 5.3초: 헤엄 → 쳐들기 → 독 뱉기 → 물기 → 숨기
+    const S = seg(VIP_L, t % total(VIP_L));
+    if (S.i === 0) { e._g = null; e.trail = null; }
+    if (S.st === 'swim' || S.st === 'swim2') { e.state = 'under'; e.sub = 'swim'; const a = (S.st === 'swim' ? S.u / S.T : 1 + S.u / S.T * .3) * 3 - 1.5; put(at(Math.sin(a) * 1.6 - 1, Math.cos(a) * 1.4)); e.yaw = F + a + Math.PI / 2 + Math.sin(t * 9) * .4; trail(e); }
+    else if (S.st === 'popW') { e.state = 'under'; e.sub = 'popW'; e.t = S.rest; put(at(-1)); trail(e); }
+    else {
+      put(at(-1)); e.state = S.st; e.t = S.rest; e._popAt = e._popAt || G.time;
+      if (S.i === 2) once('pop', () => { e.trail = null; e._popAt = G.time; DN.sandBurst(e.x, e.y, .55); sound('viper_hiss', .45); });
+      if (S.i === 4) once('spit', () => { DN.shoot({ x: e.x + fx * .4, y: e.y + fy * .4, z: 1, arc: true, sx: e.x, sy: e.y, tx: P.x, ty: P.y, life: .6, hgt: 1.6, kind: 'poison', mul: .7 }); sound('viper_spit', .5); });
+      if (S.st === 'bite') once('bite', () => sound('scorp_snap', .4));
+      if (S.st === 'sinkW' && S.rest < .05) once('sink', () => DN.sandBurst(e.x, e.y, .4));
+    }
+  } else if (e.dn === 'antlion') {   // 6초: 구덩이 → 턱 벌리기 → 물기 → 모래 덩이 셋 → 지침
+    const S = seg(ANT_L, t % total(ANT_L)); put(at(0)); e.pitK = 1; e.state = S.st; e.t = S.rest;
+    if (S.i === 0) e._g = null;
+    if (S.st === 'snapW') once('cl', () => sound('antlion_click', .55));
+    if (S.st === 'snap') once('sn', () => sound('antlion_snap', .6));
+    if (S.i === 5) once('toss', () => { for (let k = 0; k < 3; k++) { const a = k * 2.1 + .3, r = k ? 1.2 : 0; DN.shoot({ x: e.x, y: e.y, z: .6, arc: true, sx: e.x, sy: e.y, tx: P.x + Math.cos(a) * r, ty: P.y + Math.sin(a) * r, life: .7 + k * .1, hgt: 2.6, kind: 'clod' }); } sound('sand_throw', .5); DN.sandBurst(e.x, e.y, .5); });
+    e.gauge = (t * 12) % 100;
+  } else if (e.dn === 'camellancer') {   // 6.1초: 빙빙 → 창 내림 → 돌진 → 크게 돌아 → 찌르기
+    const S = seg(LAN_L, t % total(LAN_L)); e.state = S.st === 'circle' || S.st === 'back' ? 'chase' : S.st === 'wheel' ? 'wheel' : S.st; e.t = S.rest; e.aim = F; e.side = 1;
+    if (S.i === 0) e._g = null;
+    if (S.st === 'circle') { const a = S.u / S.T * TAU; put(at(-2.6 + Math.sin(a) * 1.2, -1.2 + Math.cos(a) * 1.2)); e.yaw = F - a + Math.PI; }
+    else if (S.st === 'chargeW') { put(at(-2.6)); once('cw', () => { sound('camel_grunt', .5); sound('bandit_yell', .4); }); }
+    else if (S.st === 'charge') { put(at(-2.6 + S.u / S.T * 5.2)); once('ch', () => sound('camel_charge', .55)); if (Math.random() < dt * 30) G.sparks.push({ x: e.x - fx * .8, y: e.y - fy * .8, z: .1, vx: -fx * 2 + (Math.random() - .5), vy: -fy * 2 + (Math.random() - .5), vz: 1 + Math.random(), t: 0, life: .5, color: DN.SANDR[3], small: true }); }
+    else if (S.st === 'wheel') { const a = S.u / S.T * Math.PI; put(at(2.6 + Math.sin(a) * 1.3, 1.3 - Math.cos(a) * 1.3)); e.yaw = F + a; }
+    else if (S.st === 'back') { const q0 = at(2.6, 2.6), q1 = at(-1.2), u = S.u / S.T; put([lerp(q0[0], q1[0], u), lerp(q0[1], q1[1], u)]); e.yaw = Math.atan2(q1[1] - q0[1], q1[0] - q0[0]) * (1 - u) + F * u; }
+    else { put(at(-1.2)); if (S.st === 'stab') once('stab', () => sound('gd_stab', .5)); }
+    e.stride = (e.stride || 0) + dt * (S.st === 'charge' ? 70 : 24);
+  } else if (e.dn === 'camelarcher') {   // 5초: 빙빙 → 활 당기기 → 한 발 → 세 발
+    const S = seg(ARC_L, t % total(ARC_L)); e.side = 1; e.t = S.rest;
+    if (S.i === 0) e._g = null;
+    if (S.st === 'circle') { e.state = 'chase'; const a = S.u / S.T * TAU; put(at(-1.4 + Math.sin(a) * 1.3, Math.cos(a) * 1.3 - 1.3)); e.yaw = F - a + Math.PI; e.stride = (e.stride || 0) + dt * 24; }
+    else if (S.st === 'drawW') { e.state = 'drawW'; put(at(-1.4)); e.aim = F; e.yaw = F + .9; once('dw' + S.i, () => sound('bow_draw', .4)); }
+    else { e.state = 'chase'; put(at(-1.4)); e.yaw = F + .9 * (1 - Math.min(1, S.u * 3)); once('ls' + S.i, () => { for (const s of S.i === 4 ? [-.16, 0, .16] : [0]) { const a = F + s; DN.shoot({ x: e.x + Math.cos(a) * .6, y: e.y + Math.sin(a) * .6, z: 1.6, dx: Math.cos(a), dy: Math.sin(a), v: 16, life: .45, kind: 'arrow' }); } sound('bow_shot', .5); }); }
+  } else if (e.dn === 'sandwhale') {   // 17.8초: 드러남 → 모래 분수 → 꼬리 → 빨아들여 물기 → 굴리기 → 잠수 → 빙빙 → 발밑 솟구침 → 뛰어오르기 → 지침 → 쓰러짐
+    const W = DN.WH, L = WHA_L(), S = seg(L, t % total(L)); e.state = S.st; e.t = S.rest; e.yaw = F - Math.PI / 2; const cx = e.hx - 2.6, cy = e.hy - 2.6; put([cx, cy]); e.raged = false;
+    if (S.i === 0) { e._g = null; e.side = 1; }
+    const k = .6;   // 도감에선 흔들림·쿵을 줄여요
+    if (S.st === 'blow') once('blow', () => { const b = W.blowAt(e); sound('whale_blow', .6); pfx('dirt-explosion', b[0], b[1], { z: 1.4, r: 1.1, life: .6, palette: DN.SAND_PAL });
+      for (let q = 0; q < 40; q++) G.sparks.push({ x: b[0] + (Math.random() - .5) * .5, y: b[1] + (Math.random() - .5) * .5, z: 1.4, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 7 + Math.random() * 6, t: 0, life: 1 + Math.random() * .5, color: DN.SANDR[2 + (q % 4)], small: q % 3 > 0 });
+      for (let q = 0; q < 7; q++) { const a = q * .9, r = q ? 1 + (q % 3) * 1.1 : 0; DN.shoot({ arc: true, sx: b[0], sy: b[1], x: b[0], y: b[1], tx: P.x + Math.cos(a) * r, ty: P.y + Math.sin(a) * r, life: 1.05 + q * .09, hgt: 6.5, kind: 'clod', big: true }); } });
+    if (S.st === 'tail') once('tail', () => { const q = W.tailAt(e); bossImpact(q[0], q[1], 1.6 * k, { snd: 'whale_tail' }); DN.sandBurst(q[0], q[1], 1.4); W.spray(q[0], q[1], 18, 4); });
+    if (S.st === 'inhale') { once('inh', () => sound('whale_inhale', .6)); const m = W.mouthAt(e); for (let q = 0; q < 3; q++) { const a = e.yaw + (Math.random() - .5) * 2, r = 3 + Math.random() * 7, x = m[0] + Math.cos(a) * r, y = m[1] + Math.sin(a) * r; G.sparks.push({ x, y, z: .1 + Math.random() * .6, vx: (m[0] - x) * 1.6, vy: (m[1] - y) * 1.6, vz: 0, t: 0, life: .55, color: DN.SANDR[3 + (q % 3)], small: true }); } }
+    if (S.st === 'chomp') once('chomp', () => { const m = W.mouthAt(e); bossImpact(m[0], m[1], 1.8 * k, { snd: 'whale_chomp' }); });
+    if (S.st === 'roll') { e.side = 1; once('roll', () => sound('whale_roll', .6)); if (S.u > W.WA.roll * .55) once('rl', () => { const q = W.rollAt(e); bossImpact(q[0], q[1], 1.7 * k, { snd: 'boss_slam_big' }); DN.sandBurst(q[0], q[1], 1.6); }); }
+    if (S.st === 'rollW') e.side = 1;
+    if (S.st === 'diveW') once('dive', () => sound('whale_dive', .6));
+    if (S.st === 'swim') { e.state = 'under'; e.sub = 'swim'; const a = S.u / S.T * TAU * .8; put([cx + Math.cos(a) * 2.6, cy + Math.sin(a) * 2.6]); e.yaw = a + Math.PI / 2; if (Math.random() < dt * 4) sound('whale_swim', .3); }
+    if (S.st === 'bulge') { e.state = 'under'; e.sub = 'bulge'; put([cx + 1, cy + 1]); if (Math.random() < dt * 30) { const a = Math.random() * TAU, r = Math.random() * 3; W.spray(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 1, 1.5, .05); } }
+    if (S.st === 'surface') { put([cx + 1, cy + 1]); once('surf', () => { bossImpact(e.x, e.y, 2 * k, { snd: 'whale_breach' }); DN.sandBurst(e.x, e.y, 2.2); W.spray(e.x, e.y, 40, 6); }); }
+    if (S.st === 'up' && S.i === 18) put([cx + 1, cy + 1]);
+    if (S.st === 'breachW' || S.st === 'breach') {
+      const a = -Math.PI / 4 + .25; e.bS = [cx - Math.cos(a) * 4.2, cy - Math.sin(a) * 4.2]; e.bE = [cx + Math.cos(a) * 4.2, cy + Math.sin(a) * 4.2]; e.bA = a; e.yaw = a;
+      const len = 8.4; e.bT = S.T * Math.sqrt(len / 16);
+      if (S.st === 'breachW') { e.state = 'under'; e.sub = 'breachW'; put(e.bS); if (Math.random() < dt * 25) W.spray(e.bS[0], e.bS[1], 2, 2.5); }
+      else {
+        e.t = Math.max(0, e.bT - S.u); const Lf = W.WL / len, tau = clamp(1 - e.t / e.bT, 0, 1), sh = tau * (1 + Lf), mid = W.arcAt(e, sh - .45 * Lf);
+        e.x = clamp(mid[0], Math.min(e.bS[0], e.bE[0]), Math.max(e.bS[0], e.bE[0])); e.y = clamp(mid[1], Math.min(e.bS[1], e.bE[1]), Math.max(e.bS[1], e.bE[1]));
+        once('br', () => { sound('whale_breach', .7); DN.sandBurst(e.bS[0], e.bS[1], 1.6); W.spray(e.bS[0], e.bS[1], 26, 4); });
+        if (sh >= 1) once('land', () => { bossImpact(e.bE[0], e.bE[1], 2.3 * k, { snd: 'whale_land' }); DN.sandBurst(e.bE[0], e.bE[1], 2.2); W.spray(e.bE[0], e.bE[1], 40, 6); });
+      }
+    }
+    if (S.st === 'groggy' || S.st === 'dead') { const a = -Math.PI / 4 + .25; put([cx + Math.cos(a) * (4.2 - W.WL * .4), cy + Math.sin(a) * (4.2 - W.WL * .4)]); e.yaw = a; }
+    if (S.st === 'dead') once('die', () => sound('whale_dive', .6));
+    e.gauge = (t * 6) % 100;
+  }
+  DN.galShots(dt);
+  DN.drawer(e)(e);
 };
 })();

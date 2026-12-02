@@ -531,7 +531,7 @@ function pick(id) {
     if (id === 'merchant') { G.enemies = []; G.merch = { x: at, y: at, yaw: .785, stock: [] }; }
     if (G.enemies[0]) { const E0 = G.enemies[0];   // 특수 이벤트: the game's own looks and moves
       if (id === 'goblin') Object.assign(E0, { type: 'fox', kind: undefined, ev: 'goblin', ename: '보물 고블린', pal: [[70, 46, 10], [200, 150, 40], [255, 236, 150]], r: .5, evT: -1e9, lastHp: E0.hp, hp: 1e9, maxHp: 1e9 });
-      if (id === 'rival') { Object.assign(E0, { type: 'raider', kind: undefined, ev: 'rival', ename: '차원 너머의 모험가', pal: null, r: .45, evCd: 3, skCd: 2, cd: 1 }); const k = ST.mainBase.kind; if (k !== 'shoot') { E0.melee = k; E0.reach = 1.6; } } }
+      if (id === 'rival') { Object.assign(E0, { type: 'raider', kind: undefined, ev: 'rival', ename: '차원 너머의 모험가', pal: null, r: .5, evCd: 3, skCd: 2, cd: 1 }); const k = ST.mainBase.kind; if (k !== 'shoot') { E0.melee = k; E0.reach = 1.6; } } }
     bakeScene();
   }
   renderSide();

@@ -9510,7 +9510,7 @@ function spawnClone(p) {
 // 적도 지형의 영향을 받아요: lava burns them, bog and ice slow them, rifts carry them off, and falling rocks,
 // lightning and a boss's own signature blows hit whatever stands there. Lure them in.
 function envHit(e, frac, col, label) {
-  if (!alive(e) || e.state === 'dead' || e.state === 'spawn') return;
+  if (!alive(e) || e.state === 'dead' || e.state === 'spawn' || e.ev === 'rival') return;   // 차원 너머의 모험가: 최대 체력 몇 할씩 깎는 환경 피해는 졸개용 (제 스킬에 맞아 45%씩 깎이던 것)
   const d = Math.max(1, Math.round(e.maxHp * (e.type === 'boss' ? frac * .15 : frac)));
   e.hp -= d; e.flash = .12; addFloater(e.x, e.y, 1.3, d, rgb(...col));
   if (label && !G.envSaid) { G.envSaid = true; setStatus(label, 1.6); }
@@ -11026,7 +11026,7 @@ function updateSigs(dt) {
     if (g.rocks) { const n0 = G.spikes.length; bruteSlabs(g.x, g.y, g.a, Math.round(g.len / .85), .85); if (g.who === 'rift') tintSlabs(n0, RIFT_SLAB); dustRing(g.x + Math.cos(g.a) * 1.5, g.y + Math.sin(g.a) * 1.5, 10, 1.4); }
     if (g.roots) for (let k = 0; k < 20; k++) { const b = k / 20 * 6.283; G.spikes.push({ x: g.x + Math.cos(b) * 3, y: g.y + Math.sin(b) * 3, a: b, t: -k * .01 }); }
     if (g.meteor || g.shape === 'inverse') G.flash = Math.max(G.flash || 0, .3);
-    for (const e of G.enemies) if (e.type !== 'boss' && e.ev !== 'rival' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');   // 모험가는 제 스킬에 안 맞음
+    for (const e of G.enemies) if (e.type !== 'boss' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');
     if (p.roll <= 0 && sigInside(g, p.x, p.y)) { hurtPlayer(hitDamage(g.lvl) * g.mul, cx, cy, g.lvl, true, 'boss'); if (g.el === 'cold') p.chill = 2; }
   }
   G.sigs = G.sigs.filter(g => g.t < g.T + .35);

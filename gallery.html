@@ -137,12 +137,12 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612020936"></script>
-<script src="engine.js?v=202612020936"></script>
-<script src="items.js?v=202612020936"></script>
-<script src="pfx.js?v=202612020936"></script>
-<script src="pfx-ui.js?v=202612020936"></script>
-<script src="game.js?v=202612020936"></script>
+<script src="map.js?v=202612020956"></script>
+<script src="engine.js?v=202612020956"></script>
+<script src="items.js?v=202612020956"></script>
+<script src="pfx.js?v=202612020956"></script>
+<script src="pfx-ui.js?v=202612020956"></script>
+<script src="game.js?v=202612020956"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -269,7 +269,7 @@ const MAPS = [
   { id: 'a_7', marsh: true, name: '숨은 보스 · 등대지기 망령 하르벤', sub: '가라앉은 등대 (35%)', shot: 'gallery-shots/boss2.png', desc: '구역 6 구석 등대 앞에 가끔 나타나는 하르벤이 등불 빛줄기를 쓸기 직전. 붉은 부채꼴이 빛줄기가 지나갈 자리예요.' },
 ];
 // 새로 그린 보스는 제 순환 안에서 쓰러지거나(오르둔·틈) 쓰러지는 장면이 없어서 4초마다 펑 터뜨리지 않아요
-const galOwnDeath = e => e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper');
+const galOwnDeath = e => e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord');
 const ENEMIES = {
   horn:  { name: '이끼뿔', type: '일반 적', icon: '🌿', desc: '이끼가 덮인 뿔짐승. 잠깐 몸을 붉게 떨다가 곧장 돌진해요. 돌진 전에 때리면 끊겨요.', rows: [['체력', '30 (Lv 1)'], ['돌진 피해', '18 (Lv 1)'], ['특징', '돌진 전 붉은 점선 예고'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
   elite: { name: '큰뿔 이끼뿔', type: '정예', icon: '🐗', desc: '이끼뿔 무리의 우두머리. 두 번 이어서 돌진하고, 그로기 게이지를 채우면 4초 동안 쓰러져요.', rows: [['체력', '일반의 5배'], ['피해', '일반의 1.5배'], ['특징', '연속 돌진 · 그로기 게이지'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
@@ -289,7 +289,7 @@ const ENEMIES = {
   wolf: { frost: true, name: '서리 늑대', type: '일반 적', icon: '🐺', desc: '하얀 털의 늑대. 둘 이상 짝지어 다니며 나를 둥글게 둘러싸고, 하나씩 웅크렸다가 달려들어 물어요. 여우보다 체력이 1.5배.', rows: [['체력', '보통'], ['나오는 곳', '서리 고원 (구역 10~12)']] },
   golem: { frost: true, name: '얼음 갑충', type: '일반 적', icon: '🧊', desc: '등딱지가 푸른 얼음으로 덮인 갑충. 바위 갑충처럼 들이받고, 등딱지가 피해를 막아요. 둔기로 깨세요.', rows: [['체력', '높음'], ['나오는 곳', '서리 고원 (구역 10~12)']] },
   efrost: { frost: true, name: '서리 두꺼비', type: '정예', icon: '🥶', desc: '서리 고원의 정예. 안개 두꺼비처럼 혀를 쏘고 안개를 뿜지만 몸이 하얗게 얼어 있어요.', rows: [['체력', '정예'], ['나오는 곳', '구역 10~12 끝 빈터 · 숨은 빈터']] },
-  frost: { frost: true, name: '서리 거인 이스베른', type: '보스', icon: '❄', desc: '거인의 옥좌를 지키는 얼음 거인. 땅을 내리쳐 둥글게 터뜨리고, 앞쪽으로 얼음 줄기를 뻗고, 서리 늑대를 불러내요. 냉기에 강하고 불에 약해요.', rows: [['등불 조각', '가슴의 얼음 결정 속에 얼어 있어요'], ['체력', '보스 ×40'], ['나오는 곳', '구역 12 거인의 옥좌'], ['고유', '이스베른의 얼음 왕관 (20%)']] },
+  frost: { frost: true, name: '서리 거인 이스베른', type: '보스', icon: '❄', desc: '거인의 옥좌를 지키는 뿔 달린 털북숭이 설인 거인. 보랏빛 살갗에 흰 털, 양옆으로 휘어 뻗은 숫양 뿔. 두 주먹으로 땅을 내리쳐 둥글게 터뜨리고, 주먹으로 얼음 줄기를 뻗고, 가슴을 두드리며 서리 늑대를 불러내요. 냉기에 강하고 불에 약해요.', rows: [['등불 조각', '가슴 털 사이 얼음 결정 속에 얼어 있어요'], ['체력', '보스 ×40'], ['나오는 곳', '구역 12 거인의 옥좌'], ['고유', '이스베른의 얼음 왕관 (20%)']] },
   warden: { reg: 4, name: '녹슨 파수꾼', type: '일반 적', icon: '🛡', desc: '녹슨 파수꾼. 앞에 큰 방패를 세우고 창으로 찔러요. 정면에서 때리면 피해가 80% 줄고(둔기는 45%), 몇 번 때리면 방패가 6초 동안 깨져요. 옆이나 뒤를 노리세요.', rows: [['나오는 곳', '무너진 성채']] },
   armor: { reg: 4, name: '번개 맞은 갑옷', type: '일반 적', icon: '⚔', desc: '빈 갑옷이 움직여요. 예고 후 돌진하고, 쓰러지면 둘레 2칸에 번개가 튀어요.', rows: [['나오는 곳', '무너진 성채']] },
   xbow: { reg: 4, name: '성벽 석궁병', type: '일반 적', icon: '🏹', desc: '성벽 석궁병. 거리를 두고 옆걸음질 치다 화살을 쏴요.', rows: [['나오는 곳', '무너진 성채']] },
@@ -299,7 +299,7 @@ const ENEMIES = {
   crow: { reg: 5, name: '재 까마귀', type: '일반 적', icon: '🐦', desc: '재 까마귀. 떼로 머리 위를 돌다 불씨를 떨어뜨려요. 가까이 있으면 재가 날려 화면 가장자리가 어두워져요.', rows: [['나오는 곳', '잿빛 화산']] },
   obsidian: { reg: 5, name: '흑요석 골렘', type: '일반 적', icon: '🪨', desc: '흑요석 골렘. 느리지만 단단하고 들이받아요. 둔기로 깨세요.', rows: [['나오는 곳', '잿빛 화산']] },
   e5: { reg: 5, name: '분화구 지기', type: '정예', icon: '🌋', desc: '분화구 지기. 몸을 달궈 둘레에 불을 터뜨려요.', rows: [['나오는 곳', '잿빛 화산']] },
-  ashlord: { reg: 5, name: '재의 군주', type: '보스', icon: '🔥', desc: '재의 군주. 땅을 내리치고 불줄기를 뻗어요. 몇 초마다 내 발밑을 가로지르는 한 줄의 바닥이 용암으로 바뀌고, 하늘에서 불덩이가 떨어져요. 용암 슬라임을 불러내요.', rows: [['등불 조각', '녹은 심장 · 삼켜서 불이 되었어요'], ['나오는 곳', '잿빛 화산']] },
+  ashlord: { reg: 5, name: '재의 군주', type: '보스', icon: '🔥', desc: '흑요석 가시로 덮인 거대한 용암 도마뱀. 바위 판 틈마다 속불이 비치고 목덜미엔 불꽃 갈기가 타요. 뒷다리로 일어섰다 두 앞발로 땅을 찍고, 앞발로 불줄기를 뻗어요. 몇 초마다 내 발밑을 가로지르는 한 줄의 바닥이 용암으로 바뀌고, 하늘에서 불덩이가 떨어져요. 용암 슬라임을 불러내요.', rows: [['등불 조각', '불꽃 갈기의 뿌리 · 삼켜서 불이 되었어요'], ['나오는 곳', '잿빛 화산']] },
   thunderbird: { reg: 6, name: '천둥 깃털 새', type: '일반 적', icon: '🦅', desc: '천둥 깃털 새. 위에서 내리꽂히며 번개 불씨를 떨어뜨려요.', rows: [['나오는 곳', '폭풍 첨탑']] },
   stoneguard: { reg: 6, name: '번개돌 파수꾼', type: '일반 적', icon: '🗿', desc: '번개돌 파수꾼. 단단한 돌 몸으로 들이받아요. 둘이 6칸 안에 서면 사이에 번개 줄이 생겨, 지나가면 피해를 입어요.', rows: [['나오는 곳', '폭풍 첨탑']] },
   windsprite: { reg: 6, name: '바람 정령', type: '일반 적', icon: '🌬', desc: '바람 정령. 떠다니며 구슬을 쏘고, 그때 돌풍으로 나를 멀리 밀어내요.', rows: [['나오는 곳', '폭풍 첨탑']] },
@@ -855,6 +855,22 @@ function frame(now) {
         else { e.state = 'dead'; e.t = Math.max(.001, .35 * (1 - (bp - 8.1) / .4)); }
         e.gauge = (t * 9) % 100;
         drawBoss(e);
+      } else if (e.type === 'boss' && (e.kind === 'frost' || e.kind === 'ashlord')) {   // 이스베른·재의 군주: 걷기 → 내려치기 → 줄기 → 하늘 → 부르기 → 지침 → 쓰러짐
+        const bp = t % 10; e.yaw = .8 + Math.sin(t * .4) * .45;
+        if (bp < 1.6) e.state = 'chase';
+        else if (bp < 2.55) { e.state = 'slamW'; e.t = .95 * (1 - (bp - 1.6) / .95); }
+        else if (bp < 3.3) e.state = 'rec';
+        else if (bp < 4.35) { e.state = 'rootW'; e.t = 1.05 * (1 - (bp - 3.3) / 1.05); e.lines = [e.yaw - .42, e.yaw, e.yaw + .42]; }
+        else if (bp < 4.95) e.state = 'rec';
+        else if (bp < 5.55) { e.state = 'iceW'; e.t = .5 * (1 - (bp - 4.95) / .6); }
+        else if (bp < 5.95) e.state = 'rec';
+        else if (bp < 6.85) { e.state = 'summonW'; e.t = .9 * (1 - (bp - 5.95) / .9); }
+        else if (bp < 7.35) e.state = 'rec';
+        else if (bp < 8.1) e.state = 'chase';
+        else if (bp < 9.5) e.state = 'groggy';
+        else { e.state = 'dead'; e.t = Math.max(.001, .35 * (1 - (bp - 9.5) / .4)); }
+        e.gauge = (t * 9) % 100;
+        (mobDrawer(e) || drawBoss)(e);
       } else if (e.type === 'boss' && e.kind !== 'queen' && e.kind !== 'redback') {
         e.yaw = .8 + Math.sin(t * .4) * .5;
         const bp = t % 6;

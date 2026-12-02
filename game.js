@@ -3030,7 +3030,7 @@ function populate() {
   G.cleared = false;
 }
 function setupChests() {
-  G.chests = MAP.chests.map((c, i) => { const open = C.opened.includes(spotKey('c', i)); return { ...c, i, open, t: open ? 1 : 0, seen: false }; });
+  G.chests = MAP.chests.map((c, i) => { const open = C.opened.includes(spotKey('c', i)); return { ...c, i, open, t: open ? 9 : 0, seen: false }; });
   for (const p of MAP.pois) p.found = C.found.includes(spotKey('p', MAP.pois.indexOf(p)));
 }
 // 잡은 보스는 길이 바뀔 때(등불에서 새 길)까지 다시 나오지 않아요: keyed by zone, its layout seed and home spot
@@ -3390,12 +3390,29 @@ function loadTick(now) {
   requestAnimationFrame(loadTick);
 }
 
-/* ---------- chests: rare, a little shine, and a fistful of loot ---------- */
+/* ---------- 보물 상자: 다섯 등급 — 나무 → 쇠테 → 은 → 자수정 → 붉은 황금 (12/2 새로) ----------
+   상자는 면마다 픽셀을 3D로 찍어 그림(chFace: 면 좌표로 판자·쇠띠·모서리 쇠·장식 줄·자물쇠를 칠하고 깊이 비교).
+   멀리서도 보이게: 진한 외곽선 + 등급 색 테두리 빛, 발밑에 숨 쉬는 빛 웅덩이, 은부터 잎 위로 솟는 빛기둥,
+   떠오르는 빛 알갱이·반짝임, 몇 초마다 뚜껑이 들썩이며 틈으로 빛이 샘. 열면 뚜껑이 튕겨 뒤로 넘어가고(안쪽이 보임)
+   안에서 빛살이 뻗고, 동전·보석 더미가 보임. 저주받은 상자(drawCurseChest)도 같은 도구로 그리고, 둘레에 촉수가 꿈틀거림 */
+// 보상: gold 골드 배수, items 개수, min 아이템마다 최소 등급(RARITY 번호). 확률은 map.js generateZone의 tier() (73·16·7·3·1%)
+// 모양: w 가로·d 깊이·hb 몸 높이·hl 뚜껑 높이(타일), dome 둥근 뚜껑, panel 몸판 무늬, straps 쇠띠, 색은 rampOf가 기억하게 상수 배열
 const CHEST = [
-  { name: '나무 상자', body: [138, 98, 60], band: [84, 66, 52], gold: 1, items: 1 },
-  { name: '쇠 상자', body: [118, 116, 124], band: [70, 68, 78], gold: 2, items: 2 },
-  { name: '황금 상자', body: [214, 168, 60], band: [150, 96, 40], gold: 4, items: 3 },
+  { name: '나무 상자', gold: 1, items: 1, min: [], w: 1.16, d: .78, hb: .5, hl: .2, dome: false, panel: 'plank',
+    body: [160, 108, 62], trim: [98, 66, 42], line: [70, 46, 30], lock: [214, 168, 86], inner: [62, 40, 28], glow: [255, 204, 132], css: '#d8a060', pool: .2, beam: 0, motes: 1 },
+  { name: '쇠 상자', gold: 2, items: 2, min: [2], w: 1.26, d: .82, hb: .5, hl: .3, dome: true, panel: 'plank', straps: true,
+    body: [156, 88, 50], trim: [74, 74, 86], line: [70, 40, 26], lock: [96, 96, 110], inner: [66, 32, 26], glow: [206, 226, 255], css: '#c8d4e8', pool: .28, beam: 0, motes: 2 },
+  { name: '은 상자', gold: 3, items: 2, min: [2, 1], w: 1.32, d: .86, hb: .52, hl: .34, dome: true, panel: 'engrave', frame: true,
+    body: [198, 202, 210], trim: [238, 240, 244], line: [112, 120, 138], lock: [240, 240, 236], gem: [70, 200, 236], inner: [44, 74, 124], glow: [190, 236, 255], css: '#cfefff', pool: .36, beam: 40, motes: 3 },
+  { name: '자수정 상자', gold: 4, items: 3, min: [3], w: 1.38, d: .88, hb: .54, hl: .36, dome: true, panel: 'fili',
+    body: [100, 54, 182], trim: [222, 222, 236], line: [214, 210, 236], lock: [236, 236, 248], gem: [255, 110, 196], inner: [56, 30, 116], glow: [204, 146, 255], css: '#c890ff', pool: .42, beam: 58, motes: 4 },
+  { name: '황금 상자', gold: 6, items: 3, min: [4], w: 1.46, d: .92, hb: .56, hl: .4, dome: true, panel: 'fili', crown: true, frame: true,
+    body: [180, 32, 42], trim: [244, 190, 62], line: [252, 210, 96], lock: [250, 200, 74], gem: [70, 220, 150], inner: [126, 22, 34], glow: [255, 208, 96], css: '#ffd24a', pool: .5, beam: 80, motes: 6 },
 ];
+// 저주받은 상자: 썩어 검보라가 된 판자, 그을린 쇠띠, 앞에는 플레이어를 따라 굴러가는 역병 눈, 이음매로 독빛 진물
+const CURSE_CHEST = { name: '저주받은 상자', w: 1.46, d: .92, hb: .56, hl: .44, dome: true, panel: 'plank', eye: true,
+  body: [110, 68, 120], trim: [96, 122, 96], line: [70, 40, 80], lock: [96, 122, 96], inner: [44, 20, 56], glow: [170, 120, 255], ooze: [150, 230, 90], css: '#b070ff', pool: 0, beam: 0, motes: 0 };
+const COIN_RGB = [255, 212, 84], CH_GEMS = [[255, 80, 110], [90, 200, 255], [120, 240, 140], [210, 120, 255], [255, 236, 120]];
 function nearChest(r = 1.7) {
   const p = G.player;
   let best = null, bd = r;
@@ -3406,55 +3423,402 @@ function openChest(c) {
   if (c.open) return;
   c.open = true; c.t = 0; questEvent('chest');
   C.opened.push(spotKey('c', c.i));
-  const T = CHEST[c.tier], L = Math.min(LV_CAP, areaLevel(MAP.zone) + c.tier);
+  const T = CHEST[c.tier] || CHEST[0], L = Math.min(LV_CAP, areaLevel(MAP.zone) + Math.min(3, c.tier));
   const g = Math.max(1, Math.round(8 * Math.pow(1.07, L - 1) * (.7 + Math.random() * .6) * T.gold * (1 + ST.gold / 100)));
-  dropAt(c.x, c.y, { gold: g });
+  later(.12, () => dropAt(c.x, c.y, { gold: g }));
   for (let k = 0; k < T.items; k++) {
-    const it = rollDrop('elite', L);
-    if (k === 0 && c.tier && it.rarity < c.tier + 1) { it.rarity = c.tier + 1; it.opts = rollOptions(BASES[it.base], it.rarity); }   // the box promises at least this much
-    dropAt(c.x, c.y, { item: it });
+    const it = rollDrop('elite', L), m = T.min[k] || 0;
+    if (it.rarity < m) { it.rarity = m; it.opts = rollOptions(BASES[it.base], it.rarity); }   // the box promises at least this much
+    later(.18 + k * .14, () => dropAt(c.x, c.y, { item: it }));   // 뚜껑이 열린 뒤에 하나씩 튀어나와요
   }
   if (c.tier) C.potions = 3; C.mpots = 3;
-  burst(c.x, c.y, .7, 14 + c.tier * 8, c.tier === 2 ? [255, 214, 120] : [220, 200, 160]);
-  sound(c.tier ? 'rare' : 'coin');
+  const R = fxRamp(T.glow);
+  burst(c.x, c.y, .8, 12 + c.tier * 7, T.glow); burst(c.x, c.y, .8, 6 + c.tier * 3, COIN_RGB);
+  G.shake = Math.max(G.shake || 0, .05 + c.tier * .03);
+  if (c.tier >= 2) pfx('mana-burst', c.x, c.y, { z: .8, r: .5 + c.tier * .12, life: .6, palette: [R[0], R[1], R[2], R[3], R[4], R[5], R[6]].map(rgbHex) });
+  if (c.tier >= 3) pfx('holy-pillar', c.x, c.y, { z: 0, r: .7 + (c.tier - 3) * .25, life: .9 });
+  sound(c.tier ? 'rare' : 'coin'); if (c.tier >= 2) sound('drop5', c.tier >= 4 ? 1 : .7);
   setStatus(`${T.name}를 열었다!${c.tier ? ' 물약도 가득 찼어요.' : ''}`, 2.6);
   gainXp(mobXp(L) * (1 + c.tier));
   saveDirty = true; hud();
 }
-function drawChest(c) {
-  const q = project(c.x, c.y, .4);
-  if (q.sx < clipX0 - 24 || q.sx > clipX1 + 24 || q.sy < clipY0 - 24 || q.sy > clipY1 + 30) return;
-  const T = CHEST[c.tier], x0 = c.x - .55, x1 = c.x + .55, y0 = c.y - .38, y1 = c.y + .38, h = .55;
-  box(x0, y0, 0, x1, y1, h, T.body, c.i * 3);
-  for (const bx of [x0 + .18, x1 - .18]) box(bx - .05, y0 - .015, 0, bx + .05, y1 + .015, h + .015, T.band, 1);   // iron bands
-  box(x0 - .015, y0 - .015, 0, x1 + .015, y1 + .015, .07, T.band, 2);                                            // a foot rim
-  const k = c.open ? ease(clamp(c.t / .4, 0, 1)) : 0;
-  if (k < .35) {
-    // the lid, closed, with a brass lock on the front
-    box(x0 - .03, y0 - .03, h, x1 + .03, y1 + .03, h + .16 * (1 - k), T.body, c.i * 3 + 1);
-    for (const bx of [x0 + .18, x1 - .18]) box(bx - .05, y0 - .04, h, bx + .05, y1 + .04, h + .17, T.band, 1);
-    box(c.x - .08, y1 + .02, h - .14, c.x + .08, y1 + .06, h + .08, BRASS, 5);
-  } else {
-    // open: a dark inside with a glint of coins, and the lid standing up at the back
-    box(x0 + .06, y0 + .06, h + .01, x1 - .06, y1 - .06, h + .03, [40, 30, 26], 0);
-    for (let n = 0; n < 4 + c.tier * 3; n++) sphere(x0 + .15 + hash(n, c.i) * .8, y0 + .12 + hash(c.i, n) * .5, h + .05, .06, [255, 214, 90], 'gloss');
-    box(x0 - .03, y0 - .14, h, x1 + .03, y0 - .02, h + .55 * k, T.body, c.i * 3 + 1);
-  }
-  castShadow(c.x, c.y, .25, .62, 1, .3);
+const rgbHex = c => { const h = v => (v & 255).toString(16).padStart(2, '0'); return '#' + h(c) + h(c >> 8) + h(c >> 16); };   // rgb() 값 → '#rrggbb' (pfx 팔레트)
+
+// ── 그리기 도구 ──
+// 상자가 칠한 픽셀을 화면 칸(CH_GX·GY·GW·GH) 안에 적어 두고 외곽선·테두리 빛을 그 둘레에 그림
+let CH_G = new Uint8Array(4096), CH_GX = 0, CH_GY = 0, CH_GW = 0, CH_GH = 0;
+const CHP = new Float64Array(6);   // geo(s, t)가 써 넣는 자리: 로컬 a(가로)·f(앞)·z(높이), 법선 na·nf·nz
+const CH_OUT = rgb(22, 14, 22);
+const chPick = (R, k) => R[k < 0 ? 0 : k > 4 ? 4 : k | 0];
+// 상자 한 면: s·t를 ns x nt로 훑어 geo(s, t) → CHP, tex(s, t, k, inner) → 색(0이면 건너뜀). lid면 뒤 위 모서리(경첩)를 축으로 B.phi만큼 젖힘.
+// two면 등진 쪽도 그림(뚜껑 안쪽: inner 참, 빛은 뒤집은 법선으로). 무늬는 늘 픽셀 한가운데 자리의 것을 칠함(면 위로 되짚어 감):
+// 그래서 한 픽셀 굵기 줄도 점선이 되지 않고 또렷한 계단 줄이 돼요. curved면(둥근 뚜껑·반원) 되짚기를 샘플마다 다시 잼
+const CHQ = new Float64Array(6);   // chProj가 써 넣는 자리: 화면 sx·sy, 깊이 d, 화면 법선 x·y·z
+function chProj(B, s, t, geo, lid) {
+  geo(s, t);
+  let f = CHP[1], z = CHP[2], nf = CHP[4], nz = CHP[5]; const a = CHP[0], na = CHP[3];
+  if (lid) { const fh = -B.d / 2, zh = B.hb, c = Math.cos(B.phi), sn = Math.sin(B.phi), df = f - fh, dz = z - zh; f = fh + df * c - dz * sn; z = zh + df * sn + dz * c; const n2 = nf * c - nz * sn; nz = nf * sn + nz * c; nf = n2; }
+  const x = B.x + B.ax * a + B.fx * f, y = B.y + B.ay * a + B.fy * f, zz = z + B.z0, u = (x - y) / R2, v = (x + y) / R2;
+  const wx = B.ax * na + B.fx * nf, wy = B.ay * na + B.fy * nf, vv = (wx + wy) / R2;
+  CHQ[0] = OX + u * S; CHQ[1] = OY + (v * SIN - zz * COS) * S; CHQ[2] = v * COS + zz * SIN + .02;
+  CHQ[3] = (wx - wy) / R2; CHQ[4] = vv * SIN - nz * COS; CHQ[5] = vv * COS + nz * SIN;
 }
-function drawChestShine(c) {
-  if (c.open) return;
-  const q = project(c.x, c.y, .7);
-  if (q.sx < clipX0 - 20 || q.sx > clipX1 + 20 || q.sy < clipY0 - 40 || q.sy > clipY1 + 30) return;
-  const t = G.time * 1.3 + c.i * 1.7, f = t - Math.floor(t);
-  if (f < .25) {   // a little four-point twinkle that comes and goes
-    const r = f < .12 ? 2 : 3, ox = Math.round(Math.sin(c.i * 3.1) * 4), oy = -4;
-    drawDots([[q.sx + ox, q.sy + oy], [q.sx + ox - r, q.sy + oy], [q.sx + ox + r, q.sy + oy], [q.sx + ox, q.sy + oy - r], [q.sx + ox, q.sy + oy + r]], rgb(255, 246, 200));
+function chFace(B, s0, s1, t0, t1, ns, nt, geo, tex, lid, two, kb = -.1, curved) {
+  const hs = (s1 - s0) / ns * .5 || 1e-3, ht = (t1 - t0) / nt * .5 || 1e-3, sl = Math.min(s0, s1), sh = Math.max(s0, s1), tl = Math.min(t0, t1), th = Math.max(t0, t1);
+  let ia = 0, ib = 0, ic = 0, id = 0;   // 화면 → 면 좌표 (역 야코비안)
+  const jac = (s, t) => {
+    chProj(B, s + hs, t, geo, lid); const xs = CHQ[0], ys = CHQ[1]; chProj(B, s, t + ht, geo, lid); const xt = CHQ[0], yt = CHQ[1]; chProj(B, s, t, geo, lid);
+    const a = (xs - CHQ[0]) / hs, b = (xt - CHQ[0]) / ht, c = (ys - CHQ[1]) / hs, d = (yt - CHQ[1]) / ht, det = a * d - b * c;
+    if (Math.abs(det) < 1e-6) { ia = ib = ic = id = 0; return; }
+    ia = d / det; ib = -b / det; ic = -c / det; id = a / det;
+  };
+  if (!curved) jac((s0 + s1) / 2, (t0 + t1) / 2);
+  for (let i = 0; i <= ns; i++) { const s = s0 + (s1 - s0) * i / ns; for (let j = 0; j <= nt; j++) {
+    const t = t0 + (t1 - t0) * j / nt;
+    if (curved) jac(s, t); else chProj(B, s, t, geo, lid);
+    const sx = CHQ[0], sy = CHQ[1], ix = sx | 0, iy = sy | 0;
+    if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+    const d = CHQ[2], k0 = iy * W + ix;
+    if (d <= zb[k0]) continue;
+    const ex = ix + .5 - sx, ey = iy + .5 - sy, sc = clamp(s + ia * ex + ib * ey, sl, sh), tc = clamp(t + ic * ex + id * ey, tl, th);
+    if (curved) chProj(B, sc, tc, geo, lid);   // 픽셀 한가운데의 법선
+    let ssx = CHQ[3], ssy = CHQ[4], ssz = CHQ[5], inner = false;
+    if (ssz <= .02) { if (!two) continue; ssx = -ssx; ssy = -ssy; ssz = -ssz; inner = true; }
+    const col = tex(sc, tc, clamp(-.55 * ssx - .6 * ssy + .58 * ssz + .15, 0, 1) * 4.6 + kb, inner, ix, iy); if (!col) continue;
+    zb[k0] = d; pix[k0] = col;
+    const gx = ix - CH_GX, gy = iy - CH_GY; if (gx >= 0 && gy >= 0 && gx < CH_GW && gy < CH_GH) CH_G[gy * CH_GW + gx] = 1;
+  } }
+}
+// 화면 칸 잡기: 상자(열린 뚜껑까지)가 들어갈 칸, 둘레 3픽셀
+function chGrid(B, top) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const a of [-1, 1]) for (const f of [-1, 1]) for (const z of [0, top]) {
+    const q = project(B.x + B.ax * a * (B.w / 2 + .1) + B.fx * f * (B.d / 2 + .1 + (z ? B.d * .6 : 0)), B.y + B.ay * a * (B.w / 2 + .1) + B.fy * f * (B.d / 2 + .1 + (z ? B.d * .6 : 0)), z + B.z0);
+    x0 = Math.min(x0, q.sx); y0 = Math.min(y0, q.sy); x1 = Math.max(x1, q.sx); y1 = Math.max(y1, q.sy);
   }
-  if (c.tier === 2) {
-    const pts = [], off = Math.floor(G.time * 10);
-    for (let k = 4; k < 34; k++) if ((k + off) % 4 !== 0) pts.push([q.sx, q.sy - k]);
-    drawDots(pts, rgb(255, 214, 110));
+  CH_GX = Math.floor(x0) - 3; CH_GY = Math.floor(y0) - 3; CH_GW = Math.ceil(x1) - CH_GX + 4; CH_GH = Math.ceil(y1) - CH_GY + 4;
+  if (CH_GW * CH_GH > CH_G.length) CH_G = new Uint8Array(CH_GW * CH_GH * 2);
+  CH_G.fill(0, 0, CH_GW * CH_GH);
+}
+// 외곽선: 상자 픽셀 바로 바깥(뒤에 있는 것만)을 진하게, 그 바깥 한 줄은 등급 색 빛(glow 세기 gk, 디더)
+function chOutline(glow, gk) {
+  const gw = CH_GW, gh = CH_GH, G2 = CH_G, gc = glow ? rgb(...glow) : 0;
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const k = gy * gw + gx; if (G2[k]) continue;
+    let nb = -1;
+    if (gx > 0 && G2[k - 1] === 1) nb = k - 1; else if (gx < gw - 1 && G2[k + 1] === 1) nb = k + 1; else if (gy > 0 && G2[k - gw] === 1) nb = k - gw; else if (gy < gh - 1 && G2[k + gw] === 1) nb = k + gw;
+    if (nb < 0) continue;
+    const ix = gx + CH_GX, iy = gy + CH_GY; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+    const i = iy * W + ix, j = (CH_GY + (nb / gw | 0)) * W + CH_GX + nb % gw;
+    if (zb[i] >= zb[j]) continue;   // 앞에 무언가(덤불·돌)가 있으면 선을 긋지 않음
+    pix[i] = CH_OUT; zb[i] = zb[j] - .001; G2[k] = 2;
+  }
+  if (!gc || gk <= 0) return;
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const k = gy * gw + gx; if (G2[k]) continue;
+    if (!((gx > 0 && G2[k - 1] === 2) || (gx < gw - 1 && G2[k + 1] === 2) || (gy > 0 && G2[k - gw] === 2) || (gy < gh - 1 && G2[k + gw] === 2))) continue;
+    const ix = gx + CH_GX, iy = gy + CH_GY; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+    if (bayerAt(ix, iy) < gk) pix[iy * W + ix] = gc;
+  }
+}
+// 발밑 빛 웅덩이: 둘레 땅을 등급 빛 색으로 물들임(가운데일수록 세게, 4x4 디더 계단)
+function chPool(x, y, R, col, k) {
+  if (k <= 0) return;
+  const q = project(x, y, 0), rx = R * S, ry = R * S * SIN, cr = col[0], cg = col[1], cb = col[2];
+  const ya = Math.max(clipY0, Math.floor(q.sy - ry)), yb = Math.min(clipY1, Math.ceil(q.sy + ry)), xa = Math.max(clipX0, Math.floor(q.sx - rx)), xb = Math.min(clipX1, Math.ceil(q.sx + rx));
+  for (let iy = ya; iy <= yb; iy++) { const dy = (iy + .5 - q.sy) / ry; for (let ix = xa; ix <= xb; ix++) {
+    const dx = (ix + .5 - q.sx) / rx, dd = dx * dx + dy * dy; if (dd >= 1) continue;
+    const a = (1 - dd) * (1 - dd) * k, lv = Math.floor(a * 3 + bayerAt(ix, iy)); if (lv <= 0) continue;
+    const m = Math.min(.6, lv * .16), i = iy * W + ix, c = pix[i];
+    pix[i] = rgb(lerp(c & 255, cr, m), lerp(c >> 8 & 255, cg, m), lerp(c >> 16 & 255, cb, m));
+  } }
+}
+// 상자 몸·뚜껑을 칠하는 무늬: 등급(T)마다 재질 다섯(몸판·테 쇠·장식 줄·자물쇠·안쪽)과 위치 규칙
+function chTex(T, B) {
+  const RB = rampOf(T.body), RT = rampOf(T.trim), RL = rampOf(T.line), RK = rampOf(T.lock), RI = rampOf(T.inner), RG = T.gem ? rampOf(T.gem) : null;
+  const hw = B.w / 2, hd = B.d / 2, hb = B.hb, wood = !T.dome;
+  const CW = .12, BB = .1, TB = .1, SW = .06, LW = .13, LH = .25;   // 굵기는 한 픽셀 넘게(앞면 1픽셀 ≈ 가로 .11·세로 .09타일)
+  const HI = rgb(255, 250, 232), DARK = rgb(20, 12, 18);
+  const metal = (R, k, e) => e < .025 ? chPick(R, k + .7) : chPick(R, k);   // 쇠 가장자리는 빛을 받아 한 단 밝게
+  const rivet = (R, k) => chPick(R, k + 1.6);
+  const plank = (s, t, k, n) => {   // 판자: 1타일에 n장, 판자마다 밝기를 번갈아(앞면은 좁아서 이음매 줄 대신)
+    const p = t * n;
+    return chPick(RB, k + ((Math.floor(p) & 1) ? -.45 : .2));
+  };
+  // 장식판: 판 안쪽 한 줄 테(engrave는 어두운 새김, fili는 테 색 금속 줄)와 가운데 무늬
+  const ornate = (u, v, k, pu, pv) => {   // u·v: 판 안에서 0..1, pu·pv: 판 크기(타일)
+    const eu = Math.min(u, 1 - u) * pu, ev = Math.min(v, 1 - v) * pv, e = Math.min(eu, ev);
+    const R = RL;
+    if (T.frame && pv > .5 && e > .06 && e < .16) return T.panel === 'fili' ? chPick(R, k + .3) : chPick(R, k - .4);   // 안쪽 테: 넓은 뚜껑에만
+    const cu = (u - .5) * pu, cv = (v - .5) * pv, dm = Math.abs(cu) / .9 + Math.abs(cv) / .55;
+    if (T.frame && pv > .5 && e > .2 && Math.abs(dm - pv * .3) < .07) return T.panel === 'fili' ? chPick(R, k + .3) : chPick(R, k - .4);   // 뚜껑 가운데 마름모 고리
+    return chPick(RB, k);
+  };
+  const eye = (s, t, k) => {   // 역병 눈(뚜껑 앞): 아몬드 눈꺼풀, 누런 흰자, 독빛 홍채, 세로 동공이 플레이어 쪽으로 굴러감. 깜빡임, 싸울 땐 붉게
+    const ex = s / .36, ey = (t - 1.0) / .5, open = 1 - ex * ex; if (open <= 0 || Math.abs(ey) > open) return 0;
+    if (Math.abs(ey) > open - .28 || Math.abs(ex) > .88) return DARK;   // 눈꺼풀 테
+    if (B.blink) return Math.abs(ey) < .25 ? DARK : chPick(RB, k - .5);
+    const px = ex - B.look * .38;
+    if (Math.abs(px) < .1 && Math.abs(ey) < .7) return DARK;   // 세로 동공
+    if (px * px * 1.6 + ey * ey < .5) return B.rage ? (px < -.15 && ey < -.1 ? rgb(255, 200, 170) : rgb(250, 70, 50)) : (px < -.15 && ey < -.1 ? rgb(230, 255, 170) : rgb(140, 230, 70));
+    return ey > .3 ? rgb(196, 170, 90) : rgb(240, 224, 150);
+  };
+  return {
+    // 몸 앞면 (s = a, t = z)
+    front(s, t, k, inner) {
+      if (inner) return chPick(RI, k - 1);
+      const ea = hw - Math.abs(s), zt = hb - t;
+      if (ea < CW) {
+        if (Math.abs(ea - CW * .5) < .05 && (Math.abs(t - .16) < .055 || Math.abs(zt - .16) < .055) && !wood) return rivet(RT, k);
+        return metal(RT, k, ea);
+      }
+      if (t < BB || zt < TB) return Math.abs(s) < LW + .05 && zt < TB ? chPick(RK, k) : metal(RT, k, Math.min(t, zt));
+      if (Math.abs(s) < LW && zt < LH) {   // 자물쇠 판: 가운데 열쇠 구멍(또는 보석)
+        if (RG && Math.abs(s) < .06 && Math.abs(zt - LH * .5) < .06) return chPick(RG, k + 1.2);
+        if (!RG && Math.abs(s) < .05 && zt > LH * .3 && zt < LH * .8) return DARK;
+        return zt > LH - .07 ? chPick(RK, k - .8) : chPick(RK, k + .4);
+      }
+      if (T.straps && Math.abs(Math.abs(s) - hw * .52) < SW) return Math.abs(t - hb * .5) < .04 && Math.abs(Math.abs(s) - hw * .52) < .03 ? rivet(RT, k) : metal(RT, k, SW - Math.abs(Math.abs(s) - hw * .52));
+      if (T.ooze) { const col = Math.floor(s * 10), dr = hash(col, 3); if (dr < .45 && Math.abs(s * 10 - col - .5) < .3 && zt < TB + .05 + .2 * dr * (.6 + .4 * Math.sin(G.time * 1.3 + col))) return chPick(rampOf(T.ooze), k + .5); }   // 뚜껑 이음매에서 흘러내리는 독빛 진물
+      if (T.panel === 'plank') return plank(s, t - BB, k, 2 / (hb - BB - TB));
+      return ornate((s + hw - CW) / (B.w - 2 * CW), (t - BB) / (hb - BB - TB), k, B.w - 2 * CW, hb - BB - TB);
+    },
+    // 몸 옆면 (s = f, t = z)
+    side(s, t, k) {
+      const ef = hd - Math.abs(s), zt = hb - t;
+      if (ef < CW) return metal(RT, k, ef);
+      if (t < BB || zt < TB) return metal(RT, k, Math.min(t, zt));
+      if (!wood && Math.abs(s) < .14 && Math.abs(zt - .17) < .07) return Math.abs(zt - .17) < .03 && Math.abs(s) < .09 ? rivet(RK, k) : chPick(RK, k - .3);   // 손잡이 고리
+      if (T.panel === 'plank') return plank(s, t - BB, k, 2 / (hb - BB - TB));
+      return ornate((s + hd - CW) / (B.d - 2 * CW), (t - BB) / (hb - BB - TB), k, B.d - 2 * CW, hb - BB - TB);
+    },
+    // 둥근 뚜껑 (s = a, t = θ: 0 앞 아래 → π 뒤 아래)
+    dome(s, t, k, inner) {
+      if (inner) { const e = hw - Math.abs(s); return e < .05 ? chPick(RT, k - .6) : chPick(RI, k + (T.panel === 'fili' ? .4 : -.2) + (hash(Math.floor(s * 12), Math.floor(t * 6)) < .2 ? -.6 : 0)); }
+      const ea = hw - Math.abs(s), lip = Math.min(t, Math.PI - t);
+      if (T.eye) { const e = eye(s, t, k); if (e) return e; }
+      if (ea < CW) return Math.abs(ea - CW * .5) < .035 && Math.abs(t - Math.PI / 2) < .12 ? rivet(RT, k) : metal(RT, k + (k > 4 && hash(Math.floor(s * 20), Math.floor(t * 14)) < .12 ? 1 : 0), ea);
+      if (lip < .26) return T.ooze && t < .26 && hash(Math.floor(s * 10), 3) < .45 ? chPick(rampOf(T.ooze), k + .3) : Math.abs(s) < LW * .8 && t < .26 && !T.eye ? chPick(RK, k) : metal(RT, k, lip);
+      if (!T.eye && Math.abs(s) < LW * .75 && t < .8) return Math.abs(s) < .03 && t > .35 && t < .6 ? rivet(RK, k) : chPick(RK, k - (Math.abs(s) > LW * .75 - .03 ? .8 : 0));   // 걸쇠
+      if (T.straps && Math.abs(Math.abs(s) - hw * .52) < SW) return metal(RT, k, SW - Math.abs(Math.abs(s) - hw * .52));
+      if (T.crown && Math.abs(s) < .09 && Math.abs(t - Math.PI / 2) < .22) return Math.abs(s) < .045 && Math.abs(t - Math.PI / 2) < .1 ? chPick(RG, k + 1) : chPick(RT, k + .5);   // 뚜껑 꼭대기 보석
+      if (T.panel === 'plank') { const p = t / Math.PI * 3, fr = p - Math.floor(p); return fr < .22 ? chPick(RL, k - .2) : chPick(RB, k + ((Math.floor(p) & 1) ? -.3 : .1)); }   // 뚜껑 판자 셋, 이음매 한 픽셀
+      return ornate((s + hw - CW) / (B.w - 2 * CW), (t - .26) / (Math.PI - .52), k, B.w - 2 * CW, 1.1);
+    },
+    // 둥근 뚜껑 양끝 반원 (s = 반지름 비율, t = θ)
+    cap(s, t, k, inner) { if (inner) return chPick(RI, k - .5); return s > .82 ? metal(RT, k, (1 - s) * .2) : s > .7 && !T.straps ? chPick(RL, k + (T.panel === 'fili' ? .3 : -.4)) : metal(RT, k - .3, 1); },
+    // 납작 뚜껑(나무): 윗면 판자, 앞·옆 테, 밑면(열리면 보임)
+    ltop(s, t, k) { const e = Math.min(hw + .03 - Math.abs(s), hd + .03 - Math.abs(t)); if (e < .07) return chPick(RT, k - .3); const p = (t + hd) / B.d * 3, fr = p - Math.floor(p); return fr < .36 && t > -hd + .1 ? chPick(RL, k - .4) : chPick(RB, k + ((Math.floor(p) & 1) ? -.35 : .15)); },
+    lfront(s, t, k) { return Math.abs(s) < LW && t < .14 ? chPick(RK, k) : chPick(RT, k + (Math.abs(hw + .03 - Math.abs(s)) < .06 ? -.5 : 0)); },
+    lside(s, t, k) { return chPick(RT, k); },
+    lbot(s, t, k) { return chPick(RI, k - .3 + (hash(Math.floor(s * 9), 1) < .3 ? -.6 : 0)); },
+    // 열린 몸 안: 테 윗면, 안 벽, 바닥
+    rim(s, t, k) { return metal(RT, k - .3, 1); },
+    wall(s, t, k) { return chPick(RI, k - 1.4 + t * 2); },
+    floor(s, t, k) { return chPick(RI, 0); },
+  };
+}
+// 상자 한 개를 그림. T 등급 모양, o: { phi 뚜껑 젖힘(라디안), z0 들썩, sq 눌림, pile 안에 든 것, look/blink/rage 눈 }
+function chestModel(x, y, T, o) {
+  const B = { x, y, w: T.w, d: T.d, hb: T.hb * (o.sq || 1), hl: T.hl, ax: 1, ay: 0, fx: 0, fy: 1, phi: o.phi || 0, z0: o.z0 || 0, look: o.look || 0, blink: o.blink, rage: o.rage };
+  const q = project(x, y, .4);
+  if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 30 || q.sy > clipY1 + 40) return null;
+  chGrid(B, B.hb + B.hl + (B.phi > .2 ? B.d : 0) + .3);
+  const X = chTex(T, B), hw = B.w / 2, hd = B.d / 2, hb = B.hb, hl = B.hl, n = v => Math.max(3, Math.ceil(v * S * 1.45));   // 픽셀마다 한 번 넘게 (무늬는 픽셀 한가운데로 되짚으니 더 촘촘할 필요 없음)
+  // 몸: 앞, 양옆
+  chFace(B, -hw, hw, 0, hb, n(B.w), n(hb), (s, t) => { CHP[0] = s; CHP[1] = hd; CHP[2] = t; CHP[3] = 0; CHP[4] = 1; CHP[5] = 0; }, X.front);
+  for (const sd of [-1, 1]) chFace(B, -hd, hd, 0, hb, n(B.d), n(hb), (s, t) => { CHP[0] = sd * hw; CHP[1] = s; CHP[2] = t; CHP[3] = sd; CHP[4] = 0; CHP[5] = 0; }, X.side, false, false, .5);
+  if (B.phi > .15) {   // 열린 몸: 테 윗면, 안 벽, 바닥, 그리고 쌓인 것
+    const th = .07, fl = hb * .4;
+    chFace(B, -hw, hw, -hd, hd, n(B.w), n(B.d), (s, t) => { CHP[0] = s; CHP[1] = t; CHP[2] = hb; CHP[3] = 0; CHP[4] = 0; CHP[5] = 1; }, (s, t, k) => (hw - Math.abs(s) < th || hd - Math.abs(t) < th ? X.rim(s, t, k) : 0));
+    chFace(B, -hw + th, hw - th, fl, hb, n(B.w), n(hb), (s, t) => { CHP[0] = s; CHP[1] = -hd + th; CHP[2] = t; CHP[3] = 0; CHP[4] = 1; CHP[5] = 0; }, X.wall);
+    for (const sd of [-1, 1]) chFace(B, -hd + th, hd - th, fl, hb, n(B.d), n(hb), (s, t) => { CHP[0] = sd * (hw - th); CHP[1] = s; CHP[2] = t; CHP[3] = -sd; CHP[4] = 0; CHP[5] = 0; }, X.wall);
+    chFace(B, -hw + th, hw - th, -hd + th, hd - th, n(B.w), n(B.d), (s, t) => { CHP[0] = s; CHP[1] = t; CHP[2] = fl; CHP[3] = 0; CHP[4] = 0; CHP[5] = 1; }, X.floor);
+    if (o.pile) chPile(B, T, o.pile, fl, th);
+  }
+  // 뚜껑
+  const two = B.phi > .3, o2 = .025;
+  if (T.dome) {
+    const arc = Math.PI / 2 * (hd + hl);
+    chFace(B, -hw, hw, 0, Math.PI, n(B.w), n(arc), (s, t) => { const c = Math.cos(t), sn = Math.sin(t), nf = c / (hd + o2), nz = sn / hl, m = Math.hypot(nf, nz) || 1; CHP[0] = s; CHP[1] = c * (hd + o2); CHP[2] = hb + sn * hl; CHP[3] = 0; CHP[4] = nf / m; CHP[5] = nz / m; }, X.dome, true, two, -.6, true);
+    for (const sd of [-1, 1]) chFace(B, 0, 1, 0, Math.PI, n(Math.max(hd, hl)), n(arc), (s, t) => { CHP[0] = sd * (hw + .005); CHP[1] = Math.cos(t) * (hd + o2) * s; CHP[2] = hb + Math.sin(t) * hl * s; CHP[3] = sd; CHP[4] = 0; CHP[5] = 0; }, X.cap, true, two, -.1, true);
+  } else {
+    const a0 = hw + o2, f0 = hd + o2;
+    chFace(B, -a0, a0, -f0, f0, n(B.w), n(B.d), (s, t) => { CHP[0] = s; CHP[1] = t; CHP[2] = hb + hl; CHP[3] = 0; CHP[4] = 0; CHP[5] = 1; }, X.ltop, true);
+    chFace(B, -a0, a0, 0, hl, n(B.w), n(hl), (s, t) => { CHP[0] = s; CHP[1] = f0; CHP[2] = hb + t; CHP[3] = 0; CHP[4] = 1; CHP[5] = 0; }, X.lfront, true);
+    chFace(B, -a0, a0, 0, hl, n(B.w), n(hl), (s, t) => { CHP[0] = s; CHP[1] = -f0; CHP[2] = hb + t; CHP[3] = 0; CHP[4] = -1; CHP[5] = 0; }, X.lside, true);
+    for (const sd of [-1, 1]) chFace(B, -f0, f0, 0, hl, n(B.d), n(hl), (s, t) => { CHP[0] = sd * a0; CHP[1] = s; CHP[2] = hb + t; CHP[3] = sd; CHP[4] = 0; CHP[5] = 0; }, X.lside, true);
+    chFace(B, -a0, a0, -f0, f0, n(B.w), n(B.d), (s, t) => { CHP[0] = s; CHP[1] = t; CHP[2] = hb; CHP[3] = 0; CHP[4] = 0; CHP[5] = -1; }, X.lbot, true);
+  }
+  return B;
+}
+// 열린 상자 안: 금화 더미(가운데가 볼록), 등급이 높을수록 보석
+function chPile(B, T, n, fl, th) {
+  const hw = B.w / 2 - th - .05, hd = B.d / 2 - th - .05, top = B.hb + .04 + n * .006, gems = Math.max(0, Math.round((n - 8) / 3));
+  for (let k = 0; k < n; k++) {
+    const u = hash(k, 11) * 2 - 1, v = hash(11, k) * 2 - 1, h = 1 - (u * u + v * v) * .5;
+    const a = u * hw, f = v * hd, z = lerp(fl + .05, top, h) + B.z0;
+    sphere(B.x + B.ax * a + B.fx * f, B.y + B.ay * a + B.fy * f, z, .065, k < gems ? CH_GEMS[(k + B.w * 10 | 0) % CH_GEMS.length] : COIN_RGB, 'gloss');
+  }
+}
+// 등급에 맞춘 상자 그리기 (G.chests 하나)
+function drawChest(c) {
+  const T = CHEST[c.tier] || CHEST[0], tt = G.time, op = c.open;
+  // 닫힌 상자: 몇 초마다 들썩(뚜껑이 살짝 열렸다 닫히고 틈으로 빛), 열린 상자: 튕겨 열림(조금 넘쳤다 돌아옴)
+  let phi = 0, z0 = 0, sq = 1;
+  if (!op) { const pk = chPeek(c); phi = pk * .26; z0 = pk * .05 * Math.abs(Math.sin(tt * 38)); }
+  else { const u = clamp(c.t / .42, 0, 1), back = 1 + 2.4 * Math.pow(u - 1, 3) + 1.4 * Math.pow(u - 1, 2); phi = 1.92 * back; if (c.t < .16) { sq = 1 - .14 * Math.sin(c.t / .16 * Math.PI); } }
+  if (!op) { const br = .75 + .25 * Math.sin(tt * 2.2 + c.i); chPool(c.x, c.y, 1.15 + c.tier * .16, T.glow, T.pool * br); }
+  else if (c.t < 1.6) chPool(c.x, c.y, 1.3 + c.tier * .2, T.glow, (T.pool + .25) * (1 - c.t / 1.6));
+  const B = chestModel(c.x, c.y, T, { phi, z0, sq, pile: op ? 8 + c.tier * 4 : 0 });
+  if (!B) return;
+  chOutline(op ? null : T.glow, op ? 0 : (c.tier ? .35 : .18) + .3 * Math.max(0, Math.sin(tt * 3 + c.i)));
+  castShadow(c.x, c.y, .25, .75, 1, .3);
+}
+// 들썩임: 4.6초마다 0.55초 동안 (상자마다 때가 다름), 가까울 때만
+function chPeek(c) {
+  const p = G.player; if (!p || Math.hypot(p.x - c.x, p.y - c.y) > 16) return 0;
+  const ph = (G.time + c.i * 1.37) % 4.6; return ph < .55 ? Math.sin(ph / .55 * Math.PI) : 0;
+}
+// 잎 위에 그리는 것: 빛기둥(은부터), 반짝임, 떠오르는 빛 알갱이, 들썩일 때 새는 빛, 열 때 뻗는 빛살
+function drawChestShine(c) {
+  const T = CHEST[c.tier] || CHEST[0], R = fxRamp(T.glow), tt = G.time;
+  const q = project(c.x, c.y, T.hb + T.hl);
+  if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 100 || q.sy > clipY1 + 30) return;
+  if (c.open) { if (c.t < 1.3) chRays(c.x, c.y, T.hb + .1, c.t / 1.3, R, 5 + c.tier * 2, 14 + c.tier * 6); return; }
+  // 빛기둥: 가운데 흰 심, 양옆 등급 색, 위로 갈수록 디더로 옅어짐, 빛 마디가 위로 흘러감
+  if (T.beam) {
+    const H = T.beam, off = Math.floor(tt * 14), cx = Math.round(q.sx), y0 = Math.round(q.sy) - 5, wide = c.tier >= 4 ? 2 : 1;   // 뚜껑 바로 위에서 시작
+    for (let k = 0; k < H; k++) {
+      const v = k / H, iy = y0 - k, run = (k + off) % 9 < 2;
+      for (let dx = -wide - 1; dx <= wide + 1; dx++) {
+        const ix = cx + dx, edge = Math.abs(dx), keep = Math.pow(1 - v, edge ? 1.6 + edge * .5 : 1.1) * (edge > wide ? .45 : 1);
+        if (bayerAt(ix, iy) > keep) continue;
+        drawDots([[ix, iy]], edge === 0 ? (run || v < .25 ? R[6] : R[5]) : edge <= wide - 1 ? R[5] : edge === wide ? (run ? R[5] : R[4]) : R[3]);
+      }
+    }
+  }
+  // 떠오르는 빛 알갱이 (때마다 정해진 자리라 상태가 없음)
+  for (let k = 0; k < T.motes * 2; k++) {
+    const sp = .35 + hash(k, c.i) * .3, u = (tt * sp + hash(c.i, k)) % 1, a = hash(k * 3, c.i) * 6.283, r = .35 + hash(k, 7) * .5;
+    const p = project(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * .8, .3 + u * (1.4 + c.tier * .3)), ix = Math.round(p.sx + Math.sin(tt * 2 + k) * 1.2), iy = Math.round(p.sy);
+    if (u > .55 && bayerAt(ix, iy) > (1 - u) / .45) continue;
+    drawDots([[ix, iy]], u < .3 ? R[6] : R[4]);
+    if (c.tier >= 2 && u < .25) drawDots([[ix, iy + 1]], R[3]);
+  }
+  // 반짝임: 상자 위 여기저기 네 갈래 별 (높은 등급일수록 자주·크게)
+  for (let k = 0; k < 1 + (c.tier >> 1); k++) {
+    const t = tt * (1.1 + k * .23) + c.i * 1.7 + k * .41, f = t - Math.floor(t), cyc = Math.floor(t);
+    if (f > .22) continue;
+    const ox = Math.round((hash(cyc, c.i + k) - .5) * T.w * 11), oy = Math.round(-hash(c.i + k, cyc) * 8 - 2), L = (f < .08 || f > .16 ? 1 : 2) + (c.tier >= 3 ? 1 : 0);
+    const pts = [[q.sx + ox, q.sy + oy]]; for (let d = 1; d <= L; d++) pts.push([q.sx + ox - d, q.sy + oy], [q.sx + ox + d, q.sy + oy], [q.sx + ox, q.sy + oy - d], [q.sx + ox, q.sy + oy + d]);
+    drawDots(pts.slice(1), R[5]); drawDots([pts[0]], R[6]);
+  }
+  // 들썩일 때: 뚜껑 틈으로 빛 한 줄과 짧은 빛살
+  const pk = chPeek(c);
+  if (pk > .25) {
+    const pts = [];
+    for (let a = -T.w / 2 + .1; a <= T.w / 2 - .1; a += .05) { const p2 = project(c.x + a, c.y + T.d / 2 + .02, T.hb + .03); pts.push([p2.sx | 0, p2.sy | 0]); }
+    drawDots(pts, R[6]);
+    if (pk > .6) chRays(c.x, c.y + T.d * .3, T.hb, .35, R, 3, 6 + c.tier * 2);
+  }
+}
+// 빛살: 상자 입에서 위로 부채꼴로 뻗는 줄 (u 0→1: 뻗었다가 디더로 사라짐)
+function chRays(x, y, z, u, R, n, len) {
+  const q = project(x, y, z), grow = EASE.outQuart(clamp(u / .35, 0, 1)), fade = clamp((u - .35) / .65, 0, 1);
+  for (let k = 0; k < n; k++) {
+    const a = -Math.PI / 2 + (k - (n - 1) / 2) * (1.9 / Math.max(1, n - 1)) * .6 + Math.sin(k * 7.3) * .08, L = len * grow * (.6 + .4 * hash(k, 3));
+    for (let d = 3; d < L; d++) {
+      const ix = Math.round(q.sx + Math.cos(a) * d), iy = Math.round(q.sy + Math.sin(a) * d), v = d / L;
+      if (bayerAt(ix, iy) < fade + v * .5 - .1) continue;
+      drawDots([[ix, iy]], v < .4 ? R[6] : v < .75 ? R[5] : R[3]);
+    }
+  }
+}
+
+// ── 저주받은 상자 (역병 상자): 독 웅덩이 위에서 촉수가 꿈틀거리고, 앞의 눈이 플레이어를 따라감 ──
+// 촉수 자리: 각도(라디안, 0 = +x) · 길이 · 굵기 · 숙임(+면 상자 쪽으로, -면 바깥으로). 앞쪽(화면 아래)은 짧게, 눈을 가리지 않게
+const CURSE_TENT = [[1.85, 1.1, .16, -.5], [2.55, 1.7, .19, -.3], [3.25, 2.2, .2, .5], [3.95, 2.5, .21, .7], [4.65, 2.15, .2, .5], [5.35, 1.65, .19, -.3], [6.0, 1.05, .16, -.5], [.5, .65, .12, -.7]];
+const TENT_C = [168, 80, 188], TENT_TIP = [236, 126, 204], TENT_SUCK = [250, 214, 236], OOZE_C = [150, 230, 90], CURSE_PUD = [62, 28, 78];
+function drawCurseChest(c) {
+  const T = CURSE_CHEST, tt = G.time, op = c.state === 'open', fight = c.state === 'fight', p = G.player;
+  { const q = project(c.x, c.y, 1); if (q.sx < clipX0 - 60 || q.sx > clipX1 + 60 || q.sy < clipY0 - 60 || q.sy > clipY1 + 60) return; }   // 화면 밖
+  const gone = op ? clamp(c.t / .9, 0, 1) : 0;   // 풀리면 촉수가 땅속으로 빨려 들어감
+  // 독 웅덩이: 검보라 진창, 가장자리는 디더, 독빛 거품이 부풀었다 터짐
+  const pud = (1 - (op ? clamp(c.t / 2.5, 0, 1) : 0)) * (fight ? 1.2 : 1);
+  if (pud > 0) chPuddle(c.x, c.y, 1.3 * pud + .25, tt);
+  // 상자: 싸우는 동안 뚜껑이 덜컹이고 눈이 붉어짐
+  let phi = 0, z0 = 0;
+  if (!op) { const shake = fight ? .6 + .4 * Math.sin(tt * 9) : chPeek({ x: c.x, y: c.y, i: 7 }) * .7; phi = Math.max(0, shake) * (fight ? .18 : .2) * Math.abs(Math.sin(tt * (fight ? 17 : 11))); z0 = shake * .03 * Math.abs(Math.sin(tt * 31)); }
+  else { const u = clamp(c.t / .42, 0, 1); phi = 1.92 * (1 + 2.4 * Math.pow(u - 1, 3) + 1.4 * Math.pow(u - 1, 2)); }
+  const look = p ? clamp(((p.x - c.x) - (p.y - c.y)) / R2 / 3, -1, 1) : 0, blink = !op && (tt + 1.3) % 3.7 < .14;
+  const B = chestModel(c.x, c.y, T, { phi, z0, look, blink, rage: fight, pile: op ? 18 : 0 });
+  if (B) chOutline(op ? null : fight ? [255, 90, 90] : T.glow, op ? 0 : .3 + .35 * Math.max(0, Math.sin(tt * (fight ? 8 : 3))));
+  castShadow(c.x, c.y, .25, .75, 1, .3);
+  // 촉수: 바닥 구멍에서 솟아 굽이치고, 끝이 말려 들어감 (싸울 땐 빠르고 크게)
+  if (gone < 1) {
+    const sp = fight ? 2.3 : 1, amp = fight ? 1.6 : 1.2, grow = (fight ? 1.3 : 1.12) * (1 - EASE.inQuad(gone));
+    CURSE_TENT.forEach(([a, len, r0, lean], j) => {
+      const rb = .9 + hash(j, 5) * .25 + (len > 1.4 ? .1 : 0);
+      drawTentacle(c.x + Math.cos(a) * rb, c.y + Math.sin(a) * rb * .9, lean > 0 ? a + Math.PI : a, len * grow, r0, tt * sp * 1.7 + j * 1.9, amp, Math.abs(lean), -gone * .6);
+    });
+  }
+}
+// 촉수 하나: 마디 12개를 아래부터 쌓음 — 마디마다 꺾임 = 기본 숙임 + 끝일수록 강한 말림 + 위로 흘러가는 물결, 옆으로도 비틀림
+function drawTentacle(x0, y0, psi, len, r0, t, amp, lean, sink) {
+  if (len < .05) return;
+  { const q = project(x0, y0, 0); drawDots([[q.sx - 2, q.sy], [q.sx - 1, q.sy + 1], [q.sx, q.sy + 1], [q.sx + 1, q.sy + 1], [q.sx + 2, q.sy], [q.sx - 1, q.sy], [q.sx, q.sy], [q.sx + 1, q.sy]], rgb(18, 8, 22)); }   // 나온 구멍
+  const n = 14, L = len / n, curl = .85 + .35 * Math.sin(t * .45);
+  let x = x0, y = y0, z = -.15 + sink, th = lean * .12;
+  const pts = [[x, y, z]];
+  for (let k = 1; k <= n; k++) {
+    const u = k / n, c = u > .55 ? (u - .55) / .45 : 0;
+    th += lean * .03 + amp * .11 * Math.sin(t - u * 5) * (.4 + u) + curl * c * c * .5;   // 곧게 솟다가 물결치고, 끝이 갈고리처럼 말림
+    const ps = psi + .5 * Math.sin(t * .7 + u * 2.4) * u;
+    x += Math.sin(th) * Math.cos(ps) * L; y += Math.sin(th) * Math.sin(ps) * L; z += Math.cos(th) * L;
+    pts.push([x, y, z]);
+  }
+  for (let k = 0; k < n; k++) {
+    const u = k / n, ra = r0 * (1 - .78 * u) + .028, rb2 = r0 * (1 - .78 * (u + 1 / n)) + .028, a = pts[k], b = pts[k + 1];
+    if (b[2] < -.05) continue;   // 땅속
+    capsule(a, b, ra, rb2, () => (u > .7 ? TENT_TIP : TENT_C), 'lacq');
+    if (k >= 2 && k % 2 === 0 && u < .9) {   // 빨판: 말려 들어가는 안쪽에 연분홍 점
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], m = Math.hypot(dx, dy, dz) || 1, ox = dz * dx / m, oy = dz * dy / m, oz = -(dx * dx + dy * dy) / m;
+      const om = Math.hypot(ox, oy, oz) || 1, rr = ra * .8;
+      sphere(a[0] + ox / om * rr, a[1] + oy / om * rr, a[2] + oz / om * rr, .045, TENT_SUCK, 'solid');
+    }
+  }
+}
+function chPuddle(x, y, R, tt) {
+  const q = project(x, y, 0), rx = R * S, ry = R * S * SIN, c0 = rampOf(CURSE_PUD), go = rampOf(OOZE_C);
+  const ya = Math.max(clipY0, Math.floor(q.sy - ry)), yb = Math.min(clipY1, Math.ceil(q.sy + ry)), xa = Math.max(clipX0, Math.floor(q.sx - rx)), xb = Math.min(clipX1, Math.ceil(q.sx + rx));
+  for (let iy = ya; iy <= yb; iy++) { const dy = (iy + .5 - q.sy) / ry; for (let ix = xa; ix <= xb; ix++) {
+    const dx = (ix + .5 - q.sx) / rx, ang = Math.atan2(dy, dx), wob = 1 + .14 * Math.sin(ang * 5 + 1.3) + .08 * Math.sin(ang * 9 + tt * .8), dd = (dx * dx + dy * dy) / (wob * wob);
+    if (dd >= 1) continue;
+    const i = iy * W + ix, edge = dd > .72;
+    if (edge && bayerAt(ix, iy) < (dd - .72) / .28) continue;
+    const sh = Math.sin(ix * .7 + iy * 1.3 + tt * 1.5) + Math.sin(ix * .23 - tt);
+    pix[i] = dd > .9 ? go[1] : sh > 1.6 ? c0[3] : sh > 1.2 ? c0[2] : c0[1];
+  } }
+  // 거품: 자리마다 1.3초 주기로 부풀었다 터짐
+  for (let k = 0; k < 4; k++) {
+    const per = 1.3 + k * .21, u = ((tt + k * .53) % per) / per, a = hash(k, Math.floor((tt + k * .53) / per)) * 6.283, d = (.35 + hash(Math.floor((tt + k * .53) / per), k) * .6) * R;
+    const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d * .8;
+    if (u < .8) sphere(bx, by, .02, .03 + u * .07, OOZE_C, 'gloss');
+    else { const b = project(bx, by, .06), s2 = 2 + Math.round((u - .8) * 10); drawDots([[b.sx - s2, b.sy], [b.sx + s2, b.sy], [b.sx, b.sy - s2], [b.sx, b.sy + s2 * .5]], go[4]); }
+  }
+}
+// 저주받은 상자 위 (잎 위): 독기 알갱이가 높이 피어오름 — 숲 위로도 보이게
+function drawCurseShine(c) {
+  if (c.state === 'open' && c.t > 1.4) return;
+  const tt = G.time, q = project(c.x, c.y, 1); if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 100 || q.sy > clipY1 + 30) return;
+  if (c.state === 'open') { chRays(c.x, c.y, CURSE_CHEST.hb + .1, c.t / 1.4, fxRamp([200, 140, 255]), 9, 30); return; }
+  const RG = fxRamp(OOZE_C), RV = fxRamp([170, 110, 240]), n = c.state === 'fight' ? 26 : 16;
+  for (let k = 0; k < n; k++) {
+    const sp = .22 + hash(k, 2) * .25, u = (tt * sp + hash(3, k)) % 1, a = hash(k, 9) * 6.283, r = .3 + hash(k, 4) * 1.1 + u * .4;
+    const p = project(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * .8, .2 + u * 3.2), ix = Math.round(p.sx + Math.sin(tt * 1.6 + k * 2) * 2), iy = Math.round(p.sy);
+    if (u > .5 && bayerAt(ix, iy) > (1 - u) / .5) continue;
+    const R = k % 3 ? RV : RG; drawDots([[ix, iy]], u < .25 ? R[5] : R[3]); if (k % 4 === 0 && u < .6) drawDots([[ix, iy - 1]], R[2]);
   }
 }
 
@@ -8976,24 +9340,7 @@ function openMerch(m) {
 function drawEvents() {
   const c = G.curse;
   if (c) {
-    const op = c.state === 'open', k = op ? clamp(c.t / .4, 0, 1) : 0, x0 = c.x - .55, x1 = c.x + .55, y0 = c.y - .38, y1 = c.y + .38, h = .55, pulse = .5 + Math.sin(G.time * 4) * .5;
-    const body = [70, 40, 80], band = [30, 20, 36];
-    box(x0, y0, 0, x1, y1, h, body, 7);
-    for (const bx of [x0 + .18, x1 - .18]) box(bx - .05, y0 - .015, 0, bx + .05, y1 + .015, h + .015, band, 1);
-    if (!op) {
-      box(x0 - .03, y0 - .03, h, x1 + .03, y1 + .03, h + .16, body, 8);
-      for (const bx of [x0 + .18, x1 - .18]) box(bx - .05, y0 - .04, h, bx + .05, y1 + .04, h + .17, band, 1);
-      sphere(c.x, y1 + .05, h, .09, [180 + pulse * 75, 90, 255], 'gloss');   // a glowing violet seal
-      capsule([x0 - .1, c.y, h + .1], [x1 + .1, c.y, h + .1], .03, .03, () => [150, 120, 170], 'solid');   // chains
-      capsule([c.x, y0 - .1, h + .1], [c.x, y1 + .1, h + .1], .03, .03, () => [150, 120, 170], 'solid');
-      if (Math.random() < .25) G.sparks.push({ x: c.x + (Math.random() - .5), y: c.y + (Math.random() - .5), z: .4, vx: 0, vy: 0, vz: 1.2, t: 0, life: .8, color: Math.random() < .5 ? [170, 90, 230] : [80, 30, 110], small: true });
-      if (c.state === 'fight') ring(c.x, c.y, 1 + pulse * .3, 28, rgb(200, 120, 255), true);
-    } else {
-      box(x0 + .06, y0 + .06, h + .01, x1 - .06, y1 - .06, h + .03, [40, 30, 26], 0);
-      for (let n = 0; n < 9; n++) sphere(x0 + .15 + hash(n, 3) * .8, y0 + .12 + hash(3, n) * .5, h + .05, .06, [255, 214, 90], 'gloss');
-      box(x0 - .03, y0 - .14, h, x1 + .03, y0 - .02, h + .55 * k, body, 8);
-    }
-    castShadow(c.x, c.y, .25, .62, 1, .3);
+    drawCurseChest(c);   // 역병 상자: 독 웅덩이·촉수·눈 (보물 상자 그리기 도구로)
   }
   const m = G.merch;
   if (m) {
@@ -10783,7 +11130,7 @@ function update(dt) {
   for (const c of G.chests) {
     if (c.open) { c.t += dt; continue; }
     const d = Math.hypot(c.x - p.x, c.y - p.y);
-    if (d < 11) c.seen = true;
+    if (d < 11 + c.tier * 3) c.seen = true;   // 빛기둥이 있는 상자는 더 멀리서 보여요
     if (!G.over && d < 1.25) openChest(c);
   }
   if (!G.over) MAP.pois.forEach((q, i) => {
@@ -14781,6 +15128,7 @@ function draw() {
   }
   for (const d of G.drops) drawBeam(d);
   for (const c of G.chests) drawChestShine(c);
+  if (G.curse) drawCurseShine(G.curse);
   drawFires(); if (window.drawCreatorFire) window.drawCreatorFire();
   drawExits();
   MAP.lanterns.forEach(drawLanternGlow);
@@ -14889,7 +15237,7 @@ function drawLabels() {
     }
     if (p.recall > 0) { const q = project(p.x, p.y, 2.6), [x, y] = toScreen(q.sx, q.sy); want.set('recall', { x, y, elite: true, text: `귀환 중… ${(3 - p.recall).toFixed(1)}초` }); }
     const c = nearChest(3);
-    if (c) { const q = project(c.x, c.y, 1.1), [x, y] = toScreen(q.sx, q.sy); want.set('chest', { x, y, elite: true, text: `${CHEST[c.tier].name} · F 또는 가까이 가면 열기` }); }
+    if (c) { const q = project(c.x, c.y, 1.5), [x, y] = toScreen(q.sx, q.sy); want.set('chest', { x, y, elite: true, text: `${(CHEST[c.tier] || CHEST[0]).name} · F 또는 가까이 가면 열기` }); }
   }
   // 몬스터 이름표: only the 6 nearest, and each one steps up out of the way of signs and other foes (signs stay put)
   { const foes = [...want.entries()].filter(([, v]) => v.foe).sort((a, b) => a[1].d2 - b[1].d2);
@@ -16937,7 +17285,7 @@ function drawMinimap() {
     m.fillStyle = e.type === 'elite' ? '#ffd24a' : e.awake ? '#ff5a40' : '#a8402e';
     m.fillRect(x - (e.type === 'elite' ? 1 : 0), y, e.type === 'elite' ? 3 : 2, 2);
   }
-  for (const c of G.chests) if (c.seen || c.open) { const [x, y] = miniPos(c.x, c.y); m.fillStyle = c.open ? '#6e6a62' : ['#c89a5a', '#c8ccd6', '#ffd24a'][c.tier]; m.fillRect(x - 1, y - 1, 3, 2); }
+  for (const c of G.chests) if (c.seen || c.open) { const [x, y] = miniPos(c.x, c.y); if (c.open) { m.fillStyle = '#6e6a62'; m.fillRect(x - 1, y - 1, 3, 2); continue; } m.fillStyle = '#16141a'; m.fillRect(x - 3, y - 2, 7, 5); m.fillStyle = (CHEST[c.tier] || CHEST[0]).css; m.fillRect(x - 2, y - 1, 5, 3); m.fillStyle = Math.floor(G.time * 3 + c.i) % 2 ? '#fff6d8' : '#16141a'; m.fillRect(x, y, 1, 1); }   // 상자: 등급 색 상자 모양(가운데 자물쇠가 깜빡)
   for (const q of MAP.pois) if (q.found) { const [x, y] = miniPos(q.x, q.y); m.fillStyle = '#b8f0e0'; m.fillRect(x, y - 1, 1, 3); m.fillRect(x - 1, y, 3, 1); }
   if (MAP.town) for (const b of MAP.buildings) { const [x, y] = miniPos(b.nx, b.ny); m.fillStyle = rgbCss(HOUSE[b.type].sign); m.fillRect(x - 1, y - 1, 3, 3); }
   for (const ex of MAP.exits) { const [x, y] = miniPos(ex.x, ex.y); m.fillStyle = ex.to === 'town' ? '#ffe28a' : '#7ad0ff'; m.fillRect(x - 1, y - 1, 3, 3); }

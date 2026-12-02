@@ -10781,7 +10781,8 @@ function riftSpecial(e, dt, dx, dy, dist) {
   const p = G.player, frac = e.hp / e.maxHp;
   let st = 0; for (let k = 0; k < RIFT_STAGE.length; k++) if (frac <= RIFT_STAGE[k].at) st = k;
   if ((e.stage || 0) !== st) {   // a new stage: the crack flares, everything stops for a beat
-    e.stage = st; e.rs = null; e.jz = 0; e.riftCd = 2.2;
+    e.stage = st; e.rs = null; e.jz = 0; e.riftCd = 2.2; e.stageAt = G.time;
+    { const h = e.heartW || [e.x, e.y, 6]; pfx('implosion', h[0], h[1], { z: h[2], r: 2.6, palette: VOID_PAL }); pfx('dark-explosion', e.x, e.y, { r: 2.6, palette: VOID_PAL, delay: .35 }); pfx('star-fall', e.x, e.y, { r: 3.2, palette: VOID_PAL, delay: .45 }); }   // 새 흔적이 붙는 순간: 심장으로 빨려 들었다가 터져요
     toast(`틈을 지키는 것<small>${RIFT_STAGE[st].name}</small>`, 2.4); sound('boss_in');
     G.hitstop = .25; G.shake = .6;
     for (let k = 0; k < 3; k++) later(k * .12, () => G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 4 + k * 2, col: [ELEM_C.fire, ELEM_C.cold, ELEM_C.light][k], T: .5 }));
@@ -11417,7 +11418,113 @@ function updateFireFx(dt) {
   G.foeArrows = G.foeArrows.filter(a => !a.dead);
 }
 /* drawing */
+// 붉은등 우두머리 (12/2 새로): 붉은 협곡의 거대 장수풍뎅이. 옻칠한 듯 번들거리는 붉은 딱지날개 두 쪽(검은 점, 가운데 이음매)에
+// 등불 조각에서 불씨 금이 번져 나가요. 검붉은 앞가슴 방패엔 앞으로 뻗은 뿔 둘, 머리엔 위로 휘어 끝이 갈라진 큰 뿔과 빛나는 겹눈·큰 턱,
+// 가시 돋친 굵은 여섯 다리(세 발씩 번갈아). 부를 땐 딱지날개가 벌어지며 불빛 비치는 속날개가 떨고, 닫으면 다리·머리를 움츠리고,
+// 구를 땐 몸을 말아 공처럼 돌고, 뒤집히면 배 마디를 드러내고 다리를 버둥거려요.
+const RB_SHELL = [184, 40, 30], RB_DARK = [46, 20, 20], RB_PRO = [74, 28, 26], RB_LEG = [64, 28, 26], RB_HOT = [255, 150, 70], RB_BELLY = [128, 70, 50];
+function redbackPose(e, t, B) {
+  const st = e.state;
+  if (st === 'stompW') { const u = EASE.outQuad(clamp(1 - e.t / .85, 0, 1)); return { pitch: [.5 * u], open: .3 * u, tuck: 0, jaw: 1, snap: 12 }; }
+  if (st === 'rec' && B.from === 'stompW') return { pitch: [-.06], open: 0, tuck: 0, jaw: .3, snap: B.since < .1 ? 40 : 9 };
+  if (st === 'summonW' || (st === 'rec' && B.from === 'summonW')) return { pitch: [.1], open: 1, tuck: 0, jaw: .8 };
+  if (e.shut) return { pitch: [0], open: 0, tuck: 1, jaw: 0, snap: 14 };
+  if (st === 'dazed') return { pitch: [-.05], open: .1, tuck: .2, jaw: .2 };
+  if (st === 'spinW') return { pitch: [0], open: 0, tuck: .6, jaw: 0 };
+  return { pitch: [0], open: .03, tuck: 0, jaw: .5 + .5 * Math.sin(t * 7) };
+}
+function drawRedback(e) {
+  const B = bossMotion(e), t = B.t, S = 2.6, fl = e.flash > 0, dead = e.state === 'dead';
+  let z = 0, sq = 1;
+  if (e.state === 'spawn') z = -(e.t / .7) * .8 * S;
+  if (dead) sq = Math.max(.05, Math.min(1, e.t / .35));
+  if (e.squash) sq *= 1 - e.squash * .9;
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 14) % 2 === 1, dz = e.state === 'dazed';
+  const C = c => fl ? FLASH : c, shellC = C(warn ? MOSS_ANGRY : dz ? [148, 52, 40] : RB_SHELL), dark = C(RB_DARK), leg = C(RB_LEG), pro = C(warn ? [120, 50, 40] : RB_PRO);
+  const M = m => fl ? 'solid' : m;
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const S0 = bossEase(e, redbackPose(e, t, B), B.dt);
+  const rolling = e.state === 'roll' || e.state === 'spin' || e.state === 'charge';
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * S, e.y + (fy * f + sy * s2) * S, z + h * S * sq];
+  const pit = S0.pitch[0], cp = Math.cos(pit), sp = Math.sin(pit), P = (f, s2, h) => { const df = f + .45, dh = h - .12; return W3(-.45 + df * cp - dh * sp, s2, .12 + df * sp + dh * cp); };
+  const ball = (c, r, cc, m = 'solid') => sphere(c[0], c[1], c[2], r * S * sq, cc, M(m));
+  const tube = (a, b, r0, r1, cc, m = 'solid') => taper(a, b, r0 * S * sq, r1 * S * sq, cc, M(m));
+  const pp = c => partProj(c, 0), pDark = rgb(...RB_DARK), emb = dz ? [150, 90, 50] : [255, 170, 80];
+  const blot = (q, x, y, rr, out) => { for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) if (dx * dx + dy * dy <= rr * rr + .5) out.push([x + dx | 0, y + dy | 0]); };
+  // 뒤집힘: on its back — belly plates up, legs kicking in the air, the horn lolling to one side
+  if (e.state === 'groggy') {
+    const bc = P(-.12, 0, .3); ball(bc, .5, C(RB_BELLY), 'lacq'); ball(P(.34, 0, .26), .28, pro, 'lacq');
+    if (!fl) { const q = partProj(bc, .5 * S * sq), seg = []; for (let k = -2; k <= 3; k++) { const y = q.sy + k * q.rp * .26, w = Math.sqrt(Math.max(0, 1 - (k * .26) ** 2)) * q.rp * .8; for (let x = -w; x <= w; x++) seg.push([q.sx + x | 0, y | 0]); } dotsOn(q, seg, rgb(78, 40, 32)); }
+    for (let k = 0; k < 6; k++) { const side = k < 3 ? -1 : 1, f = (k % 3 - 1) * .28, w = Math.sin(t * 16 + k * 1.7) * .12, knee = P(f + w, side * .42, .82), foot = P(f - w + (k % 3 - 1) * .1, side * .3, 1.18);
+      tube(P(f, side * .25, .55), knee, .075, .06, leg, 'lacq'); tube(knee, foot, .055, .025, dark); }
+    tube(P(.5, .05, .28), P(.72, .42, .22), .1, .07, pro, 'lacq'); tube(P(.72, .42, .22), P(.8, .7, .36), .07, .03, pro, 'lacq');
+    castShadow(e.x, e.y, z + .5 * S, .55 * S, 1, 0);
+    return;
+  }
+  // 구르기: curled into a ball, the spotted shell turning over (rolling forward) or round (spinning)
+  if (rolling) {
+    const R = .56, c = W3(0, 0, R + .02); ball(c, R, shellC, 'lacq');
+    if (!fl) { const q = partProj(c, R * S * sq), ang = e.state === 'spin' ? t * 14 : t * 11, spots = [], hot = [], seam = [], spin = e.state === 'spin';
+      for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + ang, b = (hash(k, 3) - .5) * 2.2, x = Math.cos(b) * Math.sin(a), y = Math.sin(b), zz = Math.cos(b) * Math.cos(a);
+        if (zz < .15) continue; const X = spin ? x : y, Y = spin ? y * .9 : -x * .9; blot(q, q.sx + X * q.rp * .85, q.sy + Y * q.rp * .85, Math.max(1, q.rp * .12 * (.5 + zz)), k % 4 ? spots : hot); }
+      for (let a = 0; a < 6.283; a += .8 / q.rp) { const s = Math.sin(a + ang * (spin ? 1 : 0)); if (Math.cos(a + ang * (spin ? 1 : 0)) < 0) continue; seam.push(spin ? [q.sx + s * q.rp * .95 | 0, q.sy + Math.cos(a) * q.rp * .2 - q.rp * .1 | 0] : [q.sx + Math.sin(ang) * q.rp * .95 * Math.cos(a) | 0, q.sy + s * q.rp * .95 | 0]); }
+      dotsOn(q, seam, rgb(...emb)); dotsOn(q, spots, pDark); dotsOn(q, hot, rgb(...emb)); }
+    if (!STILL && Math.random() < .5) { const w = W3((Math.random() - .5) * .8, (Math.random() - .5) * .8, .05); G.sparks.push({ x: w[0], y: w[1], z: .1, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 2 + Math.random() * 2, t: 0, life: .35, color: [255, 160, 80], small: true }); }
+    castShadow(e.x, e.y, z + .5 * S, .6 * S, 1, 0);
+    return;
+  }
+  const moving = e.state === 'chase' || e.state === 'retreat', gg = (e.stride || t * 8) * 1.3, run = moving ? 1 : .1, tk = S0.tuck;
+  const lift = Math.abs(Math.sin(gg)) * .025 * run, rock = Math.sin(gg) * .03 * run, Pr = (f, s2, h) => P(f, s2, h + s2 * rock + lift);
+  // 다리: six thick legs — femur out and up, a spiked tibia down, a short clawed foot; tucked under when it shuts
+  for (let k = 0; k < 6; k++) {
+    const side = k < 3 ? -1 : 1, i = k % 3, f = [-.22, .04, .3][i], ph = ((i === 1) === (side > 0)) ? 0 : Math.PI;
+    const a = gg + ph, sw = Math.sin(a) * .12 * run, up = Math.max(0, Math.cos(a)) * .1 * run, splay = [-.2, 0, .2][i];
+    const front = i === 2 && pit > .2 ? pit : 0;   // 앞발을 치켜들어요
+    const hip = Pr(f, side * .24, .24), knee = P(f + sw * .5 + splay * .6, side * lerp(.52, .38, tk), lerp(.44, .3, tk) + up * .7 + lift + front * .7),
+      foot = P(f + sw + splay * 1.3 + front * .4, side * lerp(.64, .44, tk), lerp(.03, .12, tk) + up + front * .9), toe = P(f + sw + splay * 1.3 + .1 + front * .5, side * lerp(.7, .46, tk), .01 + up + front * .9);
+    tube(hip, knee, .085, .065, leg, 'lacq'); tube(knee, foot, .065, .035, leg, 'lacq');
+    if (!fl) { const kq = pp(knee), fq = pp(foot), tq = pp(toe); zLine(fq, tq, pDark, 2); zLine(tq, { sx: tq.sx + 1, sy: tq.sy + 1, d: tq.d }, pDark); const out = Math.sign(kq.sx - pp(hip).sx) || side; for (let n = 1; n <= 3; n++) { const u = n / 4, x = lerp(kq.sx, fq.sx, u), y = lerp(kq.sy, fq.sy, u), d = lerp(kq.d, fq.d, u) + 1; zLine({ sx: x, sy: y, d }, { sx: x + out * 2, sy: y - 1, d }, pDark); } }
+  }
+  ball(Pr(-.05, 0, .22), .27, C(RB_BELLY), 'lacq');   // 배
+  // 머리: under the pronotum's lip — glowing eyes, short pincers, and the great horn sweeping forward and up to a forked tip
+  const hd = .02 - tk * .12;
+  ball(Pr(.56 + hd, 0, .3), .17, dark, 'lacq');
+  for (const sd of [-1, 1]) { const op = S0.jaw * .08, j0 = Pr(.66 + hd, sd * .08, .2), j1 = Pr(.8 + hd, sd * (.13 + op), .16), j2 = Pr(.88 + hd, sd * (.05 + op * .5), .14);
+    tube(j0, j1, .04, .03, dark); tube(j1, j2, .03, .012, dark);
+    ball(Pr(.62 + hd, sd * .13, .34), .05, fl ? FLASH : dz ? [120, 110, 90] : warn ? [255, 240, 200] : [255, 176, 80], fl ? 'solid' : 'glow'); }
+  const hn = [Pr(.6 + hd, 0, .4), Pr(.8 + hd * .5, 0, .52), Pr(.96, 0, .74), Pr(.98, 0, .98), Pr(.9, 0, 1.16)];
+  tube(hn[0], hn[1], .14, .1, pro, 'lacq'); tube(hn[1], hn[2], .1, .075, pro, 'lacq'); tube(hn[2], hn[3], .075, .05, pro, 'lacq'); tube(hn[3], hn[4], .05, .03, pro, 'lacq');
+  for (const sd of [-1, 1]) tube(hn[4], Pr(.82, sd * .1, 1.26), .03, .012, pro, 'lacq');
+  // 앞가슴 방패: dark and glossy, two short horns jutting forward over the head
+  ball(Pr(.3, 0, .46), .3, pro, 'lacq');
+  for (const sd of [-1, 1]) { tube(Pr(.42, sd * .14, .62), Pr(.62, sd * .17, .7), .07, .04, pro, 'lacq'); tube(Pr(.62, sd * .17, .7), Pr(.72, sd * .15, .66), .04, .015, dark); }
+  // 딱지날개: two glossy red halves hinged along the back; a crack of ember light down the seam; they swing open to bare the wings
+  const op = S0.open, hinge = .72, sw2 = 1 + tk * .05;
+  const half = sd => { const ang = op * .95, ca = Math.cos(ang), sa = Math.sin(ang);   // 등 이음매를 축으로 바깥·위로 들려요(뒤끝이 더 들림)
+    return (f, s2, h) => { const dh = h - hinge; return Pr(f, sd * (s2 * ca - dh * sa), hinge + s2 * sa + dh * ca + op * (.08 + (.1 - f) * .22)); }; };
+  const qs = [];
+  for (const sd of [-1, 1]) { const H = half(sd);
+    tube(H(-.74, .11, .3), H(-.34, .13, .38), .2 * sw2, .31 * sw2, shellC, 'lacq'); tube(H(-.34, .13, .38), H(.1, .14, .41), .31 * sw2, .34 * sw2, shellC, 'lacq');
+    for (const f of [-.5, -.18, .08]) qs.push([partProj(H(f, .2, .39), .31 * sw2 * S * sq), sd, f]); }
+  if (op > .25 && !fl) {   // 속날개: two veined membranes fanned out behind, buzzing, ember light through them
+    const pV = rgb(255, 214, 150), pM = rgb(226, 132, 76), pE = rgb(150, 70, 44), buzz = Math.sin(t * 60) * .05 * op;
+    for (const sd of [-1, 1]) { const root = pp(Pr(-.1, sd * .12, .7)), N = 22;
+      for (let n = 0; n <= N; n++) { const u = n / N, tip = pp(Pr(-1.5 + u * 1.15 - Math.sin(u * 3.14) * .2, sd * (.4 + u * 1.25) * op, .9 + buzz * sd + u * .25));
+        zLine(root, tip, n === 0 || n === N ? pE : n % 4 ? pM : pV, n % 2 ? 1 : 2); } } }
+  if (!fl) {
+    for (const [q, sd, f] of qs) { const pts = [], n = f < -.3 ? 1 : 2; for (let j = 0; j < n; j++) { const a = hash(sd * 5 + f * 9 + j, 4) * 6.283, d = q.rp * (.25 + hash(j, f * 7 + sd) * .3);
+      blot(q, q.sx + Math.cos(a) * d, q.sy + Math.sin(a) * d * .7, Math.max(1, q.rp * .17), pts); } dotsOn(q, pts, pDark); }
+    if (op < .3) { const s0 = pp(Pr(.16, 0, .72)), s1 = pp(Pr(-.84, 0, .6)); zLine(s0, s1, rgb(...emb), 1, 3); }   // 이음매 사이 불빛
+    const sc = Pr(-.14, 0, .76);
+    for (const [q, sd, f] of qs) if (f === -.18) partMarks(half(sd)(-.18, .2, .39), .31 * S * sq, sd < 0 ? 83 : 89, { cracks: 4, from: true, at: sc, len: .75, glow: emb, crackC: [50, 14, 12], rate: 5 });
+    drawLampShard(sc, .085 * S * sq, [-fx * .3, -fy * .3, .9], dz ? .3 : 1);
+  }
+  if (!fl && !dead && !STILL && Math.random() < .2) { const w = partProj(Pr(-.4 + Math.random() * .5, (Math.random() - .5) * .5, .75), 0).w; G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: 1.4, t: 0, life: .5, color: [255, 160, 80], small: true }); }   // 불티
+  if (dz) for (let k = 0; k < 3; k++) { const a = t * 4 + k * 2.1; sphere(e.x + Math.cos(a) * .6, e.y + Math.sin(a) * .6, z + 1.4 * S, .07, [255, 230, 120], 'gloss'); }
+  castShadow(e.x, e.y, z + .5 * S, .58 * S, 1, 0);
+}
 function drawBeetle(e) {
+  if (e.kind === 'redback') return drawRedback(e);
   const elite = e.kind === 'furnace', boss = e.kind === 'redback', S = boss ? 2.6 : elite ? 1.6 : 1, t = G.time;
   let z = 0, sq = 1, col = boss ? REDBACK : elite ? [104, 70, 60] : e.frost ? [118, 168, 206] : BEETLE;
   if (e.state === 'spawn') z = -(e.t / .7) * .8 * S;
@@ -13059,108 +13166,254 @@ function drawHorn(e) {
 const ROOT_C = [104, 80, 62], CORE_C = [120, 230, 214], BOSS_MOSS = [70, 106, 62], EYE_GLOW = [255, 206, 110];
 const ROOT_C0 = ROOT_C, CORE_C0 = CORE_C, EYE_GLOW0 = EYE_GLOW, MOSS0 = MOSS;
 const ICE_GIANT = [150, 196, 230];   // 서리 거인 이스베른: the root giant's frame in blue ice, a white crown of icicles
+// ---- 보스 자세 공통 (12/2): 지난 상태·움직이는 빠르기를 기억하고, 그려진 자세를 상태마다의 목표로 부드럽게 옮겨요 ----
+function bossMotion(e) {
+  const t = G.time, dt = clamp(t - (e._bT == null ? t : e._bT), 0, .1); e._bT = t;
+  if (e._bPrev !== e.state) { e._bFrom = e._bPrev; e._bPrev = e.state; e._bAt = t; }
+  const mv = e._bX == null || dt <= 0 ? 0 : Math.hypot(e.x - e._bX, e.y - e._bY) / dt; e._bX = e.x; e._bY = e.y;
+  e._bMv = lerp(e._bMv || 0, clamp(mv / 4, 0, 1), 1 - Math.exp(-dt * 5));
+  return { t, dt, since: t - e._bAt, from: e._bFrom, mv: e._bMv };
+}
+// 목표 자세로: arrays (hands, feet) ease at tg.snap (a blow comes down fast), plain numbers (lean, head…) at 7
+function bossEase(e, tg, dt) {
+  const S = e._bS || (e._bS = {}), a = 1 - Math.exp(-dt * (tg.snap || 9)), b = 1 - Math.exp(-dt * 7);
+  for (const key in tg) { if (key === 'snap') continue; const v = tg[key];
+    if (Array.isArray(v)) { const s = S[key] || (S[key] = v.slice()); for (let j = 0; j < v.length; j++) s[j] = lerp(s[j], v[j], a); }
+    else S[key] = S[key] == null ? v : lerp(S[key], v, b); }
+  return S;
+}
+// 몸 겉 위의 점: the f (forward) at which a line drawn at side s, height h sits on the front of a few round parts
+function surfF(balls, s, h, pad) { let f = -9; for (const [cf, cs, ch, r] of balls) { const q = r * r - (s - cs) ** 2 - (h - ch) ** 2; f = Math.max(f, cf + (q > 0 ? Math.sqrt(q) : 0)); } return f + pad; }
+
+// 뿌리 거인 오르둔 (12/2 새로): 무너진 사당을 짊어진 뿌리와 돌의 거인. 굽은 등엔 이끼 망토와 돌탑, 어깨엔 부서진 돌기둥과 빛나는 버섯,
+// 꼬인 뿌리 다리와 땅을 움켜쥔 발, 땅에 닿는 긴 팔 끝엔 뿌리가 감싼 바위 주먹. 얼굴은 장승처럼 부리부리한 눈과 이를 드러낸 돌탈,
+// 머리엔 잎 달린 가지 뿔, 가슴엔 금줄(새끼줄과 흰 종이)과 갈라진 껍질 속 등불 조각. 자세는 상태마다 목표(ordunPose)로 옮겨 가요.
+const OD_BARK = [104, 80, 62], OD_BARK_D = [70, 52, 40], OD_BARK_L = [148, 114, 82], OD_STONE = [136, 136, 124], OD_STONE_D = [98, 102, 92];
+const OD_MOSS = [[54, 86, 48], [76, 116, 58], [110, 148, 70], [150, 180, 92]], OD_LEAF = [[70, 116, 52], [108, 146, 60], [170, 156, 72], [150, 116, 60]];
+const OD_STRAW = [218, 188, 122], OD_PAPER = [244, 240, 226], OD_RUNE = [120, 230, 214];
+const OD_TORSO = [[-.1, 0, 1.22, .55], [.05, 0, 1.5, .74], [.32, 0, 2, .8]];   // 몸통 공 (f, s, h, r): 금줄을 가슴 겉에 얹을 때
+function ordunPose(e, t, B) {
+  const st = e.state, fr = B.from, walk = st === 'chase' ? clamp(.45 + B.mv, 0, 1) : 0, ph = t * 3.1, sw = Math.sin(ph), cw = Math.cos(ph), br = Math.sin(t * 1.6) * .03;
+  if (st === 'slamW') { const u = EASE.outQuad(clamp(1 - e.t / .95, 0, 1)); return { L: [.45 - u * .6, -.52, 1.2 + u * 2.2], R: [.45 - u * .6, .52, 1.2 + u * 2.2], lean: .24 - u * .46, head: -.4 * u, slump: 0, roar: u * .5, walk: 0 }; }
+  if (st === 'rec' && fr === 'slamW') return { L: [1.3, -.44, .28], R: [1.3, .44, .28], lean: .55, head: .22, slump: .18, roar: .25, walk: 0, snap: B.since < .12 ? 34 : 8 };
+  if (st === 'rootW' || (st === 'rec' && fr === 'rootW')) { const dig = st === 'rootW' ? EASE.outQuad(clamp(1 - e.t / 1.05, 0, 1)) : 1; return { L: [1.1, -.72, .3 - dig * .6], R: [1.15, .68, .3 - dig * .6], lean: .5, head: .28, slump: .22, roar: 0, walk: 0 }; }
+  if (st === 'summonW' || (st === 'rec' && fr === 'summonW')) return { L: [.3, -1.7, 2.55], R: [.3, 1.7, 2.55], lean: -.16, head: -.6, slump: 0, roar: 1, walk: 0 };
+  if (st === 'groggy') return { L: [.95, -1.08, .22], R: [.9, 1.12, .22], lean: .6, head: .65, slump: 1, roar: 0, walk: 0 };
+  return { L: [.98 + sw * .34 * walk, -1.14, .32 + Math.max(0, -cw) * .28 * walk], R: [.98 - sw * .34 * walk, 1.14, .32 + Math.max(0, cw) * .28 * walk], lean: .24 + br + walk * .08, head: 0, slump: 0, roar: 0, walk };
+}
 function drawBoss(e) {
-  const t = G.time, dead = e.state === 'dead', k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1, Z = 1.75;   // Z: how much bigger than a person
+  if (e.kind === 'frost') return drawFrostGiant(e);
+  const B = bossMotion(e), t = B.t, dead = e.state === 'dead', fl = e.flash > 0, k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1, Z = 1.75;   // Z: how much bigger than a person
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 12) % 2 === 1, groggy = e.state === 'groggy';
   const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
-  const P = (a, b, c) => [e.x + (fx * a + sx * b) * Z, e.y + (fy * a + sy * b) * Z, c * k * Z];
-  const ball = (c, r, col, mode = 'solid') => sphere(c[0], c[1], c[2], r * k * Z, col, mode);
-  const bone = (a, b, r0, r1, col) => capsule(a, b, r0 * Z, r1 * Z, () => col, 'solid');
-  const fr = e.kind === 'frost', ROOT_C = fr ? [80, 110, 150] : ROOT_C0, MOSS = fr ? [236, 244, 252] : MOSS0, CORE_C = fr ? [190, 240, 255] : CORE_C0, EYE_GLOW = fr ? [160, 230, 255] : EYE_GLOW0;
-  let col = fr ? ICE_GIANT : BOSS_MOSS, stone = fr ? [208, 222, 236] : STONE_GREY;
-  if (e.state === 'slamW' || e.state === 'rootW' || e.state === 'summonW') col = Math.floor(t * 12) % 2 ? MOSS_ANGRY : col;
-  if (e.state === 'groggy') col = [90, 96, 80];
-  if (e.flash > 0) { col = FLASH; stone = FLASH; }
-  const bob = e.state === 'chase' ? Math.abs(Math.sin(t * 3.2)) * .06 : e.state === 'groggy' ? -.25 : 0;
-  // legs: two thick roots
-  for (const side of [-1, 1]) {
-    const step = e.state === 'chase' ? Math.sin(t * 3.2 + (side > 0 ? 0 : Math.PI)) * .25 : 0;
-    bone(P(-.05, side * .42, 1.1 + bob), P(step, side * .58, .08), .3, .22, ROOT_C);
+  const S0 = bossEase(e, ordunPose(e, t, B), B.dt), walk = S0.walk, ph = t * 3.1, bob = Math.abs(Math.sin(ph)) * .07 * walk;
+  // 몸 좌표 (앞 f, 옆 s, 높이 h) → 세상: hunched forward from the hips, a slump folds it down, dying sinks it into the ground
+  const L3 = (f, s, h) => { if (h > 1.1) f += S0.lean * (h - 1.1); const m = Math.min(1, h / 1.2); h += (bob - S0.slump * .38) * m; if (k < 1) h *= k;
+    return [e.x + (fx * f + sx * s) * Z, e.y + (fy * f + sy * s) * Z, h * Z]; };
+  const dull = c => [c[0] * .55 + 44, c[1] * .55 + 46, c[2] * .55 + 40];
+  const C = c => fl ? FLASH : c, G_ = c => fl ? FLASH : warn ? MOSS_ANGRY : groggy ? dull(c) : c;
+  const ball = (p, r, c, m = 'solid') => sphere(p[0], p[1], p[2], r * Z * k, c, fl ? 'solid' : m);
+  const tube = (a, b, r0, r1, c, m = 'solid') => taper(a, b, r0 * Z * k, r1 * Z * k, c, fl ? 'solid' : m);
+  const pp = p => partProj(p, 0), on = (p, r) => partProj([p[0] + RW_CAM[0] * r * Z * k, p[1] + RW_CAM[1] * r * Z * k, p[2] + RW_CAM[2] * r * Z * k], 0);
+  const bark = C(OD_BARK), barkD = C(OD_BARK_D), barkL = C(OD_BARK_L), stone = C(OD_STONE), stoneD = C(OD_STONE_D), moss = j => G_(OD_MOSS[j]), leaf = j => G_(OD_LEAF[j]);
+  const pMoss0 = rgb(...moss(0)), pMoss1 = rgb(...moss(1)), pBarkD = rgb(...barkD), pDark = rgb(28, 24, 20);
+  const eyeC = fl ? FLASH : warn ? [255, 90, 60] : groggy ? [96, 84, 66] : EYE_GLOW0, runeC = rgb(...(warn ? [255, 110, 80] : groggy ? [90, 120, 116] : OD_RUNE.map(v => v * (.75 + .25 * Math.sin(t * 3)))));
+  if (!dead) { castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.6, 2, 0); }
+
+  // 다리: twisted root legs (two strands wound round each), feet that claw the ground with splayed roots
+  for (const sd of [-1, 1]) {
+    const q0 = ph + (sd > 0 ? 0 : Math.PI), step = Math.sin(q0), lift = Math.max(0, Math.cos(q0));
+    const hipL = [-.12, sd * .5, 1.2], footL = [step * .3 * walk - .02, sd * .72, .1 + lift * .2 * walk], g = rwIK(hipL, footL, .62, .68, [1, sd * .5, 0]);
+    const hip = L3(...hipL), knee = L3(...g.el), foot = L3(...g.wr);
+    tube(hip, knee, .3, .24, bark, 'bark'); ball(knee, .25, barkD, 'bark'); tube(knee, foot, .24, .21, bark, 'bark');
+    { const o = sd * .17;   // 다리를 감고 내려가는 가는 뿌리 한 가닥
+      tube(L3(hipL[0] + .14, hipL[1] - o, hipL[2] - .05), L3(g.el[0] + .18, g.el[1] + o, g.el[2]), .1, .08, barkL, 'bark');
+      tube(L3(g.el[0] + .16, g.el[1] + o, g.el[2]), L3(g.wr[0] + .14, g.wr[1] - o * .7, g.wr[2] + .06), .08, .07, barkD, 'bark'); }
+    if (k > .4) for (let n = 0; n < 4; n++) { const a = (n - 1.5) * .55 + sd * .35, ln = .5 + hash(n, sd + 3) * .28, c0 = Math.cos(a), s0 = Math.sin(a), f0 = g.wr, th = Math.max(.03, f0[2] - .08);
+      const tip = [f0[0] + c0 * ln, f0[1] + s0 * ln, th]; tube(L3(f0[0] + c0 * .12, f0[1] + s0 * .12, f0[2]), L3(...tip), .11, .035, n % 2 ? barkD : bark, 'bark');
+      if (!fl) zLine(pp(L3(...tip)), pp(L3(tip[0] + c0 * .38, tip[1] + s0 * .38 + .08 * sd, Math.max(0, th - .05))), pBarkD); }
   }
-  // 땅을 움켜쥔 잔뿌리: thin roots fanning out over the ground from each foot
-  if (!fr && k > .5) for (const side of [-1, 1]) for (let n = 0; n < 3; n++) { const a = (n - 1) * .7 + (side > 0 ? .4 : -.4), ft = P(0, side * .58, .08), ln = .75 + n * .12;
-    capsule(ft, [ft[0] + (fx * Math.cos(a) + sx * side * Math.sin(Math.abs(a) + .6)) * ln * Z * .5, ft[1] + (fy * Math.cos(a) + sy * side * Math.sin(Math.abs(a) + .6)) * ln * Z * .5, .02], .08 * Z, .02 * Z, () => ROOT_C, 'solid'); }
-  // body, head and the glowing core
-  const body = P(-.05, 0, 1.7 + bob), head = P(.05, 0, 2.35 + bob), groggy = e.state === 'groggy';
-  ball(body, .95, col);
-  if (!fr && e.flash <= 0) partMarks(body, .95 * Z * k, 17, { cracks: 5, crackC: [36, 50, 30], patches: 6, patchC: [136, 168, 84] });   // 이끼 얼룩과 나무껍질 금
-  ball(head, .66, col);
-  if (!fr && e.flash <= 0) partMarks(head, .66 * Z * k, 29, { cracks: 3, crackC: [36, 50, 30], patches: 3, patchC: [136, 168, 84] });
-  if (fr) ball(P(.74, 0, 1.8 + bob), .17 + Math.sin(t * 4) * .03, groggy ? [90, 120, 116] : CORE_C, 'gloss');
-  else {   // 삼킨 등불 조각: the shard glows out through a split in the bark, gold seams spreading from it
-    const sc = P(.9, 0, 1.78 + bob);
-    for (const v of [-1, 1]) bone(P(.84, -.26, 1.78 + bob + v * .2), P(.86, .26, 1.78 + bob + v * .2 - v * .04), .08, .06, ROOT_C);   // 갈라진 껍질의 두 입술
-    drawLampShard(sc, .2 * Z * k, [fx * .7, fy * .7, .7], groggy ? 0 : 1);
-    if (e.flash <= 0 && !groggy) partMarks(body, .95 * Z * k, 5, { cracks: 7, from: true, at: sc, len: .5, glow: [240, 170, 80], crackC: [44, 34, 22], rate: 4 });
+
+  // 몸통: hips, a bark belly and chest, root strands wound round them, a moss mantle over the hunched back
+  for (const [f, s, h, r] of OD_TORSO) ball(L3(f, s, h), r, r < .6 ? barkD : bark, 'bark');
+  for (let j = 0; j < 4; j++) { let prev = null;   // 몸을 감은 굵은 뿌리 네 가닥
+    for (let n = 0; n <= 3; n++) { const u = n / 3, a = j * 1.57 + u * 2.3, h = 1.2 + u * 1.1, c = lerp(-.05, .32, u), r = lerp(.68, .84, Math.sin(u * Math.PI));
+      const p = L3(c + Math.cos(a) * r, Math.sin(a) * r * .95, h); if (prev) tube(prev, p, .1, .09, j % 2 ? barkD : barkL, 'bark'); prev = p; } }
+  if (!fl) { partMarks(L3(.32, 0, 2), .8 * Z * k, 17, { cracks: 4, crackC: [40, 30, 22], patches: 4, patchC: OD_MOSS[2] }); partMarks(L3(.05, 0, 1.5), .74 * Z * k, 23, { cracks: 3, crackC: [40, 30, 22], patches: 3, patchC: OD_MOSS[1] }); }
+  ball(L3(-.3, 0, 2.38), .66, moss(0), 'moss');   // 이끼 망토: a dark hump with tufts of brighter moss all over its top
+  for (let n = 0; n < 9; n++) { const a = n * 2.4 + .5, el = .35 + (n % 3) * .32, dx = Math.cos(a) * Math.cos(el), dy = Math.sin(a) * Math.cos(el) * 1.15, dz = Math.sin(el);
+    ball(L3(-.3 + dx * .6, dy * .62, 2.38 + dz * .6), .2 + hash(n, 4) * .1, moss(1 + n % 3), 'moss'); }
+  for (const sd of [-1, 1]) ball(L3(-.02, sd * .58, 2.56), .34, moss(1), 'moss');
+  if (!fl) for (let n = 0; n < 11; n++) {   // 망토 끝에서 늘어진 이끼 가닥
+    const a = n / 11 * 6.283 + .2, sw = Math.sin(t * 1.5 + n * 1.7) * .05, f0 = -.22 + Math.cos(a) * .8, s0 = Math.sin(a) * .9, ln = .3 + hash(n, 9) * .35;
+    if (Math.cos(a) > .55) continue;
+    let q = pp(L3(f0, s0, 2.2)); for (let m = 1; m <= 3; m++) { const q2 = pp(L3(f0 + sw * m, s0 * (1 + m * .02), 2.2 - ln * m / 3)); zLine(q, q2, m & 1 ? pMoss0 : pMoss1, 1, .04); q = q2; } }
+  // 돌탑: five flat stones stacked on the back, a rune glowing on the biggest
+  [[-.4, .1, 3.2, .32], [-.42, .05, 3.45, .26], [-.45, .13, 3.65, .2], [-.47, .08, 3.8, .15], [-.48, .11, 3.91, .1]].forEach(([f, s, h, r], j) => {
+    for (const d of [-1, 0, 1]) ball(L3(f + d * r * .16, s + d * r * 1.05, h), r * (d ? .56 : .72), j % 2 ? stone : stoneD); });
+  if (!fl) { const c = [-.4, .1, 3.2]; zLine(on(L3(c[0], c[1] - .12, c[2] + .1), .3), on(L3(c[0], c[1] - .12, c[2] - .12), .3), runeC, 1, .2); zLine(on(L3(c[0], c[1] - .2, c[2]), .3), on(L3(c[0], c[1] - .04, c[2]), .3), runeC, 1, .2); }
+
+  // 금줄과 등불 조각: a straw rope slung across the chest with white paper hanging from it; the shard glows out of a split in the bark
+  const sc = L3(1.06, 0, 1.8);
+  for (const v of [-1, 1]) tube(L3(.98, -.27, 1.8 + v * .2), L3(1.0, .27, 1.8 + v * .16), .08, .06, barkD, 'bark');   // 갈라진 껍질의 두 입술
+  drawLampShard(sc, .2 * Z * k, [fx * .7, fy * .7, .7], groggy ? 0 : 1);
+  if (!fl && !groggy) partMarks(L3(.32, 0, 2), .8 * Z * k, 5, { cracks: 7, from: true, at: sc, len: .5, glow: [240, 170, 80], crackC: [44, 34, 22], rate: 4 });
+  if (!fl && k > .5) { const pS = rgb(...OD_STRAW), pSD = rgb(150, 118, 70), pPa = rgb(...OD_PAPER), pPaD = rgb(196, 190, 176), R = [];
+    for (let n = 0; n <= 18; n++) { const u = n / 18, s = lerp(-.86, .74, u), h = lerp(2.42, 1.32, u) - Math.sin(u * Math.PI) * .12; R.push(pp(L3(surfF(OD_TORSO, s, h, .05), s, h))); }
+    for (let n = 1; n < R.length; n++) { zLine(R[n - 1], R[n], pS, 2, .3); if (n % 2) zLine(R[n], { sx: R[n].sx + 1, sy: R[n].sy + 1, d: R[n].d }, pSD, 1, .35); }
+    for (const n of [3, 7, 12, 16]) { const q = R[n], sw = Math.round(Math.sin(t * 2 + n) * 1); let x = q.sx, y = q.sy + 1;   // 흰 종이: a zigzag of folded paper
+      for (let m = 0; m < 3; m++) { const nx = x + (m % 2 ? -2 : 2) + sw, ny = y + 3; zLine({ sx: x, sy: y, d: q.d }, { sx: nx, sy: ny, d: q.d }, m % 2 ? pPaD : pPa, 2, .35); x = nx; y = ny; } } }
+
+  // 어깨와 팔: shoulder stones with a broken shrine pillar jutting from each, glowing mushrooms; long root arms reaching the ground,
+  // each ending in a boulder fist gripped by root fingers, vines swinging from the forearms
+  for (const sd of [-1, 1]) {
+    const shL = [.3, sd * .98, 2.3], sh = L3(...shL);
+    ball(sh, .31, stone, 'rock'); ball(L3(.2, sd * 1.0, 2.5), .22, moss(2), 'moss');
+    const pt = [-.04, sd * 1.4, 3.08 - (sd > 0 ? .14 : 0)];
+    tube(L3(.2, sd * 1.06, 2.45), L3(...pt), .17, .15, stone, 'rock'); ball(L3(pt[0] + .05, pt[1] - sd * .04, pt[2] - .06), .13, stoneD, 'rock'); ball(L3(pt[0] - .04, pt[1] + sd * .03, pt[2] + .02), .1, moss(3), 'moss');
+    if (!fl) { const a = on(L3(.13, sd * 1.15, 2.62), .17), b = on(L3(.02, sd * 1.32, 2.95), .16); zLine(a, b, runeC, 1, .15); }
+    for (let m = 0; m < 3; m++) { const d = [[-.12, .05, 1], [.25, .4, .85], [-.32, .45, .8]][m], q = L3(.3 + d[0] * .42, sd * (.98 + d[1] * .42), 2.3 + d[2] * .42 + .05);
+      tube([q[0], q[1], q[2] - .1 * Z * k], q, .035, .03, C([220, 214, 196])); ball(q, .1 - m * .015, fl ? FLASH : groggy ? [110, 120, 116] : m === 1 ? MUSH_CAP2 : MUSH_CAP, 'gloss'); }
+    const g = rwIK(shL, S0[sd < 0 ? 'L' : 'R'], 1.12, 1.14, [-.35, sd, .15]), el = L3(...g.el), wr = L3(...g.wr);
+    tube(sh, el, .27, .21, bark, 'bark'); ball(el, .22, barkD, 'bark'); tube(el, wr, .21, .27, bark, 'bark');
+    tube(L3(g.el[0] + .1, g.el[1] - sd * .12, g.el[2] + .1), L3(g.wr[0] + .08, g.wr[1] + sd * .14, g.wr[2] + .12), .08, .07, barkL, 'bark');
+    const fc = [g.wr[0] + g.u[0] * .32, g.wr[1] + g.u[1] * .32, g.wr[2] + g.u[2] * .32];
+    ball(L3(...fc), .38, stone, 'rock');
+    for (let n = 0; n < 3; n++) { const o = (n - 1) * .22; tube(L3(g.wr[0] + .05, g.wr[1] + o, g.wr[2] + .2), L3(fc[0] + .3, fc[1] + o * 1.15, fc[2] + .04), .09, .06, n === 1 ? barkL : bark, 'bark'); }
+    ball(L3(fc[0] - .06, fc[1], fc[2] + .36), .17, moss(2), 'moss');
+    if (!fl) for (let v = 0; v < 2; v++) { const u0 = .3 + v * .36, a0 = [lerp(g.el[0], g.wr[0], u0), lerp(g.el[1], g.wr[1], u0) + sd * .2, lerp(g.el[2], g.wr[2], u0)], sw = Math.sin(t * 1.7 + v * 2 + sd) * .06;
+      let q = pp(L3(...a0)); for (let n = 1; n <= 4; n++) { const q2 = pp(L3(a0[0] + sw * n, a0[1] + sd * .02 * n, Math.max(.02, a0[2] - n * .16))); zLine(q, q2, n % 2 ? pMoss0 : pMoss1, 1, .05); q = q2; } }
   }
-  ball(P(.5, 0, 2.85 + bob), .4, stone);
-  for (const side of [-1, 1]) ball(P(.86, side * .16, 2.88 + bob), .07, e.state === 'groggy' ? [80, 70, 60] : EYE_GLOW, 'gloss');
-  // branches growing from the head, with leaves
-  for (const side of [-1, 1]) {
-    const a = P(.35, side * .22, 3.15 + bob), b = P(.05, side * .8, 3.95 + bob), c = P(-.25, side * 1.15, 4.15 + bob);
-    bone(a, b, .09, .06, ROOT_C); bone(b, c, .06, .035, ROOT_C);
-    ball(c, .15, MOSS); ball(P(-.05, side * .95, 3.85 + bob), .11, MOSS);
+
+  // 머리: a stone mask with a moss cowl, bulging glowing eyes (장승), a big nose and a toothy grin, a beard of roots;
+  // antler branches in leaf, tilting with the head; the jaw drops open when it roars
+  const hd = S0.head, roar = S0.roar, hc = [.86 + hd * .12, 0, 2.48 - hd * .32], cf = Math.cos(hd), sf = Math.sin(hd);
+  const HP = (a, s, b) => L3(hc[0] + cf * a + sf * b, s, hc[2] - sf * a + cf * b);
+  ball(L3(.6, 0, 2.36 - hd * .14), .32, barkD, 'bark');
+  ball(HP(0, 0, 0), .46, stone, 'rock'); ball(HP(-.2, 0, .14), .44, moss(1), 'moss');
+  ball(HP(.14, 0, -.3 - roar * .14), .3, stoneD, 'rock');
+  tube(HP(.33, -.32, .15), HP(.4, 0, .12), .1, .09, stoneD, 'rock'); tube(HP(.4, 0, .12), HP(.33, .32, .15), .09, .1, stoneD, 'rock');
+  for (const sd of [-1, 1]) { ball(HP(.36, sd * .17, .02), .11, stoneD); ball(HP(.42, sd * .17, .02), .08, eyeC, fl ? 'solid' : 'glow'); }
+  tube(HP(.42, 0, .02), HP(.53, 0, -.12), .07, .1, stone, 'rock');
+  if (!fl) {   // 입: a dark grin with square teeth; roaring opens it into a black mouth
+    const m0 = on(HP(.38, -.26, -.17), .02), m1 = on(HP(.44, 0, -.22 - roar * .05), .02), m2 = on(HP(.38, .26, -.17), .02), op = Math.round(roar * 5);
+    for (let j = -1; j <= op; j++) { const sh2 = q => ({ sx: q.sx, sy: q.sy + j, d: q.d + .5 }); zLine(sh2(m0), sh2(m1), pDark, 1); zLine(sh2(m1), sh2(m2), pDark, 1); }
+    const pT = rgb(232, 226, 204); for (let n = 1; n < 6; n++) { const u = n / 6, q = u < .5 ? { sx: lerp(m0.sx, m1.sx, u * 2), sy: lerp(m0.sy, m1.sy, u * 2), d: m1.d + .6 } : { sx: lerp(m1.sx, m2.sx, u * 2 - 1), sy: lerp(m1.sy, m2.sy, u * 2 - 1), d: m1.d + .6 };
+      zLine({ sx: q.sx, sy: q.sy - 1, d: q.d }, { sx: q.sx, sy: q.sy - 1, d: q.d }, pT, 1); if (op > 2) zLine({ sx: q.sx, sy: q.sy + op, d: q.d }, { sx: q.sx, sy: q.sy + op, d: q.d }, pT, 1); }
+    for (let n = 0; n < 6; n++) { const s = (n - 2.5) * .09, sw = Math.sin(t * 1.3 + n) * .04, a = HP(.22, s, -.5 - roar * .14);   // 뿌리 수염
+      let q = pp(a); for (let m = 1; m <= 3; m++) { const q2 = pp([a[0] + fx * sw * m * Z, a[1] + fy * sw * m * Z, a[2] - .14 * m * Z * k]); zLine(q, q2, m & 1 ? pBarkD : pMoss0, 1, .1); q = q2; } }
   }
-  // stone shoulders and long arms ending in stone fists; raised high during the slam wind-up
-  const raise = e.state === 'slamW' ? clamp(1 - e.t / .95, 0, 1) : e.state === 'summonW' ? .5 : 0;
-  for (const side of [-1, 1]) {
-    const sh = P(.05, side * .9, 2.35 + bob);
-    ball(sh, .4, stone, 'wood');
-    const fist = raise ? P(.35 + raise * .2, side * (1 - raise * .35), .45 + raise * 3.2) : P(.5 + Math.sin(t * 2 + side) * .08, side * 1.15, .42 + (e.state === 'rec' ? -.2 : 0));
-    const elbow = [(sh[0] + fist[0]) / 2 + sx * side * .3, (sh[1] + fist[1]) / 2 + sy * side * .3, (sh[2] + fist[2]) / 2];
-    bone(sh, elbow, .24, .2, col); bone(elbow, fist, .2, .18, ROOT_C);
-    ball(fist, .36, stone, 'wood');
-    if (fr) continue;
-    // 늘어진 덩굴과 어깨의 버섯: vines swinging from the shoulder stone, two glowing caps on top
-    for (let v = 0; v < 2; v++) { const sw = Math.sin(t * 1.6 + side + v * 2) * .08; let q = P(-.2 + v * .3, side * (1.22 + v * .04), 2.12 + bob);
-      for (let n = 0; n < 4 + v; n++) { const nq = [q[0] + (fx * sw + sx * side * .03) * Z, q[1] + (fy * sw + sy * side * .03) * Z, q[2] - .2 * Z * k]; bone(q, nq, .055, .045, n % 2 ? MOSS : [58, 92, 50]); q = nq; }
-      ball(q, .08, MOSS); }
-    for (let m = 0; m < 3; m++) { const d = [[-.15, 0, 1], [.3, .45, .85], [-.35, .5, .8]][m], L = Math.hypot(...d), q = P(.05 + d[0] / L * .44, side * (.9 + d[1] / L * .44), 2.35 + bob + d[2] / L * .44);
-      bone([q[0], q[1], q[2] - .1 * Z * k], q, .035, .03, [220, 214, 196]); ball(q, .1 - m * .015, m === 1 ? MUSH_CAP2 : MUSH_CAP, 'gloss'); }
+  for (const sd of [-1, 1]) {   // 가지 뿔과 잎
+    const a = HP(-.05, sd * .22, .36), b = HP(-.32, sd * .62, .96), c = HP(-.6, sd * .98, 1.42), d = HP(-.22, sd * 1.08, 1.18), f2 = HP(-.82, sd * .7, 1.7);
+    tube(a, b, .1, .075, bark, 'bark'); tube(b, c, .075, .05, bark, 'bark'); tube(b, d, .05, .035, barkD, 'bark'); tube(c, f2, .045, .03, barkD, 'bark');
+    ball(c, .19, leaf(sd > 0 ? 1 : 0), 'moss'); ball(d, .14, leaf(sd > 0 ? 2 : 1), 'moss'); ball(f2, .13, leaf(sd > 0 ? 0 : 3), 'moss'); ball(HP(-.45, sd * .82, 1.15), .13, leaf(1), 'moss');
   }
-  if (!dead) { castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.5, 2, 0); }
+  // 반딧불이: now and then a mote of light drifts up off the moss
+  if (!fl && !dead && !STILL && Math.random() < .12) bodySpark(L3(-.3 + Math.random() * .6, (Math.random() - .5) * 2, 2.4 + Math.random()), [210, 244, 130], .5, .5);
 }
 const ROBE = [56, 74, 80], ROBE_HEM = [100, 124, 122], KEEPER_EYE = [190, 255, 236];
+// 등대지기 망령 하르벤 (12/2 새로): 가라앉은 등대를 떠나지 못한 등대지기. 빛바랜 겨자색 방수 외투와 처진 챙모자(사우웨스터),
+// 챙 아래 어둠 속 차가운 두 눈과 젖어 늘어진 수염, 어깨·챙에 걸린 해초와 따개비, 한 손엔 갈고리 장대에 매단 뱃등불,
+// 다른 손엔 닻을 끄는 쇠사슬. 아래로 갈수록 외투가 디더로 흩어져 검은 물안개가 되고(GHOST), 발밑엔 검은 물웅덩이와 물결.
+// 사라질 때(blinkW)는 아래부터 위로 흩어지고, 다시 나타날 때(novaW)는 위부터 아래로 맺혀요.
+const KP_COAT = [[124, 116, 74], [92, 88, 58]], KP_SKIN = [186, 212, 202], KP_KELP = [[84, 126, 70], [128, 156, 84]], KP_IRON = [[86, 80, 78], [128, 96, 70]], KP_DARK = [14, 18, 22];
+function keeperPose(e, t, B) {
+  const st = e.state, fr = B.from, sw = Math.sin(t * 1.4);
+  if (st === 'sweepW') { const u = clamp(1 - e.t, 0, 1); return { R: [.3, .42, 1.6 + u * .5], dir: [.15, .05, 1], L: [.3, -.55, 1.3 + u * .2], lean: -.12 * u, head: -.2 * u, bil: .3 }; }
+  if (st === 'sweep') return { R: [.78, .26, 1.55], dir: [1, -.1, .3], L: [.2, -.55, 1.05], lean: .18, head: .1, bil: .4, snap: 14 };
+  if (st === 'drownW' || (st === 'rec' && fr === 'drownW')) return { R: [.4, .55, 1.15], dir: [.45, .2, .9], L: [.62, -.7, .85], lean: .22, head: .3, bil: 1 };
+  if (st === 'summonW' || (st === 'rec' && fr === 'summonW')) return { R: [.22, .36, 2.1], dir: [.08, 0, 1], L: [.25, -.75, 1.55], lean: -.15, head: -.35, bil: .7 };
+  if (st === 'groggy') return { R: [.45, .45, .72], dir: [.7, 0, .35], L: [.3, -.42, .7], lean: .4, head: .55, bil: 0 };
+  return { R: [.5 + sw * .03, .42, 1.32], dir: [.42, .06, 1], L: [.3, -.44, .9 + sw * .04], lean: .06, head: 0, bil: .15 };
+}
 function drawKeeper(e) {
-  const t = G.time, dead = e.state === 'dead', Z = 1.6;
-  let k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1;
-  if (e.state === 'blinkW') k = Math.max(.08, e.t / .55);
-  if (e.state === 'novaW') k = Math.min(1, .3 + (1 - e.t / .7) * 1.4);
+  const B = bossMotion(e), t = B.t, dead = e.state === 'dead', fl = e.flash > 0, Z = 1.6, groggy = e.state === 'groggy';
+  const k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1;
+  const warn = (e.state === 'sweepW' || e.state === 'drownW' || e.state === 'novaW' || e.state === 'summonW') && Math.floor(t * 12) % 2 === 1;
+  // 흩어짐: 0 = whole, 1 = gone; blink fades it out bottom-up, nova gathers it back top-down
+  const gone = e.state === 'blinkW' ? 1 - clamp(e.t / .55, 0, 1) : e.state === 'novaW' ? clamp(1 - (1 - e.t / .7) * 1.6, 0, 1) : 0;
   const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
-  const hover = .35 + Math.sin(t * 1.8) * .12 + (e.state === 'groggy' ? -.3 : 0);
-  const P = (a, b, c) => [e.x + (fx * a + sx * b) * Z, e.y + (fy * a + sy * b) * Z, (c + hover) * Z * k];
-  const ball = (c, r, col, mode = 'solid') => sphere(c[0], c[1], c[2], r * k * Z, col, mode);
-  const bone = (a, b, r0, r1, col, m = 'solid') => capsule(a, b, r0 * Z * k, r1 * Z * k, () => col, m);
-  let robe = ROBE, hem = ROBE_HEM, glow = KEEPER_EYE;
-  const winding = e.state === 'sweepW' || e.state === 'drownW' || e.state === 'novaW' || e.state === 'summonW';
-  if (winding && Math.floor(t * 12) % 2) robe = [92, 70, 84];
-  if (e.state === 'groggy') { robe = [70, 76, 78]; glow = [90, 110, 104]; }
-  if (e.flash > 0) { robe = FLASH; hem = FLASH; }
-  // the robe: wide at the hem, ragged and drifting, nothing underneath
-  for (let n = 0; n < 9; n++) {
-    const a = n / 9 * 6.283, wv = Math.sin(t * 3 + n * 1.7) * .08;
-    ball(P(Math.cos(a) * .55 + wv, Math.sin(a) * .55, .1 + Math.abs(Math.sin(t * 2 + n)) * .12), .22, n % 2 ? hem : robe);
-  }
-  bone(P(-.02, 0, .45), P(0, 0, 1.75), .6, .34, robe, 'cloth');   // one long fall of cloth, wide at the hem
-  bone(P(0, -.38, 1.75), P(0, .38, 1.75), .2, .2, robe, 'cloth');   // the shoulders
-  // a pointed hood, the dark face inside it, two cold eyes
-  bone(P(.02, 0, 2.05), P(-.18, 0, 2.6), .34, .08, robe);
-  ball(P(.2, 0, 2.06), .22, [18, 22, 26]);
-  if (!dead) for (const side of [-1, 1]) ball(P(.38, side * .1, 2.14), .05, glow, 'gloss');
-  // a lantern held out on a hooked pole; the other hand drags an anchor on a chain
-  const hand = P(.55, .45, 1.45), pole = P(.85, .5, 2.4), lamp = P(1.05, .5, 2.05);
-  bone(P(.05, .35, 1.75), hand, .11, .08, robe);
-  bone(P(.3, .45, .6), pole, .04, .04, WOOD_DARK);
-  bone(pole, P(1.05, .5, 2.3), .03, .03, [60, 58, 64]);
-  const lit = e.state === 'sweepW' ? (Math.floor(t * 16) % 2 ? [255, 255, 230] : LAMP_C) : e.state === 'sweep' ? [255, 255, 240] : e.state === 'groggy' ? [120, 100, 70] : LAMP_C;
-  ball(lamp, .18, lit, 'gloss');
-  ball(P(1.05, .5, 2.28), .1, [60, 58, 64]);
-  const lh = P(.2, -.42, 1.45);
-  bone(P(.05, -.35, 1.75), lh, .1, .08, robe);
-  let prev = lh;
-  for (let n = 1; n <= 6; n++) { const c = P(.2 - n * .2, -.5 - n * .05, Math.max(-.32, 1.45 - n * .32)); c[2] = Math.max(.06, c[2]); ball(c, .05, [96, 96, 104]); prev = c; }
-  bone(prev, [prev[0] - fx * .5, prev[1] - fy * .5, .1], .06, .06, [90, 90, 98]);
-  for (const sd of [-1, 1]) bone([prev[0] - fx * .5, prev[1] - fy * .5, .1], [prev[0] - fx * .5 + sx * sd * .35, prev[1] - fy * .5 + sy * sd * .35, .3], .05, .03, [90, 90, 98]);
-  if (!dead && k > .5) { castShadow(e.x, e.y, 1.6 * Z, 1.2, 1, .4); castShadow(e.x, e.y, 0, .9, 2, .4); }
+  const S0 = bossEase(e, keeperPose(e, t, B), B.dt);
+  const hov = .35 + Math.sin(t * 1.8) * .12 - (groggy ? .28 : 0);
+  const L3 = (f, s, h) => { f += S0.lean * Math.max(0, h - .6); return [e.x + (fx * f + sx * s) * Z, e.y + (fy * f + sy * s) * Z, (h + hov) * Z * k]; };
+  const C = c => fl ? FLASH : c, coat = C(warn ? [150, 84, 92] : groggy ? [96, 98, 84] : KP_COAT[0]), coatD = C(warn ? [110, 58, 70] : KP_COAT[1]);
+  const skin = C(KP_SKIN), kelp = j => C(KP_KELP[j]), iron = j => C(KP_IRON[j]);
+  const ball = (p, r, c, m = 'solid') => sphere(p[0], p[1], p[2], r * Z * k, c, fl ? 'solid' : m);
+  const tube = (a, b, r0, r1, c, m = 'solid') => taper(a, b, r0 * Z * k, r1 * Z * k, c, fl ? 'solid' : m);
+  const pp = p => partProj(p, 0);
+  const lit = groggy ? [130, 108, 76] : e.state === 'sweep' ? [255, 255, 240] : e.state === 'sweepW' && Math.floor(t * 16) % 2 ? [255, 255, 230] : LAMP_C;
+  // 검은 물웅덩이: dark water spreading under it with two slow ripples (drawn on the floor before the body)
+  if (!dead && !fl) { const q0 = partProj([e.x, e.y, .02], 0), qr = partProj([e.x + 1.1 * Z / R2, e.y - 1.1 * Z / R2, .02], 0), rx = Math.max(4, qr.sx - q0.sx), ry = rx * SIN;
+    for (let y = Math.max(clipY0, Math.floor(q0.sy - ry)); y <= Math.min(clipY1, Math.ceil(q0.sy + ry)); y++) { const dy = (y + .5 - q0.sy) / ry; if (dy * dy >= 1) continue;
+      for (let x = Math.max(clipX0, Math.floor(q0.sx - rx)); x <= Math.min(clipX1, Math.ceil(q0.sx + rx)); x++) { const dx = (x + .5 - q0.sx) / rx, n = dx * dx + dy * dy; if (n >= 1) continue;
+        const a = Math.min(.6, Math.floor((1 - n) * 3.2 + BAYER[(y & 3) * 4 + (x & 3)] * .9) * .17); if (a <= 0) continue;
+        const i = y * W + x, c = pix[i], r0 = c & 255, g0 = c >> 8 & 255, b0 = c >> 16 & 255;
+        pix[i] = (0xff000000 | (b0 + (50 - b0) * a) << 16 | (g0 + (52 - g0) * a) << 8 | (r0 + (28 - r0) * a)) >>> 0; } }
+    const rip = rgb(96, 140, 128);
+    for (let j = 0; j < 2; j++) { const u = (t * .45 + j * .5) % 1, R = (.35 + u * .85) * Z; if (u > .85) continue; let p0 = null;
+      for (let n = 0; n <= 40; n++) { const a = n / 40 * 6.283, q = partProj([e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, .03], 0); if (p0 && n % 3) zLine(p0, q, rip); p0 = q; } }
+    castShadow(e.x, e.y, 1.6 * Z, 1.2, 1, .4); castShadow(e.x, e.y, 0, .9, 2, .4); }
+  // 외투 아래가 흩어지는 띠: screen rows from the knees down to the hem's tips
+  const gTop = pp(L3(0, 0, lerp(.75, 2.9, gone))).sy, gBot = pp(L3(0, 0, lerp(-.15, 2.4, gone))).sy;
+  GHOST = [gTop, 1 / Math.max(2, gBot - gTop)];
+  try {
+    // 외투: one long heavy coat widening to the hem, its tatters swaying (and billowing when it calls the water)
+    const bil = S0.bil;
+    tube(L3(0, 0, 1.72), L3(-.02, 0, .58), .28, .43, coat, 'cloth');
+    for (let n = 0; n < 11; n++) { const a = n / 11 * 6.283 + .2, ca = Math.cos(a), sa = Math.sin(a), hs = hash(n, 5.3), wv = Math.sin(t * 2.4 + n * 1.9) * (.06 + bil * .1);
+      const top = L3(ca * .36, sa * .38, .62), tip = L3(ca * (.5 + bil * .25) + wv, sa * (.52 + bil * .25), .02 - hs * .3 + bil * .2);
+      tube(top, tip, .12, .045, n % 2 ? coat : coatD, 'cloth'); }
+  } finally { if (gone <= 0) GHOST = null; }
+  if (!fl && !dead) { const g0 = GHOST; GHOST = [-1e6, .55e-6];   // 물안개: pale puffs drifting round the hem, half see-through
+    try { for (let n = 0; n < 5; n++) { const a = n / 5 * 6.283 + t * .35, r = .5 + Math.sin(t * .8 + n * 2) * .08; ball(L3(Math.cos(a) * r, Math.sin(a) * r, .12 + (n % 2) * .14 + Math.sin(t + n) * .05), .2 + (n % 3) * .05, [92, 128, 122]); } } finally { GHOST = g0; } }
+  try {
+    tube(L3(0, 0, 1.92), L3(0, 0, 1.5), .26, .34, coatD, 'cloth');
+    // 어깨 망토(케이프)와 단추, 따개비
+    for (let n = 0; n < 5; n++) { const a = (n / 4 - .5) * 3.2, ca = Math.cos(a), sa = Math.sin(a); tube(L3(ca * .12, sa * .18, 1.9), L3(ca * .3, sa * .4, 1.56 - Math.abs(sa) * .05), .12, .09, n % 2 ? coat : coatD, 'cloth'); }
+    if (!fl) { const pB = rgb(200, 164, 90), pBn = rgb(220, 226, 210); for (let n = 0; n < 4; n++) { const h = 1.42 - n * .24, f = lerp(.28, .43, (1.72 - h) / 1.14) + .03, q = pp(L3(f, -.04, h)); zLine(q, q, pB, 2, .4); }
+      for (let n = 0; n < 9; n++) { const a = hash(n, 7) * 6.283, h = .9 + hash(n, 11) * .8, q = pp(L3(Math.cos(a) * .36 + .03, Math.sin(a) * .38, h)); zLine(q, q, pBn, 1, .3); } }
+    // 팔: sleeves to pale bony hands — the right holds a hooked pole with the lantern, the left drags a chain to the anchor
+    const hand = {};
+    for (const sd of [-1, 1]) { const key = sd > 0 ? 'R' : 'L', sh = [.02, sd * .36, 1.72], g = rwIK(sh, S0[key], .5, .48, [-.5, sd * .5, -.6]);
+      tube(L3(...sh), L3(...g.el), .12, .1, coat, 'cloth'); tube(L3(...g.el), L3(...g.wr), .1, .12, coatD, 'cloth'); ball(L3(...g.wr), .07, skin); hand[key] = g.wr; }
+    // 장대와 뱃등불
+    const d = S0.dir, dm = Math.hypot(...d) || 1, u = d.map(v => v / dm), hR = hand.R;
+    const bot = [hR[0] - u[0] * .75, hR[1] - u[1] * .75, hR[2] - u[2] * .75], top = [hR[0] + u[0] * .95, hR[1] + u[1] * .95, hR[2] + u[2] * .95];
+    tube(L3(...bot), L3(...top), .04, .035, C(WOOD_DARK));
+    const hook = [top[0] + .14 + u[0] * .05, top[1], top[2] + .02], lc = [hook[0], hook[1], hook[2] - .28];
+    tube(L3(...top), L3(...hook), .03, .025, iron(0));
+    if (!fl) zLine(pp(L3(...hook)), pp(L3(lc[0], lc[1], lc[2] + .12)), rgb(...KP_IRON[0]));
+    ball(L3(lc[0], lc[1], lc[2] + .13), .09, iron(0)); ball(L3(lc[0], lc[1], lc[2] + .18), .05, iron(1));
+    ball(L3(...lc), .17, fl ? FLASH : lit, fl ? 'solid' : 'glow'); ball(L3(lc[0], lc[1], lc[2] - .14), .08, iron(0));
+    if (!fl) { const pI = rgb(...KP_IRON[0]); for (let n = 0; n < 4; n++) { const a = n / 4 * 6.283 + .4, o = [Math.cos(a) * .13, Math.sin(a) * .13]; zLine(pp(L3(lc[0] + o[0], lc[1] + o[1], lc[2] + .1)), pp(L3(lc[0] + o[0], lc[1] + o[1], lc[2] - .1)), pI, 1, .1); } }
+    if (!fl && !dead && gone < .5) {   // 등불 빛: a warm haze round the glass (stronger while it sweeps)
+      const q = pp(L3(...lc)), R = q.rp + (e.state === 'sweep' ? 14 : 8) * Z * k * (MOBSCALE ? MOBSCALE.k : 1) * .5, pts = [], hot = [], f2 = .8 + .2 * Math.sin(t * 9);
+      for (let dy = -Math.ceil(R); dy <= R; dy++) for (let dx = -Math.ceil(R); dx <= R; dx++) { const n = (dx * dx + dy * dy) / (R * R); if (n > 1) continue; const x = (q.sx + dx) | 0, y = (q.sy + dy) | 0, b = hash(x * 3 + ((t * 6) | 0), y * 5);
+        if (b < (1 - n) * (1 - n) * .4 * f2) (n < .15 && b < .3 ? hot : pts).push([x, y]); }
+      drawDots(pts, rgb(255, 196, 110)); drawDots(hot, rgb(255, 244, 200)); }
+    // 쇠사슬과 닻: links from the left hand down and back along the ground to a rusted anchor
+    const hL = hand.L, links = [];
+    for (let n = 1; n <= 9; n++) { const u2 = n / 9, f = lerp(hL[0], -1.25, u2), s = lerp(hL[1], -.7, u2) + Math.sin(u2 * 3 + t) * .04, h = Math.max(-hov + .05, lerp(hL[2], -hov + .05, Math.min(1, u2 * 1.6))); links.push(L3(f, s, h)); }
+    let prev = L3(...hL); links.forEach((c, n) => { ball(c, .045, n % 2 ? iron(0) : iron(1)); if (!fl) zLine(pp(prev), pp(c), rgb(...KP_IRON[0])); prev = c; });
+    const an = [-1.45, -.75, -hov + .1], A = (f, s, h) => L3(an[0] + f, an[1] + s, an[2] + h);
+    tube(A(0, 0, .02), A(.42, .08, .04), .05, .045, iron(1)); ball(A(.46, .09, .05), .055, iron(0)); tube(A(.38, -.1, .05), A(.38, .26, .05), .03, .03, iron(0));
+    for (const sd of [-1, 1]) { tube(A(0, 0, .02), A(.1, sd * .2, .08), .045, .035, iron(1)); tube(A(.1, sd * .2, .08), A(.2, sd * .26, .2), .035, .01, iron(1)); }
+    // 머리: a drooping oilskin hat over a dark face, two cold eyes, a wet straggling beard; kelp hanging off the brim and shoulders
+    const hd = S0.head, hc = [.04 + hd * .1, 0, 2.08 - hd * .12], cf = Math.cos(hd), sf = Math.sin(hd), HP = (a, s, b) => L3(hc[0] + cf * a + sf * b, s, hc[2] - sf * a + cf * b);
+    ball(HP(.06, 0, -.02), .19, C(KP_DARK)); ball(HP(-.05, 0, .13), .21, coat, 'cloth');   // 챙모자: a rounded crown and a wide brim, long at the back over the neck
+    for (let n = 0; n < 14; n++) { const a = n / 14 * 6.283, ca = Math.cos(a), sa = Math.sin(a), droop = .04 + Math.max(0, -ca) * .16 + Math.abs(sa) * .04, rr = .35 + Math.max(0, -ca) * .08;
+      ball(HP(ca * rr, sa * rr * 1.05, .1 - droop), .07, n % 2 ? coat : coatD, 'cloth'); }
+    if (!dead && gone < .6) for (const sd of [-1, 1]) ball(HP(.19, sd * .085, -.03), .05, fl ? FLASH : groggy ? [90, 110, 104] : warn ? [255, 160, 150] : KEEPER_EYE, fl ? 'solid' : 'glow');
+    if (!fl) {
+      const pBe = rgb(64, 96, 94), pBeD = rgb(44, 66, 66), pK0 = rgb(...KP_KELP[0]), pK1 = rgb(...KP_KELP[1]);
+      for (let n = 0; n < 3; n++) { const s = (n - 1) * .09, sw = Math.sin(t * 1.5 + n) * .02; let q = pp(HP(.14, s, -.2));   // 젖은 턱에서 떨어지는 물줄기
+        for (let m = 1; m <= 2; m++) { const q2 = pp(HP(.16 + sw * m + .02 * m, s * (1 - m * .1), -.2 - m * .1)); zLine(q, q2, m < 2 ? pBe : pBeD, 1, .2); q = q2; } }
+      for (const [a0, s0, n0] of [[.2, .3, 4], [-.2, -.31, 5], [-1.9, .35, 4], [2.6, -.2, 3]]) { const base = a0 > 1 || a0 < -1 ? HP(Math.cos(a0) * .3, s0, .02) : L3(a0 * .6, s0 * 1.25, 1.78);   // 해초
+        let q = pp(base); const sw = Math.sin(t * 1.7 + a0 * 3) * .03; for (let m = 1; m <= n0; m++) { const w0 = partProj(base, 0).w, q2 = pp([w0[0] + (fx * sw * m) * Z, w0[1] + (fy * sw * m) * Z, w0[2] - .11 * m * Z * k]); zLine(q, q2, m & 1 ? pK0 : pK1, 2, .15); q = q2; } }
+    }
+  } finally { GHOST = null; }
+  // 물방울: drops falling from the hem
+  if (!fl && !dead && !STILL && Math.random() < .25) { const a = Math.random() * 6.283, w = partProj(L3(Math.cos(a) * .5, Math.sin(a) * .5, .25), 0).w; G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: 0, vy: 0, vz: -.5, t: 0, life: .45, color: [70, 110, 104], small: true }); }
 }
 function drawKeeperTelegraph(e) {
   const fat = pts => { const out = []; for (const [x, y] of pts) out.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]); return out; };
@@ -16236,43 +16489,144 @@ function drawRodKnight(e) {
   if (!F.fl && Math.floor(F.t * 6) % 2) { const q = project(...F.P(.3 + k, .35, 2.75)); drawDots([[q.sx | 0, (q.sy | 0) - 2], [(q.sx | 0) - 2, q.sy | 0], [(q.sx | 0) + 2, q.sy | 0]], rgb(255, 250, 200)); }
   castShadow(e.x, e.y, F.z + 1.4, .55, 1, 0);
 }
-// 빈 왕좌의 성주 (보스): a giant knight, crowned, a tower shield he swings round in front when he shuts up
+// 빈 왕좌의 성주 (12/2 새로): 주인 없는 왕좌를 지키는 속이 빈 거인 갑옷. 이음매(목·허리·팔꿈치·무릎)마다 안에서 불빛이 새고,
+// 깨진 가슴판 속엔 등불 조각, 큰 투구 눈구멍엔 불꽃이 일렁이며, 머리 위엔 주인을 잃은 금관이 떠서 천천히 돌아요.
+// 찢긴 진홍 망토(금빛 단), 금테 두른 탑 방패(왕관 문장), 녹슨 대검. 방패를 앞으로 세워 밀고 들어오고(돌진), 양팔을 벌려 회전하고,
+// 대검을 높이 들었다 땅에 꽂고(땅 울림), 무너지면 한쪽 무릎을 꿇고 방패를 떨어뜨려요.
+const LD_PL = [86, 92, 116], LD_PLD = [56, 58, 76], LD_GOLD = [218, 184, 84], LD_CAPE = [132, 30, 42], LD_CAPED = [92, 20, 32], LD_STEEL = [168, 172, 186], LD_LEATH = [70, 46, 36];
+function lordPose(e, t, B) {
+  const st = e.state, sp = t * 1.1;
+  const base = { R: [.2, .46, .8], SD: [.55, .12, -.82], L: [.3, -.42, .98], SH: [.42, -.48, .98], shA: 0, shT: 0, lean: .06, crouch: 0, head: 0, kneel: 0, crown: 0, snap: 9 };
+  if (st === 'chargeW' || st === 'roll' || st === 'charge') { const run = st !== 'chargeW';
+    return { ...base, R: [-.12, .44, 1.28], SD: [-.45, .15, .88], L: [.48, -.12, 1.0], SH: [.64, -.04, 1.02], lean: run ? .42 : .22, crouch: run ? .12 : .16, head: .15, snap: 12 }; }
+  if (st === 'dazed') return { ...base, R: [.42, .4, .7], SD: [.35, .15, -.92], L: [.18, -.46, .62], SH: [.26, -.56, .52], shT: .35, lean: -.08 + Math.sin(t * 5) * .05, head: .35 + Math.sin(t * 3.3) * .15, crown: .4 };
+  if (st === 'spinW') return { ...base, R: [.15, .62, 1.0], SD: [.25, .97, .02], L: [.12, -.58, 1.0], SH: [.12, -.74, 1.0], shA: -1.4, lean: .12, crouch: .14, head: .1 };
+  if (st === 'spin') return { ...base, R: [.02, .72, 1.05], SD: [-.12, .99, .03], L: [0, -.64, 1.02], SH: [-.02, -.82, 1.02], shA: -1.57, lean: .04, crouch: .1, snap: 14 };
+  if (st === 'stompW') { const u = EASE.outQuad(clamp(1 - e.t / .85, 0, 1)); return { ...base, R: [lerp(.2, -.02, u), lerp(.46, .24, u), lerp(.8, 2.08, u)], SD: [-.3 * u + .55 * (1 - u), .05, lerp(-.82, .95, u)], lean: -.14 * u, crouch: .04 * u, head: -.15 * u, snap: 10 }; }
+  if (st === 'rec' && B.from === 'stompW') return { ...base, R: [.62, .16, .62], SD: [.62, -.02, -.78], L: [.34, -.4, .82], SH: [.46, -.46, .8], lean: .36, crouch: .22, head: .2, snap: B.since < .12 ? 46 : 8 };
+  if (st === 'summonW' || (st === 'rec' && B.from === 'summonW')) return { ...base, R: [.12, .3, 2.0], SD: [.08, 0, 1], lean: -.1, head: -.25, crown: -1 };
+  if (st === 'groggy') return { ...base, R: [.46, .32, .74], SD: [.18, .08, -.98], L: [.4, -.36, .42], SH: [.62, -.7, .06], shA: .5, shT: 1.5, lean: .3, crouch: .4, head: .45, kneel: 1, crown: .8, snap: 6 };
+  if (st === 'chase' || st === 'retreat') return { ...base, R: [.18 + Math.sin(e.stride || sp * 6) * .06, .46, .8], lean: .1 };
+  return base;
+}
 function drawThroneLord(e) {
-  const F = mobFrame(e, 2.3), PL = [92, 96, 118], GOLD = [214, 186, 90], CAPE = [120, 30, 40];
-  const shut = e.shut || e.state === 'roll' || e.state === 'spin' || e.state === 'chargeW', dz = e.state === 'dazed' || e.state === 'groggy';
-  legs2(F, .55, .2, PL, .12);
-  const lit = !F.fl && e.state !== 'dead', dim = dz ? -1 : 0;
-  if (lit) for (const sd of [-1, 1]) emberBall(F.P(.1 + F.walk * .09 * sd, sd * .21, .3), .055 * F.S, -1 + dim);   // 무릎 틈으로 비치는 불
-  // 해진 망토: the cape falls in torn strips of different lengths, swinging as it walks
-  F.bone(F.P(-.25, 0, 1.3), F.P(-.35, 0, .45), .32, .38, CAPE);
-  for (let n = 0; n < 5; n++) { const s2 = (n - 2) * .15, sw = Math.sin(F.t * 2.2 + n * 1.3) * .05 + F.walk * .04, L = [.12, .02, .2, .06, .15][n];
-    F.bone(F.P(-.4, s2, .5), F.P(-.47 - sw, s2 * 1.12, L), .08, .05, n % 2 ? [96, 22, 32] : CAPE); }
-  F.ball(F.P(0, 0, .9), .36, PL, 'plate', true); F.ball(F.P(0, 0, 1.2), .34, PL, 'plate', true);
-  if (!F.fl) { partMarks(F.P(0, 0, 1.2), .34 * F.S * F.sq, 41, { scratches: 5, hlC: [222, 224, 236], cracks: 2, crackC: [46, 48, 62] }); partMarks(F.P(0, 0, .9), .36 * F.S * F.sq, 43, { scratches: 3, hlC: [222, 224, 236], patches: 2, patchC: [70, 60, 66] }); }   // 긁힌 자국과 그을음
-  F.block(.28, 0, 1.08, .05, .25, .26, PL);
-  { const sc = F.P(.33, 0, 1.12);   // 가슴 구멍 속 등불 조각: the breastplate is broken open over the fire that wears it
-    for (let n = 0; n < 7; n++) { const a = n / 7 * 6.283; F.ball(F.P(.33, Math.cos(a) * .12, 1.12 + Math.sin(a) * .12), .045, [44, 40, 52], 'rough'); }
-    drawLampShard(sc, .1 * F.S * F.sq, [Math.cos(e.yaw) * .8, Math.sin(e.yaw) * .8, .5], dz ? .4 : 1); }
-  for (const sd of [-1, 1]) {   // 견갑: shoulder plates with a gold rim
-    F.ball(F.P(0, sd * .42, 1.36), .21, PL, 'plate', true);
-    for (let n = 0; n < 6; n++) { const a = -1.3 + n * .52; F.ball(F.P(Math.sin(a) * .2, sd * (.44 + Math.cos(a) * .12), 1.24), .035, GOLD, 'gloss'); }
+  const B = bossMotion(e), t = B.t, S = 2.3, fl = e.flash > 0, dead = e.state === 'dead', groggy = e.state === 'groggy', dz = e.state === 'dazed' || groggy;
+  let z = 0, sq = 1;
+  if (e.state === 'spawn') z = -(e.t / .7) * 1.2 * S;
+  if (dead) sq = Math.max(.05, Math.min(1, e.t / .35));
+  if (e.squash) sq *= 1 - e.squash * .9;
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 14) % 2 === 1, lit = !fl && !dead, dim = dz ? -1 : 0;
+  const C = c => fl ? FLASH : c, pl = C(warn ? [150, 96, 96] : LD_PL), pld = C(LD_PLD), gold = C(LD_GOLD), cape = C(LD_CAPE), caped = C(LD_CAPED);
+  const M = m => fl ? 'solid' : m;
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const S0 = bossEase(e, lordPose(e, t, B), B.dt);
+  const moving = e.state === 'chase' || e.state === 'retreat' || e.state === 'roll' || e.state === 'charge', gg = (e.stride || t * 7) * (e.state === 'roll' ? 1.6 : 1), walk = moving ? Math.sin(gg) : 0;
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * S, e.y + (fy * f + sy * s2) * S, z + h * S * sq];
+  const hipH = .95 - S0.crouch + Math.abs(walk) * .02, ln = S0.lean, cl = Math.cos(ln), sl = Math.sin(ln);
+  const L = (f, s2, h) => { const dh = h - .95; return [f * cl + dh * sl, s2, hipH - f * sl + dh * cl]; };   // 몸 좌표 → 뿌리 좌표: leans about the hips
+  const Bp = (f, s2, h) => W3(...L(f, s2, h));
+  const R3 = a => W3(a[0], a[1], a[2]);
+  const ball = (c, r, cc, m = 'solid') => sphere(c[0], c[1], c[2], r * S * sq, cc, M(m));
+  const tube = (a, b, r0, r1, cc, m = 'solid') => taper(a, b, r0 * S * sq, r1 * S * sq, cc, M(m));
+  const pp = c => partProj(c, 0), add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const goldP = rgb(...LD_GOLD), darkP = rgb(30, 26, 36);
+  // 다리: armoured legs, two-bone IK from the hips to the feet; the left knee goes down when it kneels
+  for (const sd of [-1, 1]) {
+    const hip = L(0, sd * .19, .95), ph = sd * walk, kn = S0.kneel * (sd < 0 ? 1 : 0);
+    let foot = [ph * .26 + (sd > 0 ? S0.kneel * .3 : 0), sd * .24, Math.max(0, -Math.cos(gg + (sd < 0 ? Math.PI : 0))) * .1 * (moving ? 1 : 0)];
+    if (kn) foot = [-.5, sd * .22, .06];
+    const ik = rwIK(hip, foot, .5, .5, [1, sd * .1, kn ? -.6 : .2]), knee = R3(ik.el), ankle = R3(ik.wr), hp = R3(hip);
+    tube(hp, knee, .12, .1, pl, 'plate'); tube(knee, ankle, .1, .08, pl, 'plate');
+    ball(knee, .11, pl, 'plate'); ball(add(knee, [fx * .1 * S, fy * .1 * S, 0]), .045, gold, 'gloss');
+    const toe = R3([ik.wr[0] + (kn ? -.02 : .24), ik.wr[1], kn ? .02 : .02]); tube(R3([ik.wr[0] - .08, ik.wr[1], .06]), toe, .085, .035, pld, 'plate');
+    if (lit) emberBall(add(knee, [-fx * .06 * S, -fy * .06 * S, -.05 * S]), .05 * S, -1 + dim);   // 무릎 뒤 틈의 불
   }
-  F.ball(F.P(0, 0, 1.58), .2, PL, 'plate', true);
-  F.block(.13, 0, 1.56, .07, .15, .07, [40, 38, 48], 'plate', false);   // 면갑
-  if (lit) glowing(() => F.bone(F.P(.2, -.1, 1.6), F.P(.2, .1, 1.6), .025, .025, SHARD_C[1]), dim);   // 눈구멍 틈의 불빛
-  if (lit && Math.random() < .25) bodySpark(F.P(.1, (Math.random() - .5) * .2, 1.7), Math.random() < .5 ? [255, 200, 110] : [255, 140, 60], 1.6, .5);
-  for (let k = 0; k < 5; k++) { const a = (k - 2) * .35; F.ball(F.P(Math.cos(a) * .17, Math.sin(a) * .17, 1.78 + (k % 2) * .05), .05, GOLD, 'gloss'); }
-  const sa = e.state === 'spin' ? F.t * 14 : 0;
-  const shf = shut ? .55 : .25, shs = shut ? 0 : -.45, sz = dz ? .2 : .95;   // the shield: in front when shut, on the arm otherwise, dropped when dazed
-  { const ca = Math.cos(sa), sn = Math.sin(sa), at = (f, s2, h) => F.P(f * ca - s2 * sn, f * sn + s2 * ca, h);   // 탑 방패: one flat slab with a gold frame
-    const c = at(shf, shs, sz), d = (p, q) => [(q[0] - p[0]), (q[1] - p[1]), (q[2] - p[2])];
-    const A = d(c, at(shf + .07, shs, sz)), B = d(c, at(shf, shs + .36, sz)), Hh = d(c, at(shf, shs, sz + .58));
-    obb(c, A, B, Hh, F.C(GOLD), 'plate');
-    obb(at(shf + .02, shs, sz), A, B.map(v => v * .82), Hh.map(v => v * .86), F.C([140, 40, 50]), 'cloth');
-    if (!shut && !dz) { F.bone(F.P(0, -.42, 1.2), at(shf - .04, shs, sz + .05), .07, .06, PL); F.ball(at(shf - .05, shs, sz + .05), .08, PL, 'plate'); } }   // 방패 든 팔
-  F.bone(F.P(0, .4, 1.15), F.P(.6, .45, .6), .07, .06, PL); F.ball(F.P(.6, .45, .6), .08, PL, 'plate');
-  if (lit) emberBall(F.P(.32, .44, .9), .045 * F.S, -1 + dim);   // 팔꿈치 F.bone(F.P(.6, .45, .6), F.P(1.3, .45, .8), .04, .03, [200, 200, 210], 'gloss');
-  castShadow(e.x, e.y, F.z + 1.6, 1.2, 1, 0);
+  // 허리: the gap between breastplate and fauld glows from inside; the fauld's lames hang in a fan
+  ball(Bp(0, 0, 1.02), .24, C([34, 28, 38]));
+  if (lit) for (const sd of [-1, 0, 1]) emberBall(Bp(.2, sd * .12, 1.02), .045 * S, -1 + dim);
+  for (let n = 0; n < 7; n++) { const a = (n - 3) * .42, f = Math.cos(a) * .24, s2 = Math.sin(a) * .26, sw = walk * .04 * Math.sign(s2);
+    tube(Bp(f, s2, .98), Bp(f * 1.25 + sw + .02, s2 * 1.22, .7), .1, .075, n % 2 ? pld : pl, 'plate'); }
+  // 가슴판: a deep breastplate with a gold ridge, broken open over the shard that wears it
+  ball(Bp(.02, 0, 1.2), .32, pl, 'plate'); for (const sd of [-1, 1]) ball(Bp(-.02, sd * .15, 1.34), .26, pl, 'plate');
+  ball(Bp(0, 0, 1.5), .15, pld, 'plate');   // 목가리개
+  if (lit) emberBall(Bp(.04, 0, 1.56), .07 * S, -1 + dim);   // 목 틈의 불
+  if (!fl) { partMarks(Bp(.02, 0, 1.2), .32 * S * sq, 41, { scratches: 5, hlC: [214, 218, 232], cracks: 2, crackC: [40, 42, 56] });
+    const g0 = pp(Bp(.3, 0, 1.44)), g1 = pp(Bp(.33, 0, 1.31)); zLine(g0, g1, goldP, 2, 1);
+    for (const sd of [-1, 1]) { let p0 = null; for (let n = 0; n <= 6; n++) { const a = n / 6, q = pp(Bp(.24 - a * .2, sd * (.08 + a * .3), 1.47 - Math.sin(a * 3) * .04)); if (p0) zLine(p0, q, goldP, 1, 1); p0 = q; } } }
+  { const sc = Bp(.31, 0, 1.18);   // 가슴 구멍 속 등불 조각
+    for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283, j = n % 2 ? .13 : .1; ball(Bp(.29, Math.cos(a) * j, 1.18 + Math.sin(a) * j), .04, C([40, 36, 50]), 'rough'); }
+    if (!fl) partMarks(Bp(.02, 0, 1.2), .32 * S * sq, 47, { cracks: 4, from: true, at: sc, len: .5, glow: dz ? [150, 100, 60] : [255, 190, 100], crackC: [30, 26, 34], rate: 4 });
+    drawLampShard(sc, .1 * S * sq, [fx * .8, fy * .8, .5], dz ? .4 : 1); }
+  // 견갑: three overlapping lames on each shoulder, gold-rimmed
+  for (const sd of [-1, 1]) {
+    ball(Bp(0, sd * .4, 1.46), .2, pl, 'plate'); ball(Bp(.02, sd * .46, 1.37), .17, pld, 'plate'); ball(Bp(.03, sd * .5, 1.29), .14, pl, 'plate');
+    if (!fl) { let p0 = null; for (let n = 0; n <= 8; n++) { const a = -1.4 + n * .35, q = pp(Bp(Math.sin(a) * .19, sd * (.42 + Math.cos(a) * .1), 1.33 - Math.cos(a) * .03)); if (p0) zLine(p0, q, goldP, 2, 1); p0 = q; } }
+  }
+  // 망토: from the shoulders' back down to the ground, torn into strips with a broken gold hem
+  { const sway = Math.sin(t * 2.1) * .04 + (moving ? .1 : 0) + ln * .3;
+    for (let n = 0; n < 6; n++) { const s2 = (n - 2.5) * .11, fold = Math.sin(t * 1.7 + n * 1.9) * .02 - (n % 2) * .025;   // 천: six soft folds side by side, one surface
+      tube(Bp(-.2 - Math.abs(s2) * .2, s2 * 1.1, 1.42), W3(-.4 - sway + fold, s2 * 1.25, .5), .085, .105, cape, 'cloth'); }
+    for (let n = 0; n < 7; n++) { const s2 = (n - 3) * .11, w = Math.sin(t * 2.4 + n * 1.3) * .05 + sway * .5, L0 = [.16, .02, .24, .06, .2, .0, .12][n], c0 = W3(-.42 - sway * .9, s2, .5), c1 = W3(-.5 - w - sway, s2 * 1.15, L0);
+      tube(c0, c1, .08, .05, n % 2 ? caped : cape, 'cloth');
+      if (!fl) { const q = pp(c1); zLine({ sx: q.sx - 2, sy: q.sy + 1, d: q.d + 1 }, { sx: q.sx + 2, sy: q.sy + 1, d: q.d + 1 }, goldP); } } }
+  // 팔: plated arms by IK; the right holds the greatsword, the left the tower shield
+  const hand = {};
+  for (const sd of [-1, 1]) {
+    const sh = L(0, sd * .42, 1.36), tg = sd > 0 ? S0.R : S0.L, ik = rwIK(sh, tg, .38, .36, [-.4, sd * .5, -.6]), el = R3(ik.el), wr = R3(ik.wr);
+    tube(R3(sh), el, .09, .08, pl, 'plate'); ball(el, .1, pld, 'plate'); tube(el, wr, .085, .075, pl, 'plate');
+    ball(wr, .1, pl, 'plate'); ball(add(wr, [0, 0, .04 * S]), .07, pld, 'plate');
+    if (lit) emberBall(add(el, [0, 0, -.06 * S]), .04 * S, -1 + dim);
+    hand[sd] = ik.wr;
+  }
+  // 대검: grip in the right fist, a gold cross-guard, a long notched blade
+  { const d = S0.SD, m = Math.hypot(...d) || 1, u = d.map(v => v / m), h = hand[1];
+    const vm = Math.hypot(u[0], u[1]), cx = vm < .2 ? 0 : u[1] / vm, cy = vm < .2 ? -1 : -u[0] / vm, cz = 0;   // 코등이 방향: across the blade, level
+    const at = k => R3(add(h, u, k)), side = (k, w) => R3([h[0] + u[0] * k + cx * w, h[1] + u[1] * k + cy * w, h[2] + u[2] * k + cz * w]);
+    tube(at(-.2), at(.06), .03, .03, C(LD_LEATH)); ball(at(-.22), .05, gold, 'gloss');
+    tube(side(.1, -.2), side(.1, .2), .035, .035, gold, 'plate'); ball(at(.1), .045, gold, 'gloss');
+    tube(at(.14), at(1.36), .075, .045, C(LD_STEEL), 'blade'); tube(at(1.36), at(1.5), .045, .01, C(LD_STEEL), 'blade');
+    if (!fl) { const a0 = pp(at(.16)), a1 = pp(at(1.1)); zLine(a0, a1, rgb(96, 98, 116), 1, 1);   // 홈
+      const hot = e.state === 'stompW' || e.state === 'summonW'; if (hot) { for (let k = .2; k < 1.35; k += .05) { const q = pp(at(k)); if (hash(k * 40 | 0, t * 20 | 0) < .5) drawDots([[q.sx | 0, q.sy | 0]], rgb(255, 210, 120)); } } }
+    if (e.state === 'spin' && !fl) {   // 회전: the blade's tip leaves a pale arc behind it
+      const r0 = Math.hypot(h[0] + u[0] * 1.3, h[1] + u[1] * 1.3), a0 = Math.atan2(h[1] + u[1] * 1.3, h[0] + u[0] * 1.3), hh = h[2] + u[2] * 1.3;
+      for (let j = 0; j < 3; j++) { let p0 = null; for (let n = 0; n <= 14; n++) { const a = a0 - n * .09, q = pp(W3(Math.cos(a) * (r0 - j * .25), Math.sin(a) * (r0 - j * .25), hh)); if (p0 && n % 2 === j % 2) zLine(p0, q, j ? rgb(200, 204, 220) : rgb(240, 242, 250)); p0 = q; } } }
+  }
+  // 탑 방패: a tall slab with a gold frame, a crimson field and a crown; on the arm, raised in front, out to the side, or dropped flat
+  { const c = R3(S0.SH), a = S0.shA, tt = S0.shT, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tt), st = Math.sin(tt);
+    const wv = (f, s2, h) => [(fx * f + sx * s2) * S, (fy * f + sy * s2) * S, h * S * sq];
+    const N = wv(ca * ct, sa * ct, st), U = wv(-ca * st, -sa * st, ct), V = wv(-sa, ca, 0);
+    const n = k => N.map(v => v * k), u = k => U.map(v => v * k), v = k => V.map(v => v * k);
+    obb(c, n(.05), v(.33), u(.52), gold, M('plate'));
+    obb(add(c, N, .025), n(.03), v(.27), u(.45), cape, M('cloth'));
+    if (!fl) { const F = (x, y) => pp(add(add(add(c, N, .062), V, x), U, y)), ln2 = (pts, col, w = 1) => { for (let k = 1; k < pts.length; k++) zLine(F(...pts[k - 1]), F(...pts[k]), col, w, .02); };
+      ln2([[-.15, -.05], [-.15, .12], [-.08, .04], [0, .17], [.08, .04], [.15, .12], [.15, -.05], [-.15, -.05]], goldP, 2);   // 왕관 문장
+      ln2([[-.15, -.12], [.15, -.12]], goldP); ln2([[0, -.2], [0, -.32]], goldP); ln2([[-.06, -.26], [.06, -.26]], goldP);
+      for (const [x, y] of [[-.22, .4], [.22, .4], [-.22, -.4], [.22, -.4]]) { const q = F(x, y); zLine(q, { sx: q.sx + 1, sy: q.sy, d: q.d }, rgb(255, 236, 170)); } } }
+  // 투구: a great helm, a cross of gold down the face, fire burning in the eye slit
+  { const hd = S0.head, H = (f, s2, h) => Bp(f + (h - 1.52) * Math.sin(hd), s2, 1.52 + (h - 1.52) * Math.cos(hd) - f * Math.sin(hd) * .3);
+    tube(H(0, 0, 1.56), H(0, 0, 1.76), .17, .18, pl, 'plate'); ball(H(0, 0, 1.78), .17, pl, 'plate');
+    tube(H(.1, 0, 1.56), H(.12, 0, 1.78), .1, .1, pl, 'plate');   // 앞으로 내민 얼굴판
+    if (!fl) { const fz = H(.27, 0, 1.69), q = pp(fz), wq = pp(H(.25, .14, 1.69)), w = Math.max(3, Math.abs(wq.sx - q.sx) + 1);
+      zLine({ sx: q.sx - w, sy: q.sy, d: q.d + .2 }, { sx: q.sx + w, sy: q.sy, d: q.d + .2 }, darkP, 1); zLine({ sx: q.sx - w, sy: q.sy + 1, d: q.d + .2 }, { sx: q.sx + w, sy: q.sy + 1, d: q.d + .2 }, darkP, 1);
+      const fire = dz ? rgb(180, 110, 60) : Math.floor(t * 8) % 3 ? rgb(255, 196, 96) : rgb(255, 240, 190);
+      for (const sd of [-1, 1]) { const eq = pp(H(.27, sd * .07, 1.69)); zLine({ sx: eq.sx - 1, sy: eq.sy, d: eq.d + .3 }, { sx: eq.sx + 1, sy: eq.sy, d: eq.d + .3 }, fire); }
+      zLine(pp(H(.28, 0, 1.8)), pp(H(.28, 0, 1.55)), goldP, 1, .15);   // 금빛 십자
+      for (let k = 0; k < 3; k++) { const bq = pp(H(.27, .05 * (k - 1), 1.6)); zLine(bq, { sx: bq.sx, sy: bq.sy + 1, d: bq.d + .2 }, darkP, 1, .2); }
+      if (lit && Math.random() < .3) bodySpark(H(.1, (Math.random() - .5) * .2, 1.9), Math.random() < .5 ? [255, 200, 110] : [255, 140, 60], 1.6, .4); } }
+  // 떠 있는 금관: no head to sit on — it hovers above the helm, turning slowly, a ring of light under it
+  { const cr = S0.crown, up = cr < 0 ? -cr : 0, low = Math.max(0, cr), bob = Math.sin(t * 1.6) * .03, ch = 2.02 + bob + up * .22 - low * .2, tilt = .12 + low * .35, rot = t * .5;
+    const cc = W3(L(0, 0, 1.5)[0] + Math.sin(S0.head) * .4, 0, ch), R = .16, pts = [];
+    for (let n = 0; n < 16; n++) { const a = rot + n / 16 * 6.283, f = Math.cos(a) * R, s2 = Math.sin(a) * R, hh = f * Math.sin(tilt);
+      pts.push(add(cc, [(fx * f * Math.cos(tilt) + sx * s2) * S, (fy * f * Math.cos(tilt) + sy * s2) * S, hh * S])); }
+    for (let n = 0; n < 16; n++) { ball(pts[n], .035, gold, 'gloss');
+      if (n % 4 === 0) { const tip = add(pts[n], [0, 0, .12 * S]); tube(pts[n], tip, .03, .008, gold, 'plate'); ball(add(pts[n], [0, 0, .03 * S]), .025, C(n % 8 ? [120, 200, 255] : [240, 60, 60]), 'gloss'); }
+      else if (n % 2 === 0) tube(pts[n], add(pts[n], [0, 0, .06 * S]), .022, .008, gold, 'plate'); }
+    if (lit) { const q = pp(add(cc, [0, 0, -.06 * S])), Rx = Math.max(4, partProj(cc, R * S).rp), glow = [], hot = [], k = (dz ? .4 : 1) * (1 + up * 1.5);
+      for (let n = 0; n < 36 * k; n++) { const a = n / (36 * k) * 6.283 + t * 1.3, r = Rx * (.55 + hash(n, t * 6 | 0) * .25); (n % 5 ? glow : hot).push([q.sx + Math.cos(a) * r | 0, q.sy + Math.sin(a) * r * .35 + 2 | 0]); }
+      drawDots(glow, rgb(255, 214, 130)); drawDots(hot, rgb(255, 248, 210));
+      if (up > .3) for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283 + t, L0 = 8 + 6 * Math.sin(t * 9 + n); for (let s2 = 4; s2 < L0; s2 += 2) drawDots([[q.sx + Math.cos(a) * s2 | 0, q.sy - 4 + Math.sin(a) * s2 * .6 | 0]], rgb(255, 236, 170)); } } }
+  if (dz) for (let k = 0; k < 3; k++) { const a = t * 4 + k * 2.1; sphere(...W3(Math.cos(a) * .3, Math.sin(a) * .3, 2.2), .07, [255, 230, 120], 'gloss'); }
+  castShadow(e.x, e.y, z + 1.6 * S, 1.2, 1, 0);
 }
 // 용암 슬라임: a glowing blob of molten rock with a dark crust, drips running down; small ones are half the size
 function drawLavaSlime(e) {
@@ -16326,37 +16680,95 @@ function drawCraterKeeper(e) {
   if (heat > .3 && !F.fl && Math.random() < .5) G.sparks.push({ x: e.x, y: e.y, z: 1.2 * F.S, vx: (Math.random() - .5), vy: (Math.random() - .5), vz: 3, t: 0, life: .4, color: [255, 180, 70], small: true });
   castShadow(e.x, e.y, F.z + .7, .8, 1, 0);
 }
-// 재의 군주 (보스): a tall robed shape of ash with a molten crown, hands of slag; it raises both for the slam
+// 재의 군주 (12/2 새로): 화산의 흑요석 거상. 녹은 몸 위에 검은 유리 판이 갑옷처럼 덮여 그 틈(용암 솔기)으로 속불이 비치고,
+// 가슴 구멍엔 삼킨 등불 조각이 녹은 심장처럼 타요. 머리엔 끝에서 불꽃이 이는 휜 뿔 둘과 불티 왕관, 눈과 입에선 불빛,
+// 등엔 흑요석 가시, 쇳물이 떨어지는 큰 주먹. 내려칠 땐 두 주먹을 모아 머리 위로, 불줄기는 한 주먹으로 땅을 치고,
+// 불덩이 비는 두 팔을 하늘로, 부를 땐 팔을 벌려 포효, 무너지면 무릎을 꿇고 속불이 식어요.
+const AL_OBS = [46, 38, 54], AL_OBSL = [70, 60, 84], AL_LAVA = [255, 122, 40], AL_ROCK = [58, 50, 52];
+function ashPose(e, t, B) {
+  const st = e.state;
+  const base = { R: [.45, .78, .78], L: [.45, -.78, .78], lean: .1, crouch: 0, head: 0, jaw: .15, kneel: 0, heat: 0, snap: 9 };
+  if (st === 'slamW') { const u = EASE.outQuad(clamp(1 - e.t / .95, 0, 1)); return { ...base, R: [lerp(.45, .1, u), lerp(.78, .18, u), lerp(.78, 3.0, u)], L: [lerp(.45, .1, u), lerp(-.78, -.18, u), lerp(.78, 3.0, u)], lean: -.2 * u, head: -.2 * u, jaw: .3 + .6 * u, heat: u, snap: 10 }; }
+  if (st === 'rec' && B.from === 'slamW') return { ...base, R: [1.1, .22, .15], L: [1.1, -.22, .15], lean: .55, crouch: .3, head: .25, jaw: .9, heat: 1, snap: B.since < .12 ? 44 : 8 };
+  if (st === 'rootW' || (st === 'rec' && B.from === 'rootW')) { const hit = st === 'rec'; return { ...base, R: hit ? [1.0, .4, .08] : [.1, .7, 2.3], L: [-.2, -.85, 1.1], lean: hit ? .5 : -.1, crouch: hit ? .3 : 0, head: hit ? .3 : -.1, jaw: .7, heat: .7, snap: hit && B.since < .1 ? 40 : 10 }; }
+  if (st === 'iceW' || (st === 'rec' && B.from === 'iceW')) return { ...base, R: [.25, .6, 2.95], L: [.25, -.6, 2.95], lean: -.18, head: -.5, jaw: .8, heat: .8 };
+  if (st === 'summonW' || (st === 'rec' && B.from === 'summonW')) return { ...base, R: [.3, 1.4, 2.2], L: [.3, -1.4, 2.2], lean: -.2, head: -.45, jaw: 1, heat: 1 };
+  if (st === 'groggy') return { ...base, R: [.75, .7, .3], L: [.7, -.65, .35], lean: .45, crouch: .45, head: .5, jaw: .2, kneel: 1, heat: -1, snap: 6 };
+  return base;
+}
 function drawAshLord(e) {
-  const F = mobFrame(e, 1.9), ASH = [70, 64, 66], DK = [40, 36, 40], LV = [255, 130, 50];
-  const raise = e.state === 'slamW' ? clamp(1 - e.t / .95, 0, 1) : e.state === 'summonW' || e.state === 'iceW' ? .6 : 0, lit = !F.fl && e.state !== 'dead', gro = e.state === 'groggy';
-  if (lit) {   // 달궈진 땅: a ring of heat on the ground round its hem
-    const pts = [], hot = [], R = 1.05 * F.S, fl = .75 + .25 * Math.sin(F.t * 7);
-    for (let n = 0; n < 160; n++) { const a = n * 2.399, d = R * Math.sqrt((n + .5) / 160), q = partProj([e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, .02], 0), k = d / R;
-      if (hash(n, (F.t * 5) | 0) < (1 - k * k) * .6 * fl) (k < .55 && n % 3 === 0 ? hot : pts).push([q.sx | 0, q.sy | 0]); }
+  const B = bossMotion(e), t = B.t, S = 1.9, fl = e.flash > 0, dead = e.state === 'dead', groggy = e.state === 'groggy';
+  let z = 0, sq = 1;
+  if (e.state === 'spawn') z = -(e.t / .7) * 1.2 * S;
+  if (dead) sq = Math.max(.05, Math.min(1, e.t / .35));
+  if (e.squash) sq *= 1 - e.squash * .9;
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 14) % 2 === 1, lit = !fl && !dead;
+  const S0 = bossEase(e, ashPose(e, t, B), B.dt), heat = S0.heat, pulse = .5 + .5 * Math.sin(t * 3);
+  const C = c => fl ? FLASH : c, obs = C(warn ? [110, 50, 50] : AL_OBS), obsl = C(AL_OBSL), rock = C(AL_ROCK);
+  const lava = C(heat < -.3 ? [150, 70, 40] : AL_LAVA), glowC = heat < -.3 ? [150, 80, 50] : [255, 170 + heat * 40, 80 + heat * 40];
+  const M = m => fl ? 'solid' : m;
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const moving = e.state === 'chase' || e.state === 'retreat', gg = (e.stride || t * 5) * .9, walk = moving ? Math.sin(gg) : 0;
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * S, e.y + (fy * f + sy * s2) * S, z + h * S * sq];
+  const HIP = 1.0, hipH = HIP - S0.crouch + Math.abs(walk) * .04, ln = S0.lean, cl = Math.cos(ln), sl = Math.sin(ln);
+  const L = (f, s2, h) => { const dh = h - HIP; return [f * cl + dh * sl, s2, hipH - f * sl + dh * cl]; };
+  const Bp = (f, s2, h) => W3(...L(f, s2, h)), R3 = a => W3(a[0], a[1], a[2]);
+  const ball = (c, r, cc, m = 'solid') => sphere(c[0], c[1], c[2], r * S * sq, cc, M(m));
+  const tube = (a, b, r0, r1, cc, m = 'solid') => taper(a, b, r0 * S * sq, r1 * S * sq, cc, M(m));
+  const pp = c => partProj(c, 0), add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const seam = (c, r, seed, n = 4) => { if (!fl) partMarks(c, r * S * sq, seed, { cracks: n, wig: .6, len: 1.2, glow: glowC, crackC: [24, 18, 26], rate: 2.4 }); };
+  if (lit) {   // 달궈진 땅: a ring of heat on the ground round its feet
+    const pts = [], hot = [], R = 1.15 * S, k0 = .75 + .25 * Math.sin(t * 7);
+    for (let n = 0; n < 170; n++) { const a = n * 2.399, d = R * Math.sqrt((n + .5) / 170), q = partProj([e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, .02], 0), k = d / R;
+      if (hash(n, (t * 5) | 0) < (1 - k * k) * .6 * k0 * (groggy ? .4 : 1)) (k < .5 && n % 3 === 0 ? hot : pts).push([q.sx | 0, q.sy | 0]); }
     drawDots(pts, rgb(150, 60, 30)); drawDots(hot, rgb(255, 140, 60));
   }
-  for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283; F.ball(F.P(Math.cos(a) * .45, Math.sin(a) * .45, .2 + Math.abs(Math.sin(F.t * 2 + n)) * .1), .22, n % 2 ? ASH : DK, 'rough'); }
-  F.bone(F.P(0, 0, .3), F.P(0, 0, 1.7), .5, .32, ASH, 'cloth');
-  if (!F.fl) { partMarks(F.P(0, 0, .7), .46 * F.S * F.sq, 71, { cracks: 4, vert: true, wig: .4, len: 1.5, glow: gro ? [120, 60, 40] : LV, crackC: [30, 24, 26], patches: 3, patchC: [40, 34, 38], rate: 2.4 });   // 용암 솔기와 그을음
-    partMarks(F.P(0, 0, 1.3), .38 * F.S * F.sq, 73, { cracks: 3, vert: true, wig: .4, len: 1.4, glow: gro ? [120, 60, 40] : LV, crackC: [30, 24, 26], rate: 2.4 }); }
-  for (const sd of [-1, 1]) F.ball(F.P(-.02, sd * .38, 1.6), .2, ASH, 'rough', true);   // 재 망토 어깨
-  { const sc = F.P(.32, 0, 1.38);   // 녹은 심장: the shard it swallowed burns in a hole in its chest
-    for (let n = 0; n < 6; n++) { const a = n / 6 * 6.283 + .5; F.ball(F.P(.3, Math.cos(a) * .14, 1.38 + Math.sin(a) * .14), .06, [90, 50, 40], 'rough'); }
-    if (lit) emberBall(F.P(.27, 0, 1.38), .13 * F.S * F.sq, gro ? -1 : 0);
-    drawLampShard(sc, .1 * F.S * F.sq, [Math.cos(e.yaw) * .8, Math.sin(e.yaw) * .8, .5], gro ? .3 : 1.2); }
-  F.ball(F.P(0, 0, 1.9), .3, DK, 'rough', true);
-  for (const sd of [-1, 1]) F.ball(F.P(.25, sd * .1, 1.92), .05, LV, 'gloss');
-  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, tip = F.P(Math.cos(a) * .25, Math.sin(a) * .25, 2.4 + (k % 2) * .12);
-    F.bone(F.P(Math.cos(a) * .2, Math.sin(a) * .2, 2.1), tip, .05, .02, LV, 'gloss');
-    if (lit) { const fl = Math.abs(Math.sin(F.t * 9 + k * 1.7)); glowing(() => F.bone(tip, F.P(Math.cos(a) * .27, Math.sin(a) * .27, 2.5 + (k % 2) * .12 + fl * .14), .035, .01, SHARD_C[1]), -1); } }   // 왕관 끝의 불꽃
+  // 다리: pillars of black glass over a molten core, glowing at the knee
   for (const sd of [-1, 1]) {
-    const sh = F.P(0, sd * .45, 1.55), hand = raise ? F.P(.2, sd * .4, 1.6 + raise * 1.3) : F.P(.45, sd * .6, .8);
-    F.bone(sh, hand, .14, .1, ASH); F.ball(hand, .18, [90, 50, 40], 'rough'); F.ball(hand, .1, LV, 'gloss');
-    if (lit && !raise) { const dr = (F.t * .9 + (sd > 0 ? .5 : 0)) % 1; emberBall(F.P(.45, sd * .6, .62 - dr * .55), (.05 - dr * .02) * F.S, -1); }   // 손에서 떨어지는 쇳물
+    const hip = L(0, sd * .32, HIP), kn = S0.kneel * (sd < 0 ? 1 : 0);
+    let foot = [walk * sd * .3 + (sd > 0 ? S0.kneel * .4 : 0), sd * .4, Math.max(0, -Math.cos(gg + (sd < 0 ? Math.PI : 0))) * .12 * (moving ? 1 : 0)];
+    if (kn) foot = [-.6, sd * .36, .08];
+    const ik = rwIK(hip, foot, .55, .52, [1, sd * .15, kn ? -.6 : .2]), knee = R3(ik.el), ankle = R3(ik.wr);
+    tube(R3(hip), knee, .25, .2, obs, 'lacq'); tube(knee, ankle, .2, .17, obs, 'lacq'); ball(knee, .17, lava, 'glow'); ball(add(knee, [fx * .08 * S, fy * .08 * S, 0]), .15, obsl, 'lacq');
+    ball(R3([ik.wr[0] + .08, ik.wr[1], .12]), .22, rock, 'rock');
+    seam(knee, .2, 90 + sd, 2);
   }
-  if (lit && Math.random() < .4) bodySpark(F.P(0, 0, 2.4), [255, 180, 80], 2);
-  castShadow(e.x, e.y, F.z + 2.4, 1.4, 1, 0);
+  // 몸통: a molten core showing between plates of obsidian — the lava seams the rift's warden wears as its trophy
+  ball(Bp(0, 0, 1.55), .5, lava, 'lacq');
+  ball(Bp(-.06, 0, 1.12), .42, obs, 'lacq');   // 배
+  for (const sd of [-1, 1]) { ball(Bp(.14, sd * .25, 1.82), .36, obs, 'lacq'); ball(Bp(.2, sd * .2, 1.42), .27, obsl, 'lacq'); }   // 가슴판·배판
+  ball(Bp(-.2, 0, 1.75), .5, obs, 'lacq');
+  seam(Bp(.14, -.25, 1.82), .36, 31); seam(Bp(.14, .25, 1.82), .36, 37); seam(Bp(-.06, 0, 1.12), .42, 41, 5);
+  { const sc = Bp(.5, 0, 1.6);   // 녹은 심장: the shard it swallowed, burning in a hole in its chest
+    for (let n = 0; n < 7; n++) { const a = n / 7 * 6.283 + .5; ball(Bp(.44, Math.cos(a) * .16, 1.6 + Math.sin(a) * .16), .06, rock, 'rock'); }
+    if (lit) emberBall(Bp(.42, 0, 1.6), .14 * S * sq, groggy ? -1 : 0);
+    drawLampShard(sc, .1 * S * sq, [fx * .8, fy * .8, .5], groggy ? .3 : 1.2); }
+  // 등의 흑요석 가시: shards of black glass along the back, embers at their tips
+  for (let n = 0; n < 7; n++) { const a = (n - 3) * .34, r0 = Bp(-.42, Math.sin(a) * .42, 1.9 - Math.abs(a) * .25), tip = Bp(-.75 - Math.cos(a) * .12, Math.sin(a) * .72, 2.45 - Math.abs(a) * .35 + (n % 2) * .12);
+    tube(r0, tip, .1, .015, obsl, 'lacq'); if (lit && hash(n, t * 6 | 0) < .3) bodySpark(tip, [255, 170, 70], 1.5, .3); }
+  // 어깨: boulders of glass with a crack of fire through each
+  for (const sd of [-1, 1]) { const c = Bp(0, sd * .62, 2.12); ball(c, .3, obs, 'lacq'); seam(c, .3, 51 + sd, 3); tube(c, Bp(-.1, sd * .85, 2.5), .13, .02, obsl, 'lacq'); }
+  // 팔: by IK, glass plates over molten joints, slag fists dripping molten iron
+  for (const sd of [-1, 1]) {
+    const sh = L(0, sd * .66, 2.02), tg = sd > 0 ? S0.R : S0.L, ik = rwIK(sh, tg, .66, .64, [-.4, sd * .6, -.5]), el = R3(ik.el), wr = R3(ik.wr);
+    tube(R3(sh), el, .2, .17, obs, 'lacq'); ball(el, .15, lava, 'glow'); ball(add(el, [-fx * .05 * S, -fy * .05 * S, .05 * S]), .13, obsl, 'lacq');
+    tube(el, wr, .18, .2, obs, 'lacq'); ball(wr, .27, rock, 'rock'); seam(wr, .27, 61 + sd, 4);
+    for (let n = 0; n < 3; n++) ball(add(wr, [(fx * .18 + sx * sd * (n - 1) * .08) * S, (fy * .18 + sy * sd * (n - 1) * .08) * S, -.04 * S]), .08, lava, 'glow');   // 녹은 주먹마디
+    if (lit && ik.wr[2] < 1.4) { const dr = (t * .9 + (sd > 0 ? .5 : 0)) % 1; emberBall(add(wr, [0, 0, -(.25 + dr * .55) * S * sq]), (.05 - dr * .02) * S, -1); }   // 떨어지는 쇳물
+  }
+  // 머리: a horned skull of glass, fire in the eyes and the open mouth, flames at the horn tips and a crown of embers
+  { const hd = S0.head, H = (f, s2, h) => Bp(f + (h - 2.25) * Math.sin(hd), s2, 2.25 + (h - 2.25) * Math.cos(hd) - f * Math.sin(hd) * .4);
+    ball(H(.12, 0, 2.42), .3, obs, 'lacq'); seam(H(.12, 0, 2.42), .3, 71, 3);
+    const jw = S0.jaw; ball(H(.26, 0, 2.27 - jw * .08), .17, lava, 'glow'); ball(H(.2, 0, 2.18 - jw * .12), .2, obsl, 'lacq');   // 불붙은 입과 턱
+    for (const sd of [-1, 1]) { ball(H(.36, sd * .12, 2.48), .06, fl ? FLASH : C(groggy ? [150, 80, 50] : [255, 220, 120]), fl ? 'solid' : 'glow'); ball(H(.33, sd * .13, 2.56), .07, obsl, 'lacq'); }   // 눈과 눈두덩
+    for (const sd of [-1, 1]) { const h0 = H(.05, sd * .22, 2.6), h1 = H(-.05, sd * .5, 2.75), h2 = H(.05, sd * .66, 3.0), h3 = H(.24, sd * .62, 3.2);
+      tube(h0, h1, .1, .08, obs, 'lacq'); tube(h1, h2, .08, .05, obs, 'lacq'); tube(h2, h3, .05, .015, obsl, 'lacq');
+      if (lit) { const k = Math.abs(Math.sin(t * 9 + sd * 1.7)); glowing(() => { tube(h3, add(h3, [0, 0, (.12 + k * .1 + heat * .06) * S]), .04, .008, SHARD_C[1]); tube(h2, add(h2, [0, 0, (.08 + k * .06) * S]), .03, .006, SHARD_C[1]); }, -1); } }
+    if (lit) for (let k = 0; k < 5; k++) { const a = (k - 2) * .5, tip = H(.02 + Math.cos(a) * .2, Math.sin(a) * .24, 2.72 + (k % 2) * .05), fk = Math.abs(Math.sin(t * 9 + k * 1.7));
+      glowing(() => tube(tip, add(tip, [0, 0, (.1 + fk * .1) * S]), .035, .008, SHARD_C[1]), -1); }   // 불티 왕관
+    if (lit && jw > .5 && Math.random() < .5) bodySpark(H(.35, 0, 2.25), [255, 180, 80], .6, 1.4); }
+  if (lit && Math.random() < .4) bodySpark(Bp(-.2, (Math.random() - .5) * .6, 2.3), Math.random() < .3 ? [70, 60, 66] : [255, 170, 70], 2);   // 재와 불티
+  castShadow(e.x, e.y, z + 2.4, 1.4, 1, 0);
 }
 // 천둥 깃털 새: a big blue bird with yellow-tipped wings and a crest that sparks
 function drawThunderbird(e) {
@@ -16405,46 +16817,103 @@ function drawStormPriest(e) {
   F.ball(F.P(.3, .34, 2 + lift), .13, [255, 245, 170], 'gloss');
   castShadow(e.x, e.y, F.z + 1.2, .5, 1, 0);
 }
-// 번개빛 수호자 (보스): an armoured guardian hovering on four light-feather wings, a halo turning over its head
+// 번개빛 수호자 (12/2 새로): 첨탑 꼭대기를 지키는, 이어지지 않은 흰 돌갑옷 조각들의 수호자. 가슴·배·허리·어깨·팔·투구가 저마다 떠 있고
+// 그 틈을 번개가 잇고 속에서 푸른빛이 새요. 등엔 빛 깃털 날개 두 쌍(끝 사이로 번개가 튐), 머리 뒤엔 룬이 도는 금빛 후광과 그 가운데 등불 조각,
+// 아랫몸은 빛 꼬리로 흩어져요. 손엔 번개 창. 휩쓸기는 창을 겨눴다 찌르고, 번개 부르기는 한 손을 하늘로, 사라질 땐 아래부터 흩어지고,
+// 터뜨릴 땐 날개로 몸을 감쌌다 펴고, 무너지면 조각들이 처지고 날개가 늘어져요.
+const SW_STONE = [200, 206, 226], SW_STONED = [140, 148, 178], SW_GOLD = [255, 216, 110], SW_CORE = [150, 210, 255];
+function stormPose(e, t, B) {
+  const st = e.state, fr = B.from, sw = Math.sin(t * 1.4);
+  const base = { R: [.42, .46, 1.12 + sw * .03], dir: [.08, 0, 1], L: [.36, -.5, 1.0 - sw * .03], lean: .05, head: 0, wg: .3, gap: .1 + sw * .02, halo: 0, wrap: 0, snap: 9 };
+  if (st === 'sweepW') { const u = clamp(1 - e.t, 0, 1); return { ...base, R: [lerp(.42, .05, u), .42, lerp(1.12, 1.75, u)], dir: [lerp(.08, 1, u), 0, lerp(1, .25, u)], L: [.5, -.36, 1.25], lean: -.1 * u, head: -.1, wg: .3 + .7 * u, halo: .6 * u }; }
+  if (st === 'sweep') return { ...base, R: [.85, .22, 1.22], dir: [1, -.04, .04], L: [.1, -.62, 1.05], lean: .28, head: .05, wg: .85, gap: .12, halo: .5, snap: 14 };
+  if (st === 'drownW' || (st === 'rec' && fr === 'drownW')) return { ...base, L: [.25, -.42, 2.15], R: [.4, .55, .95], dir: [.2, .1, 1], lean: -.12, head: -.4, wg: .8, halo: 1 };
+  if (st === 'novaW') { const u = clamp(1 - e.t / .7, 0, 1); return { ...base, R: [.42, -.05, 1.15], dir: [.2, 0, 1], L: [.42, .05, 1.1], lean: .1, head: .15, wg: -1 * u, gap: .02, halo: .4 + .6 * u, wrap: u, snap: 10 }; }
+  if (st === 'summonW' || (st === 'rec' && fr === 'summonW')) return { ...base, R: [.25, .85, 1.6], dir: [.1, .2, 1], L: [.25, -.85, 1.6], lean: -.15, head: -.35, wg: 1, gap: .16, halo: 1 };
+  if (st === 'groggy') return { ...base, R: [.45, .5, .55], dir: [.7, 0, -.4], L: [.4, -.45, .5], lean: .35, head: .5, wg: -.5, gap: .24, halo: -1, snap: 5 };
+  return base;
+}
 function drawStormGuardian(e) {
-  const t = G.time, dead = e.state === 'dead', k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : e.state === 'blinkW' ? Math.max(.1, e.t / .55) : 1, Z = 1.6, fl = e.flash > 0;
-  const hover = .5 + Math.sin(t * 1.8) * .12 - (e.state === 'groggy' ? .4 : 0);
+  const B = bossMotion(e), t = B.t, dead = e.state === 'dead', fl = e.flash > 0, Z = 1.6, groggy = e.state === 'groggy';
+  const k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1;
+  const gone = e.state === 'blinkW' ? 1 - clamp(e.t / .55, 0, 1) : 0;
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 12) % 2 === 1, lit = !fl && !dead && gone < .9;
+  const S0 = bossEase(e, stormPose(e, t, B), B.dt);
+  const hover = .5 + Math.sin(t * 1.8) * .12 - (groggy ? .4 : 0);
   const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
-  const P = (a, b, c) => [e.x + (fx * a + sx * b) * Z, e.y + (fy * a + sy * b) * Z, (c + hover) * Z * k];
-  const C = c => fl ? FLASH : (/W$/.test(e.state) && Math.floor(t * 12) % 2) ? [255, 250, 200] : c;
-  const AR = [190, 200, 230], GD = [255, 220, 110], gro = e.state === 'groggy';
-  for (let n = 0; n < 4; n++) capsule(P(0, 0, .25 - n * .16), P(Math.sin(t * 3 + n) * .05, Math.cos(t * 2.4 + n) * .05, .1 - n * .16), (.2 - n * .045) * Z * k, (.16 - n * .04) * Z * k, () => C(n % 2 ? [220, 236, 255] : [170, 200, 250]), 'gloss');   // 빛으로 흩어지는 아랫몸
-  capsule(P(0, 0, .2), P(0, 0, 1.2), .3 * Z * k, .26 * Z * k, () => C(AR), 'plate');
-  for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283; sphere(...P(Math.cos(a) * .3, Math.sin(a) * .3, .3), .09 * Z * k, C(n % 2 ? AR : [150, 160, 196]), 'plate'); }   // 허리 갑편
-  for (let n = 0; n < 5; n++) sphere(...P(.29, (n - 2) * .08, .95 - Math.abs(n - 2) * .03), .03 * Z * k, C(GD), 'gloss');   // 가슴 금테
-  for (const sd of [-1, 1]) {   // 견갑과 두 팔: one holds the spear, one is open toward you
-    sphere(...P(0, sd * .32, 1.15), .15 * Z * k, C(AR), 'plate');
-    for (let n = 0; n < 4; n++) sphere(...P(-.06 + n * .05, sd * .43, 1.08), .025 * Z * k, C(GD), 'gloss');
-    const hand = sd > 0 ? P(.24, .38, 1.0) : P(.3, -.36, .78 + Math.sin(t * 2) * .05);
-    capsule(P(0, sd * .34, 1.05), hand, .07 * Z * k, .06 * Z * k, () => C(AR), 'plate'); sphere(...hand, .075 * Z * k, C([150, 160, 196]), 'plate');
-  }
-  sphere(...P(0, 0, 1.45), .2 * Z * k, C(AR), 'plate'); sphere(...P(.15, 0, 1.45), .07 * Z * k, C([120, 220, 255]), 'gloss');
-  for (const sd of [-1, 1]) capsule(P(-.02, sd * .17, 1.55), P(-.2, sd * .26, 1.78), .035 * Z * k, .01 * Z * k, () => C(GD), 'gloss');   // 투구 날개
-  for (let n = 0; n < 12; n++) { const a = n / 12 * 6.283 + t; sphere(...P(Math.cos(a) * .28, Math.sin(a) * .28, 1.85), .04 * Z * k, C(GD), 'gloss'); }
-  if (k > .5) drawLampShard(P(0, 0, 1.86 + Math.sin(t * 2.6) * .03), .085 * Z * k, [Math.sin(t) * .3, Math.cos(t) * .3, .9], gro ? .3 : 1);   // 후광 속에 지키는 등불 조각
-  for (const sd of [-1, 1]) for (let w = 0; w < 2; w++) for (let f = 0; f < 5; f++) {
-    const fl2 = Math.sin(t * 4 + w) * .15;
-    capsule(P(-.1, sd * .2, 1.1 - w * .3), P(-.3 - f * .05, sd * (.6 + f * .12), 1.5 - w * .5 + fl2 - f * .06), .06 * Z * k, .02 * Z * k, () => C(f > 2 ? GD : [240, 240, 255]), 'solid');
-  }
-  capsule(P(.2, .35, .6), P(.35, .4, 2.2), .03 * Z, .03 * Z, () => C([255, 245, 180]), 'gloss');
-  capsule(P(.32, .33, 2.12), P(.38, .47, 2.12), .025 * Z, .025 * Z, () => C(GD), 'gloss'); capsule(P(.35, .4, 2.2), P(.37, .41, 2.45), .05 * Z, .01 * Z, () => C([255, 252, 230]), 'gloss');   // 창날
-  // 날개 사이 번개: arcs jump between the feather tips, a new path every few frames
-  if (!dead && !fl && k > .5 && !gro) {
-    const seed = Math.floor(t * 14), arcs = [], core = [];
-    for (let w = 0; w < 2; w++) {
-      const fl2 = Math.sin(t * 4 + w) * .15, a = partProj(P(-.5, -1.08, 1.26 - w * .5 + fl2), 0), b = partProj(P(-.5, 1.08, 1.26 - w * .5 + fl2), 0);
-      if (hash(seed, w) < .35) continue;
-      const n = Math.max(4, Math.hypot(b.sx - a.sx, b.sy - a.sy) / 3 | 0);
-      for (let i = 0; i <= n; i++) { const u = i / n, j = (hash(seed + i, w * 7) - .5) * 10 * Math.sin(u * Math.PI), x = lerp(a.sx, b.sx, u) | 0, y = (lerp(a.sy, b.sy, u) + j) | 0; core.push([x, y]); arcs.push([x + 1, y], [x, y + 1]); }
-    }
-    drawDots(arcs, rgb(140, 190, 255)); drawDots(core, rgb(250, 252, 255));
-  }
-  if (!dead && k > .5) { castShadow(e.x, e.y, 1.6 * Z, 1.2, 1, .4); castShadow(e.x, e.y, 0, .9, 2, .4); }
+  const ln = S0.lean, cl = Math.cos(ln), sl = Math.sin(ln), gp = S0.gap;
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * Z, e.y + (fy * f + sy * s2) * Z, (h + hover) * Z * k];
+  const Bp = (f, s2, h) => { const dh = h - .6; return W3(f * cl + dh * sl, s2, .6 - f * sl + dh * cl); };
+  const R3 = a => W3(a[0], a[1], a[2]);
+  const C = c => fl ? FLASH : warn ? [255, 250, 200] : c, stone = C(SW_STONE), stoned = C(SW_STONED), gold = C(SW_GOLD);
+  const M = m => fl ? 'solid' : m;
+  const ball = (c, r, cc, m = 'solid') => sphere(c[0], c[1], c[2], r * Z * k, cc, M(m));
+  const tube = (a, b, r0, r1, cc, m = 'solid') => taper(a, b, r0 * Z * k, r1 * Z * k, cc, M(m));
+  const pp = c => partProj(c, 0), add = (a, b, q = 1) => [a[0] + b[0] * q, a[1] + b[1] * q, a[2] + b[2] * q];
+  const goldP = rgb(...SW_GOLD), seed = Math.floor(t * 16);
+  // 번개 줄기: a jagged line between two points, a new path every few frames; it can sputter out
+  const arc = (a, b, id, prob = .8, amp = 5) => { if (!lit || hash(seed, id) > prob) return; const A = pp(a), Bq = pp(b), n = Math.max(3, Math.hypot(Bq.sx - A.sx, Bq.sy - A.sy) / 3 | 0); let p0 = A;
+    for (let i = 1; i <= n; i++) { const u = i / n, j = i === n ? 0 : (hash(seed + i, id * 7) - .5) * amp * Math.sin(u * Math.PI), q = { sx: lerp(A.sx, Bq.sx, u) + j, sy: lerp(A.sy, Bq.sy, u) + j * .6, d: lerp(A.d, Bq.d, u) + .3 };
+      zLine(p0, q, rgb(250, 252, 255)); zLine({ sx: p0.sx + 1, sy: p0.sy, d: p0.d - .2 }, { sx: q.sx + 1, sy: q.sy, d: q.d - .2 }, rgb(140, 190, 255)); p0 = q; } };
+  // 사라짐: it scatters from the bottom up (blink); the tail of light always fades out below
+  const gTop = pp(W3(0, 0, lerp(.45, 2.3, gone))).sy, gBot = pp(W3(0, 0, lerp(-.3, 1.9, gone))).sy;
+  GHOST = [gTop, 1 / Math.max(2, gBot - gTop)];
+  try {
+    // 빛 꼬리: the lower body thins into a ribbon of light
+    for (let n = 0; n < 4; n++) tube(Bp(Math.sin(t * 3 + n) * .04, Math.cos(t * 2.4 + n) * .04, .5 - n * .18), Bp(Math.sin(t * 3 + n + 1) * .05, Math.cos(t * 2.4 + n + 1) * .05, .32 - n * .18), .2 - n * .045, .16 - n * .04, C(n % 2 ? [220, 236, 255] : SW_CORE), 'solid');
+    // 몸 조각: waist, belly, chest float apart; the core shows blue between them
+    ball(Bp(0, 0, .9), .22, C(SW_CORE), 'glow');
+    ball(Bp(0, 0, .55 - gp), .24, stoned, 'plate');
+    for (let n = 0; n < 8; n++) { const a = (n - 3.5) * .4; ball(Bp(Math.cos(a) * .24, Math.sin(a) * .27, .48 - gp), .08, n % 2 ? stone : stoned, 'plate'); }   // 허리 갑편
+    ball(Bp(.02, 0, .82), .24, stone, 'plate');
+    ball(Bp(.02, 0, 1.15 + gp), .32, stone, 'plate'); for (const sd of [-1, 1]) ball(Bp(.06, sd * .15, 1.2 + gp), .24, stone, 'plate');
+    if (!fl) { let p0 = null; for (let n = 0; n <= 10; n++) { const a = -1.3 + n * .26, q = pp(Bp(.3 + Math.cos(a) * .02, Math.sin(a) * .3, 1.05 + gp - Math.cos(a) * .08)); if (p0) zLine(p0, q, goldP, 1, .2); p0 = q; }
+      const c0 = pp(Bp(.34, 0, 1.2 + gp)); for (let n = 0; n < 8; n++) { const a = n / 8 * 6.283 + t * .5; zLine(c0, { sx: c0.sx + Math.cos(a) * 5, sy: c0.sy + Math.sin(a) * 4, d: c0.d + .2 }, n % 2 ? goldP : rgb(255, 248, 210)); } }   // 가슴 금테와 해 문장
+    arc(Bp(.1, -.1, .6 - gp), Bp(.12, .05, .78), 1, .7, 4); arc(Bp(.1, .1, .92), Bp(.15, -.05, 1.0 + gp), 2, .7, 4);
+    // 어깨: pauldrons floating off the shoulders, gold-rimmed, a fin rising from each
+    const sh = {};
+    for (const sd of [-1, 1]) { const c = Bp(-.02, sd * (.46 + gp * .6), 1.4 + gp * .8); sh[sd] = c; ball(c, .18, stone, 'plate');
+      tube(add(c, [0, 0, .05 * Z]), Bp(-.12, sd * (.66 + gp * .6), 1.78 + gp), .06, .01, gold, 'plate');
+      if (!fl) { let p0 = null; for (let n = 0; n <= 8; n++) { const a = -1.3 + n * .33, q = pp(add(c, [(fx * Math.sin(a) * .17 + sx * sd * Math.cos(a) * .1) * Z * k, (fy * Math.sin(a) * .17 + sy * sd * Math.cos(a) * .1) * Z * k, -.08 * Z * k])); if (p0) zLine(p0, q, goldP, 1, .15); p0 = q; } }
+      arc(Bp(.02, sd * .3, 1.32 + gp), c, 3 + sd, .6, 4); }
+    // 팔: no upper arms — gauntlets float where the hands should be, tied to the shoulders by lightning
+    const hand = {};
+    for (const sd of [-1, 1]) { const tg = sd > 0 ? S0.R : S0.L, w = R3(tg), sh0 = sh[sd], el = [lerp(sh0[0], w[0], .55), lerp(sh0[1], w[1], .55), lerp(sh0[2], w[2], .55)];
+      tube(el, w, .085, .1, stone, 'plate'); ball(w, .1, stoned, 'plate'); ball(el, .07, gold, 'gloss');
+      arc(sh0, el, 5 + sd, .75, 6); hand[sd] = tg; }
+    // 번개 창: a pale gold shaft, a head shaped like a bolt, crackling
+    { const d = S0.dir, m = Math.hypot(...d) || 1, u = d.map(v => v / m), h = hand[1], at = q => R3(add(h, u, q));
+      tube(at(-.9), at(1.05), .028, .028, C([255, 245, 190]), 'gloss'); ball(at(-.92), .05, gold, 'gloss'); tube(at(.98), at(1.08), .06, .06, gold, 'plate');
+      const vm = Math.hypot(u[0], u[1]), side = vm < .2 ? [0, 1, 0] : [u[1] / vm, -u[0] / vm, 0], P2 = (q, w) => R3([h[0] + u[0] * q + side[0] * w, h[1] + u[1] * q + side[1] * w, h[2] + u[2] * q + side[2] * w]);
+      tube(P2(1.08, 0), P2(1.25, .08), .06, .045, C([255, 252, 230]), 'glow'); tube(P2(1.25, .08), P2(1.32, -.06), .045, .035, C([255, 252, 230]), 'glow'); tube(P2(1.32, -.06), P2(1.6, .02), .035, .006, C([255, 252, 230]), 'glow');
+      if (lit && Math.random() < .35) bodySpark(at(1.3 + Math.random() * .3), [200, 230, 255], 1, 1.2); }
+    // 투구: tall, crested, a dark face with two cold eyes, small wings at the temples
+    { const hd = S0.head, H = (f, s2, h) => Bp(f + (h - 1.55) * Math.sin(hd), s2, 1.55 + gp * 1.4 + (h - 1.55) * Math.cos(hd) - f * Math.sin(hd) * .3);
+      ball(H(0, 0, 1.68), .19, stone, 'plate'); tube(H(-.02, 0, 1.8), H(-.12, 0, 2.02), .06, .015, gold, 'plate'); ball(H(.12, 0, 1.64), .11, C([30, 34, 56]));
+      for (const sd of [-1, 1]) { ball(H(.2, sd * .06, 1.67), .035, fl ? FLASH : C(groggy ? [120, 140, 170] : [210, 240, 255]), fl ? 'solid' : 'glow'); tube(H(-.02, sd * .17, 1.7), H(-.2, sd * .3, 1.95), .04, .01, gold, 'plate'); tube(H(-.04, sd * .17, 1.64), H(-.24, sd * .3, 1.8), .03, .008, gold, 'plate'); }
+      arc(Bp(0, 0, 1.38 + gp), H(0, 0, 1.52), 9, .6, 3); }
+    // 후광: a gold ring behind the head, runes turning round it, the lamp shard held in its middle
+    { const hc = Bp(-.24, 0, 1.75 + gp * 1.4), R = .44 + Math.max(0, S0.halo) * .05, tl = S0.halo < 0 ? .5 : 0, rot = t * (.5 + Math.max(0, S0.halo));
+      const ring = a => add(hc, [(sx * Math.cos(a) * R + fx * Math.sin(a) * R * Math.sin(tl)) * Z * k, (sy * Math.cos(a) * R + fy * Math.sin(a) * R * Math.sin(tl)) * Z * k, Math.sin(a) * R * Math.cos(tl) * Z * k]);
+      if (!fl) { const col = S0.halo < 0 ? rgb(180, 150, 90) : goldP, hot = rgb(255, 248, 214); let p0 = null, p1 = null;
+        for (let n = 0; n <= 48; n++) { const a = n / 48 * 6.283, q = pp(ring(a)), q2 = pp(add(hc, ring(a).map((v, j) => (v - hc[j]) * .86))); if (p0) { zLine(p0, q, col, 2); if (n % 2) zLine(p1, q2, col); } p0 = q; p1 = q2; }
+        for (let n = 0; n < 12; n++) { const a = rot + n / 12 * 6.283, q = pp(add(hc, ring(a).map((v, j) => (v - hc[j]) * .93))); zLine({ sx: q.sx - 1, sy: q.sy - 1, d: q.d }, { sx: q.sx + 1, sy: q.sy + 1, d: q.d }, n % 3 ? hot : rgb(170, 220, 255)); }
+        for (let n = 0; n < 4; n++) { const a = -rot * .7 + n / 4 * 6.283, q0 = pp(add(hc, ring(a).map((v, j) => (v - hc[j]) * .3))), q1 = pp(add(hc, ring(a).map((v, j) => (v - hc[j]) * .8))); zLine(q0, q1, col); }
+        if (lit && S0.halo > .5) { const c0 = partProj(hc, R * Z * k), pts = []; for (let n = 0; n < 16; n++) { const a = n / 16 * 6.283 + t, L0 = c0.rp * (1.1 + .25 * Math.sin(t * 9 + n)); pts.push([c0.sx + Math.cos(a) * L0 | 0, c0.sy + Math.sin(a) * L0 | 0]); } drawDots(pts, rgb(255, 246, 200)); } }
+      if (k > .5) drawLampShard(add(hc, [fx * .03 * Z, fy * .03 * Z, 0]), .085 * Z * k, [Math.sin(t) * .3 + fx * .5, Math.cos(t) * .3 + fy * .5, .7], groggy ? .3 : 1); }
+    // 빛 날개: two pairs of feathered wings of light from the back, slow beats; they wrap round it before the nova
+    const tips = { [-1]: [], 1: [] }, wg = S0.wg, wrap = S0.wrap;
+    for (const sd of [-1, 1]) for (let w = 0; w < 2; w++) {   // leading edge root → wrist → tip, primaries hanging from it
+      const sc = w ? .92 : 1.35, beat = Math.sin(t * 2.2 + w * .8) * .1, spr = (.62 + Math.max(0, wg) * .4) * (1 - wrap * .45), dr = Math.min(0, wg) * .5, h0 = 1.32 - w * .34 + gp;
+      const O = (df, ds, dh) => Bp(-.24 + (df + wrap * (.5 + ds * .6)) * sc, sd * (.12 + ds * spr * sc), h0 + (dh + dr) * sc);
+      const LE = [[0, 0, 0], [-.22, .55, w ? -.05 + beat : .42 + beat], [-.4, 1.05, w ? -.3 + beat * 1.4 : .2 + beat * 1.6]].map(q => O(...q)), le = [[0, 0, 0], [-.22, .55, w ? -.05 + beat : .42 + beat], [-.4, 1.05, w ? -.3 + beat * 1.4 : .2 + beat * 1.6]];
+      tube(LE[0], LE[1], .07, .055, C([244, 246, 255]), 'solid'); tube(LE[1], LE[2], .055, .02, C([244, 246, 255]), 'solid');
+      for (let f = 0; f < 7; f++) { const u = .12 + f / 6 * .88, seg = u < .5 ? 0 : 1, v = seg ? (u - .5) / .5 : u / .5, a = le[seg], b = le[seg + 1], q = [lerp(a[0], b[0], v), lerp(a[1], b[1], v), lerp(a[2], b[2], v)];
+        const len = .55 + u * .25 - (f === 6 ? .15 : 0), tipq = [q[0] - .12 - u * .1, q[1] + .12 + u * .2, q[2] - len * (1 - u * .35) * (w ? .8 : 1)];
+        const tip = O(...tipq); tube(O(...q), tip, .085, .022, C(f > 4 ? SW_GOLD : f % 2 ? [232, 238, 255] : [255, 252, 238]), 'solid'); if (f === 6 || f === 3) tips[sd].push(tip); } }
+    if (lit && !groggy) for (let j = 0; j < 2; j++) arc(tips[-1][j * 2], tips[1][j * 2], 20 + j, .5, 10);
+  } finally { GHOST = null; }
+  if (!dead && k > .5 && gone < .5) { castShadow(e.x, e.y, 1.6 * Z, 1.2, 1, .4); castShadow(e.x, e.y, 0, .9, 2, .4); }
 }
 // 떠도는 점: seven fat dither dots orbiting one another, coloured by the element it holds now
 function drawMote(e) {
@@ -16489,21 +16958,253 @@ function drawConstellation(e) {
   sphere(e.x, e.y, 1.1, .35 + heat * .2, fl ? FLASH : [lerp(ec[0], 255, heat), lerp(ec[1], 255, heat), lerp(ec[2], 255, heat)], 'gloss');
   castShadow(e.x, e.y, 1.1, .8, 1, .4);
 }
-// 틈을 지키는 것 (마지막 보스): one huge eye in a crack of night, rings of broken star turning round it, three arms of light
-function drawRiftWarden(e) {
-  const t = G.time, dead = e.state === 'dead', k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1, fl = e.flash > 0, Z = 1.8;
-  const z = (2 + Math.sin(t * 1.4) * .2) * Z * k - (e.state === 'groggy' ? 1 : 0) + (e.jz || 0);
-  const C = c => fl ? FLASH : (/W$/.test(e.state) && Math.floor(t * 12) % 2) ? [255, 120, 140] : c;
-  sphere(e.x, e.y, z, .85 * Z * k, C([20, 14, 40]), 'gloss');
-  sphere(e.x + Math.cos(e.yaw) * .45 * Z, e.y + Math.sin(e.yaw) * .45 * Z, z + .1, .42 * Z * k, C([240, 230, 255]), 'gloss');
-  sphere(e.x + Math.cos(e.yaw) * .72 * Z, e.y + Math.sin(e.yaw) * .72 * Z, z + .12, .18 * Z * k, C([30, 10, 60]), 'gloss');
-  for (let r = 0; r < 2; r++) for (let n = 0; n < 14; n++) {
-    const a = t * (r ? -.7 : .5) + n / 14 * 6.283, R = (1.3 + r * .45) * Z * k;
-    sphere(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, z + Math.sin(a * 2 + r) * .3, .13, C(n % 3 === 0 ? ELEM_C.fire : n % 3 === 1 ? ELEM_C.cold : ELEM_C.light), 'gloss');
+// 틈을 지키는 것 (마지막 보스, 12/2 새로 그림 · 사용자가 보여 준 그림 참고): 갈가리 찢긴 넝마 치마를 끌며 떠 있는 길고 마른 형체.
+// 몸은 별밤이 비치는 틈 그 자체(engine 'void' 재질: 별은 세상에 붙어 천천히 흐르고 테두리만 보라빛), 빛나는 얼굴 위로 머리카락처럼
+// 떠오르는 촉수, 가슴엔 일식(검은 해와 빛 고리) 속 마지막 등불 조각, 보라 금이 흐르는 긴 팔과 발톱, 허리엔 뼈 장식.
+// 체력 단계(e.stage)마다 앞선 주인들의 흔적이 몸에 붙어요: 1 오르둔 뿌리·이스베른 얼음, 2 붉은등 등껍질 견갑,
+// 3 성주 왕관·재의 군주 용암 솔기, 4 수호자 빛 날개와 번개. 자세는 상태마다 목표(rwPose)로 부드럽게 옮겨 가요.
+const RW_RIM = [150, 108, 255], RW_HOT = [255, 92, 120], RW_GLOW = [196, 128, 255], RW_BONE = [214, 204, 186], RW_GOLD = [236, 196, 96], RW_SHELL = [150, 44, 36];
+const RW_CAM = [COS / R2, COS / R2, SIN];   // 카메라 쪽 (세상 방향): 몸 겉에 그리는 선을 앞면으로 띄울 때
+// 깊이를 보는 선: two projected points (partProj), 1~2 px, hidden behind anything nearer (촉수·발톱·핏줄·바닥 문양)
+function zLine(a, b, col, w = 1, dz = 0) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.sx - a.sx), Math.abs(b.sy - a.sy))));
+  for (let k = 0; k <= n; k++) {
+    const u = k / n, x = (a.sx + (b.sx - a.sx) * u) | 0, y = (a.sy + (b.sy - a.sy) * u) | 0, d = a.d + (b.d - a.d) * u + dz;
+    if (y < clipY0 || y > clipY1) continue;
+    for (let j = 0; j < w; j++) { const ix = x + j, i = y * W + ix; if (ix < clipX0 || ix > clipX1 || d <= zb[i]) continue; zb[i] = d; pix[i] = col; }
   }
-  for (let a3 = 0; a3 < 3; a3++) { const a = a3 / 3 * 6.283 + t * .3; capsule([e.x, e.y, z - .3], [e.x + Math.cos(a) * 1.6 * Z, e.y + Math.sin(a) * 1.6 * Z, .2], .14 * Z * k, .03, () => C([170, 140, 240]), 'solid'); }
-  if (e.riftShield > 0 && !dead) { const pts = []; for (let a = 0; a < 6.283; a += .06) { const q = project(e.x + Math.cos(a) * 1.9 * Z, e.y + Math.sin(a) * 1.9 * Z, z + Math.sin(a * 3 + t * 4) * .4); if (bayerAt(q.sx | 0, q.sy | 0) < .7) pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(255, 224, 130)); }
-  if (!dead) { castShadow(e.x, e.y, z, 1.6, 1, .4); castShadow(e.x, e.y, 0, 1.4, 2, .4); }
+}
+// 가늘어지는 관: capsule() with the balls spaced by their own size (not the thinnest end's), so a long tapering strip
+// needs a third of the balls; the tube's light and the end caps work as in capsule()
+function taper(a, b, r0, r1, col, mode) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), rm = Math.min(r0, r1);
+  if (len < rm * .45) return capsule(a, b, r0, r1, () => col, mode);
+  const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, uz = (b[2] - a[2]) / len;
+  const sx = (ux - uy) / R2, v = (ux + uy) / R2, sy = v * SIN - uz * COS, sz = v * COS + uz * SIN, m = Math.hypot(sx, sy, sz) || 1, ax = [sx / m, sy / m, sz / m];
+  for (let u = 0, first = true; ; first = false) {
+    const r = lerp(r0, r1, u / len), last = u >= len;
+    TUBE = first || last ? null : ax;
+    sphere(a[0] + ux * Math.min(u, len), a[1] + uy * Math.min(u, len), a[2] + uz * Math.min(u, len), last ? r1 : r, col, mode);
+    if (last) break;
+    const rr = Math.max(rm, r), px = rr * S * (MOBSCALE ? MOBSCALE.k : 1);   // 작게 보이는 관은 공 사이가 넓어도 테두리가 매끈해요
+    u = Math.min(len, u + rr * (mode === 'void' ? .7 : px < 5 ? .95 : px < 9 ? .75 : .6));   // 별밤 몸은 안이 평평해서 더 듬성듬성해도 같아 보여요
+  }
+  TUBE = null;
+}
+// 두 마디 팔: shoulder → hand target (local f, s, h), the elbow bent toward pole; the hand is pulled in if it can't reach
+function rwIK(sh, hd, L1, L2, pole) {
+  let d = [hd[0] - sh[0], hd[1] - sh[1], hd[2] - sh[2]], m = Math.hypot(...d) || 1e-6;
+  const reach = Math.min(m, (L1 + L2) * .985), u = d.map(v => v / m), wr = sh.map((v, j) => v + u[j] * reach);
+  const a = (L1 * L1 - L2 * L2 + reach * reach) / (2 * reach), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const pd = pole[0] * u[0] + pole[1] * u[1] + pole[2] * u[2]; let q = pole.map((v, j) => v - u[j] * pd); const qm = Math.hypot(...q) || 1; q = q.map(v => v / qm);
+  return { el: sh.map((v, j) => v + u[j] * a + q[j] * h), wr, u };
+}
+// 자세 목표: hands (local f, s, h) and the body's lean, head tilt (+ forward/down, − thrown back), the heart's opening and a slump
+function rwPose(e, t) {
+  const st = e.state, sw = Math.sin(t * 1.3), sw2 = Math.cos(t * 1.05), since = t - (e._rwAt || 0), fr = e._rwFrom;
+  if (e.rs && e.rs.k === 'leap') return { L: [-.05, -.8, 2.65], R: [-.05, .8, 2.65], lean: -.1, head: -.25, open: 1.3, slump: 0 };
+  if (e.rs && e.rs.k === 'dash') return { L: [-.8, -.55, 1.5], R: [-.8, .55, 1.5], lean: .5, head: .15, open: 1.1, slump: 0, snap: 14 };
+  if (st === 'slamW') { const u = clamp(1 - e.t / .95, 0, 1); return { L: [-.12, -.42, 2 + u * .95], R: [-.12, .42, 2 + u * .95], lean: -.14 * u, head: -.3 * u, open: 1 + u * .5, slump: 0 }; }
+  if (st === 'rec' && fr === 'slamW') return { L: [.95, -.36, .14], R: [.95, .36, .14], lean: .45, head: .25, open: 1.35, slump: 0, snap: since < .15 ? 32 : 9 };
+  if (st === 'rootW' || (st === 'rec' && fr === 'rootW')) return { L: [1.02, -.52, .5], R: [1.08, .46, .58], lean: .3, head: .15, open: 1.15, slump: 0 };
+  if (st === 'iceW' || (st === 'rec' && fr === 'iceW')) return { L: [.12, -1, 2.6], R: [.12, 1, 2.6], lean: -.08, head: -.35, open: 1.35, slump: 0 };
+  if (st === 'summonW' || (st === 'rec' && fr === 'summonW')) return { L: [-.05, -1.42, 1.9], R: [-.05, 1.42, 1.9], lean: -.15, head: -.45, open: 1.9, slump: 0 };
+  if (st === 'groggy') return { L: [.32, -.55, .5], R: [.38, .5, .55], lean: .32, head: .5, open: .65, slump: 1 };
+  const m = e._rwMv || 0;   // 쫓는 동안: 팔이 조금 뒤로 끌려요
+  return { L: [.74 + sw2 * .05 - m * .35, -.78, 1.02 + sw * .08], R: [.56 - sw2 * .05 - m * .35, .88, 2.08 - sw * .08], lean: .05 + m * .15, head: 0, open: 1, slump: 0 };
+}
+function drawRiftWarden(e) {
+  const t = G.time, dead = e.state === 'dead', fl = e.flash > 0, st = e.stage || 0, k = dead ? Math.max(.05, Math.min(1, e.t / .35)) : 1;
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 12) % 2 === 1, Z = 1.95, fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  // 자세: ease toward this state's target (time since the last drawing; a slam comes down fast)
+  const dt = clamp(t - (e._rwT == null ? t : e._rwT), 0, .1); e._rwT = t;
+  if (e._rwPrev !== e.state) { e._rwFrom = e._rwPrev; e._rwPrev = e.state; e._rwAt = t; }
+  const mv = e._rwX == null || dt <= 0 ? 0 : Math.hypot(e.x - e._rwX, e.y - e._rwY) / dt; e._rwX = e.x; e._rwY = e.y;
+  e._rwMv = lerp(e._rwMv || 0, clamp(mv / 5, 0, 1), 1 - Math.exp(-dt * 5));
+  const fresh = e.stageAt != null ? clamp(1 - (t - e.stageAt) / 1.4, 0, 1) : 0;   // 단계가 막 바뀜: 심장이 크게 열리고 새로 붙은 것이 하얗게 번쩍여요
+  const tg = rwPose(e, t); tg.open += fresh * .9; const S0 = e._rwS || (e._rwS = { L: tg.L.slice(), R: tg.R.slice(), lean: tg.lean, head: tg.head, open: tg.open, slump: tg.slump });
+  { const a = 1 - Math.exp(-dt * (tg.snap || 9)), b = 1 - Math.exp(-dt * 7);
+    for (const sd of ['L', 'R']) for (let j = 0; j < 3; j++) S0[sd][j] = lerp(S0[sd][j], tg[sd][j], a);
+    for (const key of ['lean', 'head', 'open', 'slump']) S0[key] = lerp(S0[key], tg[key], b); }
+  const nu = (j, c) => fl || (st === j && fresh > .78 && Math.floor(t * 16) % 2) ? FLASH : c;
+  const hov = .36 + Math.sin(t * 1.25) * .07 - S0.slump * .22 + (e.jz || 0) / Z;
+  const heart = [.215 + S0.lean * .58, 0, 1.57 - S0.slump * .25];
+  // 몸 좌표 (앞 f, 옆 s, 높이 h) → 세상: lean about the waist, a slump folds it down, dying pulls everything into the heart
+  const L3 = (f, s, h) => { f += S0.lean * Math.max(0, h - 1) + S0.slump * .12 * h; h -= S0.slump * .12 * Math.max(0, h - .6);
+    if (k < 1) { f = heart[0] + (f - heart[0]) * k; s *= k; h = heart[2] + (h - heart[2]) * k; }
+    return [e.x + (fx * f + sx * s) * Z, e.y + (fy * f + sy * s) * Z, (h + hov) * Z]; };
+  const M = fl ? 'solid' : 'void', C = c => fl ? FLASH : warn ? RW_HOT : c, rim = C(RW_RIM);
+  const ball = (p, r, c = rim, m = M) => sphere(p[0], p[1], p[2], r * Z * k, c, m);
+  const tube = (a, b, r0, r1, c = rim, m = M) => taper(a, b, r0 * Z * k, r1 * Z * k, c, m);
+  const pp = p => partProj(p, 0), on = (p, r) => { const q = partProj([p[0] + RW_CAM[0] * r * Z * k, p[1] + RW_CAM[1] * r * Z * k, p[2] + RW_CAM[2] * r * Z * k], 0); return q; };
+  VOID_T = t; VOID_OX = (t * 1.5) | 0; VOID_OY = (t * 4) | 0;   // 몸속 별이 천천히 위로 흘러요
+  const dim = rgb(...(warn ? [150, 50, 80] : [92, 64, 170])), bright = rgb(...(warn ? [255, 150, 160] : [222, 196, 255])), glowC = rgb(...(warn ? RW_HOT : RW_GLOW));
+  // 발밑 빛 웅덩이: the floor under it tinted violet in dithered bands, so the dark body stands out against it
+  if (!dead && !fl) { const q0 = partProj([e.x, e.y, .02], 0), qr = partProj([e.x + 1.25 * Z * k / R2, e.y - 1.25 * Z * k / R2, .02], 0), rx = Math.max(4, qr.sx - q0.sx), ry = rx * SIN, pul = .8 + .2 * Math.sin(t * 2.2);
+    const tc = warn ? [255, 70, 110] : [130, 80, 255];
+    for (let y = Math.max(clipY0, Math.floor(q0.sy - ry)); y <= Math.min(clipY1, Math.ceil(q0.sy + ry)); y++) { const dy = (y + .5 - q0.sy) / ry; if (dy * dy >= 1) continue;
+      for (let x = Math.max(clipX0, Math.floor(q0.sx - rx)); x <= Math.min(clipX1, Math.ceil(q0.sx + rx)); x++) { const dx = (x + .5 - q0.sx) / rx, n = dx * dx + dy * dy; if (n >= 1) continue;
+        const a = Math.floor(((1 - n) * (1 - n) * 2.2 * pul + BAYER[(y & 3) * 4 + (x & 3)] * .9)) * .17; if (a <= 0) continue;
+        const i = y * W + x, c = pix[i], r0 = c & 255, g0 = c >> 8 & 255, b0 = c >> 16 & 255;
+        pix[i] = (0xff000000 | (b0 + (tc[2] - b0) * a) << 16 | (g0 + (tc[1] - g0) * a) << 8 | (r0 + (tc[0] - r0) * a)) >>> 0; } } }
+  // 바닥 문양: two rings and a six-point star turning slowly under it (hidden where the body stands in front)
+  if (!dead) { const ring = (R, n, col, a0, dash) => { let p0 = null; for (let j = 0; j <= n; j++) { const a = a0 + j / n * 6.283, q = partProj([e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, .04], 0); if (p0 && (!dash || j & 1)) zLine(p0, q, col); p0 = q; } };
+    const R1 = 1.6 * Z * k, a0 = t * .22; ring(R1, 72, dim, a0); ring(R1 * .84, 48, dim, -a0, true);
+    const node = j => { const a = -a0 * 1.5 + j / 6 * 6.283; return partProj([e.x + Math.cos(a) * R1 * .84, e.y + Math.sin(a) * R1 * .84, .04], 0); };
+    for (let j = 0; j < 6; j++) { zLine(node(j), node(j + 2), dim); const q = node(j); zLine({ sx: q.sx - 1, sy: q.sy, d: q.d }, { sx: q.sx + 1, sy: q.sy, d: q.d }, bright); zLine({ sx: q.sx, sy: q.sy - 1, d: q.d }, { sx: q.sx, sy: q.sy + 1, d: q.d }, bright); }
+    castShadow(e.x, e.y, 0, 1.15, 2, .4); castShadow(e.x, e.y, 2.6, .9, 1, .4); }
+  // 넝마 치마: eleven torn strips from the waist, the back ones longest, swaying and trailing when it moves; a frayed thread at each end
+  const cloth = C([104, 76, 200]);
+  ball(L3(0, 0, 1.22), .19);
+  tube(L3(0, 0, 1.15), L3(-.02, 0, .55), .18, .3, cloth);
+  const tips = [];
+  for (let n = 0; n < 13; n++) {
+    const a = n / 13 * 6.283 + .3, ca = Math.cos(a), sa = Math.sin(a), hs = hash(n, 3.7), wv = Math.sin(t * 1.7 + n * 1.9), wv2 = Math.cos(t * 1.3 + n * 2.3);
+    const tr = (e._rwMv || 0) * .5 * (1 + Math.max(0, -ca)), len = .6 + hs * .38 + (ca < 0 ? .2 : 0), out = .56 + hs * .14;
+    const w0 = L3(ca * .19, sa * .19, 1.22), mid = L3(ca * .37 + wv * .035 - tr * .35, sa * .37 + wv2 * .035, .74), tip = L3(ca * out + wv * .1 - tr, sa * out + wv2 * .1, .72 - len);
+    tube(w0, mid, .1, .14, cloth); tube(mid, tip, .14, .03, cloth);
+    tips.push([mid, tip, n]);
+    if (!fl) zLine(pp(tip), pp(L3(ca * out + wv * .16 - tr * 1.2, sa * out + wv2 * .16, .56 - len)), dim);
+  }
+  for (const sd of [-1, 1]) { const wv = Math.sin(t * 1.4 + sd * 2) * .06, tr = (e._rwMv || 0) * .35;   // 어깨에서 등 뒤로 늘어진 긴 넝마 두 장 (옆·뒤에서 몸이 넓어 보이게)
+    const m = L3(-.62 - tr + wv, sd * (.42 + wv), 1.05), tp = L3(-.88 - tr * 1.6 + wv * 1.5, sd * (.5 + wv), .3);
+    tube(L3(-.12, sd * .24, 1.86), m, .09, .12, cloth); tube(m, tp, .12, .03, cloth);
+    if (!fl) zLine(pp(tp), pp(L3(-.95 - tr * 1.8 + wv * 2, sd * .52, .14)), dim); }
+  for (const sd of [-1, 1]) { const wv = Math.sin(t * 1.5 + sd) * .04;   // 앞자락 두 장: 허리띠에서 곧게 늘어져요
+    tube(L3(.17, sd * .08, 1.2), L3(.3 + wv, sd * .11, .62), .085, .1, cloth); tube(L3(.3 + wv, sd * .11, .62), L3(.36 + wv * 2, sd * .1, .12), .1, .03, cloth); }
+  if (st >= 2 && !fl) for (const [mid, tip, n] of tips) if (n % 2 === 0) {   // 3단계: 재의 군주 — 용암 솔기가 치맛자락을 타고 흘러요
+    const fl2 = .6 + .4 * Math.sin(t * 6 + n); zLine(pp(mid), pp(tip), rgb(255 * fl2, 120 * fl2, 40), 1, .03);
+    if (!STILL && Math.random() < .06) bodySpark(tip, [255, 160, 70], 1.6); }
+  // 뼈 장식 허리띠: a ring of bone beads, a small skull in front, three charms on threads
+  for (let n = 0; n < 12; n++) { const a = n / 12 * 6.283; ball(L3(Math.cos(a) * .19, Math.sin(a) * .19, 1.27), .036, fl ? FLASH : RW_BONE, 'plate'); }
+  { const sk = L3(.2, 0, 1.19); ball(sk, .062, fl ? FLASH : RW_BONE, 'plate');
+    if (!fl) { const q = partProj(sk, .062 * Z * k), o = Math.max(1, q.rp * .38 | 0); dotsOn(q, [[q.sx - o, q.sy - 1], [q.sx - o + 1, q.sy - 1], [q.sx + o - 1, q.sy - 1], [q.sx + o, q.sy - 1], [q.sx, q.sy + o]], rgb(26, 16, 40)); }
+    for (const a of [-.9, .7, 2.4]) { const top = L3(Math.cos(a) * .2, Math.sin(a) * .2, 1.22), sw = Math.sin(t * 2.2 + a) * .03, end = L3(Math.cos(a) * .23 + sw, Math.sin(a) * .23, .98);
+      if (!fl) zLine(pp(top), pp(end), rgb(...RW_BONE)); ball(end, .03, fl ? FLASH : RW_BONE, 'plate'); } }
+  // 마른 몸통 · 가슴 · 어깨 · 목
+  tube(L3(0, 0, 1.26), L3(.01, 0, 1.64), .14, .21); ball(L3(.02, 0, 1.64), .215);
+  for (const sd of [-1, 1]) { ball(L3(-.02, sd * .3, 1.8), .11); tube(L3(-.02, sd * .3, 1.86), L3(-.14, sd * .44, 2.14), .05, .016); tube(L3(-.04, sd * .25, 1.86), L3(-.12, sd * .3, 2.04), .04, .014); }   // 어깨 뼈가 뾰족하게
+  tube(L3(-.02, -.3, 1.79), L3(-.02, .3, 1.79), .09, .09);
+  tube(L3(0, 0, 1.78), L3(.04, 0, 1.97), .065, .06);
+  if (!fl) for (let j = 0; j < 4; j++) {   // 갈비뼈: violet arcs on the chest
+    const h = 1.73 - j * .1, r = .19 - j * .012; let p0 = null;
+    for (let i = 0; i <= 8; i++) { const ph = (i / 8 - .5) * 2.3, q = on(L3(Math.cos(ph) * r * .92, Math.sin(ph) * r * .92, h - Math.abs(ph) * .05), .02); if (p0 && Math.abs(i - 4) > .5) zLine(p0, q, dim, 1, .02); p0 = q; }
+  }
+  if (!fl) {   // 등의 틈: a jagged crack of light down the spine — what shows when it turns its back
+    let p0 = null, q0 = null; const hot = rgb(...(warn ? [255, 200, 210] : [250, 240, 255]));
+    for (let i = 0; i <= 9; i++) { const u = i / 9, h = 1.86 - u * .62, r = lerp(.2, .14, u) + .012, j = (hash(i, 4.2) - .5) * .07 * Math.sin(u * Math.PI) * S0.open;
+      const q = partProj(L3(-r, j, h), 0), qe = partProj(L3(-r, j + .025 * Math.sin(u * Math.PI) * S0.open, h), 0);
+      if (p0) { zLine(p0, q, glowC, 2, .02); zLine(q0, qe, hot, 1, .03); } p0 = q; q0 = qe; } }
+  // 가슴의 일식: a black sun ringed with light, the last lantern shard burning inside it
+  { const c = L3(heart[0], 0, heart[2]), q = partProj(c, .095 * Z * k * Math.min(2, S0.open)), R = Math.max(2.5, q.rp), ci = (q.sy | 0) * W + (q.sx | 0);
+    const seen = !(q.sx >= clipX0 && q.sy >= clipY0 && q.sx <= clipX1 && q.sy <= clipY1 && zb[ci] > q.d + .3);
+    if (seen && !fl) {
+      const O = Math.ceil(R * 2.6), core = rgb(...(warn ? [255, 200, 210] : [255, 250, 240])), ringC = rgb(...(warn ? RW_HOT : [200, 160, 255])), coro = rgb(...(warn ? [200, 60, 90] : [130, 90, 230]));
+      for (let dy = -O; dy <= O; dy++) for (let dx = -O; dx <= O; dx++) {
+        const x = (q.sx + dx) | 0, y = (q.sy + dy) | 0; if (x < clipX0 || y < clipY0 || x > clipX1 || y > clipY1) continue;
+        const i = y * W + x; if (zb[i] > q.d + .3) continue;
+        const n = Math.hypot(dx, dy) / R;
+        if (n < .6) pix[i] = VOID_COL[0];
+        else if (n < .78) pix[i] = core;
+        else if (n < .98) pix[i] = ringC;
+        else { const an = Math.atan2(dy, dx), ray = .5 + .5 * Math.sin(an * 7 + t * 1.4) * Math.sin(an * 3 - t * 2.1), reach = 1.5 + ray * 1.1;
+          if (n < reach && bayerAt(x, y) < (1 - (n - .98) / (reach - .98)) * .85) pix[i] = n < 1.25 ? ringC : coro; }
+      }
+    }
+    drawLampShard(L3(heart[0] + .03, 0, heart[2]), .04 * Z * k, [fx * .7, fy * .7, .7], e.state === 'groggy' ? .25 : .55); e.heartW = q.w; }
+  // 두 팔: long and thin, violet veins, rags off the elbows, four long claws with glowing tips
+  for (const sd of [-1, 1]) {
+    const key = sd < 0 ? 'L' : 'R', sh = [-.02, sd * .33, 1.8], ik = rwIK(sh, S0[key], .64, .62, [-.25, sd * .8, -.55]), el = ik.el, wr = ik.wr;
+    const shW = L3(...sh), elW = L3(...el), wrW = L3(...wr);
+    tube(shW, elW, .075, .058); ball(elW, .064); tube(elW, wrW, .058, .046);
+    const D = [wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]], dm = Math.hypot(...D) || 1; for (let j = 0; j < 3; j++) D[j] /= dm;
+    let sv = [D[1], -D[0], 0]; const svm = Math.hypot(...sv); sv = svm > .2 ? sv.map(v => v / svm) : [1, 0, 0];
+    const nv = [sv[1] * D[2] - sv[2] * D[1], sv[2] * D[0] - sv[0] * D[2], sv[0] * D[1] - sv[1] * D[0]];   // 손바닥 쪽
+    const palm = wr.map((v, j) => v + D[j] * .05), palmW = L3(...palm); ball(palmW, .05);
+    // 팔꿈치 넝마
+    for (const o of [0, 1]) { const sw = Math.sin(t * 2 + sd + o * 1.7) * .05; tube(elW, L3(el[0] - .12 - o * .05 + sw, el[1] + sd * (.04 + o * .05), el[2] - .38 - o * .12), .045, .016); }
+    if (!fl) {
+      for (const [a, b, n] of [[sh, el, 4], [el, wr, 5]]) { let p0 = on(L3(...a), .055); for (let i = 1; i <= n; i++) { const u = i / n, j = (hash(i + sd * 7, n) - .5) * .04;   // 보라 핏줄
+        const q = on(L3(lerp(a[0], b[0], u) + nv[0] * j, lerp(a[1], b[1], u) + nv[1] * j, lerp(a[2], b[2], u) + nv[2] * j), .05); zLine(p0, q, i === n && (t * 3 + sd) % 2 < 1 ? bright : glowC, 1, .02); p0 = q; } }
+      const curl = .55 + .25 * Math.sin(t * 2.3 + sd), open = e.state === 'slamW' || e.state === 'summonW' || e.state === 'iceW' ? .5 : 1;
+      for (let c = 0; c < 4; c++) {
+        const spr = (c - 1.5) * .34, d1 = D.map((v, j) => v + sv[j] * spr + nv[j] * .12), m1 = Math.hypot(...d1);
+        const p1 = palm.map((v, j) => v + d1[j] / m1 * .17), d2 = D.map((v, j) => v + sv[j] * spr * 1.25 - nv[j] * curl * open), m2 = Math.hypot(...d2);
+        const p2 = p1.map((v, j) => v + d2[j] / m2 * .16), p2b = p1.map((v, j) => v + d2[j] / m2 * .1);
+        zLine(pp(palmW), pp(L3(...p1)), rgb(...C([118, 88, 196])), 2); zLine(pp(L3(...p1)), pp(L3(...p2b)), rgb(...C([150, 116, 230]))); zLine(pp(L3(...p2b)), pp(L3(...p2)), bright);
+      }
+    }
+    if (st >= 0 && sd < 0) {   // 1단계: 오르둔의 뿌리가 왼팔을 감고 늘어져요
+      for (let i = 0; i <= 12; i++) { const u = i / 12, a = u * 6.283 * 2.2 + 1, p = [lerp(el[0], wr[0], u) + (nv[0] * Math.cos(a) + sv[0] * Math.sin(a)) * .055, lerp(el[1], wr[1], u) + (nv[1] * Math.cos(a) + sv[1] * Math.sin(a)) * .055, lerp(el[2], wr[2], u) + (nv[2] * Math.cos(a) + sv[2] * Math.sin(a)) * .055];
+        ball(L3(...p), .026, nu(0, [96, 72, 50]), 'wood'); }
+      if (!fl) for (const o of [.35, .7]) { const b = [lerp(el[0], wr[0], o), lerp(el[1], wr[1], o), lerp(el[2], wr[2], o)], sw = Math.sin(t * 1.8 + o * 5) * .04;
+        let p0 = pp(L3(...b)); for (let i = 1; i <= 3; i++) { const q = pp(L3(b[0] + sw * i, b[1] + sd * .02 * i, b[2] - .13 * i)); zLine(p0, q, i === 3 ? rgb(110, 150, 70) : rgb(84, 64, 46), i < 2 ? 2 : 1); p0 = q; } }
+    }
+    if (st >= 0 && sd > 0)   // 1단계: 이스베른의 얼음이 오른 어깨에 돋아요
+      for (const [df, ds, dh, r] of [[-.04, .12, .38, .07], [.08, .2, .24, .055], [-.14, .08, .28, .05], [.02, .26, .1, .045]]) tube(L3(sh[0], sh[1] + sd * .02, sh[2] + .05), L3(sh[0] + df, sh[1] + sd * ds, sh[2] + dh), r, .014, nu(0, [176, 220, 250]), 'ice');
+    if (st >= 1 && sd < 0) {   // 2단계: 붉은등의 등껍질이 왼 어깨를 덮어요 (마디진 판 셋 + 가시 둘)
+      for (let j = 0; j < 3; j++) { const h = 1.92 - j * .1, o = -.36 - j * .05; tube(L3(.1 - j * .01, o, h), L3(-.16 + j * .01, o, h + .02), .1 - j * .015, .09 - j * .015, nu(1, j ? [120, 34, 30] : RW_SHELL), 'shell'); }
+      for (const [df, dh] of [[-.08, .2], [.04, .16]]) tube(L3(-.03 + df * .5, -.4, 1.97), L3(-.05 + df, -.48, 1.97 + dh), .035, .01, nu(1, [96, 28, 26]), 'shell');
+    }
+  }
+  if (st >= 1) { ball(L3(-.15, 0, 1.68), .17, nu(1, RW_SHELL), 'shell'); ball(L3(-.13, 0, 1.47), .12, nu(1, [120, 34, 30]), 'shell'); }   // 2단계: 등에도 마디진 등껍질 (둥근 딱지 둘)
+  // 머리: a dark skull with a face of violet light, a halo round it; tendrils rise from it like hair in water
+  const hc = [.04 + S0.head * .12, 0, 2.1 - Math.max(0, S0.head) * .14 + Math.min(0, S0.head) * .03];
+  ball(L3(...hc), .15); tube(L3(hc[0] + .02, 0, hc[2] - .04), L3(hc[0] + .07, 0, hc[2] - .17), .1, .05);   // 머리와 길쭉한 턱
+  { const face = L3(hc[0] + .1, 0, hc[2] - .02), q = partProj(face, .11 * Z * k), ci = (q.sy | 0) * W + (q.sx | 0), seen = !(q.sx >= clipX0 && q.sy >= clipY0 && q.sx <= clipX1 && q.sy <= clipY1 && zb[ci] > q.d + .4);
+    if (seen && !fl) { const R = q.rp * 2.3, pts = [], hot = []; for (let dy = -Math.ceil(R); dy <= R; dy++) for (let dx = -Math.ceil(R); dx <= R; dx++) {
+        const n = (dx * dx + dy * dy) / (R * R); if (n > 1) continue; const x = (q.sx + dx) | 0, y = (q.sy + dy) | 0, b = hash(x * 3 + ((t * 6) | 0), y * 5); if (b < (1 - n) * (1 - n) * .5) (n < .15 ? hot : pts).push([x, y]); }
+      drawDots(pts, rgb(...(warn ? [200, 60, 90] : [120, 70, 210]))); drawDots(hot, rgb(...(warn ? [255, 160, 170] : [220, 180, 255]))); }
+    sphere(face[0], face[1], face[2], .085 * Z * k, fl ? FLASH : warn ? RW_HOT : RW_GLOW, 'glow'); }
+  if (!fl) {
+    const n = 8, spread = .5 + .3 * (S0.open - 1), tipsT = [], tc = rgb(...C([126, 92, 210])), tc2 = rgb(...C([70, 48, 130]));
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / (n - 1) - .5) * 2.5, len = .8 + hash(i, 9.1) * .55, b = [hc[0] - .06, hc[1] + Math.sin(a0) * .1, hc[2] + .1];
+      let p0 = pp(L3(...b)), q;
+      for (let j = 1; j <= 10; j++) { const u = j / 10, f = b[0] - .3 * u * u - .06 * u + Math.sin(t * 1.6 + i * 1.3 + u * 6) * .15 * u, s = b[1] + Math.sin(a0) * spread * u + Math.cos(t * 1.2 + i * 2 + u * 5) * .13 * u;
+        q = pp(L3(f, s, b[2] + u * len)); if (j < 4) zLine({ sx: p0.sx - 1, sy: p0.sy, d: p0.d }, { sx: q.sx - 1, sy: q.sy, d: q.d }, tc2); zLine(p0, q, j < 9 ? tc : bright, j < 6 ? 2 : 1); p0 = q; }
+      tipsT.push(q);
+    }
+    if (st >= 3 && hash((t * 12) | 0, 3) < .5) {   // 마지막 단계: 촉수 끝 사이로 번개
+      const s0 = (hash((t * 12) | 0, 7) * n) | 0, a = tipsT[s0], b = tipsT[(s0 + 2) % n], m = Math.max(3, Math.hypot(b.sx - a.sx, b.sy - a.sy) / 3 | 0); let p0 = a;
+      for (let j = 1; j <= m; j++) { const u = j / m, jt = (hash(j + ((t * 14) | 0), 5) - .5) * 8 * Math.sin(u * Math.PI), q = { sx: lerp(a.sx, b.sx, u), sy: lerp(a.sy, b.sy, u) + jt, d: lerp(a.d, b.d, u) }; zLine(p0, q, rgb(250, 252, 255)); p0 = q; }
+    }
+  }
+  if (st >= 2) {   // 3단계: 성주의 금관이 머리 위에 떠서 돌아요 (테 + 높낮이가 다른 뾰족 끝 여덟, 앞엔 붉은 보석)
+    const ch = hc[2] + .2 + Math.sin(t * 1.7) * .02;
+    for (let j = 0; j < 16; j++) { const a = j / 16 * 6.283; ball(L3(hc[0] - .02 + Math.cos(a) * .2, Math.sin(a) * .2, ch), .03, nu(2, RW_GOLD), 'gloss'); }
+    for (let j = 0; j < 8; j++) { const a = j / 8 * 6.283 + t * .4, c = [hc[0] - .02 + Math.cos(a) * .2, Math.sin(a) * .2, ch];
+      tube(L3(...c), L3(c[0] + Math.cos(a) * .03, c[1] + Math.sin(a) * .03, c[2] + .13 + (j % 2) * .08), .034, .008, nu(2, RW_GOLD), 'gloss'); }
+    ball(L3(hc[0] + .19, 0, ch + .02), .035, fl ? FLASH : [230, 40, 60], 'gloss');
+  }
+  if (st >= 3) {   // 마지막 단계: 번개빛 수호자의 빛 깃털 날개가 등에서 펼쳐져요
+    const tipsW = [], beat = Math.sin(t * 2.6) * .1;
+    for (const sd of [-1, 1]) for (let f = 0; f < 5; f++) {   // 깃털 다섯이 부채처럼: 위로 갈수록 길고 끝은 금빛
+      const th = -.35 + f * .27 + beat * (1 - f * .15), len = .95 + f * .12 - (f === 4 ? .15 : 0), b = [-.2, sd * .16, 1.76 - f * .02];
+      const tip = [b[0] - .38 - f * .04, b[1] + sd * Math.cos(th) * len, b[2] + Math.sin(th) * len], mid = b.map((v, j) => lerp(v, tip[j], .55));
+      tube(L3(...b), L3(...mid), .05, .062, nu(3, [214, 226, 255]), 'solid'); tube(L3(...mid), L3(...tip), .062, .022, nu(3, f > 2 ? RW_GOLD : [244, 246, 255]), 'solid');
+      if (f === 1 || f === 4) tipsW.push(pp(L3(...tip)));
+    }
+    if (!fl && hash((t * 14) | 0, 1) < .6) for (const [a, b] of [[tipsW[0], tipsW[2]], [tipsW[1], tipsW[3]]]) {
+      const m = Math.max(4, Math.hypot(b.sx - a.sx, b.sy - a.sy) / 3 | 0); let p0 = a;
+      for (let j = 1; j <= m; j++) { const u = j / m, jt = (hash(j + ((t * 14) | 0), 9) - .5) * 9 * Math.sin(u * Math.PI), q = { sx: lerp(a.sx, b.sx, u), sy: lerp(a.sy, b.sy, u) + jt, d: Math.min(a.d, b.d) - .5 }; zLine(p0, q, rgb(170, 210, 255)); p0 = q; }
+    }
+  }
+  // 세 원소 구슬: fire, frost and lightning circling its waist, each with a short tail
+  for (let n = 0; n < 3; n++) {
+    const el = ['fire', 'cold', 'light'][n], at = a => [e.x + Math.cos(a) * 1.15 * Z * k, e.y + Math.sin(a) * 1.15 * Z * k, (1.3 + Math.sin(t * 2 + n * 2) * .12 + hov) * Z * k], a = t * .9 + n * 2.094;
+    if (!fl && !dead) for (let j = 1; j <= 4; j++) { const q = pp(at(a - j * .07)); zLine(q, q, rgb(...ELEM_C[el].map(v => v * (1 - j * .17)))); }
+    sphere(...at(a), .065 * Z * k, fl ? FLASH : ELEM_C[el], 'glow');
+  }
+  // 성주의 방패 (3단계 기술): a gold shell of points round it while it holds
+  if (e.riftShield > 0 && !dead) { const c = L3(0, 0, 1.35), R = 1.3 * Z, gold = rgb(255, 224, 130), hot = rgb(255, 248, 210), N = 260;
+    for (let i = 0; i < N; i++) { const yv = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - yv * yv), a = i * 2.39996 + t * .6, n = [Math.cos(a) * r, Math.sin(a) * r, yv];
+      const facing = n[0] * RW_CAM[0] + n[1] * RW_CAM[1] + n[2] * RW_CAM[2]; if (facing < -.05) continue;
+      const q = partProj([c[0] + n[0] * R, c[1] + n[1] * R, c[2] + n[2] * R * .9], 0); if (facing > .3 && (i + ((t * 8) | 0)) % 3) continue;
+      zLine(q, q, facing < .3 ? hot : gold); } }
+  // 불티: stars drifting up off the hem, violet sparks off the face
+  if (!dead && !STILL) { if (Math.random() < .45) { const [, tip] = tips[(Math.random() * tips.length) | 0]; bodySpark(tip, Math.random() < .3 ? [255, 248, 236] : [170, 130, 255], 1.2, .5); }
+    if (Math.random() < .12) bodySpark(L3(hc[0] + .1, 0, hc[2] + .05), [210, 170, 255], 1.8, .4); }
 }
 // 서리 늑대: a lean grey-white wolf with a thick ruff, longer legs and muzzle than the fox; head up when it howls
 function drawFrostWolf(e) {
@@ -16539,29 +17240,112 @@ function drawFrostToad(e) {
   if (e.state === 'dead') return;
   for (let k = 0; k < 5; k++) { const f = -.3 + k * .12; capsule([e.x + fx * f * S, e.y + fy * f * S, .7 * S], [e.x + fx * (f - .05) * S, e.y + fy * (f - .05) * S, (1 + (k % 2) * .15) * S], .06 * S, .01, () => e.flash > 0 ? FLASH : [220, 240, 255], 'gloss'); }
 }
-// 서리 거인 이스베른 (보스): a bearded giant of blue ice in a horned helm, an icicle club in one fist
+// 서리 거인 이스베른 (12/2 새로): 얼어붙은 푸른 살갗의 거인. 어깨와 등엔 빙하처럼 자란 얼음 결정 무더기(안쪽이 빛나요),
+// 어깨를 덮은 흰 털가죽 망토, 땋은 서리 수염엔 고드름, 쇠 투구엔 크게 휜 소뿔, 털 치마와 털로 감은 다리, 쇠 팔찌,
+// 가슴엔 얼음 결정 속 등불 조각. 손엔 빙하 조각을 박은 몽둥이. 내려칠 땐 두 손으로 머리 위까지 들고, 얼음 줄기는 주먹으로 땅을 치고,
+// 고드름 비는 한 손을 하늘로, 부를 땐 두 팔을 벌려 포효, 무너지면 한쪽 무릎을 꿇어요.
+const FG_SKIN = [124, 162, 200], FG_SKIND = [84, 116, 156], FG_FUR = [206, 210, 216], FG_FURD = [150, 156, 168], FG_KILT = [112, 98, 88], FG_IRON = [96, 102, 116], FG_HORN = [224, 214, 190], FG_ICE = [176, 226, 250], FG_ICED = [110, 170, 214];
+function frostPose(e, t, B) {
+  const st = e.state;
+  const base = { R: [.55, .95, 1.0], CD: [.7, .15, -.7], L: [.45, -1.0, 1.05], lean: .08, crouch: 0, head: 0, jaw: .1, kneel: 0, snap: 9 };
+  if (st === 'slamW') { const u = EASE.outQuad(clamp(1 - e.t / .95, 0, 1)); return { ...base, R: [lerp(.55, -.1, u), lerp(.95, .35, u), lerp(1.0, 3.55, u)], L: [lerp(.45, -.05, u), lerp(-1, -.25, u), lerp(1.05, 3.45, u)], CD: [lerp(.7, -.6, u), lerp(.15, -.1, u), lerp(-.7, .8, u)], lean: -.18 * u, head: -.2 * u, jaw: .3 + .5 * u, snap: 10 }; }
+  if (st === 'rec' && B.from === 'slamW') return { ...base, R: [1.15, .3, .9], L: [1.05, -.2, .95], CD: [.75, -.1, -.65], lean: .42, crouch: .22, head: .25, jaw: .9, snap: B.since < .12 ? 44 : 8 };
+  if (st === 'rootW' || (st === 'rec' && B.from === 'rootW')) { const hit = st === 'rec'; return { ...base, L: hit ? [1.1, -.35, .12] : [.3, -.9, 2.4], R: [.25, 1.0, 1.4], CD: [-.2, .3, .93], lean: hit ? .55 : -.05, crouch: hit ? .4 : .05, head: hit ? .3 : -.1, jaw: .8, snap: hit && B.since < .1 ? 40 : 10 }; }
+  if (st === 'iceW' || (st === 'rec' && B.from === 'iceW')) return { ...base, L: [.3, -.55, 3.65], lean: -.15, head: -.45, jaw: .6 };
+  if (st === 'summonW' || (st === 'rec' && B.from === 'summonW')) return { ...base, L: [.3, -1.55, 2.75], R: [.3, 1.55, 2.75], CD: [.1, .6, .8], lean: -.2, head: -.5, jaw: 1 };
+  if (st === 'groggy') return { ...base, R: [.85, .7, 1.05], CD: [.12, .05, -.99], L: [.75, -.7, 1.1], lean: .4, crouch: .5, head: .55, jaw: .3, kneel: 1, snap: 6 };
+  return base;
+}
 function drawFrostGiant(e) {
-  const F = mobFrame(e, 1.85), IC = [150, 196, 230], DK = [70, 100, 140], WH = [236, 244, 252], HM = [110, 116, 130];
-  const raise = e.state === 'slamW' ? clamp(1 - e.t / .95, 0, 1) : e.state === 'iceW' || e.state === 'summonW' ? .6 : 0, gro = e.state === 'groggy' ? -.3 : 0;
-  legs2(F, 1.1 + gro, .42, DK, .26);
-  F.ball(F.P(0, 0, 1.6 + gro), .85, IC, 'ice', true);
-  if (!F.fl) partMarks(F.P(0, 0, 1.6 + gro), .85 * F.S * F.sq, 61, { cracks: 5, wig: .5, crackC: [96, 140, 186], scratches: 2, hlC: [244, 250, 255] });   // 얼음 금
-  { const ic = [200, 232, 250], n0 = v => v < 0;   // 가슴의 얼음 결정, 그 속에 박힌 등불 조각
-    for (const [s2, h, ds, dh, r] of [[-.2, 1.85, -.5, .5, .1], [.18, 1.9, .45, .6, .09], [-.16, 1.5, -.55, -.35, .08], [.2, 1.52, .5, -.4, .085], [.02, 2.02, .05, .8, .08]])   // 얼음 결정 무더기
-      F.bone(F.P(.74, s2 * .8, h + gro), F.P(.98 + Math.abs(ds) * .08, s2 * .8 + ds * .36, h + gro + dh * .36), r * 1.3, .02, n0(s2) ? ic : [230, 246, 255], 'ice');
-    drawLampShard(F.P(.9, 0, 1.72 + gro), .15 * F.S * F.sq, [Math.cos(e.yaw) * .8, Math.sin(e.yaw) * .8, .5], gro ? .3 : .8); }
-  F.ball(F.P(.05, 0, 2.35 + gro), .55, IC, 'ice', true);
-  F.ball(F.P(.35, 0, 2.75 + gro), .3, WH, 'fur');
-  for (let k = 0; k < 6; k++) F.bone(F.P(.45, (k - 2.5) * .08, 2.65 + gro), F.P(.55, (k - 2.5) * .09, 2.05 + gro - (k % 2) * .15), .06, .01, WH, 'gloss');   // icicle beard
-  F.ball(F.P(.2, 0, 3.0 + gro), .32, HM, 'plate');
-  for (const sd of [-1, 1]) { F.bone(F.P(.2, sd * .28, 3.05 + gro), F.P(.1, sd * .65, 3.45 + gro), .07, .02, WH); F.ball(F.P(.48, sd * .1, 2.85 + gro), .05, [160, 230, 255], 'gloss'); }
-  for (let n = 0; n < 7; n++) { const a = -2.4 + n * .8; F.bone(F.P(.2 + Math.cos(a) * .28, Math.sin(a) * .28, 3.16 + gro), F.P(.2 + Math.cos(a) * .3, Math.sin(a) * .3, 3.36 + gro + (n % 2) * .1), .045, .008, WH, 'gloss'); }   // 고드름 관
+  const B = bossMotion(e), t = B.t, S = 1.85, fl = e.flash > 0, dead = e.state === 'dead', groggy = e.state === 'groggy';
+  let z = 0, sq = 1;
+  if (e.state === 'spawn') z = -(e.t / .7) * 1.2 * S;
+  if (dead) sq = Math.max(.05, Math.min(1, e.t / .35));
+  if (e.squash) sq *= 1 - e.squash * .9;
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 14) % 2 === 1, lit = !fl && !dead;
+  const C = c => fl ? FLASH : c, skin = C(warn ? [170, 120, 130] : FG_SKIN), skind = C(FG_SKIND), fur = C(FG_FUR), furd = C(FG_FURD), iron = C(FG_IRON), ice = C(FG_ICE), iced = C(FG_ICED);
+  const M = m => fl ? 'solid' : m;
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const S0 = bossEase(e, frostPose(e, t, B), B.dt);
+  const moving = e.state === 'chase' || e.state === 'retreat', gg = (e.stride || t * 5) * .9, walk = moving ? Math.sin(gg) : 0;
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * S, e.y + (fy * f + sy * s2) * S, z + h * S * sq];
+  const HIP = 1.2, hipH = HIP - S0.crouch + Math.abs(walk) * .04, ln = S0.lean, cl = Math.cos(ln), sl = Math.sin(ln);
+  const L = (f, s2, h) => { const dh = h - HIP; return [f * cl + dh * sl, s2, hipH - f * sl + dh * cl]; };
+  const Bp = (f, s2, h) => W3(...L(f, s2, h)), R3 = a => W3(a[0], a[1], a[2]);
+  const ball = (c, r, cc, m = 'solid') => sphere(c[0], c[1], c[2], r * S * sq, cc, M(m));
+  const tube = (a, b, r0, r1, cc, m = 'solid') => taper(a, b, r0 * S * sq, r1 * S * sq, cc, M(m));
+  const pp = c => partProj(c, 0), add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  // 얼음 결정: a cluster of crystal spikes from a root point, each a tapered prism of ice with a glowing core line
+  const crystal = (root, dirs) => { for (const [df, ds, dh, len, r] of dirs) { const tip = add(root, [(fx * df + sx * ds) * S * len, (fy * df + sy * ds) * S * len, dh * S * len * sq]);
+    tube(root, tip, r, r * .15, ice, 'ice'); if (lit) { const a = pp(add(root, tip.map((v, j) => (v - root[j]) * .25))), b = pp(add(root, tip.map((v, j) => (v - root[j]) * .8))); zLine(a, b, rgb(236, 252, 255), 1, .1); } } };
+  // 다리: fur-wrapped legs, iron-banded boots; the left knee goes down when it kneels
   for (const sd of [-1, 1]) {
-    const sh = F.P(.05, sd * .85, 2.3 + gro), fist = sd > 0 && raise ? F.P(.3, sd * .8, .6 + raise * 3) : F.P(.5, sd * 1.1, .5);
-    F.ball(sh, .35, WH, 'fur'); F.bone(sh, fist, .22, .18, IC); F.ball(fist, .3, DK, 'gloss');
-    for (let n = 0; n < 3; n++) { const u = .25 + n * .22, q = [lerp(sh[0], fist[0], u), lerp(sh[1], fist[1], u), lerp(sh[2], fist[2], u) - .18 * F.S]; F.bone(q, [q[0], q[1], q[2] - (.3 - n * .06) * F.S], .055, .008, WH, 'gloss'); }   // 팔 밑 고드름
-    if (sd > 0) F.bone(fist, [fist[0] + Math.cos(e.yaw) * 1.4 * F.S * .6, fist[1] + Math.sin(e.yaw) * 1.4 * F.S * .6, fist[2] + (raise ? .8 : -.3)], .12, .05, WH, 'gloss');
+    const hip = L(0, sd * .36, HIP), kn = S0.kneel * (sd < 0 ? 1 : 0);
+    let foot = [walk * sd * .32 + (sd > 0 ? S0.kneel * .4 : 0), sd * .44, Math.max(0, -Math.cos(gg + (sd < 0 ? Math.PI : 0))) * .14 * (moving ? 1 : 0)];
+    if (kn) foot = [-.7, sd * .4, .1];
+    const ik = rwIK(hip, foot, .64, .62, [1, sd * .15, kn ? -.6 : .2]), knee = R3(ik.el), ankle = R3(ik.wr);
+    tube(R3(hip), knee, .27, .22, skin); tube(knee, ankle, .21, .17, skin);
+    ball(add(ankle, [0, 0, .12 * S]), .24, furd, 'moss'); ball(knee, .2, skind);
+    tube(R3([ik.wr[0] - .1, ik.wr[1], .08]), R3([ik.wr[0] + (kn ? 0 : .3), ik.wr[1], .07]), .16, .13, C(FG_KILT));
+    if (!fl) for (let n = 0; n < 3; n++) { const u = .35 + n * .2, q = pp([lerp(knee[0], ankle[0], u), lerp(knee[1], ankle[1], u), lerp(knee[2], ankle[2], u)]), w = Math.max(3, q.rp || 6); zLine({ sx: q.sx - 6, sy: q.sy, d: q.d + .6 }, { sx: q.sx + 6, sy: q.sy - 1, d: q.d + .6 }, rgb(70, 60, 56)); }   // 감은 끈
   }
+  // 털 치마와 허리띠: a fan of fur strips from the belt, an iron buckle with a frozen skull
+  for (let n = 0; n < 9; n++) { const a = (n - 4) * .36, f = Math.cos(a) * .48, s2 = Math.sin(a) * .5, sw = walk * .06 * Math.sign(s2 || 1);
+    tube(Bp(f, s2, 1.36), Bp(f * 1.2 + sw + .04, s2 * 1.18, .82 + (n % 3) * .06), .16, .1, n % 2 ? C(FG_KILT) : furd, 'moss'); }
+  ball(Bp(0, 0, 1.36), .52, C([70, 56, 48]));
+  // 몸통: a huge barrel chest and gut of pale blue skin, rime patches and cracks
+  ball(Bp(.06, 0, 1.6), .62, skin); ball(Bp(0, 0, 2.02), .7, skin);
+  for (const sd of [-1, 1]) ball(Bp(.22, sd * .3, 2.08), .38, skin);   // 가슴
+  if (!fl) { partMarks(Bp(0, 0, 2.02), .7 * S * sq, 61, { cracks: 4, wig: .5, crackC: [86, 120, 164], patches: 4, patchC: [196, 222, 240] }); partMarks(Bp(.06, 0, 1.6), .62 * S * sq, 67, { patches: 3, patchC: [196, 222, 240], cracks: 2, crackC: [86, 120, 164] }); }
+  { const sc = Bp(.68, 0, 1.62), sc2 = Bp(.62, 0, 1.62);   // 가슴의 얼음 결정 속 등불 조각
+    crystal(sc2, [[.5, -.5, .5, .5, .08], [.5, .55, .6, .45, .07], [.6, -.4, -.4, .4, .06], [.6, .45, -.35, .42, .065], [.3, .05, .9, .45, .07]]);
+    ball(sc2, .15, ice, 'ice'); drawLampShard(sc, .14 * S * sq, [fx * .8, fy * .8, .5], groggy ? .3 : .8); }
+  // 털가죽 망토: a white pelt over the shoulders and down the back, shaggy at the edges
+  ball(Bp(-.3, 0, 2.3), .66, fur, 'moss'); ball(Bp(-.42, 0, 1.75), .55, furd, 'moss');
+  for (let n = 0; n < 9; n++) { const a = (n - 4) * .38, f = Math.cos(a) * .3 - .1, s2 = Math.sin(a) * .62; ball(Bp(f, s2, 2.5 - Math.abs(s2) * .2), .24, n % 2 ? fur : furd, 'moss'); }
+  for (let n = 0; n < 6; n++) { const s2 = (n - 2.5) * .2, w = Math.sin(t * 1.6 + n) * .03 + (moving ? .06 : 0); tube(Bp(-.5, s2, 1.6), W3(-.75 - w, s2 * 1.1, .9 + (n % 2) * .15), .15, .08, n % 2 ? furd : fur, 'moss'); }
+  // 어깨와 등의 얼음 결정: the glacier grows out of it (the warden of the rift keeps this as its trophy)
+  for (const sd of [-1, 1]) { const r0 = Bp(-.05, sd * .7, 2.55);
+    crystal(r0, [[.1, sd * .35, .95, 1.35, .24], [-.25, sd * .55, .7, 1.15, .2], [.3, sd * .65, .55, .9, .17], [-.05, sd * .15, 1, 1.0, .17], [-.4, sd * .2, .85, .85, .15], [.15, sd * .8, .2, .6, .12]]); }
+  crystal(Bp(-.55, 0, 2.25), [[-.5, .2, .85, 1.0, .18], [-.6, -.25, .75, .85, .16], [-.8, .05, .5, .7, .13]]);
+  // 팔: by IK, bare blue arms, iron bracers, huge fists; the right one grips the glacier club
+  const hand = {};
+  for (const sd of [-1, 1]) {
+    const sh = L(0, sd * .82, 2.32), tg = sd > 0 ? S0.R : S0.L, ik = rwIK(sh, tg, .78, .74, [-.4, sd * .6, -.5]), el = R3(ik.el), wr = R3(ik.wr);
+    ball(R3(sh), .34, skin); tube(R3(sh), el, .25, .21, skin); tube(el, wr, .21, .18, skin);
+    tube(add(el, wr.map((v, j) => (v - el[j]) * .45)), add(el, wr.map((v, j) => (v - el[j]) * .92)), .23, .21, iron, 'plate');
+    ball(wr, .27, skin); ball(add(wr, [fx * .1 * S, fy * .1 * S, .02 * S]), .2, skind);
+    if (!fl) partMarks(wr, .27 * S * sq, 71 + sd, { patches: 2, patchC: [210, 232, 248] });
+    for (let n = 0; n < 2; n++) { const u = .3 + n * .3, q = [lerp(R3(sh)[0], el[0], u), lerp(R3(sh)[1], el[1], u), lerp(R3(sh)[2], el[2], u) - .2 * S]; tube(q, [q[0], q[1], q[2] - (.22 - n * .05) * S], .05, .008, ice, 'ice'); }   // 팔 밑 고드름
+    hand[sd] = ik.wr;
+  }
+  // 빙하 몽둥이: a thick bone haft wrapped in hide, ending in a lump of glacier with crystals jutting out
+  { const d = S0.CD, m = Math.hypot(...d) || 1, u = d.map(v => v / m), h = hand[1], at = k => R3(add(h, u, k));
+    tube(at(-.3), at(.9), .085, .1, C([210, 200, 180])); for (const k of [-.1, .2, .5]) tube(at(k), at(k + .12), .105, .105, C([96, 74, 60]));
+    const head = at(1.25); ball(head, .36, iced, 'ice'); ball(at(1.0), .26, ice, 'ice');
+    const side = [u[1], -u[0], 0], sm = Math.hypot(...side) || 1;
+    for (let n = 0; n < 6; n++) { const a = n / 6 * 6.283 + .4, c1 = Math.cos(a), s1 = Math.sin(a), dv = [u[0] * .5 + side[0] / sm * c1 * .9 + 0, u[1] * .5 + side[1] / sm * c1 * .9, u[2] * .5 + s1 * .9];
+      const r0 = add(h, u, 1.1 + (n % 3) * .1), tip = add(r0, dv, .5 + (n % 2) * .2); tube(R3(r0), R3(tip), .1, .015, ice, 'ice'); }
+    tube(at(1.4), at(1.85), .14, .02, ice, 'ice'); }
+  // 머리: brow, glowing eyes, a crooked nose, the mouth opening as it roars, a long braided frost beard hung with icicles
+  { const hd = S0.head, H = (f, s2, h) => Bp(f + (h - 2.6) * Math.sin(hd), s2, 2.6 + (h - 2.6) * Math.cos(hd) - f * Math.sin(hd) * .4);
+    ball(H(.12, 0, 2.84), .42, skin); ball(H(.38, 0, 2.86), .14, skind);   // 코
+    for (const sd of [-1, 1]) { ball(H(.34, sd * .15, 2.95), .12, skind); ball(H(.44, sd * .15, 2.93), .06, C(groggy ? [120, 150, 170] : [200, 246, 255]), fl ? 'solid' : 'glow'); }
+    const jw = S0.jaw; ball(H(.3, 0, 2.62 - jw * .12), .2, C([40, 50, 70]));   // 벌린 입
+    ball(H(.24, 0, 2.55 - jw * .14), .24, skin);   // 턱
+    for (let n = 0; n < 7; n++) { const s2 = (n - 3) * .065, len = .5 + (n % 3) * .1 - Math.abs(s2) * .6, sw = Math.sin(t * 1.5 + n) * .02, f0 = .44 - Math.abs(s2) * .3;   // 서리 수염: over the chest, not inside it
+      tube(H(f0, s2, 2.6 - jw * .14), H(f0 + .3 + sw, s2 * 1.25, 2.45 - jw * .1 - len * .5), .12, .09, n % 2 ? fur : C([196, 222, 240]), 'moss');
+      tube(H(f0 + .3 + sw, s2 * 1.25, 2.45 - jw * .1 - len * .5), H(f0 + .42 + sw * 2, s2 * 1.3, 2.5 - jw * .1 - len), .09, .025, n % 2 ? fur : C([196, 222, 240]), 'moss'); }
+    for (const sd of [-1, 1]) { const b0 = H(.5, sd * .24, 2.5), b1 = H(.86, sd * .3, 1.95); tube(b0, b1, .07, .05, fur, 'moss'); ball(b1, .07, iron, 'plate'); tube(b1, H(.9, sd * .3, 1.72), .05, .01, ice, 'ice'); }   // 땋은 수염과 쇠고리
+    // 쇠 투구와 소뿔
+    ball(H(.08, 0, 3.0), .36, iron, 'plate'); tube(H(.1, -.36, 2.98), H(.1, .36, 2.98), .07, .07, C([70, 74, 88]), 'plate');
+    tube(H(.44, 0, 3.05), H(.48, 0, 2.82), .045, .04, iron, 'plate');   // 코가리개
+    for (const sd of [-1, 1]) { const h0 = H(.05, sd * .32, 3.08), h1 = H(.15, sd * .78, 3.2), h2 = H(.38, sd * 1.0, 3.55), h3 = H(.62, sd * .9, 3.75);
+      tube(h0, h1, .13, .1, C(FG_HORN)); tube(h1, h2, .1, .065, C(FG_HORN)); tube(h2, h3, .065, .02, C([150, 140, 120]));
+      if (!fl) for (let n = 1; n < 4; n++) { const q = pp([lerp(h0[0], h1[0], n / 4), lerp(h0[1], h1[1], n / 4), lerp(h0[2], h1[2], n / 4)]); zLine({ sx: q.sx - 2, sy: q.sy - 1, d: q.d + .5 }, { sx: q.sx + 2, sy: q.sy + 1, d: q.d + .5 }, rgb(170, 158, 130)); } }
+    if (lit && jw > .5 && Math.random() < .5) { const m0 = partProj(H(.5, 0, 2.6), 0).w; G.sparks.push({ x: m0[0], y: m0[1], z: m0[2], vx: fx * 2 + (Math.random() - .5), vy: fy * 2 + (Math.random() - .5), vz: .3, t: 0, life: .6, color: [220, 240, 255], small: true }); }   // 서리 입김
+  }
+  if (lit && !STILL && Math.random() < .25) { const w = W3((Math.random() - .5) * 2.4, (Math.random() - .5) * 2.4, 3.8); G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: 0, vy: 0, vz: -1.2, t: 0, life: 1.2, color: [240, 248, 255], small: true }); }   // 눈발
   castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.5, 2, 0);
 }
 // 몸 위의 점: where a ball of a creature really lands on screen (the same squash, lean and boss scale sphere() applies)
@@ -16697,34 +17481,61 @@ function updateBrute(e, dt, dx, dy, dist, spd) {
     if (e.t <= 0) e.state = 'chase';
   }
 }
+// 검은물 거한 두르감 (12/2 다시 그림): 늪 물에 절은 올리브빛 거한. 배가 불룩하고 어깨가 솟았고, 작은 머리엔 툭 튀어나온 아래턱과
+// 엄니 둘, 짙은 눈두덩 아래 작게 빛나는 눈, 젖어 늘어진 머리채와 뼈 꽂이. 목엔 뼈와 해골 목걸이, 허리엔 가죽 띠와 갈대 치마,
+// 배·어깨엔 거머리와 연잎·물풀, 다리 아래쪽은 진흙에 젖어 검어요. 옹이 몽둥이엔 쇠 테와 징, 이끼, 박힌 등불 조각.
 function drawBrute(e) {
   const jz = e.jz || 0, F0 = mobFrame(e, 1.75), S = F0.S, t = G.time;
   const P = (f, s2, h) => { const q = F0.P(f, s2, h); q[2] += jz * S * .5; return q; }, F = { ...F0, P };
-  const SKIN = [150, 112, 92], SKD = [104, 74, 62], CLOTH = [70, 58, 46], BAND = [60, 80, 96], WOOD = [126, 92, 58], WD = [86, 60, 40], KNOB = [168, 132, 86], IRON = [120, 120, 126];
+  const SKIN = [126, 142, 132], SKD = [88, 102, 96], MUDL = [62, 58, 46], CLOTH = [96, 76, 54], BAND = [74, 58, 42], WOOD = [126, 92, 58], WD = [86, 60, 40], KNOB = [168, 132, 86], IRON = [112, 114, 120];
+  const BONE = [224, 214, 184], HAIR = [38, 42, 34], LEECH = [44, 32, 40], PAD = [[72, 118, 62], [108, 152, 76]];
   const st = e.state, wind = st === 'smashW' ? clamp(1 - e.t / .85, 0, 1) : st === 'leapW' || st === 'leap' ? 1 : 0, after = e.smashT && G.time - e.smashT < .6 && st === 'rec';
   const crouch = st === 'smashW' ? wind * .2 : after ? .3 : st === 'leapW' ? .35 : 0, br = Math.sin(t * 2) * .03;
-  // 다리: short pillars, wide apart
-  for (const sd of [-1, 1]) { const k = P(.05, sd * .42, .55 - crouch * .5), foot = P(F.walk * .25 * sd, sd * .48, .02); F.bone(P(0, sd * .38, .95 - crouch), k, .28, .25, SKD); F.bone(k, foot, .25, .2, SKD); F.ball(foot, .22, [60, 48, 40], 'rough'); F.bone(P(0, sd * .4, .5 - crouch * .5), P(0, sd * .42, .38 - crouch * .5), .27, .27, BAND, 'cloth'); }
-  F.ball(P(0, 0, 1.0 - crouch), .48, CLOTH, 'cloth');   // 허리천
-  F.ball(P(.32, 0, 1.35 - crouch + br), .74, SKIN, 'solid', true); F.ball(P(.05, 0, 1.4 - crouch), .62, SKIN, 'solid', true);   // 배: the great belly
-  F.ball(P(-.05, 0, 2.05 - crouch), .7, SKIN, 'solid', true);   // 가슴
-  // 근육: heavy pecs over the barrel chest, traps humped up to the ears
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), pp = c => partProj(c, 0);
+  // 다리: short pillars wide apart, dark with mud from the knee down, broad bare feet with toes
+  for (const sd of [-1, 1]) { const k = P(.05, sd * .42, .55 - crouch * .5), ft = [F.walk * .25 * sd, sd * .48, .02], foot = P(...ft);
+    F.bone(P(0, sd * .38, .95 - crouch), k, .28, .25, SKD); F.bone(k, foot, .25, .2, MUDL); F.ball(foot, .22, [56, 50, 40], 'rough');
+    for (let n = 0; n < 3; n++) F.ball(P(ft[0] + .2, ft[1] + (n - 1) * .1, .05), .08, [62, 56, 44], 'rough');
+    F.bone(P(0, sd * .4, .5 - crouch * .5), P(0, sd * .42, .38 - crouch * .5), .27, .27, BAND, 'cloth'); }
+  // 허리: a hide loincloth, a belt with a shell buckle, and a skirt of reeds hanging round it
+  F.ball(P(0, 0, 1.0 - crouch), .5, CLOTH, 'leather');
+  F.bone(P(.02, -.5, 1.12 - crouch), P(.02, .5, 1.12 - crouch), .1, .1, BAND, 'leather');
+  if (!F.fl) { const pR = rgb(150, 150, 90), pRD = rgb(110, 114, 64);
+    for (let n = 0; n < 22; n++) { const a = n / 22 * 6.283, ca = Math.cos(a), sa = Math.sin(a), sw = Math.sin(t * 2 + n * 1.3) * .04 - F.walk * .05 * ca;
+      zLine(pp(P(ca * .5, sa * .52, 1.06 - crouch)), pp(P(ca * .58 + sw, sa * .6, .58 - crouch * .6 + hash(n, 2) * .12)), n % 3 ? pR : pRD, 2, .15); } }
+  for (const sd of [-1, 1]) F.bone(P(.34, sd * .14, .95 - crouch), P(.42, sd * .16, .5 - crouch), .14, .1, CLOTH, 'leather');
+  F.ball(P(.5, 0, 1.12 - crouch), .08, [220, 206, 170], 'gloss');   // 조개 버클
+  // 몸: the great belly, a barrel chest, pecs and traps humped up to the ears
+  F.ball(P(.32, 0, 1.35 - crouch + br), .74, SKIN, 'solid', true); F.ball(P(.05, 0, 1.4 - crouch), .62, SKIN, 'solid', true);
+  F.ball(P(-.05, 0, 2.05 - crouch), .7, SKIN, 'solid', true);
   const pecs = [-1, 1].map(sd => P(.36, sd * .27, 2.2 - crouch));
   for (const q of pecs) F.ball(q, .34, SKIN, 'solid', true);
   for (const sd of [-1, 1]) F.ball(P(-.12, sd * .34, 2.46 - crouch), .3, SKIN, 'solid', true);
-  F.bone(P(.3, -.55, 2.3 - crouch), P(.32, .55, 1.3 - crouch), .07, .07, BAND, 'cloth');   // 가죽 멜빵
-  F.ball(P(.15, 0, 2.62 - crouch), .27, SKIN, 'solid', true);   // 작은 머리
-  F.ball(P(.05, 0, 2.72 - crouch), .22, [50, 36, 30], 'fur');   // 뒤통수 머리채
-  for (const sd of [-1, 1]) F.bone(P(.32, sd * .14, .95 - crouch), P(.4, sd * .16, .5 - crouch), .14, .1, CLOTH, 'cloth');   // 허리천 자락
-  F.ball(P(.3, 0, 2.52 - crouch), .17, SKD, 'solid');   // 턱
-  for (const sd of [-1, 1]) F.ball(P(.37, sd * .09, 2.68 - crouch), .035, [255, 200, 90], 'gloss');
+  F.bone(P(.3, -.55, 2.3 - crouch), P(.32, .55, 1.3 - crouch), .07, .07, BAND, 'leather');   // 가죽 멜빵
+  // 머리: small, sunk between the traps; a jutting underbite with two tusks, a heavy brow, little ember eyes, wet hair hanging
+  const hz = 2.62 - crouch;
+  F.ball(P(.15, 0, hz), .3, SKIN, 'solid', true); F.ball(P(.01, 0, hz + .11), .26, HAIR, 'moss');
+  F.ball(P(.32, 0, hz - .12), .2, SKD, 'solid', true);   // 아래턱
+  F.bone(P(.34, -.14, hz + .07), P(.36, .14, hz + .07), .065, .065, SKD);   // 눈두덩
+  for (const sd of [-1, 1]) { F.ball(P(.42, sd * .09, hz + .01), .045, [255, 190, 80], 'glow');
+    F.bone(P(.46, sd * .11, hz - .1), P(.52, sd * .15, hz + .1), .055, .018, BONE); }   // 엄니
+  F.ball(P(.42, 0, hz - .02), .06, SKD);   // 납작코
+  F.bone(P(-.02, -.1, hz + .3), P(.02, .14, hz + .36), .025, .02, BONE);   // 머리채에 꽂은 뼈
+  if (!F.fl) { const pH = rgb(...HAIR), pH2 = rgb(58, 64, 48);   // 젖어 늘어진 머리채
+    for (let n = 0; n < 9; n++) { const a = (n / 8 - .5) * 3.6 + 3.14, ca = Math.cos(a), sa = Math.sin(a), sw = Math.sin(t * 1.6 + n) * .03;
+      let q = pp(P(.02 + ca * .2, sa * .22, hz + .12)); for (let m = 1; m <= 3; m++) { const q2 = pp(P(.02 + ca * (.22 + m * .02) + sw * m, sa * (.24 + m * .015), hz + .12 - m * .14)); zLine(q, q2, m & 1 ? pH : pH2, 1, .12); q = q2; } } }
+  // 목걸이: bones and two small skulls on a cord round the neck
+  for (let n = 0; n < 9; n++) { const a = (n / 8 - .5) * 2.6, q = P(.08 + Math.cos(a) * .46, Math.sin(a) * .5, 2.34 - crouch - Math.cos(a) * .14);
+    if (n === 3 || n === 5) { F.ball(q, .08, BONE); if (!F.fl) { const s = pp(q); zLine({ sx: s.sx - 1, sy: s.sy, d: s.d + 1 }, { sx: s.sx - 1, sy: s.sy, d: s.d + 1 }, rgb(40, 30, 26)); zLine({ sx: s.sx + 1, sy: s.sy, d: s.d + 1 }, { sx: s.sx + 1, sy: s.sy, d: s.d + 1 }, rgb(40, 30, 26)); } }
+    else if (n % 2) F.bone([q[0], q[1], q[2] + .03 * S], [q[0], q[1], q[2] - .12 * S], .03, .022, BONE); else F.ball(q, .035, [120, 96, 70]); }
   // 팔: the left hangs heavy, the right carries the club
-  let club0, clubDir;
+  let clubDir;
   const shL = P(0, -.68, 2.25 - crouch), shR = P(0, .68, 2.25 - crouch);
   for (const sh of [shL, shR]) F.ball(sh, .38, SKIN, 'solid', true);
   const handL = st === 'smashW' || st === 'leap' || st === 'leapW' ? P(.2, -.15, 2.6 + wind * .9 - crouch) : P(.35 + F.walk * .1, -.85, 1.1 - crouch);
   const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-  const arm = (sh, hd) => { F.bone(sh, hd, .24, .2, SKIN); F.ball(lerp3(sh, hd, .3), .29, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .68), .25, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .5), .2, SKD, 'solid'); };   // 이두와 팔뚝 사이 오목한 팔꿈치
+  const arm = (sh, hd) => { F.bone(sh, hd, .24, .2, SKIN); F.ball(lerp3(sh, hd, .3), .29, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .68), .25, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .5), .2, SKD, 'solid');
+    F.bone(lerp3(sh, hd, .78), lerp3(sh, hd, .9), .23, .22, BAND, 'leather'); };   // 이두와 팔뚝, 손목 가죽 감개
   arm(shL, handL); F.ball(handL, .2, SKD, 'solid');
   let handR;
   if (st === 'spin' || st === 'spinW') { handR = P(.6, .9, 1.7); clubDir = [0, 1, .05]; }
@@ -16732,25 +17543,33 @@ function drawBrute(e) {
   else if (after) { handR = P(1.1, .15, 1.0); clubDir = [1, 0, -.35]; }
   else { handR = P(.3, .85, 1.6 - crouch); clubDir = [-.55, .25, .8]; }   // 걷기: club over the shoulder
   arm(shR, handR); F.ball(handR, .21, SKD, 'solid');
-  // 몽둥이: a log thickening to a knotted head studded with iron
-  const L = 2.3, fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), W = (v) => [fx * v[0] - fy * v[1], fy * v[0] + fx * v[1], v[2]];
+  // 어깨의 연잎과 물풀
+  for (const [sh, sd] of [[shL, -1], [shR, 1]]) { F.ball([sh[0], sh[1], sh[2] + .26 * S], .2, PAD[sd > 0 ? 0 : 1], 'moss');
+    if (!F.fl) { const pW = rgb(...PAD[0]); let q = pp([sh[0], sh[1], sh[2] + .1 * S]); const sw = Math.sin(t * 1.4 + sd) * .04;
+      for (let m = 1; m <= 4; m++) { const q2 = pp([sh[0] + fx * sw * m * S, sh[1] + fy * sw * m * S, sh[2] + (.1 - m * .17) * S]); zLine(q, q2, pW, 1, .1); q = q2; } } }
+  // 몽둥이: a log thickening to a knotted head bound in iron, studs, a tuft of moss; the lamp shard driven into it
+  const L = 2.3, W = (v) => [fx * v[0] - fy * v[1], fy * v[0] + fx * v[1], v[2]];
   const d = W(clubDir), dn = Math.hypot(...d), u = d.map(v => v / dn), at = k => [handR[0] + u[0] * L * S * k, handR[1] + u[1] * L * S * k, handR[2] + u[2] * L * S * k];
-  F.bone(at(-.12), at(.55), .08, .13, WOOD, 'wood');
-  F.bone(at(.5), at(1), .18, .24, WD, 'wood');
-  for (let k = 0; k < 6; k++) { const a = k * 1.9, q = at(.62 + (k % 3) * .14); F.ball([q[0] + Math.cos(a) * .2 * S, q[1] + Math.sin(a) * .2 * S, q[2] + Math.sin(a * 1.3) * .12 * S], .1, k % 2 ? KNOB : IRON, k % 2 ? 'rough' : 'gloss'); }
-  if (!F.fl) { const q = at(.84), side = [-u[1], u[0], 0]; drawLampShard([q[0] + side[0] * .2 * S, q[1] + side[1] * .2 * S, q[2] + .12 * S], .13 * S, [side[0] * .6 + u[0] * .4, side[1] * .6 + u[1] * .4, .7]); }   // 몽둥이에 박힌 등불 조각
-  // 몸의 흔적: scars, stitches, moles and swamp muck, laid over each round part in screen space so they ride the body
+  F.bone(at(-.12), at(.55), .08, .13, WOOD, 'bark');
+  F.bone(at(.5), at(1), .18, .25, WD, 'bark');
+  for (const k of [.58, .9]) F.bone(at(k - .03), at(k + .03), .21 + k * .05, .21 + k * .05, IRON, 'plate');   // 쇠 테
+  for (let k = 0; k < 7; k++) { const a = k * 1.9, q = at(.64 + (k % 3) * .12); F.ball([q[0] + Math.cos(a) * .21 * S, q[1] + Math.sin(a) * .21 * S, q[2] + Math.sin(a * 1.3) * .13 * S], .09, k % 2 ? KNOB : IRON, k % 2 ? 'rough' : 'gloss'); }
+  { const q = at(1.02); F.ball([q[0], q[1], q[2] + .08 * S], .14, PAD[0], 'moss'); }
+  if (!F.fl) { const q = at(.84), side = [-u[1], u[0], 0]; drawLampShard([q[0] + side[0] * .22 * S, q[1] + side[1] * .22 * S, q[2] + .12 * S], .13 * S, [side[0] * .6 + u[0] * .4, side[1] * .6 + u[1] * .4, .7]); }   // 몽둥이에 박힌 등불 조각
+  // 몸의 흔적: scars, stitches, moles, swamp muck and leeches, laid over each round part in screen space so they ride the body
   if (!F.fl) {
-    const mark = (c, R, seed, kind) => { const q = partProj(c, R * S), rp = q.rp * .82, out = [[], [], [], []];
+    const mark = (c, R, seed, kind) => { const q = partProj(c, R * S), rp = q.rp * .82, out = [[], [], [], [], []];
       let h = seed * 9301 + 49297; const rnd = () => (h = (h * 9301 + 49297) % 233280) / 233280;
-      if (kind.mud) for (let b = 0; b < 6; b++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rp * .75, bx = q.sx + Math.cos(a) * d, by = q.sy + Math.abs(Math.sin(a)) * d * .9, br2 = 2 + rnd() * rp * .3;   /* 진흙 얼룩: clots of swamp muck, a drip running down from each */
+      if (kind.mud) for (let b = 0; b < 6; b++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rp * .75, bx = q.sx + Math.cos(a) * d, by = q.sy + Math.abs(Math.sin(a)) * d * .9, br2 = 2 + rnd() * rp * .3;
         for (let k = 0; k < 30; k++) { const a2 = rnd() * 6.283, d2 = Math.sqrt(rnd()) * br2; out[0].push([(bx + Math.cos(a2) * d2) | 0, (by + Math.sin(a2) * d2 * .8) | 0]); }
         for (let k = 0; k < br2 * 1.5; k++) out[0].push([bx | 0, (by + br2 * .6 + k) | 0]); }
       if (kind.moles) for (let k = 0; k < kind.moles; k++) { const a = rnd() * 6.283, d = rnd() * rp * .8, x = q.sx + Math.cos(a) * d | 0, y = q.sy + Math.sin(a) * d | 0; out[1].push([x, y], [x + 1, y]); }
+      if (kind.leech) for (let k = 0; k < kind.leech; k++) { const a = rnd() * 6.283, d = rnd() * rp * .7, x = q.sx + Math.cos(a) * d | 0, y = q.sy + Math.sin(a) * d | 0, wv = Math.round(Math.sin(t * 3 + k * 2));   /* 거머리: a dark slug that squirms */
+        out[4].push([x, y], [x + 1, y + wv], [x + 2, y], [x + 3, y + wv], [x + 1, y + 1], [x + 2, y + 1]); }
       if (kind.scar) { const a0 = rnd() * 3.14, len = rp * (.9 + rnd() * .6), cx = q.sx + (rnd() - .5) * rp * .6, cy = q.sy + (rnd() - .5) * rp * .6;
         for (let u = -.5; u <= .5; u += 1 / len) { const x = cx + Math.cos(a0) * u * len + Math.sin(u * 6) * 1.2, y = cy + Math.sin(a0) * u * len; out[2].push([x | 0, y | 0]); out[3].push([x | 0, (y | 0) + 1]);
           if (kind.stitch && Math.round(u * len) % 3 === 0) out[1].push([(x - Math.sin(a0) * 2) | 0, (y + Math.cos(a0) * 2) | 0], [(x + Math.sin(a0) * 2) | 0, (y - Math.cos(a0) * 2) | 0]); } }
-      drawDots(out[0].filter(([x, y]) => (x + y) % 3), rgb(62, 72, 38)); drawDots(out[0].filter(([x, y]) => !((x + y) % 3)), rgb(98, 104, 56)); drawDots(out[3], rgb(170, 120, 104)); drawDots(out[2], rgb(110, 40, 36)); drawDots(out[1], rgb(48, 30, 26)); };
+      dotsOn(q, out[0].filter(([x, y]) => (x + y) % 3), rgb(56, 62, 34)); dotsOn(q, out[0].filter(([x, y]) => !((x + y) % 3)), rgb(90, 98, 52)); dotsOn(q, out[3], rgb(150, 132, 104)); dotsOn(q, out[2], rgb(92, 52, 44)); dotsOn(q, out[1], rgb(48, 40, 30)); dotsOn(q, out[4], rgb(...LEECH)); };
     // 근육 골: a dark crease under each pec and down the breastbone, lit edges on top, only while he faces us
     const chestC = partProj(P(-.05, 0, 2.05 - crouch), .7 * S);
     if (partProj(pecs[0], .34 * S).d > chestC.d) { const crease = [], lit = [];
@@ -16759,12 +17578,14 @@ function drawBrute(e) {
         for (let a = 3.6; a < 5.8; a += 1.1 / rp) lit.push([q.sx + Math.cos(a) * rp * .7 | 0, q.sy + Math.sin(a) * rp * .7 | 0]); }
       const a0 = partProj(pecs[0], .34 * S), a1 = partProj(pecs[1], .34 * S), mx = (a0.sx + a1.sx) / 2, my = (a0.sy + a1.sy) / 2;
       for (let k = -4; k < 6; k++) crease.push([mx | 0, my + k | 0]);
-      drawDots(crease, rgb(98, 66, 54)); drawDots(lit.filter(([x, y]) => (x + y) & 1), rgb(196, 156, 128)); }
-    mark(P(.32, 0, 1.35 - crouch + br), .74, 3, { mud: 1, moles: 4, scar: 1, stitch: 1 });
-    mark(P(-.05, 0, 2.05 - crouch), .7, 7, { moles: 5, scar: 1 });
-    mark(shL, .38, 11, { scar: 1, moles: 2 }); mark(shR, .38, 13, { moles: 3, scar: 1, stitch: 1 });
+      drawDots(crease, rgb(76, 90, 84)); drawDots(lit.filter(([x, y]) => (x + y) & 1), rgb(170, 186, 174)); }
+    { const q = partProj(P(.32, 0, 1.35 - crouch + br), .74 * S); dotsOn(q, [[q.sx | 0, (q.sy + q.rp * .25) | 0], [(q.sx | 0) + 1, (q.sy + q.rp * .25) | 0], [q.sx | 0, (q.sy + q.rp * .25 + 1) | 0]], rgb(60, 62, 46)); }   // 배꼽
+    mark(P(.32, 0, 1.35 - crouch + br), .74, 3, { mud: 1, moles: 4, scar: 1, stitch: 1, leech: 2 });
+    mark(P(-.05, 0, 2.05 - crouch), .7, 7, { moles: 5, scar: 1, leech: 1 });
+    mark(shL, .38, 11, { scar: 1, moles: 2, leech: 1 }); mark(shR, .38, 13, { moles: 3, scar: 1, stitch: 1 });
     for (const sd of [-1, 1]) mark(P(.05, sd * .42, .55 - crouch * .5), .26, 17 + sd, { mud: 1, moles: 1 });
   }
+  if (!F.fl && !STILL && e.state !== 'dead' && Math.random() < .2) { const w = partProj(P((Math.random() - .3) * .6, (Math.random() - .5) * 1.2, 1 + Math.random() * 1.2), 0).w; G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: 0, vy: 0, vz: -.4, t: 0, life: .4, color: [70, 96, 84], small: true }); }   // 물방울
   castShadow(e.x, e.y, 0, 1.4 * Math.max(.5, 1 - jz * .12), 1.2, 0);
   // 예고: where the smash line or the landing will hit
   if (st === 'smashW') { const pts = []; for (let k = 0; k < 40; k++) { const dd = 1.5 + k * .24, q = project(e.x + fx * dd, e.y + fy * dd, .05); if ((k + Math.floor(t * 20)) % 3) pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(255, 120, 80)); }

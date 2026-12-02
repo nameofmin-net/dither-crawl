@@ -10,6 +10,7 @@
 - `game.js` (~10,850줄, 855KB) — 게임 로직 전부. **통째로 읽지 말 것.** `grep -n`으로 위치를 찾고 `offset/limit`로 필요한 구간만 읽는다.
 - `title.js` — 타이틀 화면 도트 연출(제목·문장을 캔버스에 직접 그림, 디더 등장/전환). game.js가 `window.TitleFx`로 부름. 도감은 안 읽음
 - `camp.js` — 캐릭터 만들기 장면 '모닥불 야영지'(index.html만, game.js 뒤, `window.Camp`). 밤의 마을 광장 모닥불 둘레에 여덟 직업(START_WPN 순서, SEATS·POSES)이 앉거나 서 있고, 고르기(pick) → 직업 미리보기(preview: 불 앞으로 걸어 나와 평타 시범, 오른쪽에 무기·대표 스킬 GIF) → 꾸미기(custom: 기존 #creator .cbox) 차례. 사람은 drawRival처럼 G.player·C·ST를 바꿔 끼워 그림, 밤은 화면 픽셀 디더 패스(night). game.js는 openCreator·creatorTick·draw·updateCamera·keydown·cback·cstart·closeTitle에서 window.Camp가 있을 때만 부름(도감·훈련장엔 없음)
+- `ui.css` — PC 창 다듬기(index·train 둘 다, 안쪽 `<style>` 뒤에 link). 닫기 X(.xbtn)·툴팁 머리 띠·능력치 큰 칸·상점 목록·대장간 3단·이정표 표·메뉴 탭. 크기·배치는 `html:not(.touch)`로만(폰 규칙은 index.html의 html.touch 쪽)
 - `title-bg.jpg` — 타이틀 숲 배경, `fonts/` — 갈무리 9·11·11Bold·14 픽셀 폰트(OFL, `fonts/OFL-Galmuri.md`, KS X 1001 한글 2350자+게임에 쓰는 글자만 남긴 부분집합)
 - 글자 크기 규칙: 갈무리9=10px·20px, 갈무리11=12·24·36·48px(굵게는 11Bold), 갈무리14=15·30px. 크기를 정하는 규칙에 font-family도 같이 적는다(따로 떨어진 font-family만 있는 규칙은 두지 않음)
 - `pfx.js` — pixelfx 라이브러리 번들(1줄로 압축됨). **직접 읽거나 수정하지 않는다.**
@@ -36,7 +37,7 @@
 ## 작업 흐름
 1. 이 폴더의 파일을 고친다 (아티팩트에서 다시 내려받지 않는다).
 2. 확인용으로 아티팩트에 게시: url `https://claude.ai/artifact/EGKUhYMyL4pc1ubiMdxe6H`, `index.html` + 바뀐 파일만 `files`로.
-3. 커밋 전에 `python3 tools/bump.py` — index·train·gallery의 `<script src="*.js?v=…">` 값을 지금 시각으로 바꿔서 Pages에서 예전 game.js가 캐시로 남지 않게 한다. (아티팩트에는 `?v=`를 뺀 사본을 올린다: 아티팩트 서버가 쿼리를 어떻게 다루는지 확인 못 함)
+3. 커밋 전에 `python3 tools/bump.py` — index·train·gallery의 `<script src="*.js?v=…">`(와 `<link href="*.css?v=…">`) 값을 지금 시각으로 바꿔서 Pages에서 예전 game.js가 캐시로 남지 않게 한다. (아티팩트에는 `?v=`를 뺀 사본을 올린다: 아티팩트 서버가 쿼리를 어떻게 다루는지 확인 못 함)
 4. 커밋 후 `git push` → GitHub Pages(https://nameofmin-net.github.io/dither-crawl/)에 1~2분 뒤 자동 반영. 저장소는 공개. 커밋 메시지는 한국어로 무엇을 바꿨는지 한 줄.
 
 ## 토큰 절약 규칙
@@ -112,3 +113,4 @@
 - 2026-12-02: 폰 조이스틱 고정·조정 — joyCfg(localStorage dc_joy: fix·x·y·s). 기본은 고정: 받침은 제자리(.68 불투명), 왼쪽 아래 .zone 어디를 눌러도 받침 중심에서 손가락 쪽으로 손잡이만 테두리까지(받침이 안 따라옴). '누른 자리'면 예전처럼. 메뉴 「조이스틱 조정」(#joybtn, buildTouch가 '메인 메뉴로' 앞에 넣음) → joyEdit: 메뉴 닫고 G.paused, #joyedit 창에서 끌어서 옮기기(.zone 42%x72% 안으로 joyHome이 가둠)·크기 70~150%(--js, 끄는 반경 R도)·고정/누른 자리·처음대로, 완료하면 저장(joyApply). 조작표·안내 글 고침.
 - 2026-12-02: 이스베른·재의 군주 다시(사용자가 보여 준 그림 참고: 뿔 달린 설인, 용암 도마뱀) — 이스베른(drawFrostGiant·frostPose): 보랏빛 살갗+흰 털(moss·털결 hair=partMarks vert), 처진 털 뭉치(tuft·poke), 숫양 뿔(bark), 넓은 수염, 긴 팔과 큰 손(손가락·발톱), 몽둥이 없앰. 내려치기=두 주먹, 줄기=한 주먹, 부르기=가슴 두드리기. 재의 군주(drawAshLord·ashPose): 네발 도마뱀(몸틀 Lb: 엉덩이 기준 pitch로 일어서기, belly로 엎드림, wig로 구불림), 녹은 속(core: glowing) 위 작은 바위 판 PL 15장이라 판 사이로 속불, 등 가시 무더기(bs, 큰 것은 불빛 줄), 목덜미 불꽃 갈기(glowing 혀 8개, 뿌리에 등불 조각), 꼬리 가시 뭉치, 엇갈린 네발 걸음. 내려치기=뒷다리로 일어섰다 앞발로 찍기, 줄기=한 앞발, 불덩이 비=고개 쳐듦. 도감: 둘 다 10초 순환(내려치기·줄기·하늘·부르기·지침·쓰러짐), 설명 고침.
 - 2026-12-02: 회전 공격 범위 — 그림 = 판정. 예전엔 판정은 한 번에 둘레 전체(반경 약 3칸)인데 칼바람 그림(drawSpin 점 고리)은 1.2~2.5칸 고정·모아 회전 베기는 앞쪽 칼자국만이라 범위가 좁아 보였음. spinAttack(R, hit, o): 실제 반경 R×skAoe(스킬일 때)로 G.spins에 넣고 spinTick(updateSkills)이 칼날(몸 옆 SPIN_BLADE 1.3, outQuad로 T 동안 한 바퀴)이 지나가는 순서대로 맞힘, 다 돌면 고리 안 남은 적도 맞음. drawSpin은 그 반경까지 닿는 초승달 띠(fillTriZ 깊이 비교, 바깥 테두리 흰빛·안쪽 디더)+바닥 고리(drawRing, 자주 도는 건 soft). spinFx(R, hit, o)=몸 돌기+칼바람+먼지+skFx 넓이(r=R/.8)+무적 .12(o.iframe 0이면 없음). 쓰는 곳: 회전 베기·두 바퀴 베기·휩쓸기·철퇴 윈드휠·칼날 폭풍·칼춤·회오리 창·방패 폭풍·모아 회전 베기(p.act.spin이면 앞 칼자국 안 그림). 반경: 모아 회전 1.7~2.6→2~2.9, 윈드휠 2→2.3, 칼날 폭풍 2.3→2.7, 칼춤·회오리 창 1.9→2.3, 방패 폭풍 2→2.5(방패 도는 자리도), 돌려차기 1.95~2.65→2.2~2.9, 회오리 발차기 2.2→2.4. 발차기(sweepTick)는 휩쓸기 시작 각도부터 세고(덜 모은 돌려차기 한쪽 40° 빠지던 것) 같은 칼바람을 다리 각도로 그림(f.live). 도감 GIF 10개 다시 찍음.
+- 2026-12-02: PC 창 개편(디아블로·PoE·로스트아크 비교, ui.css) — 창마다 오른쪽 위 도트 X 닫기(.xbtn, winClose: 가방·능력치 / #tclose는 class xbtn, 폰은 숨김), 마을 창이 열리면 아래 HUD(구슬·물약·단축키·경험치) 숨김. 툴팁 tipCard: 등급 색 머리 띠(아이콘·이름·종류), 큰 숫자(초당 피해·방어도+비교), ◆ 옵션, 아래 '아이템 레벨·요구 레벨·팔면', 키 칩(kbd), 테두리 등급 색(rimTip). 가방 칸 40px(BAG_CELL, 폰 36)·골드/가루 줄(#invmoney)·키 안내 칩. 능력치: 레벨 머리·큰 칸 셋(초당 피해·최대 체력·방어도)·공격·방어 2열·속성·능력치 구역. 상점 산 물건은 2열 이름+가격 목록(itemGrid wide, 못 사면 빨강). 대장간 3단(장비·가방 | 강화 | 옵션 변경 줄마다 바꾸기). 이정표 지역×구역 표(renderWays, 왼쪽 균열·상점). 메뉴 탭 게임/설정/조작(menuTab). HUD: 지도 오른쪽 위, 구역 띠(#info 이름·Lv·남은 적), 의뢰 추적은 지도 아래.

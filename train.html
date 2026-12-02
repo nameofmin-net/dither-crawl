@@ -516,6 +516,7 @@
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
+<link rel="stylesheet" href="ui.css?v=202612021209">
 </head>
 <body>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
@@ -564,21 +565,29 @@
 <div id="achdlg" role="dialog" aria-label="도전 과제"><div class="box"><h3>도전 과제 <span id="achsum" style="font-size: 12px; font-family: Galmuri11, sans-serif;opacity:.75"></span></h3><div id="achlist"></div><button id="achclose" style="margin-top:10px">닫기 (Esc · Y)</button></div></div>
 <div id="menu" role="dialog" aria-label="메뉴"><div class="box">
   <h3>메뉴</h3>
+  <div class="mtabs" role="tablist"><button type="button" data-tab="game" class="on">게임</button><button type="button" data-tab="set">설정</button><button type="button" data-tab="keys">조작</button></div>
+  <section class="mtab on" data-tab="game">
   <div class="mgrid">
     <button data-k="i">가방 <kbd>I</kbd></button><button data-k="p">능력치 <kbd>P</kbd></button><button data-k="u">숙련도·스킬 <kbd>U</kbd></button>
     <button data-k="1">물약 <kbd>1</kbd></button><button data-k="q">마나 물약 <kbd>Q</kbd></button>
     <button data-k="b">마을 귀환 <kbd>B</kbd></button><button data-k="f">줍기·열기·대화 <kbd>F</kbd></button>
-    <button data-act="ach">도전 과제 <kbd>Y</kbd></button><button data-act="music">음악 켜기/끄기</button><button data-act="mute">소리 켜기/끄기</button><button data-act="title">메인 메뉴로</button>
+    <button data-act="ach">도전 과제 <kbd>Y</kbd></button><button data-act="title">메인 메뉴로</button>
   </div>
-  <h3 style="margin-top:12px">설정</h3>
+  </section>
+  <section class="mtab" data-tab="set">
+  <h3>설정</h3>
   <div class="vol"><label>음악 크기 <input type="range" id="volmus" min="0" max="100"></label><label>효과음 크기 <input type="range" id="volsfx" min="0" max="100"></label></div>
+  <div class="mgrid"><button data-act="music">음악 켜기/끄기</button><button data-act="mute">소리 켜기/끄기</button></div>
   <div class="hint" style="font-size: 12px; font-family: Galmuri11, sans-serif;opacity:.7">메뉴가 열려 있는 동안 게임은 멈춰요 · 슬롯 바꾸기는 새로고침 후 타이틀에서</div>
-  <h3 style="margin-top:12px">조작</h3>
+  </section>
+  <section class="mtab" data-tab="keys">
+  <h3>조작</h3>
   <table class="keys">
     <tr><td>WASD</td><td>이동</td></tr><tr><td>클릭 · J</td><td>공격</td></tr><tr><td>우클릭 · 2~9</td><td>스킬 (U 창에서 단축키 칸으로 끌어 놓기)</td></tr>
     <tr><td>Space · Shift · K</td><td>구르기</td></tr><tr><td>R · C · T · Z</td><td>궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체</td></tr><tr><td>1 / Q</td><td>물약 / 마나 물약</td></tr><tr><td>I · Tab</td><td>가방 (끌어서 장착·정리)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr>
     <tr><td>U</td><td>숙련도·스킬</td></tr><tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>3초 뒤 마을로 귀환</td></tr><tr><td>Esc · M</td><td>창 닫기 · 메뉴</td></tr>
   </table>
+  </section>
   <button id="menuclose" style="margin-top:10px">닫기 (Esc)</button>
 </div></div>
 <div class="orb" id="orbL"><canvas id="orbhp" width="72" height="72"></canvas><span id="orbhpt"></span><b>생명</b></div>
@@ -592,16 +601,16 @@
 <div id="inv" role="dialog" aria-label="가방과 장비">
   <div class="box">
     <div><h3>장비</h3><div id="equip"></div></div>
-    <div><h3>가방 <span id="bagcount" style="color:#7d7688;font-weight:normal"></span></h3><div id="bag"></div>
+    <div><h3>가방 <span id="bagcount" style="color:#7d7688;font-weight:normal"></span></h3><div id="bag"></div><div id="invmoney" class="money"></div>
       <div class="btns"><button id="sortBag" type="button">정리</button><button id="salvC" type="button">흔함 모두 분해</button><button id="salvR" type="button">레어 이하 모두 분해</button></div>
-      <div class="hint">끌어다 놓기: 장착·벗기·자리 옮기기 · 클릭: 장착 · 분해는 아래 버튼으로 · 물건마다 차지하는 칸이 달라요<br>단검을 들고 있을 때 단검을 하나 더 누르면 보조 손에 들어요.</div>
+      <div class="hint pc"><kbd>클릭</kbd> 장착 · <kbd>끌기</kbd> 장착·벗기·옮기기 · <kbd>L</kbd> 잠금(분해·판매 빼기) · <kbd>Ctrl+Z</kbd> 분해 되돌리기<br>단검을 든 채 단검을 하나 더 누르면 보조 손에 들어요</div><div class="hint tc">끌어다 놓기: 장착·벗기·자리 옮기기 · 클릭: 장착 · 분해는 아래 버튼으로 · 물건마다 차지하는 칸이 달라요<br>단검을 들고 있을 때 단검을 하나 더 누르면 보조 손에 들어요.</div>
     </div>
   </div>
 </div>
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612021002"></script>
+<script src="map.js?v=202612021209"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -627,12 +636,12 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612021002"></script>
-<script src="items.js?v=202612021002"></script>
-<script src="pfx.js?v=202612021002"></script>
-<script src="pfx-ui.js?v=202612021002"></script>
+<script src="engine.js?v=202612021209"></script>
+<script src="items.js?v=202612021209"></script>
+<script src="pfx.js?v=202612021209"></script>
+<script src="pfx-ui.js?v=202612021209"></script>
 <script>window.TRAIN = true;</script>
-<script src="game.js?v=202612021002"></script>
-<script src="train.js?v=202612021002"></script>
+<script src="game.js?v=202612021209"></script>
+<script src="train.js?v=202612021209"></script>
 </body>
 </html>

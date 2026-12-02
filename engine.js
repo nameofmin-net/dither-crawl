@@ -104,6 +104,24 @@ function unproject(sx, sy) {
   return { x: (u + v) / R2, y: (v - u) / R2 };
 }
 
+// Dither Crawl 별밤 몸(12/2): the 'void' material's sky — a tiling 128x128 of nebula (0..3) and stars (4 dim, 5, 6 bright and
+// twinkling), made once; VOID_T/VOID_OX/VOID_OY are set by the game each frame (twinkle time, slow drift)
+let VOID_T = 0, VOID_OX = 0, VOID_OY = 0;
+const VOID_COL = [[7, 5, 18], [18, 11, 40], [36, 20, 74], [62, 32, 112], [96, 84, 170], [176, 162, 250], [255, 248, 236]].map(c => rgb(...c));
+const VOID_TEX = (() => {
+  const N = 128, T = new Uint8Array(N * N);
+  let h = 7; const rnd = () => (h = (h * 16807) % 2147483647) / 2147483647;
+  const oct = c => { const g = Array.from({ length: c * c }, rnd), at = (x, y) => g[((y % c + c) % c) * c + ((x % c + c) % c)];
+    return (x, y) => { const fx = x / N * c, fy = y / N * c, ix = Math.floor(fx), iy = Math.floor(fy), u = ease(fx - ix), v = ease(fy - iy);
+      return lerp(lerp(at(ix, iy), at(ix + 1, iy), u), lerp(at(ix, iy + 1), at(ix + 1, iy + 1), u), v); }; };
+  const n1 = oct(4), n2 = oct(8), n3 = oct(16);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const n = n1(x, y) * .55 + n2(x, y) * .3 + n3(x, y) * .15, k = clamp((n - .38) * 4.2 + (BAYER[(y & 3) * 4 + (x & 3)] - .5) * .9, 0, 3);
+    T[y * N + x] = Math.floor(k);
+  }
+  for (let k = 0; k < 150; k++) { const x = rnd() * N | 0, y = rnd() * N | 0, r = rnd(); T[y * N + x] = r < .55 ? 4 : r < .85 ? 5 : 6; }
+  return T;
+})();
 let TUBE = null;   // set by capsule(): the tube's axis in screen space
 let capture = null; // when set, sphere() records pixels instead of drawing them
 let RECOLOR = null;   // when set, every colour a creature is drawn with is swapped onto its region's palette
@@ -128,11 +146,11 @@ function sphere(x, y, z, r, c, mode) {
     if (nn > 1) continue;
     const nz = Math.sqrt(1 - nn), d = pd + r * nz, i = iy * W + ix;
     if (d <= zb[i]) continue;
-    let l;
+    let l, vz = nz;   // vz: how much the surface faces the camera (the tube's own direction taken out) — the void's rim
     if (TUBE) {   // 매끈한 관: light from the normal with the tube's own direction taken out, so the beads don't show
       const t = dx * TUBE[0] + dy * TUBE[1] + nz * TUBE[2]; let mx = dx - t * TUBE[0], my = dy - t * TUBE[1], mz = nz - t * TUBE[2];
       const m = Math.hypot(mx, my, mz) || 1; mx /= m; my /= m; mz /= m;
-      l = clamp(-.55 * mx - .6 * my + .58 * mz, 0, 1);
+      l = clamp(-.55 * mx - .6 * my + .58 * mz, 0, 1); vz = mz;
     } else l = clamp(-.55 * dx - .6 * dy + .58 * nz, 0, 1);
     if (mode === 'rough') l += (hash(ix, iy) - .5) * .55;
     if (dy > .35) l = Math.max(l, .12 + dy * .24); // warm light bouncing off the ground
@@ -141,6 +159,13 @@ function sphere(x, y, z, r, c, mode) {
       continue;
     }
     zb[i] = d;
+    if (mode === 'void') {   // Dither Crawl 별밤 몸(12/2): no shading inside, the night sky shows through (stars fixed to the world,
+      // drifting slowly); only a rim of the given colour, bright on the lit side, says where the body's edge is
+      if (vz < .4) { pix[i] = ramp[l > .5 ? 4 : l > .22 ? 3 : 2]; continue; }
+      if (vz < .58 && BAYER[(iy & 3) * 4 + (ix & 3)] < (.58 - vz) * 4) { pix[i] = ramp[1]; continue; }
+      const v = VOID_TEX[((iy + VOID_OY) & 127) * 128 + ((ix + VOID_OX) & 127)];
+      pix[i] = v === 6 && ((VOID_T * 2.5 + ix * .37 + iy * .61) & 3) === 0 ? VOID_COL[5] : VOID_COL[v]; continue;
+    }
     if (mode === 'gloss' && l > .9) { pix[i] = rgb(255, 250, 232); continue; }
     if (mode === 'glow') { pix[i] = rp > 1.6 && nn < .22 ? rgb(255, 252, 240) : ramp[nn > .8 ? 3 : 4]; continue; }   // 스스로 빛남: 그늘 없이 밝게 (무기 장식)
     // figures get flat bands with no dither, so they read as sharp shapes against the textured ground

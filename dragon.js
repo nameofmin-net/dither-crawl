@@ -469,25 +469,27 @@ function drawDragonFx() {
 }
 window.drawDragonFx = drawDragonFx;
 // 하늘의 틈: 별빛 틈 위 높이 걸린 찢어진 자리 — 속은 별 박힌 어둠, 가장자리는 하얗게 타는 보라, 디더로 번지는 빛, 옆으로 뻗은 잔금
-function drawSkyCrack(c) {
-  const q = project(c.x, c.y, c.z), o = c.o, L = 130 * o, t = G.time, glow = [], rim = [], hot = [], dark = [], star = [];
-  const zig = j => { const k = Math.floor(j / 11), f = j / 11 - k, a = (hash(k, 3) - .5) * 16, b = (hash(k + 1, 3) - .5) * 16; return lerp(a, b, f); };
+function drawSkyCrack(c) {   // 번개처럼 가늘지 않게: 위아래로 긴 찢긴 틈(가장자리가 들쭉날쭉), 속은 별 박힌 어둠과 성운, 테두리는 하얗게 타는 보라
+  const q = project(c.x, c.y, c.z), o = c.o, L = 140 * o, t = G.time, glow = [], rim = [], hot = [], dark = [], neb = [], star = [];
+  const jag = (j, s) => { const k = Math.floor(j / 3), f = j / 3 - k; return lerp(hash(k, s), hash(k + 1, s), f); };
   for (let j = -L / 2; j <= L / 2; j++) {
-    const v = j / (L / 2 || 1), y = (q.sy + j) | 0, cx = q.sx + zig(j + 60) * o;
-    const hw = Math.pow(Math.max(0, 1 - v * v), .7) * (1.5 + o * 8) * (.9 + .1 * Math.sin(t * 4 + j * .21));
-    for (let x = Math.floor(cx - hw - 11); x <= cx + hw + 11; x++) {
-      const d = Math.abs(x + .5 - cx);
-      if (d < hw - 1.6) (hash(x + (t * 2 | 0), y) < .045 ? star : dark).push([x, y]);
-      else if (d < hw - .6) hot.push([x, y]);
-      else if (d < hw + .6) rim.push([x, y]);
-      else if (bayerAt(x, y) < (1 - (d - hw) / 11) * .55 * o) glow.push([x, y]);
+    const v = j / (L / 2 || 1), y = (q.sy + j) | 0, cx = q.sx + Math.sin(v * 2.4 + .6) * 7 * o + (jag(j + 99, 5) - .5) * 3;
+    const w0 = Math.pow(Math.max(0, 1 - v * v), .65) * (2 + o * 17) * (.94 + .06 * Math.sin(t * 3 + j * .17));
+    const hl = w0 * (.72 + .45 * jag(j + 40, 7)), hr = w0 * (.72 + .45 * jag(j + 40, 8));
+    for (let x = Math.floor(cx - hl - 14); x <= cx + hr + 14; x++) {
+      const dx = x + .5 - cx, hw = dx < 0 ? hl : hr, d = Math.abs(dx);
+      if (d < hw - 2.2) { const nb = d > hw * .55 && bayerAt(x, y + (t * 6 | 0)) < (d / hw - .55) * 1.6; (hash(x + (t * 2 | 0), y) < .05 ? star : nb ? neb : dark).push([x, y]); }
+      else if (d < hw - 1) hot.push([x, y]);
+      else if (d < hw + .7) rim.push([x, y]);
+      else if (bayerAt(x, y) < (1 - (d - hw) / 14) * .6 * o) glow.push([x, y]);
     }
   }
-  for (let n = 0; n < 5; n++) {   // 잔금: 틈에서 옆으로 갈라져 나간 가는 빛줄기
-    const j0 = (hash(n, 9) - .5) * L * .7, sd = n & 1 ? 1 : -1, len = (14 + hash(n, 4) * 18) * o; let x = q.sx + zig(j0 + 60) * o, y = q.sy + j0;
-    for (let m = 0; m < len; m++) { x += sd * (1 + (hash(n, m >> 2) < .5 ? .4 : 0)); y += hash(n * 7 + (m >> 2), 1) < .5 ? -1 : .4; (m < len * .4 ? hot : rim).push([x | 0, y | 0]); }
+  for (let n = 0; n < 6; n++) {   // 잔금: 틈 가장자리에서 옆으로 갈라져 나간 가는 금
+    const j0 = (hash(n, 9) - .5) * L * .75, v0 = j0 / (L / 2 || 1), sd = n & 1 ? 1 : -1, w0 = Math.pow(Math.max(0, 1 - v0 * v0), .65) * (2 + o * 17) * .9, len = (10 + hash(n, 4) * 16) * o;
+    let x = q.sx + Math.sin(v0 * 2.4 + .6) * 7 * o + sd * w0, y = q.sy + j0;
+    for (let m = 0; m < len; m++) { x += sd * (1 + (hash(n, m >> 2) < .5 ? .5 : 0)); y += hash(n * 7 + (m >> 2), 1) < .5 ? -1 : .5; (m < len * .35 ? hot : rim).push([x | 0, y | 0]); }
   }
-  drawDots(glow, rgb(84, 34, 150)); drawDots(rim, rgb(184, 112, 255)); drawDots(hot, rgb(248, 236, 255)); drawDots(dark, rgb(16, 6, 32)); drawDots(star, rgb(255, 255, 255));
+  drawDots(glow, rgb(84, 34, 150)); drawDots(rim, rgb(184, 112, 255)); drawDots(hot, rgb(248, 236, 255)); drawDots(dark, rgb(12, 4, 26)); drawDots(neb, rgb(58, 22, 104)); drawDots(star, rgb(255, 255, 255));
 }
 
 // ════════════════════════════════════════════════════════════════════════════

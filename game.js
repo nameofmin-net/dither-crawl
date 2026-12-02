@@ -15158,13 +15158,15 @@ html.salv #bag .bitem.locked, html.salv #equip .slot { cursor: not-allowed !impo
 #salvMode { float: right; display: inline-flex; align-items: center; gap: 5px; margin-top: 1px; }
 #salvMode img { width: 16px; height: 16px; image-rendering: pixelated; }
 #salvMode kbd { margin-left: 2px; }
+html.touch #salvMode { float: none; margin-top: 0; }
 html.touch #salvMode kbd { display: none; }
 html.salv #salvMode { border-color: #ff8a4a !important; color: #fff0dc !important; background: linear-gradient(#8a3418, #5a1c0c) !important; box-shadow: 0 0 0 2px rgba(255, 120, 60, .35), inset 0 1px 0 rgba(255, 200, 150, .4) !important; animation: salvBtn 1.2s steps(2) infinite; }
 @keyframes salvBtn { 50% { box-shadow: 0 0 0 3px rgba(255, 120, 60, .6), inset 0 1px 0 rgba(255, 200, 150, .4); } }
 #salvnote { display: none; margin: 6px 0 0; padding: 4px 8px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffd2b4; background: rgba(120, 36, 16, .55); border: 1px solid #a04424; }
 #salvnote img { width: 16px; height: 16px; image-rendering: pixelated; vertical-align: -3px; margin-right: 4px; }
 html.salv #salvnote { display: block; }
-html.salv #bag { outline: 2px dashed rgba(255, 128, 64, .75); outline-offset: 3px; }
+html.touch #salvnote { display: none !important; }   /* 폰: 누른 버튼이 밀려 내려가지 않게 안내 줄은 빼고 상태 글·버튼 색으로 */
+html.salv #bag { width: fit-content; outline: 2px dashed rgba(255, 128, 64, .75); outline-offset: 3px; }
 html.salv #bag .bitem:not(.locked):hover { filter: brightness(1.25); box-shadow: inset 0 0 0 40px rgba(255, 80, 30, .28), 0 0 0 2px #ff7a3a; z-index: 4; }
 html.salv #bag .bitem.locked { opacity: .45; }
 html.salv #equip .slot img { filter: grayscale(.5) brightness(.7); }
@@ -15202,7 +15204,8 @@ function salvUI() {
   if (h && !$('salvMode')) {
     const b = document.createElement('button'); b.id = 'salvMode'; b.type = 'button'; b.title = '분해 모드: 누르는 장비마다 가루로 (X)'; b.innerHTML = salvBtnHTML();
     b.addEventListener('click', ev => { ev.stopPropagation(); setSalvMode(!salvMode); });
-    h.before(b);
+    const row = $('sortBag') && $('sortBag').parentNode;
+    if (TOUCHY() && row) row.prepend(b); else h.before(b);   // 폰은 가방 제목 줄 오른쪽에 ✕ 닫기가 있어서 아래 버튼 줄 맨 앞에
   }
   if (bag && !$('salvnote')) {
     const n = document.createElement('div'); n.id = 'salvnote';

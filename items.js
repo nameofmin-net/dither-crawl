@@ -362,6 +362,10 @@ const BASES = {
     blade: [236, 222, 190], shaft: [138, 100, 66], orb: [255, 184, 60], desc: '우르사크의 등에 박혀 있던 옛 작살을 고래뼈로 다시 깎은 거예요. 미늘이 셋이라 한 번 물면 놓지 않아요. 모래고래 우르사크에게서만 나와요.' },
   uq_whale2: { name: '모래 노래 고둥', type: '목걸이', slot: 'neck', req: 1, fixed: 'sandwhale', imp: { res_fire: 18, mp: 30, move: 6 }, icon: 'acc_nk_002',
     desc: '우르사크의 숨구멍 곁에 박혀 있던 소라 고둥에 실을 꿴 목걸이예요. 귀에 대면 모래 바다 밑 노래가 들리고, 발걸음이 모래 위를 미끄러지듯 가벼워져요. 모래고래 우르사크에게서만 나와요.' },
+  uq_ogre: { name: '바르곤의 선돌 몽둥이', type: '둔기', slot: 'main', hands: 2, req: 1, fixed: 'ogrechief', min: 44, max: 62, interval: .66, range: 1.6, stat: '힘', kb: 1.7, hs: .14, groggy: 18, kind: 'smash', imp: { hp: 50, atk: 10 }, icon: 'wpn_mc_003',
+    head: [158, 150, 136], shaft: [118, 84, 54], orb: [255, 170, 70], desc: '바르곤이 굴 입구의 선돌을 뽑아 가죽끈으로 통나무에 묶은 몽둥이예요. 새겨진 옛 그림이 맞힐 때마다 붉게 달아올라요. 오우거 대족장 바르곤에게서만 나와요.' },
+  uq_ogre2: { mat: 'leather', name: '대주술사의 해골 가면', type: '투구', slot: 'head', req: 1, fixed: 'ogrechief', armor: 14, hp: 28, imp: { mp: 30, mregen: 2, res_cold: 15 }, color: [226, 212, 180], color2: [96, 200, 140], icon: 'arm_hd_001',
+    desc: '바르곤이 성나면 뒤집어쓰던 늙은 주술사들의 가면이에요. 눈구멍 속에서 초록 불이 흔들리고, 쓰면 마나가 차오르는 소리가 들려요. 오우거 대족장 바르곤에게서만 나와요.' },
   uq_lord2: { name: '왕좌 수호 대검', type: '양손검', slot: 'main', hands: 2, req: 1, fixed: 'lord', min: 40, max: 54, interval: .52, range: 1.9, stat: '힘', kb: 1.1, hs: .1, groggy: 12, kind: 'cleave', imp: { light: 12, armor: 10 }, icon: 'wpn_2h_002',
     blade: [200, 206, 220], desc: '빈 왕좌 옆에 꽂혀 있던 의장 대검이에요. 휘두르면 번개가 칼등을 타고 흘러요. 빈 왕좌의 성주에게서만 나와요.' },
   uq_frost2: { name: '눈보라 장궁', type: '활', slot: 'main', hands: 2, req: 1, fixed: 'frost', min: 24, max: 33, interval: .42, range: 11, stat: '민첩', kb: .3, hs: .03, groggy: 4, kind: 'shoot', imp: { cold: 18, crit: 4 }, icon: 'wpn_bw_003',
@@ -821,7 +825,7 @@ const WA_THEME = {
   6: { acc: [255, 232, 120], acc2: [80, 110, 200], glow: [204, 230, 255], metal: [170, 200, 250], wood: [68, 74, 100], grip: [60, 66, 90], guard: [226, 204, 120] },   // 폭풍 첨탑: 번개 무늬
   7: { acc: [218, 168, 255], acc2: [100, 64, 168], glow: [248, 216, 255], metal: [200, 170, 255], wood: [70, 52, 100], grip: [60, 46, 90], guard: [214, 184, 255] },   // 별빛 틈: 별·떠 있는 조각
 };
-const WA_FIXED = { brood: 1, gobking: 1, sandwhale: 2, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
+const WA_FIXED = { brood: 1, gobking: 1, sandwhale: 2, ogrechief: 3, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
 const WA_PLAN = { uq_horn: 0, uq_ash: 5, uq_twin: 7, uq_split: 5 };
 const waRegion = (b, id) => (b.fixed ? (WA_PLAN[id] != null ? WA_PLAN[id] : WA_FIXED[b.fixed] || 0) : b.region || 0);
 const waTier = b => (b.fixed ? 8 : WA_TIER[b.region || 0]);
@@ -1252,6 +1256,16 @@ function waMace(K, b, id, reg, t) {
     shaft(30);
     K.part((s, r) => s >= 26 && s <= 56 && Math.abs(r) <= 1.4 + (s - 26) * .17 && Math.hypot(s - 51, r) <= 6.6 + (s < 51 ? 12 : 0), (s, r, top, bot) => (bot ? 'L' : top ? 'l' : (s + r * 2) % 9 === 0 ? 'L' : 'l'));
     for (const [s, r] of [[42, -3], [48, 2], [52, -3], [37, 1]]) { K.px(s, r, 'L'); K.px(s + 1, r + 1, 'W'); }
+  } else if (b.fixed === 'ogrechief') {   // 바르곤의 선돌 몽둥이: 굵은 통나무 자루 끝에 가죽끈으로 묶은 길쭉한 선돌, 붉게 빛나는 옛 그림
+    K.band(2, 26, -1.6, 1.6, (s, r, top, bot) => (bot ? 'L' : (s * 5 + r) % 11 === 0 ? 'L' : 'l'));
+    waGrip(K, 2, 12, -1.6, 1.6);
+    K.disc(1, 0, 2.4, (s, r, top, bot) => (bot ? 'B' : 'b'));
+    const wid = s => 2.6 + Math.min(1, (s - 22) / 12) * 4.4 - Math.max(0, (s - 52) / 6) * 2.2 + Math.sin(s * 1.9) * .45;
+    K.part((s, r) => s >= 22 && s <= 58 && r >= -wid(s) - .3 && r <= wid(s) * .92, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : (s * 3 + r * 5) % 17 === 0 ? 'd' : r < -1.5 ? 'S' : 's'));
+    for (const [s0, s1] of [[23, 25], [27.5, 29]]) K.band(s0, s1, -4.2, 4.2, (s, r, top, bot) => (Math.abs(r) <= wid(s) + .6 ? (bot ? 'B' : 'b') : null));   // 가죽끈
+    for (const [s, r] of [[36, -1], [37, 1], [38, 0], [42, -2], [43, -1], [44, 0], [45, -1], [48, 1], [49, 0], [50, 1]]) K.px(s, r, 'o');   // 옛 그림
+    K.px(40, 0, 'O'); K.px(47, -1, 'O');
+    K.star(55, -11, true);
   } else if (b.fixed === 'gobking') {   // 짤그락의 방울 홀: 금 자루 끝에 입이 벌어진 큰 방울, 양옆 작은 방울 둘, 보석
     shaft(41);
     K.part((s, r) => s >= 41 && s <= 54 && Math.abs(r) <= 2 + Math.pow((s - 41) / 13, 2.2) * 5.4, (s, r, top, bot) => (s >= 53 || top ? 'E' : bot ? 'd' : Math.abs(r) < 1 && s > 45 && s < 49 ? 'd' : 's'));

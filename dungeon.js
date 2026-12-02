@@ -3915,3 +3915,1443 @@ DN.galFrame = (e, t, dt) => {
   DN.drawer(e)(e);
 };
 })();
+
+/* ======================================================================================================
+   4. 오우거 동굴 (지역 11, 서리 고원과 화산 사이): 고원 아래 산속을 뚫고 화산 쪽으로 이어지는 따뜻한 큰 굴.
+      모닥불·화로 빛만 붉고 나머지는 흙빛 어둠. 바닥엔 잿더미·큰 발자국·갉아 먹은 뼈, 벽 밑엔 화로·고기 건조대·가죽 틀·거수의 엄니,
+      주술사의 초록 불 토템. 끓는 온천 골을 건너는 돌판 다리.
+      몹: 몽둥이꾼·투석꾼·주술사(속박 고리·약화 저주·피의 의식·토템)·주술 토템, 정예 두머리 오우거.
+      보스 오우거 대족장 바르곤: 등불 조각을 고기인 줄 알고 삼켜 배가 빛나는 먹보 족장. 선돌 몽둥이·움켜쥐기·족장의 사슬·고기 뜯기, 2페이즈 주술 가면.
+   ====================================================================================================== */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2;
+/* ---------- 1. 지역 표 ---------- */
+const OROCK = [[26, 20, 17], [48, 39, 32], [74, 61, 50], [106, 89, 72], [148, 127, 104]];
+Object.assign(DN.LOOK, { 11: { rock: OROCK, sand: [118, 100, 80], thorn: [62, 50, 40], scrub: [[52, 44, 36], [74, 62, 48], [104, 88, 66]],
+  grass: [[34, 28, 23], [48, 40, 33], [64, 54, 44], [84, 71, 57], [110, 95, 76]] } });
+DN.RES[11] = { fire: -10, cold: 15, light: 0 };   // 오우거는 추위엔 강하고 불엔 약해요
+Object.assign(DN.KIND_RES, { ogrechief: { fire: -10, cold: 20 } });
+DN.REGION_WORD[11] = '오우거 굴'; DN.MUSIC.ogre = 'frost';
+DN.GATE[11] = { kind: 'swing', stone: [98, 84, 70], door: [100, 72, 48], band: [220, 206, 176], fire: [255, 150, 60], name: '엄니 박힌 통나무 문', skull: true };
+DN.PHASE[11] = { kind: 'rune', n: 5, r: [1.7, 2.3], say: '바르곤이 주술 가면을 썼어요! 초록 고리 안에 오래 서 있으면 사슬에 묶여요 · 고리 밖으로', crack: [30, 80, 52], warn: [150, 255, 190], dust: [120, 110, 96] };
+DN.PIT.spring = { lvl: .3, wall: [[70, 58, 46], [106, 86, 64], [156, 128, 92], [210, 188, 150]], water: [[30, 82, 92], [48, 118, 124], [82, 160, 156], [142, 204, 192], [228, 246, 238]], flow: .22 };
+DN.BRIDGE.spring = 'stone';
+Object.assign(DN.BOSSES, { ogrechief: { name: '오우거 대족장 바르곤', home: '오우거 동굴의 대족장', uq: ['uq_ogre', 'uq_ogre2'], uqChance: .2 } });
+Object.assign(DN.BOSS_LINE, { ogrechief: '크르르… 작은 고기. 냄새 좋다. 바르곤 배고프다. 아주, 아주 많이!' });
+Object.assign(DN.BOSS_TINT, { ogrechief: [[130, 110, 92], [255, 170, 70]] });
+Object.assign(DN.BOSS_VOX, { ogrechief: 'ogrechief' });
+Object.assign(DN.LATE_BOSS, { ogrechief: { kind: 'ogrechief', r: 1.45, state: 'chase', dn: 'ogrechief' } });
+Object.assign(DN.SIG_INFO, { ogrechief: '족장의 사슬 — 날아오는 갈고리 줄을 피해요. 걸리면 끌려가요' });
+Object.assign(DN.POI_NAMES, { firepit: '오우거 모닥불', bonepile: '거수의 뼈 무더기', hides: '가죽 천막', altar: '주술 제단' });
+Object.assign(DN.MOB_NAMES, { ogre: '오우거 몽둥이꾼', ogrethrow: '오우거 투석꾼', ogreshaman: '오우거 주술사', ogretotem: '주술 토템', ogretwin: '두머리 오우거' });
+DN.BOSS_SCALE.ogrechief = 1;
+DN.LIGHT.ogre = { D: [.36, .31, .29], DA: [6, 4, 3], L: [1.12, 1.0, .84], LA: [22, 10, 0], amb: .19, live: .74, clear: .32, shafts: false, shade: [[.6, .52, .48], [.45, .4, .38]] };
+const SPIRIT_PAL = DN.SPIRIT_PAL = ['#06140c', '#0e3020', '#1c5a38', '#2e9a5a', '#6ee69a', '#c8ffdc', '#ffffff'];
+const HEX_PAL = DN.HEX_PAL = ['#12081a', '#2c1240', '#4c2272', '#7c3caa', '#b474e2', '#e8ccff', '#ffffff'];
+const BLOOD_PAL = DN.BLOOD_PAL = ['#1a0606', '#420c0c', '#741616', '#b02a20', '#e65a3a', '#ffb090', '#ffffff'];
+const BONE = DN.OBONE = [[230, 218, 190], [200, 184, 152], [156, 140, 112], [110, 96, 76]];
+const ASH = [[38, 34, 32], [56, 50, 46], [80, 72, 64]];
+const WOOD = [[70, 50, 34], [98, 70, 46], [128, 94, 62]], HIDE = [[150, 112, 78], [120, 88, 60], [176, 140, 100]], MEAT = [[150, 52, 44], [188, 84, 62], [226, 196, 164]];
+const STONE = [[84, 74, 64], [112, 100, 86], [140, 128, 110]];
+
+// 소리 (12/2, tools/dnsfx.py: 오우거 목소리·주술사 읊조림·뼈 딸랑이·사슬 + 기존 샘플 겹침)
+Object.assign(DN.SFX, {
+  og_grunt: { L: [[['og_grunt1', 'og_grunt2'], .5]], syn: 0, rate: [.9, 1.08] },
+  og_roar: { L: [[['og_roar'], .6], [['rumble'], .25, .05, 1.2]], syn: 0, rate: [.94, 1.06], duck: .3 },
+  og_huff: { L: [[['og_huff'], .45]], syn: 0, rate: [.9, 1.1] },
+  og_die: { L: [[['og_die'], .6], [['land_heavy'], .5, .55, .8], [['rubble'], .3, .6]], syn: 0, rate: [.94, 1.04], duck: .3 },
+  og_step: { L: [[['land_thud'], .28, 0, .7], [['step3', 'step5'], .2, 0, .6]], syn: 0, rate: [.9, 1.1] },
+  og_lift: { L: [[['og_huff'], .4, 0, .9], [['swish_m'], .3, .1, .6], [['cloth1', 'cloth2'], .2, 0, .7]], syn: 0, rate: [.92, 1.05] },
+  og_smash: { L: [[['slam'], .6], [['land_heavy'], .55], [['rubble'], .4, .02], [['boom_dull'], .35]], syn: .2, rate: [.9, 1], duck: .35 },
+  og_swing: { L: [[['whoosh_big'], .5, 0, .75], [['swish_m'], .3, .03, .6]], syn: 0, rate: [.92, 1.05] },
+  og_hit: { L: [[['imp_hh', 'imp_mh'], .55], [['land_thud'], .4], [['crush'], .25, .01, .8]], syn: .2, rate: [.88, 1] },
+  rock_rip: { L: [[['rubble'], .5, 0, .8], [['grind_stone'], .4, 0, .7], [['og_huff'], .35, .25]], syn: 0, rate: [.92, 1.05] },
+  rock_throw: { L: [[['whoosh_big'], .45, 0, .7], [['og_grunt1', 'og_grunt2'], .35]], syn: 0, rate: [.92, 1.05] },
+  rock_land: { L: [[['boom_dull'], .5], [['rubble'], .5, .02], [['land_heavy'], .45], [['crush'], .3, .03, .7]], syn: .2, rate: [.9, 1.02], duck: .3 },
+  sh_chant: { L: [[['sh_chant'], .5]], syn: 0, rate: [.95, 1.05] },
+  sh_cackle: { L: [[['sh_cackle'], .48]], syn: 0, rate: [.94, 1.08] },
+  sh_rattle: { L: [[['bone_rattle'], .45]], syn: 0, rate: [.9, 1.12] },
+  bind_rise: { L: [[['chain_rattle'], .55], [['sk_dark'], .35, 0, .8], [['rubble'], .25, .02, 1.2]], syn: 0, rate: [.94, 1.06] },
+  bind_snap: { L: [[['chain_rattle'], .5, 0, 1.2], [['clang1', 'clang2'], .3, .02, .7], [['sk_curse'], .3]], syn: 0, rate: [.95, 1.05] },
+  hex_cast: { L: [[['sk_curse'], .5], [['sh_whisper'], .4]], syn: 0, rate: [.94, 1.06] },
+  hex_hit: { L: [[['sh_whisper'], .5, 0, .85], [['sk_dark'], .4], [['wet1', 'wet2'], .25, .02, .7]], syn: 0, rate: [.92, 1.04] },
+  blood_rite: { L: [[['sh_chant'], .45, 0, .8], [['war_drum'], .4, .05, .9], [['war_drum'], .35, .45, .9]], syn: 0, rate: [.96, 1.04] },
+  blood_roar: { L: [[['og_roar'], .6, 0, 1.1], [['sk_cry'], .35, .05, .8]], syn: 0, rate: [.95, 1.05] },
+  totem_plant: { L: [[['land_heavy'], .45, 0, 1.1], [['cloth1', 'cloth2'], .3, .02], [['bone_rattle'], .35, .05]], syn: 0, rate: [.92, 1.05] },
+  totem_pulse: { L: [[['sh_whisper'], .3, 0, 1.3], [['shim_soft'], .3, 0, .7]], syn: 0, rate: [.92, 1.08] },
+  totem_break: { L: [[['crush'], .5], [['bone_rattle'], .4], [['cloth1', 'cloth2'], .3]], syn: 0, rate: [.92, 1.05] },
+  sh_blink: { L: [[['poof'], .45], [['sh_whisper'], .35, 0, 1.2]], syn: 0, rate: [.95, 1.08] },
+  twin_bicker: { L: [[['og_grunt1'], .4, 0, 1.05], [['og_grunt2'], .38, .22, .92], [['og_grunt1'], .3, .45, 1.12]], syn: 0, rate: [.95, 1.05] },
+  pound: { L: [[['slam'], .5, 0, .8], [['land_heavy'], .5], [['rumble'], .3, .02, 1.2]], syn: .2, rate: [.9, 1.02], duck: .3 },
+  chain_throw: { L: [[['chain_rattle'], .55, 0, 1.1], [['whoosh_big'], .4, 0, .9]], syn: 0, rate: [.95, 1.05] },
+  chain_hook: { L: [[['clang1', 'clang2'], .5, 0, .8], [['chain_rattle'], .45, .02], [['imp_mh'], .35]], syn: .2, rate: [.95, 1.05] },
+  chain_reel: { L: [[['chain_rattle'], .5, 0, .8], [['grind_metal'], .25, 0, .6]], syn: 0, rate: [.95, 1.05] },
+  feast_chomp: { L: [[['crush'], .45, 0, .8], [['wet1', 'wet2'], .4, .02, .7], [['og_huff'], .3, .12, .8]], syn: 0, rate: [.9, 1.06] },
+  feast_choke: { L: [[['og_choke'], .6], [['land_heavy'], .35, .5, .9]], syn: 0, rate: [.95, 1.04] },
+  chief_grab: { L: [[['whoosh_big'], .45, 0, .8], [['cloth1', 'cloth2'], .4, .05, .7], [['og_grunt1'], .35, .05, .8]], syn: 0, rate: [.95, 1.05] },
+  chain_rattle: { L: [[['chain_rattle'], .5]], syn: 0, rate: [.92, 1.08] },
+  rune_flare: { L: [[['sk_dark'], .5, 0, .85], [['chain_rattle'], .4, .05, .9], [['sh_whisper'], .35, .1]], syn: 0, rate: [.95, 1.05] },
+});
+
+/* ---------- 2. 보스방 계획: 뒤쪽에 큰 모닥불(꼬치에 꿴 거수 다리)과 거수 머리뼈 왕좌, 둘레의 조상 토템 넷, 돌 탁자 둘 ---------- */
+function ogrePlan() {
+  if (MAP._ogre !== undefined) return MAP._ogre;
+  const g = MAP.bossGate; if (MAP.den !== 'ogre' || !g) return (MAP._ogre = null);
+  const R0 = g.room, ga = Math.atan2(g.y - R0.y, g.x - R0.x), out = MAP.exits.find(e => Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r + 12), xa = out ? Math.atan2(out.y - R0.y, out.x - R0.x) : 99;
+  let ta = ga + Math.PI;
+  if (out && Math.abs(angDiff(ta, xa)) < 1) ta = xa + (angDiff(ta, xa) >= 0 ? 1.15 : -1.15);   // 출구를 막지 않게 옆으로
+  const at = (a, d) => ({ x: R0.x + Math.cos(a) * d, y: R0.y + Math.sin(a) * d });
+  const totems = [], tables = [];
+  for (const a of [ta + .82, ta - .82, ga + 1.4, ga - 1.4]) if (!(out && Math.abs(angDiff(a, xa)) < .5)) totems.push({ ...at(a, R0.r - 3.2), a });
+  for (const a of [ta + 1.75, ta - 1.75]) if (!(out && Math.abs(angDiff(a, xa)) < .6)) tables.push({ ...at(a, R0.r - 5.2), a });
+  return (MAP._ogre = { room: R0, ga, ta, fire: { ...at(ta, 7.2), r: 1.5, a: ta }, throne: { ...at(ta, R0.r - 3.4), a: ta + Math.PI }, totems, tables });
+}
+DN.ogrePlan = ogrePlan;
+const o0 = DN.obstacles;
+DN.obstacles = () => {
+  if (o0) o0();
+  const P = ogrePlan(); if (!P) return;
+  OBSTACLES.push({ kind: 'none', x: P.fire.x, y: P.fire.y, r: 1.35 });
+  OBSTACLES.push({ kind: 'none', x: P.throne.x, y: P.throne.y, r: 1.7 });
+  for (const t of P.totems) OBSTACLES.push({ kind: 'none', x: t.x, y: t.y, r: .45 });
+  for (const t of P.tables) OBSTACLES.push({ kind: 'none', x: t.x, y: t.y, r: 1 });
+};
+
+/* ---------- 3. 바닥: 다져진 흙 위의 잿더미·큰 발자국·갉아 먹은 뼈 ---------- */
+function floorOgre(x, y, ix, iy, d, fine) {
+  const P = MAP._ogre !== undefined ? MAP._ogre : ogrePlan(), b = bayerAt(ix, iy);
+  if (P) {
+    const df = Math.hypot(x - P.fire.x, y - P.fire.y);
+    if (df < 3.6) {   // 모닥불 둘레: 재와 숯, 튄 불씨
+      if (df < 2.8 && fine > .986) return rgb(255, 150, 60);
+      if (noise(x * 1.6 + 3, y * 1.6) + (1 - df / 3.6) * .7 > .74) return rgb(...ASH[b < .5 ? 0 : 1]);
+    }
+    if (Math.hypot(x - P.room.x, y - P.room.y) < P.room.r - 1 && fine > .991) return rgb(...BONE[fine > .997 ? 0 : 1]);   // 연회 자리의 뼈 부스러기
+  }
+  { const C = 7.5, cx = Math.floor(x / C), cy = Math.floor(y / C);   // 꺼진 모닥불 자리: 둥근 잿빛 얼룩, 가운데 숯, 남은 불씨
+    if (hash(cx * 1.3 + 2, cy * 2.1) < .2) { const ox = (cx + .3 + hash(cx, cy) * .4) * C, oy = (cy + .3 + hash(cy, cx) * .4) * C, r = Math.hypot(x - ox, y - oy) + (noise(x * 2, y * 2) - .5) * .5;
+      if (r < 1.15) return r < .42 && fine > .45 ? rgb(22, 18, 16) : fine > .975 ? rgb(214, 96, 40) : rgb(...ASH[b < .3 + (1 - r / 1.15) * .45 ? 0 : 1]); } }
+  if (d < -1.2) {   // 큰 발자국: 긴 발바닥 자국과 발가락 넷 (길을 따라 띄엄띄엄)
+    const C = 3.1, cx = Math.floor(x / C), cy = Math.floor(y / C);
+    if (hash(cx * 2.7 + 5, cy * 1.9) < .17) {
+      const ox = (cx + .5) * C, oy = (cy + .5) * C, a = hash(cy, cx * 3) * TAU, ca = Math.cos(a), sa = Math.sin(a), u = (x - ox) * ca + (y - oy) * sa, v = -(x - ox) * sa + (y - oy) * ca;
+      if ((u / .62) ** 2 + (v / (.28 + Math.max(0, u) * .08)) ** 2 < 1) return b < .62 ? rgb(36, 30, 25) : 0;
+      for (let k = 0; k < 4; k++) { const tu = .8 - Math.abs(k - 1.5) * .07, tv = (k - 1.5) * .15; if ((u - tu) ** 2 + (v - tv) ** 2 < .013) return rgb(34, 28, 23); }
+    }
+  }
+  if (d < -1.5 && fine > .9955) return rgb(...BONE[fine > .9985 ? 0 : 1]);   // 갉아 먹은 뼈 부스러기
+  if (d > -1.3 && fine > .982) return rgb(...OROCK[2]);   // 벽 밑 자갈
+  if (d > -1 && noise(x * 1.1 + 9, y * 1.1) > .7 && fine > .55 && (iy & 1)) return rgb(92, 72, 52);   // 벽 밑 깔짚·털 부스러기
+  return 0;
+}
+const fl0 = DN.floor;
+DN.floor = (x, y, ix, iy, d, fine) => MAP.den === 'ogre' ? floorOgre(x, y, ix, iy, d, fine) : fl0(x, y, ix, iy, d, fine);
+
+/* ---------- 4. 장식 ---------- */
+// 화로: 돌기둥 위 돌 사발에 장작불
+function brazier(x, y, seed) {
+  const h = .9 + hash(seed, 1) * .3;
+  capsule([x, y, 0], [x, y, h], .2, .16, () => STONE[1], 'rock');
+  for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; sphere(x + Math.cos(a) * .3, y + Math.sin(a) * .3, h + .08, .13, STONE[k & 1 ? 0 : 2], 'rock'); }
+  sphere(x, y, h + .06, .24, [40, 30, 24], 'solid');
+  for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + seed; capsule([x + Math.cos(a) * .18, y + Math.sin(a) * .18, h + .12], [x - Math.cos(a) * .1, y - Math.sin(a) * .1, h + .28], .045, .04, () => WOOD[0], 'wood'); }
+  fires.push({ x, y, z: h + .22, ph: hash(seed, 3) * 7 });
+  DN.lights.push({ x, y, z: 0, r: 5, k: 1 });
+  castShadow(x, y, h * .6, .4, 1, .4);
+}
+// 고기 건조대: A자 나무틀 둘에 가로 막대, 늘어진 고깃덩이와 끈
+function meatRack(x, y, g, seed) {
+  const px = -Math.sin(g), py = Math.cos(g), gx = Math.cos(g), gy = Math.sin(g), W2 = 1.1, H2 = 1.9;
+  for (const sd of [-1, 1]) for (const fb of [-1, 1]) capsule([x + px * sd * W2 + gx * fb * .45, y + py * sd * W2 + gy * fb * .45, 0], [x + px * sd * W2, y + py * sd * W2, H2], .05, .04, () => WOOD[1], 'wood');
+  capsule([x - px * (W2 + .15), y - py * (W2 + .15), H2 - .05], [x + px * (W2 + .15), y + py * (W2 + .15), H2 - .05], .055, .055, () => WOOD[0], 'wood');
+  for (let k = 0; k < 4; k++) {
+    const u = (k + .5) / 4 * 2 - 1, cx = x + px * u * W2 * .85, cy = y + py * u * W2 * .85, L = .45 + hash(seed, k) * .35;
+    zLine(project(cx, cy, H2 - .05), project(cx, cy, H2 - .25), rgb(70, 56, 40));
+    capsule([cx, cy, H2 - .25], [cx, cy, H2 - .25 - L], .14, .1, () => MEAT[hash(seed + k, 2) < .5 ? 0 : 1], 'cloth');
+    sphere(cx, cy, H2 - .27, .09, MEAT[2], 'solid');   // 비계
+  }
+  castShadow(x, y, 1, 1, 1, .4);
+}
+// 가죽 틀: 네 기둥에 팽팽히 당긴 털가죽 (비스듬히 세워 놓음)
+function hideFrame(x, y, g, seed) {
+  const px = -Math.sin(g), py = Math.cos(g), gx = Math.cos(g) * .35, gy = Math.sin(g) * .35, W2 = .85, H0 = .35, H1 = 1.85;
+  const c = [[-1, H0], [1, H0], [1, H1], [-1, H1]].map(([s, h]) => [x + px * s * W2 - gx * (h - H0) / (H1 - H0), y + py * s * W2 - gy * (h - H0) / (H1 - H0), h]);
+  for (let k = 0; k < 4; k++) capsule(c[k], c[(k + 1) % 4], .04, .04, () => WOOD[0], 'wood');
+  for (const sd of [-1, 1]) capsule([x + px * sd * W2, y + py * sd * W2, 0], [x + px * sd * W2 - gx, y + py * sd * W2 - gy, H1 + .2], .045, .04, () => WOOD[1], 'wood');
+  const mid = [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2, (H0 + H1) / 2];
+  obb(mid, [px * W2 * .82, py * W2 * .82, 0], [-gx * .5, -gy * .5, (H1 - H0) * .44], [Math.cos(g) * .03, Math.sin(g) * .03, 0], HIDE[hash(seed, 1) < .5 ? 0 : 1], 'leather');
+  for (let k = 0; k < 6; k++) { const s = k < 3 ? -1 : 1, h = H0 + (k % 3 + .5) / 3 * (H1 - H0), q = [x + px * s * W2 * .88 - gx * (h - H0) / (H1 - H0), y + py * s * W2 * .88 - gy * (h - H0) / (H1 - H0), h]; zLine(project(...q), project(q[0] - px * s * .1, q[1] - py * s * .1, h), rgb(70, 56, 40)); }   // 끈
+  castShadow(x, y, 1, 1, 1, .4);
+}
+// 거수의 엄니 한 쌍: 벽 밑에서 활처럼 휘어 오름
+function tusks(x, y, g, seed, k = 1) {
+  const px = -Math.sin(g), py = Math.cos(g), gx = Math.cos(g), gy = Math.sin(g);
+  for (const sd of [-1, 1]) {
+    let prev = [x + px * sd * .55 * k, y + py * sd * .55 * k, 0], r = .2 * k;
+    for (let i = 1; i <= 7; i++) {
+      const u = i / 7, th = u * 2.2, q = [x + px * sd * (.55 + Math.sin(th) * .35) * k + gx * (1 - Math.cos(th)) * .9 * k, y + py * sd * (.55 + Math.sin(th) * .35) * k + gy * (1 - Math.cos(th)) * .9 * k, Math.sin(th * .75) * 2.3 * k], r1 = .2 * k * (1 - u * .8);
+      taper(prev, q, r, r1, BONE[i < 2 ? 2 : i > 5 ? 0 : 1], 'solid'); prev = q; r = r1;
+    }
+  }
+  castShadow(x + gx * .4, y + gy * .4, .8, .8, 1, .4);
+}
+// 해골 무더기
+function skullPile(x, y, seed, n = 5) {
+  for (let i = 0; i < n; i++) {
+    const a = hash(seed, i) * TAU, d = hash(i, seed) * .35, h = i < 3 ? .14 : .32, cx = x + Math.cos(a) * d * (i < 3 ? 1 : .5), cy = y + Math.sin(a) * d * (i < 3 ? 1 : .5);
+    sphere(cx, cy, h, .15, BONE[i & 1], 'solid'); const fa = hash(seed + i, 4) * TAU;
+    for (const s of [-1, 1]) sphere(cx + Math.cos(fa) * .12 - Math.sin(fa) * s * .055, cy + Math.sin(fa) * .12 + Math.cos(fa) * s * .055, h + .02, .04, [36, 30, 24], 'solid');
+  }
+}
+// 주술 토템: 얼굴 셋을 새긴 기둥, 꼭대기에 뿔 달린 해골과 깃털, 초록 혼불
+function totemPole(x, y, a, seed, H = 2.6, lit = true) {
+  const fx = Math.cos(a), fy = Math.sin(a);
+  capsule([x, y, 0], [x, y, H], .2, .17, () => WOOD[1], 'wood');
+  const cols = [[150, 60, 46], [60, 110, 120], [196, 150, 60]];
+  for (let k = 0; k < 3; k++) {
+    const h = .55 + k * (H - .9) / 3, c = cols[(k + seed) % 3];
+    sphere(x + fx * .14, y + fy * .14, h + .18, .14, WOOD[2], 'wood');   // 눈두덩
+    for (const s of [-1, 1]) sphere(x + fx * .19 - fy * s * .08, y + fy * .19 + fx * s * .08, h + .12, .045, c, 'solid');
+    sphere(x + fx * .18, y + fy * .18, h - .06, .09, [44, 30, 24], 'solid');   // 벌린 입
+    capsule([x + fx * .12 - fy * .2, y + fy * .12 + fx * .2, h - .14], [x + fx * .12 + fy * .2, y + fy * .12 - fx * .2, h - .14], .035, .035, () => c, 'solid');   // 칠한 띠
+  }
+  sphere(x, y, H + .14, .2, BONE[0], 'solid'); for (const s of [-1, 1]) sphere(x + fx * .14 - fy * s * .07, y + fy * .14 + fx * s * .07, H + .14, .05, [30, 24, 20], 'solid');
+  for (const s of [-1, 1]) { let pr = [x - fy * s * .14, y + fx * s * .14, H + .26]; for (let i = 1; i <= 4; i++) { const u = i / 4, q = [x - fy * s * (.14 + u * .38), y + fx * s * (.14 + u * .38), H + .26 + Math.sin(u * 2.4) * .32]; taper(pr, q, .06 * (1 - u * .6), .06 * (1 - u * .75), BONE[1], 'solid'); pr = q; } }
+  for (let k = 0; k < 4; k++) taper([x + (hash(seed, k) - .5) * .2, y + .12, H - .2], [x + (hash(seed, k) - .5) * .5, y + .3, H - .75 - k * .06], .05, .012, [[190, 60, 44], [230, 220, 200], [60, 120, 110], [30, 30, 30]][k], 'cloth');
+  if (lit) { fires.push({ x, y, z: H + .42, small: true, spirit: true, ph: seed % 7 }); DN.lights.push({ x, y, z: 0, r: 3.6, k: .7 }); }
+  castShadow(x, y, H * .5, .35, 1, .4);
+}
+DN.totemPole = totemPole;
+function decorateOgre(lo, hi, inView) {
+  const P = ogrePlan();
+  const nearRoomStuff = (x, y, m) => P && (Math.hypot(x - P.fire.x, y - P.fire.y) < P.fire.r + 1.5 + m || Math.hypot(x - P.throne.x, y - P.throne.y) < 2 + m || P.totems.some(t => Math.hypot(x - t.x, y - t.y) < .8 + m) || P.tables.some(t => Math.hypot(x - t.x, y - t.y) < 1.4 + m));
+  const wallDir = (x, y) => Math.atan2(-(mapDistFast(x, y + .6) - mapDistFast(x, y - .6)), -(mapDistFast(x + .6, y) - mapDistFast(x - .6, y)));
+  const clash = (x, y, r) => OBSTACLES.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r) || nearRoomStuff(x, y, r);
+  // 1. 벽을 따라: 화로·고기 건조대·가죽 틀·엄니 (뒤쪽 벽에만 큰 것, 길을 가리지 않게)
+  for (let gx = lo; gx <= hi; gx += 3.6) for (let gy = lo; gy <= hi; gy += 3.6) {
+    const x = gx + (hash(gx, gy + 3) - .5) * 2.2, y = gy + (hash(gy + 3, gx) - .5) * 2.2;
+    if (!inView(x, y)) continue;
+    const d = mapDistFast(x, y), seed = (x * 11 + y * 31) | 0, roll = hash(seed, 5);
+    if (d < -.2 || d > .5 || roll > .62) continue;
+    const g = wallDir(x, y), back = Math.cos(g) + Math.sin(g) > .35;
+    if (clash(x, y, .9)) continue;
+    if (roll < .2) { if (hidesWalkable(x, y, 2, .5)) continue; brazier(x, y, seed); OBSTACLES.push({ kind: 'none', x, y, r: .45 }); }
+    else if (!back || hidesWalkable(x, y, 2.6, .6)) { if (roll < .45) { skullPile(x, y, seed, 4 + (seed & 3)); OBSTACLES.push({ kind: 'none', x, y, r: .4, pass: true }); } }
+    else if (roll < .33) { meatRack(x, y, g, seed); OBSTACLES.push({ kind: 'none', x, y, r: .7 }); }
+    else if (roll < .46) { hideFrame(x, y, g, seed); OBSTACLES.push({ kind: 'none', x, y, r: .6 }); }
+    else { tusks(x, y, g, seed, .8 + hash(seed, 9) * .3); OBSTACLES.push({ kind: 'none', x, y, r: .6, pass: true }); }
+  }
+  // 2. 주술 토템: 빈터 가장자리 몇 곳 (초록 혼불)
+  for (const c of MAP.clearings) {
+    if (c.main === 0 || hash(c.x + 3, c.y) > .4) continue;
+    const a = hash(c.y, c.x + 3) * TAU, x = c.x + Math.cos(a) * (c.r - 1.1), y = c.y + Math.sin(a) * (c.r - 1.1);
+    if (!inView(x, y) || hidesWalkable(x, y, 2.8, .4) || clash(x, y, .7)) continue;
+    totemPole(x, y, a + Math.PI, (x * 3 + y) | 0, 2.2 + hash(x, y) * .6); skullPile(x + .5, y + .3, (x + y * 7) | 0, 3); OBSTACLES.push({ kind: 'none', x, y, r: .35 });
+  }
+  if (P) buildRoom(P, inView);
+}
+const dc0 = DN.decorate;
+DN.decorate = (lo, hi, inView) => MAP.den === 'ogre' ? decorateOgre(lo, hi, inView) : dc0(lo, hi, inView);
+const ft0 = DN.feature;
+DN.feature = (x, y, r, sd) => { if (MAP.den !== 'ogre') return ft0(x, y, r, sd); if (hash(sd, 4) < .4) skullPile(x + r * 1.1, y + r * .5, sd, 3); };
+
+/* ---------- 5. 보스방: 연회 모닥불(꼬치의 거수 다리) · 거수 머리뼈 왕좌 · 조상 토템 · 돌 탁자 ---------- */
+// 꼬치구이: Y자 기둥 둘에 걸친 꼬챙이와 거수 다리 (k: 크기)
+function spitRoast(x, y, a, k = 1, seed = 1) {
+  const px = -Math.sin(a), py = Math.cos(a), W2 = 1.45 * k, H2 = 1.35 * k;
+  for (const sd of [-1, 1]) { const b = [x + px * sd * W2, y + py * sd * W2];
+    capsule([b[0], b[1], 0], [b[0], b[1], H2], .07 * k, .06 * k, () => WOOD[0], 'wood');
+    for (const s2 of [-1, 1]) capsule([b[0], b[1], H2 - .05], [b[0] + Math.cos(a) * s2 * .16 * k, b[1] + Math.sin(a) * s2 * .16 * k, H2 + .25 * k], .045 * k, .035 * k, () => WOOD[0], 'wood'); }
+  capsule([x - px * (W2 + .3), y - py * (W2 + .3), H2 + .05], [x + px * (W2 + .35), y + py * (W2 + .35), H2 + .05], .05 * k, .05 * k, () => [70, 64, 60], 'solid');
+  sphere(x + px * (W2 + .45), y + py * (W2 + .45), H2 + .05, .08 * k, [70, 64, 60], 'solid');   // 손잡이
+  // 거수 다리: 굵은 넓적다리 고기 → 가는 정강이, 끝에 뼈 마디
+  capsule([x - px * .75 * k, y - py * .75 * k, H2 + .05], [x + px * .25 * k, y + py * .25 * k, H2 + .02], .48 * k, .36 * k, () => [132, 62, 38], 'rough');
+  capsule([x + px * .25 * k, y + py * .25 * k, H2 + .02], [x + px * .85 * k, y + py * .85 * k, H2 + .05], .3 * k, .16 * k, () => [156, 78, 46], 'rough');
+  capsule([x + px * .85 * k, y + py * .85 * k, H2 + .05], [x + px * 1.15 * k, y + py * 1.15 * k, H2 + .06], .1 * k, .1 * k, () => BONE[0], 'solid');
+  sphere(x + px * 1.2 * k, y + py * 1.2 * k, H2 + .06, .15 * k, BONE[0], 'solid');
+  for (let i = 0; i < 6; i++) glowSpots.push({ x: x + px * (hash(seed, i) - .6) * 1.4 * k, y: y + py * (hash(seed, i) - .6) * 1.4 * k, z: H2 + .4 * k, c: 3, ph: hash(i, seed) * 6.28 });   // 지글지글 기름
+}
+function bigFire(x, y, R, seed) {   // 돌 둘레의 큰 모닥불: 엇갈린 통나무, 큰 불, 불씨
+  for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + hash(seed, k) * .2; sphere(x + Math.cos(a) * R, y + Math.sin(a) * R, .12, .26 + hash(k, seed) * .08, STONE[k % 3], 'rock'); }
+  for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + .3; capsule([x + Math.cos(a) * R * .75, y + Math.sin(a) * R * .75, .08], [x - Math.cos(a) * .1, y - Math.sin(a) * .1, .45], .1, .08, () => WOOD[k & 1], 'wood'); }
+  sphere(x, y, .05, R * .55, [44, 30, 24], 'solid');
+  fires.push({ x, y, z: .4, big: true, ph: seed % 5 }); fires.push({ x: x + .3, y: y - .2, z: .3, ph: 2 }); fires.push({ x: x - .3, y: y + .25, z: .3, ph: 4 });
+  DN.lights.push({ x, y, z: 0, r: 9, k: 1.35 });
+}
+function buildRoom(P, inView) {
+  const { fire, throne, totems, tables } = P;
+  if (inView(fire.x, fire.y)) { bigFire(fire.x, fire.y, 1.25, 41); spitRoast(fire.x, fire.y, fire.a, 1, 5); castShadow(fire.x, fire.y, 1, 1.4, 1, .3); }
+  if (inView(throne.x, throne.y)) {   // 왕좌: 거수 머리뼈를 통째로 엎어 놓은 자리, 엄니가 양옆으로 휘어 오르고, 털가죽을 깔았어요
+    const a = throne.a, fx = Math.cos(a), fy = Math.sin(a), sx = -fy, sy = fx, X = throne.x, Y = throne.y;
+    const at = (f, s, h) => [X + fx * f + sx * s, Y + fy * f + sy * s, h];
+    sphere(...at(-.4, 0, .9), 1.1, BONE[1], 'solid'); sphere(...at(-.2, 0, .55), 1.05, BONE[2], 'solid');   // 머리뼈 덩이
+    for (const s of [-1, 1]) { sphere(...at(.2, s * .55, 1.15), .3, [40, 34, 28], 'solid'); sphere(...at(-.6, s * .7, 1.55), .4, BONE[0], 'solid'); }   // 눈구멍·이마
+    obb(at(.55, 0, .62), [fx * .45, fy * .45, 0], [sx * .75, sy * .75, 0], [0, 0, .12], HIDE[0], 'leather');   // 털가죽 자리
+    obb(at(-.15, 0, 1.6), [fx * .12, fy * .12, 0], [sx * .7, sy * .7, 0], [0, 0, .8], HIDE[1], 'leather');   // 등받이 가죽
+    for (const s of [-1, 1]) {   // 엄니: 앞으로 나와 위로 크게 휘어요
+      let prev = at(.5, s * .85, .7), r = .26;
+      for (let i = 1; i <= 8; i++) { const u = i / 8, th = u * 2.5, q = at(.5 + Math.sin(th) * 1.1, s * (.85 + u * .7), .7 + (1 - Math.cos(th)) * 1.45), r1 = .26 * (1 - u * .82); taper(prev, q, r, r1, BONE[i > 6 ? 0 : 1], 'solid'); prev = q; r = r1; }
+    }
+    skullPile(...at(1.1, 1.2, 0).slice(0, 2), 77, 5); skullPile(...at(1, -1.3, 0).slice(0, 2), 78, 4);
+    castShadow(X, Y, 1.2, 1.8, 1, .3);
+    DN.lights.push({ x: X, y: Y, z: 0, r: 4, k: .45 });
+  }
+  for (const t of totems) if (inView(t.x, t.y)) totemPole(t.x, t.y, Math.atan2(P.room.y - t.y, P.room.x - t.x), (t.x * 7 + t.y) | 0, 3, true);
+  for (const t of tables) if (inView(t.x, t.y)) {   // 돌 탁자: 넓적 돌판 위의 뼈 그릇·잔·뜯다 만 고기
+    const a = t.a, fx = Math.cos(a), fy = Math.sin(a);
+    for (const s of [-1, 1]) sphere(t.x - fy * s * .7, t.y + fx * s * .7, .3, .36, STONE[0], 'rock');
+    obb([t.x, t.y, .72], [fx * .75, fy * .75, 0], [-fy * 1.25, fx * 1.25, 0], [0, 0, .12], STONE[1], 'rock');
+    sphere(t.x + .2, t.y - .3, .92, .2, BONE[1], 'solid'); sphere(t.x + .2, t.y - .3, .98, .14, [120, 50, 36], 'solid');
+    capsule([t.x - .3, t.y + .4, .9], [t.x - .1, t.y + .9, .92], .14, .1, () => [150, 72, 44], 'rough');
+    capsule([t.x - .4, t.y - .5, .86], [t.x - .4, t.y - .5, 1.12], .1, .12, () => WOOD[2], 'wood');
+    castShadow(t.x, t.y, .7, 1.2, 1, .3);
+  }
+}
+
+/* ---------- 6. 볼거리: 오우거 모닥불 · 거수의 뼈 무더기 · 가죽 천막 · 주술 제단 ---------- */
+const po0 = DN.poiObstacles;
+DN.poiObstacles = p => {
+  if (p.type === 'firepit') OBSTACLES.push({ kind: 'none', x: p.x - .6, y: p.y - .6, r: 1.2 });
+  else if (p.type === 'bonepile') OBSTACLES.push({ kind: 'none', x: p.x - .6, y: p.y - .6, r: 1.6 });
+  else if (p.type === 'hides') OBSTACLES.push({ kind: 'none', x: p.x - .7, y: p.y - .7, r: 1.4 });
+  else if (p.type === 'altar') OBSTACLES.push({ kind: 'none', x: p.x - .6, y: p.y - .6, r: 1.2 });
+  else po0(p);
+};
+const bp0 = DN.buildPoi;
+DN.buildPoi = p => {
+  const x = p.x - .6, y = p.y - .6, sd = p.seed || 1;
+  if (p.type === 'firepit') {   // 모닥불: 돌 둘레·통나무 불·꼬치구이, 둘러앉은 통나무
+    bigFire(x, y, 1, sd); spitRoast(x, y, hash(sd, 1) * Math.PI, .78, sd);
+    for (const a of [.6, 2.4, 4.1]) capsule([x + Math.cos(a) * 2.4, y + Math.sin(a) * 2.4, .28], [x + Math.cos(a + .45) * 2.5, y + Math.sin(a + .45) * 2.5, .28], .28, .26, () => WOOD[1], 'wood');
+    skullPile(x + 1.6, y - 1.4, sd, 3);
+    castShadow(x, y, .8, 1.2, 1, .3);
+  } else if (p.type === 'bonepile') {   // 거수의 뼈 무더기: 큰 머리뼈와 엄니, 갈비뼈·다리뼈가 쌓여요
+    sphere(x, y, .7, .95, BONE[1], 'solid'); sphere(x + .4, y + .3, .45, .7, BONE[2], 'solid');
+    for (const s of [-1, 1]) sphere(x + .7, y + s * .45, .85, .22, [40, 34, 28], 'solid');
+    tusks(x + .6, y, 0, sd, 1);
+    for (let k = 0; k < 9; k++) { const a = hash(sd, k) * TAU, d = 1.1 + hash(k, sd) * .7, bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d, b2 = a + 1.3 + hash(sd + k, 3);
+      capsule([bx, by, .12], [bx + Math.cos(b2) * .9, by + Math.sin(b2) * .9, .16 + hash(k, 2) * .3], .08, .07, () => BONE[k % 3], 'solid'); sphere(bx, by, .12, .13, BONE[0], 'solid'); }
+    castShadow(x, y, .8, 1.5, 1, .3);
+  } else if (p.type === 'hides') {   // 가죽 천막: 장대 다섯이 꼭대기에서 모이고, 털가죽을 덮었어요. 앞엔 털 깔개
+    const H = 2.6, R = 1.15, top = [x, y, H + .35];
+    for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + .3; capsule([x + Math.cos(a) * R, y + Math.sin(a) * R, 0], top, .05, .04, () => WOOD[1], 'wood'); }
+    for (let k = 0; k < 5; k++) { if (k === 2) continue; const a = (k + .5) / 5 * TAU + .3;   // 덮개: 장대 사이마다 비스듬한 가죽 (입구 하나 열림)
+      for (let h = 0; h < 4; h++) { const u = (h + .5) / 4, rr = R * (1 - u) * .92; sphere(x + Math.cos(a) * rr, y + Math.sin(a) * rr, u * H, .52 * (1 - u * .7), HIDE[(k + h) % 3], 'leather'); } }
+    obb([x + 1.3, y + .9, .03], [.7, .3, 0], [-.25, .6, 0], [0, 0, .03], [176, 160, 132], 'moss');
+    skullPile(x - 1.4, y + .7, sd, 2);
+    castShadow(x, y, 1.2, 1.3, 1, .3);
+  } else if (p.type === 'altar') {   // 주술 제단: 두 돌 위 넓적 돌판, 해골 등잔(초록 불), 빛나는 사발, 뒤에 토템 둘
+    for (const s of [-1, 1]) sphere(x + s * .55, y - s * .3, .32, .38, STONE[0], 'rock');
+    obb([x, y, .74], [.9, .5, 0], [-.3, .6, 0], [0, 0, .1], STONE[2], 'rock');
+    for (const [dx, dy] of [[-.5, .2], [.45, -.3]]) { sphere(x + dx, y + dy, .98, .15, BONE[0], 'solid'); fires.push({ x: x + dx, y: y + dy, z: 1.18, small: true, spirit: true, ph: dx * 9 }); }
+    sphere(x, y, .9, .22, [70, 56, 44], 'solid'); sphere(x, y, .98, .17, [90, 220, 140], 'glow');
+    glowSpots.push({ x, y, z: 1.1, c: 2, ph: 1 });
+    for (const s of [-1, 1]) totemPole(x - .9 + s * .4, y - .9 - s * .4, .785, sd + s, 2.2, s > 0);
+    DN.lights.push({ x, y, z: 0, r: 4.5, k: .8 });
+    castShadow(x, y, .8, 1, 1, .3);
+  } else bp0(p);
+};
+
+/* ---------- 7. 끓는 온천 골의 김, 2페이즈 주술 고리 바닥 (hazard 'rune') ---------- */
+DN.steam = dt => {
+  if (MAP.den !== 'ogre' || !MAP.gaps || !MAP.gaps.length || STILL) return;
+  const p = G.player;
+  for (const g of MAP.gaps) for (let k = 1; k < g.pts.length; k++) {
+    const a = g.pts[k - 1], b = g.pts[k], ax = a.x ?? a[0], ay = a.y ?? a[1], bx = b.x ?? b[0], by = b.y ?? b[1];
+    if (Math.random() > dt * 9) continue;
+    const u = Math.random(), o = (Math.random() - .5) * 2 * g.hw * .8, L = Math.hypot(bx - ax, by - ay) || 1, x = lerp(ax, bx, u) - (by - ay) / L * o, y = lerp(ay, by, u) + (bx - ax) / L * o;
+    if (Math.hypot(x - p.x, y - p.y) > 16) continue;
+    G.sparks.push({ x, y, z: -.3, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: .7 + Math.random() * .5, t: 0, life: 1.4 + Math.random(), color: Math.random() < .5 ? [214, 226, 224] : [180, 196, 196], float: true, small: Math.random() < .5 });
+  }
+};
+const hzO = DN.hazColor;
+DN.hazColor = (z, ix, iy, fine) => {
+  if (z.h.kind !== 'rune') return hzO(z, ix, iy, fine);
+  const h = z.h, b = bayerAt(ix, iy), g = unproject(ix + .5, iy + .5), dx = g.x - h.x, dy = g.y - h.y, r = Math.hypot(dx, dy) / h.r, a = Math.atan2(dy, dx) + h.ang;
+  if (Math.abs(r - .9) < .045) return rgb(150, 255, 190);   // 바깥 고리
+  if (Math.abs(r - .78) < .03) return b < .6 ? rgb(80, 210, 130) : rgb(40, 130, 80);
+  if (Math.abs(r - .42) < .035) return rgb(100, 236, 150);   // 안쪽 고리
+  if (r > .78 && r < .9) {   // 고리 사이의 룬: 열두 칸마다 짧은 획
+    const s = ((a / TAU * 12) % 1 + 1) % 1, k = Math.floor(((a / TAU * 12) % 12 + 12) % 12);
+    if ((s > .3 && s < .38) || (hash(k, 3) < .5 && s > .5 && s < .7 && Math.abs(r - .84) < .02)) return rgb(120, 246, 170);
+  }
+  if (r < .42) { const s = ((a / TAU * 3) % 1 + 1) % 1; if (Math.abs(s - .5) < .04 / Math.max(.15, r) && r > .12) return rgb(70, 200, 120); if (r < .1) return rgb(190, 255, 214); }   // 가운데 세 갈래
+  return b < .25 ? rgb(24, 46, 34) : fine > .7 ? rgb(38, 44, 36) : rgb(32, 36, 30);   // 그을린 땅에 초록 기운
+};
+DN.runePop = (x, y, r) => {
+  pfx('rune-circle', x, y, { r: r * .8, palette: SPIRIT_PAL, life: 1.1, light: .7 });
+  pfx('grasping-hands', x, y, { r: r * .6, palette: SPIRIT_PAL, life: .8, delay: .15 });
+  for (let k = 0; k < 10; k++) { const a = Math.random() * TAU; G.sparks.push({ x: x + Math.cos(a) * r * .9, y: y + Math.sin(a) * r * .9, z: .05, vx: 0, vy: 0, vz: 1.5 + Math.random() * 2, t: 0, life: .7, color: [120, 246, 170], float: true, small: true }); }
+};
+})();
+
+/* ======================================================================================================
+   오우거 동굴의 몹: 몽둥이꾼 · 투석꾼 · 주술사 · 주술 토템 · 정예 두머리 오우거 — 몸·자세·움직임·주술
+   ====================================================================================================== */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2, BONE = DN.OBONE, SPIRIT_PAL = DN.SPIRIT_PAL, HEX_PAL = DN.HEX_PAL, BLOOD_PAL = DN.BLOOD_PAL;
+Object.assign(DN.MOBS, {
+  ogre:       { hp: 1.75, r: .85, xp: 1.6 },   // 덩치가 큰 만큼 무리는 성기게(populated), 경험치는 더
+  ogrethrow:  { hp: 1.3, r: .8, xp: 1.3 },
+  ogreshaman: { hp: .9, r: .7 },
+  ogretotem:  { hp: .42, r: .42, xp: .2, noLoot: true },
+});
+Object.assign(DN.MOB_SCALE, { ogre: 1, ogrethrow: 1, ogreshaman: 1, ogretotem: 1, ogretwin: 1 });
+DN.ELITE[11] = { dn: 'ogretwin', name: '두머리 오우거', r: 1.15 };
+const OGRES = new Set(['ogre', 'ogrethrow', 'ogreshaman', 'ogretotem', 'ogretwin']);
+const isOgre = e => e && OGRES.has(e.dn);
+const isBrute = e => e && (e.dn === 'ogre' || e.dn === 'ogrethrow' || e.dn === 'ogretwin' || e.dn === 'ogrechief');
+DN.isOgre = isOgre;
+// 동작 길이 (피의 의식을 받으면 그만큼 빨라져요)
+const OA = DN.OA = { smashW: .82, smash: .22, smashR: .75, sweepW: .6, sweep: .3, sweepR: .45, roar: .95, rip: .95, throwW: .5, throw: .32, shoveW: .5, shove: .26,
+  bindW: 1.15, hexW: .65, bloodW: 1.5, totemW: 1.0, blinkW: .3, pokeW: .35, poke: .3, poundW: .6, pound: 1.55, castW: .9, stagger: .8 };
+const OSKIN = DN.OSKIN = {
+  ogre:       { skin: [128, 140, 96], skinD: [92, 102, 68], belly: [156, 160, 116], cloth: [112, 86, 58], cloth2: [84, 64, 44], eye: [255, 196, 80], hair: [48, 38, 30] },
+  ogrethrow:  { skin: [116, 128, 138], skinD: [82, 92, 104], belly: [146, 154, 160], cloth: [96, 84, 70], cloth2: [70, 62, 52], eye: [255, 196, 80], hair: [60, 56, 54], fur: [180, 170, 152], furD: [130, 120, 104] },
+  ogreshaman: { skin: [104, 130, 112], skinD: [72, 94, 80], belly: [132, 154, 132], cloth: [124, 94, 64], cloth2: [88, 66, 46], eye: [140, 255, 180], hair: [40, 36, 30], paint: [236, 232, 214] },
+  ogretwin:   { skin: [160, 104, 82], skinD: [118, 72, 56], belly: [184, 132, 104], cloth: [90, 70, 52], cloth2: [64, 50, 38], eye: [255, 170, 70], hair: [40, 30, 24], fur: [104, 86, 66], furD: [74, 60, 46], paint: [236, 232, 214] },
+};
+const FLASHC = [255, 255, 255];
+const face = (e, a, r, dt) => { e.yaw += clamp(angDiff(a, e.yaw), -r * dt, r * dt); };
+function step(e, a, v, r = .7) {
+  for (const da of [0, .6, -.6, 1.2, -1.2]) { const nx = e.x + Math.cos(a + da) * v, ny = e.y + Math.sin(a + da) * v; if (canStand(nx, ny, r)) { e.x = nx; e.y = ny; e.stride = (e.stride || 0) + v * 3.2; return true; } }
+  return false;
+}
+const bloodK = e => e.bloodT > 0 ? 1.3 : 1;
+function hitP(e, mul, strong, push) {
+  const p = G.player; if (p.roll > 0 || G.over) return false;
+  const was = p.iframe; hurtPlayer(hitDamage(e.lvl) * mul * (e.bloodT > 0 ? 1.25 : 1), e.x, e.y, e.lvl, !!strong, e.type === 'boss' ? 'boss' : 'normal');
+  if (push && !(p.steadyT > 0) && p.iframe > was) { const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx += Math.cos(a) * push; p.vy += Math.sin(a) * push; }
+  return true;
+}
+DN.ogHit = hitP;
+function say(e, what, v = .5) { if (G.time - (e._sayT || -9) < .5) return; e._sayT = G.time; const p = G.player, d = Math.hypot(p.x - e.x, p.y - e.y); if (d < 20) sound(what, v * clamp(1.3 - d / 16, .3, 1)); }
+// 쿵: 몽둥이·바위가 땅을 칠 때 (가까울수록 크게, 맞으면 밀려나요)
+DN.ogreImpact = (x, y, r, e, mul, k = .7, o = {}) => {
+  bossImpact(x, y, k, { snd: o.snd || 'og_smash', rocks: true, cracks: k >= 1, pfx: o.pfx || 'heavy-landing' });
+  const p = G.player;
+  if (mul && Math.hypot(p.x - x, p.y - y) < r + .3 && p.roll <= 0 && !G.over) {
+    const was = G.atkE; G.atkE = e; hitP(e, mul, true, o.push || 8); G.atkE = was;
+  }
+};
+/* ---------- 바닥 표시 ---------- */
+function areaMark(x, y, R, k, col = HURT, hotC = rgb(255, 150, 120)) {   // 둥근 자리: 촘촘한 테두리 + 안쪽이 차오르는 디더
+  const edge = [], fill = [], hot = [], th = .12 + k * .3, rk = R * k;
+  for (let a = 0; a < TAU; a += .5 / (R * S)) { const q = project(x + Math.cos(a) * R, y + Math.sin(a) * R, .02); edge.push([q.sx | 0, q.sy | 0]); }
+  for (let r = .15; r < R; r += .1) for (let a = 0; a < TAU; a += .1 / r) { const q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, .02), b = bayerAt(q.sx | 0, q.sy | 0); if (r < rk && b < th) fill.push([q.sx | 0, q.sy | 0]); else if (Math.abs(r - rk) < .07) hot.push([q.sx | 0, q.sy | 0]); }
+  drawDots(fill, col); drawDots(edge, k > .92 ? rgb(255, 236, 220) : col); drawDots(hot, hotC);
+}
+function sectorMark(x, y, a0, arc, R, k, r0 = .4) {   // 부채꼴: 휘두를 자리
+  const edge = [], fill = [], th = .1 + k * .28;
+  for (let a = a0 - arc / 2; a <= a0 + arc / 2; a += .45 / (R * S)) { const q = project(x + Math.cos(a) * R, y + Math.sin(a) * R, .02); edge.push([q.sx | 0, q.sy | 0]); }
+  for (const sd of [-1, 1]) for (let r = r0; r < R; r += .08) { const a = a0 + sd * arc / 2, q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, .02); edge.push([q.sx | 0, q.sy | 0]); }
+  for (let r = r0; r < R; r += .1) for (let a = a0 - arc / 2; a < a0 + arc / 2; a += .1 / r) { const q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, .02); if (bayerAt(q.sx | 0, q.sy | 0) < th) fill.push([q.sx | 0, q.sy | 0]); }
+  drawDots(fill, HURT); drawDots(edge, k > .9 ? rgb(255, 236, 220) : HURT);
+}
+DN.areaMark = areaMark; DN.sectorMark = sectorMark;
+const SPIRIT = [rgb(30, 90, 56), rgb(70, 200, 120), rgb(150, 255, 190), rgb(230, 255, 236)];
+function runeMark(x, y, R, k, spin) {   // 속박 고리: 초록 룬 고리가 돌며 좁혀져요
+  const A = [], B = [], Cc = [], th = .1 + k * .35;
+  for (let a = 0; a < TAU; a += .45 / (R * S)) { const q = project(x + Math.cos(a) * R, y + Math.sin(a) * R, .03); A.push([q.sx | 0, q.sy | 0]); }
+  const r2 = R * (.72 + .1 * Math.sin(spin * 3));
+  for (let n = 0; n < 12; n++) { const a = spin + n / 12 * TAU; for (let r = r2; r < R - .08; r += .07) { const q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, .03); (n % 3 ? B : Cc).push([q.sx | 0, q.sy | 0]); } }
+  for (let a = 0; a < TAU; a += .45 / (r2 * S)) { const q = project(x + Math.cos(a - spin) * r2, y + Math.sin(a - spin) * r2, .03); if (Math.floor(a * 3) % 2) B.push([q.sx | 0, q.sy | 0]); }
+  for (let r = .15; r < R * k; r += .1) for (let a = 0; a < TAU; a += .12 / r) { const q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, .03); if (bayerAt(q.sx | 0, q.sy | 0) < th * .6) Cc.push([q.sx | 0, q.sy | 0]); }
+  drawDots(Cc, SPIRIT[0]); drawDots(B, SPIRIT[1]); drawDots(A, k > .9 ? SPIRIT[3] : SPIRIT[2]);
+}
+DN.runeMark = runeMark;
+
+/* ---------- 오우거 몸 (모두가 같이 써요, 대족장도) ----------
+   frost giant처럼 지역 좌표(앞 f, 옆 s, 높이 h)에 S배. 자세 S0 { R·L 손 목표, lean, crouch, head, jaw, kneel, wide, tw, open:[왼,오른] }.
+   o: { S, z, sq, fl, warn, blood, fat, moving, heads 2, hunch } → 손목·팔꿈치·팔 방향·머리 자리 */
+function ogreRig(e, V, S0, B, o) {
+  const t = B.t, S = o.S, fl = o.fl, sq = o.sq == null ? 1 : o.sq, z = o.z || 0, fat = o.fat || 0;
+  const tint = o.blood ? c => [Math.min(255, c[0] * 1.15 + 34), c[1] * .8, c[2] * .76] : o.warn ? c => [Math.min(255, c[0] * 1.1 + 30), Math.min(255, c[1] * 1.05 + 14), c[2]] : c => c;
+  const C = c => fl ? FLASHC : c, M = m => fl ? 'solid' : m;
+  const skin = C(tint(V.skin)), skinD = C(tint(V.skinD)), belly = C(tint(V.belly)), cloth = C(V.cloth), cloth2 = C(V.cloth2), hairC = C(V.hair);
+  const fx = Math.cos(e.yaw + (S0.tw || 0) * .3), fy = Math.sin(e.yaw + (S0.tw || 0) * .3), sx = -fy, sy = fx;
+  const moving = o.moving, gg = (e.stride || 0), walk = moving ? Math.sin(gg) : 0, sway = moving ? Math.cos(gg) * .05 : 0, br = Math.sin(t * 1.6 + (e.bob || 0)) * .02;
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * S, e.y + (fy * f + sy * s2) * S, z + h * S * sq];
+  const HIP = 1.0, hipH = HIP - S0.crouch + Math.abs(walk) * .04, ln = S0.lean + (o.hunch || 0), cl = Math.cos(ln), sl = Math.sin(ln);
+  const L = (f, s2, h) => { const dh = h - HIP; return [f * cl + dh * sl, s2 + dh * sway, hipH - f * sl + dh * cl]; };
+  const Bp = (f, s2, h) => W3(...L(f, s2, h)), R3 = a => W3(a[0], a[1], a[2]);
+  const ball = (c, r, cc, m = 'solid') => sphere(c[0], c[1], c[2], r * S * sq, cc, M(m));
+  const tube = (a, b, r0, r1, cc, m = 'solid') => taper(a, b, r0 * S * sq, r1 * S * sq, cc, M(m));
+  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], mix = (a, b, u) => a.map((v, j) => lerp(v, b[j], u));
+  const G3 = { S, W3, L, Bp, R3, ball, tube, add, mix, C, M, skin, skinD, belly, cloth, cloth2, hairC, fx, fy, sx, sy, walk, gg, moving, br, fl, sq, z };
+  // 다리: 짧고 굵은 다리, 넓적한 맨발에 발가락 셋
+  for (const sd of [-1, 1]) {
+    const hip = L(0, sd * .36, HIP), kn = (S0.kneel || 0) * (sd < 0 ? 1 : 0);
+    let foot = [walk * sd * .34 + (sd > 0 ? (S0.kneel || 0) * .38 : 0) + (S0.footF || 0) * sd, sd * (.46 + (S0.wide || 0)), Math.max(0, -Math.cos(gg + (sd < 0 ? Math.PI : 0))) * .17 * (moving ? 1 : 0)];
+    if (kn) foot = [-.62, sd * .42, .1];
+    const lift = sd > 0 ? S0.liftR || 0 : S0.liftL || 0; if (lift) { foot[0] += lift * .35; foot[2] += lift; }
+    const ik = rwIK(hip, foot, .54, .52, [1, sd * .25, kn ? -.6 : .2]), knee = R3(ik.el), ankle = R3(ik.wr), a = ik.wr;
+    tube(R3(hip), knee, .31 + fat * .04, .25, skinD); tube(knee, ankle, .25, .18, skin);
+    ball(R3(add(ik.el, [.06, 0, .02])), .2, skin);   // 무릎
+    tube(R3(mix(ik.el, ik.wr, .45)), R3(mix(ik.el, ik.wr, .7)), .22, .2, cloth2, 'leather');   // 정강이 감개
+    const ff = kn ? -1 : 1, fc = [a[0] + .13 * ff, a[1] + sd * .02, .09];
+    ball(R3(fc), .2, skin); ball(R3([a[0] - .07 * ff, a[1], .12]), .17, skinD);
+    for (let n = 0; n < 3; n++) ball(R3([fc[0] + (.17 - Math.abs(n - 1) * .03) * ff, fc[1] + (n - 1) * .1, .055]), .07, skinD);
+  }
+  // 몸통: 큰 엉덩이·불룩한 배·두꺼운 가슴통, 등 위로 솟은 혹 (머리가 어깨 사이로 낮게 나와요)
+  ball(Bp(-.04, 0, 1.12), .5 + fat * .04, skinD);
+  ball(Bp(.28 + fat * .12, 0, 1.38), .56 + fat * .12, belly);
+  ball(Bp(.05, 0, 1.84 + br), .6 + fat * .03, skin);
+  for (const sd of [-1, 1]) ball(Bp(.3, sd * .28, 1.92 + br), .36, skin);
+  ball(Bp(-.3, 0, 2.12), .5, skinD);
+  for (const sd of [-1, 1]) ball(Bp(-.02, sd * .72, 2.1), .34, skin);
+  if (!fl && S * sq > .6) { partMarks(Bp(.05, 0, 1.84 + br), .6 * S * sq, 7 + (e.bob * 10 | 0), { patches: 2, patchC: V.skinD, scratches: 1, hlC: V.belly }); partMarks(Bp(-.3, 0, 2.12), .5 * S * sq, 9, { cracks: 2, crackC: V.skinD.map(v => v * .8) }); }
+  if (!fl) { const q = partProj(Bp(.28 + fat * .12 + (.56 + fat * .12) * .92, 0, 1.3), 0); drawDots([[q.sx | 0, q.sy | 0]], rgb(...V.skinD.map(v => v * .7))); }   // 배꼽
+  // 허리: 가죽 띠·앞뒤 가리개·옆 털 뭉치
+  for (let n = 0; n < 12; n++) { const q = n / 12 * TAU, c = Math.cos(q), s1 = Math.sin(q); ball(Bp(.08 + c * (.5 + fat * .1), s1 * .54, 1.08), .1, cloth2, 'leather'); }
+  tube(Bp(.62 + fat * .1, 0, 1.05), Bp(.72 + fat * .08 + (S0.lean > .4 ? .1 : 0), 0, .52), .22, .15, cloth, 'cloth');
+  tube(Bp(-.46, 0, 1.08), Bp(-.56, 0, .56), .24, .16, cloth, 'cloth');
+  for (const sd of [-1, 1]) tube(Bp(.1, sd * .55, 1.05), Bp(.12, sd * .6, .68), .16, .08, cloth2, 'cloth');
+  // 팔: 길고 굵은 팔, 손목 감개, 큰 주먹(또는 편 손)
+  const arm = {};
+  for (const sd of [-1, 1]) {
+    const sh = L(-.02, sd * .82, 2.04), tg0 = sd > 0 ? S0.R : S0.L, sw = moving && !S0.still ? walk * sd * .22 : 0, tg = [tg0[0] - sw, tg0[1], tg0[2] + Math.abs(sw) * .2];
+    const ik = rwIK(sh, tg, .68, .66, [-.5, sd * .75, -.35]), el = R3(ik.el), wr = R3(ik.wr);
+    tube(R3(sh), el, .26, .22, skin); tube(el, wr, .24, .19, skinD);
+    ball(R3(add(ik.el, ik.u, -.05)), .2, skin);
+    tube(R3(mix(ik.el, ik.wr, .62)), R3(mix(ik.el, ik.wr, .92)), .21, .2, cloth2, 'leather');   // 손목 감개
+    const open = o.open && o.open[sd > 0 ? 1 : 0], palm = add(ik.wr, ik.u, .1);
+    let v = [ik.u[1] * 0 - ik.u[2] * sd, 0, ik.u[0] * sd]; { const m = Math.hypot(...v); v = m < .2 ? [1, 0, 0] : v.map(x => x / m); }
+    ball(R3(palm), .2, skin);
+    if (open) for (let k = 0; k < 4; k++) { const kb = add(add(palm, ik.u, .14), v, (k - 1.5) * .08), tip = add(kb, ik.u, .2); tube(R3(kb), R3(tip), .07, .05, skin); }
+    else for (let k = 0; k < 4; k++) ball(R3(add(add(palm, ik.u, .14), v, (k - 1.5) * .08)), .075, skinD);   // 주먹 마디
+    arm[sd > 0 ? 'R' : 'L'] = { sh, ik, el, wr, palm, u: ik.u, v };
+  }
+  // 목걸이: 뼈 조각 줄
+  if (!o.noNeck) for (let n = 0; n < 7; n++) { const q = (n - 3) * .26, p = L(.38 + Math.cos(q) * .12 - Math.abs(q) * .1, Math.sin(q) * .42, 2.02 - Math.cos(q) * .06); tube(R3(p), R3([p[0] + .03, p[1], p[2] - .12 - (n === 3 ? .06 : 0)]), .045, .02, C(BONE[n % 2]), 'solid'); }
+  // 머리: 어깨 사이로 낮게 내민 작은 머리 — 두꺼운 눈두덩, 작은 눈, 넓적코, 아래턱에서 솟은 엄니
+  const heads = [];
+  const nH = o.heads || 1;
+  for (let hI = 0; hI < nH; hI++) {
+    const hs = nH > 1 ? (hI ? .38 : -.38) : 0, look = (S0.look || 0) + (nH > 1 ? (hI ? .22 : -.22) + (o.bicker ? Math.sin(t * 9) * .25 * (hI ? 1 : -1) : 0) : 0);
+    const hd = S0.head + (nH > 1 && o.bicker ? Math.sin(t * 7 + hI) * .1 : 0), P0 = [.34, hs, 2.16], ch = Math.cos(hd), shd = Math.sin(hd), cy2 = Math.cos(look), sy2 = Math.sin(look);
+    const Hl = (f, s2, h) => { let df = f - P0[0], ds = s2; const rf = df * cy2 - ds * sy2, rs = df * sy2 + ds * cy2, dh = h - P0[2]; return L(P0[0] + rf * ch + dh * shd, P0[1] + rs, P0[2] - rf * shd + dh * ch); }, H = (f, s2, h) => R3(Hl(f, s2, h));
+    const hr = nH > 1 ? .9 : 1, jw = (S0.jaw || 0) * (nH > 1 && o.bicker ? (Math.sin(t * 11 + hI * 2) > 0 ? 1 : .2) : 1);
+    ball(H(.44, 0, 2.3), .27 * hr, skin);
+    for (const s2 of [-1, 1]) { ball(H(.6, s2 * .1 * hr, 2.37), .1 * hr, skinD); ball(H(.68, s2 * .085 * hr, 2.32), .036, C(o.eyes ? o.eyes[hI] : V.eye), fl ? 'solid' : 'glow'); ball(H(.36, s2 * .27 * hr, 2.32), .075 * hr, skinD); }
+    ball(H(.71, 0, 2.27), .08 * hr, skinD);   // 코
+    if (jw > .3) ball(H(.66, 0, 2.18 - jw * .04), .09 * hr, C([46, 22, 20]));   // 벌린 입
+    ball(H(.55, 0, 2.12 - jw * .07), .21 * hr, skin);   // 아래턱
+    for (const s2 of [-1, 1]) tube(H(.7, s2 * .1 * hr, 2.12 - jw * .07), H(.75, s2 * .12 * hr, 2.27 - jw * .04), .036, .01, C(BONE[0]));   // 엄니
+    heads.push({ H, Hl, hr, jw });
+  }
+  return Object.assign(G3, { arm, heads });
+}
+DN.ogreRig = ogreRig;
+// 손에 든 것의 방향: 팔꿈치 → 손목 (몽둥이가 팔을 따라 들리고 내려와요)
+const along = (A, len) => A.ik.wr.map((v, j) => v + A.u[j] * len);
+
+/* ---------- 자세 (상태마다 목표, bossEase로 부드럽게) ---------- */
+function ogrePose(e, t, B) {
+  const st = e.state, u = k => clamp(1 - e.t / k, 0, 1), dn = e.dn;
+  const base = { R: [.42, .95, .62], L: [.36, -.92, .78], lean: .2, crouch: .04, head: 0, jaw: .15, kneel: 0, wide: 0, tw: 0, look: 0, snap: 8 };
+  if (dn === 'ogreshaman') { base.R = [.5, .72, 1.05]; base.L = [.42, -.66, 1.18]; base.lean = .12; }
+  if (dn === 'ogrethrow' && e.rock) { base.R = [.62, .34, 1.62]; base.L = [.62, -.34, 1.62]; }
+  if (st === 'dead') { const k = EASE.inQuad(clamp(1 - e.t / .6, 0, 1)); return { ...base, R: [1.1, .7, .2], L: [1.1, -.7, .2], lean: lerp(.3, 1.45, k), crouch: lerp(.1, .55, k), head: .3, jaw: .6, snap: 6 }; }
+  if (st === 'groggy' || st === 'stagger') return { ...base, R: [.95, .8, .15], L: [.9, -.75, .18], lean: .62, crouch: .42, head: .35, jaw: .5, kneel: st === 'groggy' ? 1 : 0, snap: 6 };
+  if (st === 'roar') { const k = Math.sin(u(OA.roar) * Math.PI); return { ...base, R: [.3, 1.25, 1.5 + k * .9], L: [.3, -1.25, 1.5 + k * .9], lean: -.12 * k, head: -.45 * k, jaw: 1, snap: 7 }; }
+  if (st === 'smashW') { const k = EASE.outQuad(u(OA.smashW)); return { ...base, R: [lerp(.42, -.3, k), lerp(.95, .26, k), lerp(.62, 3.05, k)], L: [lerp(.36, -.24, k), lerp(-.92, -.12, k), lerp(.78, 3.0, k)], lean: lerp(.2, -.2, k), head: -.25 * k, jaw: .3 + .5 * k, snap: 9 }; }
+  if (st === 'smash' || st === 'smashR') return { ...base, R: [1.3, .22, .32], L: [1.22, -.04, .42], lean: .62, crouch: .28, head: .1, jaw: .9, snap: st === 'smash' ? 40 : 8 };
+  if (st === 'sweepW') { const k = EASE.outQuad(u(OA.sweepW)); return { ...base, R: [lerp(.42, -.55, k), lerp(.95, 1.25, k), lerp(.62, 1.5, k)], L: [.5, -.6, 1.3], lean: .1, tw: -.6 * k, head: -.1, jaw: .4, snap: 9 }; }
+  if (st === 'sweep') { const k = EASE.inOutQuad(u(OA.sweep)), ph = lerp(1.9, -1.5, k); return { ...base, R: [Math.cos(ph) * 1.45, Math.sin(ph) * 1.45, 1.25], L: [.5, -.6, 1.3], lean: .25, tw: lerp(-.6, .8, k), jaw: .9, snap: 30 }; }
+  if (st === 'sweepR') return { ...base, R: [.9, -1.1, 1.0], L: [.4, -.7, 1.1], lean: .3, tw: .7, jaw: .5, snap: 8 };
+  if (st === 'rip') { const k = u(OA.rip); return k < .55 ? { ...base, R: [.95, .38, .1], L: [.95, -.38, .1], lean: .85, crouch: .42, head: .2, jaw: .6, snap: 8 } : { ...base, R: [.62, .34, lerp(.2, 1.62, (k - .55) / .45)], L: [.62, -.34, lerp(.2, 1.62, (k - .55) / .45)], lean: lerp(.85, .2, (k - .55) / .45), crouch: .3, jaw: .9, snap: 10 }; }
+  if (st === 'throwW') { const k = EASE.outQuad(u(OA.throwW)); return { ...base, R: [lerp(.62, -.35, k), .34, lerp(1.62, 2.95, k)], L: [lerp(.62, -.35, k), -.34, lerp(1.62, 2.95, k)], lean: -.22 * k, head: -.3 * k, jaw: .5, snap: 10 }; }
+  if (st === 'throw') return { ...base, R: [1.2, .3, 2.0], L: [1.2, -.3, 2.0], lean: .45, jaw: 1, snap: 34 };
+  if (st === 'shoveW') return { ...base, R: [-.1, .7, 1.5], L: [-.1, -.7, 1.5], lean: -.05, jaw: .5, snap: 9 };
+  if (st === 'shove') return { ...base, R: [1.35, .38, 1.55], L: [1.35, -.38, 1.55], lean: .45, jaw: .9, snap: 36 };
+  if (st === 'poundW') { const k = u(OA.poundW); return { ...base, R: [.2, .5, 1.6 + k * 1.3], L: [.2, -.5, 1.6 + k * 1.3], lean: -.1 * k, jaw: .7, snap: 9 }; }
+  if (st === 'pound') { const ph = (OA.pound - e.t) / .5 % 1, dn2 = ph < .3; return { ...base, R: dn2 ? [1.05, .35, .15] : [.2, .5, 2.4], L: dn2 ? [1.05, -.35, .15] : [.2, -.5, 2.4], lean: dn2 ? .7 : 0, crouch: dn2 ? .3 : .05, jaw: 1, snap: dn2 ? 40 : 14 }; }
+  // 주술사
+  if (st === 'bindW') { const sh = Math.sin(t * 30) * .08; return { ...base, R: [.75, .45, 2.45], L: [.55 + sh, -.5, 2.0 + sh], lean: -.05, head: -.3, jaw: .3 + .5 * (Math.sin(t * 8) > 0 ? 1 : 0), snap: 10 }; }
+  if (st === 'hexW') { const k = u(OA.hexW); return { ...base, R: [.7, .55, 1.3], L: [lerp(.3, 1.25, k), -.3, lerp(1.6, 1.9, k)], lean: .15 * k, head: -.1, jaw: .7, snap: 12 }; }
+  if (st === 'castW') { const sh = Math.sin(t * 30) * .08; return { ...base, R: [.75, .45, 2.45], L: [.9 + sh, -.4, 1.9], lean: .05, head: -.2, jaw: .8, snap: 10 }; }
+  if (st === 'bloodW') { const k = Math.sin(t * 6); return { ...base, R: [.25, 1.05, 2.3 + k * .15], L: [.25, -1.05, 2.3 - k * .15], lean: -.15, head: -.5, jaw: .3 + .6 * (k > 0 ? 1 : 0), snap: 9 }; }
+  if (st === 'totemW') { const k = u(OA.totemW); return k < .6 ? { ...base, R: [.6, .4, 2.3], L: [.6, -.3, 2.2], lean: -.1, head: -.2, jaw: .6, snap: 9 } : { ...base, R: [1.0, .3, .4], L: [.95, -.2, .5], lean: .55, crouch: .3, jaw: .8, snap: 30 }; }
+  if (st === 'pokeW') return { ...base, R: [-.1, .6, 1.4], L: [.3, -.7, 1.1], lean: 0, jaw: .4, snap: 10 };
+  if (st === 'poke') return { ...base, R: [1.4, .3, 1.3], L: [.3, -.7, 1.1], lean: .35, jaw: .8, snap: 30 };
+  if (st === 'blinkW') return { ...base, R: [.4, .6, 2.2], L: [.4, -.6, 2.2], lean: -.2, head: -.4, jaw: 1, snap: 14 };
+  return base;
+}
+DN.ogrePose = ogrePose;
+
+/* ---------- 그리기 ---------- */
+function drawStaff(G3, A, e, lit) {   // 주술사 지팡이: 옹이진 나무, 꼭대기에 뿔 달린 해골과 초록 혼불, 깃털
+  const { R3, tube, ball, C, S, sq } = G3;
+  const up = [A.u[0] * .25, A.u[1] * .25, 1], m = Math.hypot(...up), d = up.map(v => v / m), w = A.ik.wr;
+  const bot = [w[0] - d[0] * .95, w[1] - d[1] * .95, w[2] - d[2] * .95], top = [w[0] + d[0] * 1.05, w[1] + d[1] * 1.05, w[2] + d[2] * 1.05];
+  tube(R3(bot), R3(top), .055, .07, C([96, 70, 46]), 'wood');
+  for (const k of [.3, .62]) ball(R3(bot.map((v, j) => lerp(v, top[j], k))), .085, C([80, 58, 38]), 'wood');   // 옹이
+  const sk = [top[0], top[1], top[2] + .12]; ball(R3(sk), .14, C(BONE[0]));
+  for (const s2 of [-1, 1]) { const ex = [sk[0] + G3.fx * 0 + .1, sk[1] + s2 * .05, sk[2]]; }
+  const cs = Math.cos(e.yaw), sn = Math.sin(e.yaw);
+  for (const s2 of [-1, 1]) { ball([...R3([sk[0], sk[1], sk[2]])].map((v, j) => v + [cs * .1 * S - sn * s2 * .05 * S, sn * .1 * S + cs * s2 * .05 * S, 0][j]), .035 * S * sq, C([20, 40, 26]), 'solid');
+    let pr = [sk[0], sk[1] + s2 * .1, sk[2] + .08]; for (let i = 1; i <= 3; i++) { const q = [sk[0] - .05 * i, sk[1] + s2 * (.1 + i * .09), sk[2] + .08 + i * .1]; tube(R3(pr), R3(q), .035, .025, C(BONE[1])); pr = q; } }
+  for (let k = 0; k < 3; k++) tube(R3([top[0], top[1], top[2] - .1]), R3([top[0] + (k - 1) * .08, top[1] + .05, top[2] - .5 - k * .05]), .04, .012, C([[190, 60, 44], [230, 220, 200], [60, 120, 110]][k]), 'cloth');
+  const fp = R3([sk[0], sk[1], sk[2] + .22]);
+  if (lit) { const f = .7 + .3 * Math.sin(G.time * 17 + e.bob * 9); sphere(fp[0], fp[1], fp[2], .1 * S * f, [120, 240, 160], 'glow'); sphere(fp[0], fp[1], fp[2] + .1 * S, .06 * S * f, [220, 255, 230], 'glow');
+    if (!STILL && Math.random() < .3) G.sparks.push({ x: fp[0], y: fp[1], z: fp[2] + .1, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: 1.2, t: 0, life: .5, color: [120, 246, 170], float: true, small: true }); }
+  return fp;
+}
+function drawClub(G3, A, len, k = 1) {   // 몽둥이: 끝으로 굵어지는 통나무, 쇠테 둘, 박힌 돌 이빨
+  const { R3, tube, ball, C } = G3, w = A.ik.wr, u = A.u;
+  const a = w.map((v, j) => v - u[j] * .18), b = w.map((v, j) => v + u[j] * len);
+  tube(R3(a), R3(w.map((v, j) => v + u[j] * len * .45)), .08 * k, .14 * k, C([104, 76, 50]), 'wood');
+  tube(R3(w.map((v, j) => v + u[j] * len * .45)), R3(b), .14 * k, .26 * k, C([118, 86, 56]), 'wood');
+  for (const f of [.55, .82]) ball(R3(w.map((v, j) => v + u[j] * len * f)), (.17 + f * .1) * k, C([78, 74, 74]), 'solid');
+  let v = [-u[1], u[0], 0]; { const m = Math.hypot(...v) || 1; v = v.map(x => x / m); }
+  for (const [f, s2, h] of [[.7, 1, .2], [.9, -1, .1], [.78, 0, 1], [.95, .6, -.6]]) { const c = w.map((x, j) => x + u[j] * len * f + v[j] * s2 * .2 * k + (j === 2 ? h * .2 * k : 0)), tip = c.map((x, j) => x + v[j] * s2 * .14 * k + (j === 2 ? h * .14 * k : 0)); tube(R3(c), R3(tip), .06 * k, .01, C([170, 160, 150]), 'rock'); }
+  return b;
+}
+DN.drawClub = drawClub;
+function drawOgre(e) {
+  const B = bossMotion(e), t = B.t, dn = e.dn, V = OSKIN[dn] || OSKIN.ogre, fl = e.flash > 0 && e.state !== 'dead', twin = dn === 'ogretwin';
+  const S0 = bossEase(e, ogrePose(e, t, B), B.dt), moving = e.state === 'chase' && B.mv > .08 || e.state === 'flee' || e.state === 'back';
+  const warn = /W$/.test(e.state || '') && Math.floor(t * 14) % 2 === 1;
+  const S = twin ? 1.42 : dn === 'ogreshaman' ? 1.02 : dn === 'ogrethrow' ? 1.1 : 1.14;
+  const open = dn === 'ogrethrow' ? [e.state === 'shove' || e.state === 'shoveW' || e.rock, e.state === 'shove' || e.state === 'shoveW' || e.rock] : dn === 'ogreshaman' ? [e.state === 'hexW' || e.state === 'bloodW', false] : [false, false];
+  const G3 = ogreRig(e, V, S0, B, { S, fl, warn, blood: e.bloodT > 0, moving, fat: dn === 'ogreshaman' ? -.15 : twin ? .1 : 0, hunch: dn === 'ogreshaman' ? .14 : 0, heads: twin ? 2 : 1, open, bicker: twin && e.bickerT > 0,
+    eyes: twin ? [[140, 255, 180], [255, 150, 60]] : null, noNeck: false, z: e.dropZ || 0 });
+  const { R3, ball, tube, C, arm, heads, Bp, L } = G3, lit = !fl && e.state !== 'dead';
+  if (dn === 'ogre' || twin) {   // 몽둥이 (두머리는 더 큰 것)
+    drawClub(G3, arm.R, twin ? 1.75 : 1.55, twin ? 1.2 : 1);
+    if (!twin) { const hd = heads[0]; tube(hd.H(.3, 0, 2.5), hd.H(.12, 0, 2.72), .08, .03, G3.hairC, 'moss'); }   // 상투
+  }
+  if (dn === 'ogrethrow' || twin) {   // 털가죽 어깨걸이
+    const fur = C(V.fur), furD = C(V.furD);
+    for (const sd of [-1, 1]) { ball(Bp(-.12, sd * .66, 2.22), .36, fur, 'moss'); for (let n = 0; n < 4; n++) tube(Bp(-.12 + (n - 1.5) * .14, sd * (.74 + Math.abs(n - 1.5) * .04), 2.06), Bp(-.14 + (n - 1.5) * .16, sd * .86, 1.7 - (n & 1) * .1), .14, .04, n & 1 ? fur : furD, 'moss'); }
+    ball(Bp(-.34, 0, 2.28), .38, furD, 'moss');
+  }
+  if (dn === 'ogrethrow') {
+    const bag = Bp(-.1, -.62, 1.08); ball(bag, .22, C([110, 90, 66]), 'leather'); for (let k = 0; k < 3; k++) ball(Bp(-.08 + k * .07, -.6 + k * .05, 1.28 + (k & 1) * .04), .1, C([120, 112, 100]), 'rock');
+    if (e.rock) { const mid = arm.R.palm.map((v, j) => (v + arm.L.palm[j]) / 2 + (j === 2 ? .3 : 0)), q = R3(mid); sphere(q[0], q[1], q[2], .46 * S, C([118, 108, 96]), 'rock'); if (lit) partMarks(q, .46 * S * S, 5, { cracks: 2, crackC: [60, 54, 48], patches: 1, patchC: [90, 110, 70] }); }
+  }
+  if (dn === 'ogreshaman') {
+    drawStaff(G3, arm.R, e, lit);
+    { const w = arm.L.palm; ball(R3([w[0], w[1], w[2] + .05]), .1, C([196, 160, 96]), 'gloss'); tube(R3(w), R3([w[0], w[1], w[2] - .18]), .03, .03, C(BONE[1])); }   // 뼈 딸랑이
+    const hd = heads[0];   // 사슴 머리뼈 머리장식과 흰 칠
+    ball(hd.H(.42, 0, 2.55), .16, C(BONE[0])); for (const s2 of [-1, 1]) ball(hd.H(.55, s2 * .06, 2.55), .04, C([30, 26, 22]));
+    for (const s2 of [-1, 1]) { let pr = hd.H(.38, s2 * .1, 2.66); const pts = [[.34, .22, 2.82], [.3, .34, 2.98], [.36, .42, 3.12]]; for (let i = 0; i < 3; i++) { const q = hd.H(pts[i][0], s2 * pts[i][1], pts[i][2]); tube(pr, q, .035 - i * .008, .025 - i * .006, C(BONE[1])); pr = q; }
+      tube(hd.H(.33, s2 * .28, 2.9), hd.H(.42, s2 * .3, 3.02), .02, .01, C(BONE[1])); }
+    if (lit) for (const s2 of [-1, 1]) for (let k = 0; k < 3; k++) { const q = partProj(hd.H(.68 - k * .05, s2 * (.16 + k * .03), 2.24 - k * .03), 0); drawDots([[q.sx | 0, q.sy | 0]], rgb(...V.paint)); }
+    for (let n = 0; n < 9; n++) { const q = (n - 4) * .2; tube(Bp(-.36, q * .9, 2.2), Bp(-.5 - Math.abs(q) * .1, q * 1.1, .7 + (n & 1) * .12), .2, .1, C(n & 1 ? V.cloth : V.cloth2), 'leather'); }   // 등 뒤 가죽 망토
+    for (let n = 0; n < 5; n++) { const q = (n - 2) * .3; ball(Bp(.4 + Math.cos(q) * .1, Math.sin(q) * .38, 1.95 - Math.abs(q) * .1), .07, C(BONE[0])); }   // 작은 해골 목걸이
+  }
+  if (twin) {   // 두머리: 왼쪽 머리는 주술사(흰 칠·깃털), 오른쪽 머리는 싸움꾼(흉터·뿔 투구 대신 쇠 고리)
+    const hl = heads[0], hr = heads[1];
+    for (let k = 0; k < 3; k++) tube(hl.H(.3, -.05, 2.5), hl.H(.12 - k * .05, -.1 + k * .1, 2.86 - k * .06), .04, .012, C([[190, 60, 44], [230, 220, 200], [60, 120, 110]][k]), 'cloth');
+    if (lit) for (const s2 of [-1, 1]) { const q = partProj(hl.H(.7, s2 * .15, 2.22), 0); drawDots([[q.sx | 0, q.sy | 0], [(q.sx | 0), (q.sy | 0) + 2]], rgb(...V.paint)); }
+    tube(hr.H(.36, 0, 2.5), hr.H(.22, 0, 2.68), .07, .03, G3.hairC, 'moss'); for (const s2 of [-1, 1]) ball(hr.H(.36, s2 * .27, 2.26), .04, C([150, 150, 156]), 'gloss');   // 귀고리
+    if (lit) { const a = partProj(hr.H(.66, .05, 2.42), 0), b = partProj(hr.H(.62, .12, 2.2), 0); zLine(a, b, rgb(...V.skinD.map(v => v * .7)), 1, .2); }   // 흉터
+    { const w = arm.L.palm; ball(R3([w[0], w[1], w[2] + .05]), .1, C([196, 160, 96]), 'gloss'); if (lit && (e.state === 'castW')) { const q = R3([w[0], w[1], w[2] + .2]); sphere(q[0], q[1], q[2], .1 * S, e.castK === 'hex' ? [200, 130, 255] : [120, 240, 160], 'glow'); } }
+  }
+  if (lit && e.bloodT > 0 && !STILL && Math.random() < .35) { const q = Bp((Math.random() - .5) * .8, (Math.random() - .5) * 1.4, 1.2 + Math.random() * 1.1); G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: 0, vy: 0, vz: 1.4, t: 0, life: .5, color: [255, 90, 60], float: true, small: true }); }
+  castShadow(e.x, e.y, 1.6 * S, .95 * S, 1, 0);
+}
+function drawTotem(e) {   // 주술 토템 (몹): 땅에 박힌 기둥, 맥박마다 눈이 초록으로 번쩍
+  const fl = e.flash > 0, dead = e.state === 'dead', k = dead ? Math.max(0, e.t / .6) : Math.min(1, (G.time - (e.bornT || 0)) / .35);
+  if (k <= 0) return;
+  const x = e.x, y = e.y, H = 2.2 * k, a = e.yaw, fx = Math.cos(a), fy = Math.sin(a), C = c => fl ? FLASHC : c;
+  const pulse = Math.max(0, 1 - (G.time - (e.pulseAt || -9)) / .5);
+  capsule([x, y, 0], [x, y, H], .2, .16, () => C([104, 74, 48]), fl ? 'solid' : 'wood');
+  for (let j = 0; j < 2; j++) { const h = .6 + j * .8 * k;
+    sphere(x + fx * .15, y + fy * .15, h + .14, .13, C([130, 96, 62]), 'wood');
+    for (const s of [-1, 1]) sphere(x + fx * .2 - fy * s * .08, y + fy * .2 + fx * s * .08, h + .08, .045, C(pulse > .2 ? [190, 255, 210] : [70, 180, 110]), fl ? 'solid' : 'glow');
+    sphere(x + fx * .19, y + fy * .19, h - .08, .085, C([40, 28, 20]), 'solid'); }
+  sphere(x, y, H + .14, .19, C(BONE[0]), 'solid');
+  for (const s of [-1, 1]) { let pr = [x - fy * s * .12, y + fx * s * .12, H + .24]; for (let i = 1; i <= 3; i++) { const u = i / 3, q = [x - fy * s * (.12 + u * .3), y + fx * s * (.12 + u * .3), H + .24 + Math.sin(u * 2.4) * .26]; taper(pr, q, .05, .035, C(BONE[1]), 'solid'); pr = q; } }
+  if (!fl && !dead) { const f = .75 + .25 * Math.sin(G.time * 13 + e.bob * 7) + pulse * .5; sphere(x, y, H + .42, .1 * f, [120, 240, 160], 'glow'); sphere(x, y, H + .55, .06 * f, [220, 255, 230], 'glow'); }
+  castShadow(x, y, 1.1, .35, 1, .4);
+}
+const OG_DRAW = { ogre: drawOgre, ogrethrow: drawOgre, ogreshaman: drawOgre, ogretwin: drawOgre, ogretotem: drawTotem };
+const drO = DN.drawer;
+DN.drawer = e => OG_DRAW[e.dn] || drO(e);
+DN.drawOgre = drawOgre;
+
+/* ---------- 주술: 속박 고리 · 약화 저주(해골 불꽃) · 토템 맥박 · 땅 울림 고리 ---------- */
+// 속박 고리: 자리에 초록 고리가 생겨 좁혀지다 사슬이 솟아요 — 안에 있으면 묶여요 (구르기로 못 빠져나가니 미리 고리 밖으로)
+DN.bindAt = (x, y, R, T, e, o = {}) => { (G.ogBinds || (G.ogBinds = [])).push({ x, y, r: R, t: 0, T, lvl: e.lvl, by: e, mul: o.mul || .55, sec: o.sec || 1.5, spin: Math.random() * TAU }); sound('sh_chant', .45); pfx('magic-circle-cast', x, y, { r: R * .7, palette: SPIRIT_PAL, life: T, light: .5 }); };
+function bindPlayer(sec) {
+  const p = G.player; if (!p || G.over) return;
+  p.bindT = Math.max(p.bindT || 0, sec); p.rootT = Math.max(p.rootT || 0, sec);
+  sound('bind_snap', .8); padRumble(.5, .4, 200);
+  pfx('grasping-hands', p.x, p.y, { r: .9, palette: SPIRIT_PAL, life: .7 }); pfx('root-snare', p.x, p.y, { r: .8, palette: SPIRIT_PAL, life: sec });
+  setStatus('영혼 사슬에 묶였어요! 움직일 수도 구를 수도 없어요 · 공격은 돼요', 1.8);
+}
+DN.bindPlayer = bindPlayer;
+DN.hex = sec => {
+  const p = G.player; if (!p || G.over) return;
+  const was = p.hexT > 0; p.hexT = Math.max(p.hexT || 0, sec);
+  sound('hex_hit', .8); pfx('curse', p.x, p.y, { r: .8, palette: HEX_PAL, life: .8 });
+  if (!was) setStatus('약화 저주! 주는 피해 −25% · 받는 피해 +15%', 2);
+};
+// 땅 울림 고리: 가운데서 퍼지는 충격 (고리 앞머리에 닿으면 맞아요, 구르면 넘어가요)
+DN.wave = (x, y, R, T, e, mul = .9, o = {}) => { (G.ogWaves || (G.ogWaves = [])).push({ x, y, r0: o.r0 || .6, r1: R, t: 0, T, lvl: e.lvl, by: e, mul, w: o.w || .5, push: o.push || 7 }); };
+const SKULL_ROWS = ['..#####..', '.#######.', '#########', '##.###.##', '#..#.#..#', '#########', '.##...##.', '..#.#.#..'];
+function ogTick(dt) {
+  const p = G.player; if (!p) return;
+  if (p.bindT > 0) { p.bindT -= dt; if (p.bindT <= 0) { p.bindT = 0; sound('chain_reel', .4); pfx('feather-burst', p.x, p.y, { r: .6, life: .35, palette: SPIRIT_PAL }); } }
+  if (p.hexT > 0) { p.hexT -= dt; if (!STILL && Math.random() < dt * 5) G.sparks.push({ x: p.x + (Math.random() - .5) * .5, y: p.y + (Math.random() - .5) * .5, z: 1.4 + Math.random() * .4, vx: 0, vy: 0, vz: .6, t: 0, life: .7, color: [190, 120, 255], float: true, small: true }); }
+  if (p.totemSlowT > 0) { p.totemSlowT -= dt; p.webK = (p.webK || 1) * .62; }
+  if (p.heldZ > 0 && !(p.holdBy && alive(p.holdBy) && p.holdBy.state === 'hold')) { p.heldZ = 0; p.holdBy = null; }
+  if (G.ogBinds && G.ogBinds.length) {
+    for (const b of G.ogBinds) {
+      b.t += dt; b.spin += dt * 1.6;
+      if (b.t >= b.T && !b.done) { b.done = true;
+        pfx('shadow-tendrils', b.x, b.y, { r: b.r * .7, palette: SPIRIT_PAL, life: .6 }); sound('bind_rise', .7);
+        for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; G.sparks.push({ x: b.x + Math.cos(a) * b.r, y: b.y + Math.sin(a) * b.r, z: .05, vx: -Math.cos(a) * 1.2, vy: -Math.sin(a) * 1.2, vz: 2.5, t: 0, life: .5, color: [140, 255, 190], small: true }); }
+        if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + .15 && !G.over && !(p.leap && p.leap.phase === 'air')) { const was = G.atkE; G.atkE = null; hurtPlayer(hitDamage(b.lvl) * b.mul, b.x, b.y, b.lvl, false, 'normal'); G.atkE = was; bindPlayer(b.sec); }
+      }
+    }
+    G.ogBinds = G.ogBinds.filter(b => b.t < b.T + .4);
+  }
+  if (G.ogWaves && G.ogWaves.length) {
+    for (const w of G.ogWaves) {
+      w.t += dt; const R = lerp(w.r0, w.r1, Math.min(1, w.t / w.T)), d = Math.hypot(p.x - w.x, p.y - w.y);
+      if (!w.hit && Math.abs(d - R) < w.w && p.roll <= 0 && !G.over && !(p.leap && p.leap.phase === 'air')) { w.hit = true; const was = G.atkE; G.atkE = null; hurtPlayer(hitDamage(w.lvl) * w.mul, w.x, w.y, w.lvl, true, w.by && w.by.type === 'boss' ? 'boss' : 'normal'); G.atkE = was; if (!(p.steadyT > 0)) { const a = Math.atan2(p.y - w.y, p.x - w.x); p.vx += Math.cos(a) * w.push; p.vy += Math.sin(a) * w.push; } }
+      if (!STILL && Math.random() < dt * 40) { const a = Math.random() * TAU; G.sparks.push({ x: w.x + Math.cos(a) * R, y: w.y + Math.sin(a) * R, z: .05, vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, vz: 1.5 + Math.random() * 1.5, t: 0, life: .35, color: [150, 128, 104], small: true }); }
+    }
+    G.ogWaves = G.ogWaves.filter(w => w.t < w.T);
+  }
+  // 약화 저주 해골 불꽃: 천천히 나를 따라 휘어 와요
+  if (G.dnShots) for (const s of G.dnShots) if (s.kind === 'hex' && !G.over) { const a = Math.atan2(p.y - s.y, p.x - s.x), cur = Math.atan2(s.dy, s.dx), na = cur + clamp(angDiff(a, cur), -(s.turn || 1.6) * dt, (s.turn || 1.6) * dt); s.dx = Math.cos(na); s.dy = Math.sin(na); }
+}
+const tkO = DN.tick;
+DN.tick = dt => { tkO(dt); ogTick(dt); if (DN.steam) DN.steam(dt); if (DN.chiefTick) DN.chiefTick(dt); };
+const rsO = DN.reset;
+DN.reset = () => { rsO(); G.ogBinds = []; G.ogWaves = []; const p = G.player; if (p) { p.bindT = 0; p.hexT = 0; p.totemSlowT = 0; p.heldZ = 0; p.holdBy = null; } };
+DN.dmgOut = (e, dmg) => {
+  const p = G.player;
+  if (p && p.hexT > 0) dmg = Math.max(1, Math.round(dmg * .75));
+  if (e.chanHp != null && (e.state === 'bloodW' || e.state === 'feast')) e.chanDmg = (e.chanDmg || 0) + dmg;
+  return dmg;
+};
+// 맞을 것: 해골 불꽃은 저주, 바위는 쿵
+const slO = DN.shotLand, shO = DN.shotHit, dsO = DN.drawShot;
+DN.shotLand = s => {
+  if (s.kind === 'boulder') { DN.ogreImpact(s.x, s.y, 1.55, s.by || { lvl: s.lvl, x: s.x, y: s.y, type: 'normal' }, s.mul || 1.4, .9, { snd: 'rock_land', pfx: 'ground-slam', push: 9 }); rocks(s.x, s.y, 6, { spread: TAU, v: 3, vz: 4, col: [[96, 88, 78], [124, 114, 102], [150, 140, 126]] }); pfx('dirt-explosion', s.x, s.y, { r: 1.1, life: .6 }); return; }
+  if (s.kind === 'hex') { pfx('dark-explosion', s.x, s.y, { r: .6, palette: HEX_PAL, life: .45 }); sound('sk_dark', .35); return; }
+  return slO && slO(s);
+};
+DN.shotHit = s => {
+  if (s.kind === 'hex') { DN.hex(s.sec || 6); pfx('dark-explosion', s.x, s.y, { r: .7, palette: HEX_PAL, life: .5 }); return; }
+  if (s.kind === 'boulder') { s.dead = true; DN.shotLand(s); return; }
+  return shO && shO(s);
+};
+DN.drawShot = s => {
+  if (s.kind === 'boulder') {   // 바위: 구르며 날아가요, 떨어질 자리에 고리
+    const sp = s.t * 9; sphere(s.x, s.y, s.z, .46, [118, 108, 96], 'rock'); sphere(s.x + Math.cos(sp) * .22, s.y + Math.sin(sp) * .22, s.z + .2, .2, [92, 84, 74], 'rock'); sphere(s.x - Math.cos(sp) * .2, s.y - Math.sin(sp) * .2, s.z - .1, .16, [140, 130, 116], 'rock');
+    if (s.arc) DN.areaMark(s.tx, s.ty, 1.55, Math.min(1, s.t / s.life));
+    castShadow(s.x, s.y, s.z, .45, 1, .4); return;
+  }
+  if (s.kind === 'hex') {   // 해골 불꽃: 보라 불 속의 작은 해골, 꼬리
+    const q = project(s.x, s.y, s.z), fl = Math.floor(G.time * 14) & 1, cx = q.sx | 0, cy = q.sy | 0;
+    sphere(s.x, s.y, s.z, .24, fl ? [170, 100, 240] : [130, 70, 200], 'glow');
+    const pts = []; SKULL_ROWS.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') pts.push([cx - 4 + i, cy - 4 + j]); });
+    drawDots(pts, rgb(236, 220, 255));
+    if (!STILL) G.sparks.push({ x: s.x - s.dx * .2, y: s.y - s.dy * .2, z: s.z + (Math.random() - .5) * .2, vx: -s.dx * .6, vy: -s.dy * .6, vz: .5, t: 0, life: .4, color: Math.random() < .5 ? [180, 110, 255] : [120, 240, 160], float: true, small: true });
+    castShadow(s.x, s.y, s.z, .2, 1, .5); return;
+  }
+  return dsO && dsO(s);
+};
+
+/* ---------- 움직임 ---------- */
+function footfall(e, v = .3) { const s = Math.sin(e.stride || 0), was = e._ff; e._ff = s > 0; if (was != null && was !== e._ff) say(e, 'og_step', v); }
+// 몽둥이꾼: 느리게 다가와 몽둥이를 머리 위로 들었다 내리찍거나(앞 동그라미) 옆으로 크게 휘둘러요(부채꼴). 내리찍은 뒤엔 몽둥이가 박혀 빈틈
+function aiOgre(e, dt, dx, dy, dist, spd) {
+  const p = G.player, bk = bloodK(e), want = Math.atan2(dy, dx);
+  if (e.state === 'chase') {
+    e.cd -= dt * bk;
+    if (!e.roared && dist < 10) { e.roared = true; e.state = 'roar'; e.t = OA.roar; say(e, 'og_roar', .7); return; }
+    if (dist > 2) { step(e, want, 2.25 * spd * bk * dt); footfall(e); }
+    face(e, want, 3 * bk, dt);
+    if (e.cd <= 0 && !G.over && dist < 3.6) {
+      if (dist < 2.4 && Math.random() < .45) { e.state = 'sweepW'; e.t = OA.sweepW / bk; say(e, 'og_grunt', .55); }
+      else { e.state = 'smashW'; e.t = OA.smashW / bk; say(e, 'og_lift', .6); }
+    }
+  } else if (e.state === 'roar') { face(e, want, 4, dt); if (e.t > OA.roar - .1) G.shake = Math.max(G.shake, .08); if (e.t <= 0) { e.state = 'chase'; e.cd = .5; } }
+  else if (e.state === 'smashW') {
+    if (e.t > OA.smashW * .35) face(e, want, 2.6, dt);
+    const d = clamp(dist, 1.6, 2.6); e.tx = e.x + Math.cos(e.yaw) * d; e.ty = e.y + Math.sin(e.yaw) * d;
+    if (e.t <= 0) { e.state = 'smash'; e.t = OA.smash; e.hitDone = false; sound('og_swing', .6); }
+  } else if (e.state === 'smash') {
+    if (!e.hitDone && e.t < OA.smash * .45) { e.hitDone = true; DN.ogreImpact(e.tx, e.ty, 1.45, e, 1.6, .8); cleaveLine(e.x, e.y, e.yaw, 3.2); }
+    if (e.t <= 0) { e.state = 'smashR'; e.t = OA.smashR; }
+  } else if (e.state === 'smashR') { if (e.t <= 0) { e.state = 'chase'; e.cd = (1.1 + Math.random() * .8) / bk; } }
+  else if (e.state === 'sweepW') { face(e, want, 3.5, dt); if (e.t <= 0) { e.state = 'sweep'; e.t = OA.sweep; e.hitPlayer = false; sound('og_swing', .75); } }
+  else if (e.state === 'sweep') {
+    if (!e.hitPlayer && e.t < OA.sweep * .6 && dist < 3.1 && Math.abs(angDiff(want, e.yaw)) < 1.35) { e.hitPlayer = true; const was = G.atkE; G.atkE = e; if (hitP(e, 1.25, true, 11)) { sound('og_hit', .8); pfx('blunt-hit', p.x, p.y, { r: .7, life: .3 }); fsKick(Math.atan2(p.y - e.y, p.x - e.x), 3); } G.atkE = was; }
+    if (e.t <= 0) { e.state = 'sweepR'; e.t = OA.sweepR; }
+  } else if (e.state === 'sweepR') { if (e.t <= 0) { e.state = 'chase'; e.cd = (1 + Math.random() * .6) / bk; } }
+}
+// 투석꾼: 거리를 두고 땅에서 바위를 뽑아(먼지) 머리 위로 들었다 던져요(떨어질 자리 고리). 바짝 붙으면 두 손으로 밀쳐요
+function aiThrow(e, dt, dx, dy, dist, spd) {
+  const p = G.player, bk = bloodK(e), want = Math.atan2(dy, dx);
+  if (e.state === 'chase') {
+    e.cd -= dt * bk;
+    const mv = dist > 9 ? 1 : dist < 4.5 ? -.6 : 0;
+    if (mv) { step(e, mv > 0 ? want : want + Math.PI, Math.abs(mv) * 2.1 * spd * bk * dt); footfall(e); }
+    face(e, want, 3, dt);
+    if (e.cd <= 0 && !G.over) {
+      if (dist < 2.5) { e.state = 'shoveW'; e.t = OA.shoveW / bk; say(e, 'og_grunt', .55); }
+      else if (dist < 13) { e.state = 'rip'; e.t = OA.rip / bk; say(e, 'rock_rip', .7); }
+    }
+  } else if (e.state === 'rip') {
+    face(e, want, 2.5, dt);
+    if (!e.rock && e.t < OA.rip * .45) { e.rock = true; const q = [e.x + Math.cos(e.yaw) * 1.1, e.y + Math.sin(e.yaw) * 1.1]; dustRing(q[0], q[1], 7, .5); rocks(q[0], q[1], 3, { spread: TAU, v: 1.5, vz: 3 }); pfx('dirt-explosion', q[0], q[1], { r: .6, life: .5 }); }
+    if (e.t <= 0) { e.state = 'throwW'; e.t = OA.throwW / bk; }
+  } else if (e.state === 'throwW') {
+    face(e, want, 3.2, dt);
+    if (e.t <= 0) {
+      e.state = 'throw'; e.t = OA.throw; e.rock = false;
+      const lead = Math.min(1.2, dist / 12), tx = p.x + (p.vx || 0) * 0, ty = p.y, a = e.yaw, sx = e.x + Math.cos(a) * .8, sy = e.y + Math.sin(a) * .8;
+      DN.shoot({ arc: true, kind: 'boulder', sx, sy, tx: tx + (Math.random() - .5) * .6 * lead, ty: ty + (Math.random() - .5) * .6 * lead, x: sx, y: sy, life: .75 + dist * .035, hgt: 2.6 + dist * .08, lvl: e.lvl, mul: 1.4, by: e });
+      say(e, 'rock_throw', .7);
+    }
+  } else if (e.state === 'throw') { if (e.t <= 0) { e.state = 'chase'; e.cd = (2 + Math.random() * .8) / bk; } }
+  else if (e.state === 'shoveW') { face(e, want, 4, dt); if (e.t <= 0) { e.state = 'shove'; e.t = OA.shove; e.hitPlayer = false; sound('og_swing', .5); } }
+  else if (e.state === 'shove') {
+    if (!e.hitPlayer && dist < 2.6 && Math.abs(angDiff(want, e.yaw)) < 1.1) { e.hitPlayer = true; const was = G.atkE; G.atkE = e; if (hitP(e, .9, true, 13)) { sound('og_hit', .7); dustRing(p.x, p.y, 6, .4); } G.atkE = was; }
+    if (e.t <= 0) { e.state = 'chase'; e.cd = 1.2 / bk; }
+  }
+}
+// 주술사: 덩치들 뒤에서 거리를 두고 — 속박 고리 · 약화 저주 해골 불꽃 · 덩치에게 피의 의식(맞으면 끊겨요) · 토템 세우기. 붙으면 연기로 사라져요
+function allyFor(e) { let best = null, bd = 10; for (const o of G.enemies) if (o !== e && alive(o) && isBrute(o) && o.type !== 'boss' && !(o.bloodT > 0)) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } } return best; }
+function blinkAway(e) {
+  const p = G.player; let best = null;
+  for (let k = 0; k < 14; k++) { const a = Math.atan2(e.y - p.y, e.x - p.x) + (Math.random() - .5) * 2.4, d = 6 + Math.random() * 2.5, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (canStand(x, y, .8) && offPit(x, y, 1) && (!MAP.bossGate || Math.hypot(x - MAP.bossGate.room.x, y - MAP.bossGate.room.y) > MAP.bossGate.room.r + 1 || Math.hypot(e.x - MAP.bossGate.room.x, e.y - MAP.bossGate.room.y) < MAP.bossGate.room.r)) { best = [x, y]; break; } }
+  if (!best) return false;
+  pfx('blink-out', e.x, e.y, { r: .8, palette: SPIRIT_PAL, life: .4 }); pfx('smoke-bomb', e.x, e.y, { r: .7, life: .5 });
+  e.x = best[0]; e.y = best[1]; pfx('blink-in', e.x, e.y, { r: .8, palette: SPIRIT_PAL, life: .4 }); say(e, 'sh_blink', .6);
+  return true;
+}
+function aiShaman(e, dt, dx, dy, dist, spd) {
+  const p = G.player, want = Math.atan2(dy, dx);
+  for (const k of ['cdBind', 'cdHex', 'cdBlood', 'cdTotem', 'cdBlink']) if (e[k] > 0) e[k] -= dt;
+  if (e.state === 'chase') {
+    e.cd -= dt;
+    const mv = dist > 10 ? 1 : dist < 6 ? -1 : 0, side = Math.sin(G.time * .8 + e.bob * 5) * .9;
+    const c = Math.cos(want), s = Math.sin(want), mx = (c * mv * 1.9 - s * side) * spd * dt, my = (s * mv * 1.9 + c * side) * spd * dt;
+    if (canStand(e.x + mx, e.y + my, .6)) { e.x += mx; e.y += my; e.stride = (e.stride || 0) + Math.hypot(mx, my) * 3.2; }
+    face(e, want, 4, dt);
+    if (Math.random() < dt * .15 && dist < 12) say(e, 'sh_cackle', .4);
+    if (dist < 3.2 && !(e.cdBlink > 0)) { e.state = 'blinkW'; e.t = OA.blinkW; e.cdBlink = 6; return; }
+    if (dist < 2.2 && e.cd <= 0) { e.state = 'pokeW'; e.t = OA.pokeW; return; }
+    if (e.cd > 0 || G.over || dist > 13) return;
+    const ally = allyFor(e), tot = e.myTotem && alive(e.myTotem);
+    if (ally && !(e.cdBlood > 0) && Math.random() < .6) { e.state = 'bloodW'; e.t = OA.bloodW; e.bTarget = ally; e.chanHp = e.hp; e.chanDmg = 0; e.cdBlood = 11; say(e, 'blood_rite', .7); }
+    else if (!tot && !(e.cdTotem > 0) && dist > 4) { e.state = 'totemW'; e.t = OA.totemW; e.cdTotem = 14; say(e, 'sh_chant', .5); }
+    else if (!(e.cdBind > 0) && dist < 11) { e.state = 'bindW'; e.t = OA.bindW; e.cdBind = 5.5; DN.bindAt(p.x, p.y, 1.6, OA.bindW, e); }
+    else if (!(e.cdHex > 0)) { e.state = 'hexW'; e.t = OA.hexW; e.cdHex = 4.5; say(e, 'hex_cast', .55); }
+    else e.cd = .5;
+  } else if (e.state === 'bindW') { face(e, want, 4, dt); if (Math.random() < dt * 6) say(e, 'sh_rattle', .35); if (e.t <= 0) { e.state = 'chase'; e.cd = 1.1; } }
+  else if (e.state === 'hexW') {
+    face(e, want, 5, dt);
+    if (e.t <= 0) { e.state = 'chase'; e.cd = 1.2; const a = e.yaw, hx = e.x + Math.cos(a) * 1.2, hy = e.y + Math.sin(a) * 1.2;
+      DN.shoot({ kind: 'hex', x: hx, y: hy, z: 1.7, dx: Math.cos(a), dy: Math.sin(a), v: 5.6, life: 3, lvl: e.lvl, mul: .5, turn: 1.5, sec: 6 }); pfx('spell-charge', hx, hy, { r: .5, palette: HEX_PAL, life: .3 }); }
+  } else if (e.state === 'bloodW') {
+    const tg = e.bTarget; face(e, tg ? Math.atan2(tg.y - e.y, tg.x - e.x) : want, 4, dt);
+    if (!tg || !alive(tg)) { e.state = 'chase'; e.cd = .6; return; }
+    if (Math.random() < dt * 10) { const u = Math.random(); G.sparks.push({ x: lerp(e.x, tg.x, u), y: lerp(e.y, tg.y, u), z: 1.6 + Math.sin(u * Math.PI) * .8, vx: 0, vy: 0, vz: .4, t: 0, life: .4, color: [255, 80, 60], float: true, small: true }); }
+    if ((e.chanDmg || 0) > e.maxHp * .1) { e.state = 'stagger'; e.t = OA.stagger; e.chanHp = null; say(e, 'og_huff', .6); setStatus('주술을 끊었어요!', 1.2); pfx('dark-explosion', e.x, e.y, { r: .6, palette: BLOOD_PAL, life: .4 }); return; }
+    if (e.t <= 0) { e.state = 'chase'; e.cd = 1; e.chanHp = null; tg.bloodT = 9; say(tg, 'blood_roar', .8); pfx('mana-burst', tg.x, tg.y, { r: 1.3, palette: BLOOD_PAL, life: .6, light: .6 }); pfx('blessing', tg.x, tg.y, { r: 1, palette: BLOOD_PAL, life: .7 }); }
+  } else if (e.state === 'totemW') {
+    face(e, want, 3, dt);
+    if (!e.planted && e.t < OA.totemW * .4) { e.planted = true; const a = e.yaw + (Math.random() < .5 ? .7 : -.7), x = e.x + Math.cos(a) * 1.4, y = e.y + Math.sin(a) * 1.4;
+      if (canStand(x, y, .4)) { const n0 = G.enemies.length; spawnEnemy('ogretotem', x, y, e.lvl); const tt = G.enemies[n0]; if (tt) { Object.assign(tt, { awake: true, state: 'idle', cd: 1.5, bornT: G.time, yaw: Math.atan2(p.y - y, p.x - x), noLoot: true, xpK: .1, hp: tt.hp }); e.myTotem = tt; } sound('totem_plant', .7); dustRing(x, y, 6, .4); pfx('rune-circle', x, y, { r: .8, palette: SPIRIT_PAL, life: .6 }); } }
+    if (e.t <= 0) { e.state = 'chase'; e.cd = .8; e.planted = false; }
+  } else if (e.state === 'blinkW') { if (e.t <= 0) { blinkAway(e); e.state = 'chase'; e.cd = Math.min(e.cd, .4); } }
+  else if (e.state === 'pokeW') { face(e, want, 5, dt); if (e.t <= 0) { e.state = 'poke'; e.t = OA.poke; e.hitPlayer = false; sound('swish', .5); } }
+  else if (e.state === 'poke') { if (!e.hitPlayer && dist < 2.4 && Math.abs(angDiff(want, e.yaw)) < .9) { e.hitPlayer = true; const was = G.atkE; G.atkE = e; hitP(e, .7, false, 8); G.atkE = was; } if (e.t <= 0) { e.state = 'chase'; e.cd = 1.2; } }
+  else if (e.state === 'stagger') { if (e.t <= 0) { e.state = 'chase'; e.cd = .8; } }
+}
+// 주술 토템: 3.2초마다 초록 맥박 — 고리 안이면 느려지고, 둘레 오우거는 조금 나아요. 약하니 먼저 부숴요
+function aiTotem(e, dt) {
+  e.cd -= dt; e.yaw += dt * .3;
+  if (e.cd <= 0) { e.cd = 3.2; e.pulseAt = G.time; say(e, 'totem_pulse', .55);
+    const p = G.player; if (Math.hypot(p.x - e.x, p.y - e.y) < 5 && !G.over) { p.totemSlowT = 1.8; if (!(p._totMsg > G.time)) { p._totMsg = G.time + 6; setStatus('주술 토템의 맥박에 느려졌어요 · 토템을 부숴요', 1.6); } }
+    for (const o of G.enemies) if (o !== e && alive(o) && isOgre(o) && o.dn !== 'ogretotem' && Math.hypot(o.x - e.x, o.y - e.y) < 6 && o.hp < o.maxHp) { const h = Math.round(o.maxHp * .035); o.hp = Math.min(o.maxHp, o.hp + h); addFloater(o.x, o.y, 2.6, '+' + h, rgb(120, 240, 160)); pfx('life-steal', o.x, o.y, { r: .7, palette: SPIRIT_PAL, life: .5 }); }
+  }
+}
+// 두머리 오우거 (정예): 몽둥이꾼의 기술에 땅 울림(세 번 내리쳐 퍼지는 고리 셋), 주술사 머리가 따로 속박 고리·해골 불꽃을 걸어요. 두 머리가 가끔 서로 다퉈요(빈틈)
+function aiTwin(e, dt, dx, dy, dist, spd) {
+  const p = G.player, want = Math.atan2(dy, dx);
+  if (e.bickerT > 0) e.bickerT -= dt;
+  e.headCd = (e.headCd == null ? 3 : e.headCd) - dt;
+  if (e.headCd <= 0 && e.state === 'chase' && dist < 12 && !G.over) {   // 주술사 머리: 몸이 쫓는 동안 따로 주문
+    e.headCd = 4.5 + Math.random() * 1.5; e.castK = Math.random() < .55 ? 'bind' : 'hex';
+    if (e.castK === 'bind') DN.bindAt(p.x, p.y, 1.7, 1.2, e, { sec: 1.4 });
+    else { const a = want, hx = e.x + Math.cos(a) * 1.4, hy = e.y + Math.sin(a) * 1.4; DN.shoot({ kind: 'hex', x: hx, y: hy, z: 2.6, dx: Math.cos(a), dy: Math.sin(a), v: 6, life: 3, lvl: e.lvl, mul: .55, turn: 1.4, sec: 6 }); say(e, 'hex_cast', .6); }
+    e.castT = .6;
+  }
+  if (e.castT > 0) e.castT -= dt;
+  if (e.state === 'chase') {
+    e.cd -= dt;
+    if (dist > 2.2) { step(e, want, 2.35 * spd * dt, .9); footfall(e, .4); }
+    face(e, want, 2.8, dt);
+    if (Math.random() < dt * .06 && !(e.bickerT > 0)) { e.bickerT = 1.4; e.state = 'bicker'; e.t = 1.4; say(e, 'twin_bicker', .7); return; }
+    if (e.cd <= 0 && !G.over) {
+      if (dist < 5 && Math.random() < .35) { e.state = 'poundW'; e.t = OA.poundW; say(e, 'og_roar', .6); }
+      else if (dist < 2.6 && Math.random() < .5) { e.state = 'sweepW'; e.t = OA.sweepW; say(e, 'og_grunt', .6); }
+      else if (dist < 3.8) { e.state = 'smashW'; e.t = OA.smashW; say(e, 'og_lift', .6); }
+    }
+  } else if (e.state === 'bicker') { if (e.t <= 0) { e.state = 'chase'; e.cd = .4; } }
+  else if (e.state === 'poundW') { face(e, want, 3, dt); if (e.t <= 0) { e.state = 'pound'; e.t = OA.pound; e.pn = 0; } }
+  else if (e.state === 'pound') {
+    const n = Math.floor((OA.pound - e.t) / .5 + .3);
+    if (n > e.pn && e.pn < 3) { e.pn++; const q = [e.x + Math.cos(e.yaw) * 1.3, e.y + Math.sin(e.yaw) * 1.3]; DN.ogreImpact(q[0], q[1], 1.2, e, 1.1, .85, { snd: 'pound' }); DN.wave(q[0], q[1], 5.2, .75, e, .85); }
+    if (e.t <= 0) { e.state = 'smashR'; e.t = .6; }
+  } else aiOgre(e, dt, dx, dy, dist, spd);
+}
+const aiO = DN.ai;
+DN.ai = (e, dt, dx, dy, dist, spd) => {
+  if (!isOgre(e)) return aiO(e, dt, dx, dy, dist, spd);
+  if (e.bloodT > 0) e.bloodT -= dt;
+  if (e.dn === 'ogretotem') return aiTotem(e, dt);
+  if (e.state === 'groggy') { if (e.t <= 0) { e.state = 'chase'; e.gauge = 0; e.lock = 10; } return; }
+  if (e.dn === 'ogreshaman') return aiShaman(e, dt, dx, dy, dist, spd);
+  if (e.dn === 'ogrethrow') return aiThrow(e, dt, dx, dy, dist, spd);
+  if (e.dn === 'ogretwin') return aiTwin(e, dt, dx, dy, dist, spd);
+  aiOgre(e, dt, dx, dy, dist, spd);
+};
+// 죽을 때: 오우거는 앞으로 쿵 쓰러지고, 토템은 부서지며 초록 연기, 주술사의 고리는 사라져요
+const deO = DN.death;
+DN.death = e => {
+  if (!isOgre(e)) return deO(e);
+  if (e.dn === 'ogretotem') { sound('totem_break', .7); pfx('dark-explosion', e.x, e.y, { r: .7, palette: SPIRIT_PAL, life: .5 }); for (let k = 0; k < 8; k++) { const a = Math.random() * TAU; G.sparks.push({ x: e.x, y: e.y, z: .8 + Math.random(), vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 2.5, vz: 2 + Math.random() * 2, t: 0, life: .6, color: [104, 74, 48], small: false }); } return; }
+  say(e, 'og_die', e.type === 'elite' ? 1 : .8);
+  if (e.dn === 'ogreshaman' && G.ogBinds) G.ogBinds = G.ogBinds.filter(b => b.by !== e);
+  e.rock = false;
+  later(.42, () => { const q = [e.x + Math.cos(e.yaw) * 1.1, e.y + Math.sin(e.yaw) * 1.1]; bossImpact(q[0], q[1], e.type === 'elite' ? .8 : .5, { snd: 'boss_slam', rocks: false, pfx: 'heavy-landing' }); });
+};
+const rstO = DN.restState;
+DN.restState = e => e.dn === 'ogretotem' ? 'idle' : rstO ? rstO(e) : null;
+const spO = DN.spawned;
+DN.spawned = (e, type0) => { spO(e, type0); if (e.dn === 'ogretotem') { e.state = 'idle'; e.cd = 2; e.bornT = G.time; } if (isOgre(e)) { e.bob = e.bob || Math.random(); e.labelZ = { ogre: 3.4, ogrethrow: 3.3, ogreshaman: 3.8, ogretwin: 4.3, ogretotem: 3 }[e.dn]; } };
+
+/* ---------- 매 프레임 그림: 예고·고리·사슬 ---------- */
+const dwO = DN.drawWorld;
+DN.drawWorld = () => {
+  dwO();
+  const tick = Math.floor(G.time * 12), p = G.player;
+  for (const b of G.ogBinds || []) { const k = Math.min(1, b.t / b.T); if (!b.done) runeMark(b.x, b.y, b.r * (1 - k * .08), k, b.spin); else { const a = 1 - (b.t - b.T) / .4; if (a > 0) ring(b.x, b.y, b.r * (1 + (1 - a) * .3), 30, SPIRIT[2], true); } }
+  for (const w of G.ogWaves || []) { const R = lerp(w.r0, w.r1, Math.min(1, w.t / w.T)); ring(w.x, w.y, R, Math.max(16, R * 14 | 0), rgb(255, 214, 170), false); if (R > .7) ring(w.x, w.y, R - .22, Math.max(14, R * 12 | 0), HURT, true); }
+  if (p && p.bindT > 0) {   // 영혼 사슬: 땅 네 군데에서 허리로 초록 사슬
+    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .4, g0 = [p.x + Math.cos(a) * .95, p.y + Math.sin(a) * .95, 0], h = [p.x + Math.cos(a) * .12, p.y + Math.sin(a) * .12, .95];
+      for (let i = 0; i < 7; i++) { const u = i / 7, c = [lerp(g0[0], h[0], u), lerp(g0[1], h[1], u), lerp(g0[2], h[2], u) + Math.sin(u * Math.PI) * .12], q = project(...c); drawDots([[q.sx | 0, q.sy | 0], [(q.sx | 0) + (i & 1), (q.sy | 0) + 1 - (i & 1)]], i & 1 ? SPIRIT[2] : SPIRIT[1]); }
+      const q0 = project(...g0); drawDots([[q0.sx | 0, q0.sy | 0], [(q0.sx | 0) + 1, q0.sy | 0]], SPIRIT[3]); }
+  }
+  if (p && p.hexT > 0 && Math.floor(G.time * 4) % 2 === 0) { const q = project(p.x, p.y, 2.35), cx = q.sx | 0, cy = q.sy | 0, pts = []; SKULL_ROWS.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') pts.push([cx - 4 + i, cy - 4 + j]); }); drawDots(pts, rgb(190, 130, 255)); }
+  for (const e of G.enemies) {
+    if (!isOgre(e) || !alive(e)) continue;
+    if ((e.dn === 'ogre' || e.dn === 'ogretwin') && e.state === 'smashW' && e.tx != null) { const k = 1 - e.t / OA.smashW; DN.areaMark(e.tx, e.ty, 1.45, k); lineMark(e.x, e.y, e.yaw, 3.6, .2, HURT, tick); }
+    else if ((e.dn === 'ogre' || e.dn === 'ogretwin') && e.state === 'sweepW') sectorMark(e.x, e.y, e.yaw, 2.7, 3.1, 1 - e.t / OA.sweepW, .6);
+    else if (e.dn === 'ogretwin' && e.state === 'poundW') { const q = [e.x + Math.cos(e.yaw) * 1.3, e.y + Math.sin(e.yaw) * 1.3]; DN.areaMark(q[0], q[1], 1.2, 1 - e.t / OA.poundW); for (let r = 2; r <= 5; r += 1.5) ring(q[0], q[1], r, 30, HURT, true); }
+    else if (e.dn === 'ogrethrow' && e.state === 'shoveW') sectorMark(e.x, e.y, e.yaw, 1.6, 2.5, 1 - e.t / OA.shoveW, .5);
+    else if (e.dn === 'ogreshaman' && e.state === 'pokeW') lineMark(e.x, e.y, e.yaw, 2.3, .12, HURT, tick);
+    else if (e.dn === 'ogreshaman' && e.state === 'bloodW' && e.bTarget && alive(e.bTarget)) {   // 피의 의식: 주술사에서 덩치까지 붉은 줄
+      const a = project(e.x, e.y, 2.2), b = project(e.bTarget.x, e.bTarget.y, 2.2), n = Math.max(18, Math.hypot(b.sx - a.sx, b.sy - a.sy) / 1.5 | 0), pts = [];
+      for (let i = 0; i <= n; i++) { const u = i / n, x = lerp(a.sx, b.sx, u) + Math.sin(u * 9 + G.time * 14) * 2, y = lerp(a.sy, b.sy, u) - Math.sin(u * Math.PI) * 10; pts.push([x | 0, y | 0]); }
+      drawDots(pts, (tick & 1) ? rgb(255, 90, 70) : rgb(200, 40, 36));
+    }
+    if (e.dn === 'ogretotem' && e.pulseAt != null) { const k = (G.time - e.pulseAt) / .5; if (k < 1) { ring(e.x, e.y, 5 * EASE.outQuad(k), 44, SPIRIT[2], true); ring(e.x, e.y, 5 * EASE.outQuad(k) * .92, 40, SPIRIT[1], true); } }
+  }
+};
+
+/* ---------- 무리 채우기 (populate 끝에서): 주술사 곁에 토템, 덩치들은 둘씩 ---------- */
+const ppO = DN.populated;
+DN.populated = Z => {
+  if (!Z || MAP.den !== 'ogre') return ppO(Z);
+  const R = Math.random, L = Math.min(LV_CAP, areaLevel(MAP.zone)), room = MAP.bossGate ? MAP.bossGate.room : null;
+  const inRoom = (x, y) => room && Math.hypot(x - room.x, y - room.y) < room.r + 2;
+  // 덩치들이 겹겹이 뭉치지 않게: 무리마다 서로 1.9칸 안에 붙은 오우거는 셋에 하나꼴로 빼요
+  const keep = [];
+  for (const e of G.enemies) {
+    if (!(e.dn === 'ogre' || e.dn === 'ogrethrow' || e.dn === 'ogreshaman') || inRoom(e.x, e.y)) { keep.push(e); continue; }
+    const crowd = keep.filter(o => o.dn && o.dn !== 'ogretotem' && Math.hypot(o.x - e.x, o.y - e.y) < 1.9).length;
+    if (crowd && R() < .5) continue;
+    keep.push(e);
+  }
+  G.enemies = keep;
+  for (const e of G.enemies.slice()) {
+    if (e.dn !== 'ogreshaman' || inRoom(e.x, e.y) || R() > .55) continue;
+    for (let k = 0; k < 16; k++) { const a = R() * TAU, x = e.x + Math.cos(a) * 1.8, y = e.y + Math.sin(a) * 1.8; if (canStand(x, y, .5)) { const n0 = G.enemies.length; spawnEnemy('ogretotem', x, y, L); const tt = G.enemies[n0]; if (tt) { tt.state = 'idle'; tt.cd = 1 + R() * 2; tt.yaw = R() * TAU; e.myTotem = tt; } break; } }
+  }
+};
+DN.aiOgre = aiOgre; DN.aiThrow = aiThrow; DN.aiShaman = aiShaman; DN.aiTwin = aiTwin; DN.ogStep = step; DN.ogFace = face; DN.ogSay = say; DN.SKULL_ROWS = SKULL_ROWS; DN.SPIRIT_RGB = SPIRIT;
+})();
+
+/* ======================================================================================================
+   보스: 오우거 대족장 바르곤 — 거수 머리뼈 투구, 선돌 몽둥이, 왼팔에 감은 족장의 사슬, 등불 조각을 삼켜 빛나는 배.
+   선돌 내리찍기 · 크게 휘두르기 · 세 번 발 구르기 · 움켜쥐어 들었다 내리치기 · 뛰어 덮치기 · 고기 뜯기(세게 때리면 목이 메어요)
+   · 부하 부르기 · 대표기 '족장의 사슬'(걸리면 끌려가요) · 격노하면 주술 가면(초록 고리·저주) + 2페이즈 주술 고리 바닥
+   ====================================================================================================== */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2, BONE = DN.OBONE, SPIRIT_PAL = DN.SPIRIT_PAL, HEX_PAL = DN.HEX_PAL, BLOOD_PAL = DN.BLOOD_PAL;
+const CS = 1.75;   // 몸 배율
+const BA = DN.BA = { smashW: .9, smash: .24, smashR: .9, sweepW: .72, sweep: .4, sweepR: .5, stompW: .62, stomp: 1.35, grabW: .62, grab: .3, hold: 1.15, slam: .32, grabMiss: .8,
+  chainW: 1.0, chain: .7, reel: 1.6, cslamW: .3, cslam: .3, leapW: .6, leap: .8, feastGo: 4.5, feast: 4.4, choke: 1.7, roar: 1.0, callW: 1.4, maskW: 1.0, rec: .55 };
+const CV = { skin: [148, 124, 100], skinD: [108, 88, 70], belly: [170, 146, 116], cloth: [96, 66, 44], cloth2: [70, 48, 34], eye: [255, 170, 60], hair: [36, 28, 22], fur: [92, 76, 60], furD: [62, 50, 40], paint: [176, 44, 36] };
+const IRON = [70, 66, 66], IRON2 = [112, 106, 102];
+const isChief = e => e && e.dn === 'ogrechief';
+const bm = e => e.bloodT > 0 ? 1.25 : 1;
+function bhit(e, mul, x, y, push) {   // 바르곤의 한 방 (보스 피해 ×2)
+  const p = G.player; if (p.roll > 0 || G.over || p.iframe > 0) return false;
+  const was = G.atkE; G.atkE = e; hurtPlayer(hitDamage(e.lvl) * 2 * mul * bm(e), x, y, e.lvl, true, 'boss'); G.atkE = was;
+  if (push && !(p.steadyT > 0)) { const a = Math.atan2(p.y - y, p.x - x); p.vx += Math.cos(a) * push; p.vy += Math.sin(a) * push; }
+  return true;
+}
+const fw = (e, f, s = 0) => [e.x + Math.cos(e.yaw) * f - Math.sin(e.yaw) * s, e.y + Math.sin(e.yaw) * f + Math.cos(e.yaw) * s];
+function feastSpot(e) {
+  const P = DN.ogrePlan && DN.ogrePlan();
+  if (!P || !P.fire) return null;
+  const c = P.room, a = Math.atan2(c.y - P.fire.y, c.x - P.fire.x), d = P.fire.r + e.r + .5;
+  return { x: P.fire.x + Math.cos(a) * d, y: P.fire.y + Math.sin(a) * d, face: a + Math.PI, fire: P.fire };
+}
+function tryStand(x, y, e) { if (canStand(x, y, .9)) return [x, y]; for (let k = 1; k <= 6; k++) { const u = 1 - k / 7, qx = lerp(e.x, x, u), qy = lerp(e.y, y, u); if (canStand(qx, qy, .9)) return [qx, qy]; } return [e.x, e.y]; }
+
+/* ---------- 움직임 ---------- */
+DN.aiChief = (e, dt, dx, dy, dist, spd) => {
+  const p = G.player, rg = !!e.raged, want = Math.atan2(dy, dx), st = e.state;
+  if (e.bloodT > 0) e.bloodT -= dt;
+  for (const k of ['grabCd', 'leapCd', 'maskCd', 'stompCd']) if (e[k] > 0) e[k] -= dt;
+  const face = r => { e.yaw += clamp(angDiff(want, e.yaw), -r * dt, r * dt); };
+  if (st === 'groggy') { if (e.t <= 0) { e.state = 'chase'; e.gauge = 0; e.lock = 10; e.cd = .5; } return; }
+  if (st === 'chase') {
+    e.cd -= dt;
+    const hpF = e.hp / e.maxHp, fn = e.feastN || 0;
+    if ((fn === 0 && hpF < .65) || (fn === 1 && hpF < .3)) { e.feastN = fn + 1; e.state = 'feastGo'; e.t = BA.feastGo; e.spot = feastSpot(e); bossVoice(e, 'grunt'); sound('og_huff', .8); setStatus('바르곤이 배고파해요! 모닥불로 가서 고기를 뜯을 거예요', 2.2); return; }
+    if (!e.called && hpF < .45) { e.called = true; e.state = 'callW'; e.t = BA.callW; bossVoice(e, 'roar', 1); return; }
+    if (dist > 3) { const v = (rg ? 2.6 : 2.15) * spd * bm(e) * dt; e.x += Math.cos(e.yaw) * v; e.y += Math.sin(e.yaw) * v; e.stride = (e.stride || 0) + v * 2.2;
+      const s = Math.sin(e.stride || 0), was = e._ff; e._ff = s > 0; if (was != null && was !== e._ff) { sound('og_step', .45); if (dist < 9) fsQuake('v', 1.2, .18, 18); } }
+    face(2.4);
+    if (e.cd > 0 || G.over) return;
+    const m = (e.moves = (e.moves || 0) + 1);
+    if (dist > 8 && !(e.leapCd > 0)) { e.state = 'leapW'; e.t = BA.leapW; e.leapCd = 7; bossVoice(e, 'grunt'); }
+    else if (rg && !(e.maskCd > 0) && m % 3 === 0) { e.state = 'maskW'; e.t = BA.maskW; e.maskCd = 6; sound('sh_chant', .8); }
+    else if (dist < 3.6) {
+      if (!(e.stompCd > 0) && m % 4 === 2) { e.state = 'stompW'; e.t = BA.stompW; e.stompCd = 6; bossVoice(e, 'grunt'); }
+      else if (m % 2) { e.state = 'smashW'; e.t = BA.smashW; bossVoice(e, 'grunt'); sound('og_lift', .9); }
+      else { e.state = 'sweepW'; e.t = BA.sweepW; bossVoice(e, 'grunt'); }
+    } else if (dist < 5.8) {
+      if (!(e.grabCd > 0)) { e.state = 'grabW'; e.t = BA.grabW; e.grabCd = 5; bossVoice(e, 'grunt'); }
+      else if (!(e.stompCd > 0)) { e.state = 'stompW'; e.t = BA.stompW; e.stompCd = 6; bossVoice(e, 'grunt'); }
+      else e.cd = .2;
+    } else e.cd = .2;
+  }
+  // 선돌 내리찍기: 머리 위로 들었다 앞 땅을 찍어 갈라요 (몽둥이가 박혀 잠깐 빈틈)
+  else if (st === 'smashW') { if (e.t > BA.smashW * .3) face(2.2); const q = fw(e, 3.5); e.tx = q[0]; e.ty = q[1]; if (e.t <= 0) { e.state = 'smash'; e.t = BA.smash; e.hitDone = false; sound('og_swing', 1); } }
+  else if (st === 'smash') {
+    if (!e.hitDone && e.t < BA.smash * .4) { e.hitDone = true;
+      bossImpact(e.tx, e.ty, 1.7, { snd: 'boss_slam_big', rocks: true, cracks: true, pfx: 'ground-slam' }); cleaveLine(e.x, e.y, e.yaw, 6.5, .5);
+      if (Math.hypot(p.x - e.tx, p.y - e.ty) < 2.1) bhit(e, 1.75, e.tx, e.ty, 9);
+      else { const lf = (p.x - e.x) * Math.cos(e.yaw) + (p.y - e.y) * Math.sin(e.yaw), ls = -(p.x - e.x) * Math.sin(e.yaw) + (p.y - e.y) * Math.cos(e.yaw); if (lf > 3 && lf < 7 && Math.abs(ls) < .6) bhit(e, 1.1, p.x, p.y, 5); }
+      if (rg) for (let k = 0; k < 3; k++) later(.12 + k * .12, () => { const q = fw(e, 4.6 + k * 1.3); pfx('earth-spike', q[0], q[1], { r: .9, life: .6 }); if (Math.hypot(p.x - q[0], p.y - q[1]) < 1 && p.roll <= 0) bhit(e, .9, q[0], q[1], 6); });
+    }
+    if (e.t <= 0) { e.state = 'smashR'; e.t = BA.smashR; }
+  } else if (st === 'smashR') { if (e.t < BA.smashR * .3 && !e.pulled) { e.pulled = true; sound('rock_rip', .7); rocks(e.tx, e.ty, 4, { spread: TAU, v: 2, vz: 3 }); } if (e.t <= 0) { e.pulled = false; e.state = 'chase'; e.cd = rg ? .55 : .9; } }
+  // 크게 휘두르기: 몸을 비틀었다 230° 쓸어요
+  else if (st === 'sweepW') { face(3); if (e.t <= 0) { e.state = 'sweep'; e.t = BA.sweep; e.hitPlayer = false; sound('og_swing', 1.1); sound('boss_whirl', .5); } }
+  else if (st === 'sweep') {
+    const k = 1 - e.t / BA.sweep, sw = lerp(2.0, -2.0, EASE.inOutQuad(clamp(k, 0, 1))), ang = Math.abs(angDiff(want, e.yaw));
+    if (!e.hitPlayer && dist < 4.5 && ang < 2.0 && Math.abs(angDiff(want, e.yaw + sw)) < .5) { e.hitPlayer = true; if (bhit(e, 1.5, e.x, e.y, 13)) { sound('og_hit', 1); fsKick(want, 4); pfx('blunt-hit', p.x, p.y, { r: .9, life: .3 }); } }
+    if (Math.random() < dt * 40) { const q = fw(e, Math.cos(sw) * 4, Math.sin(sw) * 4); G.sparks.push({ x: q[0], y: q[1], z: .2, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 2, t: 0, life: .35, color: [150, 130, 104], small: true }); }
+    if (e.t <= 0) { e.state = 'sweepR'; e.t = BA.sweepR; }
+  } else if (st === 'sweepR') { if (e.t <= 0) { e.state = 'chase'; e.cd = rg ? .5 : .85; } }
+  // 세 번 발 구르기: 땅 울림 고리가 셋 퍼져요 (구르기로 넘어요)
+  else if (st === 'stompW') { face(2); if (e.t <= 0) { e.state = 'stomp'; e.t = BA.stomp; e.sn = 0; } }
+  else if (st === 'stomp') {
+    const n = Math.floor((BA.stomp - e.t) / .45);
+    if (n >= e.sn && e.sn < 3) { e.sn++; const q = fw(e, .6, e.sn & 1 ? .7 : -.7); bossImpact(q[0], q[1], 1.3, { snd: 'pound', rocks: true, pfx: 'heavy-landing' }); DN.wave(e.x, e.y, rg ? 7.5 : 6.5, .8, e, 1.7 * bm(e), { r0: 1.4, w: .55, push: 8 }); }
+    if (e.t <= 0) { e.state = 'rec'; e.t = BA.rec; }
+  }
+  // 움켜쥐기: 왼손을 뒤로 뺐다 덥석 — 걸리면 들어 올렸다 땅에 내리쳐요
+  else if (st === 'grabW') { face(3.2); if (e.t <= 0) { e.state = 'grab'; e.t = BA.grab; e.caught = false; sound('chief_grab', 1); e.gx = e.x; e.gy = e.y; } }
+  else if (st === 'grab') {
+    const k = 1 - e.t / BA.grab, q = tryStand(e.gx + Math.cos(e.yaw) * 1.4 * k, e.gy + Math.sin(e.yaw) * 1.4 * k, e); e.x = q[0]; e.y = q[1];
+    const h = fw(e, 2.6, -.4);
+    if (!e.caught && p.roll <= 0 && !(p.iframe > 0) && !G.over && !p.leap && Math.hypot(p.x - h[0], p.y - h[1]) < 1.45) {
+      e.caught = true; e.state = 'hold'; e.t = BA.hold; e.holdZ = 0; p.holdBy = e; e.px0 = p.x; e.py0 = p.y; p.recallOn && cancelRecall('붙잡혀서 귀환이 끊겼어요');
+      sound('chief_grab', .8); bossVoice(e, 'roar', .9); padRumble(.7, .5, 300); setStatus('바르곤에게 붙잡혔어요!', 1.4);
+      if (p.atk > 0) { p.atk = 0; } p.roll = 0;
+      return;
+    }
+    if (e.t <= 0) { e.state = 'grabMiss'; e.t = BA.grabMiss; dustRing(h[0], h[1], 6, .5); }
+  } else if (st === 'hold') {
+    e.holdZ = lerp(e.holdZ || 0, 2.4, 1 - Math.exp(-dt * 7));
+    if (Math.random() < dt * 3) sound('og_huff', .5);
+    if (e.t <= 0) { e.state = 'slam'; e.t = BA.slam; e.hitDone = false; sound('sk_whoosh', .9); }
+  } else if (st === 'slam') {
+    e.holdZ = Math.max(0, 2.4 * (e.t / BA.slam) ** 2);
+    if (!e.hitDone && e.t <= .02) {
+      e.hitDone = true; const h = fw(e, 2.4, -.3);
+      p.heldZ = 0; p.holdBy = null; p.iframe = 0; p.lockT = 0;
+      if (!canStand(h[0], h[1], .3)) { const q = fw(e, e.r + .7); p.x = canStand(q[0], q[1], .3) ? q[0] : e.px0; p.y = canStand(q[0], q[1], .3) ? q[1] : e.py0; } else { p.x = h[0]; p.y = h[1]; }
+      bossImpact(p.x, p.y, 2.0, { snd: 'boss_slam_big', rocks: true, cracks: true, pfx: 'ground-slam' });
+      bhit(e, 2.3, e.x, e.y, 10); fsFocus(p.x, p.y, 1.2, { life: .3, n: 24, al: .5 });
+      p.iframe = Math.max(p.iframe, .6);
+    }
+    if (e.t <= 0) { e.state = 'rec'; e.t = BA.rec + .3; }
+  } else if (st === 'grabMiss') { if (e.t <= 0) { e.state = 'chase'; e.cd = .5; } }
+  // 대표기 족장의 사슬: 머리 위로 갈고리를 돌리다 던져요 — 걸리면 끌려가 내리찍혀요
+  else if (st === 'chainW') {
+    if (e.t > .35) { face(4); e.ca = e.yaw; } else e.yaw = e.ca;
+    if ((e.rattle = (e.rattle || 0) - dt) <= 0) { e.rattle = .25; sound('chain_reel', .5); }
+    if (e.t <= 0) { e.state = 'chain'; e.t = BA.chain; e.hk = { d: 1.5, out: true }; sound('chain_throw', 1); fsKick(e.ca + Math.PI, 2); }
+  } else if (st === 'chain') {
+    const H = e.hk; e.yaw = e.ca;
+    if (H.out) { H.d += 26 * dt; const hx = e.x + Math.cos(e.ca) * H.d, hy = e.y + Math.sin(e.ca) * H.d;
+      if (p.roll <= 0 && !(p.iframe > 0) && !G.over && !p.leap && Math.hypot(p.x - hx, p.y - hy) < .85) {
+        bhit(e, .6, hx, hy, 0); p.iframe = 0; e.state = 'reel'; e.t = BA.reel; p.pull = .3; p.puller = e; p.goto = null; p.roll = 0;
+        sound('chain_hook', 1); pfx('blunt-hit', p.x, p.y, { r: .7, life: .3 }); padRumble(.6, .5, 250); setStatus('족장의 사슬에 걸렸어요! 끌려가요', 1.4); bossVoice(e, 'roar', .8); return; }
+      if (H.d > 12.5 || airBlocked(hx, hy) > .4) { H.out = false; sound('chain_hook', .5); dustRing(hx, hy, 4, .3); } }
+    else { H.d -= 30 * dt; if (H.d <= 1.5) { e.state = 'rec'; e.t = BA.rec; e.hk = null; } }
+  } else if (st === 'reel') {
+    e.yaw = e.ca; p.pull = Math.max(p.pull || 0, .15); p.puller = e;
+    if ((e.rattle = (e.rattle || 0) - dt) <= 0) { e.rattle = .22; sound('chain_reel', .7); }
+    if (Math.random() < dt * 30) G.sparks.push({ x: p.x, y: p.y, z: .05, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 1.5, t: 0, life: .3, color: [140, 120, 96], small: true });
+    if (dist < e.r + 1.25 || e.t <= 0) { e.state = 'cslamW'; e.t = BA.cslamW; p.pull = 0; p.puller = null; e.hk = null; sound('og_lift', .9); }
+  } else if (st === 'cslamW') { face(5); const q = fw(e, 2.6); e.tx = q[0]; e.ty = q[1]; if (e.t <= 0) { e.state = 'cslam'; e.t = BA.cslam; e.hitDone = false; } }
+  else if (st === 'cslam') {
+    if (!e.hitDone && e.t < BA.cslam * .5) { e.hitDone = true; bossImpact(e.tx, e.ty, 1.9, { snd: 'boss_slam_big', rocks: true, cracks: true, pfx: 'ground-slam' }); if (Math.hypot(p.x - e.tx, p.y - e.ty) < 2.2) bhit(e, 1.9, e.tx, e.ty, 10); }
+    if (e.t <= 0) { e.state = 'smashR'; e.t = BA.smashR * .8; }
+  }
+  // 뛰어 덮치기: 웅크렸다 멀리 뛰어 내 자리로 떨어져요
+  else if (st === 'leapW') { face(4); if (e.t <= 0) { const q = tryStand(p.x, p.y, e); e.state = 'leap'; e.t = BA.leap; e.l0 = [e.x, e.y]; e.l1 = q; e.jz = 0; sound('sk_whoosh', 1); dustRing(e.x, e.y, 10, 1); bossImpact(e.x, e.y, .7, { snd: 'boss_slam', rocks: false, pfx: 'dirt-explosion' }); } }
+  else if (st === 'leap') {
+    const u = clamp(1 - e.t / BA.leap, 0, 1); e.x = lerp(e.l0[0], e.l1[0], u); e.y = lerp(e.l0[1], e.l1[1], u); e.jz = Math.sin(u * Math.PI) * 4.2;
+    if (e.t <= 0) { e.jz = 0; e.state = 'rec'; e.t = 1.0; bossImpact(e.x, e.y, 2.1, { snd: 'boss_slam_big', rocks: true, cracks: true, pfx: 'heavy-landing' }); DN.wave(e.x, e.y, 5, .55, e, 1.3 * bm(e), { r0: 2.2, w: .5 }); if (dist < 3) bhit(e, 1.8, e.x, e.y, 11); fsFocus(e.x, e.y, 1.6, { life: .3, n: 24, al: .5 }); }
+  }
+  // 고기 뜯기: 모닥불 꼬치에서 고기를 뜯어 먹으며 나아요. 이때 세게(최대 체력 7%) 때리면 목이 메어 한참 쓰러져요
+  else if (st === 'feastGo') {
+    const S = e.spot;
+    if (!S) { e.state = 'feast'; e.t = BA.feast; e.chanDmg = 0; e.chanHp = e.hp; e.healT = 0; e.chompT = 0; setStatus('바르곤이 고기를 뜯어요! 지금 세게 때리면 목이 메어요', 2.4); return; }
+    const ddx = S.x - e.x, ddy = S.y - e.y, d = Math.hypot(ddx, ddy), a = Math.atan2(ddy, ddx);
+    e.yaw += clamp(angDiff(a, e.yaw), -5 * dt, 5 * dt);
+    if (d > .3) { const v = Math.min(d, 3.4 * spd * dt); e.x += ddx / d * v; e.y += ddy / d * v; e.stride = (e.stride || 0) + v * 2.2; const s = Math.sin(e.stride), was = e._ff; e._ff = s > 0; if (was != null && was !== e._ff) sound('og_step', .5); }
+    if (d <= .3 || e.t <= 0) { e.state = 'feast'; e.t = BA.feast; e.yaw = S.face; e.chanDmg = 0; e.chanHp = e.hp; e.healT = 0; e.chompT = 0; setStatus('바르곤이 고기를 뜯어요! 지금 세게 때리면 목이 메어요', 2.4); }
+  } else if (st === 'feast') {
+    if (e.spot) e.yaw = e.spot.face;
+    if ((e.chompT -= dt) <= 0) { e.chompT = .55; sound('feast_chomp', .85); const m = fw(e, 1.4); for (let k = 0; k < 4; k++) G.sparks.push({ x: m[0], y: m[1], z: 3.6, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 1 + Math.random() * 2, t: 0, life: .5, color: k & 1 ? [150, 60, 44] : [210, 170, 120], small: true }); }
+    if ((e.healT -= dt) <= 0) { e.healT = .5; const h = Math.round(e.maxHp * .011); e.hp = Math.min(e.maxHp, e.hp + h); addFloater(e.x, e.y, 4.4, '+' + h, rgb(255, 170, 90)); }
+    if ((e.chanDmg || 0) > e.maxHp * .07) {
+      e.state = 'choke'; e.t = BA.choke; e.chanHp = null; sound('feast_choke', 1.1); bossVoice(e, 'grunt', 1); setStatus('바르곤이 고기에 목이 메었어요! 지금이에요', 2.2);
+      fsFocus(e.x, e.y, 1.4, { life: .3, n: 22, al: .45 }); e.flash = .2; return;
+    }
+    if (e.t <= 0) { e.state = 'roar'; e.t = BA.roar; e.chanHp = null; e.bloodT = 8; bossVoice(e, 'roar', 1.1); pfx('mana-burst', e.x, e.y, { r: 2.2, palette: BLOOD_PAL, life: .7, light: .6 }); setStatus('배부른 바르곤이 기운이 넘쳐요! (8초 동안 더 세게)', 2); fsQuake('v', 4, .5, 10); }
+  } else if (st === 'choke') {
+    if (Math.random() < dt * 6) { const m = fw(e, 1.2); G.sparks.push({ x: m[0], y: m[1], z: 3.5, vx: Math.cos(e.yaw) * 2, vy: Math.sin(e.yaw) * 2, vz: .5, t: 0, life: .4, color: [200, 160, 120], small: true }); }
+    if (e.t <= 0) { e.state = 'groggy'; e.t = 3.6; e.gauge = 100; bossImpact(e.x, e.y, 1.3, { snd: 'boss_slam', rocks: false, pfx: 'heavy-landing' }); }
+  } else if (st === 'roar') { if (e.t > BA.roar * .5) G.shake = Math.max(G.shake, .12); if (e.t <= 0) { e.state = 'chase'; e.cd = .6; } }
+  // 부하 부르기: 가슴을 두드리며 울부짖으면 굴 벽 위에서 오우거 둘이 뛰어내려요
+  else if (st === 'callW') {
+    if ((e.beat = (e.beat || 0) - dt) <= 0) { e.beat = .28; sound('war_drum', .8); fsQuake('v', 2, .2, 14); }
+    if (e.t <= 0) {
+      const P = DN.ogrePlan && DN.ogrePlan(), c = P ? P.room : { x: e.x, y: e.y, r: 10 };
+      for (let k = 0; k < 2; k++) {
+        let q = null; for (let n = 0; n < 16 && !q; n++) { const a = Math.atan2(p.y - c.y, p.x - c.x) + (k ? 1 : -1) * (.6 + Math.random() * .8), d = c.r - 2.5 - Math.random() * 2, x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d; if (canStand(x, y, .9)) q = [x, y]; }
+        if (!q) continue;
+        const n0 = G.enemies.length; spawnEnemy(k ? 'ogrethrow' : 'ogre', q[0], q[1], e.lvl - 2); const s = G.enemies[n0]; if (!s) continue;
+        Object.assign(s, { awake: true, state: 'roar', t: .8, roared: true, noLoot: true, xpK: .35, cd: 1, yaw: Math.atan2(p.y - q[1], p.x - q[0]) });
+        later(.05 + k * .2, () => { bossImpact(q[0], q[1], .9, { snd: 'boss_slam', rocks: true, pfx: 'heavy-landing' }); });
+      }
+      setStatus('오우거들이 굴 벽 위에서 뛰어내려요!', 2); e.state = 'rec'; e.t = .6;
+    }
+  }
+  // 주술 가면 (격노 뒤): 왼손에 초록 불 — 내 자리에 속박 고리 + 해골 불꽃 셋
+  else if (st === 'maskW') {
+    face(3); if (Math.random() < dt * 8) sound('sh_rattle', .4);
+    if (e.t <= 0) { DN.bindAt(p.x, p.y, 2.1, 1.05, e, { mul: 1.4, sec: 1.4 });
+      for (let k = -1; k <= 1; k++) { const a = e.yaw + k * .45, h = fw(e, 1.6, -.6); DN.shoot({ kind: 'hex', x: h[0], y: h[1], z: 3.2, dx: Math.cos(a), dy: Math.sin(a), v: 6.5, life: 3, lvl: e.lvl, mul: 1.1, turn: 1.3, sec: 6, src: 'boss' }); }
+      sound('hex_cast', 1); e.state = 'rec'; e.t = .5; }
+  } else if (st === 'rec') { if (e.t <= 0) { e.state = 'chase'; e.cd = rg ? .6 : 1; } }
+};
+const aiP = DN.ai;
+DN.ai = (e, dt, dx, dy, dist, spd) => isChief(e) ? DN.aiChief(e, dt, dx, dy, dist, spd) : aiP(e, dt, dx, dy, dist, spd);
+// 대표기 '족장의 사슬' (다른 동작 중이면 조금 뒤에 다시)
+const sgP = DN.sig;
+DN.sig = (e, id, a) => {
+  if (id !== 'ogrechief') return sgP(e, id, a);
+  if (!(e.state === 'chase' || e.state === 'rec')) { e.sigCd = .5; return false; }
+  e.state = 'chainW'; e.t = BA.chainW; e.ca = a; e.hk = null; return true;
+};
+// 붙잡힌 동안: 손에 매달려 들림 · 2페이즈 주술 고리 위에 오래 서 있으면 사슬에 묶임
+DN.chiefTick = dt => {
+  const p = G.player; if (!p) return;
+  const e = p.holdBy;
+  if (e && alive(e) && (e.state === 'hold' || e.state === 'slam') && !(e.stun > 0)) {
+    const h = fw(e, 2.4, -.3); p.x = h[0]; p.y = h[1]; p.heldZ = Math.max(.01, e.holdZ || 0); p.lockT = Math.max(p.lockT || 0, .08); p.iframe = Math.max(p.iframe, .08); p.vx = p.vy = 0; p.roll = 0; p.pull = 0;
+  } else if (e) { p.heldZ = 0; p.holdBy = null; if (!canStand(p.x, p.y, .3)) { p.x = e.px0; p.y = e.py0; } }
+  if (typeof PHASE !== 'undefined' && PHASE && PHASE.kind === 'rune' && PHASE.st === 'done' && !G.over) {
+    const z = hazardAt(p.x, p.y, 'rune'), inR = z && z.w > .1 && !(p.bindT > 0);
+    if (inR) { p.runeT = (p.runeT || 0) + dt; if (!(p._runeMsg > G.time)) { p._runeMsg = G.time + 8; setStatus('주술 고리 안이에요! 오래 서 있으면 묶여요', 1.6); }
+      if (p.runeT > 1.2) { p.runeT = -1.2; DN.bindPlayer(1.3); const was = G.atkE; G.atkE = null; hurtPlayer(hitDamage(p.lvl || 30) * .6, p.x, p.y, p.lvl || 30, false, 'boss'); G.atkE = was; DN.runePop(p.x, p.y, 1.2); } }
+    else p.runeT = Math.max(Math.min(p.runeT || 0, 0), (p.runeT || 0) - dt * 2);
+  } else p.runeT = 0;
+};
+
+/* ---------- 자세 ---------- */
+function chiefPose(e, t, B) {
+  const st = e.state, u = k => clamp(1 - e.t / k, 0, 1);
+  const base = { R: [.4, 1.05, 1.0], L: [.4, -.95, .85], cd: [.5, .28, -.6], lean: .18, crouch: .04, head: 0, jaw: .15, kneel: 0, wide: .06, tw: 0, look: 0, liftR: 0, liftL: 0, snap: 8 };
+  if (st === 'dead') { const k = EASE.inQuad(clamp(1 - e.t / .35, 0, 1)); return { ...base, R: [1.1, .9, .3], L: [1.1, -.8, .3], cd: [.3, .9, -.1], lean: lerp(.3, 1.45, k), crouch: lerp(.1, .6, k), head: .35, jaw: .7, snap: 6 }; }
+  if (st === 'groggy') return { ...base, R: [.95, .85, .2], L: [.9, -.8, .2], cd: [.4, .9, -.2], lean: .6, crouch: .45, head: .4, jaw: .6, kneel: 1, snap: 6 };
+  if (st === 'choke') { const sh = Math.sin(t * 16) * .06; return { ...base, R: [.62 + sh, .28, 2.05], L: [.62 - sh, -.28, 2.05], cd: [.2, .9, -.6], lean: -.15 + sh, head: -.55, jaw: 1, snap: 14 }; }
+  if (st === 'roar') { const k = Math.sin(u(BA.roar) * Math.PI); return { ...base, R: [.3, 1.3, 1.6 + k], L: [.3, -1.3, 1.6 + k], cd: [-.3, .3, .9], lean: -.15 * k, head: -.5 * k, jaw: 1, snap: 7 }; }
+  if (st === 'callW') { const b = Math.sin(t * 22) > 0; return { ...base, R: b ? [.62, .32, 1.95] : [.4, .75, 2.2], L: b ? [.4, -.75, 2.2] : [.62, -.32, 1.95], cd: [-.4, .4, .8], lean: -.12, head: -.45, jaw: 1, snap: 22 }; }
+  if (st === 'smashW') { const k = EASE.outQuad(u(BA.smashW)); return { ...base, R: [lerp(.42, -.1, k), lerp(.98, .3, k), lerp(1.55, 3.15, k)], L: [lerp(.4, -.05, k), lerp(-.95, -.15, k), lerp(.85, 3.05, k)], cd: [lerp(-.55, -.75, k), .05, lerp(.8, .6, k)], lean: lerp(.18, -.22, k), head: -.25 * k, jaw: .3 + .6 * k, snap: 9 }; }
+  if (st === 'smash' || st === 'cslam') return { ...base, R: [1.3, .24, .55], L: [1.22, -.02, .62], cd: [.92, 0, -.38], lean: .66, crouch: .3, head: .1, jaw: 1, snap: 40 };
+  if (st === 'smashR') return { ...base, R: [1.25, .26, .5], L: [1.15, -.05, .6], cd: [.92, 0, -.38], lean: .55, crouch: .25, head: -.05, jaw: .5, snap: 8 };
+  if (st === 'cslamW') return { ...base, R: [-.1, .3, 3.1], L: [-.05, -.2, 3.0], cd: [-.75, .05, .6], lean: -.2, jaw: .8, snap: 18 };
+  if (st === 'sweepW') { const k = EASE.outQuad(u(BA.sweepW)); return { ...base, R: [lerp(.42, -.5, k), lerp(.98, 1.3, k), lerp(1.55, 1.5, k)], L: [.6, -.7, 1.5], cd: [-.7, .7, .1], lean: .1, tw: -.7 * k, head: -.1, jaw: .5, snap: 9 }; }
+  if (st === 'sweep') { const k = EASE.inOutQuad(u(BA.sweep)), ph = lerp(2.0, -2.0, k); return { ...base, R: [Math.cos(ph) * 1.4, Math.sin(ph) * 1.4, 1.35], L: [.6, -.7, 1.5], cd: [Math.cos(ph), Math.sin(ph), -.05], lean: .28, tw: lerp(-.7, .9, k), jaw: 1, snap: 30 }; }
+  if (st === 'sweepR') return { ...base, R: [.9, -1.1, 1.1], L: [.5, -.8, 1.3], cd: [.6, -.8, -.1], lean: .3, tw: .8, jaw: .5, snap: 8 };
+  if (st === 'stompW') { const k = EASE.outQuad(u(BA.stompW)); return { ...base, R: [.2, 1.3, 1.9], L: [.3, -1.3, 1.9], lean: -.12 * k, liftR: .55 * k, jaw: .7, snap: 9 }; }
+  if (st === 'stomp') { const ph = ((BA.stomp - e.t) / .45) % 1, n = Math.floor((BA.stomp - e.t) / .45), up = ph > .45 ? (ph - .45) / .55 : 0, sideR = n % 2 === 1; return { ...base, R: [.2, 1.3, 1.9], L: [.3, -1.3, 1.9], lean: ph < .3 ? .2 : -.08, crouch: ph < .25 ? .18 : 0, liftR: sideR ? up * .55 : 0, liftL: sideR ? 0 : up * .55, jaw: 1, snap: ph < .25 ? 30 : 12 }; }
+  if (st === 'grabW') return { ...base, L: [-.4, -1.05, 1.95], R: [.3, 1.05, 1.7], lean: -.1, tw: .5, jaw: .6, snap: 10 };
+  if (st === 'grab') return { ...base, L: [1.85, -.25, 1.2], lean: .5, tw: -.4, crouch: .15, jaw: 1, snap: 34 };
+  if (st === 'grabMiss') return { ...base, L: [1.6, -.3, .4], lean: .7, crouch: .3, tw: -.3, jaw: .4, snap: 8 };
+  if (st === 'hold') { const hz = e.holdZ || 0; return { ...base, L: [1.3, -.18, (hz + 1.05) / CS], R: [.2, 1.1, 1.9], lean: -.12, tw: -.2, head: -.3, look: -.2, jaw: .8 + .2 * Math.sin(t * 9), snap: 12 }; }
+  if (st === 'slam') { const hz = e.holdZ || 0; return { ...base, L: [1.35, -.18, Math.max(.3, (hz + 1.05) / CS)], R: [.3, 1.1, 1.6], lean: .5 * (1 - hz / 2.4), crouch: .25 * (1 - hz / 2.4), tw: -.2, jaw: 1, snap: 40 }; }
+  if (st === 'chainW') { const a = t * 15; return { ...base, L: [.25 + Math.cos(a) * .35, -.45 + Math.sin(a) * .35, 3.05], lean: -.08, tw: .25, head: -.15, jaw: .5, snap: 30 }; }
+  if (st === 'chain') return { ...base, L: [1.4, -.32, 2.0], lean: .35, tw: -.4, jaw: 1, snap: 30 };
+  if (st === 'reel') { const k = Math.sin(t * 10) * .12; return { ...base, L: [-.25 + k, -.85, 1.6], R: [.3, 1.0, 1.7], lean: -.25, tw: .55, crouch: .12, jaw: .9, snap: 14 }; }
+  if (st === 'leapW') { const k = u(BA.leapW); return { ...base, R: [-.3, .9, 1.4], L: [-.3, -.9, 1.4], lean: .5 * k, crouch: .45 * k, jaw: .6, snap: 10 }; }
+  if (st === 'leap') return { ...base, R: [-.1, .3, 3.1], L: [-.05, -.25, 3.0], cd: [-.7, .05, .65], lean: -.15, crouch: -.05, liftR: .3, liftL: .3, jaw: 1, snap: 10 };
+  if (st === 'feast') { const c = Math.sin(t * 11.4); return { ...base, R: [.52, .22, 2.02 + c * .05], L: [.58, -.35, 1.42], lean: .08, crouch: .1, head: .1 + c * .08, jaw: .25 + .75 * (c > 0 ? 1 : 0), wide: .2, snap: 12 }; }
+  if (st === 'maskW') { const sh = Math.sin(t * 30) * .06; return { ...base, L: [.95 + sh, -.45, 2.45], lean: -.06, head: -.25, jaw: .8, snap: 10 }; }
+  return base;
+}
+
+/* ---------- 그리기 ---------- */
+function drawChief(e) {
+  const B = bossMotion(e), t = B.t, st = e.state, fl = e.flash > 0 && st !== 'dead', rg = !!e.raged;
+  const S0 = bossEase(e, chiefPose(e, t, B), B.dt), moving = (st === 'chase' || st === 'feastGo') && B.mv > .08;
+  const warn = /W$/.test(st || '') && st !== 'maskW' && Math.floor(t * 14) % 2 === 1;
+  const G3 = DN.ogreRig(e, CV, S0, B, { S: CS, fl, warn, blood: e.bloodT > 0, moving, fat: .3, heads: 1, z: e.jz || 0, noNeck: true, open: [st === 'grab' || st === 'grabW' || st === 'hold' || st === 'slam' || st === 'grabMiss' || st === 'maskW', st === 'callW'],
+    eyes: rg ? [[150, 255, 190]] : null });
+  const { R3, ball, tube, C, M, arm, heads, Bp, L, add } = G3, lit = !fl && st !== 'dead', hd = heads[0];
+  // 등불 조각을 삼킨 배: 살갗 아래로 빛이 비치고 핏줄 같은 빛 줄
+  { const bc = Bp(.28 + .036 + .58 * .9, 0, 1.34), q = partProj(bc, 0), pul = .7 + .3 * Math.sin(t * 3.1);
+    if (lit) { sphere(bc[0], bc[1], bc[2], .2 * CS * pul, [255, 220, 140], 'glow'); sphere(bc[0], bc[1], bc[2] + .02, .1 * CS, [255, 250, 220], 'glow');
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + .3, r = (9 + (k & 1) * 4) * pul; zLine({ sx: q.sx, sy: q.sy, d: q.d - 2 }, { sx: q.sx + Math.cos(a) * r, sy: q.sy + Math.sin(a) * r * .8, d: q.d - 2 }, rgb(255, 200, 110), 1, 0); } } }
+  // 전투 칠: 가슴과 팔에 붉은 줄
+  if (lit) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) { const a = partProj(Bp(.6, sd * (.12 + k * .12), 2.05 - k * .02), 0), b = partProj(Bp(.55, sd * (.16 + k * .12), 1.78 - k * .03), 0); zLine({ ...a, d: a.d - 3 }, { ...b, d: b.d - 3 }, rgb(...CV.paint), 1, 0); }
+  // 털가죽 망토: 어깨 위 커다란 털 뭉치와 등 뒤로 늘어진 가죽
+  const fur = C(CV.fur), furD = C(CV.furD);
+  for (const sd of [-1, 1]) { ball(Bp(-.1, sd * .7, 2.26), .4, fur, 'moss'); for (let n = 0; n < 4; n++) tube(Bp(-.1 + (n - 1.5) * .14, sd * (.8 + Math.abs(n - 1.5) * .04), 2.1), Bp(-.12 + (n - 1.5) * .17, sd * .92, 1.72 - (n & 1) * .1), .15, .05, n & 1 ? fur : furD, 'moss'); }
+  for (let n = 0; n < 9; n++) { const q = (n - 4) * .2, w = Math.sin(t * 1.4 + n) * .03; tube(Bp(-.38, q * .9, 2.3), Bp(-.62 - Math.abs(q) * .12 + w, q * 1.15, .62 + (n & 1) * .14), .24, .12, n & 1 ? furD : fur, 'moss'); }
+  ball(Bp(-.36, 0, 2.36), .44, furD, 'moss');
+  // 거수 머리뼈 투구: 머리 위 뼈 투구, 앞으로 휜 엄니 둘, 눈구멍 (격노하면 초록 불)
+  { const H = hd.H;
+    ball(H(.3, 0, 2.56), .27, C(BONE[1])); ball(H(.46, 0, 2.56), .2, C(BONE[0])); ball(H(.18, 0, 2.5), .2, C(BONE[2]));
+    for (const s2 of [-1, 1]) { ball(H(.6, s2 * .12, 2.56), .065, C([34, 28, 22])); if (lit && rg) { const q = H(.63, s2 * .12, 2.58); sphere(q[0], q[1], q[2], .045 * CS, [140, 255, 180], 'glow'); if (!STILL && Math.random() < .25) G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: 0, vy: 0, vz: 1.5, t: 0, life: .4, color: [120, 246, 170], float: true, small: true }); } }
+    ball(H(.6, 0, 2.47), .085, C(BONE[1]));   // 코 구멍 뼈
+    for (const s2 of [-1, 1]) { const P = [[.5, .22, 2.42], [.64, .42, 2.3], [.76, .62, 2.32], [.8, .76, 2.5], [.72, .82, 2.72]]; let pr = H(P[0][0], s2 * P[0][1], P[0][2]);
+      for (let i = 1; i < P.length; i++) { const q = H(P[i][0], s2 * P[i][1], P[i][2]); tube(pr, q, .085 - i * .012, .075 - i * .014, C(i < 3 ? BONE[0] : BONE[1])); pr = q; }
+      if (rg) for (let k = 0; k < 2; k++) { const q = H(.76, s2 * .62, 2.3); tube(q, H(.74 + k * .05, s2 * (.64 + k * .04), 2.06 - k * .05), .02, .01, C([[60, 160, 110], [200, 60, 50]][k]), 'cloth'); } }
+    if (lit && !rg) for (const s2 of [-1, 1]) { const q = partProj(H(.6, s2 * .12, 2.56), 0); drawDots([[q.sx | 0, q.sy | 0]], rgb(255, 150, 60)); }
+  }
+  // 선돌 몽둥이: 손목에서 S0.cd 방향으로 — 통나무 자루 끝에 묶은 선돌, 빛나는 룬
+  if (st !== 'feast') {
+    const w = arm.R.ik.wr, cd = (() => { const v = S0.cd, m = Math.hypot(...v) || 1; return v.map(x => x / m); })();
+    const P = k => w.map((v, j) => v + cd[j] * k), hilt = P(-.22), sb = P(.55), tip = P(1.75);
+    tube(R3(hilt), R3(sb), .07, .085, C([104, 76, 50]), 'wood');
+    for (const k of [.4, .52]) ball(R3(P(k)), .1, C([80, 60, 40]), 'leather');
+    let v = [-cd[1], cd[0], 0]; { const m = Math.hypot(...v); v = m < .2 ? [1, 0, 0] : v.map(x => x / m); }
+    const STN = C([100, 94, 86]), STN2 = C([82, 78, 72]);
+    tube(R3(P(.5)), R3(P(1.05)), .24, .32, STN, 'rock'); tube(R3(P(1.05)), R3(tip), .32, .26, STN2, 'rock'); ball(R3(tip), .25, STN2, 'rock');
+    for (const [k, o] of [[.8, .14], [1.2, -.16], [1.5, .12]]) ball(R3(add(P(k), v, o)), .22, k > 1 ? STN2 : STN, 'rock');
+    if (lit) partMarks(R3(P(1.2)), .3 * CS, 31, { cracks: 2, crackC: [50, 46, 42], patches: 1, patchC: [84, 100, 62] });
+    for (const k of [.62, .8]) ball(R3(P(k)), .2, C([96, 70, 46]), 'leather');   // 감은 가죽 끈
+    if (lit) { for (let k = 0; k < 4; k++) { const q = partProj(R3(add(P(1.0 + k * .2), v, (k & 1 ? .08 : -.08))), 0); drawDots([[q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0]], rgb(255, 170, 70)); } }
+  } else {   // 고기 뜯는 동안: 몽둥이는 옆 땅에 꽂아 두고, 손엔 꼬치에서 뜯은 거수 다리
+    const g0 = G3.W3(.25, 1.55, 0), g1 = G3.W3(.18, 1.6, 1.9); taper([g0[0], g0[1], 0], g1, .3 * CS, .22 * CS, C([118, 110, 100]), M('rock'));
+    const w = arm.R.palm, mt = R3(add(w, arm.R.u, .2)); ball(mt, .26, C([150, 64, 44]), 'leather'); ball(R3(add(w, arm.R.u, .32)), .2, C([120, 52, 36]), 'leather');
+    tube(R3(add(w, arm.R.u, -.15)), R3(add(w, arm.R.u, .5)), .05, .05, C(BONE[0])); ball(R3(add(w, arm.R.u, .58)), .08, C(BONE[0]));
+  }
+  // 족장의 사슬: 왼팔에 감기고, 손목에서 늘어진 갈고리 (던지면 그 자리까지 뻗어요)
+  { const a = arm.L;
+    for (let k = 0; k < 4; k++) ball(R3(a.ik.el.map((v, j) => lerp(v, a.ik.wr[j], .2 + k * .2))), .14, C(k & 1 ? IRON2 : IRON), 'gloss');
+    const w0 = R3(a.palm); let end;
+    if (e.hk && (st === 'chain')) { const d = e.hk.d; end = [e.x + Math.cos(e.ca) * d, e.y + Math.sin(e.ca) * d, 1.4]; }
+    else if (st === 'reel') { const p = G.player; end = [p.x, p.y, .9]; }
+    else if (st === 'chainW') { const an = t * 15; end = [w0[0] + Math.cos(an) * 1.6, w0[1] + Math.sin(an) * 1.6, w0[2] + .2]; }
+    else end = [w0[0] + Math.cos(e.yaw) * .2, w0[1] + Math.sin(e.yaw) * .2, Math.max(.3, w0[2] - 1.3)];
+    const n = Math.max(4, Math.min(28, Math.hypot(end[0] - w0[0], end[1] - w0[1], end[2] - w0[2]) / .32 | 0)), sag = st === 'chain' || st === 'reel' ? .3 : .1;
+    for (let i = 1; i <= n; i++) { const u = i / n; sphere(lerp(w0[0], end[0], u), lerp(w0[1], end[1], u), lerp(w0[2], end[2], u) - Math.sin(u * Math.PI) * sag, i & 1 ? .12 : .09, C(i & 1 ? [150, 144, 138] : IRON), M('gloss')); }
+    const ha = st === 'chain' ? e.ca : st === 'reel' ? Math.atan2(G.player.y - e.y, G.player.x - e.x) : e.yaw;
+    for (let i = 0; i < 4; i++) { const a0 = ha + Math.PI / 2 + i * .55; taper([end[0] + Math.cos(a0) * .15 * i * .5, end[1] + Math.sin(a0) * .15 * i * .5, end[2] - i * .06], [end[0] + Math.cos(a0 + .55) * .18 * (i + 1) * .5, end[1] + Math.sin(a0 + .55) * .18 * (i + 1) * .5, end[2] - (i + 1) * .06], .07 - i * .012, .06 - i * .013, C(IRON2), M('gloss')); }
+  }
+  // 주술 가면 손: 초록 불
+  if (lit && st === 'maskW') { const q = R3(add(arm.L.palm, [0, 0, 1], .25)), f = .8 + .2 * Math.sin(t * 20); sphere(q[0], q[1], q[2], .14 * CS * f, [120, 240, 160], 'glow'); sphere(q[0], q[1], q[2] + .15, .08 * CS, [220, 255, 230], 'glow'); if (!STILL) G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: (Math.random() - .5), vy: (Math.random() - .5), vz: 2, t: 0, life: .5, color: [120, 246, 170], float: true, small: true }); }
+  if (lit && e.bloodT > 0 && !STILL && Math.random() < .5) { const q = Bp((Math.random() - .5) * .8, (Math.random() - .5) * 1.4, 1.2 + Math.random() * 1.1); G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: 0, vy: 0, vz: 1.4, t: 0, life: .5, color: [255, 90, 60], float: true, small: true }); }
+  castShadow(e.x, e.y, 1.6 * CS, .95 * CS, 1, 0);
+}
+const drP = DN.drawer;
+DN.drawer = e => isChief(e) ? drawChief : drP(e);
+DN.drawChief = drawChief; DN.chiefPose = chiefPose;
+const bcP = DN.bodyC;
+DN.bodyC = e => isChief(e) ? CV.skin : DN.isOgre(e) ? (e.dn === 'ogretotem' ? [104, 74, 48] : DN.OSKIN[e.dn].skin) : bcP(e);
+// 쓰러질 때: 무릎 꿇었다 앞으로 쿵, 배에서 빛이 새어 나와요
+const deP = DN.death;
+DN.death = e => {
+  if (!isChief(e)) return deP(e);
+  e.hk = null; const p = G.player; if (p.holdBy === e) { p.heldZ = 0; p.holdBy = null; }
+  later(1.25, () => { const q = fw(e, 2.2); bossImpact(q[0], q[1], 1.8, { snd: 'boss_slam', rocks: true, pfx: 'heavy-landing' }); pfx('holy-pillar', e.x, e.y, { r: 1.2, life: 1.2, light: .8 }); });
+};
+// 예고: 내리찍을 자리 · 휘두를 부채꼴 · 움켜쥘 손 · 사슬 줄 · 덮칠 자리 · 붙잡혔을 때 · 주술 고리 위의 충전
+const dwP = DN.drawWorld;
+DN.drawWorld = () => {
+  dwP();
+  const tick = Math.floor(G.time * 12), p = G.player;
+  for (const e of G.enemies) {
+    if (!isChief(e) || !alive(e)) continue;
+    const st = e.state;
+    if ((st === 'smashW' || st === 'cslamW') && e.tx != null) { DN.areaMark(e.tx, e.ty, st === 'smashW' ? 2.1 : 2.2, st === 'smashW' ? 1 - e.t / BA.smashW : 1 - e.t / BA.cslamW); if (st === 'smashW') lineMark(e.x, e.y, e.yaw, 7, .3, HURT, tick); }
+    else if (st === 'sweepW') DN.sectorMark(e.x, e.y, e.yaw, 4.0, 4.5, 1 - e.t / BA.sweepW, 1);
+    else if (st === 'grabW') DN.sectorMark(e.x, e.y, e.yaw - .12, .9, 4.1, 1 - e.t / BA.grabW, 1);
+    else if (st === 'stompW') { const k = 1 - e.t / BA.stompW; for (let r = 2; r <= 6.5; r += 1.5) ring(e.x, e.y, r, 40, k > .7 && tick & 1 ? rgb(255, 236, 220) : HURT, true); }
+    else if (st === 'chainW' && e.ca != null) { lineMark(e.x, e.y, e.ca, 12.5, .55, e.t < .35 ? rgb(255, 236, 220) : HURT, tick); }
+    else if (st === 'leap' && e.l1) DN.areaMark(e.l1[0], e.l1[1], 2.8, 1 - e.t / BA.leap);
+    else if (st === 'leapW') DN.areaMark(p.x, p.y, 2.8, .05);
+    else if (st === 'feast' || st === 'choke') {   // 고기 뜯는 동안 목 메기까지 남은 피해: 머리 위 작은 막대
+      const q = project(e.x, e.y, 5.4), w = 30, k = st === 'choke' ? 1 : clamp((e.chanDmg || 0) / (e.maxHp * .07), 0, 1), x0 = (q.sx | 0) - w / 2, y0 = q.sy | 0, A = [], Bk = [];
+      for (let i = 0; i < w; i++) for (let j = 0; j < 3; j++) (i / w < k ? A : Bk).push([x0 + i, y0 + j]);
+      drawDots(Bk, rgb(50, 36, 30)); drawDots(A, st === 'choke' && tick & 1 ? rgb(255, 255, 255) : rgb(255, 170, 70));
+    }
+  }
+  if (p && p.runeT > 0) DN.runeMark(p.x, p.y, 1.1, clamp(p.runeT / 1.2, 0, 1), G.time * 3);
+};
+})();
+
+/* ---------- 도감: 오우거 동굴의 적 (순환) ---------- */
+(() => {
+'use strict';
+const DN = window.DN, TAU = Math.PI * 2, OGRE = new Set(['ogre', 'ogrethrow', 'ogreshaman', 'ogretotem', 'ogretwin', 'ogrechief']);
+Object.assign(DN.GAL, {
+  ogre: { reg: 11, name: '오우거 몽둥이꾼', type: '일반 적', icon: '👹', desc: '어깨가 산만 한 오우거. 작은 머리를 어깨 사이로 내밀고, 엄니가 아래턱에서 솟았어요. 처음 나를 보면 울부짖고, 느리게 다가와 몽둥이를 머리 위로 들었다(앞 땅에 빨간 동그라미와 줄) 쾅 내리찍거나, 몸을 비틀어(부채꼴) 옆으로 크게 휘둘러 날려 보내요. 내리찍은 뒤엔 몽둥이가 박혀 잠깐 빈틈이에요.', rows: [['체력', '보통의 1.75배'], ['내리찍기', '반경 1.45칸 · 1.6배 피해 · 땅이 갈라짐'], ['휘두르기', '부채꼴 3.1칸 · 1.25배 · 크게 밀침'], ['빈틈', '내리찍은 뒤 0.75초']] },
+  ogrethrow: { reg: 11, name: '오우거 투석꾼', type: '일반 적', icon: '🪨', desc: '털가죽을 두른 잿빛 오우거. 거리를 두고 땅에서 바위를 뽑아(먼지) 두 손으로 머리 위에 들었다 던져요. 떨어질 자리에 빨간 고리가 차오르니 고리 밖으로. 바짝 붙으면 두 손으로 세게 밀쳐요.', rows: [['체력', '보통의 1.3배'], ['바위', '반경 1.55칸 · 1.4배 피해 · 밀침'], ['거리', '4.5~9칸을 지킴'], ['밀치기', '2.5칸 안 · 크게 밀침']] },
+  ogreshaman: { reg: 11, name: '오우거 주술사', type: '일반 적', icon: '🦴', desc: '사슴 머리뼈를 쓰고 얼굴에 흰 칠을 한 마른 오우거. 해골 지팡이 끝에 초록 혼불이 타요. 덩치들 뒤에서 — 내 발밑에 초록 속박 고리(좁혀지다 사슬이 솟아요: 안에 있으면 1.5초 묶여 움직이지도 구르지도 못해요), 보라 해골 불꽃(천천히 따라와요: 맞으면 6초 약화 저주 — 주는 피해 −25%·받는 피해 +15%), 덩치에게 피의 의식(붉은 줄: 1.5초 안에 체력 10%만큼 때리면 끊겨요, 다 되면 덩치가 9초 빨라지고 세짐), 주술 토템 세우기. 가까이 가면 연기로 사라져요.', rows: [['체력', '보통의 0.9배'], ['속박 고리', '반경 1.6칸 · 1.15초 뒤 · 1.5초 묶임'], ['약화 저주', '6초 · 주는 피해 −25% · 받는 피해 +15%'], ['피의 의식', '덩치 9초 · 빠르기 ×1.3 · 피해 ×1.25']] },
+  ogretotem: { reg: 11, name: '주술 토템', type: '소환물', icon: '🗿', desc: '주술사가 세우는 해골 토템 기둥. 3.2초마다 초록 맥박이 5칸까지 퍼져 — 안에 있으면 1.8초 느려지고, 둘레 오우거는 체력이 조금씩 차요. 약하니 보이면 먼저 부숴요.', rows: [['체력', '보통의 0.42배'], ['맥박', '3.2초마다 · 반경 5칸'], ['느려짐', '1.8초 · 이동 ×0.62'], ['치유', '둘레 오우거 최대 체력 3.5%']] },
+  ogretwin: { reg: 11, name: '두머리 오우거', type: '정예', icon: '👺', desc: '머리가 둘인 커다란 붉은 오우거. 오른쪽 머리는 싸움꾼(흉터·귀고리), 왼쪽 머리는 주술사(흰 칠·깃털). 몸은 몽둥이꾼처럼 내리찍고 휘두르다 세 번 땅을 쳐 땅 울림 고리 셋을 퍼뜨리고(구르기로 넘어요), 그동안 주술사 머리가 따로 속박 고리·해골 불꽃을 걸어요. 가끔 두 머리가 서로 다투느라 멈춰요 — 빈틈.', rows: [['체력', '정예'], ['땅 울림', '고리 셋 · 5.2칸까지 · 0.85배'], ['주술 머리', '4.5~6초마다 속박 고리 또는 해골 불꽃'], ['다툼', '1.4초 멈춤']] },
+  ogrechief: { reg: 11, name: '오우거 대족장 바르곤', type: '보스', icon: '🍖', desc: '오우거 동굴의 대족장. 거수 머리뼈를 투구로 쓰고, 선돌을 묶은 몽둥이를 들고, 왼팔엔 갈고리 사슬을 감았어요. 등불 조각을 고기인 줄 알고 삼켜서 배가 빛나요. 선돌 내리찍기(땅이 길게 갈라짐) · 크게 휘두르기 · 세 번 발 구르기(땅 울림 고리 셋) · 움켜쥐기(걸리면 들어 올렸다 땅에 내리쳐요) · 멀면 뛰어 덮치기 · 체력 45%에 부하 둘 부르기. 체력 65%·30%엔 모닥불로 가서 고기를 뜯으며 나아요 — 그동안 최대 체력 7%만큼 때리면 목이 메어 한참 쓰러져요. 대표기 「족장의 사슬」: 머리 위로 갈고리를 돌리다(긴 줄) 던져서, 걸리면 끌려가 내리찍혀요. 격노하면 주술 가면 — 초록 고리·해골 불꽃을 쓰고, 바닥에 주술 고리 다섯(오래 서 있으면 묶여요).', rows: [['체력', '보스'], ['약점', '불 −10% (냉기 +20%)'], ['움켜쥐기', '들었다 내리침 · 4.6배 피해'], ['고기 뜯기', '초당 2.2% 회복 · 7% 때리면 목 메어 3.6초 쓰러짐'], ['족장의 사슬', '12.5칸 · 걸리면 끌려가 내리찍힘']] },
+});
+const gs0 = DN.galSpawn;
+DN.galSpawn = (id, at) => {
+  if (!OGRE.has(id)) return gs0(id, at);
+  G.enemies = []; DN.reset();
+  if (id === 'ogrechief') { spawnEnemy('boss', at, at, 41); Object.assign(G.enemies[0], DN.LATE_BOSS.ogrechief, { bossId: 'ogrechief' }); }
+  else if (id === 'ogretwin') { spawnEnemy('elite', at, at, 40); Object.assign(G.enemies[0], { dn: 'ogretwin', ename: '두머리 오우거', r: 1.15, kind: 'ogretwin', pal: null, labelZ: 4.3 }); }
+  else spawnEnemy(id, at, at, 40);
+  const e = G.enemies[0]; Object.assign(e, { awake: true, hx: e.x, hy: e.y, state: 'chase', sub: null, t: 0, cd: 9, yaw: .785, flash: 0, bornT: -9, bob: .3 });
+};
+const gsd0 = DN.GAL_SOUNDS, TOOL = '합성 (tools/dnsfx.py)', MIX = '기존 샘플 겹침', REC = 'OpenGameArt CC0 녹음 (tools/dnsfx.py)';
+DN.GAL_SOUNDS = SRC => [...gsd0(SRC), ['던전 · 오우거 동굴', [
+  ['og_roar', '오우거 울부짖음', '처음 볼 때 · 두머리 땅 울림', REC], ['og_grunt', '오우거 으르렁', '기술 준비', REC], ['og_huff', '오우거 거친 숨', '빈틈 · 붙잡았을 때', REC], ['og_die', '오우거 죽음', '오우거가 쓰러질 때', REC],
+  ['og_lift', '몽둥이 들기', '내리찍기 준비', MIX], ['og_swing', '몽둥이 휘두름', '내리찍기·휘두르기', MIX], ['og_smash', '몽둥이 쿵', '내리찍기', MIX], ['og_hit', '몽둥이에 맞음', '휘두르기·밀치기', MIX],
+  ['rock_rip', '바위 뽑기', '투석꾼', MIX], ['rock_throw', '바위 던지기', '투석꾼', MIX], ['rock_land', '바위 떨어짐', '투석꾼', MIX],
+  ['sh_chant', '주술 읊조림', '주술사 · 토템 세우기', TOOL], ['sh_cackle', '주술사 낄낄', '주술사', REC], ['sh_rattle', '뼈 딸랑이', '속박 고리 거는 중', TOOL],
+  ['bind_rise', '사슬 솟음', '속박 고리', MIX + ' + ' + TOOL], ['bind_snap', '사슬에 묶임', '속박 고리', MIX + ' + ' + TOOL], ['hex_cast', '저주 불꽃', '해골 불꽃', MIX], ['hex_hit', '약화 저주', '해골 불꽃에 맞을 때', MIX],
+  ['blood_rite', '피의 의식', '주술사', MIX], ['blood_roar', '피의 포효', '의식을 받은 덩치', MIX], ['totem_plant', '토템 세우기', '주술사', MIX], ['totem_pulse', '토템 맥박', '주술 토템', MIX], ['totem_break', '토템 부서짐', '주술 토템', MIX],
+  ['twin_bicker', '두 머리 다툼', '두머리 오우거', REC], ['pound', '땅 울림', '두머리 · 바르곤 발 구르기', MIX],
+  ['chain_throw', '사슬 던지기', '족장의 사슬', TOOL + ' + ' + MIX], ['chain_hook', '갈고리 걸림', '족장의 사슬', TOOL + ' + ' + MIX], ['chain_reel', '사슬 당기기', '족장의 사슬', TOOL + ' + ' + MIX],
+  ['chief_grab', '움켜쥐기', '바르곤', MIX], ['feast_chomp', '고기 뜯기', '바르곤 고기 뜯기', MIX], ['feast_choke', '목 메임', '바르곤', REC], ['rune_flare', '주술 고리 바닥', '2페이즈', MIX],
+  ['bv_ogrechief_roar', '바르곤 포효', '깨어날 때 · 격노 · 사슬', SRC], ['bv_ogrechief_grunt', '바르곤 으르렁', '기술 준비', SRC], ['bv_ogrechief_die', '바르곤 마지막 울음', '쓰러질 때', SRC]]]];
+const go0 = DN.galOwnDeath;
+DN.galOwnDeath = e => go0(e) || OGRE.has(e.dn);
+const gl0 = DN.galShotLand;
+DN.galShotLand = s => {
+  if (s.kind === 'boulder') { bossImpact(s.x, s.y, .6, { snd: 'rock_land', rocks: true, pfx: 'ground-slam' }); return; }
+  if (s.kind === 'hex') { pfx('dark-explosion', s.x, s.y, { r: .6, palette: DN.HEX_PAL, life: .45 }); return; }
+  if (gl0) gl0(s);
+};
+function seg(L, t) { let u = t, i = 0; while (i < L.length - 1 && u >= L[i][1]) { u -= L[i][1]; i++; } return { st: L[i][0], T: L[i][1], u, rest: Math.max(0, L[i][1] - u), i }; }
+const total = L => L.reduce((a, b) => a + b[1], 0);
+function galTick(dt) {   // 도감: 고리·땅 울림만 돌려요 (맞히지 않아요)
+  for (const b of G.ogBinds || []) { b.t += dt; b.spin += dt * 1.6; if (b.t >= b.T && !b.done) { b.done = true; pfx('shadow-tendrils', b.x, b.y, { r: b.r * .7, palette: DN.SPIRIT_PAL, life: .6 }); sound('bind_rise', .4); } }
+  G.ogBinds = (G.ogBinds || []).filter(b => b.t < b.T + .4);
+  for (const w of G.ogWaves || []) w.t += dt; G.ogWaves = (G.ogWaves || []).filter(w => w.t < w.T);
+}
+const OA = () => DN.OA, BA = () => DN.BA;
+const OG_L = () => { const A = OA(); return [['chase', 1.2], ['roar', A.roar], ['chase', .5], ['smashW', A.smashW], ['smash', A.smash], ['smashR', A.smashR], ['chase', .4], ['sweepW', A.sweepW], ['sweep', A.sweep], ['sweepR', A.sweepR]]; };
+const TH_L = () => { const A = OA(); return [['chase', 1], ['rip', A.rip], ['throwW', A.throwW], ['throw', A.throw], ['chase', .8], ['shoveW', A.shoveW], ['shove', A.shove], ['chase', .4]]; };
+const SH_L = () => { const A = OA(); return [['chase', 1], ['bindW', A.bindW], ['chase', .6], ['hexW', A.hexW], ['chase', .6], ['bloodW', A.bloodW], ['chase', .4], ['totemW', A.totemW], ['blinkW', A.blinkW], ['chase', .6]]; };
+const TW_L = () => { const A = OA(); return [['chase', 1], ['castW', .7], ['smashW', A.smashW], ['smash', A.smash], ['smashR', A.smashR], ['bicker', 1.4], ['poundW', A.poundW], ['pound', A.pound], ['smashR', .5], ['castW', .7], ['chase', .4]]; };
+const CH_L = () => { const A = BA(); return [['chase', 1.2], ['leapW', A.leapW], ['leap', A.leap], ['rec', .6], ['smashW', A.smashW], ['smash', A.smash], ['smashR', A.smashR], ['sweepW', A.sweepW], ['sweep', A.sweep], ['sweepR', A.sweepR], ['stompW', A.stompW], ['stomp', A.stomp], ['rec', .3],
+  ['grabW', A.grabW], ['grab', A.grab], ['grabMiss', A.grabMiss], ['chainW', A.chainW], ['chain', A.chain], ['rec', .3], ['feast', 2.4], ['choke', A.choke], ['groggy', 1.4], ['maskW', A.maskW], ['rec', .4], ['dead', .6]]; };
+const gf0 = DN.galFrame;
+DN.galFrame = (e, t, dt) => {
+  if (!OGRE.has(e.dn)) return gf0(e, t, dt);
+  const once = (key, f) => { if (e._g !== key) { e._g = key; f(); } };
+  const F = .785, P = G.player, fx = Math.cos(F), fy = Math.sin(F), at = (f, s = 0) => [e.hx + fx * f - fy * s, e.hy + fy * f + fx * s];
+  const put = q => { e.x = q[0]; e.y = q[1]; };
+  e.flash = 0; e.yaw = F; e.raged = false; e.bloodT = 0;
+  if (e.dn === 'ogretotem') { put(at(0)); e.state = 'idle'; e.yaw = F; const k = Math.floor(t / 3.2); if (e._pk !== k) { e._pk = k; e.pulseAt = G.time; sound('totem_pulse', .35); } }
+  else if (e.dn === 'ogre') {
+    const S = seg(OG_L(), t % total(OG_L())); e.state = S.st; e.t = S.rest; put(at(-1.2));
+    if (S.i === 0) { e._g = null; put(at(-2.4 + S.u / S.T * 1.2)); e.stride = (e.stride || 0) + dt * 2.6; }
+    if (S.st === 'chase' && S.i) e.stride = (e.stride || 0) + dt * .5;
+    if (S.st === 'roar') once('roar', () => sound('og_roar', .45));
+    if (S.st === 'smashW') { const q = at(1.2); e.tx = q[0]; e.ty = q[1]; once('lift', () => sound('og_lift', .4)); }
+    if (S.st === 'smash' && S.u > S.T * .55) once('sm', () => { bossImpact(e.tx, e.ty, .6, { snd: 'og_smash', rocks: true, pfx: 'heavy-landing' }); cleaveLine(e.x, e.y, F, 3.2); });
+    if (S.st === 'sweep') once('sw', () => sound('og_swing', .45));
+  } else if (e.dn === 'ogrethrow') {
+    const S = seg(TH_L(), t % total(TH_L())); e.state = S.st; e.t = S.rest; put(at(-1.6));
+    if (S.i === 0) { e._g = null; e.rock = false; }
+    if (S.st === 'rip') { once('rip', () => sound('rock_rip', .45)); if (S.u > S.T * .55 && !e.rock) { e.rock = true; const q = at(-.6); dustRing(q[0], q[1], 6, .4); rocks(q[0], q[1], 3, { spread: TAU, v: 1.5, vz: 3 }); } }
+    if (S.st === 'throw') once('th', () => { e.rock = false; sound('rock_throw', .45); const q = at(-1); DN.shoot({ arc: true, kind: 'boulder', sx: q[0], sy: q[1], x: q[0], y: q[1], tx: P.x, ty: P.y, life: .8, hgt: 2.6 }); });
+    if (S.st === 'shove') once('sh', () => sound('og_hit', .4));
+  } else if (e.dn === 'ogreshaman') {
+    const S = seg(SH_L(), t % total(SH_L())); e.state = S.st === 'totemW' ? 'totemW' : S.st; e.t = S.rest; put(at(-1.8, S.st === 'chase' ? Math.sin(t * 1.3) * .5 : 0));
+    if (S.i === 0) { e._g = null; e.planted = false; }
+    if (S.st === 'chase') e.stride = (e.stride || 0) + dt * 2;
+    if (S.st === 'bindW') once('bind', () => DN.bindAt(P.x, P.y, 1.6, S.T, { lvl: 1 }));
+    if (S.st === 'hexW' && S.rest < .05) once('hex', () => { const q = at(-.6); DN.shoot({ kind: 'hex', x: q[0], y: q[1], z: 1.7, dx: fx, dy: fy, v: 5.6, life: 1.0 }); sound('hex_cast', .4); });
+    if (S.st === 'bloodW') { once('bl', () => sound('blood_rite', .4)); if (Math.random() < dt * 10) { const q = at(-.6 + Math.random() * 2.2, -1.4); G.sparks.push({ x: q[0], y: q[1], z: 1.6 + Math.random(), vx: 0, vy: 0, vz: .5, t: 0, life: .4, color: [255, 80, 60], float: true, small: true }); } }
+    if (S.st === 'totemW' && S.u > S.T * .6) once('tot', () => { const q = at(-1.2, 1.4); sound('totem_plant', .4); dustRing(q[0], q[1], 6, .4); pfx('rune-circle', q[0], q[1], { r: .8, palette: DN.SPIRIT_PAL, life: .6 }); });
+    if (S.st === 'blinkW' && S.rest < .05) once('blink', () => { pfx('blink-out', e.x, e.y, { r: .8, palette: DN.SPIRIT_PAL, life: .4 }); pfx('smoke-bomb', e.x, e.y, { r: .7, life: .5 }); sound('sh_blink', .4); });
+  } else if (e.dn === 'ogretwin') {
+    const S = seg(TW_L(), t % total(TW_L())); e.state = S.st; e.t = S.rest; put(at(-1.6)); e.bickerT = S.st === 'bicker' ? S.rest : 0;
+    if (S.i === 0) { e._g = null; e.stride = (e.stride || 0) + dt * 2.4; }
+    if (S.st === 'castW') { e.castK = S.i === 1 ? 'bind' : 'hex'; e.castT = .6; once('c' + S.i, () => { if (S.i === 1) DN.bindAt(P.x, P.y, 1.7, 1.2, { lvl: 1 }); else { const q = at(-.6); DN.shoot({ kind: 'hex', x: q[0], y: q[1], z: 2.6, dx: fx, dy: fy, v: 6, life: 1 }); sound('hex_cast', .4); } }); }
+    if (S.st === 'smashW') { const q = at(.6); e.tx = q[0]; e.ty = q[1]; }
+    if (S.st === 'smash' && S.u > S.T * .55) once('sm', () => { bossImpact(e.tx, e.ty, .6, { snd: 'og_smash', rocks: true, pfx: 'heavy-landing' }); cleaveLine(e.x, e.y, F, 3.4); });
+    if (S.st === 'bicker') once('bk', () => sound('twin_bicker', .45));
+    if (S.st === 'pound') { const n = Math.floor(S.u / .5 + .3); if (n > (e.pn || 0) && n <= 3) { e.pn = n; const q = at(-.2); bossImpact(q[0], q[1], .5, { snd: 'pound', rocks: true, pfx: 'heavy-landing' }); DN.wave(q[0], q[1], 5.2, .75, { lvl: 1 }); } }
+    else e.pn = 0;
+  } else if (e.dn === 'ogrechief') {
+    const A = BA(), L = CH_L(), S = seg(L, t % total(L)); e.state = S.st; e.t = S.rest; e.yaw = F;
+    put(at(S.i < 13 ? -1.6 : -1));
+    if (S.i === 0) { e._g = null; e.sn = 0; put(at(-4.2 + S.u / S.T * 1.2)); e.stride = (e.stride || 0) + dt * 2.4; }
+    const k = .6;
+    if (S.st === 'leapW') put(at(-3));
+    if (S.st === 'leap') { const q0 = at(-3), q1 = at(-1.6), u = S.u / S.T; e.l0 = q0; e.l1 = q1; put([lerp(q0[0], q1[0], u), lerp(q0[1], q1[1], u)]); e.jz = Math.sin(u * Math.PI) * 4.2; once('lp', () => sound('sk_whoosh', .5)); } else e.jz = 0;
+    if (S.i === 3) once('land', () => bossImpact(e.x, e.y, 2.1 * k, { snd: 'boss_slam_big', rocks: true, cracks: true, pfx: 'heavy-landing' }));
+    if (S.st === 'smashW') { const q = at(1.9); e.tx = q[0]; e.ty = q[1]; once('lf', () => sound('og_lift', .5)); }
+    if (S.st === 'smash' && S.u > S.T * .55) once('sm', () => { bossImpact(e.tx, e.ty, 1.7 * k, { snd: 'boss_slam_big', rocks: true, cracks: true, pfx: 'ground-slam' }); cleaveLine(e.x, e.y, F, 6.5, .5); });
+    if (S.st === 'sweep') once('sw', () => sound('og_swing', .6));
+    if (S.st === 'stomp') { const n = Math.floor(S.u / .45); if (n >= (e.sn || 0) && (e.sn || 0) < 3) { e.sn = (e.sn || 0) + 1; bossImpact(e.x, e.y, 1.2 * k, { snd: 'pound', rocks: true, pfx: 'heavy-landing' }); DN.wave(e.x, e.y, 6.5, .8, { lvl: 1 }, 0, { r0: 1.4 }); } }
+    if (S.st === 'grab') { const u = S.u / S.T; put(at(-1.6 + u * .6)); once('gr', () => sound('chief_grab', .5)); }
+    if (S.st === 'chainW') { e.ca = F; once('cw', () => sound('chain_reel', .4)); }
+    if (S.st === 'chain') { e.ca = F; const u = S.u / S.T; e.hk = { d: 1.5 + Math.sin(u * Math.PI) * 9, out: u < .5 }; once('ct', () => sound('chain_throw', .5)); }
+    else e.hk = null;
+    if (S.st === 'feast') { e.chanDmg = e.maxHp * .07 * S.u / S.T; if ((e._ch = (e._ch || 0) - dt) <= 0) { e._ch = .55; sound('feast_chomp', .5); } }
+    if (S.st === 'choke') { e.chanDmg = 0; once('ck', () => sound('feast_choke', .55)); }
+    if (S.st === 'maskW') { e.raged = true; if (S.rest < .05) once('mask', () => { DN.bindAt(P.x, P.y, 2.1, 1.05, { lvl: 1 }); sound('hex_cast', .5); }); }
+    if (S.st === 'dead') once('die', () => bossImpact(e.x, e.y, 1.2 * k, { snd: 'boss_slam', rocks: true, pfx: 'heavy-landing' }));
+    e.gauge = (t * 6) % 100;
+  }
+  galTick(dt);
+  DN.galShots(dt);
+  DN.drawer(e)(e);
+};
+})();

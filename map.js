@@ -37,14 +37,18 @@ window.ZONES = [
   { id: 'frost1', name: '눈보라 고개', base: 33, region: 3, elem: 'cold', kinds: ['wolf', 'golem'], pois: ['cairn', 'mammoth', 'stones'] },
   { id: 'frost2', name: '얼어붙은 호수', base: 35, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['icefall', 'cairn', 'camp'], lake: true },   // lake: 큰 공터 하나가 통째로 얼음판 (game.js placeObstacles)
   { id: 'frost3', name: '거인의 옥좌', base: 37, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['mammoth', 'icefall'], boss: 'frost' },
-  // 잿빛 화산 (기획 6): Lv 40~48, 불, 주제 '바닥 피하기'
-  { id: 'volcano1', name: '재 내리는 비탈', base: 40, region: 5, elem: 'fire', kinds: ['slime', 'crow'], pois: ['bones', 'cairn', 'camp'] },
-  { id: 'volcano2', name: '용암 갈라진 틈', base: 42, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'stones', 'cart'], lavaField: true },   // lavaField: 공터 하나가 용암 지대
-  { id: 'volcano3', name: '분화구', base: 45, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'cairn'], boss: 'ashlord' },
-  // 폭풍 첨탑 (기획 7): Lv 48~55, 번개, 주제 '높은 곳 싸움'
-  { id: 'storm1', name: '구름 계단', base: 48, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard'], pois: ['cairn', 'stones', 'camp'] },
-  { id: 'storm2', name: '떠 있는 발판', base: 50, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['stones', 'cairn', 'tower'], float: true },   // float: 길 밖이 숲이 아니라 하늘 (떠 있는 섬)
-  { id: 'storm3', name: '첨탑 꼭대기', base: 52, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['cairn', 'stones'], boss: 'stormward', float: true },
+  // 오우거 동굴 (12/2 새 던전 넷째): 고원 아래 산속을 뚫고 화산 쪽으로 이어지는 따뜻한 큰 굴. Lv 39~42, 속성 없음, 주제 '묶이고 약해지기'.
+  // 이스베른을 쓰러뜨리면 열리고, 대족장 바르곤을 쓰러뜨려야 화산으로 나가요. 몽둥이꾼·투석꾼·주술사(속박·저주)·토템, 정예 두머리 오우거 (dungeon.js)
+  { id: 'ogre1', name: '뼈 무덤 굴', base: 39, region: 11, kinds: ['ogre', 'ogreshaman', 'ogre'], pois: ['firepit', 'bonepile', 'hides'], den: 'ogre' },
+  { id: 'ogre2', name: '대족장의 연회 동굴', base: 41, region: 11, kinds: ['ogre', 'ogrethrow', 'ogreshaman', 'ogre'], pois: ['firepit', 'altar', 'bonepile', 'hides'], den: 'ogre', boss: 'ogrechief' },
+  // 잿빛 화산 (기획 6): Lv 40~48 (12/2 오우거 동굴이 앞에 들어와 43~47), 불, 주제 '바닥 피하기'. 바르곤을 쓰러뜨리면 열림
+  { id: 'volcano1', name: '재 내리는 비탈', base: 43, region: 5, elem: 'fire', kinds: ['slime', 'crow'], pois: ['bones', 'cairn', 'camp'] },
+  { id: 'volcano2', name: '용암 갈라진 틈', base: 45, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'stones', 'cart'], lavaField: true },   // lavaField: 공터 하나가 용암 지대
+  { id: 'volcano3', name: '분화구', base: 47, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'cairn'], boss: 'ashlord' },
+  // 폭풍 첨탑 (기획 7): Lv 48~55 (12/2 49~53), 번개, 주제 '높은 곳 싸움'
+  { id: 'storm1', name: '구름 계단', base: 49, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard'], pois: ['cairn', 'stones', 'camp'] },
+  { id: 'storm2', name: '떠 있는 발판', base: 51, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['stones', 'cairn', 'tower'], float: true },   // float: 길 밖이 숲이 아니라 하늘 (떠 있는 섬)
+  { id: 'storm3', name: '첨탑 꼭대기', base: 53, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['cairn', 'stones'], boss: 'stormward', float: true },
   // 별빛 틈 (기획 8): Lv 55~60, 세 속성 모두, 주제 '모두 섞기'
   { id: 'rift1', name: '깨진 밤하늘', base: 55, region: 7, elem: 'all', kinds: ['mote', 'mirror'], pois: ['stones', 'cairn', 'icefall'] },
   { id: 'rift2', name: '별 부스러기 길', base: 56, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'mammoth', 'cairn'], float: true },
@@ -52,7 +56,7 @@ window.ZONES = [
 ];
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' },
   { name: '거미 동굴', verb: '거미줄을 치는 중…', den: 'spider' }, { name: '고블린 소굴', verb: '땅굴을 파는 중…', den: 'goblin' },
-  { name: '모래 바다', verb: '모래를 쌓는 중…' }];
+  { name: '모래 바다', verb: '모래를 쌓는 중…' }, { name: '오우거 동굴', verb: '모닥불을 피우는 중…', den: 'ogre' }];
 // 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
 window.MAP_K = 1.42;
 // 길 짜는 법의 판 번호: 바뀌면 예전 저장의 구역 씨앗을 새로 뽑는다 (2 = 12/1 시작·출구 랜덤, 3 = 12/2 지형 장치·보스방 길목)
@@ -63,7 +67,8 @@ window.BOSS_ROOM_R = 12 * ROOM_K;
 window.MAP_BOUNDS = { x0: -6, x1: Math.round(108 * MAP_K), y0: -Math.round(32 * MAP_K), y1: Math.round(32 * MAP_K) };
 window.POI_NAMES = { camp: '버려진 야영지', stones: '선돌 고리', log: '쓰러진 거목', mushring: '빛버섯 고리', ruins: '무너진 사당', holes: '검은물 둥지',
   wreck: '부서진 나룻배', stilts: '버려진 장대집', lighthouse: '가라앉은 등대', bones: '거인의 뼈', cart: '버려진 광차', tower: '약탈자 망루', icefall: '얼어붙은 폭포', mammoth: '얼음 속 거수', cairn: '눈 덮인 돌탑',
-  cocoons: '매달린 고치들', eggs: '빛나는 알 무더기', junk: '고블린 고물 더미', hoard: '훔친 보물 더미', stew: '끓는 고블린 솥' };
+  cocoons: '매달린 고치들', eggs: '빛나는 알 무더기', junk: '고블린 고물 더미', hoard: '훔친 보물 더미', stew: '끓는 고블린 솥',
+  firepit: '오우거 모닥불', bonepile: '거수의 뼈 무더기', hides: '가죽 천막', altar: '주술 제단' };
 
 // 지형 장치 (12/2): 지역마다 큰 길을 한 번 가로지르는 띠 하나 — 숲 개울, 늪 물길, 협곡 낭떠러지, 고원 얼음 틈, 성채 해자, 화산 용암 강,
 // 첨탑 구름 낭떠러지, 별빛 틈. 다리 하나로만 건너요: 옆길·옆 공터·고리 길은 이 띠를 피해서 깔아서 다리가 길목이 돼요.
@@ -76,6 +81,7 @@ window.GAP_OF = {
   8: { kind: 'chasm', hw: 2.3, bw: 1.25, name: '깊은 틈', bridge: '거미줄 다리' },
   9: { kind: 'shaft', hw: 2.2, bw: 1.3, name: '갱도 구덩이', bridge: '널빤지 다리' },
   10: { kind: 'sink', hw: 2.4, bw: 1.3, name: '모래 구렁', bridge: '밧줄 다리' },
+  11: { kind: 'spring', hw: 2.2, bw: 1.45, name: '끓는 온천 골', bridge: '돌판 다리' },
 };
 // 선분·꺾은선 계산 (map.js와 game.js가 같이 써요). 점은 [x, y]나 {x, y}
 window.GEO = (() => {

@@ -137,12 +137,12 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612020139"></script>
-<script src="engine.js?v=202612020139"></script>
-<script src="items.js?v=202612020139"></script>
-<script src="pfx.js?v=202612020139"></script>
-<script src="pfx-ui.js?v=202612020139"></script>
-<script src="game.js?v=202612020139"></script>
+<script src="map.js?v=202612020423"></script>
+<script src="engine.js?v=202612020423"></script>
+<script src="items.js?v=202612020423"></script>
+<script src="pfx.js?v=202612020423"></script>
+<script src="pfx-ui.js?v=202612020423"></script>
+<script src="game.js?v=202612020423"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -771,7 +771,7 @@ function frame(now) {
     if (m.walk && !still) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; gaitAdvance(p, 5.2 * sdt, 5.2, sdt, 0); p.gaitK = 1; }
     for (const e of G.enemies) { e.state = 'stun'; e.t = 9; e.hp = e.maxHp; }
     if (p.roll <= 0) p.yaw = FACE;
-    drawHero();
+    drawBuddhas(true); drawHero();
     for (const e of G.enemies) (mobDrawer(e) || drawHorn)(e);
     for (const a of G.arrows) capsule([a.x - a.dx * .45, a.y - a.dy * .45, 1.05], [a.x, a.y, 1.05], .03, .03, () => [200, 180, 140], 'solid');
     drawSparks();
@@ -959,6 +959,7 @@ function frame(now) {
     if (e.type === 'elite') { e.hp = .7; drawBar(e); }
   }
   present();
+  if (V.tab === 'motion') { const [sx, sy] = camShakeXY(); if (sx || sy) ctx.putImageData(image, Math.round(sx / 2), Math.round(sy / 2)); }   // 화면 떨림·밀림도 도감에서 보이게
   requestAnimationFrame(frame);
 }
 $g('foot').textContent = `지금 들어간 것: 아이템 ${Object.keys(BASES).length}종 · 공격과 움직임 ${MOTIONS.length}종 · 맵 그래픽 ${MAPS.length}종 · 적 ${Object.keys(ENEMIES).length}종`;

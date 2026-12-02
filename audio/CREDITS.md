@@ -50,7 +50,7 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
 - **격투 타격음 (12/1 밤, 직접 합성 · CC0)**: `tools/punchgen.py`(numpy로 합성 → ffmpeg로 −16 LUFS·mp3)
   - fpunch1·2·3 (가벼운 주먹 '팍'), fpunch_h1·2 (묵직한 '퍽'), fsmash (마무리 한 방 '콰앙'), fkick (발차기 적중), fdash (파고드는 '슉')
 - **천수 종소리 (12/2, 직접 합성 · CC0)**: `tools/bellgen.py`(numpy로 합성 → punchgen.write로 −16 LUFS·mp3) — `fbell`(큰 범종: 당목 쿵 + 맥놀이 울림 + 배음) → `fs_bell`, `fbell_s`(작은 싱잉볼) → `fs_ding`
-- **보스 목소리 (12/2, 모두 CC0, OpenGameArt · 사본 github.com/zuujis-cc0/opengameart-sound-effect-3·4·8·9)**: `tools/bossvox.py`가 녹음을 내려받아 늦추기(낮고 느리게)·겹치기·메아리·투구 울림·전기 떨림을 더하고 −16 LUFS mp3로 → `bv_{보스}_{roar·grunt·die}` 27개 (오르둔·하르벤·두르감·붉은등·성주·이스베른·재의 군주·번개빛 수호자·틈을 지키는 것)
+- **보스 목소리 (12/2, 모두 CC0, OpenGameArt · 사본 github.com/zuujis-cc0/opengameart-sound-effect-3·4·8·9)**: `tools/bossvox.py`가 녹음을 내려받아 늦추기(낮고 느리게)·겹치기·메아리·투구 울림·전기 떨림을 더하고 −16 LUFS mp3로 → `bv_{보스}_{roar·grunt·die}` 30개 (오르둔·하르벤·두르감·붉은등·성주·이스베른·재의 군주·번개빛 수호자·틈을 지키는 것, 12/2 용 아그나르 `bv_dragon_*`: 깊은 포효·악마 으르렁·늑대 괴물·howl을 늦춰 겹침)
   - CC0 Deep Monster Roar (trazzz123), Bear Growls (AntumDeluge), Wolf Monster Sound, Monster Spawn / Rune Summon Sound
   - Insect Sounds (붉은등: 아주 늦춘 벌레 울음), 25 sounds from Avalanche minigame (big_monster_death·wraith_death·howl)
   - Demon Voice (Demon Lord: growl·snarl·fight grunt·dies), Ghost Voice Pack (Sorth, 말이 없는 망령 신음)

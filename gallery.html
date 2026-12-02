@@ -137,12 +137,13 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612021357"></script>
-<script src="engine.js?v=202612021357"></script>
-<script src="items.js?v=202612021357"></script>
-<script src="pfx.js?v=202612021357"></script>
-<script src="pfx-ui.js?v=202612021357"></script>
-<script src="game.js?v=202612021357"></script>
+<script src="map.js?v=202612021443"></script>
+<script src="engine.js?v=202612021443"></script>
+<script src="items.js?v=202612021443"></script>
+<script src="pfx.js?v=202612021443"></script>
+<script src="pfx-ui.js?v=202612021443"></script>
+<script src="game.js?v=202612021443"></script>
+<script src="dragon.js?v=202612021443"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -269,7 +270,7 @@ const MAPS = [
   { id: 'a_7', marsh: true, name: '숨은 보스 · 등대지기 망령 하르벤', sub: '가라앉은 등대 (35%)', shot: 'gallery-shots/boss2.png', desc: '구역 6 구석 등대 앞에 가끔 나타나는 하르벤이 등불 빛줄기를 쓸기 직전. 붉은 부채꼴이 빛줄기가 지나갈 자리예요.' },
 ];
 // 새로 그린 보스는 제 순환 안에서 쓰러지거나(오르둔·틈) 쓰러지는 장면이 없어서 4초마다 펑 터뜨리지 않아요
-const galOwnDeath = e => e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord');
+const galOwnDeath = e => e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord' || e.kind === 'dragon');
 const ENEMIES = {
   horn:  { name: '이끼뿔', type: '일반 적', icon: '🌿', desc: '이끼가 덮인 뿔짐승. 잠깐 몸을 붉게 떨다가 곧장 돌진해요. 돌진 전에 때리면 끊겨요.', rows: [['체력', '30 (Lv 1)'], ['돌진 피해', '18 (Lv 1)'], ['특징', '돌진 전 붉은 점선 예고'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
   elite: { name: '큰뿔 이끼뿔', type: '정예', icon: '🐗', desc: '이끼뿔 무리의 우두머리. 두 번 이어서 돌진하고, 그로기 게이지를 채우면 4초 동안 쓰러져요.', rows: [['체력', '일반의 5배'], ['피해', '일반의 1.5배'], ['특징', '연속 돌진 · 그로기 게이지'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
@@ -309,14 +310,15 @@ const ENEMIES = {
   mirror: { reg: 7, name: '거울 그림자', type: '일반 적', icon: '👤', desc: '거울 그림자. 무리로 나를 둘러싸고 달려들어요. 내가 움직이면 거울처럼 반대로 따라 움직여요.', rows: [['나오는 곳', '별빛 틈']] },
   shard: { reg: 7, name: '깨진 별 조각', type: '일반 적', icon: '💠', desc: '깨진 별 조각. 돌진하고, 죽으면 둘레 2칸으로 터져요.', rows: [['나오는 곳', '별빛 틈']] },
   e7: { reg: 7, name: '별자리 파수꾼', type: '정예', icon: '🌌', desc: '별자리 파수꾼. 몸을 달궈 둘레를 터뜨려요.', rows: [['나오는 곳', '별빛 틈']] },
-  rift: { reg: 7, name: '틈을 지키는 것', type: '보스', icon: '🕳', desc: '틈을 지키는 것 (마지막 보스). 체력 75·50·25%마다 단계가 바뀌며 앞선 보스 패턴을 하나씩 더해요. 1단계: 오르둔의 내리치기·뿌리줄기와 이스베른의 하늘 낙하. 2단계: 두르감처럼 땅을 세 갈래로 가르고(줄 사이로 피해요), 붉은등처럼 굴러 돌진. 3단계: 성주의 방패(3.5초간 피해 85% 감소), 재의 군주의 용암 줄, 두르감의 도약 찍기(빨간 고리 밖으로). 마지막: 수호자의 번개 발판까지 모두 섞어요.', rows: [['대지 가르기', '2단계부터 · 길이 11칸 세 줄 · 바위가 솟아요'], ['도약 찍기', '3단계부터 · 내 자리에 반경 3.2칸 빨간 고리 · 1.25초 뒤 내려앉아요'], ['모습', '별밤이 비치는 몸 · 가슴의 일식 속에 마지막 등불 조각 · 단계마다 앞선 주인들의 흔적(뿌리·얼음 → 등껍질 → 금관·용암 → 빛 날개)이 붙어요'], ['나오는 곳', '별빛 틈']] },
+  rift: { reg: 7, name: '틈을 지키는 것', type: '보스', icon: '🕳', desc: '틈을 지키는 것 (마지막 보스). 체력 75·50·25%마다 단계가 바뀌며 앞선 보스 패턴을 하나씩 더해요. 1단계: 오르둔의 내리치기·뿌리줄기와 이스베른의 하늘 낙하. 2단계: 두르감처럼 땅을 세 갈래로 가르고(줄 사이로 피해요), 붉은등처럼 굴러 돌진. 3단계: 성주의 방패(3.5초간 피해 85% 감소), 재의 군주의 용암 줄, 두르감의 도약 찍기(빨간 고리 밖으로). 마지막: 수호자의 번개 발판까지 모두 섞어요.', rows: [['대지 가르기', '2단계부터 · 길이 11칸 세 줄 · 바위가 솟아요'], ['도약 찍기', '3단계부터 · 내 자리에 반경 3.2칸 빨간 고리 · 1.25초 뒤 내려앉아요'], ['모습', '별밤이 비치는 몸 · 가슴의 일식 속에 마지막 등불 조각 · 단계마다 앞선 주인들의 흔적(뿌리·얼음 → 등껍질 → 금관·용암 → 빛 날개)이 붙어요'], ['마지막 싸움', '처음 쓰러지면 껍데기만 남았다며 틈으로 물러나 용 아그나르를 불러요 → 용이 쓰러지면 내려와 용의 남은 불을 삼키고 참모습 「틈의 주인」으로(체력 새로) · 죽어도 이번 판엔 용·참모습부터 다시'], ['참모습', '용의 뿔 왕관·보라 눈·막 날개·비늘 꼬리 · 가슴에서 보라 숨결을 휩쓸고 어둠 덩이 7개를 비처럼 뿌려요 · 앞선 모든 패턴을 섞어요'], ['나오는 곳', '별빛 틈']] },
+  dragon: { reg: 7, name: '하늘을 가른 용 아그나르', type: '보스', icon: '🐉', desc: '하늘을 가른 용 아그나르. 프롤로그 밤에 하늘을 가른 그 용이에요. 틈을 지키는 것이 처음 쓰러지면 하늘의 틈을 찢고 내려와요. 검푸른 비늘 뱀 몸에 뿔 왕관, 찢긴 날개, 보라로 흐르는 입. 떠서 맴돌며 가까우면 할퀴기·꼬리 휘두르기, 멀면 보라 숨결로 부채꼴을 쓸고(지나간 자리에 어둠 웅덩이), 어둠 덩이를 뱉고, 높이 날아올라 그림자를 쫓다 내리꽂아요. 가끔 하늘을 갈라 보라 줄 다섯을 떨어뜨려요(줄 사이로).', rows: [['체력', '틈을 지키는 것 첫 모습과 비슷'], ['보라 숨결', '길이 9.5칸 · 폭 1.9칸 · 격노하면 두 번 쓸어요 · 맞으면 느려져요'], ['내리꽂기', '빨간 고리 반경 3.3칸 · 착지에 웅덩이 고리'], ['어둠 웅덩이', '밟으면 느려지고 조금씩 아파요'], ['쓰러지면', '물약 가득 · 경험치 · 골드 → 틈을 지키는 것이 참모습으로'], ['나오는 곳', '별빛 틈 · 마지막 보스 싸움 중']] },
   goblin: { ev: true, name: '보물 고블린', type: '특수 이벤트', icon: '💰', desc: '사냥터에 들어갈 때 15% 확률로 맵 어딘가에 나타나요. 가까이 가면 도망치고, 맞을 때마다 금화를 흘려요. 16초 넘게 쫓기면 틈으로 사라져요. 잡으면 금화 40배와 정예급 장비 4개가 쏟아져요.', rows: [['체력', '일반의 4배'], ['나오는 곳', '모든 사냥터 (15%)']] },
   rival: { ev: true, name: '차원 너머의 모험가', type: '특수 이벤트', icon: '🌀', desc: '다른 세계에서 틈을 넘어온 모험가. 내 장비와 같은 모습에 흰 머리, 보라 망토를 했어요. 내 레벨로 나타나 내 무기 종류로 싸우고, 내 무기 스킬을 바닥 예고와 함께 써요. 쓰러뜨릴 때마다 다음엔 더 단단해지고, 3번 이기면 궁극기도 써요. 쓰러지면 원래 세계로 돌아가며 한마디 남겨요.', rows: [['레벨', '내 레벨'], ['체력', '9배 × 만날수록 +12%'], ['나오는 곳', '4레벨부터 사냥터 (30%, 20~55초 뒤)']] },
   cursed: { ev: true, name: '저주받은 상자', type: '특수 이벤트', icon: '📦', desc: '사슬에 묶이고 보라 봉인이 빛나는 상자. F로 열면 저주가 풀려 그 지역 몬스터가 두 번 몰려와요(6마리, 6~9마리 · 모두 12~15마리). 모두 물리치면 상자가 열리고 유니크 이상 장비 3개와 금화가 나오고 물약이 가득 차요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
   merchant: { ev: true, name: '떠돌이 상인 미로', type: '특수 이벤트', icon: '🎒', desc: '큰 짐을 진 떠돌이 상인. F로 말을 걸면 마을 잡화점보다 좋은 물건(레어~전설, 유니크 2개 이상) 6개를 팔아요. 다른 곳으로 가면 사라져요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
   keeper: { marsh: true, name: '등대지기 망령 하르벤', type: '숨은 보스', icon: '🏮', desc: '가라앉은 등대를 떠나지 못한 등대지기. 검은물 웅덩이 구석의 등대 앞에 가끔(35%) 나타나요. 등불 빛줄기로 부채꼴을 쓸고, 발밑에 검은 물을 솟구치게 하고, 안개 속으로 사라졌다 옆에 나타나 빛구슬을 사방으로 터뜨려요. 지역 레벨보다 3 높아요.', rows: [['체력', '일반의 30배'], ['빛줄기', '부채꼴 2.3라디안을 1.15초에 쓸기 · 구르기로 넘기'], ['검은 물', '원 5개(절반 아래 7개)'], ['빛구슬 고리', '14개(절반 아래 18개)'], ['보상', '고유 「등대지기의 등불」 25% · 유니크 이상 3개'], ['나오는 곳', '구역 6 구석의 가라앉은 등대 (35%)']] },
 };
-const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift' };
+const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift', dragon: 'dragon' };
 const ENEMY_TYPE = id => id in LATE_ELITE ? 'elite' : id in LATE_BOSS ? 'boss' : MOB_ALIAS[id] ? MOB_ALIAS[id].base : ENEMY_TYPE0(id);
 const ENEMY_TYPE0 = id => id === 'etoad' || id === 'efurnace' || id === 'efrost' ? 'elite' : id === 'keeper' || id === 'queen' || id === 'redback' || id === 'frost' ? 'boss' : id === 'wolf' ? 'fox' : id === 'golem' ? 'beetle' : id;
 const ENEMY_KIND = id => id in LATE_ELITE ? LATE_ELITE[id] : id in LATE_BOSS ? LATE_BOSS[id] : ENEMY_KIND0(id);
@@ -350,6 +352,7 @@ const SOUND_GROUPS = [
     ['bv_ashlord_roar', '재의 군주 포효', '재의 군주 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_ashlord_grunt', '재의 군주 으르렁', '재의 군주 · 기술 준비', BVOX], ['bv_ashlord_die', '재의 군주 비명', '재의 군주 · 쓰러질 때', BVOX],
     ['bv_stormward_roar', '수호자 포효', '번개빛 수호자 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_stormward_grunt', '수호자 으르렁', '번개빛 수호자 · 기술 준비', BVOX], ['bv_stormward_die', '수호자 비명', '번개빛 수호자 · 쓰러질 때', BVOX],
     ['bv_rift_roar', '틈 포효', '틈을 지키는 것 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_rift_grunt', '틈 으르렁', '틈을 지키는 것 · 기술 준비', BVOX], ['bv_rift_die', '틈 비명', '틈을 지키는 것 · 쓰러질 때', BVOX],
+    ['bv_dragon_roar', '용 포효', '용 아그나르 · 내려앉을 때 · 숨결 · 하늘 가르기', BVOX], ['bv_dragon_grunt', '용 으르렁', '용 아그나르 · 기술 준비', BVOX], ['bv_dragon_die', '용 비명', '용 아그나르 · 쓰러질 때', BVOX],
     ['boss_slam', '내려치기', '오르둔·이스베른 내리치기 · 성주 대검 꽂기 · 붉은등 땅 구르기 · 벽에 박힘', OGA], ['boss_slam_big', '큰 내려찍기', '두르감 망치 · 도약 착지 · 틈을 지키는 것 착지', OGA], ['boss_fall', '쓰러지는 쿵', '보스 처치 · 몸이 무너지는 쿵', OGA],
     ['boss_lift', '치켜들기', '내려치기 준비 · 도약', OGA], ['boss_whirl', '회전 휘두르기', '두르감 회전 · 붉은등·성주 회전', OGA], ['boss_roll', '굴러옴', '붉은등 구르기 · 성주 방패 돌진 · 틈 돌진', OGA],
     ['boss_splash', '검은 물 솟음', '하르벤 검은 물', OGA], ['boss_nova', '구슬 고리', '하르벤·번개빛 수호자 순간이동 뒤', OGA], ['boss_drop', '떨어짐', '낙석 · 번개 발판', OGA],
@@ -524,7 +527,7 @@ function pick(id) {
     bakeScene();
   } else {
     setupHero([], 0); G.player.x = 0; G.player.y = 0; G.mists = [];
-    const r = id in LATE_BOSS ? (id === 'stormward' ? 1.1 : id === 'lord' ? 1.5 : 1.6) : id in LATE_ELITE ? .95 : MOB_ALIAS[id] ? ({ lancer: .45, horn: .55, raider: .45, toad: .6, bat: .4, beetle: .6, wisp: .45, fox: .42 })[MOB_ALIAS[id].base] : id === 'frost' ? 1.6 : id === 'wolf' ? .5 : id === 'golem' ? .7 : id === 'efrost' ? 1 : id === 'redback' ? 1.5 : id === 'efurnace' ? .95 : id === 'beetle' ? .6 : id === 'bat' ? .4 : id === 'raider' ? .45 : id === 'fox' ? .42 : id === 'queen' ? 1.3 : id === 'lancer' ? .45 : id === 'keeper' ? 1.1 : id === 'boss' ? 1.6 : id === 'elite' ? .82 : id === 'etoad' ? .95 : id === 'spore' ? .5 : id === 'wisp' ? .45 : .55, at = id === 'queen' || id === 'redback' || id === 'efrost' ? -1.6 : id === 'frost' ? -1.2 : id === 'boss' || id === 'keeper' ? -1.2 : id === 'etoad' ? -1.6 : -2;
+    const r = id in LATE_BOSS ? (id === 'stormward' ? 1.1 : id === 'lord' ? 1.5 : id === 'dragon' ? 1.7 : 1.6) : id in LATE_ELITE ? .95 : MOB_ALIAS[id] ? ({ lancer: .45, horn: .55, raider: .45, toad: .6, bat: .4, beetle: .6, wisp: .45, fox: .42 })[MOB_ALIAS[id].base] : id === 'frost' ? 1.6 : id === 'wolf' ? .5 : id === 'golem' ? .7 : id === 'efrost' ? 1 : id === 'redback' ? 1.5 : id === 'efurnace' ? .95 : id === 'beetle' ? .6 : id === 'bat' ? .4 : id === 'raider' ? .45 : id === 'fox' ? .42 : id === 'queen' ? 1.3 : id === 'lancer' ? .45 : id === 'keeper' ? 1.1 : id === 'boss' ? 1.6 : id === 'elite' ? .82 : id === 'etoad' ? .95 : id === 'spore' ? .5 : id === 'wisp' ? .45 : .55, at = id === 'queen' || id === 'redback' || id === 'efrost' ? -1.6 : id === 'frost' ? -1.2 : id === 'boss' || id === 'keeper' ? -1.2 : id === 'etoad' ? -1.6 : -2;
     G.enemies = [{ type: ENEMY_TYPE(id), kind: ENEMY_KIND(id), frost: !!info.frost, pal: MOB_ALIAS[id] ? MOB_ALIAS[id].pal : late ? REGION_MOB_PAL[late] : null, alias: MOB_ALIAS[id] ? id : null, bossId: id in LATE_BOSS ? id : undefined, ename: id in LATE_ELITE ? ELITE_OF[late].name : undefined, x: at, y: at, hx: at, hy: at, lines: [], phase: 0, yaw: 0, r, state: id === 'spore' ? 'idle' : 'chase', t: 1, bob: 0, slow: 0, flash: 0, dx: 1, dy: 0, hp: 1, maxHp: 1, gauge: 40, lock: 0, lvl: 1, awake: true, uid: 1 }];
     G.curse = null; G.merch = null;
     if (id === 'cursed') { G.enemies = []; G.curse = { x: at, y: at, state: 'idle', t: 0, foes: [] }; }
@@ -607,7 +610,7 @@ function buildList() {
     }
     group(list, '구역 장면 (게임 화면)', [...MAPS.filter(m => m.shot && m.town), ...MAPS.filter(m => m.shot && !m.town)].map(m => card(m.id, m.name, m.sub, null, '🗺')));
   } else if (V.tab === 'story') {
-    group(list, '프롤로그 · 어두운 동굴의 주인', [card('pro_dragon', '검보라 용', '프롤로그 연출', null, '🐉'), card('pro_wake', '마을에서 깨어나기', '프롤로그 끝 · 짚자리', null, '🛏')]);
+    group(list, '프롤로그 · 어두운 동굴의 주인', [card('pro_dragon', '하늘을 가른 용', '프롤로그 연출 · 마지막 보스가 부르는 용', null, '🐉'), card('pro_wake', '마을에서 깨어나기', '프롤로그 끝 · 짚자리', null, '🛏')]);
     group(list, '이야기 · 등불의 조각', [card('shard_back', '조각 되찾기', '보스를 쓰러뜨린 뒤', null, '✨')]);
   } else if (V.tab === 'pet') {
     const ic = k => PETS[k].look === 'fox' ? '🦊' : PETS[k].look === 'turtle' ? '🐢' : PETS[k].look === 'lizard' ? '🦎' : PETS[k].look === 'owl' ? '🦉' : PETS[k].look === 'cat' ? '🐈' : PETS[k].look === 'ember' ? '🔥' : PETS[k].look === 'sheep' ? '🐑' : '🦋';
@@ -673,7 +676,7 @@ function renderSide() {
     if (!(MOTIONS.find(x => x.id === V.sel) || {}).celeb) for (const [k, n] of [['', '속성 없음'], ['fire', '불'], ['cold', '냉기'], ['light', '번개']]) ctrl.appendChild(button(n, V.element === k, () => { V.element = k; pick(V.sel); }));
   }
   if (V.tab === 'story' && V.sel !== 'pro_wake' && V.sel !== 'shard_back') for (const [k, n] of [['loop', '순환'], ['idle', '날갯짓'], ['charge', '불 모으기'], ['breath', '숨결'], ['wake', '깨어나기']]) ctrl.appendChild(button(n, (V.dmode || 'loop') === k, () => { V.dmode = k; V.dt0 = G.time; renderSide(); }));
-  if (V.tab === 'enemy' && V.sel === 'rift') for (const [k, n] of [[null, '단계 순환'], [0, '1단계'], [1, '2단계'], [2, '3단계'], [3, '마지막 단계']]) ctrl.appendChild(button(n, (V.rstage ?? null) === k, () => { V.rstage = k; renderSide(); }));   // 틈을 지키는 것: 단계마다 붙는 흔적
+  if (V.tab === 'enemy' && V.sel === 'rift') for (const [k, n] of [[null, '단계 순환'], [0, '1단계'], [1, '2단계'], [2, '3단계'], [3, '마지막 단계'], [4, '참모습']]) ctrl.appendChild(button(n, (V.rstage ?? null) === k, () => { V.rstage = k; renderSide(); }));   // 틈을 지키는 것: 단계마다 붙는 흔적
   if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
   if (V.tab === 'map' && V.sel === 'p_lantern') ctrl.appendChild(button(V.lit ? '켜진 등불' : '꺼진 등불', V.lit, () => { V.lit = !V.lit; renderSide(); }));
 
@@ -842,8 +845,23 @@ function frame(now) {
         e.gauge = (t * 9) % 100;
         for (const s of G.spikes) s.t += dt; drawSpikes();
         drawBrute(e);
+      } else if (e.kind === 'dragon') {   // 용 아그나르: 맴돌기 → 할퀴기 → 꼬리 → 숨 모으기 → 보라 숨결 → 포효 → 지침 → 쓰러짐
+        const bp = t % 11; e.x = e.hx; e.y = e.hy; e.bState = null; e.beam = null; e.lastMv = null;
+        e.yaw = .8 + Math.sin(t * .4) * .3;
+        if (bp < 1.8) { e.state = 'chase'; e.jz = 0; }
+        else if (bp < 2.6) { e.state = 'clawW'; e.t = .8 - (bp - 1.8); }
+        else if (bp < 3.2) e.state = 'claw';
+        else if (bp < 4.15) { e.state = 'tailW'; e.t = .95 - (bp - 3.2); }
+        else if (bp < 4.75) { e.state = 'tail'; e.yaw = .8 + (bp - 4.15) / .6 * 6.283; }
+        else if (bp < 5.85) { e.state = 'breathW'; e.t = 1.1 - (bp - 4.75); e.a0 = e.yaw - .95; e.a1 = e.yaw + .95; e.bState = 'w'; }
+        else if (bp < 7.45) { e.state = 'breath'; e.T = 1.6; e.t = 1.6 - (bp - 5.85); e.a0 = .8 - .95; e.a1 = .8 + .95; const k = 1 - e.t / 1.6; e.beam = lerp(e.a0, e.a1, k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2); e.yaw = e.beam; e.bState = 'on'; if (bp - 5.85 < dt * 1.5) e.bOnT = G.time; }
+        else if (bp < 8.5) e.state = 'roar';
+        else if (bp < 9.9) e.state = 'groggy';
+        else { e.state = 'dead'; e.t = 4.6; }
+        e.gauge = (t * 9) % 100;
+        drawDragonBoss(e); if (window.drawDragonFx) drawDragonFx();
       } else if (e.bossId === 'rift') {   // 틈을 지키는 것: 7초마다 단계가 하나씩 바뀌며(V.rstage로 고정) 기술 자세를 차례로
-        const bp = t % 7, st0 = e.stage; e.yaw = .8 + Math.sin(t * .4) * .45; e.stage = V.rstage == null ? Math.floor(t / 7) % 4 : V.rstage;
+        const bp = t % 7, st0 = e.stage; e.yaw = .8 + Math.sin(t * .4) * .45; e.stage = V.rstage == null ? Math.floor(t / 7) % 5 : V.rstage; e.trueForm = e.stage === 4;
         if (st0 != null && st0 !== e.stage) e.stageAt = G.time;   // 단계가 바뀌는 순간의 번쩍임
         if (bp < 1.6) e.state = 'chase';
         else if (bp < 2.55) { e.state = 'slamW'; e.t = .95 * (1 - (bp - 1.6) / .95); }

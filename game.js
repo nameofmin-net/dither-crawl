@@ -8657,7 +8657,8 @@ function evRoll() {
   const spots = MAP.clearings.filter(c => Math.hypot(c.x - G.player.x, c.y - G.player.y) > 10);
   const spotIn = c => { for (let k = 0; k < 30; k++) { const a = Math.random() * 6.283, d = Math.random() * Math.max(0, c.r - 2), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d; if (canStand(x, y, 1.2)) return [x, y]; } return null; };
   if (spots.length && Math.random() < .2) { const q = spotIn(spots[Math.floor(Math.random() * spots.length)]); if (q) G.curse = { x: q[0], y: q[1], state: 'idle', t: 0, foes: [] }; }   // 저주받은 상자 20%
-  if (spots.length && Math.random() < .2) { const q = spotIn(spots[Math.floor(Math.random() * spots.length)]); if (q && !(G.curse && Math.hypot(G.curse.x - q[0], G.curse.y - q[1]) < 5)) G.merch = { x: q[0], y: q[1], yaw: Math.random() * 6.28, stock: merchStock() }; }   // 떠돌이 상인 20%
+  if (spots.length && Math.random() < .2) { const q = spotIn(spots[Math.floor(Math.random() * spots.length)]); if (q && !(G.curse && Math.hypot(G.curse.x - q[0], G.curse.y - q[1]) < 5)) { const m = G.merch = { x: q[0], y: q[1], yaw: Math.random() * 6.28, stock: merchStock() };   // 떠돌이 상인 20%
+    later(G.enemies.some(e => e.ev === 'goblin') ? 4.8 : 1.8, () => { if (G.merch === m) toast('<b>떠돌이 상인 미로</b>가 어딘가에 짐을 풀었어요<small>지도의 가방 표시 · 마을보다 좋은 물건을 팔아요</small>', 3); }); } }
   if ((C.level || 1) >= 4 && Math.random() < .3) G.evRivalAt = G.time + 20 + Math.random() * 35;   // 차원 너머의 모험가: 30%, 잠시 뒤 틈을 열고 나타남
 }
 function evWorld(dt) {
@@ -8818,6 +8819,142 @@ function openMerch(m) {
   G.stockKeep = G.stock; G.stock = m.stock; G.merchOpen = true;
   openTown({ type: 'shop', name: '떠돌이 상인의 짐', npc: '떠돌이 상인 미로', talk: pickLine(MERCH_TALK), merch: true });
 }
+/* 떠돌이 상인 미로 (12/2 새 모습): 짙은 남색 두건·목도리를 두른 길손. 가죽 멜빵이 가슴에서 엇갈리고(쇠고리), 허리띠·버클·주머니,
+   가죽 토시와 어깨받이, 넉넉한 남색 바지를 접어 넣은 가죽 장화. 사람은 heroFigure로 그리고(두건 그늘 아래 얼굴만 보여요) 나머지를 덧대요.
+   짐은 내려놓았어요: 나무 틀 배낭(침낭·냄비·등불)과 앞에 편 깔개 위 물건(파는 무기 하나·물약 둘·금화 함·두루마리).
+   멀리 있으면 동전을 튕겨 받고 둘레를 둘러보다가, 다가오면 천천히 돌아봐 손을 흔들어 인사하고(한마디), 거래할 거리에선 깔개 쪽으로 손바닥을 펴요 */
+const MERCH_LOOK = { shirt: [40, 52, 74], stripe: [35, 46, 66], legs: [46, 62, 86], skin: [236, 208, 182], hair: [30, 38, 56], eyes: [14, 16, 24], boot: [104, 64, 42], bootMat: 'leather', mat: 'cloth', hairStyle: 0 };
+const MERCH_C = { hood: [30, 38, 56], hoodL: [44, 56, 80], shade: [16, 20, 30], scarf: [38, 50, 72], lea: [118, 72, 46], leaD: [86, 52, 36], leaL: [150, 100, 64], metal: [120, 142, 140], gold: [255, 208, 96], goldD: [196, 140, 54],
+  canvas: [150, 130, 96], canvasD: [116, 98, 72], wood: [110, 78, 50], roll: [58, 90, 100], rug: [126, 54, 46], rugB: [198, 164, 100], pot: [66, 64, 70], lamp: [255, 204, 118], cork: [170, 130, 84], scroll: [234, 222, 188], tie: [170, 50, 44],
+  red: [206, 62, 62], blue: [70, 120, 214] };
+const MERCH_HELLO = ['어이, 거기 길손! 잠깐 구경하고 가.', '오, 손님이다. 마침 짐을 풀었지.', '이런 데서 사람을 다 만나네. 물건 볼 텐가?', '틈 너머에서 막 건너왔다네. 좋은 게 있지.'];
+let MERCH_DEMO = null;   // 파는 무기가 없을 때(도감) 깔개에 놓는 칼
+function drawMerchant(m) {
+  const now = G.time, dt = clamp(now - (m.lt ?? now), 0, .1); m.lt = now;
+  const who = m.demo || G.player, d = who ? Math.hypot(who.x - m.x, who.y - m.y) : 99, near = d < 5, close = d < 2.7;
+  if (m.t0 == null) m.t0 = Math.random() * 9;
+  // 몸 방향: 다가오면 천천히 돌아봐요 (한 번에 휙 돌지 않게)
+  const want = near ? Math.atan2(who.y - m.y, who.x - m.x) : m.yaw;
+  if (m.fy == null) m.fy = want;
+  m.fy += clamp(angDiff(want, m.fy), -4.5 * dt, 4.5 * dt);
+  // 인사: 처음 다가왔을 때 한 번 손을 흔들고 한마디 (멀리 떠났다 20초 뒤 다시 오면 또)
+  if (near && d < 4.6 && !m.hello) {
+    m.hello = now;
+    if (!m.demo && !window.GALLERY) { setStatus(`떠돌이 상인 미로: 「${pickLine(MERCH_HELLO)}」`, 2.8); sound('coin', .45); }
+  }
+  if (m.hello && d > 9 && now - m.hello > 20) m.hello = 0;
+  { const q = project(m.x, m.y, 1); if (q.sx < clipX0 - 60 || q.sx > clipX1 + 60 || q.sy < clipY0 - 70 || q.sy > clipY1 + 50) return; }   // 화면 밖이면 안 그림
+  const wave = m.hello ? now - m.hello : 9, cyc = (now + m.t0) % 4.8;
+  const pose = { stance: .17, lean: .05, crouch: .04, armR: .14, armL: .1, bendR: .3, bendL: .26, look: 0 };
+  let coin = -1;
+  if (wave < 1.35) {   // 손 흔들기: 오른손을 머리 위로, 팔꿈치 아래로 흔들흔들
+    const w = Math.min(1, wave / .22) * (wave > 1.1 ? 1 - (wave - 1.1) / .25 : 1);
+    pose.armR = lerp(.14, 2.55, w); pose.bendR = lerp(.3, .55 + Math.sin(wave * 15) * .38, w); pose.lean = .01; pose.look = .1 * w;
+  } else if (close) {   // 거래 거리: 왼손바닥을 펴 깔개 쪽으로, 오른손은 허리띠에
+    pose.armL = .98 + Math.sin(now * 1.6) * .05; pose.bendL = .18; pose.armR = .22; pose.bendR = 1.25; pose.lean = .12; pose.look = -.12;
+  } else if (near) { pose.armR = .22; pose.bendR = 1.2; pose.look = .05; }   // 다가오는 중: 허리에 손
+  else if (cyc < 1.75) {   // 동전 튕기기: 손을 가슴 앞으로 → 엄지로 튕김 → 받음
+    const up = cyc < .35 ? cyc / .35 : cyc < 1.4 ? 1 : 1 - (cyc - 1.4) / .35;
+    pose.armR = lerp(.14, .5, up); pose.bendR = lerp(.3, 1.5, up); pose.look = -.08 * up;
+    if (cyc > .5 && cyc < 1.22) coin = (cyc - .5) / .72;
+  } else pose.look = Math.sin((cyc - 1.75) * 1.3) * .55;   // 둘레 둘러보기
+  smoothPose(m, pose);
+  const yaw = m.fy, fig = heroFigure(m.x, m.y, yaw, pose, MERCH_LOOK), add = dynamicAdd, K = c => () => c;
+  // heroFigure와 같은 몸 좌표 (pitch·twist 없음)
+  const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0;
+  const P = (a, b, c) => [m.x + fx * a + sx * b, m.y + fy * a + sy * b, c + base];
+  const crouch = pose.crouch || 0, lean = pose.lean || 0, hipZ = 1.28 - crouch * .4, hipA = -crouch * .15 + (pose.shift || 0);
+  const shA = hipA + Math.sin(lean) * .95, shZ = hipZ + Math.cos(lean) * .95, neck = P(shA, 0, shZ + .08), head = fig.head;
+  const lk = clamp(pose.look || 0, -1.3, 1.3), hfx = fx * Math.cos(lk) + sx * Math.sin(lk), hfy = fy * Math.cos(lk) + sy * Math.sin(lk), hsx = -hfy, hsy = hfx;
+  const H = (f, s, z) => [head[0] + hfx * f + hsx * s, head[1] + hfy * f + hsy * s, head[2] + z];
+  // 두건: 머리를 덮고 뒤로 뾰족하게, 얼굴 둘레 테, 테 아래 눈가 그늘, 뒤로 늘어져 어깨에 얹힘
+  add(H(-.1, 0, .08), H(-.1, 0, .08), .27, .27, K(MERCH_C.hood), 'cloth');
+  add(H(-.15, 0, .19), H(-.25, 0, .25), .13, .05, K(MERCH_C.hood), 'cloth');
+  add(H(-.16, 0, -.06), P(shA - .24, 0, shZ - .06), .2, .23, K(MERCH_C.hood), 'cloth');
+  let rp = null;
+  for (let i = 0; i <= 8; i++) { const a = (i / 8 - .5) * 3.3, q = H(.15 - (1 - Math.cos(a)) * .1, Math.sin(a) * .235, -.03 + Math.cos(a) * .23); if (rp) add(rp, q, .058, .058, K(MERCH_C.hoodL), 'cloth'); rp = q; }
+  add(H(.15, -.12, .14), H(.15, .12, .14), .045, .045, K(MERCH_C.shade), 'solid');
+  // 목도리: 어깨와 턱 밑을 두른 두툼한 고리 + 왼가슴으로 늘어진 끝자락
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, ca = Math.cos(a), q = P(shA - .03 + ca * .18, Math.sin(a) * .21, shZ + .02 - Math.max(0, ca) * .05); add(q, q, .15 - Math.max(0, ca) * .02, .15 - Math.max(0, ca) * .02, K(MERCH_C.scarf), 'cloth'); }
+  { const sw = Math.sin(now * 1.7 + m.t0) * .03, a0 = P(shA + .17, -.13, shZ - .02), a1 = P(shA + .25 + sw, -.17, shZ - .4); add(a0, a1, .085, .075, K(MERCH_C.scarf), 'cloth'); add(a1, P(shA + .26 + sw, -.17, shZ - .47), .07, .06, K(MERCH_C.hood), 'cloth'); }
+  // 가죽 어깨받이·토시
+  for (const [sd, e, h] of [[1, fig.elbowR, fig.handR], [-1, fig.elbowL, fig.handL]]) {
+    const s0 = P(shA - .02, sd * .32, shZ + .01); add(s0, lerp3(P(shA, sd * .38, shZ - .03), e, .4), .15, .13, K(MERCH_C.lea), 'leather');
+    add(lerp3(e, h, .2), lerp3(e, h, .78), .107, .1, K(MERCH_C.lea), 'leather');
+    for (const k of [.3, .62]) add(lerp3(e, h, k), lerp3(e, h, k + .05), .113, .113, K(MERCH_C.leaD), 'leather');
+  }
+  // 가슴에서 엇갈린 멜빵 둘과 가운데 쇠고리 (몸통 원기둥 겉면을 따라 감겨요)
+  const hp = P(hipA, 0, hipZ), cl = Math.cos(lean), sl = Math.sin(lean);
+  const T = (u, ang, out) => { const c = lerp3(hp, neck, u), r = lerp(.3, .32, u) + out, ca = Math.cos(ang), sa = Math.sin(ang); return [c[0] + (fx * cl * ca + sx * sa) * r, c[1] + (fy * cl * ca + sy * sa) * r, c[2] - sl * ca * r]; };
+  const strap = (a0, a1, c) => { let q = T(.92, a0, .015); for (let i = 1; i <= 6; i++) { const k = i / 6, n = T(lerp(.92, .12, k), lerp(a0, a1, k), .015); add(q, n, .038, .038, c, 'leather'); q = n; } };
+  strap(-.85, .95, K(MERCH_C.lea)); strap(.85, -.95, K(MERCH_C.leaD));
+  { const x = T(.54, 0, .035); add(x, x, .062, .062, K(MERCH_C.metal), 'plate'); }
+  // 허리띠·버클·주머니 셋(앞 왼쪽에 늘어진 것·오른 허리·동전 주머니)
+  let bq = null;
+  for (let i = 0; i <= 12; i++) { const a = (i / 12 - .5) * 4.4, q = P(hipA + Math.cos(a) * .318, Math.sin(a) * .318, hipZ + .05); if (bq) add(bq, q, .052, .052, K(MERCH_C.leaD), 'leather'); bq = q; }
+  obb(P(hipA + .34, 0, hipZ + .05), [fx * .02, fy * .02, 0], [sx * .075, sy * .075, 0], [0, 0, .062], MERCH_C.metal, 'plate');
+  obb(P(hipA + .31, -.17, hipZ - .13), [fx * .06, fy * .06, 0], [sx * .09, sy * .09, 0], [0, 0, .1], MERCH_C.lea, 'leather');
+  obb(P(hipA + .325, -.17, hipZ - .06), [fx * .065, fy * .065, 0], [sx * .095, sy * .095, 0], [0, 0, .038], MERCH_C.leaD, 'leather');
+  add(P(hipA + .395, -.17, hipZ - .1), P(hipA + .395, -.17, hipZ - .1), .024, .024, K(MERCH_C.metal), 'plate');
+  obb(P(hipA + .06, .32, hipZ - .07), [fx * .09, fy * .09, 0], [sx * .05, sy * .05, 0], [0, 0, .09], MERCH_C.lea, 'leather');
+  { const sw = Math.sin(now * 2.3 + m.t0) * .02, q = P(hipA + .27 + sw, .2, hipZ - .17); add(P(hipA + .29, .19, hipZ + .02), q, .016, .016, K(MERCH_C.leaD)); add(q, q, .07, .07, K(MERCH_C.leaL), 'leather'); }
+  // 넉넉한 바지를 장화에 접어 넣음
+  for (const [sd, L] of [[1, fig.legR], [-1, fig.legL]]) {
+    if (!L) continue;
+    const hip = P(hipA, sd * .15, hipZ), kn = L.knee, ft = L.foot;
+    add(lerp3(hip, kn, .3), lerp3(kn, ft, .05), .19, .168, K(MERCH_LOOK.legs), 'cloth');
+    add(kn, lerp3(kn, ft, .4), .172, .162, K(MERCH_LOOK.legs), 'cloth');
+    add(lerp3(kn, ft, .44), lerp3(kn, ft, .52), .158, .158, K(MERCH_C.leaD), 'leather');
+  }
+  if (coin >= 0) {   // 튕긴 동전: 위로 올랐다 손으로, 도는 동안 반짝반짝
+    const h = fig.handR, q = [h[0] + fx * .14 - sx * .12, h[1] + fy * .14 - sy * .12, h[2] + .08 + 4 * .85 * coin * (1 - coin)], flip = Math.floor(now * 16) % 2;
+    sphere(q[0], q[1], q[2], flip ? .062 : .045, flip ? MERCH_C.gold : MERCH_C.goldD, flip ? 'glow' : 'solid');
+    if (Math.abs(coin - .5) < .08 && Math.random() < .35) G.sparks.push({ x: q[0], y: q[1], z: q[2] + .05, vx: 0, vy: 0, vz: .2, t: 0, life: .25, color: [255, 246, 200], small: true });
+  }
+  drawMerchStall(m);
+}
+// 내려놓은 짐과 깔개 (상인이 돌아봐도 그 자리에 그대로)
+function drawMerchStall(m) {
+  const now = G.time, bf = Math.cos(m.yaw), bs = Math.sin(m.yaw), Q = (a, b, c) => [m.x + bf * a - bs * b, m.y + bs * a + bf * b, c];
+  const K = c => () => c;
+  // 배낭: 상인 왼쪽 뒤에 조금 비스듬히. 나무 틀 두 기둥과 가로대, 캔버스 몸통·앞주머니·덮개, 가죽 끈, 위에 말아 묶은 침낭, 옆에 냄비
+  const pa = m.yaw + .45, pf = [Math.cos(pa), Math.sin(pa)], ps = [-pf[1], pf[0]], c0 = Q(-.35, -1.05, 0);
+  const R = (a, b, c) => [c0[0] + pf[0] * a + ps[0] * b, c0[1] + pf[1] * a + ps[1] * b, c];
+  const fa = a => [pf[0] * a, pf[1] * a, 0], fs = b => [ps[0] * b, ps[1] * b, 0];
+  for (const b of [-.27, .27]) capsule(R(-.24, b, 0), R(-.24, b, 1.62), .035, .03, K(MERCH_C.wood), 'wood');
+  capsule(R(-.24, -.62, 1.5), R(-.24, .3, 1.5), .03, .03, K(MERCH_C.wood), 'wood');
+  obb(R(0, 0, .5), fa(.2), fs(.3), [0, 0, .46], MERCH_C.canvas, 'leather');
+  obb(R(.02, 0, .98), fa(.23), fs(.31), [0, 0, .05], MERCH_C.canvasD, 'leather');
+  obb(R(.215, 0, .36), fa(.04), fs(.19), [0, 0, .15], MERCH_C.canvasD, 'leather');
+  for (const b of [-.14, .14]) obb(R(.205, b, .66), fa(.012), fs(.025), [0, 0, .34], MERCH_C.leaD, 'leather');
+  capsule(R(-.02, -.34, 1.16), R(-.02, .34, 1.16), .14, .14, K(MERCH_C.roll), 'cloth');
+  for (const b of [-.2, .2]) capsule(R(-.02, b, 1.16), R(-.02, b + .03, 1.16), .153, .153, K(MERCH_C.leaD), 'leather');
+  sphere(...R(.04, .4, .5), .12, MERCH_C.pot, 'gloss'); capsule(R(.04, .34, .62), R(.04, .46, .62), .015, .015, K(MERCH_C.pot), 'solid');
+  // 가로대 끝에 매단 등불: 쇠 갓·받침 사이로 흔들리는 불빛
+  const lw = Math.sin(now * 1.4 + m.x) * .04, L0 = R(-.24, -.58, 1.5), L1 = [L0[0] + pf[0] * lw, L0[1] + pf[1] * lw, 1.3];
+  capsule(L0, L1, .012, .012, K(MERCH_C.pot), 'solid');
+  obb([L1[0], L1[1], L1[2] - .02], fa(.06), fs(.06), [0, 0, .02], MERCH_C.pot, 'plate');
+  sphere(L1[0], L1[1], L1[2] - .12, .068 + Math.sin(now * 13) * .006, MERCH_C.lamp, 'glow');
+  obb([L1[0], L1[1], L1[2] - .22], fa(.055), fs(.055), [0, 0, .018], MERCH_C.pot, 'plate');
+  if (Math.random() < .03) G.sparks.push({ x: L1[0], y: L1[1], z: L1[2] - .05, vx: (Math.random() - .5) * .2, vy: (Math.random() - .5) * .2, vz: .6, t: 0, life: .6, color: [255, 196, 110], small: true, float: true });
+  castShadow(c0[0], c0[1], .6, .42, 1, .3);
+  // 깔개: 테두리 띠·가운데 무늬, 위에 물건
+  const rw = .6, rd = .42, rz = .02, ra = 1.2;
+  obb(Q(ra, 0, rz * .5), [bf * (rd + .04), bs * (rd + .04), 0], [-bs * (rw + .04), bf * (rw + .04), 0], [0, 0, rz * .5], MERCH_C.rugB, 'rough');
+  obb(Q(ra, 0, rz), [bf * rd, bs * rd, 0], [-bs * rw, bf * rw, 0], [0, 0, rz * .5], MERCH_C.rug, 'rough');
+  for (const b of [-.3, .3]) obb(Q(ra, b, rz * 1.6), [bf * rd, bs * rd, 0], [-bs * .025, bf * .025, 0], [0, 0, .004], MERCH_C.rugB, 'solid');
+  // 파는 무기 하나 (활·주먹이 아닌 것), 없으면 도감용 칼
+  const ware = m.ware !== undefined ? m.ware : (m.ware = (m.stock || []).find(it => { const b = BASES[it.base]; return b && b.slot === 'main' && b.kind !== 'shoot' && b.kind !== 'fist'; }) || null);
+  const show = ware || (MERCH_DEMO || (MERCH_DEMO = makeItem('wpn_1h_001', 0, 1)));
+  drawHeld(show, Q(ra + .16, -.3, .07), Q(ra - .02, .3, .07), bf, bs);
+  // 물약 둘(빨강·파랑), 금화 함, 두루마리
+  for (const [a, b, c] of [[ra - .24, -.42, MERCH_C.red], [ra - .3, -.24, MERCH_C.blue]]) { const q = Q(a, b, .03); capsule(q, [q[0], q[1], .17], .06, .055, K(c), 'gloss'); capsule([q[0], q[1], .19], [q[0], q[1], .24], .024, .024, K(c), 'gloss'); sphere(q[0], q[1], .265, .03, MERCH_C.cork, 'leather'); }
+  obb(Q(ra - .25, .36, .09), [bf * .1, bs * .1, 0], [-bs * .14, bf * .14, 0], [0, 0, .07], MERCH_C.wood, 'wood');
+  obb(Q(ra - .25, .36, .165), [bf * .085, bs * .085, 0], [-bs * .125, bf * .125, 0], [0, 0, .015], MERCH_C.goldD, 'solid');
+  for (const [a, b] of [[-.03, -.05], [.03, .04], [0, .08], [.02, -.08]]) sphere(...Q(ra - .25 + a, .36 + b, .19), .035, Math.floor(now * 2 + a * 40) % 3 ? MERCH_C.gold : MERCH_C.goldD, 'gloss');
+  obb(Q(ra - .375, .36, .245), [bf * .012, bs * .012, 0], [-bs * .14, bf * .14, 0], [-bf * .03, -bs * .03, .085], MERCH_C.wood, 'wood');   // 열린 뚜껑
+  { const s0 = Q(ra + .3, .08, .06), s1 = Q(ra + .3, .46, .06); capsule(s0, s1, .045, .045, K(MERCH_C.scroll), 'cloth'); capsule(lerp3(s0, s1, .48), lerp3(s0, s1, .54), .05, .05, K(MERCH_C.tie), 'solid'); }
+}
 function drawEvents() {
   const c = G.curse;
   if (c) {
@@ -8840,18 +8977,7 @@ function drawEvents() {
     }
     castShadow(c.x, c.y, .25, .62, 1, .3);
   }
-  const m = G.merch;
-  if (m) {
-    const p = G.player, near = p && Math.hypot(p.x - m.x, p.y - m.y) < 5, yaw = near ? Math.atan2(p.y - m.y, p.x - m.x) : m.yaw;
-    figure(m.x, m.y, yaw, { stance: .12, lean: .15 + Math.sin(G.time * 2) * .03, armR: .2, armL: .1 }, { shirt: [90, 120, 110], stripe: [200, 170, 90], legs: [70, 60, 50], skin: [220, 186, 150], hair: [90, 80, 70] }, dynamicAdd);
-    const bx = -Math.cos(yaw) * .42, by = -Math.sin(yaw) * .42;
-    sphere(m.x + bx, m.y + by, 1.7, .5, [150, 110, 70], 'solid');   // the huge pack
-    sphere(m.x + bx * 1.1, m.y + by * 1.1, 2.4, .36, [120, 86, 56], 'solid');
-    sphere(m.x + bx * 1.2, m.y + by * 1.2, 2.85, .2, [180, 60, 50], 'solid');   // a rolled red rug on top
-    sphere(m.x - by * .5 + bx, m.y + bx * .5 + by, 1.2, .1, [255, 210, 120], 'gloss');   // a lantern on its side
-    sphere(m.x, m.y, 2.5, .3, [80, 60, 44], 'solid');   // wide hat
-    castShadow(m.x, m.y, 1, .5, 1, .3);
-  }
+  if (G.merch) drawMerchant(G.merch);
 }
 // ── 도전 과제: goals with a reward; counted from C.ac (questEvent and the event hooks), checked once a second ──
 const acv = k => (C.ac && C.ac[k]) || 0;
@@ -15696,7 +15822,7 @@ function makeStock() {
 let townOpen = null, smithSel = null, luckResult = null;
 function openTown(b) {
   if (G.over) return;
-  if (b.npc) b.talk = null;
+  if (b.npc && !b.merch) b.talk = null;   // 떠돌이 상인은 openMerch가 고른 제 말(MERCH_TALK)을 해요
   townOpen = b; G.paused = true; G.keys.clear(); smithSel = null; luckResult = null; if ($('skillbar')) $('skillbar').style.visibility = b.type === 'skills' ? '' : 'hidden';
   if (invOpen) toggleInv(false);
   if (statsOpen) toggleStats(false);

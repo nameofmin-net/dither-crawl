@@ -1836,8 +1836,9 @@ function buildSign(ex) {
 }
 /* ---------- 이정표 돌 and 귀환 (기획 「마을과 사냥터」 마을 시설) ---------- */
 // every zone entrance has a waystone: walk up to it once and it remembers the place; F at any waystone (or the one
-// in town) opens the list of places you can step to. Holding B for three seconds takes you home and leaves a lantern
-// gate where you stood; the gate in town takes you straight back to it.
+// in town) opens the list of places you can step to. Pressing B (phone: the house button) starts a three-second channel
+// that runs on its own and takes you home, leaving a lantern gate where you stood; the gate in town takes you straight
+// back to it. Pressing again, attacking, rolling or getting hit breaks it (walking doesn't).
 const RUNE_C = [140, 230, 255], WAY_STONE = [118, 120, 128];
 function buildWaystone(w) {
   for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + .3; sphere(w.x + Math.cos(a) * .55, w.y + Math.sin(a) * .55, .05, .13, STONE_GREY, 'rough'); }
@@ -1865,13 +1866,29 @@ function usePortal() {
   if (MAP.town) { const P = C.portal; changeZone(P.zone, 'portal', `등불 문을 지나 돌아왔어요<small>${ZONES[P.zone].name}</small>`); }
   else changeZone(-1, 'portal', `등불 문을 지나 ${TOWN_NAME}으로<small>마을 광장의 등불 문으로 다시 돌아갈 수 있어요</small>`);
 }
+function startRecall() {
+  const p = G.player;
+  if (!p || G.over || G.changing) return;
+  if (p.recallOn) { cancelRecall('귀환을 멈췄어요'); return; }
+  if (MAP.town) { setStatus('이미 마을이에요', 1.2); return; }
+  p.recallOn = true; p.recall = 0; sound('hum');
+}
+function cancelRecall(msg) {
+  const p = G.player; if (!p || !p.recallOn) return;
+  p.recallOn = false; p.recall = 0; if (msg) setStatus(msg, 1.6);
+}
 function updateRecall(dt) {
   const p = G.player;
-  if (MAP.town || G.over || G.changing || !G.keys.has('b') || p.atk > 0 || p.roll > 0 || p.pull > 0) { p.recall = 0; return; }
-  p.recall = (p.recall || 0) + dt;
+  if (!p.recallOn) { p.recall = 0; return; }
+  if (MAP.town || G.over || G.changing) { p.recallOn = false; p.recall = 0; return; }
+  if (p.atk > 0 || p.roll > 0 || p.pull > 0) {   // 누른 때 휘두르던 중이면 끝나고 시작, 집중하다가 공격·구르기를 하면 끊김
+    if (p.recall > 0) cancelRecall('귀환이 끊겼어요');
+    return;
+  }
+  p.recall += dt;
   if (Math.random() < dt * 20) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * .7, y: p.y + Math.sin(a) * .7, z: .1, vx: 0, vy: 0, vz: 2.5, t: 0, life: .5, color: LAMP_C, small: true }); }
   if (p.recall >= 3) {
-    p.recall = 0;
+    p.recall = 0; p.recallOn = false;
     C.portal = { zone: MAP.zone, seed: MAP.seed, x: p.x, y: p.y }; saveDirty = true;
     sound('level');
     changeZone(-1, 'portal', `귀환 · ${TOWN_NAME}<small>떠난 자리에 등불 문이 남았어요 · 광장의 등불 문으로 돌아가요</small>`);
@@ -3321,7 +3338,7 @@ function changeZone(z, side, msg) {
 const LOAD_TIPS = [
   '팁 · 구르기를 하는 동안에는 공격을 맞지 않아요. 바닥에 경고가 보이면 굴러서 피하세요.',
   '팁 · 등불을 켜 두면 쓰러졌을 때 거기서 다시 일어날 수 있어요.',
-  '팁 · B를 3초 누르고 있으면 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
+  '팁 · B(폰은 위쪽 집 버튼)를 누르면 3초 정신집중 뒤 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
   '팁 · +7부터는 강화에 실패하면 한 단계 내려가요. 보호 주문서가 막아 줘요.',
   '팁 · 한 번 잡은 보스는 등불에서 길을 바꾸기 전까지 다시 나오지 않아요.',
   '팁 · 균열 조각을 모아 이정표 돌의 균열 상점에서 확실한 장비를 살 수 있어요.',
@@ -3797,6 +3814,8 @@ html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior
 #touchui .top button { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; color: #f2dcaa; background: radial-gradient(circle, rgba(8, 6, 8, .5) 0 50%, rgba(8, 6, 8, 0) 71%); box-shadow: none; font-size: 12px; font-family: Galmuri11, sans-serif; touch-action: manipulation; position: relative; }
 #touchui .top button img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .8)); }
 #touchui .top button:active { filter: brightness(1.4); }
+#touchui .top button.on::before { content: ''; position: absolute; inset: 1px; border-radius: 50%; background: conic-gradient(#ffc45a var(--rc, 0%), rgba(255, 196, 90, .2) 0); -webkit-mask: radial-gradient(circle, transparent 0 17px, #000 18px); mask: radial-gradient(circle, transparent 0 17px, #000 18px); pointer-events: none; }
+#touchui .top button.on img { filter: drop-shadow(0 0 4px #ffc45a) drop-shadow(0 2px 0 rgba(0, 0, 0, .8)); }
 #touchui .top button.pts::after { content: attr(data-n); position: absolute; right: -2px; top: -4px; min-width: 18px; padding: 1px 3px; background: #e0482a; color: #fff; border: 1px solid #000; border-radius: 9px; font-size: 12px; font-family: Galmuri11, sans-serif; }
 #touchclose { position: fixed; z-index: 70; right: 8px; top: 8px; display: none; height: 46px; padding: 0 16px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); box-shadow: 0 3px 0 rgba(0,0,0,.55); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; touch-action: manipulation; }
 html.touch #touchclose.on { display: block; }
@@ -4042,6 +4061,11 @@ function buildTouch() {
 function touchScale() {
   const L = Math.max(screen.width, screen.height), S = Math.min(screen.width, screen.height);
   const k = innerWidth > innerHeight && L && S ? clamp(innerWidth / (540 * L / S), .6, 1) : 1;
+  // 큰 창(마을·가방·능력치·메뉴·툴팁): 화면을 꽉 채우고 글자·칸·버튼을 1.4배로 (창 안이 290x820px보다 작아지지 않을 만큼까지: 아이폰 SE처럼 좁은 화면)
+  // 머리 스크립트가 레이아웃을 짧은 변 540px로 넓힌 폰만 키움(태블릿·넓히지 못한 브라우저는 글자가 이미 제 크기)
+  const wide = /width=\d/.test((document.querySelector('meta[name=viewport]') || {}).content || '');
+  const wk = wide ? Math.max(k, Math.min(1.4 * k, innerHeight / 290, innerWidth / 820)) : 1, R = document.documentElement.style;
+  R.setProperty('--wk', wk.toFixed(3)); R.setProperty('--ww', (innerWidth / wk).toFixed(1) + 'px'); R.setProperty('--wh', (innerHeight / wk).toFixed(1) + 'px');
   if (touch.k === k) return; touch.k = k; document.documentElement.style.setProperty('--tk', k.toFixed(3)); if (touch.rest) touch.rest();
 }
 function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
@@ -4051,7 +4075,6 @@ function touchTick(dt) {
   if (touch.held.size) touchAim(); else if (touch.aim != null && G.time - touch.aimT > .35) touch.aim = null;
   if ((touch.t -= dt) > 0) return; touch.t = .1;
   touch.close.classList.toggle('on', !!padWin());
-  { const ir = invOpen && $('inv') ? $('inv').getBoundingClientRect() : null; touch.close.style.right = ir && ir.width && !townOpen ? Math.round(innerWidth - ir.left + 8) + 'px' : ''; }   // 가방이 오른쪽에 붙어 있으면 그 왼쪽에
   const ui = touch.el, hb = hotbar(), get = id => ui.querySelector(`[data-t="${id}"]`);
   const cdSet = (el, cd, max) => { const f = cd > 0 && max ? Math.min(1, cd / max) : 0; el.querySelector('u').style.setProperty('--cd', Math.round(f * 100) + '%'); el.querySelector('i').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : ''; };
   // 스킬 버튼 넷: 단축키 칸(2~9) 가운데 지금 무기로 쓸 수 있는 것을 앞에서부터
@@ -4076,6 +4099,8 @@ function touchTick(dt) {
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
+  { const b = ui.querySelector('.top button[data-k="b"]'), p = G.player, on = !!(p && p.recallOn);   // 귀환 집중: 집 버튼 둘레가 3초 동안 차오름
+    if (b) { b.classList.toggle('on', on); if (on) b.style.setProperty('--rc', Math.round(Math.min(1, (p.recall || 0) / 3) * 100) + '%'); } }
 }
 function moveInput() {
   const k = G.keys;
@@ -9382,7 +9407,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (p.iframe > 0 || G.over || p.veilT > 0) return;
   if (p.iceArmorT > 0 && G.atkE && alive(G.atkE)) { G.atkE.slowT = Math.max(G.atkE.slowT || 0, 1); G.atkE.slowK = Math.max(G.atkE.slowK || 0, .4); }   // 얼음 갑옷
   if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
-  if (p.recall > 0) { p.recall = 0; setStatus('맞아서 귀환이 끊겼어요', 1.6); }
+  if (p.recallOn) cancelRecall('맞아서 귀환이 끊겼어요');
   p.combatT = 0;
   const A = G.atkE;
   if (A && alive(A)) {   // the enemy swinging right now (not its projectiles)
@@ -14601,8 +14626,11 @@ function toggleStats(open = !statsOpen) {
   hideTip();
   if (open) { G.keys.clear(); renderSheet(); winClose(el, () => toggleStats(false), 'P · Esc'); fitPanels('stats'); }
 }
+// 폰의 큰 창은 CSS로 1.4배 키워 그린다(--wk): 화면 좌표 ↔ 창 안 좌표를 바꿀 때 곱하는 배율
+const uiK = el => (el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1) || 1;
 function fitPanels(keep) {
   const P = $('panels'); if (!P || !(invOpen && statsOpen)) return;
+  if (TOUCHY()) { if (keep === 'inv') toggleStats(false); else toggleInv(false); return; }   // 폰은 창 하나가 화면을 다 쓴다
   if (P.scrollWidth > P.clientWidth + 1) { if (keep === 'inv') toggleStats(false); else toggleInv(false); setStatus('화면이 좁아서 한 창씩 열어요', 1.6); }
 }
 function cellHTML(it) {
@@ -14696,7 +14724,7 @@ function renderInv() {
   bag.style.gridTemplateColumns = `repeat(${BAG_W}, ${BAG_CELL}px)`; bag.style.gridTemplateRows = `repeat(${BAG_H}, ${BAG_CELL}px)`;
   winClose($('inv'), () => toggleInv(false), 'I · Esc');
   const cov = bagCover();
-  const cellAt = ev => { const r = bag.getBoundingClientRect(), off = invDrag ? invDrag.off : [0, 0]; const x = Math.floor((ev.clientX - r.left) / BAG_CELL) - off[0], y = Math.floor((ev.clientY - r.top) / BAG_CELL) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };
+  const cellAt = ev => { const r = bag.getBoundingClientRect(), off = invDrag ? invDrag.off : [0, 0], C1 = BAG_CELL * uiK(bag); const x = Math.floor((ev.clientX - r.left) / C1) - off[0], y = Math.floor((ev.clientY - r.top) / C1) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };
   for (let i = 0; i < BAG_W * BAG_H; i++) {   // the empty grid underneath
     const el = document.createElement('div'); el.className = 'bcell' + (cov[i] >= 0 ? ' used' : '');
     el.style.gridColumn = (i % BAG_W) + 1; el.style.gridRow = ((i / BAG_W) | 0) + 1;
@@ -14721,7 +14749,7 @@ function renderInv() {
     el.addEventListener('dragstart', ev => {
       if (salvMode) { ev.preventDefault(); return; }
       hideTip(); wantSlot(it, true); const r = el.getBoundingClientRect();
-      invDrag = { from: 'bag', i, it, off: [Math.floor((ev.clientX - r.left) / BAG_CELL), Math.floor((ev.clientY - r.top) / BAG_CELL)] };
+      invDrag = { from: 'bag', i, it, off: [Math.floor((ev.clientX - r.left) / (BAG_CELL * uiK(el))), Math.floor((ev.clientY - r.top) / (BAG_CELL * uiK(el)))] };
       ev.dataTransfer.setData('text/plain', 'bag'); ev.dataTransfer.effectAllowed = 'move';
       setTimeout(() => el.classList.add('lift'), 0);
     });
@@ -15002,7 +15030,8 @@ function showTip(it, ev, where) {
 function moveTip(ev) {
   // the card under the mouse sits next to the cursor, the worn one beyond it, both on whichever side has room
   const t = $('tip'), c = $('tipc'), two = c && c.style.display === 'block', gap = 6;
-  const w = t.offsetWidth, h = t.offsetHeight, wc = two ? c.offsetWidth : 0, hc = two ? c.offsetHeight : 0, W = w + (two ? gap + wc : 0);
+  const k = uiK(t);   // 폰은 툴팁도 창처럼 키워 그림(transform)
+  const w = t.offsetWidth * k, h = t.offsetHeight * k, wc = two ? c.offsetWidth * k : 0, hc = two ? c.offsetHeight * k : 0, W = w + (two ? gap + wc : 0);
   let right = ev.clientX + 18 + W <= innerWidth - 8;
   if (!right && ev.clientX - 18 - W < 8) right = ev.clientX < innerWidth / 2;
   const x = right ? ev.clientX + 18 : ev.clientX - 18 - w;
@@ -15674,7 +15703,7 @@ function spaceGrid(list, where, onClick, onDrop) {
     const [w, h] = itemSize(it), x0 = at % W, y0 = (at / W) | 0;
     for (let y = y0; y < Math.min(H, y0 + h); y++) for (let x = x0; x < Math.min(W, x0 + w); x++) cells[y * W + x].classList.add('hv', ok ? 'ok' : 'no');
   };
-  const cellAt = ev => { const r = g.getBoundingClientRect(), off = townDrag && townDrag.list === list ? townDrag.off : [0, 0]; const x = Math.floor((ev.clientX - r.left) / CELL) - off[0], y = Math.floor((ev.clientY - r.top) / CELL) - off[1]; return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; };
+  const cellAt = ev => { const r = g.getBoundingClientRect(), off = townDrag && townDrag.list === list ? townDrag.off : [0, 0], C1 = CELL * uiK(g); const x = Math.floor((ev.clientX - r.left) / C1) - off[0], y = Math.floor((ev.clientY - r.top) / C1) - off[1]; return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; };
   list.forEach((it, i) => {
     if (!it) return;
     const [w, h] = itemSize(it), el = document.createElement('div');
@@ -15690,7 +15719,7 @@ function spaceGrid(list, where, onClick, onDrop) {
     el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); });
     el.addEventListener('click', () => { hideTip(); onClick(it, i); });
     el.draggable = true;
-    el.addEventListener('dragstart', ev => { hideTip(); const r = el.getBoundingClientRect(); townDrag = { list, i, it, off: [Math.floor((ev.clientX - r.left) / CELL), Math.floor((ev.clientY - r.top) / CELL)] }; ev.dataTransfer.setData('text/plain', where); ev.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('lift'), 0); });
+    el.addEventListener('dragstart', ev => { hideTip(); const r = el.getBoundingClientRect(), C1 = CELL * uiK(el); townDrag = { list, i, it, off: [Math.floor((ev.clientX - r.left) / C1), Math.floor((ev.clientY - r.top) / C1)] }; ev.dataTransfer.setData('text/plain', where); ev.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('lift'), 0); });
     el.addEventListener('dragend', () => { el.classList.remove('lift'); townDrag = null; hover(-1); });
     g.appendChild(el);
   });
@@ -15785,7 +15814,7 @@ function renderTown() {
   head.className = 'thead';
   head.innerHTML = `<b style="color:${rgbCss(HOUSE[b.type].sign)}">${b.name}</b> <span>${b.npc}</span><i class="talk">“${b.talk || (b.talk = pickOne(NPC_TALK[b.type] || ['…']))}”</i><span class="money"><img src="${iconURL('gold')}" alt=""> ${C.gold} &nbsp;<img src="${iconURL('dust')}" alt=""> ${C.dust}</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
   box.appendChild(head);
-  const body = document.createElement('div'); body.className = 'tbody';
+  const body = document.createElement('div'); body.className = 'tbody t-' + b.type;   // t-shop·t-smith…: 폰 배치(ui.css 14)
   box.appendChild(body);
   const note = document.createElement('div'); note.id = 'townnote'; note.className = 'hint'; note.textContent = townNote;
   const sellAll = maxR => () => {
@@ -15829,7 +15858,7 @@ function renderTown() {
       // 강화 창: 재료 + 장비 → 지금과 다음 단계 수치 비교 → 안내 한 줄 → 수수료 → 큰 강화 버튼
       if (en < ENH_MAX) {
         const [g, d] = enhCost(it), nx = { ...it, enh: en + 1 }, cur = statLines(it), nxt = statLines(nx), rate = Math.round(enhRate(en) * 100);
-        const slot = (src, n, tag) => `<div style="position:relative;width:52px;height:52px;background:#14111a;border:2px solid #5a4a36;display:flex;align-items:center;justify-content:center"><img src="${src}" alt="" style="width:40px;height:40px;image-rendering:pixelated">${n != null ? `<span style="position:absolute;right:3px;bottom:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#f4efe4">${n}</span>` : ''}${tag ? `<span style="position:absolute;right:3px;top:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:${ENH_CSS(en)}">${tag}</span>` : ''}</div>`;
+        const slot = (src, n, tag) => `<div class="eslot" style="position:relative;width:52px;height:52px;background:#14111a;border:2px solid #5a4a36;display:flex;align-items:center;justify-content:center"><img src="${src}" alt="" style="width:40px;height:40px;image-rendering:pixelated">${n != null ? `<span style="position:absolute;right:3px;bottom:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#f4efe4">${n}</span>` : ''}${tag ? `<span style="position:absolute;right:3px;top:1px;font-size: 12px; font-family: Galmuri11, sans-serif;color:${ENH_CSS(en)}">${tag}</span>` : ''}</div>`;
         const row = (k, v0, v1) => `<div style="display:grid;grid-template-columns:1fr auto 18px auto;gap:4px;align-items:center;padding:3px 6px;border-top:1px solid #2c2530"><span style="color:#c8bca8">${k}</span><span style="text-align:right">${v0}</span><span style="text-align:center;color:#8a7a62">▶</span><span style="color:#8fe07a">${v1}</span></div>`;
         const diff = cur.map(([k, v], i) => nxt[i] && nxt[i][1] !== v ? row(k, v, nxt[i][1]) : '').join('');
         const risky = en >= 7, scroll = risky && enhProtect && (C.scrolls || 0) > 0;
@@ -15837,14 +15866,17 @@ function renderTown() {
           : scroll ? '<span style="color:#9ad8ff">보호 주문서를 한 장 써요. 실패해도 단계가 그대로예요.</span>' : '<span style="color:#ff8a6a">안전 구간이 아니에요. 실패하면 한 단계 내려가요.</span>';
         rows.push(`<div style="background:#1a161e;border:2px solid #4a3c2c;margin-top:8px">
           <div style="text-align:center;padding:6px;border-bottom:2px solid #4a3c2c;color:#ffd24a">+${en} ${BASES[it.base].name} 강화</div>
-          <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0">${slot(iconURL('dust'), `${C.dust || 0}/${d}`)}<span style="font-size: 24px; font-family: Galmuri11, sans-serif;color:#c8bca8">+</span>${slot(iconURL(it.base), null, en ? '+' + en : '')}</div>
+          <div class="enhvis" style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0">${slot(iconURL('dust'), `${C.dust || 0}/${d}`)}<span style="font-size: 24px; font-family: Galmuri11, sans-serif;color:#c8bca8">+</span>${slot(iconURL(it.base), null, en ? '+' + en : '')}</div>
           ${row('강화 단계', '+' + en, '+' + (en + 1))}${diff}<div style="display:flex;justify-content:space-between;padding:3px 6px;border-top:1px solid #2c2530"><span style="color:#c8bca8">성공 확률</span><span style="color:${rate >= 70 ? '#8fe07a' : rate >= 40 ? '#ffd24a' : '#ff8a6a'}">${rate}%</span></div>
           <div style="text-align:center;padding:8px 4px;font-size: 12px; font-family: Galmuri11, sans-serif;border-top:1px solid #2c2530">${warn}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 10px;border-top:1px solid #2c2530"><span style="color:#c8bca8">수수료</span><span><img src="${iconURL('gold')}" alt="" style="width:14px;height:14px;vertical-align:-2px;image-rendering:pixelated"> ${g.toLocaleString()}</span></div>
         </div>`);
         const go = btn('강화 시작', () => enhance(it)); go.style.cssText += ';width:100%;padding:10px;font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif;margin-top:6px';
         if (C.gold < g || (C.dust || 0) < d) { go.disabled = true; go.textContent = C.gold < g ? '골드가 모자라요' : '강화 가루가 모자라요'; }
-        rows.push(btnRow(go));
+        { const r = btnRow(go); r.classList.add('go'); rows.push(r);   // 폰: 칸 아래에 붙어 늘 보이고, 성공 확률·수수료를 버튼 위 한 줄로(표가 길어 가려지니)
+          const sm = document.createElement('div'); sm.className = 'gosum';
+          sm.innerHTML = `성공 <b style="color:${rate >= 70 ? '#8fe07a' : rate >= 40 ? '#ffd24a' : '#ff8a6a'}">${rate}%</b> · <img class="mi" src="${iconURL('gold')}" alt="">${g.toLocaleString()} · 가루 ${d}${risky ? (scroll ? ' · <span style="color:#9ad8ff">보호 주문서</span>' : ' · <span style="color:#ff8a6a">실패하면 −1</span>') : ''}`;
+          r.prepend(sm); }
       } else rows.push('<div class="hint" style="color:#ff9a5a">최대 강화 (+15)</div>');
       rows.push(btnRow(btn(`📜 보호 주문서 ${C.scrolls || 0}장 · ${enhProtect ? '쓰기 켜짐' : '쓰기 꺼짐'}`, () => { enhProtect = !enhProtect; renderTown(); })));
       rows.push('<div class="hint">보호 주문서: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 보스·저주받은 상자·보물 고블린에서 얻고 떠돌이 상인이 팔아요.</div>');
@@ -16055,6 +16087,7 @@ addEventListener('keydown', e => {
   else if (k === 'c') { G.castKey = 'c'; useShieldSkill(); }
   else if (k === 't') useRelic();
   else if (k === 'g') setLootF(lootF + 1);
+  else if (k === 'b') startRecall();
   else if (k === 'z') swapWeapons();
   else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }

@@ -3574,24 +3574,20 @@ function buildTouch() {
   document.body.appendChild(rm);
   const cl = document.createElement('button'); cl.id = 'touchclose'; cl.type = 'button'; cl.textContent = '✕ 닫기';
   cl.addEventListener('click', ev => { ev.stopPropagation(); hideTip(); padKey('keydown', 'Escape'); padKey('keyup', 'Escape'); }); document.body.appendChild(cl); touch.close = cl;
-  // 창 안 물건: 손가락으로 한 번 누르면 설명만(손을 떼도 남는다), 같은 것을 한 번 더 누르면 원래 클릭(장착·구매 등), 가방에서 길게 누르면 분해(우클릭)
+  // 창 안 물건: 손가락으로 한 번 누르면 설명만(손을 떼도 남는다), 같은 것을 한 번 더 누르면 원래 클릭(장착·구매 등). 길게 누르기로 분해하던 것은 뺌(잘못 눌러 장비가 사라짐)
   const TIPS = '.bitem, #inv .slot, #town .cell';
-  let armed = null, lp = 0, lpFired = false, lastTouch = 0;
+  let armed = null, lastTouch = 0;
   addEventListener('pointerleave', ev => { if (ev.pointerType === 'touch' && ev.target.closest && ev.target.closest(TIPS)) ev.stopPropagation(); }, true);
   addEventListener('pointerdown', ev => {
-    if (ev.pointerType !== 'touch') return; lastTouch = performance.now(); lpFired = false; clearTimeout(lp);
+    if (ev.pointerType !== 'touch') return; lastTouch = performance.now();
     const el = ev.target.closest && ev.target.closest(TIPS);
-    if (!el) { if (!ev.target.closest('#tip, #tipc')) hideTip(); return; }
-    if (el.closest('#bag')) lp = setTimeout(() => { lpFired = true; armed = null; hideTip(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); }, 550);
+    if (!el && !ev.target.closest('#tip, #tipc')) hideTip();
   }, true);
-  const lpStop = () => clearTimeout(lp);
-  addEventListener('pointerup', lpStop, true); addEventListener('pointercancel', lpStop, true);
-  addEventListener('pointermove', ev => { if (ev.pointerType === 'touch' && (Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6)) lpStop(); }, true);
-  addEventListener('contextmenu', ev => { if (performance.now() - lastTouch < 1500 && ev.isTrusted) { ev.preventDefault(); ev.stopPropagation(); } }, true);   // 브라우저가 스스로 띄우는 길게 누르기 메뉴는 막는다(위에서 직접 보냄)
+  addEventListener('pointerup', ev => { if (ev.pointerType === 'touch') lastTouch = performance.now(); }, true);   // 오래 누르고 뗀 것도 한 번 누르기로(설명 먼저)
+  addEventListener('contextmenu', ev => { if (performance.now() - lastTouch < 1500 && ev.isTrusted) { ev.preventDefault(); ev.stopPropagation(); } }, true);   // 브라우저가 스스로 띄우는 길게 누르기 메뉴는 막는다
   addEventListener('click', ev => {
     if (performance.now() - lastTouch > 800) return;
     const el = ev.target.closest && ev.target.closest(TIPS);
-    if (lpFired) { lpFired = false; ev.stopPropagation(); ev.preventDefault(); return; }
     if (!el) return;
     if (armed !== el || !el.isConnected) { armed = el; ev.stopPropagation(); ev.preventDefault(); return; }
     armed = null; setTimeout(hideTip, 0);
@@ -3638,7 +3634,7 @@ function buildTouch() {
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 끌기', '이동 (누른 자리에 조이스틱이 생겨요)'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
       ['공격 둘레 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
-      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 가방에서 길게 누르면 분해'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
+      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 분해는 가방 아래 버튼으로'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   // 체력·마나 막대(구슬 대신, 왼쪽 위): 레벨 칸 + 체력(따라 줄어드는 흰 자국) + 마나 + 경험치 줄
   const mb = document.createElement('div'); mb.id = 'mbars';
@@ -13862,7 +13858,7 @@ function renderInv() {
     el.addEventListener('pointermove', moveTip);
     el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); wantSlot(null, false); });
     el.addEventListener('click', () => { wantSlot(null, false); equipFromBag(i); });
-    el.addEventListener('contextmenu', ev => { ev.preventDefault(); salvage([i]); });
+    el.addEventListener('contextmenu', ev => ev.preventDefault());   // 우클릭 분해는 뺌(잘못 눌러 장비가 사라짐). 브라우저 메뉴만 막는다
     el.draggable = true;
     el.addEventListener('dragstart', ev => {
       hideTip(); wantSlot(it, true); const r = el.getBoundingClientRect();
@@ -14090,9 +14086,9 @@ function tipCard(it, where, vs, role) {
   if (role === 'main' && vs) opts += vs.opts.filter(o => !(o.id in mo)).map(o => `<div class="opt lost"><em class="down">없어짐</em>${fmtOption(o)}</div>`).join('');
   const fx = itemFx(it);
   const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
-  const FOOT = { bag: it.lock ? `클릭: 장착 · ${lk}` : `클릭: 장착 · 우클릭: 분해 (가루 ${r.dust}) · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
+  const FOOT = { bag: `클릭: 장착 · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
-  if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace('우클릭: 분해', '길게 누르기: 분해').replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
+  if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
   return `${head}<div class="name" style="color:${r.css}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div>
     <div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}</div>

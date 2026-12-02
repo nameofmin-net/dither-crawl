@@ -1515,6 +1515,7 @@ function townObstacles() {
     OBSTACLES.push({ kind: 'none', x: b.x, y: b.y, r: 2.6 });
   }
   OBSTACLES.push({ kind: 'none', x: MAP.well.x, y: MAP.well.y, r: .85 });
+  for (const [x, y] of yardSpots()) OBSTACLES.push({ kind: 'none', x, y, r: .3 });   // 수련장 허수아비 기둥
   if (MAP.beacon) OBSTACLES.push({ kind: 'none', x: MAP.beacon.x, y: MAP.beacon.y, r: 1 });
 }
 // an A-frame roof over a box of walls; the door goes on whichever near side faces the plaza
@@ -1948,7 +1949,8 @@ function renderWays(box) {
   const body = document.createElement('div'); body.className = 'tbody waysb';
   box.appendChild(body);
   const ways = C.ways || [0];
-  const go = z => () => { closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</small>`); };
+  const go = z => () => { const lk = MAP.town && z >= 0 ? gateLock(z) : null; if (lk) { closeTown(); setStatus(lk, 2.6); sound('fail'); return; }   // 하엘의 부탁 전엔 이정표로도 못 나가요
+    closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</small>`); };
   const side = document.createElement('div'); side.className = 'wayside';
   const sbtn = (html, fn, off) => { const b = btn(html, fn, off); b.className = 'waybtn'; side.appendChild(b); return b; };
   const shead = t => { const h = document.createElement('h3'); h.textContent = t; side.appendChild(h); };
@@ -2737,7 +2739,7 @@ function loadCharacter() {
       if (!c.skills) c.skills = { picks: {}, ranks: {} };
       if (c.stats && c.stats.wil == null) c.stats.wil = 0;   // 의지 came later
       while (c.seeds.length < ZONES.length) c.seeds.push(1 + Math.floor(Math.random() * 1e6));   // new zones since this save
-      migrateZones(c); migrateStory(c);   // 12/2 새 던전: 사이에 끼어든 구역·이야기 장에 맞춰 번호를 옮겨요
+      migrateZones(c); migrateStory(c); migrateTut(c);   // 12/2 새 던전: 사이에 끼어든 구역·이야기 장에 맞춰 번호를 옮겨요
       return c;
     }
   } catch (e) { /* storage blocked or broken: start fresh */ }
@@ -2957,7 +2959,7 @@ function spawnEnemy(type, x, y, L) {
 // fill the zone with packs: one in each clearing on the trail, some in the side pockets
 function populate() {
   G.enemies = [];
-  if (MAP.town) { G.cleared = true; return; }   // no fighting in town
+  if (MAP.town) { G.cleared = true; spawnYard(); return; }   // no fighting in town (수련장 허수아비만)
   const z = MAP.zone, Z = ZONES[z], spots = [];
   const farFromLanterns = (x, y) => MAP.lanterns.every(l => Math.hypot(x - l.x, y - l.y) > 5.5) && MAP.exits.every(e => Math.hypot(x - e.x, y - e.y) > 5);
   for (const c of MAP.clearings) {
@@ -6155,7 +6157,7 @@ function splash(x, y, r, share, hand, col, skip) {
 }
 // 꾹 눌러 모으기 (활·지팡이): hold the attack to draw; let go early for a normal shot. Full draw in 1.1 s.
 const HOLD_MIN = .28, HOLD_FULL = 1.1;
-const holdable = () => !!(ST.mainBase && ST.mainBase.kind) && !MAP.town;   // every weapon can be held now: melee too
+const holdable = () => !!(ST.mainBase && ST.mainBase.kind) && (!MAP.town || nearYard());   // every weapon can be held now: melee too (마을은 수련장 허수아비 앞에서만)
 function holdTick(p, dt) {
   const h = p.hold; if (!h) return;
   h.t += dt; p.yaw = aimYaw(); p.combatT = 0;
@@ -6242,6 +6244,7 @@ function drawHoldBar(p) {
 function holdRelease() {
   const p = G.player, h = p && p.hold; if (!h) return; p.hold = null;
   if (h.t < HOLD_MIN || G.over || p.roll > 0) { attack(); return; }
+  G.yardCharge = G.time;   // 수련장 안내: 이 뒤에 허수아비에 닿으면 모아 치기로 쳐요
   const k = Math.min(1, (h.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), hand = C.equip.main, b = hand ? BASES[hand.base] : null;
   if (ST.mainBase.kind === 'fist') { spinKick(k); return; }   // 격투: 모아 치면 돌려차기
   startSwing(null); p.shot = true; p.yaw = aimYaw();
@@ -10138,6 +10141,7 @@ function runeHit(e, dmg, rn, sk) {
   else if (rn === 'reap' && e.hp <= 0 && G.cds[sk] > 0) { G.cds[sk] = Math.max(0, G.cds[sk] - 1); glint(P.x, P.y, 1.6, RUNES.reap.c, false); }
 }
 function dealDamage(e, handItem, falloff = 1) {
+  if (e.yard) yardHit();
   const b = handItem ? BASES[handItem.base] : FIST, s = handItem ? itemStats(handItem) : FIST;
   const roll = s.min + Math.random() * (s.max - s.min);
   const behind = Math.abs(angDiff(Math.atan2(G.player.y - e.y, G.player.x - e.x), e.yaw || 0)) > 1.9;
@@ -10359,6 +10363,54 @@ const NPC_TALK = {
   quest: QUEST_LINE.offer,
   trainer: ['잘못 익힌 건 다시 익히면 돼.', '검이든 창이든, 손에 맞는 게 따로 있지.', '돈 내면 처음부터 다시 가르쳐 주마.'],
 };
+/* ---------- 첫 방문 (12/2): 가게 주인이 처음 한 번 제 가게를 소개해요(대화 장면, 주인 얼굴). 끝나면(건너뛰어도) 그 가게 창이 열려요.
+   하엘은 처음 말을 걸면 1장 대신 마을부터 둘러보라고 하고(HAEL_TOUR), 다 둘러보고 돌아오면 한마디(HAEL_BACK) 뒤에 게시판이 열려요.
+   본 곳은 C.met에 (예전 저장은 migrateTut이 다 본 것으로) ---------- */
+const HAEL_TOUR = ['거울 앞에 선 모습, 제법 모험가 같네요. 몸은 좀 괜찮아요?',
+  '부탁하고 싶은 게 있는데… 그 전에 나루부터 둘러봐요. 여기서 지내려면 알아 둘 게 많거든요.',
+  '광장 둘레에 잡화점, 대장간, 창고, 운수 상자 노점이 있어요. 한 번씩 들러서 인사해 두면 다들 반가워할 거예요.',
+  '큰 등불 옆 이정표 돌도 꼭 만져 봐요. 그리고 남쪽 수련장의 도윤 씨가 허수아비로 몸 푸는 걸 도와줄 거예요.',
+  '다 둘러보고 오면 그때 제대로 이야기할게요. 천천히 다녀와요.'];
+const HAEL_BACK = ['다 둘러봤어요? 이제 나루 사람들도 당신 얼굴을 알겠네요.',
+  '게시판에 붙은 의뢰는 언제든 세 개까지 맡을 수 있어요. 끝내고 오면 골드랑 가루를 드릴게요.',
+  '그리고… 진짜 부탁은 따로 있어요. 맨 위에 붙여 둔 이야기, 읽어 봐 줄래요?'];
+const NPC_INTRO = {
+  shop: ['어서 와요! 나루 잡화점이에요. 처음 보는 얼굴이네요?',
+    '물약이 떨어지면 여기서 가득 채워 가요. 진열품은 마을에 올 때마다 바뀌니까 자주 들러 보고요.',
+    '주운 장비 중에 안 쓰는 건 저한테 팔아요. 가방이 가벼워야 멀리 가요.'],
+  smith: ['대장간이다. 새 얼굴이군.',
+    '강화 가루랑 골드를 가져오면 장비를 +1씩 강화해 주지. +7부터는 실패하면 한 단계 내려가니 각오하고.',
+    '레어 이상이면 옵션도 하나씩 골라 다시 뽑아 주마. 가루는 안 쓰는 장비를 분해하면 나온다.'],
+  luck: () => ['반가워요~ 운수 상자 노점이에요! 오늘 운이 좋아 보이는데요?',
+    `상자 하나에 ${LUCK_PRICE}골드. 흔함은 절대 안 나와요. 레어부터, 운이 좋으면 레전더리까지!`,
+    '무기, 방어구, 장신구 중에 골라 열 수도 있어요. 골드가 모이면 놀러 와요, 후후.'],
+  stash: ['나루 창고예요. 맡긴 물건은 하나도 안 잃어버려요.',
+    '가방이 꽉 차면 여기 맡겨 둬요. 창고가 세 개나 있으니 넉넉하답니다.',
+    '가방에서 물건을 고르면 창고로, 창고에서 고르면 다시 가방으로 옮겨져요.'],
+  trainer: ['수련장에 온 걸 환영한다. 하엘이 보냈나?',
+    '저기 허수아비 보이지? 아무리 때려도 안 쓰러지니 마음껏 쳐 봐라.',
+    '그냥 치는 것도 좋지만, 꾹 누르고 힘을 모았다가 떼면 훨씬 세게 나간다. 둘 다 몸에 익혀 둬.',
+    '나중에 능력치나 스킬을 잘못 찍었으면 다시 와. 골드만 내면 처음부터 다시 찍게 해 주지.'],
+  way: () => ['손을 대자 돌에 새긴 룬이 푸르게 빛나요.',
+    '사냥터에서 이정표 돌을 찾아 손을 대 두면, 어느 이정표 돌에서든 그곳 입구로 바로 갈 수 있어요.',
+    `사냥터에서 마을로 돌아올 때도 이정표 돌이나 귀환(${TOUCHY() ? '집 버튼' : 'B'})을 쓰면 금방이에요.`],
+};
+function townIntro(b) {
+  if (!MAP.town || !C || !C.met || b.merch || window.GALLERY) return false;
+  const k = b.type, met = () => { C.met[k] = 1; saveDirty = true; };
+  if (k === 'quest') {
+    if (!C.needIntro) return false;
+    if (!C.met.quest) { met(); playScene(HAEL_TOUR, () => { drawTut(); updateQuestHud(); }, { title: '등불 나루 둘러보기' }); return true; }
+    if (!C.met.back && tutAt('take')) { C.met.back = 1; saveDirty = true; playScene(HAEL_BACK, () => openTown(b)); return true; }
+    return false;
+  }
+  if (!NPC_INTRO[k] || C.met[k]) return false;
+  met();   // 건너뛰어도 본 것으로
+  const train = k === 'trainer' && tutAt('trainer');   // 안내 중이면 창 대신 바로 허수아비로
+  playScene(tutVal(NPC_INTRO[k]), () => { drawTut(); updateQuestHud(); if (!train) openTown(b); },
+    { who: k === 'way' ? '이정표 돌' : b.npc, por: npcPortrait(k), title: k === 'way' ? '이정표 돌' : b.name });
+  return true;
+}
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
 function reachedRegions() { const rs = new Set(); for (const z of C.ways || [0]) rs.add(ZONES[z].region || 0); return [...rs]; }
 function makeQuest() {
@@ -10391,7 +10443,7 @@ function updateQuestHud() {
   let el = $('questhud');
   if (!el) { el = document.createElement('div'); el.id = 'questhud'; document.body.appendChild(el); }
   const t = C && C.quests ? C.quests.taken : [], st = C ? storyState() : {};
-  const sl = C && C.needIntro ? `<div class="qs">하엘에게 말 걸기 · 광장 서쪽 게시판</div>` : st.S && st.S.on && st.ch ? `<div class="${st.ready ? 'qd' : 'qs'}">${st.ready ? '✔ 하엘에게 조각을 건네요' : `${st.ch.title} · ${bossOf({ bossId: st.ch.boss }).name}`}</div>` : '';
+  const sl = C && C.needIntro ? `<div class="qs">${tutHud() || '하엘에게 말 걸기 · 광장 서쪽 게시판'}</div>` : st.S && st.S.on && st.ch ? `<div class="${st.ready ? 'qd' : 'qs'}">${st.ready ? '✔ 하엘에게 조각을 건네요' : `${st.ch.title} · ${bossOf({ bossId: st.ch.boss }).name}`}</div>` : '';
   el.style.display = t.length || sl ? '' : 'none';
   el.innerHTML = sl + (t.length ? `<b>의뢰</b>` : '') + t.map(q => `<div class="${q.got >= q.n ? 'qd' : ''}">${q.got >= q.n ? '✔ ' : ''}${q.text} <span>${Math.min(q.got, q.n)}/${q.n}</span></div>`).join('');
 }
@@ -10451,37 +10503,110 @@ function migrateStory(c) {
   c.sids = now; return c;
 }
 /* ---------- 튜토리얼: chapter 1 teaches the controls one at a time, each step ticks off when you actually do it ---------- */
+// 12/2 마을 안내: 하엘에게 처음 말을 걸면 1장 대신 마을부터 둘러보라고 해요 → 가게 넷·이정표 돌(첫 방문마다 주인이 소개, NPC_INTRO) →
+// 수련장 도윤 → 허수아비로 평타·모아 치기 → 하엘에게 돌아가 1장. 단계마다 id가 있어 예전 저장의 번호는 id로 옮겨요(migrateTut).
+// town: 1장을 맡기 전 마을 단계(이미 맡았으면 건너뜀) · goal: 목표 화살표가 가리킬 곳 · hud: 오른쪽 위 이야기 줄. text·tt·hud는 함수여도 돼요
+const TOUR = ['shop', 'smith', 'stash', 'luck', 'way'];
+const TOUR_NAME = { shop: '잡화점', smith: '대장간', stash: '창고', luck: '운수 노점', way: '이정표 돌' };
+const tourLeft = () => TOUR.filter(k => !(C.met && C.met[k]));
+const tourDone = () => `${TOUR.length - tourLeft().length}/${TOUR.length}`;
+const yardN = k => ((G.yard && G.yard[k]) || 0) - ((G.tutT && G.tutT[k + '0']) || 0);   // 이 단계가 시작된 뒤 허수아비를 친 횟수
+const chargeName = () => { const k = ST.mainBase && ST.mainBase.kind; return k === 'shoot' ? '관통 화살' : k === 'staff' ? '모은 마력탄' : k === 'fist' ? '돌려차기' : k === 'smash' ? '내려찍기' : k === 'thrust' ? '꿰뚫기' : '회전 베기'; };
+const npcSpot = t => { const b = MAP.town && (MAP.buildings || []).find(q => q.type === t); return b ? { x: b.nx, y: b.ny } : null; };
+function tourGoal() {
+  const p = G.player; let best = null, bd = 1e9;
+  for (const k of tourLeft()) { const q = k === 'way' ? MAP.way : npcSpot(k); if (!q) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = q; } }
+  return best;
+}
+function yardGoal() {
+  const p = G.player; let best = null, bd = 1e9;
+  for (const e of G.enemies) if (e.yard) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
+  return best && { x: best.x, y: best.y };
+}
 const TUT = [
-  { key: 'WASD', text: '걸어 보세요', tk: '조이스틱', tt: '왼쪽 아래 조이스틱을 누른 채 끌어서 걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
-  { key: 'F', text: '광장 서쪽 게시판의 하엘에게 말을 걸고 1장을 맡아요', done: () => !C.needIntro },
-  { key: '→', text: '동쪽 길로 마을을 나가 이끼 숲으로 가요', done: () => MAP.zone === 0 },
-  { key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },
-  { key: 'Space', tk: '구르기', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
-  { key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '물병', tt: '빨간 물병(생명)과 파란 물병(마나)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
+  { id: 'walk', key: 'WASD', text: '걸어 보세요', tk: '조이스틱', tt: '왼쪽 아래 조이스틱을 누른 채 끌어서 걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
+  { id: 'hael', town: true, key: 'F', tk: '손', text: '광장 서쪽 게시판의 하엘에게 말을 걸어요', tt: '광장 서쪽 게시판의 하엘에게 가서 손 버튼으로 말을 걸어요', hud: '하엘에게 말 걸기 · 광장 서쪽 게시판', done: () => C.met && C.met.quest },
+  { id: 'tour', town: true, key: 'F', tk: '손', text: () => `가게마다 들러 주인과 인사해요 (${tourDone()}) · 남은 곳: ${tourLeft().map(k => TOUR_NAME[k]).join('·')}`,
+    hud: () => `마을 둘러보기 · ${tourDone()}`, goal: tourGoal, done: () => !tourLeft().length },
+  { id: 'trainer', town: true, key: 'F', tk: '손', text: '광장 남쪽 수련장의 교관 도윤에게 말을 걸어요', hud: '수련장 · 교관 도윤에게', goal: () => npcSpot('trainer'), done: () => C.met && C.met.trainer },
+  { id: 'hit', town: true, key: '좌클릭 / J', tk: '공격', text: () => `허수아비를 세 번 쳐 봐요 (${Math.min(3, yardN('n'))}/3)`, tt: () => `공격 버튼으로 허수아비를 세 번 쳐 봐요 (${Math.min(3, yardN('n'))}/3)`,
+    hud: () => `수련장 · 허수아비 치기 ${Math.min(3, yardN('n'))}/3`, goal: yardGoal, done: () => yardN('n') >= 3 },
+  { id: 'charge', town: true, key: '꾹 눌렀다 떼기', tk: '공격 꾹', text: () => `공격을 꾹 눌러 힘을 모았다가 떼면 ${chargeName()}! 허수아비에게 써 봐요`, tt: () => `공격 버튼을 꾹 눌러 힘을 모았다가 떼면 ${chargeName()}! 허수아비에게 써 봐요`,
+    hud: '수련장 · 모아 치기', goal: yardGoal, done: () => yardN('c') >= 1 },
+  { id: 'take', key: 'F', tk: '손', text: '하엘에게 돌아가 1장을 맡아요', tt: '하엘에게 돌아가 손 버튼으로 말을 걸고 1장을 맡아요', hud: '하엘에게 돌아가기 · 광장 서쪽 게시판', done: () => !C.needIntro },
+  { id: 'east', key: '→', text: '동쪽 길로 마을을 나가 이끼 숲으로 가요', done: () => MAP.zone === 0 },
+  { id: 'kill', key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },
+  { id: 'roll', key: 'Space', tk: '구르기', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
+  { id: 'pot', key: '1 / Q', text: '생명 물약(1)과 마나 물약(Q)을 마셔요', tk: '물병', tt: '빨간 물병(생명)과 파란 물병(마나)을 마셔요', done: () => G.player.heal > 0 || G.player.mheal > 0 },
   { id: 'gear', key: 'I', tk: '가방', tt: '오른쪽 위 가방 버튼을 눌러 떨어진 장비를 끼워 봐요', text: '가방을 열어 떨어진 장비를 끼워 봐요', done: () => G.tutBag },
-  { key: 'F', text: '등불에 불을 붙이면 거기서 다시 시작하고 물약도 채워져요', done: T => !MAP.town && (G.lit || []).filter(Boolean).length > T.l0 },
-  { key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', done: T => T.u },
+  { id: 'lantern', key: 'F', text: '등불에 불을 붙이면 거기서 다시 시작하고 물약도 채워져요', done: T => !MAP.town && (G.lit || []).filter(Boolean).length > T.l0 },
+  { id: 'skill', key: 'U', tk: '스킬', tt: '레벨이 오르면 오른쪽 위 스킬 버튼으로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', text: '레벨이 오르면 U로 스킬을 배워요. 이제 오르둔을 찾아 길 끝 사당으로!', done: T => T.u },
 ];
+const tutIdx = id => TUT.findIndex(s => s.id === id);
+const tutAt = id => !!(C && C.tut != null && TUT[C.tut] && TUT[C.tut].id === id);
+// 마을 둘러보기 중(가게·수련장·허수아비, 하엘에게 돌아가기 전): 하엘의 1장 카드는 아직 잠겨 있어요
+const tourOn = () => !!(C && C.needIntro && C.tut != null && C.tut >= tutIdx('tour') && C.tut < tutIdx('take'));
+// 예전 저장(마을 안내 전, 9단계): 단계 번호를 id로 옮겨요. 아직 하엘과 이야기하기 전이면 새 안내를 그대로 받고, 아니면 가게 소개도 본 것으로
+const TUT_V = 2, TUT_OLD = ['walk', 'hael', 'east', 'kill', 'roll', 'pot', 'gear', 'lantern', 'skill'];
+function migrateTut(c) {
+  if (c.tutV === TUT_V) return c;
+  const fresh = c.tut != null && c.tut <= 1 && !!c.needIntro;
+  if (c.tut != null) c.tut = c.tut >= TUT_OLD.length ? TUT.length : Math.max(0, tutIdx(TUT_OLD[c.tut]));
+  if (!c.met) c.met = fresh ? {} : Object.fromEntries([...TOUR, 'trainer', 'quest', 'back'].map(k => [k, 1]));
+  c.tutV = TUT_V; return c;
+}
+const tutVal = v => typeof v === 'function' ? v() : v;
+function tutGoal() { const s = MAP.town && C && C.needIntro && C.tut != null && TUT[C.tut]; return s && s.goal ? s.goal() : null; }
+function tutHud() { const s = C && C.needIntro && C.tut != null && TUT[C.tut]; return s && s.hud ? tutVal(s.hud) : null; }
+function tutStep(i) { C.tut = i; saveDirty = true; sound('pick'); drawTut(); updateQuestHud(); }
 function tutTick() {
   if (!C || C.tut == null || C.tut >= TUT.length) return;
+  if (!C.needIntro && TUT[C.tut].town) { let i = C.tut; while (TUT[i] && TUT[i].town) i++; C.tut = i; saveDirty = true; drawTut(); updateQuestHud(); return; }   // 1장을 벌써 맡았으면 마을 단계는 건너뛰어요
   const T = G.tutT || (G.tutT = { x0: G.player.x, y0: G.player.y, k0: G.kills, at: G.time });
-  if (T.step !== C.tut) { T.step = C.tut; G.tutBag = false; T.x0 = G.player.x; T.y0 = G.player.y; T.k0 = G.kills; T.at = G.time; T.l0 = MAP.town ? 99 : (G.lit || []).filter(Boolean).length; T.z0 = MAP.zone; drawTut(); }
+  if (T.step !== C.tut) { T.step = C.tut; G.tutBag = false; T.x0 = G.player.x; T.y0 = G.player.y; T.k0 = G.kills; T.at = G.time; T.n0 = (G.yard && G.yard.n) || 0; T.c0 = (G.yard && G.yard.c) || 0; T.l0 = MAP.town ? 99 : (G.lit || []).filter(Boolean).length; T.z0 = MAP.zone; drawTut(); }
   if (T.z0 !== MAP.zone) { T.z0 = MAP.zone; T.l0 = (G.lit || []).filter(Boolean).length; }
   if (C.tut === TUT.length - 1 && G.time - T.at > 7) T.u = true;
-  if (G.time - T.at > .6 && TUT[C.tut].done(T)) { C.tut++; saveDirty = true; sound('pick'); drawTut(); }
+  if (G.time - T.at > .6 && TUT[C.tut].done(T)) tutStep(C.tut + 1);
 }
 // 가방 단계: the game stands still while the bag is open, so tutTick can't see it; the bag ticks the step off itself
 // (끼우면 바로, 열었다 닫기만 해도 닫은 뒤에)
-function tutMark(id) { if (C && C.tut != null && TUT[C.tut] && TUT[C.tut].id === id) { C.tut++; saveDirty = true; sound('pick'); drawTut(); } }
+function tutMark(id) { if (tutAt(id)) tutStep(C.tut + 1); }
 function drawTut() {
   let el = $('tut');
   if (!el) { el = document.createElement('div'); el.id = 'tut'; document.body.appendChild(el); }
-  if (C.tut == null || C.tut >= TUT.length) { el.style.display = 'none'; return; }
+  if (!C || C.tut == null || C.tut >= TUT.length) { el.style.display = 'none'; return; }
   const s2 = TUT[C.tut];
   el.style.display = ''; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   const tc = TOUCHY();
-  el.innerHTML = `<small>안내 ${C.tut + 1}/${TUT.length}</small><kbd>${tc && s2.tk || s2.key}</kbd> ${tc && s2.tt || s2.text}`;
+  el.innerHTML = `<small>안내 ${C.tut + 1}/${TUT.length}</small><kbd>${tc && s2.tk || s2.key}</kbd> ${tutVal(tc && s2.tt || s2.text)}`;
 }
+/* ---------- 수련장 허수아비 (12/2): 마을 수련장 앞마당에 셋. 쓰러지지도 움직이지도 않고 맞으면 흔들리기만 해요. 평타·모아 치기 안내에 써요 ---------- */
+function yardSpots() {
+  const t = MAP.town && (MAP.buildings || []).find(b => b.type === 'trainer'), c = MAP.plaza; if (!t || !c) return [];
+  const a0 = Math.atan2(t.y - c.y, t.x - c.x), R = Math.hypot(t.nx - c.x, t.ny - c.y) - 1.2;   // 교관 옆, 광장 쪽으로 한 줄
+  return [.3, .47, .64].map(d => [c.x + Math.cos(a0 + d) * R, c.y + Math.sin(a0 + d) * R]);
+}
+function spawnYard() {
+  yardSpots().forEach(([x, y], i) => {
+    spawnEnemy('horn', x, y, 1);
+    const e = G.enemies[G.enemies.length - 1];
+    Object.assign(e, { dummy: true, yard: true, yardI: i, awake: false, maxHp: 1e9, hp: 1e9, hx: x, hy: y, r: .45, yaw: Math.atan2(MAP.plaza.y - y, MAP.plaza.x - x) });
+  });
+}
+// 적 루프 맨 앞에서 매 프레임: 제자리·체력 가득·잠든 채(무리 깨우기·밀어내기·지도 점에서 빠져요), 맞은 흔들림(flash)만 남아요
+function yardHold(e, dt) {
+  e.flash = Math.max(0, (e.flash || 0) - dt);
+  Object.assign(e, { hp: e.maxHp, state: 'stun', t: 9, vx: 0, vy: 0, x: e.hx, y: e.hy, atkT: 9, gauge: 0, burn: 0, stun: 0, slowT: 0, upT: 0, hitFrz: 0, awake: false });
+}
+// 허수아비를 친 횟수 (dealDamage): 모아 치기를 뗀 뒤 1.6초 안에 닿으면 모아 치기, 아니면 평타. 한 번 휘둘러 여럿이 맞아도 한 번
+function yardHit() {
+  const Y = G.yard || (G.yard = { n: 0, c: 0, at: -9 });
+  if (G.time - Y.at < .15) return;
+  Y.at = G.time;
+  if (G.yardCharge != null && G.time - G.yardCharge < 1.6) Y.c++; else Y.n++;
+  if (tutAt('hit') || tutAt('charge')) { drawTut(); updateQuestHud(); }
+}
+const nearYard = (r = 8) => !!(MAP.town && G.player && G.enemies.some(e => e.yard && Math.hypot(e.x - G.player.x, e.y - G.player.y) < r));
 function storyState() {
   if (!C.story) C.story = { ch: 0, on: false };
   const S = C.story, ch = STORY[S.ch];
@@ -10536,6 +10661,69 @@ function haelPortrait() {
   px(23, 22, 3, 4, '#ffd27a'); px(24, 21, 1, 1, '#fff1c0');   // the little lantern pin she wears
   return cv;
 }
+// 가게 주인 얼굴 (첫 방문 대화): 하엘과 같은 32x32 틀에 저마다 옷 색(NPC_LOOK)과 머리·모자·수염·안경·머리띠만 달라요. 이정표 돌은 룬이 빛나는 선돌
+function npcPortrait(k) {
+  if (k === 'quest') return haelPortrait();
+  const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; const x = cv.getContext('2d');
+  const c = a => typeof a === 'string' ? a : `rgb(${a.map(v => Math.round(Math.max(0, Math.min(255, v)))).join(',')})`, px = (X, Y, w, h, col) => { x.fillStyle = c(col); x.fillRect(X, Y, w, h); };
+  const dk = (a, m) => a.map(v => v * m);
+  px(0, 0, 32, 32, '#1c130c');
+  if (k === 'way') {   // 이정표 돌: 위가 둥근 선돌, 가운데 룬이 위아래로 흐르는 빛
+    for (let i = 0; i < 32; i++) px(0, i, 32, 1, `rgba(120,210,255,${.03 + i / 32 * .1})`);
+    px(0, 27, 32, 5, '#241d14'); px(6, 27, 20, 1, '#3a3020');
+    for (let y = 3; y < 28; y++) {
+      const w = y < 4 ? 6 : y < 5 ? 10 : y < 6 ? 12 : 14 - Math.max(0, y - 20) * .25, x0 = Math.round(16 - w / 2), W = Math.round(w);
+      px(x0, y, W, 1, WAY_STONE); px(x0, y, 2, 1, dk(WAY_STONE, 1.25)); px(x0 + W - 3, y, 3, 1, dk(WAY_STONE, .7));
+    }
+    for (const [X, Y] of [[11, 9], [19, 14], [12, 20], [18, 23], [10, 15]]) px(X, Y, 1, 1, dk(WAY_STONE, .75));   // 돌 결
+    px(15, 7, 2, 18, RUNE_C); px(12, 10, 3, 1, RUNE_C); px(17, 13, 3, 1, RUNE_C); px(12, 17, 3, 1, RUNE_C); px(17, 20, 3, 1, RUNE_C);
+    px(15, 7, 1, 18, '#e8fbff'); px(14, 6, 4, 1, 'rgba(140,230,255,.5)'); px(14, 25, 4, 1, 'rgba(140,230,255,.5)');
+    for (const [X, Y] of [[7, 8], [24, 11], [6, 19], [25, 22], [21, 5]]) px(X, Y, 1, 1, 'rgba(180,240,255,.8)');   // 떠다니는 빛
+    return cv;
+  }
+  const L = NPC_LOOK[k] || NPC_LOOK.quest;
+  for (let i = 0; i < 32; i++) px(0, i, 32, 1, `rgba(255,170,80,${.05 + i / 32 * .12})`);   // 등불 빛이 아래에서
+  px(6, 24, 20, 8, L.shirt); px(14, 24, 4, 8, L.stripe); px(8, 24, 2, 8, dk(L.stripe, .8));
+  px(13, 20, 6, 5, dk(L.skin, .85));
+  px(10, 8, 12, 13, L.skin); px(10, 18, 12, 3, dk(L.skin, .9)); px(9, 12, 1, 3, dk(L.skin, .9)); px(22, 12, 1, 3, dk(L.skin, .9));   // 얼굴·귀
+  const eyes = (col = '#2a1a14') => { px(12, 12, 2, 2, col); px(18, 12, 2, 2, col); px(12, 12, 1, 1, '#fff6e0'); px(18, 12, 1, 1, '#fff6e0'); };
+  const brows = (col, y = 10) => { px(11, y, 4, 1, col); px(17, y, 4, 1, col); };
+  if (k === 'shop') {   // 잡화상 오르: 짧은 갈색 머리, 앞치마, 웃는 입
+    px(9, 5, 14, 4, L.hair); px(9, 7, 2, 5, L.hair); px(21, 7, 2, 5, L.hair); px(12, 8, 3, 1, L.hair);
+    eyes(); brows(dk(L.hair, .8)); px(15, 15, 2, 1, dk(L.skin, .8));
+    px(13, 18, 6, 1, '#8a3a2e'); px(12, 17, 1, 1, '#8a3a2e'); px(19, 17, 1, 1, '#8a3a2e');
+    px(10, 25, 12, 7, '#e8dcc0'); px(10, 24, 2, 1, '#e8dcc0'); px(20, 24, 2, 1, '#e8dcc0'); px(14, 28, 4, 2, '#cdbf9e');   // 앞치마·주머니
+    px(22, 4, 2, 6, '#c8a060'); px(22, 3, 2, 1, '#2a1a14');   // 귀에 꽂은 연필
+  } else if (k === 'smith') {   // 대장장이 툴크: 검은 모자, 굵은 눈썹, 큰 수염, 가죽 앞치마, 뺨에 그을음
+    px(9, 4, 14, 5, [60, 46, 40]); px(8, 8, 16, 2, [44, 34, 30]); px(9, 9, 2, 4, L.hair); px(21, 9, 2, 4, L.hair);
+    eyes(); brows(dk(L.hair, .7), 11); px(11, 10, 4, 1, dk(L.hair, .7)); px(17, 10, 4, 1, dk(L.hair, .7));
+    px(15, 15, 2, 2, dk(L.skin, .8));
+    px(10, 16, 12, 5, L.hair); px(11, 21, 10, 2, L.hair); px(12, 23, 8, 2, dk(L.hair, .85)); px(14, 18, 4, 1, dk(L.hair, .55));   // 수염·입
+    px(19, 14, 2, 1, '#6a5048'); px(11, 15, 1, 1, '#6a5048');
+    px(9, 25, 14, 7, '#6a4a30'); px(9, 25, 14, 1, '#80593a'); px(15, 27, 2, 2, '#b08850');   // 가죽 앞치마·버클
+  } else if (k === 'luck') {   // 떠돌이 상인 미미: 보라 고깔모자와 별, 긴 검은 머리, 금 귀고리, 한쪽 눈 찡긋
+    px(8, 9, 3, 14, L.hair); px(21, 9, 3, 14, L.hair); px(10, 8, 12, 2, L.hair);
+    const H = [120, 76, 160]; px(5, 7, 22, 2, dk(H, .8)); px(9, 5, 14, 2, H); px(11, 3, 10, 2, H); px(13, 1, 6, 2, H); px(15, 0, 3, 1, H); px(9, 5, 4, 2, dk(H, 1.2));
+    px(17, 3, 1, 1, '#ffd27a'); px(16, 4, 3, 1, '#ffd27a'); px(17, 5, 1, 1, '#ffd27a');
+    px(12, 12, 2, 2, '#2a1a14'); px(12, 12, 1, 1, '#fff6e0'); px(18, 13, 2, 1, '#2a1a14');   // 찡긋
+    px(15, 15, 2, 1, dk(L.skin, .8)); px(14, 18, 4, 1, '#a04a5a'); px(18, 17, 1, 1, '#a04a5a');
+    px(9, 16, 1, 2, '#ffd27a'); px(22, 16, 1, 2, '#ffd27a');
+  } else if (k === 'stash') {   // 창고지기 베른: 흰 머리(정수리는 벗겨짐), 둥근 안경, 흰 콧수염
+    px(8, 8, 3, 8, L.hair); px(21, 8, 3, 8, L.hair); px(11, 6, 10, 2, dk(L.skin, .95)); px(10, 7, 2, 2, L.hair); px(20, 7, 2, 2, L.hair);
+    eyes(); brows(L.hair, 9);
+    for (const X of [11, 17]) { px(X, 11, 4, 1, '#8a7a5a'); px(X, 14, 4, 1, '#8a7a5a'); px(X, 11, 1, 4, '#8a7a5a'); px(X + 3, 11, 1, 4, '#8a7a5a'); }
+    px(15, 12, 2, 1, '#8a7a5a');
+    px(15, 15, 2, 1, dk(L.skin, .8)); px(12, 16, 8, 2, L.hair); px(11, 17, 2, 1, L.hair); px(19, 17, 2, 1, L.hair); px(14, 19, 4, 1, '#9a5a4a');
+    px(11, 19, 2, 1, dk(L.skin, .88)); px(19, 19, 2, 1, dk(L.skin, .88));   // 주름
+  } else {   // 수련 교관 도윤: 뻗친 검은 머리, 푸른 머리띠(끝이 날림), 굳은 입, 눈썹 흉터
+    px(9, 5, 14, 4, L.hair); px(10, 4, 2, 1, L.hair); px(14, 3, 3, 2, L.hair); px(19, 4, 2, 1, L.hair); px(9, 9, 2, 3, L.hair); px(21, 9, 2, 3, L.hair);
+    px(9, 8, 14, 2, L.stripe); px(23, 9, 3, 1, L.stripe); px(24, 10, 3, 1, dk(L.stripe, .8));
+    eyes(); brows(dk(L.hair, .9), 11); px(19, 10, 1, 3, '#b07a64');
+    px(15, 15, 2, 1, dk(L.skin, .8)); px(14, 18, 4, 1, '#7a3a2e');
+    px(12, 24, 8, 1, dk(L.shirt, 1.3)); px(15, 25, 2, 3, dk(L.skin, .85));   // 도복 깃
+  }
+  return cv;
+}
 function playScene(lines, onEnd, opts = {}) {
   closeTown(); if (invOpen) toggleInv(false); if (statsOpen) toggleStats(false);
   G.scene = { lines, i: 0, ch: 0, onEnd, t0: performance.now() }; G.paused = true; G.keys.clear();
@@ -10543,8 +10731,10 @@ function playScene(lines, onEnd, opts = {}) {
   if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="lb top"></div><div class="lb bot"></div><div class="sbox"><div class="spor"></div><div class="stxt"><b>나루지기 하엘</b><p></p><small>Space · 클릭: 다음 &nbsp; Esc: 건너뛰기</small></div></div><div class="stitle"></div><button type="button" class="sskip">건너뛰기 ▸▸</button>'; document.body.appendChild(el);
     if (TOUCHY()) el.querySelector('.stxt small').textContent = '화면을 누르면 다음';
     el.querySelector('.sskip').addEventListener('click', ev => { ev.stopPropagation(); sceneEnd(); });
-    el.addEventListener('click', () => sceneNext()); el.querySelector('.spor').appendChild(haelPortrait()); }
+    el.addEventListener('click', () => sceneNext()); }
   el.querySelector('.stitle').textContent = opts.title || '';
+  el.querySelector('.stxt b').textContent = opts.who || '나루지기 하엘';   // 말하는 사람: 하엘이 기본, 가게 첫 방문은 그 주인
+  const por = el.querySelector('.spor'); por.innerHTML = ''; por.appendChild(opts.por || haelPortrait());
   el.classList.add('open'); sceneType();
 }
 function sceneType() {
@@ -10589,6 +10779,7 @@ function drawGoalArrow() {
 }
 function storyGoal() {
   if (!C || !C.storyGate) return null;
+  const tg = tutGoal(); if (tg) return tg;   // 마을 안내 중: 다음 가게·수련장·허수아비
   const board = MAP.town && MAP.buildings ? MAP.buildings.find(b => b.type === 'quest') : null;
   const { S, ch, ready } = storyState();
   if (C.needIntro || (S && !S.on) || ready) {
@@ -10607,6 +10798,13 @@ function storyCard(body) {
   const { S, ch, ready } = storyState();
   const d = document.createElement('div'); d.className = 'qcard story';
   if (!ch) { d.innerHTML = `<div class="qt">이야기 · 완결</div><div class="say">하엘: "등불은 오늘도 잘 타고 있어요. 언제든 들러요."</div>`; body.appendChild(d); return; }
+  if (tourOn()) {   // 마을 안내 중: 1장은 다 둘러보고 와서 (안내 건너뛰기도 돼요)
+    const left = tourLeft().map(k => TOUR_NAME[k]); if (!C.met.trainer) left.push('수련장'); if (C.tut <= tutIdx('charge')) left.push('허수아비 연습');
+    d.innerHTML = `<div class="qt">이야기 · ${ch.title}</div><div class="say">하엘: "부탁은 마을을 다 둘러보고 나서 할게요."</div><div class="qr">남은 곳: ${left.join(' · ')}</div>`;
+    const sk = document.createElement('button'); sk.type = 'button'; sk.textContent = '안내 건너뛰기'; sk.title = '마을 둘러보기를 건너뛰고 바로 1장 이야기를 들어요';
+    sk.addEventListener('click', () => { C.met.back = 1; tutStep(tutIdx('take')); renderTown(); });
+    d.appendChild(sk); body.appendChild(d); return;
+  }
   const lines = ready ? ch.outro : ch.intro;
   d.innerHTML = `<div class="qt">이야기 · ${ch.title}</div>` + lines.map(l => `<div class="say">하엘: "${l}"</div>`).join('') +
     (S.on && !ready ? `<div class="qr">목표: ${bossOf({ bossId: ch.boss }).name} 쓰러뜨리기 · ${bossOf({ bossId: ch.boss }).home}</div>` : `<div class="qr">보상 <img src="${iconURL('gold')}" alt=""> ${ch.gold} · 경험치 ${ch.xp} · 물약 +1</div>`);
@@ -11359,6 +11557,7 @@ function update(dt) {
 
   // enemies
   for (const e of G.enemies) {
+    if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
     const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy) + (p.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
     // packs sleep until you come close or hit one of them, then the whole pack wakes
     if (!e.awake && e.state !== 'dead') {
@@ -11429,7 +11628,7 @@ function update(dt) {
   }
   G.atkE = null;
   // keep enemies from stacking on each other or the player
-  const live = G.enemies.filter(e => alive(e) && e.awake);
+  const live = G.enemies.filter(e => alive(e) && e.awake && !e.yard);
   for (let a = 0; a < live.length; a++) {
     for (let b = a + 1; b < live.length; b++) {
       const A = live[a], B = live[b], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || .01, min = A.r + B.r;
@@ -14937,7 +15136,7 @@ function ring(x, y, r, n, color, gap) {
   drawDots(pts, color);
 }
 function drawBar(e) {
-  if (e.type === 'boss') return;   // the boss has its own bar at the top of the screen
+  if (e.type === 'boss' || e.yard) return;   // the boss has its own bar at the top of the screen
   const elite = e.type === 'elite';
   if ((e.hp >= e.maxHp && !elite) || e.state === 'dead' || e.state === 'spawn') return;
   const q = project(e.x, e.y, e.labelZ ? e.labelZ - .35 : elite ? 2.5 : 1.7), w = elite ? 24 : 12, x0 = Math.round(q.sx - w / 2), y0 = Math.round(q.sy);
@@ -15350,6 +15549,10 @@ function drawLabels() {
     }
     // 몬스터 이름·레벨: over every live foe near you; red when it outlevels you, green when it is well below
     for (const e of (mobLabels ? G.enemies : [])) {
+      if (e.yard) {   // 수련장 허수아비: 교관에게서 먼 끝 하나에만 이름 (교관 이름표와 안 겹치게)
+        const d = Math.hypot(e.x - p.x, e.y - p.y), q = project(e.x, e.y, 2.5); if (e.yardI !== 2 || d > 7 || !onView(q)) continue;
+        const [x, y] = toScreen(q.sx, q.sy); want.set('yard', { x, y, d2: d, elite: true, text: '수련용 허수아비' }); continue;
+      }
       if (!alive(e) || e.type === 'boss' || e.type === 'elite' || (e.ename && !e.labelZ) || e.dn === 'spiderling' || e.dn === 'gobkeg') continue;   // elites and named foes already carry their own label (새끼 거미는 떼라서 이름 없이)
       const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > (e.awake ? 9 : 5.5)) continue;
       const q = project(e.x, e.y, e.labelZ || (e.type === 'elite' || e.ename ? 2.6 : 1.9) * (e.r > .8 ? 1.2 : 1)); if (!onView(q)) continue;   // labelZ: 키 큰 몹(낙타 도적)은 머리 위로
@@ -16470,6 +16673,7 @@ function makeStock() {
 let townOpen = null, smithSel = null, luckResult = null;
 function openTown(b) {
   if (G.over) return;
+  if (townIntro(b)) return;   // 첫 방문: 주인이 먼저 제 가게를 소개해요 (끝나면 다시 여기로)
   if (b.npc && !b.merch) b.talk = null;   // 떠돌이 상인은 openMerch가 고른 제 말(MERCH_TALK)을 해요
   townOpen = b; G.paused = true; G.keys.clear(); smithSel = null; luckResult = null; if ($('skillbar')) $('skillbar').style.visibility = b.type === 'skills' ? '' : 'hidden';
   if (invOpen) toggleInv(false);
@@ -17711,7 +17915,7 @@ if ($('opening')) {
   });
   function startAdventure() {
     const look = C.look || {}; C = newCharacter(); C.look = look; C.name = ($('cname').value || '').trim().slice(0, 12) || '모험가'; setStartWeapon(look.wpn || 0);
-    C.storyGate = true; C.needIntro = true; C.zone = -1; C.tut = 0; G.tutT = null;   // 새 모험은 마을에서, 하엘의 이야기부터
+    C.storyGate = true; C.needIntro = true; C.zone = -1; C.tut = 0; C.tutV = TUT_V; C.met = {}; G.tutT = null;   // 새 모험은 마을에서, 하엘의 이야기부터 (마을 안내 → 1장)
     keepC = null; G.kills = 0; noSave = !!(window.TRAIN || window.GALLERY); closeTitle(); G.wakeMat = null;
     setTimeout(() => { if (C.needIntro) { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); } }, 1200);
   }

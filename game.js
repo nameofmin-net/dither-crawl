@@ -4661,8 +4661,44 @@ function bossTempo(e) {
   if (e.raged && Math.random() < .3) G.sparks.push({ x: e.x + (Math.random() - .5) * e.r * 1.4, y: e.y + (Math.random() - .5) * e.r * 1.4, z: .6 + Math.random() * 1.8, vx: 0, vy: 0, vz: 1.6 + Math.random(), t: 0, life: .45 + Math.random() * .3, color: Math.random() < .5 ? [255, 96, 48] : [255, 190, 90], small: true });
   return e.raged ? BOSS_RAGE : BOSS_TEMPO;
 }
+// 보스 목소리 (12/2): 깨어날 때·격노·대표기·부르기는 포효(roar), 기술 준비는 으르렁(grunt), 쓰러질 때 비명(die).
+// 같은 보스는 으르렁 .7초·포효 1.6초 안에 다시 안 내요. 멀리 있으면 작게
+const BOSS_VOX = { ordun: 'ordun', keeper: 'keeper', queen: 'queen', brute: 'queen', redback: 'redback', lord: 'lord', frost: 'frost', ashlord: 'ashlord', stormward: 'stormward', rift: 'rift' };
+const voxOf = e => BOSS_VOX[e.bossId] || BOSS_VOX[e.kind] || 'ordun';
+function bossVoice(e, what, vol = 1) {
+  if (!e || e.type !== 'boss') return;
+  const t = G.time, lastR = e._voxR ?? -9, last = e._voxT ?? -9;
+  if (what === 'roar' && t - lastR < 1.6) return;
+  if (what === 'grunt' && (t - last < .7 || t - lastR < 1.2)) return;   // 포효 바로 뒤의 으르렁은 묻혀요
+  e._voxT = t; if (what === 'roar') e._voxR = t;
+  const p = G.player, d = p ? Math.hypot(e.x - p.x, e.y - p.y) : 0;
+  sound(`bv_${voxOf(e)}_${what}`, vol * clamp(1.3 - d / 20, .35, 1));
+}
+// 보스 한 방이 땅에 꽂힌 자리 (12/2): 가까울수록 크게 — 흔들림, 땅울림(위아래 떨림), 충격이 밀어내는 카메라, 진동, 쿵, 흙먼지·돌 조각·금.
+// k: .5 작은 낙하 · 1 내리치기 · 1.5 큰 내려찍기 · 2 이상 착지·대표기. o: { snd, air(땅 효과 없이), rocks:false, cracks:false, pfx(이름|false), pal }
+function bossImpact(x, y, k = 1, o = {}) {
+  const p = G.player, d = p ? Math.hypot(x - p.x, y - p.y) : 0, near = clamp(1.35 - d / 13, .25, 1), kk = k * near;
+  G.shake = Math.max(G.shake, .1 + .2 * kk);
+  fsQuake('v', 1.5 + 3.5 * kk, .25 + .15 * k, 13);
+  if (p && d > .4) fsKick(Math.atan2(p.y - y, p.x - x), 1.5 + 3 * kk);
+  padRumble(Math.min(1, .3 + .4 * kk), .5, 100 + 120 * k);
+  if (o.snd !== false) sound(o.snd || (k >= 1.5 ? 'boss_slam_big' : 'boss_slam'), clamp(.45 + .55 * near, .3, 1.1));
+  if (!o.air) {
+    dustRing(x, y, Math.round(5 + 5 * k), .5 + .45 * k);
+    if (o.rocks !== false) rocks(x, y, Math.round(1 + 3 * k), { spread: 6.283, v: 1.6 + k, vz: 3 + k });
+    if (k >= 1.4 && o.cracks !== false) cracks(x, y, .8 + .6 * k, Math.round(2 + 2 * k));
+  }
+  if (o.pfx !== false) pfx(o.pfx || (k >= 1.4 ? 'ground-slam' : 'heavy-landing'), x, y, { r: .8 + .45 * k, light: .45, ...(o.pal ? { palette: o.pal } : {}) });
+  if (k >= 1.6) G.flash = Math.max(G.flash || 0, .03 * k * near);
+}
+// 보스 그로기: 비틀거리며 신음하고, 무릎 꿇는 쿵
+function bossStagger(e) {
+  e._voxT = -9; bossVoice(e, 'grunt', 1.1); fsQuake('v', 3, .4, 12); padRumble(.5, .5, 200);
+  later(.35, () => { if (alive(e)) bossImpact(e.x, e.y, .8, { snd: 'boss_slam', rocks: false, pfx: 'heavy-landing' }); });
+}
 function bossRage(e) {   // 격노: a roar, three red rings, a hard shake; from here on it is faster and sheds embers
-  sound('growl'); sound('kill_big', .5); G.shake = Math.max(G.shake, .35); G.hitstop = Math.max(G.hitstop, .12); e.flash = .2;
+  bossVoice(e, 'roar', 1.1); sound('kill_big', .5); G.shake = Math.max(G.shake, .4); fsQuake('v', 5, .7, 11); padRumble(.8, .6, 400); G.hitstop = Math.max(G.hitstop, .12); e.flash = .2;
+  fsFocus(e.x, e.y, 2, { life: .35, n: 26, al: .5 });
   for (let k = 0; k < 3; k++) later(k * .11, () => G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.6 + k * 1.3, col: [255, 70, 40], T: .5 }));
   if (!window.GALLERY) setStatus(`${bossOf(e).name} — 격노! 더 빨라져요`, 2.4);
   if (G.door && G.door.boss === e) phaseStart(e);   // 2페이즈: 보스방 바닥이 바뀌어요
@@ -4685,7 +4721,7 @@ function addGroggy(e, n) {
   if (e.type === 'elite' || e.type === 'boss') {
     if (e.state === 'groggy' || e.lock > 0) return;
     e.gauge += n;
-    if (e.gauge >= 100) { e.gauge = 100; e.state = 'groggy'; e.t = 4; e.vx = e.vy = 0; setStatus('그로기! 4초 동안 받는 피해 +50%'); sound('groggy'); }
+    if (e.gauge >= 100) { e.gauge = 100; e.state = 'groggy'; e.t = 4; e.vx = e.vy = 0; setStatus('그로기! 4초 동안 받는 피해 +50%'); sound('groggy'); if (e.type === 'boss') bossStagger(e); }
   } else stunFoe(e, n >= 30 ? 1.5 : 1);
 }
 function shove(e, k) { if (!alive(e) || e.type === 'boss') return; const p = G.player, a = Math.atan2(e.y - p.y, e.x - p.x), m = 1.7 * (e.type === 'elite' ? .4 : 1); e.vx += Math.cos(a) * k * m; e.vy += Math.sin(a) * k * m; if (k * m > 9) fling(e); }
@@ -9384,6 +9420,13 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   const a = Math.atan2(p.y - fromY, p.x - fromX);
   if (!(p.steadyT > 0)) { p.vx += Math.cos(a) * 9; p.vy += Math.sin(a) * 9; }
   G.shake = .25; G.hitstop = .06;
+  if (src === 'boss' || (A && alive(A) && A.type === 'boss')) {   // 보스한테 맞으면 묵직하게 (12/2): 쿵 소리·맞은 쪽으로 밀리는 화면·떨림·진동·충격 그림, 센 한 방은 더 멀리 밀려나요
+    const k = strong ? 1 : .5;
+    sound('hurt_boss', .45 + .45 * k); G.shake = Math.max(G.shake, .28 + .22 * k); fsKick(a, 3 + 4 * k); fsQuake(a, 2 + 3 * k, .3, 20);
+    padRumble(.6 + .35 * k, .55, 160 + 140 * k);
+    pfx('blunt-hit', p.x, p.y, { z: 1, k: .9 + .3 * k, light: .4, angle: a });
+    if (strong && !(p.steadyT > 0)) { p.vx += Math.cos(a) * 4; p.vy += Math.sin(a) * 4; }
+  }
   addFloater(p.x, p.y, 2.2, dmg, HURT);
   sound('hurt');
   if (p.hp <= 0) {
@@ -9525,7 +9568,7 @@ function dealDamage(e, handItem, falloff = 1) {
   if (e.type === 'raider' && e.state === 'aim') { e.state = 'chase'; e.cd = 1; }
   if ((e.type === 'elite' || e.type === 'boss') && e.state !== 'groggy' && e.lock <= 0) {
     e.gauge += b.groggy * (e.type === 'boss' ? .7 : 2) * (crit ? 1.5 : 1) * (fin ? 2.5 : 1) * (emp && emp.g || 1) * pasGroggy() * (b.kind === 'fist' ? 1 + .6 * pasOn('fs_p_heavy') : 1);
-    if (e.gauge >= 100) { e.gauge = 100; e.state = 'groggy'; e.t = 4; e.vx = e.vy = 0; setStatus('그로기! 4초 동안 받는 피해 +50%'); sound('groggy'); }
+    if (e.gauge >= 100) { e.gauge = 100; e.state = 'groggy'; e.t = 4; e.vx = e.vy = 0; setStatus('그로기! 4초 동안 받는 피해 +50%'); sound('groggy'); if (e.type === 'boss') bossStagger(e); }
   }
   if (cold > 0) e.slow = 1;
   if (fire > 0) { e.burn = 3; e.burnDps = fire / 3; }
@@ -9806,7 +9849,8 @@ function bossIntro(e) {
 }
 function bossIntroEnd() {
   if (!G.bossIntro) return;
-  G.bossIntro = null; G.paused = !!(townOpen || invOpen || statsOpen || G.scene); G.camEaseT = .6; clearTimeout(G.biTimer);
+  const e = G.bossIntro.e; G.bossIntro = null; G.paused = !!(townOpen || invOpen || statsOpen || G.scene); G.camEaseT = .6; clearTimeout(G.biTimer);
+  if (e && !G.paused) { fsQuake('v', 4, .7, 9); fsFocus(e.x, e.y, 2, { life: .35, n: 26, al: .45 }); }   // 소개가 끝나고 싸움이 시작되는 쿵(멈춘 동안 걸면 화면이 한쪽에 멈춰 있어요)
   const el = $('bossintro'); if (el) el.classList.remove('open');
 }
 /* ---------- 대화 컷신: letterbox bars, Hael's pixel portrait, lines typed out one at a time ---------- */
@@ -10052,6 +10096,13 @@ function bossDeathFx(e, tint) {
   later(.3, () => { const a = Math.random() * 6.283; deathPoof({ x: e.x + Math.cos(a) * .7, y: e.y + Math.sin(a) * .7, r: e.r, type: 'elite' }, tint, 1.1); sound('kill_big'); });
   for (let i = 0; i < 10; i++) { const a = Math.random() * 6.283, sp = 2 + Math.random() * 4; G.sparks.push({ x: e.x, y: e.y, z: 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 4 + Math.random() * 6, t: 0, life: .7 + Math.random() * .6, color: Math.random() < .5 ? [255, 216, 74] : [255, 243, 166], small: false }); }
 }
+// 보스가 쓰러질 때 (12/2): 저마다의 비명, 크게 터지는 땅울림·집중선·진동, 비명 끝에 몸이 무너지는 쿵(소리의 쿵과 같은 때)
+function bossFallFx(e) {
+  e._voxR = -9; bossVoice(e, 'die', 1.1);
+  fsQuake('v', 6, .9, 9); padRumble(1, .8, 600); fsFocus(e.x, e.y, 2, { life: .5, n: 30, al: .5 });
+  later(.3, () => bossImpact(e.x, e.y, 2, { snd: 'boss_fall', rocks: false }));
+  later(1.45, () => { fsQuake('v', 4, .6, 10); padRumble(.6, .5, 300); dustRing(e.x, e.y, 14, 2.2); });
+}
 // 등불의 조각: it pulls free of the fallen boss from the very spot it was lodged, rises, and hangs turning over a ring of light
 // until you walk up to it; then it darts into your hands. Leave the map first and it simply comes with you.
 const SHARD_PICK = 1.9;
@@ -10117,7 +10168,8 @@ function bossDown(e) {
   const B = bossOf(e), keeper = e.kind === 'keeper' && !BOSS_TINT[e.bossId], BT = BOSS_TINT[e.bossId];
   bossDeathFx(e, BT ? BT[0] : keeper ? WISP : e.kind === 'queen' ? QUEEN_C : e.kind === 'brute' ? DG_SKIN : e.kind === 'redback' ? REDBACK : e.kind === 'frost' ? ICE_GIANT : BARK);
   if (BT) { burst(e.x, e.y, 1.1, 50, BT[0]); burst(e.x, e.y, 1.6, 26, BT[1]); burst(e.x, e.y, 1.3, 14, LAMP_C); } else if (keeper) { burst(e.x, e.y, 1.2, 22, WISP); burst(e.x, e.y, 1.4, 10, LAMP_C); } else if (e.kind === 'brute') { burst(e.x, e.y, 1, 26, DG_SKIN); burst(e.x, e.y, .6, 20, DG_MOSS); burst(e.x, e.y, 1.3, 10, DG_STONE); } else if (e.kind === 'queen') { burst(e.x, e.y, 1, 26, QUEEN_C); burst(e.x, e.y, 1.2, 12, [214, 236, 250]); } else if (e.kind === 'redback') { burst(e.x, e.y, 1, 60, REDBACK); burst(e.x, e.y, 1.6, 30, SHELL_HOT); } else { burst(e.x, e.y, 1.2, 60, BARK); burst(e.x, e.y, 2, 30, MOSS); }
-  sound('kill_big'); later(.5, () => sound('victory')); xpMotes(e.x, e.y, 30);
+  sound('kill_big'); later(1.9, () => sound('victory')); xpMotes(e.x, e.y, 30);
+  bossFallFx(e);
   if (!G.rift) { C.bossGone = (C.bossGone || []).filter(k => k.split(':')[1] == C.seeds[k.split(':')[0]]); C.bossGone.push(bossKey(e)); }
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
   C.bossKillsBy = C.bossKillsBy || {}; const bk = e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
@@ -10649,7 +10701,7 @@ function update(dt) {
           if (near.length >= 3) { setStatus(`소리를 듣고 주변 무리 ${near.length}마리가 몰려와요!`, 2); sound('growl'); }
         }
         if (e.type === 'elite') setStatus(`${mobName(e)}(정예 Lv ${e.lvl})이 깨어났다!`);
-        if (e.type === 'boss') { e.wokeAt = G.time; G.hitstop = Math.max(G.hitstop, .25); for (let k = 0; k < 3; k++) G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.4 + k * 1.1, col: [255, 220, 170], T: .45 + k * .2, slam: true }); burst(e.x, e.y, .4, 26, [180, 150, 120]); bossIntro(e); sound(e.kind === 'keeper' ? 'hum' : 'growl'); sound('heavy'); G.shake = .9; G.ashDark = Math.max(G.ashDark || 0, .9); }
+        if (e.type === 'boss') { e.wokeAt = G.time; G.hitstop = Math.max(G.hitstop, .25); for (let k = 0; k < 3; k++) G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.4 + k * 1.1, col: [255, 220, 170], T: .45 + k * .2, slam: true }); burst(e.x, e.y, .4, 26, [180, 150, 120]); bossIntro(e); bossVoice(e, 'roar', 1.15); sound('heavy'); G.shake = .9; padRumble(.9, .7, 600); G.ashDark = Math.max(G.ashDark || 0, .9); }
       } else { e.flash = Math.max(0, e.flash - dt); continue; }
     }
     const ex0 = e.x, ey0 = e.y, frz = e.hitFrz > 0;   // 맞은 순간 그 적만 잠깐 굳어요(세상 시간은 그대로): 주먹이 박히는 느낌
@@ -10779,8 +10831,11 @@ function updateIcicles(dt) {
   for (const c of G.icicles) {
     c.t += dt;
     if (!c.done && c.t >= c.T) {
-      c.done = true; sound('thud', .6);
-      const ec = ELEM_C[c.el || 'cold'];
+      c.done = true;
+      const ec = ELEM_C[c.el || 'cold'], near = clamp(1.2 - Math.hypot(p.x - c.x, p.y - c.y) / 10, 0, 1), big = (c.r || 1.05) > 1.6;
+      if (c.rock || c.el !== 'light') sound(c.rock ? 'boss_drop' : c.el === 'fire' ? 'boss_drop_fire' : 'boss_drop_ice', (.35 + .4 * near) * (big ? 1.2 : 1));   // 떨어지는 게 무엇인지 소리로(번개는 아래 천둥이 그 소리)
+      if (near > .1) { fsQuake('v', (1.2 + 2.4 * near) * (big || c.rock ? 1.5 : 1), .22, 17); if (near > .5) padRumble(.3 * near, .3, 90); }
+      if (big) pfx(c.el === 'light' ? 'lightning-strike' : 'heavy-landing', c.x, c.y, { r: c.r * .7, light: .7 });
       shock(c.x, c.y, { r: 1.2, col: ec, n: 6 });
       if (c.rock) { G.shake = Math.max(G.shake, .25); burst(c.x, c.y, .3, 14, [150, 96, 70]); sound('rock_fall'); }
       else if (c.el === 'fire') G.flames.push({ x: c.x, y: c.y, r: .9, t: 2, T: 2, lvl: c.lvl, tick: 0, src: 'boss' });
@@ -10897,7 +10952,7 @@ function bossSignature(e, dt) {
     for (let k = 0; k < 3; k++) { const b = Math.random() * 6.283, d = 2.5 + Math.random() * 4; safe.push({ x: e.x + Math.cos(b) * d, y: e.y + Math.sin(b) * d, r: 1.3 }); }
     sigAdd(e, { shape: 'inverse', x: e.x, y: e.y, r1: 9, safe, T: 2.4, col: [200, 160, 255], mul: 3.2 }); }
   else return;
-  toast(`${bossOf(e).name}<small>${SIG_INFO[id] || ''}</small>`, 1.8); sound('sig_warn');
+  toast(`${bossOf(e).name}<small>${SIG_INFO[id] || ''}</small>`, 1.8); sound('sig_warn'); bossVoice(e, 'roar', .95); e.flash = Math.max(e.flash || 0, .12);
 }
 function updateSigs(dt) {
   if (!G.sigs || !G.sigs.length) return;
@@ -10910,7 +10965,14 @@ function updateSigs(dt) {
     const col = g.col, cx = g.shape === 'line' ? g.x + Math.cos(g.a) * g.len / 2 : g.shape === 'cone' ? g.x + Math.cos(g.a) * g.len * .5 : g.x,
       cy = g.shape === 'line' ? g.y + Math.sin(g.a) * g.len / 2 : g.shape === 'cone' ? g.y + Math.sin(g.a) * g.len * .5 : g.y;
     shock(cx, cy, { r: g.r1 || g.len * .5 || 2, col, n: 8, slam: !!(g.meteor || g.roots || g.rocks || g.shape === 'inverse') });
-    G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요 sound(g.bolt ? 'thunder' : 'sig_boom', g.meteor || g.shape === 'inverse' ? 1 : .6);
+    G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요
+    {   // 터지는 소리(빠져 있던 것)·땅울림·밀림·진동: 큰 기술은 크게, 한 프레임에 여러 줄이 터져도 소리는 한 번
+      const big = !!(g.roots || g.meteor || g.rocks || g.shape === 'inverse'), near = clamp(1.3 - Math.hypot(cx - p.x, cy - p.y) / 14, .3, 1), inS = sigInside(g, p.x, p.y);
+      if (G._sigSnd !== G.time && !g.bolt) { G._sigSnd = G.time; sound(big ? 'sig_boom_b' : 'sig_boom_s', (big ? 1 : .65) * (inS ? 1 : near)); }   // 번개 줄기는 sigBoomFx의 천둥이 그 소리
+      fsQuake('v', (big ? 6.5 : 2.6) * near, big ? .65 : .3, big ? 10 : 16);
+      if (big) { padRumble(.9 * near, .7, 420); if (Math.hypot(cx - p.x, cy - p.y) > .5) fsKick(Math.atan2(p.y - cy, p.x - cx), 4 * near); if (g.meteor || g.shape === 'inverse') fsFocus(cx, cy, .5, { life: .3, n: 26, al: .5 }); }
+      else padRumble(.35 * near, .35, 130);
+    }
     if (g.bolt) G.zaps.push({ a: [g.x + .4, g.y - 6], b: [g.x, g.y], t: .16, col: [255, 255, 255] });
     if (g.meteor) for (let k = 0; k < 5; k++) { const b = k / 5 * 6.283; G.flames.push({ x: g.x + Math.cos(b) * 1.8, y: g.y + Math.sin(b) * 1.8, r: .9, t: 3, T: 3, lvl: g.lvl, tick: 0, src: 'boss' }); }
     if (g.rocks) { const n0 = G.spikes.length; bruteSlabs(g.x, g.y, g.a, Math.round(g.len / .85), .85); if (g.who === 'rift') tintSlabs(n0, RIFT_SLAB); dustRing(g.x + Math.cos(g.a) * 1.5, g.y + Math.sin(g.a) * 1.5, 10, 1.4); }
@@ -10962,7 +11024,8 @@ function riftSpecial(e, dt, dx, dy, dist) {
     e.stage = st; e.rs = null; e.jz = 0; e.riftCd = 2.2; e.stageAt = G.time;
     { const h = e.heartW || [e.x, e.y, 6]; pfx('implosion', h[0], h[1], { z: h[2], r: 2.6, palette: VOID_PAL }); pfx('dark-explosion', e.x, e.y, { r: 2.6, palette: VOID_PAL, delay: .35 }); pfx('star-fall', e.x, e.y, { r: 3.2, palette: VOID_PAL, delay: .45 }); }   // 새 흔적이 붙는 순간: 심장으로 빨려 들었다가 터져요
     toast(`틈을 지키는 것<small>${RIFT_STAGE[st].name}</small>`, 2.4); sound('boss_in');
-    G.hitstop = .25; G.shake = .6;
+    G.hitstop = .25; G.shake = .6; e._voxR = -9; bossVoice(e, 'roar', 1.15); later(.35, () => { sound('sig_boom_b', .8); fsQuake('v', 7, .9, 10); padRumble(1, .7, 500); G.flash = Math.max(G.flash || 0, .2); });
+    fsFocus(e.x, e.y, 3, { life: .45, n: 30, al: .55 });
     for (let k = 0; k < 3; k++) later(k * .12, () => G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 4 + k * 2, col: [ELEM_C.fire, ELEM_C.cold, ELEM_C.light][k], T: .5 }));
   }
   if (e.riftShield > 0) e.riftShield -= dt;
@@ -10972,13 +11035,14 @@ function riftSpecial(e, dt, dx, dy, dist) {
       const u = clamp(1 - r.t / r.T, 0, 1), m = u * u * (3 - 2 * u);
       e.x = lerp(r.sx, r.lx, m); e.y = lerp(r.sy, r.ly, m); e.jz = Math.sin(u * Math.PI) * 3.2 + (u < .2 ? -u * 2 : 0);
       if (Math.random() < .5) G.sparks.push({ x: e.x + (Math.random() - .5) * 2, y: e.y + (Math.random() - .5) * 2, z: 2 + e.jz, vx: 0, vy: 0, vz: -1.5, t: 0, life: .4, color: [200, 170, 255], small: true });
-      if (r.t <= 0) { e.jz = 0; e.rs = null; const n0 = G.spikes.length; bruteLandRocks(e); tintSlabs(n0, RIFT_SLAB); dustRing(e.x, e.y, 18, 2.4); sound('heavy'); G.shake = Math.max(G.shake, .6); }
+      if (r.t <= 0) { e.jz = 0; e.rs = null; const n0 = G.spikes.length; bruteLandRocks(e); tintSlabs(n0, RIFT_SLAB); dustRing(e.x, e.y, 18, 2.4); bossImpact(e.x, e.y, 2.1, { rocks: false, pal: VOID_PAL }); fsFocus(e.x, e.y, 1, { life: .25, n: 22, al: .45 }); }
       return true;
     }
     if (r.k === 'dash') {   // 붉은등: it curls up and rolls straight through where you stood
-      if (r.ph === 0) { if (r.t <= 0) { r.ph = 1; r.t = .55; sound('heavy'); } return true; }
+      if (r.ph === 0) { if (r.t <= 0) { r.ph = 1; r.t = .55; r.snd = 0; sound('leap_up', .8); sound('boss_whirl', .6); fsQuake('v', 2.4, .3, 16); } return true; }
       e.x += r.dx * 13 * dt; e.y += r.dy * 13 * dt;
-      if (!canStand(e.x, e.y, 1)) { e.x -= r.dx * 13 * dt; e.y -= r.dy * 13 * dt; r.t = 0; G.shake = .4; }
+      if ((r.snd -= dt) <= 0) { r.snd = .14; sound('boss_roll', .6); G.shake = Math.max(G.shake, .08); }
+      if (!canStand(e.x, e.y, 1)) { e.x -= r.dx * 13 * dt; e.y -= r.dy * 13 * dt; r.t = 0; bossImpact(e.x + r.dx * e.r, e.y + r.dy * e.r, 1.3, { pfx: 'heavy-landing', pal: VOID_PAL }); fsQuake(Math.atan2(r.dy, r.dx), 5, .4, 18); }
       if (!r.hit && Math.hypot(p.x - e.x, p.y - e.y) < e.r + .5 && p.roll <= 0) { r.hit = true; hurtPlayer(hitDamage(e.lvl) * 2.4, e.x, e.y, e.lvl, true, 'boss'); }
       if (Math.random() < .6) dustRing(e.x, e.y, 2, .2, [150, 130, 220]);
       if (r.t <= 0) e.rs = null;
@@ -11001,10 +11065,10 @@ function riftSpecial(e, dt, dx, dy, dist) {
     let lx = p.x, ly = p.y; if (!canStand(lx, ly, .8)) { lx = lerp(e.x, p.x, .5); ly = lerp(e.y, p.y, .5); }
     const T = 1.25; e.rs = { k, t: T, T, sx: e.x, sy: e.y, lx, ly };
     sigAdd(e, { shape: 'circle', x: lx, y: ly, r1: 3.2, T, col: [255, 96, 84], mul: 2.6 });
-    sound('growl'); setStatus('틈이 뛰어오른다 · 빨간 고리 밖으로!'); return true;
+    bossVoice(e, 'roar', .9); sound('leap_up', .9); fsQuake('v', 3, .3, 14); setStatus('틈이 뛰어오른다 · 빨간 고리 밖으로!'); return true;
   }
-  if (k === 'dash') { const d = Math.hypot(dx, dy) || 1; e.rs = { k, t: .7, ph: 0, dx: dx / d, dy: dy / d }; e.yaw = Math.atan2(dy, dx); G.zaps.push({ a: [e.x, e.y], b: [e.x + dx / d * 7, e.y + dy / d * 7], t: .7, col: [255, 120, 140] }); return true; }
-  if (k === 'shield') { e.riftShield = 3.5; setStatus('별빛 방패! 3.5초 동안 피해를 거의 안 받아요'); G.fx.push({ type: 'aura', x: e.x, y: e.y, t0: G.time, col: [255, 220, 110] }); return false; }
+  if (k === 'dash') { const d = Math.hypot(dx, dy) || 1; e.rs = { k, t: .7, ph: 0, dx: dx / d, dy: dy / d }; bossVoice(e, 'grunt'); e.yaw = Math.atan2(dy, dx); G.zaps.push({ a: [e.x, e.y], b: [e.x + dx / d * 7, e.y + dy / d * 7], t: .7, col: [255, 120, 140] }); return true; }
+  if (k === 'shield') { e.riftShield = 3.5; bossVoice(e, 'grunt'); sound('sk_shield', .8); fsQuake('v', 2, .3, 14); setStatus('별빛 방패! 3.5초 동안 피해를 거의 안 받아요'); G.fx.push({ type: 'aura', x: e.x, y: e.y, t0: G.time, col: [255, 220, 110] }); return false; }
   if (k === 'lava') {
     const a = Math.random() * 3.14, ca = Math.cos(a), sa = Math.sin(a);
     for (let q = -5; q <= 5; q++) { const x = p.x + ca * q * 1.3, y = p.y + sa * q * 1.3; if (canStand(x, y, .2)) G.bombs.push({ x, y, t: .9 + Math.abs(q) * .06, T: .9 + Math.abs(q) * .06, lvl: e.lvl, src: 'boss' }); }
@@ -11039,7 +11103,7 @@ function updateBoss(e, dt, dx, dy, dist, spd) {
     e.yaw += clamp(turn, -2.2 * dt, 2.2 * dt);
     if (dist > 2.6) { e.x += Math.cos(e.yaw) * 1.25 * spd * dt; e.y += Math.sin(e.yaw) * 1.25 * spd * dt; }
     const frac = e.hp / e.maxHp;
-    if (e.phase < 2 && frac < (e.phase === 0 ? .66 : .33)) { e.phase++; e.state = 'summonW'; e.t = .9; sound('growl'); return; }
+    if (e.phase < 2 && frac < (e.phase === 0 ? .66 : .33)) { e.phase++; e.state = 'summonW'; e.t = .9; bossVoice(e, 'roar'); fsQuake('v', 3, .6, 9); padRumble(.5, .4, 300); return; }
     if (e.cd <= 0 && !G.over) {
       if ((e.kind === 'frost' || e.kind === 'rift' || e.kind === 'ashlord') && Math.random() < (e.kind === 'frost' ? .35 : .3)) {   // 이스베른: icicles fall where you stand and round you
         e.state = 'iceW'; e.t = .5;
@@ -11053,14 +11117,14 @@ function updateBoss(e, dt, dx, dy, dist, spd) {
         const a = Math.atan2(dy, dx), n = frac < .5 ? 5 : 3, spread = frac < .5 ? .32 : .42;
         e.lines = Array.from({ length: n }, (_, k) => a + (k - (n - 1) / 2) * spread);
       }
-      if (e.state !== 'chase') sound('growl');
+      if (e.state !== 'chase') { bossVoice(e, e.state === 'iceW' ? 'roar' : 'grunt', e.state === 'iceW' ? .8 : 1); if (e.state === 'slamW') sound('boss_lift', .7); }
     }
   } else if (e.state === 'iceW') {
     if (e.t <= 0) { e.state = 'rec'; e.t = .4; e.cd = 1.6 + Math.random(); }
   } else if (e.state === 'slamW') {
     if (e.t <= 0) {
       e.state = 'rec'; e.t = .8; e.cd = 1.2 + Math.random() * .8;
-      G.shake = Math.max(G.shake, .35); sound('thud');
+      bossImpact(e.x, e.y, 1.6, { pal: e.kind === 'frost' ? ELEM_PAL.cold : e.kind === 'ashlord' ? ELEM_PAL.fire : e.kind === 'rift' ? VOID_PAL : null }); G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: SLAM_R, col: [255, 236, 200], T: .3, slam: true });
       burst(e.x, e.y, .2, 30, e.kind === 'frost' ? [220, 236, 250] : DIRT);
       for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; G.spikes.push({ x: e.x + Math.cos(a) * SLAM_R * .8, y: e.y + Math.sin(a) * SLAM_R * .8, a, t: 0, small: true }); }
       if (Math.hypot(p.x - e.x, p.y - e.y) < SLAM_R && p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * 3.5, e.x, e.y, e.lvl, true);
@@ -11068,7 +11132,7 @@ function updateBoss(e, dt, dx, dy, dist, spd) {
   } else if (e.state === 'rootW') {
     if (e.t <= 0) {
       e.state = 'rec'; e.t = .6; e.cd = 1.4 + Math.random();
-      sound('thud'); G.shake = Math.max(G.shake, .2);
+      bossImpact(e.x, e.y, .9, { pfx: false, rocks: false }); sound('ground_crack', .55); later(.12, () => { fsQuake('v', 2.6, .35, 17); sound('rumble', .45); });
       let hit = false;
       for (const a of e.lines) {
         const ca = Math.cos(a), sa = Math.sin(a);
@@ -11096,7 +11160,7 @@ function updateBoss(e, dt, dx, dy, dist, spd) {
 }
 // 등대지기 망령 하르벤: floats, never hurries. Sweeps the lantern beam round, raises black water under you,
 // slips through the fog to your side and bursts into a ring of orbs. Calls the marsh to help at 2/3 and 1/3.
-const BEAM_LEN = 10, BEAM_W = .85, BEAM_ARC = 2.3, DROWN_R = 1.35, NOVA_N = 14;
+const BEAM_LEN = 10, BEAM_W = .85, BEAM_ARC = 2.3, DROWN_R = 1.35, NOVA_N = 14, DROWN_PAL = ['#0b1512', '#1b3530', '#2c5248', '#4a7e6c', '#80b8a0', '#cdeedd', '#ffffff'];
 function updateKeeper(e, dt, dx, dy, dist, spd) {
   if (e.bossId === 'stormward' && e.awake && !G.over) {   // 번개빛 수호자: three rings on the floor, lightning falls on two of them
     if (!e.pads) e.pads = [0, 1, 2].map(k => { const a = k / 3 * 6.283 + .5; return { x: e.hx + Math.cos(a) * 4.2, y: e.hy + Math.sin(a) * 4.2 }; });
@@ -11115,7 +11179,7 @@ function updateKeeper(e, dt, dx, dy, dist, spd) {
     e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -2 * dt, 2 * dt);
     if (dist > 4.5) { e.x += Math.cos(e.yaw) * 1.4 * spd * dt; e.y += Math.sin(e.yaw) * 1.4 * spd * dt; }
     else if (dist < 2.5) { e.x -= Math.cos(e.yaw) * .9 * spd * dt; e.y -= Math.sin(e.yaw) * .9 * spd * dt; }
-    if (e.phase < 2 && frac < (e.phase === 0 ? .66 : .33)) { e.phase++; e.state = 'summonW'; e.t = 1; sound('hum'); return; }
+    if (e.phase < 2 && frac < (e.phase === 0 ? .66 : .33)) { e.phase++; e.state = 'summonW'; e.t = 1; bossVoice(e, 'roar'); fsQuake('v', 2.6, .6, 9); padRumble(.45, .4, 280); return; }
     if (e.cd <= 0 && !G.over) {
       const r = Math.random(), last = e.lastMove;
       let mv = dist < 6 && r < .45 ? 'sweep' : r < .75 ? 'drown' : 'blink';
@@ -11141,10 +11205,10 @@ function updateKeeper(e, dt, dx, dy, dist, spd) {
         }
         if (e.bx == null) { e.bx = e.x; e.by = e.y; }
       }
-      sound('hum');
+      bossVoice(e, 'grunt'); sound('hum', .5);
     }
   } else if (e.state === 'sweepW') {
-    if (e.t <= 0) { e.state = 'sweep'; e.T = 1.15; e.t = e.T; e.hitPlayer = false; sound('orb'); }
+    if (e.t <= 0) { e.state = 'sweep'; e.T = 1.15; e.t = e.T; e.hitPlayer = false; sound('sk_beam_on', .8); sound('sk_beam', .7); if (e.bossId === 'stormward') sound('zap_crack', .6); fsQuake('v', 1.6, .3, 20); }
   } else if (e.state === 'sweep') {
     const k = 1 - clamp(e.t / e.T, 0, 1), a = lerp(e.a0, e.a1, ease(k)), ca = Math.cos(a), sa = Math.sin(a);
     e.yaw = a; e.beam = a;
@@ -11160,21 +11224,22 @@ function updateKeeper(e, dt, dx, dy, dist, spd) {
         for (let n = 0; n < 7; n++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 2; G.sparks.push({ x: q.x, y: q.y, z: .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4 + Math.random() * 4, t: 0, life: .5, color: n % 2 ? MURK[2] : MURK[3], small: n % 3 === 0 }); }
       }
       if (hit && p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * 2.2, p.x + .1, p.y + .1, e.lvl, true);
-      sound('splat'); G.shake = Math.max(G.shake, .15);
+      bossImpact(p.x, p.y, .9, { snd: e.bossId === 'stormward' ? 'thunder_crack' : 'boss_splash', air: true, pfx: false });   // 검은 물이 한꺼번에 솟아요
+      e.pools.forEach((q, i) => pfx('acid-splash', q.x, q.y, { r: 1.1, delay: i * .03, light: .3, palette: e.bossId === 'stormward' ? ELEM_PAL.light : DROWN_PAL }));
       e.state = 'rec'; e.t = .6; e.cd = 1.3 + Math.random() * .8; e.pools = null;
     }
   } else if (e.state === 'blinkW') {
     if (e.t <= 0) {
       burst(e.x, e.y, 1.6, 14, WISP);
       e.x = e.bx; e.y = e.by; e.bx = null; e.vx = e.vy = 0;
-      burst(e.x, e.y, 1.6, 14, WISP);
+      burst(e.x, e.y, 1.6, 14, WISP); sound('sk_blink', .8); bossVoice(e, 'grunt', .8);
       e.state = 'novaW'; e.t = .7; e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
     }
   } else if (e.state === 'novaW') {
     if (e.t <= 0) {
       const n = frac < .5 ? NOVA_N + 4 : NOVA_N, off = Math.random();
       for (let k = 0; k < n; k++) { const a = (k + off) / n * 6.283; G.orbs.push({ x: e.x + Math.cos(a) * .9, y: e.y + Math.sin(a) * .9, dx: Math.cos(a), dy: Math.sin(a), t: 0, lvl: e.lvl }); }
-      sound('orb'); G.shake = Math.max(G.shake, .12);
+      sound('boss_nova'); bossImpact(e.x, e.y, .7, { snd: false, air: true, pfx: 'mana-burst', pal: e.bossId === 'stormward' ? ELEM_PAL.light : null });
       e.state = 'rec'; e.t = .8; e.cd = 1.4 + Math.random() * .6;
     }
   } else if (e.state === 'summonW') {
@@ -11516,31 +11581,37 @@ function updateRedback(e, dt, dx, dy, dist, spd) {
     if (dist > 2.4) { e.x += Math.cos(e.yaw) * 1.5 * spd * dt; e.y += Math.sin(e.yaw) * 1.5 * spd * dt; }
     e.stride = (e.stride || 0) + dt * 6;
     const want = e.hp < e.maxHp * (2 - e.summoned) / 3 && e.summoned < 2;
-    if (want) { e.state = 'summonW'; e.t = 1; e.summoned++; sound('growl'); }
+    if (want) { e.state = 'summonW'; e.t = 1; e.summoned++; bossVoice(e, 'roar'); fsQuake('v', 3, .6, 9); padRumble(.5, .4, 300); }
     else if (e.cd <= 0 && !G.over) {
       const pick = (e.moves = (e.moves || 0) + 1) % 3;
-      if (pick === 1) { e.state = 'chargeW'; e.t = .9; e.yaw = Math.atan2(dy, dx); e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw); sound('growl'); }
-      else if (pick === 2) { e.state = 'spinW'; e.t = .6; }
-      else { e.state = 'stompW'; e.t = .85; }
+      if (pick === 1) { e.state = 'chargeW'; e.t = .9; e.yaw = Math.atan2(dy, dx); e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw); bossVoice(e, 'grunt'); }
+      else if (pick === 2) { e.state = 'spinW'; e.t = .6; bossVoice(e, 'grunt'); }
+      else { e.state = 'stompW'; e.t = .85; bossVoice(e, 'grunt'); sound('boss_lift', .7); }
     }
   } else if (e.state === 'chargeW') {
     if (e.t > .3) { e.yaw = Math.atan2(dy, dx); e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw); }
-    if (e.t <= 0) { e.state = 'roll'; e.t = 1.4; e.hitPlayer = false; e.bonk = false; }
+    if (e.t <= 0) { e.state = 'roll'; e.t = 1.4; e.hitPlayer = false; e.bonk = false; e.rollSnd = 0; sound(e.bossId === 'lord' ? 'sk_charge' : 'leap_up', .7); fsQuake('v', 2, .25, 16); }
   } else if (e.state === 'roll') {
     e.x += e.dx * RB_ROLL * dt; e.y += e.dy * RB_ROLL * dt;
     if (Math.random() < .8) G.sparks.push({ x: e.x - e.dx, y: e.y - e.dy, z: .05, vx: (Math.random() - .5) * 3, vy: (Math.random() - .5) * 3, vz: 2, t: 0, life: .3, color: SAND });
+    if ((e.rollSnd -= dt) <= 0) {   // 굴러오는 소리·땅울림: 가까울수록 크게
+      e.rollSnd = .17; const near = clamp(1.2 - dist / 12, .2, 1);
+      sound('boss_roll', .35 + .4 * near); G.shake = Math.max(G.shake, .05 + .07 * near); if (near > .5) padRumble(.25 * near, .3, 90);
+      dustRing(e.x - e.dx * .8, e.y - e.dy * .8, 3, .7);
+    }
     if (!e.hitPlayer && dist < e.r + .6 && p.roll <= 0) { e.hitPlayer = true; hurtPlayer(hitDamage(e.lvl) * 2 * 2.6, e.x, e.y, e.lvl, true, 'boss'); }
     if (e.bonk || e.t <= 0) {
-      if (e.bonk) { G.shake = .35; sound('thud'); burst(e.x, e.y, 1, 16, ROCK_RED[2]); e.state = 'dazed'; e.t = 1.6; }
+      if (e.bonk) { bossImpact(e.x + e.dx * e.r, e.y + e.dy * e.r, 1.4, { pfx: 'heavy-landing' }); sound(e.bossId === 'lord' ? 'armor_crack' : 'shell', .85); fsQuake(Math.atan2(e.dy, e.dx), 5, .4, 18); burst(e.x, e.y, 1, 16, ROCK_RED[2]); e.state = 'dazed'; e.t = 1.6; }
       else { e.state = 'chase'; e.cd = 1; }
     }
   } else if (e.state === 'dazed') {
     if (e.t <= 0) { e.state = 'chase'; e.cd = 1.2; }
   } else if (e.state === 'spinW') {
-    if (e.t <= 0) { e.state = 'spin'; e.t = half ? 2.8 : 2.2; e.shot = 0; }
+    if (e.t <= 0) { e.state = 'spin'; e.t = half ? 2.8 : 2.2; e.shot = 0; e.whirlSnd = 0; }
   } else if (e.state === 'spin') {   // shut and spinning, it creeps after you and sprays embers in a spiral
     e.yaw += dt * 7;
     e.x += Math.cos(Math.atan2(dy, dx)) * 1.2 * dt; e.y += Math.sin(Math.atan2(dy, dx)) * 1.2 * dt;
+    if ((e.whirlSnd -= dt) <= 0) { e.whirlSnd = .45; sound('boss_whirl', .4 + .35 * clamp(1.2 - dist / 12, 0, 1)); G.shake = Math.max(G.shake, .06); }
     e.shot -= dt;
     if (e.shot <= 0) {
       e.shot = half ? .1 : .14;
@@ -11553,7 +11624,7 @@ function updateRedback(e, dt, dx, dy, dist, spd) {
       if (dist < 3.6 && p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * 2 * 2, e.x, e.y, e.lvl, true, 'boss');
       G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, fire: true });
       for (let k = 0; k < (half ? 5 : 3); k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 3; G.bombs.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, t: .7 + k * .15, T: .7 + k * .15, lvl: e.lvl, src: 'boss' }); }
-      G.shake = .4; sound('thud');
+      bossImpact(e.x, e.y, 1.6, { pal: e.bossId === 'lord' ? null : ELEM_PAL.fire }); if (e.bossId === 'lord') sound('sword_plant', .8);
       e.state = 'rec'; e.t = .9;
     }
   } else if (e.state === 'rec') { if (e.t <= 0) { e.state = 'chase'; e.cd = 1.3; } }
@@ -11579,6 +11650,10 @@ function updateFireFx(dt) {
       if (Math.hypot(p.x - b.x, p.y - b.y) < 1 && p.roll <= 0) hurtPlayer(hitDamage(b.lvl) * (b.src === 'boss' ? 2 : 1.1), b.x, b.y, b.lvl, false, b.src || 'normal');
       G.flames.push({ x: b.x, y: b.y, r: 1, t: 2.6, T: 2.6, lvl: b.lvl, tick: 0, src: b.src || 'normal' });
       burst(b.x, b.y, .2, 10, SHELL_HOT);
+      if (b.src === 'boss' && G.time - (G._bombSnd ?? -9) > .1) {   // 보스가 만든 용암 칸: 펑 소리·작은 땅울림(.1초에 한 번)
+        G._bombSnd = G.time; const near = clamp(1.2 - Math.hypot(p.x - b.x, p.y - b.y) / 10, 0, 1);
+        sound('boss_drop_fire', .22 + .3 * near); if (near > .2) fsQuake('v', 1 + 2 * near, .22, 18);
+      }
     }
   }
   G.bombs = G.bombs.filter(b => !b.dead);
@@ -15908,6 +15983,24 @@ const SOUNDS2 = {
 // sample layers per sound: [file names (one is picked at random), volume, delay]. syn = how much of the old synth stays
 // underneath (the synth gives the pixel-plays snap; the sample gives body). rate = random playback-rate range.
 const STEPS = ['step0', 'step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'step7', 'step8', 'step9'];
+// 보스 목소리 겹: 목소리(bv_보스_종류.mp3) 위에 보스 몸에 맞는 소리 한두 겹 (바위 긁힘·쇳소리·불·번개…)
+const BOSS_VOX_ADD = {
+  ordun: { roar: [[['grind_stone'], .22, .1, .7], [['rumble'], .3]], die: [[['rubble'], .45, 1.3], [['land_heavy'], .45, 1.45, .8]] },
+  keeper: { roar: [[['shim_soft'], .2, .2]], die: [[['shimmer'], .25, .4], [['poof'], .3, 1.6]] },
+  queen: { roar: [[['deep1'], .2]], die: [[['land_heavy'], .5, 1.6, .8], [['wet1', 'wet2'], .35, 1.65]] },
+  redback: { roar: [[['grind_stone'], .18, .05, 1.3]], die: [[['crush'], .4, .3], [['rubble'], .3, .5]] },
+  lord: { roar: [[['grind_metal'], .26, .1]], grunt: [[['metal_step'], .2]], die: [[['clang_big'], .4, 1.6, .7], [['metal_thud'], .45, 1.8], [['clang1', 'clang2', 'clang3'], .3, 2.05, .8]] },
+  frost: { roar: [[['wave_whoosh'], .22, .2, .7]], die: [[['sk_ice'], .3, 1.4], [['land_heavy'], .45, 1.6, .8]] },
+  ashlord: { roar: [[['sk_fire'], .34, .1], [['boom_dull'], .2]], grunt: [[['sk_fire'], .18]], die: [[['boom'], .42, 1.4], [['sk_fire'], .35, 1.45]] },
+  stormward: { roar: [[['thunder_crack'], .3, .2], [['sk_zap'], .18, .05]], grunt: [[['sk_zap'], .16]], die: [[['holy_descend'], .3, .5], [['thunder_crack'], .4, 1.2]] },
+  rift: { roar: [[['sk_dark'], .3], [['rumble'], .3, .1]], grunt: [[['sk_dark'], .16]], die: [[['sk_dark'], .35], [['boom'], .45, 2.1], [['rumble'], .4, 2.2]] },
+};
+function BOSS_VOX_SFX() {
+  const o = {};
+  for (const id in BOSS_VOX_ADD) for (const k of ['roar', 'grunt', 'die'])
+    o[`bv_${id}_${k}`] = { L: [[[`bv_${id}_${k}`], k === 'grunt' ? .55 : .72], ...(BOSS_VOX_ADD[id][k] || [])], syn: 0, rate: k === 'grunt' ? [.94, 1.06] : [.98, 1.02], duck: k === 'grunt' ? 0 : k === 'die' ? 3 : 2 };
+  return o;
+}
 const SFX = {
   hit_slash: { L: [[['slash1', 'slash2'], .5], [['imp_lh', 'imp_mf'], .45]], syn: .45 },
   hit_smash: { L: [[['imp_hh', 'imp_hf'], .75], [['deep1'], .25]], syn: .5 },
@@ -16055,6 +16148,23 @@ const SFX = {
   // 보스 2페이즈 지형 (12/2): 땅이 울리고(예고) 무너짐
   phase_quake: { L: [[['rumble'], .6], [['deep1'], .45], [['grind_stone'], .3, .1, .7], [['rubble'], .3, .35]], syn: 0, rate: [.8, .86], duck: .4 },
   phase_crumble: { L: [[['rubble'], .6], [['boom'], .42], [['land_heavy'], .38, .03], [['whoosh_big'], .25, .06, .8], [['deep1'], .35, .12]], syn: 0, rate: [.85, .95], duck: .45 },
+  // 보스 목소리 (12/2, tools/bossvox.py): 포효(깨어남·격노·대표기) · 으르렁(기술 준비) · 쓰러짐. 보스마다 몸에 맞는 소리를 한 겹 더
+  ...BOSS_VOX_SFX(),
+  // 보스 한 방 (12/2): 땅에 꽂히는 쿵(작게/크게), 쓰러져 땅에 닿는 쿵, 보스에게 맞은 주인공
+  boss_slam: { L: [[['land_heavy'], .5], [['boom_dull'], .45], [['deep1'], .4, .01], [['rubble'], .3, .04]], syn: 0, rate: [.86, .96] },
+  boss_slam_big: { L: [[['boom'], .55], [['land_heavy'], .5], [['deep1'], .5, .01], [['crush'], .32, .02], [['rubble'], .4, .06], [['rumble'], .35, .1]], syn: 0, rate: [.8, .9], duck: .6 },
+  boss_fall: { L: [[['land_heavy'], .6, 0, .8], [['boom_dull'], .5], [['rubble'], .45, .05], [['rumble'], .4, .12, .85]], syn: 0, rate: [1, 1], duck: 1.2 },
+  boss_lift: { L: [[['whoosh_big', 'whoosh_big2'], .4, 0, .62], [['grind_stone'], .2, .05, .8]], syn: 0, rate: [1, 1] },
+  boss_whirl: { L: [[['whoosh_big', 'whoosh_big2'], .42], [['wave_whoosh'], .2]], syn: 0, rate: [.72, .82] },
+  boss_roll: { L: [[['rubble'], .32], [['land_thud'], .3]], syn: 0, rate: [.7, .85] },
+  boss_splash: { L: [[['wet1', 'wet2'], .55, 0, .65], [['boom_dull'], .4], [['slime'], .3, .04, .7], [['bubble'], .3, .1]], syn: 0, rate: [.9, 1] },
+  boss_nova: { L: [[['sk_beam_on'], .4], [['shimmer'], .3], [['boom_dull'], .35, .02]], syn: 0, rate: [.9, 1] },
+  boss_drop: { L: [[['imp_df', 'imp_ds'], .45], [['rubble'], .22, .02]], syn: 0, rate: [.85, 1] },
+  boss_drop_ice: { L: [[['sk_ice'], .32], [['imp_df'], .35], [['shimmer'], .16, .03]], syn: 0, rate: [.85, 1.05] },
+  boss_drop_fire: { L: [[['boom_dull'], .42], [['sk_fire'], .3]], syn: 0, rate: [.85, 1] },
+  sig_boom_s: { L: [[['boom_dull'], .5], [['deep1'], .35, .01], [['rubble'], .25, .03]], syn: .3, rate: [.9, 1] },
+  sig_boom_b: { L: [[['boom'], .6], [['deep1'], .5, .01], [['crush'], .35, .02], [['rumble'], .4, .08]], syn: .3, rate: [.85, .92], duck: .8 },
+  hurt_boss: { L: [[['imp_hf', 'imp_hh'], .55], [['deep1'], .35, .01], [['cloth1', 'cloth2'], .3]], syn: .3, rate: [.9, 1] },
 };
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
 function fetchBuffer(path) {
@@ -17700,33 +17810,35 @@ function updateBrute(e, dt, dx, dy, dist, spd) {
       if (dist < 4 && r < .55) { e.state = 'smashW'; e.t = .85 / rage; }
       else if (dist < 4.5) { e.state = 'spinW'; e.t = .55; }
       else if (dist < 11) { e.state = 'leapW'; e.t = .6; e.lx = p.x; e.ly = p.y; e.sx0 = e.x; e.sy0 = e.y; }
-      if (e.state !== 'chase') sound('growl');
+      if (e.state !== 'chase') { bossVoice(e, e.state === 'leapW' ? 'roar' : 'grunt', e.state === 'leapW' ? .85 : 1); if (e.state === 'smashW') sound('boss_lift', .75); }
     }
   } else if (e.state === 'smashW') {
     e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -1.2 * dt, 1.2 * dt);
     if (e.t <= 0) {   // 내려찍기: the club lands and the floor splits in a line ahead
       e.state = 'rec'; e.t = .9; e.cd = 1.3 + Math.random() * .7; e.smashT = G.time;
       const hx = e.x + Math.cos(e.yaw) * 2.6, hy = e.y + Math.sin(e.yaw) * 2.6;
-      G.shake = Math.max(G.shake, .5); sound('thud'); sound('kill_big', .6); burst(hx, hy, .3, 30, DIRT); dustRing(hx, hy, 14, 1.6);
+      bossImpact(hx, hy, 1.7, { rocks: false }); fsQuake(e.yaw, 4, .35, 15); burst(hx, hy, .3, 30, DIRT); dustRing(hx, hy, 14, 1.6);
+      later(.1, () => { sound('ground_crack', .6); fsQuake('v', 3, .4, 12); });   // 앞으로 갈라지는 땅
       bruteSmashRocks(e);
       const ca = Math.cos(e.yaw), sa = Math.sin(e.yaw), along = (p.x - e.x) * ca + (p.y - e.y) * sa, across = Math.abs(-(p.x - e.x) * sa + (p.y - e.y) * ca);
       if (Math.hypot(p.x - hx, p.y - hy) < 1.8 || (along > 1 && along < 10.5 && across < .9)) hurt(3.4, hx, hy);
     }
   } else if (e.state === 'spinW') {
-    if (e.t <= 0) { e.state = 'spin'; e.t = 1.5; e.spinHit = 0; sound('sk_whoosh', .9); }
+    if (e.t <= 0) { e.state = 'spin'; e.t = 1.5; e.spinHit = 0; e.whirlSnd = 0; sound('sk_whoosh', .9); }
   } else if (e.state === 'spin') {   // 회전 휘두르기: the club whirls round him as he wades after you
     e.yaw += dt * 13; e.x += dx / (dist || 1) * 1.1 * spd * dt; e.y += dy / (dist || 1) * 1.1 * spd * dt;
     e.spinHit -= dt; if (Math.random() < .5) dustRing(e.x, e.y, 2, 2.6);
+    if ((e.whirlSnd -= dt) <= 0) { e.whirlSnd = .48; sound('boss_whirl', .45 + .35 * clamp(1.2 - dist / 12, 0, 1)); G.shake = Math.max(G.shake, .07); }
     if (e.spinHit <= 0 && dist < 3.3) { e.spinHit = .45; hurt(1.4, e.x, e.y); }
     if (e.t <= 0) { e.state = 'rec'; e.t = .8; e.cd = 1.5 + Math.random() * .6; }
   } else if (e.state === 'leapW') {
     e.yaw = Math.atan2(e.ly - e.y, e.lx - e.x);
-    if (e.t <= 0) { e.state = 'leap'; e.t = .75; sound('sk_whoosh', .7); }
+    if (e.t <= 0) { e.state = 'leap'; e.t = .75; sound('leap_up', .9); sound('boss_lift', .6); fsQuake('v', 3, .3, 14); dustRing(e.x, e.y, 8, 1.2); }
   } else if (e.state === 'leap') {   // 도약 찍기: up and over, landing on where you stood
     const u = 1 - e.t / .75; e.x = lerp(e.sx0, e.lx, u); e.y = lerp(e.sy0, e.ly, u); e.jz = Math.sin(u * Math.PI) * 3.2;
     if (e.t <= 0) {
       e.state = 'rec'; e.t = 1; e.cd = 1.4 + Math.random() * .6; e.jz = 0; e.smashT = G.time;
-      G.shake = Math.max(G.shake, .6); sound('thud'); sound('kill_big', .7); burst(e.x, e.y, .3, 36, DIRT); dustRing(e.x, e.y, 18, 2.6);
+      bossImpact(e.x, e.y, 2.1, { rocks: false }); fsFocus(e.x, e.y, 1, { life: .25, n: 22, al: .45 }); burst(e.x, e.y, .3, 36, DIRT); dustRing(e.x, e.y, 18, 2.6);
       bruteLandRocks(e);
       if (Math.hypot(p.x - e.x, p.y - e.y) < 3.2) hurt(3, e.x, e.y);
     }

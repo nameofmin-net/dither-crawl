@@ -137,12 +137,12 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612021023"></script>
-<script src="engine.js?v=202612021023"></script>
-<script src="items.js?v=202612021023"></script>
-<script src="pfx.js?v=202612021023"></script>
-<script src="pfx-ui.js?v=202612021023"></script>
-<script src="game.js?v=202612021023"></script>
+<script src="map.js?v=202612021215"></script>
+<script src="engine.js?v=202612021215"></script>
+<script src="items.js?v=202612021215"></script>
+<script src="pfx.js?v=202612021215"></script>
+<script src="pfx-ui.js?v=202612021215"></script>
+<script src="game.js?v=202612021215"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -325,6 +325,7 @@ const TABS = [['items', '아이템'], ['motion', '공격 모션'], ['gifs', '스
 const FIRST = { story: 'pro_dragon', pet: 'pet_1',  items: 'wpn_1h_001', motion: 'm_1h', map: 'p_fern', enemy: 'horn', sound: 's_hit_slash' };
 // every sound the game plays, with where it comes from. All samples are CC0 (audio/CREDITS.md); the synth layer is the game's own.
 const PUNCH = '직접 합성 (tools/punchgen.py)', BELL = '직접 합성 (tools/bellgen.py)', KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', MINTO = 'MintoDog 8bit Action (OpenGameArt)';
+const BVOX = 'OpenGameArt CC0 녹음을 낮추고 겹침 (tools/bossvox.py)';
 const SOUND_GROUPS = [
   ['타격', [['hit_slash', '베기 적중', '한손검 · 도끼 · 양손검', KEN + ' + ' + KIT], ['hit_smash', '내려찍기 적중', '둔기 · 땅 찍기 스킬', KIT + ' + ' + OGA], ['hit_stab', '찌르기 적중', '단검 · 창', KIT + ' + ' + KEN], ['hit_shoot', '화살 적중', '활', KIT],
     ['hit_fist', '주먹 · 방패 치기', '맨손 잽·스트레이트 · 격투 스킬 · 방패 스킬', PUNCH + ' + ' + KIT], ['hit_fist_h', '훅 적중', '격투 연타 셋째 · 박치기 등', PUNCH + ' + ' + KIT + ' + ' + OGA], ['hit_fist_fin', '마무리 한 방', '날아 차기 · 꽉 모은 돌려차기 · 강펀치', PUNCH + ' + ' + KIT], ['hit_kick', '발차기 적중', '앞차기 · 돌려차기', PUNCH + ' + ' + KIT], ['fs_bell', '범종 (천수)', '천수 불상 · 천 갈래 주먹 · 금강신 · 호흡 기합', BELL], ['fs_ding', '싱잉볼 (천수)', '철벽 막기 · 호흡 · 장풍 · 일곱 혈 봉인', BELL], ['crit', '치명타', '모든 무기', KIT], ['shell', '껍질에 막힘', '딱정벌레 · 거북 등', MED + ' + ' + KEN], ['block', '막기 · 받아치기', '방패 · 쳐내기', MED]]],
@@ -338,8 +339,22 @@ const SOUND_GROUPS = [
     ['potion', '물약', '1', OGA], ['hum', '등불 · 이정표', '등불 켜기', KIT], ['gate', '구역 이동', '출구 · 귀환', OGA], ['oar', '노 젓기', '나룻배 (신스)', '게임 자체 신스']]],
   ['지형 · 기믹', [['wall_slam', '벽꿍', '날려보낸 적이 벽에 박힘', '게임 자체 신스'], ['fling', '날려보내기', '둔기·방패 큰 넉백', '게임 자체 신스'], ['lava_hiss', '용암 지글', '잿빛 화산 용암', '게임 자체 신스'],
     ['trap_warn', '함정 경고', '성채 함정 덜컹', '게임 자체 신스'], ['trap_spike', '함정 가시', '성채 함정', '게임 자체 신스'], ['rock_fall', '낙석', '붉은 협곡', '게임 자체 신스'], ['thunder', '낙뢰', '폭풍 첨탑 · 번개 패턴', '게임 자체 신스'],
-    ['rift_warp', '균열 이동', '별빛 틈', '게임 자체 신스'], ['squelch', '진창 발소리', '안개 늪 진창', '게임 자체 신스'], ['sig_warn', '보스 패턴 예고', '보스 전용 패턴', '게임 자체 신스'], ['sig_boom', '보스 패턴 폭발', '보스 전용 패턴', '게임 자체 신스']]],
+    ['rift_warp', '균열 이동', '별빛 틈', '게임 자체 신스'], ['squelch', '진창 발소리', '안개 늪 진창', '게임 자체 신스'], ['sig_warn', '보스 패턴 예고', '보스 전용 패턴', '게임 자체 신스']]],
   ['이야기', [['shard_fly', '조각 날아감', '조각 건네기', '게임 자체 신스'], ['beacon_flare', '큰 등불 타오름', '조각 건네기 · 엔딩', '게임 자체 신스'], ['quest_done', '의뢰 완료', '의뢰 게시판', '게임 자체 신스']]],
+  ['보스', [['bv_ordun_roar', '오르둔 포효', '뿌리 거인 오르둔 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_ordun_grunt', '오르둔 으르렁', '뿌리 거인 오르둔 · 기술 준비', BVOX], ['bv_ordun_die', '오르둔 비명', '뿌리 거인 오르둔 · 쓰러질 때', BVOX],
+    ['bv_keeper_roar', '하르벤 포효', '등대지기 망령 하르벤 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_keeper_grunt', '하르벤 으르렁', '등대지기 망령 하르벤 · 기술 준비', BVOX], ['bv_keeper_die', '하르벤 비명', '등대지기 망령 하르벤 · 쓰러질 때', BVOX],
+    ['bv_queen_roar', '두르감 포효', '검은물 거한 두르감 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_queen_grunt', '두르감 으르렁', '검은물 거한 두르감 · 기술 준비', BVOX], ['bv_queen_die', '두르감 비명', '검은물 거한 두르감 · 쓰러질 때', BVOX],
+    ['bv_redback_roar', '붉은등 포효', '붉은등 우두머리 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_redback_grunt', '붉은등 으르렁', '붉은등 우두머리 · 기술 준비', BVOX], ['bv_redback_die', '붉은등 비명', '붉은등 우두머리 · 쓰러질 때', BVOX],
+    ['bv_lord_roar', '성주 포효', '빈 왕좌의 성주 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_lord_grunt', '성주 으르렁', '빈 왕좌의 성주 · 기술 준비', BVOX], ['bv_lord_die', '성주 비명', '빈 왕좌의 성주 · 쓰러질 때', BVOX],
+    ['bv_frost_roar', '이스베른 포효', '서리 거인 이스베른 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_frost_grunt', '이스베른 으르렁', '서리 거인 이스베른 · 기술 준비', BVOX], ['bv_frost_die', '이스베른 비명', '서리 거인 이스베른 · 쓰러질 때', BVOX],
+    ['bv_ashlord_roar', '재의 군주 포효', '재의 군주 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_ashlord_grunt', '재의 군주 으르렁', '재의 군주 · 기술 준비', BVOX], ['bv_ashlord_die', '재의 군주 비명', '재의 군주 · 쓰러질 때', BVOX],
+    ['bv_stormward_roar', '수호자 포효', '번개빛 수호자 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_stormward_grunt', '수호자 으르렁', '번개빛 수호자 · 기술 준비', BVOX], ['bv_stormward_die', '수호자 비명', '번개빛 수호자 · 쓰러질 때', BVOX],
+    ['bv_rift_roar', '틈 포효', '틈을 지키는 것 · 깨어날 때 · 격노 · 대표기 · 부르기', BVOX], ['bv_rift_grunt', '틈 으르렁', '틈을 지키는 것 · 기술 준비', BVOX], ['bv_rift_die', '틈 비명', '틈을 지키는 것 · 쓰러질 때', BVOX],
+    ['boss_slam', '내려치기', '오르둔·이스베른 내리치기 · 성주 대검 꽂기 · 붉은등 땅 구르기 · 벽에 박힘', OGA], ['boss_slam_big', '큰 내려찍기', '두르감 망치 · 도약 착지 · 틈을 지키는 것 착지', OGA], ['boss_fall', '쓰러지는 쿵', '보스 처치 · 몸이 무너지는 쿵', OGA],
+    ['boss_lift', '치켜들기', '내려치기 준비 · 도약', OGA], ['boss_whirl', '회전 휘두르기', '두르감 회전 · 붉은등·성주 회전', OGA], ['boss_roll', '굴러옴', '붉은등 구르기 · 성주 방패 돌진 · 틈 돌진', OGA],
+    ['boss_splash', '검은 물 솟음', '하르벤 검은 물', OGA], ['boss_nova', '구슬 고리', '하르벤·번개빛 수호자 순간이동 뒤', OGA], ['boss_drop', '떨어짐', '낙석 · 번개 발판', OGA],
+    ['boss_drop_ice', '고드름', '이스베른 고드름', OGA], ['boss_drop_fire', '불덩이', '재의 군주 불덩이 비 · 용암 칸', OGA], ['sig_boom_s', '대표기 터짐', '줄·부채꼴 대표기', OGA],
+    ['sig_boom_b', '대표기 큰 터짐', '뿌리 감옥 · 대지 가르기 · 운석 · 별 붕괴', OGA], ['hurt_boss', '보스한테 맞음', '보스 공격에 맞을 때', OGA]]],
   ['팡파르', [['boss_in', '보스 등장', '보스가 깨어날 때', BEAT], ['victory', '보스 처치', '보스가 쓰러질 때', BEAT], ['fail', '쓰러짐', '플레이어가 쓰러질 때', BEAT]]],
 ];
 const MUSIC_LIST = [['town', '등불 나루 (마을)', 'Plains · 100 BPM'], ['forest', '이끼 숲 (구역 1·2)', 'Forest · 85 BPM'], ['shrine', '무너진 사당 (구역 3)', 'Castle · 95 BPM'], ['marsh', '안개 늪', 'Underground · 80 BPM'],

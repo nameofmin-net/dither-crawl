@@ -23,32 +23,54 @@ window.ZONES = [
   { name: '빈 왕좌의 방', base: 29, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'cairn'], boss: 'lord' },
   // 서리 고원 (기획 5): Lv 32~40, 냉기, 주제 '움직임 제한'. 성주를 쓰러뜨리면 열림
   { name: '눈보라 고개', base: 32, region: 3, elem: 'cold', kinds: ['wolf', 'golem'], pois: ['cairn', 'mammoth', 'stones'] },
-  { name: '얼어붙은 호수', base: 34, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['icefall', 'cairn', 'camp'] },
+  { name: '얼어붙은 호수', base: 34, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['icefall', 'cairn', 'camp'], lake: true },   // lake: 큰 공터 하나가 통째로 얼음판 (game.js placeObstacles)
   { name: '거인의 옥좌', base: 37, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['mammoth', 'icefall'], boss: 'frost' },
   // 잿빛 화산 (기획 6): Lv 40~48, 불, 주제 '바닥 피하기'
   { name: '재 내리는 비탈', base: 40, region: 5, elem: 'fire', kinds: ['slime', 'crow'], pois: ['bones', 'cairn', 'camp'] },
-  { name: '용암 갈라진 틈', base: 42, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'stones', 'cart'] },
+  { name: '용암 갈라진 틈', base: 42, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'stones', 'cart'], lavaField: true },   // lavaField: 공터 하나가 용암 지대
   { name: '분화구', base: 45, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'cairn'], boss: 'ashlord' },
   // 폭풍 첨탑 (기획 7): Lv 48~55, 번개, 주제 '높은 곳 싸움'
   { name: '구름 계단', base: 48, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard'], pois: ['cairn', 'stones', 'camp'] },
-  { name: '떠 있는 발판', base: 50, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['stones', 'cairn', 'tower'] },
-  { name: '첨탑 꼭대기', base: 52, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['cairn', 'stones'], boss: 'stormward' },
+  { name: '떠 있는 발판', base: 50, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['stones', 'cairn', 'tower'], float: true },   // float: 길 밖이 숲이 아니라 하늘 (떠 있는 섬)
+  { name: '첨탑 꼭대기', base: 52, region: 6, elem: 'light', kinds: ['thunderbird', 'stoneguard', 'windsprite'], pois: ['cairn', 'stones'], boss: 'stormward', float: true },
   // 별빛 틈 (기획 8): Lv 55~60, 세 속성 모두, 주제 '모두 섞기'
   { name: '깨진 밤하늘', base: 55, region: 7, elem: 'all', kinds: ['mote', 'mirror'], pois: ['stones', 'cairn', 'icefall'] },
-  { name: '별 부스러기 길', base: 56, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'mammoth', 'cairn'] },
-  { name: '틈의 중심', base: 58, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'icefall'], boss: 'rift' },
+  { name: '별 부스러기 길', base: 56, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'mammoth', 'cairn'], float: true },
+  { name: '틈의 중심', base: 58, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'icefall'], boss: 'rift', float: true },
 ];
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' }];
 // 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
 window.MAP_K = 1.42;
-// 길 짜는 법의 판 번호: 바뀌면 예전 저장의 구역 씨앗을 새로 뽑는다 (2 = 12/1 시작·출구 랜덤)
-window.MAP_V = 2;
+// 길 짜는 법의 판 번호: 바뀌면 예전 저장의 구역 씨앗을 새로 뽑는다 (2 = 12/1 시작·출구 랜덤, 3 = 12/2 지형 장치·보스방 길목)
+window.MAP_V = 3;
 // 마을과 보스방은 한 번 더 넓게 (12/1): 면적 2배 = 길이 ×√2
 window.ROOM_K = Math.SQRT2;
 window.BOSS_ROOM_R = 12 * ROOM_K;
 window.MAP_BOUNDS = { x0: -6, x1: Math.round(108 * MAP_K), y0: -Math.round(32 * MAP_K), y1: Math.round(32 * MAP_K) };
 window.POI_NAMES = { camp: '버려진 야영지', stones: '선돌 고리', log: '쓰러진 거목', mushring: '빛버섯 고리', ruins: '무너진 사당', holes: '검은물 둥지',
   wreck: '부서진 나룻배', stilts: '버려진 장대집', lighthouse: '가라앉은 등대', bones: '거인의 뼈', cart: '버려진 광차', tower: '약탈자 망루', icefall: '얼어붙은 폭포', mammoth: '얼음 속 거수', cairn: '눈 덮인 돌탑' };
+
+// 지형 장치 (12/2): 지역마다 큰 길을 한 번 가로지르는 띠 하나 — 숲 개울, 늪 물길, 협곡 낭떠러지, 고원 얼음 틈, 성채 해자, 화산 용암 강,
+// 첨탑 구름 낭떠러지, 별빛 틈. 다리 하나로만 건너요: 옆길·옆 공터·고리 길은 이 띠를 피해서 깔아서 다리가 길목이 돼요.
+// hw: 띠 반폭(칸), bw: 다리 반폭. 그림·막힘·떨어뜨리기는 game.js (gapEdge·pitColor·buildBridges·pitFall)
+window.GAP_OF = {
+  0: { kind: 'stream', hw: 1.6, bw: 1.35, name: '개울', bridge: '나무다리' }, 1: { kind: 'channel', hw: 2.1, bw: 1.3, name: '검은 물길', bridge: '널다리' },
+  2: { kind: 'gorge', hw: 2.5, bw: 1.25, name: '협곡 낭떠러지', bridge: '밧줄 다리' }, 3: { kind: 'crevasse', hw: 2.1, bw: 1.4, name: '얼음 틈', bridge: '얼음 다리' },
+  4: { kind: 'moat', hw: 2.0, bw: 1.6, name: '해자', bridge: '돌다리' }, 5: { kind: 'lava', hw: 2.2, bw: 1.5, name: '용암 강', bridge: '현무암 다리' },
+  6: { kind: 'sky', hw: 2.7, bw: 1.3, name: '구름 낭떠러지', bridge: '밧줄 다리' }, 7: { kind: 'void', hw: 2.5, bw: 1.3, name: '별빛 틈', bridge: '빛의 다리' },
+};
+// 선분·꺾은선 계산 (map.js와 game.js가 같이 써요). 점은 [x, y]나 {x, y}
+window.GEO = (() => {
+  const X = p => p.x ?? p[0], Y = p => p.y ?? p[1];
+  const segD = (x, y, a, b) => { const ax = X(a), ay = Y(a), dx = X(b) - ax, dy = Y(b) - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - dx * t, y - ay - dy * t); };
+  const side = (a, b, c) => (X(b) - X(a)) * (Y(c) - Y(a)) - (Y(b) - Y(a)) * (X(c) - X(a));
+  const cross = (a, b, c, d) => side(c, d, a) * side(c, d, b) < 0 && side(a, b, c) * side(a, b, d) < 0;   // ab와 cd가 서로 가로지름
+  const pd = (pts, x, y) => { let m = 1e9; for (let k = 1; k < pts.length; k++) m = Math.min(m, segD(x, y, pts[k - 1], pts[k])); return m; };
+  const hits = (pts, a, b) => { let n = 0; for (let k = 1; k < pts.length; k++) if (cross(a, b, pts[k - 1], pts[k])) n++; return n; };
+  const ssd = (a, b, c, d) => cross(a, b, c, d) ? 0 : Math.min(segD(X(a), Y(a), c, d), segD(X(b), Y(b), c, d), segD(X(c), Y(c), a, b), segD(X(d), Y(d), a, b));
+  const psd = (pts, a, b) => { let m = 1e9; for (let k = 1; k < pts.length; k++) m = Math.min(m, ssd(a, b, pts[k - 1], pts[k])); return m; };
+  return { segD, cross, pd, hits, psd };
+})();
 
 function mapRng(seed) {
   let a = seed >>> 0;
@@ -62,9 +84,11 @@ window.generateZone = function (z, seed) {
   const fits = (x, y, r) => x - r > B.x0 + 2 && x + r < B.x1 - 2 && y - r > B.y0 + 2 && y + r < B.y1 - 2;
   const clear = (x, y, r, skip) => clearings.every(c => c === skip || Math.hypot(c.x - x, c.y - y) > c.r + r + 3);
   // a path that bends: two straight runs through an offset midpoint
-  const link = (a, b, bend = 6) => {
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
-    const o = (R() - .5) * bend, m = [mx - dy / l * o, my + dx / l * o];
+  const bendAt = (a, b, bend) => {
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, o = (R() - .5) * bend;
+    return [mx - dy / l * o, my + dx / l * o];
+  };
+  const link = (a, b, bend = 6, m = bendAt(a, b, bend)) => {
     paths.push([[a.x, a.y], m], [m, [b.x, b.y]]);
     links.push([a, b]);
   };
@@ -102,8 +126,10 @@ window.generateZone = function (z, seed) {
     const segs = []; let total = 0;
     for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y); segs.push([pts[k - 1], pts[k], l]); total += l; }
     const cs = [];
+    // 보스방 앞 길목 (12/2): 보스방은 앞 공터와 겹치지 않게 떼어 놓아서 그 사이 짧은 길에 문을 세워요 (Lb만큼 비움)
+    const Lb = bossEnd ? radii[n - 2] + radii[n - 1] + 8 : 0;
     for (let i = 0; i < n; i++) {
-      let s = total * i / (n - 1), k = 0;
+      let s = Lb && i < n - 1 ? (total - Lb) * i / (n - 2) : total * i / (n - 1), k = 0;
       while (k < segs.length - 1 && s > segs[k][2]) s -= segs[k++][2];
       const [a, b, l] = segs[k], t = Math.min(1, s / l), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
       const j = !strict || i === 0 || i === n - 1 ? 0 : (R() - .5) * 14;   // sideways wobble, as the old trail's ups and downs
@@ -123,7 +149,7 @@ window.generateZone = function (z, seed) {
     if (Math.hypot(E.x - S.x, E.y - S.y) > 70) main = lay(S, E, true);
   }
   if (!main) { S = { x: B.x0 + 10.5, y: 0, o: [-1, 0] }; E = { x: B.x1 - radii[n - 1] - 3.5, y: 0, o: [1, 0] }; main = lay(S, E, false); }   // never seen, but a straight run west → east always fits
-  for (const c of main) { clearings.push(c); if (c.main > 0) link(clearings[c.main - 1], c, 9 * K); }
+  for (const c of main) { clearings.push(c); if (c.main > 0) link(clearings[c.main - 1], c, bossEnd && c.main === n - 1 ? 3 : 9 * K); }   // 보스방 길목은 곧게
   const first = clearings[0], last = clearings[n - 1];
   // the ways out, at both ends: a short trail from the end clearing to the edge of the map it faces
   const exits = [];
@@ -135,6 +161,35 @@ window.generateZone = function (z, seed) {
   };
   exitTo(first, S.o, z === 0 ? 'town' : z - 1, z === 0 ? '등불 나루 (마을)' : `구역 ${z} ${ZONES[z - 1].name}`);
   if (z < ZONES.length - 1) exitTo(last, E.o, z + 1, `구역 ${z + 2} ${ZONES[z + 1].name}`);
+  // 1b. 지형 장치 (12/2, GAP_OF): a long band across the whole map that cuts the main trail once, beside or through one of
+  //     the clearings along it, and keeps off every other clearing, trail and way out. Its bridge sits where it cuts the trail.
+  const gaps = [], bridges = [], G0 = GAP_OF[Z.region || 0], mid0 = clearings[n >> 1];
+  const lanternMid = { x: mid0.x - 1.5, y: mid0.y - mid0.r * .5 };
+  if (G0) for (let t = 0; t < 400 && !gaps.length; t++) {
+    const k = 1 + Math.floor(R() * (n - 2)), inc = k === n - 2 || R() < .5;   // a clearing (not the entrance, not the end) and the stretch of trail coming in or going out
+    const pi = inc ? 2 * (k - 1) + 1 : 2 * k, sg = paths[pi], c = clearings[k], far = inc ? sg[0] : sg[1];
+    const L = Math.hypot(far[0] - c.x, far[1] - c.y), hw = G0.hw * (.9 + R() * .2), dd = hw + 2.6 + R() * 7;
+    if (dd > L - 1.5) continue;
+    const th = Math.atan2(far[1] - c.y, far[0] - c.x), dl = (R() - .5) * .7, h0 = th + Math.PI / 2 + dl, P = [c.x + Math.cos(th) * dd, c.y + Math.sin(th) * dd];
+    const run = back => {   // out from the crossing in gentle bends until well off the map
+      const out = [], hb = h0 + (back ? Math.PI : 0); let x = P[0], y = P[1], h = hb;
+      for (let q = 0; q < 90; q++) {
+        h = hb + Math.max(-.75, Math.min(.75, h - hb + (R() - .5) * .5)); x += Math.cos(h) * 2.5; y += Math.sin(h) * 2.5; out.push([x, y]);
+        if (x < B.x0 - 8 || x > B.x1 + 8 || y < B.y0 - 8 || y > B.y1 + 8) break;
+      }
+      return out;
+    };
+    const pts = [...run(true).reverse(), P, ...run(false)];
+    if (clearings.some(q => q !== c && GEO.pd(pts, q.x, q.y) < q.r + hw + 2.2) || exits.some(e => GEO.pd(pts, e.x, e.y) < hw + 5)
+      || GEO.pd(pts, lanternMid.x, lanternMid.y) < hw + 2.2) continue;
+    if (paths.some((sq, q) => q === pi ? GEO.hits(pts, sq[0], sq[1]) !== 1 : GEO.psd(pts, sq[0], sq[1]) < hw + 1.4)) continue;
+    gaps.push({ kind: G0.kind, pts, hw });
+    bridges.push({ x: P[0], y: P[1], ang: th, hl: (hw + 1.7) / Math.cos(dl), bw: G0.bw, kind: G0.kind });
+    for (const q of clearings) if (GEO.pd(pts, q.x, q.y) < q.r + hw + 1) q.cut = true;   // 띠가 지나가는 공터: 발견 장소·상자는 두지 않아요
+  }
+  // side trails and loops keep off the band (one crossing only) and well off the boss room (its one way in is the trail with the door)
+  const linkOk = (a, b, m) => [[a, m], [m, b]].every(([p, q]) => gaps.every(g => GEO.psd(g.pts, p, q) > g.hw + 1.4)
+    && (!bossEnd || GEO.segD(last.x, last.y, p, q) > last.r + 6));
   // 2. side trails to hollows, sometimes two deep, off to either side of the way the trail runs there
   const heading = i => { const a = clearings[Math.max(0, i - 1)], b = clearings[Math.min(n - 1, i + 1)]; return Math.atan2(b.y - a.y, b.x - a.x); };
   const offTrail = (x, y, r) => paths.every(([a, b]) => segD(x, y, a, b) > r + 2);
@@ -149,9 +204,10 @@ window.generateZone = function (z, seed) {
       for (let t = 0; t < 12 && !ok; t++) {
         const side = R() < .5 ? -1 : 1, ang = hd + side * Math.PI / 2 + (R() - .5) * 1.3, len = (13 + R() * 6) * K, r = 5.5 + R() * 2.8;
         const x = parent.x + Math.cos(ang) * len, yy = parent.y + Math.sin(ang) * len;
-        if (!fits(x, yy, r) || !clear(x, yy, r) || !offTrail(x, yy, r)) continue;
-        const pocket = { x, y: yy, r, pocket: true };
-        clearings.push(pocket); link(parent, pocket, 7); parent = pocket; ok = true; made++;
+        if (!fits(x, yy, r) || !clear(x, yy, r) || !offTrail(x, yy, r) || gaps.some(g => GEO.pd(g.pts, x, yy) < r + g.hw + 2.6)) continue;
+        const pocket = { x, y: yy, r, pocket: true }, m = bendAt(parent, pocket, 7);
+        if (!linkOk(parent, pocket, m)) continue;
+        clearings.push(pocket); link(parent, pocket, 7, m); parent = pocket; ok = true; made++;
       }
       if (!ok || R() < .5) break;
     }
@@ -159,9 +215,9 @@ window.generateZone = function (z, seed) {
   // 3. a couple of loops: hollows that also join a neighbour, so not every side trail is a dead end
   const linked = (a, b) => links.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
   for (const a of clearings) for (const b of clearings) {
-    if (a === b || !a.pocket || linked(a, b) || R() > .25) continue;
+    if (a === b || !a.pocket || linked(a, b) || R() > .25 || (bossEnd && b === last)) continue;
     const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (d < 15 * K && d > a.r + b.r + 2) link(a, b, 5);
+    if (d < 15 * K && d > a.r + b.r + 2) { const m = bendAt(a, b, 5); if (linkOk(a, b, m)) link(a, b, 5, m); }
   }
   const degree = c => links.filter(([p, q]) => p === c || q === c).length;
   const deadEnds = clearings.filter(c => c.pocket && degree(c) === 1);
@@ -169,7 +225,7 @@ window.generateZone = function (z, seed) {
   const spots = [...deadEnds, ...clearings.filter(c => c.pocket && degree(c) > 1), ...clearings.filter(c => c.main > 0 && c.main < n - 1)];
   const pois = [];
   for (const type of Z.pois) {
-    const c = spots.find(s => !s.used && s.r >= (type === 'log' || type === 'stilts' || type === 'bones' || type === 'icefall' || type === 'mammoth' ? 4 : 3.5));
+    const c = spots.find(s => !s.used && !s.cut && s.r >= (type === 'log' || type === 'stilts' || type === 'bones' || type === 'icefall' || type === 'mammoth' ? 4 : 3.5));
     if (!c) continue;
     c.used = true;
     pois.push({ type, x: c.x + (R() - .5), y: c.y + (R() - .5), r: c.r, seed: Math.floor(R() * 1e6) });
@@ -182,7 +238,7 @@ window.generateZone = function (z, seed) {
     chests.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, tier: tier(), yaw: R() * 6.283 });
   };
   for (const c of deadEnds) if (R() < .3) putChest(c);
-  for (const c of clearings) if (c.main > 0 && c.main < n - 1 && R() < .06) putChest(c);
+  for (const c of clearings) if (c.main > 0 && c.main < n - 1 && !c.cut && R() < .06) putChest(c);
   if (!chests.length && deadEnds.length) putChest(deadEnds[Math.floor(R() * deadEnds.length)]);
   // 6. lanterns at the entrance and halfway (the ways out were laid with the main trail)
   const mid = clearings[Math.floor(n / 2)];
@@ -207,7 +263,7 @@ window.generateZone = function (z, seed) {
   }
   if (Z.region === 1) {
     const pd = (x, y) => { let d = 1e9; for (const [a, b] of paths) { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t)); } return d; };
-    const free = (x, y, r, gap = 1.6) => pd(x, y) > r + gap && pois.every(q => Math.hypot(q.x - x, q.y - y) > r + (q.type === 'lighthouse' ? 5 : 3.6))
+    const free = (x, y, r, gap = 1.6) => pd(x, y) > r + gap && gaps.every(g => GEO.pd(g.pts, x, y) > g.hw + r + 1.4) && pois.every(q => Math.hypot(q.x - x, q.y - y) > r + (q.type === 'lighthouse' ? 5 : 3.6))
       && chests.every(q => Math.hypot(q.x - x, q.y - y) > r + 1.8) && lanterns.every(q => Math.hypot(q.x - x, q.y - y) > r + 2.6)
       && pools.every(q => Math.hypot(q.x - x, q.y - y) > q.r + r + (q.hole ? 2.6 : 1.2));
     // the ferry: a punt tied up in a pool beside the entrance, back to town
@@ -229,7 +285,18 @@ window.generateZone = function (z, seed) {
     }
   }
   const way = { x: first.x + 1.9, y: first.y + 1.7 };   // 이정표 돌 at every entrance
+  // 8. 보스방 문 (12/2): on the short trail into the boss room, just outside its edge; o points out of the room
+  let bossGate = null;
+  if (bossEnd) {
+    const route = [[last.x, last.y], paths[2 * (n - 2) + 1][0], [clearings[n - 2].x, clearings[n - 2].y]], D = last.r + 1.3;
+    for (let k = 1; k < route.length && !bossGate; k++) {
+      const [ax, ay] = route[k - 1], [bx, by] = route[k], l = Math.hypot(bx - ax, by - ay) || 1;
+      for (let t = 0; t <= l; t += .05) { const x = ax + (bx - ax) * t / l, y = ay + (by - ay) * t / l;
+        if (Math.hypot(x - last.x, y - last.y) >= D) { bossGate = { x, y, ox: (bx - ax) / l, oy: (by - ay) / l, room: { x: last.x, y: last.y, r: last.r } }; break; } }
+    }
+  }
   return { zone: z, seed, name: REGIONS[Z.region || 0].name, region: Z.region || 0, clearings, paths, pois, chests, lanterns, exits, ruins, pools, ferry, holes, hideout, way, bounds: B,
+    gaps, bridges, bossGate, float: !!Z.float,
     elites: [last, ...(z > 0 && deadEnds.length ? [deadEnds[Math.floor(R() * deadEnds.length)]] : [])] };
 };
 window.MAP = generateZone(0, 1);

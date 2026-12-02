@@ -89,9 +89,15 @@ const walkGrid = new Float32Array(GW * GH);   // distance to the edge, obstacles
 const distGrid = new Float32Array(GW * GH);   // the same without obstacles: for painting the ground
 const pathGrid = new Float32Array(GW * GH);   // distance to the nearest trail centre line
 function buildWalkGrid() {
+  GAPS = MAP.gaps || []; BRIDGES = MAP.bridges || []; FLOAT = !!MAP.float; PITS = !!(GAPS.length || FLOAT);
+  PIT_KIND = PITS ? (GAPS[0] ? GAPS[0].kind : (GAP_OF[MAP.region] || GAP_OF[6]).kind) : null;
+  for (const b of BRIDGES) { b.c = Math.cos(b.ang); b.s = Math.sin(b.ang); }
+  stampGaps();
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const x = GB.x0 + i * GRID, y = GB.y0 + j * GRID, k = j * GW + i;
     let d = mapDist(x, y), pd = 1e9;
+    if (GAPS.length && gapGrid[k] > -.6) d = Math.max(d, gapGrid[k] + .45);   // 지형 장치: the band is not ground you can stand on…
+    if (BRIDGES.length) d = Math.min(d, deckWalk(x, y));                     // …except on its bridge
     for (const [a, b] of MAP.paths) pd = Math.min(pd, segDist(x, y, a, b));
     distGrid[k] = d; pathGrid[k] = pd;
     for (const o of OBSTACLES) if (!o.pass) d = Math.max(d, o.r - Math.hypot(x - o.x, y - o.y));   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
@@ -111,7 +117,7 @@ const pathDistFast = (x, y) => sampleGrid(pathGrid, x, y, 99);
 function blockedBy(x, y) {
   const i = Math.round((x - GB.x0) / GRID), j = Math.round((y - GB.y0) / GRID);
   if (i < 0 || j < 0 || i >= GW || j >= GH) return 9;
-  return walkGrid[j * GW + i];
+  return DOOR_SHUT ? Math.max(walkGrid[j * GW + i], .55 - segDist(x, y, DOOR_A, DOOR_B)) : walkGrid[j * GW + i];
 }
 const canStand = (x, y, r) => blockedBy(x, y) < -r * .6;
 // move with sliding along edges
@@ -124,6 +130,58 @@ function moveBy(o, dx, dy, r) {
   return hit;
 }
 function areaAt() { return MAP.zone; }
+
+/* ---------- 지형 장치 (12/2): 개울·물길·낭떠러지·해자·얼음 틈·용암 강과 다리, 그리고 하늘 섬 ----------
+   map.js(GAP_OF)가 큰 길을 한 번 가로지르는 띠와 그 다리를 깔아요. 띠는 막힌 땅이라 다리로만 건너고(길목), 화살·마법은 그 위로
+   날아가요. 밀쳐 낸 적은 띠나 섬 가장자리 밖으로 떨어져요(pitFall). float 구역(떠 있는 발판·첨탑 꼭대기·별 부스러기 길·틈의 중심)은
+   길 밖이 숲이 아니라 하늘이라 섬 가장자리가 모두 낭떠러지예요. 낭떠러지 벽은 굽기 때 화면 세로줄마다 '위쪽 마지막 땅'에서 몇 픽셀
+   내려왔는지로 보이는 깊이를 셈해 칠하고(pitPixel), 그 깊이만큼 zb를 내려서 떨어지는 적이 앞 가장자리에 가려져요. */
+let GAPS = [], BRIDGES = [], FLOAT = false, PITS = false, PIT_KIND = null;
+const gapGrid = new Float32Array(GW * GH);   // how far inside the band (positive: over the air or the water)
+const gapWobble = (x, y) => (noise(x * .7 + 31, y * .7) - .5) * .7 + (noise(x * .11 - 7, y * .11) - .5) * .9;
+function stampGaps() {
+  gapGrid.fill(-9);
+  for (const g of GAPS) for (let k = 1; k < g.pts.length; k++) {   // each run of the band only touches the cells near it
+    const a = g.pts[k - 1], b = g.pts[k], m = g.hw + 3;
+    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - m - GB.x0) / GRID)), i1 = Math.min(GW - 1, Math.ceil((Math.max(a[0], b[0]) + m - GB.x0) / GRID));
+    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - m - GB.y0) / GRID)), j1 = Math.min(GH - 1, Math.ceil((Math.max(a[1], b[1]) + m - GB.y0) / GRID));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const v = g.hw - segDist(GB.x0 + i * GRID, GB.y0 + j * GRID, a, b), q = j * GW + i; if (v > gapGrid[q]) gapGrid[q] = v; }
+  }
+  if (GAPS.length) for (let q = 0; q < gapGrid.length; q++) if (gapGrid[q] > -8) gapGrid[q] += gapWobble(GB.x0 + (q % GW) * GRID, GB.y0 + Math.floor(q / GW) * GRID);
+}
+const gapDistFast = (x, y) => sampleGrid(gapGrid, x, y, -9);
+// the bridge whose deck covers (x, y), m past its edges, and where on it: u along, v across
+function bridgeAt(x, y, m = 0) {
+  for (const b of BRIDGES) {
+    const dx = x - b.x, dy = y - b.y, u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c;
+    if (Math.abs(u) < b.hl + .35 + m && Math.abs(v) < b.bw + m) return { b, u, v };
+  }
+  return null;
+}
+// the walkable lane of a deck (negative on it): the rails keep you a little in from the edges
+function deckWalk(x, y) {
+  let d = 1e9;
+  for (const b of BRIDGES) { const dx = x - b.x, dy = y - b.y; d = Math.min(d, Math.max(Math.abs(dx * b.c + dy * b.s) - b.hl - .3, Math.abs(-dx * b.s + dy * b.c) - b.bw + .25)); }
+  return d;
+}
+const ISLE_EDGE = .45;   // 하늘 섬: past this (mapDist) the island ends in a cliff
+// open air or water under (x, y): the band off its bridge, or past the edge of an island (m: count this much short of the edge)
+function overPit(x, y, m = 0) {
+  if (!PITS) return false;
+  if (!(GAPS.length && gapDistFast(x, y) > -m) && !(FLOAT && mapDistFast(x, y) > ISLE_EDGE - m)) return false;
+  return !bridgeAt(x, y);
+}
+// 장식·소품 자리: not in the band (or off the island), with m to spare. Before the grids exist (placeObstacles) it measures the band itself
+function offPit(x, y, m) {
+  if (!PITS) return true;
+  if (GAPS.length && gapDistFast(x, y) > -m) return false;
+  return !(FLOAT && mapDistFast(x, y) > ISLE_EDGE - m * .5);
+}
+const offGapExact = (x, y, m) => (MAP.gaps || []).every(g => GEO.pd(g.pts, x, y) > g.hw + m);
+// projectiles: the forest and the walls stop them, the band and the sky under an island don't
+function airBlocked(x, y) { const b = blockedBy(x, y); return b > .4 && PITS && overPit(x, y, .6) ? -1 : b; }
+// 보스방 문: while it is shut the doorway is a wall (blockedBy adds it on top of the baked grid)
+let DOOR_SHUT = false, DOOR_A = [0, 0], DOOR_B = [0, 0];
 
 /* ---------- ground ---------- */
 // each region repaints the grass: the engine's GRASS ramp and the tuft colours are swapped in place
@@ -162,7 +220,9 @@ function hazardAt(x, y, kind) {
   let w = -1e9, hit = null;
   if (MAP.hazards) for (const h of MAP.hazards) {
     if ((kind && h.kind !== kind) || h.kind === 'none') continue;
-    const dx = x - h.x, dy = y - h.y, c = Math.cos(h.ang), s = Math.sin(h.ang);
+    const dx = x - h.x, dy = y - h.y;
+    if (dx * dx + dy * dy > (h.r * 1.5 + 2.5) * (h.r * 1.5 + 2.5)) continue;   // 멀리 있는 건 건너뜀: 거기선 w < -1.5라 아무도 안 씀 (가장 낮은 기준이 -1.1)
+    const c = Math.cos(h.ang), s = Math.sin(h.ang);
     const u = dx * c + dy * s, v = (-dx * s + dy * c) * (h.kind === 'lava' ? 1 + h.sx * .3 : 1);
     const e = h.kind === 'trap' ? h.r - Math.max(Math.abs(dx), Math.abs(dy)) : h.r + (noise(x * 1.3 + h.x, y * 1.3) - .5) * (h.kind === 'lava' ? .5 : .8) - Math.hypot(u, v);
     if (e > w) { w = e; hit = h; }
@@ -197,8 +257,165 @@ function hazardColor(z, ix, iy, fine) {
   const streak = Math.abs(((ix + iy * .5) % 23) - 11) < 1 && fine < .7;
   return streak ? rgb(240, 250, 255) : bayerAt(ix, iy) < .2 + (noise(ix * .05, iy * .08) - .5) * .5 ? rgb(150, 196, 226) : rgb(176, 214, 238);
 }
+/* ---------- 지형 장치 그리기 (12/2) ---------- */
+const KIND_PIT = 5;   // kinds[]: open air or water (no grass grows there)
+// how each band looks: lvl = how far down the water/lava sits (a low bank above it), depth = how far the cliff face shows
+// before it is lost in the dark (or the sky). wall: the cliff's colours, dark to light; null = the region's own rock
+const PIT_LOOK = {
+  stream:   { lvl: .22, wall: [[64, 52, 40], [86, 70, 52], [110, 92, 68], [136, 116, 84]], water: [[24, 52, 64], [32, 76, 86], [52, 108, 110], [92, 150, 140], [204, 236, 222]], flow: .5 },
+  channel:  { lvl: .16, wall: [[38, 34, 28], [54, 48, 36], [74, 64, 46], [96, 84, 60]], murk: true, flow: .18 },
+  moat:     { lvl: .8, brick: true, wall: [[70, 66, 70], [98, 94, 96], [126, 122, 120], [150, 146, 140]], water: [[14, 28, 28], [22, 42, 40], [34, 62, 56], [56, 90, 78], [140, 172, 152]], flow: .22 },
+  lava:     { lvl: .32, wall: [[18, 14, 16], [34, 26, 28], [54, 40, 40], [80, 54, 46]], lava: true },
+  gorge:    { depth: 5.5, deep: [20, 11, 10] },
+  crevasse: { depth: 5, wall: [[52, 84, 128], [92, 138, 186], [150, 196, 232], [214, 238, 252]], deep: [8, 16, 34] },
+  sky:      { depth: 3.4, deep: 'sky' },
+  void:     { depth: 3, deep: 'stars' },
+};
+const SKY_PAL = [[86, 96, 136], [112, 124, 166], [150, 162, 200], [196, 204, 232], [238, 242, 252]];
+const LAVA_RAMP = [[96, 22, 18], [150, 36, 22], [206, 66, 30], [246, 128, 44], [255, 188, 76], [255, 236, 150]].map(c => rgb(...c));
+const LAVA_TRI = Float32Array.from({ length: 64 }, (_, k) => 1 - Math.abs(k / 32 - 1));
+const PX_DEPTH = 1 / (S * COS);   // one screen pixel down the far wall = this much deeper
+let pitTop = new Int32Array(W), groundDz = 0, pitFxL = null;
+const fracP = v => v - Math.floor(v);
+// the near-facing cliff: strata following the rim, a few cracks running down, sinking into the dark (or the bottom colour)
+function wallPx(ramp, x, y, h, ix, iy, dark, deep) {
+  const band = Math.floor(h * 2.4 + noise(x * .35, y * .35) * 1.6), st = hash(band, 17), b = bayerAt(ix, iy);
+  let k = h < PX_DEPTH * 1.5 ? 3 : st < .3 ? 1 : st < .78 ? 2 : 3;
+  if (hash(ix >> 1, 31) < .05 && hash(band, ix >> 1) < .7) k--;                                   // a crack down the face
+  if (fracP(h * 2.4 + noise(x * .35, y * .35) * 1.6) < .12) k--;                                   // the seam between two strata
+  const f = Math.min(1, h / dark);
+  if (b < f * f * 1.3) k--; if (b < f * .7) k--; if (b < f - .55) k--;
+  return k < 0 ? rgb(...deep) : rgb(...ramp[Math.min(3, k)]);
+}
+function brickPx(ramp, h, ix, iy) {   // 해자 벽: dressed stone courses, mortar lines
+  const row = Math.floor(h / .22), off = row & 1 ? 9 : 0, col = Math.floor((ix + off) / 18);
+  if (h - row * .22 < .045 || (ix + off) % 18 === 0) return rgb(...ramp[0]);
+  return rgb(...ramp[clamp(1 + Math.floor(hash(col, row) * 2.6 - h * .9 + (bayerAt(ix, iy) - .5) * .5), 1, 3)]);
+}
+function pushPitFx(i, type, ph, c, base) { if (pitFxL) pitFxL.push(i, type, ph, c, base); }
+// a pixel of open air or water: h is how far down the far wall this pixel looks
+function pitColor(x, y, ix, iy, i, h, fine, gd) {
+  const L = PIT_LOOK[PIT_KIND] || PIT_LOOK.gorge, b = bayerAt(ix, iy), rock = ROCK_RED.slice(0, 4);
+  if (L.lvl != null) {
+    if (h < L.lvl) { groundDz = -2 * h; return L.brick ? brickPx(L.wall, h, ix, iy) : wallPx(L.wall, x, y, h, ix, iy, L.lvl * 2.5, L.wall[0]); }
+    groundDz = -2 * L.lvl;
+    const t = clamp(gd / 1.3, 0, 1), under = h < L.lvl + .2;   // the shadow of the bank lies on the water just under it
+    if (L.lava) {   // 용암 강: a crust along the banks, plates of black crust drifting down the middle, the rest flowing
+      if (gd < .28) return fine > .93 ? rgb(255, 150, 60) : b < .5 ? rgb(22, 16, 18) : rgb(50, 30, 28);
+      const pl = noise(x * 1.1 + 40, y * 1.1);
+      if (pl > .7 && t > .5) return pl < .72 ? rgb(255, 190, 90) : hash(ix >> 1, iy >> 1) < .15 ? rgb(70, 40, 34) : rgb(36, 24, 26);
+      const base = clamp(.18 + noise(x * 1.3, y * 1.3) * .5 + t * .15, 0, .62), ph = flowPhase(x, y) * .35 + noise(x * 2.1, y * 2.1) * .6;
+      pushPitFx(i, 1, ph, 0, base);
+      return LAVA_RAMP[Math.min(5, ((base + .42 * LAVA_TRI[(fracP(ph) * 64) | 0]) * 6) | 0)];
+    }
+    if (L.murk) return murkColor(x, y, ix, iy, under ? .2 : gd * 1.2, fine);   // 늪 물길: black water, lily pads, scum
+    const W5 = L.water;
+    if (gd < .3 && fine > .5 && !under) return rgb(...W5[4]);                    // foam where it laps the bank
+    let k = clamp(Math.floor(3.2 - t * 2.4 + (noise(x * .6, y * .6) - .5) * .9 + (b - .5) * .7), 0, 3);
+    if (under) k = Math.max(0, k - 1);
+    if (fine > .62 && !under && hash(ix * 7, iy * 3) < .5) {   // 물결: dashes that run downstream (drawPitFx)
+      const fp = flowPhase(x, y), cr = crossPhase(x, y);
+      if (fracP(cr * 1.6 + noise(x * 1.7, y * 1.7) * .8) < .3) pushPitFx(i, 0, fp * .3 + noise(x * 3, y * 3) * .3, rgb(...W5[Math.min(4, k + 2)]), 0);
+    }
+    return rgb(...W5[k]);
+  }
+  // 낭떠러지: the cliff face, then the bottom (dark), the sky far below, or the night
+  const dep = L.depth * (FLOAT || L.deep === 'sky' || L.deep === 'stars' ? .65 + noise(ix * .05, iy * .003 + 5) * .7 + hash(ix >> 1, 5) * .12 : 1);
+  if (h < dep) { groundDz = -2 * h; return wallPx(L.wall || rock, x, y, h, ix, iy, dep * (L.deep === 'sky' || L.deep === 'stars' ? 1.6 : .3), L.wall ? L.wall[0] : rock[0]); }   // 바닥이 있는 낭떠러지는 금방 어둠 속으로
+  groundDz = -80;
+  if (L.deep === 'sky') {   // a sea of cloud far below, lit from above, pale sky between
+    const n = noise(ix * .011 + 3, iy * .022) * .7 + noise(ix * .034, iy * .068 + 9) * .3;
+    return rgb(...SKY_PAL[clamp(Math.floor(n * 5.4 - .9 + (b - .5) * .8), 0, 4)]);
+  }
+  if (L.deep === 'stars') {   // the night: a violet haze, stars (some twinkle, drawPitFx)
+    const n = noise(ix * .008 + 11, iy * .016), s = hash(ix, iy * 3 + 1);
+    if (s > .996) { const c = s > .9985 ? rgb(255, 255, 255) : rgb(200, 190, 255); if (s > .9975) pushPitFx(i, 2, hash(iy, ix), rgb(120, 100, 190), 0); return c; }
+    return rgb(...(n > .62 && b < (n - .62) * 3 ? [46, 26, 86] : n > .5 && b < .3 ? [24, 14, 50] : [10, 6, 24]));
+  }
+  if (PIT_KIND === 'crevasse' && fine > .985) return rgb(70, 110, 160);   // a glint of ice far down
+  return rgb(...L.deep);
+}
+// along / across the band's flow at (x, y), from the slope of the band's depth (in tiles)
+function flowDir(x, y) { const gx = gapDistFast(x + .5, y) - gapDistFast(x - .5, y), gy = gapDistFast(x, y + .5) - gapDistFast(x, y - .5), l = Math.hypot(gx, gy) || 1; return [-gy / l, gx / l]; }
+function flowPhase(x, y) { const [fx, fy] = flowDir(x, y); return x * fx + y * fy; }
+function crossPhase(x, y) { const [fx, fy] = flowDir(x, y); return -x * fy + y * fx; }
+// a bridge's deck, painted flat into the ground; null = a missing plank (you see through it)
+const BRIDGE_STYLE = { stream: 'wood', channel: 'wood', gorge: 'rope', sky: 'rope', moat: 'stone', lava: 'basalt', crevasse: 'ice', void: 'light' };
+const ROPE_C = [176, 150, 100];
+function deckColor(br, x, y, ix, iy, i, fine) {
+  const { b, u, v } = br, st = BRIDGE_STYLE[b.kind], av = Math.abs(v), edge = av > b.bw - .14, bay = bayerAt(ix, iy);
+  if (st === 'wood' || st === 'rope') {
+    const q = (u + 60) * 2.3, pl = Math.floor(q), f = q - pl;
+    if (st === 'rope' && !edge && Math.abs(u) < b.hl - .5 && hash(pl, 7) < .1) return null;          // 빠진 널: the drop shows through
+    if (f < .13) return rgb(46, 34, 26);
+    const ramp = rampOf(st === 'rope' ? [138, 104, 70] : WOOD);
+    if (edge) return ramp[1];
+    return ramp[clamp(Math.floor(2.2 + (hash(pl, 3) - .5) * 1.6 + (noise(x * 1.5 + pl, v * 7) - .5) * 1.1 + (bay - .5) * .6), 1, 4)];
+  }
+  if (st === 'stone' || st === 'basalt') {   // flagstones (dark basalt slabs with hot seams on the volcano)
+    const tu = (u + 60) / 1.05, row = Math.floor((v + 9) / .9), tv = (v + 9) / .9 - row, cu = tu + (row & 1) * .5, fu = cu - Math.floor(cu);
+    const seam = fu < .07 || tv < .08;
+    if (st === 'basalt') return seam ? (hash(Math.floor(cu), row) < .5 ? rgb(255, 130, 46) : rgb(150, 50, 26)) : rampOf([60, 50, 50])[clamp(Math.floor(2 + (hash(Math.floor(cu), row) - .5) * 1.4 + (bay - .5) * .6), 1, 3)];
+    if (seam) return rgb(...GROUT);
+    return rgb(...STONE_TONES[clamp(Math.floor(1.6 + (hash(Math.floor(cu), row) - .5) * 2.2 + (noise(x * 2, y * 2) - .5) * .8 + (bay - .5) * .6), 0, 3)]);
+  }
+  if (st === 'ice') {   // packed snow on an arch of ice, blue along the edges, a few cracks
+    if (edge) return rgb(150, 196, 226);
+    if (noise(x * 2.6, y * 2.6) > .74 && fine > .4) return rgb(176, 214, 238);
+    return bay < .2 + (noise(x * .9, y * .9) - .5) * .4 ? rgb(214, 230, 244) : rgb(236, 244, 250);
+  }
+  // 빛의 다리: a strip of starlight, bright edges, runes across it that pulse along it (drawPitFx)
+  if (edge) return rgb(236, 226, 255);
+  const rq = (u + 60) * 1.4, rf = rq - Math.floor(rq);
+  if (rf < .1 && av < b.bw - .35) { pushPitFx(i, 3, rq / 6, rgb(255, 255, 255), 0); return rgb(190, 160, 255); }
+  return bay < .5 ? rgb(110, 80, 200) : rgb(86, 60, 170);
+}
+// every pixel of ground goes through here first when there is a band (or sky) on the map; 0 = ordinary ground, paint on
+function pitPixel(x, y, ix, iy, i, d, fine) {
+  if (ix === 0 && iy === 0) pitTop.fill(-1e6);
+  const gd = GAPS.length ? gapDistFast(x, y) : -9, solid = gd <= 0 && !(FLOAT && d > ISLE_EDGE);
+  if (solid) pitTop[ix] = iy;
+  const br = BRIDGES.length && (gd > -1.5 || !solid) ? bridgeAt(x, y) : null;
+  if (br) { const c = deckColor(br, x, y, ix, iy, i, fine); if (c) { kinds[i] = KIND_FLOOR; return c; } }
+  if (solid) return 0;
+  kinds[i] = KIND_PIT;
+  return pitColor(x, y, ix, iy, i, (iy - pitTop[ix]) * PX_DEPTH, fine, Math.max(gd, FLOAT ? d - ISLE_EDGE : -9));
+}
+// the lips: a lit rim on the far side (the ground right above the drop), a dark line where the near side breaks off
+function pitEdges() {
+  const water = PIT_LOOK[PIT_KIND] && PIT_LOOK[PIT_KIND].lvl != null && PIT_KIND !== 'lava';
+  for (let i = W; i < W * H; i++) {
+    const me = kinds[i] === KIND_PIT, up = kinds[i - W] === KIND_PIT;
+    if (me === up || !ground[i] || !ground[i - W]) continue;
+    if (me) { const c = pix[i - W]; pix[i - W] = rgb(Math.min(255, (c & 255) * 1.16 + 14), Math.min(255, (c >> 8 & 255) * 1.14 + 12), Math.min(255, (c >> 16 & 255) * 1.08 + 8)); }
+    else { const c = pix[i]; pix[i] = water ? rgb((c & 255) * .82 + 30, (c >> 8 & 255) * .82 + 34, (c >> 16 & 255) * .82 + 34) : rgb((c & 255) * .62, (c >> 8 & 255) * .6, (c >> 16 & 255) * .7); }
+  }
+}
+// 물결·용암·별·빛의 다리: a short list of pixels repainted every frame (in screen order, so only the rows on screen are visited)
+let PFX_I = new Int32Array(0), PFX_T = new Uint8Array(0), PFX_P = new Float32Array(0), PFX_C = new Uint32Array(0), PFX_B = new Float32Array(0);
+function finishPitFx() {
+  const L = pitFxL || [], n = L.length / 5;
+  PFX_I = new Int32Array(n); PFX_T = new Uint8Array(n); PFX_P = new Float32Array(n); PFX_C = new Uint32Array(n); PFX_B = new Float32Array(n);
+  for (let k = 0; k < n; k++) { PFX_I[k] = L[k * 5]; PFX_T[k] = L[k * 5 + 1]; PFX_P[k] = L[k * 5 + 2]; PFX_C[k] = DUSK && L[k * 5 + 3] ? duskOf(L[k * 5 + 3], DUSK.live) : L[k * 5 + 3]; PFX_B[k] = L[k * 5 + 4]; }
+  pitFxL = null;
+}
+function drawPitFx() {
+  const n = PFX_I.length; if (!n) return;
+  const t = STILL ? 0 : G.time, y0 = clipY0 * W, y1 = (clipY1 + 1) * W, sp = (PIT_LOOK[PIT_KIND] || {}).flow || .4;
+  let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (PFX_I[m] < y0) lo = m + 1; else hi = m; }
+  for (let k = lo; k < n; k++) {
+    const i = PFX_I[k]; if (i >= y1) break;
+    const ix = i % W; if (ix < clipX0 || ix > clipX1 || bakedZ[i] !== groundZ[i]) continue;
+    const ty = PFX_T[k];
+    if (ty === 0) { if (fracP(PFX_P[k] - t * sp) < .28) pix[i] = PFX_C[k]; }
+    else if (ty === 1) pix[i] = LAVA_RAMP[Math.min(5, ((PFX_B[k] + .42 * LAVA_TRI[(fracP(PFX_P[k] - t * .22) * 64) | 0]) * 6) | 0)];
+    else if (ty === 2) { if (Math.sin(t * 2.3 + PFX_P[k] * 40) > .6) pix[i] = PFX_C[k]; }
+    else if (fracP(PFX_P[k] - t * .5) < .16) pix[i] = PFX_C[k];
+  }
+}
 function groundColor(x, y, ix, iy, i) {
   const fine = hash(ix, iy), d = mapDistFast(x, y), ru = MAP.ruins || MAP.plaza;
+  if (PITS) { const c = pitPixel(x, y, ix, iy, i, d, fine); if (c) return c; }
   if (d < 0 && MAP.hazards && MAP.hazards.length) { const z = hazardAt(x, y); if (z && z.w > 0) { kinds[i] = KIND_FLOOR; return hazardColor(z, ix, iy, fine); } }
   if (MAP.region >= 2) return canyonGround(x, y, ix, iy, i, d, fine);
   if (MAP.region === 1) {
@@ -950,7 +1167,7 @@ function decorateField() {
   const corners = [unproject(0, 0), unproject(W, 0), unproject(0, H), unproject(W, H)];
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
-  const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90); };
+  const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)); };   // nothing grows in the river or out over the drop
   if (MAP.cave) decorateCave(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
@@ -1075,12 +1292,15 @@ function placeObstacles() {
     for (const [dx, dy] of [[-8, -6], [-8.6, 5.4], [8.4, 6.2]]) OBSTACLES.push({ kind: 'rock', x: MAP.plaza.x + dx, y: MAP.plaza.y + dy, r: .6, pass: true });
     return;
   }
+  if (MAP.bossGate) gateObstacles();
+  const offGate = (x, y, m) => !MAP.bossGate || Math.hypot(x - MAP.bossGate.x, y - MAP.bossGate.y) > GATE_HS + 4.6 + m;   // 보스방 문 앞은 비워 둠
+  const byFire = (x, y, m) => GATE_FIRES.some(f => Math.hypot(f.x - x, f.y - y) < m + .6);
   for (const c of MAP.clearings) {
     if (c.main === 0 || R() < .45) continue;
     const a = R() * 6.283, d = c.r * (.55 + R() * .25), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
     if (MAP.pois.some(p => Math.hypot(p.x - x, p.y - y) < 3.2) || MAP.chests.some(h => Math.hypot(h.x - x, h.y - y) < 2)) continue;
     let pd = 1e9; for (const [p, q] of MAP.paths) pd = Math.min(pd, segDist(x, y, p, q));
-    if (pd < 3.1) continue;
+    if (pd < 3.1 || !offGapExact(x, y, 1.6) || !offGate(x, y, 0) || byFire(x, y, 1)) continue;
     OBSTACLES.push({ kind: 'rock', x, y, r: .5 + R() * .35, pass: true });
   }
   // 지형 다양화: each region scatters its own landmarks through the clearings; these stop you, so fights bend round them
@@ -1092,7 +1312,8 @@ function placeObstacles() {
       if (MAP.pois.some(p => Math.hypot(p.x - x, p.y - y) < 3.6) || MAP.chests.some(h => Math.hypot(h.x - x, h.y - y) < 2.2)
         || MAP.lanterns.some(h => Math.hypot(h.x - x, h.y - y) < 2.4) || MAP.exits.some(h => Math.hypot(h.x - x, h.y - y) < 4)
         || (MAP.pools || []).some(q => Math.hypot(q.x - x, q.y - y) < q.r + r + 1)
-        || OBSTACLES.some(o => o.kind !== 'none' && Math.hypot(o.x - x, o.y - y) < o.r + r + 1.6)) continue;
+        || OBSTACLES.some(o => o.kind !== 'none' && Math.hypot(o.x - x, o.y - y) < o.r + r + 1.6)
+        || !offGapExact(x, y, r + 1.4) || !offGate(x, y, r) || byFire(x, y, r + 1.2)) continue;
       let pd = 1e9; for (const [p, q] of MAP.paths) pd = Math.min(pd, segDist(x, y, p, q));
       if (pd < 2.3) continue;
       OBSTACLES.push({ kind: 'feat', x, y, r, v: R() }); made++;
@@ -1100,16 +1321,27 @@ function placeObstacles() {
   }
   // 지형 기믹: lava seams on the volcano (기획 '바닥 피하기'), ice sheets on the plateau ('움직임 제한')
   MAP.hazards = [];
+  // 얼어붙은 호수: one big clearing is a sheet of ice from edge to edge. 용암 갈라진 틈: one is a field of lava seams to roll across
+  const ZD = ZONES[MAP.zone] || {}, big = (ZD.lake || ZD.lavaField) && MAP.clearings.filter(c => c.main > 0 && c.main < MAP.clearings.filter(q => q.main != null).length - 1 && !c.cut && c.r >= 6).sort((a, b) => b.r - a.r)[0];
+  if (big && ZD.lake) { big.sheet = true; MAP.hazards.push({ kind: 'ice', x: big.x, y: big.y, r: big.r * .9, sx: 1, ang: 0, ph: 0, lake: true }); }
+  if (big && ZD.lavaField) { big.sheet = true;
+    for (let k = 0, made = 0; k < 90 && made < 8; k++) {
+      const a = R() * 6.283, d = big.r * Math.sqrt(R()) * .85, x = big.x + Math.cos(a) * d, y = big.y + Math.sin(a) * d, r = 1.5 + R() * 1.1;
+      if (MAP.exits.some(h => Math.hypot(h.x - x, h.y - y) < r + 3) || MAP.lanterns.some(h => Math.hypot(h.x - x, h.y - y) < r + 2) || MAP.chests.some(h => Math.hypot(h.x - x, h.y - y) < r + 1.5)
+        || MAP.hazards.some(h => Math.hypot(h.x - x, h.y - y) < h.r + r + 1.4) || OBSTACLES.some(o => o.kind === 'feat' && Math.hypot(o.x - x, o.y - y) < o.r + r + .5)) continue;
+      MAP.hazards.push({ kind: 'lava', x, y, r, sx: .6 + R() * .8, ang: R() * 3.14, ph: R() * 3.2, field: true }); made++;
+    } }
   const hz = MAP.region === 5 ? 'lava' : MAP.region === 3 ? 'ice' : MAP.region === 1 ? 'bog' : MAP.region === 7 ? 'rift' : MAP.region === 4 ? 'trap' : null;
   if (hz) for (const c of MAP.clearings) {
-    if (c.main === 0 || c.r < 5) continue;
+    if (c.main === 0 || c.r < 5 || c.sheet) continue;
     const want = hz === 'trap' ? 2 + Math.floor(R() * 3) : hz === 'rift' ? 1 : hz === 'ice' ? 1 + (c.r > 8 ? 1 : 0) : 1 + Math.floor(R() * 2.4);
     for (let k = 0, made = 0; k < 30 && made < want; k++) {
       const a = R() * 6.283, d = c.r * (.1 + R() * .5), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d;
       const r = hz === 'ice' ? 1.8 + R() * 1.4 : hz === 'bog' ? 2.4 + R() * 1.2 : hz === 'trap' ? 1.3 : hz === 'rift' ? 1.05 : 2.2 + R() * 1.2;
       if (MAP.exits.some(h => Math.hypot(h.x - x, h.y - y) < r + 3) || MAP.lanterns.some(h => Math.hypot(h.x - x, h.y - y) < r + 2)
         || MAP.chests.some(h => Math.hypot(h.x - x, h.y - y) < r + 1.5) || MAP.pois.some(p => Math.hypot(p.x - x, p.y - y) < r + 2.5)
-        || MAP.hazards.some(h => Math.hypot(h.x - x, h.y - y) < h.r + r + 1.5) || OBSTACLES.some(o => o.kind === 'feat' && Math.hypot(o.x - x, o.y - y) < o.r + r + .5)) continue;
+        || MAP.hazards.some(h => Math.hypot(h.x - x, h.y - y) < h.r + r + 1.5) || OBSTACLES.some(o => o.kind === 'feat' && Math.hypot(o.x - x, o.y - y) < o.r + r + .5)
+        || !offGapExact(x, y, r + 1.2) || !offGate(x, y, r) || byFire(x, y, r + .8)) continue;
       MAP.hazards.push({ kind: hz, x, y, r, sx: .6 + R() * .8, ang: hz === 'trap' ? .785 : R() * 3.14, ph: R() * 3.2 }); made++;
     }
   }
@@ -1718,7 +1950,293 @@ function renderWays(box) {
   $('tclose').addEventListener('click', closeTown);
 }
 // wipe everything baked for the previous map
+// 다리 소품 (굽기): stringers and rails for the wooden ones, posts and sagging ropes for the rope ones, a stone or basalt body
+// down into the water, an arch of ice under the snow bridge. 빛의 다리 is all light (drawPitFx and drawBridgeLights)
+function buildBridges() {
+  for (const b of BRIDGES) {
+    const st = BRIDGE_STYLE[b.kind], c = b.c, s = b.s, px = -s, py = c, L = b.hl + .3, W2 = b.bw;
+    const at = (u, v, z) => [b.x + c * u + px * v, b.y + s * u + py * v, z];
+    if (st === 'wood' || st === 'rope') {
+      for (const sd of [-1, 1]) capsule(at(-L, sd * (W2 - .08), -.13), at(L, sd * (W2 - .08), -.13), .12, .12, () => WOOD_DARK, 'solid');   // stringers under the planks
+      if (st === 'wood') {
+        const n = Math.max(2, Math.round(L * 2 / 1.3));
+        for (const sd of [-1, 1]) { let prev = null;
+          for (let k = 0; k <= n; k++) {
+            const u = -L + 2 * L * k / n, top = at(u, sd * (W2 - .06), .84), end = k === 0 || k === n;
+            capsule(at(u, sd * (W2 - .06), -.1), top, end ? .1 : .07, end ? .09 : .065, () => WOOD, 'solid'); castShadow(top[0], top[1], .8, .14);
+            if (end) sphere(top[0], top[1], top[2] + .08, .11, WOOD_DARK, 'solid');
+            if (prev) capsule(prev, top, .05, .05, () => WOOD, 'solid');
+            prev = top;
+          } }
+        for (const u of [-b.hl * .45, b.hl * .45]) for (const sd of [-1, 1]) capsule(at(u, sd * (W2 - .22), -.6), at(u, sd * (W2 - .22), -.12), .1, .1, () => WOOD_DARK, 'solid');   // piles down into the water
+      } else {   // 밧줄 다리: four posts, a hand rope each side that sags, hangers down to the deck, a rope under each edge
+        for (const su of [-1, 1]) for (const sd of [-1, 1]) { const q = at(su * (L + .12), sd * (W2 + .06), 0); capsule(q, [q[0], q[1], 1.4], .14, .12, () => WOOD_DARK, 'solid'); sphere(q[0], q[1], 1.42, .13, ROPE_C, 'solid'); castShadow(q[0], q[1], 1.2, .22); }
+        for (const sd of [-1, 1]) { let pr = null, pl = null;
+          for (let k = 0; k <= 24; k++) {
+            const u = -L - .12 + (2 * L + .24) * k / 24, sag = 1 - Math.pow(u / (L + .12), 2), rp = at(u, sd * (W2 + .06), 1.3 - sag * .45), lo = at(u, sd * (W2 - .04), -.2 - sag * .4);
+            if (pr) { capsule(pr, rp, .035, .035, () => ROPE_C, 'solid'); capsule(pl, lo, .04, .04, () => ROPE_C, 'solid'); }
+            if (k % 3 === 0 && k && k < 24) capsule(rp, at(u, sd * (W2 - .02), 0), .016, .016, () => ROPE_C, 'solid');
+            pr = rp; pl = lo;
+          } }
+      }
+    } else if (st === 'stone' || st === 'basalt') {
+      const col = st === 'stone' ? WALL : [56, 46, 46];
+      obb([b.x, b.y, -.62], [c * L, s * L, 0], [px * W2, py * W2, 0], [0, 0, .56], col, 'rough');   // the body, down into the water / lava
+      if (st === 'stone') for (const sd of [-1, 1]) obb(at(0, sd * (W2 - .13), .26), [c * (L - .05), s * (L - .05), 0], [px * .13, py * .13, 0], [0, 0, .26], WALL_DARK, 'rough');   // parapets
+      else for (let u = -L + .2; u <= L; u += .62) for (const sd of [-1, 1]) { const q = at(u, sd * (W2 - .04), .08), r = .18 + hash(u * 5, sd) * .12; sphere(q[0], q[1], q[2], r, [62, 50, 50], 'rough'); if (hash(u, sd * 3) < .35) glowSpots.push({ x: q[0], y: q[1], z: .05, c: 3, ph: hash(u, 9) * 6 }); }
+    } else if (st === 'ice') {
+      obb([b.x, b.y, -.8], [c * L, s * L, 0], [px * W2, py * W2, 0], [0, 0, .74], [170, 210, 236], 'solid');
+      for (let u = -L + .3; u < L; u += .5) for (const sd of [-1, 1]) { const q = at(u, sd * (W2 - .05), -1.5); capsule(q, [q[0], q[1], q[2] - .3 - hash(u * 3, sd) * .8], .07, .01, () => [214, 238, 252], 'gloss'); }
+    }
+  }
+}
+// 빛의 다리: light running along its edges, motes lifting off it
+function drawBridgeLights() {
+  if (!BRIDGES.length || STILL) return;
+  for (const b of BRIDGES) {
+    if (BRIDGE_STYLE[b.kind] !== 'light') continue;
+    const q = project(b.x, b.y, 0); if (q.sx < clipX0 - 80 || q.sx > clipX1 + 80 || q.sy < clipY0 - 60 || q.sy > clipY1 + 60) continue;
+    const pts = [], hot = [], L = b.hl + .3;
+    for (const sd of [-1, 1]) for (let u = -L; u <= L; u += .06) {
+      const v = fracP(u * .35 - G.time * .8 + (sd > 0 ? .5 : 0)), w = project(b.x + b.c * u - b.s * sd * b.bw, b.y + b.s * u + b.c * sd * b.bw, .04);
+      (v < .12 ? hot : pts).push([w.sx | 0, w.sy | 0]);
+    }
+    drawDots(pts, rgb(170, 140, 255)); drawDots(hot, rgb(255, 255, 255));
+    if (Math.random() < .3) { const u = (Math.random() * 2 - 1) * L, v = (Math.random() * 2 - 1) * b.bw; G.sparks.push({ x: b.x + b.c * u - b.s * v, y: b.y + b.s * u + b.c * v, z: .05, vx: 0, vy: 0, vz: .8 + Math.random(), t: 0, life: .8, color: Math.random() < .5 ? [200, 170, 255] : [255, 255, 255], small: true, float: true }); }
+  }
+}
+
+/* ---------- 보스방 문 (12/2): 보스방 앞 길목의 큰 문. F로 열고 들어서면 등 뒤로 쾅 닫히고, 화로가 차례로 켜지며 보스가 깨요.
+   쓰러뜨리면 문이 다시 열려요. 지역마다 문 모양이 달라요 (여닫이·쇠창살·빛의 봉인) ---------- */
+const GATE_STYLE = {
+  0: { kind: 'swing', stone: [122, 128, 108], door: [112, 80, 52], band: [64, 62, 64], fire: [255, 170, 80], name: '뿌리 엉킨 사당 문', moss: true },
+  1: { kind: 'swing', stone: [86, 92, 82], door: [74, 62, 46], band: [50, 56, 50], fire: [150, 240, 190], name: '썩은 말뚝 문', moss: true },
+  2: { kind: 'swing', stone: [158, 86, 58], door: [124, 72, 46], band: [228, 214, 186], fire: [255, 150, 60], name: '뼈 장식 약탈자 문', skull: true },
+  3: { kind: 'swing', stone: [150, 176, 204], door: [150, 196, 226], band: [226, 244, 255], fire: [140, 210, 255], name: '얼어붙은 거인의 문', ice: true },
+  4: { kind: 'lift', stone: [112, 108, 122], door: [74, 74, 84], band: [150, 150, 160], fire: [255, 200, 110], name: '성채 쇠창살 문' },
+  5: { kind: 'swing', stone: [48, 42, 44], door: [32, 28, 32], band: [255, 130, 46], fire: [255, 120, 40], name: '흑요석 문', glow: [255, 130, 46] },
+  6: { kind: 'swing', stone: [126, 134, 172], door: [96, 104, 142], band: [240, 236, 150], fire: [210, 235, 255], name: '번개 룬 문', glow: [200, 230, 255] },
+  7: { kind: 'seal', stone: [58, 42, 104], door: [150, 110, 255], band: [240, 220, 255], fire: [200, 160, 255], name: '별빛 봉인', glow: [200, 170, 255] },
+};
+const GATE_HS = 3.3;   // half the doorway
+const GATE_FIRES = [];   // the boss room's braziers: lit one after another when the door slams
+const gateStyle = () => GATE_STYLE[MAP.region || 0] || GATE_STYLE[0];
+function gateFrame(g) { return { D: [g.x, g.y], o: [g.ox, g.oy], p: [-g.oy, g.ox] }; }
+// placeObstacles: the pillars and the stub walls either side stop you; the braziers too
+function gateObstacles() {
+  const g = MAP.bossGate, { p } = gateFrame(g);
+  for (const sd of [-1, 1]) {
+    OBSTACLES.push({ kind: 'none', x: g.x + p[0] * sd * (GATE_HS + .6), y: g.y + p[1] * sd * (GATE_HS + .6), r: .8 });
+    for (let w = GATE_HS + 1.3; w < GATE_HS + 4.4; w += .55) OBSTACLES.push({ kind: 'none', x: g.x + p[0] * sd * w, y: g.y + p[1] * sd * w, r: .55 });
+  }
+  const R0 = g.room, out = MAP.exits.find(e => Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r + 12), ga = Math.atan2(g.y - R0.y, g.x - R0.x), xa = out ? Math.atan2(out.y - R0.y, out.x - R0.x) : 99;
+  for (let k = 0; k < 10; k++) {
+    const a = ga + Math.PI / 10 + k / 10 * 6.283;
+    if (Math.abs(angDiff(a, ga)) < .45 || (out && Math.abs(angDiff(a, xa)) < .45)) continue;
+    const x = R0.x + Math.cos(a) * (R0.r - 1.7), y = R0.y + Math.sin(a) * (R0.r - 1.7);
+    GATE_FIRES.push({ x, y, a, i: GATE_FIRES.length });
+    OBSTACLES.push({ kind: 'none', x, y, r: .5 });
+  }
+}
+function buildBossGate() {
+  const g = MAP.bossGate, st = gateStyle(), { D, o, p } = gateFrame(g), HS = GATE_HS;
+  const P = (w, f, z) => [D[0] + p[0] * w + o[0] * f, D[1] + p[1] * w + o[1] * f, z];
+  for (const sd of [-1, 1]) {   // two great pillars and a stub of wall running off into the trees each side
+    const q = P(sd * (HS + .6), 0, 1.75);
+    obb(q, [p[0] * .6, p[1] * .6, 0], [o[0] * .6, o[1] * .6, 0], [0, 0, 1.75], st.stone, 'rough');
+    obb(P(sd * (HS + .6), 0, 3.62), [p[0] * .72, p[1] * .72, 0], [o[0] * .72, o[1] * .72, 0], [0, 0, .14], st.stone.map(v => v * .82), 'rough');
+    for (let z = .4; z < 3.4; z += .5) castShadow(q[0], q[1], z, .7);
+    for (let w = HS + 1.25; w < HS + 4.4; w += .5) {
+      const top = 1.6 + Math.sin(w * 2.1 + sd) * .35 + hash(w * 3, sd) * .5, c = P(sd * w, 0, top / 2);
+      obb(c, [p[0] * .27, p[1] * .27, 0], [o[0] * .42, o[1] * .42, 0], [0, 0, top / 2], st.stone.map(v => v * (.86 + hash(w, sd * 5) * .14)), 'rough');
+      castShadow(c[0], c[1], top * .6, .45);
+    }
+    if (st.moss) for (let k = 0; k < 6; k++) sphere(...P(sd * (HS + .6 + (hash(k, sd) - .5) * .9), (hash(sd, k) - .5) * .9, 3.6 + hash(k * 3, sd) * .2), .18 + hash(k, 7) * .12, [86, 128, 66], 'rough');
+    if (st.glow) for (let z = .7; z < 3.2; z += .55) { const r = P(sd * (HS + .6), .62, z); sphere(r[0], r[1], r[2], .07, st.glow, 'gloss'); glowSpots.push({ x: r[0], y: r[1], z: r[2], c: MAP.region === 5 ? 3 : 1, ph: z * 2 + sd }); }
+  }
+  // the lintel across the top, carved on the face; the region's touch on it
+  obb(P(0, 0, 3.32), [p[0] * (HS + 1.25), p[1] * (HS + 1.25), 0], [o[0] * .5, o[1] * .5, 0], [0, 0, .28], st.stone, 'rough');
+  obb(P(0, 0, 3.72), [p[0] * (HS + .7), p[1] * (HS + .7), 0], [o[0] * .38, o[1] * .38, 0], [0, 0, .12], st.stone.map(v => v * .8), 'rough');
+  if (st.skull) { sphere(...P(0, .4, 3.35), .34, BONE_C, 'solid'); for (const sd of [-1, 1]) sphere(...P(sd * .13, .66, 3.38), .07, [40, 26, 22], 'solid'); for (const sd of [-1, 1]) capsule(P(sd * .3, .3, 3.5), P(sd * .9, .4, 3.95), .09, .03, () => BONE_C, 'solid'); }
+  if (st.ice) for (let w = -HS - .9; w <= HS + .9; w += .32) { const q = P(w, .45, 3.06); capsule(q, [q[0], q[1], q[2] - .25 - hash(w * 7, 3) * .6], .07, .01, () => [214, 238, 252], 'gloss'); }
+  if (st.moss) for (let w = -HS; w <= HS; w += .55) { const q = P(w, .5, 3.1); capsule(q, [q[0], q[1], q[2] - .4 - hash(w * 5, 1) * 1.1], .05, .03, () => [70, 116, 58], 'solid'); }
+  castShadow(D[0], D[1], 3.3, 2.2, 1, .4);
+  // braziers round the boss room: a stone foot, an iron bowl, cold coals (the fire is drawn live once they are lit)
+  for (const f of GATE_FIRES) {
+    obb([f.x, f.y, .4], [.3, 0, 0], [0, .3, 0], [0, 0, .4], st.stone, 'rough');
+    for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; sphere(f.x + Math.cos(a) * .34, f.y + Math.sin(a) * .34, .92, .1, [70, 66, 70], 'solid'); }
+    sphere(f.x, f.y, .86, .26, [40, 34, 34], 'rough');
+    castShadow(f.x, f.y, .8, .4);
+  }
+}
+// the door itself: set up whenever the zone is laid out (after its foes)
+function setupBossDoor() {
+  G.door = null; DOOR_SHUT = false; G.bossCall = null;
+  const g = MAP.bossGate; if (!g) return;
+  const R0 = g.room, boss = !G.rift && G.enemies.find(e => e.type === 'boss' && alive(e) && Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r);
+  const { p } = gateFrame(g);
+  DOOR_A = [g.x - p[0] * (GATE_HS + .3), g.y - p[1] * (GATE_HS + .3)]; DOOR_B = [g.x + p[0] * (GATE_HS + .3), g.y + p[1] * (GATE_HS + .3)];
+  G.door = { g, st: gateStyle(), boss: boss || null, state: boss ? 'shut' : 'open', t: boss ? 0 : 1, lit: boss ? 0 : GATE_FIRES.length, litT: 0, wasOut: false };
+  DOOR_SHUT = !!boss;
+}
+const nearDoor = () => { const D = G.door, p = G.player; return D && p && !G.over && D.state === 'shut' && Math.hypot(D.g.x - p.x, D.g.y - p.y) < 3.8 ? D : null; };
+function openDoor() {
+  const D = G.door; if (!D || D.state !== 'shut') return;
+  D.state = 'opening'; D.slow = D.st.kind === 'seal' ? 1.2 : 1.8; D.rum = 0;
+  sound(D.st.kind === 'lift' ? 'gate_lift' : D.st.kind === 'seal' ? 'rift_warp' : 'door_open'); G.shake = Math.max(G.shake, .2); padRumble(.5, .4, 300);
+  setStatus(D.st.kind === 'seal' ? '봉인이 풀린다…' : '문이 열린다…', 1.8);
+  if (D.st.kind === 'seal') pfx('magic-circle-cast', D.g.x, D.g.y, { z: 1.4, r: 2.2, palette: VOID_PAL, life: 1.2 });
+}
+function doorTick(dt) {
+  const D = G.door; if (!D) return;
+  const p = G.player, g = D.g, R0 = g.room, side = (p.x - g.x) * g.ox + (p.y - g.y) * g.oy;   // > 0: outside the room
+  if (side > .8) D.wasOut = true;
+  const dead = !D.boss || D.boss.state === 'dead' || !G.enemies.includes(D.boss);
+  if (D.state === 'opening') {
+    D.t = Math.min(1, D.t + dt / D.slow);
+    if ((D.rum = (D.rum || 0) - dt) <= 0 && D.t < .95) {   // dust shaken off the lintel, grit at the foot of the door
+      D.rum = .09; G.shake = Math.max(G.shake, .07);
+      const w = (Math.random() * 2 - 1) * GATE_HS;
+      G.sparks.push({ x: g.x - g.oy * w, y: g.y + g.ox * w, z: 3, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: -1, t: 0, life: .7, color: D.st.stone, small: true });
+      if (D.st.kind !== 'seal') grit(g.x - g.oy * w * .8, g.y + g.ox * w * .8, 2, D.st.stone, .6);
+    }
+    if (D.t >= 1) { D.state = 'open'; if (!D.done) setStatus(dead ? '문이 열렸어요' : `${D.st.name}이 열렸어요 · 안에 무언가 있어요`, 2.4); }
+  } else if (D.state === 'closing') {
+    D.t = Math.max(0, D.t - dt / .3);
+    if (D.t <= 0) {   // 쾅: the door slams behind you, the braziers catch one after another, and the master of the room wakes
+      D.state = 'sealed'; D.litT = 0;
+      sound(D.st.kind === 'lift' ? 'gate_slam' : 'door_slam'); G.shake = Math.max(G.shake, .55); padRumble(1, .7, 260);
+      for (let w = -GATE_HS; w <= GATE_HS; w += .7) dustRing(g.x - g.oy * w, g.y + g.ox * w, 4, .4, D.st.stone);
+      if (D.st.kind === 'seal') pfx('force-field', g.x, g.y, { z: 1.4, r: 2.4, palette: VOID_PAL, life: .6 });
+      setStatus('등 뒤로 문이 닫혔어요 · 물러설 곳이 없어요', 2.6);
+      later(.9, () => { if (G.door === D && D.boss && alive(D.boss)) G.bossCall = D.boss; });
+    }
+  } else if (D.state === 'open' && !dead && !D.done && D.wasOut && Math.hypot(p.x - R0.x, p.y - R0.y) < R0.r - 2.4) {
+    D.state = 'closing'; sound('door_swing', .8);
+    for (const e of G.enemies) {   // anything standing in the doorway is shoved out of it, to whichever side it was on
+      if (!alive(e) || segDist(e.x, e.y, DOOR_A, DOOR_B) > (e.r || .5) + .6) continue;
+      const sd = (e.x - g.x) * g.ox + (e.y - g.y) * g.oy >= 0 ? 1 : -1; e.x += g.ox * sd * ((e.r || .5) + 1); e.y += g.oy * sd * ((e.r || .5) + 1);
+    }
+  } else if ((D.state === 'sealed' || D.state === 'shut') && dead) {
+    D.state = 'opening'; D.done = true; D.slow = 2.4; D.lit = GATE_FIRES.length;
+    later(1.2, () => { sound(D.st.kind === 'lift' ? 'gate_lift' : 'door_open', .7); setStatus('문이 다시 열렸어요', 2.4); });
+  }
+  if (D.state === 'sealed' && D.lit < GATE_FIRES.length && (D.litT -= dt) <= 0) {   // the braziers, round the room from the door
+    const f = GATE_FIRES[D.lit++]; D.litT = .11;
+    burst(f.x, f.y, 1.05, 10, D.st.fire); sound('brazier', .55);
+  }
+  DOOR_SHUT = D.state === 'shut' || D.state === 'sealed' || D.state === 'closing' || (D.state === 'opening' && D.t < .55);
+}
+// live: the leaves (or the portcullis, or the seal) and the brazier flames
+function drawBossDoor() {
+  const g = MAP.bossGate; if (!g || MAP.town) return;
+  const q = project(g.x, g.y, 1.5); if (q.sx < clipX0 - 120 || q.sx > clipX1 + 120 || q.sy < clipY0 - 100 || q.sy > clipY1 + 100) { drawGateFires(); return; }
+  const D = G.door, st = gateStyle(), t = D ? D.t : 1, { p } = gateFrame(g), HS = GATE_HS, e = t * t * (3 - 2 * t);
+  if (st.kind === 'swing') {
+    const ang = e * 1.7;   // each leaf swings in, into the room, on its hinge at the pillar
+    for (const sd of [-1, 1]) {
+      const hx = g.x + p[0] * sd * HS, hy = g.y + p[1] * sd * HS, dx = -p[0] * sd * Math.cos(ang) - g.ox * Math.sin(ang), dy = -p[1] * sd * Math.cos(ang) - g.oy * Math.sin(ang);
+      const nx = -dy, ny = dx, c = [hx + dx * HS / 2, hy + dy * HS / 2, 1.42];
+      obb(c, [dx * HS / 2, dy * HS / 2, 0], [nx * .1, ny * .1, 0], [0, 0, 1.42], st.door, st.ice ? 'solid' : 'wood');
+      for (const z of [.55, 2.25]) obb([c[0], c[1], z], [dx * HS / 2 * .98, dy * HS / 2 * .98, 0], [nx * .13, ny * .13, 0], [0, 0, .1], st.band, st.glow ? 'solid' : 'plate');
+      if (st.glow) for (let k = 0; k < 3; k++) { const u = .25 + k * .25; sphere(hx + dx * HS * u + nx * .14, hy + dy * HS * u + ny * .14, 1.1 + k * .4, .08, st.glow, 'gloss'); }
+      sphere(hx + dx * HS * .86 + nx * .14, hy + dy * HS * .86 + ny * .14, 1.35, .12, st.band, 'gloss');   // a ring to pull it by
+    }
+  } else if (st.kind === 'lift') {   // 쇠창살: it rises into the lintel
+    const lift = e * 3.05;
+    for (let w = -HS + .2; w <= HS - .1; w += .45) { const z0 = lift, z1 = Math.min(3.05, lift + 3.05); if (z1 - z0 > .05) capsule([g.x + p[0] * w, g.y + p[1] * w, z0], [g.x + p[0] * w, g.y + p[1] * w, z1], .07, .07, () => st.door, 'solid'); if (z0 < .3) sphere(g.x + p[0] * w, g.y + p[1] * w, z0 + .05, .1, st.band, 'gloss'); }
+    for (let z = .55 + lift; z < 3.05; z += .75) capsule([g.x - p[0] * HS, g.y - p[1] * HS, z], [g.x + p[0] * HS, g.y + p[1] * HS, z], .06, .06, () => st.door, 'solid');
+  } else if (t < 1) {   // 별빛 봉인: a sheet of starlight between the pillars, rune rings on it, thinning away as it opens
+    const pts = [], hot = [], k = 1 - e;
+    for (let w = -HS; w <= HS; w += .09) for (let z = .05; z < 3.05; z += .11) {
+      const b = hash(w * 31, z * 17), s = Math.sin(w * 3 + z * 2 + G.time * 3);
+      if (b > k * .75) continue;
+      const r = project(g.x + p[0] * w, g.y + p[1] * w, z); (s > .8 ? hot : pts).push([r.sx | 0, r.sy | 0]);
+    }
+    drawDots(pts, rgb(150, 110, 255)); drawDots(hot, rgb(245, 235, 255));
+    if (k > .3) ring(g.x, g.y, 1.2 * k, 30, [240, 220, 255], true);
+  }
+  drawGateFires();
+}
+function drawGateFires() {
+  const D = G.door; if (!D || !D.lit) return;
+  const t = G.time, col = D.st.fire, c0 = rgb(...col.map(v => v * .7)), c1 = rgb(...col), c2 = rgb(...col.map(v => v + (255 - v) * .6));
+  for (let n = 0; n < D.lit && n < GATE_FIRES.length; n++) {
+    const f = GATE_FIRES[n], q = project(f.x, f.y, 1);
+    if (q.sx < clipX0 - 10 || q.sx > clipX1 + 10 || q.sy < clipY0 - 40 || q.sy > clipY1 + 10) continue;
+    const fl = Math.floor(t * 12 + n * 3), pts = [[], [], []];
+    for (let k = 0; k < 22; k++) {
+      const h = hash(k, fl % 9), dx = Math.round((hash(k, 3) - .5) * 9), dy = Math.round(h * 11 + (k % 4));
+      pts[dy > 8 ? 2 : dy > 3 ? 1 : 0].push([q.sx + dx * (1 - dy / 16), q.sy - dy]);
+    }
+    drawDots(pts[0], c0); drawDots(pts[1], c1); drawDots(pts[2], c2);
+    if (!STILL && Math.random() < .12) G.sparks.push({ x: f.x, y: f.y, z: 1.3, vx: (Math.random() - .5) * .5, vy: (Math.random() - .5) * .5, vz: 1.5 + Math.random(), t: 0, life: .6, color: col, small: true });
+  }
+}
+/* ---------- 떨어지기 (12/2): 세게 밀친 적이 강·용암·낭떠러지·하늘로 떨어져요. 보스·이벤트·허수아비는 안 떨어지고, 정예는 날려 보냈을 때만 ---------- */
+const WATER_PAL = ['#0c2430', '#16404c', '#2a6a74', '#4a9aa0', '#8cd0cc', '#d4f4ec', '#ffffff'];
+const PIT_FALL_TXT = { stream: '개울에 빠졌어요', channel: '검은 물에 빠졌어요', moat: '해자에 빠졌어요', lava: '용암에 빠졌어요', gorge: '낭떠러지로 떨어졌어요', crevasse: '얼음 틈으로 떨어졌어요', sky: '구름 아래로 떨어졌어요', void: '별빛 틈으로 사라졌어요' };
+function pitFall(e, mx, my, flying) {
+  if (e.type === 'boss' || e.ev || e.dummy || e.flying || e.type === 'wisp' || !alive(e)) return false;
+  const sp = Math.hypot(e.vx, e.vy), hit = e.lastHit && G.time - e.lastHit.t < .7;
+  if (!(flying || (sp > 2.4 && hit)) || (e.type === 'elite' && !flying)) return false;
+  const m = Math.hypot(mx, my); if (m < 1e-4) return false;
+  const ux = mx / m, uy = my / m, r = e.r || .5;
+  if (canStand(e.x + mx, e.y + my, r) || !overPit(e.x + ux * (r + 1.1), e.y + uy * (r + 1.1))) return false;
+  const L = PIT_LOOK[PIT_KIND] || {}, F = e.fall = { dx: ux, dy: uy, sp: clamp(sp * .3, .9, 2.2), kind: PIT_KIND, water: L.lvl != null, lvl: L.lvl || 0 };
+  e.vx = e.vy = 0; e.flungT = 0;
+  if (e.type === 'elite' || e.ename) e.lastHit = Object.assign({}, e.lastHit, { dmg: e.hp });
+  killEnemy(e);
+  sound('pit_fall', .7);
+  const fx = e.x + ux * (F.sp + .4), fy = e.y + uy * (F.sp + .4);
+  later(F.water ? .3 : .55, () => {
+    if (F.kind === 'lava') { pfx('flame-pillar', fx, fy, { r: .8, palette: ELEM_PAL.fire, life: .8 }); pfx('smoke-bomb', fx, fy, { z: .4, r: .7, life: .9 }); sound('lava_hiss', .8); burst(fx, fy, -.2, 14, [255, 150, 50]); }
+    else if (F.water) { pfx('acid-splash', fx, fy, { z: -F.lvl, r: .9, palette: WATER_PAL, life: .6 }); sound('pit_splash', .8); for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283, v = .6 + Math.random() * 1.6; G.sparks.push({ x: fx, y: fy, z: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 3, t: 0, life: .5, color: [200, 236, 230], small: true }); } }
+    else if (F.kind === 'void') { pfx('blink-out', fx, fy, { z: -1, k: 1.2, palette: VOID_PAL }); sound('rift_warp', .4); }
+    else if (F.kind === 'sky') { for (let k = 0; k < 8; k++) G.sparks.push({ x: fx + (Math.random() - .5), y: fy + (Math.random() - .5), z: -1.5, vx: 0, vy: 0, vz: .5, t: 0, life: .9, color: [236, 240, 252], small: true, float: true }); }
+    else { later(.5, () => sound('pit_thud', .9)); }   // 낭떠러지: 한참 뒤 멀리서 쿵
+  });
+  grit(e.x + ux * r, e.y + uy * r, 6, F.kind === 'lava' ? [60, 40, 36] : DIRT, .8);   // the lip crumbles where it went over
+  G.shake = Math.max(G.shake, .12);
+  if (!G.fallSaid) { G.fallSaid = true; setStatus(`${mobName(e)}이 ${PIT_FALL_TXT[F.kind] || '떨어졌어요'}! 밀쳐서 떨어뜨리면 한 번에 쓰러져요`, 2.6); }
+  return true;
+}
+// how a fallen foe's body moves: over the lip, then down (into the water it sinks, past the drop it is gone)
+function fallXf(e) {
+  const F = e.fall, T = e.dieT || 1, k = clamp(1 - e.t / T, 0, 1), tt = k * T;
+  const go = Math.min(tt / .22, 1), ox = F.dx * (go * F.sp + .4 * go), oy = F.dy * (go * F.sp + .4 * go);
+  const fall = Math.max(0, tt - .1), drop = F.water ? Math.min(F.lvl + 1.6, F.lvl * Math.min(1, fall / .2) + Math.max(0, fall - .2) * 1.8) : 12 * fall * fall;
+  const tl = Math.min(1, fall * 2.5) * .9;
+  return (x, y, z, r) => [x + ox + F.dx * tl * z, y + oy + F.dy * tl * z, z * (1 - tl * .3) - drop, r];
+}
+// 적 길찾기: across the band there is only the bridge. While the line to you crosses the band, a foe heads for the bridge end on its side
+function gapSteer(e) {
+  if (e.stT > G.time) return e.stW;
+  e.stT = G.time + .3 + Math.random() * .15; e.stW = null;
+  const p = G.player; let n = 0;
+  for (const g of GAPS) n += GEO.hits(g.pts, [e.x, e.y], [p.x, p.y]);
+  if (!(n & 1) || !BRIDGES.length) return null;
+  let best = null, bd = 1e9;
+  for (const b of BRIDGES) {
+    const L = b.hl + .9, A = { x: b.x - b.c * L, y: b.y - b.s * L }, B = { x: b.x + b.c * L, y: b.y + b.s * L };
+    const on = bridgeAt(e.x, e.y, .3), da = Math.hypot(A.x - e.x, A.y - e.y), db = Math.hypot(B.x - e.x, B.y - e.y);
+    // on the deck (or at its foot): make for the far end; otherwise the near end
+    const near = da < db ? A : B, far = da < db ? B : A, tg = on || Math.min(da, db) < 1.3 ? far : near, d = Math.min(da, db);
+    if (d < bd) { bd = d; best = tg; }
+  }
+  return e.stW = best;
+}
+// 안내: 처음 다리·떠 있는 섬·얼음 호수·용암 지대를 만나면 한 번씩
+function pitHints() {
+  const p = G.player; if (!p || MAP.town || G.over || G.paused) return;
+  const S = G.pitSaid || (G.pitSaid = {}), G0 = GAP_OF[MAP.region] || GAP_OF[6];
+  if (!S.b && BRIDGES.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 9)) { S.b = 1; setStatus(`${G0.name} · ${G0.bridge}로 건너요 · 적을 세게 밀치면 떨어뜨릴 수 있어요`, 3.4); }
+  else if (!S.f && FLOAT && mapDistFast(p.x, p.y) > -2.2 && G.time > 3) { S.f = 1; setStatus('발판 끝은 낭떠러지예요 · 적을 밀쳐 떨어뜨려요', 3); }
+  else if (!S.l && MAP.hazards && MAP.hazards.some(h => h.lake && Math.hypot(h.x - p.x, h.y - p.y) < h.r)) { S.l = 1; setStatus('얼어붙은 호수 · 발이 미끄러워요', 2.6); }
+  else if (!S.v && MAP.hazards && MAP.hazards.some(h => h.field && Math.hypot(h.x - p.x, h.y - p.y) < h.r + 3.5)) { S.v = 1; setStatus('용암 지대 · 갈라진 틈은 구르기로 건너요', 2.8); }
+}
 function resetWorld() {
+  DOOR_SHUT = false; GATE_FIRES.length = 0;
   OBSTACLES.length = 0; tufts.length = 0; leaves.length = 0; glowSpots.length = 0; fires.length = 0; beacons.length = 0;
   applyRegion(MAP.cave ? 'cave' : MAP.region || 0);
   kinds.fill(0); ground.fill(0); shadowMask.fill(0); staticShadow.fill(0);
@@ -1728,18 +2246,24 @@ function bake() {
   resetWorld(); setZoneLight();
   setClip(0, 0, W - 1, H - 1);
   placeObstacles();
-  mustSee = [...MAP.chests, ...(MAP.ferry ? [MAP.ferry, { x: MAP.ferry.sx, y: MAP.ferry.sy }] : []), ...MAP.exits.map(signAt)].map(m => ({ u: (m.x - m.y) / R2, v: (m.x + m.y) / R2 }));
+  // 지형 장치: the bridges (both ends and the middle) and the boss gate must never sit behind a big plant either
+  const keepSeen = [...(MAP.bridges || []).flatMap(b => [-1, 0, 1].map(k => ({ x: b.x + Math.cos(b.ang) * b.hl * k, y: b.y + Math.sin(b.ang) * b.hl * k }))), ...(MAP.bossGate ? [MAP.bossGate] : [])];
+  mustSee = [...MAP.chests, ...(MAP.ferry ? [MAP.ferry, { x: MAP.ferry.sx, y: MAP.ferry.sy }] : []), ...MAP.exits.map(signAt), ...keepSeen].map(m => ({ u: (m.x - m.y) / R2, v: (m.x + m.y) / R2 }));
   buildWalkGrid();
   zb.fill(-1e9);
   pix.fill(WHITE);
   const lavaOn = MAP.region === 5 && MAP.hazards && MAP.hazards.length; lavaPx = [];
+  const lavaBank = PIT_KIND === 'lava'; pitFxL = []; groundDz = 0;
   for (let iy = 0; iy < H; iy++) for (let ix = 0; ix < W; ix++) {
-    const g = unproject(ix + .5, iy + .5), i = iy * W + ix, c = groundColor(g.x, g.y, ix, iy, i);
+    const g = unproject(ix + .5, iy + .5), i = iy * W + ix;
+    let c = groundColor(g.x, g.y, ix, iy, i);
     if (!c) continue;
     if (lavaOn) { const z = hazardAt(g.x, g.y, 'lava'); if (z && z.w > -1.1) lavaPx.push(i, g.x, g.y, z.w); }
+    if (lavaBank && kinds[i] !== KIND_PIT) { const gd = gapDistFast(g.x, g.y); if (gd > -1.8 && bayerAt(ix, iy) < (1 + gd / 1.8) * .7) c = rgb(Math.min(255, (c & 255) + 60), Math.min(255, (c >> 8 & 255) + 18), Math.max(0, (c >> 16 & 255) - 10)); }   // 용암 강가: the banks glow
     pix[i] = c; ground[i] = 1;
-    zb[i] = (g.x + g.y) / R2 * COS;
+    zb[i] = (g.x + g.y) / R2 * COS + groundDz; groundDz = 0;
   }
+  if (PITS) pitEdges();
   growGrass();
   // thin out swaying grass deep in the forest: it costs time every frame
   const keep = tufts.filter(t => { const g = unproject(t.ix, t.iy); return mapDistFast(g.x, g.y) < 4 || hash(t.ix * 1.3, t.iy * .7) < .3; });
@@ -1758,12 +2282,15 @@ function bake() {
     glowSpots.push({ x: f.sx + .25, y: f.sy - .25, z: 1.2, c: 2, ph: 0 });
     castShadow(f.sx, f.sy, .8, .3);
   }
+  if (BRIDGES.length) buildBridges();
+  if (MAP.bossGate) buildBossGate();
   bucketLeaves();
   if (DUSK) bakeLeafShadows();   // 해질녘: the long leaf shadows are baked in (staticShadow then darkens the tufts under them)
   bakeOcclusion();
   staticShadow.set(shadowMask);
   applyShadows(groundZ);
   if (DUSK) duskBake();
+  finishPitFx();
   bakedPix.set(pix);
   bakedZ.set(zb);
   LAVA = new Float32Array(lavaPx); lavaPx = null;
@@ -1810,8 +2337,10 @@ function drawLava() {
   if (!LAVA.length || MAP.region !== 5) return;
   const t = STILL ? 0 : G.time, y0 = clipY0 * W, y1 = (clipY1 + 1) * W;
   const fl = .75 + .25 * Math.sin(t * 3.1) * Math.sin(t * 1.7 + 1);
-  for (let n = 0; n < LAVA.length; n += 4) {
-    const i = LAVA[n]; if (i < y0 || i >= y1) continue;
+  let lo = 0, hi = LAVA.length >> 2;   // 줄 순서로 쌓여 있으니 화면 첫 줄부터 (이분 탐색), 마지막 줄을 넘으면 끝
+  while (lo < hi) { const m = (lo + hi) >> 1; if (LAVA[m * 4] < y0) lo = m + 1; else hi = m; }
+  for (let n = lo * 4; n < LAVA.length; n += 4) {
+    const i = LAVA[n]; if (i >= y1) break;
     const ix = i % W; if (ix < clipX0 || ix > clipX1) continue;
     if (bakedZ[i] !== groundZ[i]) continue;                    // a rock or prop baked on top: leave it
     const iy = (i / W) | 0, x = LAVA[n + 1], y = LAVA[n + 2], w = LAVA[n + 3], b = bayerAt(ix, iy);
@@ -2209,6 +2738,8 @@ function respawn(fresh, at) {
     // the forest settles while you are away: woken packs go home and heal
     e.awake = false; e.x = e.hx; e.y = e.hy; e.hp = e.maxHp; e.state = restState(e.type); e.gauge = 0; e.burn = 0;
   }
+  if (fresh) G.pitSaid = false;
+  setupBossDoor();   // 보스방 문: 보스가 살아 있으면 닫힌 채로 (죽고 돌아와도 다시 닫혀 있음)
   G.over = false;
   G.area = areaAt(G.player.x, G.player.y);
   G.cam = null;
@@ -3156,7 +3687,7 @@ function touchTick(dt) {
       touch.zn.innerHTML = MAP.town ? `<i class="safe">안전</i><span>${TOWN_NAME}</span>` : G.rift ? `<i>균열 ${G.rift.depth}층</i><span>${nm}</span>` : nm ? `<i>Lv ${areaLevel(z)}</i><span>${nm}</span>` : ''; touch.zn.style.visibility = touch.zn.innerHTML ? '' : 'hidden'; } }
   const potN = (el, n) => { let t = el.querySelector('.n'); if (!t) { t = document.createElement('span'); t.className = 'n'; el.appendChild(t); } t.textContent = Math.floor(n); el.classList.toggle('off', n < 1); };
   potN(get('pot'), C.potions || 0); potN(get('mana'), C.mpots ?? 0);
-  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .45; }
+  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || nearDoor() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .45; }
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
@@ -4002,7 +4533,7 @@ function waveTick(f, dt) {
   if (f.end != null) return;
   const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
   f.d += f.sp * dt; const k = f.d / f.range, cx = f.x + c * f.d, cy = f.y + s * f.d, W = waveW(f, k);
-  if (k >= 1 || blockedBy(cx, cy) > 1.2) { f.end = f.t; f.life = f.t + .14; if (k < 1) { burst(cx, cy, .9, 12, f.col); sound('block', .6); } return; }
+  if (k >= 1 || airBlocked(cx, cy) > 1.2) { f.end = f.t; f.life = f.t + .14; if (k < 1) { burst(cx, cy, .9, 12, f.col); sound('block', .6); } return; }
   for (const e of G.enemies) {
     if (!alive(e) || f.hit.has(e)) continue;
     const dx = e.x - cx, dy = e.y - cy, fw = dx * c + dy * s, sd = -dx * s + dy * c, bk = Math.min(1, (sd / W) ** 2) * W * .45;
@@ -4675,7 +5206,7 @@ function startChan(kind, R, max) {
 }
 function beamEnd(p) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw); let d = .6;
-  while (d < 10 && blockedBy(p.x + c * d, p.y + s * d) <= .4) d += .2;
+  while (d < 10 && airBlocked(p.x + c * d, p.y + s * d) <= .4) d += .2;
   return d;
 }
 function chanTick(p, dt) {
@@ -6301,7 +6832,7 @@ const SKILL_LIST = [
     go: R => { for (let k = 0; k < 3; k++) later(k * .45, () => startSwing(() => { const p = G.player, d = 1.4 + k * 1.1, x = p.x + Math.cos(p.yaw) * d, y = p.y + Math.sin(p.yaw) * d; shock(x, y, { slam: true }); G.shake = Math.max(G.shake, .35); sound('hit_smash'); for (const e of foesNear(x, y, 1.9)) skillHit(e, 1.3 * R, 40 * R); })); } },
   { id: 'th_u_dragon', w: 'thrust', tier: 20, role: '딜', name: '용 찌르기', cd: 45, d: R => `긴 일직선 거대 찌르기 (${Math.round(350 * R)}%)`,
     go: R => { const p = G.player; p.aimT = p.aimT0 = .35; sound('draw'); later(.35, () => { startSwing(null); G.fx.push({ type: 'streak', kind: 'thrust', x: p.x, y: p.y, yaw: p.yaw, dir: 1, reach: 9, t0: G.time, sweep: .12, W: .9, ramp: smearRamp() }); G.shake = Math.max(G.shake, .4); G.hitstop = Math.max(G.hitstop, .06); skSwing(1);
-      let len = 9; while (len > 3 && blockedBy(p.x + Math.cos(p.yaw) * len, p.y + Math.sin(p.yaw) * len) > 1.5) len -= .5;
+      let len = 9; while (len > 3 && airBlocked(p.x + Math.cos(p.yaw) * len, p.y + Math.sin(p.yaw) * len) > 1.5) len -= .5;
       dragonThrust(p.x + Math.cos(p.yaw) * .9, p.y + Math.sin(p.yaw) * .9, p.yaw, len, 3.5 * R); }); } },   // 창끝에서 용이 튀어나와 일직선으로
   { id: 'th_u_phalanx', w: 'thrust', tier: 20, role: '탱', name: '철벽 창진', cd: 50, d: R => `${(6 * R).toFixed(1)}초 동안 날아오는 공격을 모두 막고, 앞쪽 피해 −60%`,
     go: R => { const p = G.player; p.phalanxT = 6 * R; p.guardT = Math.max(p.guardT || 0, 6 * R); buffRing([200, 214, 236], 28); sound('block'); } },
@@ -7411,7 +7942,7 @@ function updateSkills(dt) {
   G.fields = G.fields.filter(f => f.t > 0);
   for (const h of G.hammers) {   // 되돌아오는 망치
     h.spin += dt * 18; const v = 14 * dt;
-    if (!h.back) { h.x += h.dx * v; h.y += h.dy * v; h.d += v; if (h.d >= h.max || blockedBy(h.x, h.y) > .4) { h.back = true; sound('swish'); } }
+    if (!h.back) { h.x += h.dx * v; h.y += h.dy * v; h.d += v; if (h.d >= h.max || airBlocked(h.x, h.y) > .4) { h.back = true; sound('swish'); } }
     else { const dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy); if (d < .5) { h.done = true; continue; } h.x += dx / d * v * 1.2; h.y += dy / d * v * 1.2; }
     const hs = h.back ? h.hitB : h.hitA;
     for (const e of G.enemies) if (alive(e) && !hs.has(e) && Math.hypot(e.x - h.x, e.y - h.y) < e.r + .5) { hs.add(e); skillHit(e, h.mult); }
@@ -8905,6 +9436,7 @@ function renderQuests(outer) {
 /* 죽는 모습(12/1): 마지막 일격에 따라 — 불은 재가 되어 흩날리고, 냉기는 얼어서 산산조각, 번개는 감전돼 그을린다.
    원소가 아니어도 아주 세게 맞으면 멀리 날아가고(한 방에 체력의 80% 이상), 훨씬 넘치면(250%↑, 치명타나 스킬) 도트 조각으로 부서진다 */
 function deathStyle(e, bodyC) {
+  if (e.fall) { e.t = e.dieT = e.fall.water ? 1.1 : 1.5; return 'fall'; }   // 떨어짐: 몸이 가장자리 너머로 (fallXf)
   if (e.type === 'boss' || e.ev || e.dummy) return null;
   const lh = e.lastHit && G.time - e.lastHit.t < .6 ? e.lastHit : null, R = (a, b) => a + Math.random() * (b - a);
   const el = (lh && lh.el) || (e.burn > 0 ? 'fire' : null), over = lh ? lh.dmg / Math.max(1, e.maxHp) : 0, big = e.type === 'elite' ? 1.5 : 1;
@@ -8969,8 +9501,8 @@ function killEnemy(e) {
   petEggOnKill(e);
   const bodyC = e.type === 'spore' ? CAP : isToad(e) ? TOAD : e.type === 'wisp' ? WISP : e.type === 'lancer' ? LIZ : isBeetle(e) ? BEETLE : e.type === 'bat' ? BAT_C : e.type === 'raider' ? RAIDER_CLOTH : e.type === 'fox' ? FOX_C : MOSS;
   const how = deathStyle(e, bodyC);   // 원소·세게 맞은 죽음 (12/1)
-  if (how !== 'shatter' && how !== 'frost') deathPoof(e, bodyC);
-  burst(e.x, e.y, .5, e.type === 'elite' ? 18 : 8, bodyC);
+  if (how !== 'shatter' && how !== 'frost' && how !== 'fall') deathPoof(e, bodyC);
+  if (how !== 'fall') burst(e.x, e.y, .5, e.type === 'elite' ? 18 : 8, bodyC);
   sound(e.type === 'elite' ? 'kill_big' : 'kill');
   G.hitstop = Math.max(G.hitstop, e.type === 'elite' ? .12 : .04); G.shake = Math.max(G.shake, e.type === 'elite' ? .3 : .1);
   G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time });
@@ -9415,7 +9947,7 @@ function update(dt) {
     p.mp = Math.min(ST.maxMp, (p.mp ?? ST.maxMp) + (ST.maxMp * (p.combatT > 3 ? .09 : .04) + (ST.mregen || 0)) * dt);
     if (p.mheal > 0) { const h = Math.min(p.mheal, dt); p.mp = Math.min(ST.maxMp, p.mp + ST.maxMp * .6 * h / 1.5); p.mheal -= h; }
     drawHudOrbs();
-    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); updateSigs(dt); updateIcicles(dt);
+    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt);
   }
 
   // player movement
@@ -9473,6 +10005,7 @@ function update(dt) {
   p.x += p.vx * dt; p.y += p.vy * dt;
   p.vx *= Math.pow(.0005, dt); p.vy *= Math.pow(.0005, dt);
   { const dx = p.x - px0, dy = p.y - py0; p.x = px0; p.y = py0; moveBy(p, dx, dy, .4); }
+  if (PITS) { if (canStand(p.x, p.y, .3)) { p.safeX = p.x; p.safeY = p.y; } else if (p.safeX != null && overPit(p.x, p.y)) { p.x = p.safeX; p.y = p.safeY; } }   // 강·낭떠러지 위로는 못 가요(도약·순간이동이 떨어뜨려도 마지막 땅으로)
   heroGait(p, Math.hypot(p.x - px0, p.y - py0), dt);
 
   // lanterns: light them to set where you come back, and to refill potions
@@ -9577,7 +10110,7 @@ function update(dt) {
     const step = (ar.speed || 22) * dt;
     ar.x += ar.dx * step; ar.y += ar.dy * step; ar.t += dt;
     const flown = ar.home ? ar.t * (ar.speed || 22) : Math.hypot(ar.x - ar.sx, ar.y - ar.sy);
-    if (flown > (ar.range || 9) || blockedBy(ar.x, ar.y) > .4) { ar.dead = true; arrowHitFx(ar.x, ar.y, .9, Math.atan2(ar.dy, ar.dx), true); if (ar.burst) { const was = G.curSk; G.curSk = ar.sk || null; ar.burst(ar.x - ar.dx * .5, ar.y - ar.dy * .5); G.curSk = was; } continue; }
+    if (flown > (ar.range || 9) || airBlocked(ar.x, ar.y) > .4) { ar.dead = true; arrowHitFx(ar.x, ar.y, .9, Math.atan2(ar.dy, ar.dx), true); if (ar.burst) { const was = G.curSk; G.curSk = ar.sk || null; ar.burst(ar.x - ar.dx * .5, ar.y - ar.dy * .5); G.curSk = was; } continue; }
     for (const e of G.enemies) {
       if (!alive(e) || (ar.hit && ar.hit.has(e))) continue;
       if (Math.hypot(e.x - ar.x, e.y - ar.y) < e.r + .15) {
@@ -9601,7 +10134,9 @@ function update(dt) {
     const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy) + (p.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
     // packs sleep until you come close or hit one of them, then the whole pack wakes
     if (!e.awake && e.state !== 'dead') {
-      if (dist < (e.type === 'boss' ? 12 : 7.5) || e.hp < e.maxHp) {   // 보스방이 넓어져서 보스는 12칸에서 깬다
+      const gated = e.type === 'boss' && G.door && G.door.boss === e && !G.door.done;   // 문 뒤의 보스: 문이 쾅 닫히고 화로가 켜진 뒤에 깨요
+      if ((gated ? G.bossCall === e || dist < 6 : dist < (e.type === 'boss' ? 12 : 7.5)) || e.hp < e.maxHp) {   // 보스방이 넓어져서 보스는 12칸에서 깬다
+        if (G.bossCall === e) G.bossCall = null;
         for (const o of G.enemies) if (!o.awake && Math.hypot(o.x - e.x, o.y - e.y) < 5) { o.awake = true; o.cd = .6 + Math.random(); }
         if (e.type !== 'boss' && !MAP.town) {   // the noise carries: the nearest packs come running too
           const near = G.enemies.filter(o => !o.awake && o.state !== 'dead' && o.type !== 'boss' && Math.hypot(o.x - e.x, o.y - e.y) < 14).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)).slice(0, 9);
@@ -9658,7 +10193,10 @@ function update(dt) {
     if (frz) { e.x = ex0; e.y = ey0; }
     else { e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= Math.pow(flying ? .08 : .002, dt); e.vy *= Math.pow(flying ? .08 : .002, dt); }
     if (e.noclip) { e.vx = e.vy = 0; }
-    else { const mx = e.x - ex0, my = e.y - ey0; e.x = ex0; e.y = ey0; e.bonk = moveBy(e, mx, my, e.r); if (flying && alive(e) && Math.hypot(e.vx, e.vy) > 4 && (e.bonk || Math.hypot(e.x - ex0, e.y - ey0) < Math.hypot(mx, my) * .6)) wallSlam(e); }
+    else { let mx = e.x - ex0, my = e.y - ey0; e.x = ex0; e.y = ey0;
+      if (GAPS.length && e.awake && !flying && alive(e) && (mx || my) && Math.hypot(e.vx, e.vy) < 1.2 && mx * (p.x - ex0) + my * (p.y - ey0) > 0) {   // 강 건너의 적은 다리로 돌아와요
+        const w = gapSteer(e); if (w) { const m = Math.hypot(mx, my), a = Math.atan2(w.y - ey0, w.x - ex0); mx = Math.cos(a) * m; my = Math.sin(a) * m; e.yaw = a; } }
+      if (!(PITS && pitFall(e, mx, my, flying))) { e.bonk = moveBy(e, mx, my, e.r); if (flying && alive(e) && Math.hypot(e.vx, e.vy) > 4 && (e.bonk || Math.hypot(e.x - ex0, e.y - ey0) < Math.hypot(mx, my) * .6)) wallSlam(e); } }
   }
   G.atkE = null;
   // keep enemies from stacking on each other or the player
@@ -10546,7 +11084,7 @@ function updateFireFx(dt) {
   G.flames = G.flames.filter(f => f.t > 0);
   for (const a of G.foeArrows) {
     a.t += dt; a.x += a.dx * 14 * dt; a.y += a.dy * 14 * dt;
-    if (a.t > .8 || blockedBy(a.x, a.y) > .4) { a.dead = true; if (a.t <= .8) pfx('ricochet', a.x, a.y, { z: 1.1, k: .8, angle: Math.atan2(-a.dy, -a.dx) }); continue; }
+    if (a.t > .8 || airBlocked(a.x, a.y) > .4) { a.dead = true; if (a.t <= .8) pfx('ricochet', a.x, a.y, { z: 1.1, k: .8, angle: Math.atan2(-a.dy, -a.dx) }); continue; }
     if (Math.hypot(p.x - a.x, p.y - a.y) < .5 && p.iframe <= 0 && p.roll <= 0 && !G.over) { a.dead = true; pfx('bullet-impact', p.x, p.y, { z: 1.1, k: 1.1, angle: Math.atan2(a.dy, a.dx) }); hurtPlayer(hitDamage(a.lvl) * 1.4, a.x - a.dx, a.y - a.dy, a.lvl, false, a.src); }
   }
   G.foeArrows = G.foeArrows.filter(a => !a.dead);
@@ -12029,6 +12567,7 @@ function bodyXf(e) {
   if ((e.flash || 0) > (A.pf || 0) + .02 && e.state !== 'dead' && G.time - (e._hitAt || -9) > .05) { const P0 = G.player; if (P0) bodyHit(e, Math.atan2(e.y - P0.y, e.x - P0.x), e.flash >= .14); }
   A.pf = e.flash || 0;
   let cx = e.x, cy = e.y, lift = 0, tl = 0;
+  if (e.state === 'dead' && e.fall) return fallXf(e);
   if (e.state === 'dead' && e.dieA != null) {   // 사망: flung away, a small arc, toppling over as it lands
     const k = clamp(1 - e.t / (e.dieT || .6), 0, 1), W = e.dieW || 1, ease = 1 - (1 - k) * (1 - k);
     const jit = e.shockD && k < .8 ? ((Math.floor(G.time * 40) & 1) ? .06 : -.06) : 0;   // 감전: 쓰러지는 동안 떨린다
@@ -12898,13 +13437,13 @@ function draw() {
   updateCamera();
   copyClip(pix, bakedPix);
   copyClip(zb, bakedZ);
-  drawLava();
+  drawLava(); drawPitFx();
   pendingShadows.length = 0;
   drawRifts();
   MAP.lanterns.forEach((l, k) => drawLantern(l, G.lit[k]));
   for (const c of G.chests) drawChest(c);
   drawEvents();
-  drawPortal();
+  drawPortal(); drawBossDoor(); drawBridgeLights();
   drawNpcs(); drawBeacon();
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
@@ -13091,6 +13630,11 @@ function drawLabels() {
       const [x, y] = toScreen(q.sx, q.sy), dl = (e.lvl || 1) - (C.level || 1);
       const color = lvColor(e);
       want.set('foe' + G.enemies.indexOf(e), { x, y, d2: d, elite: true, foe: true, color, text: `Lv ${e.lvl || 1} ${mobName(e)}` });
+    }
+    const gd = G.door;
+    if (gd && gd.state === 'shut' && Math.hypot(gd.g.x - p.x, gd.g.y - p.y) < 9) {   // 보스방 문
+      const q = project(gd.g.x, gd.g.y, 5.4), [x, y] = toScreen(q.sx, q.sy);
+      want.set('door', { x, y, elite: true, text: `${nearDoor() ? 'F: ' : ''}${gd.st.kind === 'seal' ? '봉인 풀기' : '문 열기'} · ${gd.st.name}` });
     }
     const pq = portalSpot();
     if (pq && Math.hypot(pq.x - p.x, pq.y - p.y) < 7) {
@@ -14450,7 +14994,7 @@ addEventListener('keydown', e => {
   else if (k === 't') useRelic();
   else if (k === 'g') setLootF(lootF + 1);
   else if (k === 'z') swapWeapons();
-  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
+  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }
   G.keys.add(k);
 });
@@ -14688,6 +15232,16 @@ const SFX = {
   // 강화 망치질 (12/1, OpenGameArt CC0 녹음): 모루를 치는 '깡'(Hammer on Anvil) + 망치 몸통 '쿵'(Blacksmith's Hammer) + 튕겨 오른 망치가 다시 닿는 작은 '팅'(Metal Impact Sounds)
   anvil_hit: { L: [[['anvil_ting1', 'anvil_ting2'], .42], [['smith_hammer'], .5], [['anvil_tink1', 'anvil_tink2', 'anvil_tink3'], .16, .11]], syn: 0, rate: [.96, 1.04] },
   anvil_hit_big: { L: [[['anvil_ting3'], .5], [['smith_hammer'], .6, 0, .86], [['metal_thud'], .45], [['deep1'], .3], [['anvil_tink1', 'anvil_tink3'], .18, .14]], syn: 0, rate: [.97, 1.02] },
+  // 지형 장치 (12/2, 기존 샘플 겹침): 보스방 문 열기·쾅 닫힘, 쇠창살, 화로, 강·낭떠러지로 떨어지기
+  door_open: { L: [[['grind_stone'], .5], [['rumble'], .42], [['door'], .3, .05, .7], [['deep1'], .22, .35]], syn: 0, rate: [.86, .92] },
+  door_swing: { L: [[['whoosh_m'], .35, 0, .7], [['door'], .25, 0, .8]], syn: 0 },
+  door_slam: { L: [[['slam'], .7, 0, .78], [['deep1'], .55], [['metal_thud'], .4], [['boom'], .35, .02], [['rubble'], .25, .08]], syn: 0, rate: [.9, .96], duck: .5 },
+  gate_lift: { L: [[['grind_metal'], .48], [['latch'], .35], [['rumble'], .3, .1]], syn: 0, rate: [.85, .92] },
+  gate_slam: { L: [[['metal_thud'], .6], [['clang_big'], .45], [['slam'], .45, .01], [['deep1'], .45], [['rubble'], .22, .08]], syn: 0, rate: [.9, .96], duck: .5 },
+  brazier: { L: [[['sk_fire'], .32], [['whoosh_s'], .22]], syn: 0, rate: [.9, 1.15] },
+  pit_fall: { L: [[['faller'], .4], [['whoosh_m'], .28]], syn: 0, rate: [.95, 1.08] },
+  pit_splash: { L: [[['wet1', 'wet2'], .55, 0, .7], [['bubble'], .4, .1], [['wet1', 'wet2'], .3, .05, 1.3]], syn: 0 },
+  pit_thud: { L: [[['deep1'], .28], [['rubble'], .2, .05]], syn: 0, rate: [.8, .9], lp: 700 },
 };
 const SAMPLE = {}, SAMPLE_NAMES = [...new Set(Object.values(SFX).flatMap(s => s.L.flatMap(l => l[0])))];
 function fetchBuffer(path) {
@@ -14878,6 +15432,14 @@ function buildMinimap() {
   const bc = base.getContext('2d');
   bc.fillStyle = 'rgba(236, 230, 218, .55)';
   for (const [x, y] of pts) bc.fillRect(Math.floor(x - MINI.ox), Math.floor(y - MINI.oy), 2, 1);
+  if (GAPS.length && (PIT_LOOK[PIT_KIND] || {}).lvl != null) {   // 강·용암 강은 물빛·불빛으로 (낭떠러지·하늘은 그냥 비어 보임)
+    bc.fillStyle = PIT_KIND === 'lava' ? 'rgba(255, 120, 50, .7)' : 'rgba(110, 170, 210, .6)';
+    for (let j = 0; j < GH; j += 2) for (let i = 0; i < GW; i += 2) {
+      if (gapGrid[j * GW + i] < 0) continue;
+      const x = GB.x0 + i * GRID, y = GB.y0 + j * GRID, mx = ((x - y) / R2 - MINI.u0) * MINI.s - MINI.ox, my = ((x + y) / R2 - MINI.v0) * MINI.s * .5 - MINI.oy;
+      if (mx >= 0 && my >= 0 && mx < c.width && my < c.height) bc.fillRect(Math.floor(mx), Math.floor(my), 2, 1);
+    }
+  }
   MINI.base = base;
   // what you have walked near so far: the rest of the map stays dark
   MINI.seen = document.createElement('canvas');

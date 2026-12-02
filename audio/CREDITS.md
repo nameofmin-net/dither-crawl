@@ -49,3 +49,4 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
   - Metal Impact Sounds (BMacZero): anvil_tink1·2·3 (clink1~3, 튕겨 다시 닿는 소리), metal_thud (thud3)
 - **격투 타격음 (12/1 밤, 직접 합성 · CC0)**: `tools/punchgen.py`(numpy로 합성 → ffmpeg로 −16 LUFS·mp3)
   - fpunch1·2·3 (가벼운 주먹 '팍'), fpunch_h1·2 (묵직한 '퍽'), fsmash (마무리 한 방 '콰앙'), fkick (발차기 적중), fdash (파고드는 '슉')
+- **천수 종소리 (12/2, 직접 합성 · CC0)**: `tools/bellgen.py`(numpy로 합성 → punchgen.write로 −16 LUFS·mp3) — `fbell`(큰 범종: 당목 쿵 + 맥놀이 울림 + 배음) → `fs_bell`, `fbell_s`(작은 싱잉볼) → `fs_ding`

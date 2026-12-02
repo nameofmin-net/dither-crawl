@@ -137,12 +137,12 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612021357"></script>
-<script src="engine.js?v=202612021357"></script>
-<script src="items.js?v=202612021357"></script>
-<script src="pfx.js?v=202612021357"></script>
-<script src="pfx-ui.js?v=202612021357"></script>
-<script src="game.js?v=202612021357"></script>
+<script src="map.js?v=202612021523"></script>
+<script src="engine.js?v=202612021523"></script>
+<script src="items.js?v=202612021523"></script>
+<script src="pfx.js?v=202612021523"></script>
+<script src="pfx-ui.js?v=202612021523"></script>
+<script src="game.js?v=202612021523"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -199,9 +199,11 @@ const MAPS = [
   { id: 'p_log', name: '쓰러진 거목', sub: '발견 장소 · 구역 1·2', icon: '🪵', draw: () => { const q = { type: 'log', x: -1.3, y: -1.3, r: 5, seed: 9 }; poiObstacles(q); buildPoi(q); }, desc: '빈터를 가로질러 누운 거대한 줄기. 위에는 이끼, 옆에는 고사리.' },
   { id: 'p_mush', name: '빛버섯 고리', sub: '발견 장소 · 구역 2·3', icon: '🍄', draw: () => buildPoi({ type: 'mushring', x: -1.5, y: -1.5, r: 5, seed: 4 }), desc: '청록색과 보라색으로 숨 쉬듯 빛나는 버섯 고리.' },
   { id: 'p_sign', name: '갈림 표지판', sub: '구역 출구', icon: '🪧', draw: () => buildSign({ x: -1.8, y: -1.4 }), exit: true, desc: '길이 지도 밖으로 이어지는 곳. 땅에 화살표가 흐르고, 가까이 가면 어디로 가는지 이름이 뜬다. 파란색은 다음 구역, 노란색은 마을.' },
-  { id: 'c_wood', name: '나무 상자', sub: '보물상자 · 흔함', icon: '📦', chest: 0, desc: '막다른 옆 공터에 가끔 있다. 골드 1배, 아이템 1개. 가까이 가거나 F로 연다.' },
-  { id: 'c_iron', name: '쇠 상자', sub: '보물상자 · 16%', icon: '🧰', chest: 1, desc: '골드 2배, 아이템 2개(하나는 유니크 이상), 물약이 가득 찬다.' },
-  { id: 'c_gold', name: '황금 상자', sub: '보물상자 · 4%', icon: '👑', chest: 2, desc: '멀리서도 보이는 빛기둥. 골드 4배, 아이템 3개(하나는 에픽 이상), 물약이 가득 찬다.' },
+  { id: 'c_wood', name: '나무 상자', sub: '보물상자 · 73%', icon: '📦', chest: 0, desc: '막다른 옆 공터에 가끔 있다. 판자에 놋쇠 자물쇠. 진한 외곽선과 발밑 빛, 몇 초마다 뚜껑이 들썩이며 틈으로 빛이 새어 멀리서도 눈에 띈다. 골드 1배, 아이템 1개. 가까이 가거나 F로 연다.' },
+  { id: 'c_iron', name: '쇠 상자', sub: '보물상자 · 16%', icon: '🧰', chest: 1, desc: '붉은 판자에 쇠띠·모서리 쇠·징을 박은 둥근 뚜껑. 골드 2배, 아이템 2개(하나는 유니크 이상), 물약이 가득 찬다.' },
+  { id: 'c_silver', name: '은 상자', sub: '보물상자 · 7%', icon: '🥈', chest: 2, desc: '새김 무늬가 든 은 상자, 자물쇠에 푸른 보석. 하늘로 솟는 빛기둥이 숲 위로도 보인다. 골드 3배, 아이템 2개(유니크 이상 · 레어 이상).' },
+  { id: 'c_amethyst', name: '자수정 상자', sub: '보물상자 · 3%', icon: '💜', chest: 3, desc: '자수정 빛 판에 은테를 두른 상자. 더 높은 빛기둥, 열면 빛기둥이 쏟아진다. 골드 4배, 아이템 3개(하나는 에픽 이상).' },
+  { id: 'c_gold', name: '황금 상자', sub: '보물상자 · 1%', icon: '👑', chest: 4, desc: '붉은 판에 금테, 뚜껑 꼭대기에 보석을 박은 가장 귀한 상자. 가장 굵고 높은 금빛 기둥. 골드 6배, 아이템 3개(하나는 레전더리 이상).' },
   { id: 'm_reeds', marsh: true, name: '갈대 덤불', sub: '물가와 길가', icon: '🌾', draw: () => { growReeds(-.6, 0, 1.4, 5); growReeds(.9, .5, 1.1, 12); }, desc: '누런 갈대와 부들. 물가를 따라 빽빽하게 자라고, 바람에 흔들린다. 길 앞쪽에 난 것은 낮게 자라서 캐릭터를 가리지 않는다.' },
   { id: 'm_dead', marsh: true, name: '마른 고목', sub: '빈터 뒤쪽', icon: '🌲', draw: () => growDeadTree(0, 0, 1.1, 9), desc: '잎이 다 떨어진 회색 나무. 가지마다 잿빛 이끼가 늘어져 흔들린다.' },
   { id: 'm_willow', marsh: true, name: '늪 버드나무', sub: '빈터 뒤쪽', icon: '🌳', draw: () => growGiantTree(0, 0, 1.1, 21), desc: '숲의 덩굴 거목이 늪에서는 칙칙한 잎과 늘어진 가지의 버드나무가 된다.' },
@@ -269,6 +271,8 @@ const MAPS = [
   { id: 'a_7', marsh: true, name: '숨은 보스 · 등대지기 망령 하르벤', sub: '가라앉은 등대 (35%)', shot: 'gallery-shots/boss2.png', desc: '구역 6 구석 등대 앞에 가끔 나타나는 하르벤이 등불 빛줄기를 쓸기 직전. 붉은 부채꼴이 빛줄기가 지나갈 자리예요.' },
 ];
 // 새로 그린 보스는 제 순환 안에서 쓰러지거나(오르둔·틈) 쓰러지는 장면이 없어서 4초마다 펑 터뜨리지 않아요
+// 저주받은 상자: 11초 한 바퀴 — 가만히(촉수가 꿈틀, 눈이 나를 따라봄) 4초 → 봉인이 풀려 싸우는 동안 3.5초(눈이 붉어지고 촉수가 날뜀) → 저주가 걷혀 열림
+const galCurse = c => { const ph = G.time % 11; c.state = ph < 4 ? 'idle' : ph < 7.5 ? 'fight' : 'open'; c.t = c.state === 'open' ? ph - 7.5 : c.state === 'fight' ? ph - 4 : ph; };
 const galOwnDeath = e => e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord');
 const ENEMIES = {
   horn:  { name: '이끼뿔', type: '일반 적', icon: '🌿', desc: '이끼가 덮인 뿔짐승. 잠깐 몸을 붉게 떨다가 곧장 돌진해요. 돌진 전에 때리면 끊겨요.', rows: [['체력', '30 (Lv 1)'], ['돌진 피해', '18 (Lv 1)'], ['특징', '돌진 전 붉은 점선 예고'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
@@ -312,7 +316,7 @@ const ENEMIES = {
   rift: { reg: 7, name: '틈을 지키는 것', type: '보스', icon: '🕳', desc: '틈을 지키는 것 (마지막 보스). 체력 75·50·25%마다 단계가 바뀌며 앞선 보스 패턴을 하나씩 더해요. 1단계: 오르둔의 내리치기·뿌리줄기와 이스베른의 하늘 낙하. 2단계: 두르감처럼 땅을 세 갈래로 가르고(줄 사이로 피해요), 붉은등처럼 굴러 돌진. 3단계: 성주의 방패(3.5초간 피해 85% 감소), 재의 군주의 용암 줄, 두르감의 도약 찍기(빨간 고리 밖으로). 마지막: 수호자의 번개 발판까지 모두 섞어요.', rows: [['대지 가르기', '2단계부터 · 길이 11칸 세 줄 · 바위가 솟아요'], ['도약 찍기', '3단계부터 · 내 자리에 반경 3.2칸 빨간 고리 · 1.25초 뒤 내려앉아요'], ['모습', '별밤이 비치는 몸 · 가슴의 일식 속에 마지막 등불 조각 · 단계마다 앞선 주인들의 흔적(뿌리·얼음 → 등껍질 → 금관·용암 → 빛 날개)이 붙어요'], ['나오는 곳', '별빛 틈']] },
   goblin: { ev: true, name: '보물 고블린', type: '특수 이벤트', icon: '💰', desc: '사냥터에 들어갈 때 15% 확률로 맵 어딘가에 나타나요. 가까이 가면 도망치고, 맞을 때마다 금화를 흘려요. 16초 넘게 쫓기면 틈으로 사라져요. 잡으면 금화 40배와 정예급 장비 4개가 쏟아져요.', rows: [['체력', '일반의 4배'], ['나오는 곳', '모든 사냥터 (15%)']] },
   rival: { ev: true, name: '차원 너머의 모험가', type: '특수 이벤트', icon: '🌀', desc: '다른 세계에서 틈을 넘어온 모험가. 내 장비와 같은 모습에 흰 머리, 보라 망토를 했어요. 내 레벨로 나타나 내 무기 종류로 싸우고, 내 무기 스킬을 바닥 예고와 함께 써요. 쓰러뜨릴 때마다 다음엔 더 단단해지고, 3번 이기면 궁극기도 써요. 쓰러지면 원래 세계로 돌아가며 한마디 남겨요.', rows: [['레벨', '내 레벨'], ['체력', '9배 × 만날수록 +12%'], ['나오는 곳', '4레벨부터 사냥터 (30%, 20~55초 뒤)']] },
-  cursed: { ev: true, name: '저주받은 상자', type: '특수 이벤트', icon: '📦', desc: '사슬에 묶이고 보라 봉인이 빛나는 상자. F로 열면 저주가 풀려 그 지역 몬스터가 두 번 몰려와요(6마리, 6~9마리 · 모두 12~15마리). 모두 물리치면 상자가 열리고 유니크 이상 장비 3개와 금화가 나오고 물약이 가득 차요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
+  cursed: { ev: true, name: '저주받은 상자', type: '특수 이벤트', icon: '📦', desc: '역병 웅덩이 위, 썩은 판자에 녹슨 테를 두른 상자. 땅에서 솟은 촉수들이 둘레에서 꿈틀거리고, 뚜껑의 눈이 나를 따라 굴러가요. F로 열면 저주가 풀려 그 지역 몬스터가 두 번 몰려와요(6마리, 6~9마리 · 모두 12~15마리). 모두 물리치면 상자가 열리고 유니크 이상 장비 3개와 금화가 나오고 물약이 가득 차요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
   merchant: { ev: true, name: '떠돌이 상인 미로', type: '특수 이벤트', icon: '🎒', desc: '큰 짐을 진 떠돌이 상인. F로 말을 걸면 마을 잡화점보다 좋은 물건(레어~전설, 유니크 2개 이상) 6개를 팔아요. 다른 곳으로 가면 사라져요.', rows: [['나오는 곳', '모든 사냥터 (20%)']] },
   keeper: { marsh: true, name: '등대지기 망령 하르벤', type: '숨은 보스', icon: '🏮', desc: '가라앉은 등대를 떠나지 못한 등대지기. 검은물 웅덩이 구석의 등대 앞에 가끔(35%) 나타나요. 등불 빛줄기로 부채꼴을 쓸고, 발밑에 검은 물을 솟구치게 하고, 안개 속으로 사라졌다 옆에 나타나 빛구슬을 사방으로 터뜨려요. 지역 레벨보다 3 높아요.', rows: [['체력', '일반의 30배'], ['빛줄기', '부채꼴 2.3라디안을 1.15초에 쓸기 · 구르기로 넘기'], ['검은 물', '원 5개(절반 아래 7개)'], ['빛구슬 고리', '14개(절반 아래 18개)'], ['보상', '고유 「등대지기의 등불」 25% · 유니크 이상 3개'], ['나오는 곳', '구역 6 구석의 가라앉은 등대 (35%)']] },
 };
@@ -810,7 +814,7 @@ function frame(now) {
     }
     else if (V.tab === 'pet') { const P = G.pet; if (P) { const ph = G.time % 5, w = ph < 3; P.yaw = G.time * .5; P.spd = w ? 5 : 0; if (w) P.stride += dt * 16; P.joy = ph > 4.4 && ph < 4.9 ? .5 - (ph - 4.4) : 0; MOBSCALE = { x: 0, y: 0, k: PETS[C.pet] && PETS[C.pet].fly ? 2.4 : 3 }; try { drawPet(); } finally { MOBSCALE = null; } } }
     else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); } if ((MAPS.find(x => x.id === V.sel) || {}).lantern) { G.lit = [V.lit]; drawLantern({ x: 0, y: 0 }, V.lit); } if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
-    else if (!G.enemies[0]) drawEvents();   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
+    else if (!G.enemies[0]) { if (G.curse) galCurse(G.curse); drawEvents(); }   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
     else {
       const e = G.enemies[0], t = G.time;
       e.yaw = t * .6; e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw);
@@ -1022,6 +1026,7 @@ function frame(now) {
     if (e.type === 'wisp' && e.state === 'cast') drawWispCast(e);
     if (e.type === 'elite') { e.hp = .7; drawBar(e); }
   }
+  if (V.tab === 'enemy' && G.curse && !G.enemies[0]) drawCurseShine(G.curse);
   present();
   if (V.tab === 'motion') { const [sx, sy] = camShakeXY(); if (sx || sy) ctx.putImageData(image, Math.round(sx / 2), Math.round(sy / 2)); }   // 화면 떨림·밀림도 도감에서 보이게
   requestAnimationFrame(frame);
@@ -1098,7 +1103,7 @@ function renderOdds() {
     ['일반 몬스터', pct(DROP_CHANCE.normal) + ' 확률로 1개', pct(GOLD_CHANCE.normal), '물약 조금 차오름'],
     ['정예', `${pct(DROP_CHANCE.elite)} 1개 + 50% 확률로 1개 더`, pct(GOLD_CHANCE.elite) + ' (일반의 5배)', '물약 1개씩'],
     ['보스', '유니크 이상 3개', '일반의 25배', `고유 장비: ${uqs}<br>세 번째 처치마다 못 얻은 고유 보장 · 📜 보호 주문서 1장`],
-    ...CHEST.map((c, i) => [c.name, `${c.items}개${i ? ` (첫 번째는 ${RARITY[i + 1].name} 이상 보장)` : ''}`, '있음', i ? '물약 가득' : '']),
+    ...CHEST.map((c, i) => [`${c.name} (${['73', '16', '7', '3', '1'][i]}%)`, `${c.items}개${c.min.length ? ` (${c.min.map(m => RARITY[m].name).join(' · ')} 이상 보장)` : ''}`, `있음 (${c.gold}배)`, i ? '물약 가득' : '']),
   ])}</section>
   <section><h3>3. 행운 상점 (${LUCK_PRICE}G)</h3>
   ${table(['등급', '확률'], LUCK_WEIGHTS.map((w, i) => w ? [rn(i), pct(w / luckT)] : null).filter(Boolean))}</section>

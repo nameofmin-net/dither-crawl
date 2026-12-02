@@ -9642,8 +9642,8 @@ const STORY = [
     intro: ['광장의 큰 등불 봤어요? 백 년 동안 꺼진 적이 없는 불인데… 요즘 자꾸 흔들려요.', '사흘 전 밤, 하늘에 금이 가는 걸 봤어요. 그때 불꽃이 여러 조각으로 튀어 나갔죠.', '한 조각은 숲 동쪽 무너진 사당으로 떨어졌어요. 거기 사는 뿌리 거인 오르둔이 삼켜 버렸대요. 되찾아 줄래요?'],
     outro: ['이 따뜻한 빛… 맞아요, 등불의 조각이에요!', '등불이 조금 밝아졌어요. 그런데 늪 쪽에서도 같은 빛을 봤다는 뱃사공 얘기가 있어요.'] },
   { boss: 'queen', title: '2장 · 검은물 아래', gold: 260, xp: 600,
-    intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 몽둥이에 박아 넣었대요. 그 몽둥이로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.'],
-    outro: ['몽둥이에 박혀 그렇게 두들겨 맞고도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 두 조각만큼 밝아졌어요. 다음은… 협곡이에요. 거기 사람들은 불을 훔쳐 가는 벌레 얘기를 해요.'] },
+    intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 돌 망치에 박아 넣었대요. 그 망치로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.'],
+    outro: ['망치에 박혀 그렇게 두들겨 맞고도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 두 조각만큼 밝아졌어요. 다음은… 협곡이에요. 거기 사람들은 불을 훔쳐 가는 벌레 얘기를 해요.'] },
   { boss: 'redback', title: '3장 · 붉은 등껍질', gold: 420, xp: 1400,
     intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.'],
     outro: ['등껍질 조각이 아직도 뜨겁네요!', '협곡 너머 성채에서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
@@ -9706,7 +9706,7 @@ function storyState() {
 const BOSS_LINE = {
   ordun: '뿌리 깊은 곳에서… 불이 따뜻하구나. 돌려줄 수 없다.',
   keeper: '등불은 꺼졌다. 나는 아직 지키고 있는데.',
-  queen: '이 빛은 내 몽둥이 거다. 빼 가고 싶으면 머리부터 내놔라.',
+  queen: '이 빛은 내 망치 거다. 빼 가고 싶으면 머리부터 내놔라.',
   redback: '이 껍질은 불로 달궈졌다. 네 무기가 먼저 부서진다.',
   lord: '왕좌는 비었으나 칼은 아직 내 손에 있다.',
   frost: '불은 얼음 속에서 가장 아름답다. 녹이지 마라.',
@@ -10036,8 +10036,8 @@ function drawShard() {
 const BOSS_TINT = { lord: [[92, 96, 118], [214, 186, 90]], ashlord: [[70, 64, 66], [255, 130, 50]], stormward: [[190, 200, 230], [255, 220, 110]], rift: [[60, 40, 110], [200, 170, 255]] };   // 늦은 보스: 저마다의 파편 색
 function bossDown(e) {
   const B = bossOf(e), keeper = e.kind === 'keeper' && !BOSS_TINT[e.bossId], BT = BOSS_TINT[e.bossId];
-  bossDeathFx(e, BT ? BT[0] : keeper ? WISP : e.kind === 'queen' ? QUEEN_C : e.kind === 'brute' ? [150, 112, 92] : e.kind === 'redback' ? REDBACK : e.kind === 'frost' ? ICE_GIANT : BARK);
-  if (BT) { burst(e.x, e.y, 1.1, 50, BT[0]); burst(e.x, e.y, 1.6, 26, BT[1]); burst(e.x, e.y, 1.3, 14, LAMP_C); } else if (keeper) { burst(e.x, e.y, 1.2, 22, WISP); burst(e.x, e.y, 1.4, 10, LAMP_C); } else if (e.kind === 'brute') { burst(e.x, e.y, 1, 26, [150, 112, 92]); burst(e.x, e.y, .6, 20, [62, 72, 38]); burst(e.x, e.y, 1.3, 10, [126, 92, 58]); } else if (e.kind === 'queen') { burst(e.x, e.y, 1, 26, QUEEN_C); burst(e.x, e.y, 1.2, 12, [214, 236, 250]); } else if (e.kind === 'redback') { burst(e.x, e.y, 1, 60, REDBACK); burst(e.x, e.y, 1.6, 30, SHELL_HOT); } else { burst(e.x, e.y, 1.2, 60, BARK); burst(e.x, e.y, 2, 30, MOSS); }
+  bossDeathFx(e, BT ? BT[0] : keeper ? WISP : e.kind === 'queen' ? QUEEN_C : e.kind === 'brute' ? DG_SKIN : e.kind === 'redback' ? REDBACK : e.kind === 'frost' ? ICE_GIANT : BARK);
+  if (BT) { burst(e.x, e.y, 1.1, 50, BT[0]); burst(e.x, e.y, 1.6, 26, BT[1]); burst(e.x, e.y, 1.3, 14, LAMP_C); } else if (keeper) { burst(e.x, e.y, 1.2, 22, WISP); burst(e.x, e.y, 1.4, 10, LAMP_C); } else if (e.kind === 'brute') { burst(e.x, e.y, 1, 26, DG_SKIN); burst(e.x, e.y, .6, 20, DG_MOSS); burst(e.x, e.y, 1.3, 10, DG_STONE); } else if (e.kind === 'queen') { burst(e.x, e.y, 1, 26, QUEEN_C); burst(e.x, e.y, 1.2, 12, [214, 236, 250]); } else if (e.kind === 'redback') { burst(e.x, e.y, 1, 60, REDBACK); burst(e.x, e.y, 1.6, 30, SHELL_HOT); } else { burst(e.x, e.y, 1.2, 60, BARK); burst(e.x, e.y, 2, 30, MOSS); }
   sound('kill_big'); later(.5, () => sound('victory')); xpMotes(e.x, e.y, 30);
   if (!G.rift) { C.bossGone = (C.bossGone || []).filter(k => k.split(':')[1] == C.seeds[k.split(':')[0]]); C.bossGone.push(bossKey(e)); }
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
@@ -17585,7 +17585,7 @@ function glowing(fn, shift = 0) {
     zb[i] = cap[n + 2]; const j = idx.get(cap[n + 3]); pix[i] = GLOW_RAMP[j == null ? 2 : j];
   }
 }
-// 검은물 거한 두르감: a fat, heavy-shouldered brute with a gnarled club the size of a log.
+// 검은물 거한 두르감: a huge mossy swamp troll with a stone sledgehammer.
 // Three blows: an overhead smash that splits the ground in a line, a whirling sweep, and a leap that lands on you.
 // 바위판: each slab of the split floor gets its own size, lean and twist so the line reads as broken rock, not a fence
 function bruteSlab(x, y, a, t0, sc) { G.spikes.push({ x, y, a: a + (Math.random() - .5) * .5, t: t0, rock: true, sc: sc * 1.5 * (.75 + Math.random() * .5), lean: .35 + Math.random() * .45, side: Math.random() < .5 ? -1 : 1, roll: (Math.random() - .5) * .5, w: .7 + Math.random() * .6 }); }
@@ -17639,111 +17639,134 @@ function updateBrute(e, dt, dx, dy, dist, spd) {
     if (e.t <= 0) e.state = 'chase';
   }
 }
-// 검은물 거한 두르감 (12/2 다시 그림): 늪 물에 절은 올리브빛 거한. 배가 불룩하고 어깨가 솟았고, 작은 머리엔 툭 튀어나온 아래턱과
-// 엄니 둘, 짙은 눈두덩 아래 작게 빛나는 눈, 젖어 늘어진 머리채와 뼈 꽂이. 목엔 뼈와 해골 목걸이, 허리엔 가죽 띠와 갈대 치마,
-// 배·어깨엔 거머리와 연잎·물풀, 다리 아래쪽은 진흙에 젖어 검어요. 옹이 몽둥이엔 쇠 테와 징, 이끼, 박힌 등불 조각.
+// 검은물 거한 두르감 (12/2 다시 그림·고도화): 늪에서 이끼를 뒤집어쓴 거대한 트롤. 바위처럼 거친 회녹색 살갗, 어깨·등·팔·허벅지를 덮은 이끼와
+// 거기서 늘어진 젖은 이끼 가닥, 솟은 어깨 사이로 낮게 내민 작은 머리(뾰족 귀·툭 튀어나온 아래턱과 엄니·짙은 눈두덩 아래 호박빛 눈·
+// 길게 늘어진 머리채와 수염), 굵은 팔에 가죽 감개, 쇠 버클 허리띠와 주머니, 찢긴 가죽 앞치마, 왼 발목엔 끊어진 쇠고랑, 발톱 달린 큰 발.
+// 손엔 밧줄 감긴 나무 자루에 쇠테 두른 돌덩이를 박은 큰 망치(등불 조각이 돌에 박혀 있어요). 걸을 땐 망치를 옆에 세워 들고,
+// 내려찍기는 두 손으로 머리 뒤까지 들었다 앞으로, 회전은 망치를 옆으로 뻗어 돌고, 도약은 웅크렸다 머리 위로 들고 뛰어 내리찍어요.
+const DG_SKIN = [106, 114, 96], DG_SKD = [76, 84, 68], DG_MOSS = [80, 108, 44], DG_MOSSD = [56, 78, 34], DG_HAIR = [62, 68, 50], DG_LEATH = [92, 72, 52], DG_LEATHD = [62, 48, 36];
+const DG_WOOD = [120, 92, 62], DG_ROPE = [168, 148, 106], DG_STONE = [104, 104, 98], DG_IRON = [78, 80, 88], DG_CLAW = [70, 62, 46];
+function brutePose(e, t, B) {
+  const st = e.state;
+  // R: right hand (local f, s, h); D: the hammer's direction from that hand; two: both hands on the haft; L: the free left hand
+  const base = { R: [.66, .72, 1.88], D: [-.62, .32, .72], L: [.38, -1.02, .78], two: 0, lean: .3, crouch: .04, head: 0, jaw: .2, tuck: 0, kneel: 0, snap: 9 };
+  if (st === 'smashW') { const u = EASE.outQuad(clamp(1 - e.t / .85, 0, 1)); return { ...base, R: [lerp(.66, .08, u), lerp(.72, .24, u), lerp(1.88, 3.15, u)], D: [lerp(-.62, -.5, u), lerp(.32, 0, u), lerp(.72, .86, u)], two: u, lean: lerp(.3, -.16, u), crouch: .1 * u, head: -.2 * u, jaw: .3 + .6 * u, snap: 10 }; }
+  if (st === 'rec' && B.from === 'smashW' && B.since < .7) return { ...base, R: [1.15, .16, .92], D: [.92, 0, -.4], two: 1, lean: .72, crouch: .32, head: .15, jaw: .9, snap: B.since < .1 ? 44 : 8 };
+  if (st === 'spinW') return { ...base, R: [.3, .9, 1.55], D: [-.55, .82, .15], two: 1, lean: .12, crouch: .12, head: -.05, jaw: .7, snap: 10 };
+  if (st === 'spin') return { ...base, R: [.55, .92, 1.5], D: [.3, .95, .06], two: 1, lean: -.04, crouch: .08, head: -.1, jaw: .9, snap: 16 };
+  if (st === 'leapW') return { ...base, R: [-.05, .22, 2.3], D: [-.62, 0, .78], two: 1, lean: .25, crouch: .38, head: -.15, jaw: .6, snap: 10 };
+  if (st === 'leap') return { ...base, R: [-.05, .22, 2.85], D: [-.42, 0, .9], two: 1, lean: -.08, crouch: 0, head: -.25, jaw: 1, tuck: 1, snap: 10 };
+  if (st === 'rec' && B.from === 'leap' && B.since < .8) return { ...base, R: [.95, .16, .78], D: [.86, 0, -.5], two: 1, lean: .66, crouch: .42, head: .15, jaw: .9, snap: B.since < .1 ? 44 : 8 };
+  if (st === 'groggy') return { ...base, R: [.8, .72, 2.0], D: [.05, .05, -1], L: [.75, -.72, .3], lean: .5, crouch: .5, head: .45, jaw: .3, kneel: 1, snap: 6 };
+  return base;
+}
 function drawBrute(e) {
-  const jz = e.jz || 0, F0 = mobFrame(e, 1.75), S = F0.S, t = G.time;
-  const P = (f, s2, h) => { const q = F0.P(f, s2, h); q[2] += jz * S * .5; return q; }, F = { ...F0, P };
-  const SKIN = [126, 142, 132], SKD = [88, 102, 96], MUDL = [62, 58, 46], CLOTH = [96, 76, 54], BAND = [74, 58, 42], WOOD = [126, 92, 58], WD = [86, 60, 40], KNOB = [168, 132, 86], IRON = [112, 114, 120];
-  const BONE = [224, 214, 184], HAIR = [38, 42, 34], LEECH = [44, 32, 40], PAD = [[72, 118, 62], [108, 152, 76]];
-  const st = e.state, wind = st === 'smashW' ? clamp(1 - e.t / .85, 0, 1) : st === 'leapW' || st === 'leap' ? 1 : 0, after = e.smashT && G.time - e.smashT < .6 && st === 'rec';
-  const crouch = st === 'smashW' ? wind * .2 : after ? .3 : st === 'leapW' ? .35 : 0, br = Math.sin(t * 2) * .03;
-  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), pp = c => partProj(c, 0);
-  // 다리: short pillars wide apart, dark with mud from the knee down, broad bare feet with toes
-  for (const sd of [-1, 1]) { const k = P(.05, sd * .42, .55 - crouch * .5), ft = [F.walk * .25 * sd, sd * .48, .02], foot = P(...ft);
-    F.bone(P(0, sd * .38, .95 - crouch), k, .28, .25, SKD); F.bone(k, foot, .25, .2, MUDL); F.ball(foot, .22, [56, 50, 40], 'rough');
-    for (let n = 0; n < 3; n++) F.ball(P(ft[0] + .2, ft[1] + (n - 1) * .1, .05), .08, [62, 56, 44], 'rough');
-    F.bone(P(0, sd * .4, .5 - crouch * .5), P(0, sd * .42, .38 - crouch * .5), .27, .27, BAND, 'cloth'); }
-  // 허리: a hide loincloth, a belt with a shell buckle, and a skirt of reeds hanging round it
-  F.ball(P(0, 0, 1.0 - crouch), .5, CLOTH, 'leather');
-  F.bone(P(.02, -.5, 1.12 - crouch), P(.02, .5, 1.12 - crouch), .1, .1, BAND, 'leather');
-  if (!F.fl) { const pR = rgb(150, 150, 90), pRD = rgb(110, 114, 64);
-    for (let n = 0; n < 22; n++) { const a = n / 22 * 6.283, ca = Math.cos(a), sa = Math.sin(a), sw = Math.sin(t * 2 + n * 1.3) * .04 - F.walk * .05 * ca;
-      zLine(pp(P(ca * .5, sa * .52, 1.06 - crouch)), pp(P(ca * .58 + sw, sa * .6, .58 - crouch * .6 + hash(n, 2) * .12)), n % 3 ? pR : pRD, 2, .15); } }
-  for (const sd of [-1, 1]) F.bone(P(.34, sd * .14, .95 - crouch), P(.42, sd * .16, .5 - crouch), .14, .1, CLOTH, 'leather');
-  F.ball(P(.5, 0, 1.12 - crouch), .08, [220, 206, 170], 'gloss');   // 조개 버클
-  // 몸: the great belly, a barrel chest, pecs and traps humped up to the ears
-  F.ball(P(.32, 0, 1.35 - crouch + br), .74, SKIN, 'solid', true); F.ball(P(.05, 0, 1.4 - crouch), .62, SKIN, 'solid', true);
-  F.ball(P(-.05, 0, 2.05 - crouch), .7, SKIN, 'solid', true);
-  const pecs = [-1, 1].map(sd => P(.36, sd * .27, 2.2 - crouch));
-  for (const q of pecs) F.ball(q, .34, SKIN, 'solid', true);
-  for (const sd of [-1, 1]) F.ball(P(-.12, sd * .34, 2.46 - crouch), .3, SKIN, 'solid', true);
-  F.bone(P(.3, -.55, 2.3 - crouch), P(.32, .55, 1.3 - crouch), .07, .07, BAND, 'leather');   // 가죽 멜빵
-  // 머리: small, sunk between the traps; a jutting underbite with two tusks, a heavy brow, little ember eyes, wet hair hanging
-  const hz = 2.62 - crouch;
-  F.ball(P(.15, 0, hz), .3, SKIN, 'solid', true); F.ball(P(.01, 0, hz + .11), .26, HAIR, 'moss');
-  F.ball(P(.32, 0, hz - .12), .2, SKD, 'solid', true);   // 아래턱
-  F.bone(P(.34, -.14, hz + .07), P(.36, .14, hz + .07), .065, .065, SKD);   // 눈두덩
-  for (const sd of [-1, 1]) { F.ball(P(.42, sd * .09, hz + .01), .045, [255, 190, 80], 'glow');
-    F.bone(P(.46, sd * .11, hz - .1), P(.52, sd * .15, hz + .1), .055, .018, BONE); }   // 엄니
-  F.ball(P(.42, 0, hz - .02), .06, SKD);   // 납작코
-  F.bone(P(-.02, -.1, hz + .3), P(.02, .14, hz + .36), .025, .02, BONE);   // 머리채에 꽂은 뼈
-  if (!F.fl) { const pH = rgb(...HAIR), pH2 = rgb(58, 64, 48);   // 젖어 늘어진 머리채
-    for (let n = 0; n < 9; n++) { const a = (n / 8 - .5) * 3.6 + 3.14, ca = Math.cos(a), sa = Math.sin(a), sw = Math.sin(t * 1.6 + n) * .03;
-      let q = pp(P(.02 + ca * .2, sa * .22, hz + .12)); for (let m = 1; m <= 3; m++) { const q2 = pp(P(.02 + ca * (.22 + m * .02) + sw * m, sa * (.24 + m * .015), hz + .12 - m * .14)); zLine(q, q2, m & 1 ? pH : pH2, 1, .12); q = q2; } } }
-  // 목걸이: bones and two small skulls on a cord round the neck
-  for (let n = 0; n < 9; n++) { const a = (n / 8 - .5) * 2.6, q = P(.08 + Math.cos(a) * .46, Math.sin(a) * .5, 2.34 - crouch - Math.cos(a) * .14);
-    if (n === 3 || n === 5) { F.ball(q, .08, BONE); if (!F.fl) { const s = pp(q); zLine({ sx: s.sx - 1, sy: s.sy, d: s.d + 1 }, { sx: s.sx - 1, sy: s.sy, d: s.d + 1 }, rgb(40, 30, 26)); zLine({ sx: s.sx + 1, sy: s.sy, d: s.d + 1 }, { sx: s.sx + 1, sy: s.sy, d: s.d + 1 }, rgb(40, 30, 26)); } }
-    else if (n % 2) F.bone([q[0], q[1], q[2] + .03 * S], [q[0], q[1], q[2] - .12 * S], .03, .022, BONE); else F.ball(q, .035, [120, 96, 70]); }
-  // 팔: the left hangs heavy, the right carries the club
-  let clubDir;
-  const shL = P(0, -.68, 2.25 - crouch), shR = P(0, .68, 2.25 - crouch);
-  for (const sh of [shL, shR]) F.ball(sh, .38, SKIN, 'solid', true);
-  const handL = st === 'smashW' || st === 'leap' || st === 'leapW' ? P(.2, -.15, 2.6 + wind * .9 - crouch) : P(.35 + F.walk * .1, -.85, 1.1 - crouch);
-  const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-  const arm = (sh, hd) => { F.bone(sh, hd, .24, .2, SKIN); F.ball(lerp3(sh, hd, .3), .29, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .68), .25, SKIN, 'solid', true); F.ball(lerp3(sh, hd, .5), .2, SKD, 'solid');
-    F.bone(lerp3(sh, hd, .78), lerp3(sh, hd, .9), .23, .22, BAND, 'leather'); };   // 이두와 팔뚝, 손목 가죽 감개
-  arm(shL, handL); F.ball(handL, .2, SKD, 'solid');
-  let handR;
-  if (st === 'spin' || st === 'spinW') { handR = P(.6, .9, 1.7); clubDir = [0, 1, .05]; }
-  else if (wind > 0) { handR = P(.2 - wind * .4, .2, 2.7 + wind * .9 - crouch); clubDir = [-.3 - wind * .5, -.05, .9]; }
-  else if (after) { handR = P(1.1, .15, 1.0); clubDir = [1, 0, -.35]; }
-  else { handR = P(.3, .85, 1.6 - crouch); clubDir = [-.55, .25, .8]; }   // 걷기: club over the shoulder
-  arm(shR, handR); F.ball(handR, .21, SKD, 'solid');
-  // 어깨의 연잎과 물풀
-  for (const [sh, sd] of [[shL, -1], [shR, 1]]) { F.ball([sh[0], sh[1], sh[2] + .26 * S], .2, PAD[sd > 0 ? 0 : 1], 'moss');
-    if (!F.fl) { const pW = rgb(...PAD[0]); let q = pp([sh[0], sh[1], sh[2] + .1 * S]); const sw = Math.sin(t * 1.4 + sd) * .04;
-      for (let m = 1; m <= 4; m++) { const q2 = pp([sh[0] + fx * sw * m * S, sh[1] + fy * sw * m * S, sh[2] + (.1 - m * .17) * S]); zLine(q, q2, pW, 1, .1); q = q2; } } }
-  // 몽둥이: a log thickening to a knotted head bound in iron, studs, a tuft of moss; the lamp shard driven into it
-  const L = 2.3, W = (v) => [fx * v[0] - fy * v[1], fy * v[0] + fx * v[1], v[2]];
-  const d = W(clubDir), dn = Math.hypot(...d), u = d.map(v => v / dn), at = k => [handR[0] + u[0] * L * S * k, handR[1] + u[1] * L * S * k, handR[2] + u[2] * L * S * k];
-  F.bone(at(-.12), at(.55), .08, .13, WOOD, 'bark');
-  F.bone(at(.5), at(1), .18, .25, WD, 'bark');
-  for (const k of [.58, .9]) F.bone(at(k - .03), at(k + .03), .21 + k * .05, .21 + k * .05, IRON, 'plate');   // 쇠 테
-  for (let k = 0; k < 7; k++) { const a = k * 1.9, q = at(.64 + (k % 3) * .12); F.ball([q[0] + Math.cos(a) * .21 * S, q[1] + Math.sin(a) * .21 * S, q[2] + Math.sin(a * 1.3) * .13 * S], .09, k % 2 ? KNOB : IRON, k % 2 ? 'rough' : 'gloss'); }
-  { const q = at(1.02); F.ball([q[0], q[1], q[2] + .08 * S], .14, PAD[0], 'moss'); }
-  if (!F.fl) { const q = at(.84), side = [-u[1], u[0], 0]; drawLampShard([q[0] + side[0] * .22 * S, q[1] + side[1] * .22 * S, q[2] + .12 * S], .13 * S, [side[0] * .6 + u[0] * .4, side[1] * .6 + u[1] * .4, .7]); }   // 몽둥이에 박힌 등불 조각
-  // 몸의 흔적: scars, stitches, moles, swamp muck and leeches, laid over each round part in screen space so they ride the body
-  if (!F.fl) {
-    const mark = (c, R, seed, kind) => { const q = partProj(c, R * S), rp = q.rp * .82, out = [[], [], [], [], []];
-      let h = seed * 9301 + 49297; const rnd = () => (h = (h * 9301 + 49297) % 233280) / 233280;
-      if (kind.mud) for (let b = 0; b < 6; b++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rp * .75, bx = q.sx + Math.cos(a) * d, by = q.sy + Math.abs(Math.sin(a)) * d * .9, br2 = 2 + rnd() * rp * .3;
-        for (let k = 0; k < 30; k++) { const a2 = rnd() * 6.283, d2 = Math.sqrt(rnd()) * br2; out[0].push([(bx + Math.cos(a2) * d2) | 0, (by + Math.sin(a2) * d2 * .8) | 0]); }
-        for (let k = 0; k < br2 * 1.5; k++) out[0].push([bx | 0, (by + br2 * .6 + k) | 0]); }
-      if (kind.moles) for (let k = 0; k < kind.moles; k++) { const a = rnd() * 6.283, d = rnd() * rp * .8, x = q.sx + Math.cos(a) * d | 0, y = q.sy + Math.sin(a) * d | 0; out[1].push([x, y], [x + 1, y]); }
-      if (kind.leech) for (let k = 0; k < kind.leech; k++) { const a = rnd() * 6.283, d = rnd() * rp * .7, x = q.sx + Math.cos(a) * d | 0, y = q.sy + Math.sin(a) * d | 0, wv = Math.round(Math.sin(t * 3 + k * 2));   /* 거머리: a dark slug that squirms */
-        out[4].push([x, y], [x + 1, y + wv], [x + 2, y], [x + 3, y + wv], [x + 1, y + 1], [x + 2, y + 1]); }
-      if (kind.scar) { const a0 = rnd() * 3.14, len = rp * (.9 + rnd() * .6), cx = q.sx + (rnd() - .5) * rp * .6, cy = q.sy + (rnd() - .5) * rp * .6;
-        for (let u = -.5; u <= .5; u += 1 / len) { const x = cx + Math.cos(a0) * u * len + Math.sin(u * 6) * 1.2, y = cy + Math.sin(a0) * u * len; out[2].push([x | 0, y | 0]); out[3].push([x | 0, (y | 0) + 1]);
-          if (kind.stitch && Math.round(u * len) % 3 === 0) out[1].push([(x - Math.sin(a0) * 2) | 0, (y + Math.cos(a0) * 2) | 0], [(x + Math.sin(a0) * 2) | 0, (y - Math.cos(a0) * 2) | 0]); } }
-      dotsOn(q, out[0].filter(([x, y]) => (x + y) % 3), rgb(56, 62, 34)); dotsOn(q, out[0].filter(([x, y]) => !((x + y) % 3)), rgb(90, 98, 52)); dotsOn(q, out[3], rgb(150, 132, 104)); dotsOn(q, out[2], rgb(92, 52, 44)); dotsOn(q, out[1], rgb(48, 40, 30)); dotsOn(q, out[4], rgb(...LEECH)); };
-    // 근육 골: a dark crease under each pec and down the breastbone, lit edges on top, only while he faces us
-    const chestC = partProj(P(-.05, 0, 2.05 - crouch), .7 * S);
-    if (partProj(pecs[0], .34 * S).d > chestC.d) { const crease = [], lit = [];
-      for (const q0 of pecs) { const q = partProj(q0, .34 * S), rp = q.rp;
-        for (let a = .25; a < 2.9; a += .9 / rp) { crease.push([q.sx + Math.cos(a) * rp * .95 | 0, q.sy + Math.sin(a) * rp * .7 + rp * .2 | 0]); }
-        for (let a = 3.6; a < 5.8; a += 1.1 / rp) lit.push([q.sx + Math.cos(a) * rp * .7 | 0, q.sy + Math.sin(a) * rp * .7 | 0]); }
-      const a0 = partProj(pecs[0], .34 * S), a1 = partProj(pecs[1], .34 * S), mx = (a0.sx + a1.sx) / 2, my = (a0.sy + a1.sy) / 2;
-      for (let k = -4; k < 6; k++) crease.push([mx | 0, my + k | 0]);
-      drawDots(crease, rgb(76, 90, 84)); drawDots(lit.filter(([x, y]) => (x + y) & 1), rgb(170, 186, 174)); }
-    { const q = partProj(P(.32, 0, 1.35 - crouch + br), .74 * S); dotsOn(q, [[q.sx | 0, (q.sy + q.rp * .25) | 0], [(q.sx | 0) + 1, (q.sy + q.rp * .25) | 0], [q.sx | 0, (q.sy + q.rp * .25 + 1) | 0]], rgb(60, 62, 46)); }   // 배꼽
-    mark(P(.32, 0, 1.35 - crouch + br), .74, 3, { mud: 1, moles: 4, scar: 1, stitch: 1, leech: 2 });
-    mark(P(-.05, 0, 2.05 - crouch), .7, 7, { moles: 5, scar: 1, leech: 1 });
-    mark(shL, .38, 11, { scar: 1, moles: 2, leech: 1 }); mark(shR, .38, 13, { moles: 3, scar: 1, stitch: 1 });
-    for (const sd of [-1, 1]) mark(P(.05, sd * .42, .55 - crouch * .5), .26, 17 + sd, { mud: 1, moles: 1 });
+  const B = bossMotion(e), t = B.t, S = 1.75, fl = e.flash > 0, dead = e.state === 'dead', st = e.state, jz = e.jz || 0;
+  let z = jz * S * .5, sq = 1;
+  if (st === 'spawn') z -= (e.t / .7) * 1.2 * S;
+  if (dead) sq = Math.max(.05, Math.min(1, e.t / .35));
+  if (e.squash) sq *= 1 - e.squash * .9;
+  const warn = /W$/.test(st || '') && Math.floor(t * 14) % 2 === 1, lit = !fl && !dead;
+  const C = c => fl ? FLASH : c, skin = C(warn ? [176, 96, 72] : DG_SKIN), skd = C(warn ? [130, 70, 56] : DG_SKD), moss = C(DG_MOSS), mossd = C(DG_MOSSD), hair = C(DG_HAIR), leath = C(DG_LEATH), leathd = C(DG_LEATHD), iron = C(DG_IRON), claw = C(DG_CLAW);
+  const M = m => fl ? 'solid' : m, SKM = 'leather';
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const S0 = bossEase(e, brutePose(e, t, B), B.dt);
+  const moving = st === 'chase' || st === 'retreat', gg = (e.stride || t * 6), walk = moving ? Math.sin(gg) : 0, sway = moving ? Math.cos(gg) * .05 : 0, br = Math.sin(t * 2) * .02;
+  const W3 = (f, s2, h) => [e.x + (fx * f + sx * s2) * S, e.y + (fy * f + sy * s2) * S, z + h * S * sq];
+  const HIP = 1.0, hipH = HIP - S0.crouch + Math.abs(walk) * .05 + S0.tuck * .1, ln = S0.lean, cl = Math.cos(ln), sl = Math.sin(ln);
+  const L = (f, s2, h) => { const dh = h - HIP; return [f * cl + dh * sl, s2 + dh * sway, hipH - f * sl + dh * cl]; };
+  const Bp = (f, s2, h) => W3(...L(f, s2, h)), R3 = a => W3(a[0], a[1], a[2]);
+  const ball = (c, r, cc, m = 'solid') => sphere(c[0], c[1], c[2], r * S * sq, cc, M(m));
+  const tube = (a, b, r0, r1, cc, m = 'solid') => taper(a, b, r0 * S * sq, r1 * S * sq, cc, M(m));
+  const pp = c => partProj(c, 0), add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], mix = (a, b, u) => a.map((v, j) => lerp(v, b[j], u));
+  const mossy = (c, r, seed, n = 3) => { if (!fl) partMarks(c, r * S * sq, seed, { patches: n + 1, patchC: DG_MOSS }); };   // 살갗 위 이끼 얼룩·주름
+  const clump = (c, r) => ball(c, r, mossd, 'moss');   // 이끼 뭉치
+  // 늘어진 이끼 가닥: a wet strand hanging from a point (local), swaying a little
+  const strand = (p, len, k = 0, col = hair) => { const sw = Math.sin(t * 1.6 + k * 1.7) * .04 - walk * .04; tube(R3(p), R3([p[0] + sw, p[1], p[2] - len]), .045, .012, col); };
+  // 다리: thick and bowed, mossy thighs; big bare feet with three clawed toes. Tucked up in a leap, the left knee goes down when spent
+  for (const sd of [-1, 1]) {
+    const hip = L(0, sd * .42, HIP), kn = S0.kneel * (sd < 0 ? 1 : 0), tk = S0.tuck;
+    let foot = [walk * sd * .32 + (sd > 0 ? S0.kneel * .4 : 0) + tk * .25, sd * .56, Math.max(0, -Math.cos(gg + (sd < 0 ? Math.PI : 0))) * .15 * (moving ? 1 : 0) + tk * .45];
+    if (kn) foot = [-.7, sd * .5, .12];
+    const ik = rwIK(hip, foot, .56, .54, [1, sd * .35, kn ? -.6 : .2]), knee = R3(ik.el), ank = R3(ik.wr), a = ik.wr;
+    tube(R3(hip), knee, .36, .3, skin, SKM); tube(knee, ank, .29, .24, skin, SKM); ball(knee, .25, skd, SKM);
+    mossy(R3(mix(hip, ik.el, .45)), .34, 20 + sd, 3); clump(R3(add(mix(hip, ik.el, .4), [-.1, sd * .2, .12])), .2);
+    for (let n = 0; n < 2; n++) strand(add(ik.el, [-.05 + n * .14, sd * (.24 - n * .06), -.02]), .24 + n * .06, n + sd * 3, n ? mossd : hair);
+    const ff = kn ? -1 : 1, fc = [a[0] + .1 * ff, a[1], Math.max(.1, a[2] - .02)];
+    ball(R3(fc), .26, skd, SKM); ball(R3([a[0] - .06 * ff, a[1], fc[2] + .04]), .2, skin, SKM);
+    for (let n = 0; n < 3; n++) { const o = (n - 1) * .14, tp = [fc[0] + .26 * ff, fc[1] + o * 1.2, fc[2] - .02]; ball(R3(tp), .11, skd, SKM); tube(R3([tp[0] + .06 * ff, tp[1], tp[2]]), R3([tp[0] + .2 * ff, tp[1] + o * .3, Math.max(0, tp[2] - .08)]), .06, .012, claw); }
+    if (sd < 0) {   // 끊어진 쇠고랑: an iron cuff on the left ankle with two broken links hanging
+      for (let n = 0; n < 9; n++) { const q = n / 9 * 6.283; ball(R3([a[0] + Math.cos(q) * .25, a[1] + Math.sin(q) * .25, a[2] + .14]), .095, iron, 'plate'); }
+      const l0 = [a[0] - .2, a[1] - .22, a[2] + .05]; ball(R3(l0), .065, iron, 'plate'); ball(R3([l0[0] - .08, l0[1] - .06, Math.max(.04, l0[2] - .12)]), .06, iron, 'plate');
+    }
   }
-  if (!F.fl && !STILL && e.state !== 'dead' && Math.random() < .2) { const w = partProj(P((Math.random() - .3) * .6, (Math.random() - .5) * 1.2, 1 + Math.random() * 1.2), 0).w; G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: 0, vy: 0, vz: -.4, t: 0, life: .4, color: [70, 96, 84], small: true }); }   // 물방울
+  // 허리: a belt of thick hide with an iron buckle and pouches, a torn leather apron hanging in front and behind
+  ball(Bp(0, 0, 1.08), .5, leathd, 'leather'); ball(Bp(.14, 0, 1.38), .56, skin, SKM); mossy(Bp(.14, 0, 1.38), .56, 31, 2);
+  for (let n = 0; n < 16; n++) { const q = n / 16 * 6.283; ball(Bp(.06 + Math.cos(q) * .56, Math.sin(q) * .58, 1.2), .12, leathd, 'leather'); }
+  { const bk = Bp(.66, 0, 1.2); ball(bk, .12, iron, 'plate'); if (!fl) { const q = partProj(bk, .12 * S * sq); dotsOn(q, [[q.sx | 0, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0], [q.sx | 0, (q.sy | 0) + 1]], rgb(54, 52, 56)); } }
+  for (const sd of [-1, 1]) { ball(Bp(.42, sd * .44, 1.14), .13, leath, 'leather'); ball(Bp(.42, sd * .44, 1.24), .08, leathd, 'leather'); }   // 주머니
+  { const Wv = (v, k) => [(fx * v[0] + sx * v[1]) * S * k, (fy * v[0] + sy * v[1]) * S * k, v[2] * S * sq * k], fw = [cl, 0, -sl];   // 찢긴 가죽 앞치마: 앞뒤로 넓은 자락, 아래는 갈래갈래
+    for (const [ff, wid, len, col] of [[.62, .26, .3, leath], [-.56, .3, .24, leathd]]) { const sg = Math.sign(ff), dn = [sl * sg * .1 - sl, 0, -cl], fl2 = walk * .05 * sg, top = L(ff, 0, 1.1), c0 = [top[0] + dn[0] * len + fl2, 0, top[2] + dn[2] * len];
+      obb(R3(c0), Wv([0, 1, 0], wid), Wv(dn, len), Wv(fw, .03), col, M('leather'));
+      for (let n = 0; n < 4; n++) { const o = (n - 1.5) * wid * .5, b0 = [c0[0] + dn[0] * len, o, c0[2] + dn[2] * len]; tube(R3(b0), R3([b0[0] + fl2 * 1.5 + sg * .03, o * 1.05, b0[2] - .1 - (n % 2) * .1]), .07, .03, col, 'leather'); } } }
+  // 몸통: a massive chest and a hump of muscle over the back, mottled with moss and furred with hanging strands
+  ball(Bp(.04, 0, 1.95 + br), .74, skin, SKM); ball(Bp(-.3, 0, 2.28), .66, skin, SKM);
+  for (const sd of [-1, 1]) ball(Bp(.36, sd * .32, 2.0 + br), .4, skin, SKM);
+  mossy(Bp(.04, 0, 1.95 + br), .74, 33, 3); mossy(Bp(-.3, 0, 2.28), .66, 37, 5);
+  clump(Bp(-.4, .22, 2.5), .32); clump(Bp(-.36, -.26, 2.46), .3); clump(Bp(-.66, 0, 2.2), .3);
+  for (let n = 0; n < 5; n++) { const o = (n - 2) * .26; strand(L(-.78 + Math.abs(o) * .3, o, 2.15), .45 + (n % 3) * .1, n, n % 2 ? hair : mossd); }
+  if (!fl) { const pc = partProj(Bp(.36, -.32, 2.0 + br), .4 * S * sq), chest = partProj(Bp(.04, 0, 1.95 + br), .74 * S * sq);   // 가슴 골
+    if (pc.d > chest.d) { const pts = [], pc2 = partProj(Bp(.36, .32, 2.0 + br), .4 * S * sq), mx = (pc.sx + pc2.sx) / 2, my = (pc.sy + pc2.sy) / 2; for (let k = -3; k < 5; k++) pts.push([mx | 0, my + k | 0]); drawDots(pts, rgb(70, 78, 60)); } }
+  // 어깨: great boulders of muscle under thick moss, wet strands hanging off them
+  for (const sd of [-1, 1]) { const c = Bp(-.08, sd * .86, 2.22); ball(c, .46, skin, SKM); mossy(c, .46, 40 + sd, 4);
+    clump(Bp(-.14, sd * .86, 2.44), .32); clump(Bp(-.34, sd * .66, 2.4), .26);
+    for (let n = 0; n < 4; n++) { const q = (n - 1.5) * .6; strand(L(-.1 + Math.sin(q) * .38, sd * (1.0 + Math.cos(q) * .2), 2.32), .5 + (n % 2) * .14, n + sd * 5, n % 2 ? mossd : hair); } }
+  // 팔: by IK, huge and long; leather wraps on the forearms, moss and strands on them, big knuckled fists
+  const hands = {}, u0 = (() => { const d = S0.D, m = Math.hypot(...d) || 1; return d.map(v => v / m); })();
+  const grip = S0.R, gripL = add(grip, u0, .34);
+  for (const sd of [-1, 1]) {
+    const sh = L(0, sd * .98, 2.18), tg0 = sd > 0 ? grip : S0.two > .5 ? gripL : S0.L, tg = moving && sd < 0 && S0.two < .5 ? [tg0[0] + walk * .26, tg0[1], tg0[2]] : moving && sd > 0 ? [tg0[0], tg0[1], tg0[2] + Math.abs(walk) * .05] : tg0;
+    const ik = rwIK(sh, tg, .82, .8, [-.5, sd * .7, -.35]), el = R3(ik.el), wr = R3(ik.wr);
+    tube(R3(sh), el, .34, .29, skin, SKM); tube(el, wr, .32, .27, skin, SKM); ball(R3(mix(sh, ik.el, .4)), .34, skin, SKM);
+    mossy(R3(mix(sh, ik.el, .4)), .34, 50 + sd, 3); clump(R3(add(mix(sh, ik.el, .35), [-.08, sd * .14, .2])), .19);
+    tube(R3(mix(ik.el, ik.wr, .55)), R3(mix(ik.el, ik.wr, .9)), .3, .28, leath, 'leather');   // 가죽 감개
+    for (let n = 0; n < 2; n++) strand(add(mix(ik.el, ik.wr, .25 + n * .35), [-.06, sd * .2, -.1]), .28 + n * .04, n + sd * 7, n ? mossd : hair);
+    ball(wr, .29, skin, SKM); for (let k = 0; k < 4; k++) ball(R3(add(add(ik.wr, ik.u, .2), [0, 0, 0].map((_, j) => [ik.u[1] * sd, -ik.u[0] * sd, 0][j] * (k - 1.5) * .1))), .1, skd, SKM);
+    hands[sd] = ik.wr;
+  }
+  // 망치: a long haft wrapped in rope, a great block of stone bound with iron bands and rivets; the lamp shard is set in the stone
+  { const Lh = 2.1, at = k => add(hands[1], u0, k), head = at(Lh);
+    tube(R3(at(-.3)), R3(at(Lh - .1)), .085, .095, C(DG_WOOD), 'bark');
+    for (const k of [.06, .22, Lh - .5, Lh - .38]) tube(R3(at(k)), R3(at(k + .08)), .11, .11, C(DG_ROPE), 'cloth');
+    ball(R3(at(-.32)), .09, C(DG_WOOD), 'bark');
+    let side = [0, 1, 0], ax = [u0[1] * side[2] - u0[2] * side[1], u0[2] * side[0] - u0[0] * side[2], u0[0] * side[1] - u0[1] * side[0]], am = Math.hypot(...ax);
+    if (am < .3) { ax = [0, 0, 1]; am = 1; } ax = ax.map(v => v / am);
+    const th = [u0[1] * ax[2] - u0[2] * ax[1], u0[2] * ax[0] - u0[0] * ax[2], u0[0] * ax[1] - u0[1] * ax[0]];   // the third axis
+    const Wv = (v, k) => [(fx * v[0] + sx * v[1]) * S * k, (fy * v[0] + sy * v[1]) * S * k, v[2] * S * sq * k];
+    obb(R3(head), Wv(ax, .66), Wv(u0, .38), Wv(th, .38), C(DG_STONE), M('rock'));
+    for (const k of [-.44, .44]) obb(R3(add(head, ax, k)), Wv(ax, .06), Wv(u0, .405), Wv(th, .405), iron, M('plate'));
+    if (!fl) for (const k of [-.44, .44]) for (const s2 of [-1, 1]) ball(R3(add(add(add(head, ax, k), th, .405 * s2), u0, .2)), .05, C([150, 150, 156]), 'gloss');
+    if (!fl) drawLampShard(R3(add(add(head, th, .39), ax, .1)), .12 * S * sq, [ (fx * th[0] + sx * th[1]) * .7, (fy * th[0] + sy * th[1]) * .7, th[2] * .7 + .4], .9);
+    if (lit && st === 'spin' && Math.random() < .5) bodySpark(R3(add(head, th, (Math.random() - .5) * .6)), [150, 140, 110], .2, 1.5);   // 돌 부스러기
+  }
+  // 머리: small, sunk low and forward between the shoulders — pointed ears, a heavy brow over small amber eyes, a long hooked nose,
+  // a jutting lower jaw with two tusks, long stringy hair down the back and a straggling beard of moss to the chest
+  { const hd = S0.head, P0 = [.5, 0, 2.3], ch = Math.cos(hd), shd = Math.sin(hd);
+    const Hl = (f, s2, h) => { const df = f + .32 - P0[0], dh = h - P0[2]; return L(P0[0] + df * ch + dh * shd, s2, P0[2] - df * shd + dh * ch); }, H = (f, s2, h) => R3(Hl(f, s2, h));
+    tube(Bp(.3, 0, 2.2), H(.6, 0, 2.38), .3, .26, skin, SKM); ball(H(.62, 0, 2.4), .33, skin, SKM); ball(H(.5, 0, 2.58), .24, hair, 'moss');   // 굵고 짧은 목
+    for (const sd of [-1, 1]) { tube(H(.58, sd * .26, 2.44), H(.4, sd * .7, 2.52), .1, .015, skin, SKM);   // 뾰족 귀
+      ball(H(.86, sd * .12, 2.5), .1, skd, SKM); ball(H(.92, sd * .12, 2.44), .045, C(dead ? [90, 80, 60] : [255, 196, 90]), fl ? 'solid' : 'glow'); }   // 눈두덩·눈
+    ball(H(.9, 0, 2.5), .09, skd, SKM); tube(H(.94, 0, 2.44), H(1.04, 0, 2.3), .08, .05, skd, SKM);   // 코
+    const jw = S0.jaw; ball(H(.94, 0, 2.26 - jw * .06), .1, C([40, 34, 30]));
+    ball(H(.9, 0, 2.15 - jw * .12), .25, skin, SKM);   // 아래턱
+    for (const sd of [-1, 1]) tube(H(.98, sd * .13, 2.18 - jw * .12), H(1.02, sd * .16, 2.4 - jw * .08), .06, .015, C([226, 214, 180]));   // 엄니
+    for (let n = 0; n < 5; n++) { const o = (n - 2) * .12, p = Hl(.86 - Math.abs(o) * .4, o * 1.3, 2.06 - jw * .12);   // 수염
+      tube(R3(p), R3([p[0] + .06 + Math.sin(t * 1.4 + n) * .02, p[1] * 1.2, p[2] - (.4 + (n % 3) * .12 - Math.abs(o))]), .04, .01, n % 2 ? hair : mossd); }
+    for (let n = 0; n < 6; n++) { const q = (n / 5 - .5) * 2.6, p = Hl(.48 - Math.cos(q) * .22, Math.sin(q) * .26, 2.6);   // 머리채
+      tube(R3(p), R3([p[0] - .22 + Math.sin(t * 1.3 + n) * .03, p[1] * 1.35, p[2] - .6 - (n % 3) * .12]), .045, .012, n % 2 ? hair : C([80, 86, 64])); }
+    if (lit && jw > .6 && Math.random() < .25) bodySpark(H(1.0, 0, 2.2), [120, 130, 100], -.3, .5);   // 침
+  }
+  if (lit && !STILL && Math.random() < .2) { const w = partProj(Bp((Math.random() - .3) * .6, (Math.random() - .5) * 1.4, 1 + Math.random() * 1.3), 0).w; G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: 0, vy: 0, vz: -.4, t: 0, life: .4, color: [70, 96, 84], small: true }); }   // 물방울
   castShadow(e.x, e.y, 0, 1.4 * Math.max(.5, 1 - jz * .12), 1.2, 0);
   // 예고: where the smash line or the landing will hit
   if (st === 'smashW') { const pts = []; for (let k = 0; k < 40; k++) { const dd = 1.5 + k * .24, q = project(e.x + fx * dd, e.y + fy * dd, .05); if ((k + Math.floor(t * 20)) % 3) pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(255, 120, 80)); }

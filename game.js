@@ -2898,7 +2898,10 @@ function cloudPoke(why) { try { if (window.Cloud) window.Cloud.poke(why); } catc
 // 앞 레벨(1~6)은 그대로, 그 뒤는 540·L^1.3으로 완만하게: 구역 몹을 85~90% 잡고 상자·발견·이야기를 챙기면 구역에 들어설 때 그 구역 레벨쯤,
 // 다 잡으면 1~3레벨 앞서고, 마지막 보스 앞에서 59~60 (32구역을 실제로 만들어 몹 수·경험치를 센 결과)
 const xpNeedV1 = l => Math.round(80 * Math.pow(l, 2.25) + 120);   // 12/2까지의 곡선: 숙련도(masteryNeed)는 예전 속도 그대로 이걸로 세요
-const xpNeed = l => Math.round(Math.min(xpNeedV1(l), 540 * Math.pow(l, 1.3) + 200));
+// 12/3 둘째(사용자: 너무 잘 오름, 갈수록 레벨업 어렵게): 위 곡선은 한 레벨에 같은 레벨 몹이 Lv10 70마리 → Lv59 60마리로 오히려 줄었어요.
+// Lv10부터 레벨마다 필요 경험치 +1.2%씩 더 → Lv20 74 · Lv40 84 · Lv59 95마리. 다 깨면 마지막 보스 앞 Lv55, 85%면 Lv52 (모자란 건 균열로)
+const XP_LATE = .012;
+const xpNeed = l => Math.round(Math.min(xpNeedV1(l), 540 * Math.pow(l, 1.3) + 200) * (1 + XP_LATE * Math.max(0, l - 10)));
 const mobXp = l => Math.round(6 * Math.pow(l, 1.4) + 6);
 const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg');   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
 

@@ -51,7 +51,7 @@
 - **Beatscribe · Homebrew Free Jingle and Fanfare** (github.com/Beatscribe/homebrew_vgm, CC0, SNES 버전): treasure, boss_in, victory, fail
 
 pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 게임 자체 코드이고, 샘플 밑에 얇게 깔려요.
-- **직접 합성 (Dither Crawl, CC0)**: sk_* 22종 (스킬 소리: 바람·회전·불·얼음·번개·전기·어둠·빛·대지·모으기·광선·순간이동·방패·화살 연사·낙하·보호막·저주·던지기·함성·연기·다단 타격). tools/sfxgen.py로 다시 만들 수 있어요.
+- **직접 합성 (Dither Crawl, CC0)**: sk_* 21종 (스킬 소리: 바람·회전·불·번개·전기·어둠·빛·대지·모으기·광선·순간이동·방패·화살 연사·낙하·보호막·저주·던지기·함성·연기·다단 타격). 얼음(sk_ice)은 12/3에 아래 '두툼한 얼음 깨짐'으로 바꿈. tools/sfxgen.py로 다시 만들 수 있어요.
 - **점프·양손검·스타일 스킬 효과음 (12/1, 모두 CC0, OpenGameArt · 사본 github.com/zuujis-cc0)**
   - Medieval Sound Effects · Weapon Textures/Impacts: whoosh_big·whoosh_big2(Axe Swing), blade_ring(Sabre Draw Fast), clang_big, katana_draw, katana_sheath
   - Various Sound Effects (0·8): jump_whump, land_heavy, rubble(break_stone), crush, boom_dull, grind_stone, grind_metal
@@ -77,3 +77,9 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
 - **모래 바다 (12/2, CC0 · 직접 합성)**: `tools/dnsfx.py`가 `sand_shh`(모래 쏴)·`sand_slide`(흘러내림)·`snake_hiss`(뱀)·`whale_moan`(고래 노래)·`whale_spout`(숨구멍 분수)·`whale_suck`(들이쉼)은 numpy로 직접 합성, `camel_bawl`(낙타: Bear Growls 곰을 높이고 떨림)·`bandit_hyah`(도적 기합: Demon Voice grunt)는 위 CC0 녹음을 잘라 −20 LUFS mp3로. 모래고래 목소리 `bv_sandwhale_{roar·grunt·die}`는 `tools/bossvox.py`(sandwhale: whale_moan + Deep Monster Roar·Ghost Voice·big_monster_death). 나머지 사막 소리(sand_*·scorp_*·viper_*·antlion_*·hoof_trot·camel_*·whale_*)는 기존 샘플을 겹쳐
 - **오우거 동굴 (12/2, CC0 · 직접 합성)**: `tools/dnsfx.py`가 위 CC0 녹음(Bear Growls·Demon Voice grunt·snarl·dies·Deep Monster Roar·Ghost Voice)을 늦추고 겹쳐 −20 LUFS mp3로 → `og_grunt1·2`(오우거 끙)·`og_roar`(포효)·`og_huff`(콧김)·`og_die`(쓰러짐)·`og_choke`(고기에 목 멤)·`sh_cackle`(주술사 낄낄)·`sh_whisper`(주문 속삭임), `sh_chant`(주문 읊기)·`bone_rattle`(뼈 딸랑이)·`chain_rattle`(사슬 철렁)은 numpy로 직접 합성. 대족장 목소리 `bv_ogrechief_{roar·grunt·die}`는 `tools/bossvox.py`(ogrechief: og_roar·og_grunt1·og_die·og_choke를 재료로). 나머지 오우거 소리(og_*·rock_*·bind_*·hex_*·blood_*·totem_*·chain_*·feast_*·rune_flare)는 기존 샘플을 겹쳐
 - **검은 돛 바다 (12/3, CC0 · 직접 합성)**: `tools/dnsfx.py`가 `pistol`(수발총 탕)·`cannon`(대포 쾅)·`cball_whistle`(포탄 휘파람)·`wood_creak`(나무 삐걱)·`parrot`(앵무새)·`splash`(물 첨벙)은 numpy로 직접 합성, `pir_yell`·`pir_laugh`·`pir_die`(뱃사람: Demon Voice grunt·growl·dies를 조금 높임)·`drown_groan`(물에 빠진 선원: Ghost Voice를 늦추고 메아리)은 위 CC0 녹음을 잘라 −20 LUFS mp3로. 선장 모르그 목소리 `bv_corsair_{roar·grunt·die}`는 `tools/bossvox.py`(corsair: Demon Voice + 위 pir_laugh·pir_die·splash). 나머지(cutlass·harpoon_*·anchor_*·hook_throw·ball_*·pistol_cock·ramrod·cball_hit·drown_rise)는 기존 샘플을 겹쳐 게임 안에서 만듦
+- **두툼한 얼음 깨짐 (12/3, CC0 녹음 겹침 · 직접 합성)**: 예전 얼음 소리(sk_ice, frost_burst의 칼 울림·반짝임 겹)가 유리잔처럼 들려서 `tools/icegen.py`로 새로 만듦 → `ice_crack1·2·3`(얼음 맞음·시전, SFX sk_ice), `ice_shatter`(큰 얼음 터짐, SFX frost_burst). 위와 같은 OpenGameArt CC0 녹음(사본 github.com/zuujis-cc0/opengameart-sound-effect-6·8·9)을 늦추고 겹친 뒤 −16 LUFS mp3로
+  - Deep Bone Crack/Break SFX (Zane Little Music): 굵게 갈라지는 첫 '쩍'(Deep Break 2·7·8, 늦춤)
+  - Crunch sounds (cucumber) (cogitollc): 한 옥타브 가까이 늦춘 '와작' 세 겹 — 얼음덩이가 씹히듯 부서지는 결 (오이·셀러리를 늦추는 건 얼음 폴리의 오랜 방법)
+  - Crunch sounds (burnt toast) (cogitollc): 잘게 잘라 늦춘 뒤이어 떨어지는 얼음 조각
+  - Breaking Rock (themightyglider) · Various Sound Effects (0) break_stone: 늦춰서 아래쪽 무게·땅울림
+  - 직접 합성(numpy): 아래로 떨어지는 낮은 '쿵', 처음 0.3초에 몰린 짧은 잔금(울리지 않아 유리처럼 남지 않음)

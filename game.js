@@ -4289,6 +4289,15 @@ function touchTarget(range) {
 }
 function touchAim() { const p = G.player, e = p && touchTarget(9); touch.aim = e ? Math.atan2(e.y - p.y, e.x - p.x) : null; touch.aimT = G.time; G.mouse = null; }
 const TOUCH_CSS = `
+/* 확대 막기(12/3, zoomGuard): 아이폰 사파리는 두 번 톡톡(더블탭) 확대를 touch-action none·manipulation이 붙은 곳에서만 안 한다.
+   그래서 모든 요소를 manipulation으로(창 안 끌어 올리기는 그대로, 캔버스·조이스틱·버튼의 none은 ID 규칙이라 그대로 이김). 두 손가락 확대는 gesturestart를 막아서.
+   그래도 확대되면 html.zoomed 동안만 확대 손짓을 풀고 #zoomfix 안내(보이는 화면 위쪽, 확대를 되돌린 크기) */
+html.touch, html.touch * { touch-action: manipulation; }
+html.touch.zoomed, html.touch.zoomed * { touch-action: auto !important; }
+#zoomfix { position: fixed; z-index: 200; left: 50%; top: 10px; display: none; transform-origin: 50% 0; pointer-events: none; white-space: nowrap; text-align: center; padding: 8px 20px; color: #f2e4c4;
+  background: rgba(8, 6, 8, .88); border: 2px solid rgba(226, 190, 120, .85); box-shadow: 0 0 0 1px #000, 0 4px 0 rgba(0, 0, 0, .45); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#zoomfix small { display: block; margin-top: 3px; color: #d8c8a4; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch.zoomed #zoomfix { display: block; }
 html.touch #skillbar, html.touch #keybar, html.touch .potslot, html.touch #xpbig, html.touch #menubtn, html.touch #musicbtn, html.touch #mute { display: none !important; }
 html.touch .orb { display: none !important; }
 /* 12/1 개편(요즘 모바일 RPG 배치): 왼쪽 위 얇은 막대·돈, 그 아래 구역 이름 띠+작은 지도, 맨 아래 한 줄 경험치, 오른쪽 아래 공격 둘레 스킬.
@@ -4621,7 +4630,7 @@ function buildTouch() {
     mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp, xpI: xp.querySelector('i'), xpT: xp.querySelector('span'), k: '' };
   addEventListener('resize', touchScale); addEventListener('orientationchange', () => setTimeout(touchScale, 120));
   addEventListener('resize', () => { if (touch.rest) touch.rest(); });   // 화면 크기가 바뀌면 조이스틱을 칸 안으로 다시
-  touch.on = true; joyApply();
+  touch.on = true; joyApply(); zoomGuard();
 }
 // 버튼 실제 크기 맞추기: 머리 스크립트가 레이아웃을 넓히면(짧은 변 = 540) 1, 브라우저가 그걸 안 따르면(삼성 인터넷 등) 레이아웃이 좁은 만큼 줄여서
 // 어느 기기든 손가락에 같은 크기로. screen 값이 CSS 픽셀이든 기기 픽셀이든 가로세로 비율만 쓰므로 상관없다
@@ -4634,6 +4643,45 @@ function touchScale() {
   const wk = wide ? Math.max(k, Math.min(1.4 * k, innerHeight / 290, innerWidth / 820)) : 1, R = document.documentElement.style;
   R.setProperty('--wk', wk.toFixed(3)); R.setProperty('--ww', (innerWidth / wk).toFixed(1) + 'px'); R.setProperty('--wh', (innerHeight / wk).toFixed(1) + 'px');
   if (touch.k === k) return; touch.k = k; document.documentElement.style.setProperty('--tk', k.toFixed(3)); if (touch.rest) touch.rest();
+}
+/* 확대 막기·되돌리기(12/3): 아이폰 사파리는 user-scalable=no를 무시한다(손쉬운 사용). 더블탭은 TOUCH_CSS의 manipulation이, 두 손가락 확대는 gesturestart·gesturechange를 막아서.
+   한 번 확대되면 게임 화면·버튼이 모두 touch-action none이라 오므릴 자리가 없고, 새로 고침해도 사파리가 확대를 되살린다. 스크립트로 확대를 되돌리는 방법도 없다
+   (사파리는 meta viewport를 바꿔도 사용자가 바꾼 배율을 최대 5배까지 그대로 둠). 그래서 확대(레이아웃 너비 / 보이는 너비)를 알아채면 html.zoomed로
+   모든 곳의 확대 손짓을 잠깐 풀고 보이는 화면 위쪽에 안내를 띄운다. 원래 크기로 돌아오면(손짓이 끝난 뒤) 다시 막는다 */
+const zoomFix = { on: false, el: null, free: false, gt: 0 };
+function zoomRatio() {
+  const vv = window.visualViewport, cw = document.documentElement.clientWidth;
+  return vv && vv.width > 0 && cw > 0 ? cw / vv.width : 1;
+}
+function zoomTick() {
+  const z = zoomRatio(), vv = window.visualViewport;
+  const busy = zoomFix.free && Date.now() - zoomFix.gt < 1500;   // 오므리는 손짓이 끝날 때까지는 풀어 둔 채로(손짓 소식이 1.5초 끊기면 끝난 것으로)
+  const on = zoomFix.on ? z > 1.02 || busy : z > 1.04;
+  if (on !== zoomFix.on) {
+    zoomFix.on = on; document.documentElement.classList.toggle('zoomed', on);
+    if (!on) { touchScale(); if (touch.rest) touch.rest(); }   // 확대 중에 잰 화면 크기를 원래대로
+  }
+  if (on && vv && zoomFix.el) {
+    const wk = parseFloat(document.documentElement.style.getPropertyValue('--wk')) || 1;   // 큰 창 글자 크기(폰 1.4배)로, 확대된 만큼 줄여서
+    const s = zoomFix.el.style; s.left = (vv.offsetLeft + vv.width / 2).toFixed(1) + 'px'; s.top = (vv.offsetTop + 10 / z).toFixed(1) + 'px';
+    s.transform = `translateX(-50%) scale(${(wk / z).toFixed(3)})`;
+  }
+}
+function zoomGuard() {
+  const noPinch = ev => {
+    if (!TOUCHY()) return;
+    if (zoomFix.on) { zoomFix.free = true; zoomFix.gt = Date.now(); return; }   // 확대된 동안은 오므려서 돌아올 수 있게
+    ev.preventDefault();
+  };
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, noPinch, { passive: false });
+  const done = () => { if (!zoomFix.free) return; zoomFix.free = false; setTimeout(zoomTick, 350); };   // 손을 뗀 뒤 튕겨 돌아오는 것까지 기다렸다가
+  document.addEventListener('gestureend', done); document.addEventListener('touchend', ev => { if (!ev.touches.length) done(); }, { passive: true });
+  const el = document.createElement('div'); el.id = 'zoomfix';
+  el.innerHTML = '화면이 확대됐어요<small>두 손가락으로 오므리거나, 빈 곳을 두 번 톡톡 누르면 돌아와요</small>';
+  document.body.appendChild(el); zoomFix.el = el;
+  const vv = window.visualViewport;
+  if (vv) { vv.addEventListener('resize', zoomTick); vv.addEventListener('scroll', zoomTick); }
+  setInterval(zoomTick, 500); zoomTick();   // 새로 고침하면 사파리가 확대를 되살리므로 열자마자 한 번
 }
 function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
 // 버튼 그림·대기 시간 (0.1초마다), 누르고 있는 동안 계속 겨누기

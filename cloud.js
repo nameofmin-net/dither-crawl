@@ -140,6 +140,7 @@
   // 클라우드 것을 이 기기 사본에. 지금 메모리에 올라와 있는 캐릭터(SAVE_KEY)의 것이면 다시 읽어야 한다
   function takeCloud(i, d, later) {
     const raw = d.fields.data.stringValue, key = gk(i);
+    if (oldSave(raw)) return false;   // 12/3 저장 초기화 전 캐릭터는 받지 않음
     if (key === SAVE_KEY) {
       if (inGame()) {
         leaving = true; clearTimeout(upTimer); noSave = true;   // 새로고침하면서 지금 들고 있는 캐릭터를 다시 쓰지 않게
@@ -162,13 +163,18 @@
   async function doSync() {
     if (!user) return;
     setBusy('클라우드와 맞추는 중…');
-    const asks = []; let got = 0, sent = 0;
+    const asks = []; let got = 0, sent = 0, wiped = 0;
     try {
       if (onGoogle() && inGame() && autoSaveOk()) save();
       const j = await api('GET', `/saves/${user.uid}/slots?pageSize=10`);
       const R = {}; for (const d of j.documents || []) R[d.name.split('/').pop()] = d;
       for (let i = 0; i < 3; i++) {
-        const L = local(i), r = R[i], m = meta.slots[i];
+        const L = local(i), m = meta.slots[i]; let r = R[i];
+        const rd0 = r && r.fields && r.fields.data && r.fields.data.stringValue;
+        if (rd0 != null && oldSave(rd0)) {   // 12/3 저장 초기화 전 캐릭터: 클라우드에서도 지우고 빈 슬롯으로 (game.js SAVE_EPOCH)
+          await api('DELETE', slotPath(i) + '?currentDocument.updateTime=' + encodeURIComponent(r.updateTime)).catch(() => {});
+          delete meta.slots[i]; putMeta(); r = null; wiped++;
+        }
         if (!r) { if (L != null && !(gk(i) === SAVE_KEY && (window.creatorScene || G.pro))) { if (m) delete meta.slots[i]; if (await upload(i)) sent++; } continue; }
         const rd = r.fields && r.fields.data && r.fields.data.stringValue;
         if (rd == null) continue;
@@ -183,7 +189,7 @@
         else if (lc) { if (await upload(i)) sent++; }
         else if (takeCloud(i, r, true)) got++;
       }
-      note = got ? `클라우드에서 ${got}개 슬롯을 받았어요` : sent ? `클라우드에 ${sent}개 슬롯을 올렸어요` : '';
+      note = got ? `클라우드에서 ${got}개 슬롯을 받았어요` : sent ? `클라우드에 ${sent}개 슬롯을 올렸어요` : wiped ? `저장 초기화로 클라우드의 예전 캐릭터 ${wiped}개를 지웠어요` : '';
     } catch (e) { note = failMsg(e); console.warn('cloud sync', e); }
     setBusy('');
     if (reloadLater) { setTimeout(() => location.reload(), 600); return; }   // 지금 하던 구글 슬롯을 클라우드 것으로: 새로고침해서 불러옴
@@ -199,7 +205,9 @@
     if (hide && raw && raw.length > 60000) return 'skip';   // keepalive는 64KB까지: 큰 저장은 다음에 (기기에는 이미 저장됨)
     try { if (!hide) save(); const up = await upload(saveSlot, { keepalive: hide }); if (note && !busyMsg) { note = ''; render(); } return up ? 'up' : 'same'; }
     catch (e) {
-      if (isClash(e)) { const d = await api('GET', slotPath(saveSlot)).catch(() => null); if (d) await ask(saveSlot, d); else { delete meta.slots[saveSlot]; await upload(saveSlot).catch(() => {}); } return 'ask'; }
+      if (isClash(e)) { let d = await api('GET', slotPath(saveSlot)).catch(() => null);
+        if (d && d.fields && d.fields.data && oldSave(d.fields.data.stringValue)) { await upload(saveSlot, { force: true, over: d.updateTime }).catch(() => {}); return 'up'; }   // 초기화 전 캐릭터는 묻지 않고 덮어씀
+        if (d) await ask(saveSlot, d); else { delete meta.slots[saveSlot]; await upload(saveSlot).catch(() => {}); } return 'ask'; }
       note = failMsg(e); render(); return 'err';
     }
   }

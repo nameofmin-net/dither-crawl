@@ -2803,6 +2803,20 @@ function drawLava() {
 // 저장 슬롯: 게스트 3개(이 기기에만, 1번은 예전 저장 그대로)와 구글 계정 3개(cloud.js가 클라우드와 맞추는 이 기기 사본). dc_mode = 'guest' | 'g:{uid}'
 const GUEST_KEYS = ['dither-crawl-stage1', 'dither-crawl-slot2', 'dither-crawl-slot3'];
 const gKeys = uid => [0, 1, 2].map(i => `dc-g-${uid}-${i}`);
+// 12/3 저장 초기화(사용자 요청): 이 날 전에 만든 캐릭터는 모두 지우고 처음부터. 저장에 ep(SAVE_EPOCH)가 없거나 낮으면 옛 캐릭터.
+// 게임(index·훈련장·도감)을 열 때 이 기기의 게스트 슬롯·구글 사본을 지우고, 한 벌은 dc-old-{키}에 남겨 둠(되살릴 일이 있으면). 클라우드 쪽은 cloud.js가 맞출 때 지움
+const SAVE_EPOCH = 1;
+const oldSave = raw => { try { const c = JSON.parse(raw); return !c || typeof c !== 'object' || (c.ep | 0) < SAVE_EPOCH; } catch (e) { return true; } };
+(() => {
+  try {
+    const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (GUEST_KEYS.includes(k) || /^dc-g-.+-[0-2]$/.test(k)) ks.push(k); }
+    for (const k of ks) {
+      const raw = localStorage.getItem(k); if (raw == null || !oldSave(raw)) continue;
+      try { if (localStorage.getItem('dc-old-' + k) == null) localStorage.setItem('dc-old-' + k, raw); } catch (e) { /* 자리가 모자라면 남기지 않음 */ }
+      localStorage.removeItem(k);
+    }
+  } catch (e) { /* storage blocked */ }
+})();
 let saveMode = 'guest'; try { saveMode = localStorage.getItem('dc_mode') || 'guest'; } catch (e) {}
 let SAVE_KEYS = saveMode.startsWith('g:') ? gKeys(saveMode.slice(2)) : GUEST_KEYS;
 function setSaveMode(m) { saveMode = m; SAVE_KEYS = m.startsWith('g:') ? gKeys(m.slice(2)) : GUEST_KEYS; try { localStorage.setItem('dc_mode', m); } catch (e) {} }   // SAVE_KEY(메모리의 캐릭터 자리)는 슬롯을 고를 때 바뀜
@@ -2815,7 +2829,7 @@ let ST = null;     // numbers worked out from the equipment
 itemLvCap = () => (C && !window.GALLERY ? (C.level || 1) + ILVL_OVER : Infinity);
 const newSeeds = () => ZONES.map(() => 1 + Math.floor(Math.random() * 1e6));
 function newCharacter() {
-  const c = { level: 1, xp: 0, xpV: 2, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
+  const c = { ep: SAVE_EPOCH, level: 1, xp: 0, xpV: 2, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
   for (const s of SLOTS) c.equip[s.id] = null;
   c.equip.main = makeItem('wpn_1h_001', 0, 1);
   c.stash = Array(STASH_W * STASH_H).fill(null); c.stashGrid = 1; c.bagGrid = 1;
@@ -2845,7 +2859,7 @@ function migrateXp(c) {
 function loadCharacter() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
+    if (raw && !oldSave(raw)) {   // 12/3 초기화 전 캐릭터(클라우드에서 늦게 내려온 것 등)는 새로 시작
       const c = JSON.parse(raw);
       for (const it of [...Object.values(c.equip), ...c.bag, ...(c.stash || [])]) if (it && it.uid >= itemUid) itemUid = it.uid + 1;
       if (!c.seeds || c.mapV !== MAP_V) { c.seeds = newSeeds(); c.mapV = MAP_V; }   // 12/1 길 짜는 법이 바뀜: 예전 씨앗의 등불 문·연 상자 자리는 새 길과 안 맞으니 새 씨앗으로
@@ -17958,7 +17972,7 @@ function makeUITextures() {
 }
 try { makeUITextures(); } catch (e) {}
 window.titleOpen = false; let prevT = 0, keepC = null;
-function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+function hasSave() { try { const r = localStorage.getItem(SAVE_KEY); return !!r && !oldSave(r); } catch (e) { return false; } }
 function openTitle() {
   let skip = false; try { skip = sessionStorage.getItem('dc_skiptitle') === '1'; sessionStorage.removeItem('dc_skiptitle'); } catch (e) {}
   if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { if (skip && window.TitleFx) TitleFx.veilOut(); setTimeout(() => zoneTitle(C.zone), 700); return; }
@@ -17994,7 +18008,7 @@ function renderTitleSlots() {
   if (google && saveMode !== 'g:' + st.uid) setSaveMode('g:' + st.uid);
   if (!google && saveMode !== 'guest' && (titleView === 'guest' || (CL && !can))) setSaveMode('guest');
   SAVE_KEYS.forEach((key, i) => {
-    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw) info = JSON.parse(raw); } catch (e) {}
+    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw && oldSave(raw)) raw = null; if (raw) info = JSON.parse(raw); } catch (e) {}
     const tag = '슬롯';
     const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>${tag} ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[zoneNow(info, info.zone)] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
     const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);

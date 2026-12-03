@@ -37,10 +37,10 @@ const { chromium } = require('playwright');
         per += h; dps += h / S.interval; hp += S.maxHp; armor += S.armor;
       }
       per /= N; dps /= N; hp /= N; armor /= N;
-      const L = base, mobHp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * 1.6);
+      const L = base, mobHp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * 1.6 * (typeof mobHpGrow === 'function' ? mobHpGrow(L) : 1));
       const hit = hitDamage(L + .4), dr = damageReduction(armor, L + .4);
       const B = bossHp[z];
-      out.push({ z, name: ZONES[z].name, base, PL, M, per: Math.round(per), dps: Math.round(dps), mobHits: +(mobHp / per).toFixed(1), eliteHits: +(mobHp * 5 * (typeof eliteHpGrow === 'function' ? eliteHpGrow(L) : 1) / per).toFixed(1),
+      out.push({ z, name: ZONES[z].name, base, PL, M, per: Math.round(per), dps: Math.round(dps), mobHits: +(mobHp / per).toFixed(1), eliteHits: +(mobHp * 5 * (typeof mobHpGrow !== 'function' && typeof eliteHpGrow === 'function' ? eliteHpGrow(L) : 1) / per).toFixed(1),
         boss: B ? B.id : '', bossHits: B ? Math.round(B.hp / per) : '', bossSec: B ? Math.round(B.hp / dps) : '', hp: Math.round(hp), armor: Math.round(armor), hitsToDie: +(hp / (hit * (1 - dr))).toFixed(1) });
     }
     return out;

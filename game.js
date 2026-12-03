@@ -3077,7 +3077,8 @@ function affixOnDeath(e) {
 // Lv12까지는 그대로, 그 뒤 레벨마다 +7.5%: 레벨에 맞는 장비(에픽·강화 레벨/4)로 지역 보스 평타 약 30대, 마지막 보스 약 45대
 const bossHpGrow = L => 1 + .075 * Math.max(0, L - 12);
 // 정예도 같은 까닭으로(12/3): 같은 레벨 장비면 숲 정예는 평타 5~6대, 별빛 틈 정예는 1~2대였어요. Lv5부터 레벨마다 +4.5% → 끝까지 4~5대
-const eliteHpGrow = L => 1 + .045 * Math.max(0, L - 5);
+// 잔몹도(12/3 둘째, 사용자: 마지막 던전 잔몹이 한 방): 같은 레벨 장비로 숲 잔몹 평타 1.3대 → 별빛 틈 0.3대(한 방에 3배 넘게 넘침). 정예와 같은 곡선 → 끝까지 1대 남짓
+const mobHpGrow = L => 1 + .045 * Math.max(0, L - 5), eliteHpGrow = mobHpGrow;
 // 보스 체력 배율(일반 30 기준, 없으면 늦은 보스 42): 같은 레벨 표준 캐릭터로 보스방 싸움을 돌려 본 잡는 시간을 앞뒤 보스와 비슷하게 (12/3).
 // 껍데기가 칼날 피해를 절반 막는 붉은등·성주(둔기는 거의 그대로 들어감)와 물 위로 나올 때만 맞는 모래고래는 1.5~2.7배 오래 걸려서 덜고, 서리 거인은 혼자 짧아서(25초) 조금 더.
 // 마지막 보스 첫 모습은 뒤에 용(34)·참모습(36)이 이어져서 36 (dragon.js)
@@ -3089,7 +3090,7 @@ function spawnEnemy(type, x, y, L) {
   const pal = A ? A.pal : (REGION_MOB_PAL[reg] || null);
   const hpMult = type === 'boss' ? 30 : type === 'beetle' ? 1.4 : type === 'bat' ? .5 : type === 'fox' ? .6 : type === 'raider' ? .85 : type === 'lancer' ? .9 : type === 'elite' ? 5 : type === 'spore' ? .8 : type === 'wisp' ? .7 : type === 'toad' ? 1.15 : 1;
   // 밸런스 점검(11/28): gear outgrows ×1.09 per level, so past Lv24 enemies grow a little faster, and the old ×1.6→×1.25 cliff at Lv24 is gone
-  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) : type === 'elite' ? 1.6 * eliteHpGrow(L) : 1.6));
+  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) : 1.6 * mobHpGrow(L)));
   G.enemies.push({ type, lvl: L, x, y, hx: x, hy: y, vx: 0, vy: 0, yaw: Math.random() * 6.28, hp, maxHp: hp,
     r: type === 'boss' ? 1.6 : type === 'elite' ? .82 : type === 'spore' ? .5 : type === 'wisp' ? .45 : type === 'toad' ? .6 : type === 'lancer' || type === 'raider' ? .45 : type === 'beetle' ? .6 : type === 'bat' ? .4 : type === 'fox' ? .42 : .55, noclip: type === 'bat', awake: false, phase: 0,
     state: restState(type), t: 0, cd: (type === 'spore' || type === 'wisp' ? 1.8 : 1) + Math.random(), flash: 0, dx: 0, dy: 0, hitPlayer: false, bob: Math.random() * 6,

@@ -52,6 +52,7 @@ const segDist = (x, y, a, b) => {
 const OBSTACLES = [];   // pillars and boulders inside the open ground: { x, y, r }
 // signed distance to the edge of the open ground: negative inside, positive in the forest
 function mapDist(x, y) {
+  if (MAP.sea && window.DN) return DN.seaDist(x, y);   // 검은 돛 해적선: 땅은 배 모양, 그 밖은 모두 바다 (dungeon.js)
   let d = 1e9;
   for (const c of MAP.clearings) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
   for (const [a, b] of MAP.paths) d = Math.min(d, segDist(x, y, a, b) - 3.1);
@@ -306,6 +307,7 @@ function pushPitFx(i, type, ph, c, base) { if (pitFxL) pitFxL.push(i, type, ph, 
 // a pixel of open air or water: h is how far down the far wall this pixel looks
 function pitColor(x, y, ix, iy, i, h, fine, gd) {
   const L = PIT_LOOK[PIT_KIND] || PIT_LOOK.gorge, b = bayerAt(ix, iy), rock = ROCK_RED.slice(0, 4);
+  if (L.sea && window.DN) return DN.seaPx(x, y, ix, iy, i, h, fine, gd);   // 바다: 뱃전 아래 선체 벽과 물결 (dungeon.js)
   if (L.lvl != null) {
     if (h < L.lvl) { groundDz = -2 * h; return L.brick ? brickPx(L.wall, h, ix, iy) : wallPx(L.wall, x, y, h, ix, iy, L.lvl * 2.5, L.wall[0]); }
     groundDz = -2 * L.lvl;
@@ -428,6 +430,7 @@ function groundColor(x, y, ix, iy, i) {
   const fine = hash(ix, iy), d = mapDistFast(x, y), ru = MAP.ruins || MAP.plaza;
   if (PITS) { const c = pitPixel(x, y, ix, iy, i, d, fine); if (c) return c; }
   if (d < 0 && MAP.hazards && MAP.hazards.length) { const z = hazardAt(x, y); if (z && z.w > 0) { kinds[i] = KIND_FLOOR; return hazardColor(z, ix, iy, fine); } }
+  if (MAP.sea && window.DN) return DN.deckPx(x, y, ix, iy, i, d, fine);   // 갑판 널·건널판 (dungeon.js)
   if (MAP.region >= 2) return canyonGround(x, y, ix, iy, i, d, fine);
   if (MAP.region === 1) {
     const w = Math.max(inPool(x, y, -.55), swampWater(x, y, d) * 6);
@@ -1183,7 +1186,7 @@ function decorateField() {
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
   const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)); };   // nothing grows in the river or out over the drop
-  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
+  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.sea && window.DN) DN.decorateSea(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
@@ -1310,6 +1313,12 @@ function placeObstacles() {
     return;
   }
   if (MAP.bossGate) gateObstacles();
+  if (MAP.sea && window.DN) {   // 검은 돛 해적선: 돛대·대포·통·칸막이 난간 (dungeon.js). 바위·지형 장식·바닥 함정은 없어요
+    DN.seaObstacles(R); MAP.hazards = [];
+    for (const p of MAP.pois) poiObstacles(p);
+    for (const c of MAP.chests) OBSTACLES.push({ kind: 'none', x: c.x, y: c.y, r: .55, pass: true });
+    return;
+  }
   if (MAP.den && window.DN && DN.obstacles) DN.obstacles();   // 새 던전: 보스방 금화 더미·땅굴 구멍 (dungeon.js)
   const offGate = (x, y, m) => !MAP.bossGate || Math.hypot(x - MAP.bossGate.x, y - MAP.bossGate.y) > GATE_HS + 4.6 + m;   // 보스방 문 앞은 비워 둠
   const byFire = (x, y, m) => GATE_FIRES.some(f => Math.hypot(f.x - x, f.y - y) < m + .6);
@@ -1568,7 +1577,7 @@ function nearFerry() {
   return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null;
 }
 // 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 거미 동굴은 오르둔, 거미 동굴 → 늪은 아르케나, 늪 → 고블린 소굴은 두르감, 고블린 소굴 → 협곡은 짤그락
-const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 9: { boss: 'queen', text: '고블린 굴로 가는 늪 둑길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 2: { boss: 'gobking', text: '협곡으로 나가는 굴 끝이 고블린 나무 창살로 막혀 있어요 · 고블린 왕 짤그락을 쓰러뜨리면 열려요' }, 10: { boss: 'redback', text: '모래 바다로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 4: { boss: 'sandwhale', text: '성채로 가는 길이 모래 폭풍에 막혀 있어요 · 고래뼈 분지의 모래고래 우르사크를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 11: { boss: 'frost', text: '오우거 굴로 내려가는 고원 길이 눈사태로 막혀 있어요 · 거인의 옥좌의 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 5: { boss: 'ogrechief', text: '화산으로 나가는 굴 끝이 통나무 문으로 막혀 있어요 · 오우거 대족장 바르곤을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
+const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 9: { boss: 'queen', text: '고블린 굴로 가는 늪 둑길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 2: { boss: 'gobking', text: '협곡으로 나가는 굴 끝이 고블린 나무 창살로 막혀 있어요 · 고블린 왕 짤그락을 쓰러뜨리면 열려요' }, 10: { boss: 'redback', text: '모래 바다로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 4: { boss: 'corsair', text: '성채로 가는 길목을 검은 돛 해적단이 막고 있어요 · 나루터의 해적 사냥선을 타고 가서 붉은수염 선장 모르그를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 11: { boss: 'frost', text: '오우거 굴로 내려가는 고원 길이 눈사태로 막혀 있어요 · 거인의 옥좌의 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 5: { boss: 'ogrechief', text: '화산으로 나가는 굴 끝이 통나무 문으로 막혀 있어요 · 오우거 대족장 바르곤을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
 function gateLock(to) {
   const Z = ZONES[to]; if (!Z) return null;
   const r = Z.region || 0, g = GATES[r];
@@ -1589,6 +1598,22 @@ function useFerry() {
   sound('oar');
   if (MAP.town) changeZone(ZONES.findIndex(z => z.ferry), 'ferry', `나룻배를 타고 안개 늪으로<small>${ZONES.find(z => z.ferry).name} · 몬스터 Lv ${areaLevel(ZONES.findIndex(z => z.ferry))}~</small>`);
   else changeZone(-1, 'ferry');
+}
+// 해적 사냥선 (12/3): 마을 나루터에 묶인 배를 타고 검은 돛 바다(해적선 한 척 구역)로. 모래고래 우르사크를 쓰러뜨린 뒤 출항해요
+// (이야기를 따르면 그 장을 마친 뒤). 바다에서 우리 배 뒤쪽 출구로 나가면 다시 나루터 배 앞으로
+const seaZone = () => ZONES.findIndex(Z => Z.sea);
+function shipSpot() { return MAP.town && MAP.hunter ? MAP.hunter.spot : null; }
+function nearShip() { const f = shipSpot(), p = G.player; return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null; }
+function shipLock() {
+  const k = STORY.findIndex(c => c.boss === 'sandwhale'), won = C.bossKillsBy && C.bossKillsBy.sandwhale;
+  if (C.storyGate) { const S = C.story || { ch: 0 }; if (S.ch > k) return null; return won ? `등불의 조각을 하엘에게 건네야 출항해요 · ${STORY[k].title}` : '모래 바다의 모래고래 우르사크를 쓰러뜨리면 해적 사냥선이 출항해요'; }
+  return won ? null : '모래 바다의 모래고래 우르사크를 쓰러뜨리면 해적 사냥선이 출항해요';
+}
+function useShip() {
+  const lk = shipLock(); if (lk) { setStatus(lk, 3.5); return; }
+  const z = seaZone(); if (z < 0) return;
+  sound('oar');
+  changeZone(z, 'ship', `해적 사냥선을 타고 검은 돛 바다로<small>${ZONES[z].name} · 몬스터 Lv ${areaLevel(z)}~</small>`);
 }
 // which way an exit faces, out of the map (12/1: 출구가 지도 네 변 어디에나 생겨요). Maps from map.js say so (ox, oy);
 // for older ones (마을, 도감) it is east or west, fb
@@ -1861,6 +1886,7 @@ function buildBridges() {
     const st = BRIDGE_STYLE[b.kind], c = b.c, s = b.s, px = -s, py = c, L = b.hl + .3, W2 = b.bw;
     const at = (u, v, z) => [b.x + c * u + px * v, b.y + s * u + py * v, z];
     if (st === 'web' && window.DN) { DN.buildBridge(b, at, L, W2); continue; }
+    if (b.plank && window.DN && DN.buildPlank) { DN.buildPlank(b, at, L, W2); continue; }   // 배 사이 건널판 (dungeon.js)
     if (st === 'wood' || st === 'rope') {
       for (const sd of [-1, 1]) capsule(at(-L, sd * (W2 - .08), -.13), at(L, sd * (W2 - .08), -.13), .12, .12, () => WOOD_DARK, 'solid');   // stringers under the planks
       if (st === 'wood') {
@@ -1951,7 +1977,7 @@ function buildBossGate() {
     obb(q, [p[0] * .6, p[1] * .6, 0], [o[0] * .6, o[1] * .6, 0], [0, 0, 1.75], st.stone, 'rough');
     obb(P(sd * (HS + .6), 0, 3.62), [p[0] * .72, p[1] * .72, 0], [o[0] * .72, o[1] * .72, 0], [0, 0, .14], st.stone.map(v => v * .82), 'rough');
     for (let z = .4; z < 3.4; z += .5) castShadow(q[0], q[1], z, .7);
-    for (let w = HS + 1.25; w < HS + 4.4; w += .5) {
+    if (!st.rail) for (let w = HS + 1.25; w < HS + 4.4; w += .5) {   // rail: 배의 칸막이 난간은 dungeon.js가 그려요
       const top = 1.6 + Math.sin(w * 2.1 + sd) * .35 + hash(w * 3, sd) * .5, c = P(sd * w, 0, top / 2);
       obb(c, [p[0] * .27, p[1] * .27, 0], [o[0] * .42, o[1] * .42, 0], [0, 0, top / 2], st.stone.map(v => v * (.86 + hash(w, sd * 5) * .14)), 'rough');
       castShadow(c[0], c[1], top * .6, .45);
@@ -2081,7 +2107,7 @@ function drawGateFires() {
 }
 /* ---------- 떨어지기 (12/2): 세게 밀친 적이 강·용암·낭떠러지·하늘로 떨어져요. 보스·이벤트·허수아비는 안 떨어지고, 정예는 날려 보냈을 때만 ---------- */
 const WATER_PAL = ['#0c2430', '#16404c', '#2a6a74', '#4a9aa0', '#8cd0cc', '#d4f4ec', '#ffffff'];
-const PIT_FALL_TXT = { stream: '개울에 빠졌어요', channel: '검은 물에 빠졌어요', moat: '해자에 빠졌어요', lava: '용암에 빠졌어요', gorge: '낭떠러지로 떨어졌어요', crevasse: '얼음 틈으로 떨어졌어요', sky: '구름 아래로 떨어졌어요', void: '별빛 틈으로 사라졌어요' };
+const PIT_FALL_TXT = { stream: '개울에 빠졌어요', channel: '검은 물에 빠졌어요', moat: '해자에 빠졌어요', lava: '용암에 빠졌어요', gorge: '낭떠러지로 떨어졌어요', crevasse: '얼음 틈으로 떨어졌어요', sky: '구름 아래로 떨어졌어요', void: '별빛 틈으로 사라졌어요', sea: '바다에 빠졌어요' };
 function pitFall(e, mx, my, flying) {
   if (e.type === 'boss' || e.ev || e.dummy || e.flying || e.type === 'wisp' || !alive(e)) return false;
   const sp = Math.hypot(e.vx, e.vy), hit = e.lastHit && G.time - e.lastHit.t < .7;
@@ -2140,7 +2166,7 @@ function pitHints() {
   const p = G.player; if (!p || MAP.town || G.over || G.paused) return;
   const S = G.pitSaid || (G.pitSaid = {}), G0 = GAP_OF[MAP.region] || GAP_OF[6];
   if (!S.b && BRIDGES.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 9)) { S.b = 1; setStatus(`${G0.name} · ${G0.bridge}로 건너요 · 적을 세게 밀치면 떨어뜨릴 수 있어요`, 3.4); }
-  else if (!S.f && FLOAT && mapDistFast(p.x, p.y) > -2.2 && G.time > 3) { S.f = 1; setStatus('발판 끝은 낭떠러지예요 · 적을 밀쳐 떨어뜨려요', 3); }
+  else if (!S.f && FLOAT && mapDistFast(p.x, p.y) > -2.2 && G.time > 3) { S.f = 1; setStatus(MAP.sea ? '뱃전 너머는 바다예요 · 적을 밀쳐 빠뜨려요' : '발판 끝은 낭떠러지예요 · 적을 밀쳐 떨어뜨려요', 3); }
   else if (!S.l && MAP.hazards && MAP.hazards.some(h => h.lake && Math.hypot(h.x - p.x, h.y - p.y) < h.r)) { S.l = 1; setStatus('얼어붙은 호수 · 발이 미끄러워요', 2.6); }
   else if (!S.v && MAP.hazards && MAP.hazards.some(h => h.field && Math.hypot(h.x - p.x, h.y - p.y) < h.r + 3.5)) { S.v = 1; setStatus('용암 지대 · 갈라진 틈은 구르기로 건너요', 2.8); }
 }
@@ -2844,7 +2870,7 @@ const mobHpGrow = L => 1 + .045 * Math.max(0, L - 5), eliteHpGrow = mobHpGrow;
 // 보스 체력 배율(일반 30 기준, 없으면 늦은 보스 42): 같은 레벨 표준 캐릭터로 보스방 싸움을 돌려 본 잡는 시간을 앞뒤 보스와 비슷하게 (12/3).
 // 껍데기가 칼날 피해를 절반 막는 붉은등·성주(둔기는 거의 그대로 들어감)와 물 위로 나올 때만 맞는 모래고래는 1.5~2.7배 오래 걸려서 덜고, 서리 거인은 혼자 짧아서(25초) 조금 더.
 // 마지막 보스 첫 모습은 뒤에 용(34)·참모습(36)이 이어져서 36 (dragon.js)
-const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, frost: 46, rift: 36 };
+const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, corsair: 48, frost: 46, rift: 36 };
 function spawnEnemy(type, x, y, L) {
   const type0 = type, reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;
@@ -3008,7 +3034,7 @@ function riftMul(k) {
 }
 function riftLevel(d) { return Math.min(LV_CAP - 1, Math.max(3, (C.level || 1) - 2) + Math.floor(d / 2)); }
 function startRift(d) {
-  const known = (C.ways || [0]).filter(z => !ZONES[z].ferry);
+  const known = (C.ways || [0]).filter(z => !ZONES[z].ferry && !ZONES[z].sea);
   const z = known[Math.floor(Math.random() * known.length)] ?? 0;
   const bad = RIFT_MODS.filter(m => m.bad).sort(() => Math.random() - .5), good = RIFT_MODS.filter(m => !m.bad).sort(() => Math.random() - .5);
   const nBad = Math.min(4, 1 + Math.floor(d / 3)), mods = [...bad.slice(0, nBad), ...good.slice(0, d % 2 ? 1 : 0)].map(m => m.id);
@@ -3181,6 +3207,10 @@ function changeZone(z, side, msg) {
       const f = MAP.ferry, c0 = MAP.clearings[0];
       const cand = MAP.town ? [MAP.pier.x0 + 1.4, (MAP.pier.y0 + MAP.pier.y1) / 2] : [f.sx + (c0.x - f.sx) * .3, f.sy + (c0.y - f.sy) * .3];
       if (canStand(cand[0], cand[1], .5)) at = cand;
+    }
+    if (side === 'ship') {   // 해적 사냥선: 바다에선 우리 배 갑판, 마을에선 나루터 배 앞
+      const q = MAP.town ? MAP.hunter && MAP.hunter.spot : MAP.hunter;
+      if (q) for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = (MAP.town ? .4 : 1) + k * .06, x = q.x + Math.cos(a) * d, y = q.y + Math.sin(a) * d; if (canStand(x, y, .5)) at = [x, y]; }
     }
     if (side === 'way' && MAP.way) {   // step out beside the waystone, on the path side
       for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = 1.3 + k * .05, x = MAP.way.x + Math.cos(a) * d, y = MAP.way.y + Math.sin(a) * d; if (canStand(x, y, .5)) at = [x, y]; }
@@ -10439,7 +10469,10 @@ const STORY = [
   // 12/2 새 던전 셋째: 협곡과 성채 사이의 모래 바다
   { boss: 'sandwhale', title: '6장 · 모래 밑의 노래', gold: 520, xp: 2000,
     intro: ['모래 바다엔 낙타를 탄 도적 떼가 몰려다녀요. 먼지 구름이 다가오면 떼예요. 한 마리씩 떼어 놓고 싸워요.', '그런데 도적들도 무서워하는 게 있대요. 모래 밑을 헤엄치는 거대한 고래, 우르사크요. 조각을 삼킨 뒤로 솟구칠 때마다 등에서 빛이 난대요.', '모래가 불룩 솟거나 지느러미가 보이면 바로 피해요. 땅속에서 튀어나와요.'],
-    outro: ['모래 냄새가 나는 조각이네요. 우르사크 배 속엔 대상들 짐도 잔뜩 있었대요. 그중에 성채의 깃발이 있었고요.', '사막 북쪽 끝, 폭풍이 걸린 언덕 위에 무너진 성채가 있어요. 거기서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
+    outro: ['모래 냄새가 나는 조각이네요. 우르사크 배 속엔 대상들 짐도 잔뜩 있었대요.', '그런데 짐 사이에 검은 돛 해적단의 쪽지가 섞여 있었어요. "다음 조각은 우리 선장 몫." 성채로 가는 길목을 해적선이 막고 있대요.', '나루터에 해적 사냥선을 대 놨어요. 준비되면 타고 가요. 마을 서쪽 부두예요.'] },
+  { boss: 'corsair', title: '7장 · 검은 돛의 등불', gold: 580, xp: 2400,
+    intro: ['검은 돛 해적단은 원래 이 나루를 드나들던 뱃사람들이었어요. 바다에서 조각 하나를 건져 올린 뒤로 배가 돌아오지 않았죠.', '선장 모르그는 붉은 수염에 웃통을 벗고 다니는 거한이에요. 배의 큰 닻을 사슬째 어깨에 메고 휘두르고, 목에 건 닻 모양 목걸이에 등불 조각을 박아 넣었대요. 그 빛 때문에 바다에 빠진 선원들까지 다시 기어 올라와 배를 지킨대요.', '건널판을 건너면 바로 갑판이에요. 포수의 조준선과 대포알 떨어질 자리를 잘 보고, 뱃전에 몰린 놈은 밀쳐서 바다에 빠뜨려요.'],
+    outro: ['짠 냄새가 나는 조각… 닻 목걸이에 박혀 있던 거군요. 모르그는 마지막까지 이걸 "우리 배의 등불"이라고 불렀대요.', '해적이 물러갔으니 성채로 가는 길목도 열렸어요. 모래 바다 북쪽 끝, 폭풍이 걸린 언덕 위에 무너진 성채가 있어요. 거기서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
   { boss: 'lord', title: '5장 · 빈 왕좌', gold: 640, xp: 2800,
     intro: ['무너진 성채의 성주는 오래전에 죽었어요. 그런데 조각이 떨어진 날부터 다시 걷기 시작했대요.', '등불의 불이 빈 갑옷을 움직이고 있는 거예요. 불을 되찾으면 그도 쉴 수 있을 거예요.'], 
     outro: ['성주가… 고맙다고 했다고요? 그 사람도 원래는 나루를 지키던 사람이었대요.', '조각이 제법 모였어요. 고원은 춥지만, 조각이 얼음 속에서 빛나는 게 멀리서도 보인대요.'] },
@@ -10769,6 +10802,7 @@ function storyGoal() {
   if (!ch) return null;
   const tz = ch.boss === 'ordun' ? 2 : ZONES.findIndex(Z => Z.boss === ch.boss);
   if (MAP.zone === tz) { const b = G.enemies.find(e => e.type === 'boss' && e.state !== 'dead'); return b ? { x: b.x, y: b.y } : null; }
+  if (ZONES[tz] && ZONES[tz].sea) return MAP.town ? shipSpot() : MAP.exits.find(e => e.to === 'town') || MAP.exits.find(e => typeof e.to === 'number' && e.to < MAP.zone) || null;   // 바다: 나루터의 해적 사냥선으로
   const fwd = MAP.town ? MAP.exits[0] : MAP.exits.find(e => typeof e.to === 'number' && (tz > MAP.zone ? e.to > MAP.zone : e.to < MAP.zone)) || MAP.exits.find(e => e.to === 'town');
   return fwd || null;
 }
@@ -11444,7 +11478,7 @@ function update(dt) {
       if (!G.rift.cleared) { if (!G.gateMsg || G.time - G.gateMsg > 3) { setStatus('균열 수호자를 쓰러뜨려야 아래층 길이 열려요', 3); G.gateMsg = G.time; } const a = Math.atan2(p.y - ex.y, p.x - ex.x); p.x = ex.x + Math.cos(a) * 1.7; p.y = ex.y + Math.sin(a) * 1.7; break; }
       startRift(G.rift.depth + 1); break;
     }
-    if (ex.to === 'town') { changeZone(-1, 'end'); break; }
+    if (ex.to === 'town') { changeZone(-1, MAP.sea ? 'ship' : 'end'); break; }
     const lock = gateLock(ex.to);
     if (lock) {   // 기획: the next hunting ground opens when its gatekeeper falls
       if (!G.gateMsg || G.time - G.gateMsg > 3) { setStatus(lock, 3); G.gateMsg = G.time; }
@@ -15517,6 +15551,11 @@ function drawLabels() {
       const q = project(fy.x, fy.y, 1.6), [x, y] = toScreen(q.sx, q.sy), near = nearFerry();
       want.set('ferry', { x, y, elite: true, text: MAP.town ? (C.ferry ? `${near ? 'F: ' : ''}나룻배 · 안개 늪으로` : '나룻배 · 안개 늪에 가 본 뒤 탈 수 있어요') : `${near ? 'F: ' : ''}나룻배 · ${TOWN_NAME}으로` });
     }
+    const sh = shipSpot();
+    if (sh && Math.hypot(sh.x - p.x, sh.y - p.y) < 7) {
+      const q = project(sh.x - 1.6, sh.y, 2.2), [x, y] = toScreen(q.sx, q.sy), near = nearShip(), lk = shipLock();
+      want.set('ship', { x, y, elite: true, text: lk ? '해적 사냥선 · 우르사크를 쓰러뜨린 뒤 출항' : `${near ? 'F: ' : ''}해적 사냥선 · 검은 돛 바다로` });
+    }
     const w = MAP.way;
     if (w && Math.hypot(w.x - p.x, w.y - p.y) < 6) {
       const q = project(w.x, w.y, 2.2), [x, y] = toScreen(q.sx, q.sy), near = nearWay();
@@ -17125,7 +17164,7 @@ addEventListener('keydown', e => {
   else if (k === 'g') setLootF(lootF + 1);
   else if (k === 'b') startRecall();
   else if (k === 'z') swapWeapons();
-  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearRiftGate()) useRiftGate(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
+  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearShip()) useShip(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearRiftGate()) useRiftGate(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }
   G.keys.add(k);
 });
@@ -17244,6 +17283,7 @@ const BOSS_VOX_ADD = {
   brood: { roar: [[['cloth1', 'cloth2'], .25, .1, .7], [['insect_tick'], .3, .3, .8]], grunt: [[['insect_tick'], .2]], die: [[['wet1', 'wet2'], .4, .3, .7], [['land_heavy'], .45, 1.5, .8], [['insect_die'], .3, 1.6, .7]] },   // 거미 여왕 (dungeon.js)
   gobking: { roar: [[['coins1', 'coins2'], .3, .05], [['coin_ring'], .22, .25]], grunt: [[['coindrop'], .16]], die: [[['coins1', 'coins2'], .45, .4], [['coindrop'], .35, .9], [['land_heavy'], .45, 1.5, .9], [['coin_ring'], .3, 1.7]] },   // 고블린 왕: 금화 짤그락
   sandwhale: { roar: [[['sand_slide'], .3, .1, .8], [['rumble'], .3, .2]], grunt: [[['sand_shh'], .18, 0, .8]], die: [[['sand_slide'], .45, .5, .7], [['land_heavy'], .5, 1.4, .7], [['rumble'], .4, 1.5]] },
+  corsair: { roar: [[['chain_rattle'], .3, .05], [['wood_creak'], .22, .25]], grunt: [[['chain_rattle'], .16]], die: [[['land_heavy'], .55, 1.2, .8], [['chain_rattle'], .35, 1.3], [['clang_big'], .3, 1.45, .7]] },   // 붉은수염 선장 (dungeon.js)
   ogrechief: { roar: [[['war_drum'], .35, .05, .8], [['rumble'], .3, .25]], grunt: [[['deep1'], .2, 0, .8]], die: [[['land_heavy'], .6, 1.2, .75], [['war_drum'], .35, 1.25, .6], [['rubble'], .35, 1.3], [['rumble'], .4, 1.4]] },   // 오우거 대족장 (dungeon.js)   // 모래고래 (dungeon.js)
 };
 function BOSS_VOX_SFX() {

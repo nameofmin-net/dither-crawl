@@ -29,6 +29,10 @@ window.ZONES = [
   // 모래고래 우르사크를 쓰러뜨려야 성채로 가는 길이 열려요. 땅속에서 튀어나오는 전갈·독사·개미지옥, 낙타 탄 도적 떼 (dungeon.js)
   { id: 'desert1', name: '불모래 언덕', base: 24, region: 10, elem: 'fire', kinds: ['scorp', 'viper', 'scorp'], pois: ['caravan', 'oasis', 'pillars'], desert: true },
   { id: 'desert2', name: '고래뼈 분지', base: 26, region: 10, elem: 'fire', kinds: ['scorp', 'viper', 'scorp', 'viper'], pois: ['pillars', 'caravan', 'oasis'], desert: true, boss: 'sandwhale' },
+  // 검은 돛 해적선 (12/3 새 사냥터): 나루 앞바다에 닻을 내린 거대한 해적선 한 척이 구역 전체. Lv 27, 속성 없음(바닷물에 젖어 번개에 약해요),
+  // 주제 '갑판 위 난전'. 걸어서는 못 가고 나루터의 해적 사냥선을 타요(우르사크를 쓰러뜨리면 떠요). 붉은수염 선장 모르그를 쓰러뜨려야
+  // 성채로 가는 길이 열려요. sea: 땅은 배 모양(generateSea), 그 밖은 모두 바다 (dungeon.js)
+  { id: 'pirate1', name: '검은 돛 해적선', base: 27, region: 12, kinds: ['pcutlass', 'pgunner', 'pcutlass', 'pharpoon'], pois: ['cargo', 'galley', 'capstan'], sea: true, boss: 'corsair' },
   // 무너진 성채 (기획 4): 폭풍 속 폐허 성. Lv 24~32 (12/2 사막이 앞에 들어와 28~32), 번개, 주제 '막는 적'. 우르사크를 쓰러뜨리면 열림
   { id: 'castle1', name: '무너진 성문', base: 28, region: 4, elem: 'light', kinds: ['warden', 'armor'], pois: ['stones', 'cairn', 'camp'] },
   { id: 'castle2', name: '번개 맞은 탑', base: 30, region: 4, elem: 'light', kinds: ['warden', 'armor', 'xbow'], pois: ['stones', 'bones', 'camp'] },
@@ -56,7 +60,8 @@ window.ZONES = [
 ];
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' },
   { name: '거미 동굴', verb: '거미줄을 치는 중…', den: 'spider' }, { name: '고블린 소굴', verb: '땅굴을 파는 중…', den: 'goblin' },
-  { name: '모래 바다', verb: '모래를 쌓는 중…' }, { name: '오우거 동굴', verb: '모닥불을 피우는 중…', den: 'ogre' }];
+  { name: '모래 바다', verb: '모래를 쌓는 중…' }, { name: '오우거 동굴', verb: '모닥불을 피우는 중…', den: 'ogre' },
+  { name: '검은 돛 바다', verb: '돛을 올리는 중…' }];
 // 맵 넓이 2배 (면적): every length below is stretched by MAP_K = √2
 window.MAP_K = 1.42;
 // 길 짜는 법의 판 번호: 바뀌면 예전 저장의 구역 씨앗을 새로 뽑는다 (2 = 12/1 시작·출구 랜덤, 3 = 12/2 지형 장치·보스방 길목)
@@ -82,6 +87,7 @@ window.GAP_OF = {
   9: { kind: 'shaft', hw: 2.2, bw: 1.3, name: '갱도 구덩이', bridge: '널빤지 다리' },
   10: { kind: 'sink', hw: 2.4, bw: 1.3, name: '모래 구렁', bridge: '밧줄 다리' },
   11: { kind: 'spring', hw: 2.2, bw: 1.45, name: '끓는 온천 골', bridge: '돌판 다리' },
+  12: { kind: 'sea', hw: 0, bw: 1.05, name: '바다', bridge: '건널판' },   // 띠는 없고, 배 밖이 모두 바다 (generateSea)
 };
 // 선분·꺾은선 계산 (map.js와 game.js가 같이 써요). 점은 [x, y]나 {x, y}
 window.GEO = (() => {
@@ -123,7 +129,11 @@ function mapRng(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+// 걸어서 잇는 구역 줄: 앞·뒤 구역 (바다 구역은 빼고, 없으면 -1)
+window.walkPrev = z => { for (let k = z - 1; k >= 0; k--) if (!ZONES[k].sea) return k; return -1; };
+window.walkNext = z => { for (let k = z + 1; k < ZONES.length; k++) if (!ZONES[k].sea) return k; return -1; };
 window.generateZone = function (z, seed) {
+  if (ZONES[z] && ZONES[z].sea) return generateSea(z, seed);
   const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
   const K = MAP_K;
   const clearings = [], paths = [], links = [];
@@ -205,8 +215,9 @@ window.generateZone = function (z, seed) {
     paths.push([[c.x, c.y], [ex.x, ex.y]]);
     exits.push(ex);
   };
-  exitTo(first, S.o, z === 0 ? 'town' : z - 1, z === 0 ? '등불 나루 (마을)' : `구역 ${z} ${ZONES[z - 1].name}`);
-  if (z < ZONES.length - 1) exitTo(last, E.o, z + 1, `구역 ${z + 2} ${ZONES[z + 1].name}`);
+  const zp = walkPrev(z), zn = walkNext(z);   // 바다 구역(배로만 가요)은 걸어서 잇는 줄에서 건너뛰어요
+  exitTo(first, S.o, zp < 0 ? 'town' : zp, zp < 0 ? '등불 나루 (마을)' : `구역 ${zp + 1} ${ZONES[zp].name}`);
+  if (zn >= 0) exitTo(last, E.o, zn, `구역 ${zn + 1} ${ZONES[zn].name}`);
   // 1b. 지형 장치 (12/2, GAP_OF): a long band across the whole map that cuts the main trail once, beside or through one of
   //     the clearings along it, and keeps off every other clearing, trail and way out. Its bridge sits where it cuts the trail.
   const gaps = [], bridges = [], G0 = GAP_OF[Z.region || 0], mid0 = clearings[n >> 1];
@@ -345,6 +356,108 @@ window.generateZone = function (z, seed) {
     gaps, bridges, bossGate, float: !!Z.float, den: Z.den || null, desert: !!Z.desert,
     elites: [last, ...(z > 0 && deadEnds.length ? [deadEnds[Math.floor(R() * deadEnds.length)]] : [])] };
 };
+
+// 배 모양 (12/3 검은 돛 해적선): 배 하나 = { x, y 가운데, a 뱃머리 쪽 방향, hl 반길이, hb 반폭, bow 뾰족한 앞 몫, stern 꼬리 좁아짐,
+// round 둥근 꼬리(작은 배), fb 뱃전 높이(물까지, 그림), kind }. sd(s, x, y): 배 가장자리까지의 거리 (안 −, 밖 +)
+window.SEA = (() => {
+  const hwAt = (s, u) => {   // u: −hl 꼬리 … +hl 뱃머리
+    const t = (u + s.hl) / (2 * s.hl);
+    if (t < 0 || t > 1) return 0;
+    let w = 1;
+    if (t > 1 - s.bow) w = Math.pow(Math.sin((1 - t) / s.bow * Math.PI / 2), .75);
+    else if (t < .16) { const k = t / .16; w = s.round ? Math.pow(Math.sin(k * Math.PI / 2), .6) : 1 - s.stern * (1 - k) * (1 - k); }
+    return s.hb * w;
+  };
+  const local = (s, x, y) => { const dx = x - s.x, dy = y - s.y, c = Math.cos(s.a), n = Math.sin(s.a); return [dx * c + dy * n, -dx * n + dy * c]; };
+  const sd = (s, x, y) => {
+    const [u, v] = local(s, x, y), uc = Math.max(-s.hl, Math.min(s.hl, u)), w = hwAt(s, uc), dw = (hwAt(s, Math.min(s.hl, uc + .4)) - hwAt(s, Math.max(-s.hl, uc - .4))) / .8;
+    return Math.max((Math.abs(v) - w) / Math.sqrt(1 + dw * dw), u - s.hl, -s.hl - u);
+  };
+  const at = (s, u, v) => { const c = Math.cos(s.a), n = Math.sin(s.a); return [s.x + c * u - n * v, s.y + n * u + c * v]; };
+  return { hwAt, local, sd, at };
+})();
+// 검은 돛 해적선: 바다 한가운데 닻을 내린 큰 배 한 척이 구역 전체. 뱃머리는 −x(화면 왼쪽 위), 배꼬리는 +x. 갑판을 따라 빈터 여덟
+// (0 들어오는 곳 · 1 앞갑판 · 2~6 가운데 갑판 · 7 뒷갑판 = 선장의 방, 칸막이 문 안), 갑판 양옆 구석(옆 공터), 둘레에 묶어 둔 작은 배들
+// (우리 해적 사냥선 = 나가는 곳, 보트 둘, 빼앗긴 상선 하나: 건널판으로만 가요). 걸을 수 있는 땅은 배 모양(game.js mapDist), 그 밖은 바다
+window.generateSea = function (z, seed) {
+  const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
+  const cy = (R() - .5) * 8, XB = 4 + R() * 3, XS = 137 + R() * 3, HB = 15.4;
+  const ship = { x: (XB + XS) / 2, y: cy, a: Math.PI, hl: (XS - XB) / 2, hb: HB, bow: .2, stern: .14, fb: 2.4, kind: 'galleon' };
+  const hw = x => SEA.hwAt(ship, ship.x - x);   // 큰 배의 x 자리 반폭
+  const hulls = [ship], bridges = [], clearings = [], paths = [], links = [];
+  const link = (a, b) => { paths.push([[a.x, a.y], [b.x, b.y]]); links.push([a, b]); };
+  // 옆에 묶어 둔 배: 큰 배 뱃전에서 gap만큼 떨어져 나란히, 건널판 하나로 이어져요
+  const moor = (x, side, o, gap) => {
+    const b = { a: Math.PI, bow: .3, stern: .2, fb: 1, ...o }, edge = hw(x);
+    b.x = x; b.y = cy + side * (edge + gap + b.hb);
+    hulls.push(b);
+    const y0 = cy + side * (edge - .2), y1 = b.y - side * (b.hb - .2), bx = x + (o.gx || 0);
+    const br = { x: bx, y: (y0 + y1) / 2, ang: Math.PI / 2, hl: Math.abs(y1 - y0) / 2 + .9, bw: 1.05, kind: 'sea', plank: true };
+    bridges.push(br); b.br = br;
+    return b;
+  };
+  // 우리 해적 사냥선 (들어오고 나가는 곳): 앞쪽 오른편(+y, 화면 왼쪽 아래)
+  const hunter = moor(XB + 21 + R() * 3, 1, { kind: 'hunter', hl: 7.2, hb: 2.8, bow: .34, stern: .22, fb: 1.05 }, 2.4);
+  // 빈터: 들어오는 곳 → 앞갑판 → 가운데 갑판 다섯 → 칸막이 문 → 선장의 방
+  const RR = 13, rx = XS - 16.2, xb = rx - RR - 1.3, n = 8;
+  clearings.push({ x: hunter.x, y: cy + hw(hunter.x) - 5.2, r: 5.4, main: 0 });
+  clearings.push({ x: XB + 12.5, y: cy + (R() - .5) * 2, r: 6.2, main: 1 });
+  const flip = R() < .5 ? 1 : -1;
+  for (let k = 2; k <= 6; k++) clearings.push({ x: XB + 35 + (xb - 9.5 - XB - 35) * (k - 2) / 4, y: cy + flip * (k & 1 ? 1 : -1) * (3.5 + R() * 2), r: 7.6 + R() * 1.6, main: k });
+  clearings.push({ x: rx, y: cy, r: RR, main: n - 1 });
+  for (let k = 1; k < n; k++) link(clearings[k - 1], clearings[k]);
+  const first = clearings[0], last = clearings[n - 1];
+  // 갑판 구석(옆 공터): 뱃전 가까이, 빈터 사이사이
+  const pockets = [];
+  for (let x = XB + 24; x < xb - 4; x += 9 + R() * 4) for (const side of [-1, 1]) {
+    if (R() < .35) continue;
+    const r = 3.8 + R() * 1.2, y = cy + side * (hw(x) - r - 1.6);
+    if (clearings.some(c => Math.hypot(c.x - x, c.y - y) < c.r + r - 1.5) || pockets.some(c => Math.hypot(c.x - x, c.y - y) < c.r + r + 2)) continue;
+    if (side > 0 && Math.abs(x - hunter.x) < 9) continue;   // 건널판 앞은 비워 둬요
+    const c = { x, y, r, pocket: true, deck: true }; pockets.push(c);
+  }
+  // 둘레의 작은 배: 보트 둘(먼 쪽 −y), 빼앗긴 상선 하나(+y). 큰 배 가운데쯤
+  const boats = [];
+  const bx0 = XB + 40 + R() * 12, bx1 = bx0 + 26 + R() * 12, cx = XB + 58 + R() * 16;
+  boats.push(moor(bx0, -1, { kind: 'longboat', hl: 4.4, hb: 1.9, bow: .4, round: true, fb: .7 }, 1.9));
+  if (bx1 < xb - 8) boats.push(moor(bx1, -1, { kind: 'longboat', hl: 4.2, hb: 1.8, bow: .4, round: true, fb: .7 }, 1.9));
+  boats.push(moor(cx, 1, { kind: 'cog', hl: 7.4, hb: 3.4, bow: .3, stern: .25, fb: 1.25, gx: (R() - .5) * 3 }, 2.6));
+  for (const b of boats) { const c = { x: b.x, y: b.y, r: Math.min(b.hl * .62, b.hb * 1.05), pocket: true, boat: b.kind }; b.c = c; pockets.push(c); }
+  for (const c of pockets) {   // 가장 가까운 갑판 빈터와 이어요 (배는 건널판을 지나)
+    const m = clearings.filter(q => q.main > 0 && q.main < n - 1).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    const br = c.boat && boats.find(b => b.c === c).br;
+    if (br) { paths.push([[m.x, m.y], [br.x, cy]], [[br.x, cy], [c.x, c.y]]); links.push([m, c]); } else link(m, c);
+    clearings.push(c);
+  }
+  { const br = hunter.br; paths.push([[first.x, first.y], [br.x, br.y]], [[br.x, br.y], [hunter.x, hunter.y]]); }
+  const degree = c => links.filter(([p, q]) => p === c || q === c).length;
+  const deadEnds = clearings.filter(c => c.pocket && degree(c) === 1);
+  // 볼거리: 갑판 구석 먼저
+  const pois = [];
+  const spots = [...pockets.filter(c => c.deck), ...clearings.filter(c => c.main > 1 && c.main < n - 1)];
+  for (const type of Z.pois) {
+    const c = spots.find(s => !s.used && s.r >= 3.6); if (!c) continue;
+    c.used = true;
+    pois.push({ type, x: c.x + (R() - .5), y: c.y + (R() - .5) * .6, r: c.r, seed: Math.floor(R() * 1e6) });
+  }
+  // 보물 상자: 작은 배에 많이, 갑판 구석에 가끔
+  const chests = [];
+  const tier = () => { const t = R(); return t < .01 ? 4 : t < .04 ? 3 : t < .11 ? 2 : t < .27 ? 1 : 0; };
+  for (const b of boats) if (b.kind === 'cog' || R() < .6) { const c = b.c; chests.push({ x: c.x + (b.kind === 'cog' ? 2 : .8), y: c.y, tier: tier(), yaw: Math.PI / 2 }); }
+  for (const c of pockets) if (c.deck && !c.used && R() < .22) chests.push({ x: c.x + (R() - .5) * 1.4, y: c.y + (R() - .5) * 1.4, tier: tier(), yaw: R() * 6.283 });
+  // 등불: 들어오는 곳과 가운데
+  const mid = clearings[4];
+  const lanterns = [{ x: first.x - 2.4, y: first.y - 1.4 }, { x: mid.x - 1.5, y: mid.y - mid.r * .5 }];
+  // 나가는 곳: 우리 배 뒤쪽 갑판 (마을 나루터로)
+  const exits = [{ x: hunter.x + hunter.hl * .5, y: hunter.y + .2, to: 'town', label: '등불 나루 (마을)', ox: 0, oy: 1 }];
+  const way = { x: first.x + 2.6, y: first.y - 2.2 };
+  // 선장의 방 문: 뒷갑판을 가로지르는 칸막이 한가운데 (o: 방 밖 = 뱃머리 쪽)
+  const bossGate = { x: xb, y: cy, ox: -1, oy: 0, room: { x: rx, y: cy, r: RR }, bulk: { x: xb, hw: hw(xb) } };
+  const elite = deadEnds.filter(c => c.boat === 'cog')[0] || deadEnds[Math.floor(R() * deadEnds.length)];
+  return { zone: z, seed, name: REGIONS[Z.region].name, region: Z.region, clearings, paths, pois, chests, lanterns, exits, ruins: null, pools: [], ferry: null, holes: null, hideout: null, way, bounds: B,
+    gaps: [], bridges, bossGate, float: true, sea: true, ship, hulls, hunter, den: null, desert: false,
+    elites: [last, ...(elite ? [elite] : [])] };
+};
 window.MAP = generateZone(0, 1);
 
 // 등불 나루 (12/3 넓힘): the riverside town west of the forest, about twice as big as before and split into quarters,
@@ -418,6 +531,7 @@ window.generateTown = function () {
     lanterns: [{ x: C0.x + 2.3, y: C0.y - 2.3 }], exits: [{ x: ex.x, y: ex.y, to: 0, label: `구역 1 ${ZONES[0].name}`, ox: 1, oy: 0 }],
     ruins: null, plaza: { x: C0.x, y: C0.y, r: 12.2 }, water: { x: 25.6 }, pier, quay: { y0: -24, y1: 15, w: 4.2 },
     gate: { x: 86.6, y: 2.4 },
+    hunter: { x: 20.6, y: -4.4, yaw: -Math.PI / 2, gx: 24.6, spot: { x: 26.6, y: -4.3, r: 2.4 } },   // 해적 사냥선 (12/3): 강에 매어 둔 돛배 · 건널판 · 타는 자리
     yard: [[61.4, 15.6], [63.3, 14.6], [65.3, 13.9]],   // 수련장 허수아비 셋: 울타리 문 안쪽에 한 줄
     walks: [[[37, -1], [44, 1.6], [52, 2.6], [60, -3.5], [66, -11], [69, -15]], [[46, -14.5], [48, -9], [54, -4], [58, 7], [61, 11.5]],
       [[66, 1.4], [74, 1.8], [83, 2.2]], [[43, 11.5], [48, 6], [53, -6], [57, -14], [60, -19]]],

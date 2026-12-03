@@ -18990,16 +18990,12 @@ function mobLines(segs, col, w = 1) { const c = typeof col === 'number' ? col : 
 // ---- 안개 늪 ----
 // 혀 두꺼비: 낮고 넓적한 늪두꺼비. 올리브빛 등에 짙은 얼룩·사마귀, 누런 배와 턱, 정수리에 솟은 금빛 눈(가로 동공), 넓은 입 선,
 // 접힌 굵은 뒷다리와 물갈퀴 발, 등엔 개구리밥. 뛰면 뒷다리를 쭉 뻗고, 혀를 겨눌 땐 목주머니가 부풀며 몸을 낮추고, 혀를 쏠 땐 입을 벌려요.
-// 안개 두꺼비(정예): 1.65배, 희끄무레한 잿빛 초록 피부에 지의류 얼룩, 등에 김이 솟는 안개 굴뚝 셋, 늘어진 턱살, 흐린 눈.
-// 서리 두꺼비(서리 고원 정예): 희푸른 피부에 푸른 반점, 등줄기 고드름 다발, 머리에 앉은 서리, 얼음빛 눈.
+// 정예(안개 두꺼비·서리 두꺼비)는 아래 drawSpinyToad가 그려요.
 const TD_C = { skin: [78, 108, 62], skinD: [54, 78, 48], spot: [40, 60, 40], wart: [132, 150, 84], belly: [208, 196, 136], jaw: [182, 168, 108], throat: [230, 200, 150],
   eye: [240, 196, 70], pupil: [26, 20, 18], mouth: [44, 34, 30], inner: [150, 60, 70], weed: [140, 200, 74] };
-const TD_E = { ...TD_C, skin: [122, 134, 118], skinD: [92, 104, 94], spot: [80, 92, 84], wart: [176, 182, 162], belly: [214, 210, 186], jaw: [190, 188, 168], throat: [230, 222, 202],
-  eye: [216, 214, 168], lichen: [200, 206, 150], vent: [104, 110, 100], fog: [226, 232, 228] };
-const TD_F = { ...TD_C, skin: [172, 200, 222], skinD: [128, 160, 192], spot: [88, 130, 184], wart: [222, 238, 250], belly: [238, 246, 252], jaw: [206, 222, 238], throat: [222, 238, 252],
-  eye: [150, 228, 255], ice: [208, 238, 255], rime: [246, 252, 255] };
 function drawToad(e) {
-  const big = e.type === 'elite', CC = !big ? TD_C : e.frost ? TD_F : TD_E, K = big ? 1.65 : 1, t = G.time;
+  if (e.type === 'elite') return drawSpinyToad(e);
+  const CC = TD_C, K = 1, t = G.time;
   const R = mobRig(e, K, { rise: .9, warn: (e.state === 'aim' || e.state === 'fogW') && Math.floor(t * 14) % 2 === 1 }), { st, dead } = R;
   let hp = { z: 0, sv: 1, sw: 1, air: false };
   if (st === 'chase') { hp = hopShape((e.hop || 0) % 1); R.z += hp.z * .34 * K; }
@@ -19027,7 +19023,6 @@ function drawToad(e) {
   B(.36, 0, .25 - jaw, .2, CC.jaw, 'solid');
   const throat = aim ? .6 + aim * .7 : fog ? 1.6 : st === 'rest' || st === 'chase' ? (Math.sin(t * 2.2 + e.bob) > .6 ? .55 : 0) : 0;
   if (throat && !dead) B(.42, 0, .19 - jaw, .14 * throat, CC.throat, 'gloss');
-  if (big && !e.frost) B(.32, 0, .11, .17, CC.jaw, 'solid');   // 늘어진 턱살
   if (dead) return R.done();
   if (gape > .3) B(.47, 0, .3 - jaw * .5, .09, CC.inner, 'solid');   // 벌린 입 속
   for (const sd of [-1, 1]) {   // 입 선
@@ -19041,25 +19036,146 @@ function drawToad(e) {
     if (blink) B(.35, sd * .16, .55, .072, CC.skinD);
     else { R.ball(W(.35, sd * .16, .55), .07, CC.eye, 'gloss'); R.tube(W(.41, sd * .135, .565), W(.41, sd * .19, .565), .018, .018, CC.pupil); }
   }
-  // 등 무늬: 짙은 얼룩, 사마귀, (늪) 개구리밥 · (안개) 지의류·안개 굴뚝 · (서리) 고드름·서리
+  // 등 무늬: 짙은 얼룩, 사마귀, 개구리밥
   const sq = K * R.sq;
   partMarks(W(.08, 0, .33), .31 * sq, 31 + (e.uid * 7 | 0) % 5, { patches: 5, patchC: CC.spot });
   partMarks(W(-.14, 0, .3), .34 * sq, 47, { patches: 4, patchC: CC.spot });
   for (const [f, s, h] of [[-.05, .16, .6], [-.25, -.12, .58], [.12, -.18, .58], [-.32, .15, .48], [.18, .2, .54]]) B(f, s, h, .042, CC.wart, 'solid');
-  if (!big) for (const [f, s] of [[-.08, .04], [0, -.08], [-.2, .02]]) B(f, s, .64, .032, CC.weed, 'solid', false);
-  else if (!e.frost) {
-    partMarks(W(.08, 0, .33), .31 * sq, 91, { patches: 3, patchC: CC.lichen });
-    for (const [f, s, h] of [[-.12, .13, .66], [-.26, -.06, .62], [.02, -.14, .64]]) {   // 등에 솟은 짧은 안개 구멍 (넓은 테두리·검은 구멍·김)
-      const top = W(f - .02, s * 1.05, h);
-      R.tube(W(f, s, .5), top, .1, .085, CC.vent, 'rock', true); R.ball(top, .075, CC.wart, 'rock'); R.ball(R.D(top, 0, 0, .025), .05, [30, 32, 30]);
-      if (!STILL && Math.random() < .14) bodySpark(top, CC.fog, .7, .25);
-    }
-  } else {
-    for (let k = 0; k < 6; k++) { const f = .12 - k * .09, s = (k % 2 ? .07 : -.07); R.tube(W(f, s, .58), W(f - .06, s * 1.7, .86 + (k % 3 === 1 ? .16 : 0)), .055, .01, CC.ice, 'ice'); }
-    for (const [f, s] of [[.3, .1], [.27, -.12], [.36, 0]]) B(f, s, .56, .04, CC.rime, 'solid', false);
-  }
+  for (const [f, s] of [[-.08, .04], [0, -.08], [-.2, .02]]) B(f, s, .64, .032, CC.weed, 'solid', false);   // 개구리밥
   drawTongue(e, W(.5, 0, .28), TONGUE(e));
   R.shade(W(-.05, 0, .3), .36); R.shade(W(.32, 0, .3), .22);
+  R.done();
+}
+
+// 가시 두꺼비 (정예 둘, 사용자가 보여 준 그림 참고): 키 큰 네발 두꺼비 짐승. 곧게 버틴 굵은 앞다리·웅크린 뒷다리(큰 넓적다리)·검은 발톱,
+// 턱 밑에서 배까지 크림빛, 낮게 내민 넓적한 머리에 큰 둥근 눈(붉은 눈꺼풀·검은 동공)·끝이 올라간 넓은 입·아래턱 송곳니,
+// 정수리에 굽은 큰 뿔 둘과 얼굴 둘레 작은 가시, 등·어깨·다리에 뒤로 굽은 가시, 몸의 짙은 얼룩, 마디마다 가시 돋은 꼬리.
+// 안개 두꺼비: 청록 살갗·검은 뿔과 가시·주황 눈·붉은 상처 얼룩, 콧구멍에서 김. 서리 두꺼비: 푸른 살갗·얼음 가시·남빛 뿔에 서리 끝·
+// 얼음빛 눈·남보라 동상 얼룩, 턱 밑 고드름과 머리·등의 서리.
+// 뛸 땐 앞발을 뻗고 뒷다리를 뒤로 차며 꼬리를 들고, 혀를 겨눌 땐 웅크려 머리를 낮추고 목을 부풀리며, 안개를 뿜을 땐 고개를 쳐들고 입을 벌려요.
+const SP_E = { skin: [70, 126, 110], skinD: [46, 90, 82], belly: [212, 212, 162], jaw: [198, 200, 150], throat: [232, 230, 188], blot: [138, 40, 44], blotD: [92, 28, 34],
+  spine: [34, 32, 40], spM: 'solid', horn: [40, 36, 46], hornT: [96, 90, 104], claw: [30, 28, 34], eye: [250, 138, 34], lid: [170, 46, 36], pupil: [22, 16, 14],
+  mouth: [34, 28, 30], inner: [150, 48, 58], teeth: [238, 230, 198], fog: [226, 232, 228], dust: [96, 110, 90] };
+const SP_F = { ...SP_E, skin: [110, 156, 204], skinD: [74, 112, 166], belly: [228, 238, 248], jaw: [206, 222, 240], throat: [236, 246, 252], blot: [76, 78, 150], blotD: [50, 52, 112],
+  spine: [168, 220, 250], spM: 'ice', horn: [44, 60, 98], hornT: [206, 236, 255], claw: [40, 54, 88], eye: [96, 214, 255], lid: [40, 58, 112], pupil: [14, 22, 46],
+  mouth: [30, 36, 58], inner: [116, 64, 108], teeth: [242, 250, 255], fog: [222, 240, 255], ice: [196, 232, 255], rime: [246, 252, 255], dust: [200, 214, 228] };
+function drawSpinyToad(e) {
+  const CC = e.frost ? SP_F : SP_E, K = 1.45, t = G.time;
+  const R = mobRig(e, K, { rise: 1.2, warn: (e.state === 'aim' || e.state === 'fogW') && Math.floor(t * 14) % 2 === 1 }), { st, dead } = R;
+  let hp = { z: 0, sv: 1, sw: 1, air: false };
+  if (st === 'chase') { hp = hopShape((e.hop || 0) % 1); R.z += hp.z * .3 * K; }
+  if (st !== 'spawn') hopLand(e, !!hp.air, .75 * K, CC.dust);
+  const air = !!hp.air, gro = st === 'groggy', aim = st === 'aim' ? clamp(1 - e.t / (e.T || .8), 0, 1) : 0, fog = st === 'fogW' ? clamp(1 - e.t / .8, 0, 1) : 0;
+  const gape = (st === 'tongue' || st === 'reel') && e.ext > .05 ? 1 : fog * .8;
+  R.sv = (1 + (hp.sv - 1) * .55) * (st === 'rest' ? .97 + Math.sin(t * 5) * .02 : gro ? .9 + Math.sin(t * 9) * .025 : 1); R.sw = 1 + (hp.sw - 1) * .55;
+  R.hc = .4; R.pit = air ? -.14 : aim * .14 - fog * .22 + (gro ? .13 : 0); R.low = aim * .08 + (gro ? .08 : 0);
+  const W = R.W, B = (f, s, h, r, c, m = 'leather', body = true) => R.ball(W(f, s, h), r, c, m, body);
+  // 부위 (제 자리 f, s, h, 반경): 어깨 혹·등·엉덩이·머리·양 볼·뒷넓적다리
+  const SHO = [.2, 0, .6, .3], BAK = [-.04, 0, .52, .31], RMP = [-.3, 0, .4, .28], HED = [.44, 0, .74, .2], CHK = sd => [.45, sd * .11, .7, .16], THI = sd => [-.3, sd * .22, .38, .18];
+  // 가시 하나: 밑동 a(세상 점)에서 몸 방향 (f, s, h)로 길이 L, 끝은 뒤로 굽어요 (두 마디)
+  const spike = (a, f, s, h, L, r = .036, col = CC.spine, back = .3) => {
+    const n = Math.hypot(f, s, h); f /= n; s /= n; h /= n;
+    const mid = R.D(a, f * L * .5 - L * back * .22, s * L * .5, h * L * .52), tip = R.D(a, f * L - L * back, s * L, h * L * .9);
+    R.tube(a, mid, r, r * .52, col, CC.spM); R.tube(mid, tip, r * .52, r * .08, col, CC.spM);
+  };
+  // 부위 P 겉면 (nf, ns, nh) 쪽 점: 반경의 k배 자리
+  const at = (P, nf, ns, nh, k) => { const n = Math.hypot(nf, ns, nh); return [P[0] + nf / n * P[3] * k, P[1] + ns / n * P[3] * k, P[2] + nh / n * P[3] * k]; };
+  const on = (P, nf, ns, nh, L, r) => spike(W(...at(P, nf, ns, nh, .9)), nf, ns, nh, L * 1.2, r * 1.15);
+  // 얼룩: 겉면에 살짝 묻힌 작은 공이라 둥글고 깨끗한 무늬로 보이고 몸의 명암을 따라가요
+  // (곁에 작은 공 하나를 더 붙여 모양이 동그랗지만은 않게)
+  const blot1 = (P, nf, ns, nh, r, col) => { const q = at(P, nf, ns, nh, 1), n = Math.hypot(nf, ns, nh), d = r * .6; R.ball(W(q[0] - nf / n * d, q[1] - ns / n * d, q[2] - nh / n * d), r, col, 'leather', true); };
+  const blot = (P, nf, ns, nh, r, col = CC.blot) => { r *= 1.35; blot1(P, nf, ns, nh, r, col); blot1(P, nf + .3, ns, nh - .18, r * .7, col); };
+  // ---- 다리 ----
+  const legs = [];
+  for (const sd of [-1, 1]) {
+    // 뒷다리: 큰 넓적다리, 무릎은 앞·바깥으로 접히고 발은 땅에 (뛰면 뒤로 쭉 차요)
+    const T = THI(sd), hip = W(T[0], T[1], T[2]), hf = air ? W(-.84, sd * .3, .16) : R.G(-.14, sd * .42, .03);
+    const kh = rwIK(hip, hf, .34 * K * R.sq, .34 * K * R.sq, air ? [-R.fx * .2 + R.sx * sd * .4, -R.fy * .2 + R.sy * sd * .4, -.8] : [R.fx * .8 + R.sx * sd * .7, R.fy * .8 + R.sy * sd * .7, .35]);
+    B(T[0], T[1], T[2], T[3], CC.skin);
+    R.tube(hip, kh.el, .13, .1, CC.skin, 'leather', true); R.tube(kh.el, kh.wr, .085, .06, CC.skinD, 'leather', true);
+    const dir = air ? -1 : 1, hp2 = R.D(kh.wr, .05 * dir, 0, .04);
+    R.ball(hp2, .07, CC.skinD, 'leather', true);
+    for (const a of [-.5, 0, .5]) R.tube(R.D(hp2, .05 * dir, a * .05 * sd, 0), R.D(hp2, .15 * dir * Math.cos(a), (a * .1 + .02) * sd, -.03), .028, .006, CC.claw);
+    // 앞다리: 어깨 근육에서 곧게 내려 버팀 (팔꿈치는 뒤·바깥), 뛰면 앞으로 뻗어요
+    const sh = W(.25, sd * .21, .58), ff = air ? W(.7, sd * .26, .16) : R.G(.33, sd * .31, .03);
+    const kf = rwIK(sh, ff, .32 * K * R.sq, .32 * K * R.sq, [-R.fx * .55 + R.sx * sd * .55, -R.fy * .55 + R.sy * sd * .55, 0]);
+    B(.25, sd * .21, .58, .15, CC.skin);
+    R.tube(sh, kf.el, .125, .1, CC.skin, 'leather', true); R.tube(kf.el, kf.wr, .1, .075, CC.skin, 'leather', true);
+    const fp = R.D(kf.wr, .03, 0, .05);
+    R.ball(fp, .085, CC.skinD, 'leather', true);
+    for (const a of [-.55, 0, .55]) R.tube(R.D(fp, .06, a * .06 * sd, 0), R.D(fp, .17 * Math.cos(a), (a * .11 + .015) * sd, -.035), .03, .006, CC.claw);
+    R.shade(kh.wr, .09, air ? 1 : 2); R.shade(kf.wr, .09, air ? 1 : 2);
+    legs.push({ sd, kh, kf });
+  }
+  // ---- 몸: 엉덩이·등·높은 어깨 혹, 턱 밑에서 배까지 크림빛 ----
+  for (const P of [RMP, BAK, SHO]) B(P[0], P[1], P[2], P[3], CC.skin);
+  B(.02, 0, .32, .24, CC.belly, 'solid'); B(.27, 0, .42, .25, CC.belly, 'solid');
+  const throat = aim ? .5 + aim * .7 : fog ? .5 + fog * .9 : (Math.sin(t * 1.8 + e.bob) > .7 ? .3 : 0);
+  B(.4 + throat * .05, 0, .54 - throat * .03, .2 + throat * .05, throat > .4 ? CC.throat : CC.belly, throat > .4 ? 'gloss' : 'solid');   // 목 (부풀면 반들)
+  // ---- 꼬리: 마디 일곱, 한쪽으로 휘어 흔들려요 ----
+  const ts = (e.uid | 0) % 2 ? 1 : -1, sw = Math.sin(t * 1.7 + e.bob) * .06, lift = air ? .12 : 0;
+  const tail = [[-.48, 0, .34], [-.66, ts * .05 + sw * .4, .24 + lift], [-.82, ts * .16 + sw, .17 + lift], [-.9, ts * .3 + sw * 1.6, .15 + lift * .7]];
+  const TP = [];
+  for (let k = 0; k < 7; k++) { const u = k / 6, q = hnCurve(tail, u), r = lerp(.15, .04, u); TP.push([q, r]); R.ball(W(...q), r, k % 2 ? CC.skinD : CC.skin, 'leather', true); }
+  // ---- 머리: 넓적한 정수리·양 볼, 아래턱 (입을 벌리면 내려가요) ----
+  const jaw = gape * .09;
+  B(HED[0], 0, HED[2], HED[3], CC.skin); for (const sd of [-1, 1]) { const C = CHK(sd); B(C[0], C[1], C[2], C[3], CC.skin); }
+  B(.46, 0, .55 - jaw, .17, CC.jaw, 'solid');
+  if (dead) { R.shade(W(-.05, 0, .3), .42); return R.done(); }
+  if (gape > .3) B(.54, 0, .62 - jaw * .5, .1, CC.inner, 'solid');   // 벌린 입 속
+  // 입: 끝이 위로 올라간 넓은 입 선, 아래턱 송곳니
+  const ML = [[.62, 0, .64], [.605, .1, .64], [.585, .18, .65], [.54, .24, .67], [.49, .26, .7]];
+  for (const sd of [-1, 1]) for (let k = 0; k < ML.length - 1; k++) { const a = ML[k], b = ML[k + 1]; R.tube(W(a[0], a[1] * sd, a[2]), W(b[0], b[1] * sd, b[2]), .021, .021, CC.mouth); }
+  for (const [f, s] of [[.61, .06], [.58, .15]]) for (const sd of [-1, 1]) R.tube(W(f, s * sd, .62 - jaw), W(f + .012, s * sd, .68 - jaw), .024, .004, CC.teeth);
+  // 눈: 붉은 눈꺼풀 테 위로 큰 둥근 눈, 검은 동공 (가끔 깜빡)
+  const blink = ((t * .8 + e.bob * 3) % 4.7) < .13;
+  for (const sd of [-1, 1]) {
+    B(.49, sd * .135, .855, .094, CC.lid);
+    if (blink) B(.53, sd * .138, .868, .086, CC.lid);
+    else { R.ball(W(.53, sd * .138, .868), .086, CC.eye, 'gloss'); R.ball(W(.608, sd * .142, .874), .033, CC.pupil, 'solid'); }
+  }
+  // 뿔: 정수리에서 위·바깥으로 굽었다가 끝이 안쪽 앞으로 (마디 열)
+  for (const sd of [-1, 1]) {
+    const pts = [[.4, .09, .9], [.33, .2, 1.04], [.33, .25, 1.18], [.42, .2, 1.3], [.53, .11, 1.34]].map(q => [q[0], q[1] * sd, q[2]]);
+    for (let k = 0; k < 10; k++) { const u = k / 9; R.ball(W(...hnCurve(pts, u)), lerp(.075, .015, u), u > .8 ? CC.hornT : CC.horn, 'leather'); }
+  }
+  // 얼굴 둘레 작은 가시 (볼·뒤통수), 정수리 가운데 하나
+  for (const sd of [-1, 1]) {
+    const C = CHK(sd);
+    on(C, .15, sd, .55, .1, .024); on(C, -.15, sd, .05, .11, .026); on(C, .05, sd, -.45, .08, .02);
+    on(HED, -.75, sd * .4, .6, .12, .028);
+  }
+  on(HED, -.2, 0, 1, .09, .024);
+  // 등·어깨·엉덩이 가시 (뒤로 굽음)
+  on(SHO, .15, 0, 1, .22, .042); on(BAK, 0, 0, 1, .22, .044); on(RMP, -.9, 0, .5, .13, .034);
+  for (const sd of [-1, 1]) {
+    on(SHO, .1, sd * .45, 1, .2, .04); on(SHO, -.1, sd * .95, .4, .17, .036);
+    on(BAK, 0, sd * .6, .85, .21, .04); on(BAK, 0, sd, .2, .15, .034);
+    on(RMP, 0, sd * .4, 1, .18, .038); on(RMP, -.4, sd * .85, .4, .14, .032);
+  }
+  // 다리 가시: 앞다리 팔꿈치 바깥, 뒷넓적다리 위
+  for (const { sd, kh, kf } of legs) { spike(kf.el, -.5, sd, .2, .12, .03); spike(kh.el, .1, sd, .7, .12, .03); on(THI(sd), -.2, sd * .6, 1, .13, .032); }
+  // 꼬리 등 가시와 끝 가시
+  for (const k of [1, 3, 5]) { const [q, r] = TP[k]; spike(W(q[0], q[1], q[2] + r * .85), -.2, 0, 1, .1 - k * .01, .03); }
+  { const [q] = TP[6], [q5] = TP[5]; spike(W(...q), q[0] - q5[0], q[1] - q5[1], q[2] - q5[2] + .02, .1, .03, CC.spine, 0); }
+  // 얼룩 (몸·넓적다리·앞다리 어깨)
+  const u0 = (e.uid | 0) % 3;
+  for (const sd of [-1, 1]) {
+    blot(SHO, .3, sd * .5, .75, .07); blot(SHO, -.2, sd * .95, .15, .055, CC.blotD);
+    blot(BAK, .1, sd * .75, .65, .08); blot(BAK, -.1, sd, -.15, .06);
+    blot(RMP, -.25, sd * .8, .45, .07, u0 === 1 ? CC.blotD : CC.blot); blot(RMP, .05, sd * .45, .9, .05, CC.blotD);
+    blot(THI(sd), 0, sd, .3, .06); blot(HED, -.4, sd * .6, .7, .04, CC.blotD);
+  }
+  blot(BAK, -.2, 0, 1, .065, CC.blotD);
+  // 서리: 턱 밑 고드름, 머리·등 서리 / 콧구멍·입에서 김 (서리는 찬 김)
+  if (e.frost) {
+    for (const [f, s, L] of [[.49, .07, .1], [.48, -.08, .08], [.44, .13, .07], [.44, -.14, .06]]) R.tube(W(f, s, .41 - jaw), W(f + .01, s, .41 - jaw - L), .028, .004, CC.ice, 'ice');
+    for (const [f, s, h] of [[.38, .06, .93], [.36, -.08, .92], [.12, .12, .88], [-.1, -.1, .82], [-.3, .08, .68]]) B(f, s, h, .035, CC.rime, 'solid', false);
+  }
+  if (!STILL && Math.random() < (fog ? .55 : .05)) bodySpark(fog ? W(.64, 0, .6 - jaw) : W(.63, (Math.random() < .5 ? -1 : 1) * .05, .73), CC.fog, fog ? 1.1 : .5, fog ? 1.4 : .2);
+  if (gro) mobDizzy(R, W(.44, 0, 1.12));
+  drawTongue(e, W(.62, 0, .6 - jaw * .5), TONGUE(e));
+  R.shade(W(-.05, 0, .3), .42); R.shade(W(.44, 0, .6), .2); R.shade(W(...hnCurve(tail, .6)), .1);
   R.done();
 }
 

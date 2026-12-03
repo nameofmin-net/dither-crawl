@@ -2090,7 +2090,13 @@ function renderRift(box) {
   $('tclose').addEventListener('click', closeTown);
 }
 function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} ${ZONES[z].name}`; }
+// 이정표 돌로 가기: z번 구역 입구(-1은 마을). 하엘의 부탁 전엔 이정표로도 못 나가요 (지도 worldmap.js도 이걸 불러요)
+function wayGo(z) {
+  const lk = MAP.town && z >= 0 ? gateLock(z) : null; if (lk) { closeTown(); setStatus(lk, 2.6); sound('fail'); return; }
+  closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0] || {})}</small>`);
+}
 function renderWays(box) {
+  if (window.WorldMap) return WorldMap.render(box);   // 12/3: 손그림 도트 세계 지도 (worldmap.js). 아래 지역 표는 지도가 없을 때만
   // 12/2 PC UI: 긴 버튼 줄 대신 지역마다 한 줄(지역 이름 + 구역 칸 셋), 균열 던전·상점은 왼쪽 칸에. 화면 높이 안에 다 들어감
   box.innerHTML = '';
   const head = document.createElement('div');
@@ -2100,8 +2106,7 @@ function renderWays(box) {
   const body = document.createElement('div'); body.className = 'tbody waysb';
   box.appendChild(body);
   const ways = C.ways || [0];
-  const go = z => () => { const lk = MAP.town && z >= 0 ? gateLock(z) : null; if (lk) { closeTown(); setStatus(lk, 2.6); sound('fail'); return; }   // 하엘의 부탁 전엔 이정표로도 못 나가요
-    closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</small>`); };
+  const go = z => () => wayGo(z);
   const side = document.createElement('div'); side.className = 'wayside';
   const sbtn = (html, fn, off) => { const b = btn(html, fn, off); b.className = 'waybtn'; side.appendChild(b); return b; };
   const shead = t => { const h = document.createElement('h3'); h.textContent = t; side.appendChild(h); };
@@ -17266,7 +17271,7 @@ function townMsg(t) { townNote = t; const el = $('townnote'); if (el) el.textCon
 function renderTown() {
   const b = townOpen, box = $('townbox');
   if (!b) return;
-  box.classList.toggle('skw', b.type === 'skills');
+  box.classList.toggle('skw', b.type === 'skills'); box.classList.toggle('wm', b.type === 'way' && !!window.WorldMap);
   if (b.type === 'way') return renderWays(box);
   if (b.type === 'rift') return renderRift(box);
   if (b.type === 'skills') return renderSkills(box);
@@ -17534,6 +17539,7 @@ addEventListener('keydown', e => {
   if (k === 'm' && !townOpen && !invOpen && !statsOpen) return toggleMenu(true);
   if (k === 'i' || k === 'tab') return toggleInv();
   if (k === 'p' && !townOpen) return toggleStats();
+  if (townOpen && townOpen.type === 'way' && window.WorldMap && WorldMap.key(k)) return;   // 지도: 방향키·WASD·패드 십자로 돌 고르기, Enter·스페이스로 가기
   if (townOpen) { if (k === 'escape' || k === 'f') closeTown(); return; }
   if (k === 'escape' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); return; }
   if (k === 'u' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); }   // 가방·능력치를 열어 둔 채 U: 그 창을 닫고 스킬 창

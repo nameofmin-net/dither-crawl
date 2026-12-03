@@ -33,6 +33,11 @@ SFX = {
     'sh_cackle': ([('grunt1', 1.3, .16, .32, 0, 1), ('grunt1', 1.4, .16, .32, .14, .9), ('grunt1', 1.5, .16, .32, .28, .85), ('grunt1', 1.35, .16, .34, .43, .8),
                    ('snarl3', 1.5, .15, .3, .02, .3, 'highpass=f=700')], 'highpass=f=180,equalizer=f=1800:t=q:w=1:g=3', .8),
     'sh_whisper': ([('ghost5', 1.25, .1, 1.0, 0, 1, 'highpass=f=900'), ('ghost5', 1.6, .3, .9, .1, .5, 'highpass=f=1500')], 'highpass=f=600,lowpass=f=6500,tremolo=f=9:d=0.4', .85),
+    # 해적 (12/3): 사람 목소리는 악마 목소리를 조금만 높여 거친 뱃사람 기합·웃음, 물에 빠진 선원은 늦춘 망령 신음
+    'pir_yell': ([('grunt2', 1.08, .3, .75, 0, 1), ('growl1', 1.15, 0, .5, .02, .3, 'highpass=f=300')], 'highpass=f=150,equalizer=f=1400:t=q:w=1:g=2', .55),
+    'pir_laugh': ([('grunt1', 1.1, .16, .34, 0, 1), ('grunt1', 1.15, .16, .34, .17, .9), ('grunt1', 1.2, .16, .34, .34, .85), ('grunt1', 1.05, .16, .36, .52, .8)], 'highpass=f=140,equalizer=f=1500:t=q:w=1:g=2', .9),
+    'pir_die': ([('dies', 1.3, .5, 1.4, 0, 1), ('grunt2', 1.1, .3, .7, 0, .4)], 'highpass=f=150', .85),
+    'drown_groan': ([('ghost5', .78, 0, 1.4, 0, 1), ('ghost1', .85, .4, 1.3, .2, .5)], 'lowpass=f=2600,aecho=0.7:0.5:70:0.3', 1.3),
 }
 
 # 합성 소리: 이름: (만드는 함수(t 배열) → 파형, 전체 필터, 길이)
@@ -95,6 +100,37 @@ def _clicks(t, rate, freqs, dec, seed, groups=None):   # 딸깍 무리: 짧은 �
     return np.convolve(c, ker)[:n]
 def _bones(t): return _clicks(t, 38, [1450, 2300, 3100], .012, 22) + np.random.default_rng(23).standard_normal(len(t)) * .02
 def _chain(t): return _clicks(t, 0, [2350, 3720, 5150, 6900], .045, 24, groups=[0, .12, .2, .33, .41, .5]) * np.minimum(1, (t[-1] - t) / .15).clip(0, 1)
+def _pistol(t):   # 수발총: 날카로운 탕 + 짧은 쿵 + 화약 꼬리
+    r = np.random.default_rng(31); n = r.standard_normal(len(t))
+    boom = np.sin(2 * np.pi * np.cumsum(85 + 260 * np.exp(-t / .008)) / B.SR) * np.exp(-t / .07)
+    return n * np.exp(-t / .0035) * 2.2 + boom * 1.1 + _leaky(n, .9) * 3 * np.exp(-t / .22) * np.minimum(1, t / .004)
+def _cannon(t):   # 대포: 아주 낮은 쿵, 터지는 소리, 길게 울리는 우르릉
+    r = np.random.default_rng(32); n = r.standard_normal(len(t))
+    boom = np.sin(2 * np.pi * np.cumsum(38 + 130 * np.exp(-t / .03)) / B.SR) * np.exp(-t / .38)
+    return boom * 1.6 + n * np.exp(-t / .012) * 1.2 + _leaky(n, .985) * 9 * np.exp(-t / .9) * np.minimum(1, t / .01)
+def _whistle(t):   # 날아오는 포탄: 높은 휘파람이 내려앉아요
+    u = t / t[-1]; f = (1900 - 1150 * u ** 1.2) * (1 + .008 * np.sin(2 * np.pi * 7 * t)); ph = 2 * np.pi * np.cumsum(f) / B.SR
+    r = np.random.default_rng(33); env = np.minimum(1, t / .25) * np.clip((t[-1] - t) / .08, 0, 1) * (.4 + .6 * u)
+    return (np.sin(ph) + .25 * np.sin(ph * 2.01) + r.standard_normal(len(t)) * .08) * env
+def _creak(t):   # 삐걱: 나무가 비비며 끊어 끊어 미끄러져요
+    u = t / t[-1]; rate = 38 + 55 * np.sin(np.pi * u); ph = np.cumsum(rate) / B.SR; c = np.zeros(len(t)); c[1:][np.diff(np.floor(ph)) > 0] = 1
+    r = np.random.default_rng(34); c *= r.uniform(.5, 1.2, len(t))
+    k = np.arange(int(B.SR * .05)) / B.SR; ker = sum(np.sin(2 * np.pi * f * k) * g for f, g in [(380, 1), (910, .6), (1620, .35)]) * np.exp(-k / .012)
+    return np.convolve(c, ker)[:len(t)] * np.sin(np.pi * np.clip(u, 0, 1)) ** .5
+def _parrot(t):   # 앵무새 꽥꽥: 거친 높은 소리 두 마디
+    out = np.zeros(len(t)); r = np.random.default_rng(35)
+    for t0, d, f0 in [(0, .16, 1250), (.2, .22, 1450)]:
+        m = (t >= t0) & (t < t0 + d); tt = t[m] - t0; u = tt / d
+        f = f0 * (1 + .35 * np.sin(np.pi * u)) ; ph = 2 * np.pi * np.cumsum(f) / B.SR
+        car = np.sin(ph + 2.6 * np.sin(ph * 1.5)); env = np.sin(np.pi * u) ** .6
+        out[m] += (np.tanh(car * 2.5) + r.standard_normal(m.sum()) * .25) * env
+    return out
+def _splash(t):   # 물 튀김: 쏴 + 뽀글
+    r = np.random.default_rng(36); n = r.standard_normal(len(t)); out = (n - _leaky(n, .6)) * np.exp(-t / .14) * np.minimum(1, t / .006) * 1.4 + _leaky(n, .8) * 2 * np.exp(-t / .3)
+    for k in range(9):
+        t0 = r.uniform(.03, .55); d = r.uniform(.03, .07); m = (t >= t0) & (t < t0 + d); tt = t[m] - t0
+        out[m] += np.sin(2 * np.pi * np.cumsum(r.uniform(380, 700) * (1 + tt / d * 1.4)) / B.SR) * np.exp(-tt / (d * .35)) * r.uniform(.2, .45)
+    return out
 SYN = {
     'fuse': (_fuse, 'highpass=f=2200,lowpass=f=9000', 1.2),
     'war_drum': (_drum, 'lowpass=f=3500', .7),
@@ -108,6 +144,12 @@ SYN = {
     'sh_chant': (_chant, 'lowpass=f=3000,aecho=0.8:0.5:60|140:0.3|0.2', 1.6),
     'bone_rattle': (_bones, 'highpass=f=600,lowpass=f=8000', .6),
     'chain_rattle': (_chain, 'highpass=f=900', .7),
+    'pistol': (_pistol, 'lowpass=f=9500,aecho=0.8:0.45:55|120:0.28|0.14', .7),
+    'cannon': (_cannon, 'lowpass=f=4200,aecho=0.8:0.6:170|400:0.34|0.2', 2.1),
+    'cball_whistle': (_whistle, 'highpass=f=500,lowpass=f=5000', .95),
+    'wood_creak': (_creak, 'highpass=f=200,lowpass=f=3500', .9),
+    'parrot': (_parrot, 'highpass=f=600,lowpass=f=7000', .5),
+    'splash': (_splash, 'highpass=f=120,lowpass=f=8000', .9),
 }
 
 def build(name):

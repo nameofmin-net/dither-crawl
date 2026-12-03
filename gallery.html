@@ -137,15 +137,15 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612030537"></script>
-<script src="engine.js?v=202612030537"></script>
-<script src="items.js?v=202612030537"></script>
-<script src="pfx.js?v=202612030537"></script>
-<script src="pfx-ui.js?v=202612030537"></script>
-<script src="dungeon.js?v=202612030537"></script>
-<script src="town.js?v=202612030537"></script>
-<script src="game.js?v=202612030537"></script>
-<script src="dragon.js?v=202612030537"></script>
+<script src="map.js?v=202612030731"></script>
+<script src="engine.js?v=202612030731"></script>
+<script src="items.js?v=202612030731"></script>
+<script src="pfx.js?v=202612030731"></script>
+<script src="pfx-ui.js?v=202612030731"></script>
+<script src="dungeon.js?v=202612030731"></script>
+<script src="town.js?v=202612030731"></script>
+<script src="game.js?v=202612030731"></script>
+<script src="dragon.js?v=202612030731"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -263,14 +263,15 @@ const MAPS = [
   { id: 'z_8', name: '구역 9 장면', sub: '붉은등 둥지', shot: 'gallery-shots/zone08.png', desc: '붉은 협곡의 구역 9. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_ds1', name: '구역 14 장면', sub: '불모래 언덕', shot: 'gallery-shots/desert1.png', desc: '모래 바다의 첫 구역. 붉은 협곡 남쪽 끝에서 하늘이 확 열리고, 바람 물결이 진 모래 언덕 사이로 사암 기둥·묻힌 열주·오아시스·부서진 대상 수레가 있어요. 길에는 낙타 도적 떼가 돌아다니고, 모래 밑에는 전갈·독사·개미지옥이 숨어 있어요. 모래가 꺼진 골은 모래 늪이라 널빤지 다리로만 건너요 (2026-12-02).' },
   { id: 'z_ds2', name: '구역 15 장면', sub: '고래뼈 분지', shot: 'gallery-shots/desert2.png', desc: '모래 바다의 보스 구역. 무너진 성문(F)을 지나면 거대한 고래 갈비뼈가 둥글게 두른 분지예요. 한가운데 모래 밑에서 우르사크가 헤엄쳐요 — 체력이 반쯤 깎이면 모래 폭풍이 불고 바닥 곳곳이 모래 늪으로 꺼져요 (2026-12-02).' },
+  { id: 'z_pr1', name: '구역 16 장면', sub: '검은 돛 해적선', shot: 'gallery-shots/pirate1.png', desc: '검은 돛 바다의 단 하나뿐인 구역. 마을 나루터에서 해적 사냥선을 타고 나가면, 앞바다에 닻을 내린 거대한 해적선 한 척이 구역 전체예요. 건널판으로 뱃머리에 올라 돛대·대포·화물 사이 갑판을 따라 고물 쪽 선장의 방까지 가요. 갑판 밖은 모두 바다라 세게 밀린 해적은 물에 빠지고, 뱃전 밑 물속엔 물에 빠진 선원이 숨어 있어요. 선장 모르그가 반쯤 지치면 갑판 곳곳이 부서져 구멍이 나요 (2026-12-03).' },
   { id: 'z_9', name: '구역 10 장면', sub: '무너진 성문', shot: 'gallery-shots/zone09.png', desc: '무너진 성채의 구역 10. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_10', name: '구역 11 장면', sub: '번개 맞은 탑', shot: 'gallery-shots/zone10.png', desc: '무너진 성채의 구역 11. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_11', name: '구역 12 장면', sub: '빈 왕좌의 방', shot: 'gallery-shots/zone11.png', desc: '무너진 성채의 구역 12. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_12', name: '구역 13 장면', sub: '눈보라 고개', shot: 'gallery-shots/zone12.png', desc: '서리 고원의 구역 13. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_13', name: '구역 14 장면', sub: '얼어붙은 호수', shot: 'gallery-shots/zone13.png', desc: '서리 고원의 구역 14. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_14', name: '구역 15 장면', sub: '거인의 옥좌', shot: 'gallery-shots/zone14.png', desc: '서리 고원의 구역 15. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
-  { id: 'z_og1', name: '구역 22 장면', sub: '뼈 무덤 굴', shot: 'gallery-shots/ogre1.png', desc: '오우거 동굴의 첫 구역. 서리 고원 아래 산을 뚫은 따뜻한 큰 굴이에요. 잿더미와 커다란 발자국, 갉아 먹은 뼈가 깔린 흙빛 바닥에 화로·고기 건조대·가죽 틀·거수의 엄니가 벽을 따라 늘어서고, 주술사의 초록 불 토템이 빈터를 지켜요. 김이 오르는 끓는 온천 골은 돌판 다리로만 건너요 (2026-12-02).' },
-  { id: 'z_og2', name: '구역 23 장면', sub: '대족장의 연회 동굴', shot: 'gallery-shots/ogre2.png', desc: '오우거 동굴의 보스 구역. 엄니 박힌 통나무 문(F)을 열면 거수 다리를 꿴 큰 모닥불과 거수 머리뼈 왕좌, 조상 토템 넷, 돌 탁자가 있는 연회장이에요. 바르곤은 배가 고파지면 저 모닥불로 가서 고기를 뜯어요. 격노하면 바닥에 초록 주술 고리 다섯이 피어나요 (2026-12-02).' },
+  { id: 'z_og1', name: '구역 23 장면', sub: '뼈 무덤 굴', shot: 'gallery-shots/ogre1.png', desc: '오우거 동굴의 첫 구역. 서리 고원 아래 산을 뚫은 따뜻한 큰 굴이에요. 잿더미와 커다란 발자국, 갉아 먹은 뼈가 깔린 흙빛 바닥에 화로·고기 건조대·가죽 틀·거수의 엄니가 벽을 따라 늘어서고, 주술사의 초록 불 토템이 빈터를 지켜요. 김이 오르는 끓는 온천 골은 돌판 다리로만 건너요 (2026-12-02).' },
+  { id: 'z_og2', name: '구역 24 장면', sub: '대족장의 연회 동굴', shot: 'gallery-shots/ogre2.png', desc: '오우거 동굴의 보스 구역. 엄니 박힌 통나무 문(F)을 열면 거수 다리를 꿴 큰 모닥불과 거수 머리뼈 왕좌, 조상 토템 넷, 돌 탁자가 있는 연회장이에요. 바르곤은 배가 고파지면 저 모닥불로 가서 고기를 뜯어요. 격노하면 바닥에 초록 주술 고리 다섯이 피어나요 (2026-12-02).' },
   { id: 'z_15', name: '구역 16 장면', sub: '재 내리는 비탈', shot: 'gallery-shots/zone15.png', desc: '잿빛 화산의 구역 16. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_16', name: '구역 17 장면', sub: '용암 갈라진 틈', shot: 'gallery-shots/zone16.png', desc: '잿빛 화산의 구역 17. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_17', name: '구역 18 장면', sub: '분화구', shot: 'gallery-shots/zone17.png', desc: '잿빛 화산의 구역 18. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
@@ -509,7 +510,7 @@ function pick(id) {
     applyRegion(cave ? 'cave' : MAP.region || 0);
   }
   groundAt = town ? [MAP.plaza.x + 2, MAP.plaza.y + 2] : cave ? [MAP.hall.x - 2.2, MAP.hall.y - 2.2] : [MAP.clearings[0].x, MAP.clearings[0].y];   // 동굴: the far wall of the dragon's hall sits behind it
-  if (reg === 8 || reg === 9 || reg === 11) { const c = MAP.clearings.filter(c => !c.cut && !c.gallery).sort((a, b) => b.r - a.r)[0]; if (c) groundAt = [c.x, c.y]; }   // 굴: 가장 넓은 빈터 바닥
+  if (reg === 8 || reg === 9 || reg === 11 || reg === 12) { const c = MAP.clearings.filter(c => !c.cut && !c.gallery).sort((a, b) => b.r - a.r)[0]; if (c) groundAt = [c.x, c.y]; }   // 굴: 가장 넓은 빈터 바닥
   if (marsh) MAP.pools = info.pool ? [{ x: groundAt[0] + (id === 'm_ferry' ? 0 : .1), y: groundAt[1] + (id === 'm_ferry' ? 0 : .1), r: id === 'm_ferry' ? 2.4 : 2.1 }] : [];
   if (canyon && !MAP.clearings.some(c => c.gallery)) MAP.clearings.push({ x: -6, y: -6, r: 13, gallery: true });   // the canyon's open floor under the subject
   if (where !== 'town') buildWalkGrid();
@@ -699,7 +700,7 @@ function buildList() {
     group(list, '붉은 협곡의 적', Object.entries(ENEMIES).filter(([, e]) => e.canyon).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     for (const r of [10]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '서리 고원의 적', Object.entries(ENEMIES).filter(([, e]) => e.frost).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
-    for (const r of [4, 11, 5, 6, 7]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    for (const r of [12, 4, 11, 5, 6, 7]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '특수 이벤트', Object.entries(ENEMIES).filter(([, e]) => e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
   }
 }

@@ -362,6 +362,10 @@ const BASES = {
     blade: [236, 222, 190], shaft: [138, 100, 66], orb: [255, 184, 60], desc: '우르사크의 등에 박혀 있던 옛 작살을 고래뼈로 다시 깎은 거예요. 미늘이 셋이라 한 번 물면 놓지 않아요. 모래고래 우르사크에게서만 나와요.' },
   uq_whale2: { name: '모래 노래 고둥', type: '목걸이', slot: 'neck', req: 1, fixed: 'sandwhale', imp: { res_fire: 18, mp: 30, move: 6 }, icon: 'acc_nk_002',
     desc: '우르사크의 숨구멍 곁에 박혀 있던 소라 고둥에 실을 꿴 목걸이예요. 귀에 대면 모래 바다 밑 노래가 들리고, 발걸음이 모래 위를 미끄러지듯 가벼워져요. 모래고래 우르사크에게서만 나와요.' },
+  uq_corsair: { name: '모르그의 해적검', type: '한손검', slot: 'main', hands: 1, req: 1, fixed: 'corsair', form: 'saber', min: 17, max: 24, interval: .27, range: 1.7, stat: '힘+민첩', kb: .5, hs: .06, groggy: 5, kind: 'slash', imp: { crit: 6, gold: 20 }, icon: 'wpn_1h_002',
+    blade: [226, 230, 238], guard: [226, 186, 90], desc: '모르그가 허리띠에 차고 다니던 굽은 해적검이에요. 닻을 휘두르느라 뽑을 일이 거의 없었지만, 금 손잡이 고리 끝의 작은 해골만은 늘 반짝반짝 닦아 뒀대요. 붉은수염 선장 모르그에게서만 나와요.' },
+  uq_corsair2: { mat: 'leather', name: '모르그의 해골 모자', type: '투구', slot: 'head', req: 1, fixed: 'corsair', armor: 12, hp: 24, imp: { gold: 20, crit: 5, move: 5 }, color: [74, 48, 32], color2: [236, 230, 214], icon: 'arm_hd_001',
+    desc: '앞에 흰 해골 문장을 박은 작은 갈색 해적 모자예요. 모르그의 큰 머리엔 늘 작아 보였지만 한 번도 벗은 적이 없대요. 바닷바람에 절어 뻣뻣하지만, 쓰면 발걸음이 가볍고 눈이 매서워져요. 붉은수염 선장 모르그에게서만 나와요.' },
   uq_ogre: { name: '바르곤의 선돌 몽둥이', type: '둔기', slot: 'main', hands: 2, req: 1, fixed: 'ogrechief', min: 44, max: 62, interval: .66, range: 1.6, stat: '힘', kb: 1.7, hs: .14, groggy: 18, kind: 'smash', imp: { hp: 50, atk: 10 }, icon: 'wpn_mc_003',
     head: [158, 150, 136], shaft: [118, 84, 54], orb: [255, 170, 70], desc: '바르곤이 굴 입구의 선돌을 뽑아 가죽끈으로 통나무에 묶은 몽둥이예요. 새겨진 옛 그림이 맞힐 때마다 붉게 달아올라요. 오우거 대족장 바르곤에게서만 나와요.' },
   uq_ogre2: { mat: 'leather', name: '대주술사의 해골 가면', type: '투구', slot: 'head', req: 1, fixed: 'ogrechief', armor: 14, hp: 28, imp: { mp: 30, mregen: 2, res_cold: 15 }, color: [226, 212, 180], color2: [96, 200, 140], icon: 'arm_hd_001',
@@ -825,7 +829,7 @@ const WA_THEME = {
   6: { acc: [255, 232, 120], acc2: [80, 110, 200], glow: [204, 230, 255], metal: [170, 200, 250], wood: [68, 74, 100], grip: [60, 66, 90], guard: [226, 204, 120] },   // 폭풍 첨탑: 번개 무늬
   7: { acc: [218, 168, 255], acc2: [100, 64, 168], glow: [248, 216, 255], metal: [200, 170, 255], wood: [70, 52, 100], grip: [60, 46, 90], guard: [214, 184, 255] },   // 별빛 틈: 별·떠 있는 조각
 };
-const WA_FIXED = { brood: 1, gobking: 1, sandwhale: 2, ogrechief: 3, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
+const WA_FIXED = { brood: 1, gobking: 1, sandwhale: 2, corsair: 2, ogrechief: 3, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
 const WA_PLAN = { uq_horn: 0, uq_ash: 5, uq_twin: 7, uq_split: 5 };
 const waRegion = (b, id) => (b.fixed ? (WA_PLAN[id] != null ? WA_PLAN[id] : WA_FIXED[b.fixed] || 0) : b.region || 0);
 const waTier = b => (b.fixed ? 8 : WA_TIER[b.region || 0]);
@@ -1027,7 +1031,16 @@ function waDagger(K, b, id, reg, t) {
 function waSword(K, b, id, reg, t) {
   const F = b.form;
   let s0 = 15, s1 = 53, hw = 2, c = 0;
-  if (F === 'saber') {   // 곡도: 휜 날, 손등을 감싸는 D자 고리
+  if (b.fixed === 'corsair') {   // 모르그의 해적검: 넓게 휜 날, 금 D자 고리, 해골 자루끝, 붉은 술
+    waGrip(K, 4, 12, -1, 1);
+    K.ring(2.4, 0, 0, 2.6, (s, r, top, bot) => (bot ? 'H' : 'h'));   // 해골 자루끝
+    K.px(2, -1, 'k'); K.px(2, 1, 'k');
+    K.stroke([[13, 1], [12.4, 5.4], [7.5, 6], [3.5, 4], [2.6, 2]], .9, (s, r, top, bot) => (bot ? 'B' : 'b'));   // 금 고리
+    waGuard(K, 12, 4.4, 2.2, { lo: -4.4, hi: 3, curl: -1.4, knob: 1 });
+    waBlade(K, 15, 54, waTaper(2.6, .78, .25), u => -Math.sin(u * Math.PI * .74) * 4.6, { fuller: [.03, .55], fc: 1.1, fw: .5 });
+    for (const [s, r] of [[3, -4], [2, -5], [3, -6]]) K.px(s, r, 'a');   // 붉은 술
+    s1 = 54; c = -3;
+  } else if (F === 'saber') {   // 곡도: 휜 날, 손등을 감싸는 D자 고리
     waGrip(K, 4, 12, -1, 1);
     waPommel(K, 3, 0, 2);
     K.stroke([[13, 1], [12.5, 4.6], [8, 5.2], [4, 3.6], [3, 1.5]], .8, (s, r, top, bot) => (bot ? 'B' : 'b'));   // D자 고리
@@ -1068,8 +1081,8 @@ function waSword(K, b, id, reg, t) {
     waBlade(K, 15, 52, waTaper(1.9, .82, .2), 0, { fuller: [.04, .62], fw: .5 });
     s1 = 52;
   }
-  waBladeDecor(K, reg, t, s0, s1, c, hw, { teeth: 1, noVine: !F });
-  if (t >= 6) K.star(s1 - 8, -8, t >= 7);
+  waBladeDecor(K, reg, t, s0, s1, c, hw, { teeth: b.fixed === 'corsair' ? 0 : 1, noVine: !F });
+  if (t >= 6 && b.fixed !== 'corsair') K.star(s1 - 8, -8, t >= 7);
 }
 /* ── 양손검(대검): 긴 손잡이, 아주 넓은 날, 큰 날밑 ── */
 function waGreat(K, b, id, reg, t) {

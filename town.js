@@ -748,6 +748,7 @@ function buildTown() {
   buildPier();
   plazaDeco();
   dockDeco();
+  if (MAP.hunter && window.DN && DN.buildHunter) DN.buildHunter(MAP.hunter);   // 해적 사냥선 (검은 돛 바다로 가는 배, dungeon.js)
   townTrees();
   townWalk(ob0);
 }

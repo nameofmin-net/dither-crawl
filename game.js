@@ -2815,13 +2815,32 @@ let ST = null;     // numbers worked out from the equipment
 itemLvCap = () => (C && !window.GALLERY ? (C.level || 1) + ILVL_OVER : Infinity);
 const newSeeds = () => ZONES.map(() => 1 + Math.floor(Math.random() * 1e6));
 function newCharacter() {
-  const c = { level: 1, xp: 0, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
+  const c = { level: 1, xp: 0, xpV: 2, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
   for (const s of SLOTS) c.equip[s.id] = null;
   c.equip.main = makeItem('wpn_1h_001', 0, 1);
   c.stash = Array(STASH_W * STASH_H).fill(null); c.stashGrid = 1; c.bagGrid = 1;
   c.stashTabs = [c.stash, Array(STASH_W * STASH_H).fill(null), Array(STASH_W * STASH_H).fill(null)]; c.stashTab = 0;
   c.zids = zoneIds(); try { c.sids = STORY.map(ch => ch.boss); } catch (e) {}   // 12/2: 구역·이야기 장 이름표 (migrateZones·migrateStory)
   return c;
+}
+// 12/3 경험치 곡선을 바꿈(xpNeed): 지금까지 모은 경험치(예전 곡선으로 센 합)는 그대로 두고 새 곡선으로 레벨을 다시 세요.
+// 올라간 레벨만큼 능력치 포인트 +5씩, 60을 넘친 경험치는 전설 레벨로. 처음 들어올 때 알림 한 번(closeTitle → c.xpMig)
+function migrateXp(c) {
+  if (c.xpV === 2) return;
+  c.xpV = 2;
+  const L0 = Math.max(1, Math.min(60, c.level || 1)); let tot = Math.max(0, c.xp || 0);
+  if (L0 >= 60) {   // 전설 레벨도 같은 식으로: 예전 단계 경험치(예전 59→60의 50%+1%p씩)를 다 더해 새 단계로
+    const P = c.para; if (!P || !P.lv) return;
+    const oldPN = n => Math.round(xpNeedV1(59) * (.5 + .01 * n)); let pt = P.xp || 0; for (let n = 0; n < P.lv; n++) pt += oldPN(n);
+    let lv = 0; while (pt >= paraNeed(lv)) { pt -= paraNeed(lv); lv++; }
+    if (lv > P.lv) { c.xpMig = { para: [P.lv, lv] }; P.lv = lv; } P.xp = Math.round(pt); return;
+  }
+  for (let l = 1; l < L0; l++) tot += xpNeedV1(l);
+  let L = 1; while (L < 60 && tot >= xpNeed(L)) { tot -= xpNeed(L); L++; }
+  if (L <= L0) { c.xp = Math.min(Math.round(tot), xpNeed(L0) - 1); if (L < L0) c.xp = 0; return; }   // 새 곡선은 늘 예전보다 같거나 낮아요 (안전장치)
+  c.statPoints = (c.statPoints || 0) + 5 * (L - L0); c.level = L; c.xpMig = { lv: [L0, L] };
+  if (L >= 60) { c.xp = 0; if (tot > 0) { const P = c.para || (c.para = { lv: 0, xp: 0, pts: {} }); P.xp += tot; while (P.xp >= paraNeed(P.lv)) { P.xp -= paraNeed(P.lv); P.lv++; } P.xp = Math.round(P.xp); } }
+  else c.xp = Math.round(tot);
 }
 function loadCharacter() {
   try {
@@ -2840,6 +2859,7 @@ function loadCharacter() {
       if (c.stats && c.stats.wil == null) c.stats.wil = 0;   // 의지 came later
       while (c.seeds.length < ZONES.length) c.seeds.push(1 + Math.floor(Math.random() * 1e6));   // new zones since this save
       migrateZones(c); migrateStory(c); migrateTut(c);   // 12/2 새 던전: 사이에 끼어든 구역·이야기 장에 맞춰 번호를 옮겨요
+      migrateXp(c);   // 12/3 경험치 곡선: 모은 경험치는 그대로, 레벨은 새 곡선으로 다시 셈
       return c;
     }
   } catch (e) { /* storage blocked or broken: start fresh */ }
@@ -2859,7 +2879,12 @@ const autoSaveOk = () => !!C && !noSave && !window.titleOpen && !window.creatorS
 function saveNow() { if (autoSaveOk()) save(); }
 // 클라우드 저장(cloud.js)에 알림: 구역·마을·레벨업·좋은 템. cloud.js가 30초 간격으로 묶어서 올린다
 function cloudPoke(why) { try { if (window.Cloud) window.Cloud.poke(why); } catch (e) { /* ignore */ } }
-const xpNeed = l => Math.round(80 * Math.pow(l, 2.25) + 120);
+// 밸런스 점검(12/3): 새 던전 넷이 끼어 구역이 32개(Lv1→58)가 됐는데, 필요 경험치(80·L^2.25)는 레벨마다 빠르게 불어나서
+// 구역을 한 번씩 다 깨고 와도 협곡부터 뒤처져 마지막 보스(Lv60) 앞에 Lv37쯤이었어요(장비는 캐릭터 레벨+3까지만 힘을 내니 더 버거움).
+// 앞 레벨(1~6)은 그대로, 그 뒤는 540·L^1.3으로 완만하게: 구역 몹을 85~90% 잡고 상자·발견·이야기를 챙기면 구역에 들어설 때 그 구역 레벨쯤,
+// 다 잡으면 1~3레벨 앞서고, 마지막 보스 앞에서 59~60 (32구역을 실제로 만들어 몹 수·경험치를 센 결과)
+const xpNeedV1 = l => Math.round(80 * Math.pow(l, 2.25) + 120);   // 12/2까지의 곡선: 숙련도(masteryNeed)는 예전 속도 그대로 이걸로 세요
+const xpNeed = l => Math.round(Math.min(xpNeedV1(l), 540 * Math.pow(l, 1.3) + 200));
 const mobXp = l => Math.round(6 * Math.pow(l, 1.4) + 6);
 const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg');   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
 
@@ -3037,6 +3062,12 @@ function affixOnDeath(e) {
 // 플레이어 힘이 몹 체력 곡선보다 빨리 커, 같은 레벨 보스를 평타 몇 대에 잡았어요(Lv15 약 25대 → Lv58 약 6대).
 // Lv12까지는 그대로, 그 뒤 레벨마다 +7.5%: 레벨에 맞는 장비(에픽·강화 레벨/4)로 지역 보스 평타 약 30대, 마지막 보스 약 45대
 const bossHpGrow = L => 1 + .075 * Math.max(0, L - 12);
+// 정예도 같은 까닭으로(12/3): 같은 레벨 장비면 숲 정예는 평타 5~6대, 별빛 틈 정예는 1~2대였어요. Lv5부터 레벨마다 +4.5% → 끝까지 4~5대
+const eliteHpGrow = L => 1 + .045 * Math.max(0, L - 5);
+// 보스 체력 배율(일반 30 기준, 없으면 늦은 보스 42): 같은 레벨 표준 캐릭터로 보스방 싸움을 돌려 본 잡는 시간을 앞뒤 보스와 비슷하게 (12/3).
+// 껍데기가 칼날 피해를 절반 막는 붉은등·성주(둔기는 거의 그대로 들어감)와 물 위로 나올 때만 맞는 모래고래는 1.5~2.7배 오래 걸려서 덜고, 서리 거인은 혼자 짧아서(25초) 조금 더.
+// 마지막 보스 첫 모습은 뒤에 용(34)·참모습(36)이 이어져서 36 (dragon.js)
+const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, frost: 46, rift: 36 };
 function spawnEnemy(type, x, y, L) {
   const type0 = type, reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;
@@ -3044,7 +3075,7 @@ function spawnEnemy(type, x, y, L) {
   const pal = A ? A.pal : (REGION_MOB_PAL[reg] || null);
   const hpMult = type === 'boss' ? 30 : type === 'beetle' ? 1.4 : type === 'bat' ? .5 : type === 'fox' ? .6 : type === 'raider' ? .85 : type === 'lancer' ? .9 : type === 'elite' ? 5 : type === 'spore' ? .8 : type === 'wisp' ? .7 : type === 'toad' ? 1.15 : 1;
   // 밸런스 점검(11/28): gear outgrows ×1.09 per level, so past Lv24 enemies grow a little faster, and the old ×1.6→×1.25 cliff at Lv24 is gone
-  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) : 1.6));
+  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) : type === 'elite' ? 1.6 * eliteHpGrow(L) : 1.6));
   G.enemies.push({ type, lvl: L, x, y, hx: x, hy: y, vx: 0, vy: 0, yaw: Math.random() * 6.28, hp, maxHp: hp,
     r: type === 'boss' ? 1.6 : type === 'elite' ? .82 : type === 'spore' ? .5 : type === 'wisp' ? .45 : type === 'toad' ? .6 : type === 'lancer' || type === 'raider' ? .45 : type === 'beetle' ? .6 : type === 'bat' ? .4 : type === 'fox' ? .42 : .55, noclip: type === 'bat', awake: false, phase: 0,
     state: restState(type), t: 0, cd: (type === 'spore' || type === 'wisp' ? 1.8 : 1) + Math.random(), flash: 0, dx: 0, dy: 0, hitPlayer: false, bob: Math.random() * 6,
@@ -3114,21 +3145,21 @@ function populate() {
     const c = MAP.elites[0];
     spawnEnemy('boss', c.x, c.y, Math.min(LV_CAP, areaLevel(z) + 2));
     const q = G.enemies[G.enemies.length - 1];
-    q.hp = q.maxHp = Math.round(q.maxHp * (Z.boss === 'rift' ? 36 : 42) / 30);   // 마지막 보스는 첫 모습 36 → 용 34 → 참모습 36 (dragon.js)
+    q.hp = q.maxHp = Math.round(q.maxHp * (BOSS_HPK[Z.boss] || 42) / 30);   // 마지막 보스는 첫 모습 36 → 용 34 → 참모습 36 (dragon.js)
     Object.assign(q, LATE_BOSS[Z.boss], { bossId: Z.boss });
   }
   if (Z.boss === 'frost') {   // the frost giant sits on his throne at the end of the trail
     const c = MAP.elites[0];
     spawnEnemy('boss', c.x, c.y, Math.min(LV_CAP, areaLevel(z) + 2));
     const q = G.enemies[G.enemies.length - 1];
-    q.hp = q.maxHp = Math.round(q.maxHp * 40 / 30);
+    q.hp = q.maxHp = Math.round(q.maxHp * BOSS_HPK.frost / 30);
     Object.assign(q, { kind: 'frost', r: 1.6, state: 'chase' });
   }
   if (Z.boss === 'redback') {   // the red-back waits in the middle of the last clearing
     const c = MAP.elites[0];
     spawnEnemy('boss', c.x, c.y, Math.min(LV_CAP, areaLevel(z) + 2));
     const q = G.enemies[G.enemies.length - 1];
-    q.hp = q.maxHp = Math.round(q.maxHp * 40 / 30);
+    q.hp = q.maxHp = Math.round(q.maxHp * BOSS_HPK.redback / 30);
     Object.assign(q, { kind: 'redback', r: 1.5, state: 'chase' });
   }
   // 숨은 보스: some layouts, the drowned keeper waits by the old lighthouse in a hidden hollow
@@ -5068,7 +5099,7 @@ const MASTERY_NAME = { stab: '짧은검', slash: '한손검', cleave: '양손검
 const holdTxt = k => (k === 'fist' ? '맨손이나 권갑' : k === 'shield' ? '방패를' : MASTERY_NAME[k] + '을(를)');   // "…들어야 / 들면" 앞에 붙는 말
 const needTxt = k => (k === 'fist' ? '맨손이나 권갑이어야 쓸 수 있어요' : `${holdTxt(k)} 들어야 쓸 수 있어요`);
 const SKILL_TIERS = [3, 6, 10, 15, 20], SLOT_OF_TIER = { 3: 'rmb', 6: 'q', 10: 'e', 20: 'r' }, SLOT_KEYS = { rmb: '우클릭', q: 'Q', e: 'E', r: 'R', c: 'C' };
-const cumXp = L => { let s = 0; const f = Math.floor(L); for (let l = 1; l < f; l++) s += xpNeed(l); return s + (L - f) * xpNeed(f); };
+const cumXp = L => { let s = 0; const f = Math.floor(L); for (let l = 1; l < f; l++) s += xpNeedV1(l); return s + (L - f) * xpNeedV1(f); };   // 숙련도는 예전 곡선 그대로(12/3 레벨 곡선을 바꿔도 숙련 속도는 같게)
 const masteryNeed = M => M <= 1 ? 0 : cumXp(1.6 * M);   // 빠른 숙련: 예전 2.25 → 1.6 (필요 경험치 약 1/3)
 function masteryOf(kind) { C.mastery = C.mastery || {}; return C.mastery[kind] || (C.mastery[kind] = { xp: 0, lv: 1 }); }
 function refreshMastery(kind) { const m = masteryOf(kind); let M = 1; while (M < 20 && m.xp >= masteryNeed(M + 1)) M++; m.lv = M; return M; }
@@ -18033,6 +18064,11 @@ function closeTitle() {
   if (window.Camp) Camp.close();
   window.titleOpen = false; window.creatorScene = false; $('opening').classList.remove('open'); $('creator').classList.remove('open');
   clearInterval(prevT); G.paused = false; G.camEaseT = 1.2; save(); zoneTitle(C.zone); hud();
+  if (C.xpMig) {   // 12/3 경험치 곡선이 바뀌어 레벨을 다시 셌어요 (migrateXp)
+    const m = C.xpMig; delete C.xpMig; saveDirty = true;
+    setTimeout(() => toast(m.lv ? `레벨 ${m.lv[0]} → ${m.lv[1]}<small>필요 경험치 곡선이 바뀌어 지금까지 모은 경험치로 레벨을 다시 셌어요 · 능력치 포인트 +${5 * (m.lv[1] - m.lv[0])} (P)</small>`
+      : `전설 레벨 ${m.para[0]} → ${m.para[1]}<small>필요 경험치 곡선이 바뀌어 지금까지 모은 경험치로 다시 셌어요 · P 창에서 찍어요</small>`, 6), 2600);
+  }
 }
 window.openCreator = () => openCreator();
 function openCreator() {

@@ -6820,7 +6820,8 @@ function startMove(o) {
   if (p.mv) p.mv.cancel = true;
   const mv = { ...o, t: 0, yaw: p.yaw, gone: 0, sk: G.curSk, id: (G.mvId = (G.mvId || 0) + 1), hitN: new Map(), swA: null, swAcc: 0 };
   if (fsOneHand()) for (const b of mv.beats || []) if (b.hand === -1 || b.hand === 2) b.hand = 1;
-  p.mv = mv; p.atk = 0; p.act = null; p.onRelease = null; p.swingSk = null; p.sPose = null; p.charge = null; p.goto = null; p.queued = false; p.hold = null;
+  // p.at도 지워요(12/3): 예전엔 act만 지워서, 주먹이 나간 뒤(끝맺음 중)에 스킬을 쓰면 update가 p.act.wind에서 매 프레임 오류 → 게임이 통째로 멈췄어요
+  p.mv = mv; p.at = null; p.atk = 0; p.act = null; p.onRelease = null; p.swingSk = null; p.sPose = null; p.charge = null; p.goto = null; p.queued = false; p.hold = null;
   p.atkCd = Math.max(p.atkCd || 0, mv.T * (o.cdK ?? .8)); p.combatT = 0;
   if (o.lock) { p.lockT = Math.max(p.lockT || 0, mv.T); p.vx = p.vy = 0; }
   if (o.iframe) p.iframe = Math.max(p.iframe, o.iframe);
@@ -9028,6 +9029,7 @@ function castSkill(id) {
   try { fail = s.go(potency(id)); } finally { G.curSk = null; G.skHush = false; }
   for (const k in BUFF_INFO) if ((p[k] || 0) > bsnap[k] + .05) { BUFF_SRC[k] = { src: id, T: p[k] }; buffPrev[k] = p[k]; }   // 바로 건 효과는 이 스킬 것
   if (fail) { setStatus(fail, 1); return false; }
+  p.hold = null;   // 모으던 평타는 접어요: 왼쪽을 꾹 누른 채 스킬을 쓰면, 왼쪽을 뗄 때 모아 치기가 스킬 동작을 끊고 나가지 않게 (격투 스킬은 startMove가 이미 접음)
   { const f = SKILL_FX[id]; skillPose(s); if (f && f.snd) sound(f.snd, sndGain(f.snd, SK_CAST_DB[tw]));
     if (f && f.castOn && f.cast) pfx(f.cast, p.x, p.y, { z: 0, r: f.cr * (s.tier === 20 ? 1.5 : 1) * (1 + .05 * (rk - 1)), ...(f.fol ? { follow: p } : {}), life: f.life || 1.3, ...(palOf(f.pal) ? { palette: palOf(f.pal) } : {}) });
   }
@@ -11806,6 +11808,7 @@ function update(dt) {
   }
   for (const k of ['atkCd', 'roll', 'rollCd', 'rollCd2', 'rollCrit', 'iframe', 'hurt', 'chill', 'scorch']) p[k] = Math.max(0, (p[k] || 0) - dt);
   // the attack act: wind-up, cut, follow-through
+  if (p.at != null && !p.act) p.at = null;   // 동작이 지워진 휘두르기는 끝 (지운 곳이 p.at을 빠뜨려도 매 프레임 오류로 멈추지 않게)
   if (p.at != null) {
     p.at += dt;
     const A = p.act;
@@ -17666,15 +17669,31 @@ function toCanvas(e) {
   const r = canvas.getBoundingClientRect(), s = Math.max(r.width / VW, r.height / VH);
   return { x: (e.clientX - r.left - (r.width - VW * s) / 2) / s, y: (e.clientY - r.top - (r.height - VH * s) / 2) / s };
 }
-addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; G.mouse = toCanvas(e); });   // 터치는 조준점이 아니다
-canvas.addEventListener('pointerdown', e => {
+/* 마우스 버튼 (12/3): 포인터 이벤트는 처음 누른 버튼만 pointerdown, 마지막에 뗀 버튼만 pointerup으로 줘요. 그 사이에 겹쳐 누르고 떼는 버튼은
+   pointermove의 e.buttons(지금 눌린 버튼 비트)가 바뀌는 것으로만 와요. 예전엔 이걸 안 봐서 왼쪽을 누른 채 오른쪽을 누르면 스킬이 안 나갔고,
+   왼쪽을 먼저 떼면 모으기가 영영 안 풀려 몸이 모으는 자세로 굳었어요(격투가 돌려차기). 오른쪽을 먼저 떼면 'rmb'가 눌린 채로 남았고요.
+   그래서 마지막으로 본 e.buttons(mouseBtns)와 비교해 왼쪽(1)·오른쪽(2) 비트가 바뀐 만큼 누름·뗌으로 셈 — 창 밖에서 떼어 놓친 뗌도 다음 움직임에 풀려요 */
+let mouseBtns = 0;
+function mousePress(e, btn = e.button) {
   ensureAudio(); canvas.focus({ preventScroll: true });
   G.mouse = toCanvas(e);
   if (G.over) return;   // the death screen's buttons decide
-  if (e.button === 2) { G.keys.add('rmb'); G.castKey = 'rmb'; useSlot('h0'); }
+  if (btn === 2) { G.keys.add('rmb'); G.castKey = 'rmb'; useSlot('h0'); }
   else if (holdable() && !G.paused && G.player && !(G.player.roll > 0) && !G.player.chan) G.player.hold = { t: 0 };
   else attack();
+}
+function mouseRelease(btn) { if (btn === 2) G.keys.delete('rmb'); else if (btn === 0 && G.player && G.player.hold) holdRelease(); }
+addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') mouseBtns = e.buttons; }, true);
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;   // 터치는 조준점이 아니다
+  G.mouse = toCanvas(e);
+  const was = mouseBtns, now = e.buttons; if (was === now) return; mouseBtns = now;
+  for (const [btn, bit] of [[0, 1], [2, 2]]) {   // 겹쳐 누르고 뗀 버튼
+    if ((was & bit) && !(now & bit)) mouseRelease(btn);
+    else if (!(was & bit) && (now & bit) && e.target === canvas) mousePress(e, btn);
+  }
 });
+canvas.addEventListener('pointerdown', mousePress);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 /* 커서: 화살표 머리에 칼자루를 단 도트 칼 (16x16을 2배로). 끝(1,1)이 가리키는 점 */
 (function makeCursor() {
@@ -17825,7 +17844,7 @@ addEventListener('keydown', e => {
   G.keys.add(k);
 });
 addEventListener('keyup', e => G.keys.delete(keyOf(e)));
-addEventListener('pointerup', e => { if (e.button === 2) G.keys.delete('rmb'); else if (e.button === 0 && G.player && G.player.hold) holdRelease(); if (e.pointerType === 'touch') G.mouse = null; });
+addEventListener('pointerup', e => { if (e.pointerType !== 'touch') mouseBtns = e.buttons; mouseRelease(e.button); if (e.pointerType === 'touch') G.mouse = null; });
 addEventListener('blur', () => G.keys.clear());
 
 /* ---------- sound: CC0 samples layered over the old synth, region music, ambience ---------- */

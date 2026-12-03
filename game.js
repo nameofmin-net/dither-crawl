@@ -3227,7 +3227,7 @@ const REGION_MOB_PAL = {
   4: [[44, 48, 62], [110, 118, 140], [214, 222, 240]], 5: [[60, 20, 14], [180, 70, 30], [255, 200, 100]],
   6: [[40, 50, 90], [120, 150, 220], [255, 240, 150]], 7: [[30, 16, 70], [130, 90, 220], [255, 240, 255]],
 };
-const ELITE_OF = { 4: { kind: undefined, name: '피뢰탑 기사', r: .9 }, 5: { kind: 'furnace', name: '분화구 지기', r: 1 }, 6: { kind: undefined, name: '폭풍 부르는 사제', r: .9 }, 7: { kind: 'furnace', name: '별자리 파수꾼', r: 1 } };
+const ELITE_OF = { 4: { kind: undefined, name: '피뢰탑 기사', r: .9 }, 5: { kind: 'furnace', name: '분화구 지기', r: 1 }, 6: { kind: undefined, name: '폭풍 부르는 사제', r: .9 }, 7: { kind: 'furnace', name: '틈의 악마', r: 1 } };
 const recolorCache = new Map();
 function recolorFor(pal) {
   let m = recolorCache.get(pal);
@@ -8511,7 +8511,11 @@ function deathBits(e) {
     L.push({ x: e.x, y: e.y, z: R(o.z[0], o.z[1]) * big, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: R(o.vz[0], o.vz[1]), r: R(o.r[0], o.r[1]) * big, col: Array.isArray(o.col[0]) ? o.col[i % o.col.length] : o.col,
       mode: o.mode || 'solid', g: o.g ?? 16, drag: o.drag ?? 1, life: R(o.life[0], o.life[1]), t: 0, bounce: o.bounce ?? .35, splat: o.splat, rise: o.rise, flat: o.flat, spin: R(0, 6.28), long: o.long }); } };
   if (L.length > 140) L.splice(0, L.length - 140);
-  if (isBeetle(e)) {   // 껍질이 쪼개져 튀어요
+  if (e.ename === '틈의 악마') {   // 검푸른 살덩이·뼈 가시·산호 뿔 조각
+    add(6, { sp: [2, 4.5], z: [.6, 1], vz: [3, 6], r: [.1, .16], col: [DM_C.skin, DM_C.skinD], mode: 'solid', life: [1, 1.5], bounce: .35 });
+    add(6, { sp: [1.5, 4], z: [.8, 1.2], vz: [3, 6], r: [.03, .05], col: [DM_C.bone, DM_C.boneD], life: [.9, 1.3], long: .16, bounce: .4 });
+    add(4, { sp: [1, 3], z: [1.2, 1.6], vz: [2, 5], r: [.05, .08], col: [DM_C.coral, DM_C.coralL], mode: 'gloss', life: [.9, 1.3], bounce: .4 });
+  } else if (isBeetle(e)) {   // 껍질이 쪼개져 튀어요
     const c = e.frost ? [118, 168, 206] : e.kind === 'furnace' ? [104, 70, 60] : BEETLE;
     add(6, { sp: [2, 4.5], z: [.4, .6], vz: [3, 6], r: [.1, .16], col: [c, BEETLE_DARK], mode: 'shell', life: [1, 1.5], flat: true, bounce: .45 });
     add(5, { sp: [1, 3], z: [.2, .3], vz: [2, 4], r: [.03, .05], col: BEETLE_DARK, life: [.8, 1.1], long: .18 });
@@ -13207,11 +13211,12 @@ function updateBeetle(e, dt, dx, dy, dist, spd) {
   }
   if (e.state === 'heat') {
     e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -2 * dt, 2 * dt);
-    if (Math.random() < .5) G.sparks.push({ x: e.x + (Math.random() - .5), y: e.y + (Math.random() - .5), z: 1, vx: 0, vy: 0, vz: 2, t: 0, life: .4, color: SHELL_HOT, small: true });
+    const dmn = e.ename === '틈의 악마', hot = dmn ? DM_C.fire : SHELL_HOT, hot2 = dmn ? DM_C.skullH : [255, 220, 120];   // 틈의 악마는 푸른 혼불 (그림만)
+    if (Math.random() < .5) G.sparks.push({ x: e.x + (Math.random() - .5), y: e.y + (Math.random() - .5), z: 1, vx: 0, vy: 0, vz: 2, t: 0, life: .4, color: hot, small: true });
     if (e.t <= 0) {   // the shell vents: a ring of fire, then it is soft for a moment
       if (dist < 2.8 && p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * 2.4, e.x, e.y, e.lvl, true, 'elite');
-      G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, fire: true });
-      for (let n = 0; n < 24; n++) { const a = n / 24 * 6.283; G.sparks.push({ x: e.x, y: e.y, z: .3, vx: Math.cos(a) * 7, vy: Math.sin(a) * 7, vz: 1, t: 0, life: .35, color: n % 2 ? SHELL_HOT : [255, 220, 120] }); }
+      G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, fire: true, col: dmn ? DM_C.skull : undefined });
+      for (let n = 0; n < 24; n++) { const a = n / 24 * 6.283; G.sparks.push({ x: e.x, y: e.y, z: .3, vx: Math.cos(a) * 7, vy: Math.sin(a) * 7, vz: 1, t: 0, life: .35, color: n % 2 ? hot : hot2 }); }
       G.shake = Math.max(G.shake, .2); sound('thud');
       e.state = 'vent'; e.t = 1.6;
     }
@@ -19813,53 +19818,102 @@ function drawStormPriest(e) {
   R.shade(W(0, 0, .5), .32); R.shade(W(0, 0, 1.4), .2); R.shade(orb, .08);
   R.done();
 }
-
 // ---- 별빛 틈 ----
-// 떠도는 점: 디더 점으로 된 껍질(작은 점 스물넷이 천천히 굴러가는 공)이 지금 품은 원소 빛 심지를 감싸고, 심지 앞엔 나를 보는 눈동자 하나.
-// 둘레엔 기울어진 궤도 둘에 밝은 점이 돌아요. 원소가 바뀌면(불·냉기·번개) 껍질·심지 색이 바뀌고, 쏘기 전엔(cast) 껍질이 벌어지며 눈이 커져요.
+// 12/3 둘째: 틈의 주인(보라 별밤 몸·넝마)과 틈의 악마(검푸른 몸·청록 산호 뿔·뼈·푸른 해골빛)에 맞춰 잔몹 셋도 더 크고 사납게.
+// 공통 결: 별밤(void) 몸 + 크림빛 뼈 + 청록 눈빛.
+const RF_BONE = [226, 212, 182], RF_BONED = [164, 148, 120], RF_EYE = [130, 255, 226], RF_VOID = [176, 150, 255];
+// 떠도는 점: 틈에서 떨어져 나온 눈. 별밤이 비치는 공 몸이 통째로 하나의 눈이라, 위로 살짝 치켜뜬 큰 눈구멍에 원소 빛 홍채와
+// 세로로 찢어진 동공이 있고, 눈구멍 테를 따라 뼈 가시 일곱이 해처럼 뻗어요(쏘기 전엔 가시가 벌어지고 홍채가 커지며 동공이 가늘어져요).
+// 아래·뒤로 별빛 촉수 셋이 꿈틀대며 늘어지고 끝은 원소 빛, 둘레엔 원소 불티 여섯. 원소가 바뀌면 홍채·촉수 끝·불티 색이 바뀌어요.
+// 일식 빛 고리: 몸 둘레(화면 원)에 원소 빛 테와 디더로 번지는 빛, 천천히 도는 빛살 여덟 (틈의 주인 가슴 일식처럼)
+function rfCorona(R, p, r, c1, c2, k = 0) {
+  const q = partProj(p, r * R.K * R.sq); if (q.rp < 1.5) return;
+  const cl = c => rgb(...(R.fl ? FLASH : RECOLOR ? RECOLOR(c) : c)), C1 = cl(c1), C2 = cl(c2), t = G.time;
+  const r0 = q.rp * .9, r1 = q.rp * (1.3 + .15 * k), rl = q.rp * (.5 + .3 * k), M = Math.ceil(r1 + rl), rot = t * .6;
+  for (let dy = -M; dy <= M; dy++) for (let dx = -M; dx <= M; dx++) {
+    const n = Math.hypot(dx + .5, dy + .5); if (n < r0 || n > r1 + rl) continue;
+    const x = (q.sx + dx) | 0, y = (q.sy + dy) | 0; if (x < clipX0 || y < clipY0 || x > clipX1 || y > clipY1) continue;
+    const i = y * W + x; if (q.d < zb[i] - .06) continue;
+    let c = 0;
+    if (n < r0 + 1.1) c = C2;
+    else if (n < r1) { if (BAYER[(y & 3) * 4 + (x & 3)] < 1 - (n - r0) / (r1 - r0) * 1.1) c = C1; }
+    else { const a = Math.atan2(dy, dx) - rot, ph = Math.abs(((a / (Math.PI / 4)) % 1 + 1) % 1 - .5) * 2, L = rl * (.55 + .45 * Math.sin(Math.floor((a + 7) / (Math.PI / 4)) * 2.3 + t * 3)); if (ph > .88 && n < r1 + L) c = C1; }
+    if (c) pix[i] = c;
+  }
+}
 function drawMote(e) {
   const t = G.time, st = e.state || '', pal = MOTE_PAL[e.elemI || 0], cast = st === 'cast' ? clamp(1 - e.t / .8, 0, 1) : 0;
-  let a = 1; if (st === 'spawn') a = Math.max(.05, 1 - e.t / .7); if (st === 'dead') a = Math.max(.05, Math.min(1, e.t / .35));
-  const z = 1 + Math.sin(t * 2.5 + e.bob) * .2, R = mobRig(e, a, { warn: false }), W = R.W; R.z = z; R.sq = 1;
-  const rr = .36 * (1 + cast * .35), sp = t * .8 + e.bob;
-  for (let n = 0; n < 24; n++) {   // 껍질: 피보나치 구 위의 점, 천천히 굴러요
-    const y = 1 - (n + .5) / 12, r0 = Math.sqrt(Math.max(0, 1 - y * y)), an = n * 2.39996 + sp, x = Math.cos(an) * r0, s = Math.sin(an) * r0;
-    R.ball(W(x * rr, s * rr, y * rr), .05, n % 3 ? pal[0] : pal[1]);
+  let a = 1.5; if (st === 'spawn') a *= Math.max(.05, 1 - e.t / .7); if (st === 'dead') a *= Math.max(.05, Math.min(1, e.t / .35));
+  const z = 1.05 + Math.sin(t * 2.5 + e.bob) * .16, R = mobRig(e, a, { warn: false }), W = R.W; R.z = z; R.sq = 1;
+  const E = [.86, 0, .5], V = [-.5, 0, .86], P = (k, u, v) => W(E[0] * k + V[0] * v, u, E[2] * k + V[2] * v);   // 눈 방향 E(앞·위), 눈 둘레 축 (옆 u, 위 v)
+  R.ball(W(0, 0, 0), .25, RF_VOID, 'void', true);
+  if (st !== 'dead') rfCorona(R, W(0, 0, 0), .25, pal[1], pal[2], cast);
+  // 촉수 셋: 몸 아래·뒤에서 늘어져 물결쳐요
+  for (let k = 0; k < 3; k++) {
+    const s0 = (k - 1) * .11; let prev = W(-.06, s0, -.17);
+    for (let n = 1; n <= 5; n++) {
+      const u = n / 5, w = Math.sin(t * 4 + k * 1.9 - n * .9) * .07 * u, p = W(-.08 - u * .3 + w * .3, s0 * (1 + u * .9) + w, -.17 - u * .36 + Math.sin(t * 3 + k) * .03 * u);
+      R.tube(prev, p, lerp(.055, .02, u - .2), lerp(.055, .014, u), n > 3 ? pal[1] : [64, 46, 120], n > 3 ? 'glow' : 'leather', true); prev = p;
+    }
   }
-  R.ball(W(0, 0, 0), .18, pal[1], 'glow'); mobCore(R, W(0, 0, 0), .18, [[.7, pal[2]], [.35, [255, 255, 255]]]);
-  if (st !== 'dead') { const ey = W(.17, 0, .01); R.ball(ey, .055 + cast * .02, [250, 248, 255], 'gloss'); R.ball(R.D(ey, .035, 0, 0), .028 + cast * .01, [18, 8, 30]); }
-  for (let k = 0; k < 6; k++) { const an = t * (k < 3 ? 2.2 : -1.7) + k * 2.09, ri = .46, tl = k < 3 ? .5 : -.6; R.ball(W(Math.cos(an) * ri, Math.sin(an) * ri * Math.cos(tl), Math.sin(an) * ri * Math.sin(tl)), .03, pal[2], 'glow'); }
-  if (!STILL && Math.random() < .12 + cast * .4) bodySpark(W(0, 0, 0), pal[2], 1, .3);
-  R.shade(W(0, 0, 0), .22); R.done();
+  // 눈구멍 테 → 홍채 → 빛 → 동공
+  const er = .15 + cast * .03;
+  R.ball(P(.03, 0, 0), .2, [34, 18, 62], 'leather', true);
+  R.ball(P(.12, 0, 0), er, pal[1], 'gloss'); R.ball(P(.12 + er * .55, 0, 0), er * .55, pal[2], 'glow');
+  if (st !== 'dead') { const w = .03 - cast * .012; R.tube(P(.12 + er * .97, 0, -er * .6), P(.12 + er * .97, 0, er * .6), w, w, [14, 6, 24]); }
+  // 뼈 가시 일곱: 눈구멍 테에서 해처럼 바깥으로
+  const open = cast;
+  for (let k = 0; k < 7; k++) {
+    const an = k / 7 * 6.283 + .45, c = Math.cos(an), s = Math.sin(an), b = P(.1, c * .19, s * .19), tip = P(.13 + open * .03, c * (.32 + open * .09), s * (.32 + open * .09));
+    R.tube(b, tip, .038, .006, k % 2 ? RF_BONE : RF_BONED);
+  }
+  for (let k = 0; k < 6; k++) { const an = t * (k < 3 ? 2.2 : -1.7) + k * 2.09, ri = .5, tl = k < 3 ? .5 : -.6; R.ball(W(Math.cos(an) * ri, Math.sin(an) * ri * Math.cos(tl), Math.sin(an) * ri * Math.sin(tl)), .03, pal[2], 'glow'); }
+  if (!STILL && Math.random() < .12 + cast * .4) bodySpark(P(.2, 0, 0), pal[2], 1, .3);
+  R.shade(W(0, 0, 0), .24); R.done();
 }
 
-// 거울 그림자: 사람 꼴로 일어선 별밤 그림자(몸통·머리 안에 틈 너머 밤하늘이 비치고 테두리만 보랏빛, 팔다리는 짙은 보라). 얼굴엔 금 간 은빛 거울 가면, 가늘고 긴 팔에 손가락 갈퀴,
+// 거울 그림자: 사람보다 큰 별밤 그림자 사냥꾼. 구부정한 몸(몸통·머리에 틈 너머 밤하늘, 테두리 보랏빛), 금 간 은빛 거울 가면에 청록 눈빛과
+// 뒤로 굽은 뼈 뿔 둘, 목덜미·등줄기에 뼈 가시, 어깨와 허리에서 늘어진 별밤 넝마(틈의 주인처럼), 땅에 닿을 듯 긴 팔에 은빛 갈퀴 넷.
 // 둘레를 은빛 거울 조각 셋이 떠돌고 가장자리가 지글거려요. 웅크리면(crouch) 몸을 낮춰 갈퀴를 벌리고, 덤빌 땐(bite) 앞으로 쭉 뻗어 할퀴어요.
-const MS_C = { body: [200, 182, 255], limb: [168, 160, 222], limbD: [108, 100, 166], edge: [236, 232, 255], mask: [214, 222, 240], maskD: [120, 130, 168], crack: [46, 44, 70], eye: [12, 10, 22], shard: [196, 210, 240], shardD: [110, 120, 170] };
+const MS_C = { body: [200, 182, 255], limb: [150, 140, 214], limbD: [92, 84, 150], edge: [236, 232, 255], mask: [214, 222, 240], maskD: [120, 130, 168], crack: [46, 44, 70], eye: [12, 10, 22],
+  shard: [196, 210, 240], shardD: [110, 120, 170], rag: [120, 100, 210] };
 function drawMirrorShade(e) {
-  const R = mobRig(e, 1, { rise: 1.1 }), { t, st, dead } = R, CC = MS_C, W = R.W;
-  const g = mobGait(e, .28), mv = Math.max(e._gm || 0, st === 'bite' ? .8 : 0), crouch = st === 'crouch' ? 1 : 0, bite = st === 'bite' ? 1 : 0, back = st === 'back' ? 1 : 0;
-  R.hc = .55; R.pit = .14 + crouch * .22 + bite * .32 - back * .08; R.low = crouch * .12;
-  mobLegs(R, g, mv, { hip: .52, w: .11, st: .22, up: .14, r0: .08, r1: .045, c: CC.limb, cb: CC.limbD, m: 'gloss', boot: .05, toe: .14, plant: crouch * .12 });
-  R.tube(W(0, 0, .56), W(.04, 0, 1.04), .15, .23, CC.body, 'void', true);
-  R.ball(W(.06, 0, 1.12), .17, CC.body, 'void', true);
-  const hp = W(.1, 0, 1.33); R.ball(hp, .16, CC.body, 'void', true);
-  if (!dead) {   // 거울 가면: 은빛, 금 하나, 빈 눈
-    const mp = R.D(hp, .08, 0, -.01); R.ball(mp, .105, CC.mask, 'gloss');
-    for (const sd of [-1, 1]) R.ball(R.D(mp, .07, sd * .04, .02), .022, CC.eye);
-    mobLines([[R.D(mp, .1, -.05, .07), R.D(mp, .1, .0, .0)], [R.D(mp, .1, .0, .0), R.D(mp, .1, -.02, -.07)], [R.D(mp, .1, .0, .0), R.D(mp, .1, .05, -.03)]], CC.crack);
+  const R = mobRig(e, 1.22, { rise: 1.1 }), { t, st, dead } = R, CC = MS_C, W = R.W;
+  const g = mobGait(e, .32), mv = Math.max(e._gm || 0, st === 'bite' ? .8 : 0), crouch = st === 'crouch' ? 1 : 0, bite = st === 'bite' ? 1 : 0, back = st === 'back' ? 1 : 0;
+  R.hc = .55; R.pit = .24 + crouch * .22 + bite * .32 - back * .08; R.low = crouch * .12;
+  mobLegs(R, g, mv, { hip: .52, w: .12, st: .22, up: .14, r0: .085, r1: .045, c: CC.limb, cb: CC.limbD, m: 'gloss', boot: .05, toe: .14, toes: 3, claw: CC.edge, plant: crouch * .12 });
+  R.tube(W(0, 0, .56), W(.04, 0, 1.04), .15, .24, CC.body, 'void', true);
+  R.ball(W(.06, 0, 1.12), .18, CC.body, 'void', true);
+  const hp = W(.14, 0, 1.3); R.ball(hp, .155, CC.body, 'void', true);
+  // 넝마: 어깨·허리에서 늘어진 별밤 자락 (바람에 흔들림)
+  for (let k = 0; k < 7; k++) {
+    const an = (k / 6 - .5) * 3.6 + Math.PI, c = Math.cos(an), s = Math.sin(an), sw = Math.sin(t * 3 + k * 1.3) * .05, L = .32 + (k % 3) * .1;
+    const top = W(c * .17, s * .17, .66), bot = W(c * .22 - .08 - mv * .1 + sw, s * .24 + sw * .5, .66 - L);
+    R.tube(top, bot, .06, .025, CC.rag, 'void', true);
   }
-  // 팔: 가늘고 길게, 손가락 갈퀴 셋
+  for (const sd of [-1, 1]) { const top = W(-.06, sd * .2, 1.12); R.tube(top, W(-.2 - mv * .08, sd * .26, .74 + Math.sin(t * 2.6 + sd) * .04), .055, .02, CC.rag, 'void', true); }
+  // 등줄기 뼈 가시
+  for (let k = 0; k < 4; k++) { const b = W(-.12 + k * .02, 0, .82 + k * .13), L = .14 - k * .015; R.tube(b, R.D(b, -L, 0, L * .55), .035, .006, RF_BONE); }
+  if (!dead) {   // 거울 가면: 은빛, 금, 청록 눈빛, 뒤로 굽은 뿔
+    const mp = R.D(hp, .08, 0, -.01); R.ball(mp, .105, CC.mask, 'gloss');
+    for (const sd of [-1, 1]) { const ey = R.D(mp, .075, sd * .042, .02); R.ball(ey, .03, CC.eye); R.ball(R.D(ey, .014, 0, 0), .02, RF_EYE, 'glow'); }
+    mobLines([[R.D(mp, .1, -.05, .07), R.D(mp, .1, .0, .0)], [R.D(mp, .1, .0, .0), R.D(mp, .1, -.02, -.07)], [R.D(mp, .1, .0, .0), R.D(mp, .1, .05, -.03)]], CC.crack);
+    for (const sd of [-1, 1]) {
+      const pts = [R.D(hp, .02, sd * .09, .1), R.D(hp, -.04, sd * .2, .26), R.D(hp, -.17, sd * .25, .34), R.D(hp, -.32, sd * .2, .32)];
+      for (let k = 0; k < 7; k++) { const u = k / 6; R.ball(hnCurve(pts, u), lerp(.07, .016, u), u > .55 ? RF_BONE : RF_BONED, 'solid'); }
+    }
+  }
+  // 팔: 가늘고 길게, 은빛 갈퀴 넷
   for (const sd of [-1, 1]) {
-    const hd = bite ? W(.75, sd * .18, 1.0) : crouch ? W(.38, sd * .42, .7) : W(.22 + Math.sin(g + (sd > 0 ? 0 : Math.PI)) * .12 * mv, sd * .3, .58);
-    const k = mobArm(R, W(.04, sd * .2, 1.12), hd, .34, .34, sd, .06, .04, CC.limb, 'gloss', CC.limbD);
-    for (const o of [-.4, 0, .4]) R.tube(k.wr, R.D(k.wr, Math.cos(o) * .14 * (bite ? 1.2 : 1), sd * Math.sin(o) * .1, -.05), .022, .004, CC.edge);
+    const hd = bite ? W(.8, sd * .18, 1.0) : crouch ? W(.4, sd * .46, .62) : W(.24 + Math.sin(g + (sd > 0 ? 0 : Math.PI)) * .12 * mv, sd * .32, .42);
+    const k = mobArm(R, W(.04, sd * .21, 1.12), hd, .4, .4, sd, .065, .04, CC.limb, 'gloss', CC.limbD);
+    for (const o of [-.5, -.17, .17, .5]) { const m = R.D(k.wr, Math.cos(o) * .1, sd * Math.sin(o) * .08, -.03); R.tube(k.wr, m, .026, .018, CC.edge, 'gloss'); R.tube(m, R.D(m, Math.cos(o) * .1 * (bite ? 1.3 : 1), sd * Math.sin(o) * .05, -.06), .018, .003, CC.edge, 'gloss'); }
   }
   // 떠도는 거울 조각
-  if (!dead) for (let k = 0; k < 3; k++) { const an = t * 1.2 + k * 2.09, p = W(Math.cos(an) * .55, Math.sin(an) * .55, .9 + Math.sin(t * 2 + k) * .2); mobTri(R, p, R.D(p, .05, .07, .12), R.D(p, -.06, .05, -.08), CC.shard, CC.shardD); }
+  if (!dead) for (let k = 0; k < 3; k++) { const an = t * 1.2 + k * 2.09, p = W(Math.cos(an) * .6, Math.sin(an) * .6, .95 + Math.sin(t * 2 + k) * .2); mobTri(R, p, R.D(p, .05, .07, .12), R.D(p, -.06, .05, -.08), CC.shard, CC.shardD); }
   // 지글거리는 은빛 테두리: 몸통·머리 둘레(겹치는 안쪽은 빼고)에 점이 깜빡여 어두운 땅에서도 윤곽이 보여요
   if (!R.fl && !dead) {
-    const cs = [[W(0, 0, .62), .15], [W(.04, 0, .98), .23], [hp, .16]].map(([c, r]) => partProj(c, r * R.K * R.sq)), pts = [];
+    const cs = [[W(0, 0, .62), .15], [W(.04, 0, .98), .24], [hp, .155]].map(([c, r]) => partProj(c, r * R.K * R.sq)), pts = [];
     for (const q of cs) for (let k = 0, n = 8 + (q.rp | 0) * 2; k < n; k++) {
       if (Math.random() < .35) continue;
       const a = Math.random() * 6.283, x = q.sx + Math.cos(a) * (q.rp + .7), y = q.sy + Math.sin(a) * (q.rp + .7);
@@ -19867,61 +19921,133 @@ function drawMirrorShade(e) {
     }
     drawDots(pts, rgb(...CC.edge));
   }
-  R.shade(W(0, 0, .8), .2); R.shade(hp, .13);
+  R.shade(W(0, 0, .8), .22); R.shade(hp, .14);
   R.done();
 }
 
-// 깨진 별 조각: 공중에서 천천히 구르는 보랏빛 결정 무더기. 길이가 다른 결정 일곱이 뜨거운 흰 심지에서 뻗어 나오고, 작은 파편 셋이 둘레를 돌아요.
-// 돌진 예고엔 결정이 떨며 길어지고 심지가 달아오르며, 돌진엔 빠르게 회전하고, 박히면 비틀거려요.
-const SH_C = { c1: [178, 150, 248], c2: [126, 98, 222], c3: [226, 212, 255], core: [255, 250, 228], glow: [255, 236, 196] };
-const SH_DIR = [[1, 0, .2], [-.6, .7, .3], [-.5, -.8, .1], [.2, .3, 1], [.1, -.4, -.9], [.7, -.6, -.3], [-.8, .1, -.5]].map(v => { const m = Math.hypot(...v); return v.map(x => x / m); });
+// 깨진 별 조각: 공중에서 구르는 보라 결정 무더기(1.4배). 길이가 다른 결정 아홉(셋에 하나는 밤하늘이 비치는 별밤 결정)이 끝으로 갈수록 청록 빛으로 타오르고, 가운데 하얗게 끓는
+// 별 심지엔 세로로 찢어진 눈 하나가 나를 봐요. 작은 파편 넷이 둘레를 돌아요. 돌진 예고엔 결정이 떨며 길어지고 심지가 달아오르며,
+// 돌진엔 빠르게 회전하고, 박히면 비틀거려요.
+const SH_C = { c1: [100, 66, 190], c2: [176, 150, 255], c3: [140, 108, 228], tip: [150, 240, 236], tipD: [98, 190, 214], core: [236, 255, 252], glow: [170, 250, 240], iris: [120, 236, 230], pupil: [30, 8, 40] };
+const SH_DIR = [[1, 0, .2], [-.6, .7, .3], [-.5, -.8, .1], [.2, .3, 1], [.1, -.4, -.9], [.7, -.6, -.3], [-.8, .1, -.5], [.4, .8, -.4], [-.3, -.3, .9]].map(v => { const m = Math.hypot(...v); return v.map(x => x / m); });
 function drawStarShard(e) {
-  const R = mobRig(e, 1, { warn: e.state === 'windup' && Math.floor(G.time * 14) % 2 === 1 }), { t, st, dead } = R, CC = SH_C, W = R.W;
+  const R = mobRig(e, 1.4, { warn: e.state === 'windup' && Math.floor(G.time * 14) % 2 === 1 }), { t, st, dead } = R, CC = SH_C, W = R.W;
   const wind = st === 'windup' ? clamp(1 - e.t / .65, 0, 1) : 0, chg = st === 'charge' ? 1 : 0, stun = st === 'stun' || st === 'groggy' ? 1 : 0;
   const z0 = .72 + Math.sin(t * 3 + e.bob) * .08 - stun * .2, spin = t * (chg ? 12 : 1.4) + e.bob, ca = Math.cos(spin), sa = Math.sin(spin), tl = .5 + stun * Math.sin(t * 6) * .3;
   const rot = v => { const x = v[0] * ca - v[1] * sa, y = v[0] * sa + v[1] * ca, z = v[2]; return [x, y * Math.cos(tl) - z * Math.sin(tl), y * Math.sin(tl) + z * Math.cos(tl)]; };
   const c = W(0, 0, z0), sh = wind * Math.sin(t * 50) * .02;
-  R.ball(c, .16, CC.core, 'glow', true); mobCore(R, c, .16, [[.7, CC.glow], [.4, [255, 255, 255]]]);
+  R.ball(c, .17, CC.core, 'glow', true); mobCore(R, c, .17, [[.75, CC.glow], [.4, [255, 255, 255]]]);
   SH_DIR.forEach((d, k) => {
-    const v = rot(d), L = (.38 + (k % 3) * .1) * (1 + wind * .25), tip = W(v[0] * L + sh, v[1] * L, z0 + v[2] * L), mid = W(v[0] * L * .45, v[1] * L * .45, z0 + v[2] * L * .45);
-    R.tube(c, mid, .12, .1, k % 3 === 0 ? CC.c1 : k % 3 === 1 ? CC.c2 : CC.c3, 'ice', true); R.tube(mid, tip, .1, .01, k % 3 === 0 ? CC.c1 : k % 3 === 1 ? CC.c2 : CC.c3, 'ice', true);
+    const v = rot(d), L = (.4 + (k % 3) * .11) * (1 + wind * .3), col = k % 3 === 0 ? CC.c1 : k % 3 === 1 ? CC.c2 : CC.c3;
+    const tip = W(v[0] * L + sh, v[1] * L, z0 + v[2] * L), mid = W(v[0] * L * .5, v[1] * L * .5, z0 + v[2] * L * .5), hi = W(v[0] * L * .78, v[1] * L * .78, z0 + v[2] * L * .78);
+    const m = k % 3 === 1 ? 'void' : 'ice';   // 셋에 하나는 틈 너머 밤하늘이 비치는 결정
+    R.tube(c, mid, .12, .1, col, m, true); R.tube(mid, hi, .1, .05, col, m, true); R.tube(hi, tip, .05, .008, k % 2 ? CC.tip : CC.tipD, 'glow', true);
   });
-  for (let k = 0; k < 3; k++) { const an = -t * 2 + k * 2.09, p = W(Math.cos(an) * .58, Math.sin(an) * .58, z0 + Math.sin(t * 2.5 + k) * .2); R.tube(p, R.D(p, 0, 0, .1), .04, .005, CC.c3, 'ice'); R.tube(p, R.D(p, 0, 0, -.06), .04, .008, CC.c2, 'ice'); }
-  if (!dead && !STILL && Math.random() < .15 + wind * .5) bodySpark(c, CC.glow, 1, .3);
-  if (stun && !dead) mobDizzy(R, W(0, 0, z0 + .6));
-  R.shade(c, .3); R.done();
+  // 심지의 눈: 늘 나를 봐요 (세로로 찢어진 동공)
+  if (!dead) { const ey = W(.14, 0, z0 + .04); R.ball(ey, .085 + wind * .02, CC.iris, 'gloss'); R.tube(R.D(ey, .075, 0, -.065), R.D(ey, .075, 0, .065), .03 - wind * .01, .03 - wind * .01, CC.pupil); }
+  for (let k = 0; k < 4; k++) { const an = -t * 2 + k * 1.571, p = W(Math.cos(an) * .64, Math.sin(an) * .64, z0 + Math.sin(t * 2.5 + k) * .2); R.tube(p, R.D(p, 0, 0, .11), .045, .005, CC.c3, 'ice'); R.tube(p, R.D(p, 0, 0, -.07), .045, .008, CC.tip, 'glow'); }
+  if (!dead && !STILL && Math.random() < .2 + wind * .5) bodySpark(c, Math.random() < .5 ? CC.glow : CC.c3, 1, .4);
+  if (stun && !dead) mobDizzy(R, W(0, 0, z0 + .65));
+  R.shade(c, .32); R.done();
 }
 
-// 별자리 파수꾼 (정예): 1.5배, 떠 있는 혼천의. 가운데 원소 빛 구슬(불·냉기·번개가 3초마다 바뀌어요)을 금빛 고리 둘이 기울어진 채 엇갈려 돌고,
-// 룬이 새겨진 별돌 다섯이 둘레를 돌며 오각별 빛줄로 이어져요. 달아오르면(heat) 별돌이 안으로 모이며 빛줄과 구슬이 하얗게 타오르고,
-// 열을 뿜은 뒤(vent)엔 별돌이 처지고 빛줄이 끊겨요. 돌진 예고엔 별돌이 앞으로 모여 창끝처럼 서요.
-const CN_C = { stone: [82, 72, 124], stoneL: [120, 108, 170], rune: [255, 248, 226], ring: [214, 184, 104], ringD: [150, 124, 70], line: [220, 210, 255], lineH: [255, 255, 255] };
-function drawConstellation(e) {
-  const t = G.time, st = e.state || '', CC = CN_C, heat = st === 'heat' ? clamp(1 - e.t / 2.4, 0, 1) : 0, vent = st === 'vent' ? 1 : 0;
-  const wind = st === 'windup' ? clamp(1 - e.t / .75, 0, 1) : 0, chg = st === 'charge' ? 1 : 0, stun = st === 'stun' || st === 'groggy' ? 1 : 0;
-  const el = ['fire', 'cold', 'light'][Math.floor(t / 3 + e.bob) % 3], ec = ELEM_C[el];
-  let a = 1; if (st === 'spawn') a = Math.max(.05, 1 - e.t / .7); if (st === 'dead') a = Math.max(.05, Math.min(1, e.t / .35));
-  const R = mobRig(e, 1.5 * a, { warn: false }), W = R.W, hc = .74 - stun * .2; R.sq = 1;
-  const c = W(0, 0, hc), cr = .2 + heat * .07;
-  R.ball(c, cr, ec, 'glow', true); mobCore(R, c, cr, [[.65, heat > .5 ? CC.lineH : ec], [.35, [255, 255, 255]]]);
-  // 혼천의 고리 둘
-  for (let r = 0; r < 2; r++) {
-    const tl = r ? 1.1 : -.5, rs = t * (r ? .9 : -.7) + heat * t * 3, rad = .34;
-    for (let n = 0; n < 16; n++) { const an = n / 16 * 6.283 + rs, x = Math.cos(an) * rad, y = Math.sin(an) * rad; R.ball(W(x, y * Math.cos(tl), hc + y * Math.sin(tl)), .025, n % 4 ? CC.ring : CC.ringD, 'gloss'); }
+// 틈의 악마 (정예, 12/3 사용자가 보여 준 그림 참고 — 예전 '별자리 파수꾼' 혼천의): 1.45배, 어깨가 산처럼 솟은 검푸른 악마.
+// 어깨 사이에 파묻혀 앞으로 내민 낮은 머리(초록 점무늬·청록 눈빛), 등 위로 청록 산호 뿔 왕관(굽은 큰 뿔 둘에 가지 친 산호 잎),
+// 가슴엔 뼈 갈퀴가 감싼 빛나는 푸른 해골 셋, 어깨에 뼈 가시 다발, 땅에 닿는 긴 팔과 큰 주먹, 짧고 굵은 안짱다리에 뼈 발톱.
+// 걸을 땐 주먹으로 땅을 짚으며 어깨를 흔들고, 돌진 예고엔 웅크려 주먹을 뒤로 당기고, 돌진엔 고개를 숙여 들이받아요.
+// 달아오르면(heat) 일어서서 두 팔을 벌리고 해골·왕관이 하얗게 타오르며 푸른 혼불이 솟고, 터뜨린 뒤(vent)엔 축 처지고 해골빛이 꺼져요.
+const DM_C = { skin: [44, 56, 96], skinD: [30, 38, 70], spot: [96, 226, 150], bone: [228, 212, 178], boneD: [172, 154, 122], coral: [80, 186, 210], coralL: [158, 234, 242], coralD: [46, 118, 156],
+  skull: [116, 212, 255], skullH: [226, 252, 255], skullV: [56, 104, 170], sock: [8, 18, 40], eye: [140, 255, 224], fire: [150, 236, 255], smoke: [70, 80, 120] };
+function drawRiftDemon(e) {
+  const t = G.time, st0 = e.state || '';
+  const R = mobRig(e, 1.45, { rise: 1.6, warn: st0 === 'windup' && Math.floor(t * 14) % 2 === 1 }), { st, dead } = R, CC = DM_C, W = R.W, K = R.K;
+  e.labelZ = 3.6;   // 체력 막대·이름은 산호 뿔 왕관 위로
+  const heat = st === 'heat' ? clamp(1 - e.t / 2.4, 0, 1) : 0, vent = st === 'vent' ? clamp(e.t / 1.6, 0, 1) : 0, rise = heat ? Math.min(1, heat * 4) : 0;
+  const wind = st === 'windup' ? clamp(1 - e.t / .75, 0, 1) : 0, chg = st === 'charge' ? 1 : 0, stun = st === 'stun' ? 1 : 0, gro = st === 'groggy' ? 1 : 0, down = Math.max(stun, gro);
+  const g = mobGait(e, .38), mv = chg ? 1 : Math.min(1, (e._gm || 0) * 1.4);
+  R.hc = .7; R.pit = .28 + wind * .18 + chg * .3 - rise * .4 + vent * .22 + stun * .1 + gro * .22 + Math.sin(g * 2) * .03 * mv;
+  R.low = wind * .1 + vent * .06 + gro * .2 + stun * .04; R.roll = Math.sin(g) * .05 * mv + (stun ? Math.sin(t * 7) * .07 : 0);
+  const B = (f, s, h, r, c, m = 'leather', body = true) => R.ball(W(f, s, h), r, c, m, body);
+  const glow = heat ? .5 + heat * .5 : vent ? .15 : .5 + Math.sin(t * 3 + e.bob) * .1;   // 해골·왕관 빛 세기
+  // ---- 다리: 짧고 굵은 안짱다리, 뼈 발톱 셋 ----
+  for (const sd of [-1, 1]) {
+    const a = g + (sd > 0 ? 0 : Math.PI), sw = Math.sin(a) * .22 * mv, lift = Math.max(0, Math.cos(a)) * .12 * mv;
+    const H = W(-.06, sd * .2, .54), F = R.G(-.02 + sw + gro * .12, sd * .34, .07 + lift);
+    const k = rwIK(H, F, .33 * K * R.sq, .31 * K * R.sq, [R.fx * .6 + R.sx * sd * .75, R.fy * .6 + R.sy * sd * .75, .1]);
+    R.tube(H, k.el, .16, .13, CC.skin, 'leather', true); R.tube(k.el, k.wr, .13, .1, CC.skin, 'leather', true);
+    R.ball(R.D(k.wr, .02, 0, .02), .1, CC.skinD, 'leather', true);
+    for (const o of [-.45, 0, .45]) R.tube(R.D(k.wr, .07, sd * o * .08, .01), R.D(k.wr, .2 * Math.cos(o), sd * o * .15, -.04), .055, .014, CC.bone);
+    R.shade(k.wr, .11, 2);
   }
-  // 별돌 다섯과 오각별 빛줄
-  const pts = [], pull = 1 - heat * .35;
-  for (let k = 0; k < 5; k++) {
-    let an = t * .6 + k / 5 * 6.283, rad = .5 * pull, h = hc + .05 + Math.sin(t * 2 + k) * .08 - vent * .35;
-    let p = W(Math.cos(an) * rad, Math.sin(an) * rad, h);
-    if (wind || chg) { const o = (k - 2) * .14; p = W(.35 + Math.abs(k - 2) * -.08 + chg * .2, o, hc + .05 + (k % 2) * .08); }
-    obb(p, [R.fx * .08 * R.K, R.fy * .08 * R.K, 0], [R.sx * .08 * R.K, R.sy * .08 * R.K, 0], [0, 0, .1 * R.K], R.C(CC.stone), R.M('rock'));
-    R.ball(R.D(p, 0, 0, .12), .04, R.fl ? FLASH : CC.rune, 'glow');
-    pts.push(R.D(p, 0, 0, .05)); R.shade(p, .1);
+  // ---- 몸: 골반·배·가슴, 등 혹, 어깨 ----
+  B(-.06, 0, .6, .22, CC.skinD); B(.0, 0, .8, .27, CC.skin); B(.08, 0, 1.0, .33, CC.skin); B(-.06, 0, 1.18, .34, CC.skin);
+  for (const sd of [-1, 1]) B(.04, sd * .32, 1.16, .21, CC.skin);
+  // ---- 머리: 어깨 사이 앞으로 내민 낮은 머리, 이마 둔덕, 아래턱 ----
+  const pit0 = R.pit; R.pit = Math.min(pit0, .3) * .45 + Math.max(0, pit0 - .3) * .3;   // 머리는 몸보다 덜 숙여 앞을 봐요
+  B(.3, 0, 1.17, .16, CC.skin); B(.37, 0, 1.24, .1, CC.skin); B(.37, 0, 1.08, .11, CC.skinD);
+  if (dead) { R.pit = pit0; R.shade(W(0, 0, .8), .45); return R.done(); }
+  for (const sd of [-1, 1]) {
+    const ey = W(.445, sd * .065, 1.17); R.ball(ey, .034, CC.sock); R.ball(R.D(ey, .014, 0, 0), .024, CC.eye, 'glow');
+    R.tube(W(.43, sd * .07, 1.04), W(.47, sd * .085, 1.13), .028, .006, RF_BONE);   // 아래턱 엄니
   }
-  if (!R.fl && !vent && st !== 'dead') mobLines(pts.map((p, k) => [p, pts[(k + 2) % 5]]), heat > .4 && Math.floor(t * 12) % 2 ? CC.lineH : CC.line, heat > .6 ? 2 : 1);
-  if (!STILL && Math.random() < .1 + heat * .5) bodySpark(c, heat > .5 ? CC.lineH : ec, 1, .3);
-  R.shade(c, .28); R.done();
+  for (const s of [-.035, 0, .035]) R.tube(W(.46, s, 1.05), W(.475, s, 1.09), .014, .004, RF_BONE);
+  R.pit = pit0;
+  // 등 혹 위 뼈 가시 줄기 (뒤에서 봐도 악마로 보이게)
+  for (const [f, h, L, a] of [[-.34, 1.38, .15, .55], [-.4, 1.22, .19, .35], [-.42, 1.05, .19, .18], [-.37, .88, .16, 0], [-.28, .74, .12, -.15]]) {
+    const b = W(f, 0, h), m = R.D(b, -L * .55 * Math.cos(a), 0, L * .55 * Math.sin(a)), tp = R.D(b, -L * Math.cos(a - .15), 0, L * Math.sin(a - .15));
+    R.tube(b, m, .05, .032, CC.bone); R.tube(m, tp, .032, .006, CC.boneD);
+  }
+
+  for (const [f, s, h] of [[-.36, .14, 1.2], [-.38, -.12, 1.05], [-.32, .2, .92], [-.3, -.18, 1.3], [-.26, .08, .8]]) B(f, s, h, .016, CC.spot, 'glow', false);
+  for (const [f, s, h] of [[.33, .06, 1.31], [.27, -.07, 1.315], [.21, .02, 1.33], [.0, .12, 1.49], [-.1, -.1, 1.5], [-.04, .22, 1.42], [.12, -.22, 1.35], [.38, -.1, 1.25], [.16, .25, 1.3]]) B(f, s, h, .016, CC.spot, 'glow', false);
+  // ---- 팔: 땅에 닿는 긴 팔, 굵은 아래팔, 큰 주먹 ----
+  for (const sd of [-1, 1]) {
+    const ph = g + (sd > 0 ? Math.PI : 0), swing = Math.sin(ph) * .2 * mv;
+    const hd = rise ? W(.22 + (1 - rise) * .1, sd * (.5 + rise * .32), .72 + rise * .72 + Math.sin(t * 9 + sd) * .03 * heat)
+      : chg ? W(-.3, sd * .46, .58) : wind ? W(.08 - wind * .4, sd * .56, .44 + wind * .12)
+      : vent ? R.G(.36, sd * .44, .16) : down ? R.G(.5, sd * .42, .16) : R.G(.34 + swing, sd * .52, .17 + Math.max(0, -Math.sin(ph)) * .12 * mv);
+    const sh = W(.06, sd * .38, 1.12), k = rwIK(sh, hd, .46 * K * R.sq, .48 * K * R.sq, [-R.fx * .6 + R.sx * sd * .5, -R.fy * .6 + R.sy * sd * .5, -.4]);
+    R.tube(sh, k.el, .14, .11, CC.skin, 'leather', true); R.tube(k.el, k.wr, .12, .15, CC.skin, 'leather', true);
+    const fs = R.D(k.wr, .03, 0, -.01); R.ball(fs, .14, CC.skinD, 'leather', true);
+    for (const o of [-.09, -.03, .03, .09]) R.ball(R.D(fs, .1, o, .04), .045, CC.skin, 'leather', true);
+    R.shade(fs, .13, rise || chg || wind ? 1 : 2);
+    // 어깨 뼈 가시 다발
+    for (const [df, ds, dh, L] of [[.5, .7, .5, .2], [0, .8, .6, .24], [-.5, .7, .5, .2], [.3, 1, 0, .17], [-.3, 1, .05, .18], [.2, .5, .9, .2], [-.3, .45, .9, .22]]) {
+      const n = Math.hypot(df, ds, dh), b = W(.04 + df / n * .19, sd * (.32 + ds / n * .19), 1.16 + dh / n * .19), m = R.D(b, df / n * L * .55, sd * ds / n * L * .55, dh / n * L * .6);
+      R.tube(b, m, .05, .035, CC.bone); R.tube(m, R.D(b, df / n * L - .04, sd * ds / n * L, dh / n * L * .8), .035, .006, CC.boneD);
+    }
+  }
+  // ---- 가슴: 뼈 갈퀴가 감싼 푸른 해골 셋 ----
+  const cs = (s, h) => .08 + Math.sqrt(Math.max(0, .33 * .33 - s * s - (h - 1) * (h - 1)));   // 가슴 겉면 (앞 f)
+  const sk = heat ? CC.skullH : vent ? CC.skullV : CC.skull;
+  if (!vent) mobCore(R, W(cs(0, .99) - .02, 0, .99), .27, [[1, heat ? [60, 150, 220] : [44, 96, 150]], [.6, heat ? CC.skull : [62, 130, 196]]]);   // 해골빛이 가슴에 번져요
+  for (const [s, h] of [[-.075, 1.05], [.07, 1.03], [-.005, .92]]) {
+    const f = cs(s, h) + .02, c = W(f, s, h);
+    R.ball(c, .075, sk, 'glow'); R.ball(W(f + .02, s, h - .06), .048, sk, 'glow');
+    for (const sd of [-1, 1]) R.ball(W(f + .064, s + sd * .028, h + .006), .021, CC.sock);
+    R.ball(W(f + .074, s, h - .028), .011, CC.sock);
+    if (!STILL && Math.random() < (heat ? .25 : .03)) bodySpark(c, CC.fire, heat ? 2.2 : 1, .3);
+  }
+  for (let k = 0; k < 9; k++) {
+    const an = k / 9 * 6.283 + .35, c = Math.cos(an), s = Math.sin(an), P = (r, df) => { const ss = c * r, hh = .99 + s * r * 1.05; return W(cs(ss, hh) + df, ss, hh); };
+    R.tube(P(.25, -.02), P(.23, .08), .036, .028, RF_BONE); R.tube(P(.23, .08), P(.15, .12), .028, .006, k % 2 ? RF_BONE : RF_BONED);
+  }
+  // ---- 산호 뿔 왕관: 어깨에 걸친 띠, 굽은 큰 뿔 둘, 가지 친 산호 잎 ----
+  const crown = heat ? CC.coralL : CC.coral, frond = heat ? CC.skullH : CC.coralL;
+  const fr = (p, L, sd2, k) => { const top = R.D(p, -.02, sd2 * .03, L), m = R.D(p, -.01, sd2 * .015, L * .55); R.tube(p, top, .032, .01, frond); for (const o of [-1, 1]) R.tube(m, R.D(m, o * .05, sd2 * .02, L * .32), .018, .005, frond); if (!STILL && Math.random() < glow * .04) bodySpark(top, CC.fire, 1.4, .2); };
+  for (let k = 0; k <= 8; k++) { const s = -.34 + k * .085, h = 1.36 + (1 - (s / .34) ** 2) * .1; B(-.08, s, h, .062, CC.coralD, 'gloss', false); }
+  for (const sd of [-1, 1]) {
+    const pts = [[-.08, .36, 1.36], [-.08, .56, 1.5], [-.06, .64, 1.72], [-.02, .56, 1.9], [.04, .44, 1.96]].map(q => [q[0], q[1] * sd, q[2]]);
+    for (let k = 0; k < 10; k++) { const u = k / 9; R.ball(W(...hnCurve(pts, u)), lerp(.08, .022, u), u > .8 ? CC.coralL : crown, 'gloss'); }
+    for (const u of [.18, .42, .66]) fr(W(...hnCurve(pts, u)), .16 - u * .06, sd, u);
+  }
+  for (const [s, L] of [[-.2, .2], [-.07, .27], [.07, .25], [.2, .19]]) fr(W(-.08, s, 1.4 + (1 - (s / .34) ** 2) * .1), L, Math.sign(s), 0);
+  // 달아오르면 해골빛이 둘레로 번지고, 터뜨린 뒤엔 어깨에서 김
+  if (heat && !STILL && Math.random() < .5) { const a = Math.random() * 6.283; bodySpark(W(Math.cos(a) * .4, Math.sin(a) * .5, .9 + Math.random() * .6), CC.fire, 2, .5); }
+  if (vent && !STILL && Math.random() < .3) bodySpark(W(.04, (Math.random() < .5 ? -1 : 1) * .32, 1.3), CC.smoke, 1.2, .3);
+  if (down) mobDizzy(R, W(.3, 0, 1.45));
+  R.shade(W(0, 0, .8), .45); R.shade(W(.06, -.38, 1.1), .2); R.shade(W(.06, .38, 1.1), .2);
+  R.done();
 }
 /* ==== 후반 지역 몹 끝 ==== */
 
@@ -21021,7 +21147,7 @@ function mobDrawer(e) {
   if (e.bossId && B[e.bossId]) return B[e.bossId];
   if (e.kind === 'frost' && e.type === 'boss') return drawFrostGiant;
   if (e.kind === 'brute') return drawBrute;
-  const N = { '피뢰탑 기사': drawRodKnight, '분화구 지기': drawCraterKeeper, '폭풍 부르는 사제': drawStormPriest, '별자리 파수꾼': drawConstellation };
+  const N = { '피뢰탑 기사': drawRodKnight, '분화구 지기': drawCraterKeeper, '폭풍 부르는 사제': drawStormPriest, '틈의 악마': drawRiftDemon };
   if (e.ename && N[e.ename]) return N[e.ename];
   if (e.frost && e.type === 'fox') return drawFrostWolf;
   if (e.frost && e.type === 'beetle') return drawBeetle;

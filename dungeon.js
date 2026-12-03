@@ -3371,7 +3371,7 @@ const sl1 = DN.shotLand, sh1 = DN.shotHit, ds1 = DN.drawShot;
 DN.shotLand = s => {
   if (s.kind !== 'clod') return sl1 && sl1(s);
   DN.sandBurst(s.x, s.y, .55); sound('sand_thud', .45);
-  const p = G.player; if (p.roll <= 0 && !G.over && Math.hypot(p.x - s.x, p.y - s.y) < .95) { hurtPlayer(hitDamage(s.lvl) * (s.mul || .9), s.x, s.y, s.lvl, false, 'normal'); p.sandT = Math.max(p.sandT || 0, .9); }
+  const p = G.player; if (p.roll <= 0 && !G.over && Math.hypot(p.x - s.x, p.y - s.y) < .95) { hurtPlayer(hitDamage(s.lvl) * (s.mul || .9), s.x, s.y, s.lvl, false, s.src || 'normal'); p.sandT = Math.max(p.sandT || 0, .9); }
 };
 DN.shotHit = s => s.kind === 'clod' ? null : sh1 && sh1(s);
 DN.drawShot = s => {
@@ -4607,7 +4607,7 @@ function ogTick(dt) {
       if (b.t >= b.T && !b.done) { b.done = true;
         pfx('shadow-tendrils', b.x, b.y, { r: b.r * .7, palette: SPIRIT_PAL, life: .6 }); sound('bind_rise', .7);
         for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; G.sparks.push({ x: b.x + Math.cos(a) * b.r, y: b.y + Math.sin(a) * b.r, z: .05, vx: -Math.cos(a) * 1.2, vy: -Math.sin(a) * 1.2, vz: 2.5, t: 0, life: .5, color: [140, 255, 190], small: true }); }
-        if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + .15 && !G.over && !(p.leap && p.leap.phase === 'air')) { const was = G.atkE; G.atkE = null; hurtPlayer(hitDamage(b.lvl) * b.mul, b.x, b.y, b.lvl, false, 'normal'); G.atkE = was; bindPlayer(b.sec); }
+        if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + .15 && !G.over && !(p.leap && p.leap.phase === 'air')) { const was = G.atkE; G.atkE = null; hurtPlayer(hitDamage(b.lvl) * b.mul, b.x, b.y, b.lvl, false, b.by && b.by.type === 'boss' ? 'boss' : 'normal'); G.atkE = was; bindPlayer(b.sec); }
       }
     }
     G.ogBinds = G.ogBinds.filter(b => b.t < b.T + .4);

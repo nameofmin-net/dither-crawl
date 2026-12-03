@@ -341,7 +341,7 @@ window.generateZone = function (z, seed) {
       }
     }
   }
-  const way = { x: first.x + 1.9, y: first.y + 1.7 };   // 이정표 돌 at every entrance
+  const way = { x: first.x + 1.2, y: first.y + 2.4 };   // 이정표 돌 at every entrance (12/3 돌이 커져서 입구 등불 기둥과 화면에서 겹치지 않게 왼쪽 아래로)
   // 8. 보스방 문 (12/2): on the short trail into the boss room, just outside its edge; o points out of the room
   let bossGate = null;
   if (bossEnd) {

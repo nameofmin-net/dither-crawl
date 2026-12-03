@@ -18,7 +18,7 @@ DN.LOOK = {
 DN.RES = { 8: { fire: -25, cold: 0, light: 0 } };   // 거미는 불에 약해요
 DN.KIND_RES = { brood: { fire: -20, cold: 15 } };
 DN.REGION_WORD = { 8: '거미 굴' };
-DN.MUSIC = { spider: 'shrine' };
+DN.MUSIC = { spider: 'spider' };
 // 보스방 문: 거미줄 장막 (F로 찢어 열고, 들어서면 뒤로 다시 쳐져요)
 DN.GATE = { 8: { kind: 'web', stone: [64, 58, 76], door: [214, 218, 232], band: [150, 150, 170], fire: [170, 255, 140], name: '거미줄 장막', web: true } };
 // 2페이즈: 여왕이 방바닥에 끈끈이 줄을 깔아요 (느려짐, 구르면 그 자리 줄이 끊겨요)
@@ -1039,7 +1039,7 @@ Object.assign(DN.LOOK, { 9: { rock: [[22, 16, 12], [44, 32, 24], [70, 52, 38], [
   grass: [[30, 23, 18], [46, 35, 26], [62, 48, 35], [82, 64, 45], [108, 86, 60]] } });
 DN.RES[9] = { fire: 10, cold: -15, light: 0 };   // 고블린은 추위에 약해요
 Object.assign(DN.KIND_RES, { gobking: { fire: 20, cold: -10 } });
-DN.REGION_WORD[9] = '고블린 굴'; DN.MUSIC.goblin = 'canyon';
+DN.REGION_WORD[9] = '고블린 굴'; DN.MUSIC.goblin = 'goblin';
 DN.GATE[9] = { kind: 'lift', stone: [74, 58, 44], door: [104, 76, 46], band: [64, 52, 42], fire: [255, 150, 60], name: '고블린 나무 창살문', glow: [255, 160, 70] };
 DN.PHASE[9] = { kind: 'caltrop', n: 6, r: [1.8, 2.5], say: '짤그락이 마름쇠를 쫙 뿌렸어요! 밟으면 느려지고 찔려요 · 구르면 괜찮아요', crack: [60, 44, 30], warn: [255, 210, 90], dust: [120, 96, 66] };
 DN.PIT.shaft = { depth: 6, wall: [[28, 20, 14], [46, 34, 24], [64, 48, 34], [86, 66, 46]], deep: [6, 4, 3] };
@@ -2418,7 +2418,7 @@ const STONE = [[96, 58, 34], [146, 94, 56], [188, 132, 80], [222, 172, 112], [24
 DN.SANDR = SANDR;
 Object.assign(DN.LOOK, { 10: { rock: STONE, sand: [236, 204, 148], thorn: [104, 78, 52], scrub: [[96, 92, 50], [132, 124, 64], [178, 162, 92]], grass: [[150, 108, 62], [182, 136, 82], [208, 164, 104], [228, 190, 128], [244, 214, 160]], sky: 'sand' } });
 DN.RES[10] = { fire: 25, cold: -15, light: 0 };   // 사막 것들은 더위엔 강하고 추위에 약해요
-DN.REGION_WORD[10] = '모래 바다'; DN.MUSIC_REG = Object.assign(DN.MUSIC_REG || {}, { 10: 'canyon' });
+DN.REGION_WORD[10] = '모래 바다'; DN.MUSIC_REG = Object.assign(DN.MUSIC_REG || {}, { 10: 'desert' });
 DN.GATE[10] = { kind: 'lift', stone: [196, 148, 92], door: [96, 66, 40], band: [70, 56, 40], fire: [255, 170, 80], name: '사암 아치 창살문', glow: [255, 190, 110] };
 DN.PIT.sink = { depth: 5.5, wall: [[96, 58, 34], [132, 86, 52], [170, 118, 74], [206, 154, 100]], deep: [30, 18, 10] };
 DN.BRIDGE.sink = 'rope';
@@ -3932,7 +3932,7 @@ Object.assign(DN.LOOK, { 11: { rock: OROCK, sand: [118, 100, 80], thorn: [62, 50
   grass: [[34, 28, 23], [48, 40, 33], [64, 54, 44], [84, 71, 57], [110, 95, 76]] } });
 DN.RES[11] = { fire: -10, cold: 15, light: 0 };   // 오우거는 추위엔 강하고 불엔 약해요
 Object.assign(DN.KIND_RES, { ogrechief: { fire: -10, cold: 20 } });
-DN.REGION_WORD[11] = '오우거 굴'; DN.MUSIC.ogre = 'frost';
+DN.REGION_WORD[11] = '오우거 굴'; DN.MUSIC.ogre = 'ogre';
 DN.GATE[11] = { kind: 'swing', stone: [98, 84, 70], door: [100, 72, 48], band: [220, 206, 176], fire: [255, 150, 60], name: '엄니 박힌 통나무 문', skull: true };
 DN.PHASE[11] = { kind: 'rune', n: 5, r: [1.7, 2.3], say: '바르곤이 주술 가면을 썼어요! 초록 고리 안에 오래 서 있으면 사슬에 묶여요 · 고리 밖으로', crack: [30, 80, 52], warn: [150, 255, 190], dust: [120, 110, 96] };
 DN.PIT.spring = { lvl: .3, wall: [[70, 58, 46], [106, 86, 64], [156, 128, 92], [210, 188, 150]], water: [[30, 82, 92], [48, 118, 124], [82, 160, 156], [142, 204, 192], [228, 246, 238]], flow: .22 };
@@ -5369,7 +5369,7 @@ const DN = window.DN, TAU = Math.PI * 2;
 const DECK = [[56, 38, 28], [82, 56, 38], [108, 76, 50], [134, 98, 64], [160, 122, 82]];
 Object.assign(DN.LOOK, { 12: { rock: [[40, 36, 40], [62, 58, 62], [92, 88, 90], [128, 124, 122], [176, 172, 166]], sand: [150, 120, 84], thorn: [70, 50, 36], scrub: [[60, 46, 34], [96, 72, 50], [140, 108, 74]], grass: DECK, sky: 'sea' } });
 DN.RES[12] = { fire: -10, cold: 15, light: -20 };   // 바닷사람은 추위엔 질기고, 젖은 몸에 번개가 잘 먹혀요
-DN.REGION_WORD[12] = '검은 돛 바다'; DN.MUSIC_REG = Object.assign(DN.MUSIC_REG || {}, { 12: 'spire' });
+DN.REGION_WORD[12] = '검은 돛 바다'; DN.MUSIC_REG = Object.assign(DN.MUSIC_REG || {}, { 12: 'sea' });
 DN.GATE[12] = { kind: 'swing', stone: [92, 62, 42], door: [118, 80, 52], band: [50, 46, 52], fire: [255, 176, 90], name: '선장실 칸막이 문', skull: true, rail: true };
 DN.PIT.sea = { sea: true, lvl: 1.4, flow: .32 };
 DN.BRIDGE.sea = 'rope';

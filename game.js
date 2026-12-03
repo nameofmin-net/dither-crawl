@@ -100,10 +100,12 @@ function buildWalkGrid() {
     if (BRIDGES.length) d = Math.min(d, deckWalk(x, y));                     // …except on its bridge
     for (const [a, b] of MAP.paths) pd = Math.min(pd, segDist(x, y, a, b));
     distGrid[k] = d; pathGrid[k] = pd;
-    for (const o of OBSTACLES) if (!o.pass) d = Math.max(d, o.r - Math.hypot(x - o.x, y - o.y));   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
+    for (const o of OBSTACLES) if (!o.pass) d = Math.max(d, o.hx ? obRect(o, x, y) : o.r - Math.hypot(x - o.x, y - o.y));   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
     walkGrid[k] = d;
   }
 }
+// 네모난 막힘(마을 집, 12/3): { x, y, hx, hy } 안이면 +, 밖이면 거리만큼 −
+function obRect(o, x, y) { const qx = Math.abs(x - o.x) - o.hx, qy = Math.abs(y - o.y) - o.hy; return -(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0)); }
 // smooth lookups into a grid; outside the map it is all deep forest
 function sampleGrid(g, x, y, outside) {
   const fx = (x - GB.x0) / GRID, fy = (y - GB.y0) / GRID, i = Math.floor(fx), j = Math.floor(fy);
@@ -448,6 +450,7 @@ function groundColor(x, y, ix, iy, i) {
     }
     if (x < wl + .7) { kinds[i] = KIND_DIRT; return rampOf([150, 130, 96])[clamp(Math.floor(2 + (fine - .5) * 1.5), 1, 4)]; }   // a muddy bank
   }
+  if (MAP.town) { const c = townGround(x, y, ix, iy, i, d, fine); if (c) return c; }   // 마을 구역 바닥·자갈길·강가 널빤지 (town.js)
   const inRuin = ru && Math.hypot(x - ru.x, y - ru.y) < ru.r + (noise(x * .6, y * .6) - .5) * 2.2;
   if (inRuin && d < 0) {
     kinds[i] = KIND_FLOOR;
@@ -1500,113 +1503,7 @@ function buildPoi(p) {
     beacons.push({ x: top[0], y: top[1], z: top[2] + .5 });
   }
 }
-/* ---------- 등불 나루: houses round a stone plaza, a pier, a boat ---------- */
-const HOUSE = {
-  shop:  { wall: [196, 178, 150], roof: [168, 70, 56], sign: [236, 200, 120] },
-  smith: { wall: [128, 120, 116], roof: [74, 72, 84], sign: [255, 150, 70] },
-  luck:  { wall: [150, 110, 160], roof: [120, 76, 160], sign: [200, 160, 255] },
-  stash: { wall: [170, 140, 104], roof: [86, 110, 70], sign: [190, 220, 150] },
-  quest: { wall: [150, 120, 84], roof: [140, 60, 50], sign: [255, 210, 120] },
-  trainer: { wall: [176, 150, 120], roof: [60, 84, 120], sign: [150, 200, 255] },
-};
-function townObstacles() {
-  for (const b of MAP.buildings) {
-    if (b.type === 'luck' || b.type === 'quest') { OBSTACLES.push({ kind: 'none', x: b.x, y: b.y, r: b.type === 'quest' ? 1 : 1.5 }); continue; }
-    OBSTACLES.push({ kind: 'none', x: b.x, y: b.y, r: 2.6 });
-  }
-  OBSTACLES.push({ kind: 'none', x: MAP.well.x, y: MAP.well.y, r: .85 });
-  for (const [x, y] of yardSpots()) OBSTACLES.push({ kind: 'none', x, y, r: .3 });   // 수련장 허수아비 기둥
-  if (MAP.beacon) OBSTACLES.push({ kind: 'none', x: MAP.beacon.x, y: MAP.beacon.y, r: 1 });
-  if (MAP.rift) for (const u of [-1.45, 0, 1.45]) { const [x, y] = riftAt(MAP.rift, u, 0); OBSTACLES.push({ kind: 'none', x, y, r: u ? .4 : .6 }); }   // 균열 입구: 선돌 둘과 틈
-}
-// an A-frame roof over a box of walls; the door goes on whichever near side faces the plaza
-function house(b, H) {
-  const w = 1.9, x0 = b.x - w, x1 = b.x + w, y0 = b.y - w, y1 = b.y + w, h = 2.3;
-  box(x0, y0, 0, x1, y1, h, H.wall, (b.x * 3) | 0);
-  box(x0 - .05, y0 - .05, 0, x1 + .05, y1 + .05, .25, [96, 90, 86], 2);   // stone footing
-  for (let t = -1.25; t <= 1.25; t += .08) {
-    const x = b.x + t * w, ridge = [x, b.y, h + 1.5];
-    capsule(ridge, [x, y1 + .35, h - .1], .09, .09, () => H.roof, 'solid');
-    capsule(ridge, [x, y0 - .35, h - .1], .09, .09, () => H.roof, 'solid');
-  }
-  for (let t = -1.2; t <= 1.2; t += .4) for (let z = .4; z < h + 1; z += .5) castShadow(b.x + t * w, b.y, z, 1.3);
-  const pz = MAP.plaza || { x: b.x + 5, y: b.y + 5 }, doorX = (pz.x - b.x) > (pz.y - b.y);
-  if (doorX) { box(x1, b.y - .4, 0, x1 + .04, b.y + .4, 1.25, WOOD_DARK, 3); box(x1, b.y + .7, 1.35, x1 + .3, b.y + 1.3, 1.75, H.sign, 1); }
-  else { box(b.x - .4, y1, 0, b.x + .4, y1 + .04, 1.25, WOOD_DARK, 3); box(b.x + .7, y1, 1.35, b.x + 1.3, y1 + .3, 1.75, H.sign, 1); }
-  // little windows either side of the door
-  for (const s of [-1, 1]) {
-    if (doorX) box(x1, b.y + s * .95 - .2, .75, x1 + .03, b.y + s * .95 + .2, 1.15, [255, 220, 140], 0);
-    else box(b.x + s * .95 - .2, y1, .75, b.x + s * .95 + .2, y1 + .03, 1.15, [255, 220, 140], 0);
-  }
-  return doorX;
-}
-function buildTown() {
-  for (const b of MAP.buildings) buildHouse(b);
-  buildWell(MAP.well);
-  if (MAP.beacon) buildBeacon(MAP.beacon);
-  buildPier();
-  buildLamps();
-}
-function buildHouse(b) {
-  {
-    const H = HOUSE[b.type];
-    if (b.type === 'luck') {
-      // a market stall: four posts, a striped awning, and stacked mystery boxes
-      for (const [dx, dy] of [[-1.2, -.9], [1.2, -.9], [-1.2, .9], [1.2, .9]]) capsule([b.x + dx, b.y + dy, 0], [b.x + dx, b.y + dy, 1.9], .06, .06, () => WOOD_DARK, 'solid');
-      for (let t = -1.35; t <= 1.35; t += .07) capsule([b.x + t, b.y - 1.05, 2.1], [b.x + t, b.y + 1.15, 1.75], .07, .07, () => (Math.floor((t + 2) * 2.5) % 2 ? H.roof : [236, 226, 210]), 'solid');
-      for (let t = -1.2; t <= 1.2; t += .4) castShadow(b.x + t, b.y, 1.9, .9);
-      box(b.x - 1.1, b.y - .3, 0, b.x + 1.1, b.y + .5, .85, WOOD, 4);   // the counter
-      box(b.x - .9, b.y - .2, .85, b.x - .3, b.y + .3, 1.25, [120, 76, 160], 1);
-      box(b.x - .1, b.y - .2, .85, b.x + .4, b.y + .25, 1.15, [214, 168, 60], 2);
-      box(b.x + .55, b.y - .15, .85, b.x + .95, b.y + .25, 1.1, [118, 116, 124], 3);
-      box(b.x - .9, b.y - 1, 0, b.x - .2, b.y - .45, .6, [120, 76, 160], 5);
-      return;
-    }
-    if (b.type === 'quest') {   // 의뢰 게시판: two posts, a little roof, a board pinned with notes
-      for (const dx of [-1.1, 1.1]) capsule([b.x + dx, b.y, 0], [b.x + dx, b.y, 2.3], .09, .08, () => WOOD_DARK, 'solid');
-      box(b.x - 1.25, b.y - .1, .7, b.x + 1.25, b.y + .1, 2, WOOD, 11);
-      for (let k = 0; k < 6; k++) { const nx = b.x - .9 + (k % 3) * .62 + hash(k, 3) * .1, nz = .95 + Math.floor(k / 3) * .55;
-        box(nx, b.y + .1, nz, nx + .42, b.y + .16, nz + .4, k === 2 ? [255, 200, 120] : [236, 226, 200], 20 + k); }
-      for (let t = -1.4; t <= 1.4; t += .08) capsule([b.x + t, b.y - .5, 2.25], [b.x + t, b.y + .5, 2.45], .07, .07, () => H.roof, 'solid');
-      castShadow(b.x, b.y, 1.5, 1.2);
-      return;
-    }
-    house(b, H);
-    if (b.type === 'smith') {
-      // chimney, anvil and a forge fire by the door
-      box(b.x - 1.2, b.y - 1.3, 2.3, b.x - .6, b.y - .7, 4.3, [96, 90, 86], 2);
-      const ax = b.x + 2.6, ay = b.y + 1.6;
-      capsule([ax, ay, 0], [ax, ay, .22], .3, .28, () => [104, 70, 42], 'wood');   // stump
-      obb([ax, ay, .3], [.16, 0, 0], [0, .11, 0], [0, 0, .08], [56, 54, 62], 'plate');   // waist
-      obb([ax + .05, ay, .46], [.36, 0, 0], [0, .17, 0], [0, 0, .08], [92, 90, 100], 'plate');   // face
-      capsule([ax - .3, ay, .47], [ax - .58, ay, .45], .1, .025, () => [92, 90, 100], 'plate');   // horn
-      capsule([ax + .1, ay - .05, .58], [ax + .12, ay + .42, .56], .035, .035, () => [120, 80, 46], 'wood');   // hammer handle
-      obb([ax + .1, ay - .1, .6], [.11, 0, 0], [0, .05, 0], [0, 0, .05], [140, 136, 148], 'plate');   // hammer head
-      fires.push({ x: b.x + 2.6, y: b.y - .4 });
-      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; sphere(b.x + 2.6 + Math.cos(a) * .4, b.y - .4 + Math.sin(a) * .4, .1, .14, [96, 90, 86], 'rough'); }
-    } else if (b.type === 'shop') {
-      // barrels and crates out front
-      for (let k = 0; k < 3; k++) capsule([b.x + 2.4, b.y - 1.6 + k * .6, 0], [b.x + 2.4, b.y - 1.6 + k * .6, .7], .27, .27, () => WOOD, 'solid');
-      box(b.x - 1.2, b.y + 2.4, 0, b.x - .5, b.y + 3, .6, WOOD, 6);
-      box(b.x - 1.1, b.y + 2.5, .6, b.x - .6, b.y + 2.9, 1.0, WOOD, 7);
-    } else if (b.type === 'stash') {
-      box(b.x + 2.4, b.y + .8, 0, b.x + 3, b.y + 1.4, .55, WOOD, 6);
-      box(b.x - 1.4, b.y + 2.4, 0, b.x - .8, b.y + 3, .55, WOOD, 8);
-      capsule([b.x - .3, b.y + 2.7, 0], [b.x - .3, b.y + 2.7, .7], .27, .27, () => WOOD, 'solid');
-    } else if (b.type === 'trainer') {
-      // 수련장: a straw dummy on a post and a rack of practice weapons
-      const dx = b.x + 2.7, dy = b.y + 1.4;
-      capsule([dx, dy, 0], [dx, dy, 1.5], .07, .07, () => WOOD_DARK, 'solid');
-      capsule([dx - .55, dy, 1.2], [dx + .55, dy, 1.2], .06, .06, () => WOOD_DARK, 'solid');
-      capsule([dx, dy, .7], [dx, dy, 1.35], .28, .24, () => [206, 178, 104], 'solid');
-      sphere(dx, dy, 1.6, .2, [214, 186, 112], 'rough');
-      const rx = b.x - 1.6, ry = b.y + 2.6;
-      capsule([rx - .7, ry, 0], [rx - .7, ry, 1.1], .05, .05, () => WOOD_DARK, 'solid'); capsule([rx + .7, ry, 0], [rx + .7, ry, 1.1], .05, .05, () => WOOD_DARK, 'solid');
-      capsule([rx - .75, ry, 1], [rx + .75, ry, 1], .05, .05, () => WOOD, 'solid');
-      for (let k = 0; k < 4; k++) capsule([rx - .45 + k * .3, ry + .12, .1], [rx - .5 + k * .3, ry - .05, 1.25], .04, .03, () => (k % 2 ? [150, 150, 160] : WOOD), 'solid');
-    }
-  }
-}
+/* ---------- 등불 나루: 집·소품·바닥·주인·마을 사람은 town.js (12/3 넓힘). 큰 등불만 여기 ---------- */
 // 큰 등불: a stepped stone plinth, four iron ribs and a brass bowl; the flame itself is drawn live (drawBeacon)
 function buildBeacon(b) {
   box(b.x - .9, b.y - .9, 0, b.x + .9, b.y + .9, .3, [128, 124, 120], 31);
@@ -1658,144 +1555,6 @@ function updateBeaconFx(dt) {
     for (let k = 0; k < 3; k++) later(k * .15, () => G.fx.push({ type: 'ring', x: b.x, y: b.y, t0: G.time, r: 4 + k * 3, col: [255, 210, 120], T: .6 }));
     toast(`큰 등불이 밝아졌어요<small>등불의 조각 ${beaconLevel()}/${STORY.length}</small>`, 3); }
   if (F.t > 3) G.beaconFx = null;
-}
-function buildWell(w) {
-  for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; sphere(w.x + Math.cos(a) * .6, w.y + Math.sin(a) * .6, .3, .2, [138, 134, 128], 'rough'); }
-  sphere(w.x, w.y, .3, .42, [30, 52, 76], 'solid');
-  capsule([w.x - .6, w.y, 0], [w.x - .6, w.y, 1.5], .05, .05, () => WOOD_DARK, 'solid');
-  capsule([w.x + .6, w.y, 0], [w.x + .6, w.y, 1.5], .05, .05, () => WOOD_DARK, 'solid');
-  for (let t = -.75; t <= .75; t += .1) capsule([w.x + t, w.y, 1.5], [w.x + t, w.y - .35, 1.3], .07, .07, () => [168, 70, 56], 'solid');
-  castShadow(w.x, w.y, .8, .7);
-}
-function buildPier() {   // the pier posts and a moored boat
-  const P = MAP.pier;
-  for (let x = P.x0 + .3; x < P.x1; x += 1.4) for (const y of [P.y0, P.y1]) capsule([x, y, -.3], [x, y, .35], .09, .09, () => WOOD_DARK, 'solid');
-  buildBoat(P.x0 + 1.2, P.y1 + 1.4, 0);
-}
-function buildLamps() {   // cobbled ground lamps round the plaza edge
-  for (let k = 0; k < 6; k++) {
-    const a = k / 6 * 6.283 + .5, x = MAP.plaza.x + Math.cos(a) * 9.4, y = MAP.plaza.y + Math.sin(a) * 9.4;
-    if (MAP.buildings.some(b => Math.hypot(b.x - x, b.y - y) < 3.6) || Math.hypot(x - MAP.well.x, y - MAP.well.y) < 2) continue;
-    capsule([x, y, 0], [x, y, 1.3], .05, .05, () => WOOD_DARK, 'solid');
-    sphere(x, y, 1.38, .13, [255, 206, 110], 'gloss');
-    glowSpots.push({ x, y, z: 1.38, c: 0, ph: k });
-    OBSTACLES.push({ kind: 'none', x, y, r: .3, pass: true });
-  }
-}
-// the shopkeepers, drawn every frame so they breathe and turn to face you
-const NPC_LOOK = {
-  shop:  { shirt: [196, 120, 70], stripe: [170, 96, 56], legs: [80, 70, 64], skin: [232, 196, 160], hair: [120, 80, 50] },
-  luck:  { shirt: [150, 100, 190], stripe: [110, 70, 150], legs: [60, 50, 70], skin: [220, 180, 150], hair: [40, 34, 40] },
-  smith: { shirt: [110, 100, 96], stripe: [84, 76, 72], legs: [60, 52, 48], skin: [200, 150, 120], hair: [60, 46, 40] },
-  stash: { shirt: [120, 150, 100], stripe: [96, 124, 80], legs: [90, 80, 60], skin: [236, 206, 170], hair: [200, 200, 190] },
-  quest: { shirt: [70, 90, 140], stripe: [200, 170, 90], legs: [60, 56, 70], skin: [226, 190, 156], hair: [170, 70, 50] },
-  trainer: { shirt: [60, 84, 120], stripe: [150, 200, 255], legs: [50, 46, 56], skin: [214, 170, 136], hair: [30, 28, 34] },
-};
-// 마을 주민과 동물: villagers stroll between the shops, a cat naps and stretches, chickens peck about the board
-const FOLK_LOOK = [
-  { shirt: [180, 150, 110], stripe: [140, 110, 80], legs: [70, 60, 56], skin: [230, 196, 160], hair: [90, 60, 40] },
-  { shirt: [120, 70, 80], stripe: [200, 180, 150], legs: [60, 56, 64], skin: [210, 166, 130], hair: [200, 180, 140] },
-  { shirt: [90, 120, 110], stripe: [70, 96, 88], legs: [80, 70, 60], skin: [236, 204, 170], hair: [40, 34, 30] },
-];
-function drawTownFolk() {
-  const B = MAP.buildings; if (!B || B.length < 4) return;
-  const t = G.time, P = G.player;
-  for (let i = 0; i < 3; i++) {
-    const a = B[i], c = B[(i + 3) % B.length], per = 14 + i * 3, u = ((t + i * 5.3) % per) / per;
-    const w = u < .4 ? u / .4 : u < .5 ? 1 : u < .9 ? 1 - (u - .5) / .4 : 0, moving = (u < .4 || (u >= .5 && u < .9));
-    const ox = (i - 1) * .8, x = lerp(a.nx + 1.4, c.nx + 1.4, w) + ox, y = lerp(a.ny + 1.6, c.ny + 1.6, w) + ox * .5;
-    let yaw = Math.atan2(c.ny - a.ny, c.nx - a.nx) + (u >= .5 ? Math.PI : 0);
-    if (!moving && P && Math.hypot(P.x - x, P.y - y) < 3) yaw = Math.atan2(P.y - y, P.x - x);
-    const s = moving ? Math.sin(t * 7 + i) : 0;
-    figure(x, y, yaw, { stance: .12 + Math.abs(s) * .25, lean: moving ? .06 : 0, armR: .1 + Math.max(0, s) * .3, armL: .1 + Math.max(0, -s) * .3 }, FOLK_LOOK[i], dynamicAdd);
-    if (i === 1) obb([x + Math.cos(yaw + 1.4) * .3, y + Math.sin(yaw + 1.4) * .3, .85], [.12, 0, 0], [0, .1, 0], [0, 0, .08], [176, 140, 80], 'wood');
-  }
-  { // 고양이
-    const b = B.find(q => q.type === 'smith') || B[0], per = 12, u = (t % per) / per, k = u < .6 ? 0 : u < .7 ? (u - .6) / .1 : u < .9 ? 1 : 1 - (u - .9) / .1;
-    const x = b.nx + 2 + (u > .7 && u < .9 ? (u - .7) / .2 * 1.2 : u >= .9 ? 1.2 : 0), y = b.ny + 2.6, fur = [214, 150, 80];
-    if (k < .05) { sphere(x, y, .14, .2, fur, 'fur'); sphere(x + .14, y + .05, .22, .11, fur, 'fur'); capsule([x - .15, y, .08], [x + .05, y + .2, .06], .04, .03, () => fur, 'fur'); }
-    else { const h = .16 + k * .08, walk = u > .7 && u < .9 ? 1 : 0; capsule([x - .2, y, h], [x + .15, y, h], .1, .09, () => fur, 'fur'); sphere(x + .26, y, h + .1, .1, fur, 'fur');
-      sphere(x + .3, y - .05, h + .2, .035, [120, 80, 50], 'fur'); sphere(x + .3, y + .05, h + .2, .035, [120, 80, 50], 'fur');
-      for (const [dx, dy] of [[-.15, -.06], [-.15, .06], [.1, -.06], [.1, .06]]) capsule([x + dx, y + dy, h], [x + dx + Math.sin(t * 9 + dx * 9) * .03 * walk, y + dy, 0], .03, .025, () => fur, 'fur');
-      capsule([x - .22, y, h + .02], [x - .38, y + Math.sin(t * 3) * .1, h + .28], .025, .02, () => fur, 'fur'); }
-  }
-  { // 닭
-    const b = B.find(q => q.type === 'quest') || B[0];
-    for (let k = 0; k < 3; k++) {
-      const ph = t * .35 + k * 2.1, x = b.nx + 1.6 + Math.cos(ph) * (.9 + k * .3), y = b.ny - 1.2 + Math.sin(ph * 1.3) * .7, yaw = ph + Math.PI / 2;
-      const peck = Math.max(0, Math.sin(t * 5 + k * 3)) ** 6, col = k === 1 ? [150, 96, 60] : [236, 230, 220], fx = Math.cos(yaw), fy = Math.sin(yaw);
-      sphere(x, y, .2, .14, col, 'fur'); sphere(x - fx * .12, y - fy * .12, .3, .08, col, 'fur');
-      const hx = x + fx * (.13 + peck * .06), hy = y + fy * (.13 + peck * .06), hz = .38 - peck * .25;
-      sphere(hx, hy, hz, .07, col, 'fur'); sphere(hx, hy, hz + .07, .03, [210, 50, 40], 'solid'); sphere(hx + fx * .07, hy + fy * .07, hz - .01, .025, [240, 180, 60], 'solid');
-      capsule([x, y, .1], [x, y, 0], .015, .015, () => [230, 170, 60], 'solid');
-    }
-  }
-}
-function drawNpcs() {
-  if (!MAP.town) return;
-  const p = G.player;
-  for (const b of MAP.buildings) {
-    const q = project(b.nx, b.ny, 1);
-    if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 40 || q.sy > clipY1 + 40) continue;
-    const near = p && Math.hypot(p.x - b.nx, p.y - b.ny) < 5;
-    const yaw = near ? Math.atan2(p.y - b.ny, p.x - b.nx) : b.face;
-    const breathe = Math.sin(G.time * 2 + b.nx) * .04;
-    const sw = b.type === 'smith' && G.smith && G.time - G.smith.t0 < 1.6 ? G.time - G.smith.t0 : -1;
-    if (sw >= 0) {   // 망치질: he steps to the anvil and brings the hammer down three times, the last one hardest
-      const ax = b.x + 2.6, ay = b.y + 1.6, sx = ax, sy = ay + .75, ph = (sw % .4) / .4, up = ph < .6 ? ph / .6 : 1 - (ph - .6) / .4;
-      const lift = sw > 1.2 ? Math.min(1, (sw - 1.2) / .25) * 1.2 : up;   // 3 blows then a big wind-up for the verdict
-      figure(sx, sy, -Math.PI / 2, { stance: .2, lean: .12 - lift * .1, armR: .2 + lift * 1.3, armL: .3 }, NPC_LOOK.smith, dynamicAdd);
-      const hz = .95 + lift * .9, hy = sy - .55 + lift * .35;
-      capsule([sx + .22, sy - .1, 1.05], [sx + .22, hy, hz], .035, .035, () => [120, 80, 46], 'wood');
-      obb([sx + .22, hy, hz], [.12, 0, 0], [0, .06, 0], [0, 0, .06], [140, 136, 148], 'plate');
-      sphere(sx, sy, 2.0, .22, [60, 46, 40], 'solid');
-      if (!G.smith.hit) G.smith.hit = 0;
-      const blow = sw < 1.2 ? Math.floor(sw / .4) : -1;
-      if (blow >= 0 && ph > .6 && G.smith.hit <= blow) { G.smith.hit = blow + 1; sound('anvil_hit', .4); pfx('parry', ax, ay, { z: .75, r: .28 + blow * .05, palette: ELEM_PAL.fire, life: .4 }); for (let i = 0; i < 5; i++) { const a2 = Math.random() * 6.283; G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a2) * 1.2, vy: Math.sin(a2) * 1.2, vz: 2 + Math.random() * 2, t: 0, life: .4, color: [255, 190, 90], small: true }); } }
-      continue;
-    }
-    // 생활 모션: each keeper busies themselves when you are not right beside them, and turns to you when you are
-    let x = b.nx, y = b.ny, fy = yaw, pose = { stance: .12, lean: breathe, armR: b.type === 'smith' ? .5 + Math.max(0, Math.sin(G.time * 4)) * .6 : .05, armL: .1 };
-    const T = G.time + b.nx * 1.7, idle = !near;
-    if (idle && b.type === 'shop') {   // 잡화상: sweeps the step with a broom, side to side
-      const s = Math.sin(T * 3); fy = b.face + s * .35; Object.assign(pose, { lean: .22, armR: .5 + s * .2, armL: .5 - s * .2 });
-      const fx = Math.cos(fy), fyy = Math.sin(fy), bx = x + fx * .55 + -fyy * s * .25, by = y + fyy * .55 + fx * s * .25;
-      capsule([x + fx * .25, y + fyy * .25, 1.0], [bx, by, .08], .03, .03, () => [150, 110, 64], 'wood');
-      obb([bx, by, .06], [-fyy * .14, fx * .14, 0], [fx * .04, fyy * .04, 0], [0, 0, .06], [200, 176, 96], 'fur');
-    } else if (idle && b.type === 'luck') {   // 떠돌이 상인: juggles three lucky orbs
-      Object.assign(pose, { armR: .9 + Math.sin(T * 6) * .3, armL: .9 - Math.sin(T * 6) * .3 });
-      for (let k = 0; k < 3; k++) { const ph = T * 2.2 + k * 2.094, hx = Math.cos(ph) * .32, hz = 1.75 + Math.abs(Math.sin(ph)) * .6;
-        sphere(x + Math.cos(b.face) * .35 + -Math.sin(b.face) * hx, y + Math.sin(b.face) * .35 + Math.cos(b.face) * hx, hz, .09, [[255, 200, 90], [150, 200, 255], [230, 120, 220]][k], 'gloss'); }
-    } else if (idle && b.type === 'stash') {   // 창고지기: carries a crate back and forth along the wall
-      const c = (T * .25) % 2, w = c < 1 ? c : 2 - c, walk = Math.sin(T * 6) * .5;
-      const dx = -Math.sin(b.face), dy = Math.cos(b.face); x += dx * (w - .5) * 2.2; y += dy * (w - .5) * 2.2;
-      fy = Math.atan2(dy, dx) + (c < 1 ? 0 : Math.PI); Object.assign(pose, { stance: .12 + walk * .2, armR: .8, armL: .8, lean: .06 });
-      obb([x + Math.cos(fy) * .35, y + Math.sin(fy) * .35, 1.15], [Math.cos(fy) * .2, Math.sin(fy) * .2, 0], [-Math.sin(fy) * .22, Math.cos(fy) * .22, 0], [0, 0, .18], [150, 108, 62], 'wood');
-    } else if (idle && b.type === 'quest') {   // 나루지기: pins notes to the board, steps back to read them
-      const c = (T * .2) % 1; fy = b.face + Math.PI;
-      if (c < .5) Object.assign(pose, { armR: 1.3 + Math.sin(T * 9) * .1, armL: .3, lean: -.05 });
-      else Object.assign(pose, { armR: .2, armL: .55, lean: .08 + Math.sin(T) * .03 });
-      if (c < .5) obb([x + Math.cos(fy) * .45, y + Math.sin(fy) * .45, 1.7], [-Math.sin(fy) * .12, Math.cos(fy) * .12, 0], [Math.cos(fy) * .01, Math.sin(fy) * .01, 0], [0, 0, .15], [236, 224, 190], 'cloth');
-    } else if (idle && b.type === 'trainer') {   // 수련 교관: drills slow sword forms with a wooden blade
-      const s = Math.sin(T * 2.4), cut = Math.max(0, s); Object.assign(pose, { stance: .35, lean: .1 + cut * .15, armR: .4 + cut * 1.1, armL: .4 + cut * .9 });
-      const fx = Math.cos(fy), fyy = Math.sin(fy), hz = 1.05 + cut * .7, ex = x + fx * (.35 + (1 - cut) * .45), ey = y + fyy * (.35 + (1 - cut) * .45);
-      capsule([x + fx * .3, y + fyy * .3, hz], [ex + fx * .3, ey + fyy * .3, hz + .25 + cut * .5], .04, .03, () => [176, 136, 88], 'wood');
-    }
-    figure(x, y, fy, pose, NPC_LOOK[b.type], dynamicAdd);
-    if (b.type === 'luck') sphere(x, y, 2.1, .2, [120, 76, 160], 'solid');
-    if (b.type === 'smith') sphere(x, y, 2.0, .22, [60, 46, 40], 'solid');
-    continue;
-    if (b.type === 'luck') sphere(b.nx, b.ny, 2.1, .2, [120, 76, 160], 'solid');   // a pointed hat, more or less
-    if (b.type === 'smith') sphere(b.nx, b.ny, 2.0, .22, [60, 46, 40], 'solid');
-  }
-  drawTownFolk();
-}
-function nearNpc(r = 2.4) {
-  if (!MAP.town || !G.player) return null;
-  const p = G.player;
-  let best = null, bd = r;
-  for (const b of MAP.buildings) { const d = Math.hypot(p.x - b.nx, p.y - b.ny); if (d < bd) { bd = d; best = b; } }
-  return best;
 }
 // a signpost where a trail leaves the map
 // the ferry between the town pier and the edge of the marsh
@@ -10529,35 +10288,35 @@ const QUEST_LINE = {
   done: ['정말 해냈군요! 약속한 보상이에요.', '나루 사람들이 고마워할 거예요.'],
 };
 const NPC_TALK = {
-  shop: ['어서 와요, 물약은 늘 넉넉해요.', '쓸모없는 건 여기 팔고 가요.', '오늘은 손님이 많네요.'],
-  smith: ['쇠는 뜨거울 때 두드려야지.', '무기 맡기면 제대로 손봐 주지.', '둔기는 좋아. 벽에 박아 버리면 그만이거든.'],
-  luck: ['운수 상자, 하나 열어 볼래요?', '오늘 운이 좋아 보이는데요?', '꽝도 인생이에요, 후후.'],
-  stash: ['맡긴 건 하나도 안 잃어버려요.', '탭이 셋이에요. 넉넉하죠?', '창고는 늘 열려 있어요.'],
+  shop: ['어서 와요, 물약은 늘 넉넉해요.', '쓸모없는 건 여기 팔고 가요.', '오늘은 손님이 많네요.', '장터 깃발이 펄럭이면 장사가 잘돼요.'],
+  smith: ['쇠는 뜨거울 때 두드려야지.', '무기 맡기면 제대로 손봐 주지.', '둔기는 좋아. 벽에 박아 버리면 그만이거든.', '저 화덕 불은 한 번도 꺼진 적 없다.'],
+  luck: ['운수 상자, 하나 열어 볼래요?', '오늘 운이 좋아 보이는데요?', '꽝도 인생이에요, 후후.', '수정 구슬이 오늘따라 반짝여요.'],
+  stash: ['맡긴 건 하나도 안 잃어버려요.', '탭이 셋이에요. 넉넉하죠?', '창고는 늘 열려 있어요.', '배가 들어오는 날엔 짐이 산더미예요.'],
   quest: QUEST_LINE.offer,
-  trainer: ['잘못 익힌 건 다시 익히면 돼.', '검이든 창이든, 손에 맞는 게 따로 있지.', '돈 내면 처음부터 다시 가르쳐 주마.'],
+  trainer: ['잘못 익힌 건 다시 익히면 돼.', '검이든 창이든, 손에 맞는 게 따로 있지.', '돈 내면 처음부터 다시 가르쳐 주마.', '모래 마당에선 발이 먼저 익어야 해.'],
 };
 /* ---------- 첫 방문 (12/2): 가게 주인이 처음 한 번 제 가게를 소개해요(대화 장면, 주인 얼굴). 끝나면(건너뛰어도) 그 가게 창이 열려요.
    하엘은 처음 말을 걸면 1장 대신 마을부터 둘러보라고 하고(HAEL_TOUR), 다 둘러보고 돌아오면 한마디(HAEL_BACK) 뒤에 게시판이 열려요.
    본 곳은 C.met에 (예전 저장은 migrateTut이 다 본 것으로) ---------- */
 const HAEL_TOUR = ['거울 앞에 선 모습, 제법 모험가 같네요. 몸은 좀 괜찮아요?',
   '부탁하고 싶은 게 있는데… 그 전에 나루부터 둘러봐요. 여기서 지내려면 알아 둘 게 많거든요.',
-  '광장 둘레에 잡화점, 대장간, 창고, 운수 상자 노점이 있어요. 한 번씩 들러서 인사해 두면 다들 반가워할 거예요.',
+  '나루는 구역마다 가게가 있어요. 북서쪽 장터 거리엔 잡화점, 북동쪽 골목엔 대장간, 강가 나루터엔 창고, 남서쪽 점술 숲엔 미미의 운수 상자 노점. 한 번씩 들러서 인사해 두면 다들 반가워할 거예요.',
   '큰 등불 옆 이정표 돌도 꼭 만져 봐요. 그리고 남쪽 수련장의 도윤 씨가 허수아비로 몸 푸는 걸 도와줄 거예요.',
   '다 둘러보고 오면 그때 제대로 이야기할게요. 천천히 다녀와요.'];
 const HAEL_BACK = ['다 둘러봤어요? 이제 나루 사람들도 당신 얼굴을 알겠네요.',
   '게시판에 붙은 의뢰는 언제든 세 개까지 맡을 수 있어요. 끝내고 오면 골드랑 가루를 드릴게요.',
   '그리고… 진짜 부탁은 따로 있어요. 맨 위에 붙여 둔 이야기, 읽어 봐 줄래요?'];
 const NPC_INTRO = {
-  shop: ['어서 와요! 나루 잡화점이에요. 처음 보는 얼굴이네요?',
+  shop: ['어서 와요! 장터 거리의 나루 잡화점이에요. 처음 보는 얼굴이네요?',
     '물약이 떨어지면 여기서 가득 채워 가요. 진열품은 마을에 올 때마다 바뀌니까 자주 들러 보고요.',
     '주운 장비 중에 안 쓰는 건 저한테 팔아요. 가방이 가벼워야 멀리 가요.'],
-  smith: ['대장간이다. 새 얼굴이군.',
+  smith: ['대장간 골목에 온 걸 보니 쇠 냄새를 맡았나 보군. 새 얼굴이야.',
     '강화 가루랑 골드를 가져오면 장비를 +1씩 강화해 주지. +7부터는 실패하면 한 단계 내려가니 각오하고.',
     '레어 이상이면 옵션도 하나씩 골라 다시 뽑아 주마. 가루는 안 쓰는 장비를 분해하면 나온다.'],
-  luck: () => ['반가워요~ 운수 상자 노점이에요! 오늘 운이 좋아 보이는데요?',
+  luck: () => ['반가워요~ 별빛 천막의 운수 상자 노점이에요! 수정 구슬이 그러는데, 오늘 운이 좋아 보여요.',
     `상자 하나에 ${LUCK_PRICE}골드. 흔함은 절대 안 나와요. 레어부터, 운이 좋으면 레전더리까지!`,
     '무기, 방어구, 장신구 중에 골라 열 수도 있어요. 골드가 모이면 놀러 와요, 후후.'],
-  stash: ['나루 창고예요. 맡긴 물건은 하나도 안 잃어버려요.',
+  stash: ['나루터 창고예요. 배로 들어온 짐도, 맡긴 물건도 하나도 안 잃어버려요.',
     '가방이 꽉 차면 여기 맡겨 둬요. 창고가 세 개나 있으니 넉넉하답니다.',
     '가방에서 물건을 고르면 창고로, 창고에서 고르면 다시 가방으로 옮겨져요.'],
   trainer: ['수련장에 온 걸 환영한다. 하엘이 보냈나?',
@@ -10761,9 +10520,7 @@ function drawTut() {
 }
 /* ---------- 수련장 허수아비 (12/2): 마을 수련장 앞마당에 셋. 쓰러지지도 움직이지도 않고 맞으면 흔들리기만 해요. 평타·모아 치기 안내에 써요 ---------- */
 function yardSpots() {
-  const t = MAP.town && (MAP.buildings || []).find(b => b.type === 'trainer'), c = MAP.plaza; if (!t || !c) return [];
-  const a0 = Math.atan2(t.y - c.y, t.x - c.x), R = Math.hypot(t.nx - c.x, t.ny - c.y) - 1.2;   // 교관 옆, 광장 쪽으로 한 줄
-  return [.3, .47, .64].map(d => [c.x + Math.cos(a0 + d) * R, c.y + Math.sin(a0 + d) * R]);
+  return MAP.town && MAP.yard ? MAP.yard.map(p => [p[0], p[1]]) : [];   // 수련장 모래 마당, 교관 옆 (map.js)
 }
 function spawnYard() {
   yardSpots().forEach(([x, y], i) => {
@@ -16543,7 +16300,7 @@ function anvilFx(ok, lv) {
 }
 function anvilBurst(b, ok, lv) {
   if (!MAP.town) return;
-  const ax = b.x + 2.6, ay = b.y + 1.6, n = ok ? 14 + lv * 2 : 6;
+  const ax = b.anvil ? b.anvil.x : b.x + 2.6, ay = b.anvil ? b.anvil.y : b.y + 1.6, n = ok ? 14 + lv * 2 : 6;
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = .8 + Math.random() * (ok ? 2.2 : 1);
     G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 2 + Math.random() * (ok ? 4 : 2), t: 0, life: .5 + Math.random() * .5, color: ok ? (lv >= 10 ? [255, 236, 140] : [255, 170, 60]) : [130, 126, 136], small: true }); }
   if (ok) { pfx('small-explosion', ax, ay, { z: .6, r: .35 + Math.min(lv, 15) * .03, life: .5 }); G.shake = Math.max(G.shake || 0, .12); }

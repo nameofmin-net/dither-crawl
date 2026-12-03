@@ -10396,6 +10396,19 @@ function drinkPotion() {
 // 피해 기획: in an element's region, ordinary enemies hit 70% physical + 30% element, elites 60/40, bosses 50/50.
 // Armour cuts the physical part, resistance the element part. Cold also slows you 30% for a second.
 const ELEM_SHARE = { normal: .3, elite: .4, boss: .5 };
+// 보스 패턴 피해 (12/3, 사용자: 탱의 의존도가 낮다 → 보스 패턴 피해를 세게). 보스가 휘두른 것(G.atkE가 보스)과 보스가 남긴 것(src 'boss')만 이 배율을 받아요(부하·지형은 그대로).
+// 예전엔 같은 레벨 보통 캐릭터(지금 지역 레어, 옵션 무작위)가 보스 한 방에 최대 체력의 평균 6~20%만 잃어서, 피하지 않고 맞서 서 있어도 9~40초를 버텼어요(물약 없이, 싸움은 20~50초).
+// 방어도 감소율은 레벨이 올라도 그대로라(방어도·분모 둘 다 ×1.075/레벨) 방어는 제 몫을 하는데(탱 캐릭터는 보통의 1/2~1/3만 잃음), 맞는 양 자체가 작아 탱이 필요 없었어요.
+// 보스마다 한 방 평균이 보통 캐릭터 최대 체력의 약 30%(앞 보스)~40%(뒤 보스), 센 한 방 40~80%가 되게 맞춤(사용자: 처음 안 20~30%보다 더 세게) → 맞서 버티면 5~11초,
+// 탱 캐릭터(가장 단단한 바탕 에픽+강화, 방어 옵션, 활력 반)는 한 방 평균 12~21%·버티는 시간 2~3배 (tools/balance/tank.js: 보스방 싸움의 한 방들을 유리·보통·탱으로 다시 맞아 봄).
+// 원소 지역 보스는 한 방의 절반이 원소(저항만 막음, 30·50레벨 넘으면 저항 −15·−30)라 이미 아팠고, 물리만 쓰는 보스(고블린 왕·모르그·바르곤)는 방어도에 다 막혀서 더 올려요.
+// 그 밖의 보스(하르벤·균열의 군주)는 BOSS_DMG_ELSE. 보스 체력·플레이어 피해는 그대로라 잡는 시간은 안 바뀌어요
+const BOSS_DMG = { ordun: 2.4, brood: 2.4, queen: 2.9, gobking: 5.1, redback: 2, sandwhale: 1.85, corsair: 5.8, lord: 2.9, frost: 2.45, ogrechief: 5.5, ashlord: 2.9, stormward: 4.5, rift: 3.4, dragon: 3.4, rift_true: 3.4 }, BOSS_DMG_ELSE = 3;
+const bossDmgId = e => e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun';   // 오르둔(무너진 사당)은 kind가 없어요
+function bossDmgK(e) {
+  if (!e) e = G.enemies.find(q => q.type === 'boss' && q.state !== 'dead' && !q.offstage);   // 던진 것·남긴 것: 지금 싸우는 보스 (땅속·물속이어도)
+  return e ? BOSS_DMG[bossDmgId(e)] ?? BOSS_DMG_ELSE : BOSS_DMG_ELSE;
+}
 const elemShare = src => (MAP.zone >= 0 && ZONES[MAP.zone] && ZONES[MAP.zone].elem ? ELEM_SHARE[src || 'normal'] : 0);
 // 용암 틈: standing in it burns 7%/s of max life, less with fire resistance; rolling over it is safe
 function lavaFloor(dt) {
@@ -10474,6 +10487,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (p.recallOn) cancelRecall('맞아서 귀환이 끊겼어요');   // 빛기둥이 솟은 뒤(RECALL_GO)엔 무적이라 안 끊겨요
   p.combatT = 0;
   const A = G.atkE;
+  if (src === 'boss' || (A && A.type === 'boss')) raw *= bossDmgK(A && A.type === 'boss' ? A : null);   // 보스 패턴 피해 (BOSS_DMG)
   if (A && alive(A)) {   // the enemy swinging right now (not its projectiles)
     if ((A.blindT || 0) > 0) { burst(p.x, p.y, 1.2, 5, [255, 250, 220]); p.iframe = .2; return; }   // 실명: it swings at nothing
     if (((A.missT || 0) > 0 || (p.smokeT > 0 && Math.hypot(A.x - p.x, A.y - p.y) < 3.6)) && Math.random() < .5) { burst(p.x, p.y, 1.2, 5, [190, 190, 200]); p.iframe = .2; return; }

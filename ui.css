@@ -199,8 +199,9 @@ html.touch #town .smithmid .gosum { display: block; flex: 1 0 100%; text-align: 
 html.touch #town .smithmid .enhvis { padding: 5px 0 !important; gap: 10px !important; }
 html.touch #town .smithmid .eslot { width: 42px !important; height: 42px !important; } html.touch #town .smithmid .eslot img { width: 32px !important; height: 32px !important; }
 html.touch #town .smithmid .selcard { padding: 4px 6px; margin-bottom: 0; } html.touch #town .smithmid .selcard .ti { width: 38px; height: 38px; }
-/* 떠돌이 상인·수련장·창고: 두 칸 나눔 (아래 알림 줄 #townnote는 글이 있을 때만 칸을 차지) */
+/* 운수 상자 노점·수련장·창고: 두 칸 나눔 */
 html.touch #town .t-luck > *, html.touch #town .t-trainer > * { flex: 1 1 0; }
+/* 아래 알림 줄 #townnote는 글이 있을 때만 칸을 차지 (수련장은 능력치 | 스킬 두 칸) */
 html.touch #town .tbody > #townnote:empty { display: none; }
 html.touch #town .t-trainer > :first-child { flex: 0 1 340px; } html.touch #town .t-trainer > #townnote { flex: 0 1 220px; }
 html.touch #town .t-trainer > :nth-child(2) > div > span { white-space: nowrap; }

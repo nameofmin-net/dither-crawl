@@ -154,6 +154,17 @@ img.mi { width: 14px; height: 14px; vertical-align: -2px; image-rendering: pixel
    글자·칸·버튼이 같이 커지고, 창 안은 그 크기에 맞춰 다시 배치된다. 닫기는 오른쪽 위 #touchclose 하나(같은 배율). 칸이 길면 칸마다 따로 스크롤 */
 html.touch #touchclose.on { right: calc(6px * var(--wk, 1)); top: calc(6px * var(--wk, 1)); height: 36px; padding: 0 12px; transform: scale(var(--wk, 1)); transform-origin: 100% 0; }
 html.touch #tip, html.touch #tipc { transform: scale(var(--wk, 1)); transform-origin: 0 0; max-width: calc(46vw / var(--wk, 1)); }
+/* 설명 카드 아래 버튼 줄(game.js tipActs): 카드는 그대로 손가락이 지나가고(밑의 물건을 누를 수 있게) 버튼만 눌림.
+   배율·자리는 game.js placeTipTouch가 정함(두 카드가 겹치지 않고 화면 높이 안에) */
+html.touch #tip .tact { display: flex; gap: 6px; margin: 8px -12px -10px; padding: 8px 10px 9px; background: rgba(0,0,0,.34); border-top: 1px solid #4a3620; pointer-events: auto; }
+html.touch #tip .tact button { flex: 1 1 auto; min-height: 36px; padding: 0 8px; white-space: nowrap; color: #ecdcbc; border: 1px solid #8a6a40; border-radius: 0; cursor: pointer;
+  background: linear-gradient(#47341e 0% 33%, #3d2b18 33% 66%, #322212 66% 100%); box-shadow: inset 0 1px 0 rgba(246,214,150,.25), 0 1px 0 #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch #tip .tact button:active { filter: brightness(1.3); }
+html.touch #tip .tact .go { flex: 2 1 auto; color: #fff2d0; border-color: #e8c870; background: linear-gradient(#6a4c22 0% 33%, #5a3f1c 33% 66%, #4a3416 66% 100%); }
+html.touch #tip .tact .go.poor { color: #ff9a88; }
+html.touch #tip .tact .go:disabled { opacity: .5; }
+html.touch #tip .tact .lk.on { color: #ffd24a; border-color: #c8963e; }
+html.touch #tip .tact .x { flex: none; width: 36px; padding: 0; }
 
 /* 마을 창 (상점·대장간·떠돌이 상인·창고·게시판·수련장·이정표·스킬) */
 html.touch #town { align-items: flex-start; justify-content: flex-start; background: rgba(8, 6, 4, .92); }
@@ -181,15 +192,18 @@ html.touch #town .t-shop:has(> :nth-child(3)) > :nth-child(2) { grid-area: 2 / 1
 html.touch #town .t-shop:has(> :nth-child(3)) > :nth-child(3) { grid-area: 1 / 2 / 3 / 3; }
 /* 대장간: 고르기 | 강화 | 옵션 변경 — 가운데 강화 버튼은 칸 아래에 붙어 늘 보임 */
 html.touch #town .tbody.smithb { display: grid; grid-template-columns: max-content minmax(220px, 1.2fr) minmax(180px, 1fr); gap: 10px; }
-html.touch #town .smithmid .btns.go { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 10px 0 2px; background: linear-gradient(rgba(24, 15, 8, 0), rgba(24, 15, 8, .96) 10px); }
+html.touch #town .smithmid .btns.go { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 12px 0 2px; background: linear-gradient(rgba(24, 15, 8, 0), rgb(24, 15, 8) 7px); }
 html.touch #town .smithmid .btns.go button { min-height: 44px; }
 .gosum { display: none; }
 html.touch #town .smithmid .gosum { display: block; flex: 1 0 100%; text-align: center; color: #d8c8a8; font-size: 12px; font-family: Galmuri11, sans-serif; }
 html.touch #town .smithmid .enhvis { padding: 5px 0 !important; gap: 10px !important; }
 html.touch #town .smithmid .eslot { width: 42px !important; height: 42px !important; } html.touch #town .smithmid .eslot img { width: 32px !important; height: 32px !important; }
 html.touch #town .smithmid .selcard { padding: 4px 6px; margin-bottom: 0; } html.touch #town .smithmid .selcard .ti { width: 38px; height: 38px; }
-/* 떠돌이 상인·수련장·창고: 두 칸 나눔 */
+/* 떠돌이 상인·수련장·창고: 두 칸 나눔 (아래 알림 줄 #townnote는 글이 있을 때만 칸을 차지) */
 html.touch #town .t-luck > *, html.touch #town .t-trainer > * { flex: 1 1 0; }
+html.touch #town .tbody > #townnote:empty { display: none; }
+html.touch #town .t-trainer > :first-child { flex: 0 1 340px; } html.touch #town .t-trainer > #townnote { flex: 0 1 220px; }
+html.touch #town .t-trainer > :nth-child(2) > div > span { white-space: nowrap; }
 html.touch #town .t-stash > * { flex: none; }
 /* 이정표: 지역 표를 좁게 */
 html.touch #town .tbody.waysb { gap: 12px; }
@@ -203,7 +217,9 @@ html.touch #town .skw .skhead .t { flex: none; white-space: nowrap; }
 html.touch #town .skw .skhead .wl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.touch #town .skw .skhead .pt { flex: none; white-space: nowrap; }
 html.touch #town .skw .skmain { grid-template-columns: 124px minmax(0, 1fr) 270px; }
-html.touch #town .skw .sktree { grid-template-rows: repeat(5, 76px); overflow-y: auto; }
+html.touch #town .skw .sktree { grid-template-rows: repeat(5, 84px); overflow-y: auto; }
+html.touch #town .skw .node .ic { width: 48px; height: 48px; }
+html.touch #town .skw .skfoot { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 html.touch #town .skw .skdet { overflow-y: auto; }
 
 /* 가방·능력치: 한 번에 하나만, 화면을 다 씀 (가방은 장비 | 가방 나란히) */
@@ -217,6 +233,7 @@ html.touch #inv .box > div { flex: none; max-height: 100%; overflow-y: auto; ove
 html.touch #inv .box > div:nth-child(2) { width: auto; }
 html.touch #inv button { min-height: 34px; }
 html.touch #inv .btns { flex-wrap: wrap; max-width: 364px; }
+html.touch #inv .hint.tc { max-width: 364px; }   /* 긴 안내 줄이 가방 칸을 넓혀 화면 밖으로 밀지 않게 */
 html.touch #stats .box { display: block; overflow-y: auto; padding-right: 104px; }
 html.touch #sheet { width: auto; columns: 2 280px; column-gap: 22px; }
 html.touch #sheet > * { break-inside: avoid; } html.touch #sheet .sec, html.touch #sheet h3 { break-after: avoid; }
@@ -225,3 +242,5 @@ html.touch #stats button { min-height: 30px; min-width: 40px; }
 /* 메뉴·도전 과제: 가운데 상자를 키우고 넘치면 스크롤 */
 html.touch #menu .box, html.touch #achdlg .box { transform: scale(var(--wk, 1)); max-height: calc(var(--wh, 100vh) - 16px) !important; overflow-y: auto; }
 html.touch #menu button { min-height: 34px; }
+/* 훈련장(train.html): 큰 창이 열리면 왼쪽 위 훈련장 판을 숨김(창 제목을 가림) */
+html.touch body:has(#town.open, #inv.open, #stats.open, #menu.open) #train { display: none; }

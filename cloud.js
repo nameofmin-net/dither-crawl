@@ -27,6 +27,7 @@
   const gk = i => gKeys(user.uid)[i];
   const local = i => { try { return localStorage.getItem(gk(i)); } catch (e) { return null; } };
   const mark = (i, ut, raw) => { meta.slots[i] = { ut, h: sig(raw) }; putMeta(); };
+  const stale = raw => oldSave(raw, true) || blankSave(raw);   // 초기화 전 캐릭터(game.js SAVE_EPOCH·EPOCH_MIN)·모험을 시작 안 한 빈 캐릭터: 받지 않고 지우거나 덮어씀
   const inGame = () => !window.titleOpen && !window.creatorScene && !G.pro;
   const onGoogle = () => !!user && saveMode === 'g:' + user.uid;   // 지금 구글 슬롯으로 하는 중
   const devName = () => document.documentElement.classList.contains('touch') ? (Math.min(screen.width, screen.height) < 600 ? '폰' : '태블릿') : 'PC';
@@ -104,7 +105,9 @@
     const uid = await enter(); if (!uid) return -1;
     let j = -1; for (let i = 0; i < 3 && j < 0; i++) if (local(i) == null) j = i;
     if (j < 0) { note = '구글 슬롯 3개가 다 차 있어요 · 하나를 지우고 다시 해 주세요'; render(); return -2; }
+    try { const c = JSON.parse(raw); if ((c.ep | 0) < SAVE_EPOCH) { c.ep = SAVE_EPOCH; raw = JSON.stringify(c); } } catch (e) { return -1; }   // 게스트(ep 1)도 구글 슬롯 기준(game.js EPOCH_MIN.google)에 맞게
     try { localStorage.setItem(gk(j), raw); } catch (e) { return -1; }
+    if (gk(j) === SAVE_KEY) { window.loadedStale = true; noSave = true; }   // 메모리의 캐릭터(빈 슬롯이던 자리의 새 캐릭터)는 옛것: 이 슬롯을 고르면 새로 읽음(pickSlotNow)
     delete meta.slots[j]; putMeta();
     try { await upload(j); note = `구글 슬롯 ${j + 1}에 복사했어요`; } catch (e) { note = failMsg(e); }
     render(); return j;
@@ -133,14 +136,21 @@
     const base = o.over || (m && m.ut);
     const pre = base ? '?currentDocument.updateTime=' + encodeURIComponent(base) : '?currentDocument.exists=false';
     const s = sumOf(raw);
-    const d = await api('PATCH', slotPath(i) + pre, { fields: { data: { stringValue: raw }, name: { stringValue: s.name }, lv: { integerValue: String(s.lv) }, para: { integerValue: String(s.para) }, zone: { integerValue: String(s.zone | 0) }, dev: { stringValue: devName() } } }, o.keepalive);
+    let d;
+    try { d = await api('PATCH', slotPath(i) + pre, { fields: { data: { stringValue: raw }, name: { stringValue: s.name }, lv: { integerValue: String(s.lv) }, para: { integerValue: String(s.para) }, zone: { integerValue: String(s.zone | 0) }, dev: { stringValue: devName() } } }, o.keepalive); }
+    catch (e) {   // 그 자리에 초기화 전 캐릭터가 남아 있으면(못 지웠거나 옛 코드 기기가 다시 올림) 묻지 않고 그 위로 덮어씀
+      if (o.over || !isClash(e)) throw e;
+      const cur = await api('GET', slotPath(i)).catch(() => null);
+      if (!(cur && cur.fields && cur.fields.data && stale(cur.fields.data.stringValue))) throw e;
+      return upload(i, Object.assign({}, o, { force: true, over: cur.updateTime }));
+    }
     mark(i, d.updateTime, raw); lastUp = Date.now(); meta.at = d.updateTime; putMeta();
     return true;
   }
   // 클라우드 것을 이 기기 사본에. 지금 메모리에 올라와 있는 캐릭터(SAVE_KEY)의 것이면 다시 읽어야 한다
   function takeCloud(i, d, later) {
     const raw = d.fields.data.stringValue, key = gk(i);
-    if (oldSave(raw)) return false;   // 12/3 저장 초기화 전 캐릭터는 받지 않음
+    if (stale(raw)) return false;   // 12/3 저장 초기화 전 캐릭터·빈 캐릭터는 받지 않음
     if (key === SAVE_KEY) {
       if (inGame()) {
         leaving = true; clearTimeout(upTimer); noSave = true;   // 새로고침하면서 지금 들고 있는 캐릭터를 다시 쓰지 않게
@@ -158,6 +168,14 @@
     return true;
   }
 
+  // 초기화 전(ep가 낮은) 클라우드 캐릭터를 지움 (game.js SAVE_EPOCH·EPOCH_MIN). 지웠으면 true.
+  // 못 지웠어도(권한·연결) 옛것은 어느 기기도 받지 않고(takeCloud), 이 슬롯에 새로 올릴 때 upload가 그 위로 덮어씀
+  async function wipeOld(i, r) {
+    delete meta.slots[i]; putMeta();
+    try { await api('DELETE', slotPath(i) + '?currentDocument.updateTime=' + encodeURIComponent(r.updateTime)); return true; }
+    catch (e) { console.warn('cloud wipe', i, e); return isClash(e); }   // 맞지 않음 = 그사이 다른 기기가 지웠거나 바꿈: 다음 맞추기에서 다시 봄
+  }
+
   // ---- 맞추기: 로그인했을 때·페이지를 열었을 때·가렸다 돌아왔을 때·타이틀에서 '구글 계정으로' ----
   function sync() { if (!syncP) syncP = doSync().finally(() => { syncP = null; }); return syncP; }
   async function doSync() {
@@ -171,9 +189,9 @@
       for (let i = 0; i < 3; i++) {
         const L = local(i), m = meta.slots[i]; let r = R[i];
         const rd0 = r && r.fields && r.fields.data && r.fields.data.stringValue;
-        if (rd0 != null && oldSave(rd0)) {   // 12/3 저장 초기화 전 캐릭터: 클라우드에서도 지우고 빈 슬롯으로 (game.js SAVE_EPOCH)
-          await api('DELETE', slotPath(i) + '?currentDocument.updateTime=' + encodeURIComponent(r.updateTime)).catch(() => {});
-          delete meta.slots[i]; putMeta(); r = null; wiped++;
+        if (rd0 != null && stale(rd0)) {   // 12/3 저장 초기화 전 캐릭터: 클라우드에서도 지우고 빈 슬롯으로
+          if (await wipeOld(i, r)) wiped++;
+          r = null;
         }
         if (!r) { if (L != null && !(gk(i) === SAVE_KEY && (window.creatorScene || G.pro))) { if (m) delete meta.slots[i]; if (await upload(i)) sent++; } continue; }
         const rd = r.fields && r.fields.data && r.fields.data.stringValue;
@@ -205,8 +223,7 @@
     if (hide && raw && raw.length > 60000) return 'skip';   // keepalive는 64KB까지: 큰 저장은 다음에 (기기에는 이미 저장됨)
     try { if (!hide) save(); const up = await upload(saveSlot, { keepalive: hide }); if (note && !busyMsg) { note = ''; render(); } return up ? 'up' : 'same'; }
     catch (e) {
-      if (isClash(e)) { let d = await api('GET', slotPath(saveSlot)).catch(() => null);
-        if (d && d.fields && d.fields.data && oldSave(d.fields.data.stringValue)) { await upload(saveSlot, { force: true, over: d.updateTime }).catch(() => {}); return 'up'; }   // 초기화 전 캐릭터는 묻지 않고 덮어씀
+      if (isClash(e)) { const d = await api('GET', slotPath(saveSlot)).catch(() => null);   // (초기화 전 캐릭터 자리는 upload가 이미 덮어씀)
         if (d) await ask(saveSlot, d); else { delete meta.slots[saveSlot]; await upload(saveSlot).catch(() => {}); } return 'ask'; }
       note = failMsg(e); render(); return 'err';
     }

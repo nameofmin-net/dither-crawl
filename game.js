@@ -2588,16 +2588,26 @@ function drawLava() {
 // 저장 슬롯: 게스트 3개(이 기기에만, 1번은 예전 저장 그대로)와 구글 계정 3개(cloud.js가 클라우드와 맞추는 이 기기 사본). dc_mode = 'guest' | 'g:{uid}'
 const GUEST_KEYS = ['dither-crawl-stage1', 'dither-crawl-slot2', 'dither-crawl-slot3'];
 const gKeys = uid => [0, 1, 2].map(i => `dc-g-${uid}-${i}`);
-// 12/3 저장 초기화(사용자 요청): 이 날 전에 만든 캐릭터는 모두 지우고 처음부터. 저장에 ep(SAVE_EPOCH)가 없거나 낮으면 옛 캐릭터.
-// 게임(index·훈련장·도감)을 열 때 이 기기의 게스트 슬롯·구글 사본을 지우고, 한 벌은 dc-old-{키}에 남겨 둠(되살릴 일이 있으면). 클라우드 쪽은 cloud.js가 맞출 때 지움
-const SAVE_EPOCH = 1;
-const oldSave = raw => { try { const c = JSON.parse(raw); return !c || typeof c !== 'object' || (c.ep | 0) < SAVE_EPOCH; } catch (e) { return true; } };
+// 저장 초기화(사용자 요청). 저장의 ep가 그 슬롯 종류의 기준(EPOCH_MIN)보다 낮으면 옛 캐릭터: 읽지 않고 지움.
+//   ep 1: 12/3 첫 초기화 — 모든 슬롯. ep 2: 12/3 둘째 초기화 — 구글 계정 캐릭터만(구글 사본·클라우드). 게스트는 ep 1이면 그대로
+// 게임(index·훈련장·도감)을 열 때 이 기기의 게스트 슬롯·구글 사본을 지우고, 한 벌은 dc-old-{키}(둘째 초기화는 dc-old2-{키})에 남겨 둠. 클라우드 쪽은 cloud.js가 맞출 때 지움
+// 다시 모두 초기화하려면 SAVE_EPOCH와 EPOCH_MIN 둘 다를 그 값으로 올림. 구글만이면 EPOCH_MIN.google만 같이 올림
+const SAVE_EPOCH = 2;   // 새 캐릭터에 찍는 값 (newCharacter, 게스트 → 구글 복사 cloud.js copyIn)
+const EPOCH_MIN = { guest: 1, google: 2 };
+const isGKey = k => /^dc-g-/.test(k);
+const saveEp = raw => { try { const c = JSON.parse(raw); return c && typeof c === 'object' ? c.ep | 0 : -1; } catch (e) { return -1; } };
+const oldSave = (raw, google) => saveEp(raw) < (google ? EPOCH_MIN.google : EPOCH_MIN.guest);
+// 이름 없는 저장 = 모험을 시작하지 않은 빈 캐릭터(이름은 캐릭터 만들기 '모험 시작'에서만 붙음). 예전엔 타이틀·프롤로그에서 페이지를 닫으면 beforeunload가
+// 빈 슬롯에 새 캐릭터(Lv 1 '모험가')를 써 넣어, 지운 슬롯에 만든 적 없는 캐릭터가 생겼음(12/3 고침: beforeunload는 saveNow) → 열 때 치움
+const blankSave = raw => { try { const c = JSON.parse(raw); return !!c && typeof c === 'object' && !c.name; } catch (e) { return false; } };
 (() => {
   try {
     const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (GUEST_KEYS.includes(k) || /^dc-g-.+-[0-2]$/.test(k)) ks.push(k); }
     for (const k of ks) {
-      const raw = localStorage.getItem(k); if (raw == null || !oldSave(raw)) continue;
-      try { if (localStorage.getItem('dc-old-' + k) == null) localStorage.setItem('dc-old-' + k, raw); } catch (e) { /* 자리가 모자라면 남기지 않음 */ }
+      const raw = localStorage.getItem(k); if (raw == null) continue;
+      if (!oldSave(raw, isGKey(k))) { if (blankSave(raw)) localStorage.removeItem(k); continue; }
+      const bk = (saveEp(raw) >= 1 ? 'dc-old2-' : 'dc-old-') + k;
+      try { if (localStorage.getItem(bk) == null) localStorage.setItem(bk, raw); } catch (e) { /* 자리가 모자라면 남기지 않음 */ }
       localStorage.removeItem(k);
     }
   } catch (e) { /* storage blocked */ }
@@ -2644,7 +2654,7 @@ function migrateXp(c) {
 function loadCharacter() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw && !oldSave(raw)) {   // 12/3 초기화 전 캐릭터(클라우드에서 늦게 내려온 것 등)는 새로 시작
+    if (raw && !oldSave(raw, isGKey(SAVE_KEY))) {   // 12/3 초기화 전 캐릭터(클라우드에서 늦게 내려온 것 등)는 새로 시작
       const c = JSON.parse(raw);
       for (const it of [...Object.values(c.equip), ...c.bag, ...(c.stash || [])]) if (it && it.uid >= itemUid) itemUid = it.uid + 1;
       if (!c.seeds || c.mapV !== MAP_V) { c.seeds = newSeeds(); c.mapV = MAP_V; }   // 12/1 길 짜는 법이 바뀜: 예전 씨앗의 등불 문·연 상자 자리는 새 길과 안 맞으니 새 씨앗으로
@@ -17803,7 +17813,7 @@ function makeUITextures() {
 }
 try { makeUITextures(); } catch (e) {}
 window.titleOpen = false; let prevT = 0, keepC = null;
-function hasSave() { try { const r = localStorage.getItem(SAVE_KEY); return !!r && !oldSave(r); } catch (e) { return false; } }
+function hasSave() { try { const r = localStorage.getItem(SAVE_KEY); return !!r && !oldSave(r, isGKey(SAVE_KEY)); } catch (e) { return false; } }
 function openTitle() {
   let skip = false; try { skip = sessionStorage.getItem('dc_skiptitle') === '1'; sessionStorage.removeItem('dc_skiptitle'); } catch (e) {}
   if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { if (skip && window.TitleFx) TitleFx.veilOut(); setTimeout(() => zoneTitle(C.zone), 700); return; }
@@ -17839,7 +17849,7 @@ function renderTitleSlots() {
   if (google && saveMode !== 'g:' + st.uid) setSaveMode('g:' + st.uid);
   if (!google && saveMode !== 'guest' && (titleView === 'guest' || (CL && !can))) setSaveMode('guest');
   SAVE_KEYS.forEach((key, i) => {
-    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw && oldSave(raw)) raw = null; if (raw) info = JSON.parse(raw); } catch (e) {}
+    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw && oldSave(raw, isGKey(key))) raw = null; if (raw) info = JSON.parse(raw); } catch (e) {}
     const tag = '슬롯';
     const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>${tag} ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[zoneNow(info, info.zone)] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
     const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);
@@ -18036,7 +18046,7 @@ function frame(now) {
 try { buildTouch(); } catch (e) { console.warn(e); }
 if (!window.GALLERY) addEventListener('touchstart', () => { if (touch.el) return; document.documentElement.classList.add('touch'); try { buildTouch(); } catch (e) {} }, { once: true, passive: true });
 requestAnimationFrame(frame);
-addEventListener('beforeunload', save);
+addEventListener('beforeunload', saveNow);   // 타이틀·캐릭터 만들기·프롤로그 동안은 쓰지 않음(빈 슬롯에 만든 적 없는 캐릭터가 생기던 것)
 addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 document.addEventListener('freeze', saveNow);

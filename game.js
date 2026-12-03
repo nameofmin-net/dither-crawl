@@ -7841,18 +7841,33 @@ function shRaise(T, until) {
   dustRing(p.x + c * 1.1, p.y + s * 1.1, 6, .7); G.fx.push({ type: 'ring', x: p.x + c * .95, y: p.y + s * .95, t0: G.time, r: 1.4, col: [150, 210, 255], T: .22 });
   G.shake = Math.max(G.shake, .12); sound('sh_ghost', .8);
 }
-// 방패 밀치기·방패 강타: 빛의 방패가 몸 앞에서 튀어나와 reach칸까지 밀고 나가며, 앞쪽 띠(길이 reach+.7 · 반폭 o.w) 안의 적을 hit(e, 첫째)로 맞혀요
+// 방패 밀치기·방패 강타: 빛의 방패가 몸 앞에서 튀어나와 reach칸까지 밀고 나가며, 앞쪽 띠(길이 reach+dash+.7 · 반폭 o.w) 안의 적을 hit(e, 첫째)로 맞혀요
+//   속도감 (12/3): 방패를 잠깐 당겼다가(SHB_W) 한순간에 내질러요. 몸도 o.dash칸 같이 튀어 나가고(잔상), 방패 뒤로 잔상 둘·푸른 속도선,
+//   닿는 순간 맞은 적은 잠깐 굳었다 날아가며 흙먼지를 끌어요
+const SHB_W = .05, SHB_SNAP = .07;
 function shBash(R, reach, hit, o = {}, first = null) {
-  const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), yaw = p.yaw, x0 = p.x, y0 = p.y;
-  shGhost({ mode: 'bash', x: x0, y: y0, yaw, reach, k: o.k || 1.05, life: .55 });
-  sound('sh_ghost', .7); sound('sk_bash', .6);
-  later(.07, () => {
-    const p = G.player, W = o.w || 1.25, L = reach + .7; let n = 0;
-    for (const e of G.enemies) { if (!alive(e)) continue; const dx = e.x - x0, dy = e.y - y0, f = dx * c + dy * s, sd = Math.abs(-dx * s + dy * c); if (f > -.2 && f < L + e.r && sd < W * (G.curSk ? skAoe() : 1) + e.r) { n++; wake(e); hit(e, first ? e === first : n === 1); } }
-    const hx = x0 + c * (reach + .2), hy = y0 + s * (reach + .2);
-    shock(hx, hy, { r: 1.2 + W * .6, col: [150, 210, 255], dust: 8 }); dustRing(hx, hy, 10, W);
-    for (let k = 0; k < 14; k++) { const u = Math.random() * 2 - 1; G.sparks.push({ x: hx - s * u * W, y: hy + c * u * W, z: .3 + Math.random() * 2, vx: c * (3 + Math.random() * 3), vy: s * (3 + Math.random() * 3), vz: Math.random() * 2, t: 0, life: .25 + Math.random() * .15, color: Math.random() < .4 ? [255, 255, 255] : [110, 255, 236], small: true }); }
-    G.shake = Math.max(G.shake, n ? .32 : .2); fsKick(yaw, n ? 6 : 3); padRumble(n ? .6 : .3, .3, 100);
+  const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), yaw = p.yaw, x0 = p.x, y0 = p.y, dash = o.dash || 0, col = [150, 210, 255];
+  shGhost({ mode: 'bash', x: x0, y: y0, yaw, reach: reach + dash, k: o.k || 1.05, life: .5, trail: true });
+  sound('sh_ghost', .6); sound('sk_bash', .5);
+  later(SHB_W, () => {   // 내지름: 바람 소리·속도선·(몸도 튀어 나감)
+    const p = G.player;
+    sound('wave_whoosh', .55); sound('sk_whoosh', .5);
+    fsSpeed(x0 + c * .3, y0 + s * .3, x0 + c * (reach + dash + .9), y0 + s * (reach + dash + .9), .22, col, 12);
+    if (dash && !G.echoing) { heroGhost(col, .26, .8); startDash(dash, { T: .1, noHit: true }); later(.04, () => heroGhost(col, .22, .55)); }
+    pfx('mana-burst', x0 + c * .9, y0 + s * .9, { z: 1.2, r: .45, life: .18, palette: ELEM_PAL.cold });
+  });
+  later(SHB_W + SHB_SNAP * .7, () => {
+    const p = G.player, W = o.w || 1.25, L = reach + dash + .7; let n = 0;
+    for (const e of G.enemies) { if (!alive(e)) continue; const dx = e.x - x0, dy = e.y - y0, f = dx * c + dy * s, sd = Math.abs(-dx * s + dy * c); if (f > -.2 && f < L + e.r && sd < W * (G.curSk ? skAoe() : 1) + e.r) {
+      n++; wake(e); hit(e, first ? e === first : n === 1);
+      if (alive(e) && e.type !== 'boss') { e.hitFrz = Math.max(e.hitFrz || 0, .07); grit(e.x, e.y, 6, DIRT, 1.6); }
+      burst(e.x - c * e.r, e.y - s * e.r, 1, 12, [220, 245, 255]); } }
+    const hx = x0 + c * (reach + dash + .2), hy = y0 + s * (reach + dash + .2);
+    shock(hx, hy, { r: 1.2 + W * .6, col, dust: 10 }); dustRing(hx, hy, 12, W);
+    G.fx.push({ type: 'ring', x: hx, y: hy, t0: G.time, r: 1.3 + W * .5, col: [220, 245, 255], T: .16 });
+    for (let k = 0; k < 18; k++) { const u = Math.random() * 2 - 1; G.sparks.push({ x: hx - s * u * W, y: hy + c * u * W, z: .3 + Math.random() * 2, vx: c * (4 + Math.random() * 5), vy: s * (4 + Math.random() * 5), vz: Math.random() * 2, t: 0, life: .2 + Math.random() * .15, color: Math.random() < .4 ? [255, 255, 255] : [110, 255, 236], small: true }); }
+    G.shake = Math.max(G.shake, n ? .36 : .2); fsKick(yaw, n ? 8 : 4); padRumble(n ? .7 : .3, .3, 110);
+    if (n) { fsFocus(hx, hy, 1.2, { life: .16, n: 16 }); G.flash = Math.max(G.flash || 0, .05); }
     sound('sh_ghost_hit', n ? 1 : .6);
   });
 }
@@ -7869,8 +7884,12 @@ const SHG_POSE = {
   guard: f => { const p = G.player, a = EASE.outQuad(Math.min(1, f.t / .12)), dist = 1.15 + .3 * (1 - a), bl = G.time - (p.shBlockT || -9);
     return { x: p.x + Math.cos(p.yaw) * dist, y: p.y + Math.sin(p.yaw) * dist, yaw: p.yaw, z0: .12 + .05 * Math.sin(f.t * 4), k: f.k * (1 + .25 * (1 - a)) * (bl < .1 ? 1.04 : 1), tilt: bl < .1 ? .1 : 0,
       al: Math.min(1, f.t / .06, (f.life - f.t) / .25), hot: Math.max(f.t < .14 ? 1 - f.t / .14 : 0, bl < .15 ? 1 - bl / .15 : 0), build: Math.min(1, f.t / .14) }; },
-  bash: f => { const e = EASE.outQuart(Math.min(1, f.t / .16)), dist = lerp(.55, f.reach || 2.3, e);
-    return { x: f.x + Math.cos(f.yaw) * dist, y: f.y + Math.sin(f.yaw) * dist, yaw: f.yaw, z0: .1, k: f.k * (1.2 - .2 * e), tilt: .2 * (1 - e) - .06, al: Math.min(1, f.t / .04, (f.life - f.t) / .22), hot: f.t < .22 ? 1 - f.t / .22 : 0, build: Math.min(1, f.t / .06) }; },
+  bash: f => { const t = f.t, R1 = (f.reach || 2.3) + .3;   // 당김(SHB_W) → 한순간에 내지름(SHB_SNAP, 조금 넘어감) → 제자리로 → 사라짐
+    let dist, tilt, kk;
+    if (t < SHB_W) { const e = EASE.outQuad(t / SHB_W); dist = lerp(.8, .5, e); tilt = .3 * e; kk = 1.05; }
+    else if (t < SHB_W + SHB_SNAP) { const e = EASE.outExpo((t - SHB_W) / SHB_SNAP); dist = lerp(.5, R1, e); tilt = lerp(.3, -.14, e); kk = 1.05 + .15 * Math.sin(e * Math.PI); }
+    else { const e = EASE.outQuad(Math.min(1, (t - SHB_W - SHB_SNAP) / .12)); dist = R1 - .3 * e; tilt = -.14 + .08 * e; kk = 1; }
+    return { x: f.x + Math.cos(f.yaw) * dist, y: f.y + Math.sin(f.yaw) * dist, yaw: f.yaw, z0: .1, k: f.k * kk, tilt, al: Math.min(1, t / .03, (f.life - t) / .2), hot: t > SHB_W && t < SHB_W + .16 ? 1 - (t - SHB_W) / .16 : 0, build: Math.min(1, t / .05) }; },
   slam: f => { const T = f.T || .16, e = EASE.inQuad(Math.min(1, f.t / T));
     return { x: f.x, y: f.y, yaw: f.yaw, z0: lerp(f.h || 3.4, -.22 * f.k, e), k: f.k, tilt: lerp(-.3, .06, e), al: Math.min(1, f.t / .05, (f.life - f.t) / .3), hot: f.t >= T && f.t < T + .18 ? 1 - (f.t - T) / .18 : 0, build: Math.min(1, f.t / .08) }; },
   wall: f => { const p = G.player, a = EASE.outQuad(Math.min(1, f.t / .12));
@@ -7881,7 +7900,10 @@ const SHG_POSE = {
     return { x: p.x + Math.cos(a) * r * e, y: p.y + Math.sin(a) * r * e, yaw: a, z0: .25 + .1 * Math.sin(f.t * 5 + f.a0), k: f.k, tilt: .1, al: Math.min(1, f.t / .1, (f.life - f.t) / .3), hot: 0, build: Math.min(1, f.t / .15) }; },
 };
 XFX_DRAW.gshield = f => {
+  if (f.trail && !f.echo && f.t > SHB_W && f.t < SHB_W + SHB_SNAP + .05)   // 내지르는 동안 뒤로 남는 잔상 둘 (테두리·판만, 옅게)
+    for (const [lag, a] of [[.035, .4], [.018, .6]]) XFX_DRAW.gshield({ ...f, t: f.t - lag, echo: a });
   const P = SHG_POSE[f.mode](f); if (!(P.al > 0)) return;
+  if (f.echo) P.al *= f.echo;
   const k = P.k, H = 3.6 * k, Wd = 1.42 * k, cy = Math.cos(P.yaw), sy = Math.sin(P.yaw), hs = -Math.PI / 4;
   let dl = (((P.yaw + Math.PI / 2 - hs) % Math.PI) + Math.PI * 1.5) % Math.PI - Math.PI / 2;   // 옆 방향을 화면 가로에서 잰 각 (−90°~90°)
   dl = clamp(dl, -1.05, 1.05); const ph = hs + dl, sdx = Math.cos(ph), sdy = Math.sin(ph);
@@ -7906,7 +7928,7 @@ XFX_DRAW.gshield = f => {
       if (tail > 0 && ((n * 7919 + f.seed) % 5) === 0) { const j = ((n * 31 + f.seed) % 7) - 3; fsInkA(ix + (j >> 1), iy + j, q.d, SHG_RUNE[1], al * tail * .8, .4); }   // 흩어지는 빛 알갱이
     }
   };
-  ring(false);
+  if (!f.echo) ring(false);
   // 판: 테두리 바깥 번짐 · 밝은 겉선 · 비탈진 테두리 · 안쪽 테선 · 비치는 유리(비스듬한 반짝 띠) · 가운데 빛줄 · 수정
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const [u, v] of [[-1.15, -.08], [1.15, -.08], [-1.15, 1.1], [1.15, 1.1]]) { const [sx2, sy2] = at(u, v); x0 = Math.min(x0, sx2); x1 = Math.max(x1, sx2); y0 = Math.min(y0, sy2); y1 = Math.max(y1, sy2); }
@@ -7940,7 +7962,7 @@ XFX_DRAW.gshield = f => {
     fsInkA(ix, iy, d, SHG[v + b * .3 > .72 ? 3 : 2], al * (.15 + .12 * v + .2 * hot), .3);
   }
   // 룬: 테두리를 따라 차례로 밝아지는 빛 (WAY_GLYPH 3x3)
-  if (build >= 1) {
+  if (build >= 1 && !f.echo) {
     const bs = rim >= 6 ? 2 : 1, N = SHG_RUNES.length;
     for (let i = 0; i < N; i++) {
       const [ru, rv] = SHG_RUNES[i], [sx2, sy2, d2] = at(ru, rv), g = WAY_GLYPH[(i * 5 + (f.seed & 7)) & 7], ph2 = ((i / N - t * .9) % 1 + 1) % 1, c = ph2 < .18 || hot > .5 ? SHG_RUNE[2] : SHG_RUNE[1];
@@ -7948,7 +7970,7 @@ XFX_DRAW.gshield = f => {
       for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) if (g >> (8 - (r * 3 + q)) & 1) for (let yy = 0; yy < bs; yy++) for (let xx = 0; xx < bs; xx++) fsInkA(gx + q * bs + xx, gy + r * bs + yy, d2 + .02, c, al);
     }
   }
-  ring(true);
+  if (!f.echo) ring(true);
 };
 const FIST_SKILLS = [
   // 숙련도 3
@@ -8198,8 +8220,8 @@ const SKILL_LIST = [
     go: R => { const p = G.player, T = 2.5 * R; p.guardT = T; shRaise(T); buffRing([150, 210, 255], 12); sound('block'); } },
   { id: 'sh_shout', w: 'shield', tier: 3, role: '디버프', name: '도발 외침', cd: 10, d: R => `주변 적 공격력 −${Math.round(15 * R)}%, 5초`,
     go: R => { const p = G.player; for (const e of foesNear(p.x, p.y, 6)) { wake(e); e.weakT = 5; e.weakK = Math.max(e.weakT > 0 ? e.weakK || 0 : 0, .15 * R); } buffRing([255, 180, 120], 24); sound('growl'); } },
-  { id: 'sh_bash', w: 'shield', tier: 3, role: '그로기', name: '방패 밀치기', cd: 6, d: R => `커다란 빛의 방패를 앞으로 밀어 앞쪽 3칸·폭 3칸을 휩쓸어 밀쳐냄: 그로기 +${Math.round(20 * R)}, 일반 적 0.4초 기절 (100%)`,
-    go: R => void shBash(R, 2.3, (e, first) => { skillHit(e, 1, 20 * R); shove(e, 14); stunFoe(e, .4); }) },
+  { id: 'sh_bash', w: 'shield', tier: 3, role: '그로기', name: '방패 밀치기', cd: 6, d: R => `커다란 빛의 방패를 순식간에 내지르며 몸째 1칸 튀어 나가 앞쪽 4칸·폭 3칸을 밀쳐냄: 그로기 +${Math.round(20 * R)}, 일반 적 0.4초 기절 (100%)`,
+    go: R => void shBash(R, 2.3, (e, first) => { skillHit(e, 1, 20 * R); shove(e, 18); stunFoe(e, .4); }, { dash: 1.1 }) },
   /* --- 숙련도 6 (Q) and 10 (E) --- */
   // 짧은검
   { id: 'st_whirl', w: 'stab', tier: 6, role: '딜', name: '그림자 연무', cd: 7, d: R => `누르고 있는 동안 가까운 적 뒤로 차례차례 순간이동하며 베기 (한 번 ${Math.round(90 * R)}%, 최대 2.5초)`,

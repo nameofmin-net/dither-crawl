@@ -8092,6 +8092,7 @@ function deathBits(e) {
   } else if (e.type === 'horn') {   // 뿔이 떨어지고 이끼 뭉치가 흩어져요
     add(2, { sp: [2, 3.5], z: [.6, .8], vz: [4, 6], r: [.06, .08], col: HORN, mode: 'shell', life: [1.1, 1.4], long: .3, bounce: .5 });
     add(7, { sp: [1.5, 4], z: [.3, .6], vz: [2, 5], r: [.07, .12], col: [MOSS, MOSS_ELITE], mode: 'fur', life: [.8, 1.2] });
+    add(1, { sp: [1, 2], z: [.9, 1.1], vz: [3, 4], r: [.06, .07], col: HN_C.cap, mode: 'gloss', life: [1, 1.2], bounce: .4 });   // 등의 붉은 버섯도 굴러떨어져요
   } else if (e.type === 'fox') {   // 털 뭉치가 천천히 내려앉아요
     const c = e.frost ? [190, 200, 214] : FOX_C;
     add(8, { sp: [1, 3], z: [.4, .7], vz: [2, 3.5], r: [.05, .09], col: [c, e.frost ? [236, 242, 248] : FOX_BELLY], mode: 'fur', life: [1.1, 1.6], g: 3.5, drag: .6, bounce: 0 });
@@ -12546,39 +12547,71 @@ function drawFoxMark(e) {
   if (e.state !== 'crouch') return;
   lineMark(e.x, e.y, e.yaw, 2.4, .18, HURT, Math.floor(G.time * 14));
 }
+// 가시덤불 여우 (12/3 새로): 주황 털에 등줄기는 짙은 적갈색 안장, 흰 뺨·턱·가슴과 흰 꼬리 끝, 검은 양말 다리와 검은 귀 뒤(안은 흰 털),
+// 호박빛 눈과 검은 코. 등줄기를 따라 가시덤불 줄기가 감겨 붉은 가시·작은 잎·붉은 열매가 달리고, 꼬리 뿌리에도 한 번 감겨요.
+// 달릴 땐 등이 휘며 꼬리가 뒤로 흐르고, 몸을 낮추면(물기 예고) 귀를 젖히고 눈이 붉게 깜빡, 물 땐 입을 벌려요.
+const FX_C = { fur: FOX_C, dark: FOX_DARK, belly: FOX_BELLY, sock: [58, 40, 36], ear: [52, 36, 32], nose: [32, 24, 24], eye: [255, 210, 110], eyeHot: [255, 90, 60], mouth: [96, 40, 40],
+  vine: [92, 74, 46], thorn: [190, 76, 54], leaf: [106, 154, 68], leafD: [72, 114, 54], berry: [214, 44, 62] };
+const FX_W = { ...FX_C, fur: [170, 184, 200], dark: [92, 104, 124], belly: [236, 242, 248], sock: [70, 78, 96], ear: [70, 78, 96] };   // 서리 빛 (서리 늑대는 따로 그려요)
 function drawFox(e) {
-  let z = 0, sq = 1, a = 1;
+  let z = 0, sq = 1;
   if (e.state === 'spawn') z = -(e.t / .7) * .8;
   if (e.state === 'dead') sq = Math.max(.05, Math.min(1, e.t / .35));
   if (e.squash) sq *= 1 - e.squash * .9;
-  const crouch = e.state === 'crouch' ? .7 : 1, lunge = e.state === 'bite' ? 1 : 0;
-  const fl = e.flash > 0, wf = e.frost, col = fl ? FLASH : wf ? [170, 184, 200] : FOX_C, dark = fl ? FLASH : wf ? [92, 104, 124] : FOX_DARK, belly = fl ? FLASH : wf ? [236, 242, 248] : FOX_BELLY;
+  const t = G.time, crouch = e.state === 'crouch' ? .7 : 1, lunge = e.state === 'bite' ? 1 : 0, fl = e.flash > 0, dead = e.state === 'dead';
+  const CC = e.frost ? FX_W : FX_C, C = c => fl ? FLASH : c, M = m => fl ? 'solid' : m;
   const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
   const g = e.stride || 0, run = e.state === 'chase' ? 1 : lunge ? .6 : .12;
   // 질주: the back flexes (front up while the hinds push), the whole body bobs twice a stride
   const bob = Math.abs(Math.sin(g)) * .07 * run, pitch = Math.sin(g) * .09 * run;
   const P0 = (f, s2, h) => [e.x + fx * f + sx * s2, e.y + fy * f + sy * s2, z + h * sq * crouch];
   const P = (f, s2, h) => P0(f, s2, h + bob + f * pitch);
-  for (const [f, sd, ph, hind] of [[.22, -1, 0, 0], [.22, 1, .55, 0], [-.22, -1, Math.PI, 1], [-.22, 1, Math.PI + .55, 1]])
-    quadLeg((a, b, c) => c < .2 ? P0(a, b, c) : P(a, b, c), f + lunge * (f > 0 ? .1 : -.1), sd * .1, .32, g, ph, run, .5, .05, .035, () => dark, 'solid', hind);
-  capsule(P(-.25, 0, .38), P(.25, 0, .42), .17 * a, .15 * a, () => col, 'fur');   // a long low body
-  capsule(P(-.15, 0, .3), P(.2, 0, .32), .1, .1, () => belly, 'solid');
-  // the head, a pointed snout and tall ears
-  const H = P(.46 + lunge * .08, 0, .55);
-  sphere(...H, .14, col, 'fur');
-  capsule(H, P(.68 + lunge * .1, 0, .5 - lunge * .05), .08, .035, () => belly, 'solid');
-  sphere(...P(.72 + lunge * .1, 0, .5), .03, EYE, 'solid');
-  const earBack = e.state === 'crouch' ? -.12 : -.1 * run;   // 귀를 젖히고 달려요
-  for (const side of [-1, 1]) {
-    capsule(P(.44, side * .08, .64), P(.4 + earBack, side * .11, .86 + earBack * .5), .05, .015, () => dark, 'solid');
-    sphere(...P(.56, side * .06, .6), .025, e.state === 'crouch' && Math.floor(G.time * 14) % 2 ? [255, 90, 60] : [255, 210, 110], 'gloss');
+  const ball = (p, r, c, m = 'solid') => sphere(p[0], p[1], p[2], r, C(c), M(m));
+  const tube = (a, b, r0, r1, c, m = 'solid') => taper(a, b, r0, r1, C(c), M(m));
+  // 다리: 털 넓적다리(뒷다리는 볼록한 엉덩이)와 검은 양말, 발 (네발 달리기는 quadLeg와 같은 길)
+  for (const [f0, sd, ph, hind] of [[.22, -1, 0, 0], [.22, 1, .55, 0], [-.22, -1, Math.PI, 1], [-.22, 1, Math.PI + .55, 1]]) {
+    const f = f0 + lunge * (f0 > 0 ? .1 : -.1), s0 = sd * .1, a = g + ph, len = .5, sw = Math.sin(a) * run * len * .5, lift = Math.max(0, Math.cos(a)) * run * len * .32, hipZ = .32;
+    const hip = P(f, s0, hipZ), foot = P0(f + sw, s0 * 1.06, .03 + lift);
+    const knee = P(f + sw * .45 + (hind ? -.07 - lift * .35 : lift * .25), s0 * 1.03, (hipZ + .03 + lift) / 2 + lift * .25);
+    if (hind) ball(P(f + .02, s0 * .9, .4), .11, CC.fur, 'fur');
+    tube(hip, knee, .055, .045, CC.fur, 'fur'); tube(knee, foot, .042, .032, CC.sock); ball(foot, .038, CC.sock);
   }
-  // bramble thorns along the spine
-  for (let k = 0; k < 5; k++) { const f = -.24 + k * .12; capsule(P(f, 0, .54), P(f - .08, (k % 2 ? .05 : -.05), .72), .035, .01, () => fl ? FLASH : FOX_THORN, 'solid'); }
-  // a big brush tail with a pale tip, swinging
-  const sw = Math.sin(g * .5) * .18 * (1 - run * .5), tl = run * .12;   // running: the tail streams out behind
-  capsule(P(-.36, 0, .45), P(-.66 - tl, sw, .58 + Math.sin(g) * .05 * run - tl * .3), .1, .14, () => col, 'fur');
-  sphere(...P(-.78 - tl * 1.4, sw * 1.3, .6 - tl * .3), .1, belly, 'fur');
+  // 몸: 길고 낮은 주황 몸통, 등엔 짙은 안장, 배·가슴은 흰 털
+  tube(P(-.26, 0, .39), P(.24, 0, .43), .17, .155, CC.fur, 'fur');
+  tube(P(-.22, 0, .5), P(.14, 0, .54), .1, .09, CC.dark, 'fur');
+  tube(P(-.15, 0, .3), P(.2, 0, .32), .1, .1, CC.belly);
+  ball(P(.28, 0, .4), .12, CC.belly, 'fur');
+  tube(P(.22, 0, .47), P(.4 + lunge * .06, 0, .54), .11, .1, CC.fur, 'fur');
+  // 꼬리: 크고 북슬한 붓 꼬리, 흰 끝. 달리면 뒤로 흘러요
+  const sw = Math.sin(g * .5) * .18 * (1 - run * .5), tl = run * .12;
+  const tail = [P(-.34, 0, .46), P(-.52 - tl * .5, sw * .5, .6 - tl * .2), P(-.7 - tl, sw, .62 + Math.sin(g) * .05 * run - tl * .3), P(-.84 - tl * 1.4, sw * 1.3, .58 - tl * .3)];
+  [.085, .115, .13, .125, .11, .085].forEach((r, k) => { const u = k / 5, q = hnCurve(tail, u); ball(q, r, u > .7 ? CC.belly : u > .45 ? CC.fur : CC.dark, 'fur'); });
+  // 머리: 둥근 머리, 흰 뺨, 위는 주황·아래는 흰 주둥이, 검은 코, 큰 귀 (뒤는 검고 안은 흰 털)
+  const l = lunge * .08, jaw = lunge, H = P(.47 + l, 0, .58);
+  ball(H, .125, CC.fur, 'fur');
+  for (const sd of [-1, 1]) ball(P(.52 + l, sd * .075, .52), .068, CC.belly, 'fur');
+  tube(P(.53 + l, 0, .57), P(.71 + l * 1.25, 0, .52 - lunge * .04), .065, .032, CC.fur, 'fur');
+  tube(P(.53 + l, 0, .51), P(.68 + l * 1.25, 0, .47 - jaw * .07), .05, .026, CC.belly);
+  if (jaw > .3 && !dead) ball(P(.62 + l * 1.2, 0, .48 - jaw * .03), .04, CC.mouth);
+  ball(P(.735 + l * 1.25, 0, .525 - lunge * .04), .03, CC.nose);
+  const earBack = e.state === 'crouch' ? -.12 : -.1 * run;   // 귀를 젖히고 달려요
+  for (const sd of [-1, 1]) {
+    tube(P(.43, sd * .075, .65), P(.39 + earBack, sd * .115, .88 + earBack * .5), .055, .012, CC.ear);
+    tube(P(.445, sd * .07, .66), P(.415 + earBack, sd * .1, .83 + earBack * .5), .032, .01, CC.belly);
+    if (!dead) ball(P(.575 + l, sd * .058, .615), .026, e.state === 'crouch' && Math.floor(t * 14) % 2 ? CC.eyeHot : CC.eye, 'glow');
+  }
+  if (!dead) {
+    // 가시덤불: 등줄기를 따라 구불구불 덮인 줄기, 솟은 가시 줄기 다섯(붉은 가시 끝·옆가시), 잎·붉은 열매, 꼬리 뿌리에 한 바퀴
+    for (let k = 0; k <= 8; k++) { const f = -.3 + k * .07; ball(P(f, Math.sin(k * 1.7) * .05, .6 + Math.cos(k * 1.7) * .015), .03, CC.vine); }
+    for (let k = 0; k < 5; k++) {
+      const f = -.24 + k * .12, s2 = k % 2 ? .05 : -.05, top = P(f - .08, s2, .74 + (k === 2 ? .04 : 0));
+      tube(P(f, 0, .55), top, .036, .012, CC.vine); ball(top, .02, CC.thorn);
+      tube(P(f - .03, s2 * .6, .63), P(f + .02, s2 * 2.4, .66), .016, .006, CC.thorn);   // 옆가시
+      if (k % 2 === 0) ball(P(f - .02, -s2 * 1.7, .63), .044, k === 2 ? CC.leafD : CC.leaf);   // 잎
+    }
+    ball(P(-.07, .1, .6), .034, CC.berry, 'gloss'); ball(P(.17, -.09, .61), .03, CC.berry, 'gloss');
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, q = hnCurve(tail, .16); ball([q[0] + sx * Math.cos(a) * .12, q[1] + sy * Math.cos(a) * .12, q[2] + Math.sin(a) * .12], .022, CC.vine); }
+  }
   castShadow(e.x, e.y, z + .5, .35, 1, 0);
 }
 function updateSpore(e, dt, dx, dy, dist, spd) {
@@ -14768,35 +14801,110 @@ function quadLeg(P, f, sd, hipZ, g, ph, run, len, r0, r1, colFn, mode, hind) {
   capsule(hip, knee, r0, (r0 + r1) / 2, colFn, mode); capsule(knee, foot, (r0 + r1) / 2, r1, colFn, 'solid');
   return foot;
 }
+// 이끼뿔 (12/3 새로): 등에 두툼한 이끼 망토를 진 동그랗고 다부진 뿔짐승. 올리브빛 털 아래 짧은 네 다리와 검은 발굽, 밝은 가슴털,
+// 이끼 덮인 이마 아래 호박빛 눈, 가죽 주둥이와 작은 엄니, 처진 귀, 고리 무늬 진 상아빛 뿔 둘(옆으로 뻗다 앞·위로 휨).
+// 이끼 망토엔 짙은 얼룩·볼록한 이끼 뭉치·늘어진 이끼 가닥, 등엔 고사리 순과 붉은 버섯, 엉덩이엔 이끼 꼬리.
+// 큰뿔(정예)은 1.5배에 더 짙은 이끼와 지의류 얼룩, 이마에서 솟아 앞으로 휜 큰 외뿔과 귀를 감아 도는 숫양 뿔, 등에 반쯤 묻힌 돌,
+// 버섯 무더기, 턱 밑 이끼 수염. 돌진 전(windup)엔 이끼·털이 붉게 깜빡이고 눈이 달아오르며 몸을 낮춰 고개를 숙이고(떨림),
+// 돌진할 땐 고개를 숙여 뿔을 앞으로. 튀어 오를 땐 다리를 접고, 내려앉으면 납작하게 퍼져요. 그로기엔 다리를 벌리고 주저앉아요.
+const HN_C = { fur: [92, 82, 56], furD: [66, 58, 42], belly: [164, 146, 104], snout: [184, 152, 112], nose: [46, 34, 32], hoof: [50, 42, 38],
+  moss: MOSS, mossL: [142, 178, 86], mossD: [62, 96, 52], horn: HORN, hornD: [166, 142, 104], hornT: [110, 88, 70], tusk: [238, 228, 204],
+  eye: [255, 206, 110], eyeHot: [255, 84, 52], cap: [198, 72, 50], capD: [150, 52, 42], dot: [250, 238, 214], stem: [226, 212, 182],
+  fern: [152, 200, 86], stone: [126, 122, 114] };
+const HN_E = { ...HN_C, fur: [80, 70, 50], furD: [58, 50, 38], moss: MOSS_ELITE, mossL: [116, 152, 74], mossD: [48, 78, 44], horn: [206, 186, 148], hornD: [128, 104, 76], hornT: [92, 72, 58] };   // 오래 묵은 뿔: 더 짙은 고리
+const HN_TINT = { angry: new Map(), cold: new Map() };
+function hnTint(c, k) {   // 물든 색은 한 번만 만들어 기억해요 (rampOf가 배열마다 색 띠를 기억하니까)
+  const m = HN_TINT[k]; let o = m.get(c);
+  if (!o) { o = k === 'angry' ? [Math.min(255, c[0] * 1.12 + 70), c[1] * .6, c[2] * .72] : [c[0] * .8, c[1] * .9, Math.min(255, c[2] * 1.4 + 40)]; m.set(c, o); }
+  return o;
+}
+// 세 점(또는 넷)을 지나는 굽은 줄 위의 점 (Catmull-Rom, 양 끝은 그대로)
+function hnCurve(pts, u) {
+  const n = pts.length - 1, x = clamp(u, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)), t = x - i;
+  const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)], t2 = t * t, t3 = t2 * t;
+  return p1.map((v, j) => .5 * (2 * v + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * v + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * v - 3 * p2[j] + p3[j]) * t3));
+}
 function drawHorn(e) {
-  const elite = e.type === 'elite';
-  let z = 0, sq = 1, col = elite ? MOSS_ELITE : MOSS;
-  if (e.state === 'spawn') z = -(e.t / .7) * 1.1;
-  if (e.state === 'dead') sq = Math.min(1, e.t / .35);
-  let hs0 = { z: 0, sv: 1, sw: 1 };
-  if (e.state === 'chase') { hs0 = hopShape((G.time * 2.1 + e.bob) % 1); z = hs0.z * .55; }
-  else hs0 = { z: 0, sv: 1 + Math.sin(G.time * 3 + e.bob) * .03, sw: 1 };   // 숨쉬듯 들썩
-  if (e.state !== 'spawn') hopLand(e, !!hs0.air, .5, [110, 120, 80]);
-  if (e.state === 'windup') { col = Math.floor(G.time * 14) % 2 ? MOSS_ANGRY : col; sq = 1 - (1 - e.t / .65) * .12; }
-  if (e.state === 'charge') col = MOSS_ANGRY;
-  if (e.state === 'groggy') { sq = .9 + Math.sin(G.time * 10) * .03; }
-  if (e.slow > 0 && e.state !== 'charge') col = [col[0] * .8, col[1] * .9, Math.min(255, col[2] * 1.4 + 40)];
-  if (e.flash > 0) col = FLASH;
+  const elite = e.type === 'elite', CC = elite ? HN_E : HN_C, t = G.time, st = e.state, dead = st === 'dead', fl = e.flash > 0;
+  const K = (elite ? 1.5 : clamp((e.r || .55) / .55, .6, 1.6)) * 1.1;   // 예전 동그란 몸만큼 크게 보이게 조금 키워요
+  let z = 0, sq = 1;
+  if (st === 'spawn') z = -(e.t / .7) * 1.1;
+  if (dead) sq = Math.max(.05, Math.min(1, e.t / .35));
+  let hp = { z: 0, sv: 1, sw: 1, air: false };
+  if (st === 'chase') { hp = hopShape((t * 2.1 + e.bob) % 1); z = hp.z * .55; }
+  else hp = { z: 0, sv: 1 + Math.sin(t * 3 + e.bob) * .03, sw: 1 };   // 숨쉬듯 들썩
+  if (st !== 'spawn') hopLand(e, !!hp.air, .5, [110, 120, 80]);
+  const wind = st === 'windup' ? clamp(1 - e.t / .65, 0, 1) : 0, charge = st === 'charge', groggy = st === 'groggy';
+  const angry = charge || (st === 'windup' && Math.floor(t * 14) % 2 === 1);
+  if (st === 'windup') sq *= 1 - wind * .12;
+  if (groggy) sq *= .9 + Math.sin(t * 10) * .03;
   if (e.squash) sq *= 1 - e.squash * .9;   // squashed by the blow, springs back
-  const r = e.r * sq;
-  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx, hs = elite ? 1.5 : 1;
-  const top = blob(e.x, e.y, z, r, hs0.sv, hs0.sw, col, 'fur', fx, fy), cz = top - r * .02 * 0 - r * hs0.sv + r * Math.min(1, hs0.sv);
-  sphere(e.x - fx * .15 * hs, e.y - fy * .15 * hs, cz + r * .55 * hs0.sv, r * .55 * hs0.sw, col, 'fur');
-  if (e.state !== 'dead') {
-    for (const side of [-1, 1]) {
-      const base = [e.x + fx * .2 * hs + sx * side * .28 * hs, e.y + fy * .2 * hs + sy * side * .28 * hs, cz + r * .7];
-      capsule(base, [base[0] + (fx * .3 + sx * side * .2) * hs, base[1] + (fy * .3 + sy * side * .2) * hs, base[2] + .55 * hs], .12 * hs, .05 * hs, () => HORN, 'shell');
-      sphere(e.x + fx * r * .9 + sx * side * .18 * hs, e.y + fy * r * .9 + sy * side * .18 * hs, cz + .12, .09 * hs, EYE, 'solid');
-    }
-    if (elite) { const b = [e.x - fx * .1, e.y - fy * .1, cz + r * 1.05]; capsule(b, [b[0] + fx * .15, b[1] + fy * .15, b[2] + .5], .14, .05, () => HORN, 'shell'); }
+  const C = (c, body) => fl ? FLASH : body && angry ? hnTint(c, 'angry') : body && e.slow > 0 && !charge ? hnTint(c, 'cold') : c, M = m => fl ? 'solid' : m;
+  const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
+  const sh = wind > 0 ? (Math.random() - .5) * .035 * wind : 0, low = groggy ? .14 : wind * .07;   // 돌진 전 떨림·웅크림
+  const pit = charge ? .3 : groggy ? .3 : wind * .26, cp = Math.cos(pit), spp = Math.sin(pit), HC = .5;
+  const kh = K * hp.sw, kv = K * hp.sv * sq, rk = K * sq * (hp.sw + hp.sv) / 2;
+  const W = (f, s, h) => { h -= low; const f1 = f * cp + (h - HC) * spp, h1 = HC + (h - HC) * cp - f * spp; return [e.x + (fx * f1 + sx * (s + sh)) * kh, e.y + (fy * f1 + sy * (s + sh)) * kh, z + h1 * kv]; };
+  const ball = (p, r, c, m = 'solid', body = false) => sphere(p[0], p[1], p[2], r * rk, C(c, body), M(m));
+  const tube = (a, b, r0, r1, c, m = 'solid', body = false) => taper(a, b, r0 * rk, r1 * rk, C(c, body), M(m));
+  // 다리: 짧고 굵게, 검은 발굽. 공중에선 앞다리는 앞으로·뒷다리는 뒤로 접고, 내려앉으면(납작) 밖으로 벌어져요
+  const tuck = hp.air ? hp.z : 0, spread = Math.max(0, hp.sw - 1) * 2.4 + (groggy ? .55 : 0);
+  for (const [f0, s0] of [[.2, .17], [.2, -.17], [-.2, .17], [-.2, -.17]]) {
+    const hip = W(f0, s0, .32), fwd = (f0 > 0 ? .1 : -.1) * tuck + (f0 > 0 ? .06 : -.04) * (groggy ? 1 : 0) + (f0 < 0 ? -.06 : 0) * wind;
+    const ff = f0 * 1.05 + fwd, fs = s0 * (1.15 + spread * .35), fz = Math.max(0, z) + (.035 + tuck * .17) * K;
+    const foot = [e.x + (fx * ff + sx * fs) * kh, e.y + (fy * ff + sy * fs) * kh, fz];
+    tube(hip, foot, .1, .075, CC.furD, 'fur', true); ball(foot, .062, CC.hoof);
   }
-  castShadow(e.x, e.y, cz, r * .95, 1, 0);
-  if (z > -.1) castShadow(e.x, e.y, 0, r * .7, 2, 0);
+  // 몸: 엉덩이와 솟은 어깨(혹)의 갈색 털, 앞가슴은 밝은 털
+  ball(W(-.15, 0, .55), .36, CC.fur, 'fur', true);
+  ball(W(.08, 0, .6), .38, CC.fur, 'fur', true);
+  ball(W(.22, 0, .44), .25, CC.belly, 'fur', true);
+  // 이끼 망토: 어깨 혹에서 엉덩이까지 등을 덮고, 옆으로 늘어진 뭉치 넷·가닥 둘, 엉덩이엔 이끼 꼬리
+  const MC = W(-.04, 0, .74);
+  ball(MC, .36, CC.moss, 'moss', true);
+  ball(W(-.24, 0, .7), .3, CC.moss, 'moss', true);
+  ball(W(.12, 0, .86), .22, CC.mossL, 'moss', true);
+  const wd = elite ? 1.2 : 1;   // 큰뿔은 옆으로 더 넓게
+  for (const [f, s, r, c] of [[.02, .3, .17, CC.moss], [-.24, .27, .15, CC.mossD], [.02, -.3, .17, CC.moss], [-.24, -.27, .15, CC.mossD]]) ball(W(f, s * wd, .58), r * wd, c, 'moss', true);
+  ball(W(-.54, 0, .66), .09, CC.mossL, 'moss', true);
+  for (const sd of [-1, 1]) { const sw2 = Math.sin(t * 2.2 + sd) * .03 + (hp.air ? -.05 : 0); tube(W(-.1, sd * .36, .52), W(-.12 + sw2, sd * .4, .2), .05, .02, CC.mossD, 'moss', true); }
+  // 머리: 어깨 앞에 낮게, 밝은 가죽 주둥이와 검은 코, 이마는 이끼 앞머리, 처진 귀
+  const hd = groggy ? .1 : 0;
+  ball(W(.38, 0, .52 - hd), .2, CC.furD, 'fur', true);
+  tube(W(.46, 0, .48 - hd), W(.62, 0, .4 - hd), .14, .115, CC.snout, 'leather');
+  ball(W(.68, 0, .41 - hd), .07, CC.nose);
+  for (const sd of [-1, 1]) tube(W(.34, sd * .19, .6 - hd), W(.26, sd * .37, .5 - hd * 2), .075, .025, CC.furD, 'fur', true);
+  ball(W(.42, 0, .68 - hd), .15, CC.moss, 'moss', true);
+  if (dead) return hornShadow(e, z, K, sq);
+  for (const sd of [-1, 1]) {
+    tube(W(.6, sd * .09, .36 - hd), W(.64, sd * .14, .48 - hd), .032, .012, CC.tusk);   // 작은 엄니
+    ball(W(.52, sd * .12, .58 - hd), .058, wind > .3 || charge ? CC.eyeHot : CC.eye, groggy ? 'solid' : 'glow');   // 눈: 돌진 앞뒤로 붉게
+  }
+  // 뿔: 고리 무늬 상아빛 (끝은 짙게)
+  const ring = (pts, r0, r1, n, Hc) => { for (let k = 0; k < n; k++) { const u = k / (n - 1), q = hnCurve(pts, u); ball(W(q[0], q[1], q[2] - hd), lerp(r0, r1, u), u > .8 ? Hc.t : k % 2 ? Hc.d : Hc.l, k === n - 1 ? 'gloss' : 'solid'); } };
+  const HCn = { l: CC.horn, d: CC.hornD, t: CC.hornT };
+  for (const sd of [-1, 1]) {
+    if (elite) ring([[.32, sd * .2, .7], [.2, sd * .36, .84], [.03, sd * .44, .76], [.05, sd * .48, .54], [.2, sd * .45, .47]], .095, .03, 15, HCn);   // 숫양 뿔: 귀를 감아 돌아요
+    else ring([[.36, sd * .14, .7], [.34, sd * .3, .76], [.4, sd * .41, .92], [.56, sd * .4, 1.04]], .1, .028, 10, HCn);
+  }
+  if (elite) ring([[.42, 0, .76], [.5, 0, .98], [.64, 0, 1.12], [.82, 0, 1.15]], .13, .028, 13, HCn);   // 큰 외뿔
+  // 등의 풀: 고사리 순 하나, 붉은 버섯 (정예는 버섯 둘과 반쯤 묻힌 돌)
+  for (let k = 0; k < 5; k++) { const u = k / 4, q = hnCurve([[-.06, -.14, 1.0], [-.08, -.22, 1.13], [-.18, -.3, 1.17]], u); ball(W(...q), lerp(.04, .018, u), CC.fern); }
+  const shroom = (f, s, h, k) => {
+    tube(W(f, s, h), W(f - .01, s + .01, h + .12 * k), .032 * k, .028 * k, CC.stem);
+    for (let n = 0; n < 5; n++) { const a = n / 5 * 6.283; ball(W(f - .01 + Math.cos(a) * .05 * k, s + .01 + Math.sin(a) * .05 * k, h + .12 * k), .042 * k, CC.capD); }
+    ball(W(f - .01, s + .01, h + .14 * k), .07 * k, CC.cap, 'gloss'); ball(W(f + .01, s - .01, h + .2 * k), .018 * k, CC.dot); ball(W(f - .04, s + .04, h + .18 * k), .015 * k, CC.dot);
+  };
+  if (elite) {
+    ball(W(-.3, .12, .96), .12, CC.stone, 'rock'); ball(W(-.1, -.2, 1.02), .085, CC.stone, 'rock');
+    shroom(-.2, .2, .98, 1); shroom(-.32, .3, .9, .7);
+    for (const o of [-.06, .06]) tube(W(.6, o, .36 - hd), W(.64 + Math.sin(t * 2 + o * 9) * .02, o * 1.4, .18 - hd), .05, .02, CC.moss, 'moss', true);   // 이끼 수염
+  } else shroom(-.24, .18, .96, 1);
+  hornShadow(e, z, K, sq);
+}
+function hornShadow(e, z, K, sq) {
+  castShadow(e.x, e.y, z + .58 * K * sq, .45 * K, 1, 0);
+  if (z > -.1) castShadow(e.x, e.y, 0, .38 * K, 2, 0);
 }
 const ROOT_C = [104, 80, 62], CORE_C = [120, 230, 214], BOSS_MOSS = [70, 106, 62], EYE_GLOW = [255, 206, 110];
 const ROOT_C0 = ROOT_C, CORE_C0 = CORE_C, EYE_GLOW0 = EYE_GLOW, MOSS0 = MOSS;

@@ -1517,6 +1517,7 @@ function townObstacles() {
   OBSTACLES.push({ kind: 'none', x: MAP.well.x, y: MAP.well.y, r: .85 });
   for (const [x, y] of yardSpots()) OBSTACLES.push({ kind: 'none', x, y, r: .3 });   // 수련장 허수아비 기둥
   if (MAP.beacon) OBSTACLES.push({ kind: 'none', x: MAP.beacon.x, y: MAP.beacon.y, r: 1 });
+  if (MAP.rift) for (const u of [-1.45, 0, 1.45]) { const [x, y] = riftAt(MAP.rift, u, 0); OBSTACLES.push({ kind: 'none', x, y, r: u ? .4 : .6 }); }   // 균열 입구: 선돌 둘과 틈
 }
 // an A-frame roof over a box of walls; the door goes on whichever near side faces the plaza
 function house(b, H) {
@@ -1825,7 +1826,7 @@ function gateLock(to) {
   return g.text;
 }
 function useFerry() {
-  if (MAP.town && !C.ferry) { setStatus('안개 늪에 한 번 가 봐야 사공이 배를 띄워 줘요 (무너진 사당 동쪽)', 3.5); return; }
+  if (MAP.town && !C.ferry) { setStatus('안개 늪에 한 번 가 봐야 사공이 배를 띄워 줘요 (사당 뒤 거미 굴 너머)', 3.5); return; }
   sound('oar');
   if (MAP.town) changeZone(ZONES.findIndex(z => z.ferry), 'ferry', `나룻배를 타고 안개 늪으로<small>${ZONES.find(z => z.ferry).name} · 몬스터 Lv ${areaLevel(ZONES.findIndex(z => z.ferry))}~</small>`);
   else changeZone(-1, 'ferry');
@@ -1872,6 +1873,7 @@ function registerWay() {
   C.ways.push(MAP.zone); saveDirty = true; sound('rare');
   toast(`이정표 돌 등록<small>${ZONES[MAP.zone].name} · 이제 아무 이정표 돌에서 F로 올 수 있어요</small>`, 2.6);
   burst(MAP.way.x, MAP.way.y, 1.6, 16, RUNE_C);
+  if (C.ways.length === RIFT_WAYS) setTimeout(() => { toast(`멀리서 무언가 갈라지는 소리가 났어요<small>${TOWN_NAME} 광장의 균열 입구가 열렸어요 · 끝없이 내려가는 균열 던전</small>`, 4); sound('gate'); }, 2900);   // 균열 입구가 열려요 (12/3)
 }
 function usePortal() {
   if (MAP.town) { const P = C.portal; changeZone(P.zone, 'portal', `등불 문을 지나 돌아왔어요<small>${ZONES[P.zone].name}</small>`); }
@@ -1938,6 +1940,118 @@ function drawGate(x, y, t, pal = GATE_PAL.lamp, still = false) {
   ring(x, y, .95, 26, pal[4], true);
   castShadow(x, y, .1, .7, 1, .4);
 }
+/* ---------- 균열 입구 (12/3): 하늘이 갈라진 밤, 광장 바닥까지 금이 간 자리. 기운 선돌 둘 사이에 틈이 걸려 있어요.
+   이정표 돌을 셋(RIFT_WAYS, 이끼 숲 어귀 포함) 깨우면 틈이 벌어져(pixelfx portal) F로 균열 던전·균열 상점 창(renderRift)이 열려요.
+   닫혀 있을 땐 실금만 깜빡이고 F는 몇 개 남았는지 알려 줘요. 틈은 화면을 가로지르는 방향(세상 (1,-1))으로 서 있어요 ---------- */
+const RIFT_WAYS = 3, RIFT_STONE = [124, 116, 140], RIFT_STONE_D = [92, 84, 106], RIFT_RUNE = [196, 160, 255], RIFT_DIM = [92, 86, 108];
+const RIFT_U = [Math.SQRT1_2, -Math.SQRT1_2], RIFT_V = [Math.SQRT1_2, Math.SQRT1_2];   // U: 틈을 따라 (화면 가로), V: 카메라 쪽
+const riftGateOpen = () => (C.ways || [0]).length >= RIFT_WAYS;
+const nearRiftGate = () => { const g = MAP.rift, p = G.player; return g && p && !G.over && Math.hypot(g.x - p.x, g.y - p.y) < 2.4 ? g : null; };
+const riftAt = (g, u, v, z = 0) => [g.x + RIFT_U[0] * u + RIFT_V[0] * v, g.y + RIFT_U[1] * u + RIFT_V[1] * v, z];
+// the seam in the paving: a jagged line under the tear and a few forks, the same every time (hash)
+function riftSeam(g) {
+  if (g.seam) return g.seam;
+  const pts = [];
+  const line = (u0, v0, a, len, w) => { let u = u0, v = v0; for (let s = 0; s < len; s += .07) { a += (hash(u * 9.1, v * 7.3) - .5) * .5; u += Math.cos(a) * .07; v += Math.sin(a) * .07; pts.push([u, v, w * (1 - s / len * .6)]); } };
+  line(-1.9, 0, 0, 3.8, 1);
+  for (const [u, sd, a] of [[-1.1, 1, 1.2], [-.3, -1, -1.4], [.5, 1, .9], [1.2, -1, -.8], [.1, 1, 2.2]]) line(u, sd * .05, a, .7 + hash(u, sd) * .6, .6);
+  return (g.seam = pts);
+}
+function buildRiftGate(g, open = riftGateOpen()) {
+  const at = (u, v, z) => riftAt(g, u, v, z);
+  for (const [u, v, w] of riftSeam(g)) {   // 바닥 금: 검은 틈, 열렸으면 안쪽이 보랏빛
+    const [x, y] = at(u, v, 0), r = .035 + w * .05;
+    box(x - r - .03, y - r - .03, 0, x + r + .03, y + r + .03, .012, [26, 20, 34], 0);
+    box(x - r * .45, y - r * .45, 0, x + r * .45, y + r * .45, .016, open ? [120, 78, 200] : [40, 34, 48], 0);
+  }
+  for (const sd of [-1, 1]) {   // 기운 선돌 둘: 쌓인 거친 돌덩이가 틈 쪽으로 살짝 기울고, 카메라 쪽 면에 룬
+    const H = 3.3 + (sd > 0 ? .35 : 0), U0 = 1.62, lean = .36;
+    for (let z = .1; z < H; z += .12) {
+      const k = z / H, [x, y] = at(sd * (U0 - k * lean), (hash(z * 5, sd) - .5) * .06, 0);
+      sphere(x, y, z, .38 - k * .14 + hash(z * 7, sd) * .03, k < .25 ? RIFT_STONE_D : RIFT_STONE, 'rough');
+    }
+    { const [x, y] = at(sd * (U0 - lean) - sd * .08, 0, 0); sphere(x, y, H + .02, .17, RIFT_STONE, 'rough'); }   // 깨진 머리
+    for (let z = .55; z < H - .35; z += .3) {
+      const k = z / H, [x, y] = at(sd * (U0 - k * lean) + (hash(z, sd * 3) - .5) * .1, .32 - k * .1, 0);
+      sphere(x, y, z, .05, open ? RIFT_RUNE : RIFT_DIM, 'gloss'); if (open) glowSpots.push({ x, y, z, c: 1, ph: z * 2.3 + sd });
+    }
+    for (let z = .4; z < H; z += .5) { const [x, y] = at(sd * (U0 - .15), 0, 0); castShadow(x, y, z, .45); }
+  }
+  for (let k = 0; k < 9; k++) {   // 둘레에 깨진 포석·돌 부스러기
+    const a = k / 9 * 6.283 + hash(k, 5), d = 1.9 + hash(k, 6) * .9, [x, y] = at(Math.cos(a) * d * 1.1, Math.sin(a) * d * .7, 0);
+    sphere(x, y, .06, .1 + hash(k, 7) * .1, k % 3 ? RIFT_STONE : STONE_GREY, 'rough');
+  }
+}
+// 매 프레임: 열렸으면 틈(pixelfx portal, 보랏빛)을 띄워 두고 둘레를 도는 돌 조각과 바닥 금의 빛, 닫혔으면 깜빡이는 실금
+function drawRiftGate() {
+  const g = MAP.rift, P = G.player;
+  if (!g || !MAP.town) { if (G.riftFx) { G.riftFx.life = 0; G.riftFx = null; } return; }
+  if (Math.hypot(g.x - P.x, g.y - P.y) > 26) return;
+  drawRiftTear(g, riftGateOpen());
+}
+function drawRiftTear(g, open) {   // 도감도 이걸로 그려요
+  const t = STILL ? 0 : G.time, at = (u, v, z) => riftAt(g, u, v, z);
+  if (open) {
+    if (!G.riftFx || !PFX.includes(G.riftFx)) G.riftFx = pfx('portal', g.x, g.y, { z: .05, k: .96, palette: VOID_PAL, life: 1e6, light: .6 });
+    for (let k = 0; k < 6; k++) {   // 떠 있는 돌 조각: 틈 둘레를 천천히 돌며 오르내림
+      const a = t * (.35 + k * .04) + k * 1.05, [x, y] = at(Math.cos(a) * 1.3, Math.sin(a) * .6, 0);
+      sphere(x, y, 1.6 + Math.sin(a * 1.7 + k) * .9, .08 + hash(k, 3) * .07, k % 2 ? RIFT_STONE : [44, 38, 58], 'rough');
+    }
+    const lit = [], hot = [];
+    for (const [u, v] of riftSeam(g)) { const q = project(...at(u, v, .02)), b = Math.sin(t * 2.4 - u * 3) * .5 + .5; if (bayerAt(q.sx | 0, q.sy | 0) < b * .55) (b > .85 ? hot : lit).push([q.sx | 0, q.sy | 0]); }
+    drawDots(lit, rgb(150, 104, 240)); drawDots(hot, rgb(226, 204, 255));
+  } else {
+    if (G.riftFx) { G.riftFx.life = 0; G.riftFx = null; }
+    if (Math.floor(t * 7) % 9 === 0 || Math.sin(t * 1.3) < .6) {   // 실금: 공중에 걸린 가는 금이 가끔씩 깜빡
+      const pts = [], halo = []; let u = 0;
+      for (let z = .5; z < 2.8; z += .05) { u += (hash(z * 13, 2) - .5) * .09; const q = project(...at(u, .02, z)), X = q.sx | 0, Y = q.sy | 0; pts.push([X, Y]); if (bayerAt(X, Y + ((t * 9) | 0)) < .5) halo.push([X - 1, Y], [X + 1, Y]); }
+      drawDots(halo, rgb(110, 80, 170)); drawDots(pts, rgb(214, 190, 255));
+    }
+  }
+}
+function useRiftGate() {
+  if (!riftGateOpen()) {
+    const n = (C.ways || [0]).length;
+    setStatus(`틈이 아직 좁아요 · 사냥터의 이정표 돌을 깨울수록 벌어져요 (${n}/${RIFT_WAYS})`, 3); sound('fail'); return;
+  }
+  openTown({ type: 'rift', name: '균열 입구', npc: '틈 너머로 이어진 사냥터' });
+}
+function renderRift(box) {
+  box.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'thead';
+  head.innerHTML = `<b style="color:rgb(${RIFT_RUNE.join(',')})">균열 입구</b> <span>틈 너머, 뒤틀린 사냥터가 끝없이 이어져요</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
+  box.appendChild(head);
+  const body = document.createElement('div'); body.className = 'tbody waysb t-rift';
+  box.appendChild(body);
+  const col = () => { const c = document.createElement('div'); c.className = 'wayside'; body.appendChild(c); return c; };
+  const shead = (c, t) => { const h = document.createElement('h3'); h.textContent = t; c.appendChild(h); };
+  const hint = (c, t) => { const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '0 0 6px'; h.innerHTML = t; c.appendChild(h); };
+  const sbtn = (c, html, fn) => { const b = btn(html, fn); b.className = 'waybtn'; c.appendChild(b); return b; };
+  const L1 = col();
+  shead(L1, '균열 던전');
+  hint(L1, `최고 ${C.riftBest || 0}층 · 내려갈수록 강한 적과 좋은 보상`);
+  const rb = (d, t) => sbtn(L1, t, () => { closeTown(); startRift(d); });
+  rb(1, `<b>균열 1층부터</b><small>Lv ${riftLevel(1)}</small>`);
+  if ((C.riftBest || 0) >= 5) { const d = Math.floor(C.riftBest / 5) * 5; rb(d, `<b>균열 ${d}층부터</b><small>Lv ${riftLevel(d)}</small>`); }
+  hint(L1, `· 층마다 균열 수호자를 쓰러뜨리면 아무 출구로나 다음 층<br>· 마을로는 귀환(${TOUCHY() ? '집 버튼' : 'B'})으로 돌아와요<br>· 10층마다 균열의 군주가 기다려요`);
+  // 균열 상점: shards from guardians buy sure things
+  const L2 = col();
+  shead(L2, '균열 상점');
+  hint(L2, `가진 조각 ${C.riftShards || 0}개 · 수호자를 쓰러뜨리면 얻어요`);
+  const L = Math.min(LV_CAP, C.level || 1);
+  const buy = (cost, label, make) => { const b = sbtn(L2, `<b>${label}</b><small>조각 ${cost}개</small>`, () => {
+    if ((C.riftShards || 0) < cost) { setStatus('균열 조각이 모자라요', 2); sound('fail'); return; }
+    const it = make(); if (it && bagPut(it) < 0) { setStatus('가방에 자리가 없어요', 2); sound('fail'); return; }
+    C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${BASES[it.base].name} 획득` : '구매했어요', 2.5); renderRift(box);
+  }); if ((C.riftShards || 0) < cost) b.classList.add('poor'); };
+  const pool = () => Object.keys(BASES).filter(id => !BASES[id].fixed && BASES[id].slot);
+  buy(12, '에픽 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 3, L)); });
+  buy(30, '레전더리 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, L)); });
+  buy(80, '고유 장비 (계획된 6종 중 하나)', () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, L));
+  buy(5, '강화 가루 30개', () => { C.dust = (C.dust || 0) + 30; return null; });
+  $('tclose').addEventListener('click', closeTown);
+}
 function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} ${ZONES[z].name}`; }
 function renderWays(box) {
   // 12/2 PC UI: 긴 버튼 줄 대신 지역마다 한 줄(지역 이름 + 구역 칸 셋), 균열 던전·상점은 왼쪽 칸에. 화면 높이 안에 다 들어감
@@ -1955,26 +2069,11 @@ function renderWays(box) {
   const sbtn = (html, fn, off) => { const b = btn(html, fn, off); b.className = 'waybtn'; side.appendChild(b); return b; };
   const shead = t => { const h = document.createElement('h3'); h.textContent = t; side.appendChild(h); };
   if (!MAP.town) { shead('마을'); sbtn(`<b>${wayDest(-1)}</b><small>상점·대장간·창고</small>`, go(-1)); }
-  if (MAP.town && (C.ways || []).length >= 3) {   // 균열 던전: from town only, once a few waystones are known
+  if (MAP.town && MAP.rift) {   // 균열 던전·균열 상점은 12/3부터 광장의 균열 입구에서 (renderRift)
     shead('균열 던전');
-    const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '0 0 6px'; h.textContent = `최고 ${C.riftBest || 0}층 · 내려갈수록 강한 적과 좋은 보상`; side.appendChild(h);
-    const rb = (d, t) => sbtn(t, () => { closeTown(); startRift(d); });
-    rb(1, `<b>균열 1층부터</b><small>Lv ${riftLevel(1)}</small>`);
-    if ((C.riftBest || 0) >= 5) { const d = Math.floor(C.riftBest / 5) * 5; rb(d, `<b>균열 ${d}층부터</b><small>Lv ${riftLevel(d)}</small>`); }
-    // 균열 상점: shards from guardians buy sure things
-    shead('균열 상점');
-    const h2 = document.createElement('div'); h2.className = 'hint'; h2.style.margin = '0 0 6px'; h2.textContent = `가진 조각 ${C.riftShards || 0}개`; side.appendChild(h2);
-    const L = Math.min(LV_CAP, C.level || 1);
-    const buy = (cost, label, make) => { const b = sbtn(`<b>${label}</b><small>조각 ${cost}개</small>`, () => {
-      if ((C.riftShards || 0) < cost) { setStatus('균열 조각이 모자라요', 2); sound('fail'); return; }
-      const it = make(); if (it && bagPut(it) < 0) { setStatus('가방에 자리가 없어요', 2); sound('fail'); return; }
-      C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${BASES[it.base].name} 획득` : '구매했어요', 2.5); renderWays(box);
-    }); if ((C.riftShards || 0) < cost) b.classList.add('poor'); };
-    const pool = () => Object.keys(BASES).filter(id => !BASES[id].fixed && BASES[id].slot);
-    buy(12, '에픽 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 3, L)); });
-    buy(30, '레전더리 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, L)); });
-    buy(80, '고유 장비 (계획된 6종 중 하나)', () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, L));
-    buy(5, '강화 가루 30개', () => { C.dust = (C.dust || 0) + 30; return null; });
+    const n = (C.ways || [0]).length, h = document.createElement('div'); h.className = 'hint'; h.style.margin = '0 0 6px';
+    h.textContent = riftGateOpen() ? '광장의 균열 입구(보랏빛 틈)에서 들어가요. 균열 상점도 거기 있어요.' : `광장의 균열 입구는 이정표 돌을 ${RIFT_WAYS}개 깨우면 열려요 (지금 ${n}/${RIFT_WAYS})`;
+    side.appendChild(h);
   }
   if (side.childNodes.length) body.appendChild(side);
   const map = document.createElement('div'); map.className = 'waymap'; body.appendChild(map);
@@ -2589,6 +2688,7 @@ function bake() {
   for (const p of MAP.pois) buildPoi(p);
   for (const ex of MAP.exits) buildSign(ex);
   if (MAP.way) buildWaystone(MAP.way);
+  if (MAP.rift) buildRiftGate(MAP.rift);
   if (MAP.town) buildTown();
   if (MAP.ferry) {   // the punt back to town, tied to a post with a lamp
     const f = MAP.ferry;
@@ -3277,6 +3377,9 @@ function changeZone(z, side, msg) {
     if (side === 'way' && MAP.way) {   // step out beside the waystone, on the path side
       for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = 1.3 + k * .05, x = MAP.way.x + Math.cos(a) * d, y = MAP.way.y + Math.sin(a) * d; if (canStand(x, y, .5)) at = [x, y]; }
     }
+    if (side === 'rift' && MAP.rift) {   // 균열에서 나오면 광장의 균열 입구 앞으로
+      for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = 1.6 + k * .05, [x, y] = riftAt(MAP.rift, Math.cos(a) * d * .6, 1.4 + Math.abs(Math.sin(a)) * d); if (canStand(x, y, .5)) at = [x, y]; }
+    }
     if (side === 'portal') {
       const P = C.portal, q = MAP.town ? MAP.portal : P && P.seed === MAP.seed ? P : null;
       if (q) for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = 1.1 + k * .05, x = q.x + Math.cos(a) * d, y = q.y + Math.sin(a) * d; if (canStand(x, y, .5)) at = [x, y]; }
@@ -3303,14 +3406,16 @@ const LOAD_TIPS = [
   '팁 · B(폰은 위쪽 집 버튼)를 누르면 3초 정신집중 뒤 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
   '팁 · +7부터는 강화에 실패하면 한 단계 내려가요. 보호 주문서가 막아 줘요.',
   '팁 · 한 번 잡은 보스는 등불에서 길을 바꾸기 전까지 다시 나오지 않아요.',
-  '팁 · 균열 조각을 모아 이정표 돌의 균열 상점에서 확실한 장비를 살 수 있어요.',
+  '팁 · 균열 조각을 모아 광장 균열 입구의 균열 상점에서 확실한 장비를 살 수 있어요.',
+  '팁 · 사냥터의 이정표 돌을 셋 깨우면 광장의 균열 입구가 열려요. 끝없이 내려가는 균열 던전이에요.',
   '팁 · 가방의 인형을 누르면 내 캐릭터를 크게 보고 돌려 볼 수 있어요.',
   '팁 · 지역마다 강한 속성이 달라요. 맞는 저항 장비를 챙기세요.',
   '팁 · 엘리트 무리는 잡기 어렵지만 더 좋은 장비를 떨어뜨려요.',
   '이야기 · 광장의 큰 등불이 꺼져 가요. 지역마다 우두머리가 그 불씨 한 조각씩을 삼켰대요.',
   '이야기 · 나루지기 하엘은 게시판의 쪽지를 하루에도 몇 번씩 고쳐 붙여요.',
   '이야기 · 대장장이 툴크의 모루는 할아버지 때부터 쓰던 거래요.',
-  '이야기 · 떠돌이 상인 미미의 구슬 중 하나는 진짜 행운을 가져온다고들 해요.',
+  '이야기 · 점술사 미미의 구슬 중 하나는 진짜 행운을 가져온다고들 해요.',
+  '이야기 · 하늘이 갈라진 밤, 광장 바닥에도 금이 갔대요. 그 금은 아직 아물지 않았어요.',
 ];
 const LOAD = { p: 0, shown: 0, t0: 0, on: false };
 function loadShow(text) {
@@ -4423,7 +4528,7 @@ function touchTick(dt) {
       touch.zn.innerHTML = MAP.town ? `<i class="safe">안전</i><span>${TOWN_NAME}</span>` : G.rift ? `<i>균열 ${G.rift.depth}층</i><span>${nm}</span>` : nm ? `<i>Lv ${areaLevel(z)}</i><span>${nm}</span>` : ''; touch.zn.style.visibility = touch.zn.innerHTML ? '' : 'hidden'; } }
   const potN = (el, n) => { let t = el.querySelector('.n'); if (!t) { t = document.createElement('span'); t.className = 'n'; el.appendChild(t); } t.textContent = Math.floor(n); el.classList.toggle('off', n < 1); };
   potN(get('pot'), C.potions || 0); potN(get('mana'), C.mpots ?? 0);
-  { const near = !!(nearNpc() || nearChest() || nearWay() || nearPortal() || nearDoor() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .45; }
+  { const near = !!(nearNpc() || nearChest() || nearWay() || nearRiftGate() || nearPortal() || nearDoor() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .45; }
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
@@ -10282,11 +10387,13 @@ function drawEndingFx() {
     drawDots(pts, rgb(255, 190, 90)); drawDots(hot, rgb(255, 236, 170));
   }
 }
+// 조각 수는 이야기 장 수(STORY.length)를 우리말 수로: 장이 늘어도 엔딩 글이 맞게 (12 → 열두)
+const KOR_COUNT = n => { const one = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'], ten = ['', '열', '스물', '서른']; return n > 0 && n < 40 ? (n === 20 ? '스무' : ten[Math.floor(n / 10)] + one[n % 10]) : String(n); };
 function showEnding() {
   const m = Math.floor((C.playT || 0) / 60), h = Math.floor(m / 60);
   const el = document.createElement('div'); el.id = 'ending';
   el.innerHTML = `<div class="box"><div class="et">별빛 틈이 닫혔어요</div>
-    <p>깨진 밤하늘이 다시 이어지고, 하늘을 가른 용도 틈의 주인도 틈 너머로 흩어졌어요.<br>광장의 큰 등불이 여덟 조각을 모두 되찾아 다시 타올라요.</p>
+    <p>깨진 밤하늘이 다시 이어지고, 하늘을 가른 용도 틈의 주인도 틈 너머로 흩어졌어요.<br>광장의 큰 등불이 ${KOR_COUNT(STORY.length)} 조각을 모두 되찾아 다시 타올라요.</p>
     <p class="say">하엘: "${STORY[STORY.length - 1].outro.join(' ')}"</p>
     <table><tr><td>레벨</td><td>${C.level}</td></tr><tr><td>플레이 시간</td><td>${h}시간 ${m % 60}분</td></tr><tr><td>쓰러뜨린 적</td><td>${C.killsTotal || 0}</td></tr><tr><td>보스 처치</td><td>${C.bossKills || 0}번</td></tr><tr><td>틈을 닫은 횟수</td><td>${C.cleared}번</td></tr></table>
     <p class="sm">Dither Crawl · 끝까지 함께해 줘서 고마워요</p><button id="endok">계속 모험하기</button></div>`;
@@ -10391,9 +10498,15 @@ const NPC_INTRO = {
     '저기 허수아비 보이지? 아무리 때려도 안 쓰러지니 마음껏 쳐 봐라.',
     '그냥 치는 것도 좋지만, 꾹 누르고 힘을 모았다가 떼면 훨씬 세게 나간다. 둘 다 몸에 익혀 둬.',
     '나중에 능력치나 스킬을 잘못 찍었으면 다시 와. 골드만 내면 처음부터 다시 찍게 해 주지.'],
+  rift: () => ['선돌 둘 사이에 걸린 틈이 보랏빛으로 벌어져 있어요. 안에서 차가운 바람이 불어 올라와요.',
+    '하늘이 갈라진 그 밤, 광장 바닥까지 금이 갔대요. 이정표 돌들이 깨어나면서 그 금이 사냥터들과 이어졌나 봐요.',
+    '틈 너머엔 가 본 사냥터들이 뒤틀린 채 겹쳐 있어요. 층마다 균열 수호자를 쓰러뜨리면 아무 출구로나 한 층 더 내려가요.',
+    '내려갈수록 적은 세지고 보상은 좋아져요. 수호자가 남기는 균열 조각은 이 앞 균열 상점에서 장비로 바꿀 수 있어요. 10층마다 균열의 군주가 기다리고요.',
+    `돌아올 땐 귀환(${TOUCHY() ? '집 버튼' : 'B'})을 써요. 이끼 숲 어귀가 이어진 층이라면 마을 길로 나와도 이 앞으로 돌아오고요.`],
   way: () => ['손을 대자 돌에 새긴 룬이 푸르게 빛나요.',
     '사냥터에서 이정표 돌을 찾아 손을 대 두면, 어느 이정표 돌에서든 그곳 입구로 바로 갈 수 있어요.',
-    `사냥터에서 마을로 돌아올 때도 이정표 돌이나 귀환(${TOUCHY() ? '집 버튼' : 'B'})을 쓰면 금방이에요.`],
+    `사냥터에서 마을로 돌아올 때도 이정표 돌이나 귀환(${TOUCHY() ? '집 버튼' : 'B'})을 쓰면 금방이에요.`,
+    `사냥터의 이정표 돌을 셋 깨우면, 저 옆 균열 입구도 열려요${riftGateOpen() ? ' — 벌써 열려 있네요' : ` (지금 ${(C.ways || [0]).length}/${RIFT_WAYS})`}.`],
 };
 function townIntro(b) {
   if (!MAP.town || !C || !C.met || b.merch || window.GALLERY) return false;
@@ -10408,7 +10521,7 @@ function townIntro(b) {
   met();   // 건너뛰어도 본 것으로
   const train = k === 'trainer' && tutAt('trainer');   // 안내 중이면 창 대신 바로 허수아비로
   playScene(tutVal(NPC_INTRO[k]), () => { drawTut(); updateQuestHud(); if (!train) openTown(b); },
-    { who: k === 'way' ? '이정표 돌' : b.npc, por: npcPortrait(k), title: k === 'way' ? '이정표 돌' : b.name });
+    { who: k === 'way' ? '이정표 돌' : k === 'rift' ? '균열 입구' : b.npc, por: npcPortrait(k), title: k === 'way' ? '이정표 돌' : b.name });
   return true;
 }
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
@@ -10452,7 +10565,7 @@ function updateQuestHud() {
    Hael sends you after them one by one, and the story is told in her words between the hunts. */
 const STORY = [
   { boss: 'ordun', title: '1장 · 뿌리 속의 불씨', gold: 120, xp: 200,
-    intro: ['광장의 큰 등불 봤어요? 백 년 동안 꺼진 적이 없는 불인데… 요즘 자꾸 흔들려요.', '사흘 전 밤, 하늘에 금이 가는 걸 봤어요. 그때 불꽃이 여러 조각으로 튀어 나갔죠.', '한 조각은 숲 동쪽 무너진 사당으로 떨어졌어요. 거기 사는 뿌리 거인 오르둔이 삼켜 버렸대요. 되찾아 줄래요?'],
+    intro: ['광장의 큰 등불 봤어요? 백 년 동안 꺼진 적이 없는 불인데… 요즘 자꾸 흔들려요.', '사흘 전 밤, 하늘에 금이 가는 걸 봤어요. 그때 불꽃이 여러 조각으로 튀어 나갔죠.', '한 조각은 이끼 숲 깊은 곳, 숲길 끝의 무너진 사당으로 떨어졌어요. 거기 사는 뿌리 거인 오르둔이 삼켜 버렸대요. 되찾아 줄래요?'],
     outro: ['이 따뜻한 빛… 맞아요, 등불의 조각이에요!', '그런데 이상해요. 요즘 사당 쪽에서 하얀 실이 바람을 타고 나루까지 날아와요.', '조각 하나가 사당 뒤 바위틈 아래 거미 굴로 굴러떨어졌대요. 늪으로 가는 길도 그 굴을 지나야 해요.'] },
   // 12/2 새 던전: 숲과 늪 사이의 거미 동굴
   { boss: 'brood', title: '2장 · 고치 속의 빛', gold: 180, xp: 380,
@@ -10625,6 +10738,7 @@ const BOSS_LINE = {
   ashlord: '나는 불을 삼켰고, 이제 불이 나다.',
   stormward: '하늘의 금을 지키라 했다. …무엇으로부터였지?',
   rift: '조각들이 모두 너를 따라왔구나. 이제 나에게 돌아올 시간이다.',
+  riftlord: '균열 깊은 곳에선 쓰러진 주인들도 몇 번이고 다시 눈을 뜬다. 이 아래엔 바닥이 없다.',
   dragon: '내 숨결을 견딘 것은… 너 하나였다.',
   rift_true: '지킨다고 했지. 그래, 아무도 이 틈을 닫지 못하게.',
 };
@@ -10668,6 +10782,17 @@ function npcPortrait(k) {
   const c = a => typeof a === 'string' ? a : `rgb(${a.map(v => Math.round(Math.max(0, Math.min(255, v)))).join(',')})`, px = (X, Y, w, h, col) => { x.fillStyle = c(col); x.fillRect(X, Y, w, h); };
   const dk = (a, m) => a.map(v => v * m);
   px(0, 0, 32, 32, '#1c130c');
+  if (k === 'rift') {   // 균열 입구: 기운 선돌 둘 사이에 걸린 보랏빛 틈, 바닥 금
+    for (let i = 0; i < 32; i++) px(0, i, 32, 1, `rgba(150,100,240,${.04 + i / 32 * .12})`);
+    px(0, 27, 32, 5, '#1f1a26'); px(4, 28, 24, 1, '#2c2436');
+    for (let y = 5; y < 28; y++) { const k2 = (28 - y) / 23, o = Math.round(k2 * 2); px(4 + o, y, 4, 1, RIFT_STONE); px(4 + o, y, 1, 1, dk(RIFT_STONE, 1.25)); px(24 - o, y, 4, 1, RIFT_STONE); px(27 - o, y, 1, 1, dk(RIFT_STONE, .7)); }
+    for (const [X, Y] of [[7, 10], [8, 16], [7, 22], [25, 12], [24, 19]]) px(X, Y, 1, 1, RIFT_RUNE);
+    for (let y = 6; y < 27; y++) { const h = Math.sin((y - 6) / 21 * Math.PI), w = Math.round(1 + h * 5), x0 = 16 - w; px(x0, y, w * 2, 1, '#120a24'); px(x0, y, 1, 1, '#b48cff'); px(x0 + w * 2 - 1, y, 1, 1, '#b48cff'); if (h > .4) px(16 - Math.round(h * 2) + ((y * 3) % 3), y, 1, 1, '#6a3bc4'); }
+    px(15, 13, 2, 6, '#efe2ff'); px(16, 11, 1, 10, '#c9a8ff');
+    for (const [X, Y] of [[12, 28], [14, 29], [18, 28], [20, 29]]) px(X, Y, 2, 1, '#6a3bc4');
+    for (const [X, Y] of [[11, 4], [21, 7], [13, 25], [20, 23], [3, 14]]) px(X, Y, 1, 1, 'rgba(214,190,255,.85)');
+    return cv;
+  }
   if (k === 'way') {   // 이정표 돌: 위가 둥근 선돌, 가운데 룬이 위아래로 흐르는 빛
     for (let i = 0; i < 32; i++) px(0, i, 32, 1, `rgba(120,210,255,${.03 + i / 32 * .1})`);
     px(0, 27, 32, 5, '#241d14'); px(6, 27, 20, 1, '#3a3020');
@@ -10701,7 +10826,7 @@ function npcPortrait(k) {
     px(10, 16, 12, 5, L.hair); px(11, 21, 10, 2, L.hair); px(12, 23, 8, 2, dk(L.hair, .85)); px(14, 18, 4, 1, dk(L.hair, .55));   // 수염·입
     px(19, 14, 2, 1, '#6a5048'); px(11, 15, 1, 1, '#6a5048');
     px(9, 25, 14, 7, '#6a4a30'); px(9, 25, 14, 1, '#80593a'); px(15, 27, 2, 2, '#b08850');   // 가죽 앞치마·버클
-  } else if (k === 'luck') {   // 떠돌이 상인 미미: 보라 고깔모자와 별, 긴 검은 머리, 금 귀고리, 한쪽 눈 찡긋
+  } else if (k === 'luck') {   // 점술사 미미 (운수 상자 노점, 사냥터의 떠돌이 상인 미로와 다른 사람): 보라 고깔모자와 별, 긴 검은 머리, 금 귀고리, 한쪽 눈 찡긋
     px(8, 9, 3, 14, L.hair); px(21, 9, 3, 14, L.hair); px(10, 8, 12, 2, L.hair);
     const H = [120, 76, 160]; px(5, 7, 22, 2, dk(H, .8)); px(9, 5, 14, 2, H); px(11, 3, 10, 2, H); px(13, 1, 6, 2, H); px(15, 0, 3, 1, H); px(9, 5, 4, 2, dk(H, 1.2));
     px(17, 3, 1, 1, '#ffd27a'); px(16, 4, 3, 1, '#ffd27a'); px(17, 5, 1, 1, '#ffd27a');
@@ -11462,7 +11587,7 @@ function update(dt) {
   if (!G.over && !G.changing && G.exitCd <= 0) for (const ex of MAP.exits) {
     if (Math.hypot(ex.x - p.x, ex.y - p.y) > 1.6) continue;
     if (G.rift) {   // 균열: the town trail leaves the rift; any other trail goes one floor down once the guardian is dead
-      if (ex.to === 'town') { G.rift = null; changeZone(-1, 'end', '균열에서 빠져나왔어요'); break; }
+      if (ex.to === 'town') { G.rift = null; changeZone(-1, 'rift', '균열에서 빠져나왔어요<small>광장의 균열 입구로 다시 들어갈 수 있어요</small>'); break; }
       if (!G.rift.cleared) { if (!G.gateMsg || G.time - G.gateMsg > 3) { setStatus('균열 수호자를 쓰러뜨려야 아래층 길이 열려요', 3); G.gateMsg = G.time; } const a = Math.atan2(p.y - ex.y, p.x - ex.x); p.x = ex.x + Math.cos(a) * 1.7; p.y = ex.y + Math.sin(a) * 1.7; break; }
       startRift(G.rift.depth + 1); break;
     }
@@ -15362,7 +15487,7 @@ function draw() {
   MAP.lanterns.forEach((l, k) => drawLantern(l, G.lit[k]));
   for (const c of G.chests) drawChest(c);
   drawEvents();
-  drawPortal(); drawBossDoor(); drawBridgeLights(); drawPhase();
+  drawPortal(); drawRiftGate(); drawBossDoor(); drawBridgeLights(); drawPhase();
   drawNpcs(); drawBeacon();
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
@@ -15541,6 +15666,11 @@ function drawLabels() {
       const q = project(w.x, w.y, 2.2), [x, y] = toScreen(q.sx, q.sy), near = nearWay();
       const known = MAP.town || (C.ways || []).includes(MAP.zone);
       want.set('way', { x, y, elite: true, text: known ? `${near ? 'F: ' : ''}이정표 돌 · 순간이동` : '이정표 돌 · 가까이 가면 등록' });
+    }
+    const rg = MAP.rift;
+    if (rg && Math.hypot(rg.x - p.x, rg.y - p.y) < 8) {
+      const q = project(rg.x, rg.y, 4.3), [x, y] = toScreen(q.sx, q.sy);
+      want.set('rift', { x, y, elite: true, text: riftGateOpen() ? `${nearRiftGate() ? 'F: ' : ''}균열 입구 · 균열 던전` : `균열 입구 · 닫혀 있어요 (이정표 돌 ${(C.ways || [0]).length}/${RIFT_WAYS})` });
     }
     for (const [o, txt, nr] of [[G.curse && G.curse.state === 'idle' ? G.curse : null, '저주받은 상자 · 열면 저주가 풀려나요', nearCurse], [G.merch, '떠돌이 상인 · 물건 보기', nearMerch]]) {
       if (!o || Math.hypot(o.x - p.x, o.y - p.y) > 7) continue;
@@ -16815,6 +16945,7 @@ function renderTown() {
   if (!b) return;
   box.classList.toggle('skw', b.type === 'skills');
   if (b.type === 'way') return renderWays(box);
+  if (b.type === 'rift') return renderRift(box);
   if (b.type === 'skills') return renderSkills(box);
   box.innerHTML = '';
   const head = document.createElement('div');
@@ -17096,7 +17227,7 @@ addEventListener('keydown', e => {
   else if (k === 'g') setLootF(lootF + 1);
   else if (k === 'b') startRecall();
   else if (k === 'z') swapWeapons();
-  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
+  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearRiftGate()) useRiftGate(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }
   G.keys.add(k);
 });

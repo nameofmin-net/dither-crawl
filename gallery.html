@@ -137,14 +137,15 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612030450"></script>
-<script src="engine.js?v=202612030450"></script>
-<script src="items.js?v=202612030450"></script>
-<script src="pfx.js?v=202612030450"></script>
-<script src="pfx-ui.js?v=202612030450"></script>
-<script src="dungeon.js?v=202612030450"></script>
-<script src="game.js?v=202612030450"></script>
-<script src="dragon.js?v=202612030450"></script>
+<script src="map.js?v=202612031219"></script>
+<script src="engine.js?v=202612031219"></script>
+<script src="items.js?v=202612031219"></script>
+<script src="pfx.js?v=202612031219"></script>
+<script src="pfx-ui.js?v=202612031219"></script>
+<script src="dungeon.js?v=202612031219"></script>
+<script src="town.js?v=202612031219"></script>
+<script src="game.js?v=202612031219"></script>
+<script src="dragon.js?v=202612031219"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -195,7 +196,7 @@ const MAPS = [
   { id: 'p_tree', name: '숲 나무', sub: '덤불 사이', icon: '🌲', draw: () => growTree(0, 0, .8, 110, 5, JUNGLE), desc: '덤불 사이사이의 보통 나무.' },
   { id: 'p_rock', name: '이끼 바위', sub: '덤불 사이', icon: '🪨', draw: () => { sphere(0, 0, .25, .55, [116, 124, 112], 'rough'); sphere(.1, -.1, .5, .3, [80, 128, 70], 'rough'); castShadow(0, 0, .3, .5); }, desc: '이끼가 덮인 바위.' },
   { id: 'p_pillar', name: '사당 기둥', sub: '구역 3 무너진 사당', icon: '🏛', ground: [45, 2], draw: () => { box(-.45, -.45, 0, .45, .45, 1.8, WALL, 3); for (let z = .3; z < 1.8; z += .4) castShadow(0, 0, z, .5); }, desc: '무너진 사당의 돌기둥. 막혀서 지나갈 수 없다.' },
-  { id: 'p_lantern', name: '등불', sub: '쉼터', icon: '🏮', lantern: true, desc: '밝히면 물약이 차고, 쓰러지면 여기서 다시 시작한다. 켜진 등불 옆에서 F로 숲을 다시 채운다.' },
+  { id: 'p_lantern', name: '등불', sub: '쉼터', icon: '🏮', lantern: true, draw: () => buildLantern(V.lantern = { x: 0, y: 0 }), desc: '밝히면 물약이 차고, 쓰러지면 여기서 다시 시작한다. 켜진 등불 옆에서 F로 숲을 다시 채운다.' },
   { id: 'p_camp', name: '버려진 야영지', sub: '발견 장소 · 구역 1·2·3', icon: '⛺', draw: () => buildPoi({ type: 'camp', x: -1.2, y: -1.4, r: 5, seed: 3 }), desc: '누군가 급히 떠난 자리. 천막과 침낭, 아직 타고 있는 모닥불. 가까이 가면 발견 경험치를 받는다.' },
   { id: 'p_stones', name: '선돌 고리', sub: '발견 장소 · 구역 1·3', icon: '🗿', draw: () => buildPoi({ type: 'stones', x: -1.5, y: -1.5, r: 5, seed: 5 }), desc: '이끼를 이고 선 돌 여섯 개. 하나는 쓰러져 있다. 돌 사이로는 지나갈 수 없다.' },
   { id: 'p_log', name: '쓰러진 거목', sub: '발견 장소 · 구역 1·2', icon: '🪵', draw: () => { const q = { type: 'log', x: -1.3, y: -1.3, r: 5, seed: 9 }; poiObstacles(q); buildPoi(q); }, desc: '빈터를 가로질러 누운 거대한 줄기. 위에는 이끼, 옆에는 고사리.' },
@@ -228,7 +229,7 @@ const MAPS = [
   { id: 'c_bones', canyon: true, name: '거인의 뼈', sub: '발견 장소 · 구역 7·8·9', icon: '🦴', far: true, draw: () => { const q = { type: 'bones', x: -1.5, y: -1.5, r: 6, seed: 3 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '모래에 반쯤 묻힌 거대한 짐승의 등뼈와 갈비뼈, 그리고 뿔 달린 두개골.' },
   { id: 'c_cart', canyon: true, name: '버려진 광차', sub: '발견 장소 · 구역 7·8', icon: '🛤', draw: () => { const q = { type: 'cart', x: -1.5, y: -1.5, r: 5, seed: 4 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '짧은 레일 위에 멈춘 광차와 쏟아진 붉은 광석. 광석 하나가 아직 은은하게 빛난다.' },
   { id: 'c_tower', canyon: true, name: '약탈자 망루', sub: '발견 장소 · 구역 7·8·9', icon: '🗼', far: true, draw: () => { const q = { type: 'tower', x: -1, y: -1, r: 5, seed: 5 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '장대 네 개로 세운 엉성한 망루. 꼭대기에 붉은 천 깃발이 펄럭이고, 아래엔 모닥불이 타고 있다.' },
-  { id: 'w_way', travel: true, name: '이정표 돌', sub: '구역 입구마다 · 마을 광장', icon: '🗿', draw: () => buildWaystone({ x: -1.2, y: -1.2 }), desc: '룬이 새겨진 선돌. 가까이 가면 그 구역이 등록되고, 아무 이정표 돌에서나 F를 누르면 가 본 구역 입구와 마을로 바로 간다. 1구역은 처음부터 등록돼 있다.' },
+  { id: 'w_way', travel: true, name: '이정표 돌', sub: '구역 입구마다 · 마을 광장', icon: '🗿', draw: () => buildWaystone(V.way = { x: -1.2, y: -1.2 }), desc: '룬이 새겨진 선돌. 가까이 가면 그 구역이 등록되고, 아무 이정표 돌에서나 F를 누르면 가 본 구역 입구와 마을로 바로 간다. 1구역은 처음부터 등록돼 있다.' },
   { id: 'w_rift', travel: true, name: '균열 입구', sub: '마을 광장 · 이정표 돌 옆', icon: '🌌', riftGate: true, draw: () => buildRiftGate(V.riftG = { x: -1.4, y: -1.4 }, true), desc: '하늘이 갈라진 밤 광장 바닥까지 금이 간 자리. 기운 선돌 둘 사이에 틈이 걸려 있다. 사냥터의 이정표 돌을 셋(이끼 숲 어귀 포함) 깨우기 전에는 실금만 깜빡이고, 열리면 보랏빛 틈이 벌어져 돌 조각이 둘레를 돈다. F를 누르면 균열 던전(1층부터·최고 층 5층 단위부터)과 균열 상점(균열 조각으로 에픽·레전더리·고유 장비, 강화 가루). 균열에서 마을 길로 나오면 이 앞에 선다.' },
   { id: 'w_gate', travel: true, name: '등불 문', sub: 'B를 누르면 3초 뒤', icon: '🔆', gate: true, draw: () => {}, desc: 'B를 누르면 3초 정신집중한 뒤 마을로 돌아가고, 떠난 자리와 마을 광장에 등불 문이 하나씩 선다. 광장의 문으로 들어가면 떠난 자리로 돌아오고 문은 닫힌다. 공격·구르기를 하거나 맞거나 B를 다시 누르면 끊긴다.' },
   { id: 'w_exit', travel: true, name: '구역 출구 문', sub: '다음 구역 · 파랑', icon: '🌀', gate: 'next', draw: () => {}, desc: '길이 지도 밖으로 이어지는 곳에 서 있는 워프 문. 파랑은 다음 구역, 노랑은 앞 구역이나 마을로 돌아가는 문. 바닥에 굵은 화살표 네 줄이 문 쪽으로 흐르고, 14칸 안에 들어오면 어디로 가는지 이름이 뜬다.' },
@@ -237,9 +238,15 @@ const MAPS = [
   { id: 't_smith', town: true, name: '대장간', sub: '대장장이 툴크', icon: '⚒', draw: () => townPiece('smith'), desc: '레어 이상 장비의 옵션을 모두 다시 뽑는다. 레어 60G부터, 등급과 아이템 레벨에 따라 비싸진다. 문 옆 화덕에 불이 탄다.' },
   { id: 't_luck', town: true, name: '운수 상자 노점', sub: '점술사 미미', icon: '🎁', draw: () => townPiece('luck'), desc: '400G짜리 운수 상자. 무기·방어구·아무거나 중에 고른다. 레어 50% · 유니크 30% · 에픽 15% · 레전더리 5%.' },
   { id: 't_stash', town: true, name: '나루 창고', sub: '창고지기 베른', icon: '🏚', draw: () => townPiece('stash'), desc: '40칸 창고. 가방과 창고 사이를 클릭으로 옮긴다.' },
-  { id: 't_well', town: true, name: '우물', sub: '광장', icon: '⛲', draw: () => buildWell({ x: -2.5, y: -2.5 }), desc: '광장 한쪽의 지붕 덮인 우물.' },
-  { id: 't_1', town: true, name: '마을 · 등불 나루', sub: '광장', shot: 'gallery-shots/town1.png', desc: '돌바닥 광장 둘레에 상점 네 곳. 동쪽 길로 나가면 숲 1구역.' },
-  { id: 't_2', town: true, name: '마을 · 나루터', sub: '강가', shot: 'gallery-shots/town2.png', desc: '강가의 나무 다리와 매어 둔 배.' },
+  { id: 't_well', town: true, name: '우물', sub: '광장', icon: '⛲', draw: () => buildWell({ x: -2.5, y: -2.5 }), desc: '광장 서쪽의 지붕 덮인 우물. 두레박이 매달려 있어요.' },
+  { id: 't_quest', town: true, name: '의뢰 게시판', sub: '나루지기 하엘', icon: '📜', draw: () => townPiece('quest'), desc: '광장 서쪽, 작은 지붕을 얹은 게시판. 쪽지 여덟 장 중 하나에 붉은 표시. 하엘이 쪽지를 붙였다가 물러서서 읽어요.' },
+  { id: 't_trainer', town: true, name: '수련장 헛간', sub: '수련 교관 도윤', icon: '🥋', draw: () => townPiece('trainer'), desc: '모래 마당 한쪽의 열린 헛간. 뒷벽에 목검 걸이와 방패, 안에 긴 의자. 마당엔 허수아비 셋과 과녁 둘.' },
+  { id: 't_1', town: true, name: '마을 · 광장', sub: '큰 등불 둘레', shot: 'gallery-shots/town1.png', desc: '큰 등불·우물·게시판이 있는 돌바닥 광장. 길이 사방 구역으로 뻗어요: 북서쪽 장터 거리, 북동쪽 대장간 골목, 서쪽 나루터, 남서쪽 점술 숲, 남쪽 수련장, 동쪽 마을 문.' },
+  { id: 't_2', town: true, name: '마을 · 나루터', sub: '강가 · 나루 창고', shot: 'gallery-shots/town2.png', desc: '강을 따라 깐 널빤지 부두. 이끼 낀 곳간(나루 창고)과 도르래, 기중기, 그물 걸이, 어부 오두막, 나무 다리와 매어 둔 배.' },
+  { id: 't_4', town: true, name: '마을 · 장터 거리', sub: '나루 잡화점', shot: 'gallery-shots/town4.png', desc: '붉은 벽돌 장터. 줄무늬 차양을 단 2층 목골 잡화점, 진열창, 물약 판매대, 노점 둘, 짐수레, 머리 위로 엇갈린 삼각 깃발 줄.' },
+  { id: 't_5', town: true, name: '마을 · 대장간 골목', sub: '대장장이 툴크', shot: 'gallery-shots/town5.png', desc: '검은 숯 자갈 마당. 돌벽 대장간의 아치 문 안이 불빛으로 일렁이고, 옆의 큰 화덕 굴뚝에서 연기가 올라요. 모루·담금 물통·숫돌·무기 걸이·갑옷 받침, 화덕 옆에서 조는 고양이.' },
+  { id: 't_6', town: true, name: '마을 · 점술 숲', sub: '점술사 미미', shot: 'gallery-shots/town6.png', desc: '보랏빛 이끼와 꽃 사이의 별무늬 천막. 늙은 보라 잎 나무, 줄에 매단 등, 촛불 돌, 수정 덩이, 빛버섯, 별 깔개 위 수정 구슬 탁자. 보랏빛 반딧불이 떠돌아요.' },
+  { id: 't_7', town: true, name: '마을 · 수련장과 텃밭', sub: '수련 교관 도윤', shot: 'gallery-shots/town7.png', desc: '울타리 친 모래 마당(갈퀴 자국), 문 양쪽 칼 깃발, 허수아비 셋, 과녁, 짚단. 그 옆 텃밭엔 이랑과 허수아비, 닭장과 닭 세 마리.' },
   { id: 'a_1', name: '구역 1 장면', sub: '이끼 숲 어귀', shot: 'gallery-shots/zone00.png', desc: '갈림길과 옆 공터가 있는 첫 구역. 해질녘이라 해가 낮게 깔려 그림자가 보랏빛으로 길게 눕고, 햇빛 받는 쪽은 금빛으로 물든다.' },
   { id: 'a_2', name: '구역 2 장면', sub: '포자 골짜기', shot: 'gallery-shots/zone01.png', desc: '포자 버섯이 섞이는 골짜기. 갈림길마다 옆 공터와 발견 장소가 숨어 있다.' },
   { id: 'a_3', name: '구역 3 장면', sub: '무너진 사당', shot: 'gallery-shots/zone02.png', desc: '마지막 빈터의 무너진 사당. 돌바닥과 기둥 사이에 정예가 지킨다.' },
@@ -256,14 +263,15 @@ const MAPS = [
   { id: 'z_8', name: '구역 9 장면', sub: '붉은등 둥지', shot: 'gallery-shots/zone08.png', desc: '붉은 협곡의 구역 9. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_ds1', name: '구역 14 장면', sub: '불모래 언덕', shot: 'gallery-shots/desert1.png', desc: '모래 바다의 첫 구역. 붉은 협곡 남쪽 끝에서 하늘이 확 열리고, 바람 물결이 진 모래 언덕 사이로 사암 기둥·묻힌 열주·오아시스·부서진 대상 수레가 있어요. 길에는 낙타 도적 떼가 돌아다니고, 모래 밑에는 전갈·독사·개미지옥이 숨어 있어요. 모래가 꺼진 골은 모래 늪이라 널빤지 다리로만 건너요 (2026-12-02).' },
   { id: 'z_ds2', name: '구역 15 장면', sub: '고래뼈 분지', shot: 'gallery-shots/desert2.png', desc: '모래 바다의 보스 구역. 무너진 성문(F)을 지나면 거대한 고래 갈비뼈가 둥글게 두른 분지예요. 한가운데 모래 밑에서 우르사크가 헤엄쳐요 — 체력이 반쯤 깎이면 모래 폭풍이 불고 바닥 곳곳이 모래 늪으로 꺼져요 (2026-12-02).' },
+  { id: 'z_pr1', name: '구역 16 장면', sub: '검은 돛 해적선', shot: 'gallery-shots/pirate1.png', desc: '검은 돛 바다의 단 하나뿐인 구역. 마을 나루터에서 해적 사냥선을 타고 나가면, 앞바다에 닻을 내린 거대한 해적선 한 척이 구역 전체예요. 건널판으로 뱃머리에 올라 돛대·대포·화물 사이 갑판을 따라 고물 쪽 선장의 방까지 가요. 갑판 밖은 모두 바다라 세게 밀린 해적은 물에 빠지고, 뱃전 밑 물속엔 물에 빠진 선원이 숨어 있어요. 선장 모르그가 반쯤 지치면 갑판 곳곳이 부서져 구멍이 나요 (2026-12-03).' },
   { id: 'z_9', name: '구역 10 장면', sub: '무너진 성문', shot: 'gallery-shots/zone09.png', desc: '무너진 성채의 구역 10. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_10', name: '구역 11 장면', sub: '번개 맞은 탑', shot: 'gallery-shots/zone10.png', desc: '무너진 성채의 구역 11. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_11', name: '구역 12 장면', sub: '빈 왕좌의 방', shot: 'gallery-shots/zone11.png', desc: '무너진 성채의 구역 12. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_12', name: '구역 13 장면', sub: '눈보라 고개', shot: 'gallery-shots/zone12.png', desc: '서리 고원의 구역 13. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_13', name: '구역 14 장면', sub: '얼어붙은 호수', shot: 'gallery-shots/zone13.png', desc: '서리 고원의 구역 14. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_14', name: '구역 15 장면', sub: '거인의 옥좌', shot: 'gallery-shots/zone14.png', desc: '서리 고원의 구역 15. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
-  { id: 'z_og1', name: '구역 22 장면', sub: '뼈 무덤 굴', shot: 'gallery-shots/ogre1.png', desc: '오우거 동굴의 첫 구역. 서리 고원 아래 산을 뚫은 따뜻한 큰 굴이에요. 잿더미와 커다란 발자국, 갉아 먹은 뼈가 깔린 흙빛 바닥에 화로·고기 건조대·가죽 틀·거수의 엄니가 벽을 따라 늘어서고, 주술사의 초록 불 토템이 빈터를 지켜요. 김이 오르는 끓는 온천 골은 돌판 다리로만 건너요 (2026-12-02).' },
-  { id: 'z_og2', name: '구역 23 장면', sub: '대족장의 연회 동굴', shot: 'gallery-shots/ogre2.png', desc: '오우거 동굴의 보스 구역. 엄니 박힌 통나무 문(F)을 열면 거수 다리를 꿴 큰 모닥불과 거수 머리뼈 왕좌, 조상 토템 넷, 돌 탁자가 있는 연회장이에요. 바르곤은 배가 고파지면 저 모닥불로 가서 고기를 뜯어요. 격노하면 바닥에 초록 주술 고리 다섯이 피어나요 (2026-12-02).' },
+  { id: 'z_og1', name: '구역 23 장면', sub: '뼈 무덤 굴', shot: 'gallery-shots/ogre1.png', desc: '오우거 동굴의 첫 구역. 서리 고원 아래 산을 뚫은 따뜻한 큰 굴이에요. 잿더미와 커다란 발자국, 갉아 먹은 뼈가 깔린 흙빛 바닥에 화로·고기 건조대·가죽 틀·거수의 엄니가 벽을 따라 늘어서고, 주술사의 초록 불 토템이 빈터를 지켜요. 김이 오르는 끓는 온천 골은 돌판 다리로만 건너요 (2026-12-02).' },
+  { id: 'z_og2', name: '구역 24 장면', sub: '대족장의 연회 동굴', shot: 'gallery-shots/ogre2.png', desc: '오우거 동굴의 보스 구역. 엄니 박힌 통나무 문(F)을 열면 거수 다리를 꿴 큰 모닥불과 거수 머리뼈 왕좌, 조상 토템 넷, 돌 탁자가 있는 연회장이에요. 바르곤은 배가 고파지면 저 모닥불로 가서 고기를 뜯어요. 격노하면 바닥에 초록 주술 고리 다섯이 피어나요 (2026-12-02).' },
   { id: 'z_15', name: '구역 16 장면', sub: '재 내리는 비탈', shot: 'gallery-shots/zone15.png', desc: '잿빛 화산의 구역 16. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_16', name: '구역 17 장면', sub: '용암 갈라진 틈', shot: 'gallery-shots/zone16.png', desc: '잿빛 화산의 구역 17. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_17', name: '구역 18 장면', sub: '분화구', shot: 'gallery-shots/zone17.png', desc: '잿빛 화산의 구역 18. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
@@ -273,8 +281,8 @@ const MAPS = [
   { id: 'z_21', name: '구역 22 장면', sub: '깨진 밤하늘', shot: 'gallery-shots/zone21.png', desc: '별빛 틈의 구역 22. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_22', name: '구역 23 장면', sub: '별 부스러기 길', shot: 'gallery-shots/zone22.png', desc: '별빛 틈의 구역 23. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_23', name: '구역 24 장면', sub: '틈의 중심', shot: 'gallery-shots/zone23.png', desc: '별빛 틈의 구역 24. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
-  { id: 't_0', town: true, name: '마을 · 등불 나루 전경', sub: '광장과 강', shot: 'gallery-shots/town0.png', desc: '강가에 자리 잡은 마을 전경. 광장, 상점, 나루터가 한눈에 보여요.' },
-  { id: 't_3', town: true, name: '마을 · 이정표 돌과 등불 문', sub: '광장', shot: 'gallery-shots/town3.png', desc: '광장 동쪽의 이정표 돌, 서쪽에는 귀환하면 생기는 등불 문.' },
+  { id: 't_0', town: true, name: '마을 · 등불 나루 전경', sub: '광장과 일곱 구역', shot: 'gallery-shots/town0.png', desc: '강가에 자리 잡은 마을 전경. 가운데 광장을 나루터·장터 거리·대장간 골목·점술 숲·수련장·텃밭·마을 문이 둘러싸요.' },
+  { id: 't_3', town: true, name: '마을 · 이정표 돌과 등불 문', sub: '광장 북쪽', shot: 'gallery-shots/town3.png', desc: '광장 북동쪽의 이정표 돌, 서쪽에는 귀환하면 생기는 등불 문. 동쪽 끝엔 균열 입구 선돌.' },
   { id: 'a_14', name: '타격 연출', sub: '치명타 · 처치 · 레벨업', shot: 'gallery-shots/fx1.png', desc: '치명타 순간의 흰 별빛, 쓰러진 적에서 튀어나와 날아오는 초록 경험치 알갱이, 레벨업 때 주인공을 감싸고 올라가는 금빛 기둥. 맞으면 화면 가장자리가 붉게 번쩍인다.' },
   { id: 'a_13', name: '구역 출구 · 워프 문', sub: '이끼 숲 구역 2', shot: 'gallery-shots/exit1.png', desc: '구역 끝의 파란 워프 문과, 문 쪽으로 흐르는 바닥 화살표.' },
   { id: 'a_12', name: '가시덤불 여우 무리', sub: '이끼 숲 (구역 1~3)', shot: 'gallery-shots/area-fox.png', desc: '여우 넷이 둘레를 돌며 하나씩 달려들어 문다.' },
@@ -502,7 +510,7 @@ function pick(id) {
     applyRegion(cave ? 'cave' : MAP.region || 0);
   }
   groundAt = town ? [MAP.plaza.x + 2, MAP.plaza.y + 2] : cave ? [MAP.hall.x - 2.2, MAP.hall.y - 2.2] : [MAP.clearings[0].x, MAP.clearings[0].y];   // 동굴: the far wall of the dragon's hall sits behind it
-  if (reg === 8 || reg === 9 || reg === 11) { const c = MAP.clearings.filter(c => !c.cut && !c.gallery).sort((a, b) => b.r - a.r)[0]; if (c) groundAt = [c.x, c.y]; }   // 굴: 가장 넓은 빈터 바닥
+  if (reg === 8 || reg === 9 || reg === 11 || reg === 12) { const c = MAP.clearings.filter(c => !c.cut && !c.gallery).sort((a, b) => b.r - a.r)[0]; if (c) groundAt = [c.x, c.y]; }   // 굴: 가장 넓은 빈터 바닥
   if (marsh) MAP.pools = info.pool ? [{ x: groundAt[0] + (id === 'm_ferry' ? 0 : .1), y: groundAt[1] + (id === 'm_ferry' ? 0 : .1), r: id === 'm_ferry' ? 2.4 : 2.1 }] : [];
   if (canyon && !MAP.clearings.some(c => c.gallery)) MAP.clearings.push({ x: -6, y: -6, r: 13, gallery: true });   // the canyon's open floor under the subject
   if (where !== 'town') buildWalkGrid();
@@ -692,7 +700,7 @@ function buildList() {
     group(list, '붉은 협곡의 적', Object.entries(ENEMIES).filter(([, e]) => e.canyon).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     for (const r of [10]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '서리 고원의 적', Object.entries(ENEMIES).filter(([, e]) => e.frost).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
-    for (const r of [4, 11, 5, 6, 7]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    for (const r of [12, 4, 11, 5, 6, 7]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '특수 이벤트', Object.entries(ENEMIES).filter(([, e]) => e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
   }
 }
@@ -748,6 +756,7 @@ function renderSide() {
   if (V.tab === 'enemy' && V.sel === 'rift') for (const [k, n] of [[null, '단계 순환'], [0, '1단계'], [1, '2단계'], [2, '3단계'], [3, '마지막 단계'], [4, '참모습']]) ctrl.appendChild(button(n, (V.rstage ?? null) === k, () => { V.rstage = k; renderSide(); }));   // 틈을 지키는 것: 단계마다 붙는 흔적
   if (V.tab === 'map' && V.chest) ctrl.appendChild(button(V.open ? '열린 상자 (다시 닫기)' : '상자 열기', V.open, () => { V.open = !V.open; V.chest.open = V.open; V.chest.t = 0; renderSide(); }));
   if (V.tab === 'map' && V.sel === 'p_lantern') ctrl.appendChild(button(V.lit ? '켜진 등불' : '꺼진 등불', V.lit, () => { V.lit = !V.lit; renderSide(); }));
+  if (V.tab === 'map' && V.sel === 'w_way') ctrl.appendChild(button(V.wayOn !== false ? '깨어난 돌' : '잠든 돌 (아직 안 만짐)', V.wayOn !== false, () => { V.wayOn = V.wayOn === false; if (V.wayOn) G.wayWake = { t: G.time, w: V.way }; renderSide(); }));
   if (V.tab === 'enemy' && V.sel === 'goblin') for (const [k, n] of GAL_GOB_MODES) ctrl.appendChild(button(n, (V.gmode || 'loop') === k, () => { V.gmode = k; V.gPrev = null; pick(V.sel); }));   // 보물 고블린: 순환·모습 하나씩
 
   if (V.tab === 'items') {
@@ -882,7 +891,7 @@ function frame(now) {
       drawDragon(); drawProBeam(); G.sparks = G.sparks.filter(q => (q.t += dt) < q.life); for (const q of G.sparks) { q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); } drawSparks();
     }
     else if (V.tab === 'pet') { const P = G.pet; if (P) { const ph = G.time % 5, w = ph < 3; P.yaw = G.time * .5; P.spd = w ? 5 : 0; if (w) P.stride += dt * 16; P.joy = ph > 4.4 && ph < 4.9 ? .5 - (ph - 4.4) : 0; MOBSCALE = { x: 0, y: 0, k: PETS[C.pet] && PETS[C.pet].fly ? 2.4 : 3 }; try { drawPet(); } finally { MOBSCALE = null; } } }
-    else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); if (gm && gm.riftGate && V.riftG) { drawRiftTear(V.riftG, true); updatePfx(dt); drawPfx(); } } if ((MAPS.find(x => x.id === V.sel) || {}).lantern) { G.lit = [V.lit]; drawLantern({ x: 0, y: 0 }, V.lit); } if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
+    else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); if (gm && gm.riftGate && V.riftG) { drawRiftTear(V.riftG, true); updatePfx(dt); drawPfx(); } } if ((MAPS.find(x => x.id === V.sel) || {}).lantern && V.lantern) { G.lit = [V.lit]; drawLantern(V.lantern, V.lit); } if (V.sel === 'w_way' && V.way) drawWaystone(V.way, V.wayOn !== false); if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
     else if (!G.enemies[0]) {   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
       if (G.merch && V.sel === 'merchant') {   // 상인: 10초 순환 — 멀리(동전 튕기기·둘러보기) → 다가옴(돌아보며 손 흔들기) → 거래 거리(깔개 쪽 손바닥)
         const m = G.merch, c = G.time % 10, r = c < 4.4 ? 9 : c < 7 ? 4.3 : 2;
@@ -1094,7 +1103,8 @@ function frame(now) {
   shadeEdges();
   if (V.tab === 'map') {
     drawGlow();
-    if ((MAPS.find(x => x.id === V.sel) || {}).lantern) drawLanternGlow({ x: 0, y: 0 }, 0);
+    if ((MAPS.find(x => x.id === V.sel) || {}).lantern && V.lantern) drawLanternGlow(V.lantern, 0);
+    if (V.sel === 'w_way' && V.way) drawWayGlow(V.way, V.wayOn !== false);
     if (V.chest) drawChestShine(V.chest);
     drawFires();
     drawBeacons();

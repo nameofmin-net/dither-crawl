@@ -52,6 +52,7 @@ const segDist = (x, y, a, b) => {
 const OBSTACLES = [];   // pillars and boulders inside the open ground: { x, y, r }
 // signed distance to the edge of the open ground: negative inside, positive in the forest
 function mapDist(x, y) {
+  if (MAP.sea && window.DN) return DN.seaDist(x, y);   // 검은 돛 해적선: 땅은 배 모양, 그 밖은 모두 바다 (dungeon.js)
   let d = 1e9;
   for (const c of MAP.clearings) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
   for (const [a, b] of MAP.paths) d = Math.min(d, segDist(x, y, a, b) - 3.1);
@@ -100,10 +101,12 @@ function buildWalkGrid() {
     if (BRIDGES.length) d = Math.min(d, deckWalk(x, y));                     // …except on its bridge
     for (const [a, b] of MAP.paths) pd = Math.min(pd, segDist(x, y, a, b));
     distGrid[k] = d; pathGrid[k] = pd;
-    for (const o of OBSTACLES) if (!o.pass) d = Math.max(d, o.r - Math.hypot(x - o.x, y - o.y));   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
+    for (const o of OBSTACLES) if (!o.pass) d = Math.max(d, o.hx ? obRect(o, x, y) : o.r - Math.hypot(x - o.x, y - o.y));   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
     walkGrid[k] = d;
   }
 }
+// 네모난 막힘(마을 집, 12/3): { x, y, hx, hy } 안이면 +, 밖이면 거리만큼 −
+function obRect(o, x, y) { const qx = Math.abs(x - o.x) - o.hx, qy = Math.abs(y - o.y) - o.hy; return -(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0)); }
 // smooth lookups into a grid; outside the map it is all deep forest
 function sampleGrid(g, x, y, outside) {
   const fx = (x - GB.x0) / GRID, fy = (y - GB.y0) / GRID, i = Math.floor(fx), j = Math.floor(fy);
@@ -304,6 +307,7 @@ function pushPitFx(i, type, ph, c, base) { if (pitFxL) pitFxL.push(i, type, ph, 
 // a pixel of open air or water: h is how far down the far wall this pixel looks
 function pitColor(x, y, ix, iy, i, h, fine, gd) {
   const L = PIT_LOOK[PIT_KIND] || PIT_LOOK.gorge, b = bayerAt(ix, iy), rock = ROCK_RED.slice(0, 4);
+  if (L.sea && window.DN) return DN.seaPx(x, y, ix, iy, i, h, fine, gd);   // 바다: 뱃전 아래 선체 벽과 물결 (dungeon.js)
   if (L.lvl != null) {
     if (h < L.lvl) { groundDz = -2 * h; return L.brick ? brickPx(L.wall, h, ix, iy) : wallPx(L.wall, x, y, h, ix, iy, L.lvl * 2.5, L.wall[0]); }
     groundDz = -2 * L.lvl;
@@ -426,6 +430,7 @@ function groundColor(x, y, ix, iy, i) {
   const fine = hash(ix, iy), d = mapDistFast(x, y), ru = MAP.ruins || MAP.plaza;
   if (PITS) { const c = pitPixel(x, y, ix, iy, i, d, fine); if (c) return c; }
   if (d < 0 && MAP.hazards && MAP.hazards.length) { const z = hazardAt(x, y); if (z && z.w > 0) { kinds[i] = KIND_FLOOR; return hazardColor(z, ix, iy, fine); } }
+  if (MAP.sea && window.DN) return DN.deckPx(x, y, ix, iy, i, d, fine);   // 갑판 널·건널판 (dungeon.js)
   if (MAP.region >= 2) return canyonGround(x, y, ix, iy, i, d, fine);
   if (MAP.region === 1) {
     const w = Math.max(inPool(x, y, -.55), swampWater(x, y, d) * 6);
@@ -448,6 +453,7 @@ function groundColor(x, y, ix, iy, i) {
     }
     if (x < wl + .7) { kinds[i] = KIND_DIRT; return rampOf([150, 130, 96])[clamp(Math.floor(2 + (fine - .5) * 1.5), 1, 4)]; }   // a muddy bank
   }
+  if (MAP.town) { const c = townGround(x, y, ix, iy, i, d, fine); if (c) return c; }   // 마을 구역 바닥·자갈길·강가 널빤지 (town.js)
   const inRuin = ru && Math.hypot(x - ru.x, y - ru.y) < ru.r + (noise(x * .6, y * .6) - .5) * 2.2;
   if (inRuin && d < 0) {
     kinds[i] = KIND_FLOOR;
@@ -1180,7 +1186,7 @@ function decorateField() {
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
   const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)); };   // nothing grows in the river or out over the drop
-  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
+  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.sea && window.DN) DN.decorateSea(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
@@ -1299,7 +1305,7 @@ function placeObstacles() {
     OBSTACLES.push({ kind: 'pillar', x: ru.x + Math.cos(a) * 4.6 * (window.ROOM_K || 1), y: ru.y + Math.sin(a) * 4.6 * (window.ROOM_K || 1), r: .75, h: .8 + hash(k, 3) * 1.4 });
   }
   // a few boulders out in the open, away from the trail and the places worth finding
-  if (MAP.way) OBSTACLES.push({ kind: 'none', x: MAP.way.x, y: MAP.way.y, r: .5, pass: true });
+  if (MAP.way) OBSTACLES.push({ kind: 'none', x: MAP.way.x, y: MAP.way.y, r: .55 });   // 이정표 돌(12/3 키움): 몸통은 못 지나가요
   if (MAP.town) { townObstacles(); return; }
   if (MAP.arena) {   // 훈련장: a ring of stone posts at the edge, two weapon racks, a few archery butts
     for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; OBSTACLES.push({ kind: 'pillar', x: MAP.plaza.x + Math.cos(a) * 12.6, y: MAP.plaza.y + Math.sin(a) * 12.6, r: .6, h: .7 + (k % 2) * .5 }); }
@@ -1307,6 +1313,12 @@ function placeObstacles() {
     return;
   }
   if (MAP.bossGate) gateObstacles();
+  if (MAP.sea && window.DN) {   // 검은 돛 해적선: 돛대·대포·통·칸막이 난간 (dungeon.js). 바위·지형 장식·바닥 함정은 없어요
+    DN.seaObstacles(R); MAP.hazards = [];
+    for (const p of MAP.pois) poiObstacles(p);
+    for (const c of MAP.chests) OBSTACLES.push({ kind: 'none', x: c.x, y: c.y, r: .55, pass: true });
+    return;
+  }
   if (MAP.den && window.DN && DN.obstacles) DN.obstacles();   // 새 던전: 보스방 금화 더미·땅굴 구멍 (dungeon.js)
   const offGate = (x, y, m) => !MAP.bossGate || Math.hypot(x - MAP.bossGate.x, y - MAP.bossGate.y) > GATE_HS + 4.6 + m;   // 보스방 문 앞은 비워 둠
   const byFire = (x, y, m) => GATE_FIRES.some(f => Math.hypot(f.x - x, f.y - y) < m + .6);
@@ -1500,113 +1512,7 @@ function buildPoi(p) {
     beacons.push({ x: top[0], y: top[1], z: top[2] + .5 });
   }
 }
-/* ---------- 등불 나루: houses round a stone plaza, a pier, a boat ---------- */
-const HOUSE = {
-  shop:  { wall: [196, 178, 150], roof: [168, 70, 56], sign: [236, 200, 120] },
-  smith: { wall: [128, 120, 116], roof: [74, 72, 84], sign: [255, 150, 70] },
-  luck:  { wall: [150, 110, 160], roof: [120, 76, 160], sign: [200, 160, 255] },
-  stash: { wall: [170, 140, 104], roof: [86, 110, 70], sign: [190, 220, 150] },
-  quest: { wall: [150, 120, 84], roof: [140, 60, 50], sign: [255, 210, 120] },
-  trainer: { wall: [176, 150, 120], roof: [60, 84, 120], sign: [150, 200, 255] },
-};
-function townObstacles() {
-  for (const b of MAP.buildings) {
-    if (b.type === 'luck' || b.type === 'quest') { OBSTACLES.push({ kind: 'none', x: b.x, y: b.y, r: b.type === 'quest' ? 1 : 1.5 }); continue; }
-    OBSTACLES.push({ kind: 'none', x: b.x, y: b.y, r: 2.6 });
-  }
-  OBSTACLES.push({ kind: 'none', x: MAP.well.x, y: MAP.well.y, r: .85 });
-  for (const [x, y] of yardSpots()) OBSTACLES.push({ kind: 'none', x, y, r: .3 });   // 수련장 허수아비 기둥
-  if (MAP.beacon) OBSTACLES.push({ kind: 'none', x: MAP.beacon.x, y: MAP.beacon.y, r: 1 });
-  if (MAP.rift) for (const u of [-1.45, 0, 1.45]) { const [x, y] = riftAt(MAP.rift, u, 0); OBSTACLES.push({ kind: 'none', x, y, r: u ? .4 : .6 }); }   // 균열 입구: 선돌 둘과 틈
-}
-// an A-frame roof over a box of walls; the door goes on whichever near side faces the plaza
-function house(b, H) {
-  const w = 1.9, x0 = b.x - w, x1 = b.x + w, y0 = b.y - w, y1 = b.y + w, h = 2.3;
-  box(x0, y0, 0, x1, y1, h, H.wall, (b.x * 3) | 0);
-  box(x0 - .05, y0 - .05, 0, x1 + .05, y1 + .05, .25, [96, 90, 86], 2);   // stone footing
-  for (let t = -1.25; t <= 1.25; t += .08) {
-    const x = b.x + t * w, ridge = [x, b.y, h + 1.5];
-    capsule(ridge, [x, y1 + .35, h - .1], .09, .09, () => H.roof, 'solid');
-    capsule(ridge, [x, y0 - .35, h - .1], .09, .09, () => H.roof, 'solid');
-  }
-  for (let t = -1.2; t <= 1.2; t += .4) for (let z = .4; z < h + 1; z += .5) castShadow(b.x + t * w, b.y, z, 1.3);
-  const pz = MAP.plaza || { x: b.x + 5, y: b.y + 5 }, doorX = (pz.x - b.x) > (pz.y - b.y);
-  if (doorX) { box(x1, b.y - .4, 0, x1 + .04, b.y + .4, 1.25, WOOD_DARK, 3); box(x1, b.y + .7, 1.35, x1 + .3, b.y + 1.3, 1.75, H.sign, 1); }
-  else { box(b.x - .4, y1, 0, b.x + .4, y1 + .04, 1.25, WOOD_DARK, 3); box(b.x + .7, y1, 1.35, b.x + 1.3, y1 + .3, 1.75, H.sign, 1); }
-  // little windows either side of the door
-  for (const s of [-1, 1]) {
-    if (doorX) box(x1, b.y + s * .95 - .2, .75, x1 + .03, b.y + s * .95 + .2, 1.15, [255, 220, 140], 0);
-    else box(b.x + s * .95 - .2, y1, .75, b.x + s * .95 + .2, y1 + .03, 1.15, [255, 220, 140], 0);
-  }
-  return doorX;
-}
-function buildTown() {
-  for (const b of MAP.buildings) buildHouse(b);
-  buildWell(MAP.well);
-  if (MAP.beacon) buildBeacon(MAP.beacon);
-  buildPier();
-  buildLamps();
-}
-function buildHouse(b) {
-  {
-    const H = HOUSE[b.type];
-    if (b.type === 'luck') {
-      // a market stall: four posts, a striped awning, and stacked mystery boxes
-      for (const [dx, dy] of [[-1.2, -.9], [1.2, -.9], [-1.2, .9], [1.2, .9]]) capsule([b.x + dx, b.y + dy, 0], [b.x + dx, b.y + dy, 1.9], .06, .06, () => WOOD_DARK, 'solid');
-      for (let t = -1.35; t <= 1.35; t += .07) capsule([b.x + t, b.y - 1.05, 2.1], [b.x + t, b.y + 1.15, 1.75], .07, .07, () => (Math.floor((t + 2) * 2.5) % 2 ? H.roof : [236, 226, 210]), 'solid');
-      for (let t = -1.2; t <= 1.2; t += .4) castShadow(b.x + t, b.y, 1.9, .9);
-      box(b.x - 1.1, b.y - .3, 0, b.x + 1.1, b.y + .5, .85, WOOD, 4);   // the counter
-      box(b.x - .9, b.y - .2, .85, b.x - .3, b.y + .3, 1.25, [120, 76, 160], 1);
-      box(b.x - .1, b.y - .2, .85, b.x + .4, b.y + .25, 1.15, [214, 168, 60], 2);
-      box(b.x + .55, b.y - .15, .85, b.x + .95, b.y + .25, 1.1, [118, 116, 124], 3);
-      box(b.x - .9, b.y - 1, 0, b.x - .2, b.y - .45, .6, [120, 76, 160], 5);
-      return;
-    }
-    if (b.type === 'quest') {   // 의뢰 게시판: two posts, a little roof, a board pinned with notes
-      for (const dx of [-1.1, 1.1]) capsule([b.x + dx, b.y, 0], [b.x + dx, b.y, 2.3], .09, .08, () => WOOD_DARK, 'solid');
-      box(b.x - 1.25, b.y - .1, .7, b.x + 1.25, b.y + .1, 2, WOOD, 11);
-      for (let k = 0; k < 6; k++) { const nx = b.x - .9 + (k % 3) * .62 + hash(k, 3) * .1, nz = .95 + Math.floor(k / 3) * .55;
-        box(nx, b.y + .1, nz, nx + .42, b.y + .16, nz + .4, k === 2 ? [255, 200, 120] : [236, 226, 200], 20 + k); }
-      for (let t = -1.4; t <= 1.4; t += .08) capsule([b.x + t, b.y - .5, 2.25], [b.x + t, b.y + .5, 2.45], .07, .07, () => H.roof, 'solid');
-      castShadow(b.x, b.y, 1.5, 1.2);
-      return;
-    }
-    house(b, H);
-    if (b.type === 'smith') {
-      // chimney, anvil and a forge fire by the door
-      box(b.x - 1.2, b.y - 1.3, 2.3, b.x - .6, b.y - .7, 4.3, [96, 90, 86], 2);
-      const ax = b.x + 2.6, ay = b.y + 1.6;
-      capsule([ax, ay, 0], [ax, ay, .22], .3, .28, () => [104, 70, 42], 'wood');   // stump
-      obb([ax, ay, .3], [.16, 0, 0], [0, .11, 0], [0, 0, .08], [56, 54, 62], 'plate');   // waist
-      obb([ax + .05, ay, .46], [.36, 0, 0], [0, .17, 0], [0, 0, .08], [92, 90, 100], 'plate');   // face
-      capsule([ax - .3, ay, .47], [ax - .58, ay, .45], .1, .025, () => [92, 90, 100], 'plate');   // horn
-      capsule([ax + .1, ay - .05, .58], [ax + .12, ay + .42, .56], .035, .035, () => [120, 80, 46], 'wood');   // hammer handle
-      obb([ax + .1, ay - .1, .6], [.11, 0, 0], [0, .05, 0], [0, 0, .05], [140, 136, 148], 'plate');   // hammer head
-      fires.push({ x: b.x + 2.6, y: b.y - .4 });
-      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; sphere(b.x + 2.6 + Math.cos(a) * .4, b.y - .4 + Math.sin(a) * .4, .1, .14, [96, 90, 86], 'rough'); }
-    } else if (b.type === 'shop') {
-      // barrels and crates out front
-      for (let k = 0; k < 3; k++) capsule([b.x + 2.4, b.y - 1.6 + k * .6, 0], [b.x + 2.4, b.y - 1.6 + k * .6, .7], .27, .27, () => WOOD, 'solid');
-      box(b.x - 1.2, b.y + 2.4, 0, b.x - .5, b.y + 3, .6, WOOD, 6);
-      box(b.x - 1.1, b.y + 2.5, .6, b.x - .6, b.y + 2.9, 1.0, WOOD, 7);
-    } else if (b.type === 'stash') {
-      box(b.x + 2.4, b.y + .8, 0, b.x + 3, b.y + 1.4, .55, WOOD, 6);
-      box(b.x - 1.4, b.y + 2.4, 0, b.x - .8, b.y + 3, .55, WOOD, 8);
-      capsule([b.x - .3, b.y + 2.7, 0], [b.x - .3, b.y + 2.7, .7], .27, .27, () => WOOD, 'solid');
-    } else if (b.type === 'trainer') {
-      // 수련장: a straw dummy on a post and a rack of practice weapons
-      const dx = b.x + 2.7, dy = b.y + 1.4;
-      capsule([dx, dy, 0], [dx, dy, 1.5], .07, .07, () => WOOD_DARK, 'solid');
-      capsule([dx - .55, dy, 1.2], [dx + .55, dy, 1.2], .06, .06, () => WOOD_DARK, 'solid');
-      capsule([dx, dy, .7], [dx, dy, 1.35], .28, .24, () => [206, 178, 104], 'solid');
-      sphere(dx, dy, 1.6, .2, [214, 186, 112], 'rough');
-      const rx = b.x - 1.6, ry = b.y + 2.6;
-      capsule([rx - .7, ry, 0], [rx - .7, ry, 1.1], .05, .05, () => WOOD_DARK, 'solid'); capsule([rx + .7, ry, 0], [rx + .7, ry, 1.1], .05, .05, () => WOOD_DARK, 'solid');
-      capsule([rx - .75, ry, 1], [rx + .75, ry, 1], .05, .05, () => WOOD, 'solid');
-      for (let k = 0; k < 4; k++) capsule([rx - .45 + k * .3, ry + .12, .1], [rx - .5 + k * .3, ry - .05, 1.25], .04, .03, () => (k % 2 ? [150, 150, 160] : WOOD), 'solid');
-    }
-  }
-}
+/* ---------- 등불 나루: 집·소품·바닥·주인·마을 사람은 town.js (12/3 넓힘). 큰 등불만 여기 ---------- */
 // 큰 등불: a stepped stone plinth, four iron ribs and a brass bowl; the flame itself is drawn live (drawBeacon)
 function buildBeacon(b) {
   box(b.x - .9, b.y - .9, 0, b.x + .9, b.y + .9, .3, [128, 124, 120], 31);
@@ -1659,144 +1565,6 @@ function updateBeaconFx(dt) {
     toast(`큰 등불이 밝아졌어요<small>등불의 조각 ${beaconLevel()}/${STORY.length}</small>`, 3); }
   if (F.t > 3) G.beaconFx = null;
 }
-function buildWell(w) {
-  for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; sphere(w.x + Math.cos(a) * .6, w.y + Math.sin(a) * .6, .3, .2, [138, 134, 128], 'rough'); }
-  sphere(w.x, w.y, .3, .42, [30, 52, 76], 'solid');
-  capsule([w.x - .6, w.y, 0], [w.x - .6, w.y, 1.5], .05, .05, () => WOOD_DARK, 'solid');
-  capsule([w.x + .6, w.y, 0], [w.x + .6, w.y, 1.5], .05, .05, () => WOOD_DARK, 'solid');
-  for (let t = -.75; t <= .75; t += .1) capsule([w.x + t, w.y, 1.5], [w.x + t, w.y - .35, 1.3], .07, .07, () => [168, 70, 56], 'solid');
-  castShadow(w.x, w.y, .8, .7);
-}
-function buildPier() {   // the pier posts and a moored boat
-  const P = MAP.pier;
-  for (let x = P.x0 + .3; x < P.x1; x += 1.4) for (const y of [P.y0, P.y1]) capsule([x, y, -.3], [x, y, .35], .09, .09, () => WOOD_DARK, 'solid');
-  buildBoat(P.x0 + 1.2, P.y1 + 1.4, 0);
-}
-function buildLamps() {   // cobbled ground lamps round the plaza edge
-  for (let k = 0; k < 6; k++) {
-    const a = k / 6 * 6.283 + .5, x = MAP.plaza.x + Math.cos(a) * 9.4, y = MAP.plaza.y + Math.sin(a) * 9.4;
-    if (MAP.buildings.some(b => Math.hypot(b.x - x, b.y - y) < 3.6) || Math.hypot(x - MAP.well.x, y - MAP.well.y) < 2) continue;
-    capsule([x, y, 0], [x, y, 1.3], .05, .05, () => WOOD_DARK, 'solid');
-    sphere(x, y, 1.38, .13, [255, 206, 110], 'gloss');
-    glowSpots.push({ x, y, z: 1.38, c: 0, ph: k });
-    OBSTACLES.push({ kind: 'none', x, y, r: .3, pass: true });
-  }
-}
-// the shopkeepers, drawn every frame so they breathe and turn to face you
-const NPC_LOOK = {
-  shop:  { shirt: [196, 120, 70], stripe: [170, 96, 56], legs: [80, 70, 64], skin: [232, 196, 160], hair: [120, 80, 50] },
-  luck:  { shirt: [150, 100, 190], stripe: [110, 70, 150], legs: [60, 50, 70], skin: [220, 180, 150], hair: [40, 34, 40] },
-  smith: { shirt: [110, 100, 96], stripe: [84, 76, 72], legs: [60, 52, 48], skin: [200, 150, 120], hair: [60, 46, 40] },
-  stash: { shirt: [120, 150, 100], stripe: [96, 124, 80], legs: [90, 80, 60], skin: [236, 206, 170], hair: [200, 200, 190] },
-  quest: { shirt: [70, 90, 140], stripe: [200, 170, 90], legs: [60, 56, 70], skin: [226, 190, 156], hair: [170, 70, 50] },
-  trainer: { shirt: [60, 84, 120], stripe: [150, 200, 255], legs: [50, 46, 56], skin: [214, 170, 136], hair: [30, 28, 34] },
-};
-// 마을 주민과 동물: villagers stroll between the shops, a cat naps and stretches, chickens peck about the board
-const FOLK_LOOK = [
-  { shirt: [180, 150, 110], stripe: [140, 110, 80], legs: [70, 60, 56], skin: [230, 196, 160], hair: [90, 60, 40] },
-  { shirt: [120, 70, 80], stripe: [200, 180, 150], legs: [60, 56, 64], skin: [210, 166, 130], hair: [200, 180, 140] },
-  { shirt: [90, 120, 110], stripe: [70, 96, 88], legs: [80, 70, 60], skin: [236, 204, 170], hair: [40, 34, 30] },
-];
-function drawTownFolk() {
-  const B = MAP.buildings; if (!B || B.length < 4) return;
-  const t = G.time, P = G.player;
-  for (let i = 0; i < 3; i++) {
-    const a = B[i], c = B[(i + 3) % B.length], per = 14 + i * 3, u = ((t + i * 5.3) % per) / per;
-    const w = u < .4 ? u / .4 : u < .5 ? 1 : u < .9 ? 1 - (u - .5) / .4 : 0, moving = (u < .4 || (u >= .5 && u < .9));
-    const ox = (i - 1) * .8, x = lerp(a.nx + 1.4, c.nx + 1.4, w) + ox, y = lerp(a.ny + 1.6, c.ny + 1.6, w) + ox * .5;
-    let yaw = Math.atan2(c.ny - a.ny, c.nx - a.nx) + (u >= .5 ? Math.PI : 0);
-    if (!moving && P && Math.hypot(P.x - x, P.y - y) < 3) yaw = Math.atan2(P.y - y, P.x - x);
-    const s = moving ? Math.sin(t * 7 + i) : 0;
-    figure(x, y, yaw, { stance: .12 + Math.abs(s) * .25, lean: moving ? .06 : 0, armR: .1 + Math.max(0, s) * .3, armL: .1 + Math.max(0, -s) * .3 }, FOLK_LOOK[i], dynamicAdd);
-    if (i === 1) obb([x + Math.cos(yaw + 1.4) * .3, y + Math.sin(yaw + 1.4) * .3, .85], [.12, 0, 0], [0, .1, 0], [0, 0, .08], [176, 140, 80], 'wood');
-  }
-  { // 고양이
-    const b = B.find(q => q.type === 'smith') || B[0], per = 12, u = (t % per) / per, k = u < .6 ? 0 : u < .7 ? (u - .6) / .1 : u < .9 ? 1 : 1 - (u - .9) / .1;
-    const x = b.nx + 2 + (u > .7 && u < .9 ? (u - .7) / .2 * 1.2 : u >= .9 ? 1.2 : 0), y = b.ny + 2.6, fur = [214, 150, 80];
-    if (k < .05) { sphere(x, y, .14, .2, fur, 'fur'); sphere(x + .14, y + .05, .22, .11, fur, 'fur'); capsule([x - .15, y, .08], [x + .05, y + .2, .06], .04, .03, () => fur, 'fur'); }
-    else { const h = .16 + k * .08, walk = u > .7 && u < .9 ? 1 : 0; capsule([x - .2, y, h], [x + .15, y, h], .1, .09, () => fur, 'fur'); sphere(x + .26, y, h + .1, .1, fur, 'fur');
-      sphere(x + .3, y - .05, h + .2, .035, [120, 80, 50], 'fur'); sphere(x + .3, y + .05, h + .2, .035, [120, 80, 50], 'fur');
-      for (const [dx, dy] of [[-.15, -.06], [-.15, .06], [.1, -.06], [.1, .06]]) capsule([x + dx, y + dy, h], [x + dx + Math.sin(t * 9 + dx * 9) * .03 * walk, y + dy, 0], .03, .025, () => fur, 'fur');
-      capsule([x - .22, y, h + .02], [x - .38, y + Math.sin(t * 3) * .1, h + .28], .025, .02, () => fur, 'fur'); }
-  }
-  { // 닭
-    const b = B.find(q => q.type === 'quest') || B[0];
-    for (let k = 0; k < 3; k++) {
-      const ph = t * .35 + k * 2.1, x = b.nx + 1.6 + Math.cos(ph) * (.9 + k * .3), y = b.ny - 1.2 + Math.sin(ph * 1.3) * .7, yaw = ph + Math.PI / 2;
-      const peck = Math.max(0, Math.sin(t * 5 + k * 3)) ** 6, col = k === 1 ? [150, 96, 60] : [236, 230, 220], fx = Math.cos(yaw), fy = Math.sin(yaw);
-      sphere(x, y, .2, .14, col, 'fur'); sphere(x - fx * .12, y - fy * .12, .3, .08, col, 'fur');
-      const hx = x + fx * (.13 + peck * .06), hy = y + fy * (.13 + peck * .06), hz = .38 - peck * .25;
-      sphere(hx, hy, hz, .07, col, 'fur'); sphere(hx, hy, hz + .07, .03, [210, 50, 40], 'solid'); sphere(hx + fx * .07, hy + fy * .07, hz - .01, .025, [240, 180, 60], 'solid');
-      capsule([x, y, .1], [x, y, 0], .015, .015, () => [230, 170, 60], 'solid');
-    }
-  }
-}
-function drawNpcs() {
-  if (!MAP.town) return;
-  const p = G.player;
-  for (const b of MAP.buildings) {
-    const q = project(b.nx, b.ny, 1);
-    if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 40 || q.sy > clipY1 + 40) continue;
-    const near = p && Math.hypot(p.x - b.nx, p.y - b.ny) < 5;
-    const yaw = near ? Math.atan2(p.y - b.ny, p.x - b.nx) : b.face;
-    const breathe = Math.sin(G.time * 2 + b.nx) * .04;
-    const sw = b.type === 'smith' && G.smith && G.time - G.smith.t0 < 1.6 ? G.time - G.smith.t0 : -1;
-    if (sw >= 0) {   // 망치질: he steps to the anvil and brings the hammer down three times, the last one hardest
-      const ax = b.x + 2.6, ay = b.y + 1.6, sx = ax, sy = ay + .75, ph = (sw % .4) / .4, up = ph < .6 ? ph / .6 : 1 - (ph - .6) / .4;
-      const lift = sw > 1.2 ? Math.min(1, (sw - 1.2) / .25) * 1.2 : up;   // 3 blows then a big wind-up for the verdict
-      figure(sx, sy, -Math.PI / 2, { stance: .2, lean: .12 - lift * .1, armR: .2 + lift * 1.3, armL: .3 }, NPC_LOOK.smith, dynamicAdd);
-      const hz = .95 + lift * .9, hy = sy - .55 + lift * .35;
-      capsule([sx + .22, sy - .1, 1.05], [sx + .22, hy, hz], .035, .035, () => [120, 80, 46], 'wood');
-      obb([sx + .22, hy, hz], [.12, 0, 0], [0, .06, 0], [0, 0, .06], [140, 136, 148], 'plate');
-      sphere(sx, sy, 2.0, .22, [60, 46, 40], 'solid');
-      if (!G.smith.hit) G.smith.hit = 0;
-      const blow = sw < 1.2 ? Math.floor(sw / .4) : -1;
-      if (blow >= 0 && ph > .6 && G.smith.hit <= blow) { G.smith.hit = blow + 1; sound('anvil_hit', .4); pfx('parry', ax, ay, { z: .75, r: .28 + blow * .05, palette: ELEM_PAL.fire, life: .4 }); for (let i = 0; i < 5; i++) { const a2 = Math.random() * 6.283; G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a2) * 1.2, vy: Math.sin(a2) * 1.2, vz: 2 + Math.random() * 2, t: 0, life: .4, color: [255, 190, 90], small: true }); } }
-      continue;
-    }
-    // 생활 모션: each keeper busies themselves when you are not right beside them, and turns to you when you are
-    let x = b.nx, y = b.ny, fy = yaw, pose = { stance: .12, lean: breathe, armR: b.type === 'smith' ? .5 + Math.max(0, Math.sin(G.time * 4)) * .6 : .05, armL: .1 };
-    const T = G.time + b.nx * 1.7, idle = !near;
-    if (idle && b.type === 'shop') {   // 잡화상: sweeps the step with a broom, side to side
-      const s = Math.sin(T * 3); fy = b.face + s * .35; Object.assign(pose, { lean: .22, armR: .5 + s * .2, armL: .5 - s * .2 });
-      const fx = Math.cos(fy), fyy = Math.sin(fy), bx = x + fx * .55 + -fyy * s * .25, by = y + fyy * .55 + fx * s * .25;
-      capsule([x + fx * .25, y + fyy * .25, 1.0], [bx, by, .08], .03, .03, () => [150, 110, 64], 'wood');
-      obb([bx, by, .06], [-fyy * .14, fx * .14, 0], [fx * .04, fyy * .04, 0], [0, 0, .06], [200, 176, 96], 'fur');
-    } else if (idle && b.type === 'luck') {   // 떠돌이 상인: juggles three lucky orbs
-      Object.assign(pose, { armR: .9 + Math.sin(T * 6) * .3, armL: .9 - Math.sin(T * 6) * .3 });
-      for (let k = 0; k < 3; k++) { const ph = T * 2.2 + k * 2.094, hx = Math.cos(ph) * .32, hz = 1.75 + Math.abs(Math.sin(ph)) * .6;
-        sphere(x + Math.cos(b.face) * .35 + -Math.sin(b.face) * hx, y + Math.sin(b.face) * .35 + Math.cos(b.face) * hx, hz, .09, [[255, 200, 90], [150, 200, 255], [230, 120, 220]][k], 'gloss'); }
-    } else if (idle && b.type === 'stash') {   // 창고지기: carries a crate back and forth along the wall
-      const c = (T * .25) % 2, w = c < 1 ? c : 2 - c, walk = Math.sin(T * 6) * .5;
-      const dx = -Math.sin(b.face), dy = Math.cos(b.face); x += dx * (w - .5) * 2.2; y += dy * (w - .5) * 2.2;
-      fy = Math.atan2(dy, dx) + (c < 1 ? 0 : Math.PI); Object.assign(pose, { stance: .12 + walk * .2, armR: .8, armL: .8, lean: .06 });
-      obb([x + Math.cos(fy) * .35, y + Math.sin(fy) * .35, 1.15], [Math.cos(fy) * .2, Math.sin(fy) * .2, 0], [-Math.sin(fy) * .22, Math.cos(fy) * .22, 0], [0, 0, .18], [150, 108, 62], 'wood');
-    } else if (idle && b.type === 'quest') {   // 나루지기: pins notes to the board, steps back to read them
-      const c = (T * .2) % 1; fy = b.face + Math.PI;
-      if (c < .5) Object.assign(pose, { armR: 1.3 + Math.sin(T * 9) * .1, armL: .3, lean: -.05 });
-      else Object.assign(pose, { armR: .2, armL: .55, lean: .08 + Math.sin(T) * .03 });
-      if (c < .5) obb([x + Math.cos(fy) * .45, y + Math.sin(fy) * .45, 1.7], [-Math.sin(fy) * .12, Math.cos(fy) * .12, 0], [Math.cos(fy) * .01, Math.sin(fy) * .01, 0], [0, 0, .15], [236, 224, 190], 'cloth');
-    } else if (idle && b.type === 'trainer') {   // 수련 교관: drills slow sword forms with a wooden blade
-      const s = Math.sin(T * 2.4), cut = Math.max(0, s); Object.assign(pose, { stance: .35, lean: .1 + cut * .15, armR: .4 + cut * 1.1, armL: .4 + cut * .9 });
-      const fx = Math.cos(fy), fyy = Math.sin(fy), hz = 1.05 + cut * .7, ex = x + fx * (.35 + (1 - cut) * .45), ey = y + fyy * (.35 + (1 - cut) * .45);
-      capsule([x + fx * .3, y + fyy * .3, hz], [ex + fx * .3, ey + fyy * .3, hz + .25 + cut * .5], .04, .03, () => [176, 136, 88], 'wood');
-    }
-    figure(x, y, fy, pose, NPC_LOOK[b.type], dynamicAdd);
-    if (b.type === 'luck') sphere(x, y, 2.1, .2, [120, 76, 160], 'solid');
-    if (b.type === 'smith') sphere(x, y, 2.0, .22, [60, 46, 40], 'solid');
-    continue;
-    if (b.type === 'luck') sphere(b.nx, b.ny, 2.1, .2, [120, 76, 160], 'solid');   // a pointed hat, more or less
-    if (b.type === 'smith') sphere(b.nx, b.ny, 2.0, .22, [60, 46, 40], 'solid');
-  }
-  drawTownFolk();
-}
-function nearNpc(r = 2.4) {
-  if (!MAP.town || !G.player) return null;
-  const p = G.player;
-  let best = null, bd = r;
-  for (const b of MAP.buildings) { const d = Math.hypot(p.x - b.nx, p.y - b.ny); if (d < bd) { bd = d; best = b; } }
-  return best;
-}
 // a signpost where a trail leaves the map
 // the ferry between the town pier and the edge of the marsh
 function ferrySpot() {
@@ -1809,7 +1577,7 @@ function nearFerry() {
   return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null;
 }
 // 다음 사냥터는 앞 사냥터의 보스를 쓰러뜨려야 열려요: 숲 → 거미 동굴은 오르둔, 거미 동굴 → 늪은 아르케나, 늪 → 고블린 소굴은 두르감, 고블린 소굴 → 협곡은 짤그락
-const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 9: { boss: 'queen', text: '고블린 굴로 가는 늪 둑길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 2: { boss: 'gobking', text: '협곡으로 나가는 굴 끝이 고블린 나무 창살로 막혀 있어요 · 고블린 왕 짤그락을 쓰러뜨리면 열려요' }, 10: { boss: 'redback', text: '모래 바다로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 4: { boss: 'sandwhale', text: '성채로 가는 길이 모래 폭풍에 막혀 있어요 · 고래뼈 분지의 모래고래 우르사크를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 11: { boss: 'frost', text: '오우거 굴로 내려가는 고원 길이 눈사태로 막혀 있어요 · 거인의 옥좌의 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 5: { boss: 'ogrechief', text: '화산으로 나가는 굴 끝이 통나무 문으로 막혀 있어요 · 오우거 대족장 바르곤을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
+const GATES = { 8: { boss: 'ordun', text: '거미 굴로 내려가는 바위틈이 막혀 있어요 · 무너진 사당의 뿌리 거인 오르둔을 쓰러뜨리면 열려요' }, 1: { boss: 'brood', text: '안개 늪으로 나가는 굴 끝이 거미줄로 막혀 있어요 · 거미 여왕 아르케나를 쓰러뜨리면 열려요' }, 9: { boss: 'queen', text: '고블린 굴로 가는 늪 둑길이 막혀 있어요 · 검은물 거한 두르감을 쓰러뜨리면 열려요' }, 2: { boss: 'gobking', text: '협곡으로 나가는 굴 끝이 고블린 나무 창살로 막혀 있어요 · 고블린 왕 짤그락을 쓰러뜨리면 열려요' }, 10: { boss: 'redback', text: '모래 바다로 가는 길이 막혀 있어요 · 붉은등 둥지의 붉은등 우두머리를 쓰러뜨리면 열려요' }, 4: { boss: 'corsair', text: '성채로 가는 길목을 검은 돛 해적단이 막고 있어요 · 나루터의 해적 사냥선을 타고 가서 붉은수염 선장 모르그를 쓰러뜨리면 열려요' }, 3: { boss: 'lord', text: '고원으로 가는 길이 눈에 막혀 있어요 · 빈 왕좌의 성주를 쓰러뜨리면 열려요' }, 11: { boss: 'frost', text: '오우거 굴로 내려가는 고원 길이 눈사태로 막혀 있어요 · 거인의 옥좌의 서리 거인 이스베른을 쓰러뜨리면 열려요' }, 5: { boss: 'ogrechief', text: '화산으로 나가는 굴 끝이 통나무 문으로 막혀 있어요 · 오우거 대족장 바르곤을 쓰러뜨리면 열려요' }, 6: { boss: 'ashlord', text: '첨탑으로 가는 길이 막혀 있어요 · 재의 군주를 쓰러뜨리면 열려요' }, 7: { boss: 'stormward', text: '별빛 틈이 아직 닫혀 있어요 · 번개빛 수호자를 쓰러뜨리면 열려요' } };
 function gateLock(to) {
   const Z = ZONES[to]; if (!Z) return null;
   const r = Z.region || 0, g = GATES[r];
@@ -1830,6 +1598,22 @@ function useFerry() {
   sound('oar');
   if (MAP.town) changeZone(ZONES.findIndex(z => z.ferry), 'ferry', `나룻배를 타고 안개 늪으로<small>${ZONES.find(z => z.ferry).name} · 몬스터 Lv ${areaLevel(ZONES.findIndex(z => z.ferry))}~</small>`);
   else changeZone(-1, 'ferry');
+}
+// 해적 사냥선 (12/3): 마을 나루터에 묶인 배를 타고 검은 돛 바다(해적선 한 척 구역)로. 모래고래 우르사크를 쓰러뜨린 뒤 출항해요
+// (이야기를 따르면 그 장을 마친 뒤). 바다에서 우리 배 뒤쪽 출구로 나가면 다시 나루터 배 앞으로
+const seaZone = () => ZONES.findIndex(Z => Z.sea);
+function shipSpot() { return MAP.town && MAP.hunter ? MAP.hunter.spot : null; }
+function nearShip() { const f = shipSpot(), p = G.player; return f && p && !G.over && Math.hypot(f.x - p.x, f.y - p.y) < f.r ? f : null; }
+function shipLock() {
+  const k = STORY.findIndex(c => c.boss === 'sandwhale'), won = C.bossKillsBy && C.bossKillsBy.sandwhale;
+  if (C.storyGate) { const S = C.story || { ch: 0 }; if (S.ch > k) return null; return won ? `등불의 조각을 하엘에게 건네야 출항해요 · ${STORY[k].title}` : '모래 바다의 모래고래 우르사크를 쓰러뜨리면 해적 사냥선이 출항해요'; }
+  return won ? null : '모래 바다의 모래고래 우르사크를 쓰러뜨리면 해적 사냥선이 출항해요';
+}
+function useShip() {
+  const lk = shipLock(); if (lk) { setStatus(lk, 3.5); return; }
+  const z = seaZone(); if (z < 0) return;
+  sound('oar');
+  changeZone(z, 'ship', `해적 사냥선을 타고 검은 돛 바다로<small>${ZONES[z].name} · 몬스터 Lv ${areaLevel(z)}~</small>`);
 }
 // which way an exit faces, out of the map (12/1: 출구가 지도 네 변 어디에나 생겨요). Maps from map.js say so (ox, oy);
 // for older ones (마을, 도감) it is east or west, fb
@@ -1852,15 +1636,268 @@ function buildSign(ex) {
 // that runs on its own and takes you home, leaving a lantern gate where you stood; the gate in town takes you straight
 // back to it. Pressing again, attacking, rolling or getting hit breaks it (walking doesn't).
 const RUNE_C = [140, 230, 255], WAY_STONE = [118, 120, 128];
+/* ---------- 이정표 돌·쉼터 등불 그림 (12/3 다시) ----------
+   돌·나무·쇠는 굽기(bake) 때 한 번 그리고, 빛나는 픽셀(룬 홈·등불 유리)은 굽는 동안 그 자리(세상 픽셀 번호·깊이)를 적어 두었다가
+   매 프레임 draw() 앞쪽(주인공보다 먼저)에서 그 픽셀만 다시 칠해요(PROP_ART). 그 뒤에 그리는 것(주인공·몹·잎)은 깊이로 앞을 가려요.
+   떠 있는 수정·나방·빛 웅덩이·후광만 매 프레임 새로 그리고, 화면 밖이면 아무것도 안 해요(bb). */
+const PROP_ART = new WeakMap();
+let artTag = null;   // 무늬 함수가 이 픽셀을 '빛나는 픽셀'로 적게 하려면 [위상 a, 위상 b]를 넣어요
+// 평면 한 장(네 귀퉁이, 사다리꼴도 됨)을 픽셀마다 깊이 보며 칠하는 붓. 바깥 법선 = (p10−p00)×(p01−p00).
+// fn(s, t, base, ix, iy) → 색(0이면 안 칠함), base는 그 면이 받는 빛(1 그늘 ~ 3.5 윗면, town.js pane과 같음)
+function artQuad(p00, p10, p01, p11, fn, rec) {
+  const ux = p10[0] - p00[0], uy = p10[1] - p00[1], uz = p10[2] - p00[2], vx = p01[0] - p00[0], vy = p01[1] - p00[1], vz = p01[2] - p00[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+  const vv = (nx + ny) / R2, ssz = vv * COS + nz * SIN; if (ssz <= .01) return;
+  const ssx = (nx - ny) / R2, ssy = vv * SIN - nz * COS, base = 1 + clamp(-.55 * ssx - .6 * ssy + .58 * ssz + .15, 0, 1) * 2.5;
+  const lu = Math.max(Math.hypot(ux, uy, uz), Math.hypot(p11[0] - p01[0], p11[1] - p01[1], p11[2] - p01[2]));
+  const lv = Math.max(Math.hypot(vx, vy, vz), Math.hypot(p11[0] - p10[0], p11[1] - p10[1], p11[2] - p10[2]));
+  const nu = Math.max(1, Math.ceil(lu * S * 2)), nv = Math.max(1, Math.ceil(lv * S * 2));
+  for (let i = 0; i <= nu; i++) {
+    const s = i / nu, ax = lerp(p00[0], p10[0], s), ay = lerp(p00[1], p10[1], s), az = lerp(p00[2], p10[2], s);
+    const bx = lerp(p01[0], p11[0], s) - ax, by = lerp(p01[1], p11[1], s) - ay, bz = lerp(p01[2], p11[2], s) - az;
+    for (let j = 0; j <= nv; j++) {
+      const t = j / nv, x = ax + bx * t, y = ay + by * t, z = az + bz * t, v = (x + y) / R2;
+      const sx = OX + (x - y) / R2 * S, sy = OY + (v * SIN - z * COS) * S;
+      if (sx < clipX0 || sy < clipY0 || sx >= clipX1 + 1 || sy >= clipY1 + 1) continue;
+      const ix = sx | 0, iy = sy | 0, k = iy * W + ix, d = v * COS + z * SIN + .004;
+      if (d <= zb[k]) continue;
+      artTag = null;
+      const c = fn(s, t, base, ix, iy);
+      if (!c) continue;
+      zb[k] = d; pix[k] = c; if (window.BAKING) ground[k] = 0;
+      if (rec) { if (artTag) rec.set(k, [artTag[0], artTag[1], zb[k]]); else rec.delete(k); }
+    }
+  }
+}
+// 둥근 단(원기둥): 윗면은 top(rr 0~1 중심에서, 각, base, ix, iy), 카메라 쪽 옆면 반쪽은 side(각, z, base, ix, iy)
+function artDisc(cx, cy, r, z0, z1, top, side, rec) {
+  const na = Math.max(12, Math.ceil(r * S * 7)), nz = Math.max(1, Math.ceil((z1 - z0) * S * 2.2));
+  for (let i = 0; i <= na; i++) {
+    const a = Math.PI / 4 + (i / na - .5) * Math.PI * 1.04, ca = Math.cos(a), sa = Math.sin(a), vv = (ca + sa) / R2, ssz = vv * COS;
+    if (ssz <= 0) continue;
+    const base = 1 + clamp(-.55 * (ca - sa) / R2 - .6 * vv * SIN + .58 * ssz + .15, 0, 1) * 2.5;
+    for (let j = 0; j <= nz; j++) {
+      const z = lerp(z0, z1, j / nz), x = cx + ca * r, y = cy + sa * r, v = (x + y) / R2, sx = OX + (x - y) / R2 * S, sy = OY + (v * SIN - z * COS) * S;
+      if (sx < clipX0 || sy < clipY0 || sx >= clipX1 + 1 || sy >= clipY1 + 1) continue;
+      const ix = sx | 0, iy = sy | 0, k = iy * W + ix, d = v * COS + z * SIN + .004;
+      if (d <= zb[k]) continue;
+      artTag = null;
+      const c = side(a, z - z0, base, ix, iy); if (!c) continue;
+      zb[k] = d; pix[k] = c; if (window.BAKING) ground[k] = 0;
+      if (rec) { if (artTag) rec.set(k, [artTag[0], artTag[1], zb[k]]); else rec.delete(k); }
+    }
+  }
+  const n = Math.ceil(r * S * 2.2), base = 3.4;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const dx = i / n * r, dy = j / n * r, rr = Math.hypot(dx, dy) / r; if (rr > 1) continue;
+    const x = cx + dx, y = cy + dy, v = (x + y) / R2, sx = OX + (x - y) / R2 * S, sy = OY + (v * SIN - z1 * COS) * S;
+    if (sx < clipX0 || sy < clipY0 || sx >= clipX1 + 1 || sy >= clipY1 + 1) continue;
+    const ix = sx | 0, iy = sy | 0, k = iy * W + ix, d = v * COS + z1 * SIN + .004;
+    if (d <= zb[k]) continue;
+    artTag = null;
+    const c = top(rr, Math.atan2(dy, dx), base, ix, iy); if (!c) continue;
+    zb[k] = d; pix[k] = c; if (window.BAKING) ground[k] = 0;
+    if (rec) { if (artTag) rec.set(k, [artTag[0], artTag[1], zb[k]]); else rec.delete(k); }
+  }
+}
+// 깎아지른 기둥 옆면(위가 좁아지는 네모 기둥): 카메라 쪽 두 면(+y, +x)만. fn(면 0·1, fe 앞 모서리에서 0~1, 면 너비, z, base, ix, iy)
+function artShaft(cx, cy, z0, z1, h0, h1, fn, rec) {
+  for (const [ox, oy, f] of [[0, 1, 0], [1, 0, 1]]) {
+    const tx = -oy, ty = ox, P = (h, sg, z) => [cx + ox * h + tx * h * sg, cy + oy * h + ty * h * sg, z];
+    artQuad(P(h0, -1, z0), P(h0, 1, z0), P(h1, -1, z1), P(h1, 1, z1), (s, t, base, ix, iy) => fn(f, f ? 1 - s : s, lerp(h0, h1, t) * 2, lerp(z0, z1, t), base, ix, iy), rec);
+  }
+}
+// 적어 둔 픽셀을 배열로: 매 프레임 이 픽셀들만 다시 칠해요(깊이가 그대로일 때만: 나중에 구운 것이 덮었으면 건너뜀)
+function artPack(rec, extra) {
+  const n = rec.size, K = new Int32Array(n), D = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n);
+  let m = 0; for (const [k, v] of rec) { K[m] = k; A[m] = v[0]; B[m] = v[1]; D[m] = v[2]; m++; }
+  return Object.assign({ K, D, A, B }, extra);
+}
+// 화면 픽셀에 빛을 더해요(더하기 섞기)
+const addPx = (i, r, g, b) => { const p = pix[i]; pix[i] = rgb((p & 255) + r, (p >> 8 & 255) + g, (p >> 16 & 255) + b); };
+// 땅에 떨어진 둥근 빛 웅덩이: 땅 픽셀(zb === groundZ)만, Bayer로 단계 나눔
+function lightPool(x, y, R, col, amp) {
+  const c = project(x, y, 0), rx = R * S, ry = R * S * SIN;
+  const x0 = Math.max(clipX0, Math.floor(c.sx - rx)), x1 = Math.min(clipX1, Math.ceil(c.sx + rx)), y0 = Math.max(clipY0, Math.floor(c.sy - ry)), y1 = Math.min(clipY1, Math.ceil(c.sy + ry));
+  for (let iy = y0; iy <= y1; iy++) {
+    const dy = (iy + .5 - c.sy) / ry, dy2 = dy * dy; if (dy2 >= 1) continue;
+    for (let ix = x0; ix <= x1; ix++) {
+      const dx = (ix + .5 - c.sx) / rx, q = 1 - dx * dx - dy2; if (q <= 0) continue;
+      const i = iy * W + ix; if (!ground[i] || zb[i] !== groundZ[i]) continue;
+      const lv = Math.floor(q * q * amp * 3 + BAYER[(iy & 3) * 4 + (ix & 3)]); if (lv <= 0) continue;
+      addPx(i, col[0] * lv, col[1] * lv, col[2] * lv);
+    }
+  }
+}
+// 공중의 둥근 후광: 그 깊이(d)보다 뒤에 있는 픽셀에만(앞에 선 주인공은 안 물듦)
+function lightHalo(sx, sy, d, R, col, amp) {
+  const x0 = Math.max(clipX0, Math.floor(sx - R)), x1 = Math.min(clipX1, Math.ceil(sx + R)), y0 = Math.max(clipY0, Math.floor(sy - R)), y1 = Math.min(clipY1, Math.ceil(sy + R));
+  for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+    const q = 1 - Math.hypot(ix + .5 - sx, iy + .5 - sy) / R; if (q <= 0) continue;
+    const i = iy * W + ix; if (zb[i] > d) continue;
+    const lv = Math.floor(q * q * amp * 3 + BAYER[(iy & 3) * 4 + (ix & 3)]); if (lv <= 0) continue;
+    addPx(i, col[0] * lv, col[1] * lv, col[2] * lv);
+  }
+}
+// 깊이 보는 점 하나(쓰면 깊이도 남김)
+function artDot(x, y, z, c) {
+  const q = project(x, y, z), ix = q.sx | 0, iy = q.sy | 0;
+  if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return;
+  const i = iy * W + ix; if (q.d + .02 <= zb[i]) return; zb[i] = q.d + .02; pix[i] = c;
+}
+// 화면 세모 하나를 깊이 보며 채우고 깊이도 남겨요(떠 있는 수정의 면). A·B·C = [sx, sy, d]
+function artTri(A, B, Cc, c) {
+  const x0 = Math.max(clipX0, Math.floor(Math.min(A[0], B[0], Cc[0]))), x1 = Math.min(clipX1, Math.ceil(Math.max(A[0], B[0], Cc[0])));
+  const y0 = Math.max(clipY0, Math.floor(Math.min(A[1], B[1], Cc[1]))), y1 = Math.min(clipY1, Math.ceil(Math.max(A[1], B[1], Cc[1])));
+  const den = (B[1] - Cc[1]) * (A[0] - Cc[0]) + (Cc[0] - B[0]) * (A[1] - Cc[1]); if (Math.abs(den) < 1e-6) return;
+  for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+    const px = ix + .5, py = iy + .5, l1 = ((B[1] - Cc[1]) * (px - Cc[0]) + (Cc[0] - B[0]) * (py - Cc[1])) / den, l2 = ((Cc[1] - A[1]) * (px - Cc[0]) + (A[0] - Cc[0]) * (py - Cc[1])) / den, l3 = 1 - l1 - l2;
+    if (l1 < -.02 || l2 < -.02 || l3 < -.02) continue;
+    const i = iy * W + ix, d = l1 * A[2] + l2 * B[2] + l3 * Cc[2]; if (d <= zb[i]) continue;
+    zb[i] = d; pix[i] = c;
+  }
+}
+
+/* ---------- 이정표 돌 ----------
+   둥근 두 단(아래 단 윗면에 룬 고리 홈) 위에 위로 좁아지는 네모 선돌, 허리띠 한 줄, 꼭대기 네 뿔 사이로 떠 있는 수정.
+   카메라 쪽 두 면에 들어간 판(그림자 진 위 테·빛 받는 아래 턱)과 룬 글자 셋씩(WAY_GLYPH, 화면 픽셀 칸).
+   지역마다 돌 색과 덧칠(WAY_LOOK: 이끼·눈·모래·그을음). 깨어나면(그 구역을 등록하면) 룬이 아래에서 위로 흐르는 빛,
+   수정이 떠올라 돌고 둘레에 빛 웅덩이·떠오르는 빛 알갱이. 아직이면 룬은 어둡고 수정은 홈에 얹혀 가끔 희미하게 반짝. */
+const WAY_LOOK = {
+  town: { c: [166, 162, 154], trim: [204, 166, 92] },
+  0: { c: [126, 130, 120], m: 'moss' }, 1: { c: [108, 118, 110], m: 'moss' }, 2: { c: [170, 124, 96] }, 3: { c: [142, 150, 172], m: 'snow' },
+  4: { c: [148, 144, 146] }, 5: { c: [86, 80, 88], m: 'ash' }, 6: { c: [176, 180, 192] }, 7: { c: [118, 106, 152] }, 8: { c: [98, 96, 106] },
+  9: { c: [130, 118, 102] }, 10: { c: [194, 162, 116], m: 'sand' }, 11: { c: [128, 112, 100] }, 12: { c: [126, 132, 138] },
+};
+const WAY_ACC = { moss: [86, 126, 62], snow: [226, 234, 246], sand: [212, 178, 122], ash: [40, 36, 42] };
+// 룬 글자 3x3 (윗줄부터, 9비트)
+const WAY_GLYPH = [0b101010101, 0b111100111, 0b010111010, 0b100111001, 0b110010011, 0b101111101, 0b111010010, 0b010101010];
+const WAY_RUNE = [rgb(30, 56, 72), rgb(46, 110, 140), rgb(86, 182, 218), rgb(152, 236, 255), rgb(234, 252, 255)];
+const WAY_SLEEP = [rgb(40, 52, 62), rgb(56, 78, 92), rgb(84, 118, 132)];
+const WAY_GEM = [[20, 54, 76], [38, 104, 140], [70, 170, 214], [140, 230, 255], [236, 252, 255]].map(c => rgb(...c));
+const WAY_GEM_DIM = [[34, 40, 54], [52, 62, 80], [78, 92, 112], [112, 128, 148], [160, 176, 190]].map(c => rgb(...c));
+const WAY_H = { dais: .09, step: .19, plinth: .34, shaft: 2.2, tip: 2.66, gem: 3.3 }, WAY_HW = [.45, .39, .29];   // 단 높이 · 받침·몸 아래·몸 위 반너비
 function buildWaystone(w) {
-  for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + .3; sphere(w.x + Math.cos(a) * .55, w.y + Math.sin(a) * .55, .05, .13, STONE_GREY, 'rough'); }
-  box(w.x - .28, w.y - .2, 0, w.x + .28, w.y + .2, 1.5, WAY_STONE, 9);
-  box(w.x - .22, w.y - .16, 1.5, w.x + .22, w.y + .16, 1.75, WAY_STONE, 10);
-  sphere(w.x, w.y, 1.95, .17, RUNE_C, 'gloss'); glowSpots.push({ x: w.x, y: w.y, z: 1.95, c: 0, ph: 1 });
-  for (const sd of [-1, 1]) for (let z = .5; z < 1.4; z += .3) sphere(w.x + sd * .12, w.y + .21, z, .04, RUNE_C, 'gloss');   // runes on the camera side too
-  for (let z = .4; z < 1.4; z += .32) sphere(w.x + .29, w.y, z, .05, RUNE_C, 'gloss');   // a column of runes facing the path
-  glowSpots.push({ x: w.x + .3, y: w.y, z: .9, c: 0, ph: 0 });
-  castShadow(w.x, w.y, 1, .45);
+  const M0 = window.MAP || {}, L = M0.town ? WAY_LOOK.town : WAY_LOOK[M0.region || 0] || WAY_LOOK[0];
+  const R = rampOf(L.c), Rk = rampOf(L.c.map(v => v * .74)), acc = L.m && rampOf(WAY_ACC[L.m]), TR = L.trim && rampOf(L.trim);
+  const GROOVE = rgb(22, 28, 34), rec = new Map(), sd = (w.x * 7.1 + w.y * 3.3) | 0, x = w.x, y = w.y, H = WAY_H, [hP, h0, h1] = WAY_HW;
+  const tone = twTone, chip = (ix, iy) => { const h = hash(ix * 1.7 + sd, iy * 2.3); return h < .06 ? -.9 : h > .965 ? .6 : 0; };
+  // 덧칠: 이끼는 아래쪽에 얼룩, 눈은 윗면, 모래는 밑동에 쌓임, 그을음은 위에서 흘러내린 줄
+  const coat = (z, a, f, up, ix, iy, base) => {
+    if (!acc) return 0;
+    if (L.m === 'moss' && noise(a * 5 + f * 9 + sd, z * 4) > .52 + z * .32) return tone(acc, base - .4 + (hash(ix, iy) > .7 ? .6 : 0), ix, iy);
+    if (L.m === 'snow' && up && noise(a * 6 + sd, f * 3 + z) > .3) return tone(acc, base - .5 + (hash(ix, iy) > .8 ? -.5 : 0), ix, iy);
+    if (L.m === 'sand' && z < .1 + noise(a * 3 + f * 5, sd) * .3) return tone(acc, base - .3, ix, iy);
+    if (L.m === 'ash' && z > .9 && noise(Math.floor(a * 14) + f * 31, 3) > .62 - (z - .9) * .2) return tone(R, base - 1.1, ix, iy);
+    return 0;
+  };
+  // 1. 둥근 두 단: 아래 단 윗면에 룬 고리 홈(30°마다 눈금), 판석 이음매
+  const disc = (r, z0, z1, ring) => artDisc(x, y, r, z0, z1, (rr, an, base, ix, iy) => {
+    const a = (an + 6.2832) % 6.2832, seg = a / (Math.PI / 6), j = Math.min(seg % 1, 1 - seg % 1);
+    if (ring && rr > .76 && rr < .86) { artTag = [10 + a, 0]; return GROOVE; }
+    if (ring && rr > .7 && rr < .93 && j < .09) { artTag = [10 + a, 1]; return GROOVE; }
+    const c = coat(.05, a * r, 3, true, ix, iy, base); if (c) return c;
+    if (j < .045 && rr > .3) return tone(Rk, base - 1.4, ix, iy);   // 판석 이음매
+    return tone(R, base - .55 + (rr > .93 ? .5 : 0) + (hash(Math.floor(seg), sd) - .5) * .4 + chip(ix, iy) * .6, ix, iy);
+  }, (an, z, base, ix, iy) => {
+    const seg = (an * r) / .55, j = seg - Math.floor(seg), top = z > z1 - z0 - .035;
+    const c = coat(z, an * r, 4, false, ix, iy, base); if (c) return c;
+    if (j < .1 && !top) return tone(Rk, base - 1.4, ix, iy);
+    return tone(top ? R : Rk, base + (top ? .6 : 0) + (hash(Math.floor(seg), sd + 1) - .5) * .4, ix, iy);
+  }, rec);
+  disc(1.02, 0, H.dais, true);
+  disc(.66, H.dais, H.step, false);
+  // 2. 받침 띠: 윗면 테가 밝게 둘레를 그어요 (마을 돌은 놋쇠 띠)
+  artShaft(x, y, H.step, H.plinth, hP, hP - .02, (f, fe, wid, z, base, ix, iy) => {
+    const c = coat(z, fe * wid, f, false, ix, iy, base); if (c) return c;
+    if (TR && z > H.step + .05 && z < H.step + .1) return tone(TR, base + (fe * wid < .06 ? .8 : 0), ix, iy);
+    return tone(Rk, base + .1 + (z > H.plinth - .035 ? .7 : 0) + (fe * wid < .06 ? .7 : 0) + chip(ix, iy) * .5, ix, iy);
+  }, rec);
+  cube(x - hP + .02, y - hP + .02, H.plinth - .001, x + hP - .02, y + hP - .02, H.plinth, (f, a, b, base, ix, iy) => f ? 0 : tone(R, base - .3, ix, iy));
+  // 3. 몸통: 앞 모서리 한 줄은 빛, 뒤 모서리는 어둡게, 아래로 갈수록 살짝 어둡게. 면 가운데에 룬 글줄(세로 줄기 + 양옆 가지, 화면 픽셀 칸)
+  const ctr = f => project(f ? x + h0 : x, f ? y : y + h0, 1.2).sx, cx0 = [ctr(0), ctr(1)], PZ0 = .58, PZ1 = 1.98, ROW = 1 / (COS * S);
+  artShaft(x, y, H.plinth, H.shaft, h0, h1, (f, fe, wid, z, base, ix, iy) => {
+    const a = fe * wid, col = Math.round(ix + .5 - cx0[f]), shade = base - (1 - z / H.shaft) * .45;
+    if (z > PZ0 && z < PZ1 && Math.abs(col) <= 2) {
+      const row = Math.floor((z - PZ0) / ROW), gi = Math.floor(row / 4), gr = row % 4, last = (gi + 1) * 4 * ROW > PZ1 - PZ0;
+      if (col === 0 && !(last && gr === 3)) { artTag = [z, f]; return GROOVE; }   // 줄기
+      if (Math.abs(col) === 1 && gr < 3 && !last) {
+        const gl = WAY_GLYPH[Math.floor(hash(gi * 3 + f * 7, sd) * WAY_GLYPH.length)];
+        if (gl >> (gr * 3 + 1 - col) & 1) { artTag = [z, f]; return GROOVE; }
+      }
+      if (Math.abs(col) === 2 && !(fe * wid < .06)) return tone(R, shade - .55, ix, iy);   // 홈 둘레 그늘
+    }
+    const c = coat(z, a, f, false, ix, iy, base); if (c) return c;
+    // 금: 면마다 하나, 아래 모서리에서 비스듬히
+    const ck = .2 + hash(f, sd) * .6; if (z < .9 && z > .38 && Math.abs(a - wid * ck - Math.sin(z * 9 + sd) * .04 - (z - .38) * .14) < .02) return tone(Rk, shade - 1.3, ix, iy);
+    return tone(R, shade + (a < .06 ? 1.1 : 0) + ((1 - fe) * wid < .05 ? -.6 : 0) + chip(ix, iy) + (z > PZ1 + .07 && z < PZ1 + .13 ? -.6 : 0), ix, iy);
+  }, rec);
+  // 4. 뾰족 머리(앞 두 면): 아래 테에 띠, 앞 모서리 빛
+  const TIP = [x, y, H.tip];
+  for (const [ox, oy, f] of [[0, 1, 0], [1, 0, 1]]) {
+    const tx = -oy, ty = ox, c = sg => [x + ox * h1 + tx * h1 * sg, y + oy * h1 + ty * h1 * sg, H.shaft];
+    artQuad(c(-1), c(1), TIP, TIP, (s, t, base, ix, iy) => {
+      const fe = f ? 1 - s : s, cc = coat(H.shaft + t, s, f + 7, L.m === 'snow', ix, iy, base); if (cc) return cc;
+      if (TR && t < .16) return tone(TR, base + (fe < .12 ? .8 : 0), ix, iy);
+      return tone(R, base + .25 + (fe < .1 ? .9 : 0) + (t < .1 ? -.5 : 0) + chip(ix, iy) * .5, ix, iy);
+    }, rec);
+  }
+  // 둘레 돌 부스러기
+  for (let k = 0; k < 4; k++) { const a = k * 1.9 + hash(sd, k) * 2, d = 1.15 + hash(k, sd) * .35; sphere(x + Math.cos(a) * d, y + Math.sin(a) * d, .04, .07 + hash(k, 3) * .07, L.c, 'rock'); }
+  castShadow(x, y, H.tip, .4); castShadow(x, y, .1, 1, 1, .3);
+  const lo = project(x - 1.1, y + 1.1, 0), ro = project(x + 1.1, y - 1.1, 0), bo = project(x + 1.1, y + 1.1, 0), to = project(x - .4, y - .4, 3.7);
+  PROP_ART.set(w, artPack(rec, { bb: [lo.sx - 6, to.sy - 10, ro.sx + 6, bo.sy + 4] }));
+}
+const wayAwake = () => !!(MAP.town || (C.ways || [0]).includes(MAP.zone));
+// 매 프레임(주인공보다 먼저): 룬 픽셀·빛 웅덩이·수정·빛 알갱이. on: 깨어났는지, 깨어나는 중이면 G.wayWake(시작 시각)
+function drawWaystone(w, on) {
+  const A = PROP_ART.get(w); if (!A) return;
+  const [bx0, by0, bx1, by1] = A.bb; if (bx1 < clipX0 || bx0 > clipX1 || by1 < clipY0 || by0 > clipY1) return;
+  const t = STILL ? 1.2 : G.time, wk = on && G.wayWake && G.wayWake.w === w ? clamp((G.time - G.wayWake.t) / 1.4, 0, 1) : 1, gem = A.gem || (A.gem = { up: on ? 1 : 0 });
+  if (on) lightPool(w.x, w.y, 1.7 * (.6 + wk * .4), [8, 22, 28], .55 + Math.sin(t * 1.6) * .12);
+  for (let n = 0; n < A.K.length; n++) {
+    const k = A.K[n]; if (zb[k] !== A.D[n]) continue;
+    const ix = k % W, iy = (k / W) | 0; if (ix < clipX0 || ix > clipX1 || iy < clipY0 || iy > clipY1) continue;
+    const ph = A.A[n], ring = ph >= 10, b = BAYER[(iy & 3) * 4 + (ix & 3)];
+    if (!on || (ring ? (ph - 10) / 6.283 > wk * 1.4 - .3 : ph > wk * 2.3)) {   // 잠든 룬: 어둡게, 가끔 한 줄기 희미한 빛이 위로
+      const g = ring ? .2 : Math.max(0, 1 - Math.abs(((t * .35) % 1) * 2.6 - ph) * 3);
+      pix[k] = WAY_SLEEP[g > .6 ? 2 : g > .2 && b < .5 ? 1 : 0]; continue;
+    }
+    const wave = ring ? Math.sin(t * 2.2 - (ph - 10) * 2) : Math.sin(t * 2.6 - ph * 3.2), v = .5 + wave * .5;
+    const lv = Math.floor(1.2 + v * 2.4 + b * .9 + (wk < 1 ? (1 - wk) * 1.5 : 0));
+    pix[k] = WAY_RUNE[lv < 1 ? 1 : lv > 4 ? 4 : lv];
+  }
+  // 수정: 깨어나면 떠올라 천천히 돌며 오르내림, 잠들면 꼭대기 홈에 얹힘
+  gem.up += ((on ? wk : 0) - gem.up) * .08;
+  const u = gem.up, hh = .42, rr = .24, zc = lerp(WAY_H.tip + hh - .03, WAY_H.gem + Math.sin(t * 1.7) * .07, u), rot = .5 + t * 1.1 * u;   // 잠들면 뾰족 머리에 얹혀요
+  const pal = u > .5 ? WAY_GEM : WAY_GEM_DIM, V = [[w.x, w.y, zc + hh], [w.x, w.y, zc - hh]];
+  for (let k = 0; k < 4; k++) { const a = rot + k * Math.PI / 2; V.push([w.x + Math.cos(a) * rr, w.y + Math.sin(a) * rr, zc]); }
+  const P = V.map(p => { const q = project(p[0], p[1], p[2]); return [q.sx, q.sy, q.d + .03]; });
+  for (let k = 0; k < 4; k++) for (const top of [0, 1]) {
+    const a = V[2 + k], b = V[2 + (k + 1) % 4], tip = V[top], e1 = [a[0] - tip[0], a[1] - tip[1], a[2] - tip[2]], e2 = [b[0] - tip[0], b[1] - tip[1], b[2] - tip[2]];
+    let nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0];
+    if (top) { nx = -nx; ny = -ny; nz = -nz; }
+    const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    const vv = (nx + ny) / R2, ssz = vv * COS + nz * SIN; if (ssz <= 0) continue;
+    const l = clamp(-.55 * (nx - ny) / R2 - .6 * (vv * SIN - nz * COS) + .58 * ssz + .15, 0, 1);
+    artTri(P[top], P[2 + k], P[2 + (k + 1) % 4], pal[clamp(Math.floor(l * 4.6), 0, 4)]);
+  }
+  if (u > .5 && !STILL && Math.floor(t * 3) % 5 === 0) artDot(w.x - .03, w.y - .03, zc + hh * .45, WAY_GEM[4]);   // 반짝
+  if (!on) { if (Math.sin(t * .9) > .92) artDot(w.x, w.y, zc + .05, WAY_GEM[2]); return; }
+  // 떠오르는 빛 알갱이
+  if (!STILL) for (let k = 0; k < 7; k++) {
+    const f = (t * (.28 + hash(k, 2) * .1) + k / 7) % 1, a = k * 2.4 + t * .4, d = .55 + hash(k, 5) * .4;
+    if (f > .9 * wk) continue;
+    artDot(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, .25 + f * 2.9, f > .7 ? WAY_RUNE[2] : WAY_RUNE[3]);
+  }
+}
+// 나중(잎·그림자 뒤): 수정 둘레 후광
+function drawWayGlow(w, on) {
+  const A = PROP_ART.get(w); if (!A || !on || !A.gem) return;
+  const [bx0, by0, bx1, by1] = A.bb; if (bx1 < clipX0 || bx0 > clipX1 || by1 < clipY0 || by0 > clipY1) return;
+  const t = STILL ? 1.2 : G.time, u = A.gem.up; if (u < .3) return;
+  const zc = lerp(WAY_H.tip + .39, WAY_H.gem + Math.sin(t * 1.7) * .07, u), q = project(w.x, w.y, zc);
+  lightHalo(q.sx, q.sy, q.d + .2, 9 + Math.sin(t * 2.3), [10, 26, 34], .7 * u);
 }
 const nearWay = () => { const w = MAP.way, p = G.player; return w && p && !G.over && Math.hypot(w.x - p.x, w.y - p.y) < 2.1 ? w : null; };
 const portalSpot = () => (MAP.town ? (C.portal && MAP.portal) : C.portal && C.portal.zone === MAP.zone && C.portal.seed === MAP.seed ? C.portal : null);
@@ -1870,7 +1907,7 @@ function registerWay() {
   if (MAP.town || !MAP.way || C.ways.includes(MAP.zone)) return;
   const p = G.player;
   if (Math.hypot(MAP.way.x - p.x, MAP.way.y - p.y) > 2.4) return;
-  C.ways.push(MAP.zone); saveDirty = true; sound('rare');
+  C.ways.push(MAP.zone); saveDirty = true; sound('rare'); G.wayWake = { t: G.time, w: MAP.way };   // 룬이 아래에서 위로 깨어나요 (drawWaystone)
   toast(`이정표 돌 등록<small>${ZONES[MAP.zone].name} · 이제 아무 이정표 돌에서 F로 올 수 있어요</small>`, 2.6);
   burst(MAP.way.x, MAP.way.y, 1.6, 16, RUNE_C);
   if (C.ways.length === RIFT_WAYS) setTimeout(() => { toast(`멀리서 무언가 갈라지는 소리가 났어요<small>${TOWN_NAME} 광장의 균열 입구가 열렸어요 · 끝없이 내려가는 균열 던전</small>`, 4); sound('gate'); }, 2900);   // 균열 입구가 열려요 (12/3)
@@ -2053,7 +2090,13 @@ function renderRift(box) {
   $('tclose').addEventListener('click', closeTown);
 }
 function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} ${ZONES[z].name}`; }
+// 이정표 돌로 가기: z번 구역 입구(-1은 마을). 하엘의 부탁 전엔 이정표로도 못 나가요 (지도 worldmap.js도 이걸 불러요)
+function wayGo(z) {
+  const lk = MAP.town && z >= 0 ? gateLock(z) : null; if (lk) { closeTown(); setStatus(lk, 2.6); sound('fail'); return; }
+  closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0] || {})}</small>`);
+}
 function renderWays(box) {
+  if (window.WorldMap) return WorldMap.render(box);   // 12/3: 손그림 도트 세계 지도 (worldmap.js). 아래 지역 표는 지도가 없을 때만
   // 12/2 PC UI: 긴 버튼 줄 대신 지역마다 한 줄(지역 이름 + 구역 칸 셋), 균열 던전·상점은 왼쪽 칸에. 화면 높이 안에 다 들어감
   box.innerHTML = '';
   const head = document.createElement('div');
@@ -2063,8 +2106,7 @@ function renderWays(box) {
   const body = document.createElement('div'); body.className = 'tbody waysb';
   box.appendChild(body);
   const ways = C.ways || [0];
-  const go = z => () => { const lk = MAP.town && z >= 0 ? gateLock(z) : null; if (lk) { closeTown(); setStatus(lk, 2.6); sound('fail'); return; }   // 하엘의 부탁 전엔 이정표로도 못 나가요
-    closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</small>`); };
+  const go = z => () => wayGo(z);
   const side = document.createElement('div'); side.className = 'wayside';
   const sbtn = (html, fn, off) => { const b = btn(html, fn, off); b.className = 'waybtn'; side.appendChild(b); return b; };
   const shead = t => { const h = document.createElement('h3'); h.textContent = t; side.appendChild(h); };
@@ -2102,6 +2144,7 @@ function buildBridges() {
     const st = BRIDGE_STYLE[b.kind], c = b.c, s = b.s, px = -s, py = c, L = b.hl + .3, W2 = b.bw;
     const at = (u, v, z) => [b.x + c * u + px * v, b.y + s * u + py * v, z];
     if (st === 'web' && window.DN) { DN.buildBridge(b, at, L, W2); continue; }
+    if (b.plank && window.DN && DN.buildPlank) { DN.buildPlank(b, at, L, W2); continue; }   // 배 사이 건널판 (dungeon.js)
     if (st === 'wood' || st === 'rope') {
       for (const sd of [-1, 1]) capsule(at(-L, sd * (W2 - .08), -.13), at(L, sd * (W2 - .08), -.13), .12, .12, () => WOOD_DARK, 'solid');   // stringers under the planks
       if (st === 'wood') {
@@ -2192,7 +2235,7 @@ function buildBossGate() {
     obb(q, [p[0] * .6, p[1] * .6, 0], [o[0] * .6, o[1] * .6, 0], [0, 0, 1.75], st.stone, 'rough');
     obb(P(sd * (HS + .6), 0, 3.62), [p[0] * .72, p[1] * .72, 0], [o[0] * .72, o[1] * .72, 0], [0, 0, .14], st.stone.map(v => v * .82), 'rough');
     for (let z = .4; z < 3.4; z += .5) castShadow(q[0], q[1], z, .7);
-    for (let w = HS + 1.25; w < HS + 4.4; w += .5) {
+    if (!st.rail) for (let w = HS + 1.25; w < HS + 4.4; w += .5) {   // rail: 배의 칸막이 난간은 dungeon.js가 그려요
       const top = 1.6 + Math.sin(w * 2.1 + sd) * .35 + hash(w * 3, sd) * .5, c = P(sd * w, 0, top / 2);
       obb(c, [p[0] * .27, p[1] * .27, 0], [o[0] * .42, o[1] * .42, 0], [0, 0, top / 2], st.stone.map(v => v * (.86 + hash(w, sd * 5) * .14)), 'rough');
       castShadow(c[0], c[1], top * .6, .45);
@@ -2322,7 +2365,7 @@ function drawGateFires() {
 }
 /* ---------- 떨어지기 (12/2): 세게 밀친 적이 강·용암·낭떠러지·하늘로 떨어져요. 보스·이벤트·허수아비는 안 떨어지고, 정예는 날려 보냈을 때만 ---------- */
 const WATER_PAL = ['#0c2430', '#16404c', '#2a6a74', '#4a9aa0', '#8cd0cc', '#d4f4ec', '#ffffff'];
-const PIT_FALL_TXT = { stream: '개울에 빠졌어요', channel: '검은 물에 빠졌어요', moat: '해자에 빠졌어요', lava: '용암에 빠졌어요', gorge: '낭떠러지로 떨어졌어요', crevasse: '얼음 틈으로 떨어졌어요', sky: '구름 아래로 떨어졌어요', void: '별빛 틈으로 사라졌어요' };
+const PIT_FALL_TXT = { stream: '개울에 빠졌어요', channel: '검은 물에 빠졌어요', moat: '해자에 빠졌어요', lava: '용암에 빠졌어요', gorge: '낭떠러지로 떨어졌어요', crevasse: '얼음 틈으로 떨어졌어요', sky: '구름 아래로 떨어졌어요', void: '별빛 틈으로 사라졌어요', sea: '바다에 빠졌어요' };
 function pitFall(e, mx, my, flying) {
   if (e.type === 'boss' || e.ev || e.dummy || e.flying || e.type === 'wisp' || !alive(e)) return false;
   const sp = Math.hypot(e.vx, e.vy), hit = e.lastHit && G.time - e.lastHit.t < .7;
@@ -2381,7 +2424,7 @@ function pitHints() {
   const p = G.player; if (!p || MAP.town || G.over || G.paused) return;
   const S = G.pitSaid || (G.pitSaid = {}), G0 = GAP_OF[MAP.region] || GAP_OF[6];
   if (!S.b && BRIDGES.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 9)) { S.b = 1; setStatus(`${G0.name} · ${G0.bridge}로 건너요 · 적을 세게 밀치면 떨어뜨릴 수 있어요`, 3.4); }
-  else if (!S.f && FLOAT && mapDistFast(p.x, p.y) > -2.2 && G.time > 3) { S.f = 1; setStatus('발판 끝은 낭떠러지예요 · 적을 밀쳐 떨어뜨려요', 3); }
+  else if (!S.f && FLOAT && mapDistFast(p.x, p.y) > -2.2 && G.time > 3) { S.f = 1; setStatus(MAP.sea ? '뱃전 너머는 바다예요 · 적을 밀쳐 빠뜨려요' : '발판 끝은 낭떠러지예요 · 적을 밀쳐 떨어뜨려요', 3); }
   else if (!S.l && MAP.hazards && MAP.hazards.some(h => h.lake && Math.hypot(h.x - p.x, h.y - p.y) < h.r)) { S.l = 1; setStatus('얼어붙은 호수 · 발이 미끄러워요', 2.6); }
   else if (!S.v && MAP.hazards && MAP.hazards.some(h => h.field && Math.hypot(h.x - p.x, h.y - p.y) < h.r + 3.5)) { S.v = 1; setStatus('용암 지대 · 갈라진 틈은 구르기로 건너요', 2.8); }
 }
@@ -2688,6 +2731,7 @@ function bake() {
   for (const p of MAP.pois) buildPoi(p);
   for (const ex of MAP.exits) buildSign(ex);
   if (MAP.way) buildWaystone(MAP.way);
+  for (const l of MAP.lanterns) buildLantern(l);   // 쉼터 등불: 기둥·쇠 팔·등은 굽고 유리만 매 프레임
   if (MAP.rift) buildRiftGate(MAP.rift);
   if (MAP.town) buildTown();
   if (MAP.ferry) {   // the punt back to town, tied to a post with a lamp
@@ -2803,16 +2847,26 @@ function drawLava() {
 // 저장 슬롯: 게스트 3개(이 기기에만, 1번은 예전 저장 그대로)와 구글 계정 3개(cloud.js가 클라우드와 맞추는 이 기기 사본). dc_mode = 'guest' | 'g:{uid}'
 const GUEST_KEYS = ['dither-crawl-stage1', 'dither-crawl-slot2', 'dither-crawl-slot3'];
 const gKeys = uid => [0, 1, 2].map(i => `dc-g-${uid}-${i}`);
-// 12/3 저장 초기화(사용자 요청): 이 날 전에 만든 캐릭터는 모두 지우고 처음부터. 저장에 ep(SAVE_EPOCH)가 없거나 낮으면 옛 캐릭터.
-// 게임(index·훈련장·도감)을 열 때 이 기기의 게스트 슬롯·구글 사본을 지우고, 한 벌은 dc-old-{키}에 남겨 둠(되살릴 일이 있으면). 클라우드 쪽은 cloud.js가 맞출 때 지움
-const SAVE_EPOCH = 1;
-const oldSave = raw => { try { const c = JSON.parse(raw); return !c || typeof c !== 'object' || (c.ep | 0) < SAVE_EPOCH; } catch (e) { return true; } };
+// 저장 초기화(사용자 요청). 저장의 ep가 그 슬롯 종류의 기준(EPOCH_MIN)보다 낮으면 옛 캐릭터: 읽지 않고 지움.
+//   ep 1: 12/3 첫 초기화 — 모든 슬롯. ep 2: 12/3 둘째 초기화 — 구글 계정 캐릭터만(구글 사본·클라우드). 게스트는 ep 1이면 그대로
+// 게임(index·훈련장·도감)을 열 때 이 기기의 게스트 슬롯·구글 사본을 지우고, 한 벌은 dc-old-{키}(둘째 초기화는 dc-old2-{키})에 남겨 둠. 클라우드 쪽은 cloud.js가 맞출 때 지움
+// 다시 모두 초기화하려면 SAVE_EPOCH와 EPOCH_MIN 둘 다를 그 값으로 올림. 구글만이면 EPOCH_MIN.google만 같이 올림
+const SAVE_EPOCH = 2;   // 새 캐릭터에 찍는 값 (newCharacter, 게스트 → 구글 복사 cloud.js copyIn)
+const EPOCH_MIN = { guest: 1, google: 2 };
+const isGKey = k => /^dc-g-/.test(k);
+const saveEp = raw => { try { const c = JSON.parse(raw); return c && typeof c === 'object' ? c.ep | 0 : -1; } catch (e) { return -1; } };
+const oldSave = (raw, google) => saveEp(raw) < (google ? EPOCH_MIN.google : EPOCH_MIN.guest);
+// 이름 없는 저장 = 모험을 시작하지 않은 빈 캐릭터(이름은 캐릭터 만들기 '모험 시작'에서만 붙음). 예전엔 타이틀·프롤로그에서 페이지를 닫으면 beforeunload가
+// 빈 슬롯에 새 캐릭터(Lv 1 '모험가')를 써 넣어, 지운 슬롯에 만든 적 없는 캐릭터가 생겼음(12/3 고침: beforeunload는 saveNow) → 열 때 치움
+const blankSave = raw => { try { const c = JSON.parse(raw); return !!c && typeof c === 'object' && !c.name; } catch (e) { return false; } };
 (() => {
   try {
     const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (GUEST_KEYS.includes(k) || /^dc-g-.+-[0-2]$/.test(k)) ks.push(k); }
     for (const k of ks) {
-      const raw = localStorage.getItem(k); if (raw == null || !oldSave(raw)) continue;
-      try { if (localStorage.getItem('dc-old-' + k) == null) localStorage.setItem('dc-old-' + k, raw); } catch (e) { /* 자리가 모자라면 남기지 않음 */ }
+      const raw = localStorage.getItem(k); if (raw == null) continue;
+      if (!oldSave(raw, isGKey(k))) { if (blankSave(raw)) localStorage.removeItem(k); continue; }
+      const bk = (saveEp(raw) >= 1 ? 'dc-old2-' : 'dc-old-') + k;
+      try { if (localStorage.getItem(bk) == null) localStorage.setItem(bk, raw); } catch (e) { /* 자리가 모자라면 남기지 않음 */ }
       localStorage.removeItem(k);
     }
   } catch (e) { /* storage blocked */ }
@@ -2859,7 +2913,7 @@ function migrateXp(c) {
 function loadCharacter() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw && !oldSave(raw)) {   // 12/3 초기화 전 캐릭터(클라우드에서 늦게 내려온 것 등)는 새로 시작
+    if (raw && !oldSave(raw, isGKey(SAVE_KEY))) {   // 12/3 초기화 전 캐릭터(클라우드에서 늦게 내려온 것 등)는 새로 시작
       const c = JSON.parse(raw);
       for (const it of [...Object.values(c.equip), ...c.bag, ...(c.stash || [])]) if (it && it.uid >= itemUid) itemUid = it.uid + 1;
       if (!c.seeds || c.mapV !== MAP_V) { c.seeds = newSeeds(); c.mapV = MAP_V; }   // 12/1 길 짜는 법이 바뀜: 예전 씨앗의 등불 문·연 상자 자리는 새 길과 안 맞으니 새 씨앗으로
@@ -3085,7 +3139,7 @@ const mobHpGrow = L => 1 + .045 * Math.max(0, L - 5), eliteHpGrow = mobHpGrow;
 // 보스 체력 배율(일반 30 기준, 없으면 늦은 보스 42): 같은 레벨 표준 캐릭터로 보스방 싸움을 돌려 본 잡는 시간을 앞뒤 보스와 비슷하게 (12/3).
 // 껍데기가 칼날 피해를 절반 막는 붉은등·성주(둔기는 거의 그대로 들어감)와 물 위로 나올 때만 맞는 모래고래는 1.5~2.7배 오래 걸려서 덜고, 서리 거인은 혼자 짧아서(25초) 조금 더.
 // 마지막 보스 첫 모습은 뒤에 용(34)·참모습(36)이 이어져서 36 (dragon.js)
-const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, frost: 46, rift: 36 };
+const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, corsair: 48, frost: 46, rift: 36 };
 function spawnEnemy(type, x, y, L) {
   const type0 = type, reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;
@@ -3249,7 +3303,7 @@ function riftMul(k) {
 }
 function riftLevel(d) { return Math.min(LV_CAP - 1, Math.max(3, (C.level || 1) - 2) + Math.floor(d / 2)); }
 function startRift(d) {
-  const known = (C.ways || [0]).filter(z => !ZONES[z].ferry);
+  const known = (C.ways || [0]).filter(z => !ZONES[z].ferry && !ZONES[z].sea);
   const z = known[Math.floor(Math.random() * known.length)] ?? 0;
   const bad = RIFT_MODS.filter(m => m.bad).sort(() => Math.random() - .5), good = RIFT_MODS.filter(m => !m.bad).sort(() => Math.random() - .5);
   const nBad = Math.min(4, 1 + Math.floor(d / 3)), mods = [...bad.slice(0, nBad), ...good.slice(0, d % 2 ? 1 : 0)].map(m => m.id);
@@ -3423,6 +3477,10 @@ function changeZone(z, side, msg) {
       const cand = MAP.town ? [MAP.pier.x0 + 1.4, (MAP.pier.y0 + MAP.pier.y1) / 2] : [f.sx + (c0.x - f.sx) * .3, f.sy + (c0.y - f.sy) * .3];
       if (canStand(cand[0], cand[1], .5)) at = cand;
     }
+    if (side === 'ship') {   // 해적 사냥선: 바다에선 우리 배 갑판, 마을에선 나루터 배 앞
+      const q = MAP.town ? MAP.hunter && MAP.hunter.spot : MAP.hunter;
+      if (q) for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = (MAP.town ? .4 : 1) + k * .06, x = q.x + Math.cos(a) * d, y = q.y + Math.sin(a) * d; if (canStand(x, y, .5)) at = [x, y]; }
+    }
     if (side === 'way' && MAP.way) {   // step out beside the waystone, on the path side
       for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = 1.3 + k * .05, x = MAP.way.x + Math.cos(a) * d, y = MAP.way.y + Math.sin(a) * d; if (canStand(x, y, .5)) at = [x, y]; }
     }
@@ -3466,36 +3524,66 @@ const LOAD_TIPS = [
   '이야기 · 점술사 미미의 구슬 중 하나는 진짜 행운을 가져온다고들 해요.',
   '이야기 · 하늘이 갈라진 밤, 광장 바닥에도 금이 갔대요. 그 금은 아직 아물지 않았어요.',
 ];
-const LOAD = { p: 0, shown: 0, t0: 0, on: false };
+const LOAD = { p: 0, shown: 0, t0: 0, on: false, fk: -1 };
+// 불꽃은 FIRE_N장을 가로로 이은 띠(#loadfire 캔버스)에 미리 그려 두고, CSS 애니메이션이 띠를 한 장씩 옆으로 넘김(transform).
+// transform 애니메이션은 브라우저 합성 스레드가 돌리니까 generateZone·bake가 메인 스레드를 몇 초씩 붙잡아도 불은 계속 일렁임
+// (예전엔 rAF로 매 프레임 그려서 로딩이 멈추면 불도 같이 멈췄음). 띠는 불이 커질 때만(k가 .012 넘게 바뀌면) 다시 그림.
+// steps()는 브라우저에 따라 합성 스레드에서 안 돌 수 있어서, 장마다 같은 값 두 키프레임(선형)으로 한 장씩 끊어 넘김
+const FIRE_N = 30, FIRE_T = 1.25, FIRE_W = 64, FIRE_H = 56, FIRE_PX = 4;
+const LOAD_CSS = () => {
+  let kf = '';
+  for (let i = 0; i < FIRE_N; i++) { const x = -i * FIRE_W * FIRE_PX; kf += `${(i / FIRE_N * 100).toFixed(3)}%{transform:translateX(${x}px)}${((i + 1) / FIRE_N * 100 - .001).toFixed(3)}%{transform:translateX(${x}px)}`; }
+  kf += `100%{transform:translateX(${-(FIRE_N - 1) * FIRE_W * FIRE_PX}px)}`;
+  return `#loadfirebox{width:${FIRE_W * FIRE_PX}px;height:${FIRE_H * FIRE_PX}px;overflow:hidden;flex:none}` +
+    `#loadfire{display:block;width:${FIRE_W * FIRE_N * FIRE_PX}px;height:${FIRE_H * FIRE_PX}px;image-rendering:pixelated;will-change:transform;animation:loadfire ${FIRE_T}s linear infinite}` +
+    `@keyframes loadfire{${kf}}`;
+};
 function loadShow(text) {
   const el = $('loading');
-  if (!$('loadfire')) { el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><canvas id="loadfire" width="64" height="56" style="width:256px;height:224px;image-rendering:pixelated"></canvas><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
+  if (!$('loadfirecss')) { const st = document.createElement('style'); st.id = 'loadfirecss'; st.textContent = LOAD_CSS(); document.head.appendChild(st); }
+  if (!$('loadfire')) { el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div id="loadfirebox"><canvas id="loadfire" width="${FIRE_W * FIRE_N}" height="${FIRE_H}"></canvas></div><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
   $('loadtxt').textContent = text; $('loadtip').textContent = LOAD_TIPS[Math.random() * LOAD_TIPS.length | 0]; el.style.display = 'flex';
   Object.assign(LOAD, { p: 0, shown: 0, t0: performance.now(), on: true });
+  fireStrip(0); loadBar(0);   // 첫 띠는 바로: 다음 칸이 무거워도 불이 이미 붙어 있게
   requestAnimationFrame(loadTick);
 }
 const loadSet = p => { LOAD.p = Math.max(LOAD.p, p); };
 const loadDone = () => new Promise(r => { LOAD.done = r; });
-function loadTick(now) {
-  if (!LOAD.on) return;
-  LOAD.shown += (LOAD.p - LOAD.shown) * .12 + .002; LOAD.shown = Math.min(LOAD.shown, LOAD.p);
-  const k = LOAD.shown, c = $('loadfire'), x = c.getContext('2d'), t = now / 1000;
-  x.clearRect(0, 0, 64, 56);
-  const px = (X, Y, col) => { x.fillStyle = col; x.fillRect(X, Y, 1, 1); };
+// 모닥불 한 장(f번째, 한 바퀴 FIRE_N장)을 띠의 제자리(ox)에 찍음. 세기 k(0~1)에 따라 불씨 몇 개 → 높은 불길
+function fireFrame(D, SW, ox, k, f) {
+  const a = f / FIRE_N * 6.2832;
+  const px = (X, Y, r, g, b, al = 255) => { X |= 0; Y |= 0; if (X < 0 || X >= FIRE_W || Y < 0 || Y >= FIRE_H) return; const i = (Y * SW + ox + X) * 4; D[i] = r; D[i + 1] = g; D[i + 2] = b; D[i + 3] = al; };
+  const rect = (X, Y, w, h, r, g, b) => { for (let y = Y; y < Y + h; y++) for (let x = X; x < X + w; x++) px(x, y, r, g, b); };
   // warm glow on the ground, growing with the fire
-  for (let y = 36; y < 56; y++) for (let X = 0; X < 64; X++) { const d = Math.hypot((X - 32) / 1.6, y - 46) / (6 + k * 22); if (d < 1 && ((X + y) & 1 || d < .55)) px(X, y, `rgba(255,${150 + k * 60 | 0},70,${(1 - d) * (.15 + k * .5)})`); }
+  for (let y = 36; y < 56; y++) for (let X = 0; X < 64; X++) { const d = Math.hypot((X - 32) / 1.6, y - 46) / (6 + k * 22); if (d < 1 && ((X + y) & 1 || d < .55)) px(X, y, 255, 150 + k * 60, 70, (1 - d) * (.15 + k * .5) * 255); }
   // logs and ring of stones
-  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, sx = 32 + Math.cos(a) * 14 | 0, sy = 47 + Math.sin(a) * 5 | 0; x.fillStyle = `rgb(${70 + k * 60 | 0},${64 + k * 40 | 0},${60 + k * 20 | 0})`; x.fillRect(sx - 2, sy - 1, 4, 3); }
-  x.fillStyle = '#5a3a20'; x.fillRect(21, 44, 22, 3); x.fillStyle = '#6e4626'; x.fillRect(23, 41, 18, 3); x.fillStyle = '#3a2412'; x.fillRect(21, 46, 22, 1);
-  // flame: from a few embers to a tall tongue, flickering
+  for (let i = 0; i < 9; i++) { const b = i / 9 * 6.283, sx = 32 + Math.cos(b) * 14 | 0, sy = 47 + Math.sin(b) * 5 | 0; rect(sx - 2, sy - 1, 4, 3, 70 + k * 60, 64 + k * 40, 60 + k * 20); }
+  rect(21, 44, 22, 3, 90, 58, 32); rect(23, 41, 18, 3, 110, 70, 38); rect(21, 46, 22, 1, 58, 36, 18);
+  // flame: from a few embers to a tall tongue, flickering (한 바퀴에 일렁임 두 번·흔들림 한 번이라 끝 장이 첫 장으로 이어짐)
   const H = 3 + k * 26, W = 3 + k * 9;
-  for (let y = 0; y < H; y++) { const v = y / H, w = W * (1 - v * v) * (.8 + .2 * Math.sin(t * 9 + y * .7)), sway = Math.sin(t * 5 + y * .3) * v * 2.5;
-    for (let X = -w; X <= w; X++) { const e = Math.abs(X) / (w || 1), col = e < .35 && v < .6 ? '#fff4c8' : e < .7 && v < .8 ? '#ffc23a' : '#e0601e'; if (e < 1 && (e < .8 || (X + y + (t * 20 | 0)) & 1)) px(32 + X + sway | 0, 42 - y, col); } }
+  for (let y = 0; y < H; y++) { const v = y / H, w = W * (1 - v * v) * (.8 + .2 * Math.sin(a * 2 + y * .7)), sway = Math.sin(a + y * .3) * v * 2.5;
+    for (let X = -w; X <= w; X++) { const e = Math.abs(X) / (w || 1); if (!(e < 1 && (e < .8 || (X + y + f) & 1))) continue;
+      if (e < .35 && v < .6) px(32 + X + sway, 42 - y, 255, 244, 200); else if (e < .7 && v < .8) px(32 + X + sway, 42 - y, 255, 194, 58); else px(32 + X + sway, 42 - y, 224, 96, 30); } }
   // sparks rise once it has caught
-  for (let i = 0; i < k * 10; i++) { const u = (t * .7 + i * .137) % 1; px(32 + Math.sin(i * 7 + t * 2) * 6 * u | 0, 40 - u * (14 + k * 16) | 0, u < .7 ? '#ffd27a' : '#c05020'); }
+  for (let i = 0; i < k * 10; i++) { const u = (f / FIRE_N + i * .137) % 1; if (u < .7) px(32 + Math.sin(i * 7 + a) * 6 * u, 40 - u * (14 + k * 16), 255, 210, 122); else px(32 + Math.sin(i * 7 + a) * 6 * u, 40 - u * (14 + k * 16), 192, 80, 32); }
+}
+function fireStrip(k) {
+  const c = $('loadfire'), x = c.getContext('2d'), SW = FIRE_W * FIRE_N, img = LOAD.img || (LOAD.img = x.createImageData(SW, FIRE_H));
+  img.data.fill(0);
+  for (let f = 0; f < FIRE_N; f++) fireFrame(img.data, SW, f * FIRE_W, k, f);
+  x.putImageData(img, 0, 0); LOAD.fk = k;
+}
+function loadBar(k) {
   $('loadbar').style.width = (k * 100).toFixed(0) + '%';
   $('loadpct').textContent = (k * 100 | 0) + '%';
   $('loading').style.background = `radial-gradient(ellipse at 50% 40%, rgb(${42 + k * 40 | 0},${30 + k * 20 | 0},${18 + k * 6 | 0}), #0e0a06)`;
+}
+function loadTick(now) {
+  if (!LOAD.on) return;
+  LOAD.shown += (LOAD.p - LOAD.shown) * .12 + .002; LOAD.shown = Math.min(LOAD.shown, LOAD.p);
+  const k = LOAD.shown;
+  if (Math.abs(k - LOAD.fk) > .012) fireStrip(k);
+  loadBar(k);
   if (LOAD.p >= 1 && LOAD.shown > .995 && now - LOAD.t0 > 700) { LOAD.on = false; $('loading').style.display = 'none'; const d = LOAD.done; LOAD.done = null; d && d(); return; }
   requestAnimationFrame(loadTick);
 }
@@ -4206,6 +4294,15 @@ function touchTarget(range) {
 }
 function touchAim() { const p = G.player, e = p && touchTarget(9); touch.aim = e ? Math.atan2(e.y - p.y, e.x - p.x) : null; touch.aimT = G.time; G.mouse = null; }
 const TOUCH_CSS = `
+/* 확대 막기(12/3, zoomGuard): 아이폰 사파리는 두 번 톡톡(더블탭) 확대를 touch-action none·manipulation이 붙은 곳에서만 안 한다.
+   그래서 모든 요소를 manipulation으로(창 안 끌어 올리기는 그대로, 캔버스·조이스틱·버튼의 none은 ID 규칙이라 그대로 이김). 두 손가락 확대는 gesturestart를 막아서.
+   그래도 확대되면 html.zoomed 동안만 확대 손짓을 풀고 #zoomfix 안내(보이는 화면 위쪽, 확대를 되돌린 크기) */
+html.touch, html.touch * { touch-action: manipulation; }
+html.touch.zoomed, html.touch.zoomed * { touch-action: auto !important; }
+#zoomfix { position: fixed; z-index: 200; left: 50%; top: 10px; display: none; transform-origin: 50% 0; pointer-events: none; white-space: nowrap; text-align: center; padding: 8px 20px; color: #f2e4c4;
+  background: rgba(8, 6, 8, .88); border: 2px solid rgba(226, 190, 120, .85); box-shadow: 0 0 0 1px #000, 0 4px 0 rgba(0, 0, 0, .45); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#zoomfix small { display: block; margin-top: 3px; color: #d8c8a4; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch.zoomed #zoomfix { display: block; }
 html.touch #skillbar, html.touch #keybar, html.touch .potslot, html.touch #xpbig, html.touch #menubtn, html.touch #musicbtn, html.touch #mute { display: none !important; }
 html.touch .orb { display: none !important; }
 /* 12/1 개편(요즘 모바일 RPG 배치): 왼쪽 위 얇은 막대·돈, 그 아래 구역 이름 띠+작은 지도, 맨 아래 한 줄 경험치, 오른쪽 아래 공격 둘레 스킬.
@@ -4538,7 +4635,7 @@ function buildTouch() {
     mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp, xpI: xp.querySelector('i'), xpT: xp.querySelector('span'), k: '' };
   addEventListener('resize', touchScale); addEventListener('orientationchange', () => setTimeout(touchScale, 120));
   addEventListener('resize', () => { if (touch.rest) touch.rest(); });   // 화면 크기가 바뀌면 조이스틱을 칸 안으로 다시
-  touch.on = true; joyApply();
+  touch.on = true; joyApply(); zoomGuard();
 }
 // 버튼 실제 크기 맞추기: 머리 스크립트가 레이아웃을 넓히면(짧은 변 = 540) 1, 브라우저가 그걸 안 따르면(삼성 인터넷 등) 레이아웃이 좁은 만큼 줄여서
 // 어느 기기든 손가락에 같은 크기로. screen 값이 CSS 픽셀이든 기기 픽셀이든 가로세로 비율만 쓰므로 상관없다
@@ -4551,6 +4648,45 @@ function touchScale() {
   const wk = wide ? Math.max(k, Math.min(1.4 * k, innerHeight / 290, innerWidth / 820)) : 1, R = document.documentElement.style;
   R.setProperty('--wk', wk.toFixed(3)); R.setProperty('--ww', (innerWidth / wk).toFixed(1) + 'px'); R.setProperty('--wh', (innerHeight / wk).toFixed(1) + 'px');
   if (touch.k === k) return; touch.k = k; document.documentElement.style.setProperty('--tk', k.toFixed(3)); if (touch.rest) touch.rest();
+}
+/* 확대 막기·되돌리기(12/3): 아이폰 사파리는 user-scalable=no를 무시한다(손쉬운 사용). 더블탭은 TOUCH_CSS의 manipulation이, 두 손가락 확대는 gesturestart·gesturechange를 막아서.
+   한 번 확대되면 게임 화면·버튼이 모두 touch-action none이라 오므릴 자리가 없고, 새로 고침해도 사파리가 확대를 되살린다. 스크립트로 확대를 되돌리는 방법도 없다
+   (사파리는 meta viewport를 바꿔도 사용자가 바꾼 배율을 최대 5배까지 그대로 둠). 그래서 확대(레이아웃 너비 / 보이는 너비)를 알아채면 html.zoomed로
+   모든 곳의 확대 손짓을 잠깐 풀고 보이는 화면 위쪽에 안내를 띄운다. 원래 크기로 돌아오면(손짓이 끝난 뒤) 다시 막는다 */
+const zoomFix = { on: false, el: null, free: false, gt: 0 };
+function zoomRatio() {
+  const vv = window.visualViewport, cw = document.documentElement.clientWidth;
+  return vv && vv.width > 0 && cw > 0 ? cw / vv.width : 1;
+}
+function zoomTick() {
+  const z = zoomRatio(), vv = window.visualViewport;
+  const busy = zoomFix.free && Date.now() - zoomFix.gt < 1500;   // 오므리는 손짓이 끝날 때까지는 풀어 둔 채로(손짓 소식이 1.5초 끊기면 끝난 것으로)
+  const on = zoomFix.on ? z > 1.02 || busy : z > 1.04;
+  if (on !== zoomFix.on) {
+    zoomFix.on = on; document.documentElement.classList.toggle('zoomed', on);
+    if (!on) { touchScale(); if (touch.rest) touch.rest(); }   // 확대 중에 잰 화면 크기를 원래대로
+  }
+  if (on && vv && zoomFix.el) {
+    const wk = parseFloat(document.documentElement.style.getPropertyValue('--wk')) || 1;   // 큰 창 글자 크기(폰 1.4배)로, 확대된 만큼 줄여서
+    const s = zoomFix.el.style; s.left = (vv.offsetLeft + vv.width / 2).toFixed(1) + 'px'; s.top = (vv.offsetTop + 10 / z).toFixed(1) + 'px';
+    s.transform = `translateX(-50%) scale(${(wk / z).toFixed(3)})`;
+  }
+}
+function zoomGuard() {
+  const noPinch = ev => {
+    if (!TOUCHY()) return;
+    if (zoomFix.on) { zoomFix.free = true; zoomFix.gt = Date.now(); return; }   // 확대된 동안은 오므려서 돌아올 수 있게
+    ev.preventDefault();
+  };
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, noPinch, { passive: false });
+  const done = () => { if (!zoomFix.free) return; zoomFix.free = false; setTimeout(zoomTick, 350); };   // 손을 뗀 뒤 튕겨 돌아오는 것까지 기다렸다가
+  document.addEventListener('gestureend', done); document.addEventListener('touchend', ev => { if (!ev.touches.length) done(); }, { passive: true });
+  const el = document.createElement('div'); el.id = 'zoomfix';
+  el.innerHTML = '화면이 확대됐어요<small>두 손가락으로 오므리거나, 빈 곳을 두 번 톡톡 누르면 돌아와요</small>';
+  document.body.appendChild(el); zoomFix.el = el;
+  const vv = window.visualViewport;
+  if (vv) { vv.addEventListener('resize', zoomTick); vv.addEventListener('scroll', zoomTick); }
+  setInterval(zoomTick, 500); zoomTick();   // 새로 고침하면 사파리가 확대를 되살리므로 열자마자 한 번
 }
 function goFullLand() { try { toggleFullscreen(); } catch (e) {} setTimeout(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} }, 350); }
 // 버튼 그림·대기 시간 (0.1초마다), 누르고 있는 동안 계속 겨누기
@@ -10530,35 +10666,35 @@ const QUEST_LINE = {
   done: ['정말 해냈군요! 약속한 보상이에요.', '나루 사람들이 고마워할 거예요.'],
 };
 const NPC_TALK = {
-  shop: ['어서 와요, 물약은 늘 넉넉해요.', '쓸모없는 건 여기 팔고 가요.', '오늘은 손님이 많네요.'],
-  smith: ['쇠는 뜨거울 때 두드려야지.', '무기 맡기면 제대로 손봐 주지.', '둔기는 좋아. 벽에 박아 버리면 그만이거든.'],
-  luck: ['운수 상자, 하나 열어 볼래요?', '오늘 운이 좋아 보이는데요?', '꽝도 인생이에요, 후후.'],
-  stash: ['맡긴 건 하나도 안 잃어버려요.', '탭이 셋이에요. 넉넉하죠?', '창고는 늘 열려 있어요.'],
+  shop: ['어서 와요, 물약은 늘 넉넉해요.', '쓸모없는 건 여기 팔고 가요.', '오늘은 손님이 많네요.', '장터 깃발이 펄럭이면 장사가 잘돼요.'],
+  smith: ['쇠는 뜨거울 때 두드려야지.', '무기 맡기면 제대로 손봐 주지.', '둔기는 좋아. 벽에 박아 버리면 그만이거든.', '저 화덕 불은 한 번도 꺼진 적 없다.'],
+  luck: ['운수 상자, 하나 열어 볼래요?', '오늘 운이 좋아 보이는데요?', '꽝도 인생이에요, 후후.', '수정 구슬이 오늘따라 반짝여요.'],
+  stash: ['맡긴 건 하나도 안 잃어버려요.', '탭이 셋이에요. 넉넉하죠?', '창고는 늘 열려 있어요.', '배가 들어오는 날엔 짐이 산더미예요.'],
   quest: QUEST_LINE.offer,
-  trainer: ['잘못 익힌 건 다시 익히면 돼.', '검이든 창이든, 손에 맞는 게 따로 있지.', '돈 내면 처음부터 다시 가르쳐 주마.'],
+  trainer: ['잘못 익힌 건 다시 익히면 돼.', '검이든 창이든, 손에 맞는 게 따로 있지.', '돈 내면 처음부터 다시 가르쳐 주마.', '모래 마당에선 발이 먼저 익어야 해.'],
 };
 /* ---------- 첫 방문 (12/2): 가게 주인이 처음 한 번 제 가게를 소개해요(대화 장면, 주인 얼굴). 끝나면(건너뛰어도) 그 가게 창이 열려요.
    하엘은 처음 말을 걸면 1장 대신 마을부터 둘러보라고 하고(HAEL_TOUR), 다 둘러보고 돌아오면 한마디(HAEL_BACK) 뒤에 게시판이 열려요.
    본 곳은 C.met에 (예전 저장은 migrateTut이 다 본 것으로) ---------- */
 const HAEL_TOUR = ['거울 앞에 선 모습, 제법 모험가 같네요. 몸은 좀 괜찮아요?',
   '부탁하고 싶은 게 있는데… 그 전에 나루부터 둘러봐요. 여기서 지내려면 알아 둘 게 많거든요.',
-  '광장 둘레에 잡화점, 대장간, 창고, 운수 상자 노점이 있어요. 한 번씩 들러서 인사해 두면 다들 반가워할 거예요.',
+  '나루는 구역마다 가게가 있어요. 북서쪽 장터 거리엔 잡화점, 북동쪽 골목엔 대장간, 강가 나루터엔 창고, 남서쪽 점술 숲엔 미미의 운수 상자 노점. 한 번씩 들러서 인사해 두면 다들 반가워할 거예요.',
   '큰 등불 옆 이정표 돌도 꼭 만져 봐요. 그리고 남쪽 수련장의 도윤 씨가 허수아비로 몸 푸는 걸 도와줄 거예요.',
   '다 둘러보고 오면 그때 제대로 이야기할게요. 천천히 다녀와요.'];
 const HAEL_BACK = ['다 둘러봤어요? 이제 나루 사람들도 당신 얼굴을 알겠네요.',
   '게시판에 붙은 의뢰는 언제든 세 개까지 맡을 수 있어요. 끝내고 오면 골드랑 가루를 드릴게요.',
   '그리고… 진짜 부탁은 따로 있어요. 맨 위에 붙여 둔 이야기, 읽어 봐 줄래요?'];
 const NPC_INTRO = {
-  shop: ['어서 와요! 나루 잡화점이에요. 처음 보는 얼굴이네요?',
+  shop: ['어서 와요! 장터 거리의 나루 잡화점이에요. 처음 보는 얼굴이네요?',
     '물약이 떨어지면 여기서 가득 채워 가요. 진열품은 마을에 올 때마다 바뀌니까 자주 들러 보고요.',
     '주운 장비 중에 안 쓰는 건 저한테 팔아요. 가방이 가벼워야 멀리 가요.'],
-  smith: ['대장간이다. 새 얼굴이군.',
+  smith: ['대장간 골목에 온 걸 보니 쇠 냄새를 맡았나 보군. 새 얼굴이야.',
     '강화 가루랑 골드를 가져오면 장비를 +1씩 강화해 주지. +7부터는 실패하면 한 단계 내려가니 각오하고.',
     '레어 이상이면 옵션도 하나씩 골라 다시 뽑아 주마. 가루는 안 쓰는 장비를 분해하면 나온다.'],
-  luck: () => ['반가워요~ 운수 상자 노점이에요! 오늘 운이 좋아 보이는데요?',
+  luck: () => ['반가워요~ 별빛 천막의 운수 상자 노점이에요! 수정 구슬이 그러는데, 오늘 운이 좋아 보여요.',
     `상자 하나에 ${LUCK_PRICE}골드. 흔함은 절대 안 나와요. 레어부터, 운이 좋으면 레전더리까지!`,
     '무기, 방어구, 장신구 중에 골라 열 수도 있어요. 골드가 모이면 놀러 와요, 후후.'],
-  stash: ['나루 창고예요. 맡긴 물건은 하나도 안 잃어버려요.',
+  stash: ['나루터 창고예요. 배로 들어온 짐도, 맡긴 물건도 하나도 안 잃어버려요.',
     '가방이 꽉 차면 여기 맡겨 둬요. 창고가 세 개나 있으니 넉넉하답니다.',
     '가방에서 물건을 고르면 창고로, 창고에서 고르면 다시 가방으로 옮겨져요.'],
   trainer: ['수련장에 온 걸 환영한다. 하엘이 보냈나?',
@@ -10651,7 +10787,10 @@ const STORY = [
   // 12/2 새 던전 셋째: 협곡과 성채 사이의 모래 바다
   { boss: 'sandwhale', title: '6장 · 모래 밑의 노래', gold: 520, xp: 2000,
     intro: ['모래 바다엔 낙타를 탄 도적 떼가 몰려다녀요. 먼지 구름이 다가오면 떼예요. 한 마리씩 떼어 놓고 싸워요.', '그런데 도적들도 무서워하는 게 있대요. 모래 밑을 헤엄치는 거대한 고래, 우르사크요. 조각을 삼킨 뒤로 솟구칠 때마다 등에서 빛이 난대요.', '모래가 불룩 솟거나 지느러미가 보이면 바로 피해요. 땅속에서 튀어나와요.'],
-    outro: ['모래 냄새가 나는 조각이네요. 우르사크 배 속엔 대상들 짐도 잔뜩 있었대요. 그중에 성채의 깃발이 있었고요.', '사막 북쪽 끝, 폭풍이 걸린 언덕 위에 무너진 성채가 있어요. 거기서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
+    outro: ['모래 냄새가 나는 조각이네요. 우르사크 배 속엔 대상들 짐도 잔뜩 있었대요.', '그런데 짐 사이에 검은 돛 해적단의 쪽지가 섞여 있었어요. "다음 조각은 우리 선장 몫." 성채로 가는 길목을 해적선이 막고 있대요.', '나루터에 해적 사냥선을 대 놨어요. 준비되면 타고 가요. 마을 서쪽 부두예요.'] },
+  { boss: 'corsair', title: '7장 · 검은 돛의 등불', gold: 580, xp: 2400,
+    intro: ['검은 돛 해적단은 원래 이 나루를 드나들던 뱃사람들이었어요. 바다에서 조각 하나를 건져 올린 뒤로 배가 돌아오지 않았죠.', '선장 모르그는 붉은 수염에 웃통을 벗고 다니는 거한이에요. 배의 큰 닻을 사슬째 어깨에 메고 휘두르고, 목에 건 닻 모양 목걸이에 등불 조각을 박아 넣었대요. 그 빛 때문에 바다에 빠진 선원들까지 다시 기어 올라와 배를 지킨대요.', '건널판을 건너면 바로 갑판이에요. 포수의 조준선과 대포알 떨어질 자리를 잘 보고, 뱃전에 몰린 놈은 밀쳐서 바다에 빠뜨려요.'],
+    outro: ['짠 냄새가 나는 조각… 닻 목걸이에 박혀 있던 거군요. 모르그는 마지막까지 이걸 "우리 배의 등불"이라고 불렀대요.', '해적이 물러갔으니 성채로 가는 길목도 열렸어요. 모래 바다 북쪽 끝, 폭풍이 걸린 언덕 위에 무너진 성채가 있어요. 거기서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
   { boss: 'lord', title: '5장 · 빈 왕좌', gold: 640, xp: 2800,
     intro: ['무너진 성채의 성주는 오래전에 죽었어요. 그런데 조각이 떨어진 날부터 다시 걷기 시작했대요.', '등불의 불이 빈 갑옷을 움직이고 있는 거예요. 불을 되찾으면 그도 쉴 수 있을 거예요.'], 
     outro: ['성주가… 고맙다고 했다고요? 그 사람도 원래는 나루를 지키던 사람이었대요.', '조각이 제법 모였어요. 고원은 춥지만, 조각이 얼음 속에서 빛나는 게 멀리서도 보인대요.'] },
@@ -10762,9 +10901,7 @@ function drawTut() {
 }
 /* ---------- 수련장 허수아비 (12/2): 마을 수련장 앞마당에 셋. 쓰러지지도 움직이지도 않고 맞으면 흔들리기만 해요. 평타·모아 치기 안내에 써요 ---------- */
 function yardSpots() {
-  const t = MAP.town && (MAP.buildings || []).find(b => b.type === 'trainer'), c = MAP.plaza; if (!t || !c) return [];
-  const a0 = Math.atan2(t.y - c.y, t.x - c.x), R = Math.hypot(t.nx - c.x, t.ny - c.y) - 1.2;   // 교관 옆, 광장 쪽으로 한 줄
-  return [.3, .47, .64].map(d => [c.x + Math.cos(a0 + d) * R, c.y + Math.sin(a0 + d) * R]);
+  return MAP.town && MAP.yard ? MAP.yard.map(p => [p[0], p[1]]) : [];   // 수련장 모래 마당, 교관 옆 (map.js)
 }
 function spawnYard() {
   yardSpots().forEach(([x, y], i) => {
@@ -10983,6 +11120,7 @@ function storyGoal() {
   if (!ch) return null;
   const tz = ch.boss === 'ordun' ? 2 : ZONES.findIndex(Z => Z.boss === ch.boss);
   if (MAP.zone === tz) { const b = G.enemies.find(e => e.type === 'boss' && e.state !== 'dead'); return b ? { x: b.x, y: b.y } : null; }
+  if (ZONES[tz] && ZONES[tz].sea) return MAP.town ? shipSpot() : MAP.exits.find(e => e.to === 'town') || MAP.exits.find(e => typeof e.to === 'number' && e.to < MAP.zone) || null;   // 바다: 나루터의 해적 사냥선으로
   const fwd = MAP.town ? MAP.exits[0] : MAP.exits.find(e => typeof e.to === 'number' && (tz > MAP.zone ? e.to > MAP.zone : e.to < MAP.zone)) || MAP.exits.find(e => e.to === 'town');
   return fwd || null;
 }
@@ -11658,7 +11796,7 @@ function update(dt) {
       if (!G.rift.cleared) { if (!G.gateMsg || G.time - G.gateMsg > 3) { setStatus('균열 수호자를 쓰러뜨려야 아래층 길이 열려요', 3); G.gateMsg = G.time; } const a = Math.atan2(p.y - ex.y, p.x - ex.x); p.x = ex.x + Math.cos(a) * 1.7; p.y = ex.y + Math.sin(a) * 1.7; break; }
       startRift(G.rift.depth + 1); break;
     }
-    if (ex.to === 'town') { changeZone(-1, 'end'); break; }
+    if (ex.to === 'town') { changeZone(-1, MAP.sea ? 'ship' : 'end'); break; }
     const lock = gateLock(ex.to);
     if (lock) {   // 기획: the next hunting ground opens when its gatekeeper falls
       if (!G.gateMsg || G.time - G.gateMsg > 3) { setStatus(lock, 3); G.gateMsg = G.time; }
@@ -15527,19 +15665,91 @@ function updateCamera() {
   G.cam[0] += (want[0] - G.cam[0]) * ease; G.cam[1] += (want[1] - G.cam[1]) * ease;
   setView(G.cam[0], G.cam[1]);
 }
-function drawLantern(l, lit) {
-  const post = () => WOOD_DARK;
-  dynamicAdd([l.x, l.y, 0], [l.x, l.y, 1.5], .09, .07, post);
-  dynamicAdd([l.x, l.y, 1.45], [l.x + .3, l.y - .3, 1.55], .05, .05, post);
-  capsule([l.x + .3, l.y - .3, 1.5], [l.x + .3, l.y - .3, 1.15], .02, .02, () => [60, 56, 60], 'solid');
-  sphere(l.x + .3, l.y - .3, 1.02, .17, lit ? [255, 206, 110] : [96, 92, 104], lit ? 'gloss' : 'solid');
-  sphere(l.x + .3, l.y - .3, 1.2, .1, BRASS, 'solid');
+/* ---------- 쉼터 등불 (12/3 다시) ----------
+   돌 몇 개로 괸 네모 나무 기둥(쇠 띠 둘·쇠 갓), 꺾쇠 버팀대가 받친 쇠 팔 끝 고리에 사슬로 매단 네모 등:
+   고리 달린 뾰족 지붕·처마 판·쇠 귀퉁이 살·유리 두 면·밑판과 꼭지. 굽기 때 한 번 그리고, 유리 픽셀만 매 프레임 칠해요.
+   켜지면 유리가 호박빛으로 일렁이고(10fps 계단 깜빡임) 가운데 불꽃, 땅에 따뜻한 빛 웅덩이, 등 둘레 후광, 나방 두 마리.
+   꺼져 있으면 그을린 유리에 비친 줄 하나와 녹다 만 초 토막. */
+const LANT = { wood: [104, 74, 48], iron: [64, 60, 70], stone: [122, 118, 112], arm: .46, z0: 1.5, z1: 1.98, hw: .19 };
+const LANT_LIT = [[96, 44, 24], [176, 92, 38], [238, 150, 60], [255, 206, 110], [255, 240, 190]].map(c => rgb(...c));
+const LANT_OFF = [rgb(40, 38, 48), rgb(58, 58, 70), rgb(90, 94, 110), rgb(136, 144, 162)];
+const lanternHead = l => [l.x + LANT.arm, l.y - LANT.arm];
+function buildLantern(l) {
+  const x = l.x, y = l.y, [hx, hy] = lanternHead(l), rec = new Map(), sd = (x * 5.3 + y * 9.1) | 0, Rw = rampOf(LANT.wood), Ri = rampOf(LANT.iron);
+  // 받침 돌: 기둥 밑을 괸 돌 넷
+  for (const [dx, dy, r] of [[-.2, .15, .17], [.17, .17, .14], [.05, -.21, .15], [-.19, -.14, .11]]) sphere(x + dx, y + dy, r * .5, r, LANT.stone, 'rock');
+  // 기둥: 네모 나무(나뭇결 세로줄), 쇠 띠 둘, 꼭대기 쇠 갓과 꼭지
+  const pw = .09, PH = 2.42;
+  cube(x - pw, y - pw, 0, x + pw, y + pw, PH, (f, a, z, base, ix, iy) => {
+    if (z > .32 && z < .4 || z > 2.16 && z < 2.24) return twTone(Ri, base + (f === 2 ? -.2 : .3), ix, iy);
+    return twTone(Rw, base - .2 + (hash(Math.floor(a * 40), sd + f) - .5) * .7 + (hash(ix, iy) - .5) * .3 + (f === 0 ? .4 : 0), ix, iy);
+  });
+  for (const [ox, oy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const tx = -oy, ty = ox, c = (sg, h) => [x + ox * h + tx * h * sg, y + oy * h + ty * h * sg, PH]; artQuad(c(-1, .12), c(1, .12), [x, y, PH + .14], [x, y, PH + .14], (s, t, base, ix, iy) => twTone(Ri, base - .1 + (t < .2 ? .5 : 0), ix, iy)); }
+  sphere(x, y, PH + .18, .045, LANT.iron, 'solid');
+  // 쇠 팔·꺾쇠 버팀대·끝의 말린 고리
+  const AZ = 2.3, ex = hx + .04, ey = hy - .04;
+  capsule([x, y, AZ], [ex, ey, AZ], .035, .03, () => LANT.iron, 'solid');
+  capsule([x + .05, y - .05, 1.92], [x + .3, y - .3, AZ - .02], .024, .022, () => LANT.iron, 'solid');
+  for (let k = 0; k <= 5; k++) { const a = k / 5 * 4.4 - 1.2, r = .07 * (1 - k / 12); sphere(ex + Math.cos(a) * r * .7, ey - Math.cos(a) * r * .7, AZ + .07 + Math.sin(a) * r, .018, LANT.iron, 'solid'); }
+  // 사슬 고리 둘
+  sphere(hx, hy, AZ - .07, .028, LANT.iron, 'solid'); sphere(hx, hy, AZ - .14, .022, [92, 88, 98], 'solid');
+  // 등: 지붕(네 세모)·처마 판·유리 두 면(적어 둠)·귀퉁이 살·밑판·꼭지
+  const h = LANT.hw, Z0 = LANT.z0, Z1 = LANT.z1, RZ = Z1 + .04, AP = Z1 + .2;
+  sphere(hx, hy, AP + .04, .03, LANT.iron, 'solid');
+  for (const [ox, oy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    const tx = -oy, ty = ox, c = (sg, hh, z) => [hx + ox * hh + tx * hh * sg, hy + oy * hh + ty * hh * sg, z];
+    artQuad(c(-1, h + .06, RZ), c(1, h + .06, RZ), [hx, hy, AP], [hx, hy, AP], (s, t, base, ix, iy) => twTone(Ri, base - .2 + (t < .14 ? .9 : 0) + (Math.abs(s - .5) < .06 ? .4 : 0), ix, iy));
+  }
+  cube(hx - h - .05, hy - h - .05, Z1, hx + h + .05, hy + h + .05, RZ, (f, a, z, base, ix, iy) => twTone(Ri, base + (f ? .3 : -.3), ix, iy));
+  for (const [ox, oy, f] of [[0, 1, 0], [1, 0, 1]]) {   // 유리: 픽셀마다 [면 + s, t] 적어 둠 (s 0 앞 모서리 → 1)
+    const tx = -oy, ty = ox, c = (sg, z) => [hx + ox * h + tx * h * sg, hy + oy * h + ty * h * sg, z];
+    artQuad(c(-1, Z0), c(1, Z0), c(-1, Z1), c(1, Z1), (s, t, base, ix, iy) => { artTag = [f * 2 + (f ? 1 - s : s), t]; return LANT_OFF[1]; }, rec);
+  }
+  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1]]) capsule([hx + sx * h, hy + sy * h, Z0 - .02], [hx + sx * h, hy + sy * h, Z1], .026, .026, () => LANT.iron, 'solid');
+  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1]]) sphere(hx + sx * h, hy + sy * h, (Z0 + Z1) / 2, .02, [96, 92, 104], 'solid');   // 살의 가운데 못
+  cube(hx - h - .03, hy - h - .03, Z0 - .06, hx + h + .03, hy + h + .03, Z0, (f, a, z, base, ix, iy) => twTone(Ri, base + (f ? .1 : -.4), ix, iy));
+  sphere(hx, hy, Z0 - .11, .04, LANT.iron, 'solid');
+  castShadow(x, y, PH, .12); castShadow(hx, hy, Z1, .22, 1, .3);
+  const lo = project(x - .6, y + .6, 0), ro = project(hx + .4, hy - .2, 0), bo = project(x + .5, y + .5, 0), to = project(x - .1, y - .1, PH + .3);
+  PROP_ART.set(l, artPack(rec, { bb: [lo.sx - 6, to.sy - 6, ro.sx + 6, bo.sy + 4], seed: sd }));
 }
+// 등불 하나의 깜빡임: 10fps 계단, 등마다 다르게
+const lanternFlick = (A, t) => .78 + hash(Math.floor(t * 10), A.seed) * .22 + Math.sin(t * 3.1 + A.seed) * .05;
+// 매 프레임(주인공보다 먼저): 유리·빛 웅덩이·나방
+function drawLantern(l, lit) {
+  const A = PROP_ART.get(l); if (!A) return;
+  const [bx0, by0, bx1, by1] = A.bb; if (bx1 < clipX0 - 40 || bx0 > clipX1 + 40 || by1 < clipY0 - 30 || by0 > clipY1 + 30) return;
+  const t = STILL ? .5 : G.time, fl = lit ? lanternFlick(A, t) : 0, [hx, hy] = lanternHead(l);
+  if (lit && !MAP.den) lightPool(hx - .2, hy + .2, 2.2 * (.94 + fl * .06), [22, 14, 3], .95 * fl);
+  for (let n = 0; n < A.K.length; n++) {
+    const k = A.K[n]; if (zb[k] !== A.D[n]) continue;
+    const ix = k % W, iy = (k / W) | 0; if (ix < clipX0 || ix > clipX1 || iy < clipY0 || iy > clipY1) continue;
+    const s = A.A[n] % 2, tt = A.B[n], b = BAYER[(iy & 3) * 4 + (ix & 3)], sc = Math.abs(s - .5) * 2;
+    if (!lit) {   // 그을린 유리: 위가 더 검고, 비스듬히 비친 줄 하나, 아래 가운데 초 토막
+      if (sc < .3 && tt < .28) { pix[k] = tt > .2 ? LANT_OFF[0] : rgb(196, 184, 160); continue; }
+      const st = s + tt * .7; pix[k] = st > .78 && st < .98 ? LANT_OFF[st > .86 && st < .92 ? 3 : 2] : LANT_OFF[tt > .7 && b < .5 ? 0 : 1]; continue;
+    }
+    // 불꽃: 가운데 기둥, 위로 갈수록 좁고 끝이 깜빡이며 오르내림
+    const top = .58 + fl * .16, half = .36 * (1 - (tt - .18) / (top - .18) * .6);
+    if (tt > .16 && tt < top && sc < half) { pix[k] = tt > top - .1 ? LANT_LIT[3] : sc < half * .5 && tt < top - .14 ? LANT_LIT[4] : LANT_LIT[3]; continue; }
+    const v = (1 - sc * .75) * (1 - Math.abs(tt - .42) * 1.1) * fl;
+    const lv = Math.floor(v * 3.2 + b * .9 - (tt > .86 ? .8 : 0));
+    pix[k] = LANT_LIT[lv < 0 ? 0 : lv > 3 ? 3 : lv];
+  }
+  if (!lit || STILL) return;
+  for (let m = 0; m < 2; m++) {   // 나방: 등 둘레를 맴돌며 날갯짓(한 픽셀 ↔ 두 픽셀)
+    const a = t * (1.9 + m * .7) + m * 2.6 + A.seed, r = .3 + Math.sin(t * 1.3 + m) * .1, z = (LANT.z0 + LANT.z1) / 2 + Math.sin(t * 2.7 + m * 1.7) * .22;
+    const mx = hx + Math.cos(a) * r, my = hy + Math.sin(a) * r, c = rgb(236, 226, 200);
+    artDot(mx, my, z, c); if (Math.floor(t * 14 + m * 3) % 2) artDot(mx + .05, my - .05, z + .02, rgb(196, 184, 160));
+  }
+}
+// 나중(잎·그림자 뒤): 등 둘레 후광(뒤에 있는 것만 물듦)
 function drawLanternGlow(l, k) {
   if (!G.lit[k]) return;
-  const pts = [], c = project(l.x + .3, l.y - .3, 1.02), flick = Math.floor(G.time * 6) % 2;
-  for (let n = 0; n < 14; n++) { const a = n / 14 * 6.283; pts.push([c.sx + Math.cos(a) * (5 + flick), c.sy + Math.sin(a) * (5 + flick)]); }
-  drawDots(pts, rgb(255, 226, 150));
+  const A = PROP_ART.get(l); if (!A) return;
+  const [bx0, by0, bx1, by1] = A.bb; if (bx1 < clipX0 - 20 || bx0 > clipX1 + 20 || by1 < clipY0 - 20 || by0 > clipY1 + 20) return;
+  const t = STILL ? .5 : G.time, fl = lanternFlick(A, t), [hx, hy] = lanternHead(l), q = project(hx, hy, (LANT.z0 + LANT.z1) / 2);
+  lightHalo(q.sx, q.sy, q.d + .35, 12 + fl * 2, [22, 13, 4], .8 * fl);
 }
 // where a trail leaves the map: a warp gate stands on the edge (blue onward, gold back, red while locked)
 // and fat chevrons on the ground march towards it
@@ -15662,6 +15872,7 @@ function draw() {
   pendingShadows.length = 0;
   drawRifts();
   MAP.lanterns.forEach((l, k) => drawLantern(l, G.lit[k]));
+  if (MAP.way) drawWaystone(MAP.way, wayAwake());
   for (const c of G.chests) drawChest(c);
   drawEvents();
   drawPortal(); drawRiftGate(); drawBossDoor(); drawBridgeLights(); drawPhase();
@@ -15765,6 +15976,7 @@ function draw() {
   drawFires(); if (window.drawCreatorFire) window.drawCreatorFire();
   drawExits();
   MAP.lanterns.forEach(drawLanternGlow);
+  if (MAP.way) drawWayGlow(MAP.way, wayAwake());
   for (const e of G.enemies) drawBar(e);
   for (const f of G.floaters) { const q = project(f.x, f.y, f.z), pop = f.crit ? (f.t < .12 ? 3 : 2) : 1; if (f.t > (f.life || .8) - .2 && Math.floor(f.t * 30) % 2) continue; drawNumber(q.sx, q.sy, f.value, f.color, pop); }
   if (CP) Camp.night();   // 밤: 모닥불 빛 밖은 어둡게 (이펙트는 그 위에 밝게)
@@ -15837,6 +16049,11 @@ function drawLabels() {
     if (fy && Math.hypot(fy.x - p.x, fy.y - p.y) < 6) {
       const q = project(fy.x, fy.y, 1.6), [x, y] = toScreen(q.sx, q.sy), near = nearFerry();
       want.set('ferry', { x, y, elite: true, text: MAP.town ? (C.ferry ? `${near ? 'F: ' : ''}나룻배 · 안개 늪으로` : '나룻배 · 안개 늪에 가 본 뒤 탈 수 있어요') : `${near ? 'F: ' : ''}나룻배 · ${TOWN_NAME}으로` });
+    }
+    const sh = shipSpot();
+    if (sh && Math.hypot(sh.x - p.x, sh.y - p.y) < 7) {
+      const q = project(sh.x - 1.6, sh.y, 2.2), [x, y] = toScreen(q.sx, q.sy), near = nearShip(), lk = shipLock();
+      want.set('ship', { x, y, elite: true, text: lk ? '해적 사냥선 · 우르사크를 쓰러뜨린 뒤 출항' : `${near ? 'F: ' : ''}해적 사냥선 · 검은 돛 바다로` });
     }
     const w = MAP.way;
     if (w && Math.hypot(w.x - p.x, w.y - p.y) < 6) {
@@ -16651,7 +16868,7 @@ function anvilFx(ok, lv) {
 }
 function anvilBurst(b, ok, lv) {
   if (!MAP.town) return;
-  const ax = b.x + 2.6, ay = b.y + 1.6, n = ok ? 14 + lv * 2 : 6;
+  const ax = b.anvil ? b.anvil.x : b.x + 2.6, ay = b.anvil ? b.anvil.y : b.y + 1.6, n = ok ? 14 + lv * 2 : 6;
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = .8 + Math.random() * (ok ? 2.2 : 1);
     G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 2 + Math.random() * (ok ? 4 : 2), t: 0, life: .5 + Math.random() * .5, color: ok ? (lv >= 10 ? [255, 236, 140] : [255, 170, 60]) : [130, 126, 136], small: true }); }
   if (ok) { pfx('small-explosion', ax, ay, { z: .6, r: .35 + Math.min(lv, 15) * .03, life: .5 }); G.shake = Math.max(G.shake || 0, .12); }
@@ -17162,7 +17379,7 @@ function townMsg(t) { townNote = t; const el = $('townnote'); if (el) el.textCon
 function renderTown() {
   const b = townOpen, box = $('townbox');
   if (!b) return;
-  box.classList.toggle('skw', b.type === 'skills');
+  box.classList.toggle('skw', b.type === 'skills'); box.classList.toggle('wm', b.type === 'way' && !!window.WorldMap);
   if (b.type === 'way') return renderWays(box);
   if (b.type === 'rift') return renderRift(box);
   if (b.type === 'skills') return renderSkills(box);
@@ -17430,6 +17647,7 @@ addEventListener('keydown', e => {
   if (k === 'm' && !townOpen && !invOpen && !statsOpen) return toggleMenu(true);
   if (k === 'i' || k === 'tab') return toggleInv();
   if (k === 'p' && !townOpen) return toggleStats();
+  if (townOpen && townOpen.type === 'way' && window.WorldMap && WorldMap.key(k)) return;   // 지도: 방향키·WASD·패드 십자로 돌 고르기, Enter·스페이스로 가기
   if (townOpen) { if (k === 'escape' || k === 'f') closeTown(); return; }
   if (k === 'escape' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); return; }
   if (k === 'u' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); }   // 가방·능력치를 열어 둔 채 U: 그 창을 닫고 스킬 창
@@ -17446,7 +17664,7 @@ addEventListener('keydown', e => {
   else if (k === 'g') setLootF(lootF + 1);
   else if (k === 'b') startRecall();
   else if (k === 'z') swapWeapons();
-  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearRiftGate()) useRiftGate(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
+  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearShip()) useShip(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearRiftGate()) useRiftGate(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }
   G.keys.add(k);
 });
@@ -17565,6 +17783,7 @@ const BOSS_VOX_ADD = {
   brood: { roar: [[['cloth1', 'cloth2'], .25, .1, .7], [['insect_tick'], .3, .3, .8]], grunt: [[['insect_tick'], .2]], die: [[['wet1', 'wet2'], .4, .3, .7], [['land_heavy'], .45, 1.5, .8], [['insect_die'], .3, 1.6, .7]] },   // 거미 여왕 (dungeon.js)
   gobking: { roar: [[['coins1', 'coins2'], .3, .05], [['coin_ring'], .22, .25]], grunt: [[['coindrop'], .16]], die: [[['coins1', 'coins2'], .45, .4], [['coindrop'], .35, .9], [['land_heavy'], .45, 1.5, .9], [['coin_ring'], .3, 1.7]] },   // 고블린 왕: 금화 짤그락
   sandwhale: { roar: [[['sand_slide'], .3, .1, .8], [['rumble'], .3, .2]], grunt: [[['sand_shh'], .18, 0, .8]], die: [[['sand_slide'], .45, .5, .7], [['land_heavy'], .5, 1.4, .7], [['rumble'], .4, 1.5]] },
+  corsair: { roar: [[['chain_rattle'], .3, .05], [['wood_creak'], .22, .25]], grunt: [[['chain_rattle'], .16]], die: [[['land_heavy'], .55, 1.2, .8], [['chain_rattle'], .35, 1.3], [['clang_big'], .3, 1.45, .7]] },   // 붉은수염 선장 (dungeon.js)
   ogrechief: { roar: [[['war_drum'], .35, .05, .8], [['rumble'], .3, .25]], grunt: [[['deep1'], .2, 0, .8]], die: [[['land_heavy'], .6, 1.2, .75], [['war_drum'], .35, 1.25, .6], [['rubble'], .35, 1.3], [['rumble'], .4, 1.4]] },   // 오우거 대족장 (dungeon.js)   // 모래고래 (dungeon.js)
 };
 function BOSS_VOX_SFX() {
@@ -18084,7 +18303,7 @@ function makeUITextures() {
 }
 try { makeUITextures(); } catch (e) {}
 window.titleOpen = false; let prevT = 0, keepC = null;
-function hasSave() { try { const r = localStorage.getItem(SAVE_KEY); return !!r && !oldSave(r); } catch (e) { return false; } }
+function hasSave() { try { const r = localStorage.getItem(SAVE_KEY); return !!r && !oldSave(r, isGKey(SAVE_KEY)); } catch (e) { return false; } }
 function openTitle() {
   let skip = false; try { skip = sessionStorage.getItem('dc_skiptitle') === '1'; sessionStorage.removeItem('dc_skiptitle'); } catch (e) {}
   if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { if (skip && window.TitleFx) TitleFx.veilOut(); setTimeout(() => zoneTitle(C.zone), 700); return; }
@@ -18120,7 +18339,7 @@ function renderTitleSlots() {
   if (google && saveMode !== 'g:' + st.uid) setSaveMode('g:' + st.uid);
   if (!google && saveMode !== 'guest' && (titleView === 'guest' || (CL && !can))) setSaveMode('guest');
   SAVE_KEYS.forEach((key, i) => {
-    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw && oldSave(raw)) raw = null; if (raw) info = JSON.parse(raw); } catch (e) {}
+    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw && oldSave(raw, isGKey(key))) raw = null; if (raw) info = JSON.parse(raw); } catch (e) {}
     const tag = '슬롯';
     const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>${tag} ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[zoneNow(info, info.zone)] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
     const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);
@@ -18317,7 +18536,7 @@ function frame(now) {
 try { buildTouch(); } catch (e) { console.warn(e); }
 if (!window.GALLERY) addEventListener('touchstart', () => { if (touch.el) return; document.documentElement.classList.add('touch'); try { buildTouch(); } catch (e) {} }, { once: true, passive: true });
 requestAnimationFrame(frame);
-addEventListener('beforeunload', save);
+addEventListener('beforeunload', saveNow);   // 타이틀·캐릭터 만들기·프롤로그 동안은 쓰지 않음(빈 슬롯에 만든 적 없는 캐릭터가 생기던 것)
 addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 document.addEventListener('freeze', saveNow);

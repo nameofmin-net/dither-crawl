@@ -3225,36 +3225,66 @@ const LOAD_TIPS = [
   '이야기 · 점술사 미미의 구슬 중 하나는 진짜 행운을 가져온다고들 해요.',
   '이야기 · 하늘이 갈라진 밤, 광장 바닥에도 금이 갔대요. 그 금은 아직 아물지 않았어요.',
 ];
-const LOAD = { p: 0, shown: 0, t0: 0, on: false };
+const LOAD = { p: 0, shown: 0, t0: 0, on: false, fk: -1 };
+// 불꽃은 FIRE_N장을 가로로 이은 띠(#loadfire 캔버스)에 미리 그려 두고, CSS 애니메이션이 띠를 한 장씩 옆으로 넘김(transform).
+// transform 애니메이션은 브라우저 합성 스레드가 돌리니까 generateZone·bake가 메인 스레드를 몇 초씩 붙잡아도 불은 계속 일렁임
+// (예전엔 rAF로 매 프레임 그려서 로딩이 멈추면 불도 같이 멈췄음). 띠는 불이 커질 때만(k가 .012 넘게 바뀌면) 다시 그림.
+// steps()는 브라우저에 따라 합성 스레드에서 안 돌 수 있어서, 장마다 같은 값 두 키프레임(선형)으로 한 장씩 끊어 넘김
+const FIRE_N = 30, FIRE_T = 1.25, FIRE_W = 64, FIRE_H = 56, FIRE_PX = 4;
+const LOAD_CSS = () => {
+  let kf = '';
+  for (let i = 0; i < FIRE_N; i++) { const x = -i * FIRE_W * FIRE_PX; kf += `${(i / FIRE_N * 100).toFixed(3)}%{transform:translateX(${x}px)}${((i + 1) / FIRE_N * 100 - .001).toFixed(3)}%{transform:translateX(${x}px)}`; }
+  kf += `100%{transform:translateX(${-(FIRE_N - 1) * FIRE_W * FIRE_PX}px)}`;
+  return `#loadfirebox{width:${FIRE_W * FIRE_PX}px;height:${FIRE_H * FIRE_PX}px;overflow:hidden;flex:none}` +
+    `#loadfire{display:block;width:${FIRE_W * FIRE_N * FIRE_PX}px;height:${FIRE_H * FIRE_PX}px;image-rendering:pixelated;will-change:transform;animation:loadfire ${FIRE_T}s linear infinite}` +
+    `@keyframes loadfire{${kf}}`;
+};
 function loadShow(text) {
   const el = $('loading');
-  if (!$('loadfire')) { el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><canvas id="loadfire" width="64" height="56" style="width:256px;height:224px;image-rendering:pixelated"></canvas><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
+  if (!$('loadfirecss')) { const st = document.createElement('style'); st.id = 'loadfirecss'; st.textContent = LOAD_CSS(); document.head.appendChild(st); }
+  if (!$('loadfire')) { el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div id="loadfirebox"><canvas id="loadfire" width="${FIRE_W * FIRE_N}" height="${FIRE_H}"></canvas></div><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
   $('loadtxt').textContent = text; $('loadtip').textContent = LOAD_TIPS[Math.random() * LOAD_TIPS.length | 0]; el.style.display = 'flex';
   Object.assign(LOAD, { p: 0, shown: 0, t0: performance.now(), on: true });
+  fireStrip(0); loadBar(0);   // 첫 띠는 바로: 다음 칸이 무거워도 불이 이미 붙어 있게
   requestAnimationFrame(loadTick);
 }
 const loadSet = p => { LOAD.p = Math.max(LOAD.p, p); };
 const loadDone = () => new Promise(r => { LOAD.done = r; });
-function loadTick(now) {
-  if (!LOAD.on) return;
-  LOAD.shown += (LOAD.p - LOAD.shown) * .12 + .002; LOAD.shown = Math.min(LOAD.shown, LOAD.p);
-  const k = LOAD.shown, c = $('loadfire'), x = c.getContext('2d'), t = now / 1000;
-  x.clearRect(0, 0, 64, 56);
-  const px = (X, Y, col) => { x.fillStyle = col; x.fillRect(X, Y, 1, 1); };
+// 모닥불 한 장(f번째, 한 바퀴 FIRE_N장)을 띠의 제자리(ox)에 찍음. 세기 k(0~1)에 따라 불씨 몇 개 → 높은 불길
+function fireFrame(D, SW, ox, k, f) {
+  const a = f / FIRE_N * 6.2832;
+  const px = (X, Y, r, g, b, al = 255) => { X |= 0; Y |= 0; if (X < 0 || X >= FIRE_W || Y < 0 || Y >= FIRE_H) return; const i = (Y * SW + ox + X) * 4; D[i] = r; D[i + 1] = g; D[i + 2] = b; D[i + 3] = al; };
+  const rect = (X, Y, w, h, r, g, b) => { for (let y = Y; y < Y + h; y++) for (let x = X; x < X + w; x++) px(x, y, r, g, b); };
   // warm glow on the ground, growing with the fire
-  for (let y = 36; y < 56; y++) for (let X = 0; X < 64; X++) { const d = Math.hypot((X - 32) / 1.6, y - 46) / (6 + k * 22); if (d < 1 && ((X + y) & 1 || d < .55)) px(X, y, `rgba(255,${150 + k * 60 | 0},70,${(1 - d) * (.15 + k * .5)})`); }
+  for (let y = 36; y < 56; y++) for (let X = 0; X < 64; X++) { const d = Math.hypot((X - 32) / 1.6, y - 46) / (6 + k * 22); if (d < 1 && ((X + y) & 1 || d < .55)) px(X, y, 255, 150 + k * 60, 70, (1 - d) * (.15 + k * .5) * 255); }
   // logs and ring of stones
-  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, sx = 32 + Math.cos(a) * 14 | 0, sy = 47 + Math.sin(a) * 5 | 0; x.fillStyle = `rgb(${70 + k * 60 | 0},${64 + k * 40 | 0},${60 + k * 20 | 0})`; x.fillRect(sx - 2, sy - 1, 4, 3); }
-  x.fillStyle = '#5a3a20'; x.fillRect(21, 44, 22, 3); x.fillStyle = '#6e4626'; x.fillRect(23, 41, 18, 3); x.fillStyle = '#3a2412'; x.fillRect(21, 46, 22, 1);
-  // flame: from a few embers to a tall tongue, flickering
+  for (let i = 0; i < 9; i++) { const b = i / 9 * 6.283, sx = 32 + Math.cos(b) * 14 | 0, sy = 47 + Math.sin(b) * 5 | 0; rect(sx - 2, sy - 1, 4, 3, 70 + k * 60, 64 + k * 40, 60 + k * 20); }
+  rect(21, 44, 22, 3, 90, 58, 32); rect(23, 41, 18, 3, 110, 70, 38); rect(21, 46, 22, 1, 58, 36, 18);
+  // flame: from a few embers to a tall tongue, flickering (한 바퀴에 일렁임 두 번·흔들림 한 번이라 끝 장이 첫 장으로 이어짐)
   const H = 3 + k * 26, W = 3 + k * 9;
-  for (let y = 0; y < H; y++) { const v = y / H, w = W * (1 - v * v) * (.8 + .2 * Math.sin(t * 9 + y * .7)), sway = Math.sin(t * 5 + y * .3) * v * 2.5;
-    for (let X = -w; X <= w; X++) { const e = Math.abs(X) / (w || 1), col = e < .35 && v < .6 ? '#fff4c8' : e < .7 && v < .8 ? '#ffc23a' : '#e0601e'; if (e < 1 && (e < .8 || (X + y + (t * 20 | 0)) & 1)) px(32 + X + sway | 0, 42 - y, col); } }
+  for (let y = 0; y < H; y++) { const v = y / H, w = W * (1 - v * v) * (.8 + .2 * Math.sin(a * 2 + y * .7)), sway = Math.sin(a + y * .3) * v * 2.5;
+    for (let X = -w; X <= w; X++) { const e = Math.abs(X) / (w || 1); if (!(e < 1 && (e < .8 || (X + y + f) & 1))) continue;
+      if (e < .35 && v < .6) px(32 + X + sway, 42 - y, 255, 244, 200); else if (e < .7 && v < .8) px(32 + X + sway, 42 - y, 255, 194, 58); else px(32 + X + sway, 42 - y, 224, 96, 30); } }
   // sparks rise once it has caught
-  for (let i = 0; i < k * 10; i++) { const u = (t * .7 + i * .137) % 1; px(32 + Math.sin(i * 7 + t * 2) * 6 * u | 0, 40 - u * (14 + k * 16) | 0, u < .7 ? '#ffd27a' : '#c05020'); }
+  for (let i = 0; i < k * 10; i++) { const u = (f / FIRE_N + i * .137) % 1; if (u < .7) px(32 + Math.sin(i * 7 + a) * 6 * u, 40 - u * (14 + k * 16), 255, 210, 122); else px(32 + Math.sin(i * 7 + a) * 6 * u, 40 - u * (14 + k * 16), 192, 80, 32); }
+}
+function fireStrip(k) {
+  const c = $('loadfire'), x = c.getContext('2d'), SW = FIRE_W * FIRE_N, img = LOAD.img || (LOAD.img = x.createImageData(SW, FIRE_H));
+  img.data.fill(0);
+  for (let f = 0; f < FIRE_N; f++) fireFrame(img.data, SW, f * FIRE_W, k, f);
+  x.putImageData(img, 0, 0); LOAD.fk = k;
+}
+function loadBar(k) {
   $('loadbar').style.width = (k * 100).toFixed(0) + '%';
   $('loadpct').textContent = (k * 100 | 0) + '%';
   $('loading').style.background = `radial-gradient(ellipse at 50% 40%, rgb(${42 + k * 40 | 0},${30 + k * 20 | 0},${18 + k * 6 | 0}), #0e0a06)`;
+}
+function loadTick(now) {
+  if (!LOAD.on) return;
+  LOAD.shown += (LOAD.p - LOAD.shown) * .12 + .002; LOAD.shown = Math.min(LOAD.shown, LOAD.p);
+  const k = LOAD.shown;
+  if (Math.abs(k - LOAD.fk) > .012) fireStrip(k);
+  loadBar(k);
   if (LOAD.p >= 1 && LOAD.shown > .995 && now - LOAD.t0 > 700) { LOAD.on = false; $('loading').style.display = 'none'; const d = LOAD.done; LOAD.done = null; d && d(); return; }
   requestAnimationFrame(loadTick);
 }

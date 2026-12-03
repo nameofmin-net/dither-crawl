@@ -347,37 +347,81 @@ window.generateZone = function (z, seed) {
 };
 window.MAP = generateZone(0, 1);
 
-// 등불 나루: the riverside town west of the forest. A stone plaza with the big lantern, four shops on its far side,
-// a pier on the river, and the trail east into the forest.
+// 등불 나루 (12/3 넓힘): the riverside town west of the forest, about twice as big as before and split into quarters,
+// each round its own shop. The stone plaza with the big lantern stays in the middle (같은 자리에 이정표 돌·등불 문·우물·균열 입구),
+// and streets run out from it:
+//   서쪽 나루터 — the river quay (널빤지), the pier and boat, 나루 창고 (a big barn) with a crane and nets
+//   북서 장터 거리 — a brick square of stalls and bunting in front of 나루 잡화점 (two storeys, striped awning)
+//   북 뒷골목 — two homes · 북동 대장간 골목 — a cinder yard, the stone smithy with its forge, chimney and anvil
+//   동쪽 큰길 — homes, a vegetable patch, and the town gate out to the forest
+//   남동 수련장 — a fenced sand yard with dummies, racks and butts · 남서 점술 숲 — 미미's tent under an old tree
+// Tall things sit on the far (north·west, top of the screen) side of the ground they face, so they never hide you.
+// houses[]: kind (barn·shop·smithy·home·tent·shed·board), centre x·y, ha (half length along the ridge), hb (half depth),
+// front '+y' (door faces south) or '+x' (east). buildings[]: the six keepers (type·name·npc·nx·ny·face, x·y = their house).
 window.TOWN_NAME = '등불 나루';
 window.generateTown = function () {
-  const C0 = { x: 52, y: 0 }, k = ROOM_K;
-  const P = (x, y) => ({ x: C0.x + (x - C0.x) * k, y: C0.y + (y - C0.y) * k }), A = (x, y) => { const q = P(x, y); return [q.x, q.y]; };
-  const plaza = { ...C0, r: 12.5 * k }, dock = { ...P(38.5, 10), r: 4.6 * k };
-  const clearings = [plaza, dock];
-  const pierY = C0.y + 10.2 * k, pier = { x0: P(29.5, 0).x, x1: P(35.5, 0).x, y0: pierY - 1, y1: pierY + 1 };   // longer, but no wider
-  const paths = [[[C0.x, C0.y], A(43, 9.5)], [A(43, 9.5), [dock.x, dock.y]], [[dock.x, dock.y], [P(30, 0).x, pierY]],   // the last run is the pier
-    [[C0.x, C0.y], A(61, .5)], [A(61, .5), A(68.5, 1.2)]];
-  const at = (a, r) => ({ x: C0.x + Math.cos(a / 180 * Math.PI) * r * k, y: C0.y + Math.sin(a / 180 * Math.PI) * r * k });
-  const buildings = [
-    { type: 'shop', name: '나루 잡화점', npc: '잡화상 오르', ...at(168, 11.6) },
-    { type: 'luck', name: '운수 상자 노점', npc: '점술사 미미', ...at(214, 11.2) },
-    { type: 'smith', name: '대장간', npc: '대장장이 툴크', ...at(260, 11.6) },
-    { type: 'stash', name: '나루 창고', npc: '창고지기 베른', ...at(306, 11.6) },
-    { type: 'quest', name: '의뢰 게시판', npc: '나루지기 하엘', ...at(122, 10.5) },
-    { type: 'trainer', name: '수련장', npc: '수련 교관 도윤', ...at(34, 11.6) },
+  const C0 = { x: 56, y: 0 };
+  const plaza = { ...C0, r: 13.5 };
+  const pierY = 7.5, pier = { x0: 20, x1: 30.5, y0: pierY - 1, y1: pierY + 1 };
+  // 땅: the plaza and every quarter is a clearing, the streets join them (the forest grows only round the outside)
+  const clearings = [plaza,
+    { x: 35, y: 0, r: 9.5 }, { x: 31, y: -13, r: 6.5 }, { x: 33, y: 12.5, r: 5 },   // 나루터 (강가 따라)
+    { x: 45, y: -19, r: 9.5 }, { x: 58, y: -21.5, r: 7.5 },                       // 장터 거리 · 뒷골목 집들
+    { x: 71, y: -18.5, r: 9.5 },                                                   // 대장간 골목
+    { x: 81, y: -4.5, r: 7.5 }, { x: 87.5, y: 2.5, r: 5.5 }, { x: 79.5, y: 11, r: 6.5 },   // 큰길 집·마을 문·텃밭
+    { x: 64, y: 17.5, r: 9 }, { x: 42, y: 15, r: 8.5 }];                          // 수련장 · 점술 숲
+  const paths = [[[C0.x, C0.y], [42, 1.5]], [[42, 1.5], [33, 4]], [[33, 4], [21, pierY]],   // 큰길 서쪽 → 나루터 (the last run is the pier)
+    [[C0.x, C0.y], [47, -12]], [[47, -12], [45, -18]],                          // 장터 거리로
+    [[45, -18], [58, -19]], [[58, -19], [70, -17]],                             // 뒷골목: 장터 ↔ 대장간
+    [[C0.x, C0.y], [66, -10]], [[66, -10], [70, -16]],                          // 대장간 골목으로
+    [[C0.x, C0.y], [74, 1.5]], [[74, 1.5], [92, 2.5]],                          // 동쪽 큰길 → 마을 문 → 숲
+    [[C0.x, C0.y], [61.5, 11.5]], [[49, 5], [43, 12]],                          // 수련장 · 점술 숲으로
+    [[31, -18], [31, 13]]];                                                      // 강가 널빤지 길
+  const houses = [
+    { kind: 'barn', id: 'stash', x: 37.5, y: -8.6, ha: 3.7, hb: 2.7, front: '+y', h: 3.8 },
+    { kind: 'shop', id: 'shop', x: 44.5, y: -27.4, ha: 3.7, hb: 2.5, front: '+y', h: 4.6 },
+    { kind: 'smithy', id: 'smith', x: 71, y: -27, ha: 3.9, hb: 2.7, front: '+y', h: 3.4 },
+    { kind: 'home', id: 'home1', x: 55, y: -25.6, ha: 2.6, hb: 2.1, front: '+y', h: 3.0, wall: 0, roof: 0 },
+    { kind: 'home', id: 'home2', x: 61.8, y: -26.4, ha: 2.3, hb: 2, front: '+y', h: 2.9, wall: 1, roof: 1 },
+    { kind: 'home', id: 'home3', x: 80, y: -7.6, ha: 2.7, hb: 2.1, front: '+y', h: 3.0, wall: 2, roof: 2 },
+    { kind: 'home', id: 'home4', x: 30.6, y: -19.4, ha: 2, hb: 1.7, front: '+x', h: 2.7, wall: 3, roof: 3, hut: true },   // 어부 오두막
+    { kind: 'tent', id: 'luck', x: 40.6, y: 14.4, r: 2.3, h: 4.3 },
+    { kind: 'shed', id: 'trainer', x: 57.8, y: 19.6, ha: 2.2, hb: 1.4, front: '+x', h: 2.5 },
+    { kind: 'board', id: 'quest', x: 45, y: 6.2 },
   ];
-  for (const b of buildings) {
-    // the keeper stands in front of the door, towards the middle of the plaza
-    const dx = C0.x - b.x, dy = C0.y - b.y, l = Math.hypot(dx, dy);
-    b.nx = b.x + dx / l * 3.7; b.ny = b.y + dy / l * 3.7; b.face = Math.atan2(dy, dx);
+  const H = id => houses.find(q => q.id === id);
+  const buildings = [
+    { type: 'shop', name: '나루 잡화점', npc: '잡화상 오르', nx: 45.6, ny: -22.6 },
+    { type: 'luck', name: '운수 상자 노점', npc: '점술사 미미', nx: 43.9, ny: 17.2 },
+    { type: 'smith', name: '대장간', npc: '대장장이 툴크', nx: 69, ny: -20.4, anvil: { x: 71.4, y: -21.1 } },
+    { type: 'stash', name: '나루 창고', npc: '창고지기 베른', nx: 38.4, ny: -4.6 },
+    { type: 'quest', name: '의뢰 게시판', npc: '나루지기 하엘', nx: 47.3, ny: 6.9 },
+    { type: 'trainer', name: '수련장', npc: '수련 교관 도윤', nx: 60.3, ny: 13.1 },
+  ];
+  for (const b of buildings) {   // x·y: the house; face: towards the plaza (they turn to you when you come close)
+    const h = H(b.type); b.x = h.x; b.y = h.y; b.house = h;
+    b.face = Math.atan2(C0.y - b.ny, C0.x - b.nx);
   }
-  const ex = P(68.5, 1.2);
-  return { zone: -1, town: true, seed: 7, name: TOWN_NAME, clearings, paths, pois: [], chests: [], buildings,
-    way: P(C0.x + 4.2, C0.y - 3.4), portal: P(C0.x - 4.4, C0.y - 2.6), rift: P(C0.x + 8.9, C0.y - 4),   // rift: 균열 입구 (12/3, 이정표 돌 너머)
-    lanterns: [P(C0.x + 1.6, C0.y - 1.6)], exits: [{ x: ex.x, y: ex.y, to: 0, label: `구역 1 ${ZONES[0].name}`, ox: 1, oy: 0 }],
-    ruins: null, plaza: { x: C0.x, y: C0.y, r: 11 * k }, water: { x: P(33.5, 0).x }, pier,
-    well: P(C0.x - 3.2, C0.y + 3), beacon: { x: C0.x - .4, y: C0.y + .6 }, bounds: MAP_BOUNDS, elites: [] };
+  // 구역 바닥과 이름 (town.js가 칠해요): brick 장터 · cinder 대장간 · sand 수련장 · moss 점술 숲 · yard 텃밭 흙
+  const quarters = [
+    { id: 'dock', name: '나루터', sub: '나루 창고 · 나룻배', x: 34, y: -3, r: 9 },
+    { id: 'market', name: '장터 거리', sub: '나루 잡화점', x: 45, y: -18.5, r: 8, floor: 'brick', fr: 6.6 },
+    { id: 'smith', name: '대장간 골목', sub: '대장장이 툴크', x: 71, y: -18.5, r: 8, floor: 'cinder', fr: 6.4 },
+    { id: 'yard', name: '수련장', sub: '수련 교관 도윤', x: 64, y: 17.5, r: 8, floor: 'sand', fr: 7 },
+    { id: 'luck', name: '점술 숲', sub: '점술사 미미', x: 42, y: 15, r: 7.5, floor: 'moss', fr: 6.6 },
+    { id: 'gate', name: '마을 문', sub: '숲으로 가는 길', x: 84, y: 2, r: 7 },
+    { id: 'field', name: '텃밭', sub: '', x: 79.5, y: 11, r: 5.5, floor: 'field', fr: 4.6 },
+  ];
+  const ex = { x: 93, y: 2.6 };
+  return { zone: -1, town: true, seed: 7, name: TOWN_NAME, clearings, paths, pois: [], chests: [], buildings, houses, quarters,
+    way: { x: C0.x + 5.9, y: C0.y - 4.8 }, portal: { x: C0.x - 6.2, y: C0.y - 3.7 }, rift: { x: C0.x + 12.8, y: C0.y - 5.4 },   // rift: 균열 입구 (12/3, 이정표 돌 너머)
+    lanterns: [{ x: C0.x + 2.3, y: C0.y - 2.3 }], exits: [{ x: ex.x, y: ex.y, to: 0, label: `구역 1 ${ZONES[0].name}`, ox: 1, oy: 0 }],
+    ruins: null, plaza: { x: C0.x, y: C0.y, r: 12.2 }, water: { x: 25.6 }, pier, quay: { y0: -24, y1: 15, w: 4.2 },
+    gate: { x: 86.6, y: 2.4 },
+    yard: [[61.4, 15.6], [63.3, 14.6], [65.3, 13.9]],   // 수련장 허수아비 셋: 울타리 문 안쪽에 한 줄
+    walks: [[[37, -1], [44, 1.6], [52, 2.6], [60, -3.5], [66, -11], [69, -15]], [[46, -14.5], [48, -9], [54, -4], [58, 7], [61, 11.5]],
+      [[66, 1.4], [74, 1.8], [83, 2.2]], [[43, 11.5], [48, 6], [53, -6], [57, -14], [60, -19]]],
+    well: { x: C0.x - 4.5, y: C0.y + 4.2 }, beacon: { x: C0.x - .4, y: C0.y + .6 }, bounds: MAP_BOUNDS, elites: [] };
 };
 // 훈련장: a round stone yard ringed by posts, nothing else in it — a place of its own for trying gear and skills
 window.generateArena = function () {

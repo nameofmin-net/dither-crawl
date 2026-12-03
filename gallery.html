@@ -137,14 +137,15 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612030411"></script>
-<script src="engine.js?v=202612030411"></script>
-<script src="items.js?v=202612030411"></script>
-<script src="pfx.js?v=202612030411"></script>
-<script src="pfx-ui.js?v=202612030411"></script>
-<script src="dungeon.js?v=202612030411"></script>
-<script src="game.js?v=202612030411"></script>
-<script src="dragon.js?v=202612030411"></script>
+<script src="map.js?v=202612030537"></script>
+<script src="engine.js?v=202612030537"></script>
+<script src="items.js?v=202612030537"></script>
+<script src="pfx.js?v=202612030537"></script>
+<script src="pfx-ui.js?v=202612030537"></script>
+<script src="dungeon.js?v=202612030537"></script>
+<script src="town.js?v=202612030537"></script>
+<script src="game.js?v=202612030537"></script>
+<script src="dragon.js?v=202612030537"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -237,9 +238,15 @@ const MAPS = [
   { id: 't_smith', town: true, name: '대장간', sub: '대장장이 툴크', icon: '⚒', draw: () => townPiece('smith'), desc: '레어 이상 장비의 옵션을 모두 다시 뽑는다. 레어 60G부터, 등급과 아이템 레벨에 따라 비싸진다. 문 옆 화덕에 불이 탄다.' },
   { id: 't_luck', town: true, name: '운수 상자 노점', sub: '점술사 미미', icon: '🎁', draw: () => townPiece('luck'), desc: '400G짜리 운수 상자. 무기·방어구·아무거나 중에 고른다. 레어 50% · 유니크 30% · 에픽 15% · 레전더리 5%.' },
   { id: 't_stash', town: true, name: '나루 창고', sub: '창고지기 베른', icon: '🏚', draw: () => townPiece('stash'), desc: '40칸 창고. 가방과 창고 사이를 클릭으로 옮긴다.' },
-  { id: 't_well', town: true, name: '우물', sub: '광장', icon: '⛲', draw: () => buildWell({ x: -2.5, y: -2.5 }), desc: '광장 한쪽의 지붕 덮인 우물.' },
-  { id: 't_1', town: true, name: '마을 · 등불 나루', sub: '광장', shot: 'gallery-shots/town1.png', desc: '돌바닥 광장 둘레에 상점 네 곳. 동쪽 길로 나가면 숲 1구역.' },
-  { id: 't_2', town: true, name: '마을 · 나루터', sub: '강가', shot: 'gallery-shots/town2.png', desc: '강가의 나무 다리와 매어 둔 배.' },
+  { id: 't_well', town: true, name: '우물', sub: '광장', icon: '⛲', draw: () => buildWell({ x: -2.5, y: -2.5 }), desc: '광장 서쪽의 지붕 덮인 우물. 두레박이 매달려 있어요.' },
+  { id: 't_quest', town: true, name: '의뢰 게시판', sub: '나루지기 하엘', icon: '📜', draw: () => townPiece('quest'), desc: '광장 서쪽, 작은 지붕을 얹은 게시판. 쪽지 여덟 장 중 하나에 붉은 표시. 하엘이 쪽지를 붙였다가 물러서서 읽어요.' },
+  { id: 't_trainer', town: true, name: '수련장 헛간', sub: '수련 교관 도윤', icon: '🥋', draw: () => townPiece('trainer'), desc: '모래 마당 한쪽의 열린 헛간. 뒷벽에 목검 걸이와 방패, 안에 긴 의자. 마당엔 허수아비 셋과 과녁 둘.' },
+  { id: 't_1', town: true, name: '마을 · 광장', sub: '큰 등불 둘레', shot: 'gallery-shots/town1.png', desc: '큰 등불·우물·게시판이 있는 돌바닥 광장. 길이 사방 구역으로 뻗어요: 북서쪽 장터 거리, 북동쪽 대장간 골목, 서쪽 나루터, 남서쪽 점술 숲, 남쪽 수련장, 동쪽 마을 문.' },
+  { id: 't_2', town: true, name: '마을 · 나루터', sub: '강가 · 나루 창고', shot: 'gallery-shots/town2.png', desc: '강을 따라 깐 널빤지 부두. 이끼 낀 곳간(나루 창고)과 도르래, 기중기, 그물 걸이, 어부 오두막, 나무 다리와 매어 둔 배.' },
+  { id: 't_4', town: true, name: '마을 · 장터 거리', sub: '나루 잡화점', shot: 'gallery-shots/town4.png', desc: '붉은 벽돌 장터. 줄무늬 차양을 단 2층 목골 잡화점, 진열창, 물약 판매대, 노점 둘, 짐수레, 머리 위로 엇갈린 삼각 깃발 줄.' },
+  { id: 't_5', town: true, name: '마을 · 대장간 골목', sub: '대장장이 툴크', shot: 'gallery-shots/town5.png', desc: '검은 숯 자갈 마당. 돌벽 대장간의 아치 문 안이 불빛으로 일렁이고, 옆의 큰 화덕 굴뚝에서 연기가 올라요. 모루·담금 물통·숫돌·무기 걸이·갑옷 받침, 화덕 옆에서 조는 고양이.' },
+  { id: 't_6', town: true, name: '마을 · 점술 숲', sub: '점술사 미미', shot: 'gallery-shots/town6.png', desc: '보랏빛 이끼와 꽃 사이의 별무늬 천막. 늙은 보라 잎 나무, 줄에 매단 등, 촛불 돌, 수정 덩이, 빛버섯, 별 깔개 위 수정 구슬 탁자. 보랏빛 반딧불이 떠돌아요.' },
+  { id: 't_7', town: true, name: '마을 · 수련장과 텃밭', sub: '수련 교관 도윤', shot: 'gallery-shots/town7.png', desc: '울타리 친 모래 마당(갈퀴 자국), 문 양쪽 칼 깃발, 허수아비 셋, 과녁, 짚단. 그 옆 텃밭엔 이랑과 허수아비, 닭장과 닭 세 마리.' },
   { id: 'a_1', name: '구역 1 장면', sub: '이끼 숲 어귀', shot: 'gallery-shots/zone00.png', desc: '갈림길과 옆 공터가 있는 첫 구역. 해질녘이라 해가 낮게 깔려 그림자가 보랏빛으로 길게 눕고, 햇빛 받는 쪽은 금빛으로 물든다.' },
   { id: 'a_2', name: '구역 2 장면', sub: '포자 골짜기', shot: 'gallery-shots/zone01.png', desc: '포자 버섯이 섞이는 골짜기. 갈림길마다 옆 공터와 발견 장소가 숨어 있다.' },
   { id: 'a_3', name: '구역 3 장면', sub: '무너진 사당', shot: 'gallery-shots/zone02.png', desc: '마지막 빈터의 무너진 사당. 돌바닥과 기둥 사이에 정예가 지킨다.' },
@@ -273,8 +280,8 @@ const MAPS = [
   { id: 'z_21', name: '구역 22 장면', sub: '깨진 밤하늘', shot: 'gallery-shots/zone21.png', desc: '별빛 틈의 구역 22. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_22', name: '구역 23 장면', sub: '별 부스러기 길', shot: 'gallery-shots/zone22.png', desc: '별빛 틈의 구역 23. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
   { id: 'z_23', name: '구역 24 장면', sub: '틈의 중심', shot: 'gallery-shots/zone23.png', desc: '별빛 틈의 구역 24. 게임 화면 그대로 찍은 모습이에요 (2026-11-30, 넓어진 맵·새 지형).' },
-  { id: 't_0', town: true, name: '마을 · 등불 나루 전경', sub: '광장과 강', shot: 'gallery-shots/town0.png', desc: '강가에 자리 잡은 마을 전경. 광장, 상점, 나루터가 한눈에 보여요.' },
-  { id: 't_3', town: true, name: '마을 · 이정표 돌과 등불 문', sub: '광장', shot: 'gallery-shots/town3.png', desc: '광장 동쪽의 이정표 돌, 서쪽에는 귀환하면 생기는 등불 문.' },
+  { id: 't_0', town: true, name: '마을 · 등불 나루 전경', sub: '광장과 일곱 구역', shot: 'gallery-shots/town0.png', desc: '강가에 자리 잡은 마을 전경. 가운데 광장을 나루터·장터 거리·대장간 골목·점술 숲·수련장·텃밭·마을 문이 둘러싸요.' },
+  { id: 't_3', town: true, name: '마을 · 이정표 돌과 등불 문', sub: '광장 북쪽', shot: 'gallery-shots/town3.png', desc: '광장 북동쪽의 이정표 돌, 서쪽에는 귀환하면 생기는 등불 문. 동쪽 끝엔 균열 입구 선돌.' },
   { id: 'a_14', name: '타격 연출', sub: '치명타 · 처치 · 레벨업', shot: 'gallery-shots/fx1.png', desc: '치명타 순간의 흰 별빛, 쓰러진 적에서 튀어나와 날아오는 초록 경험치 알갱이, 레벨업 때 주인공을 감싸고 올라가는 금빛 기둥. 맞으면 화면 가장자리가 붉게 번쩍인다.' },
   { id: 'a_13', name: '구역 출구 · 워프 문', sub: '이끼 숲 구역 2', shot: 'gallery-shots/exit1.png', desc: '구역 끝의 파란 워프 문과, 문 쪽으로 흐르는 바닥 화살표.' },
   { id: 'a_12', name: '가시덤불 여우 무리', sub: '이끼 숲 (구역 1~3)', shot: 'gallery-shots/area-fox.png', desc: '여우 넷이 둘레를 돌며 하나씩 달려들어 문다.' },

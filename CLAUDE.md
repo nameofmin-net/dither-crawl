@@ -1,7 +1,7 @@
 # Dither Crawl — 작업 규칙
 
 ## 구조
-- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → pfx-ui.js → title.js → dungeon.js → game.js → dragon.js → camp.js → cloud.js
+- `index.html` — 게임 본편 진입점. 스크립트 로드 순서: map.js → engine.js → items.js → pfx.js → pfx-ui.js → title.js → dungeon.js → town.js → game.js → dragon.js → camp.js → cloud.js
 - `gallery.html` — 도감(같은 스크립트 사용)
 - `gallery-skills/` — 도감 '스킬 GIF' 탭 움짤(스킬 id.gif, 240x180·25fps). `node tools/skillgif/record.js [id 앞 글자…]`로 찍음(Playwright+ffmpeg, 전부 약 3분). 스킬 연출을 고치면 그 스킬만 다시 찍는다(예: `… record.js fs_`)
 - `map.js` (~215줄) — ZONES/REGIONS, 구역·마을·훈련장 맵 생성
@@ -18,6 +18,8 @@
 - `pfx-ui.js` — pixelfx 0.3.1 UI 효과(level-up·quest-complete)와 이 게임 전용 효과(mastery-up), 법사 스킬용 pixelfx 원본 효과(fire-breath·flamethrower·campfire·blizzard-vortex·ice-crystal·frost-breath·blizzard·storm-cloud·ball-lightning·force-field·magic-circle-cast·boulder·burning, 12/1 main에서 받음)를 따로 묶은 번들, `window.PFXUI`. 원본·만드는 법은 `tools/pfx-ui/`(pixelfx 소스 MIT 동봉, `mastery-up.js`, `build.sh`로 다시 묶음). pfx-ui.js도 직접 고치지 말고 tools/pfx-ui에서 고쳐 다시 묶는다
 - `dungeon.js` — 새 던전(거미 동굴·고블린 소굴…) 데이터·몹·보스를 한 파일에(game.js 앞에서 읽음, `window.DN`). 읽을 땐 `window.DN`만 만들고, 게임 중엔 game.js 전역(G·MAP·sphere·spawnEnemy·bossImpact…)을 씀. game.js는 `if (window.DN) …` 갈고리로 부름: 굽기(DN.floor·decorate·feature·lightBake), 몹(DN.spawned·ai·drawer·death·drawWorld·tick), 보스(LATE_BOSS·sig), 표(REGION_LOOK·PIT_LOOK·GATE_STYLE·PHASE_LOOK·BOSSES… DN.*을 SAMPLE_NAMES 앞에서 Object.assign), 소리(DN.SFX). 도감은 DN.GAL(적 카드)·galSpawn·galFrame(순환)·GAL_SOUNDS. 맵 표시는 `MAP.den`('spider'·'goblin'), MAP.cave(프롤로그 동굴)와 따로
 - `cloud.js` — 구글 로그인 클라우드 저장(index.html만, game.js 뒤). Firebase 프로젝트 dither-66e05(설정값은 공개돼도 되는 값), 로그인은 `vendor/firebase/`(SDK 12.19.0 app·auth, 읽지 말 것)를 필요할 때 import, 저장은 Firestore REST `saves/{uid}/slots/{0..2}`(규칙: 자기 uid만 읽기·쓰기). Pages 주소·localhost에서만 켜짐. 슬롯은 게스트 3개(GUEST_KEYS, 이 기기만)와 구글 3개(gKeys(uid) = `dc-g-{uid}-{i}` 사본 ↔ 클라우드), dc_mode='guest'|'g:{uid}'
+- `town.js` — 마을 '등불 나루'의 집·소품·바닥·주인·마을 사람(dungeon.js 뒤, game.js 앞, index·train·gallery). 배치(어디에 무엇)는 map.js generateTown의 houses·quarters·buildings·yard·walks·gate, 그림은 여기. 벽·지붕은 pane()(평면 한 장을 픽셀마다 깊이 보며 칠하는 붓)+무늬 함수(wPlaster·wStone·wPlank·wLog, rShingle·rThatch·rTile, 문·창·간판 FEAT), 집은 gableHouse(앞면 +y/+x·옆면·지붕만 보임: 큰 건물은 자기 마당의 북·서쪽에). game.js가 부르는 것: townObstacles·buildTown·townGround(groundColor)·drawNpcs·nearNpc·buildWell·buildHouse(도감)·HOUSE·NPC_LOOK. 네모 막힘 {hx, hy}는 game.js obRect
+- `tools/townshot/shot.js` — 마을 사진(헤드리스): 전경 town-all.png + 가게마다 게임 화면, `TOUCH=1`이면 폰, `GAL=1 … gallery-shots`면 도감 town0~7.png
 - `audio/music`, `audio/sfx` — mp3. 출처는 `audio/CREDITS.md`
 
 ## 연출 규칙: pixelfx 적극 활용
@@ -138,3 +140,4 @@
 - 2026-12-03: 저장 초기화(사용자 요청: 지금까지 저장된 캐릭터 모두 처음부터) — game.js SAVE_EPOCH 1, 새 캐릭터는 ep 1(newCharacter). 게임을 열 때(game.js 맨 앞, GUEST_KEYS 뒤) ep가 없거나 낮은 게스트 슬롯·구글 사본(dc-g-*)을 지우고 한 벌을 dc-old-{키}에 남김. loadCharacter·renderTitleSlots·hasSave도 oldSave(raw)면 빈 슬롯. cloud.js doSync는 클라우드의 옛 캐릭터를 지우고(updateTime 조건) 빈 슬롯으로, takeCloud는 옛것을 안 받음, 올리다 부딪힌 상대가 옛것이면 묻지 않고 덮어씀. 다시 모두 초기화하려면 SAVE_EPOCH를 올리면 됨.
 - 2026-12-03: 잔몹 체력 성장(사용자: 마지막 던전 잔몹이 한 방) — 같은 레벨 표준 장비로 잔몹 평타가 숲 1.3대 → 별빛 틈 0.3대로 줄던 것. game.js mobHpGrow(L) = 1+.045×max(0, L−5)(정예 eliteHpGrow와 같은 곡선, 보스 빼고 모든 몹)로 끝까지 0.8~1대(흔한 무기·강화 없으면 1.2~1.7대). tools/balance/power.js도 mobHpGrow를 씀.
 - 2026-12-03: 후반 레벨업 느리게(사용자: 너무 잘 오름, 갈수록 레벨업 어렵게) — xpNeed에 ×(1 + XP_LATE×max(0, L−10)), XP_LATE .012: 한 레벨에 같은 레벨 몹 Lv10 70 → Lv40 84 → Lv59 95마리(전엔 70 → 60으로 줄었음). 다 깨면 마지막 보스 앞 Lv55, 85%면 Lv52, 모자란 건 균열로. 전설 레벨(paraNeed = xpNeed(59) 기준)도 1.59배 느려짐. 숙련도는 그대로(xpNeedV1).
+- 2026-12-03: 마을 넓히기·구역별 분위기(사용자: 마을을 크게, 구역마다 상점 성격에 맞는 집과 분위기) — 걸을 수 있는 땅 약 2.1배(1042→2227칸²). map.js generateTown: 광장(큰 등불·우물·게시판·이정표 돌·등불 문·균열 입구)을 가운데 두고 일곱 구역 — 서쪽 나루터(강 따라 널빤지 부두, 이끼 지붕 곳간=나루 창고·도르래·기중기·그물 걸이·어부 오두막·나룻배), 북서 장터 거리(붉은 벽돌 바닥, 줄무늬 차양 2층 목골 잡화점·진열창·물약 판매대·노점 둘·짐수레·삼각 깃발 줄), 북쪽 뒷골목 살림집 넷(회벽 초가·돌벽·푸른 판자·통나무, 굴뚝 연기·화분·울타리), 북동 대장간 골목(검은 숯 자갈 마당, 돌벽 대장간 아치 문 불빛·큰 화덕 굴뚝·모루·담금 물통·숫돌·무기 걸이·갑옷 받침·조는 고양이), 남서 점술 숲(보랏빛 이끼, 별무늬 천막·수정 구슬·별 깔개·등 줄·촛불 돌·수정·보라 나무·반딧불), 남쪽 수련장(울타리 친 모래 마당·헛간·칼 깃발·허수아비 MAP.yard·과녁), 남동 텃밭(닭장·허수아비)과 동쪽 마을 문. 매 프레임은 drawTownLife(연기·화덕 불빛·수정 구슬·촛불·반딧불), 마을 사람은 MAP.walks 길을 오감. 집이 칠한 픽셀은 ground=0(나뭇잎 그림자 얼룩 없음), 마을 나무는 townTree로 구워 둠(흔들리는 잎이면 마을에서 5ms 더 듦). 하엘 둘러보기·가게 첫 인사 말을 구역에 맞게. 도감: 의뢰 게시판·수련장 헛간 카드, 마을 사진 town0~7.

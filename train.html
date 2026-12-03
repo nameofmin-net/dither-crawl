@@ -36,6 +36,10 @@
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink); }
   body { font: 12px/1.35 Galmuri11, sans-serif; overflow: hidden; user-select: none; }
+  /* 폰(갤럭시 크롬·삼성 인터넷): 누를 때 뜨는 하늘색 탭 하이라이트·길게 눌러 글자 선택·콜아웃을 없앰. 글자 입력칸만 선택·편집 그대로 */
+  html, html * { -webkit-tap-highlight-color: transparent; }
+  body { -webkit-user-select: none; -webkit-touch-callout: none; }
+  input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   #stage { position: fixed; inset: 0; overflow: hidden; background: #3e5a3a; }
   canvas#c { display: block; width: 100vw; height: 100vh; object-fit: cover; image-rendering: pixelated; touch-action: none; cursor: crosshair; outline: none; }
   .panel { background: rgba(255, 255, 255, .84); padding: 6px 10px; }
@@ -516,7 +520,7 @@
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612031507">
+<link rel="stylesheet" href="ui.css?v=202612032340">
 </head>
 <body>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
@@ -610,7 +614,7 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612031507"></script>
+<script src="map.js?v=202612032340"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -636,16 +640,16 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612031507"></script>
-<script src="items.js?v=202612031507"></script>
-<script src="pfx.js?v=202612031507"></script>
-<script src="pfx-ui.js?v=202612031507"></script>
+<script src="engine.js?v=202612032340"></script>
+<script src="items.js?v=202612032340"></script>
+<script src="pfx.js?v=202612032340"></script>
+<script src="pfx-ui.js?v=202612032340"></script>
 <script>window.TRAIN = true;</script>
-<script src="dungeon.js?v=202612031507"></script>
-<script src="town.js?v=202612031507"></script>
-<script src="game.js?v=202612031507"></script>
-<script src="dragon.js?v=202612031507"></script>
-<script src="worldmap.js?v=202612031507"></script>
-<script src="train.js?v=202612031507"></script>
+<script src="dungeon.js?v=202612032340"></script>
+<script src="town.js?v=202612032340"></script>
+<script src="game.js?v=202612032340"></script>
+<script src="dragon.js?v=202612032340"></script>
+<script src="worldmap.js?v=202612032340"></script>
+<script src="train.js?v=202612032340"></script>
 </body>
 </html>

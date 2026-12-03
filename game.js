@@ -4100,7 +4100,7 @@ function toast(html, hold = 2.2) { const t = $('toast'); t.innerHTML = touchText
 // 터치 화면에선 키보드 키 대신 버튼 이름으로 (안내·알림·상태 글)
 const TOUCH_TXT = [['P 능력치 창', '능력치 창'], ['U 창에서 스킬을 끌어다 놓으세요', '스킬 창 오른쪽 단축키 칸에 놓아요'], ['U 창', '스킬 창'],
   ['클릭하거나 진열대로 끌면 팔기', '두 번 누르면 팔기'], ['클릭하거나 창고로 끌면 맡겨요.', '두 번 누르면 맡겨요.'], ['I로 열어서', '가방을 열어'], ['I에서 「정리」', '가방에서 「정리」'], ['C 키에', 'C 버튼에'],
-  [' 마우스를 올리고 L을 누르면 풀려요.', ' 잠금은 PC에서 L로 풀어요.'], [' 되돌리려면 Ctrl+Z', ' 「되돌리기」로 되돌려요'], [' (Ctrl+Z)', '']];
+  [' 마우스를 올리고 L을 누르면 풀려요.', ' 장비를 눌러 「잠금 풀기」로 풀어요.'], [' 되돌리려면 Ctrl+Z', ' 「되돌리기」로 되돌려요'], [' (Ctrl+Z)', '']];
 function touchText(t) { if (!TOUCHY() || typeof t !== 'string') return t; for (const [a, b] of TOUCH_TXT) t = t.split(a).join(b); return t; }
 /* 위쪽 글 쌓기(12/1): 안내(#tut)·알림(#toast)·상태 글·보스 막대가 서로 겹치지 않게 위에서부터 차례로 놓는다.
    터치: 구슬 아래에서 시작, 보스 막대는 구슬과 위 버튼 사이에 들어가면 거기, 안 들어가면 맨 위 칸. PC: 알림을 안내 아래로만 민다 */
@@ -4441,6 +4441,8 @@ function buildTouch() {
   // 창 안 물건: 손가락으로 한 번 누르면 설명만(손을 떼도 남는다), 같은 것을 한 번 더 누르면 원래 클릭(장착·구매 등). 길게 누르기로 분해하던 것은 뺌(잘못 눌러 장비가 사라짐)
   const TIPS = '.bitem, #inv .slot, #town .cell';
   let armed = null, lastTouch = 0;
+  touch.arm = el => { armed = el; };   // 설명 카드의 버튼(tipActClick)이 그 물건을 '한 번 더 누른' 것으로
+  $('tip').addEventListener('click', tipActClick);
   addEventListener('pointerleave', ev => { if (ev.pointerType === 'touch' && ev.target.closest && ev.target.closest(TIPS)) ev.stopPropagation(); }, true);
   addEventListener('pointerdown', ev => {
     if (ev.pointerType !== 'touch') return; lastTouch = performance.now();
@@ -4505,7 +4507,7 @@ function buildTouch() {
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 조이스틱', '이동 · 메뉴 「조이스틱 조정」에서 자리·크기, 고정/누른 자리'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
       ['공격 둘레 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
-      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명 · 한 번 더 누르면 끼우기·사기 · 분해는 가방의 「분해」를 누르고 장비를 눌러요'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
+      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명과 버튼(장착·팔기·사기·맡기기·잠그기) · 한 번 더 누르면 바로 · 분해는 가방의 「분해」를 누르고 장비를 눌러요'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   // 체력·마나 막대(구슬 대신, 왼쪽 위): 레벨 칸 + 체력(따라 줄어드는 흰 자국) + 마나 + 경험치 줄
   const mb = document.createElement('div'); mb.id = 'mbars';
@@ -16171,7 +16173,25 @@ function tipCard(it, where, vs, role) {
   const eff = effIlvl(it), req = `아이템 레벨 ${it.ilvl}${eff < it.ilvl ? ` <span style="color:#ffb347">(지금은 ${eff}만큼 · Lv ${it.ilvl - ILVL_OVER}부터 제 힘)</span>` : ''} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
   return `${head}<div class="th" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${b.name}</div><div class="sub">${kind}</div></span></div>
     ${big}${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
-    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div><div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`);
+    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div>${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
+}
+// 폰: 설명 카드 아래 누르는 버튼 줄(장착·팔기·사기·맡기기… · 잠그기 · 닫기). 물건을 한 번 더 눌러도 되지만, 잠그기는 폰에선 여기서만 할 수 있어요
+const TIP_ACT = { bag: '장착', equipped: '벗기', sell: '팔기', buy: '사기', smith: '고르기', smitheq: '고르기', stash: '꺼내기', stashbag: '맡기기' };
+function tipActClick(ev) {
+  const b = ev.target.closest && ev.target.closest('[data-ta]'); if (!b || !tipFor) return;
+  ev.stopPropagation(); ev.preventDefault();
+  const { it, el } = tipFor, a = b.dataset.ta;
+  if (a === 'x') { hideTip(); if (touch.arm) touch.arm(null); return; }
+  if (a === 'lock') { toggleLock(it); return; }
+  if (a === 'go' && el && el.isConnected) { if (touch.arm) touch.arm(el); el.click(); }
+}
+function tipActs(it, where) {
+  if (!TOUCHY() || !(where in TIP_ACT) || (salvMode && (where === 'bag' || where === 'equipped'))) return '';
+  const price = where === 'sell' ? ` · ${sellPrice(it)}G` : where === 'buy' ? ` · ${buyPrice(it)}G` : '';
+  const shut = where === 'sell' && it.lock, poor = where === 'buy' && C.gold < buyPrice(it);
+  const go = `<button type="button" data-ta="go" class="go${poor ? ' poor' : ''}"${shut ? ' disabled' : ''}>${shut ? '잠긴 장비' : TIP_ACT[where] + price}</button>`;
+  const lock = where !== 'buy' ? `<button type="button" data-ta="lock" class="lk${it.lock ? ' on' : ''}">${it.lock ? '잠금 풀기' : '잠그기'}</button>` : '';
+  return `<div class="tact">${go}${lock}<button type="button" data-ta="x" class="x" aria-label="닫기">✕</button></div>`;
 }
 // 세트 장비 설명: 몇 개 끼었는지, 2·4세트 보너스 (켜진 줄은 밝은 초록)
 function setLines(it) {
@@ -16194,7 +16214,9 @@ function tipCmpEl() {
   if (!c && $('tip')) { c = document.createElement('div'); c.id = 'tipc'; $('tip').after(c); }
   return c;
 }
+let tipFor = null;   // 폰: 설명을 띄운 물건과 그 칸(버튼 줄이 누를 곳)
 function showTip(it, ev, where) {
+  tipFor = { it, where, el: ev && ev.target && ev.target.closest ? ev.target.closest('.bitem, #inv .slot, #town .cell') : null };
   const slot = cmpSlot(it, where);
   let cur = slot ? C.equip[slot] || null : null;
   if (cur === it) cur = null;
@@ -16212,6 +16234,7 @@ function showTip(it, ev, where) {
 function moveTip(ev) {
   // the card under the mouse sits next to the cursor, the worn one beyond it, both on whichever side has room
   const t = $('tip'), c = $('tipc'), two = c && c.style.display === 'block', gap = 6;
+  if (TOUCHY() && tipFor && tipFor.el && t.style.display === 'block') return placeTipTouch(t, two ? c : null, tipFor.el);
   const k = uiK(t);   // 폰은 툴팁도 창처럼 키워 그림(transform)
   const w = t.offsetWidth * k, h = t.offsetHeight * k, wc = two ? c.offsetWidth * k : 0, hc = two ? c.offsetHeight * k : 0, W = w + (two ? gap + wc : 0);
   let right = ev.clientX + 18 + W <= innerWidth - 8;
@@ -16221,9 +16244,30 @@ function moveTip(ev) {
   t.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; t.style.top = top(h) + 'px';
   if (two) { const xc = right ? x + w + gap : x - gap - wc; c.style.left = Math.max(8, Math.min(xc, innerWidth - wc - 8)) + 'px'; c.style.top = top(hc) + 'px'; }
 }
+// 폰: 누른 물건 옆(자리가 넓은 쪽)에 설명 카드와 착용 중 카드를 나란히 — 서로 겹치지 않고, 누른 물건은 되도록 가리지 않고,
+// 화면 높이에 다 들어가게 배율을 줄여서(카드 안은 스크롤이 안 되니 잘리면 못 읽음). 두 카드는 같은 배율·같은 높이에서 시작
+function placeTipTouch(t, c, el, top = 8) {
+  const wk = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wk')) || 1, gap = 8, pad = 8;
+  const w0 = t.offsetWidth, h0 = t.offsetHeight, wc0 = c ? c.offsetWidth : 0, hc0 = c ? c.offsetHeight : 0;
+  const k = Math.min(wk, (innerHeight - top - pad) / Math.max(h0, hc0, 1), (innerWidth - pad * 2 - (c ? gap : 0)) / Math.max(w0 + wc0, 1));
+  for (const e of c ? [t, c] : [t]) { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k.toFixed(3)})`; }
+  const w = w0 * k, wc = wc0 * k, W = w + (c ? gap + wc : 0), H = Math.max(h0, hc0) * k;
+  const r = el.getBoundingClientRect(), room = { L: r.left - pad, R: innerWidth - r.right - pad };
+  const right = room.R >= W + 12 || (room.L < W + 12 && room.R >= room.L);   // 들어가는 쪽, 둘 다 안 되면 넓은 쪽
+  let x0 = right ? r.right + 12 : r.left - 12 - W;
+  x0 = Math.max(pad, Math.min(x0, innerWidth - pad - W));
+  const y0 = Math.max(top, Math.min(r.top + r.height / 2 - H * .3, innerHeight - pad - H));
+  // 오른쪽 위 ✕ 닫기 버튼(#touchclose)을 덮으면 그 아래로 내려서 다시
+  const cb = touch.close && touch.close.classList.contains('on') ? touch.close.getBoundingClientRect() : null;
+  if (cb && top < cb.bottom && x0 + W > cb.left - 4 && y0 < cb.bottom + 4) return placeTipTouch(t, c, el, Math.ceil(cb.bottom + 6));
+  // 설명 카드가 물건 쪽, 착용 중 카드는 그 너머
+  const xt = right ? x0 : x0 + (c ? wc + gap : 0), xc = right ? x0 + w + gap : x0;
+  t.style.left = xt + 'px'; t.style.top = y0 + 'px';
+  if (c) { c.style.left = xc + 'px'; c.style.top = y0 + 'px'; }
+}
 // 12/2 PC UI: 장비 툴팁 테두리를 등급 색으로 (디아블로4처럼). 버프·스킬 툴팁은 원래 청동 테두리
 function rimTip(el, it) { if (!el) return; if (it) el.style.setProperty('border-color', `color-mix(in srgb, ${itemCss(it)} 75%, #2a1a0a)`, 'important'); else el.style.removeProperty('border-color'); }
-function hideTip() { $('tip').style.display = 'none'; rimTip($('tip'), null); if ($('tipc')) { $('tipc').style.display = 'none'; rimTip($('tipc'), null); } }
+function hideTip() { tipFor = null; $('tip').style.display = 'none'; $('tip').style.transform = ''; if ($('tipc')) $('tipc').style.transform = ''; rimTip($('tip'), null); if ($('tipc')) { $('tipc').style.display = 'none'; rimTip($('tipc'), null); } }
 function equipChanged() {
   const hpFrac = G.player.hp / ST.maxHp;
   ST = computeStats();

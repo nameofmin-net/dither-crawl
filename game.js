@@ -8099,6 +8099,21 @@ function mobFxPal() { const el = (ZONES[MAP.zone] || {}).elem; return el && el !
 // each spot, every other copy mirrored), and finished frames go back to a pool instead of being thrown away
 const PFX_SHARE = new Map(), PFX_POOL = new Map();
 let PFX_TICK = 0;
+// 안전장치 (12/3): pixelfx 붓(Painter)의 1px 선(line)은 끝점이 숫자가 아니면(NaN) 영영 안 끝나요. 'shadow-tendrils'는 촉수 끝 마디 굵기가
+// NaN이라(끝 마디가 촉수 길이를 살짝 넘어 (1-d)^.75가 됨) 그 끝만 수면 위로 나온 틈에 그리면 게임이 통째로 굳었어요(두르감 '대지 가르기'·그림자 장막).
+// 두 번들(pfx.js·pfx-ui.js)의 붓을 한 번 꺼내 line에 문지기를 붙여요: 끝점이 숫자가 아니거나 터무니없이 긴 선은 그리지 않아요(그림은 그대로)
+function guardPfxLine(L) {
+  if (!L || !L.createFx || !L.createFrame) return;
+  try {
+    let P = null;
+    L.createFx({ meta: { duration: 1 }, draw(p) { P = Object.getPrototypeOf(p); } }).draw(L.createFrame(4, 4, 0, 0));
+    if (!P || typeof P.line !== 'function' || P.line.safe) return;
+    const line = P.line;
+    P.line = function (x0, y0, x1, y1, c, a) { if (!Number.isFinite(x0 + y0 + x1 + y1) || Math.abs(x1 - x0) + Math.abs(y1 - y0) > 8192) return; return line.call(this, x0, y0, x1, y1, c, a); };
+    P.line.safe = true;
+  } catch (e) { console.warn('pixelfx line guard', e); }
+}
+guardPfxLine(window.PFXLIB); guardPfxLine(window.PFXUI);
 function pfxFrame(L, w, h) {   // PFXLIB and PFXUI frames are the same {w, h, color, light}, so one pool serves both
   const a = PFX_POOL.get(w * 4096 + h), f = a && a.pop();
   if (f) { f.refs = 1; return f; }
@@ -11783,6 +11798,7 @@ function update(dt) {
       if (!(PITS && pitFall(e, mx, my, flying))) { e.bonk = moveBy(e, mx, my, e.r); if (flying && alive(e) && Math.hypot(e.vx, e.vy) > 4 && (e.bonk || Math.hypot(e.x - ex0, e.y - ey0) < Math.hypot(mx, my) * .6)) wallSlam(e); } }
   }
   G.atkE = null;
+  ageSpikes(dt);   // 이번 프레임에 바위를 흘린 보스가 없으면(쓰러짐·없음) 세상 시간으로
   // keep enemies from stacking on each other or the player
   const live = G.enemies.filter(e => alive(e) && e.awake && !e.yard);
   for (let a = 0; a < live.length; a++) {
@@ -12119,7 +12135,7 @@ function updateBoss(e, dt, dx, dy, dist, spd) {
   if (e.offstage) return;   // 틈으로 물러나 있는 동안은 마지막 장면(dragon.js)이 움직여요
   if (e.kind === 'dragon') return window.updateDragon && updateDragon(e, dt, dx, dy, dist, spd);
   if (e.kind === 'brute') return updateBrute(e, dt, dx, dy, dist, spd);
-  if (e.kind === 'rift') for (const s of G.spikes) if (e.rs) s.t += dt;   // 특수 공격 동안에도 솟은 바위는 가라앉아요
+  if (e.kind === 'rift' && e.rs) ageSpikes(dt);   // 특수 공격 동안에도 솟은 바위는 가라앉아요
   if (e.kind === 'rift' && e.awake && riftSpecial(e, dt, dx, dy, dist)) return;
   if (e.kind === 'ashlord' && e.awake && !G.over) {   // 재의 군주: rows of floor tiles turn to lava one after another
     e.lavaCd = (e.lavaCd == null ? 4 : e.lavaCd) - dt;
@@ -12130,7 +12146,7 @@ function updateBoss(e, dt, dx, dy, dist, spd) {
       setStatus('바닥이 용암으로 바뀐다!');
     }
   }
-  for (const s of G.spikes) s.t += dt;
+  ageSpikes(dt);
   if (e.state === 'chase') {
     e.cd -= dt;
     const turn = angDiff(Math.atan2(dy, dx), e.yaw);
@@ -14922,6 +14938,8 @@ function drawKeeperTelegraph(e) {
   }
 }
 const SLAB_C = [[70, 66, 56], [92, 86, 72], [112, 104, 86]], RIFT_SLAB = [[70, 56, 112], [100, 82, 156], [146, 126, 204]];
+// 솟은 바위판·뿌리는 한 프레임에 한 번 가라앉아요. 보스가 제 시간(템포)으로 먼저 흘리고, 보스가 쓰러지거나 없으면 세상 시간으로 (12/3: 두르감이 쓰러지면 바위판이 그대로 멈춰 남던 것)
+function ageSpikes(dt) { if (G.spikeT === G.time) return; G.spikeT = G.time; for (const s of G.spikes) s.t += dt; }
 const tintSlabs = (n0, pal) => { for (let i = n0; i < G.spikes.length; i++) G.spikes[i].pal = pal; };   // 틈의 바위: the same slabs in night-violet stone
 function drawRockSlab(s) {
   // 솟는 바위판: a broken plate of swamp-bed rock punches up leaning away from the blow, holds, then sinks back into the mud
@@ -18730,6 +18748,7 @@ function zLine(a, b, col, w = 1, dz = 0) {
 // needs a third of the balls; the tube's light and the end caps work as in capsule()
 function taper(a, b, r0, r1, col, mode) {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), rm = Math.min(r0, r1);
+  if (!(len >= 0) || !(Math.max(r0, r1) > 0)) return;   // 안전장치: 끝이나 굵기가 숫자가 아니면(NaN)·굵기가 0 이하면 아래 반복이 안 끝나요
   if (len < rm * .45) return capsule(a, b, r0, r1, () => col, mode);
   const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, uz = (b[2] - a[2]) / len;
   const sx = (ux - uy) / R2, v = (ux + uy) / R2, sy = v * SIN - uz * COS, sz = v * COS + uz * SIN, m = Math.hypot(sx, sy, sz) || 1, ax = [sx / m, sy / m, sz / m];
@@ -18739,7 +18758,7 @@ function taper(a, b, r0, r1, col, mode) {
     sphere(a[0] + ux * Math.min(u, len), a[1] + uy * Math.min(u, len), a[2] + uz * Math.min(u, len), last ? r1 : r, col, mode);
     if (last) break;
     const rr = Math.max(rm, r), px = rr * S * (MOBSCALE ? MOBSCALE.k : 1);   // 작게 보이는 관은 공 사이가 넓어도 테두리가 매끈해요
-    u = Math.min(len, u + rr * (mode === 'void' ? .7 : px < 5 ? .95 : px < 9 ? .75 : .6));   // 별밤 몸은 안이 평평해서 더 듬성듬성해도 같아 보여요
+    u = Math.min(len, u + Math.max(1e-3, rr * (mode === 'void' ? .7 : px < 5 ? .95 : px < 9 ? .75 : .6)));   // 별밤 몸은 안이 평평해서 더 듬성듬성해도 같아 보여요 · 굵기가 0으로 가늘어지는 끝도 반드시 끝까지 가요
   }
   TUBE = null;
 }
@@ -19216,7 +19235,7 @@ function bruteSmashRocks(e) { const hx = e.x + Math.cos(e.yaw) * 2.6, hy = e.y +
 function bruteLandRocks(e) { bruteRing(e.x, e.y, 2, 12); bruteRing(e.x, e.y, 3.1, 18); }
 function updateBrute(e, dt, dx, dy, dist, spd) {
   const p = G.player, frac = e.hp / e.maxHp, rage = frac < .5 ? 1.35 : 1, hurt = (m, x, y) => { if (p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * m, x, y, e.lvl, true); };
-  for (const s2 of G.spikes) s2.t += dt;
+  ageSpikes(dt);
   if (e.state === 'chase') {
     e.cd -= dt * rage;
     e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -2.4 * dt, 2.4 * dt);

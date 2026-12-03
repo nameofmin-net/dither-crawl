@@ -1,25 +1,41 @@
 # Dither Crawl 사운드 출처
 
-모든 샘플과 음악은 CC0 1.0 (퍼블릭 도메인)입니다. 출처 표시 의무는 없지만 감사의 뜻으로 적어 둡니다.
+효과음과 환경음은 CC0 1.0 (퍼블릭 도메인)입니다. 출처 표시 의무는 없지만 감사의 뜻으로 적어 둡니다.
 게임에 들어가기 전에 잘라내고(한 번 치는 소리만), 페이드, -16 LUFS 맞춤, 모노 96 kbps MP3로 바꿨어요.
+배경음악(환경음 빼고)은 CC0가 아니에요: 아래처럼 Suno로 만든 곡이라 이 게임용이에요.
 
 ## 배경음악 (audio/music)
+2026-12-03에 **Suno**(suno.com, 모델 v6, 연주곡)로 새로 만들었어요. Pro 요금제를 구독하는 동안 만들고 Suno의 다운로드로 받은 곡이라 Suno 약관상 곡의 권리는 만든 사람(저장소 주인)에게 있고 상업 이용도 돼요. CC0가 아니니 다른 곳에 가져다 쓰려면 저장소 주인에게 물어봐 주세요.
+곡마다 2버전을 만들어 Suno의 듣기 분석(목소리 유무·분위기·루프)으로 하나를 고르고, `tools/bgm/loop.py`로 맨 앞 무음·끝 페이드를 자르고 인트로는 남긴 채 본문 끝을 본문 시작 바로 앞 소리로 2초 겹쳐(루프 시작 초는 game.js `MUSIC_LOOP`), −16 LUFS·112 kbps 스테레오 MP3로 바꿨어요.
+
+| 파일 | 쓰는 곳 | Suno 곡 제목 · 스타일 요약 |
+| --- | --- | --- |
+| title.mp3 | 타이틀 화면 · 엔딩 | Dither Crawl - Title · 첼로·하프·종, 느리게 커지는 어두운 오케스트라 |
+| town.mp3 | 마을 '등불 나루' | Dither Crawl - Lantern Ferry · 나무 피리·류트·피치카토, 해 질 녘 강가 마을 |
+| forest.mp3 | 이끼 숲 | Dither Crawl - Mossy Forest · 하프·목관·현, 신비로운 숲 |
+| castle.mp3 | 무너진 사당(구역 3) · 무너진 성채 | Dither Crawl - Fallen Citadel · 파이프 오르간·종·합창 |
+| spider.mp3 | 거미 동굴 | Dither Crawl - Spider Cave · 피치카토·오르골·저음 울림 |
+| marsh.mp3 | 안개 늪 | Dither Crawl - Misty Marsh · 플루트·활 현·안개 패드 |
+| goblin.mp3 | 고블린 소굴 | Dither Crawl - Goblin Warren · 바순·피치카토·마림바 |
+| canyon.mp3 | 붉은 협곡 | Dither Crawl - Red Canyon · 샤쿠하치·현·타이코 |
+| desert.mp3 | 모래 바다 | Dither Crawl - Sea of Sand · 네이 피리·우드·다르부카 |
+| sea.mp3 | 검은 돛 바다 | Dither Crawl - Black Sail Sea · 금관·현·북, 어두운 해적풍 |
+| frost.mp3 | 서리 고원 | Dither Crawl - Frost Highland · 종·저음 현·행진 북 |
+| ogre.mp3 | 오우거 동굴 | Dither Crawl - Ogre Cave · 전쟁 북·금관·저음 현 |
+| volcano.mp3 | 잿빛 화산 | Dither Crawl - Ash Volcano · 북·신스 베이스·금관 |
+| spire.mp3 | 폭풍 첨탑 | Dither Crawl - Storm Spire · 현·금관·팀파니 |
+| rift.mp3 | 별빛 틈 | Dither Crawl - Starlit Rift · 첼레스타·현·합창 |
+| boss.mp3 | 보스전 (모든 보스, 프롤로그 용) | Dither Crawl - Boss Battle · 빠른 현·금관·북·합창 |
+| boss_final.mp3 | 틈을 지키는 것 · 용 아그나르 | Dither Crawl - Final Battle · 오르간·합창·팀파니 |
+
+환경음 (CC0):
+
 | 파일 | 원곡 | 만든 사람 | 출처 |
 | --- | --- | --- | --- |
-| town.mp3 | 8bit Action Stage Select · Plains | MintoDog | opengameart.org/content/8bit-action-stage-select |
-| forest.mp3 | 8bit Action Stage Select · Forest | MintoDog | 〃 |
-| shrine.mp3 | 8bit Action Stage Select · Castle | MintoDog | 〃 |
-| marsh.mp3 | 8bit Action Stage Select · Underground | MintoDog | 〃 |
-| canyon.mp3 | 8bit Action Stage Select · Mountain | MintoDog | 〃 |
-| frost.mp3 | 8bit Action Stage Select · Snow | MintoDog | 〃 |
-| spire.mp3 | 8bit Action Stage Select · Amusement Park | MintoDog | 〃 |
-| rift.mp3 | 8bit Action Ending | MintoDog | opengameart.org/content/8bit-action-ending |
-| boss_final.mp3 | 8bit Action Final Boss Battle · Climax (200 BPM) | MintoDog | opengameart.org/content/8bit-action-final-boss-battle |
-| boss.mp3 | 8bit Action Final Boss Battle (185 BPM) | MintoDog | opengameart.org/content/8bit-action-final-boss-battle |
 | amb_forest.mp3 | Amb Outside 1 (loop) | OpenGameArt | opengameart.org/content/amb-outside-1 |
 | amb_rain.mp3 | Amb Rain Loop 1 | OpenGameArt | opengameart.org/content/amb-rain-loop-1 |
 
-(사본: github.com/zuujis-cc0/opengameart-music, opengameart-sound-effect-8)
+예전 배경음악(12/3까지, MintoDog '8bit Action' 시리즈, OpenGameArt CC0)은 git 기록에 남아 있어요.
 
 ## 효과음 (audio/sfx)
 - **Kenney · RPG Audio** (kenney.nl, CC0): slash1·2, cloth1·2, coins1·2, knife1, belt, latch, pot, step0~9

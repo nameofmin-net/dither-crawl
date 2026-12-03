@@ -18052,20 +18052,22 @@ function footstep(p) {
 }
 
 /* ---------- music: one loop per region, crossfaded; the boss theme while a boss is up ---------- */
-// MintoDog "8bit Action Stage Select" + "8bit Action Final Boss Battle" (OpenGameArt, CC0)
-const MUSIC_FOR = { town: 'town', forest: 'forest', shrine: 'shrine', marsh: 'marsh', canyon: 'canyon', frost: 'frost', spire: 'spire', rift: 'rift', boss: 'boss', boss_final: 'boss_final' };
-const MUS = { buf: {}, loading: {}, cur: null, name: null, amb: null, ambName: null, duckT: 0 };
+// 12/3 Suno(v6, Pro 요금제)로 새로 만든 어두운 판타지 오케스트라 17곡 (audio/CREDITS.md). 지역·던전마다 제 곡.
+// 처음엔 인트로부터 틀고, 그 뒤엔 MUSIC_LOOP초부터 파일 끝까지만 되풀이 — tools/bgm/loop.py가 파일 끝을 그 자리 바로 앞 소리로 겹쳐 둬서 이음매가 없음
+const MUSIC_LOOP = { title: 30.397, town: 4.923, forest: 16.017, marsh: 7.031, canyon: 8.232, frost: 11.192, castle: 11.308, volcano: 5.178, spire: 5.278,
+  rift: 22.361, spider: 12.307, goblin: 4.690, desert: 12.038, ogre: 8.150, sea: 4.923, boss: 4.783, boss_final: 4.760 };
+const MUS = { buf: {}, loading: {}, cur: null, name: null, prev: null, amb: null, ambName: null, duckT: 0 };
 function musicWanted() {
   if (!window.MAP) return null;
   if (window.titleOpen) return 'title';
   if (MAP.cave) return G.pro && G.pro.phase !== 'walk' && G.pro.phase !== 'dark' ? 'boss' : null;   // 동굴: 물방울 소리뿐, 용이 깨어나면 보스 음악
-  if (G.ending) return 'rift';
+  if (G.ending) return 'title';   // 엔딩: 타이틀 곡을 다시
   if (MAP.region === 7 && G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss_final';
   if (G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss';
   if (MAP.town) return 'town';
-  if (MAP.den && window.DN) return DN.MUSIC[MAP.den] || 'shrine';
+  if (MAP.den && window.DN) return DN.MUSIC[MAP.den] || 'castle';
   if (window.DN && DN.MUSIC_REG && DN.MUSIC_REG[MAP.region]) return DN.MUSIC_REG[MAP.region];
-  return MAP.region === 1 ? 'marsh' : MAP.region === 2 ? 'canyon' : MAP.region === 3 ? 'frost' : MAP.region === 4 ? 'shrine' : MAP.region === 5 ? 'canyon' : MAP.region === 6 ? 'spire' : MAP.region === 7 ? 'rift' : MAP.zone === 2 ? 'shrine' : 'forest';
+  return MAP.region === 1 ? 'marsh' : MAP.region === 2 ? 'canyon' : MAP.region === 3 ? 'frost' : MAP.region === 4 ? 'castle' : MAP.region === 5 ? 'volcano' : MAP.region === 6 ? 'spire' : MAP.region === 7 ? 'rift' : MAP.zone === 2 ? 'castle' : 'forest';
 }
 function ambWanted() {
   if (!window.MAP) return null;
@@ -18075,7 +18077,11 @@ function getTrack(name, then) {
   if (MUS.buf[name]) return then(MUS.buf[name]);
   if (MUS.loading[name]) return;
   MUS.loading[name] = true;
-  fetchBuffer(`music/${name}.mp3`).then(b => { MUS.buf[name] = b; MUS.loading[name] = false; }).catch(() => { MUS.loading[name] = 'failed'; });
+  fetchBuffer(`music/${name}.mp3`).then(b => { b._ls = MUSIC_LOOP[name] || 0; MUS.buf[name] = b; MUS.loading[name] = false; }).catch(() => { MUS.loading[name] = 'failed'; });
+}
+// 풀어 둔 곡(약 100초 = 30~40MB)은 지금 곡·바로 앞 곡(보스전 오가기)·환경음만 남기고 버림 — 다시 오면 브라우저 캐시에서 다시 풂
+function pruneMusic() {
+  for (const k in MUS.buf) if (k !== MUS.name && k !== MUS.prev && k !== MUS.ambName && !k.startsWith('amb')) { delete MUS.buf[k]; delete MUS.loading[k]; }
 }
 function fadeOut(slot) {
   if (!slot) return;
@@ -18086,6 +18092,7 @@ function fadeOut(slot) {
 function startLoop(buf, bus, fade) {
   const src = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime;
   src.buffer = buf; src.loop = true;
+  if (buf._ls > 0 && buf._ls < buf.duration - 1) { src.loopStart = buf._ls; src.loopEnd = buf.duration; }   // 인트로는 한 번만
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fade);
   src.connect(g).connect(bus); src.start(t);
   return { src, g };
@@ -18105,7 +18112,10 @@ function updateMusic(dt) {
     if (!want) { fadeOut(MUS.cur); MUS.cur = null; MUS.name = null; }
     else getTrack(want, buf => {
       if (want === 'boss' && MUS.name !== 'boss') sound('boss_in');
-      fadeOut(MUS.cur); MUS.cur = startLoop(buf, BUS.mus, want === 'boss' ? .4 : 1.6); MUS.name = want;
+      fadeOut(MUS.cur); MUS.cur = startLoop(buf, BUS.mus, want === 'boss' ? .4 : 1.6);
+      if (MUS.name) MUS.prev = MUS.name;
+      MUS.name = want;
+      pruneMusic();
     });
   }
   const aw = musicOn ? ambWanted() : null;

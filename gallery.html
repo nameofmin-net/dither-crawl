@@ -137,15 +137,15 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612031219"></script>
-<script src="engine.js?v=202612031219"></script>
-<script src="items.js?v=202612031219"></script>
-<script src="pfx.js?v=202612031219"></script>
-<script src="pfx-ui.js?v=202612031219"></script>
-<script src="dungeon.js?v=202612031219"></script>
-<script src="town.js?v=202612031219"></script>
-<script src="game.js?v=202612031219"></script>
-<script src="dragon.js?v=202612031219"></script>
+<script src="map.js?v=202612031235"></script>
+<script src="engine.js?v=202612031235"></script>
+<script src="items.js?v=202612031235"></script>
+<script src="pfx.js?v=202612031235"></script>
+<script src="pfx-ui.js?v=202612031235"></script>
+<script src="dungeon.js?v=202612031235"></script>
+<script src="town.js?v=202612031235"></script>
+<script src="game.js?v=202612031235"></script>
+<script src="dragon.js?v=202612031235"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -351,7 +351,7 @@ const ENEMY_KIND0 = id => id === 'etoad' || id === 'efrost' ? 'toad' : id === 'e
 const TABS = [['items', '아이템'], ['motion', '공격 모션'], ['gifs', '스킬 GIF'], ['map', '맵'], ['enemy', '적'], ['pet', '펫'], ['story', '프롤로그'], ['sound', '사운드'], ['odds', '확률']];
 const FIRST = { story: 'pro_dragon', pet: 'pet_1',  items: 'wpn_1h_001', motion: 'm_1h', map: 'p_fern', enemy: 'horn', sound: 's_hit_slash' };
 // every sound the game plays, with where it comes from. All samples are CC0 (audio/CREDITS.md); the synth layer is the game's own.
-const PUNCH = '직접 합성 (tools/punchgen.py)', BELL = '직접 합성 (tools/bellgen.py)', KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', MINTO = 'MintoDog 8bit Action (OpenGameArt)';
+const PUNCH = '직접 합성 (tools/punchgen.py)', BELL = '직접 합성 (tools/bellgen.py)', KEN = 'Kenney RPG Audio', KIT = 'sfx-kit (wyzowl)', MED = 'Medieval Weapon SFX (OpenGameArt)', OGA = 'OpenGameArt', BEAT = 'Beatscribe SNES 팡파르', SUNO = 'Suno v6 (Pro 요금제로 만든 곡, 12/3)';
 const BVOX = 'OpenGameArt CC0 녹음을 낮추고 겹침 (tools/bossvox.py)';
 const SOUND_GROUPS = [
   ['타격', [['hit_slash', '베기 적중', '한손검 · 도끼 · 양손검', KEN + ' + ' + KIT], ['hit_smash', '내려찍기 적중', '둔기 · 땅 찍기 스킬', KIT + ' + ' + OGA], ['hit_stab', '찌르기 적중', '단검 · 창', KIT + ' + ' + KEN], ['hit_shoot', '화살 적중', '활', KIT],
@@ -388,11 +388,16 @@ const SOUND_GROUPS = [
   ...(window.DN && DN.GAL_SOUNDS ? DN.GAL_SOUNDS(BVOX) : []),
   ['팡파르', [['boss_in', '보스 등장', '보스가 깨어날 때', BEAT], ['victory', '보스 처치', '보스가 쓰러질 때', BEAT], ['fail', '쓰러짐', '플레이어가 쓰러질 때', BEAT]]],
 ];
-const MUSIC_LIST = [['town', '등불 나루 (마을)', 'Plains · 100 BPM'], ['forest', '이끼 숲 (구역 1·2)', 'Forest · 85 BPM'], ['shrine', '무너진 사당 (구역 3)', 'Castle · 95 BPM'], ['marsh', '안개 늪', 'Underground · 80 BPM'],
-  ['title', '타이틀 (오프닝 화면)', '자작 신스 · 66 BPM'], ['canyon', '붉은 협곡', 'Mountain · 120 BPM'], ['frost', '서리 고원', 'Snow · 85 BPM'], ['spire', '폭풍 첨탑', 'Amusement Park · 115 BPM'], ['rift', '별빛 틈', 'Ending · 112 BPM'], ['boss_final', '틈을 지키는 것 (마지막 보스)', 'Final Boss Climax · 200 BPM'], ['boss', '보스전 (모든 보스)', 'Final Boss Battle · 185 BPM'], ['amb_forest', '환경음 · 숲 바람과 새', '이끼 숲 · 마을'], ['amb_rain', '환경음 · 늪의 비', '안개 늪']];
+const MUSIC_LIST = [['title', '타이틀 (오프닝 화면 · 엔딩)', '첼로·하프·종 · 느린 오케스트라'], ['town', '등불 나루 (마을)', '나무 피리·류트·현 피치카토'],
+  ['forest', '이끼 숲', '하프·목관·현 · 신비로운 숲'], ['castle', '무너진 사당 · 무너진 성채', '파이프 오르간·종·합창'], ['spider', '거미 동굴 (던전)', '피치카토·오르골·저음 울림'],
+  ['marsh', '안개 늪', '플루트·활 현·안개 같은 패드'], ['goblin', '고블린 소굴 (던전)', '바순·피치카토·마림바 · 장난스럽게'], ['canyon', '붉은 협곡', '샤쿠하치·현·타이코'],
+  ['desert', '모래 바다', '네이 피리·우드·다르부카'], ['sea', '검은 돛 바다 (해적선)', '금관·현·북 · 어두운 해적풍'], ['frost', '서리 고원', '종·저음 현·행진 북 · 얼음'],
+  ['ogre', '오우거 동굴 (던전)', '전쟁 북·금관·저음 현'], ['volcano', '잿빛 화산', '북·신스 베이스·금관'], ['spire', '폭풍 첨탑', '현·금관·팀파니 · 휘몰아침'],
+  ['rift', '별빛 틈', '첼레스타·현·합창 · 우주의 틈'], ['boss', '보스전 (모든 보스)', '빠른 현·금관·북·합창'], ['boss_final', '틈을 지키는 것 · 용 아그나르 (마지막 보스)', '오르간·합창·팀파니 · 종말'],
+  ['amb_forest', '환경음 · 숲 바람과 새', '이끼 숲 · 마을'], ['amb_rain', '환경음 · 늪의 비', '안개 늪']];
 const SOUND_INFO = {};
 for (const [, L] of SOUND_GROUPS) for (const [k, name, where, src] of L) SOUND_INFO['s_' + k] = { k, name, where, src };
-for (const [k, name, sub] of MUSIC_LIST) SOUND_INFO['s_' + k] = { k, name, where: sub, src: k.startsWith('amb') ? OGA : MINTO, music: true };
+for (const [k, name, sub] of MUSIC_LIST) SOUND_INFO['s_' + k] = { k, name, where: sub, src: k.startsWith('amb') ? OGA : SUNO, music: true };
 muted = true;   // the gallery stays quiet until you open the sound tab or turn sound on
 let galTrack = null, galSlot = null;
 function galleryMusic(name) { galTrack = name; if (name) { ensureAudio(); getTrack(name, () => {}); } }

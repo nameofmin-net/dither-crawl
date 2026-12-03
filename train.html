@@ -516,7 +516,7 @@
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612031315">
+<link rel="stylesheet" href="ui.css?v=202612031318">
 </head>
 <body>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
@@ -585,7 +585,7 @@
   <table class="keys">
     <tr><td>WASD</td><td>이동</td></tr><tr><td>클릭 · J</td><td>공격</td></tr><tr><td>우클릭 · 2~9</td><td>스킬 (U 창에서 단축키 칸으로 끌어 놓기)</td></tr>
     <tr><td>Space · Shift · K</td><td>구르기</td></tr><tr><td>R · C · T · Z</td><td>궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체</td></tr><tr><td>1 / Q</td><td>물약 / 마나 물약</td></tr><tr><td>I · Tab</td><td>가방 (끌어서 장착·정리 · 가방에서 X: 분해 모드)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr>
-    <tr><td>U</td><td>숙련도·스킬</td></tr><tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>한 번 누르면 2초 안에 마을로 귀환 (공격·구르기·스킬·다시 누르면 취소)</td></tr><tr><td>Esc · M</td><td>창 닫기 · 메뉴</td></tr>
+    <tr><td>U</td><td>숙련도·스킬</td></tr><tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>한 번 누르면 2초 안에 마을로 귀환 (공격·구르기·스킬·맞거나 다시 누르면 취소)</td></tr><tr><td>Esc · M</td><td>창 닫기 · 메뉴</td></tr>
   </table>
   </section>
   <button id="menuclose" style="margin-top:10px">닫기 (Esc)</button>
@@ -610,7 +610,7 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612031315"></script>
+<script src="map.js?v=202612031318"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -636,16 +636,16 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612031315"></script>
-<script src="items.js?v=202612031315"></script>
-<script src="pfx.js?v=202612031315"></script>
-<script src="pfx-ui.js?v=202612031315"></script>
+<script src="engine.js?v=202612031318"></script>
+<script src="items.js?v=202612031318"></script>
+<script src="pfx.js?v=202612031318"></script>
+<script src="pfx-ui.js?v=202612031318"></script>
 <script>window.TRAIN = true;</script>
-<script src="dungeon.js?v=202612031315"></script>
-<script src="town.js?v=202612031315"></script>
-<script src="game.js?v=202612031315"></script>
-<script src="dragon.js?v=202612031315"></script>
-<script src="worldmap.js?v=202612031315"></script>
-<script src="train.js?v=202612031315"></script>
+<script src="dungeon.js?v=202612031318"></script>
+<script src="town.js?v=202612031318"></script>
+<script src="game.js?v=202612031318"></script>
+<script src="dragon.js?v=202612031318"></script>
+<script src="worldmap.js?v=202612031318"></script>
+<script src="train.js?v=202612031318"></script>
 </body>
 </html>

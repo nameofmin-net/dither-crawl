@@ -1920,7 +1920,7 @@ function usePortal() {
    발밑에 금빛 룬 고리가 그려지고 룬 여덟 개가 차례로 켜지며(진행 표시) 켜진 룬마다 빛줄기가 솟아요. RECALL_GLOW부터 몸이 발끝부터
    빛으로 바뀌어 흩어지고(recallVeil: 주인공을 그린 픽셀만 골라 디더로), RECALL_GO에 빛기둥이 하늘로 솟고 화면이 디더로 하얘진 뒤 마을로.
    마을에선 등불 문 옆에 빛기둥이 내려꽂히고 몸이 머리부터 맺혀요(G.recallIn). 소리 recall_on·recall_go·recall_land·recall_off(있던 샘플 겹침).
-   끊기는 건 공격·구르기·스킬·다시 누르기(.35초 뒤)뿐이고 맞아도 안 끊겨요. RECALL_GO부터는 되돌릴 수 없어요(p.lockT·무적) ---------- */
+   공격·구르기·스킬·맞기·다시 누르기(.35초 뒤)로 끊겨요. RECALL_GO부터는 되돌릴 수 없어요(p.lockT·무적) ---------- */
 const RECALL_T = 1.8, RECALL_GLOW = 1.0, RECALL_GO = 1.45, RECALL_IN = .7, RECALL_R = 1.9, RECALL_RUNE = k => .12 + k * .11;
 const RECALL_C = [[64, 36, 12], [140, 86, 24], [222, 152, 44], [255, 204, 92], [255, 234, 164], [255, 252, 230]];
 let RECALL_RGB = null;
@@ -10469,6 +10469,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (p.iframe > 0 || G.over || p.veilT > 0) return;
   if (p.iceArmorT > 0 && G.atkE && alive(G.atkE)) { G.atkE.slowT = Math.max(G.atkE.slowT || 0, 1); G.atkE.slowK = Math.max(G.atkE.slowK || 0, .4); }   // 얼음 갑옷
   if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
+  if (p.recallOn) cancelRecall('맞아서 귀환이 끊겼어요');   // 빛기둥이 솟은 뒤(RECALL_GO)엔 무적이라 안 끊겨요
   p.combatT = 0;
   const A = G.atkE;
   if (A && alive(A)) {   // the enemy swinging right now (not its projectiles)

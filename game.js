@@ -6226,7 +6226,7 @@ XFX_DRAW.blizz = () => {};
 function blizzTick(f, dt) {
   if ((f.snd -= dt) <= 0) { f.snd = 1.1; sound('wave_whoosh', .3); }
   if ((f.ice -= dt) <= 0 && f.t < f.life - .6) { f.ice = .35; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * f.r, x = f.x + Math.cos(a) * r, y = f.y + Math.sin(a) * r;
-    pfx('icicle-fall', x, y, { r: .6, life: .8 }); later(.3, () => { burst(x, y, .3, 5, [210, 240, 255]); sound('crush', .15); }); }
+    pfx('icicle-fall', x, y, { r: .6, life: .8 }); later(.3, () => { burst(x, y, .3, 5, [210, 240, 255]); sound('sk_ice', .2); }); }
   if (Math.random() < dt * 40) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * f.r; G.sparks.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r, z: 1.5 + Math.random() * 1.5, vx: 3, vy: -1.5, vz: -1.8, t: 0, life: .6, color: [235, 248, 255], small: true, float: true }); }
 }
 // 천둥 폭풍: 머리 위에 먹구름(pixelfx storm-cloud)이 3초 따라다니며 번개를 내리꽂아요
@@ -9003,7 +9003,7 @@ const SK_TW = { 3: 0, 6: 1, 10: 2, 15: 2, 20: 3 };
 const SK_CAST_DB = [-23, -22, -21, -20];
 const SND_LUFS = { block: -31.3, bow: -32.3, crit: -24.3, draw: -28.9, groggy: -24.9, heavy: -31.5, hit_fist: -26.2, hit_shoot: -30.5, hit_slash: -22.7, hit_smash: -23.8, hit_stab: -27.6,
   jab: -27.9, kill_big: -21.8, roll: -26.7, salvage: -26, shell: -28.2, sk_beam_on: -25.8, sk_blink: -22.4, sk_charge: -21.9, sk_cry: -23.8, sk_curse: -26.7, sk_dark: -20.2, sk_earth: -24.6,
-  sk_fall: -16.7, sk_fire: -26.4, sk_holy: -26.2, sk_ice: -27.1, sk_shield: -28.2, sk_smoke: -25, sk_throw: -25.2, sk_thunder: -29.3, sk_tick: -31.4, sk_volley: -19.8, sk_ward: -24.1,
+  sk_fall: -16.7, sk_fire: -26.4, sk_holy: -26.2, sk_ice: -25.7, sk_shield: -28.2, sk_smoke: -25, sk_throw: -25.2, sk_thunder: -29.3, sk_tick: -31.4, sk_volley: -19.8, sk_ward: -24.1,
   sk_whirl: -23.4, sk_whoosh: -21.3, sk_zap: -29.4, splat: -24.2, swish: -33.6, thud: -29.5,
   sk_swing: -23.8, sk_swing_h: -22.3, sk_stab: -24.8, sk_sweep: -26.1, sk_heavy: -22.4, sk_bash: -28, sk_pierce: -22.8, sk_knock: -26.1, sk_markshot: -28.6,
   sk_heavyshot: -24.1, sk_boomshot: -32, sk_dodge: -23.7 };
@@ -18246,7 +18246,7 @@ const BOSS_VOX_ADD = {
   queen: { roar: [[['deep1'], .2]], die: [[['land_heavy'], .5, 1.6, .8], [['wet1', 'wet2'], .35, 1.65]] },
   redback: { roar: [[['grind_stone'], .18, .05, 1.3]], die: [[['crush'], .4, .3], [['rubble'], .3, .5]] },
   lord: { roar: [[['grind_metal'], .26, .1]], grunt: [[['metal_step'], .2]], die: [[['clang_big'], .4, 1.6, .7], [['metal_thud'], .45, 1.8], [['clang1', 'clang2', 'clang3'], .3, 2.05, .8]] },
-  frost: { roar: [[['wave_whoosh'], .22, .2, .7]], die: [[['sk_ice'], .3, 1.4], [['land_heavy'], .45, 1.6, .8]] },
+  frost: { roar: [[['wave_whoosh'], .22, .2, .7]], die: [[['ice_shatter'], .2, 1.4], [['land_heavy'], .45, 1.6, .8]] },
   ashlord: { roar: [[['sk_fire'], .34, .1], [['boom_dull'], .2]], grunt: [[['sk_fire'], .18]], die: [[['boom'], .42, 1.4], [['sk_fire'], .35, 1.45]] },
   stormward: { roar: [[['thunder_crack'], .3, .2], [['sk_zap'], .18, .05]], grunt: [[['sk_zap'], .16]], die: [[['holy_descend'], .3, .5], [['thunder_crack'], .4, 1.2]] },
   rift: { roar: [[['sk_dark'], .3], [['rumble'], .3, .1]], grunt: [[['sk_dark'], .16]], die: [[['sk_dark'], .35], [['boom'], .45, 2.1], [['rumble'], .4, 2.2]] },
@@ -18344,7 +18344,7 @@ const SFX = {
   sk_whoosh: { L: [[['sk_whoosh'], .5], [['aswing1', 'aswing2'], .25]], syn: 0 },
   sk_whirl: { L: [[['sk_whirl'], .5], [['whoosh_m'], .2]], syn: 0, rate: [.9, 1.12] },
   sk_fire: { L: [[['sk_fire'], .5]], syn: 0 },
-  sk_ice: { L: [[['sk_ice'], .45]], syn: 0 },
+  sk_ice: { L: [[['ice_crack1', 'ice_crack2', 'ice_crack3'], .31]], syn: 0, rate: [.92, 1.06] },   // 12/3 두툼한 얼음 '콰직' (tools/icegen.py): 예전 sk_ice는 높은 울림만 남아 유리 같았음
   sk_thunder: { L: [[['sk_thunder'], .6]], syn: 0, rate: [.92, 1.05] },
   sk_zap: { L: [[['sk_zap'], .35]], syn: 0, rate: [.85, 1.2] },
   sk_dark: { L: [[['sk_dark'], .55]], syn: 0 },
@@ -18397,7 +18397,7 @@ const SFX = {
   // 번개 낙하 · 신내림 · 발도 · 순간이동 · 용 · 검기 · 동전 (12/1: 샘플을 자르고 겹쳐 만듦, 신내림 합창은 직접 합성)
   thunder: { L: [[['thunder_crack'], .5]], syn: .25 },
   fireball_boom: { L: [[['boom'], .75], [['boom_dull'], .55, .02], [['crush'], .3, .04]], syn: .3, duck: .3 },
-  frost_burst: { L: [[['crush'], .45], [['blade_ring'], .3, .03, 1.5], [['shimmer'], .5, .05]], syn: .2 },
+  frost_burst: { L: [[['ice_shatter'], .55], [['crush'], .3]], syn: 0, rate: [.94, 1.04] },   // 큰 얼음덩이가 터짐: 쩍 두 번·와작·깊은 쿵·무너지는 조각 (예전 칼 울림 1.5배·반짝임 겹은 유리잔 같아서 뺌)
   gust_blast: { L: [[['wave_whoosh'], .8], [['whoosh_big'], .55, .03], [['sk_whoosh'], .4]], syn: .2 },
   flame_roar: { L: [[['sk_fire'], .55], [['whoosh_big2'], .45, 0, .55], [['rumble'], .2, 0, 1.6]], syn: .15 },
   zap_crack: { L: [[['thunder_crack'], .45], [['sk_zap'], .6]], syn: .2 },
@@ -18446,7 +18446,7 @@ const SFX = {
   boss_splash: { L: [[['wet1', 'wet2'], .55, 0, .65], [['boom_dull'], .4], [['slime'], .3, .04, .7], [['bubble'], .3, .1]], syn: 0, rate: [.9, 1] },
   boss_nova: { L: [[['sk_beam_on'], .4], [['shimmer'], .3], [['boom_dull'], .35, .02]], syn: 0, rate: [.9, 1] },
   boss_drop: { L: [[['imp_df', 'imp_ds'], .45], [['rubble'], .22, .02]], syn: 0, rate: [.85, 1] },
-  boss_drop_ice: { L: [[['sk_ice'], .32], [['imp_df'], .35], [['shimmer'], .16, .03]], syn: 0, rate: [.85, 1.05] },
+  boss_drop_ice: { L: [[['ice_crack1', 'ice_crack2', 'ice_crack3'], .24], [['imp_df'], .35]], syn: 0, rate: [.85, 1.02] },
   boss_drop_fire: { L: [[['boom_dull'], .42], [['sk_fire'], .3]], syn: 0, rate: [.85, 1] },
   sig_boom_s: { L: [[['boom_dull'], .5], [['deep1'], .35, .01], [['rubble'], .25, .03]], syn: .3, rate: [.9, 1] },
   sig_boom_b: { L: [[['boom'], .6], [['deep1'], .5, .01], [['crush'], .35, .02], [['rumble'], .4, .08]], syn: .3, rate: [.85, .92], duck: .8 },

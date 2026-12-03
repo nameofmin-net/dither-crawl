@@ -137,14 +137,14 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612030233"></script>
-<script src="engine.js?v=202612030233"></script>
-<script src="items.js?v=202612030233"></script>
-<script src="pfx.js?v=202612030233"></script>
-<script src="pfx-ui.js?v=202612030233"></script>
-<script src="dungeon.js?v=202612030233"></script>
-<script src="game.js?v=202612030233"></script>
-<script src="dragon.js?v=202612030233"></script>
+<script src="map.js?v=202612030339"></script>
+<script src="engine.js?v=202612030339"></script>
+<script src="items.js?v=202612030339"></script>
+<script src="pfx.js?v=202612030339"></script>
+<script src="pfx-ui.js?v=202612030339"></script>
+<script src="dungeon.js?v=202612030339"></script>
+<script src="game.js?v=202612030339"></script>
+<script src="dragon.js?v=202612030339"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -229,12 +229,13 @@ const MAPS = [
   { id: 'c_cart', canyon: true, name: '버려진 광차', sub: '발견 장소 · 구역 7·8', icon: '🛤', draw: () => { const q = { type: 'cart', x: -1.5, y: -1.5, r: 5, seed: 4 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '짧은 레일 위에 멈춘 광차와 쏟아진 붉은 광석. 광석 하나가 아직 은은하게 빛난다.' },
   { id: 'c_tower', canyon: true, name: '약탈자 망루', sub: '발견 장소 · 구역 7·8·9', icon: '🗼', far: true, draw: () => { const q = { type: 'tower', x: -1, y: -1, r: 5, seed: 5 }; canyonPoiObstacles(q); buildCanyonPoi(q); }, desc: '장대 네 개로 세운 엉성한 망루. 꼭대기에 붉은 천 깃발이 펄럭이고, 아래엔 모닥불이 타고 있다.' },
   { id: 'w_way', travel: true, name: '이정표 돌', sub: '구역 입구마다 · 마을 광장', icon: '🗿', draw: () => buildWaystone({ x: -1.2, y: -1.2 }), desc: '룬이 새겨진 선돌. 가까이 가면 그 구역이 등록되고, 아무 이정표 돌에서나 F를 누르면 가 본 구역 입구와 마을로 바로 간다. 1구역은 처음부터 등록돼 있다.' },
+  { id: 'w_rift', travel: true, name: '균열 입구', sub: '마을 광장 · 이정표 돌 옆', icon: '🌌', riftGate: true, draw: () => buildRiftGate(V.riftG = { x: -1.4, y: -1.4 }, true), desc: '하늘이 갈라진 밤 광장 바닥까지 금이 간 자리. 기운 선돌 둘 사이에 틈이 걸려 있다. 사냥터의 이정표 돌을 셋(이끼 숲 어귀 포함) 깨우기 전에는 실금만 깜빡이고, 열리면 보랏빛 틈이 벌어져 돌 조각이 둘레를 돈다. F를 누르면 균열 던전(1층부터·최고 층 5층 단위부터)과 균열 상점(균열 조각으로 에픽·레전더리·고유 장비, 강화 가루). 균열에서 마을 길로 나오면 이 앞에 선다.' },
   { id: 'w_gate', travel: true, name: '등불 문', sub: 'B를 누르면 3초 뒤', icon: '🔆', gate: true, draw: () => {}, desc: 'B를 누르면 3초 정신집중한 뒤 마을로 돌아가고, 떠난 자리와 마을 광장에 등불 문이 하나씩 선다. 광장의 문으로 들어가면 떠난 자리로 돌아오고 문은 닫힌다. 공격·구르기를 하거나 맞거나 B를 다시 누르면 끊긴다.' },
   { id: 'w_exit', travel: true, name: '구역 출구 문', sub: '다음 구역 · 파랑', icon: '🌀', gate: 'next', draw: () => {}, desc: '길이 지도 밖으로 이어지는 곳에 서 있는 워프 문. 파랑은 다음 구역, 노랑은 앞 구역이나 마을로 돌아가는 문. 바닥에 굵은 화살표 네 줄이 문 쪽으로 흐르고, 14칸 안에 들어오면 어디로 가는지 이름이 뜬다.' },
   { id: 'w_lock', travel: true, name: '잠긴 출구 문', sub: '사냥터 관문 · 빨강', icon: '🔒', gate: 'lock', draw: () => {}, desc: '다음 사냥터로 가는 문. 앞 사냥터의 보스를 쓰러뜨리기 전에는 붉게 멈춰 있고 지나갈 수 없다. 숲 → 늪은 오르둔, 늪 → 협곡은 검은물 거한 두르감.' },
   { id: 't_shop', town: true, name: '나루 잡화점', sub: '잡화상 오르', icon: '🏠', draw: () => townPiece('shop'), desc: '물약을 채우고 장비를 사고판다. 진열품은 마을에 올 때마다 바뀐다(흔함·레어, 가끔 유니크).' },
   { id: 't_smith', town: true, name: '대장간', sub: '대장장이 툴크', icon: '⚒', draw: () => townPiece('smith'), desc: '레어 이상 장비의 옵션을 모두 다시 뽑는다. 레어 60G부터, 등급과 아이템 레벨에 따라 비싸진다. 문 옆 화덕에 불이 탄다.' },
-  { id: 't_luck', town: true, name: '운수 상자 노점', sub: '떠돌이 상인 미미', icon: '🎁', draw: () => townPiece('luck'), desc: '400G짜리 운수 상자. 무기·방어구·아무거나 중에 고른다. 레어 50% · 유니크 30% · 에픽 15% · 레전더리 5%.' },
+  { id: 't_luck', town: true, name: '운수 상자 노점', sub: '점술사 미미', icon: '🎁', draw: () => townPiece('luck'), desc: '400G짜리 운수 상자. 무기·방어구·아무거나 중에 고른다. 레어 50% · 유니크 30% · 에픽 15% · 레전더리 5%.' },
   { id: 't_stash', town: true, name: '나루 창고', sub: '창고지기 베른', icon: '🏚', draw: () => townPiece('stash'), desc: '40칸 창고. 가방과 창고 사이를 클릭으로 옮긴다.' },
   { id: 't_well', town: true, name: '우물', sub: '광장', icon: '⛲', draw: () => buildWell({ x: -2.5, y: -2.5 }), desc: '광장 한쪽의 지붕 덮인 우물.' },
   { id: 't_1', town: true, name: '마을 · 등불 나루', sub: '광장', shot: 'gallery-shots/town1.png', desc: '돌바닥 광장 둘레에 상점 네 곳. 동쪽 길로 나가면 숲 1구역.' },
@@ -244,7 +245,7 @@ const MAPS = [
   { id: 'a_3', name: '구역 3 장면', sub: '무너진 사당', shot: 'gallery-shots/zone02.png', desc: '마지막 빈터의 무너진 사당. 돌바닥과 기둥 사이에 정예가 지킨다.' },
   { id: 'z_sp1', name: '구역 4 장면', sub: '거미줄 굴 어귀', shot: 'gallery-shots/spider1.png', desc: '거미 동굴의 첫 구역. 천장 틈으로 떨어지는 빛줄기와 빛나는 알 무더기 둘레만 밝고 나머지는 보랏빛 어둠이에요. 바닥엔 둥근 거미줄, 천장에서 고치가 실에 매달려 있고, 깊은 틈은 거미줄 다리로만 건너요 (2026-12-02).' },
   { id: 'z_sp2', name: '구역 5 장면', sub: '여왕의 고치 방', shot: 'gallery-shots/spider2.png', desc: '거미 동굴의 보스 구역. 거미줄 장막(F로 찢기)을 지나면 여왕의 방이에요. 들어서면 등 뒤로 장막이 다시 엉켜 닫혀요 (2026-12-02).' },
-  { id: 'a_4', marsh: true, name: '구역 4 장면', sub: '안개 늪 어귀', shot: 'gallery-shots/zone03.png', desc: '사당 동쪽으로 내려오면 나오는 늪의 입구. 안개가 천천히 흘러가고, 입구 옆에 마을로 가는 나룻배가 매여 있다. 혀 두꺼비가 혀를 쏘아 끌어당긴다.' },
+  { id: 'a_4', marsh: true, name: '구역 4 장면', sub: '안개 늪 어귀', shot: 'gallery-shots/zone03.png', desc: '거미 굴을 빠져나오면 나오는 늪의 입구. 안개가 천천히 흘러가고, 입구 옆에 마을로 가는 나룻배가 매여 있다. 혀 두꺼비가 혀를 쏘아 끌어당긴다.' },
   { id: 'a_5', marsh: true, name: '구역 5 장면', sub: '썩은 갈대밭', shot: 'gallery-shots/zone04.png', desc: '갈대가 키를 넘는 늪 한가운데. 갈대 창병과 서리불 도깨비가 섞이고, 안개 두꺼비가 짙은 안개를 뿜는다.' },
   { id: 'a_6', marsh: true, name: '구역 6 장면', sub: '검은물 웅덩이', shot: 'gallery-shots/zone05.png', desc: '늪의 끝, 검은물 웅덩이. 두르감이 돌 망치를 메고 어슬렁대는 진흙 바닥이다.' },
   { id: 'a_8', marsh: true, name: '보스 · 검은물 거한 두르감', sub: '검은물 웅덩이', shot: 'gallery-shots/boss3.png', desc: '멀리서 뛰어오른 두르감이 내려앉으며 둘레로 바위판이 솟는 순간. 그림자 원이 보이면 바로 밖으로 빠져야 한다. 내려찍기는 앞으로 바위판이 줄지어 솟으니 옆으로 비킨다.' },
@@ -881,7 +882,7 @@ function frame(now) {
       drawDragon(); drawProBeam(); G.sparks = G.sparks.filter(q => (q.t += dt) < q.life); for (const q of G.sparks) { q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0, q.z + q.vz * dt); } drawSparks();
     }
     else if (V.tab === 'pet') { const P = G.pet; if (P) { const ph = G.time % 5, w = ph < 3; P.yaw = G.time * .5; P.spd = w ? 5 : 0; if (w) P.stride += dt * 16; P.joy = ph > 4.4 && ph < 4.9 ? .5 - (ph - 4.4) : 0; MOBSCALE = { x: 0, y: 0, k: PETS[C.pet] && PETS[C.pet].fly ? 2.4 : 3 }; try { drawPet(); } finally { MOBSCALE = null; } } }
-    else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); } if ((MAPS.find(x => x.id === V.sel) || {}).lantern) { G.lit = [V.lit]; drawLantern({ x: 0, y: 0 }, V.lit); } if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
+    else if (V.tab === 'map') { { const gm = MAPS.find(x => x.id === V.sel); if (gm && gm.gate) drawGate(-1, -1, G.time, GATE_PAL[gm.gate === true ? 'lamp' : gm.gate], gm.gate === 'lock'); if (gm && gm.riftGate && V.riftG) { drawRiftTear(V.riftG, true); updatePfx(dt); drawPfx(); } } if ((MAPS.find(x => x.id === V.sel) || {}).lantern) { G.lit = [V.lit]; drawLantern({ x: 0, y: 0 }, V.lit); } if (V.chest) { V.chest.t += dt; drawChest(V.chest); } }
     else if (!G.enemies[0]) {   // 특수 이벤트: 저주받은 상자, 떠돌이 상인
       if (G.merch && V.sel === 'merchant') {   // 상인: 10초 순환 — 멀리(동전 튕기기·둘러보기) → 다가옴(돌아보며 손 흔들기) → 거래 거리(깔개 쪽 손바닥)
         const m = G.merch, c = G.time % 10, r = c < 4.4 ? 9 : c < 7 ? 4.3 : 2;

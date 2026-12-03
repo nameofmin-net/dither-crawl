@@ -361,7 +361,7 @@ window.generateTown = function () {
   const at = (a, r) => ({ x: C0.x + Math.cos(a / 180 * Math.PI) * r * k, y: C0.y + Math.sin(a / 180 * Math.PI) * r * k });
   const buildings = [
     { type: 'shop', name: '나루 잡화점', npc: '잡화상 오르', ...at(168, 11.6) },
-    { type: 'luck', name: '운수 상자 노점', npc: '떠돌이 상인 미미', ...at(214, 11.2) },
+    { type: 'luck', name: '운수 상자 노점', npc: '점술사 미미', ...at(214, 11.2) },
     { type: 'smith', name: '대장간', npc: '대장장이 툴크', ...at(260, 11.6) },
     { type: 'stash', name: '나루 창고', npc: '창고지기 베른', ...at(306, 11.6) },
     { type: 'quest', name: '의뢰 게시판', npc: '나루지기 하엘', ...at(122, 10.5) },
@@ -374,7 +374,7 @@ window.generateTown = function () {
   }
   const ex = P(68.5, 1.2);
   return { zone: -1, town: true, seed: 7, name: TOWN_NAME, clearings, paths, pois: [], chests: [], buildings,
-    way: P(C0.x + 4.2, C0.y - 3.4), portal: P(C0.x - 4.4, C0.y - 2.6),
+    way: P(C0.x + 4.2, C0.y - 3.4), portal: P(C0.x - 4.4, C0.y - 2.6), rift: P(C0.x + 8.9, C0.y - 4),   // rift: 균열 입구 (12/3, 이정표 돌 너머)
     lanterns: [P(C0.x + 1.6, C0.y - 1.6)], exits: [{ x: ex.x, y: ex.y, to: 0, label: `구역 1 ${ZONES[0].name}`, ox: 1, oy: 0 }],
     ruins: null, plaza: { x: C0.x, y: C0.y, r: 11 * k }, water: { x: P(33.5, 0).x }, pier,
     well: P(C0.x - 3.2, C0.y + 3), beacon: { x: C0.x - .4, y: C0.y + .6 }, bounds: MAP_BOUNDS, elites: [] };

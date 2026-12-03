@@ -1916,40 +1916,195 @@ function usePortal() {
   if (MAP.town) { const P = C.portal; changeZone(P.zone, 'portal', `등불 문을 지나 돌아왔어요<small>${ZONES[P.zone].name}</small>`); }
   else changeZone(-1, 'portal', `등불 문을 지나 ${TOWN_NAME}으로<small>마을 광장의 등불 문으로 다시 돌아갈 수 있어요</small>`);
 }
+/* ---------- 귀환 (12/3): B·폰 집 버튼을 한 번 누르면 RECALL_T(1.8)초 만에 마을로.
+   발밑에 금빛 룬 고리가 그려지고 룬 여덟 개가 차례로 켜지며(진행 표시) 켜진 룬마다 빛줄기가 솟아요. RECALL_GLOW부터 몸이 발끝부터
+   빛으로 바뀌어 흩어지고(recallVeil: 주인공을 그린 픽셀만 골라 디더로), RECALL_GO에 빛기둥이 하늘로 솟고 화면이 디더로 하얘진 뒤 마을로.
+   마을에선 등불 문 옆에 빛기둥이 내려꽂히고 몸이 머리부터 맺혀요(G.recallIn). 소리 recall_on·recall_go·recall_land·recall_off(있던 샘플 겹침).
+   끊기는 건 공격·구르기·스킬·다시 누르기(.35초 뒤)뿐이고 맞아도 안 끊겨요. RECALL_GO부터는 되돌릴 수 없어요(p.lockT·무적) ---------- */
+const RECALL_T = 1.8, RECALL_GLOW = 1.0, RECALL_GO = 1.45, RECALL_IN = .7, RECALL_R = 1.9, RECALL_RUNE = k => .12 + k * .11;
+const RECALL_C = [[64, 36, 12], [140, 86, 24], [222, 152, 44], [255, 204, 92], [255, 234, 164], [255, 252, 230]];
+let RECALL_RGB = null;
+const recallRGB = () => RECALL_RGB || (RECALL_RGB = RECALL_C.map(c => rgb(...c)));
 function startRecall() {
   const p = G.player;
   if (!p || G.over || G.changing) return;
-  if (p.recallOn) { cancelRecall('귀환을 멈췄어요'); return; }
+  if (p.recallOn) { if (p.recall > .35) cancelRecall('귀환을 멈췄어요'); return; }   // 두 번 톡 눌러도 바로 꺼지지 않게
   if (MAP.town) { setStatus('이미 마을이에요', 1.2); return; }
-  p.recallOn = true; p.recall = 0; sound('hum');
+  p.recallOn = true; p.recall = 0; p.recallFx = null;
 }
 function cancelRecall(msg) {
-  const p = G.player; if (!p || !p.recallOn) return;
-  p.recallOn = false; p.recall = 0; if (msg) setStatus(msg, 1.6);
+  const p = G.player; if (!p || !p.recallOn || p.recall >= RECALL_GO) return;   // 빛기둥이 솟은 뒤엔 그대로 가요
+  if (p.recall > 0) {   // 고리가 오므라들며 꺼지고 빛 부스러기가 흩어져요
+    G.recallOff = { x: p.x, y: p.y, t: 0, k: p.recall }; sound('recall_off');
+    for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * RECALL_R * .8, y: p.y + Math.sin(a) * RECALL_R * .8, z: .1, vx: -Math.cos(a) * 1.5, vy: -Math.sin(a) * 1.5, vz: 1.5 + Math.random(), t: 0, life: .35, color: RECALL_C[3], small: true }); }
+  }
+  for (const e of (p.recallFx || [])) if (e) e.life = 0;
+  p.recallOn = false; p.recall = 0; p.recallFx = null; if (msg) setStatus(msg, 1.6);
 }
 function updateRecall(dt) {
   const p = G.player;
+  if (G.recallOff && (G.recallOff.t += dt) > .3) G.recallOff = null;
+  if (G.recallIn != null && !G.changing) {   // 마을에 닿음: 빛기둥이 내려꽂히고 몸이 맺혀요
+    if (G.recallIn < 0) {
+      G.recallIn = 0;
+      if (MAP.town) { sound('recall_land'); pfx('holy-pillar', p.x, p.y, { r: 1.2, life: .7, palette: GOLD_PAL, follow: p }); pfx('blink-in', p.x, p.y, { z: .9, r: .9, palette: GOLD_PAL }); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time + .2, r: 1.9, col: RECALL_C[3], T: .4 }); }
+      else G.recallIn = null;
+    } else if ((G.recallIn += dt) > RECALL_IN + .5) G.recallIn = null;
+  }
   if (!p.recallOn) { p.recall = 0; return; }
   if (MAP.town || G.over || G.changing) { p.recallOn = false; p.recall = 0; return; }
-  if (p.atk > 0 || p.roll > 0 || p.pull > 0) {   // 누른 때 휘두르던 중이면 끝나고 시작, 집중하다가 공격·구르기를 하면 끊김
+  if (p.recall < RECALL_GO && (p.atk > 0 || p.roll > 0 || p.pull > 0)) {   // 누른 때 휘두르던 중이면 끝나고 시작, 집중하다가 공격·구르기를 하면 끊김
     if (p.recall > 0) cancelRecall('귀환이 끊겼어요');
     return;
   }
-  p.recall += dt;
-  if (Math.random() < dt * 20) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * .7, y: p.y + Math.sin(a) * .7, z: .1, vx: 0, vy: 0, vz: 2.5, t: 0, life: .5, color: LAMP_C, small: true }); }
-  if (p.recall >= 3) {
-    p.recall = 0; p.recallOn = false;
+  const t0 = p.recall, t = p.recall = t0 + dt, cross = v => t0 < v && t >= v;
+  if (!p.recallFx) { p.recallFx = [pfx('blessing', p.x, p.y, { r: 1.2, palette: GOLD_PAL, life: RECALL_GO, follow: p, light: .6 }), pfx('charge-up', p.x, p.y, { z: 1, r: .8, palette: GOLD_PAL, life: RECALL_GLOW, follow: p, light: .6 })]; sound('recall_on'); }
+  for (let k = 0; k < 8; k++) if (cross(RECALL_RUNE(k))) {   // 룬이 켜질 때마다 작은 불티
+    const [rx, ry] = recallRuneAt(p.x, p.y, RECALL_R, k, t);
+    for (let j = 0; j < 3; j++) G.sparks.push({ x: rx, y: ry, z: .05, vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: 2 + Math.random() * 2, t: 0, life: .45, color: RECALL_C[4], small: true, float: true });
+  }
+  const u = Math.min(1, t / RECALL_GO);
+  if (Math.random() < dt * (10 + 40 * u)) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * RECALL_R * .9; G.sparks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: .1, vx: 0, vy: 0, vz: 1.4 + Math.random() * 2 * (1 + u), t: 0, life: .6, color: Math.random() < .5 ? LAMP_C : RECALL_C[4], small: true, float: true }); }
+  if (cross(RECALL_GLOW)) p.recallFx.push(pfx('holy-pillar', p.x, p.y, { r: 1.1, life: RECALL_T - RECALL_GLOW, palette: GOLD_PAL, follow: p }));
+  if (t > RECALL_GLOW && t < RECALL_GO + .15) {   // 몸이 발끝부터 빛 알갱이로 흩어져 올라가요
+    const h = clamp((t - RECALL_GLOW) / (RECALL_GO + .12 - RECALL_GLOW), 0, 1) * 1.9;
+    for (let j = 0; j < 2; j++) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * .25, y: p.y + Math.sin(a) * .25, z: h * Math.random(), vx: Math.cos(a) * .5, vy: Math.sin(a) * .5, vz: 2.5 + Math.random() * 2.5, t: 0, life: .5, color: Math.random() < .4 ? RECALL_C[5] : RECALL_C[3], small: true, float: true }); }
+  }
+  if (cross(RECALL_GO)) {   // 빛기둥이 하늘로: 여기부터는 못 멈춰요
+    sound('recall_go'); p.lockT = Math.max(p.lockT || 0, RECALL_T - RECALL_GO + .1); p.iframe = Math.max(p.iframe || 0, RECALL_T - RECALL_GO + .1); p.vx = p.vy = 0;
+    pfx('blink-out', p.x, p.y, { z: .9, r: 1, palette: GOLD_PAL }); pfx('mana-burst', p.x, p.y, { z: .6, r: 1.3, life: .45, palette: GOLD_PAL });
+    G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 2.2, col: RECALL_C[3], T: .35 }); padRumble(.3, .2, 160);
+  }
+  if (t >= RECALL_T) {
+    p.recall = 0; p.recallOn = false; p.recallFx = null; G.recallIn = -1;
     C.portal = { zone: MAP.zone, seed: MAP.seed, x: p.x, y: p.y }; saveDirty = true;
-    sound('level');
     changeZone(-1, 'portal', `귀환 · ${TOWN_NAME}<small>떠난 자리에 등불 문이 남았어요 · 광장의 등불 문으로 돌아가요</small>`);
   }
 }
+// 룬 k(0~7)의 세상 자리: 고리 안쪽 띠(.8R), 카메라 쪽(화면 아래)에서 시계 방향으로, 천천히 돌아요
+function recallRuneAt(x, y, R, k, t) {
+  const a = Math.PI / 2 + k / 8 * 6.2832 + t * .5, u = Math.cos(a) * R * .8, v = Math.sin(a) * R * .8;
+  return [x + (u + v) / R2, y + (v - u) / R2];
+}
+// 땅에 그린 룬 고리: 바깥 고리(시계 방향으로 차오르는 진행), 안쪽 고리, 육망성, 룬 여덟(켜지면 밝게). 땅 픽셀에만(lightPool처럼) 칠해서
+// 주인공·소품 밑으로 깔려요. t는 귀환 시간, k는 크기(끊길 땐 오므라듦), fade는 디더로 사라짐(1 그대로 → 0 없음)
+function recallSigil(x, y, t, k, fade) {
+  const R = recallRGB(), g = EASE.outQuart(clamp(t / .22, 0, 1)) * k, Rr = RECALL_R * g; if (Rr < .1) return;
+  const c = project(x, y, 0), rx = Rr * S, ry = Rr * S * SIN, prog = clamp(t / RECALL_GLOW, 0, 1), hot = t > RECALL_GLOW;
+  const x0 = Math.max(clipX0, Math.floor(c.sx - rx - 1)), x1 = Math.min(clipX1, Math.ceil(c.sx + rx + 1)), y0 = Math.max(clipY0, Math.floor(c.sy - ry - 1)), y1 = Math.min(clipY1, Math.ceil(c.sy + ry + 1));
+  const ri = Rr * .62, sp = -t * .35, V = [];
+  for (let j = 0; j < 6; j++) { const a = sp + j / 6 * 6.2832; V.push([c.sx + Math.cos(a) * ri * S, c.sy + Math.sin(a) * ri * S * SIN]); }
+  const tw = Math.floor(G.time * 12);
+  lightPool(x, y, Rr * .95, [12, 8, 2], (.35 + prog * .5) * fade);
+  for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+    const i = iy * W + ix; if (!ground[i] || zb[i] !== groundZ[i]) continue;
+    const b = BAYER[(iy & 3) * 4 + (ix & 3)]; if (b > fade) continue;
+    const X = (ix + .5 - c.sx) / S, Y = (iy + .5 - c.sy) / (S * SIN), r = Math.hypot(X, Y);
+    if (r > Rr) continue;
+    const ell = (q, th) => r <= q && Math.hypot(X / (q - th / S), Y / (q - th / (S * SIN))) > 1;   // 화면에서 th픽셀 굵기 고리
+    let col = 0;
+    if (ell(Rr, 1.6)) {   // 바깥 고리: 차오른 만큼 밝게, 나머지는 성긴 디더
+      const f = ((Math.atan2(Y, X) - Math.PI / 2) / 6.2832 + 2) % 1;
+      col = hot ? R[(ix + iy + tw) % 5 === 0 ? 5 : 4] : f < prog ? R[f > prog - .04 ? 5 : (ix + tw) % 4 === 0 ? 4 : 3] : b < .4 ? R[1] : 0;
+    } else if (ell(ri + 1 / S, 1)) col = R[hot ? 4 : prog > .5 ? 3 : 2];   // 안쪽 고리
+    else if (r < ri) {   // 육망성: 두 세모
+      let d = 9;
+      for (let j = 0; j < 6; j++) { const A = V[j], B = V[(j + 2) % 6]; d = Math.min(d, sdSeg(ix + .5, iy + .5, A[0], A[1], B[0], B[1], 0)); }
+      if (d < .6) col = R[hot ? 4 : 2 + (prog > .7)];
+      else if (r < ri * .25 && b < .25 + prog * .5) col = R[3];
+    }
+    if (col) pix[i] = col;
+  }
+  // 룬 여덟: 3x3 글자(WAY_GLYPH)를 화면 픽셀로, 켜진 룬은 밝게(막 켜진 순간은 하얗게)
+  for (let n = 0; n < 8; n++) {
+    const on = t >= RECALL_RUNE(n), q = project(...recallRuneAt(x, y, Rr, n, t), 0), gl = WAY_GLYPH[n % WAY_GLYPH.length];
+    const cc = on ? R[t - RECALL_RUNE(n) < .1 || hot ? 5 : 4] : R[1];
+    for (let j = 0; j < 9; j++) if (gl >> (8 - j) & 1) {
+      const ix = Math.round(q.sx) - 1 + j % 3, iy = Math.round(q.sy) - 1 + Math.floor(j / 3);
+      if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+      const i = iy * W + ix; if (!ground[i] || zb[i] !== groundZ[i] || BAYER[(iy & 3) * 4 + (ix & 3)] > fade) continue;
+      pix[i] = cc;
+    }
+  }
+}
+// 켜진 룬에서 솟는 빛줄기(1px, 깊이 비교: 주인공 뒤의 줄기는 가려져요), 위로 갈수록 디더로 옅어짐
+function recallBeams(x, y, t, fade) {
+  const R = recallRGB();
+  for (let n = 0; n < 8; n++) {
+    const age = t - RECALL_RUNE(n); if (age <= 0) continue;
+    const [bx, by] = recallRuneAt(x, y, RECALL_R, n, t), H = Math.min(2.4, age * 7) * (t > RECALL_GO ? Math.max(0, 1 - (t - RECALL_GO) * 4) : 1);
+    const q0 = project(bx, by, 0), q1 = project(bx, by, H), ix = Math.round(q0.sx), n0 = Math.round(q0.sy), n1 = Math.round(q1.sy);
+    if (ix < clipX0 || ix > clipX1) continue;
+    for (let iy = Math.max(clipY0, n1); iy <= Math.min(clipY1, n0); iy++) {
+      const h = (n0 - iy) / Math.max(1, n0 - n1), i = iy * W + ix, d = q0.d + (q1.d - q0.d) * h;
+      if (d <= zb[i] || BAYER[(iy & 3) * 4 + (ix & 3)] > (1 - h) * 1.4 * fade) continue;
+      pix[i] = R[h < .25 ? 5 : h < .6 ? 4 : 3];
+    }
+  }
+}
+// 몸 위로 솟는 굵은 빛기둥(떠날 때 RECALL_GO부터 · 닿을 때 처음): 더하기 빛, 가운데가 하얗고 가장자리는 디더. 앞에 선 것은 안 물듦
+//   bot: 기둥 아래 끝(화면 픽셀) — 내려꽂힐 땐 위에서 아래로 내려와요
+function recallColumn(x, y, w, amp, bot) {
+  const q = project(x, y, 0), cx = q.sx, y1 = Math.min(clipY1, bot ?? Math.round(q.sy)), d = q.d + .6;
+  const x0 = Math.max(clipX0, Math.floor(cx - w)), x1 = Math.min(clipX1, Math.ceil(cx + w));
+  for (let iy = clipY0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+    const e = 1 - Math.abs(ix + .5 - cx) / w; if (e <= 0) continue;
+    const i = iy * W + ix; if (zb[i] > d) continue;
+    const lv = Math.floor(e * e * amp * 4 + BAYER[(iy & 3) * 4 + (ix & 3)]); if (lv <= 0) continue;
+    if (lv >= 4) { pix[i] = recallRGB()[5]; continue; }
+    addPx(i, 60 * lv, 44 * lv, 16 * lv);
+  }
+}
+// 떠나기 직전 화면이 디더로 하얘져요(금빛 흰색): 로딩 화면이 바로 덮어요
+function recallWhite(k) {
+  if (k <= 0) return; const c = recallRGB()[5];
+  for (let iy = clipY0; iy <= clipY1; iy++) for (let ix = clipX0; ix <= clipX1; ix++) if (BAYER[(iy & 3) * 4 + (ix & 3)] < k) pix[iy * W + ix] = c;
+}
 function drawRecall() {
   const p = G.player;
+  const off = G.recallOff; if (off) recallSigil(off.x, off.y, Math.min(off.k, RECALL_GLOW * .99), 1 - off.t / .3, 1 - off.t / .3);   // 끊김: 오므라들며 꺼짐
+  const s = G.recallIn;
+  if (s != null && s >= 0 && !G.changing) {   // 닿을 때: 위에서 내려꽂히는 기둥 → 가늘어지며 사라짐, 발밑 고리는 디더로 사라짐
+    const q = project(p.x, p.y, 0), drop = clamp(s / .16, 0, 1), k = Math.max(0, 1 - (s - .16) / .55);
+    if (k > 0) recallColumn(p.x, p.y, 3 + 7 * k, 1.3 * k, Math.round(lerp(clipY0, q.sy, drop)));
+    recallSigil(p.x, p.y, RECALL_GLOW + .1, 1, Math.max(0, 1 - s / (RECALL_IN + .4)));
+  }
   if (!(p.recall > 0)) return;
-  const k = p.recall / 3, pts = [], n = 40;
-  for (let i = 0; i < n * k; i++) { const a = -Math.PI / 2 + i / n * 6.283, q = project(p.x + Math.cos(a) * .9, p.y + Math.sin(a) * .9, .02); pts.push([q.sx, q.sy], [q.sx + 1, q.sy]); }
-  drawDots(pts, rgb(...LAMP_C));
+  const t = p.recall;
+  recallSigil(p.x, p.y, t, 1, 1);
+  recallBeams(p.x, p.y, t, 1);
+  if (t > RECALL_GLOW) { const q = project(p.x, p.y, 1); lightHalo(q.sx, q.sy, q.d + .5, 10 + 8 * Math.min(1, (t - RECALL_GLOW) * 2), [14, 10, 3], .8); }
+  if (t > RECALL_GO) { const u = (t - RECALL_GO) / (RECALL_T - RECALL_GO); recallColumn(p.x, p.y, 4 + 12 * EASE.outQuart(Math.min(1, u * 2)), .8 + u * 1.2); }
+  recallWhite((t - (RECALL_T - .16)) / .16 * .9);
+}
+// 몸이 빛으로 흩어지고(떠날 때 발끝부터 위로) 맺히는(닿을 때 머리부터 아래로) 모습: 주인공을 그리기 전 칸을 기억해 두고,
+// 그린 뒤 바뀐 픽셀만 골라 — 지나간 쪽은 원래 바닥으로 되돌리고, 경계 띠는 금빛, 남은 몸은 금빛으로 물들여요(디더)
+function recallVeilOn() {
+  const p = G.player; if (!p) return null;
+  let mode = 0, f = 0;
+  if (p.recallOn && p.recall > RECALL_GLOW) { mode = 1; f = clamp((p.recall - RECALL_GLOW) / (RECALL_GO + .12 - RECALL_GLOW), 0, 1); }
+  else if (G.recallIn != null && !G.changing && MAP.town && G.recallIn < RECALL_IN) { mode = 2; f = clamp((G.recallIn - .1) / (RECALL_IN - .1), 0, 1); }
+  if (!mode) return null;
+  const q = project(p.x, p.y, 0), x0 = Math.max(clipX0, Math.round(q.sx - S * 2.6)), y0 = Math.max(clipY0, Math.round(q.sy - S * 7)), x1 = Math.min(clipX1, Math.round(q.sx + S * 2.6)), y1 = Math.min(clipY1, Math.round(q.sy + S * 1.2));
+  if (x1 < x0 || y1 < y0) return null; const w = x1 - x0 + 1, h = y1 - y0 + 1, z = new Float32Array(w * h), c = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) { const o = (y0 + y) * W + x0; z.set(zb.subarray(o, o + w), y * w); c.set(pix.subarray(o, o + w), y * w); }
+  return { x0, y0, w, h, z, c, mode, f };
+}
+function recallVeilOff(M) {
+  if (!M) return;
+  const { x0, y0, w, h, z, c, mode, f } = M, R = recallRGB(), band = .2;
+  let top = 1e9, bot = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (zb[(y0 + y) * W + x0 + x] !== z[y * w + x]) { if (y < top) top = y; if (y > bot) bot = y; }
+  if (bot < 0) return;
+  const span = Math.max(1, bot - top), front = f * (1 + band * 4) - band * 2.5, glow = mode === 1 ? .25 + .5 * f : .7 * (1 - f);
+  for (let y = top; y <= bot; y++) for (let x = 0; x < w; x++) {
+    const j = y * w + x, ix = x0 + x, iy = y0 + y, i = iy * W + ix; if (zb[i] === z[j]) continue;
+    const hf = mode === 1 ? (bot - y) / span : (y - top) / span, b = BAYER[(iy & 3) * 4 + (ix & 3)], s = (hf - front) / band + (b - .5) * .9;
+    // 떠날 때: s < 0 흩어짐(바닥으로 되돌림) · 닿을 때: s > 1 아직 안 맺힘
+    if (mode === 1 ? s < 0 : s > 1) { pix[i] = c[j]; zb[i] = z[j]; continue; }
+    if (s >= 0 && s <= 1) { pix[i] = R[b < .5 ? 5 : 4]; continue; }
+    if (b < glow) { const o = pix[i]; pix[i] = rgb(((o & 255) + 255) >> 1, (((o >> 8) & 255) + 214) >> 1, (((o >> 16) & 255) + 120) >> 1); }
+  }
 }
 // the lantern gate: an upright ring of lamp light with a slow swirl of sparks inside it
 function drawPortal() {
@@ -3510,7 +3665,7 @@ function changeZone(z, side, msg) {
 const LOAD_TIPS = [
   '팁 · 구르기를 하는 동안에는 공격을 맞지 않아요. 바닥에 경고가 보이면 굴러서 피하세요.',
   '팁 · 등불을 켜 두면 쓰러졌을 때 거기서 다시 일어날 수 있어요.',
-  '팁 · B(폰은 위쪽 집 버튼)를 누르면 3초 정신집중 뒤 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
+  '팁 · B(폰은 위쪽 집 버튼)를 한 번 누르면 2초 안에 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
   '팁 · +7부터는 강화에 실패하면 한 단계 내려가요. 보호 주문서가 막아 줘요.',
   '팁 · 한 번 잡은 보스는 등불에서 길을 바꾸기 전까지 다시 나오지 않아요.',
   '팁 · 균열 조각을 모아 광장 균열 입구의 균열 상점에서 확실한 장비를 살 수 있어요.',
@@ -4719,8 +4874,8 @@ function touchTick(dt) {
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
-  { const b = ui.querySelector('.top button[data-k="b"]'), p = G.player, on = !!(p && p.recallOn);   // 귀환 집중: 집 버튼 둘레가 3초 동안 차오름
-    if (b) { b.classList.toggle('on', on); if (on) b.style.setProperty('--rc', Math.round(Math.min(1, (p.recall || 0) / 3) * 100) + '%'); } }
+  { const b = ui.querySelector('.top button[data-k="b"]'), p = G.player, on = !!(p && p.recallOn);   // 귀환 집중: 집 버튼 둘레가 RECALL_T초 동안 차오름
+    if (b) { b.classList.toggle('on', on); if (on) b.style.setProperty('--rc', Math.round(Math.min(1, (p.recall || 0) / RECALL_T) * 100) + '%'); } }
 }
 function moveInput() {
   const k = G.keys;
@@ -8855,6 +9010,7 @@ function skillFx(id, s, cost) {
 function castSkill(id) {
   const p = G.player, s = SKILLS[id];
   if (p.lockT > 0) return false;
+  if (p.recallOn) cancelRecall('귀환이 끊겼어요');   // 스킬을 쓰면 귀환은 멈춰요
   if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .12) return false; p.leap = null; }   // 공중에서는 다른 스킬을 못 써요
   p.yaw = aimYaw(); p.combatT = 0; p.swingEmp = null; p.charge = null;
   G.castRole = s.role;
@@ -10313,7 +10469,6 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (p.iframe > 0 || G.over || p.veilT > 0) return;
   if (p.iceArmorT > 0 && G.atkE && alive(G.atkE)) { G.atkE.slowT = Math.max(G.atkE.slowT || 0, 1); G.atkE.slowK = Math.max(G.atkE.slowK || 0, .4); }   // 얼음 갑옷
   if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
-  if (p.recallOn) cancelRecall('맞아서 귀환이 끊겼어요');
   p.combatT = 0;
   const A = G.atkE;
   if (A && alive(A)) {   // the enemy swinging right now (not its projectiles)
@@ -15880,7 +16035,7 @@ function draw() {
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
   const CP = window.Camp && Camp.on;   // 야영지 (camp.js): 고르는 동안 주인공은 숨고, 모닥불 둘레의 사람·소품을 그려요
-  const heroM = heroMaskOn(); if (!(CP && Camp.hideHero)) drawHero(); const heroMask = heroMaskOff(heroM); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
+  const heroM = heroMaskOn(), rv = recallVeilOn(); if (!(CP && Camp.hideHero)) drawHero(); recallVeilOff(rv); const heroMask = heroMaskOff(heroM);   // 귀환: 몸이 빛으로 흩어짐·맺힘 if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
   if (CP) Camp.draw();
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
   for (const e of G.enemies) if (e.alias === 'warden' && alive(e) && !(e.shieldBroken > 0)) {   // the pavise in front of a warden
@@ -16094,7 +16249,7 @@ function drawLabels() {
       const q = project(pq.x, pq.y, 2.5), [x, y] = toScreen(q.sx, q.sy), near = nearPortal();
       want.set('portal', { x, y, elite: true, text: `${near ? 'F: ' : ''}등불 문 · ${MAP.town ? ZONES[C.portal.zone].name + '으로' : TOWN_NAME + '으로'}` });
     }
-    if (p.recall > 0) { const q = project(p.x, p.y, 2.6), [x, y] = toScreen(q.sx, q.sy); want.set('recall', { x, y, elite: true, text: `귀환 중… ${(3 - p.recall).toFixed(1)}초` }); }
+    if (p.recall > 0) { const q = project(p.x, p.y, 2.6), [x, y] = toScreen(q.sx, q.sy); want.set('recall', { x, y, elite: true, text: `귀환 중… ${Math.max(0, RECALL_T - p.recall).toFixed(1)}초` }); }
     const c = nearChest(3);
     if (c) { const q = project(c.x, c.y, 1.5), [x, y] = toScreen(q.sx, q.sy); want.set('chest', { x, y, elite: true, text: `${(CHEST[c.tier] || CHEST[0]).name} · F 또는 가까이 가면 열기` }); }
   }
@@ -17850,6 +18005,12 @@ const SFX = {
   thud: { L: [[['imp_df', 'imp_ds'], .55]], syn: .4 },
   groggy: { L: [[['faller'], .4], [['imp_hf'], .4]], syn: .4 },
   hum: { L: [[['shim_soft'], .3]], syn: .4 },
+  // 귀환 (12/3, 있던 샘플 겹침): 시작 = 싱잉볼 '딩'+반짝+천천히 오르는 라이저(빛기둥이 솟는 RECALL_GO 즈음 꼭대기),
+  // 떠남 = 종+순간이동+큰 바람+반짝이, 닿음 = 성가 빛+반짝+낮은 싱잉볼, 끊김 = 풀썩+낮은 반짝
+  recall_on: { L: [[['fbell_s'], .3], [['shim_soft'], .25, .04], [['riser'], .42, .08, .76]], syn: 0, rate: [1, 1] },
+  recall_go: { L: [[['holy_bell'], .42], [['sk_blink'], .34], [['whoosh_big'], .2, 0, 1.25], [['sparkle'], .5, .12]], syn: 0, rate: [1, 1], duck: .8 },
+  recall_land: { L: [[['sk_holy'], .36], [['shimmer'], .3, .06], [['poof'], .14, .02], [['fbell_s'], .2, .08, .84]], syn: 0, rate: [1, 1] },
+  recall_off: { L: [[['poof'], .22], [['shim_soft'], .16, 0, .7]], syn: 0, rate: [1, 1] },
   splat: { L: [[['slime'], .35], [['wet1'], .25]], syn: .4 },
   orb: { L: [[['shield'], .3]], syn: .5 },
   step: { L: [[STEPS, .1]], syn: 0, lp: 1500, rate: [.85, 1.1] },

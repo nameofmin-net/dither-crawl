@@ -237,7 +237,7 @@
   #skillbar .sk em { position: absolute; top: 1px; right: 3px; font-style: normal; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 800; color: #8fb4ff; text-shadow: 0 1px 0 #000; }
   #skillbar .sk.nomp img { filter: grayscale(.6) brightness(.55) sepia(1) hue-rotate(180deg) saturate(2.5); }
   #skillbar .sk.nomp em { color: #ff7a6a; }
-  #bag { display: grid; grid-template-columns: repeat(10, 36px); grid-template-rows: repeat(6, 36px); gap: 0; position: relative; }
+  #bag { display: grid; grid-template-columns: repeat(12, 32px); grid-template-rows: repeat(8, 32px); gap: 0; position: relative; }
   .sgrid { display: grid; gap: 0; }
   .sgrid .bcell, #bag .bcell { border: 1px solid rgba(90, 68, 40, .55); background: radial-gradient(circle at 50% 40%, #2c2015 0% 16%, #271c12 16% 32%, #22180f 32% 48%, #1e150c 48% 64%, #191109 64% 80%); box-shadow: inset 0px 1px 0 2px rgba(0,0,0,0.297); }
   .sgrid .bcell.hv.ok { background: rgba(110, 190, 90, .45); } .sgrid .bcell.hv.no { background: rgba(210, 70, 50, .45); }
@@ -520,7 +520,7 @@
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612032340">
+<link rel="stylesheet" href="ui.css?v=202612040019">
 </head>
 <body>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
@@ -614,7 +614,7 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612032340"></script>
+<script src="map.js?v=202612040019"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -640,16 +640,16 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612032340"></script>
-<script src="items.js?v=202612032340"></script>
-<script src="pfx.js?v=202612032340"></script>
-<script src="pfx-ui.js?v=202612032340"></script>
+<script src="engine.js?v=202612040019"></script>
+<script src="items.js?v=202612040019"></script>
+<script src="pfx.js?v=202612040019"></script>
+<script src="pfx-ui.js?v=202612040019"></script>
 <script>window.TRAIN = true;</script>
-<script src="dungeon.js?v=202612032340"></script>
-<script src="town.js?v=202612032340"></script>
-<script src="game.js?v=202612032340"></script>
-<script src="dragon.js?v=202612032340"></script>
-<script src="worldmap.js?v=202612032340"></script>
-<script src="train.js?v=202612032340"></script>
+<script src="dungeon.js?v=202612040019"></script>
+<script src="town.js?v=202612040019"></script>
+<script src="game.js?v=202612040019"></script>
+<script src="dragon.js?v=202612040019"></script>
+<script src="worldmap.js?v=202612040019"></script>
+<script src="train.js?v=202612040019"></script>
 </body>
 </html>

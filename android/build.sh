@@ -5,6 +5,8 @@
 #
 #   android/build.sh                      → android/build/dither-crawl.apk
 #   VERSION_CODE=2 VERSION_NAME=1.1 KEYSTORE=/mnt/project-files/android/dither-crawl-test.keystore android/build.sh
+#   PUBLISH=1 NOTES="바뀐 점 한 줄" …        → 저장소의 android/dither-crawl.apk와 android/version.json도 바꿈
+#                                            (깔린 앱은 켤 때 version.json을 보고 새 판이면 받기 링크를 띄움)
 #
 # 서명 키: KEYSTORE(기본 android/test.keystore, git에 안 올림)가 없으면 새로 만든다. 업데이트 설치(지우지 않고 덮어 깔기)는
 # 같은 키로 서명한 APK만 되니, 한 번 만든 키를 계속 쓴다. 시험판 키라 비밀번호는 아래 기본값.
@@ -58,3 +60,12 @@ apksigner sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_AL
 apksigner verify --min-sdk-version $MIN_SDK "$OUT/dither-crawl.apk"
 rm -f "$OUT/dither-crawl.apk.idsig"
 echo "✔ $OUT/dither-crawl.apk ($(du -h "$OUT/dither-crawl.apk" | cut -f1))"
+
+if [ "${PUBLISH:-}" = 1 ]; then
+  cp "$OUT/dither-crawl.apk" "$HERE/dither-crawl.apk"
+  CODE="$VERSION_CODE" NAME="$VERSION_NAME" NOTES="${NOTES:-}" python3 -c '
+import json, os
+print(json.dumps({"code": int(os.environ["CODE"]), "name": os.environ["NAME"], "notes": os.environ["NOTES"]}, ensure_ascii=False, indent=1))
+' > "$HERE/version.json"
+  echo "✔ android/dither-crawl.apk · android/version.json ($VERSION_NAME, $VERSION_CODE) — 커밋하면 깔린 앱이 알림"
+fi

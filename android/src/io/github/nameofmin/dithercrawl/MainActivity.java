@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
     private ProgressBar bar;
     private Button retry;
     private Site site;
-    private boolean updating, firstRun, loaded, loginWaiting;
+    private boolean updating, firstRun, loaded, loginWaiting, appAsked;
     private String pendingAuth;   // 브라우저에서 받아 온 로그인 결과(JSON), 게임 페이지가 다 열리면 넘김
 
     @Override
@@ -258,6 +258,7 @@ public class MainActivity extends Activity {
             hideBoot();
             loaded = true;
             deliverAuth();
+            askAppUpdate();
         }
 
         /** 웹뷰 렌더러가 죽으면(메모리 부족 등) 앱째 꺼지지 않게 웹뷰를 새로 만들어 다시 연다 (API 26+) */
@@ -406,6 +407,52 @@ public class MainActivity extends Activity {
 
     private void toast(String m) {
         Toast.makeText(this, m, Toast.LENGTH_LONG).show();
+    }
+
+    // ---------------------------------------------------------------- 새 앱 판 알림
+
+    static final String APK_URL = Site.BASE + "android/dither-crawl.apk";
+
+    @SuppressWarnings("deprecation")
+    private int myCode() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return Integer.MAX_VALUE; }
+    }
+
+    /**
+     * 게임 파일은 앱이 알아서 받지만 앱(APK) 자체가 바뀌면 새로 깔아야 함. main의 android/version.json이 지금 앱보다
+     * 새 판이면 게임이 열린 뒤 한 번(켤 때마다) 알리고 「받기」로 브라우저에서 APK를 받게 함.
+     */
+    private void askAppUpdate() {
+        if (appAsked || site == null) return;
+        final int code = site.appCode();
+        if (code <= myCode()) return;
+        appAsked = true;
+        ui.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (isFinishing()) return;
+                String name = site.appName(), notes = site.appNotes();
+                String msg = (notes.length() > 0 ? notes + "\n\n" : "")
+                        + "게임 내용은 앱이 알아서 받지만, 앱 자체가 바뀐 건 새로 설치해야 해요.\n"
+                        + "「받기」를 누르면 브라우저에서 APK 파일(100KB 안팎)을 받아요. 받은 파일을 열어 지금 앱 위에 설치하면 저장은 그대로예요.";
+                try {
+                    showImmersive(new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle("새 앱 " + (name.length() > 0 ? name + " " : "") + "나왔어요")
+                            .setMessage(msg)
+                            .setPositiveButton("받기", new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface d, int w) {
+                                    try {
+                                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL + "?v=" + code)).addCategory(Intent.CATEGORY_BROWSABLE));
+                                    } catch (Exception e) {
+                                        toast("브라우저를 열지 못했어요 · " + APK_URL);
+                                    }
+                                }
+                            })
+                            .setNegativeButton("나중에", null));
+                } catch (Exception e) {
+                    // 창을 못 띄우면 이번엔 넘어감
+                }
+            }
+        }, 1500);
     }
 
     // ---------------------------------------------------------------- 구글 로그인 (브라우저 왕복)

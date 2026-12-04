@@ -1037,6 +1037,7 @@ function drawNpcs() {
   for (const b of MAP.buildings) {
     const q = project(b.nx, b.ny, 1);
     if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 40 || q.sy > clipY1 + 40) continue;
+    XRAY = typeof hlOn === 'function' ? hlOn(b, b.nx, b.ny) : null;   // 말을 걸 수 있는 주인: 몸 픽셀을 모아 노란 테두리 (game.js drawHl)
     const near = p && Math.hypot(p.x - b.nx, p.y - b.ny) < 5;
     const yaw = near ? Math.atan2(p.y - b.ny, p.x - b.nx) : b.face;
     const breathe = Math.sin(G.time * 2 + b.nx) * .04;
@@ -1085,6 +1086,7 @@ function drawNpcs() {
     if (b.type === 'luck') { sphere(x, y, 2.1, .2, [120, 76, 160], 'solid'); capsule([x, y, 2.2], [x - .05, y + .05, 2.6], .14, .02, () => [110, 64, 160], 'solid'); }   // 뾰족 모자
     if (b.type === 'smith') sphere(x, y, 2.0, .22, [60, 46, 40], 'solid');
   }
+  XRAY = null;
   drawTownFolk();
   drawTownLife();
 }

@@ -4487,7 +4487,7 @@ function zoneTitle(z) {
 }
 function toast(html, hold = 2.2) { const t = $('toast'); t.innerHTML = touchText(html); t.style.display = 'block'; toastTimer = hold; }
 // 터치 화면에선 키보드 키 대신 버튼 이름으로 (안내·알림·상태 글)
-const TOUCH_TXT = [['P 능력치 창', '능력치 창'], ['U 창에서 스킬을 끌어다 놓으세요', '스킬 창 오른쪽 단축키 칸에 놓아요'], ['U 창', '스킬 창'],
+const TOUCH_TXT = [['P 능력치 창', '능력치 창'], ['F를 누르면', '손 버튼을 누르면'], [' F로 ', ' 손 버튼으로 '], ['U 창에서 스킬을 끌어다 놓으세요', '스킬 창 오른쪽 단축키 칸에 놓아요'], ['U 창', '스킬 창'],
   ['클릭하거나 진열대로 끌면 팔기', '두 번 누르면 팔기'], ['클릭하거나 창고로 끌면 맡겨요.', '두 번 누르면 맡겨요.'], ['I로 열어서', '가방을 열어'], ['I에서 「정리」', '가방에서 「정리」'], ['C 키에', 'C 버튼에'],
   [' 마우스를 올리고 L을 누르면 풀려요.', ' 장비를 눌러 「잠금 풀기」로 풀어요.'], [' 되돌리려면 Ctrl+Z', ' 「되돌리기」로 되돌려요'], [' (Ctrl+Z)', '']];
 function touchText(t) { if (!TOUCHY() || typeof t !== 'string') return t; for (const [a, b] of TOUCH_TXT) t = t.split(a).join(b); return t; }
@@ -4668,6 +4668,7 @@ html.touch #panels .box { -webkit-overflow-scrolling: touch; overscroll-behavior
 #touchui .tb[data-t=atk] img { width: 56%; height: 56%; }
 #touchui .tb b { font-size: 24px; font-family: Galmuri11, sans-serif; line-height: 1; pointer-events: none; }
 #touchui .tb b.pl { opacity: .4; }
+#touchui .tb.off.emp { opacity: .78; border-style: dashed; } #touchui .tb.emp b.pl { opacity: .75; }   /* 12/4: 빈 스킬 칸(+)은 누르면 배치 창 */
 #touchui .tb em { font-style: normal; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; pointer-events: none; }
 #touchui .tb u { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(6, 4, 8, .74) var(--cd, 0%), transparent 0); text-decoration: none; pointer-events: none; }
 #touchui .tb i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #fff; text-shadow: 0 2px 0 #000, 0 0 4px #000; pointer-events: none; }
@@ -4707,6 +4708,51 @@ html.touch #tip, html.touch #tipc { max-width: 46vw; }
 #rotatemsg button { padding: 10px 18px; border: 2px solid #8a6230; color: #f2dcaa; background: linear-gradient(#563d24, #322110); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
 @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { html.touch #rotatemsg { display: flex; } }
+/* 12/4 스킬 두 쪽: 공격 둘레 네 칸을 넘기는 쪽 버튼(누르면 넘기기, 꾹 누르면 배치 창) — 안의 점 넷은 다른 쪽 스킬(밝음 = 쓸 수 있음) */
+#touchui .tb[data-t=pg] { gap: 1px; border-color: rgba(226, 190, 120, .65); }
+#touchui .tb[data-t=pg] b { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; color: #ffe08a; }
+#touchui .tb[data-t=pg] .dt { display: flex; gap: 2px; } #touchui .tb[data-t=pg] .dt s { width: 5px; height: 5px; background: rgba(242, 220, 170, .25); }
+#touchui .tb[data-t=pg] .dt s.on { background: #9fe0a0; } #touchui .tb[data-t=pg] .dt s.cd { background: #a08a6a; }
+#touchui .tb.flip { animation: tbflip .22s ease-out; } @keyframes tbflip { 0% { transform: scale(.7) rotate(-12deg); filter: brightness(1.8); } 100% { transform: none; } }
+/* 12/4 상호작용: NPC·상인·상자·이정표 돌·균열 입구 가까이(둘레에 적이 없을 때) 공격 버튼이 노란 테의 상호작용 버튼으로 */
+#touchui .tb[data-t=atk].ia { border-color: #ffd84a; background: radial-gradient(circle at 50% 36%, rgba(96, 74, 30, .9), rgba(22, 16, 6, .9) 74%); box-shadow: 0 0 0 2px rgba(0, 0, 0, .5), 0 0 0 6px rgba(255, 216, 74, .35), 0 0 18px rgba(255, 216, 74, .55); animation: iapulse 1.1s ease-in-out infinite; }
+@keyframes iapulse { 50% { box-shadow: 0 0 0 2px rgba(0, 0, 0, .5), 0 0 0 9px rgba(255, 216, 74, .18), 0 0 26px rgba(255, 216, 74, .7); } }
+#touchui .tb[data-t=atk].ia img.ic { width: 46px; height: 46px; margin-top: -8px; }
+#touchui .tb[data-t=atk] .lb { position: absolute; left: 0; right: 0; bottom: 17px; text-align: center; color: #fff0b0; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; font-style: normal; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; pointer-events: none; }
+/* 12/4 스킬 버튼 배치 창(#skpick): 왼쪽은 공격 둘레 그대로 두 쪽, 오른쪽은 배운 스킬. 칸을 고르고 스킬을 누르면 그 칸에 */
+html.touch body:has(#skpick.on) #touchui { display: none; }
+#skpick { position: fixed; inset: 0; z-index: 72; display: none; background: rgba(6, 4, 8, .55); touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+#skpick.on { display: block; }
+#skpick .pan { position: absolute; left: 50%; top: 50%; width: min(700px, calc(var(--ww, 100vw) - 20px)); max-height: calc(var(--wh, 100vh) - 16px); box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px 12px; padding: 10px 12px;
+  transform: translate(-50%, -50%) scale(var(--wk, 1)); color: #ecdcbc; background: linear-gradient(#281d11, #181009); border: 2px solid #6a5030; box-shadow: 0 0 0 1px #000, 0 6px 0 rgba(0, 0, 0, .45); }
+#skpick .hd { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding-bottom: 6px; background: linear-gradient(90deg, transparent, #6a4a22 15%, #c8963e 50%, #6a4a22 85%, transparent) bottom / 100% 1px no-repeat; }
+#skpick .hd b { color: #f2d898; font-weight: normal; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#skpick .hd span { color: #b09a74; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#skpick .hd button { margin-left: auto; height: 36px; padding: 0 14px; border: 2px solid #b0703a; color: #ffe8c0; background: linear-gradient(#6a3a20, #3a1e10); font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#skpick .lf { width: 342px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }   /* 작은 둘레 두 개(ARC_MINI .72) 너비 */
+.arcs { display: flex; gap: 6px; }
+.arcs .arc { position: relative; border: 1px solid #3e2e1c; background: rgba(10, 7, 4, .5); }
+.arcs .arc > em { position: absolute; left: 6px; top: 4px; font-style: normal; color: #c8a868; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.arcs .arc .at { position: absolute; border-radius: 50%; box-sizing: border-box; border: 2px solid rgba(226, 190, 120, .35); background: rgba(10, 8, 10, .6); display: flex; align-items: center; justify-content: center; color: rgba(242, 220, 170, .4); font-size: 12px; font-family: Galmuri11, sans-serif; }
+.arcs .arc .c { position: absolute; border-radius: 50%; box-sizing: border-box; border: 2px solid #5a4428; background: #120d08; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+.arcs .arc .c img { width: 100%; height: 100%; image-rendering: pixelated; }
+.arcs .arc .c b { color: rgba(242, 220, 170, .45); font-weight: normal; font-size: 20px; font-family: Galmuri11, sans-serif; }
+.arcs .arc .c.sel { border-color: #ffd84a; box-shadow: 0 0 0 2px rgba(255, 216, 74, .35), 0 0 10px rgba(255, 216, 74, .6); }
+.arcs .arc .c i { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-style: normal; color: #ffe08a; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#skpick .note { color: #b09a74; line-height: 16px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#skpick .note b { color: #ffe08a; font-weight: normal; }
+#skpick .btns { display: flex; gap: 6px; margin-top: auto; }
+#skpick .btns button { flex: 1; height: 38px; padding: 0 6px; border: 1px solid #8a6a40; color: #ecdcbc; background: linear-gradient(#47341e, #2d1e10); font-size: 12px; font-family: Galmuri11, sans-serif; }
+#skpick .btns button:disabled { opacity: .4; }
+#skpick .ls { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 5px; overscroll-behavior: contain; }
+#skpick .sk { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 6px; align-items: center; padding: 4px; border: 1px solid #3e2e1c; background: rgba(10, 7, 4, .5); position: relative; cursor: pointer; }
+#skpick .sk img { grid-row: span 2; width: 40px; height: 40px; image-rendering: pixelated; border: 2px solid var(--rc); box-sizing: border-box; }
+#skpick .sk span { color: #f6ead0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#skpick .sk small { color: #8a7a60; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#skpick .sk small.on { color: #ffe08a; }
+#skpick .sk.me { border-color: #ffd84a; background: rgba(255, 216, 74, .12); }
+#skpick .sk:active, .arcs .arc .c:active { filter: brightness(1.3); }
+#skpick .empty { grid-column: 1 / -1; padding: 16px 8px; text-align: center; color: #8a7a60; border: 1px dashed #3e2e1c; line-height: 18px; font-size: 12px; font-family: Galmuri11, sans-serif; }
 `;
 // 조이스틱 설정(12/2, localStorage dc_joy): fix 고정(받침은 제자리, 왼쪽 아래 어디를 눌러도 받침 중심에서 손가락 쪽으로) / 아니면 누른 자리에 생김.
 // x·y는 받침 중심이 .zone 왼쪽·아래에서 떨어진 거리(--tk 1 기준 px, null이면 기본 자리), s는 크기 배율(받침·손잡이·끄는 반경)
@@ -4785,6 +4831,7 @@ const TOUCH_BTNS = [
   { id: 'h1', r: 186, b: 130, d: 58, k: '3', aim: true, slot: 1 },
   { id: 'h2', r: 143, b: 179, d: 58, k: '4', aim: true, slot: 2 },
   { id: 'h3', r: 80, b: 196, d: 58, k: '5', aim: true, slot: 3 },
+  { id: 'pg', r: 26, b: 208, d: 46 },   // 12/4: 스킬 쪽 넘기기 (공격 둘레 넷 × 두 쪽 = 단축키 칸 여덟)
   { id: 'roll', r: 268, b: 46, d: 66, k: ' ', ic: 'roll' },
   { id: 'c', r: 273, b: 135, d: 52, k: 'c', aim: true, ic: 'shield' },
   { id: 'ult', r: 223, b: 223, d: 58, k: 'r', aim: true, ic: 'burst' },
@@ -4810,6 +4857,7 @@ const TOUCH_ICONS = {
   gem: [".......k.......", "......kwk......", ".....kwwwk.....", "....kwwwppk....", "...kwwwppppk...", "..kwwwpppppPk..", ".kwwwppwppPPPk.", "kwwwppwwwPPPPPk", ".kwppppwPPPPPk.", "..kppppPPPPPk..", "...kppPPPPPk...", "....kPPPPPk....", ".....kPPPk.....", "......kPk......", ".......k......."],
   shield: ["...............", "..kkkkkkkkkkk..", ".khhhhhhhhhhhk.", ".khbbbbbbbbbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", ".khbbyyyyybbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", "..khbbbybbbhk..", "...khbbybbhk...", "....khbybhk....", ".....khbhk.....", "......khk......", ".......k......."],
   burst: [".......k.......", "......kyk......", "...k..kyk..k...", "..kykkyyykkyk..", "...kykyyykyk...", "...kkyyyyykk...", ".kkyyywwwyyykk.", "kyyyyywwwyyyyyk", ".kkyyywwwyyykk.", "...kkyyyyykk...", "...kykyyykyk...", "..kykkyyykkyk..", "...k..kyk..k...", "......kyk......", ".......k......."],
+  talk: ["...............", "...............", "..kkkkkkkkkk...", ".kggggggggggk..", "kggggggggggggk.", "kgkkggkkggkkgk.", "kgkkggkkggkkgk.", "kggggggggggggk.", ".kggggggggggk..", "..kkgkkkkkkk...", "...kgk.........", "...kk..........", "...............", "...............", "..............."],
   full: ["...............", ".kkkkk...kkkkk.", ".kgggk...kgggk.", ".kgkk.....kkgk.", ".kgk.......kgk.", ".kkk.......kkk.", "...............", "...............", "...............", ".kkk.......kkk.", ".kgk.......kgk.", ".kgkk.....kkgk.", ".kgggk...kgggk.", ".kkkkk...kkkkk.", "..............."],
 };
 const touchIconCache = {};
@@ -4884,7 +4932,17 @@ function buildTouch() {
   for (const el of ui.querySelectorAll('.tb')) {
     const B = TOUCH_BTNS.find(b => b.id === el.dataset.t); let pid = null;
     el.addEventListener('pointerdown', ev => {
-      ev.preventDefault(); ev.stopPropagation(); if (pid != null || el.classList.contains('off')) return; pid = ev.pointerId; try { el.setPointerCapture(pid); } catch (e) {}
+      ev.preventDefault(); ev.stopPropagation(); if (pid != null) return;
+      // 12/4 스킬 칸: 빈 칸(+)이나 마을(스킬을 못 쓰는 곳)에서 누르면 그 자리를 고른 채로 배치 창
+      if (B.slot != null && (touch.slots[B.slot] == null || MAP.town) && !G.over) { ensureAudio(); skPickOpen(touch.page * 4 + B.slot); return; }
+      if (B.id === 'pg') {   // 쪽 버튼: 떼면 넘기기, 꾹(.45초) 누르면 배치 창
+        pid = ev.pointerId; try { el.setPointerCapture(pid); } catch (e) {} ensureAudio(); el.classList.add('down');
+        clearTimeout(touch.pgT); touch.pgT = setTimeout(() => { touch.pgT = 0; pid = null; el.classList.remove('down'); skPickOpen(); }, 450); return;
+      }
+      if (el.classList.contains('off')) return;
+      if (B.id === 'atk' && touch.ia) { const it = atkInteract(); if (it) {   // 상호작용 버튼이 된 공격 버튼: 누르는 순간 F와 같은 일 (창이 열리면 버튼이 숨으니 붙잡지 않아요)
+        ensureAudio(); el.classList.add('down'); setTimeout(() => el.classList.remove('down'), 140); touch.t = 0; it.go(); return; } }
+      pid = ev.pointerId; try { el.setPointerCapture(pid); } catch (e) {}
       ensureAudio(); el.classList.add('down'); if (B.aim) { touch.held.add(B.id); touchAim(); }
       const key = B.slot != null ? HOT_KEYS[touch.slots[B.slot]] : B.k; el.dataset.key = key || '';
       if (B.slot != null && !key) { el.classList.remove('down'); touch.held.delete(B.id); pid = null; return; }
@@ -4893,6 +4951,7 @@ function buildTouch() {
     });
     const up = ev => {
       if (ev.pointerId !== pid) return; ev.stopPropagation(); pid = null; el.classList.remove('down'); touch.held.delete(B.id);
+      if (B.id === 'pg') { if (touch.pgT) { clearTimeout(touch.pgT); touch.pgT = 0; if (ev.type === 'pointerup') touchFlip(); } return; }
       if (B.id === 'atk') { if (G.player && G.player.hold) holdRelease(); } else padKey('keyup', el.dataset.key || B.k);
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -4904,8 +4963,8 @@ function buildTouch() {
     b.addEventListener('click', ev => { ev.stopPropagation(); toggleMenu(false); joyEdit(); }); const t = g.querySelector('[data-act=title]'); if (t) t.before(b); else g.appendChild(b); } }
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 조이스틱', '이동 · 메뉴 「조이스틱 조정」에서 자리·크기, 고정/누른 자리'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
-      ['공격 둘레 네 칸', '단축키 칸(스킬 창 오른쪽) 가운데 지금 무기로 쓸 수 있는 것 앞에서 넷'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
-      ['손 버튼', '줍기 · 상자 · 상인 · 등불 · 이정표 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명과 버튼(장착·팔기·사기·맡기기·잠그기) · 한 번 더 누르면 바로 · 분해는 가방의 「분해」를 누르고 장비를 눌러요'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
+      ['공격 둘레 네 칸', '스킬 · 「1/2」로 쪽을 넘겨 여덟 개까지 · 빈 칸(+)을 누르거나 「1/2」를 꾹 누르면 버튼 배치 창'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
+      ['공격 버튼 → 대화', '사람·상인·상자·이정표 돌·균열 입구(마을에선 배·등불 문도) 가까이, 둘레에 적이 없으면 노란 「대화·거래·열기」 버튼으로 바뀌어요'], ['손 버튼', '줍기 · 사냥터의 등불 문 · 보스 문 · 쉼터 등불 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명과 버튼(장착·팔기·사기·맡기기·잠그기) · 한 번 더 누르면 바로 · 분해는 가방의 「분해」를 누르고 장비를 눌러요'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   // 체력·마나 막대(구슬 대신, 왼쪽 위): 레벨 칸 + 체력(따라 줄어드는 흰 자국) + 마나 + 경험치 줄
   const mb = document.createElement('div'); mb.id = 'mbars';
@@ -4981,14 +5040,25 @@ function touchTick(dt) {
   touch.close.classList.toggle('on', !!padWin());
   const ui = touch.el, hb = hotbar(), get = id => ui.querySelector(`[data-t="${id}"]`);
   const cdSet = (el, cd, max) => { const f = cd > 0 && max ? Math.min(1, cd / max) : 0; el.querySelector('u').style.setProperty('--cd', Math.round(f * 100) + '%'); el.querySelector('i').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : ''; };
-  // 스킬 버튼 넷: 단축키 칸(2~9) 가운데 지금 무기로 쓸 수 있는 것을 앞에서부터
-  touch.slots = []; for (let i = 0; i < hb.length && touch.slots.length < 4; i++) if (hb[i] && SKILLS[hb[i]] && hotUsable(hb[i])) touch.slots.push(i);
+  // 스킬 버튼 넷: 단축키 칸(2~9) 가운데 지금 무기로 쓸 수 있는 것을 앞에서부터. 12/4: 넷이 다 차면 두 쪽(4+4 = 여덟), 쪽 버튼으로 넘겨요
+  const L = arcIdx(); touch.pages = L.length >= 4 ? 2 : 1; if (!(touch.page < touch.pages)) touch.page = 0;
+  touch.slots = L.slice(touch.page * 4, touch.page * 4 + 4);
+  { const el = get('pg'); el.style.display = touch.pages > 1 ? '' : 'none';
+    if (touch.pages > 1) {   // 쪽 버튼: 지금 쪽 번호 + 다른 쪽 네 칸 (밝음 = 바로 쓸 수 있음 · 흐림 = 대기 중 · 빈 칸)
+      const o = L.slice((1 - touch.page) * 4, (1 - touch.page) * 4 + 4), st = [0, 1, 2, 3].map(j => o[j] == null ? '' : (G.cds[hb[o[j]]] || 0) > 0 ? 'cd' : 'on'), key = touch.page + st.join(',');
+      if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = `<b>${touch.page + 1}/2</b><span class="dt">${st.map(c => `<s class="${c}"></s>`).join('')}</span><u></u><i></i>`; }
+    } }
   for (let i = 0; i < 4; i++) {
     const el = get('h' + i), id = touch.slots[i] != null ? hb[touch.slots[i]] : null, s = id && SKILLS[id], ok = !!s, key = id || '';
     if (el.dataset.s !== key) { el.dataset.s = key; el.innerHTML = (s ? `<img src="${skillIconURL(id)}" alt="">` : '<b class="pl">+</b>') + '<u></u><i></i>'; el.style.borderColor = s ? ROLE_C[s.role] : ''; }
-    el.classList.toggle('off', !ok); cdSet(el, ok ? G.cds[id] || 0 : 0, ok ? (G.cdFull && G.cdFull[id]) || s.cd : 0);
+    el.classList.toggle('off', !ok); el.classList.toggle('emp', !ok); cdSet(el, ok ? G.cds[id] || 0 : 0, ok ? (G.cdFull && G.cdFull[id]) || s.cd : 0);
   }
-  { const el = get('atk'), w = C.equip.main, k = w ? w.base : ''; if (el.dataset.w !== k) { el.dataset.w = k; el.innerHTML = (w ? `<img src="${iconURL(w.base)}" alt="">` : '<b>✊</b>') + '<u></u><i></i>'; } }
+  // 12/4 상호작용: NPC·상인·상자·이정표 돌·균열 입구 앞에서(둘레에 적이 없으면) 공격 버튼이 노란 테의 '대화·거래·열기…' 버튼으로. 누르고 있는 동안은 안 바꿔요
+  const ia = interactAt(), ai = touch.ia = atkInteract(ia);
+  { const el = get('atk'), w = C.equip.main, k = ai ? `ia:${ai.ic}:${ai.lb}` : w ? w.base : '';
+    if (el.dataset.w !== k && !el.classList.contains('down')) { el.dataset.w = k; el.classList.toggle('ia', !!ai);
+      el.innerHTML = (ai ? `<img class="ic" src="${touchIcon(ai.ic)}" alt=""><em class="lb">${ai.lb}</em>` : w ? `<img src="${iconURL(w.base)}" alt="">` : '<b>✊</b>') + '<u></u><i></i>';
+      el.setAttribute('aria-label', ai ? ai.lb : '공격'); } }
   const setIc = (el, src, ic) => { if (el.dataset.src === src) return; el.dataset.src = src; el.innerHTML = `<img${ic ? ' class="ic"' : ''} src="${src}" alt=""><u></u><i></i>`; };
   { const u = ultId(), el = get('ult'); el.classList.toggle('off', !u); setIc(el, u ? skillIconURL(u) : touchIcon('burst'), !u); cdSet(el, u ? G.cds[u] || 0 : 0, u ? SKILLS[u].cd : 0); }
   { const sh = hasShield() ? shieldId() : null, el = get('c'); el.style.display = sh ? '' : 'none'; if (sh) { setIc(el, skillIconURL(sh)); cdSet(el, G.cds[sh] || 0, SKILLS[sh].cd); } }
@@ -4999,12 +5069,169 @@ function touchTick(dt) {
       touch.zn.innerHTML = MAP.town ? `<i class="safe">안전</i><span>${TOWN_NAME}</span>` : G.rift ? `<i>균열 ${G.rift.depth}층</i><span>${nm}</span>` : nm ? `<i>Lv ${areaLevel(z)}</i><span>${nm}</span>` : ''; touch.zn.style.visibility = touch.zn.innerHTML ? '' : 'hidden'; } }
   const potN = (el, n) => { let t = el.querySelector('.n'); if (!t) { t = document.createElement('span'); t.className = 'n'; el.appendChild(t); } t.textContent = Math.floor(n); el.classList.toggle('off', n < 1); };
   potN(get('pot'), C.potions || 0); potN(get('mana'), C.mpots ?? 0);
-  { const near = !!(nearNpc() || nearChest() || nearWay() || nearRiftGate() || nearPortal() || nearDoor() || (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)); get('f').style.opacity = near ? 1 : .45; }
+  { const drop = (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2); get('f').style.opacity = drop || (ia && !ai) ? 1 : .45; }   // 손 버튼: 줍기, 그리고 공격 버튼이 맡지 않는 것(등불 문·배·보스 문·쉼터 등불·싸움 중인 상자)
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
   pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
   { const b = ui.querySelector('.top button[data-k="b"]'), p = G.player, on = !!(p && p.recallOn);   // 귀환 집중: 집 버튼 둘레가 RECALL_T초 동안 차오름
     if (b) { b.classList.toggle('on', on); if (on) b.style.setProperty('--rc', Math.round(Math.min(1, (p.recall || 0) / RECALL_T) * 100) + '%'); } }
+}
+/* 상호작용(12/4): F 한 번이 지금 할 일 하나 (차례는 예전 F 그대로: 사람 → 상자 → 저주 상자 → 떠돌이 상인 → 보스 문 → 배 → 나룻배 → 등불 문 → 균열 입구 → 이정표 돌 → 쉼터 등불).
+   없으면 F는 줍기. kind·o(그것)·d(거리)·go(하기), ic·lb: 폰 공격 버튼에 띄울 아이콘·글 (공격 버튼이 맡는 것만, ATK_IA) */
+function interactAt() {
+  const p = G.player; if (!p || window.GALLERY || !window.MAP) return null;
+  const at = (kind, o, x, y, go, ic, lb) => ({ kind, o, d: Math.hypot(x - p.x, y - p.y), go, ic, lb });
+  const n = nearNpc(); if (n) return at('npc', n, n.nx, n.ny, () => openTown(n), 'talk', '대화');
+  if (!G.over) {
+    const c = nearChest(); if (c) return at('chest', c, c.x, c.y, () => openChest(c), 'hand', '열기');
+    const cu = nearCurse(); if (cu) return at('curse', cu, cu.x, cu.y, () => openCurse(cu));
+    const m = nearMerch(); if (m) return at('merch', m, m.x, m.y, () => openMerch(m), 'talk', '거래');
+  }
+  const dr = nearDoor(); if (dr) return at('door', dr, dr.g.x, dr.g.y, () => openDoor());
+  const sh = nearShip(); if (sh) return at('ship', sh, sh.x, sh.y, () => useShip(), 'hand', '출항');
+  const fe = nearFerry(); if (fe) return at('ferry', fe, fe.x, fe.y, () => useFerry(), 'hand', '배 타기');
+  const po = nearPortal(); if (po) return at('portal', po, po.x, po.y, () => usePortal(), 'hand', '등불 문');
+  const rg = nearRiftGate(); if (rg) return at('rift', rg, rg.x, rg.y, () => useRiftGate(), 'hand', '균열');
+  const w = nearWay(); if (w) return at('way', w, w.x, w.y, () => openTown({ type: 'way' }), 'hand', '이정표');
+  if (!MAP.town && !(G.drops || []).some(d => Math.hypot(d.x - p.x, d.y - p.y) < 2)) { const l = nearLantern(); if (l >= 0) return at('lantern', MAP.lanterns[l], MAP.lanterns[l].x, MAP.lanterns[l].y, () => useLantern()); }
+  return null;
+}
+// 폰 공격 버튼이 상호작용 버튼이 되는 것: 사람·떠돌이 상인·상자·이정표 돌·균열 입구 (창이 열리거나 보물이 나오는 일), 마을(싸움이 없는 곳)에선 나룻배·사냥선·등불 문도.
+// 사냥터에서 길을 바꾸거나(쉼터 등불) 떠나거나(등불 문·배) 싸움이 시작되는 것(보스 문·저주 상자)은 손 버튼으로만 — 공격하려다 잘못 눌리지 않게
+const ATK_IA = { npc: 1, merch: 1, chest: 1, way: 1, rift: 1 };
+function atkInteract(it = interactAt()) {
+  if (!it || !it.lb || !(ATK_IA[it.kind] || MAP.town) || G.paused || G.over) return null;
+  const p = G.player;
+  for (const e of G.enemies) {   // 둘레 5칸에 적이 있으면 공격 그대로 (수련장 허수아비는 그 사람보다 가까울 때만)
+    if (e.state === 'dead' || e.state === 'spawn' || e.offstage) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (e.yard ? d < it.d : d - (e.r || .5) < 5) return null;
+  }
+  return it;
+}
+/* 노란 테두리(12/4, PC·폰): F(폰은 상호작용 버튼)로 말을 걸 수 있는 사람(마을 주인·떠돌이 상인)의 둘레. 그 사람을 그리는 동안 몸 픽셀의 깊이를 모아(XRAY 상자, hlOn)
+   다 그린 뒤 몸 바로 바깥 한 픽셀을 노랗게 + 그 바깥에 디더 빛 (몸 앞에 다른 것 — 계산대·주인공 — 이 있는 자리는 건너뛰어요) */
+const HL = { o: null, box: null, buf: null, ring: null };
+function hlPick() {
+  HL.o = null; HL.box = null;
+  if (window.GALLERY || G.paused || G.over || G.scene || G.bossIntro || window.titleOpen || (window.Camp && Camp.on)) return;
+  const it = interactAt(); if (it && (it.kind === 'npc' || it.kind === 'merch')) HL.o = it.o;
+}
+function hlOn(o, x, y) {
+  if (!o || o !== HL.o) return null;
+  const q = project(x, y, 0), x0 = Math.round(q.sx - S * 2.6), y0 = Math.round(q.sy - S * 4.8), w = Math.round(S * 5.2), h = Math.round(S * 5.6);
+  let B = HL.buf; if (!B || B.z.length !== w * h) B = HL.buf = { z: new Float32Array(w * h), r: new Float32Array(w * h) };
+  B.z.fill(-Infinity); B.x0 = x0; B.y0 = y0; B.w = w; B.h = h; HL.box = B; return B;
+}
+function drawHl() {
+  const B = HL.box; if (!B) return;
+  const { z, r, w, h, x0, y0 } = B, pulse = .5 + .5 * Math.sin(G.time * 5.5);
+  const c1 = rgb(255, 214 + pulse * 30, 60 + pulse * 110), c2 = [255, 206, 64], k2 = .38 + pulse * .22, ph = Math.floor(G.time * 6) & 1;
+  r.fill(-Infinity);
+  for (let qy = 1; qy < h - 1; qy++) { const iy = y0 + qy; if (iy < clipY0 || iy > clipY1) continue;
+    for (let qx = 1; qx < w - 1; qx++) {
+      const q = qy * w + qx; if (z[q] !== -Infinity) continue;
+      const dn = Math.max(z[q - 1], z[q + 1], z[q - w], z[q + w]); if (dn === -Infinity) continue;
+      const ix = x0 + qx; if (ix < clipX0 || ix > clipX1) continue;
+      const i = iy * W + ix; if (zb[i] > dn + .3) continue;
+      pix[i] = c1; r[q] = dn;
+    } }
+  for (let qy = 1; qy < h - 1; qy++) { const iy = y0 + qy; if (iy < clipY0 || iy > clipY1) continue;
+    for (let qx = 1; qx < w - 1; qx++) {
+      const q = qy * w + qx, ix = x0 + qx; if (z[q] !== -Infinity || r[q] !== -Infinity || ((ix + iy + ph) & 1) || ix < clipX0 || ix > clipX1) continue;
+      const dn = Math.max(r[q - 1], r[q + 1], r[q - w], r[q + w]); if (dn === -Infinity) continue;
+      const i = iy * W + ix; if (zb[i] > dn + .3) continue;
+      const o = pix[i]; pix[i] = rgb((o & 255) * (1 - k2) + c2[0] * k2, (o >> 8 & 255) * (1 - k2) + c2[1] * k2, (o >> 16 & 255) * (1 - k2) + c2[2] * k2);
+    } }
+}
+/* 폰 스킬 버튼 배치(12/4): 공격 둘레 네 칸 × 두 쪽 = 단축키 칸(2~9) 가운데 그 무기로 쓸 수 있는 것을 앞에서부터 차례로 (PC 단축키 칸과 같은 C.hotbar).
+   arcIdx(무기): 그 차례의 단축키 칸 번호들, arcPlace(스킬, 자리): 그 자리에 놓기(있던 스킬과 맞바꿈, 빈 자리면 맨 뒤), arcClear: 그 자리 비우기 */
+function arcOk(id, k) {
+  const s = SKILLS[id]; if (!s || s.passive) return false;
+  if (s.w === 'shield' || k === weaponKind()) return hotUsable(id);
+  return s.w === k && (rankOf(id) > 0 || pickOf(s.w, s.tier) === id);
+}
+function arcIdx(k = weaponKind()) { const L = []; hotbar().forEach((id, i) => { if (id && arcOk(id, k)) L.push(i); }); return L; }
+const arcName = pos => `${(pos >> 2) + 1}쪽 ${(pos & 3) + 1}번`;
+function arcPlace(id, pos, k = weaponKind()) {
+  const hb = hotbar(); let L = arcIdx(k);
+  if (pos < L.length) { hotPlace(id, L[pos]); return ''; }
+  const from = hb.indexOf(id); if (from >= 0) hb[from] = null;   // 이미 놓인 스킬을 빈 자리로: 빼고 맨 뒤에
+  L = arcIdx(k); const last = L.length ? L[L.length - 1] : -1;
+  let i = hb.findIndex((v, j) => !v && j > last), note = '';
+  if (i < 0) i = hb.findIndex(v => !v);
+  if (i < 0) for (let j = HOT_N - 1; j >= 0; j--) if (!arcOk(hb[j], k)) { i = j; note = SKILLS[hb[j]] ? `칸이 모자라 ${SKILLS[hb[j]].name}(${MASTERY_NAME[SKILLS[hb[j]].w] || '다른 무기'})을(를) 뺐어요` : ''; break; }
+  if (i < 0) { if (from >= 0) hb[from] = id; return '여덟 칸이 다 찼어요 · 있는 스킬 자리를 골라 바꿔요'; }
+  hb[i] = id;
+  for (const t of arcIdx(k)) if (t > i) { hb[i] = hb[t]; hb[t] = id; i = t; }   // 앞쪽 빈 칸에 들어갔으면 뒤의 스킬과 차례로 바꿔 맨 뒤로 (누른 자리와 버튼 차례가 같게)
+  saveDirty = true; skillBarKey = ''; return note;
+}
+function arcClear(pos, k = weaponKind()) { const L = arcIdx(k), hb = hotbar(); if (pos < L.length) { hb[L[pos]] = null; saveDirty = true; skillBarKey = ''; } }
+function arcPosOf(id, k = weaponKind()) { return arcIdx(k).indexOf(hotbar().indexOf(id)); }
+function touchFlip() {
+  if ((touch.pages || 1) < 2) return;
+  touch.page = (touch.page + 1) % touch.pages; touch.t = 0; sound('pick');
+  for (let i = 0; i < 4; i++) { const b = touch.el.querySelector(`[data-t="h${i}"]`); if (!b) continue; b.classList.remove('flip'); void b.offsetWidth; b.classList.add('flip'); }
+}
+// 배치 창(#skpick): 왼쪽은 공격 둘레 그대로 1쪽·2쪽(누르면 그 자리를 골라요), 오른쪽은 지금 무기로 쓸 수 있는 배운 스킬(누르면 고른 자리에).
+// 여는 곳: 빈 칸(+) · 마을에서 스킬 칸 · 쪽 버튼 꾹. 여는 동안 게임은 멈춰요
+const skPick = { on: false, el: null, sel: 0 };
+const ARC_MINI = .72;   // 작은 공격 둘레: TOUCH_BTNS 자리를 이만큼 줄여서 (폰 스킬 창은 .58)
+function skPickOpen(pos) {
+  if (!TOUCHY() || !touch.el || !C || G.over) return;
+  if (!skPick.el) {
+    const el = document.createElement('div'); el.id = 'skpick';
+    el.innerHTML = `<div class="pan"><div class="hd"><b>스킬 버튼 배치</b><span></span><button type="button" data-x="1">✕ 닫기</button></div>` +
+      `<div class="lf"><div class="arcs"></div><div class="note"></div><div class="btns"><button type="button" data-a="clr">이 칸 비우기</button><button type="button" data-a="win">스킬 창 열기</button></div></div><div class="ls"></div></div>`;
+    el.addEventListener('click', ev => {
+      const t = ev.target; ev.stopPropagation();
+      if (t === el || t.closest('[data-x]')) return skPickClose();
+      const c = t.closest('.c'); if (c) { skPick.sel = +c.dataset.p; sound('pick'); return skPickRender(); }
+      const a = t.closest('[data-a]');
+      if (a && a.dataset.a === 'clr') { const L = arcIdx(); if (skPick.sel < L.length) { const id = hotbar()[L[skPick.sel]]; arcClear(skPick.sel); sound('pick'); setStatus(`${SKILLS[id].name}을(를) 뺐어요`, 1.2); } return skPickRender(); }
+      if (a && a.dataset.a === 'win') { skPickClose(); openTown({ type: 'skills' }); return; }
+      const k = t.closest('.sk'); if (!k) return;
+      const id = k.dataset.id, L = arcIdx(), sel = Math.min(skPick.sel, L.length), cur = arcPosOf(id);
+      if (cur === sel) { arcClear(sel); sound('pick'); setStatus(`${SKILLS[id].name}을(를) 뺐어요`, 1.2); return skPickRender(); }
+      const note = arcPlace(id, sel); const now = arcPosOf(id);
+      if (now < 0) { setStatus(note, 2); sound('block'); return skPickRender(); }
+      sound('equip'); setStatus(`${SKILLS[id].name} → ${arcName(now)}${note ? ` · ${note}` : ''}`, note ? 2.4 : 1.4);
+      if (sel >= L.length) skPick.sel = Math.min(7, arcIdx().length);   // 빈 자리에 놓았으면 다음 빈 자리로
+      skPickRender();
+    });
+    document.body.appendChild(el); skPick.el = el;
+  }
+  const L = arcIdx(); skPick.sel = pos != null ? Math.min(pos, L.length) : Math.min(7, L.length < 8 ? L.length : touch.page * 4);
+  skPick.on = true; skPick.el.classList.add('on'); G.paused = true; G.keys.clear(); hideTip();
+  for (const b of touch.held) touch.held.delete(b);
+  skPickRender();
+}
+function skPickClose() {
+  if (!skPick.on) return;
+  skPick.on = false; skPick.el.classList.remove('on'); G.paused = !!padWin(); touch.t = 0; updateSkillBar();
+}
+// 작은 공격 둘레 두 쪽(배치 창·폰 스킬 창): 칸마다 data-p = 자리(0~7), sel 자리는 노란 테
+function arcMini(L, sel, K) {
+  const hb = hotbar(), cell = B => ({ l: (B.r - B.d / 2) * K, t: (B.b - B.d / 2) * K, d: B.d * K }), at = cell(TOUCH_BTNS.find(b => b.id === 'atk'));
+  return [0, 1].map(pg => `<div class="arc" style="width:${Math.round(234 * K)}px;height:${Math.round(240 * K)}px"><em>${pg + 1}쪽</em>` +
+    `<div class="at" style="right:${at.l}px;bottom:${at.t}px;width:${at.d}px;height:${at.d}px">공격</div>` +
+    [0, 1, 2, 3].map(j => {
+      const c = cell(TOUCH_BTNS.find(b => b.id === 'h' + j)), pos = pg * 4 + j, id = pos < L.length ? hb[L[pos]] : null, s = id && SKILLS[id];
+      return `<div class="c${pos === sel ? ' sel' : ''}" data-p="${pos}" style="right:${c.l}px;bottom:${c.t}px;width:${c.d}px;height:${c.d}px;${s ? `border-color:${ROLE_C[s.role]}` : ''}">${s ? `<img src="${skillIconURL(id)}" alt="">` : '<b>+</b>'}<i>${j + 1}</i></div>`;
+    }).join('') + '</div>').join('');
+}
+function skPickRender() {
+  const el = skPick.el, hb = hotbar(), wk = weaponKind(), L = arcIdx(), sel = Math.min(skPick.sel, L.length);
+  el.querySelector('.hd span').textContent = `${MASTERY_NAME[wk] || ''}${hasShield() ? ' · 방패' : ''} · 공격 둘레 네 칸 × 두 쪽`;
+  el.querySelector('.arcs').innerHTML = arcMini(L, sel, ARC_MINI);
+  const selId = sel < L.length ? hb[L[sel]] : null;
+  el.querySelector('.note').innerHTML = `고른 자리: <b>${arcName(sel)}</b>${selId ? ` · ${SKILLS[selId].name}` : ' · 빈 칸'}<br>오른쪽 스킬을 누르면 이 자리에 놓여요 · 놓인 스킬을 다시 누르면 빼요${L.length >= 4 ? '<br>공격 버튼 위 「1/2」를 누르면 쪽이 넘어가요' : ''}`;
+  el.querySelector('[data-a=clr]').disabled = !selId;
+  const list = SKILL_LIST.filter(s => !s.passive && rankOf(s.id) > 0 && (s.w === wk || (s.w === 'shield' && hasShield())) && !(s.tier === 20 && s.w !== 'shield'));
+  el.querySelector('.ls').innerHTML = list.length ? list.map(s => {
+    const p = arcPosOf(s.id), cs = s.w === 'shield' && cSkill() === s.id;
+    return `<div class="sk${p >= 0 && p === sel ? ' me' : ''}" data-id="${s.id}" style="--rc:${ROLE_C[s.role]}"><img src="${skillIconURL(s.id)}" alt=""><span>${s.name}</span><small class="${p >= 0 ? 'on' : ''}">${p >= 0 ? arcName(p) : '버튼에 없음'}${cs ? ' · C 버튼' : ''} · ${s.role}</small></div>`;
+  }).join('') : `<div class="empty">${MASTERY_NAME[wk] || '이 무기'}로 배운 스킬이 아직 없어요<br>숙련도를 올려 스킬 창에서 배워요</div>`;
 }
 function moveInput() {
   const k = G.keys;
@@ -10617,7 +10844,7 @@ function drawMerchant(m) {
     sphere(q[0], q[1], q[2], flip ? .062 : .045, flip ? MERCH_C.gold : MERCH_C.goldD, flip ? 'glow' : 'solid');
     if (Math.abs(coin - .5) < .08 && Math.random() < .35) G.sparks.push({ x: q[0], y: q[1], z: q[2] + .05, vx: 0, vy: 0, vz: .2, t: 0, life: .25, color: [255, 246, 200], small: true });
   }
-  drawMerchStall(m);
+  XRAY = null; drawMerchStall(m);
 }
 // 내려놓은 짐과 깔개 (상인이 돌아봐도 그 자리에 그대로)
 function drawMerchStall(m) {
@@ -10666,7 +10893,7 @@ function drawEvents() {
   if (c) {
     drawCurseChest(c);   // 역병 상자: 독 웅덩이·촉수·눈 (보물 상자 그리기 도구로)
   }
-  if (G.merch) drawMerchant(G.merch);
+  if (G.merch) { XRAY = hlOn(G.merch, G.merch.x, G.merch.y); try { drawMerchant(G.merch); } finally { XRAY = null; } }   // 노란 테두리는 상인 몸만 (짐·깔개는 drawMerchant가 XRAY를 끄고 그려요)
 }
 // ── 도전 과제: goals with a reward; counted from C.ac (questEvent and the event hooks), checked once a second ──
 const acv = k => (C.ac && C.ac[k]) || 0;
@@ -10872,7 +11099,7 @@ function renderSkills(box) {
   if (!skView || !MASTERY_KINDS.includes(skView)) skView = wk;
   const k = skView, list = SKILL_LIST.filter(s => s.w === k);
   if (!skSel || !SKILLS[skSel] || SKILLS[skSel].w !== k) skSel = (list.find(s => rankOf(s.id) > 0 && !s.passive) || list.find(s => masteryLv(k) >= s.tier) || list[0] || {}).id || null;
-  const M = masteryLv(k), pts = pointsLeft(k), hb = hotbar();
+  const M = masteryLv(k), pts = pointsLeft(k), hb = hotbar(), touchArc = TOUCHY() && !!touch.el;   // touchArc: 폰은 단축키 2~9 대신 공격 둘레 버튼 자리
   const rerender = () => renderSkills(box);
   // 머리줄
   const head = document.createElement('div'); head.className = 'skhead';
@@ -10901,7 +11128,8 @@ function renderSkills(box) {
       if (!r) { if (pts < 1) { setStatus('스킬 포인트가 없어요 · 숙련도를 올리면 생겨요', 2); sound('block'); return; } st.ranks[s.id] = 1; }
       (st.picks[k] = st.picks[k] || {})[s.tier] = s.id;
       if (s.passive) { setStatus(`${s.name} 패시브를 켰어요`, 1.5); computeStatsSafe(); }
-      else { if (k === 'shield') st.cTier = s.tier; hotPlace(s.id); setStatus(r ? `${s.name}` : `${s.name}을(를) 배웠어요${hb.includes(s.id) ? ` · 단축키 ${HOT_KEYS[hb.indexOf(s.id)]}번` : ''}`, 1.8); }
+      else { if (k === 'shield') st.cTier = s.tier; hotPlace(s.id); const ap = TOUCHY() && touch.el ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;
+        setStatus(r ? `${s.name}` : `${s.name}을(를) 배웠어요${ap >= 0 ? ` · 버튼 ${arcName(ap)}` : hb.includes(s.id) ? ` · 단축키 ${HOT_KEYS[hb.indexOf(s.id)]}번` : ''}`, 1.8); }
     } else if (k === 'shield' && !s.passive && cSkill() !== s.id) { st.cTier = s.tier; setStatus(`${s.name}을(를) C 키에 놓았어요`, 1.5); }
     else {
       if (r >= 5) { setStatus('최대 랭크예요', 1.5); return; }
@@ -10921,7 +11149,8 @@ function renderSkills(box) {
       const n = document.createElement('div');
       n.className = 'node ' + (!open ? 'lock' : learned ? 'learned' : 'avail' + (pts > 0 ? ' can' : '')) + (s.id === skSel ? ' sel' : '');
       n.style.setProperty('--rc', ROLE_C[s.role]);
-      const key = hb.indexOf(s.id), tag = s.passive ? (picked === s.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === s.id ? '<span class="key">C</span>' : tier === 20 && learned ? '<span class="key">R</span>' : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
+      const key = hb.indexOf(s.id), ap = touchArc ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;   // 폰: 단축키 번호 대신 버튼 자리 (쪽-번)
+      const tag = s.passive ? (picked === s.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === s.id ? '<span class="key">C</span>' : tier === 20 && learned ? '<span class="key">R</span>' : touchArc ? (ap >= 0 && learned ? `<span class="key">${(ap >> 2) + 1}-${(ap & 3) + 1}</span>` : '') : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
       n.innerHTML = `<div class="ic"><img src="${skillIconURL(s.id)}" alt="">${tag}${rn && learned ? `<span class="rn" style="background:${RUNES[rn].c}"></span>` : ''}</div><div class="nm">${s.name}</div><div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div>`;
       n.title = `${s.name} · ${s.role}`;
       n.addEventListener('click', () => { if (skSel !== s.id) { skSel = s.id; sound('pick'); rerender(); } });
@@ -10943,7 +11172,7 @@ function renderSkills(box) {
     const r = rankOf(s.id), picked = pickOf(k, s.tier), learned = r > 0, open = M >= s.tier;
     const Rn = 1 + .15 * (Math.max(1, r) - 1), cd = r2 => (s.cd * (1 - .04 * (Math.max(1, r2) - 1))).toFixed(1);
     det.style.setProperty('--rc', ROLE_C[s.role]);
-    const kindTxt = s.passive ? `패시브 · ${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐` : s.tier === 20 && s.w !== 'shield' ? '궁극기 · R 키' : s.w === 'shield' ? '방패 스킬 · C 키 또는 단축키' : '액티브 · 단축키 2~9';
+    const kindTxt = s.passive ? `패시브 · ${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐` : s.tier === 20 && s.w !== 'shield' ? '궁극기 · R 키' : s.w === 'shield' ? (touchArc ? '방패 스킬 · C 버튼 또는 공격 둘레' : '방패 스킬 · C 키 또는 단축키') : touchArc ? '액티브 · 공격 둘레 버튼' : '액티브 · 단축키 2~9';
     let h = `<div class="dh"><div class="ic"><img src="${skillIconURL(s.id)}" alt=""></div><div><div class="nm">${s.name}</div><div class="sub"><span style="color:${ROLE_C[s.role]}">${s.role}</span> · 숙련도 ${s.tier} · ${kindTxt}</div><div class="rk"><span class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</span>랭크 ${r} / 5</div></div></div>`;
     h += `<div class="dd">${s.d(Rn)}</div>`;
     if (learned && r < 5) h += `<div class="dn">다음 랭크 ▸ ${s.d(1 + .15 * r)}${s.passive ? '' : ` · 쿨타임 ${cd(r + 1)}초`}</div>`;
@@ -10962,7 +11191,20 @@ function renderSkills(box) {
     det.appendChild(btn);
     if (why) { const w = document.createElement('div'); w.className = 'why'; w.textContent = why; det.appendChild(w); }
     // 단축키 칸 (액티브만, 궁극기는 R)
-    if (learned && !s.passive && !(s.tier === 20 && s.w !== 'shield')) {
+    if (learned && !s.passive && !(s.tier === 20 && s.w !== 'shield') && touchArc) {   // 12/4 폰: 2~9 대신 공격 둘레 그대로 두 쪽 — 누른 칸이 곧 그 버튼
+      const sec = document.createElement('div'); sec.className = 'sect';
+      const ak = k === 'shield' ? wk : k, cur = arcPosOf(s.id, ak);   // 방패 스킬은 든 무기의 공격 둘레에 섞여요
+      sec.innerHTML = `<h4>버튼 자리 <small>${cur >= 0 ? `지금 ${arcName(cur)} · ` : ''}공격 둘레 칸을 누르면 거기에 놓여요 · 같은 칸을 다시 누르면 빼요${ak !== wk ? ` · ${MASTERY_NAME[ak]}을(를) 들었을 때 자리` : ''}</small></h4>`;
+      const g = document.createElement('div'); g.className = 'arcs'; g.innerHTML = arcMini(arcIdx(ak), cur, .58);
+      g.addEventListener('click', ev => {
+        const c = ev.target.closest('.c'); if (!c) return; const pos = +c.dataset.p;
+        if (pos === cur) { arcClear(pos, ak); sound('pick'); setStatus(`${s.name}을(를) 버튼에서 뺐어요`, 1.2); }
+        else { const note = arcPlace(s.id, Math.min(pos, arcIdx(ak).length), ak), now = arcPosOf(s.id, ak);
+          if (now < 0) { setStatus(note, 2); sound('block'); } else { sound('equip'); setStatus(`${s.name} → ${arcName(now)}${note ? ` · ${note}` : ''}`, note ? 2.4 : 1.4); } }
+        updateSkillBar(); rerender();
+      });
+      sec.appendChild(g); det.appendChild(sec);
+    } else if (learned && !s.passive && !(s.tier === 20 && s.w !== 'shield')) {
       const sec = document.createElement('div'); sec.className = 'sect';
       const at = hb.indexOf(s.id);
       sec.innerHTML = `<h4>단축키 칸 <small>${at >= 0 ? `지금 ${HOT_KEYS[at]}번 · ` : ''}누르면 그 칸에 놓아요${TOUCHY() ? '' : ' · 2~9 키·끌어 놓기도 돼요'}</small></h4>`;
@@ -11007,7 +11249,7 @@ function renderSkills(box) {
     }
   } else det.innerHTML = '<div class="dd">스킬을 눌러 보세요</div>';
   const foot = document.createElement('div'); foot.className = 'skfoot';
-  foot.textContent = TOUCHY() ? '스킬을 누르면 오른쪽에 자세히 · 배우기·랭크·단축키·룬은 오른쪽에서 · 랭크마다 효과 +15%, 쿨타임 −4%'
+  foot.textContent = TOUCHY() ? '스킬을 누르면 오른쪽에 자세히 · 배우기·랭크·버튼 자리·룬은 오른쪽에서 · 랭크마다 효과 +15%, 쿨타임 −4%'
     : '스킬을 누르면 오른쪽에 자세히 · 더블클릭: 배우기·랭크 올리기 · 랭크마다 효과 +15%, 쿨타임 −4% · 같은 단계 스킬도 포인트만 있으면 모두 배울 수 있어요';
   box.appendChild(foot);
   tree.scrollTop = keepY;
@@ -11778,15 +12020,15 @@ function yardGoal() {
 }
 const TUT = [
   { id: 'walk', key: 'WASD', text: '걸어 보세요', tk: '조이스틱', tt: '왼쪽 아래 조이스틱을 누른 채 끌어서 걸어 보세요', done: T => Math.hypot(G.player.x - T.x0, G.player.y - T.y0) > 3 },
-  { id: 'hael', town: true, key: 'F', tk: '손', text: '광장 서쪽 게시판의 하엘에게 말을 걸어요', tt: '광장 서쪽 게시판의 하엘에게 가서 손 버튼으로 말을 걸어요', hud: '하엘에게 말 걸기 · 광장 서쪽 게시판', done: () => C.met && C.met.quest },
-  { id: 'tour', town: true, key: 'F', tk: '손', text: () => `가게마다 들러 주인과 인사해요 (${tourDone()}) · 남은 곳: ${tourLeft().map(k => TOUR_NAME[k]).join('·')}`,
+  { id: 'hael', town: true, key: 'F', tk: '대화', text: '광장 서쪽 게시판의 하엘에게 말을 걸어요', tt: '광장 서쪽 게시판의 하엘에게 가까이 가면 공격 버튼이 「대화」로 바뀌어요', hud: '하엘에게 말 걸기 · 광장 서쪽 게시판', done: () => C.met && C.met.quest },
+  { id: 'tour', town: true, key: 'F', tk: '대화', text: () => `가게마다 들러 주인과 인사해요 (${tourDone()}) · 남은 곳: ${tourLeft().map(k => TOUR_NAME[k]).join('·')}`,
     hud: () => `마을 둘러보기 · ${tourDone()}`, goal: tourGoal, done: () => !tourLeft().length },
-  { id: 'trainer', town: true, key: 'F', tk: '손', text: '광장 남쪽 수련장의 교관 도윤에게 말을 걸어요', hud: '수련장 · 교관 도윤에게', goal: () => npcSpot('trainer'), done: () => C.met && C.met.trainer },
+  { id: 'trainer', town: true, key: 'F', tk: '대화', text: '광장 남쪽 수련장의 교관 도윤에게 말을 걸어요', hud: '수련장 · 교관 도윤에게', goal: () => npcSpot('trainer'), done: () => C.met && C.met.trainer },
   { id: 'hit', town: true, key: '좌클릭 / J', tk: '공격', text: () => `허수아비를 세 번 쳐 봐요 (${Math.min(3, yardN('n'))}/3)`, tt: () => `공격 버튼으로 허수아비를 세 번 쳐 봐요 (${Math.min(3, yardN('n'))}/3)`,
     hud: () => `수련장 · 허수아비 치기 ${Math.min(3, yardN('n'))}/3`, goal: yardGoal, done: () => yardN('n') >= 3 },
   { id: 'charge', town: true, key: '꾹 눌렀다 떼기', tk: '공격 꾹', text: () => `공격을 꾹 눌러 힘을 모았다가 떼면 ${chargeName()}! 허수아비에게 써 봐요`, tt: () => `공격 버튼을 꾹 눌러 힘을 모았다가 떼면 ${chargeName()}! 허수아비에게 써 봐요`,
     hud: '수련장 · 모아 치기', goal: yardGoal, done: () => yardN('c') >= 1 },
-  { id: 'take', key: 'F', tk: '손', text: '하엘에게 돌아가 1장을 맡아요', tt: '하엘에게 돌아가 손 버튼으로 말을 걸고 1장을 맡아요', hud: '하엘에게 돌아가기 · 광장 서쪽 게시판', done: () => !C.needIntro },
+  { id: 'take', key: 'F', tk: '대화', text: '하엘에게 돌아가 1장을 맡아요', tt: '하엘에게 돌아가 「대화」 버튼으로 1장을 맡아요', hud: '하엘에게 돌아가기 · 광장 서쪽 게시판', done: () => !C.needIntro },
   { id: 'east', key: '→', text: '동쪽 길로 마을을 나가 이끼 숲으로 가요', done: () => MAP.zone === 0 },
   { id: 'kill', key: '좌클릭 / J', text: '몬스터를 공격해서 쓰러뜨려요', tk: '공격', tt: '오른쪽 아래 공격 버튼으로 몬스터를 쓰러뜨려요', done: T => G.kills > T.k0 },
   { id: 'roll', key: 'Space', tk: '구르기', text: '구르기로 공격을 피해요 (구르는 동안은 무적)', done: () => G.player.roll > 0 },
@@ -17319,13 +17561,13 @@ function draw() {
   copyClip(zb, bakedZ);
   drawLava(); drawPitFx();
   pendingShadows.length = 0;
-  drawRifts();
+  drawRifts(); hlPick();
   MAP.lanterns.forEach((l, k) => drawLantern(l, G.lit[k]));
   if (MAP.way) drawWaystone(MAP.way, wayAwake());
   for (const c of G.chests) drawChest(c);
   drawEvents();
   drawPortal(); drawRiftGate(); drawBossDoor(); drawBridgeLights(); drawPhase();
-  drawNpcs(); drawBeacon();
+  drawNpcs(); drawBeacon();   // drawNpcs·drawMerchant: 상호작용할 사람은 hlOn으로 몸 픽셀을 모아요 (노란 테두리)
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
   const CP = window.Camp && Camp.on;   // 야영지 (camp.js): 고르는 동안 주인공은 숨고, 모닥불 둘레의 사람·소품을 그려요
@@ -17365,6 +17607,7 @@ function draw() {
   applyShadows(bakedZ);
   shadeEdges();
   if (xr) drawXray(xr);   // 열린 맵: 나무·바위 기둥 뒤로 들어가면 주인공 실루엣
+  drawHl();   // 말을 걸 수 있는 사람 둘레 노란 테두리
   if (heroMask) { FS_HM = heroMask; try { drawBuddhas(true); } finally { FS_HM = null; } }   // 앞·옆 모습 불상: 잎·그림자 위에(얼룩지지 않게), 주인공 자리는 비우고
   drawGlow();
   if (MAP.region === 1) drawFog();
@@ -17572,7 +17815,7 @@ function drawLabels() {
       $('labels').appendChild(el);
       labelEls.set(id, el);
     }
-    el.textContent = v.text;
+    el.textContent = TOUCHY() ? v.text.replace(/^F: /, '▶ ').replace('F 또는 ', '') : v.text;   // 폰엔 F 키가 없어요: 손 버튼·상호작용 버튼
     if (v.color) el.style.color = v.color;
     el.style.left = Math.round(v.x) + 'px'; el.style.top = Math.round(v.y) + 'px';
   }
@@ -19145,6 +19388,7 @@ addEventListener('keydown', e => {
   if (k === 'l' && hoverItem && (invOpen || townOpen) && !e.repeat) { e.preventDefault(); toggleLock(hoverItem); hoverItem = null; return; }
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) return;
+  if (skPick.on) { if (k === 'escape' || k === 'u') skPickClose(); return; }   // 폰 스킬 버튼 배치 창 (패드 B = Esc)
   if (G.bossIntro) { if (['escape', ' ', 'enter'].includes(k)) bossIntroEnd(); return; }
   if (G.scene) { if (k === 'escape') sceneEnd(); else if ([' ', 'enter', 'f', 'j'].includes(k)) sceneNext(); return; }
   if ($('achdlg') && $('achdlg').classList.contains('open')) { if (k === 'escape' || k === 'y') toggleAch(false); return; }
@@ -19174,7 +19418,7 @@ addEventListener('keydown', e => {
   else if (k === 'g') setLootF(lootF + 1);
   else if (k === 'b') startRecall();
   else if (k === 'z') swapWeapons();
-  else if (k === 'f') { const n = nearNpc(), c = nearChest(); if (n) openTown(n); else if (c && !G.over) openChest(c); else if (nearCurse() && !G.over) openCurse(G.curse); else if (nearMerch() && !G.over) openMerch(G.merch); else if (nearDoor()) openDoor(); else if (nearShip()) useShip(); else if (nearFerry()) useFerry(); else if (nearPortal()) usePortal(); else if (nearRiftGate()) useRiftGate(); else if (nearWay()) openTown({ type: 'way' }); else if (!MAP.town && nearLantern() >= 0 && !G.drops.some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2)) useLantern(); else pickNearest(); }
+  else if (k === 'f') { const it = interactAt(); if (it) it.go(); else pickNearest(); }   // 사람·상자·상인·문·배·등불 문·균열·이정표·쉼터 등불, 없으면 줍기 (interactAt)
   else if (HOT_KEYS.includes(k)) { if (e.repeat) return; G.castKey = k; useSlot('h' + HOT_KEYS.indexOf(k)); }
   G.keys.add(k);
 });

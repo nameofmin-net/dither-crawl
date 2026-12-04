@@ -11956,12 +11956,12 @@ addEventListener('pointerdown', ev => { const el = ev.target && ev.target.closes
 function identifyBag(i) {
   const it = C.bag[i]; if (!it || !it.unid) return false;
   if (!((C.idsc || 0) > 0)) { setStatus(touchText('식별 스크롤이 없어요 · 잡화점에서 사거나 정예·상자·보스에게서 얻어요'), 2.6); sound('fail'); return false; }
-  const hit = lastBagEl && lastBagEl.isConnected ? lastBagEl : null, R = hit ? hit.getBoundingClientRect() : null, im = hit && hit.querySelector('img'), imgR = im ? im.getBoundingClientRect() : null;
+  const hit = lastBagEl && lastBagEl.isConnected ? lastBagEl : null, R = hit ? hit.getBoundingClientRect() : null;
   C.idsc--;
   const res = identifyItem(it);
   hideTip(); renderInv(); if (townOpen) renderTown();
   if (R) {
-    idBurst(R, it, res, imgR);
+    idBurst(R, it, res);
     setTimeout(() => {   // 설명 카드는 드러난 뒤에 (그 칸에 아직 마우스가 있을 때만)
       if (!invOpen && !townOpen) return;
       const el = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2), b = el && el.closest ? el.closest('.bitem') : null;
@@ -11984,91 +11984,127 @@ function identifyItem(it, quiet) {
   res.set = wasSet; res.big = big;
   return res;
 }
-// 감정 연출(가방은 게임이 멈춰 있어서 따로 그려요): 장비 칸 위에 작은 픽셀 캔버스 둘(색·빛, 강화 연출 enhShow와 같은 규칙)
-// ① 모음(.42초): 스크롤 빛 룬 고리(rune-circle)·빛 알갱이가 안으로 빨려 들고 장비는 잿빛으로 떨림
-// ② 드러남: 하얀 번쩍 → 등급 색 mana-burst·퍼지는 디더 고리·반짝이 분수, 장비가 제 색으로 튀어 오름, 머리 위로 '감정!'
-//    에픽·레전더리·세트는 빛기둥(holy-pillar)·별 떨어짐, 빛나는 감정은 금빛 blessing
+// 감정 연출(가방은 게임이 멈춰 있어서 따로 그려요, 12/4 사용자: "이펙트를 무기에 하지 말고 테두리가 빛나는 파티클로"):
+// 장비 그림 칸 안쪽은 건드리지 않고(가운데는 늘 비워 둠) 칸 테두리만 픽셀 캔버스 둘(색·빛)로 칠해요
+// ① 모음(.42초): 두 빛 꼬리가 마주 보는 모서리에서 출발해 테두리를 한 바퀴 그리며 불티를 흘림(두루마리 색)
+// ② 드러남: 테두리가 하얗게 번쩍 → 등급 색으로 빛남, 바깥으로 번지는 네모 빛 테·디더 후광, 테두리에서 튀어 떠오르는 반짝이,
+//    네 모서리 십자 반짝(pixelfx hit-spark), 머리 위로 '감정!'. 에픽 이상·세트는 반짝이가 많고 빛 둘이 테두리를 계속 돌며 위로 빛 알갱이,
+//    빛나는 감정은 금빛이 섞임
 const ID_REVEAL = .42;
-function idBurst(R, it, res, imgR) {
+function idBurst(R, it, res) {
   unidCSS();
   res = res || {};
-  const big = !!res.big, glow = !!res.glow, rc = itemCss(it), rgb = hexRGB(rc), pal = enhPal(rc), spal = enhPal(SCROLL_CSS), srgb = hexRGB(SCROLL_CSS);
-  const W = 96, P = TOUCHY() ? 2 : 3, S = W * P, cx = R.left + R.width / 2, cy = R.top + R.height / 2, ox = Math.round(cx - S / 2), oy = Math.round(cy - S / 2), ir = imgR || R;
+  const big = !!res.big, glow = !!res.glow, rc = itemCss(it), rgb = hexRGB(rc), pal = enhPal(rc), srgb = hexRGB(SCROLL_CSS), gold = [255, 214, 90];
+  const P = 2, M = big ? 18 : 14, cw = Math.max(4, Math.round(R.width / P)), ch = Math.max(4, Math.round(R.height / P)), W = cw + 2 * M, H = ch + 2 * M;
+  const ox = Math.round(R.left - M * P), oy = Math.round(R.top - M * P);
   const word = isSet(it) ? '세트 장비!' : it.rarity >= 3 ? `${rarOf(it).name}!` : '감정!';
-  const ov = document.createElement('div'); ov.className = 'idshow' + (big ? ' big' : '');
-  ov.style.cssText = `left:${ox}px;top:${oy}px;width:${S}px;height:${S}px;--c:${rc}`;
-  ov.innerHTML = `<canvas class="c" width="${W}" height="${W}"></canvas><img src="${iconURL(it.base)}" alt="" style="left:${Math.round(ir.left - ox)}px;top:${Math.round(ir.top - oy)}px;width:${Math.round(ir.width)}px;height:${Math.round(ir.height)}px">`;
+  const box = `left:${ox}px;top:${oy}px;width:${W * P}px;height:${H * P}px;--c:${rc}`;
+  const ov = document.createElement('div'); ov.className = 'idshow'; ov.style.cssText = box; ov.innerHTML = `<canvas class="c" width="${W}" height="${H}"></canvas>`;
   // 빛 판은 따로 띄워요: position fixed는 제 쌓임 맥락이라, 안에 넣으면 screen 섞기가 바깥 화면과 안 섞이고 검은 판으로 덮여요
-  const ovL = document.createElement('div'); ovL.className = 'idshow lt'; ovL.style.cssText = ov.style.cssText;
-  ovL.innerHTML = `<canvas class="l" width="${W}" height="${W}"></canvas>`;
-  const ovW = document.createElement('div'); ovW.className = 'idshow wd' + (big ? ' big' : ''); ovW.style.cssText = ov.style.cssText;
+  const ovL = document.createElement('div'); ovL.className = 'idshow lt'; ovL.style.cssText = box; ovL.innerHTML = `<canvas class="l" width="${W}" height="${H}"></canvas>`;
+  const ovW = document.createElement('div'); ovW.className = 'idshow wd' + (big ? ' big' : ''); ovW.style.cssText = `left:${Math.round(R.left + R.width / 2)}px;top:${Math.round(R.top)}px;--c:${rc}`;
   ovW.innerHTML = `<div class="w">${word}${glow ? `<small>✦ 빛나는 감정 · ${OPTIONS[res.glow].name} 최대치</small>` : ''}</div>`;
   document.body.append(ov, ovL, ovW);
-  const cc = ov.querySelector('.c').getContext('2d'), cl = ovL.querySelector('.l').getContext('2d'), img = ov.querySelector('img'), wd = ovW.querySelector('.w');
-  const imC = cc.createImageData(W, W), imL = cl.createImageData(W, W), pc = new Uint32Array(imC.data.buffer), pl = new Uint32Array(imL.data.buffer);
-  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], C0 = W / 2;
-  const put = (buf, x, y, r, g, b, add) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= W) return; const i = y * W + x;
+  const cc = ov.querySelector('.c').getContext('2d'), cl = ovL.querySelector('.l').getContext('2d'), wd = ovW.querySelector('.w');
+  const imC = cc.createImageData(W, H), imL = cl.createImageData(W, H), pc = new Uint32Array(imC.data.buffer), pl = new Uint32Array(imL.data.buffer);
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const x0 = M, y0 = M, x1 = M + cw - 1, y1 = M + ch - 1;
+  // 칸 안쪽(테두리 한 줄 안)은 비워 둬요: 장비 그림 위에는 아무것도 안 찍음
+  const inside = (x, y) => x > x0 + 1 && x < x1 - 1 && y > y0 + 1 && y < y1 - 1;
+  const put = (buf, x, y, r, g, b, add) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H || inside(x, y)) return; const i = y * W + x;
     if (add) { const o = buf[i]; r = Math.min(255, r + (o & 255)); g = Math.min(255, g + ((o >>> 8) & 255)); b = Math.min(255, b + ((o >>> 16) & 255)); }
     buf[i] = 0xff000000 | (b << 16) | (g << 8) | r; };
+  const light = (x, y, c, k) => { if (k > .01) put(pl, x, y, c[0] * k, c[1] * k, c[2] * k, true); };
+  // 테두리 길: 왼쪽 위 모서리에서 시계 방향, [x, y, 바깥 nx, ny]
+  const A = x1 - x0, B = y1 - y0, LP = 2 * (A + B);
+  const rim = s => { s = ((s % LP) + LP) % LP;
+    if (s < A) return [x0 + s, y0, 0, -1]; s -= A;
+    if (s < B) return [x1, y0 + s, 1, 0]; s -= B;
+    if (s < A) return [x1 - s, y1, 0, 1]; s -= A;
+    return [x0, y1 - s, -1, 0]; };
+  // 네모 고리(테두리에서 d칸 바깥, d < 0이면 안쪽)
+  const ring = (d, fn) => { const a0 = x0 - d, b0 = y0 - d, a1 = x1 + d, b1 = y1 + d;
+    for (let x = a0; x <= a1; x++) { fn(x, b0); fn(x, b1); } for (let y = b0 + 1; y < b1; y++) { fn(a0, y); fn(a1, y); } };
+  const lit = new Float32Array(LP).fill(-1);
   const L = window.PFXLIB, FX = [], PT = [];
-  const addFx = (name, x, y, k, p, life) => { if (!L || !L.fx || !L.fx[name]) return; const mod = L.fx[name], meta = mod.meta || {}, [w, h] = meta.size || [128, 128], [fx0, fy0] = meta.origin || [w / 2, h / 2];
-    FX.push({ inst: L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: fx0, y: fy0, light: .9, palette: p }), f: L.createFrame(w, h, 0, 0), w, h, ox: fx0, oy: fy0, x, y, k, t: 0, life: life ?? (meta.loop ? 1 : null) }); };
-  addFx('rune-circle', C0, C0 + 3, .5, spal, ID_REVEAL + .05);
-  addFx('spell-charge', C0, C0, .5, spal, ID_REVEAL);
-  let t = 0, last = performance.now(), popped = false, alive = true;
-  const T = big || glow ? 1.9 : 1.45;
+  const addFx = (name, x, y, k, p, life, delay = 0) => { if (!L || !L.fx || !L.fx[name]) return; const mod = L.fx[name], meta = mod.meta || {}, [w, h] = meta.size || [128, 128], [fx0, fy0] = meta.origin || [w / 2, h / 2];
+    FX.push({ inst: L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: fx0, y: fy0, light: .9, palette: p }), f: L.createFrame(w, h, 0, 0), w, h, ox: fx0, oy: fy0, x, y, k, t: -delay, life: life ?? (meta.loop ? 1 : null) }); };
+  const spark = (x, y, vx, vy, o) => PT.push({ x, y, vx, vy, g: o.g ?? -10, t: -(o.d || 0), life: o.life, col: o.col, hot: o.hot ?? .15, drag: o.drag ?? .4 });
+  let t = 0, last = performance.now(), popped = false, alive = true, head = 0;
+  const T = big || glow ? 1.8 : 1.3, CH = ID_REVEAL - .04;
   const reveal = () => {
-    popped = true;
-    img.classList.add('pop'); wd.classList.add('on');
-    addFx('mana-burst', C0, C0, big ? .72 : .6, pal);
-    if (big) { addFx('holy-pillar', C0, C0 + 20, .62, pal); addFx('star-fall', C0, C0, .6, pal); }
-    if (glow) addFx('blessing', C0, C0, .6, GOLD_PAL);
-    const n = big ? 40 : 24;
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 26 + Math.random() * (big ? 70 : 52);
-      PT.push({ x: C0, y: C0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 18, g: 70, t: 0, life: .45 + Math.random() * .55, col: i % 4 === 0 ? [255, 250, 220] : glow && i % 3 === 0 ? [255, 214, 90] : rgb }); }
+    popped = true; wd.classList.add('on');
+    lit.fill(ID_REVEAL);
+    [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([x, y], i) => addFx('hit-spark', x, y, big ? .34 : .26, pal, null, i * .04));
+    const n = Math.round((big ? 1.6 : 1) * Math.min(70, 18 + LP * .55));
+    for (let i = 0; i < n; i++) { const s = (i + Math.random()) / n * LP, [x, y, nx, ny] = rim(s), v = 10 + Math.random() * (big ? 30 : 22), tg = (Math.random() - .5) * 12;
+      spark(x + nx, y + ny, nx * v - ny * tg, ny * v + nx * tg, { life: .45 + Math.random() * (big ? .9 : .6), col: i % 5 === 0 ? [255, 250, 225] : glow && i % 3 === 0 ? gold : rgb, d: Math.random() * .08 }); }
   };
   const frame = now => {
     if (!alive) return;
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; t += dt;
     if (!popped && t >= ID_REVEAL) reveal();
     pc.fill(0); pl.fill(0);
-    // 모음: 둘레에서 빛 알갱이가 돌며 빨려 들어요
-    if (!popped) for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, r0 = 26 + Math.random() * 14;
-      PT.push({ x: C0 + Math.cos(a) * r0, y: C0 + Math.sin(a) * r0, in: true, a, r0, t: 0, life: Math.min(.4, ID_REVEAL - t + .02), col: srgb }); }
-    // 드러남: 퍼지는 고리 둘 (바깥 테는 흰빛, 안쪽은 디더로 옅어짐)
-    if (popped) for (const [d0, sp] of [[0, 1], [.12, .75]]) { const u = (t - ID_REVEAL - d0) / .5; if (u <= 0 || u >= 1) continue;
-      const Rr = 5 + 40 * sp * (1 - (1 - u) ** 2), k = 1 - u, n = Math.ceil(Rr * 6.4);
-      for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = C0 + Math.cos(a) * Rr, y = C0 + Math.sin(a) * Rr;
-        if (BAY[((y | 0) & 3) * 4 + ((x | 0) & 3)] >= k * 18) continue;
-        put(pl, x, y, (rgb[0] * .6 + 102) * k, (rgb[1] * .6 + 102) * k, (rgb[2] * .6 + 102) * k, true); } }
-    // 하얀 번쩍: 드러나는 순간 둥근 빛 판
-    if (popped && t < ID_REVEAL + .14) { const k = 1 - (t - ID_REVEAL) / .14, Rr = 16 + 10 * (1 - k);
-      for (let y = -Rr; y <= Rr; y++) for (let x = -Rr; x <= Rr; x++) { const d = Math.hypot(x, y) / Rr; if (d > 1 || BAY[((y + 64) & 3) * 4 + ((x + 64) & 3)] >= (1 - d) * k * 26) continue; put(pl, C0 + x, C0 + y, 230 * k, 226 * k, 200 * k, true); } }
-    // pixelfx: 색은 덮고 빛은 더해요
+    if (!popped) {
+      // ① 두 빛 꼬리가 테두리를 그려요 (점점 빨라짐)
+      const u = Math.min(1, t / CH), nh = Math.min(LP / 2, LP / 2 * u * u * (2 - u) * 1.02);
+      for (let s = head | 0; s <= nh; s++) for (const off of [0, LP / 2]) { const k = (s + off) % LP | 0; if (lit[k] < 0) lit[k] = t; }
+      head = nh;
+      for (const off of [0, LP / 2]) { const [x, y, nx, ny] = rim(head + off);
+        light(x, y, [255, 252, 235], 1); light(x + nx, y + ny, srgb, .9); light(x + nx * 2, y + ny * 2, srgb, .35);
+        if (Math.random() < .9) spark(x + nx, y + ny, nx * (12 + Math.random() * 22) + (Math.random() - .5) * 10, ny * (12 + Math.random() * 22) + (Math.random() - .5) * 10, { life: .18 + Math.random() * .22, col: srgb, g: 30, hot: .3 }); }
+      for (let s = 0; s < LP; s++) if (lit[s] >= 0) { const [x, y, nx, ny] = rim(s), age = t - lit[s], k = .38 + .62 * Math.exp(-age * 8);
+        light(x, y, srgb, k); if (age < .12) light(x + nx, y + ny, srgb, .5 * (1 - age / .12)); }
+    } else {
+      const v = t - ID_REVEAL, fade = t < T - .45 ? 1 : Math.max(0, (T - t) / .45);
+      // ② 테두리 빛: 하얀 번쩍 → 등급 색, 은은하게 남았다가 꺼짐
+      const g = (v < .07 ? 1.4 : .55 + .45 * Math.exp(-(v - .07) * 5)) * fade, wmix = Math.max(0, 1 - v / .18);
+      const rimC = [rgb[0] + (255 - rgb[0]) * wmix, rgb[1] + (255 - rgb[1]) * wmix, rgb[2] + (255 - rgb[2]) * wmix];
+      ring(0, (x, y) => light(x, y, rimC, g));
+      ring(-1, (x, y) => light(x, y, rgb, .32 * g));   // 안쪽 한 줄은 옅게
+      // 바깥 후광: 테두리에서 멀수록 디더로 성기게
+      const HD = big ? 4 : 3;
+      for (let d = 1; d <= HD; d++) { const th = (1 - d / (HD + 1)) * 16 * Math.min(1, g); ring(d, (x, y) => { if (BAY[(y & 3) * 4 + (x & 3)] < th) light(x, y, rgb, .55 * (1 - d / (HD + 1.5)) + .15); }); }
+      // 바깥으로 번지는 네모 빛 테 (둘)
+      for (const [d0, far] of [[0, 1], [.1, .7]]) { const u = (v - d0) / .5; if (u <= 0 || u >= 1) continue;
+        const d = Math.round(1 + (M - 2) * far * (1 - (1 - u) ** 2)), k = 1 - u;
+        ring(d, (x, y) => { if (BAY[(y & 3) * 4 + (x & 3)] < k * 15) light(x, y, [rgb[0] * .6 + 100, rgb[1] * .6 + 100, rgb[2] * .6 + 100], k); }); }
+      // 모서리 십자 반짝
+      [[x0, y0, -1, -1], [x1, y0, 1, -1], [x1, y1, 1, 1], [x0, y1, -1, 1]].forEach(([x, y], i) => { const u = (v - i * .05) / .42; if (u <= 0 || u >= 1) return;
+        const Ln = (big ? 7 : 5) * Math.sin(Math.PI * u); light(x, y, [255, 255, 240], 1);
+        for (let j = 1; j <= Ln; j++) { const k = 1 - j / (Ln + 1); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) light(x + dx * j, y + dy * j, j < 2 ? [255, 250, 230] : rgb, k); } });
+      // 에픽 이상·세트·빛나는 감정: 빛 둘이 테두리를 계속 돌고, 위쪽 테두리에서 빛 알갱이가 피어올라요
+      if ((big || glow) && fade > 0) {
+        const runC = glow ? gold : [Math.min(255, rgb[0] + 90), Math.min(255, rgb[1] + 90), Math.min(255, rgb[2] + 90)];
+        for (const off of [0, LP / 2]) { const s0 = v * LP * .9 + off;
+          for (let j = 0; j < 7; j++) { const [x, y] = rim(s0 - j); light(x, y, j ? runC : [255, 255, 245], fade * (1 - j / 7)); } }
+        if (Math.random() < .55) { const x = x0 + Math.random() * A; spark(x, y0 - 1, (Math.random() - .5) * 6, -(10 + Math.random() * 14), { life: .6 + Math.random() * .5, col: glow && Math.random() < .5 ? gold : rgb, g: -6, drag: .8 }); }
+      }
+    }
+    // pixelfx(모서리 반짝): 색은 덮고 빛은 더해요, 칸 안쪽은 put이 건너뜀
     for (const e of FX) {
-      e.t += dt; e.inst.update(dt); if (e.life != null && e.t >= e.life) e.inst.stop();
+      e.t += dt; if (e.t < 0) continue; e.inst.update(dt); if (e.life != null && e.t >= e.life) e.inst.stop();
       L.clearFrame(e.f); e.inst.draw(e.f);
-      const k = e.k, x0 = Math.round(e.x - e.ox * k), y0 = Math.round(e.y - e.oy * k), inv = 1 / k, Cc = e.f.color, Lt = e.f.light;
-      for (let y = Math.max(0, y0); y < Math.min(W, y0 + Math.ceil(e.h * k)); y++) { const row = Math.min(e.h - 1, ((y - y0) * inv) | 0) * e.w;
-        for (let x = Math.max(0, x0); x < Math.min(W, x0 + Math.ceil(e.w * k)); x++) { const n = row + Math.min(e.w - 1, ((x - x0) * inv) | 0), c = Cc[n], l = Lt[n];
-          if (c >>> 24) { const v = (c & 255) * .3 + ((c >>> 8) & 255) * .59 + ((c >>> 16) & 255) * .11;   // 어두운 연기·그늘 색은 가방 위에서 얼룩이라 빼고, 중간 밝기는 디더로 반만
-            if (v > 150 || (v > 95 && BAY[(y & 3) * 4 + (x & 3)] < 8)) pc[y * W + x] = c; }
+      const k = e.k, ex = Math.round(e.x - e.ox * k), ey = Math.round(e.y - e.oy * k), inv = 1 / k, Cc = e.f.color, Lt = e.f.light;
+      for (let y = Math.max(0, ey); y < Math.min(H, ey + Math.ceil(e.h * k)); y++) { const row = Math.min(e.h - 1, ((y - ey) * inv) | 0) * e.w;
+        for (let x = Math.max(0, ex); x < Math.min(W, ex + Math.ceil(e.w * k)); x++) { if (inside(x, y)) continue; const n = row + Math.min(e.w - 1, ((x - ex) * inv) | 0), c = Cc[n], l = Lt[n];
+          if (c >>> 24) { const lv = (c & 255) * .3 + ((c >>> 8) & 255) * .59 + ((c >>> 16) & 255) * .11;   // 어두운 연기·그늘 색은 가방 위에서 얼룩이라 빼고, 중간 밝기는 디더로 반만
+            if (lv > 150 || (lv > 95 && BAY[(y & 3) * 4 + (x & 3)] < 8)) pc[y * W + x] = c; }
           if (l & 0xf0f0f0) put(pl, x, y, l & 255, (l >>> 8) & 255, (l >>> 16) & 255, true); } }
     }
     for (let i = FX.length - 1; i >= 0; i--) if (FX[i].inst.done() || FX[i].t > 3) FX.splice(i, 1);
-    // 알갱이: 모음은 나선으로 안쪽, 반짝이는 꼬리 달고 튀었다 떨어짐
+    // 반짝이: 처음엔 하얗게, 꼬리 달고 떠오르다 깜빡이며 꺼짐
     for (const q of PT) {
-      q.t += dt; const u = q.t / q.life; if (u >= 1) continue;
-      if (q.in) { const r = q.r0 * (1 - u * u), a = q.a + u * 2.2; q.x = C0 + Math.cos(a) * r; q.y = C0 + Math.sin(a) * r; const k = .5 + u * .5; put(pl, q.x, q.y, q.col[0] * k, q.col[1] * k, q.col[2] * k, true); continue; }
-      q.vy += q.g * dt; q.vx *= Math.pow(.35, dt); q.vy *= Math.pow(.6, dt); q.x += q.vx * dt; q.y += q.vy * dt;
-      const k = u < .7 ? 1 : (1 - u) / .3, c = u < .15 ? [255, 255, 240] : q.col;
-      if (u > .6 && ((q.t * 30) | 0) % 2) continue;   // 꺼질 땐 깜빡
-      put(pl, q.x, q.y, c[0] * k, c[1] * k, c[2] * k, true);
-      const sp = Math.hypot(q.vx, q.vy); if (sp > 30) put(pl, q.x - q.vx / sp, q.y - q.vy / sp, c[0] * k * .5, c[1] * k * .5, c[2] * k * .5, true);
+      q.t += dt; if (q.t < 0) continue; const u = q.t / q.life; if (u >= 1) continue;
+      q.vy += q.g * dt; q.vx *= Math.pow(q.drag, dt); q.vy *= Math.pow(q.drag, dt); q.x += q.vx * dt; q.y += q.vy * dt;
+      if (u > .6 && ((q.t * 30) | 0) % 2) continue;
+      const k = u < .7 ? 1 : (1 - u) / .3, c = u < q.hot ? [255, 255, 240] : q.col;
+      light(q.x, q.y, c, k);
+      const sp = Math.hypot(q.vx, q.vy); if (sp > 18) light(q.x - q.vx / sp, q.y - q.vy / sp, c, k * .45);
     }
     for (let i = PT.length - 1; i >= 0; i--) if (PT[i].t >= PT[i].life) PT.splice(i, 1);
     cc.putImageData(imC, 0, 0); cl.putImageData(imL, 0, 0);
-    if ((t >= T && !FX.length) || t >= T + .6) { alive = false; ov.remove(); ovL.remove(); setTimeout(() => ovW.remove(), 400); return; }
+    if ((t >= T && !FX.length && !PT.length) || t >= T + .6) { alive = false; ov.remove(); ovL.remove(); setTimeout(() => ovW.remove(), 400); return; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -12142,7 +12178,7 @@ function identifyAllShop() {
   renderTown();
   done.forEach(([i, it, r], k) => setTimeout(() => {
     const el = document.querySelector(`#town .sgrid:not(.shopg) .bitem[data-i="${i}"]`); if (!el || !townOpen) return;
-    const im = el.querySelector('img'); idBurst(el.getBoundingClientRect(), it, r, im && im.getBoundingClientRect());
+    idBurst(el.getBoundingClientRect(), it, r);
   }, k * 140));
 }
 // 툴팁: 미확인 장비의 숨은 옵션 자리
@@ -12178,16 +12214,12 @@ const UNID_CSS = `
 .idshow canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 .idshow.lt { z-index: 61; mix-blend-mode: screen; }
 .idshow.wd { z-index: 62; }
-.idshow img { position: absolute; image-rendering: pixelated; filter: grayscale(.6) brightness(.6); animation: idShake .42s steps(10) forwards; }
-@keyframes idShake { 0% { transform: none; } 20% { transform: translate(-1px, 1px); } 40% { transform: translate(2px, -1px); } 60% { transform: translate(-2px, 1px); } 80% { transform: translate(2px, 0) scale(1.04); } 100% { transform: translate(-1px, -1px) scale(1.08); } }
-.idshow img.pop { filter: none; animation: idPop .55s cubic-bezier(.2, 1.6, .4, 1) forwards; }
-@keyframes idPop { 0% { transform: scale(1.55); filter: brightness(3.2) drop-shadow(0 0 6px #fff); } 45% { filter: brightness(1.4) drop-shadow(0 0 5px var(--c)); } 100% { transform: scale(1); filter: drop-shadow(0 0 3px var(--c)); } }
-.idshow .w { position: absolute; left: 50%; top: 24%; white-space: nowrap; text-align: center; opacity: 0; font-weight: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: var(--c); text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000, 2px 2px 0 #000; transform: translate(-50%, -50%); }
+.idshow .w { position: absolute; left: 0; top: -4px; white-space: nowrap; text-align: center; opacity: 0; font-weight: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: var(--c); text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000, 2px 2px 0 #000; transform: translate(-50%, -100%); }
 .idshow.big .w { font-size: 36px; font-family: Galmuri11, sans-serif; }
 .idshow .w small { display: block; margin-top: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffe27a; }
 .idshow .w.on { animation: idWord 1.3s ease-out forwards; }
 .idshow.big .w.on { animation-duration: 1.7s; }
-@keyframes idWord { 0% { transform: translate(-50%, -20%) scale(.3); opacity: 0; } 14% { transform: translate(-50%, -60%) scale(1.25); opacity: 1; } 26% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -85%) scale(1); opacity: 0; } }
+@keyframes idWord { 0% { transform: translate(-50%, -60%) scale(.3); opacity: 0; } 14% { transform: translate(-50%, -112%) scale(1.25); opacity: 1; } 26% { transform: translate(-50%, -100%) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -140%) scale(1); opacity: 0; } }
 `;
 function unidCSS() { if (document.getElementById('unidcss')) return; const st = document.createElement('style'); st.id = 'unidcss'; st.textContent = UNID_CSS + SHOP_CSS; document.head.appendChild(st); }
 unidCSS();

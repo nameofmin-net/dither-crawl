@@ -18359,10 +18359,6 @@ function tipCard(it, where, vs, role) {
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
   if (it.unid) { FOOT.bag = (C.idsc || 0) > 0 ? `클릭: 식별 · 스크롤 ${C.idsc}장 · ${lk}` : `식별 스크롤이 없어요 · 잡화점에서 팔아요 · ${lk}`; FOOT.smith = FOOT.smitheq = '미확인 장비는 식별한 뒤에 다룰 수 있어요'; }
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
-  if (salvMode) {   // 분해 모드: 가방 장비는 누르면 분해, 끼고 있는 건 안 됨
-    FOOT.bag = it.lock ? (TOUCHY() ? '잠긴 장비 · 분해 안 돼요' : '잠긴 장비 · 분해 안 돼요 · L 풀기') : `${TOUCHY() ? '누르기' : '클릭'}: 분해 · 가루 ${RARITY[it.rarity].dust}${salvPrecious(it) ? ' · 두 번 눌러야 해요' : ''}`;
-    FOOT.equipped = '끼고 있는 장비는 분해 안 돼요';
-  }
   const chips = t => t.replace(/^(클릭|한 번 더 누르기|누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
   const kind = isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}${it.unid ? ' · <span class="unidnm">미확인</span>' : ''}`;
@@ -18383,7 +18379,7 @@ function tipActClick(ev) {
   if (a === 'go5' && it.svc) { hideTip(); if (touch.arm) touch.arm(null); buySvc(it.svc, 5); }
 }
 function tipActs(it, where) {
-  if (!TOUCHY() || !(where in TIP_ACT) || (salvMode && (where === 'bag' || where === 'equipped'))) return '';
+  if (!TOUCHY() || !(where in TIP_ACT)) return '';
   const price = where === 'sell' ? ` · ${sellPrice(it)}G` : where === 'buy' ? ` · ${shopPrice(it)}G` : '';
   const shut = where === 'sell' && it.lock, poor = where === 'buy' && C.gold < shopPrice(it);
   const go = `<button type="button" data-ta="go" class="go${poor ? ' poor' : ''}"${shut ? ' disabled' : ''}>${shut ? '잠긴 장비' : (it.unid && where === 'bag' ? '식별' : it.buyback && where === 'buy' ? '되사기' : TIP_ACT[where]) + price}</button>`;
@@ -18413,6 +18409,7 @@ function tipCmpEl() {
 }
 let tipFor = null;   // 폰: 설명을 띄운 물건과 그 칸(버튼 줄이 누를 곳)
 function showTip(it, ev, where) {
+  if (salvMode) { hideTip(); return; }   // 분해 모드: 장비 설명 카드를 안 띄움(PC 올리기·폰 누르기 둘 다). 잠금 L은 hoverItem으로 그대로
   tipFor = { it, where, el: ev && ev.target && ev.target.closest ? ev.target.closest('.bitem, #inv .slot, #town .cell') : null };
   const slot = cmpSlot(it, where);
   let cur = slot ? C.equip[slot] || null : null;

@@ -131,6 +131,16 @@ def _splash(t):   # 물 튀김: 쏴 + 뽀글
         t0 = r.uniform(.03, .55); d = r.uniform(.03, .07); m = (t >= t0) & (t < t0 + d); tt = t[m] - t0
         out[m] += np.sin(2 * np.pi * np.cumsum(r.uniform(380, 700) * (1 + tt / d * 1.4)) / B.SR) * np.exp(-tt / (d * .35)) * r.uniform(.2, .45)
     return out
+def _hawk(t):   # 정령 매 울음 (12/4): 키-이이야 — 높게 터졌다가 쉰 소리로 길게 내려앉는 매 울음, 끝에 짧은 메아리 한 마디
+    out = np.zeros(len(t)); r = np.random.default_rng(41)
+    for t0, d, f0, f1, g in [(0, .78, 3350, 2050, 1), (.86, .3, 2900, 2200, .35)]:
+        m = (t >= t0) & (t < t0 + d); tt = t[m] - t0; u = tt / d
+        f = (f1 + (f0 - f1) * (1 - u) ** 1.6) * (1 + .012 * np.sin(2 * np.pi * 31 * tt)) * (1 + .05 * np.exp(-tt / .03))
+        ph = 2 * np.pi * np.cumsum(f) / B.SR; rough = 1 + .35 * np.sin(2 * np.pi * 63 * tt + r.uniform(0, 6))
+        car = np.sin(ph + 1.4 * u * np.sin(ph * .5)) * rough + .45 * np.sin(ph * 2.003) + .18 * np.sin(ph * 3.01)
+        n = r.standard_normal(m.sum()); env = np.minimum(1, tt / .018) * (1 - u) ** .7 * (.75 + .25 * np.cos(np.pi * u))
+        out[m] += (np.tanh(car * 1.8) + (n - _leaky(n, .5)) * (.18 + .35 * u)) * env * g
+    return out
 SYN = {
     'fuse': (_fuse, 'highpass=f=2200,lowpass=f=9000', 1.2),
     'war_drum': (_drum, 'lowpass=f=3500', .7),
@@ -150,6 +160,7 @@ SYN = {
     'wood_creak': (_creak, 'highpass=f=200,lowpass=f=3500', .9),
     'parrot': (_parrot, 'highpass=f=600,lowpass=f=7000', .5),
     'splash': (_splash, 'highpass=f=120,lowpass=f=8000', .9),
+    'hawk_cry': (_hawk, 'highpass=f=900,lowpass=f=8500,aecho=0.8:0.5:140|300:0.25|0.12', 1.45),
 }
 
 def build(name):

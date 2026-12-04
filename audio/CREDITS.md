@@ -83,3 +83,4 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
   - Crunch sounds (burnt toast) (cogitollc): 잘게 잘라 늦춘 뒤이어 떨어지는 얼음 조각
   - Breaking Rock (themightyglider) · Various Sound Effects (0) break_stone: 늦춰서 아래쪽 무게·땅울림
   - 직접 합성(numpy): 아래로 떨어지는 낮은 '쿵', 처음 0.3초에 몰린 짧은 잔금(울리지 않아 유리처럼 남지 않음)
+- **정령 매 울음 (12/4, 직접 합성 · CC0)**: `tools/dnsfx.py`의 `hawk_cry`(키-이이야 매 울음: 높게 터졌다 쉰 소리로 내려앉는 FM 음 + 숨소리 잡음 + 짧은 메아리)를 numpy로 합성해 −20 LUFS mp3로

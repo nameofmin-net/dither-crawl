@@ -59,6 +59,8 @@ final class Site {
 
     private final File dir, dl, stateFile, base;
     private String commit = "";
+    private String appCommit = "", appName = "", appNotes = "";   // android/version.json: 이 커밋에서 읽은 새 앱 판
+    private int appCode;
     private final HashMap<String, String> have = new HashMap<String, String>();   // 기기에 있는 파일: 경로 → blob sha
     private final HashMap<String, String> tree = new HashMap<String, String>();   // 맞춘 커밋의 파일 목록(나중에 받는 것 포함)
     volatile String lastError = "";
@@ -83,6 +85,38 @@ final class Site {
 
     synchronized String commit() { return commit; }
 
+    /** main의 android/version.json이 말하는 앱 판(versionCode·이름·바뀐 점). 못 읽었으면 0 */
+    synchronized int appCode() { return appCode; }
+    synchronized String appName() { return appName; }
+    synchronized String appNotes() { return appNotes; }
+
+    /**
+     * 새 커밋이면 그 커밋의 android/version.json을 한 번 읽어 둔다(수백 바이트, raw의 커밋 주소라 늘 그 판).
+     * 게임 파일 받기와 따로라 건너뛰거나 못 받아도 앱이 새로 나온 건 알 수 있음. 실패하면 다음에 다시.
+     */
+    private void checkApp(String latest) {
+        synchronized (this) { if (latest.equals(appCommit)) return; }
+        int code = 0;
+        String name = "", notes = "";
+        try {
+            JSONObject v = new JSONObject(new String(get(RAW + latest + "/android/version.json", null, 6000, 8000), "UTF-8"));
+            code = v.optInt("code");
+            name = v.optString("name", "");
+            notes = v.optString("notes", "");
+        } catch (IOException e) {
+            if (!e.getMessage().startsWith("HTTP 404")) return;   // 연결 실패: 다음에 다시 / 404: 이 커밋엔 없음
+        } catch (Exception e) {
+            return;
+        }
+        synchronized (this) {
+            appCommit = latest;
+            appCode = code;
+            appName = name;
+            appNotes = notes;
+            save();
+        }
+    }
+
     synchronized boolean ready() { return have.containsKey("index.html") && new File(dir, "index.html").isFile(); }
 
     private synchronized boolean complete() {
@@ -104,6 +138,7 @@ final class Site {
             lastError = e.toString();
             return ready() ? OFFLINE : EMPTY;
         }
+        checkApp(latest);
         if (latest.equals(commit()) && complete()) return UP_TO_DATE;
 
         final HashMap<String, String> nt = new HashMap<String, String>();
@@ -393,6 +428,10 @@ final class Site {
         try {
             JSONObject o = new JSONObject(new String(read(stateFile), "UTF-8"));
             commit = o.optString("commit", "");
+            appCommit = o.optString("appCommit", "");
+            appCode = o.optInt("appCode");
+            appName = o.optString("appName", "");
+            appNotes = o.optString("appNotes", "");
             JSONObject h = o.optJSONObject("have"), t = o.optJSONObject("tree");
             if (h != null) for (Iterator<String> it = h.keys(); it.hasNext(); ) { String k = it.next(); have.put(k, h.getString(k)); }
             if (t != null) for (Iterator<String> it = t.keys(); it.hasNext(); ) { String k = it.next(); tree.put(k, t.getString(k)); }
@@ -407,6 +446,10 @@ final class Site {
         try {
             JSONObject o = new JSONObject();
             o.put("commit", commit);
+            o.put("appCommit", appCommit);
+            o.put("appCode", appCode);
+            o.put("appName", appName);
+            o.put("appNotes", appNotes);
             o.put("have", new JSONObject(have));
             o.put("tree", new JSONObject(tree));
             writeAtomic(stateFile, o.toString().getBytes("UTF-8"));

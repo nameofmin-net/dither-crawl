@@ -2,10 +2,16 @@
 
 웹 게임을 그대로 여는 **웹뷰 틀**. APK 안에는 게임이 없고(약 70KB), 켤 때 게임 파일을 받아 기기에 두고 연다.
 
-## 받기 (지금 판 1.2)
+## 받기 (지금 판 1.3)
 폰 브라우저에서 **https://nameofmin-net.github.io/dither-crawl/android/dither-crawl.apk** 를 열어 받고 설치
 (처음이면 "출처를 알 수 없는 앱" 허용). 시험용 키로 서명한 판이라 Play 프로텍트가 경고할 수 있다.
 저장소의 `android/dither-crawl.apk`가 그 파일이다 — 앱을 새로 빌드하면 이 파일도 바꿔 올린다(앱의 게임 받기는 `android/`를 안 받음).
+
+### 새 앱 판 알림 (1.3부터)
+APK 자체가 바뀌면 게임 받기로는 안 바뀌어서 새로 깔아야 한다. 그래서 `android/version.json`(`{"code", "name", "notes"}`)을 같이 올리고,
+앱은 켤 때 main의 새 커밋마다 `raw.githubusercontent.com/…/{커밋}/android/version.json`을 한 번 읽어(`Site.checkApp`, 실패하면 다음에 다시)
+`code`가 자기 versionCode보다 크면 게임이 열린 뒤 「새 앱 1.x 나왔어요」 창(바뀐 점 + 「받기」/「나중에」)을 띄운다(`MainActivity.askAppUpdate`,
+켤 때마다 한 번). 「받기」는 브라우저로 위 주소(`?v=code`)를 연다. 게임 파일 받기를 건너뛰어도(모바일 데이터) 알림은 나온다.
 
 ## 켤 때 하는 일 (`Site.java`)
 1. GitHub API로 `main`의 최신 커밋 sha를 본다(1번 요청, 한도는 IP당 시간당 60번). 지난번과 같으면 바로 시작.
@@ -37,8 +43,10 @@ Firebase 콘솔 설정은 따로 필요 없음(웹과 같은 웹 클라이언트
 
 ## 빌드
 ```
-KEYSTORE=/mnt/project-files/android/dither-crawl-test.keystore VERSION_CODE=3 VERSION_NAME=1.2 android/build.sh
+KEYSTORE=/mnt/project-files/android/dither-crawl-test.keystore VERSION_CODE=4 VERSION_NAME=1.3 PUBLISH=1 NOTES="바뀐 점 한 줄" android/build.sh
 ```
+`PUBLISH=1`이면 `android/dither-crawl.apk`와 `android/version.json`까지 바꾼다 — 커밋해서 main에 들어가면 깔린 앱(1.3부터)이 켤 때 알린다.
+VERSION_CODE는 매번 1씩 올린다(같거나 낮으면 덮어 설치도, 알림도 안 됨).
 그레이들 없이 우분투 패키지(aapt2·dx·zipalign·apksigner·android-23 android.jar)로 묶는다 — 이 환경은 dl.google.com이 막혀
 안드로이드 SDK를 못 받아서. 없으면 `build.sh`가 apt로 설치. 결과는 `android/build/dither-crawl.apk`.
 서명 키는 저장소에 두지 않는다(공개 저장소). 프로젝트 파일의 `android/dither-crawl-test.keystore`(비밀번호 `dithercrawl`)로

@@ -8953,7 +8953,7 @@ function dgTick(mv, dt, who) {
     if (g.x0 == null) { g.x0 = who.x; g.y0 = who.y; g.hit = new Set(); g.gt = -1; }
     const k = (DG_EASE[g.e] || EASE.outQuad)(clamp((mv.t - g.t0) / Math.max(.01, g.t1 - g.t0), 0, 1)), nx = lerp(g.x0, g.x1, k), ny = lerp(g.y0, g.y1, k);
     if (!g.stop) { if (canStand(nx, ny, .4)) { who.x = nx; who.y = ny; } else g.stop = true; }   // 벽·나무에 막히면 거기서 멈춰요
-    if (g.ghost && who === G.player && mv.t - g.gt > .045) { g.gt = mv.t; heroGhost(g.ghost, .28, .55); }
+    if (g.ghost && who === G.player && mv.t - g.gt > .028) { g.gt = mv.t; heroGhost(g.ghost, .28, .55); }
     if (g.pass) for (const e of G.enemies) if (alive(e) && !g.hit.has(e) && Math.hypot(e.x - who.x, e.y - who.y) < e.r + .85) { g.hit.add(e); g.pass(e, mv); }   // 지나가며 베기
     if (k >= 1) g.done = true;
   }
@@ -9037,8 +9037,8 @@ function dgChargeStab(k) {
 
 // ── 칼춤: 마디마다 가까운 적을 골라 그 곁으로 미끄러져 들어가며 여덟 가지 칼놀림 (마디마다 자세·자리가 다 달라요)
 //  at: in 앞으로 붙기 · side 옆구리로 돌아 들기 · flip 공중제비로 넘어 들기 · thru 꿰뚫고 지나가기 · back 뒤로 빠지기 · stay 제자리
-// 칼춤 속도(12/5): 박자표 시간에 모두 곱해요 (.72 → 여덟 동작 약 2.6초)
-const DANCE_K = .72;
+// 칼춤 속도(12/5): 박자표 시간에 모두 곱해요 (.5 → 여덟 동작 약 1.8초)
+const DANCE_K = .5;
 const DANCE = [
   { T: .36, at: 'in', go: [0, .09], ghost: DG_VC, keys: [   // 1. 파고들며 곧게 찌르기
     { t: 0, R: [.1, .42, 1.6], Rd: [0, -10], L: [.25, -.32, 1.7], Ld: [10, -15], c: .3, l: .15, st: .45, tw: -.2 },

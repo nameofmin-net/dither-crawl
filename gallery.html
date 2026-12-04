@@ -113,7 +113,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612040922"></script>
+<script src="loadfire.js?v=202612040924"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,15 +140,15 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612040922"></script>
-<script src="engine.js?v=202612040922"></script>
-<script src="items.js?v=202612040922"></script>
-<script src="pfx.js?v=202612040922"></script>
-<script src="pfx-ui.js?v=202612040922"></script>
-<script src="dungeon.js?v=202612040922"></script>
-<script src="town.js?v=202612040922"></script>
-<script src="game.js?v=202612040922"></script>
-<script src="dragon.js?v=202612040922"></script>
+<script src="map.js?v=202612040924"></script>
+<script src="engine.js?v=202612040924"></script>
+<script src="items.js?v=202612040924"></script>
+<script src="pfx.js?v=202612040924"></script>
+<script src="pfx-ui.js?v=202612040924"></script>
+<script src="dungeon.js?v=202612040924"></script>
+<script src="town.js?v=202612040924"></script>
+<script src="game.js?v=202612040924"></script>
+<script src="dragon.js?v=202612040924"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -166,6 +166,7 @@ const MOTIONS = [
   { id: 'm_sp', name: '창 찌르기', sub: '갈대밭 창', equip: ['wpn_sp_001'], desc: '뒤로 당겼다가 길게 뻗는다. 앞으로 빛줄기 세 가닥.' },
   { id: 'm_st', name: '지팡이 구슬', sub: '견습 지팡이', equip: ['wpn_st_001'], far: true, desc: '지팡이를 들어 올렸다가 앞으로 뻗으면 끝의 돌에서 원소 구슬이 날아간다. 장비가 기운 원소의 색을 띤다.' },
   { id: 'm_bw', name: '활 쏘기', sub: '버들 활', equip: ['wpn_bw_001'], far: true, desc: '시위를 당기고 놓는 순간 튕김선이 보이고, 반동으로 살짝 뒤로 밀린다. 화살 뒤에 꼬리가 남는다.' },
+  { id: 'm_bw_hold', name: '활 모아쏘기 (연사)', sub: '꾹 눌렀다 떼기 · 버들 활', equip: ['wpn_bw_001'], far: true, hold: true, desc: '누르고 있으면 시위를 턱까지 당긴 채 머리 위 막대가 차오르고, 막대 1/4마다 위의 화살촉이 하나씩 켜지며 틱 소리가 나요. 떼면 모은 만큼 1~5발을 잇달아 쏘고(한 발 100%), 한 발마다 시위를 다시 당겨요. 끝까지 모으면 5발, 마지막 발은 크게 빛나며 밀쳐내요.' },
   { id: 'm_fist', name: '맨손 주먹 5연타', sub: '무기 없음 · 잽 → 스트레이트 → 훅 → 앞차기 → 날아 차기', equip: [], combo: 5, desc: '턱 앞에 두 주먹을 올린 가드에서 오른손 잽, 왼손 스트레이트, 오른손 훅, 앞차기, 날아 차기로 이어진다(앞 동작이 끝나고 0.5초 안에 다시 치면). 주먹 뒤로 짧은 바람 줄이 남고 다 뻗은 끝에서 공기 고리가, 맞은 자리에서 충격선이 터진다. 훅은 옆에서 크게 휘감아 넓게 맞히고 피해 1.3배, 앞차기 1.35배로 밀어내고, 마지막 날아 차기는 웅크렸다 몸을 날려 꽂는 2.2배 한 방(보통 적은 날아감, 충격 섬광). 왼손에 방패를 들면 오른손으로만 친다. 꾹 눌렀다 떼면 돌려차기(아래 따로).' },
   { id: 'm_fist_dash', name: '파고들기 (떨어진 적)', sub: '맨손 · 3.4칸 안 적이 주먹 거리 밖이면', equip: [], combo: 5, dist: 3.3, desc: '노리는 적이 주먹 거리 밖이면 치기 전에 순식간에 미끄러져 붙는다(최대 2.9칸). 몸 뒤로 잔상 두 장과 속도선이 남고 슉 소리가 난다. 붙는 동안 주먹은 당겨 둔 채라, 닿자마자 바로 꽂힌다. 강펀치·혈 찌르기·어퍼컷·박치기·내려찍기 발차기도 먼저 파고든다.' },
   { id: 'm_fist_kn', name: '권갑 5연타', sub: '협곡 쇠주먹 · 두 손에 끼는 격투 무기', equip: ['wpn_fs_n04'], combo: 5, desc: '권갑(너클·손싸개·갈퀴손·철권)은 두 손에 하나씩 끼는 격투 무기예요. 맨손과 같은 격투 숙련도·스킬을 쓰고, 주먹 모양은 그대로에 손등·주먹에 권갑이 보여요.' },
@@ -872,12 +873,12 @@ function frame(now) {
       else if (m.walk) nextAct = loopT + 1e9;
       else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
       else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 2.6, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2, fs_palm: 3, fs_dash: 2.1 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
-      else if (m.kick) { p.atkCd = 0; p.hold = { t: 0 }; galKickAt = loopT + 1.2 * (V.slow ? 4 : 1); nextAct = loopT + 2.6 * (V.slow ? 4 : 1); }
+      else if (m.kick || m.hold) { p.atkCd = 0; p.volley = null; p.hold = { t: 0 }; galKickAt = loopT + 1.2 * (V.slow ? 4 : 1); nextAct = loopT + 2.6 * (V.slow ? 4 : 1); }
       else if (m.combo) { p.atkCd = 0; attack(); nextAct = loopT + (p.fistN === m.combo - 1 ? ST.interval * 1.3 + .8 : ST.interval + .04) * (V.slow ? 4 : 1); }
       else { p.atkCd = 0; attack(); nextAct = loopT + ST.interval + .55; }
     }
     const sdt = V.slow ? dt * .25 : dt;
-    if (m.kick && p.hold && galKickAt != null && loopT >= galKickAt) { galKickAt = null; holdRelease(); }   // 돌려차기: 꽉 모았다가 떼기
+    if ((m.kick || m.hold) && p.hold && galKickAt != null && loopT >= galKickAt) { galKickAt = null; holdRelease(); }   // 돌려차기·활 연사: 꽉 모았다가 떼기
     if (m.skill === 'fs_u_vajra' && p.fsVajra && loopT >= nextAct - 2.5) p.barrierT = 0;   // 천수 불상: 6초를 다 기다리지 않고 보호막을 끝내 손바닥 비를 보여 줘요
     if (!still) update(sdt);
     if (m.walk && !still) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; gaitAdvance(p, 5.2 * sdt, 5.2, sdt, 0); p.gaitK = 1; }
@@ -1127,6 +1128,7 @@ function frame(now) {
     drawAttackFx(); drawSkillFx(); drawPfx(); drawRocks();
     for (const a of G.arrows) { if (a.charged) drawEnergyArrow(a.x, a.y, a.dx, a.dy, a.charged, 1); if (a.wing != null) drawWingArrow(a); const pts = []; for (let k = 1; k <= 4; k++) { const q = project(a.x - a.dx * (.45 + k * .18), a.y - a.dy * (.45 + k * .18), 1.05); pts.push([q.sx, q.sy]); } drawDots(pts, rgb(236, 226, 200)); }
     for (const f of G.floaters) { const q = project(f.x, f.y, f.z); drawNumber(q.sx, q.sy, f.value, f.color); }
+    { const p = G.player; if (p.hold && p.hold.t > HOLD_MIN * .5 && ST.mainBase.kind === 'shoot') { drawChargeArrow(p); drawHoldBar(p); } }   // 활 연사: 모으기 막대와 화살 수
   }
   if (V.tab === 'enemy' && G.enemies[0]) {
     const e = G.enemies[0];

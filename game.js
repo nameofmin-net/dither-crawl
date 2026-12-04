@@ -7280,12 +7280,42 @@ function splash(x, y, r, share, hand, col, skip) {
 }
 // 꾹 눌러 모으기 (활·지팡이): hold the attack to draw; let go early for a normal shot. Full draw in 1.1 s.
 const HOLD_MIN = .28, HOLD_FULL = 1.1;
+/* 활 모아쏘기 연사 (12/4): 꾹 모았다 떼면 모은 만큼 1~5발을 VOLLEY_GAP마다 잇달아 쏴요(한 발 100%, 예전엔 3마리 꿰뚫는 한 발 130~250%).
+   모으기 막대 1/4마다 한 발씩 늘어 끝까지 모으면 5발. 한 발마다 그때 조준한 쪽으로(폰은 가까운 적을 다시 골라), 사이사이 시위를 다시 당기는 몸짓(drawHero),
+   끝까지 모은 5발째는 크고 세게 밀쳐내요. 구르기·스킬·집중이면 남은 화살은 접어요. 무기 옵션 '투사체'·'화살 관통'은 한 발마다 그대로 붙어요 */
+const VOLLEY_MAX = 5, VOLLEY_GAP = .085;
+const volleyN = k => 1 + Math.floor(clamp(k, 0, 1) * (VOLLEY_MAX - 1) + 1e-6);
+function volleyTick(p, dt) {
+  const V = p.volley; if (!V) return;
+  if (G.over || p.roll > 0 || p.chan || p.mv || p.leap || p.lockT > 0 || ST.mainBase.kind !== 'shoot') { p.volley = null; p.atkCd = Math.min(p.atkCd, atkIvl() * .5); return; }
+  V.t -= dt; if (V.t > 0) return;
+  const i = V.i, last = i === V.n - 1, fin = last && V.n === VOLLEY_MAX, k = V.k;
+  if (touch.on && !window.GALLERY) touchAim();
+  p.yaw = aimYaw(); p.combatT = 0;
+  // 한 발마다 짧게 놓는 몸짓: wind 0이라 다음 틱에 바로 놓고(releaseSwing: 시위 소리·튕김선), 다음 발이 남았으면 그 사이 drawHero가 시위를 다시 당겨요
+  p.act = { wind: 0, dur: .03, rec: last ? .2 : V.gap + .1, kind: 'shoot', lunge: -.035 };
+  p.at = 0; p.atk = 1; p.released = false; p.shot = true; p.onRelease = null; p.swingSk = null; p.offTurn = false;
+  fireArrow(p.yaw, { item: C.equip.main, charged: fin ? 1 : .35 + .45 * k, mult: 1, speed: 30 + 4 * k, range: 11 + 3 * k, noFall: true, kb: fin ? 3.5 : .6 + .8 * k, big: fin, sk: null });
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [bx, by] = bowOrigin(p.yaw);
+  if (i === 0 || fin) sound('twang');
+  sound('sk_whoosh', fin ? .9 : i === 0 ? .4 + .3 * k : .22 + .12 * k);
+  pfx('mana-burst', bx + c * .3, by + s * .3, { z: 1, r: fin ? .45 : .18 + .08 * k, life: fin ? .3 : .18, light: fin ? .45 : .25, palette: fin ? GOLD_PAL : LW_PAL });   // 활 끝 번쩍: 하늘빛, 끝까지 모은 5발째는 금빛
+  for (let j = 0; j < (fin ? 10 : 4); j++) { const a = p.yaw + (Math.random() - .5) * 1.1, v = 2 + Math.random() * 3; G.sparks.push({ x: bx, y: by, z: AZ, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - .3) * 2, t: 0, life: .2 + Math.random() * .1, color: fin ? [255, 230, 140] : [210, 236, 255], small: true }); }
+  G.shake = Math.max(G.shake, fin ? .16 : .03 + .03 * k);
+  V.i++; V.last = G.time;
+  if (V.i >= V.n) p.volley = null; else V.t += V.gap;
+}
 const holdable = () => !!(ST.mainBase && ST.mainBase.kind) && (!MAP.town || nearYard());   // every weapon can be held now: melee too (마을은 수련장 허수아비 앞에서만)
 function holdTick(p, dt) {
   const h = p.hold; if (!h) return;
+  if (p.volley) { h.t = 0; return; }   // 연사가 끝나야 다시 모아요
   h.t += dt; p.yaw = aimYaw(); p.combatT = 0;
   const k = Math.min(1, Math.max(0, (h.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)));
   if (h.t > HOLD_MIN && !h.snd) { h.snd = true; sound('draw'); }
+  if (h.t > HOLD_MIN && ST.mainBase.kind === 'shoot') {   // 연사: 한 발 늘 때마다 '틱'과 활 끝 반짝 (5발째는 아래 다 모음 소리)
+    const n = volleyN(k);
+    if (n > (h.n || 1)) { h.n = n; if (n < VOLLEY_MAX) { sound('sk_tick', .55); const [bx, by] = bowOrigin(p.yaw); burst(bx, by, AZ, 3 + n, [200, 232, 255]); } }
+  }
   if (k >= 1 && !h.full) { h.full = true; sound('level', .35); burst(p.x, p.y, 1.1, 10, ST.mainBase.kind === 'staff' ? [255, 190, 110] : [220, 240, 255]); }
   if (h.t > HOLD_MIN && Math.random() < dt * (10 + k * 30)) {   // motes gathering in to the hand
     const a = Math.random() * 6.283, d = 1.4 - k * .6, hx = p.x + Math.cos(p.yaw) * .5, hy = p.y + Math.sin(p.yaw) * .5;
@@ -7362,7 +7392,17 @@ function drawHoldBar(p) {
   const melee = !staff && ST.mainBase.kind !== 'shoot';
   drawDots(fill, blink ? rgb(255, 255, 255) : staff ? rgb(255, 140 + k * 80, 60) : melee ? rgb(230, 70 + k * 60, 50) : rgb(120 + k * 80, 190 + k * 50, 255));
   drawDots(hi, blink ? rgb(255, 255, 255) : staff ? rgb(255, 230, 160) : rgb(220, 245, 255));
-  for (const t of [.5]) drawDots([[x0 + Math.round(24 * t), y0 + 1]], rgb(20, 14, 10));   // a notch at half draw
+  const bow = ST.mainBase.kind === 'shoot';
+  for (const t of bow ? [.25, .5, .75] : [.5]) drawDots([[x0 + Math.round(24 * t), y0 + 1]], rgb(20, 14, 10));   // a notch at half draw (활은 1/4마다: 한 발씩 느는 자리)
+  if (bow) {   // 연사 화살 수: 막대 위 작은 화살촉 다섯, 쏠 만큼 밝게
+    const n = volleyN(k), lit = [], dim = [], rim = [];
+    for (let j = 0; j < VOLLEY_MAX; j++) {
+      const x = x0 + 1 + j * 5, y = y0 - 7, px = [[x + 1, y], [x, y + 1], [x + 1, y + 1], [x + 2, y + 1], [x + 1, y + 2], [x + 1, y + 3]];
+      (j < n ? lit : dim).push(...px);
+      rim.push([x + 1, y - 1], [x - 1, y + 1], [x + 3, y + 1], [x, y + 2], [x + 2, y + 2], [x + 1, y + 4]);
+    }
+    drawDots(rim, rgb(20, 14, 10)); drawDots(dim, rgb(70, 56, 46)); drawDots(lit, blink ? rgb(255, 255, 255) : full ? rgb(255, 226, 130) : rgb(200, 235, 255));
+  }
 }
 function holdRelease() {
   const p = G.player, h = p && p.hold; if (!h) return; p.hold = null;
@@ -7386,10 +7426,11 @@ function holdRelease() {
     }
     p.atkCd = atkIvl() * 1.3; return;
   }
-  if (ST.mainBase.kind === 'shoot') {   // 관통 화살: 줄지어 선 적을 3마리까지 꿰뚫음
-    fireArrow(p.yaw, { item: hand, pierce: true, pierceMax: 3, charged: .4 + .6 * k, hit: new Set(), mult: 1.3 + 1.2 * k, speed: 30, range: 11 + 3 * k, noFall: true, kb: 2 + 4 * k, sk: null });
-    sound('twang'); sound('sk_whoosh', .5 + k * .4); G.shake = Math.max(G.shake, .06 + k * .1);
-    pfx('mana-burst', p.x + Math.cos(p.yaw) * .7, p.y + Math.sin(p.yaw) * .7, { z: 1, r: .4 + k * .3, life: .35 });
+  if (ST.mainBase.kind === 'shoot') {   // 연사 (12/4): 꿰뚫는 화살 한 발 대신, 모은 만큼 1~5발을 잇달아 (volleyTick)
+    const n = volleyN(k);
+    p.volley = { n, i: 0, k, t: 0, gap: VOLLEY_GAP, last: G.time };
+    volleyTick(p, 0);   // 첫 발은 바로
+    p.atkCd = (n - 1) * VOLLEY_GAP + atkIvl() * .8; return;   // 다음 평타는 마지막 발 뒤에
   } else {   // 모은 마력탄: grows with the draw and bursts wide where it lands
     const col = staffOrb(b), R = 1.2 + 1.4 * k;
     G.arrows.push({ x: p.x + Math.cos(p.yaw) * .7, y: p.y + Math.sin(p.yaw) * .7, dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), sx: p.x, sy: p.y, item: hand, t: 0,
@@ -10009,7 +10050,7 @@ function castSkill(id) {
     BUFF_SRC[k] = { src: id, T: p[k] }; buffPrev[k] = p[k];
   }
   if (fail) { setStatus(fail, 1); return false; }
-  p.hold = null;   // 모으던 평타는 접어요: 왼쪽을 꾹 누른 채 스킬을 쓰면, 왼쪽을 뗄 때 모아 치기가 스킬 동작을 끊고 나가지 않게 (격투 스킬은 startMove가 이미 접음)
+  p.hold = null; p.volley = null;   // 연사 중이던 화살도 접어요(다음 발이 스킬 동작을 덮지 않게). 모으던 평타는 접어요: 왼쪽을 꾹 누른 채 스킬을 쓰면, 왼쪽을 뗄 때 모아 치기가 스킬 동작을 끊고 나가지 않게 (격투 스킬은 startMove가 이미 접음)
   { const f = SKILL_FX[id]; skillPose(s); if (f && f.snd) sound(f.snd, sndGain(f.snd, SK_CAST_DB[tw]));
     if (f && f.castOn && f.cast) pfx(f.cast, p.x, p.y, { z: 0, r: f.cr * (s.tier === 20 ? 1.5 : 1) * (1 + .05 * (rk - 1)), ...(f.fol ? { follow: p } : {}), life: f.life || 1.3, ...(palOf(f.pal) ? { palette: palOf(f.pal) } : {}) });
   }
@@ -10252,6 +10293,7 @@ function updateSkills(dt) {
   if (p.aimT > 0 && p.aimT0) gatherTick(dt, Math.min(1, 1 - p.aimT / p.aimT0), [150, 210, 255], [p.x + Math.cos(p.yaw) * .55, p.y + Math.sin(p.yaw) * .55, 1.1]);
   if (p.chan) chanTick(p, dt);
   if (p.hold) holdTick(p, dt);
+  if (p.volley) volleyTick(p, dt);
   if (p.mv) moveTick(p, dt);
   if (p.fsBreathT > 0 || p.fsIronT > 0 || p.fsVajra) fsTick(p, dt);
   if (!G.bdWarm && weaponKind() === 'fist') bdWarm();
@@ -12006,7 +12048,7 @@ const TOUR_NAME = { shop: '잡화점', smith: '대장간', stash: '창고', luck
 const tourLeft = () => TOUR.filter(k => !(C.met && C.met[k]));
 const tourDone = () => `${TOUR.length - tourLeft().length}/${TOUR.length}`;
 const yardN = k => ((G.yard && G.yard[k]) || 0) - ((G.tutT && G.tutT[k + '0']) || 0);   // 이 단계가 시작된 뒤 허수아비를 친 횟수
-const chargeName = () => { const k = ST.mainBase && ST.mainBase.kind; return k === 'shoot' ? '관통 화살' : k === 'staff' ? '모은 마력탄' : k === 'fist' ? '돌려차기' : k === 'smash' ? '내려찍기' : k === 'thrust' ? '꿰뚫기' : '회전 베기'; };
+const chargeName = () => { const k = ST.mainBase && ST.mainBase.kind; return k === 'shoot' ? '화살 연사' : k === 'staff' ? '모은 마력탄' : k === 'fist' ? '돌려차기' : k === 'smash' ? '내려찍기' : k === 'thrust' ? '꿰뚫기' : '회전 베기'; };
 const npcSpot = t => { const b = MAP.town && (MAP.buildings || []).find(q => q.type === t); return b ? { x: b.nx, y: b.ny } : null; };
 function tourGoal() {
   const p = G.player; let best = null, bd = 1e9;
@@ -16070,6 +16112,10 @@ function drawHero() {
       if (ph.phase === 'wind') { up = EASE.outQuad(Math.min(1, ph.w * 1.6)); draw = EASE.inOutQuad(ph.w); }
       else if (ph.phase === 'cut') { up = 1; draw = 1 - ph.k; flick = ph.k; }
       else { up = 1 - EASE.inOutQuad(ph.r); flick = 1 - ph.r; }
+    }
+    if (p.volley && ph && ph.phase === 'rec') {   // 연사 사이: 활은 든 채로 놓은 손이 잠깐 튕겼다가 다음 발을 턱까지 다시 당겨요
+      const u = clamp((G.time - p.volley.last) / p.volley.gap, 0, 1);
+      up = 1; draw = EASE.inOutQuad(clamp((u - .2) / .7, 0, 1)); flick = (1 - draw) * Math.max(0, 1 - u / .35);
     }
     const drawing = p.chan && p.chan.kind === 'draw';   // 모아쏘기: 모으는 동안 시위를 턱까지 당겨 둬요
     if (p.aimT > 0 || p.charge || drawing || (p.hold && p.hold.t > HOLD_MIN)) { up = 1; draw = 1; flick = 0; }

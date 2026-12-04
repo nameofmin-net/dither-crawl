@@ -2,6 +2,11 @@
 
 웹 게임을 그대로 여는 **웹뷰 틀**. APK 안에는 게임이 없고(약 70KB), 켤 때 게임 파일을 받아 기기에 두고 연다.
 
+## 받기 (지금 판 1.1)
+폰 브라우저에서 **https://nameofmin-net.github.io/dither-crawl/android/dither-crawl.apk** 를 열어 받고 설치
+(처음이면 "출처를 알 수 없는 앱" 허용). 시험용 키로 서명한 판이라 Play 프로텍트가 경고할 수 있다.
+저장소의 `android/dither-crawl.apk`가 그 파일이다 — 앱을 새로 빌드하면 이 파일도 바꿔 올린다(앱의 게임 받기는 `android/`를 안 받음).
+
 ## 켤 때 하는 일 (`Site.java`)
 1. GitHub API로 `main`의 최신 커밋 sha를 본다(1번 요청, 한도는 IP당 시간당 60번). 지난번과 같으면 바로 시작.
 2. 다르면 그 커밋의 파일 목록(git 트리: 경로 → blob sha)을 받아, 기기에 있는 것과 sha가 다른 파일만 받는다.
@@ -9,7 +14,10 @@
      `raw.githubusercontent.com/…/{커밋}/…`에서 다시 받는다. 그래서 `tools/bump.py`나 별도 목록 파일 없이도 늘 맞는 판.
    - `site-dl/`에 모았다가 **다 받았을 때만** 한꺼번에 바꿔 끼움(섞인 판 없음). 끊기면 다음에 이어 받음.
    - 처음엔 `tools/`·`android/`·문서·`gallery-shots/`·`gallery-skills/`는 안 받고, 게임이 부를 때 받아 둔다(직업 미리보기 GIF 등).
-3. 인터넷이 없거나 GitHub가 막으면 받아 둔 판으로 시작(처음 한 번은 인터넷 필요, 약 33MB).
+3. 받을 게 있고 지금 망이 요금이 드는 망(모바일 데이터·테더링, `isActiveNetworkMetered`)이면 받기 전에 확인 창:
+   파일 수·크기(지난번에 받다 만 것은 뺌)와 모바일 데이터가 쓰인다는 안내, 「받기」/「이번엔 건너뛰기」(처음이면 「나중에」).
+   건너뛰면 받아 둔 판으로 시작하고 다음에 켤 때 다시 묻는다. 처음 설치에서 건너뛰면 「다시 시도」 버튼만 보임. 와이파이·유선이면 묻지 않음.
+4. 인터넷이 없거나 GitHub가 막으면 받아 둔 판으로 시작(처음 한 번은 인터넷 필요, 약 33MB).
 
 웹뷰가 `https://nameofmin-net.github.io/dither-crawl/…`를 부르면 받아 둔 파일을 내준다(`shouldInterceptRequest`).
 주소가 웹과 같아서 `cloud.js`의 주소 검사·Firebase 로그인·저장 코드가 그대로 돈다. 저장(localStorage)은 앱 안에만 있어서

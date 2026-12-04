@@ -10075,7 +10075,7 @@ function updateCurse(dt) {
 function merchStock() {
   const out = [];
   for (let k = 0; k < 6; k++) { const it = rollDrop('elite', Math.min(LV_CAP, (C.level || 1) + 2)); const want = k < 2 ? 3 : 2; if (it.rarity < want) { it.rarity = want; it.opts = rollOptions(BASES[it.base], want); } if (it.rarity > 4) { it.rarity = 4; it.opts = rollOptions(BASES[it.base], 4); } it.merch = true; out.push(it); }
-  return out;
+  return stockGrid(out, ['idsc', 'ward', 'pot']);
 }
 const MERCH_TALK = ['길 위에서만 파는 물건이야. 다음 틈엔 여기 없을걸?', '이 짐 보이지? 세 개의 세계를 돌며 모은 거라고.', '등불 나루 잡화점엔 이런 거 없지. 값은 좀 세지만.', '서두르게. 난 바람 따라 금방 떠나거든.'];
 function openMerch(m) {
@@ -12074,21 +12074,76 @@ function idBurst(R, it, res, imgR) {
   requestAnimationFrame(frame);
   return ov;
 }
-// 잡화점 첫 칸: 식별 스크롤 사기 · 가방의 미확인 장비 모두 감정
-function idShopCol() {
-  const ip = idPrice(), unk = C.bag.filter(it => it && it.unid).length, have = C.idsc || 0;
-  const buyN = k => () => { if (!pay(ip * k)) return; C.idsc = (C.idsc || 0) + k; sound('scroll_pick'); townMsg(`식별 스크롤 ${k}장을 샀어요 · 지금 ${C.idsc}장`); renderTown(); };
-  const all = () => {
-    let n = 0, glow = 0, sets = 0, big = false;
-    for (const it of C.bag) { if (!it || !it.unid) continue; if (!((C.idsc || 0) > 0)) break; C.idsc--; const r = identifyItem(it, true); n++; if (r.glow) glow++; if (r.set) sets++; if (r.big) big = true; }
-    if (!n) return;
-    sound(big ? 'identify_big' : 'identify');
-    townMsg(`${n}개를 감정했어요${sets ? ` · 세트 ${sets}개!` : ''}${glow ? ` · 빛나는 감정 ${glow}번` : ''} · 가방에서 ${touch.on ? "눌러" : "마우스를 올려"} 보세요`);
-    renderTown();
-  };
-  return col('📜 식별 스크롤', `<div class="hint">숨겨진 옵션(유니크 이상 미확인 장비)을 드러내요.<br>가방에서 미확인 장비를 누르면 한 장 써요.<br>지금 <b style="color:${SCROLL_CSS}">${have}장</b> · 가방의 미확인 장비 ${unk}개</div>`,
-    btnRow(btn(`한 장 · ${ip}G`, buyN(1)), btn(`다섯 장 · ${ip * 5}G`, buyN(5))),
-    btnRow(btn(unk ? (have ? `미확인 ${Math.min(unk, have)}개 감정하기` : '스크롤이 없어요') : '미확인 장비가 없어요', all, !unk || !have)));
+/* 상인의 가방(12/4, 사용자: "상점 UI를 인벤토리처럼, 상인도 플레이어 중 하나로"): 상점 진열품(G.stock)은 내 가방과 같은 격자.
+   맨 위 줄은 소모품 칸(SVC: 식별 스크롤·보호 주문서·물약 채우기, 사도 줄지 않음), 그 아래로 장비를 줄 순서로 진열,
+   내가 판 장비는 오른쪽 아래부터 쌓여 그 값 그대로 되살 수 있어요(it.buyback, 진열품이 바뀌면 사라짐) */
+const potMissing = () => Math.max(0, 3 - C.potions) + Math.max(0, 3 - (C.mpots ?? 3)) * .6;
+const SVC = {
+  idsc: { base: 'idscroll', name: '식별 스크롤', kind: '두루마리', css: SCROLL_CSS, price: () => idPrice(), have: () => C.idsc || 0, give: n => { C.idsc = (C.idsc || 0) + n; },
+    desc: '미확인 장비의 수치와 옵션을 드러내요.<br>가방에서 미확인 장비를 누르면 한 장 써요.' },
+  ward: { base: 'wardscroll', name: '강화 보호 주문서', kind: '두루마리', css: '#ff9a7a', price: () => scrollPrice(), have: () => C.scrolls || 0, give: n => { C.scrolls = (C.scrolls || 0) + n; },
+    desc: '+7부터 강화가 실패해도 단계가 내려가지 않게 지켜 줘요.<br>대장간에서 강화할 때 한 장 써요.' },
+  pot: { base: 'potion', name: '물약 채우기', kind: '생명·마나 물약', css: '#ff7a64', once: true, price: () => Math.ceil(potMissing() * potionPrice()), full: () => potMissing() <= 0,
+    have: () => `생명 ${C.potions}/3 · 마나 ${C.mpots ?? 3}/3`, give: () => { C.potions = 3; C.mpots = 3; }, desc: '생명 물약과 마나 물약을 세 병씩 가득 채워요.' },
+};
+function stockGrid(items, svc = []) {
+  const g = Array(BAG_W * BAG_H).fill(null), [W, H] = g.dims = [BAG_W, BAG_H];
+  svc.forEach((k, x) => { g[x] = { svc: k, base: SVC[k].base }; });
+  const list = items.filter(Boolean).sort((a, b) => itemSize(b)[1] - itemSize(a)[1] || itemSize(b)[0] - itemSize(a)[0]);
+  for (const it of list) {   // 둘째 줄부터 왼쪽 → 오른쪽으로 진열 (키 큰 무기부터)
+    const cov = gCover(g); let j = -1;
+    for (let y = svc.length ? 1 : 0; y < H && j < 0; y++) for (let x = 0; x < W; x++) if (gFitsAt(g, it, y * W + x, -1, cov)) { j = y * W + x; break; }
+    if (j >= 0) g[j] = it;
+  }
+  return g;
+}
+const shopPrice = it => it.svc ? SVC[it.svc].price() : it.buyback ?? buyPrice(it);
+const fmtG = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : String(n);
+function shopTag(it) {   // 상인 가방 칸 아래 값표 (못 사면 빨강), 되살 수 있는 내 물건은 ↺
+  if (it.svc && SVC[it.svc].once && SVC[it.svc].full()) return '<i class="pt full">가득</i>';
+  const p = shopPrice(it);
+  return `${it.buyback ? '<i class="ib bb" title="내가 판 물건 · 판 값에 되살 수 있어요">↺</i>' : ''}<i class="pt${C.gold < p ? ' no' : ''}">${fmtG(p)}</i>`;
+}
+function shopTake(S, it, price, at = -1) {   // 판 물건을 상인 가방에: 놓은 자리, 없으면 오른쪽 아래부터
+  const [W, H] = gridDims(S), [w, h] = itemSize(it), cov = gCover(S);
+  let j = at >= 0 && gFitsAt(S, it, at, -1, cov) ? at : -1;
+  for (let y = H - h; y >= 0 && j < 0; y--) for (let x = W - w; x >= 0; x--) if (gFitsAt(S, it, y * W + x, -1, cov)) { j = y * W + x; break; }
+  if (j < 0) return false;
+  delete it.fresh; it.buyback = price; S[j] = it; return true;
+}
+function buySvc(k, n = 1) {
+  const S = SVC[k];
+  if (S.once) { if (S.full()) { townMsg('물약이 가득 차 있어요.'); sound('fail'); return; } if (!pay(S.price())) return; S.give(); sound('potion'); townMsg('물약을 채웠어요.'); renderTown(); return; }
+  if (!pay(S.price() * n)) return;
+  S.give(n); saveDirty = true;
+  if (G.merchOpen) { C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; }
+  sound('scroll_pick'); townMsg(`${S.name} ${n}장을 샀어요 · 지금 ${S.have()}장`); renderTown();
+}
+function shopTip(it, ev) {   // 상인 가방에 올린 것: 장비는 보통 설명 카드, 소모품은 따로
+  if (!it.svc) { showTip(it, ev, 'buy'); return; }
+  const S = SVC[it.svc], p = S.price(), full = !!(S.once && S.full()), t = $('tip'), c = tipCmpEl();
+  tipFor = { it, where: 'svc', el: ev && ev.target && ev.target.closest ? ev.target.closest('.bitem') : null };
+  if (c) c.style.display = 'none';
+  t.innerHTML = `<div class="th" style="--rc:${S.css}"><span class="ti" style="border-color:${S.css}"><img src="${iconURL(S.base)}" alt=""></span><span class="tn"><div class="name" style="color:${S.css}">${S.name}</div><div class="sub">${S.kind} · 소모품</div></span></div>` +
+    `<div class="desc">${S.desc}</div><hr><div class="r"><span>지금 가진 것</span><b>${S.have()}${S.once ? '' : '장'}</b></div><div class="r"><span>값</span><b>${full ? '가득 차 있어요' : `${p}G${S.once ? '' : ` · 다섯 장 ${p * 5}G`}`}</b></div>` +
+    (TOUCHY() ? `<div class="tact"><button type="button" data-ta="go" class="go${C.gold < p ? ' poor' : ''}"${full ? ' disabled' : ''}>${S.once ? '채우기' : '한 장'} · ${p}G</button>${S.once ? '' : `<button type="button" data-ta="go5" class="go${C.gold < p * 5 ? ' poor' : ''}">다섯 장</button>`}<button type="button" data-ta="x" class="x" aria-label="닫기">✕</button></div>`
+      : `<div class="foot"><kbd>클릭</kbd> ${S.once ? '채우기' : '한 장 사기'}${S.once ? '' : ' · <kbd>Shift</kbd>+클릭 다섯 장'}</div>`);
+  t.style.display = 'block'; t.style.setProperty('border-color', `color-mix(in srgb, ${S.css} 75%, #2a1a0a)`, 'important');
+  moveTip(ev);
+}
+// 상점의 '미확인 모두 감정하기': 가방 칸마다 감정 연출을 차례로
+function identifyAllShop() {
+  const done = [];
+  let glow = 0, sets = 0, big = false;
+  C.bag.forEach((it, i) => { if (!it || !it.unid || !((C.idsc || 0) > 0)) return; C.idsc--; const r = identifyItem(it, true); done.push([i, it, r]); if (r.glow) glow++; if (r.set) sets++; if (r.big) big = true; });
+  if (!done.length) return;
+  sound(big ? 'identify_big' : 'identify');
+  townMsg(`${done.length}개를 감정했어요${sets ? ` · 세트 ${sets}개!` : ''}${glow ? ` · 빛나는 감정 ${glow}번` : ''} · 가방에서 ${touch.on ? '눌러' : '마우스를 올려'} 보세요`);
+  renderTown();
+  done.forEach(([i, it, r], k) => setTimeout(() => {
+    const el = document.querySelector(`#town .sgrid:not(.shopg) .bitem[data-i="${i}"]`); if (!el || !townOpen) return;
+    const im = el.querySelector('img'); idBurst(el.getBoundingClientRect(), it, r, im && im.getBoundingClientRect());
+  }, k * 140));
 }
 // 툴팁: 미확인 장비의 숨은 옵션 자리
 function unidLines(it) {
@@ -12096,6 +12151,19 @@ function unidLines(it) {
   return Array.from({ length: n }, () => '<div class="opt unk">? ? ?</div>').join('') + (it.rarity >= 4 ? '<div class="opt fx unk">숨은 전설의 힘</div>' : '') +
     `<div class="unidnote">미확인 장비 · 식별 스크롤로 감정하면 수치와 옵션이 드러나요 (식별해야 낄 수 있어요)<br>식별 스크롤 ${C.idsc || 0}장${(C.idsc || 0) ? '' : ' · 잡화점에서 팔아요'}</div>`;
 }
+const SHOP_CSS = `
+#town .sgrid .bitem .pt { position: absolute; right: 1px; bottom: 0; z-index: 3; font-style: normal; color: #ffd98a; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 11px; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; pointer-events: none; }
+#town .sgrid .bitem .pt.no { color: #ff7a6a; }
+#town .sgrid .bitem .pt.full { color: #9a9488; }
+#town .sgrid .bitem .ib.bb { right: 1px; top: 0; width: auto; height: auto; background: none; font-style: normal; color: #a8f0a0; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 11px; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+#town .shopg .bitem.svc { border-style: double; border-width: 3px; }
+#town .shopg .bitem.svc img { filter: drop-shadow(0 0 2px rgba(255, 240, 200, .35)); }
+#town .shopb .kit { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; color: #c8bfae; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .shopb .kit span { display: inline-flex; align-items: center; gap: 3px; }
+#town .shopb .kit img { width: 16px; height: 16px; image-rendering: pixelated; }
+#town .shopb .kit b { color: #ffe9b0; font-weight: normal; }
+#town .shopb > div { width: min-content; }   /* 칸은 격자 너비, 글·버튼은 그 안에서 줄바꿈 */
+`;
 const UNID_CSS = `
 .bitem.unid img, .cell.unid img { filter: grayscale(.55) brightness(.7); }
 .bitem .ib.uq, .cell .ib.uq { left: 0; bottom: 0; top: auto; right: auto; font-style: normal; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 14px; text-align: center; color: #ffe27a; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; animation: uqBlink 1.4s steps(2) infinite; }
@@ -12121,7 +12189,7 @@ const UNID_CSS = `
 .idshow.big .w.on { animation-duration: 1.7s; }
 @keyframes idWord { 0% { transform: translate(-50%, -20%) scale(.3); opacity: 0; } 14% { transform: translate(-50%, -60%) scale(1.25); opacity: 1; } 26% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -85%) scale(1); opacity: 0; } }
 `;
-function unidCSS() { if (document.getElementById('unidcss')) return; const st = document.createElement('style'); st.id = 'unidcss'; st.textContent = UNID_CSS; document.head.appendChild(st); }
+function unidCSS() { if (document.getElementById('unidcss')) return; const st = document.createElement('style'); st.id = 'unidcss'; st.textContent = UNID_CSS + SHOP_CSS; document.head.appendChild(st); }
 unidCSS();
 function dropAt(x, y, what) {
   if (what.item && lootFiltered(what.item)) { dustAway(x, y, what.item); return; }
@@ -12265,7 +12333,7 @@ function itemSize(it) {
 }
 const itemArea = it => { const [w, h] = itemSize(it); return w * h; };
 const STASH_W = 10, STASH_H = 8;
-const gridDims = list => list === C.stash ? [STASH_W, STASH_H] : [BAG_W, BAG_H];
+const gridDims = list => list.dims || (list === C.stash ? [STASH_W, STASH_H] : [BAG_W, BAG_H]);   // 상인 가방(stockGrid)은 제 크기를 들고 다녀요
 function gCover(list, skip = -1) {
   const [BW, BH] = gridDims(list), cov = new Int16Array(BW * BH).fill(-1);
   list.forEach((it, i) => { if (!it || i === skip) return; const [w, h] = itemSize(it), x0 = i % BW, y0 = (i / BW) | 0; for (let y = y0; y < Math.min(BH, y0 + h); y++) for (let x = x0; x < Math.min(BW, x0 + w); x++) cov[y * BW + x] = i; });
@@ -17067,7 +17135,7 @@ function tipCard(it, where, vs, role) {
   if (it.unid) opts = unidLines(it);
   const fx = itemFx(it);
   const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
-  const FOOT = { bag: `클릭: 장착 · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: `클릭: 사기 · ${buyPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
+  const FOOT = { bag: `클릭: 장착 · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: it.buyback ? `클릭: 되사기 · ${it.buyback}G` : `클릭: 사기 · ${shopPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
   if (it.unid) { FOOT.bag = (C.idsc || 0) > 0 ? `클릭: 식별 · 스크롤 ${C.idsc}장 · ${lk}` : `식별 스크롤이 없어요 · 잡화점에서 팔아요 · ${lk}`; FOOT.smith = FOOT.smitheq = '미확인 장비는 식별한 뒤에 다룰 수 있어요'; }
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
@@ -17092,12 +17160,13 @@ function tipActClick(ev) {
   if (a === 'x') { hideTip(); if (touch.arm) touch.arm(null); return; }
   if (a === 'lock') { toggleLock(it); return; }
   if (a === 'go' && el && el.isConnected) { if (touch.arm) touch.arm(el); el.click(); }
+  if (a === 'go5' && it.svc) { hideTip(); if (touch.arm) touch.arm(null); buySvc(it.svc, 5); }
 }
 function tipActs(it, where) {
   if (!TOUCHY() || !(where in TIP_ACT) || (salvMode && (where === 'bag' || where === 'equipped'))) return '';
-  const price = where === 'sell' ? ` · ${sellPrice(it)}G` : where === 'buy' ? ` · ${buyPrice(it)}G` : '';
-  const shut = where === 'sell' && it.lock, poor = where === 'buy' && C.gold < buyPrice(it);
-  const go = `<button type="button" data-ta="go" class="go${poor ? ' poor' : ''}"${shut ? ' disabled' : ''}>${shut ? '잠긴 장비' : (it.unid && where === 'bag' ? '식별' : TIP_ACT[where]) + price}</button>`;
+  const price = where === 'sell' ? ` · ${sellPrice(it)}G` : where === 'buy' ? ` · ${shopPrice(it)}G` : '';
+  const shut = where === 'sell' && it.lock, poor = where === 'buy' && C.gold < shopPrice(it);
+  const go = `<button type="button" data-ta="go" class="go${poor ? ' poor' : ''}"${shut ? ' disabled' : ''}>${shut ? '잠긴 장비' : (it.unid && where === 'bag' ? '식별' : it.buyback && where === 'buy' ? '되사기' : TIP_ACT[where]) + price}</button>`;
   const lock = where !== 'buy' ? `<button type="button" data-ta="lock" class="lk${it.lock ? ' on' : ''}">${it.lock ? '잠금 풀기' : '잠그기'}</button>` : '';
   return `<div class="tact">${go}${lock}<button type="button" data-ta="x" class="x" aria-label="닫기">✕</button></div>`;
 }
@@ -17799,7 +17868,7 @@ function makeStock() {
     if (it.rarity > 2) { it.rarity = 2; it.opts = rollOptions(BASES[it.base], 2); unSet(it); }   // the shop never sells the good stuff
     out.push(it);
   }
-  return out;
+  return stockGrid(out, ['idsc', 'pot']);
 }
 let townOpen = null, smithSel = null, luckResult = null;
 function openTown(b) {
@@ -17814,7 +17883,7 @@ function openTown(b) {
   sound('equip');
   renderTown();
 }
-function closeTown() { if (G.merchOpen) { G.stock = G.stockKeep; G.merchOpen = false; } townOpen = null; G.paused = false; if ($('skillbar')) $('skillbar').style.visibility = ''; $('town').classList.remove('open'); hideTip(); hud(); }
+function closeTown() { for (const e of document.querySelectorAll('.idshow')) e.remove(); if (G.merchOpen) { G.stock = G.stockKeep; G.merchOpen = false; } townOpen = null; G.paused = false; if ($('skillbar')) $('skillbar').style.visibility = ''; $('town').classList.remove('open'); hideTip(); hud(); }
 // a grid of item cells; each gets its tooltip and click
 /* 마을 격자: the bag and the stash drawn as real grids, and dragging between them (and onto the shop counter) */
 let townDrag = null;
@@ -17830,7 +17899,7 @@ function dropZone(el, fn) {
   el.addEventListener('dragleave', () => el.classList.remove('over'));
   el.addEventListener('drop', ev => { ev.preventDefault(); el.classList.remove('over'); const D = townDrag; townDrag = null; if (D) fn(D); });
 }
-function spaceGrid(list, where, onClick, onDrop) {
+function spaceGrid(list, where, onClick, onDrop, o = {}) {   // o: 상인 가방(tip 설명 카드·price 값표·fixed 자리 못 바꿈·anyDrop 어디 놓아도 받음)
   const [W, H] = gridDims(list), CELL = TOUCHY() ? 30 : 32, g = document.createElement('div');   // PC 32(12/4: 가방이 12×8로 넓어져 34 → 32, 가방 창과 같은 칸), 폰 30
   g.className = 'sgrid'; g.style.gridTemplateColumns = `repeat(${W}, ${CELL}px)`; g.style.gridTemplateRows = `repeat(${H}, ${CELL}px)`;
   const cov = gCover(list), cells = [];
@@ -17845,30 +17914,33 @@ function spaceGrid(list, where, onClick, onDrop) {
   list.forEach((it, i) => {
     if (!it) return;
     const [w, h] = itemSize(it), el = document.createElement('div');
-    el.className = 'bitem';
+    el.className = 'bitem' + (it.svc ? ' svc' : ''); el.dataset.i = i;
     el.style.gridColumn = `${(i % W) + 1} / span ${w}`; el.style.gridRow = `${((i / W) | 0) + 1} / span ${h}`;
     el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * (CELL - 4)}px;height:${Math.min(w, h) * (CELL - 4)}px">`;
-    el.style.borderColor = itemCss(it);
-    el.style.background = `color-mix(in srgb, ${itemCss(it)} 14%, #221a12)`;
-    itemMarks(el, it, where);
+    const rc = it.svc ? SVC[it.svc].css : itemCss(it);
+    el.style.borderColor = rc;
+    el.style.background = `color-mix(in srgb, ${rc} 14%, #221a12)`;
+    if (!it.svc) itemMarks(el, it, where);
+    if (o.price) el.insertAdjacentHTML('beforeend', o.price(it));
     if (where === 'smith' && it === smithSel) el.classList.add('sel');
-    el.addEventListener('pointerenter', ev => { hoverItem = where === 'buy' ? null : it; showTip(it, ev, where); });
+    el.addEventListener('pointerenter', ev => { hoverItem = where === 'buy' ? null : it; if (o.tip) o.tip(it, ev); else showTip(it, ev, where); });
     el.addEventListener('pointermove', moveTip);
     el.addEventListener('pointerleave', () => { if (hoverItem === it) hoverItem = null; hideTip(); });
-    el.addEventListener('click', () => { hideTip(); onClick(it, i); });
+    el.addEventListener('click', ev => { hideTip(); onClick(it, i, ev); });
     el.draggable = true;
     el.addEventListener('dragstart', ev => { hideTip(); const r = el.getBoundingClientRect(), C1 = CELL * uiK(el); townDrag = { list, i, it, off: [Math.floor((ev.clientX - r.left) / C1), Math.floor((ev.clientY - r.top) / C1)] }; ev.dataTransfer.setData('text/plain', where); ev.dataTransfer.effectAllowed = 'move'; setTimeout(() => el.classList.add('lift'), 0); });
     el.addEventListener('dragend', () => { el.classList.remove('lift'); townDrag = null; hover(-1); });
     g.appendChild(el);
   });
-  g.addEventListener('dragover', ev => { if (!townDrag) return; ev.preventDefault(); const at = cellAt(ev); hover(at, townDrag.it, at >= 0 && gFitsAt(list, townDrag.it, at, townDrag.list === list ? townDrag.i : -1)); });
+  g.addEventListener('dragover', ev => { if (!townDrag || (o.fixed && townDrag.list === list)) return; ev.preventDefault(); const at = cellAt(ev); hover(at, townDrag.it, at >= 0 && ((o.anyDrop && townDrag.list !== list) || gFitsAt(list, townDrag.it, at, townDrag.list === list ? townDrag.i : -1))); });
   g.addEventListener('dragleave', ev => { if (!g.contains(ev.relatedTarget)) hover(-1); });
   g.addEventListener('drop', ev => {
     ev.preventDefault(); const D = townDrag; townDrag = null; hover(-1); if (!D) return;
-    const at = cellAt(ev); if (at < 0) return;
-    if (D.list === list) { if (at !== D.i) moveItem(list, D.i, list, at); }
+    const at = cellAt(ev); if (at < 0 && !(o.anyDrop && D.list !== list)) return;
+    if (D.list === list) { if (at !== D.i && !o.fixed) moveItem(list, D.i, list, at); }
     else if (onDrop) onDrop(D, at);
   });
+  if (o.anyDrop && onDrop) g.addEventListener('dragover', ev => { if (townDrag && townDrag.list !== list && cellAt(ev) < 0) ev.preventDefault(); });   // 칸 사이 틈에 놓아도
   return g;
 }
 function itemGrid(list, where, onClick, cols = 8, drag) {
@@ -17956,32 +18028,49 @@ function renderTown() {
   const body = document.createElement('div'); body.className = 'tbody t-' + b.type;   // t-shop·t-smith…: 폰 배치(ui.css 14)
   box.appendChild(body);
   const note = document.createElement('div'); note.id = 'townnote'; note.className = 'hint'; note.textContent = townNote;
-  const sellAll = maxR => () => {
-    let got = 0;
-    C.bag.forEach((it, i) => { if (it && it.rarity <= maxR && !it.lock) { got += sellPrice(it); C.bag[i] = null; } });
-    if (!got) return;
-    C.gold += got; saveDirty = true; sound('coin'); townMsg(`팔아서 ${got}G를 받았어요.`); renderTown();
-  };
   if (b.type === 'quest') { renderQuests(body); body.appendChild(note); $('tclose').addEventListener('click', closeTown); return; }
   if (b.type === 'trainer') { renderTrainer(body); body.appendChild(note); $('tclose').addEventListener('click', closeTown); return; }
   if (b.type === 'shop') {
-    const missing = Math.max(0, 3 - C.potions) + Math.max(0, 3 - (C.mpots ?? 3)) * .6, pp = Math.ceil(missing * potionPrice());
-    const buy = (i, at = -1) => {
-      const it = G.stock[i], j = at >= 0 ? (gFitsAt(C.bag, it, at) ? at : -1) : bagFit(it);
-      if (j < 0) { townMsg(at >= 0 ? '거기엔 들어가지 않아요.' : '가방에 들어갈 자리가 없어요.'); return; }
-      if (!pay(buyPrice(it))) return;
-      if (G.merchOpen) { C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; }
-      C.bag[j] = it; G.stock[i] = null; townMsg(`샀다: ${BASES[it.base].name}`); renderTown();
+    // 12/4 상점 = 상인의 가방(사용자: "상인도 플레이어 중 하나로"): 왼쪽 상인 가방(내 가방과 같은 격자, 위 줄은 소모품), 오른쪽 내 가방.
+    // 누르면 사고팔고, 끌어 놓으면 그 자리로. 판 물건은 상인 가방에 들어가 이번엔 판 값 그대로 되살 수 있어요
+    if (!G.stock || !G.stock.dims) G.stock = stockGrid((G.stock || []).filter(x => x && !x.svc), b.merch ? ['idsc', 'ward', 'pot'] : ['idsc', 'pot']);
+    const S = G.stock;
+    const buy = (i, at = -1, ev) => {
+      const it = S[i]; if (!it) return;
+      if (it.svc) { buySvc(it.svc, ev && ev.shiftKey ? 5 : 1); return; }
+      const j = at >= 0 ? (gFitsAt(C.bag, it, at) ? at : -1) : bagFit(it);
+      if (j < 0) { townMsg(at >= 0 ? '거기엔 들어가지 않아요.' : '가방에 들어갈 자리가 없어요.'); sound('fail'); return; }
+      if (!pay(shopPrice(it))) return;
+      if (G.merchOpen && !it.buyback) { C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; }
+      const back = it.buyback; delete it.buyback;
+      C.bag[j] = it; S[i] = null; saveDirty = true; townMsg(back ? `되샀다: ${BASES[it.base].name}` : `샀다: ${BASES[it.base].name}`); renderTown();
     };
-    const sell = i => { const it = C.bag[i]; if (it.lock) { townMsg('잠긴 장비는 팔 수 없어요 · L로 풀기'); sound('fail'); return; } C.gold += sellPrice(it); C.bag[i] = null; saveDirty = true; sound('coin'); townMsg(`팔았다: ${BASES[it.base].name} +${sellPrice(it)}G`); renderTown(); };
-    const stockG = itemGrid(G.stock, 'buy', (it, i) => buy(i), 2, 'stock');
-    if (!b.merch) body.appendChild(idShopCol());   // 잡화점: 식별 스크롤
-    if (b.merch) { const sp = scrollPrice(); body.appendChild(col('📜 강화 보호 주문서', `<div class="hint">+7부터 강화가 실패해도 단계가 내려가지 않게 지켜 줘요.<br>지금 ${C.scrolls || 0}장 있어요.</div>`, btnRow(btn(`한 장 사기 · ${sp}G`, () => { if (!pay(sp)) return; C.scrolls = (C.scrolls || 0) + 1; C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; sound('coin'); townMsg('보호 주문서를 샀어요.'); renderTown(); })))); }
-    dropZone(stockG, D => { if (D.list === C.bag) sell(D.i); });
-    body.appendChild(col('진열품', stockG, btnRow(btn(missing > 0 ? `물약 가득 채우기 · ${pp}G` : '물약이 가득 차 있어요', () => { if (pay(pp)) { C.potions = 3; C.mpots = 3; C.mpots = 3; townMsg('물약을 채웠어요.'); renderTown(); } }, missing <= 0)),
-      '<div class="hint">진열품은 마을에 올 때마다 바뀌어요.<br>흔함·레어, 가끔 유니크까지만 팔아요.</div>'));
-    body.appendChild(col(touchText('가방 · 클릭하거나 진열대로 끌면 팔기'), spaceGrid(C.bag, 'sell', (it, i) => sell(i), (D, at) => { if (D.list === G.stock) buy(D.i, at); }), btnRow(btn('가방 정리', () => { sortGrid(C.bag); renderTown(); })),
-      btnRow(btn('흔함 모두 팔기', sellAll(0)), btn('레어 이하 모두 팔기', sellAll(1))), note));
+    const sell = (i, at = -1) => {
+      const it = C.bag[i]; if (!it) return;
+      if (it.lock) { townMsg(touchText('잠긴 장비는 팔 수 없어요 · L로 풀기')); sound('fail'); return; }
+      const got = sellPrice(it); C.gold += got; C.bag[i] = null; saveDirty = true; sound('coin');
+      const kept = shopTake(S, it, got, at);
+      townMsg(`팔았다: ${BASES[it.base].name} +${got}G${kept ? ' · 상인 가방에서 그 값에 되살 수 있어요' : ''}`); renderTown();
+    };
+    const sellAllR = maxR => () => {
+      let got = 0, n = 0;
+      C.bag.forEach((it, i) => { if (it && it.rarity <= maxR && !it.lock && !it.unid) { const g = sellPrice(it); got += g; n++; C.bag[i] = null; shopTake(S, it, g); } });
+      if (!n) { townMsg('팔 장비가 없어요.'); return; }
+      C.gold += got; saveDirty = true; sound('coin'); townMsg(`${n}개를 팔아서 ${got}G를 받았어요.`); renderTown();
+    };
+    body.classList.add('shopb');
+    const mine = S.filter(x => x && !x.svc && !x.buyback).length;
+    const shopG = spaceGrid(S, 'buy', (it, i, ev) => buy(i, -1, ev), (D, at) => { if (D.list === C.bag) sell(D.i, at); }, { tip: shopTip, price: shopTag, fixed: true, anyDrop: true });   // 상인 가방에 놓으면 그 자리로 팔아요
+    shopG.classList.add('shopg');
+    body.appendChild(col(`${b.npc}의 가방 <span class="cnt">${mine ? `물건 ${mine}개` : '다 팔렸어요'}</span>`, shopG,
+      `<div class="hint">${TOUCHY() ? '누르면 설명 · 한 번 더 누르면 사기' : '클릭: 사기 · Shift+클릭: 두루마리 다섯 장 · 내 가방으로 끌어도 돼요'}<br>${b.merch ? '떠돌이 상인은 에픽까지, 값은 조금 세요.' : '진열품은 마을에 올 때마다 바뀌어요 · 흔함·레어, 가끔 유니크까지만.'} 판 장비는 <b style="color:#a8f0a0">↺</b> 표시로 남아 판 값에 되살 수 있어요.</div>`));
+    const unk = C.bag.filter(it => it && it.unid).length, have = C.idsc || 0;
+    const stock = `<div class="kit"><span><img src="${iconURL('idscroll')}" alt="">식별 스크롤 <b>${have}</b></span><span><img src="${iconURL('wardscroll')}" alt="">보호 주문서 <b>${C.scrolls || 0}</b></span><span><img src="${iconURL('potion')}" alt="">물약 <b>${C.potions}/3</b> <img src="${iconURL('mpotion')}" alt=""><b>${C.mpots ?? 3}/3</b></span></div>`;
+    body.appendChild(col(`내 가방 <span class="cnt">${bagCover().filter(v => v >= 0).length}/${BAG_W * BAG_H}칸</span>`, stock,
+      spaceGrid(C.bag, 'sell', (it, i) => sell(i), (D, at) => { if (D.list === S) buy(D.i, at); }),
+      btnRow(btn('가방 정리', () => { sortGrid(C.bag); renderTown(); }), btn('흔함 모두 팔기', sellAllR(0)), btn('레어 이하 모두 팔기', sellAllR(1)),
+        btn(unk ? (have ? `미확인 ${Math.min(unk, have)}개 감정하기` : '식별 스크롤이 없어요') : '미확인 장비 없음', () => identifyAllShop(), !unk || !have)),
+      `<div class="hint">${TOUCHY() ? '누르면 설명 · 한 번 더 누르면 팔기' : '클릭: 팔기 · 상인 가방으로 끌면 그 자리에 놓여요'}</div>`, note));
   } else if (b.type === 'smith') {
     // 12/2 PC UI: 세 칸 — 왼쪽 장비 고르기(끼고 있는 것 + 진짜 가방 격자), 가운데 강화, 오른쪽 옵션 변경. 900px 높이 화면에 다 들어가게
     const eqList = SLOTS.map(sl => C.equip[sl.id]).filter(Boolean);

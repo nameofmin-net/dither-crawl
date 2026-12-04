@@ -802,6 +802,16 @@ function iconGrid(baseId) {
     case 'gold': disc(6, 10, 3.5, 'Y'); disc(6, 9.5, 2.8, 'y'); disc(10, 8, 3.5, 'Y'); disc(10, 7.5, 2.8, 'y'); px(9, 6, 'x'); px(5, 8, 'x'); break;
     case 'dust': disc(8, 11, 4, 'C'); disc(8, 10, 3, 'c'); px(4, 4, 'x'); px(11, 3, 'c'); px(12, 6, 'x'); px(6, 6, 'c'); px(8, 9, 'x'); break;
     case 'potion': rect(7, 2, 9, 4, 'h'); disc(8, 10, 4.5, 'R'); disc(8, 10, 3.6, 'r'); rect(5, 7, 11, 7, 'R'); px(6, 8, 'x'); px(6, 9, 'x'); break;
+    case 'mpotion': rect(7, 2, 9, 4, 'h'); disc(8, 10, 4.5, 'C'); disc(8, 10, 3.6, 'c'); rect(5, 7, 11, 7, 'C'); px(6, 8, 'x'); px(6, 9, 'x'); break;
+    // 상인 가방의 두루마리(12/4): 식별 스크롤은 하늘빛 봉인, 강화 보호 주문서는 붉은 봉인·금빛 방패 무늬
+    case 'idscroll': case 'wardscroll': {
+      const ward = baseId === 'wardscroll', s1 = ward ? 'r' : 'c', s2 = ward ? 'R' : 'C';
+      rect(4, 4, 11, 11, 'h'); line(4, 4, 11, 4, 'w'); line(4, 11, 11, 11, 'w');
+      rect(2, 3, 3, 12, 'W'); rect(12, 3, 13, 12, 'W'); line(2, 3, 2, 12, 'w'); line(12, 3, 12, 12, 'w'); px(3, 2, 'W'); px(13, 13, 'W');
+      if (ward) { rect(6, 5, 9, 7, 'y'); rect(7, 8, 8, 8, 'y'); px(6, 5, 'Y'); px(9, 5, 'Y'); } else { line(5, 6, 10, 6, 'd'); line(5, 8, 9, 8, 'd'); }
+      disc(8, 10.5, 1.7, s2); px(8, 10, s1); px(7, 12, s2); px(9, 12, s2); px(7, 13, s1); px(9, 13, s1);
+      px(14, 1, 'x'); px(13, 2, s1); px(15, 2, s1); break;
+    }
   }
   // dark outline around everything, the same ink the game uses for its numbers
   const out = g.map(r => r.slice());

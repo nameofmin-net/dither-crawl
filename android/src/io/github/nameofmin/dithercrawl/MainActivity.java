@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        useCutout();
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         web = makeWeb();
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
         root.addView(boot, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         hideBars();
+        watchBars();
         site = new Site(getFilesDir());
         takeAuth(getIntent());
         startUpdate();
@@ -89,6 +91,49 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    /** 막대가 다시 나오면(키보드·알림 창 등) 잠깐 뒤 다시 숨김 */
+    private final Runnable rehide = new Runnable() { @Override public void run() { hideBars(); } };
+
+    @SuppressWarnings("deprecation")
+    private void watchBars() {
+        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(new View.OnSystemUiVisibilityChangeListener() {
+            @Override public void onSystemUiVisibilityChange(int v) {
+                if ((v & (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)) != 0) return;
+                ui.removeCallbacks(rehide);
+                ui.postDelayed(rehide, 2000);
+            }
+        });
+    }
+
+    /**
+     * 카메라 구멍(펀치홀·노치) 자리까지 화면을 씀. 기본값은 가로일 때 구멍이 있는 쪽 변을 통째로 비워서
+     * 한쪽에 검은 띠가 남음. 안드로이드 9(API 28) 이상만 있는 값이라 빌드에 쓰는 android-23 jar엔 없어서 리플렉션으로:
+     * LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES = 1(API 28), ALWAYS = 3(API 30).
+     */
+    private void useCutout() {
+        if (Build.VERSION.SDK_INT < 28) return;
+        try {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.getClass().getField("layoutInDisplayCutoutMode").setInt(lp, Build.VERSION.SDK_INT >= 30 ? 3 : 1);
+            getWindow().setAttributes(lp);
+        } catch (Exception e) {
+            // 못 바꾸면 예전처럼(구멍 쪽 띠만 남음)
+        }
+    }
+
+    /** 알림 창이 떠도 막대가 안 나오게: 포커스 없이 띄워 몰입 플래그를 옮긴 뒤 포커스를 돌려줌 */
+    @SuppressWarnings("deprecation")
+    private AlertDialog showImmersive(AlertDialog.Builder b) {
+        AlertDialog d = b.create();
+        android.view.Window w = d.getWindow();
+        if (w == null) { d.show(); return d; }
+        w.setFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        d.show();
+        w.getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility());
+        w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        return d;
     }
 
     @Override
@@ -299,7 +344,7 @@ public class MainActivity extends Activity {
                         + "\n\n와이파이에 연결되어 있지 않아 모바일 데이터가 사용돼요(요금이 나올 수 있어요). 지금 받을까요?";
                 status.setText(firstRun ? "게임 파일을 받을까요?" : "업데이트를 받을까요?");
                 try {
-                    new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    showImmersive(new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                             .setTitle("모바일 데이터 사용")
                             .setMessage(msg)
                             .setCancelable(false)
@@ -308,8 +353,7 @@ public class MainActivity extends Activity {
                             })
                             .setNegativeButton(firstRun ? "나중에" : "이번엔 건너뛰기", new DialogInterface.OnClickListener() {
                                 @Override public void onClick(DialogInterface d, int w) { answered.countDown(); }
-                            })
-                            .show();
+                            }));
                 } catch (Exception e) {
                     answered.countDown();   // 창을 못 띄우면(화면이 닫히는 중 등) 받지 않음
                 }

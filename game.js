@@ -19735,6 +19735,8 @@ if ($('opening')) {
   }
 }
 if (!window.TRAIN) openTitle();   // 훈련장은 캐릭터 선택 없이 바로
+// 첫 로딩 막(index.html #boot) 걷기: 타이틀이면 title.js 디더 막이 같은 색으로 이미 덮고 있어 이어서 걷힘
+{ const b = $('boot'); if (b) b.remove(); }
 if (MAP.town) G.stock = makeStock();
 if (C.cp >= MAP.lanterns.length) C.cp = 0;
 bake();

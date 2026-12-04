@@ -27,6 +27,12 @@
 <!-- Rendering engine (engine.js) is from Pixel Plays by Amir Mushich, MIT License. See LICENSE-pixel-plays.txt. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap">
 <style>
+  /* 첫 로딩 막(12/4): 스크립트를 읽는 몇 초 동안 빈 HUD(테두리만 있는 막대·버튼)가 보이지 않게. 색은 타이틀 디더 막(title.js veil)과 같아서
+     타이틀이 열리면 이어서 걷힘. game.js가 타이틀을 연 뒤 지우고, 스크립트가 도중에 멈춰도 load 때 지움 */
+  #boot { position: fixed; inset: 0; z-index: 399; background: #050604; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 16vh; pointer-events: none; }
+  #boot i { width: 6px; height: 6px; margin: 0 5px; background: #e8a050; opacity: .15; will-change: opacity; animation: bootdot 1.2s steps(1) infinite; }
+  #boot i:nth-child(2) { animation-delay: .4s; } #boot i:nth-child(3) { animation-delay: .8s; }
+  @keyframes bootdot { 0% { opacity: 1; } 33% { opacity: .15; } }
   @font-face { font-family: Galmuri9; src: url(fonts/Galmuri9.woff2) format('woff2'); font-display: swap; }
   @font-face { font-family: Galmuri11; src: url(fonts/Galmuri11.woff2) format('woff2'); font-display: swap; }
   @font-face { font-family: Galmuri11; font-weight: 700; src: url(fonts/Galmuri11-Bold.woff2) format('woff2'); font-display: swap; }
@@ -697,9 +703,11 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612040423">
+<link rel="stylesheet" href="ui.css?v=202612040449">
 </head>
 <body>
+<div id="boot" aria-hidden="true"><i></i><i></i><i></i></div>
+<script>addEventListener('load', function () { var b = document.getElementById('boot'); if (b) b.remove(); });</script>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Dither Crawl"></canvas></div>
 <div id="labels"></div>
@@ -791,7 +799,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612040423"></script>
+<script src="map.js?v=202612040449"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -817,17 +825,17 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612040423"></script>
-<script src="items.js?v=202612040423"></script>
-<script src="pfx.js?v=202612040423"></script>
-<script src="pfx-ui.js?v=202612040423"></script>
-<script src="title.js?v=202612040423"></script>
-<script src="dungeon.js?v=202612040423"></script>
-<script src="town.js?v=202612040423"></script>
-<script src="game.js?v=202612040423"></script>
-<script src="dragon.js?v=202612040423"></script>
-<script src="worldmap.js?v=202612040423"></script>
-<script src="camp.js?v=202612040423"></script>
-<script src="cloud.js?v=202612040423"></script>
+<script src="engine.js?v=202612040449"></script>
+<script src="items.js?v=202612040449"></script>
+<script src="pfx.js?v=202612040449"></script>
+<script src="pfx-ui.js?v=202612040449"></script>
+<script src="title.js?v=202612040449"></script>
+<script src="dungeon.js?v=202612040449"></script>
+<script src="town.js?v=202612040449"></script>
+<script src="game.js?v=202612040449"></script>
+<script src="dragon.js?v=202612040449"></script>
+<script src="worldmap.js?v=202612040449"></script>
+<script src="camp.js?v=202612040449"></script>
+<script src="cloud.js?v=202612040449"></script>
 </body>
 </html>

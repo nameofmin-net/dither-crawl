@@ -2,7 +2,7 @@
 
 웹 게임을 그대로 여는 **웹뷰 틀**. APK 안에는 게임이 없고(약 70KB), 켤 때 게임 파일을 받아 기기에 두고 연다.
 
-## 받기 (지금 판 1.1)
+## 받기 (지금 판 1.2)
 폰 브라우저에서 **https://nameofmin-net.github.io/dither-crawl/android/dither-crawl.apk** 를 열어 받고 설치
 (처음이면 "출처를 알 수 없는 앱" 허용). 시험용 키로 서명한 판이라 Play 프로텍트가 경고할 수 있다.
 저장소의 `android/dither-crawl.apk`가 그 파일이다 — 앱을 새로 빌드하면 이 파일도 바꿔 올린다(앱의 게임 받기는 `android/`를 안 받음).
@@ -30,14 +30,14 @@
 Firebase 콘솔 설정은 따로 필요 없음(웹과 같은 웹 클라이언트·승인된 도메인을 씀).
 
 ## 그 밖에
-- 몰입 모드(상태·내비게이션 막대 숨김)·가로 고정·화면 꺼짐 방지·글꼴 크기 설정 무시(textZoom 100)·확대 막기·길게 누르기 막기.
+- 몰입 모드(상태·내비게이션 막대 숨김, 키보드 등으로 다시 나오면 2초 뒤 다시 숨김, 확인 창도 막대 없이)·카메라 구멍 자리까지 화면 씀(layoutInDisplayCutoutMode: 안드로이드 9는 SHORT_EDGES, 11부터 ALWAYS — android-23 jar엔 없어서 리플렉션, 1.2부터. 전엔 가로에서 구멍 쪽에 검은 띠)·가로 고정·화면 꺼짐 방지·글꼴 크기 설정 무시(textZoom 100)·확대 막기·길게 누르기 막기.
 - 뒤로 가기 = Esc(창 닫기·메뉴). 게임은 `window.DCApp`이 있으면 전체화면 버튼을 숨긴다(`game.js fsAvail`).
 - 웹뷰 렌더러가 죽으면(메모리 부족) 앱째 꺼지지 않고 다시 연다.
 - 시험판이라 PC 크롬 `chrome://inspect`로 웹뷰를 들여다볼 수 있다(USB 디버깅).
 
 ## 빌드
 ```
-KEYSTORE=/mnt/project-files/android/dither-crawl-test.keystore VERSION_CODE=2 VERSION_NAME=1.1 android/build.sh
+KEYSTORE=/mnt/project-files/android/dither-crawl-test.keystore VERSION_CODE=3 VERSION_NAME=1.2 android/build.sh
 ```
 그레이들 없이 우분투 패키지(aapt2·dx·zipalign·apksigner·android-23 android.jar)로 묶는다 — 이 환경은 dl.google.com이 막혀
 안드로이드 SDK를 못 받아서. 없으면 `build.sh`가 apt로 설치. 결과는 `android/build/dither-crawl.apk`.

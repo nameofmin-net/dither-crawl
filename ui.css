@@ -233,10 +233,16 @@ html.touch #inv .box h3 { margin-bottom: 4px; }
 html.touch #inv .box::after, html.touch #stats .box::after { display: none; }
 html.touch #inv .box { flex-direction: row; align-items: flex-start; justify-content: safe center; gap: 16px; }   /* ✕는 가방 제목 줄 오른쪽 빈자리에 */
 html.touch #inv .box > div { flex: none; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-html.touch #inv .box > div:nth-child(2) { width: auto; }
+html.touch #inv .box > div:nth-child(2) { width: auto; flex: 1 1 0; min-width: 0; }   /* 12/4 둘째: 가방 칸은 장비 판 옆 남은 너비를 다 씀(버튼 줄·안내 글이 넓게 한 줄로) */
 html.touch #inv button { min-height: 34px; }
-html.touch #inv .btns { flex-wrap: wrap; max-width: var(--bagw, 432px); }
-html.touch #inv .hint.tc { max-width: var(--bagw, 432px); }
+/* 가방 아래 버튼 줄은 늘 한 줄(높이 고정): 칸이 모자라면 버튼이 좁아지며 글이 두 줄로. 그래야 game.js bagCellFit이 잰 높이가 되돌리기 버튼이 생겨도 안 바뀜 */
+html.touch #inv .btns { flex-wrap: nowrap; max-width: none; height: 36px; gap: 5px; margin-top: 6px; }
+html.touch #inv .btns button { flex: 0 1 auto; min-width: 0; min-height: 0; height: 36px; padding: 0 7px; white-space: normal; line-height: 13px; overflow: hidden; }
+html.touch #inv .btns #salvMode, html.touch #inv .btns #sortBag { flex-shrink: 0; white-space: nowrap; }   /* 짧은 둘은 안 줄임(되돌리기가 생겨도 「분해」가 안 잘리게) */
+html.touch #inv .btns kbd, html.touch #inv .btns .pco { display: none; }   /* 폰: 키 칩과 「모두」를 빼서 버튼 다섯이 한 줄에 */
+html.touch #inv .hint.tc { max-width: none; margin-top: 6px; line-height: 16px; }
+html.touch #inv .hint.tc .h2 { display: block; }
+html.touch #inv.nohint2 .hint.tc .h2, html.touch #inv.nohint .hint.tc { display: none; }   /* 화면이 낮으면 안내를 줄여 칸을 지킴(bagCellFit) */
 html.touch #inv #invmoney { display: inline-flex; vertical-align: top; margin: 4px 0 0 12px; }   /* 12/4: 골드·가루는 가방 제목 옆(renderInv가 옮김), 가방 아래엔 버튼 줄 */   /* 긴 안내 줄이 가방 칸을 넓혀 화면 밖으로 밀지 않게 */
 html.touch #stats .box { display: block; overflow-y: auto; padding-right: 104px; }
 html.touch #sheet { width: auto; columns: 2 280px; column-gap: 22px; }

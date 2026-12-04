@@ -18000,19 +18000,32 @@ function cellHTML(it) {
   return `<img src="${iconURL(it.base)}" alt="">`;
 }
 let invDrag = null;
-let BAG_CELL = 32;   // 가방 칸 크기: PC 32(12/4: 40 → 32, 12×8칸), 폰은 bagCellFit이 화면에 맞춰 30~36
-// 폰 가방 창(장비 | 가방 나란히, ui.css 14절): 칸은 예전 크기 36을 지키고, 모자라면 먼저 장비 인형 판을 줄이고(최소 .78) 그래도 모자라면 칸을 줄임(최소 30)
-function bagCellFit() {
-  if (!TOUCHY()) return { cell: 32, ez: 1 };
-  const wk = parseFloat(document.documentElement.style.getPropertyValue('--wk')) || 1, ww = innerWidth / wk, wh = innerHeight / wk;
-  const room = ww - 30 - 16 - 8;                          // 창 안쪽 여백·테두리, 두 칸 사이, 남는 몫
-  const hc = Math.floor((wh - 20 - 30 - 46) / BAG_H);    // 위아래 여백·제목 줄(골드·가루는 폰에선 제목 줄 옆)·아래 버튼 한 줄(분해·정리)을 빼고 가방이 스크롤 없이 다 보이게
-  let cell = Math.max(34, Math.min(36, hc)), ez = Math.min(1, (wh - 20 - 30) / 318);   // 장비 판(380x318)도 높이에 맞춰
-  if (380 * ez + BAG_W * cell > room) {
-    ez = Math.max(.78, Math.min(ez, (room - BAG_W * cell) / 380));
-    if (380 * ez + BAG_W * cell > room) cell = Math.max(30, Math.floor((room - 380 * ez) / BAG_W));
+let BAG_CELL = 32;   // 가방 칸 크기: PC 32(12/4: 40 → 32, 12×8칸), 폰은 bagCellFit이 화면에 맞춰 26~36
+// 가방 칸 크기·장비 판 배율을 정하고 격자에 넣음. 폰 가방 창(장비 | 가방 나란히, ui.css 14절)은 실제로 재서
+// 제목 줄·가방 96칸·아래 버튼 줄·안내 글이 스크롤 없이 다 보이는 가장 큰 칸(최대 36)으로(12/4 둘째). 칸이 32보다 작아지면 안내 둘째 줄(단검 보조 손)을,
+// 28보다 작아지면 안내 글을 빼고 다시 잼. 너비가 모자라면 장비 판을 줄임(최소 .78). 창이 닫혀 있어 잴 수 없으면 지난 값 그대로
+function bagCellFit(eq, bag) {
+  const inv = $('inv');
+  const set = c => { BAG_CELL = c; inv.style.setProperty('--bagw', BAG_W * c + 'px'); bag.style.gridTemplateColumns = `repeat(${BAG_W}, ${c}px)`; bag.style.gridTemplateRows = `repeat(${BAG_H}, ${c}px)`; };
+  if (!TOUCHY()) { eq.style.zoom = ''; inv.classList.remove('nohint', 'nohint2'); set(32); return; }
+  const box = inv.querySelector('.box'), L = eq.parentNode, col = bag.parentNode;
+  const bs = box && getComputedStyle(box), AH = box ? box.clientHeight - parseFloat(bs.paddingTop) - parseFloat(bs.paddingBottom) : 0;
+  if (!inv.classList.contains('open') || AH < 100) { set(BAG_CELL); return; }
+  inv.classList.remove('nohint', 'nohint2');
+  eq.style.zoom = ''; set(BAG_CELL);
+  const eqH = eq.offsetHeight || 318, eqW = eq.offsetWidth || 380, otherL = L.scrollHeight - eqH;
+  let ez = Math.min(1, (AH - otherL) / eqH), c = 36;
+  for (let pass = 0; pass < 6; pass++) {
+    eq.style.zoom = ez < 1 ? Math.round(ez * 1000) / 1000 : '';
+    const other = col.scrollHeight - bag.offsetHeight;
+    const ch = Math.floor((AH - other) / BAG_H), cw = Math.floor(col.clientWidth / BAG_W);
+    c = Math.min(36, ch, cw);
+    if (Math.min(36, ch) < 32 && !inv.classList.contains('nohint2')) { inv.classList.add('nohint2'); continue; }
+    if (Math.min(36, ch) < 28 && !inv.classList.contains('nohint')) { inv.classList.add('nohint'); continue; }
+    if (cw < Math.min(36, ch) && ez > .78) { ez = Math.max(.78, ez - (BAG_W * Math.min(36, ch) - col.clientWidth) / eqW - .005); continue; }   // 너비가 모자람: 장비 판을 줄여 가방에 내줌
+    break;
   }
-  return { cell, ez: Math.round(ez * 1000) / 1000 };
+  set(Math.max(26, c));
 }
 function bagHover(at, it, ok) {   // shade the cells a dragged item would cover: green fits, red does not
   const bag = $('bag'); if (!bag) return;
@@ -18095,10 +18108,9 @@ function renderInv() {
   }
   const bag = $('bag');
   bag.innerHTML = ''; salvUI();
-  { const f = bagCellFit(); BAG_CELL = f.cell; eq.style.zoom = f.ez < 1 ? f.ez : ''; $('inv').style.setProperty('--bagw', BAG_W * BAG_CELL + 'px'); }
   { const m = $('invmoney'), h = bag.parentNode.querySelector('h3');   // 폰: 골드·가루를 가방 제목 줄 옆으로(가방 아래 버튼 줄이 한 줄 더 보이게), PC는 가방 아래 오른쪽
     if (m && h) { if (TOUCHY()) { if (m.previousElementSibling !== h) h.after(m); } else if (m.previousElementSibling !== bag) bag.after(m); } }
-  bag.style.gridTemplateColumns = `repeat(${BAG_W}, ${BAG_CELL}px)`; bag.style.gridTemplateRows = `repeat(${BAG_H}, ${BAG_CELL}px)`;
+  bagCellFit(eq, bag);   // 칸 크기(폰은 화면에 맞춰 재서)
   winClose($('inv'), () => toggleInv(false), 'I · Esc');
   const cov = bagCover();
   const cellAt = ev => { const r = bag.getBoundingClientRect(), off = invDrag ? invDrag.off : [0, 0], C1 = BAG_CELL * uiK(bag); const x = Math.floor((ev.clientX - r.left) / C1) - off[0], y = Math.floor((ev.clientY - r.top) / C1) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };

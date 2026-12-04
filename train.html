@@ -520,8 +520,8 @@
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612041026">
-<script src="loadfire.js?v=202612041026"></script>
+<link rel="stylesheet" href="ui.css?v=202612041208">
+<script src="loadfire.js?v=202612041208"></script>
 </head>
 <body>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
@@ -607,15 +607,15 @@
   <div class="box">
     <div><h3>장비</h3><div id="equip"></div></div>
     <div><h3>가방 <span id="bagcount" style="color:#7d7688;font-weight:normal"></span></h3><div id="bag"></div><div id="invmoney" class="money"></div>
-      <div class="btns"><button id="sortBag" type="button">정리</button><button id="salvC" type="button">흔함 모두 분해</button><button id="salvR" type="button">레어 이하 모두 분해</button></div>
-      <div class="hint pc"><kbd>클릭</kbd> 장착 · <kbd>끌기</kbd> 장착·벗기·옮기기 · <kbd>X</kbd> 분해 모드(망치로 눌러 분해) · <kbd>L</kbd> 잠금(분해·판매 빼기) · <kbd>Ctrl+Z</kbd> 분해 되돌리기<br>단검을 든 채 단검을 하나 더 누르면 보조 손에 들어요</div><div class="hint tc">한 번 누르면 설명과 버튼(장착·잠그기) · 한 번 더 누르면 바로 장착 · 끌어다 놓아 옮기기 · 분해는 위 「분해」를 누르고 장비를 눌러요<br>단검을 들고 있을 때 단검을 하나 더 누르면 보조 손에 들어요.</div>
+      <div class="btns"><button id="sortBag" type="button">정리</button><button id="salvC" type="button">흔함 <span class="pco">모두 </span>분해</button><button id="salvR" type="button">레어 이하 <span class="pco">모두 </span>분해</button></div>
+      <div class="hint pc"><kbd>클릭</kbd> 장착 · <kbd>끌기</kbd> 장착·벗기·옮기기 · <kbd>X</kbd> 분해 모드(망치로 눌러 분해) · <kbd>L</kbd> 잠금(분해·판매 빼기) · <kbd>Ctrl+Z</kbd> 분해 되돌리기<br>단검을 든 채 단검을 하나 더 누르면 보조 손에 들어요</div><div class="hint tc"><span class="h1">누르면 설명·버튼 · 한 번 더 누르면 장착 · 끌어서 옮기기</span><span class="h2">단검을 든 채 단검을 하나 더 누르면 보조 손에 들어요</span></div>
     </div>
   </div>
 </div>
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612041026"></script>
+<script src="map.js?v=202612041208"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -641,17 +641,17 @@
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612041026"></script>
-<script src="items.js?v=202612041026"></script>
-<script src="pfx.js?v=202612041026"></script>
-<script src="pfx-ui.js?v=202612041026"></script>
+<script src="engine.js?v=202612041208"></script>
+<script src="items.js?v=202612041208"></script>
+<script src="pfx.js?v=202612041208"></script>
+<script src="pfx-ui.js?v=202612041208"></script>
 <script>window.TRAIN = true;</script>
-<script src="dungeon.js?v=202612041026"></script>
-<script src="town.js?v=202612041026"></script>
-<script src="portal.js?v=202612041026"></script>
-<script src="game.js?v=202612041026"></script>
-<script src="dragon.js?v=202612041026"></script>
-<script src="worldmap.js?v=202612041026"></script>
-<script src="train.js?v=202612041026"></script>
+<script src="dungeon.js?v=202612041208"></script>
+<script src="town.js?v=202612041208"></script>
+<script src="portal.js?v=202612041208"></script>
+<script src="game.js?v=202612041208"></script>
+<script src="dragon.js?v=202612041208"></script>
+<script src="worldmap.js?v=202612041208"></script>
+<script src="train.js?v=202612041208"></script>
 </body>
 </html>

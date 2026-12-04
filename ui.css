@@ -50,7 +50,7 @@ html:not(.touch) #tip, html:not(.touch) #tipc { width: 300px; }
 #tip .foot, #tipc .foot { margin: 7px -12px -10px; padding: 6px 12px 7px; background: rgba(0,0,0,.3); border-top: 1px solid #4a3620; color: #c8b490; }
 
 /* ---------- 5. 가방 ---------- */
-html:not(.touch) #inv .box > div:nth-child(2) { width: 404px; }
+html:not(.touch) #inv .box > div:nth-child(2) { width: var(--bagw, 384px); }   /* 가방 칸 너비(12×32)에 맞춤, renderInv가 --bagw */
 html:not(.touch) #inv #equip { margin: 0 auto; }
 #invmoney { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 6px; color: #ffd98a; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
 #invmoney img { width: 16px; height: 16px; image-rendering: pixelated; } #invmoney img + img, #invmoney img:nth-of-type(2) { margin-left: 10px; }
@@ -192,7 +192,7 @@ html.touch #town .t-shop:has(> :nth-child(3)) > :nth-child(1) { grid-area: 1 / 1
 html.touch #town .t-shop:has(> :nth-child(3)) > :nth-child(2) { grid-area: 2 / 1; }
 html.touch #town .t-shop:has(> :nth-child(3)) > :nth-child(3) { grid-area: 1 / 2 / 3 / 3; }
 /* 대장간: 고르기 | 강화 | 옵션 변경 — 가운데 강화 버튼은 칸 아래에 붙어 늘 보임 */
-html.touch #town .tbody.smithb { display: grid; grid-template-columns: max-content minmax(220px, 1.2fr) minmax(180px, 1fr); gap: 10px; }
+html.touch #town .tbody.smithb { display: grid; grid-template-columns: max-content minmax(200px, 1.2fr) minmax(170px, 1fr); gap: 10px; }   /* 12/4 가방 12칸(360px): 가운데·오른쪽 최소 폭을 조금 줄여 갤럭시·아이폰 SE에 들어가게 */
 html.touch #town .smithmid .btns.go { position: sticky; bottom: 0; z-index: 2; margin: 0; padding: 12px 0 2px; background: linear-gradient(rgba(24, 15, 8, 0), rgb(24, 15, 8) 7px); }
 html.touch #town .smithmid .btns.go button { min-height: 44px; }
 .gosum { display: none; }
@@ -235,8 +235,9 @@ html.touch #inv .box { flex-direction: row; align-items: flex-start; justify-con
 html.touch #inv .box > div { flex: none; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 html.touch #inv .box > div:nth-child(2) { width: auto; }
 html.touch #inv button { min-height: 34px; }
-html.touch #inv .btns { flex-wrap: wrap; max-width: 364px; }
-html.touch #inv .hint.tc { max-width: 364px; }   /* 긴 안내 줄이 가방 칸을 넓혀 화면 밖으로 밀지 않게 */
+html.touch #inv .btns { flex-wrap: wrap; max-width: var(--bagw, 432px); }
+html.touch #inv .hint.tc { max-width: var(--bagw, 432px); }
+html.touch #inv #invmoney { display: inline-flex; vertical-align: top; margin: 4px 0 0 12px; }   /* 12/4: 골드·가루는 가방 제목 옆(renderInv가 옮김), 가방 아래엔 버튼 줄 */   /* 긴 안내 줄이 가방 칸을 넓혀 화면 밖으로 밀지 않게 */
 html.touch #stats .box { display: block; overflow-y: auto; padding-right: 104px; }
 html.touch #sheet { width: auto; columns: 2 280px; column-gap: 22px; }
 html.touch #sheet > * { break-inside: avoid; } html.touch #sheet .sec, html.touch #sheet h3 { break-after: avoid; }

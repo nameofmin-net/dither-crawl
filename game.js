@@ -3041,7 +3041,7 @@ function newCharacter() {
   const c = { ep: SAVE_EPOCH, level: 1, xp: 0, xpV: 2, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
   for (const s of SLOTS) c.equip[s.id] = null;
   c.equip.main = makeItem('wpn_1h_001', 0, 1);
-  c.stash = Array(STASH_W * STASH_H).fill(null); c.stashGrid = 1; c.bagGrid = 1;
+  c.stash = Array(STASH_W * STASH_H).fill(null); c.stashGrid = 1; c.bagGrid = 1; c.bagW = BAG_W;
   c.stashTabs = [c.stash, Array(STASH_W * STASH_H).fill(null), Array(STASH_W * STASH_H).fill(null)]; c.stashTab = 0;
   c.zids = zoneIds(); try { c.sids = STORY.map(ch => ch.boss); } catch (e) {}   // 12/2: 구역·이야기 장 이름표 (migrateZones·migrateStory)
   return c;
@@ -4793,6 +4793,7 @@ function buildTouch() {
     mpI: mb.querySelector('.mp i'), mpS: mb.querySelector('.mp span'), xp, xpI: xp.querySelector('i'), xpT: xp.querySelector('span'), k: '' };
   addEventListener('resize', touchScale); addEventListener('orientationchange', () => setTimeout(touchScale, 120));
   addEventListener('resize', () => { if (touch.rest) touch.rest(); });   // 화면 크기가 바뀌면 조이스틱을 칸 안으로 다시
+  { let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (invOpen && C) renderInv(); }, 150); }); }   // 가방 칸 크기(bagCellFit)도 새 화면에 맞춰
   touch.on = true; joyApply(); zoomGuard();
 }
 // 버튼 실제 크기 맞추기: 머리 스크립트가 레이아웃을 넓히면(짧은 변 = 540) 1, 브라우저가 그걸 안 따르면(삼성 인터넷 등) 레이아웃이 좁은 만큼 줄여서
@@ -12254,8 +12255,9 @@ function celebrateQuest(say) {   // 띠는 머리 위에 (화면 위쪽은 알�
 }
 
 /* ---------- picking up ---------- */
-/* 격자 가방: 10×6 cells; an item sits at its top-left cell index and covers w×h cells */
-const BAG_W = 10, BAG_H = 6;
+/* 격자 가방: 12×8 cells (12/4: 10×6 → 12×8, 60 → 96칸); an item sits at its top-left cell index and covers w×h cells.
+   칸 번호는 y × BAG_W + x라 너비가 바뀌면 저장된 번호를 옮겨야 함: C.bagW(저장 때의 너비, 없으면 10)로 fitBagLayout이 옮김 */
+const BAG_W = 12, BAG_H = 8;
 function itemSize(it) {
   const b = BASES[it.base] || {};
   if (b.kind) return b.hands === 2 ? [2, 3] : b.kind === 'stab' ? [1, 2] : [1, 3];
@@ -12298,6 +12300,37 @@ function bagFit(it, skip = -1) {   // first top-left where it fits, column by co
 }
 function bagPut(it, prefer = -1) { const i = prefer >= 0 && bagFitsAt(it, prefer) ? prefer : bagFit(it); if (i >= 0) C.bag[i] = it; return i; }
 function bagSpace(it) { return bagFit(it || { base: '' }); }
+// 저장된 가방을 지금 격자(BAG_W×BAG_H)에 맞춤(12/4): 예전 10×6 가방은 칸 번호를 x·y 그대로 새 너비로 옮기고(자리 그대로, 오른쪽·아래에 빈칸이 늘어남),
+// 겹치거나 밖으로 나간 것(예전 판 게임이 새 가방을 잘못 읽고 저장한 경우)은 빈 자리로, 그래도 없으면 창고 탭 빈 자리로. 아이템은 버리지 않음
+function fitBagLayout() {
+  const ow = C.bagW || 10, old = Array.isArray(C.bag) ? C.bag : [];
+  C.bag = Array(BAG_W * BAG_H).fill(null);
+  const spill = (C.bagLost || []).filter(Boolean); delete C.bagLost;   // 지난번에 둘 자리가 없던 것도 다시
+  old.forEach((it, i) => {
+    if (!it) return;
+    const x = i % ow, y = (i / ow) | 0, j = y * BAG_W + x;
+    if (x < BAG_W && y < BAG_H && bagFitsAt(it, j)) C.bag[j] = it; else spill.push(it);
+  });
+  const lost = [];
+  for (const it of spill.sort((a, b) => itemArea(b) - itemArea(a))) {
+    if (bagPut(it) >= 0) continue;
+    const tabs = C.stashTabs || [C.stash];
+    if (!tabs.some(t => { const j = gFitIn(t, STASH_W, STASH_H, it); if (j < 0) return false; t[j] = it; return true; })) lost.push(it);
+  }
+  if (lost.length) C.bagLost = lost;   // 가방·창고가 다 차서 둘 데가 없으면 버리지 않고 따로 들고 있다가 다음에 열 때 다시 넣어 봄
+  if (ow !== BAG_W || spill.length) saveDirty = true;
+  C.bagW = BAG_W;
+}
+function gFitIn(list, BW, BH, it) {   // 창고 탭(C.stash가 아닐 수도 있는 목록)에서 들어갈 첫 자리
+  const cov = new Int16Array(BW * BH).fill(-1);
+  list.forEach((o, i) => { if (!o) return; const [w, h] = itemSize(o), x0 = i % BW, y0 = (i / BW) | 0; for (let y = y0; y < Math.min(BH, y0 + h); y++) for (let x = x0; x < Math.min(BW, x0 + w); x++) cov[y * BW + x] = i; });
+  const [w, h] = itemSize(it);
+  for (let x = 0; x + w <= BW; x++) for (let y = 0; y + h <= BH; y++) {
+    let ok = true; for (let yy = y; yy < y + h && ok; yy++) for (let xx = x; xx < x + w; xx++) if (cov[yy * BW + xx] >= 0) { ok = false; break; }
+    if (ok) return y * BW + x;
+  }
+  return -1;
+}
 function pickUp(d) {
   if (d.gold) { C.gold += d.gold; sound('coin'); coinPop(d.x, d.y, clamp(Math.round(Math.log2(d.gold + 1)), 2, 7)); }
   else if (d.idsc) pickScroll(d);
@@ -16673,7 +16706,20 @@ function cellHTML(it) {
   return `<img src="${iconURL(it.base)}" alt="">`;
 }
 let invDrag = null;
-let BAG_CELL = 36;   // 가방 칸 크기: PC 40(12/2 UI), 폰 36
+let BAG_CELL = 32;   // 가방 칸 크기: PC 32(12/4: 40 → 32, 12×8칸), 폰은 bagCellFit이 화면에 맞춰 30~36
+// 폰 가방 창(장비 | 가방 나란히, ui.css 14절): 칸은 예전 크기 36을 지키고, 모자라면 먼저 장비 인형 판을 줄이고(최소 .78) 그래도 모자라면 칸을 줄임(최소 30)
+function bagCellFit() {
+  if (!TOUCHY()) return { cell: 32, ez: 1 };
+  const wk = parseFloat(document.documentElement.style.getPropertyValue('--wk')) || 1, ww = innerWidth / wk, wh = innerHeight / wk;
+  const room = ww - 30 - 16 - 8;                          // 창 안쪽 여백·테두리, 두 칸 사이, 남는 몫
+  const hc = Math.floor((wh - 20 - 30 - 46) / BAG_H);    // 위아래 여백·제목 줄(골드·가루는 폰에선 제목 줄 옆)·아래 버튼 한 줄(분해·정리)을 빼고 가방이 스크롤 없이 다 보이게
+  let cell = Math.max(34, Math.min(36, hc)), ez = Math.min(1, (wh - 20 - 30) / 318);   // 장비 판(380x318)도 높이에 맞춰
+  if (380 * ez + BAG_W * cell > room) {
+    ez = Math.max(.78, Math.min(ez, (room - BAG_W * cell) / 380));
+    if (380 * ez + BAG_W * cell > room) cell = Math.max(30, Math.floor((room - 380 * ez) / BAG_W));
+  }
+  return { cell, ez: Math.round(ez * 1000) / 1000 };
+}
 function bagHover(at, it, ok) {   // shade the cells a dragged item would cover: green fits, red does not
   const bag = $('bag'); if (!bag) return;
   for (const c of bag.querySelectorAll('.bcell.hv')) c.classList.remove('hv', 'ok', 'no');
@@ -16755,7 +16801,9 @@ function renderInv() {
   }
   const bag = $('bag');
   bag.innerHTML = ''; salvUI();
-  BAG_CELL = TOUCHY() ? 36 : 40;
+  { const f = bagCellFit(); BAG_CELL = f.cell; eq.style.zoom = f.ez < 1 ? f.ez : ''; $('inv').style.setProperty('--bagw', BAG_W * BAG_CELL + 'px'); }
+  { const m = $('invmoney'), h = bag.parentNode.querySelector('h3');   // 폰: 골드·가루를 가방 제목 줄 옆으로(가방 아래 버튼 줄이 한 줄 더 보이게), PC는 가방 아래 오른쪽
+    if (m && h) { if (TOUCHY()) { if (m.previousElementSibling !== h) h.after(m); } else if (m.previousElementSibling !== bag) bag.after(m); } }
   bag.style.gridTemplateColumns = `repeat(${BAG_W}, ${BAG_CELL}px)`; bag.style.gridTemplateRows = `repeat(${BAG_H}, ${BAG_CELL}px)`;
   winClose($('inv'), () => toggleInv(false), 'I · Esc');
   const cov = bagCover();
@@ -16770,7 +16818,7 @@ function renderInv() {
     const [w, h] = itemSize(it), el = document.createElement('div');
     el.className = 'bitem';
     el.style.gridColumn = `${(i % BAG_W) + 1} / span ${w}`; el.style.gridRow = `${((i / BAG_W) | 0) + 1} / span ${h}`;
-    el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * (BAG_CELL - 6)}px;height:${Math.min(w, h) * (BAG_CELL - 6)}px">`;
+    el.innerHTML = `<img src="${iconURL(it.base)}" alt="" style="width:${Math.min(w, h) * (BAG_CELL - 4)}px;height:${Math.min(w, h) * (BAG_CELL - 4)}px">`;
     el.style.borderColor = itemCss(it);
     el.style.background = `color-mix(in srgb, ${itemCss(it)} 14%, #221a12)`;
     itemMarks(el, it, 'bag');
@@ -17297,7 +17345,7 @@ function salvUI() {
   if (bag && !$('salvnote')) {
     const n = document.createElement('div'); n.id = 'salvnote';
     n.innerHTML = `<img src="${hammerURL(1)}" alt="">${TOUCHY() ? '누르는 장비가 가루로 · 에픽 이상은 두 번 · 실수는 「되돌리기」' : '누르는 장비가 가루로 · 에픽 이상은 두 번 · 끝내기 Esc · 우클릭'}`;
-    ($('invmoney') || bag).after(n);
+    (TOUCHY() ? bag : ($('invmoney') || bag)).after(n);
   }
 }
 // 장비 하나를 망치로: 귀한 건 먼저 표시만, 다시 누르면 분해 + 망치·가루 튀는 연출
@@ -17783,7 +17831,7 @@ function dropZone(el, fn) {
   el.addEventListener('drop', ev => { ev.preventDefault(); el.classList.remove('over'); const D = townDrag; townDrag = null; if (D) fn(D); });
 }
 function spaceGrid(list, where, onClick, onDrop) {
-  const [W, H] = gridDims(list), CELL = TOUCHY() ? 30 : 34, g = document.createElement('div');   // PC는 칸을 조금 크게 (12/2 UI)
+  const [W, H] = gridDims(list), CELL = TOUCHY() ? 30 : 32, g = document.createElement('div');   // PC 32(12/4: 가방이 12×8로 넓어져 34 → 32, 가방 창과 같은 칸), 폰 30
   g.className = 'sgrid'; g.style.gridTemplateColumns = `repeat(${W}, ${CELL}px)`; g.style.gridTemplateRows = `repeat(${H}, ${CELL}px)`;
   const cov = gCover(list), cells = [];
   for (let i = 0; i < W * H; i++) { const el = document.createElement('div'); el.className = 'bcell'; el.style.gridColumn = (i % W) + 1; el.style.gridRow = ((i / W) | 0) + 1; g.appendChild(el); cells.push(el); }
@@ -18818,7 +18866,9 @@ if (!C.bagGrid) {   // 가방이 칸 격자로 바뀌었어요: pack the old 40-
   const old = C.bag.filter(Boolean); C.bag = Array(BAG_W * BAG_H).fill(null); C.bagGrid = 1;
   old.sort((a, b) => itemArea(b) - itemArea(a));
   for (const it of old) if (bagPut(it) < 0) { const j = C.stash.indexOf(null); if (j >= 0) C.stash[j] = it; }
+  C.bagW = BAG_W;
 }
+fitBagLayout();
 C.stats = C.stats || { str: 0, dex: 0, vit: 0 };
 for (const sl of SLOTS) if (!(sl.id in C.equip)) C.equip[sl.id] = null;
 window.MAP = C.zone < 0 ? generateTown() : generateZone(C.zone, C.seeds[C.zone]);

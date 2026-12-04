@@ -1296,7 +1296,7 @@ function decorateField() {
   const corners = [unproject(0, 0), unproject(W, 0), unproject(0, H), unproject(W, H)];
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
-  const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)); };   // nothing grows in the river or out over the drop
+  const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)) && !(PORTAL_ON && PORTAL.owns(x, y)); };   // nothing grows in the river or out over the drop (출구 입구 꾸밈 자리도 비워 둬요, portal.js)
   if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.sea && window.DN) DN.decorateSea(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
@@ -3017,11 +3017,13 @@ function resetWorld() {
   applyRegion(MAP.cave ? 'cave' : MAP.region || 0);
   kinds.fill(0); ground.fill(0); shadowMask.fill(0); staticShadow.fill(0);
 }
+let PORTAL_ON = false;   // 이 구역에 꾸밀 출구가 있나 (portal.js)
 function bake() {
   window.ROD_TIPS = []; window.BAKING = true; queueMicrotask(() => { window.BAKING = false; });   // tall props get attached shadows while baking
   resetWorld(); setZoneLight(); if (window.DN) DN.resetBake();
   setClip(0, 0, W - 1, H - 1);
   placeObstacles();
+  PORTAL_ON = !!window.PORTAL; if (PORTAL_ON) { PORTAL.plan(); PORTAL_ON = PORTAL.list.length > 0; }   // 다른 지역으로 가는 출구: 그 지역 입구로 꾸밀 자리·문틀 기둥 (portal.js)
   // 지형 장치: the bridges (both ends and the middle) and the boss gate must never sit behind a big plant either
   const keepSeen = [...(MAP.bridges || []).flatMap(b => [-1, 0, 1].map(k => ({ x: b.x + Math.cos(b.ang) * b.hl * k, y: b.y + Math.sin(b.ang) * b.hl * k }))), ...(MAP.bossGate ? [MAP.bossGate] : [])];
   mustSee = [...MAP.chests, ...(MAP.ferry ? [MAP.ferry, { x: MAP.ferry.sx, y: MAP.ferry.sy }] : []), ...MAP.exits.map(signAt), ...keepSeen].map(m => ({ u: (m.x - m.y) / R2, v: (m.x + m.y) / R2 }));
@@ -3035,6 +3037,7 @@ function bake() {
     const g = unproject(ix + .5, iy + .5), i = iy * W + ix;
     let c = groundColor(g.x, g.y, ix, iy, i);
     if (!c) continue;
+    if (PORTAL_ON) c = PORTAL.ground(g.x, g.y, ix, iy, i, c);   // 출구 둘레는 다음 지역 바닥
     if (lavaOn) { const z = hazardAt(g.x, g.y, 'lava'); if (z && z.w > -1.1) lavaPx.push(i, g.x, g.y, z.w); }
     if (lavaBank && kinds[i] !== KIND_PIT) { const gd = gapDistFast(g.x, g.y); if (gd > -1.8 && bayerAt(ix, iy) < (1 + gd / 1.8) * .7) c = rgb(Math.min(255, (c & 255) + 60), Math.min(255, (c >> 8 & 255) + 18), Math.max(0, (c >> 16 & 255) - 10)); }   // 용암 강가: the banks glow
     pix[i] = c; ground[i] = 1;
@@ -3048,6 +3051,7 @@ function bake() {
   groundZ.set(zb);
   const ob0 = OBSTACLES.length;
   decorateField();
+  if (PORTAL_ON) PORTAL.build();   // 출구 문틀·소품
   if (MAP.open) stampSolids(ob0);   // 열린 맵: 큰 나무 줄기·바위 기둥은 막혀요
   for (const p of MAP.pois) buildPoi(p);
   for (const ex of MAP.exits) buildSign(ex);
@@ -3071,6 +3075,7 @@ function bake() {
   staticShadow.set(shadowMask);
   applyShadows(groundZ);
   if (DUSK) duskBake(); else if (MAP.den && window.DN) DN.lightBake();   // 굴의 빛 (dungeon.js)
+  if (PORTAL_ON) PORTAL.post();   // 출구 둘레가 다음 지역 빛으로 물들어요
   finishPitFx();
   bakedPix.set(pix);
   bakedZ.set(zb);
@@ -17803,6 +17808,7 @@ function draw() {
   for (const c of G.chests) drawChestShine(c);
   if (G.curse) drawCurseShine(G.curse);
   drawFires(); if (window.drawCreatorFire) window.drawCreatorFire();
+  if (PORTAL_ON) PORTAL.draw();   // 출구 둘레 다음 지역 공기·빛
   drawExits();
   MAP.lanterns.forEach(drawLanternGlow);
   if (MAP.way) drawWayGlow(MAP.way, wayAwake());

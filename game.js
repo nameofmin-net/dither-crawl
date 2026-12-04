@@ -3467,8 +3467,8 @@ const mobHpGrow = L => 1 + .045 * Math.max(0, L - 5), eliteHpGrow = mobHpGrow;
 // 껍데기가 칼날 피해를 절반 막는 붉은등·성주(둔기는 거의 그대로 들어감)와 물 위로 나올 때만 맞는 모래고래는 1.5~2.7배 오래 걸려서 덜고, 서리 거인은 혼자 짧아서(25초) 조금 더.
 // 마지막 보스 첫 모습은 뒤에 용(34)·참모습(36)이 이어져서 36 (dragon.js)
 const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, corsair: 48, frost: 46, rift: 36 };
-// 보스 체력 한 번 더 ×1.5 (12/4, 사용자: 패턴을 더 즐기게). 모든 보스(지역·던전·숨은 보스·균열의 군주·용·참모습)가 spawnEnemy('boss')를 지나서 여기서 한 번에. 잡는 시간도 약 1.5배
-const BOSS_HP_X = 1.5;
+// 보스 체력 한 번 더 ×1.3 (12/4, 사용자: 패턴을 더 즐기게. 1.5로 올렸다가 1.3으로). 모든 보스(지역·던전·숨은 보스·균열의 군주·용·참모습)가 spawnEnemy('boss')를 지나서 여기서 한 번에. 잡는 시간도 약 1.3배
+const BOSS_HP_X = 1.3;
 function spawnEnemy(type, x, y, L) {
   const type0 = type, reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;

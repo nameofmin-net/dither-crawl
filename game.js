@@ -9037,27 +9037,29 @@ function dgChargeStab(k) {
 
 // ── 칼춤: 마디마다 가까운 적을 골라 그 곁으로 미끄러져 들어가며 여덟 가지 칼놀림 (마디마다 자세·자리가 다 달라요)
 //  at: in 앞으로 붙기 · side 옆구리로 돌아 들기 · flip 공중제비로 넘어 들기 · thru 꿰뚫고 지나가기 · back 뒤로 빠지기 · stay 제자리
+// 칼춤 속도(12/5): 박자표 시간에 모두 곱해요 (.72 → 여덟 동작 약 2.6초)
+const DANCE_K = .72;
 const DANCE = [
-  { T: .36, at: 'in', go: [0, .09], keys: [   // 1. 파고들며 곧게 찌르기
+  { T: .36, at: 'in', go: [0, .09], ghost: DG_VC, keys: [   // 1. 파고들며 곧게 찌르기
     { t: 0, R: [.1, .42, 1.6], Rd: [0, -10], L: [.25, -.32, 1.7], Ld: [10, -15], c: .3, l: .15, st: .45, tw: -.2 },
     { t: .1, R: [-.12, .44, 1.78], Rd: [0, 0], tw: -.5, c: .35 },
     { t: .16, e: 'x', R: [1.08, .08, 1.7], Rd: [0, -3], tw: .42, l: .58, st: .78, c: .42, RT: 1 },
     { t: .26, R: [.8, .15, 1.65], RT: 0 },
     { t: .36, R: [.35, .5, 1.7], Rd: [150, -20], c: .3, l: .1, tw: .4 }],
     hits: [[.16, (mv, e, R) => { for (const t of foesCone(1.9, .7)) skillHit(t, .7 * R); sound('sk_stab', .45); }]] },
-  { T: .4, at: 'side', go: [0, .1], keys: [   // 2. 거꾸로 쥐고 돌며 등 쪽으로 휘감기
+  { T: .4, at: 'side', go: [0, .1], ghost: DG_VC, keys: [   // 2. 거꾸로 쥐고 돌며 등 쪽으로 휘감기
     { t: 0, R: [.35, .5, 1.75], Rd: [150, -20], c: .35, tw: .5, sp: 0 },
     { t: .08, R: [.05, .72, 1.82], Rd: [165, -15], sp: .35, RT: 0 },
     { t: .3, e: 'io', sp: -6.283, R: [.15, .82, 1.72], Rd: [160, -10], c: .45, l: .22, st: .62, tw: .1, RT: 1 },
     { t: .4, R: [.3, .5, 1.45], Rd: [60, -50], c: .55, RT: 0 }],
-    hits: [[.09, (mv, e, R) => { spinAttack(2.1, t => skillHit(t, .6 * R), { T: .21, dir: -1, ring: false, w: .32, z: 1.6, ramp: skillRamp('st_dance') }); skSwing(); }]] },
+    hits: [[.09, (mv, e, R) => { spinAttack(2.1, t => skillHit(t, .6 * R), { T: .21 * DANCE_K, dir: -1, ring: false, w: .32, z: 1.6, ramp: skillRamp('st_dance') }); skSwing(); }]] },
   { T: .42, at: 'stay', keys: [   // 3. 바닥에 붙듯 낮게 두 칼을 벌리고 반대로 한 바퀴
     { t: 0, R: [.3, .5, 1.45], L: [.3, -.5, 1.45], c: .55, sp: 0 },
     { t: .1, e: 'o', c: .82, st: .88, l: .28, R: [.3, .88, .8], Rd: [80, -8], L: [.3, -.88, .85], Ld: [-80, -8], RT: 1, LT: 1 },
     { t: .34, e: 'io', sp: 6.283 },
     { t: .42, c: .6, st: .6, l: .2, R: [.1, .42, 1.5], Rd: [0, -80], L: [.2, -.4, 1.5], Ld: [0, -60], RT: 0, LT: 0 }],
-    hits: [[.1, (mv, e, R) => { spinAttack(2.4, t => { skillHit(t, .6 * R, 4); t.slowT = Math.max(t.slowT || 0, 1.5); t.slowK = Math.max(t.slowK || 0, .3); }, { T: .24, dir: 1, z: .55, soft: true, w: .45, ramp: skillRamp('st_dance') }); dustRing(G.player.x, G.player.y, 10, 1.6); sound('sk_sweep', .5); }]] },
-  { T: .62, at: 'over', go: [.08, .36], turn: .34, keys: [   // 4. 적 머리 위로 앞공중제비를 넘어 내려앉으며 돌아서서 거꾸로 쥔 칼을 땅째 내리꽂기
+    hits: [[.1, (mv, e, R) => { spinAttack(2.4, t => { skillHit(t, .6 * R, 4); t.slowT = Math.max(t.slowT || 0, 1.5); t.slowK = Math.max(t.slowK || 0, .3); }, { T: .24 * DANCE_K, dir: 1, z: .55, soft: true, w: .45, ramp: skillRamp('st_dance') }); dustRing(G.player.x, G.player.y, 10, 1.6); sound('sk_sweep', .5); }]] },
+  { T: .62, at: 'over', go: [.08, .36], turn: .34, ghost: DG_VC, keys: [   // 4. 적 머리 위로 앞공중제비를 넘어 내려앉으며 돌아서서 거꾸로 쥔 칼을 땅째 내리꽂기
     { t: 0, c: .55, l: .3, R: [.1, .42, 1.5], Rd: [0, -80], L: [.2, -.4, 1.5], Ld: [0, -60], z: 0, pt: 0, tk: 0, w: 1 },
     { t: .08, w: .3 },
     { t: .22, e: 'o', z: 1.5, tk: .75, w: 0 },
@@ -9069,7 +9071,7 @@ const DANCE = [
       [.46, (mv, e, R) => { const p = G.player, x = p.x + Math.cos(p.yaw) * .8, y = p.y + Math.sin(p.yaw) * .8;
         shock(x, y, { r: 1.7, slam: true, col: DG_VC }); pfx('ground-slam', x, y, { r: .9, life: .5, palette: VOID_PAL }); cracks(x, y, 1.1, 5);
         for (const t of foesNear(x, y, 1.7)) skillHit(t, .9 * R, 8); G.shake = Math.max(G.shake, .18); sound('thud', .8); }]] },
-  { T: .42, at: 'in', go: [0, .1], keys: [   // 5. 두 칼을 가슴 앞에 엇걸었다가 X자로 벌려 베기
+  { T: .42, at: 'in', go: [0, .1], ghost: DG_VC, keys: [   // 5. 두 칼을 가슴 앞에 엇걸었다가 X자로 벌려 베기
     { t: 0, R: [.35, -.12, 2.2], Rd: [-40, 45], L: [.35, .12, 2.2], Ld: [40, 45], c: .3, l: 0 },
     { t: .09, R: [.4, -.15, 2.32], L: [.4, .15, 2.32], c: .26 },
     { t: .17, e: 'x', R: [.75, .68, 1.22], Rd: [50, -40], L: [.75, -.68, 1.22], Ld: [-50, -40], l: .48, c: .46, st: .66, RT: 1, LT: 1 },
@@ -9095,15 +9097,15 @@ const DANCE = [
     { t: .48, R: [.25, .42, 1.55], Rd: [0, -10], L: [.25, -.35, 1.6], Ld: [10, -10], c: .4, tw: 0 }],
     hits: [.13, .21, .3].map((ht, i) => [ht, (mv, e, R) => { const p = G.player, yaw = (e && alive(e) ? Math.atan2(e.y - p.y, e.x - p.x) : p.yaw) + [-.12, .12, 0][i], sd = i === 1 ? -1 : 1;
       knifeThrow(p.x + Math.cos(p.yaw) * .4 - Math.sin(p.yaw) * .3 * sd, p.y + Math.sin(p.yaw) * .4 + Math.cos(p.yaw) * .3 * sd, 1.9, yaw, { mult: .45 * R, range: 7, speed: 18 }); sound('sk_throw', .45); }]) },
-  { T: .66, at: 'thru', go: [.24, .32], ghost: DG_VC, finish: true, keys: [   // 8. 칼을 허리 뒤로 숨겨 웅크렸다가 번쩍 — 지나간 자리의 적이 늦게 갈라져요
+  { T: .52, at: 'thru', go: [.14, .21], ghost: DG_VC, finish: true, keys: [   // 8. 칼을 허리 뒤로 숨겨 웅크렸다가 번쩍 — 지나간 자리의 적이 늦게 갈라져요
     { t: 0, c: .62, st: .72, l: .36, R: [-.1, .5, 1.35], Rd: [190, -20], L: [.3, -.3, 1.5], Ld: [10, -10], tw: -.62 },
-    { t: .22, R: [-.12, .52, 1.32], c: .66 },
-    { t: .3, e: 'x', R: [.92, -.5, 1.8], Rd: [-60, 10], tw: .62, l: .56, c: .5, RT: 1 },
-    { t: .48, R: [.62, -.4, 1.7], RT: 0 },
-    { t: .66, c: .3, l: .1, st: .45, tw: 0, R: [.25, .4, 1.55], Rd: [0, -10] }],
+    { t: .13, R: [-.12, .52, 1.32], c: .66 },
+    { t: .19, e: 'x', R: [.92, -.5, 1.8], Rd: [-60, 10], tw: .62, l: .56, c: .5, RT: 1 },
+    { t: .34, R: [.62, -.4, 1.7], RT: 0 },
+    { t: .52, c: .3, l: .1, st: .45, tw: 0, R: [.25, .4, 1.55], Rd: [0, -10] }],
     pass: (e, R, mv) => { (mv.cut || (mv.cut = [])).push([e, cutMarks(e, 4, [215, 196, 255])]); },
-    hits: [[.24, () => { const p = G.player; p.iframe = Math.max(p.iframe, .3); sound('flash_step', .7); }],
-      [.56, (mv, e, R) => { for (const [t, f] of mv.cut || []) { f.pop = f.t; if (!alive(t)) continue; skillHit(t, 1.8 * R, 15 * R); pfx('double-slash', t.x, t.y, { z: 1, r: .9, life: .5, light: .5, palette: VOID_PAL }); burst(t.x, t.y, 1, 12, [210, 190, 255]); }
+    hits: [[.14, () => { const p = G.player; p.iframe = Math.max(p.iframe, .3); sound('flash_step', .7); }],
+      [.4, (mv, e, R) => { for (const [t, f] of mv.cut || []) { f.pop = f.t; if (!alive(t)) continue; skillHit(t, 1.8 * R, 15 * R); pfx('double-slash', t.x, t.y, { z: 1, r: .9, life: .5, light: .5, palette: VOID_PAL }); burst(t.x, t.y, 1, 12, [210, 190, 255]); }
         if ((mv.cut || []).length) { sound('katana_sheath', .8); G.shake = Math.max(G.shake, .22); G.hitstop = Math.max(G.hitstop, .06); } }]] },
 ];
 function danceFoe(mv) {
@@ -9121,19 +9123,21 @@ function danceGo(mv, seg, s0) {
   else if (seg.at === 'side') { const sd = mv.side = -(mv.side || 1), b = a + Math.PI + sd * 1.35; x1 = e.x + Math.cos(b) * rr; y1 = e.y + Math.sin(b) * rr; face = Math.atan2(e.y - y1, e.x - x1); }
   else if (seg.at === 'thru') { const m = Math.min(d + rr + .5, 4.6); x1 = p.x + Math.cos(a) * m; y1 = p.y + Math.sin(a) * m; }
   else if (seg.at === 'back') { x1 = p.x - Math.cos(a) * 1.6; y1 = p.y - Math.sin(a) * 1.6; }
-  if (seg.at !== 'stay') mv.glides.push({ t0: s0 + seg.go[0], t1: s0 + seg.go[1], x1, y1, e: seg.at === 'over' ? 'io' : 'o', ghost: seg.ghost, pass: seg.pass ? (t, m) => seg.pass(t, mv.R, m) : null });
+  if (seg.at !== 'stay') { mv.glides.push({ t0: s0 + seg.go[0], t1: s0 + seg.go[1], x1, y1, e: seg.at === 'over' ? 'io' : 'o', ghost: seg.ghost, pass: seg.pass ? (t, m) => seg.pass(t, mv.R, m) : null });
+    if (Math.hypot(x1 - p.x, y1 - p.y) > .8) mv.ev.push({ t: s0 + seg.go[0], fn: () => fsSpeed(p.x, p.y, x1, y1, .2, [214, 196, 255], 6) }); }   // 옮겨 가는 길에 속도선
   mv.wantYaw = face;
   if (seg.turn) mv.ev.push({ t: s0 + seg.turn, fn: () => { if (alive(e)) mv.wantYaw = Math.atan2(e.y - p.y, e.x - p.x); } });   // 넘어가 내려앉으며 돌아서요
 }
 function dgDance(R) {
   const p = G.player, keys = [], ev = []; let t0 = 0, sp0 = 0;
-  DANCE.forEach((seg, si) => {
-    const s0 = t0, base = sp0;
-    for (const k of seg.keys) { const q = { ...k, t: k.t + s0 }; if (k.sp != null) q.sp = k.sp + base; if (k.RT) q.RT = k.RT + si * 4; if (k.LT) q.LT = k.LT + si * 4; keys.push(q); }
+  const K = DANCE_K;
+  DANCE.forEach((seg0, si) => {
+    const s0 = t0, base = sp0, seg = { ...seg0, go: seg0.go && seg0.go.map(v => v * K), turn: seg0.turn && seg0.turn * K };
+    for (const k of seg.keys) { const q = { ...k, t: k.t * K + s0 }; if (k.sp != null) q.sp = k.sp + base; if (k.RT) q.RT = k.RT + si * 4; if (k.LT) q.LT = k.LT + si * 4; keys.push(q); }
     const sps = seg.keys.filter(k => k.sp != null); if (sps.length) sp0 = base + sps[sps.length - 1].sp;
     ev.push({ t: s0, fn: mv => danceGo(mv, seg, s0) });
-    for (const [ht, fn] of seg.hits || []) ev.push({ t: s0 + ht, fn: mv => fn(mv, mv.tg, R) });
-    t0 += seg.T;
+    for (const [ht, fn] of seg.hits || []) ev.push({ t: s0 + ht * K, fn: mv => { fn(mv, mv.tg, R); if (mv.tg && alive(mv.tg)) G.shake = Math.max(G.shake, .07); } });
+    t0 += seg.T * K;
   });
   const mv = dgMove(keys, { T: t0 + .02, cdK: .9, ev });
   mv.R = R; mv.aim = p.yaw;
@@ -9297,6 +9301,9 @@ const SHADE_MOVES = [
     { t: .42, R: [.25, .4, 1.55], Rd: [0, -10], L: [.25, -.32, 1.6], Ld: [10, -10], c: .25, l: .1 }],
 ];
 const SHADE_HIT_T = [.13, .14, .15, .14, .15];
+// 분신 속도(12/5): 몸짓 박자표에 곱하는 값 · 번쩍 돌진 시간 · 혼자 덤비는 간격
+const SHADE_K = .62, SHADE_DASH = [.05, .05, .008], SHADE_CD = [.5, .25];
+const dgScale = (keys, k) => keys.map(q => ({ ...q, t: q.t * k }));
 function shadesSpawn(R) {
   const p = G.player; (G.shades || []).forEach(sh => { if (sh.die == null) shadeEnd(sh); });
   G.shades = (G.shades || []).filter(sh => sh.die != null);
@@ -9338,17 +9345,18 @@ function shadeStrike(sh, e, mult) {
   let tx = e.x + Math.cos(a) * reach, ty = e.y + Math.sin(a) * reach;
   if (!canStand(tx, ty, .35)) { tx = e.x + Math.cos(base) * reach; ty = e.y + Math.sin(base) * reach; if (!canStand(tx, ty, .35)) { tx = sh.x; ty = sh.y; } }
   shadeGhost(sh, .34);
-  sh.dash = { x0: sh.x, y0: sh.y, x1: tx, y1: ty, t: 0, T: .08 + Math.min(.08, d * .012), e, mult, gt: 0 };
+  sh.dash = { x0: sh.x, y0: sh.y, x1: tx, y1: ty, t: 0, T: SHADE_DASH[0] + Math.min(SHADE_DASH[1], d * SHADE_DASH[2]), e, mult, gt: 0 };
   sh.yaw = Math.atan2(ty - sh.y, tx - sh.x); sh.mv = null;
+  fsSpeed(sh.x, sh.y, tx, ty, .18, [196, 176, 255], 5);   // 번쩍 날아가는 길에 보랏빛 속도선
   sound('flash_step', .25);
 }
 function shadeStab(sh, e, mult) {
   const i = sh.mi++ % SHADE_MOVES.length, two = dgDual(), item = two && i % 2 ? C.equip.off : C.equip.main;
   sh.yaw = Math.atan2(e.y - sh.y, e.x - sh.x);
-  sh.mv = dgMvNew(SHADE_MOVES[i], { yaw: sh.yaw, ramp: SMEAR_RAMPS.shadow, ev: [{ t: SHADE_HIT_T[i], fn: () => {
+  sh.mv = dgMvNew(dgScale(SHADE_MOVES[i], SHADE_K), { yaw: sh.yaw, ramp: SMEAR_RAMPS.shadow, ev: [{ t: SHADE_HIT_T[i] * SHADE_K, fn: () => {
     if (!alive(e) || Math.hypot(e.x - sh.x, e.y - sh.y) > e.r + 1.7) return;
     shadeHitAs(sh, () => { wake(e); dealDamage(e, item, mult); });
-    pfx('hit-spark', e.x, e.y, { z: 1, k: .8, light: .5, palette: VOID_PAL }); burst(e.x, e.y, 1, 5, DG_VC); sound('sk_tick', .3);
+    pfx('hit-spark', e.x, e.y, { z: 1, k: .8, light: .5, palette: VOID_PAL }); burst(e.x, e.y, 1, 5, DG_VC); sound('sk_tick', .3); G.shake = Math.max(G.shake, .05);
   } }] });
 }
 // 내가 칠 때 따라 치기: 쉬고 있는 분신이 내가 노리는 적에게 (없으면 그 자리에서 같은 쪽으로 허공을 베요)
@@ -9359,8 +9367,8 @@ function shadeEcho(k) {
   for (const sh of L) {
     if (sh.die != null || sh.dash || (sh.mv && sh.mv.t < sh.mv.T * .7) || G.time - sh.born < .35) continue;
     if (e0) shadeStrike(sh, e0, k * sh.R);
-    else { sh.yaw = p.yaw; sh.mv = dgMvNew(SHADE_MOVES[sh.mi++ % SHADE_MOVES.length], { yaw: p.yaw, ramp: SMEAR_RAMPS.shadow }); }
-    sh.cd = Math.max(sh.cd, .6); n++;
+    else { sh.yaw = p.yaw; sh.mv = dgMvNew(dgScale(SHADE_MOVES[sh.mi++ % SHADE_MOVES.length], SHADE_K), { yaw: p.yaw, ramp: SMEAR_RAMPS.shadow }); }
+    sh.cd = Math.max(sh.cd, .35); n++;
   }
   if (n) later(.05, () => heroGhost(DG_VC, .26, .5));   // 나도 보랏빛 잔상을 남겨요
 }
@@ -9380,7 +9388,7 @@ function shadeTick(dt) {
     if (sh.dash) {   // 번쩍: 아주 빨리 미끄러지며 잔상
       const D = sh.dash; D.t += dt; const k = EASE.outQuad(clamp(D.t / D.T, 0, 1));
       sh.x = lerp(D.x0, D.x1, k); sh.y = lerp(D.y0, D.y1, k);
-      if (D.t - D.gt > .03) { D.gt = D.t; shadeGhost(sh, .26, .6); }
+      if (D.t - D.gt > .02) { D.gt = D.t; shadeGhost(sh, .26, .6); }
       if (D.t >= D.T) { sh.dash = null; flashLine(D.x0, D.y0, sh.x, sh.y, [176, 140, 255], 1.1); pfx('blink-in', sh.x, sh.y, { z: 1, r: .45, life: .3, palette: VOID_PAL }); if (alive(D.e)) shadeStab(sh, D.e, D.mult); }
       continue;
     }
@@ -9393,7 +9401,8 @@ function shadeTick(dt) {
     const [f, s] = SHADE_FORM[sh.i], c = Math.cos(p.yaw), sn = Math.sin(p.yaw), tx = p.x + c * f - sn * s, ty = p.y + sn * f + c * s;
     const dx = tx - sh.x, dy = ty - sh.y, d = Math.hypot(dx, dy);
     if (d > 9) { shadeGhost(sh, .3); sh.x = canStand(tx, ty, .35) ? tx : p.x; sh.y = canStand(tx, ty, .35) ? ty : p.y; pfx('shadow-tendrils', sh.x, sh.y, { r: .6, life: .6, palette: VOID_PAL }); continue; }
-    const v = d > .25 ? Math.min(d * 5, 7.5) : 0, step = Math.min(d, v * dt);
+    const v = d > .25 ? Math.min(d * 7, 11) : 0, step = Math.min(d, v * dt);
+    if (v > 6 && G.time - (sh.runG || 0) > .07) { sh.runG = G.time; shadeGhost(sh, .22, .5); }   // 내달려 따라올 땐 잔상
     if (step > 0) {
       const nx = sh.x + dx / d * step, ny = sh.y + dy / d * step;
       if (canStand(nx, ny, .35)) { sh.x = nx; sh.y = ny; } else if (canStand(nx, sh.y, .35)) sh.x = nx; else if (canStand(sh.x, ny, .35)) sh.y = ny;
@@ -9404,7 +9413,7 @@ function shadeTick(dt) {
     sh.yaw += clamp(angDiff(want, sh.yaw), -10 * dt, 10 * dt);
     if ((sh.cd -= dt) <= 0) {   // 가만있어도 가까운 적을 노려요
       const t = shadeTarget(sh, 4.5);
-      if (t) { shadeStrike(sh, t, .35 * sh.R); sh.cd = .95 + Math.random() * .35; } else sh.cd = .25;
+      if (t) { shadeStrike(sh, t, .22 * sh.R); sh.cd = SHADE_CD[0] + Math.random() * SHADE_CD[1]; } else sh.cd = .2;   // 짧은 간격으로 옆구리를 바꿔 가며
     }
     if (!STILL && Math.random() < dt * 9) G.sparks.push({ x: sh.x + (Math.random() - .5) * .7, y: sh.y + (Math.random() - .5) * .7, z: .05, vx: 0, vy: 0, vz: .5 + Math.random() * .5, t: 0, life: .5, color: [70, 54, 112], small: true });   // 발밑 그림자 연기
   }

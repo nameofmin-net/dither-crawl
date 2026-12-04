@@ -6306,42 +6306,142 @@ function backShot(R) {
   later(.12, () => { fireArrow(p.yaw, { mult: 1.5 * R }); sound('bow'); });
   later(.36, () => dustRing(p.x, p.y, 6, .5));
 }
-// 정령 매: 하늘빛 매가 머리 위를 돌다가 1초마다 가까운 적에게 내리꽂혀 쪼고 돌아와요
+// 정령 매 (12/4 새로, 사용자: "파랑새 소환하는 스킬의 새도 좀 개선"): 파랑새빛 정령 매가 머리 위를 돌다가 1초마다 가까운 적에게 내리꽂혀 할퀴고 돌아와요.
+//   몸은 공(깊이 비교: 짙은 파랑 등·흰 가슴·검은 눈 띠·빛나는 눈·금 갈고리 부리·뒤로 넘긴 볏), 날개는 모아쏘기 날개처럼 깃을 한 장씩
+//   (lwShape·lwDraw: 판 u 바깥·v 앞 — 내려칠 땐 활짝, 올려칠 땐 반쯤 접고, 가끔 미끄러지듯 활공), 돌 땐 안쪽으로 기울고(bank),
+//   내리꽂을 땐 날개를 뒤로 접고 머리부터(fold·pitch), 꼬리는 부채 깃 다섯 + 지나온 길(H.tr)을 따라 물결치는 빛 꼬리 둘
+const HK_PAL = ['#0e1744', '#173a9c', '#1f55c4', '#2f7de6', '#4aa8f6', '#a6dcff', '#eaf8ff'];
+let HK_R = null;
+const hkRamp = () => HK_R || (HK_R = HK_PAL.map(h => rgb(...hexRGB(h))));
+const HK_COL = [150, 220, 255], HK_K = 2.05, HK_L = .88;
+const hawkNew = p => ({ x: p.x, y: p.y, z: 1.1, a: p.yaw + Math.PI, mode: 'orbit', t: 0, age: 0, yaw: p.yaw, pitch: .6, bank: 0, ph: 0, amp: .8, fold: 0, hot: 1, n: 0, tr: [], trT: 0 });
+function hawkPuff(H, k) {   // 깃털·빛 고리 (나타날 때·사라질 때)
+  pfx('feather-burst', H.x, H.y, { z: H.z, r: .5 * k + .3, life: .7, light: .15, palette: HK_PAL });
+  G.fx.push({ type: 'ring', x: H.x, y: H.y, t0: G.time, r: .6 + .6 * k, col: HK_COL, T: .25 });
+  for (let n = 0; n < 14; n++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; G.sparks.push({ x: H.x, y: H.y, z: H.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - .3) * 2, t: 0, life: .35 + Math.random() * .3, color: n % 3 ? HK_COL : [255, 255, 255], small: true, float: true }); }
+}
 function hawkTick(dt) {
   const p = G.player;
-  if (!(p.hawkT > 0)) { G.hawk = null; return; }
-  const H = G.hawk || (G.hawk = { x: p.x, y: p.y, z: 3, a: 0, mode: 'orbit', t: 0, yaw: 0 });
-  H.t += dt; H.a += dt * 2.6;
-  const ox = p.x + Math.cos(H.a) * 1.5, oy = p.y + Math.sin(H.a) * 1.5, oz = 2.7 + Math.sin(G.time * 3) * .15;
-  let tx = ox, ty = oy, tz = oz, k = Math.min(1, dt * 7);
-  if (H.mode === 'dive') {
-    const e = H.e; if (!alive(e)) { H.mode = 'orbit'; }
-    else { tx = e.x; ty = e.y; tz = 1.1; k = Math.min(1, dt * 16);
-      if (Math.hypot(H.x - e.x, H.y - e.y) < .35 && H.z < 1.5) { H.mode = 'back'; H.t = 0; const was = G.curSk; G.curSk = 'bw_u_hawk'; try { skillHit(e, H.K); } finally { G.curSk = was; } pfx('feather-burst', e.x, e.y, { z: 1, r: .5, life: .5, palette: ELEM_PAL.cold }); burst(e.x, e.y, 1.2, 8, [170, 225, 255]); sound('hit_stab', .8); sound('sk_whoosh', .4); } }
-  } else if (H.mode === 'back' && H.t > .35) H.mode = 'orbit';
-  const px = H.x, py = H.y; H.x = lerp(H.x, tx, k); H.y = lerp(H.y, ty, k); H.z = lerp(H.z, tz, k);
-  if (Math.hypot(H.x - px, H.y - py) > .002) H.yaw = Math.atan2(H.y - py, H.x - px);
-  if (Math.random() < dt * (H.mode === 'dive' ? 60 : 16)) G.sparks.push({ x: H.x - Math.cos(H.yaw) * .5, y: H.y - Math.sin(H.yaw) * .5, z: H.z, vx: 0, vy: 0, vz: -.3, t: 0, life: H.mode === 'dive' ? .3 : .5, color: Math.random() < .5 ? [170, 225, 255] : [255, 255, 255], small: true, float: true });   // 깃털빛 꼬리
-}
-function hawkDive(e, K) { const H = G.hawk; if (!H || !alive(e)) return false; H.mode = 'dive'; H.e = e; H.K = K; H.t = 0; sound('sk_whoosh', .6); return true; }
-function drawHawk() {   // 몸길이 약 1.3칸·날개 폭 약 2.4칸: 주인공 머리 위에서 한눈에 매로 보이게
-  const H = G.hawk; if (!H) return;
-  const c = Math.cos(H.yaw), s = Math.sin(H.yaw), dive = H.mode === 'dive', fl = dive ? -.5 : Math.sin(G.time * 11), K = 1.9,
-    B = [86, 160, 230], L = [214, 242, 255], Dk = [40, 88, 160], Gd = [255, 214, 120];
-  const P = (f, sd, z) => [H.x + c * f * K - s * sd * K, H.y + s * f * K + c * sd * K, H.z + z * K];
-  castShadow(H.x, H.y, .15, dive ? .4 : .6);
-  for (const sd of [-1, 1]) {   // 날개: 안쪽 깃(밝은 앞 가장자리)과 바깥 칼깃(어두운 끝), 위아래로 퍼덕임
-    const span = dive ? .34 : .64, A = project(...P(.1, sd * .05, 0)), Bq = project(...P(-.16, sd * .05, 0)),
-      E = project(...P(.02, sd * span * .55, fl * .18)), C = project(...P(-.08, sd * span, fl * .34)), Dq = project(...P(-.26, sd * span * .78, fl * .26));
-    const light = (v, q) => (q < .28 ? rgb(...L) : rgb(...B)), dark = (v, q) => (q > .55 ? rgb(...Dk) : rgb(...B));
-    fillTri([A.sx, A.sy, 0, 0], [Bq.sx, Bq.sy, 1, 0], [E.sx, E.sy, 0, 1], light);
-    fillTri([E.sx, E.sy, 0, 0], [Bq.sx, Bq.sy, 1, 0], [C.sx, C.sy, 0, 1], dark); fillTri([Bq.sx, Bq.sy, 0, 0], [Dq.sx, Dq.sy, 1, 0], [C.sx, C.sy, 0, 1], dark);
+  let H = G.hawk;
+  if (!(p.hawkT > 0)) {   // 끝: 한 번 울고 위로 솟으며 깃털로 흩어져요
+    if (!H) return;
+    if (H.mode !== 'leave') { H.mode = 'leave'; H.t = 0; hawkPuff(H, .6); sound('hawk_cry', .35); sound('sk_whoosh', .4); }
+    else if (H.t > .55) { pfx('blink-out', H.x, H.y, { z: H.z, r: .5, life: .4, palette: HK_PAL }); G.hawk = null; return; }
   }
-  capsule(P(-.24, 0, -.01), P(.12, 0, .02), .055, .075, () => B, 'gloss');   // 몸
-  for (const sd of [-1, 0, 1]) capsule(P(-.24, 0, -.01), P(-.44, sd * .07, -.03), .04, .03, () => (sd ? Dk : L), 'solid');   // 부채꼴 꽁지
-  sphere(...P(.19, 0, .06), .075, L, 'gloss'); sphere(...P(.22, .035, .09), .018, [20, 30, 60], 'solid');   // 머리·눈
-  capsule(P(.25, 0, .05), P(.31, 0, .02), .03, .012, () => Gd, 'solid');   // 굽은 부리
-  if (dive) for (const sd of [-1, 1]) capsule(P(-.02, sd * .04, -.08), P(.08, sd * .05, -.16), .02, .015, () => Gd, 'solid');   // 내리꽂을 땐 발톱을 앞으로
+  if (!H) H = G.hawk = hawkNew(p);
+  if (!(dt > 0)) return;
+  H.t += dt; H.age += dt; H.a += dt * 2.3; H.hot = Math.max(0, H.hot - dt * 3);
+  const ox = p.x + Math.cos(H.a) * 1.6, oy = p.y + Math.sin(H.a) * 1.6, oz = 2.6 + Math.sin(G.time * 2.6) * .18;
+  let tx = ox, ty = oy, tz = oz, k = Math.min(1, dt * (H.age < .6 ? 4.5 : 7));
+  if (H.mode === 'dive') {
+    const e = H.e;
+    if (!alive(e)) { H.mode = 'back'; H.t = 0; }
+    else { tx = e.x - Math.cos(H.yaw) * .15; ty = e.y - Math.sin(H.yaw) * .15; tz = 1.05; k = Math.min(1, dt * 15);
+      if (Math.hypot(H.x - e.x, H.y - e.y) < .45 && H.z < 1.55) hawkStrike(H, e); }
+  } else if (H.mode === 'back') { tz = oz + .6 * Math.max(0, 1 - H.t / .45); k = Math.min(1, dt * 8); if (H.t > .45) H.mode = 'orbit'; }
+  else if (H.mode === 'leave') { tx = H.x + Math.cos(H.yaw) * 1.5; ty = H.y + Math.sin(H.yaw) * 1.5; tz = H.z + 2.5; k = Math.min(1, dt * 3.5); }
+  const px = H.x, py = H.y, pz = H.z;
+  H.x = lerp(H.x, tx, k); H.y = lerp(H.y, ty, k); H.z = lerp(H.z, tz, k);
+  const vx = (H.x - px) / dt, vy = (H.y - py) / dt, vz = (H.z - pz) / dt, vh = Math.hypot(vx, vy);
+  if (vh > .08) {   // 날아가는 쪽을 보고, 도는 만큼 안쪽으로 기울어요
+    const y0 = H.yaw, dy = Math.atan2(Math.sin(Math.atan2(vy, vx) - y0), Math.cos(Math.atan2(vy, vx) - y0));
+    H.yaw += dy * Math.min(1, dt * 12);
+    H.bank = lerp(H.bank, clamp(-(H.yaw - y0) / dt * .15, -.6, .6), Math.min(1, dt * 6));
+  } else H.bank = lerp(H.bank, 0, Math.min(1, dt * 4));
+  H.pitch = lerp(H.pitch, clamp(Math.atan2(vz, Math.max(vh, .6)), -1.15, .7), Math.min(1, dt * 9));
+  // 날갯짓: 돌 땐 퍼덕이다 가끔 활공, 쪼고 솟을 땐·떠날 땐 세게, 내리꽂을 땐 접음
+  const glide = H.mode === 'orbit' && H.age > 1 && H.age % 2.6 > 1.6, hard = H.mode === 'back' || H.mode === 'leave' || H.age < .6;
+  H.amp = lerp(H.amp, H.mode === 'dive' ? 0 : glide ? .06 : hard ? .65 : .45, Math.min(1, dt * 6));
+  H.ph += dt * (hard ? 17 : glide ? 4 : 11);
+  H.fold = lerp(H.fold, H.mode === 'dive' ? 1 : 0, Math.min(1, dt * (H.mode === 'dive' ? 12 : 5)));
+  if ((H.trT -= dt) <= 0) {   // 빛 꼬리가 따라갈 길: 꼬리 뿌리 자리를 .03초마다
+    H.trT = .025; const c = Math.cos(H.yaw) * Math.cos(H.pitch), s = Math.sin(H.yaw) * Math.cos(H.pitch);
+    H.tr.unshift([H.x - c * .5 * HK_K, H.y - s * .5 * HK_K, H.z - Math.sin(H.pitch) * .5 * HK_K]); if (H.tr.length > 9) H.tr.length = 9;
+  }
+  if (Math.random() < dt * (H.mode === 'dive' ? 50 : 12)) {   // 깃 끝에서 흩날리는 빛 알갱이
+    const sd = Math.random() < .5 ? 1 : -1, w = .9 + Math.random() * .4;
+    G.sparks.push({ x: H.x - Math.sin(H.yaw) * sd * w - Math.cos(H.yaw) * .3, y: H.y + Math.cos(H.yaw) * sd * w - Math.sin(H.yaw) * .3, z: H.z, vx: 0, vy: 0, vz: -.25, t: 0, life: H.mode === 'dive' ? .3 : .55, color: Math.random() < .5 ? HK_COL : [255, 255, 255], small: true, float: true });
+  }
+}
+function hawkDive(e, K) {
+  const H = G.hawk; if (!H || !alive(e) || H.mode === 'leave') return false;
+  H.mode = 'dive'; H.e = e; H.K = K; H.t = 0; sound('sk_whoosh', .6); sound('cloth2', .25);
+  return true;
+}
+function hawkStrike(H, e) {   // 발톱으로 할퀴고 날개를 쳐 솟아올라요
+  H.mode = 'back'; H.t = 0; H.hot = 1; H.n++;
+  const was = G.curSk; G.curSk = 'bw_u_hawk'; try { skillHit(e, H.K); } finally { G.curSk = was; }
+  pfx('claw-swipe', e.x, e.y, { z: 1, r: .6, angle: H.yaw, palette: HK_PAL });
+  pfx('feather-burst', e.x, e.y, { z: 1.2, r: .4, life: .5, light: .15, palette: HK_PAL });
+  G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: .8, col: HK_COL, T: .2 });
+  burst(e.x, e.y, 1.2, 10, [170, 225, 255]); dustRing(e.x, e.y, 6, .4, [150, 200, 240]);
+  sound('hit_stab', .8); sound('sk_whoosh', .4); if (H.n % 3 === 1) sound('hawk_cry', .22);
+  G.shake = Math.max(G.shake || 0, .06);
+}
+function hawkGuard(p) {   // 매가 주인공 대신 맞아요: 날개를 펼쳐 막는 번쩍임과 깃털
+  const H = G.hawk; if (!H) return;
+  H.hot = 1; pfx('feather-burst', p.x, p.y, { z: 1.3, r: .5, life: .5, light: .15, palette: HK_PAL });
+  G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: .9, col: HK_COL, T: .18 }); sound('cloth1', .35);
+}
+function drawHawk() {
+  const H = G.hawk; if (!H) return;
+  const Rr = hkRamp(), ag = Math.min(1, H.age / .45), lv = H.mode === 'leave' ? clamp(H.t / .55, 0, 1) : 0;
+  const sc = (ag < 1 ? 1 + 2.7 * (ag - 1) ** 3 + 1.7 * (ag - 1) ** 2 : 1) * (1 - .7 * lv);   // 나타날 땐 튀어나오듯 커지고, 떠날 땐 작아져요
+  if (lv >= 1 || sc <= .05) return;
+  const K = HK_K * sc, cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), cp = Math.cos(H.pitch), sp = Math.sin(H.pitch), cb = Math.cos(H.bank), sb = Math.sin(H.bank);
+  const F = [cy * cp, sy * cp, sp], L0 = [-sy, cy, 0], U0 = [-sp * cy, -sp * sy, cp];
+  const Lf = [L0[0] * cb + U0[0] * sb, L0[1] * cb + U0[1] * sb, U0[2] * sb], Up = [U0[0] * cb - L0[0] * sb, U0[1] * cb - L0[1] * sb, U0[2] * cb];
+  const P = (f, l, u) => [H.x + (F[0] * f + Lf[0] * l + Up[0] * u) * K, H.y + (F[1] * f + Lf[1] * l + Up[1] * u) * K, H.z + (F[2] * f + Lf[2] * l + Up[2] * u) * K];
+  const hot = H.hot, hc = c => hot > 0 ? c.map(v => Math.round(v + (255 - v) * hot * .7)) : c;
+  const Bk = hc([34, 82, 196]), Bm = hc([62, 138, 236]), Bl = hc([130, 204, 255]), Wh = hc([236, 248, 255]), Mk = [16, 24, 60], Gd = [255, 208, 104];
+  castShadow(H.x, H.y, .15, .32 * sc, H.mode === 'dive' ? .45 : .28);
+  // 빛 꼬리 둘: 지나온 길을 따라 물결치며 옅어져요 (몸보다 먼저: 몸이 덮음)
+  let tr = H.tr;
+  for (let i = 1, acc = 0; i < tr.length; i++) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1], tr[i][2] - tr[i - 1][2]); if (acc > .6 * K) { tr = tr.slice(0, i + 1); break; } }   // 빨리 날 땐 짧게 (길게 늘어진 두 줄이 다리처럼 보이지 않게)
+  if (tr.length > 2) for (const sg of [1, -1]) {
+    let q0 = null;
+    for (let i = 0; i < tr.length; i++) {
+      const u = i / (tr.length - 1), w = (sg * (.035 + .05 * u) + .04 * u * Math.sin(G.time * 10 - i * .9 + sg)) * K, T = tr[i];
+      const q = project(T[0] + L0[0] * w, T[1] + L0[1] * w, T[2] - .04 * u * K);
+      if (q0) { const n = Math.max(1, Math.ceil(Math.hypot(q.sx - q0.sx, q.sy - q0.sy))), a = (1 - u) ** 1.5 * .6 * (1 - lv);
+        for (let j = 0; j < n; j++) { const f = j / n, ix = Math.round(lerp(q0.sx, q.sx, f)), iy = Math.round(lerp(q0.sy, q.sy, f)), d = lerp(q0.d, q.d, f);
+          if (u > .55 && bayerAt(ix, iy) < (u - .55) * 1.8) continue;
+          fsInkA(ix, iy, d, Rr[u < .25 ? 5 : 4], a, .45); } }
+      q0 = q;
+    }
+  }
+  // 부채꼴 꽁지: 활공·솟을 땐 넓게, 내리꽂을 땐 모아요
+  const fan = lerp(.12, .035, H.fold);
+  for (const sd of [-2, -1, 0, 1, 2]) capsule(P(-.15, sd * .015, .02), P(-.36 + Math.abs(sd) * .02, sd * fan, .005 + .008 * Math.abs(sd)), .045, .034, () => (sd ? Bm : Bl), 'gloss');
+  capsule(P(-.16, 0, .03), P(-.33, 0, .02), .036, .024, () => Wh, 'solid');   // 꽁지 가운데 흰 띠
+  // 몸: 등은 짙은 파랑, 아래·가슴은 희게
+  capsule(P(-.16, 0, .03), P(.07, 0, .05), .1, .125, () => Bk, 'gloss');
+  capsule(P(-.1, 0, -.02), P(.08, 0, -.005), .085, .105, () => Wh, 'gloss');
+  sphere(...P(.12, 0, .025), .108, Wh, 'gloss');
+  // 머리: 파랑 머리·흰 뺨·검은 눈 띠·빛나는 눈·금 갈고리 부리·뒤로 넘긴 볏
+  sphere(...P(.22, 0, .105), .098, Bm, 'gloss');
+  sphere(...P(.262, 0, .08), .062, Wh, 'gloss');
+  for (const sd of [-1, 1]) { capsule(P(.285, sd * .056, .12), P(.18, sd * .084, .11), .019, .013, () => Mk, 'solid'); sphere(...P(.278, sd * .062, .128), .022, hc([210, 248, 255]), 'glow'); }
+  capsule(P(.3, 0, .105), P(.36, 0, .088), .038, .02, () => Gd, 'gloss'); capsule(P(.355, 0, .088), P(.375, 0, .052), .019, .01, () => [226, 160, 60], 'solid');   // 갈고리 부리
+  for (const [l, a, b] of [[0, .2, .15], [.03, .17, .12], [-.03, .17, .12]]) capsule(P(.19, l, .18), P(.06, l * 1.6, a + .06), .026, .012, () => (l ? Bl : Wh), 'gloss');   // 볏
+  // 몸을 감싼 옅은 빛 (어두운 숲에서도 보이게): 몸 뒤 깊이로, 디더로 성기게
+  { const c = project(...P(.04, 0, .04)), rr = .42 * K * S, d0 = c.d - .45 * K, x0 = Math.max(clipX0, Math.floor(c.sx - rr)), x1 = Math.min(clipX1, Math.ceil(c.sx + rr)), y0 = Math.max(clipY0, Math.floor(c.sy - rr)), y1 = Math.min(clipY1, Math.ceil(c.sy + rr));
+    for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) { const q = Math.hypot(ix + .5 - c.sx, iy + .5 - c.sy) / rr; if (q >= 1 || bayerAt(ix, iy) > .55) continue; fsInkA(ix, iy, d0, Rr[4], (1 - q) ** 2 * (.32 + .3 * hot) * (1 - lv), .7); } }
+  // 발: 평소엔 배 밑에 모으고, 내리꽂을 땐 앞으로 뻗어 펼침
+  for (const sd of [-1, 1]) {
+    const fo = H.fold, a = P(-.02, sd * .04, -.06), b = P(lerp(-.1, .17, fo), sd * lerp(.035, .06, fo), lerp(-.12, -.16, fo));
+    capsule(a, b, .02, .014, () => Gd, 'solid');
+    if (fo > .3) for (const c of [-1, 0, 1]) capsule(b, P(lerp(-.1, .17, fo) + .05, sd * .06 + c * .028, -.19), .011, .007, () => [40, 36, 30], 'solid');
+  }
+  // 날개 (깃을 한 장씩): 바깥 W는 날갯짓 각 φ만큼 위아래, 판은 앞전이 앞으로·깃이 뒤로 늘어지게 돌려서
+  const al = 1.3 * (1 - lv * .8), down = 1 - Math.max(0, -Math.sin(H.ph)) * Math.min(1, H.amp * 2);   // 올려칠 땐 반쯤 접어요
+  const cph = Math.cos(H.ph), phi = lerp(.08 + H.amp * cph * (cph > 0 ? 1.05 : .55), .7, H.fold), o = lerp(lerp(.58, 1, down), .2, H.fold), th = .685 + lerp(.08, .45, H.fold);
+  const shp = lwShape(o, 1.2), L = HK_L * sc, cf = Math.cos(phi), sf = Math.sin(phi), ct = Math.cos(th), st = Math.sin(th);
+  for (const sg of [1, -1]) {
+    const W = [Lf[0] * sg * cf + Up[0] * sf, Lf[1] * sg * cf + Up[1] * sf, Lf[2] * sg * cf + Up[2] * sf];
+    const U = [W[0] * ct - F[0] * st, W[1] * ct - F[1] * st, W[2] * ct - F[2] * st], V = [W[0] * st + F[0] * ct, W[1] * st + F[1] * ct, W[2] * st + F[2] * ct];
+    lwDraw(P(.03, sg * .07, .08), U, V, L, shp, Rr, al, hot, lv, G.time + (sg > 0 ? 0 : .4));
+  }
 }
 /* 화살이 나오는 곳: the bow hand as the hero was last drawn, so the shot leaves the bow at any facing */
 function bowOrigin(yaw) {
@@ -6651,7 +6751,7 @@ XFX_DRAW.lwing = f => {
 // 날개 한 쪽 그리기: 판 (u, v) → 화면은 아핀이라 픽셀마다 거꾸로 풀어 모양을 봐요. 앞전 뼈대(흰빛) · 덮깃(밝게) · 깃(앞 깃이 위, 테두리·가운데 깃대·
 //   깃 끝으로 갈수록 옅고 디더로 흩어짐) · 뿌리에서 끝으로 흐르는 빛 띠 · 둘레 옅은 번짐
 function lwDraw(root, U, V, L, shp, R, al, hot, diss, t, rot = 0) {
-  const P0 = project(root[0], root[1], root[2]), Pu = project(root[0] + U[0] * L, root[1] + U[1] * L, root[2]), Pv = project(root[0] + V[0] * L, root[1] + V[1] * L, root[2] + V[2] * L);
+  const P0 = project(root[0], root[1], root[2]), Pu = project(root[0] + U[0] * L, root[1] + U[1] * L, root[2] + (U[2] || 0) * L), Pv = project(root[0] + V[0] * L, root[1] + V[1] * L, root[2] + V[2] * L);
   const ax = Pu.sx - P0.sx, ay = Pu.sy - P0.sy, ad = Pu.d - P0.d, bx = Pv.sx - P0.sx, by = Pv.sy - P0.sy, bd = Pv.d - P0.d, det = ax * by - bx * ay;
   if (Math.abs(det) < 2) return;
   const pp = Math.sqrt(Math.abs(det)), { B1, B2, F, C } = shp, H = Math.round(hot * 2), shim = (t * 1.3) % 1.8 - .3;
@@ -8672,7 +8772,7 @@ const SKILL_LIST = [
   { id: 'bw_u_barrage', w: 'shoot', tier: 20, role: '딜', name: '폭발 연사', cd: 45, d: R => `3초 동안 터지는 화살 20발 난사 (한 발 ${Math.round(70 * R)}% + 폭발 ${Math.round(40 * R)}%)`,
     go: R => { for (let k = 0; k < 20; k++) later(k * .15, () => { const p = G.player; fireArrow(p.yaw + (Math.random() - .5) * .3, { mult: .7 * R, burst: (x, y) => { shock(x, y, { r: 1.2, col: [255, 160, 80] }); for (const e of foesNear(x, y, 1.3)) skillHit(e, .4 * R); } }); sound('sk_boomshot', sndGain('sk_boomshot', -27)); }); } },
   { id: 'bw_u_hawk', w: 'shoot', tier: 20, role: '탱', name: '정령 매', cd: 50, d: R => `${(10 * R).toFixed(1)}초 동안 매가 적의 공격 절반을 끌고, 1초마다 쪼기 (${Math.round(60 * R)}%)`,
-    go: R => { const p = G.player; p.decoyT = 10 * R; p.decoyCol = [150, 220, 255]; p.hawkT = 10 * R; p.hawkK = .6 * R; p.hawkTick = .5; G.hawk = { x: p.x, y: p.y, z: .8, a: p.yaw, mode: 'orbit', t: 0, yaw: p.yaw }; pfx('feather-burst', p.x, p.y, { z: 1.2, r: .9, life: .8, palette: ELEM_PAL.cold }); burst(p.x, p.y, 2, 22, [150, 220, 255]); sound('level'); sound('sk_whoosh', .7); } },
+    go: R => { const p = G.player; p.decoyT = 10 * R; p.decoyCol = [150, 220, 255]; p.hawkT = 10 * R; p.hawkK = .6 * R; p.hawkTick = .5; G.hawk = hawkNew(p); pfx('feather-burst', p.x, p.y, { z: 1.2, r: .9, life: .8, light: .15, palette: HK_PAL }); pfx('blink-in', p.x, p.y, { z: 1.6, r: .45, life: .45, palette: HK_PAL }); burst(p.x, p.y, 2, 22, [150, 220, 255]); sound('level'); sound('sk_whoosh', .7); sound('hawk_cry', .45); } },
   { id: 'bw_u_sky', w: 'shoot', tier: 20, role: '디버프', name: '하늘 화살', cd: 50, d: R => `조준한 넓은 곳에 5초 화살비, 이동 −${Math.round(Math.min(70, 40 * R))}%`,
     go: R => { const p = G.player, e = aimFoe(9), x = e ? e.x : p.x + Math.cos(p.yaw) * 5, y = e ? e.y : p.y + Math.sin(p.yaw) * 5; addField(x, y, 4, 5, { rain: true, slowK: Math.min(.7, .4 * R), dps: avgHit() * .5 * R, col: [236, 226, 200] }); for (let k = 0; k < 5; k++) later(k * .06, () => { fireArrow(p.yaw - 1.2 + k * .1, { mult: .1, range: 2 }); sound('bow'); }); } },
   { id: 'bw_u_cannon', w: 'shoot', tier: 20, role: '그로기', name: '관통 광선', cd: 45, d: R => `누르고 있는 동안 조준한 쪽으로 꿰뚫는 빛줄기, 0.12초마다 ${Math.round(40 * R)}%·그로기 +${Math.round(6 * R)} (최대 3초)`,
@@ -10995,7 +11095,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   const p = G.player;
   if (p.iframe > 0 || G.over || p.veilT > 0) return;
   if (p.iceArmorT > 0 && G.atkE && alive(G.atkE)) { G.atkE.slowT = Math.max(G.atkE.slowT || 0, 1); G.atkE.slowK = Math.max(G.atkE.slowK || 0, .4); }   // 얼음 갑옷
-  if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
+  if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); if (p.hawkT > 0) hawkGuard(p); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
   if (p.recallOn) cancelRecall('맞아서 귀환이 끊겼어요');   // 빛기둥이 솟은 뒤(RECALL_GO)엔 무적이라 안 끊겨요
   p.combatT = 0;
   const A = G.atkE;
@@ -18853,6 +18953,7 @@ const SFX = {
   dragon_roar: { L: [[['dragon_roar'], .55], [['sk_fire'], .2, .05]], syn: 0, rate: [.95, 1.02] },
   wave_whoosh: { L: [[['wave_whoosh'], .45]], syn: 0, rate: [.9, 1] },
   // 모아쏘기 빛 날개 (12/4, 있던 샘플 겹침): 돋아남 = 옷깃·작은 바람·옅은 반짝, 다 모음 = 싱잉볼·반짝·성가 빛, 쏨 = 활·큰 바람(끝까지 모으면 빛줄기·종까지)
+  hawk_cry: { L: [[['hawk_cry'], .5]], syn: 0, rate: [.94, 1.08] },
   snipe_wing: { L: [[['cloth1', 'cloth2'], .3], [['whoosh_m'], .25, .02, .8], [['shim_soft'], .22, .06]], syn: 0, rate: [.95, 1.05] },
   snipe_full: { L: [[['fbell_s'], .3], [['sparkle'], .3, .02], [['sk_holy'], .2, .04]], syn: 0, rate: [1, 1] },
   snipe_shot: { L: [[['bow1', 'bow2'], .55], [['wave_whoosh'], .45, .01], [['cloth1', 'cloth2'], .3, 0, .7]], syn: 0, rate: [.95, 1.05] },

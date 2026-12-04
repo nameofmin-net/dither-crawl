@@ -49,9 +49,13 @@ final class Site {
     static final String RAW = "https://raw.githubusercontent.com/" + REPO + "/";
     static final String UA = "DitherCrawlApp";
 
-    static final int UP_TO_DATE = 0, UPDATED = 1, OFFLINE = 2, PARTIAL = 3, EMPTY = 4;
+    static final int UP_TO_DATE = 0, UPDATED = 1, OFFLINE = 2, PARTIAL = 3, EMPTY = 4, SKIPPED = 5;
 
-    interface Progress { void on(int done, int total, long bytes, long totalBytes); }
+    interface Progress {
+        void on(int done, int total, long bytes, long totalBytes);
+        /** 받기 전에 한 번: 받을 파일 n개·약 bytes바이트. false면 안 받고 SKIPPED(받아 둔 판은 그대로). 백그라운드 스레드에서 불림(기다려도 됨) */
+        boolean confirm(int n, long bytes);
+    }
 
     private final File dir, dl, stateFile, base;
     private String commit = "";
@@ -104,6 +108,7 @@ final class Site {
 
         final HashMap<String, String> nt = new HashMap<String, String>();
         final ArrayList<String[]> need = new ArrayList<String[]>();
+        final HashMap<String, Long> sizes = new HashMap<String, Long>();
         long total = 0;
         try {
             JSONObject t = new JSONObject(new String(get(API + "git/trees/" + latest + "?recursive=1", "application/vnd.github+json", 8000, 30000), "UTF-8"));
@@ -119,6 +124,7 @@ final class Site {
                 nt.put(path, sha);
                 if (eager(path) && !sha.equals(mine.get(path))) {
                     need.add(new String[] { path, sha });
+                    sizes.put(path, o.optLong("size"));
                     total += o.optLong("size");
                 }
             }
@@ -126,6 +132,13 @@ final class Site {
         } catch (Exception e) {
             lastError = e.toString();
             return ready() ? OFFLINE : EMPTY;
+        }
+
+        // 받기 전에 물어봄(모바일 데이터면 앱이 확인 창). 지난번에 받다 만 파일(site-dl에 크기까지 같은 것)은 빼고 셈
+        if (!need.isEmpty()) {
+            long left = 0;
+            for (String[] e : need) { File f = new File(dl, e[1]); if (!f.isFile()) left += sizes.get(e[0]); }
+            if (!progress.confirm(need.size(), left)) return SKIPPED;
         }
 
         // 받기: site-dl/{blob sha}에 모음(끊겨도 다음에 이어 받음)

@@ -1,10 +1,14 @@
 package io.github.nameofmin.dithercrawl;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,6 +38,8 @@ import org.json.JSONObject;
 
 import java.security.SecureRandom;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 디더 크롤 앱: 화면 가득(몰입 모드·가로) 웹뷰 하나.
@@ -272,10 +278,55 @@ public class MainActivity extends Activity {
                     @Override public void on(final int done, final int total, final long bytes, final long totalBytes) {
                         ui.post(new Runnable() { @Override public void run() { showProgress(done, total, bytes, totalBytes); } });
                     }
+                    @Override public boolean confirm(int n, long bytes) { return askData(n, bytes); }
                 });
                 ui.post(new Runnable() { @Override public void run() { updating = false; updateDone(r); } });
             }
         }, "site-update").start();
+    }
+
+    /** 와이파이처럼 요금이 안 드는 망이 아니면 받기 전에 묻는다(백그라운드 스레드에서 불려 답을 기다림) */
+    private boolean askData(final int n, final long bytes) {
+        if (!metered()) return true;
+        final CountDownLatch answered = new CountDownLatch(1);
+        final AtomicBoolean yes = new AtomicBoolean();
+        ui.post(new Runnable() {
+            @Override public void run() {
+                if (isFinishing()) { answered.countDown(); return; }
+                String size = bytes >= 1048576 ? String.format(Locale.KOREA, "약 %.1f MB", bytes / 1048576.0) : String.format(Locale.KOREA, "약 %d KB", Math.max(1, bytes / 1024));
+                String msg = (firstRun ? "게임을 시작하려면 파일 " + n + "개(" + size + ")를 받아야 해요."
+                                       : "새 업데이트가 있어요. 파일 " + n + "개(" + size + ")를 받아요.")
+                        + "\n\n와이파이에 연결되어 있지 않아 모바일 데이터가 사용돼요(요금이 나올 수 있어요). 지금 받을까요?";
+                status.setText(firstRun ? "게임 파일을 받을까요?" : "업데이트를 받을까요?");
+                try {
+                    new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle("모바일 데이터 사용")
+                            .setMessage(msg)
+                            .setCancelable(false)
+                            .setPositiveButton("받기", new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface d, int w) { yes.set(true); answered.countDown(); }
+                            })
+                            .setNegativeButton(firstRun ? "나중에" : "이번엔 건너뛰기", new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface d, int w) { answered.countDown(); }
+                            })
+                            .show();
+                } catch (Exception e) {
+                    answered.countDown();   // 창을 못 띄우면(화면이 닫히는 중 등) 받지 않음
+                }
+            }
+        });
+        try { answered.await(); } catch (InterruptedException e) { return false; }
+        return yes.get();
+    }
+
+    /** 지금 망이 데이터 요금이 드는 망인지(모바일 데이터·테더링 등). 와이파이·유선이면 false */
+    private boolean metered() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            return cm != null && cm.isActiveNetworkMetered();
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     private void showProgress(int done, int total, long bytes, long totalBytes) {
@@ -288,6 +339,12 @@ public class MainActivity extends Activity {
     }
 
     private void updateDone(int r) {
+        if (r == Site.SKIPPED && !site.ready()) {
+            bar.setVisibility(View.INVISIBLE);
+            status.setText("게임 파일을 아직 받지 않았어요.\n와이파이에 연결한 뒤 「다시 시도」를 눌러 주세요.");
+            retry.setVisibility(View.VISIBLE);
+            return;
+        }
         if (r == Site.EMPTY || !site.ready()) {
             bar.setVisibility(View.INVISIBLE);
             status.setText("게임 파일을 받지 못했어요.\n인터넷에 연결한 뒤 다시 시도해 주세요.");
@@ -295,6 +352,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (r == Site.OFFLINE) toast("인터넷에 연결하지 못해 받아 둔 판으로 시작해요");
+        else if (r == Site.SKIPPED) toast("업데이트를 건너뛰고 지난 판으로 시작해요 · 와이파이에서 다시 켜면 받아요");
         else if (r == Site.PARTIAL) toast("업데이트를 다 받지 못해 지난 판으로 시작해요 · 다음에 켤 때 이어 받아요");
         else if (r == Site.UPDATED && !firstRun) toast("새 판으로 업데이트했어요 (파일 " + site.changed + "개)");
         status.setText("게임을 여는 중…");

@@ -12207,18 +12207,18 @@ function killEnemy(e) {
 // 뿌리 거인 오르둔 falls: a shower of loot, and it grows back when the forest is laid out again
 const BOSS_NAME = '뿌리 거인 오르둔';
 const BOSSES = {
-  ordun: { name: BOSS_NAME, home: '무너진 사당의 주인', uq: ['uq_ordun', 'uq_ordun2'], uqChance: .2 },
+  ordun: { name: BOSS_NAME, home: '무너진 사당의 주인', uq: ['uq_ordun', 'uq_ordun2', 'uq_ordun3'], uqChance: .2 },
   keeper: { name: '등대지기 망령 하르벤', home: '숨은 보스 · 가라앉은 등대', uq: ['uq_keeper', 'uq_keeper2', 'uq_keeper3'], uqChance: .25 },
   queen: { name: '검은물 거한 두르감', home: '안개 늪의 주인', uq: ['uq_queen', 'uq_queen2', 'uq_queen3'], uqChance: .2 },
   redback: { name: '붉은등 우두머리', home: '붉은 협곡의 주인', uq: ['uq_redback', 'uq_redback2'], uqChance: .2 },
-  frost: { name: '서리 거인 이스베른', home: '서리 고원의 주인', uq: ['uq_frost', 'uq_frost2'], uqChance: .2 },
-  lord: { name: '빈 왕좌의 성주', home: '무너진 성채의 주인', uq: ['uq_lord', 'uq_lord2'], uqChance: .2 },
+  frost: { name: '서리 거인 이스베른', home: '서리 고원의 주인', uq: ['uq_frost', 'uq_frost2', 'uq_frost3'], uqChance: .2 },
+  lord: { name: '빈 왕좌의 성주', home: '무너진 성채의 주인', uq: ['uq_lord', 'uq_lord2', 'uq_lord3'], uqChance: .2 },
   ashlord: { name: '재의 군주', home: '잿빛 화산의 주인', uq: ['uq_ash2', 'uq_ash3', 'uq_ash4'], uqChance: .2 },
-  stormward: { name: '번개빛 수호자', home: '폭풍 첨탑의 주인', uq: ['uq_storm', 'uq_storm2', 'uq_storm3'], uqChance: .2 },
+  stormward: { name: '번개빛 수호자', home: '폭풍 첨탑의 주인', uq: ['uq_storm', 'uq_storm2', 'uq_storm3', 'uq_storm4'], uqChance: .2 },
   riftlord: { name: '균열의 군주', home: '균열 심층', uq: [], uqChance: 0 },
-  rift: { name: '틈을 지키는 것', home: '별빛 틈 · 마지막 보스', uq: ['uq_rift', 'uq_rift2', 'uq_rift3'], uqChance: .25 },
+  rift: { name: '틈을 지키는 것', home: '별빛 틈 · 마지막 보스', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .25 },
   dragon: { name: '하늘을 가른 용 아그나르', home: '틈 너머 · 마지막 보스의 짐승', uq: [], uqChance: 0 },   // dragon.js: 틈을 지키는 것이 처음 쓰러지면 불러내요
-  rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3'], uqChance: .25 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
+  rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .25 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
 };
 const bossOf = e => BOSSES[e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun'];
 // a boss goes out big (after pixelfx's big-explosion and shatter-death): a long freeze on a white body, a huge poof,
@@ -12804,7 +12804,7 @@ const BAG_W = 12, BAG_H = 8;
 function itemSize(it) {
   const b = BASES[it.base] || {};
   if (b.kind) return b.hands === 2 ? [2, 3] : b.kind === 'stab' ? [1, 2] : [1, 3];
-  return ({ off: [2, 2], head: [2, 2], chest: [2, 3], hands: [2, 2], feet: [2, 2], ring: [1, 1], neck: [1, 1], relic: [1, 2] })[b.slot] || [1, 1];
+  return ({ off: [2, 2], head: [2, 2], chest: [2, 3], hands: [2, 2], feet: [2, 2], cloak: [2, 2], ring: [1, 1], neck: [1, 1], relic: [1, 2] })[b.slot] || [1, 1];
 }
 const itemArea = it => { const [w, h] = itemSize(it); return w * h; };
 const STASH_W = 10, STASH_H = 8;
@@ -14741,9 +14741,13 @@ function heroLook(p) {
     if (!feet && OF.boot) Object.assign(look, { boot: OF.boot, footKind: OF.footKind || null, bootMat: OF.bootMat || 'leather', knee: OF.knee || null });
     if (!chest && !(capeC && (capeC.c || capeC.none))) look.cape = OF.cape;
   }
-  if (p.rival) { look.cape = [70, 36, 140]; look.capeEdge = [200, 170, 255]; look.hair = [226, 226, 240]; look.eyes = [190, 110, 255]; look.tabard = [110, 70, 200]; }   // 차원 너머의 나: 흰 머리, 보라 망토
+  // 망토 칸 (12/4): 끼운 망토가 꾸미기 망토 대신 등 뒤에 (휘날림 상태는 사람마다 p.clkS)
+  const ckB = b('cloak');
+  look.cloak = ckB ? { st: ckB.cloak || 'cape', base: eq.cloak.base, rar: eq.cloak.rarity | 0, crest: ckB.crest || null, tat: ckB.tatter ? 1 + ckB.tatter : 1, S: p.clkS || (p.clkS = {}), me: p === G.player } : null;
+  if (look.cloak) look.cape = null;
+  if (p.rival) { look.cape = [70, 36, 140]; look.capeEdge = [200, 170, 255]; look.hair = [226, 226, 240]; look.eyes = [190, 110, 255]; look.tabard = [110, 70, 200]; look.cloak = null; }   // 차원 너머의 나: 흰 머리, 보라 망토
   // 프롤로그 맨몸: bare skin, a ragged loincloth, bare feet, no cloak — nothing but the torch
-  if ((G.pro || G.wake || G.bareTown) && !p.rival) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.belt = null; look.mat = 'solid'; }
+  if ((G.pro || G.wake || G.bareTown) && !p.rival) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.cloak = null; look.belt = null; look.mat = 'solid'; }
   if (p.hurt > 0) { look.shirt = [200, 90, 80]; look.stripe = [220, 120, 100]; }
   return look;
 }
@@ -14918,6 +14922,341 @@ function drawWakeMat() {
   capsule([m.x - fx * 2.05 - sx * .45, m.y - fy * 2.05 - sy * .45, .16], [m.x - fx * 2.05 + sx * .45, m.y - fy * 2.05 + sy * .45, .16], .15, .15, () => [124, 54, 46], 'cloth');   // 담요 베개
   castShadow(cx, cy, .05, .9, .6);
 }
+/* ── 망토 (12/4) ──────────────────────────────────────────────────────────────────────────────
+   망토 칸(cloak)에 끼운 망토가 등 뒤에 보여요. 옷감 한 장을 가로 CK_NU × 세로 CK_NV 마디로 나눠 목 뒤에서
+   두 어깨 위까지(깃) 걸고 아래로 늘어뜨린 뒤, 마디 사이 면을 픽셀마다 칠해요(깊이 비교, 바깥·안 두 면).
+   · 휘날림: 주인공 속도(앞·옆)·도는 빠르기·위아래 속도를 스프링으로 따라가요. 달리면 뒤로 날리고 돌면 바깥으로 펄럭,
+     떨어질 땐 위로 들려요. 물결은 깃에서 단으로 흘러가고, 공격으로 어깨가 돌면(twist) 위는 바로·아래는 늦게 따라와요.
+   · 몸(등·엉덩이·다리)을 뚫지 않게 마디마다 몸 뒤로 밀어 내요. 구르기(pitch) 동안엔 등에 감긴 채 몸을 따라 돌아요.
+   · 바깥 면은 종류(BASES[].cloak → CLOAK_STYLE)마다 무늬, 앞에서 보이는 옆자락은 어두운 안감.
+     등급마다 단 장식: 레어 단, 유니크 단·옆단·점줄, 에픽 굵은 단·지그재그 수, 레전더리는 단이 빛나며 반짝임이 흘러요.
+     고유(보스)는 둘째 색 단과 문장(crest). 깃 장식(털깃·담비 깃·깃털·이끼·밧줄)과 두건·앞 걸쇠는 엔진 공으로 덧붙여요.
+   · 엔진 공처럼 capture·XRAY·MOBSCALE·BODY·RECOLOR를 따라서 잔상·가려진 실루엣·장비창 인형에도 그대로 보여요 */
+const CK_NU = 7, CK_NV = 7;   // 가로 마디(왼쪽 끝 → 오른쪽 끝) × 세로 마디(깃 → 단)
+// len 깃에서 단까지(칸), w0·w1 깃·단 반너비, flut 펄럭임, hem·jag 단 모양, pat 무늬, collar 깃 장식, hood 두건, crest 문장
+const CLOAK_STYLE = {
+  cape:     { len: 1.45, w0: .42, w1: .56, flut: 1 },
+  mantle:   { len: .66,  w0: .47, w1: .6,  flut: .7, trim: 1, side: 1 },
+  leaf:     { len: 1.35, w0: .42, w1: .58, flut: .9, hem: .16, jag: 'tip', pat: 'leaf', collar: 'leaf' },
+  oiled:    { len: 1.5,  w0: .42, w1: .6,  flut: .75, pat: 'gloss', hood: 1 },
+  tattered: { len: 1.6,  w0: .42, w1: .62, flut: 1.25, hem: .34, jag: 'strip', holes: .5, fade: 1 },
+  hood:     { len: 1.3,  w0: .42, w1: .56, flut: .9, hood: 1 },
+  ragged:   { len: 1.4,  w0: .42, w1: .58, flut: 1.1, hem: .24, jag: 'rip', holes: .22, patch: 1 },
+  fur:      { len: 1.2,  w0: .46, w1: .6,  flut: .55, hem: .07, jag: 'fringe', pat: 'fur', collar: 'fur' },
+  royal:    { len: 1.7,  w0: .44, w1: .66, flut: .8, trim: 1, side: 1, collar: 'ermine', crest: 'shield' },
+  ember:    { len: 1.5,  w0: .42, w1: .6,  flut: 1, hem: .14, jag: 'burn', pat: 'ember', glow: 1 },
+  feather:  { len: 1.35, w0: .44, w1: .64, flut: 1.15, hem: .2, jag: 'tip', pat: 'feather', collar: 'feather' },
+  star:     { len: 1.65, w0: .42, w1: .64, flut: 1.1, hem: .08, jag: 'burn', pat: 'star', glow: 1 },
+  moss:     { len: 1.45, w0: .44, w1: .6,  flut: .7, hem: .22, jag: 'strand', pat: 'moss', collar: 'moss' },
+  web:      { len: 1.5,  w0: .42, w1: .64, flut: 1.1, hem: .16, jag: 'scallop', pat: 'web', crest: 'hourglass' },
+  sail:     { len: 1.6,  w0: .44, w1: .64, flut: 1.2, hem: .14, jag: 'rip', pat: 'sail', crest: 'skull', collar: 'rope', patch: 1 },
+};
+// 등 가운데 문장 (7x7: # 밝은 색, o 짙은 색)
+const CLOAK_CREST = {
+  shield:    ['#######', '#.....#', '#..#..#', '#.###.#', '.#.#.#.', '..#.#..', '...#...'],
+  crown:     ['#..#..#', '##.#.##', '#######', '#o#o#o#', '#######', '.......', '.......'],
+  horn:      ['##...##', '#.#.#.#', '#.....#', '.#...#.', '..#.#..', '..###..', '...#...'],
+  bolt:      ['....##.', '...##..', '..##...', '.#####.', '...##..', '..##...', '.##....'],
+  eclipse:   ['..###..', '.#ooo#.', '#ooooo#', '#ooooo#', '#ooooo#', '.#ooo#.', '..###..'],
+  skull:     ['.#####.', '#######', '#oo#oo#', '#oo#oo#', '#######', '.##o##.', '.#.#.#.'],
+  hourglass: ['.......', '.#####.', '..###..', '...#...', '..###..', '.#####.', '.......'],
+};
+// 망토 색 묶음: 바탕·등급마다 한 번 만들어 둬요 (rampOf가 색 배열마다 띠를 기억해서 같은 배열을 다시 써야 해요)
+const CK_COLS = new Map();
+function cloakCols(base, rar) {
+  const key = base + ':' + rar; let o = CK_COLS.get(key); if (o) return o;
+  const B = BASES[base] || {}, st = CLOAK_STYLE[B.cloak] || CLOAK_STYLE.cape;
+  const sh = (c, k) => c.map(v => clamp(Math.round(v * k), 0, 255)), mx = (a, b, k) => a.map((v, i) => clamp(Math.round(lerp(v, b[i], k)), 0, 255));
+  const c = B.color || [128, 92, 60], c2 = B.color2 || sh(c, .6), rc = rar >= 1 && rar <= 4 ? RARITY[rar].rgb : null;
+  const lum = q => q[0] * .3 + q[1] * .55 + q[2] * .15, bright = lum(c2) > lum(c) + 25;   // 밝은 둘째 색이면 장식(금실·털·뼈), 어두우면 같은 계열 그늘
+  const deco = bright ? c2 : sh(c, 1.45);
+  o = {
+    c, c2, lin: sh(c, st.pat === 'star' ? .8 : .68), dark: sh(c, .4), hi: mx(c, [250, 248, 236], .3), deco,
+    trim: rar === 5 || st.trim ? deco : rc ? mx(deco, rc, .6) : deco,
+    acc: rc ? mx(rc, [255, 255, 255], .15) : deco,
+    crest: st.pat === 'web' || st.pat === 'star' || st.pat === 'ember' ? c2 : deco, patch: mx(sh(c, .9), [150, 128, 96], .45),
+    flower: [238, 220, 140], silk: [244, 242, 252],
+    glow: st.glow ? c2 : rar === 4 ? [255, 196, 96] : null,
+  };
+  CK_COLS.set(key, o); return o;
+}
+// 단 모양 (0..1, 클수록 많이 잘려요): 옷감 자리 u(-1..1)에 붙어 있어 단과 같이 펄럭여요
+function cloakJag(j, u) {
+  const x = u + 1;
+  if (j === 'tip') { const f = x * 2.5 + .5; return Math.abs(f - Math.floor(f) - .5) * 2; }   // 잎·깃 끝: 뾰족한 끝이 줄지어
+  if (j === 'strip') { const f = x * 3, s = Math.floor(f); return clamp(.15 + .85 * hash(s, 7) + Math.abs(f - s - .5) * .6, 0, 1); }   // 넝마: 길이가 제각각인 갈래
+  if (j === 'rip') { const f = x * 2.2, s = Math.floor(f); return hash(s, 3) * (1 - Math.abs(f - s - .5) * 2); }   // 찢긴 자국: 크고 작은 V
+  if (j === 'fringe') return Math.floor(x * 9) & 1 ? 1 : .25;   // 털 술
+  if (j === 'burn') return noise(x * 3.2, 7.3);   // 타다 만 끝
+  if (j === 'strand') { const s = Math.floor(x * 6); return hash(s, 11) < .4 ? .05 : .55 + .45 * hash(s, 13); }   // 늘어진 이끼 가닥
+  if (j === 'scallop') { const f = x * 2; const q = (f - Math.floor(f)) * 2 - 1; return q * q; }   // 거미줄 고리
+  return 0;
+}
+// 픽셀 한 칸의 색 (0이면 비워 둠): Q는 그리는 동안 한 번 만든 묶음(띠·크기·등급)
+function cloakPix(Q, u, v, l, inner, ix, iy) {
+  const st = Q.st, bay = BAYER[(iy & 3) * 4 + (ix & 3)];
+  const vc = Q.hem ? 1 - Q.hem * cloakJag(Q.jag, u) : 1;
+  if (v > vc) return 0;
+  if (st.fade && v > .66 && bay < (v - .66) * 2.6) return 0;   // 안개 넝마: 끝으로 갈수록 흩어져요
+  if (st.holes && v > .3) {   // 구멍: 옷감에 붙은 작은 구멍들
+    const hu = (u + 1) * 4, hv = v * 7, cx = Math.floor(hu), cy = Math.floor(hv);
+    if (hash(cx * 1.7 + 3, cy * 2.3 + 5) < st.holes * .34) { const fx = hu - cx - .5, fy = hv - cy - .5; if (fx * fx * 2.4 + fy * fy * 3 < .11) return 0; }
+  }
+  if (st.pat === 'web') {   // 은실: 거미줄 줄만 꽉 차고 사이는 비쳐요
+    const x = u * Q.wAt(v), y = v * Q.len + .2, r = Math.hypot(x, y), a = Math.atan2(x, y);
+    const ra = Math.abs(((a / .5) % 1 + 1.5) % 1 - .5) * .5 * r, rr = Math.abs(((r / .42) % 1 + 1.5) % 1 - .5) * .42;
+    if (ra < .024 * Q.px || rr < .02 * Q.px) return inner ? Q.L[3] : Q.W[clamp(Math.floor(l * 3 + 2), 3, 4)];
+    if (bay < .2) return 0;   // 성긴 레이스: 줄 사이 칸이 조금씩 비쳐요
+    if (!inner && !(Q.crest && Math.abs(u) < Q.cw / Q.wAt(v) && v * Q.len > Q.cy && v * Q.len < Q.cy + Q.ch)) return Q.D[clamp(Math.floor(l * 3.4 + 1.2), 2, 4)];   // 줄 사이는 짙은 잿빛 (문장 자리는 아래에서)
+  }
+  if (inner) return Q.L[clamp(Math.floor(l * 3 + .3), 0, 2)];
+  const dv = vc - v;
+  let k = Math.floor(l * 4.4 + .2 + Math.sin(u * 9.4 + v * 1.3) * .42), R = Q.R;   // 세로 주름
+  if (Q.crest && Math.abs(u) < Q.cw / Q.wAt(v)) {   // 문장: 등 가운데 (무늬보다 위)
+    const gy = (v * Q.len - Q.cy) / Q.ch;
+    if (gy >= 0 && gy < 1) {
+      const gx = (u * Q.wAt(v) / Q.cw + 1) / 2, ch = Q.crest[Math.floor(gy * 7)][Math.min(6, Math.floor(gx * 7))];
+      if (ch === '#') return Q.K[clamp(k + 1, 2, 4)];
+      if (ch === 'o') return Q.D[clamp(k - 1, 0, 2)];
+    }
+  }
+  switch (st.pat) {
+    case 'leaf': {   // 잎 비늘: 아래로 뾰족한 잎이 줄마다 반 칸 어긋나 겹쳐요 (가장자리 어둡게·잎맥 밝게)
+      const rv = v * 8, row = Math.floor(rv), fv = rv - row, ru = (u + 1) * 2.6 + (row & 1) * .5, col = Math.floor(ru), fu = Math.abs(ru - col - .5);
+      const hw = .5 * (1 - fv * fv * .8), h = hash(col, row);
+      if (fu > hw * .82) k -= 1; else if (fu < .07 && fv < .8) k += 1;
+      if (h < .3) R = Q.D2; else if (h > .82) R = Q.H; break;
+    }
+    case 'feather': {   // 깃털 줄: 깃대 밝게, 깃 사이 어둡게, 끝은 둘째 색
+      const rv = v * 4.5, row = Math.floor(rv), fv = rv - row, ru = (u + 1) * 2.2 + (row & 1) * .5, fu = Math.abs(ru - Math.floor(ru) - .5);
+      if (fv > .5 + fu * .9) R = Q.D2;   // 깃 끝: 가운데가 아래로 뾰족
+      if (fu < .07 && fv < .85) k += 1; else if (fu > .4 || fv < .1) k -= 1; break;
+    }
+    case 'fur': k += Math.round((hash(ix, iy) - .5) * 1.1 + (hash(Math.floor((u + 1) * 12), Math.floor(v * 5)) - .5) * .8); break;   // 털결
+    case 'gloss': {   // 기름 먹인 비옷: 대비가 세고 빛 받는 곳에 흰 광, 솔기 줄
+      k = Math.floor(l * 5 - .4);
+      if (l > .8 && ((ix + iy * 2) % 5 === 0 || l > .92)) return Q.Wt;
+      if (Math.abs(((u + 1) * 1.5) % 1 - .5) > .45) k -= 1; break;
+    }
+    case 'ember': {   // 잿불: 그을린 검은 천, 단 쪽으로 불씨가 박히고 끝은 타올라요
+      k = Math.floor(l * 4 + .2 + (GRAIN_T[(iy & 63) * 64 + (ix & 63)] - .5) * .9);
+      if (dv < .045) return Q.G[4];
+      if (dv < .1) return hash(ix, iy + Math.floor(Q.t * 10)) < .55 ? Q.G[3] : Q.G[2];
+      if (dv < .24 && hash(Math.floor((u + 1) * 10), Math.floor(v * 16) + Math.floor(Q.t * 5)) < .13) return Q.G[3];
+      break;
+    }
+    case 'star': {   // 별밤: 천 속으로 밤하늘이 비치고 별이 반짝여요, 가장자리는 보랏빛
+      if (dv < .05 || 1 - Math.abs(u) < .07) return Q.G[dv < .025 ? 4 : 3];
+      const tv = hash((ix + Q.ox) & 255, (iy + Q.oy) & 255) < .035 ? 5 : VOID_TEX[((iy + Q.oy) & 127) * 128 + ((ix + Q.ox) & 127)];
+      if (tv >= 4) return tv === 6 && ((Q.t * 2.5 + ix * .37 + iy * .61) & 3) === 0 ? Q.Wt : Q.G[tv === 4 ? 2 : 4];
+      return R[clamp(tv + (l > .72 ? 1 : 0), 0, 3)];
+    }
+    case 'moss': {   // 이끼: 들쭉날쭉한 결·밝은 이끼 무더기·작은 꽃
+      k = Math.floor(l * 4.2 + .3 + (GRAIN_T[(iy & 63) * 64 + (ix & 63)] - .5) * 1.1);
+      if (noise((u + 1) * 2.5, v * 3.5 + 4) > .62) R = Q.H;
+      const fx = (u + 1) * 5, fy = v * 7, cx = Math.floor(fx), cy = Math.floor(fy);
+      if (hash(cx + 9, cy) < .14 && Math.abs(fx - cx - .5) < .17 && Math.abs(fy - cy - .5) < .17) return Q.F[4];
+      break;
+    }
+    case 'sail': {   // 돛: 가로 솔기
+      if (Math.abs((v * 5) % 1 - .5) > .45) k -= 1; break;
+    }
+  }
+  if (st.patch) {   // 덧댄 천 조각
+    const px = (u + 1) * 1.6, py = v * 3.3, cx = Math.floor(px), cy = Math.floor(py);
+    if (hash(cx + 21, cy + 4) < .3 && cy > 0) { const fx = Math.abs(px - cx - .5), fy = Math.abs(py - cy - .5); if (fx < .28 && fy < .3) { if (fx > .23 || fy > .25) return Q.P[1]; R = Q.P; } }
+  }
+  // 등급 단 장식
+  const bv = 1 / Q.len, band = Q.band * bv;
+  if (band > 0 && dv < band) {
+    if (Q.shine && (((u + 1) * 1.4 - Q.t * .55 + v * .5) % 1 + 1) % 1 < .09) return Q.Wt;   // 레전더리: 단을 따라 흐르는 빛
+    return Q.T[clamp(k + 1, 2, 4)];
+  }
+  if (Q.side > 0 && 1 - Math.abs(u) < Q.side / Q.wAt(v) && v > .04) return Q.T[clamp(k, 1, 4)];
+  if (Q.emb === 1 && dv > band + .03 * bv && dv < band + .08 * bv && (Math.floor((u + 1) * 11) & 1)) return Q.A[3];   // 점줄
+  if (Q.emb >= 2) {   // 지그재그 수
+    const zz = Math.abs(((u + 1) * 5) % 1 - .5);
+    if (Math.abs(dv - band - (.06 + zz * .14) * bv) < .026 * bv * Q.px) return Q.A[Q.emb > 2 ? 4 : 3];
+  }
+  if (st.trim && dv > band + .05 * bv && dv < band + .085 * bv) return Q.T[clamp(k, 2, 4)];   // 단 위 가는 금실 한 줄
+  return R[clamp(k, 1, 4)];
+}
+// 옷감 삼각형 하나: 꼭짓점 [sx, sy, u, v, d, nx, ny, nz] (n은 화면 기준 바깥 면 방향)
+function cloakTri(A, B, C, Q) {
+  const x0 = Math.max(clipX0, Math.floor(Math.min(A[0], B[0], C[0]))), x1 = Math.min(clipX1, Math.ceil(Math.max(A[0], B[0], C[0])));
+  const y0 = Math.max(clipY0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(clipY1, Math.ceil(Math.max(A[1], B[1], C[1])));
+  const den = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+  if (Math.abs(den) < 1e-6) return;
+  const X = XRAY, cap = capture;
+  for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
+    const px = ix + .5, py = iy + .5;
+    const l1 = ((B[1] - C[1]) * (px - C[0]) + (C[0] - B[0]) * (py - C[1])) / den;
+    const l2 = ((C[1] - A[1]) * (px - C[0]) + (A[0] - C[0]) * (py - C[1])) / den, l3 = 1 - l1 - l2;
+    if (l1 < -.02 || l2 < -.02 || l3 < -.02) continue;
+    const d = l1 * A[4] + l2 * B[4] + l3 * C[4], i = iy * W + ix, hid = d <= zb[i];
+    if (hid && !X) continue;   // 가려진 칸도 실루엣(XRAY)에는 남겨요
+    const nx = l1 * A[5] + l2 * B[5] + l3 * C[5], ny = l1 * A[6] + l2 * B[6] + l3 * C[6], nz = l1 * A[7] + l2 * B[7] + l3 * C[7];
+    const inner = nz < 0, m = (Math.hypot(nx, ny, nz) || 1) * (inner ? -1 : 1);
+    const l = clamp((-.55 * nx - .6 * ny + .58 * nz) / m + .06, 0, 1);
+    const c = cloakPix(Q, l1 * A[2] + l2 * B[2] + l3 * C[2], l1 * A[3] + l2 * B[3] + l3 * C[3], l, inner, ix, iy);
+    if (!c) continue;
+    if (X) { const qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; if (hid) continue; }
+    if (cap) { cap.push(ix, iy, d, c); continue; }
+    zb[i] = d; pix[i] = c;
+  }
+}
+// 망토 그리기: heroFigure가 몸을 다 세운 뒤 부르고, F에 몸 기준 좌표(P·PU)와 어깨·엉덩이·다리를 넘겨줘요
+function drawCloak(CK, F) {
+  const st = CLOAK_STYLE[CK.st] || CLOAK_STYLE.cape, S = CK.S, now = G.time;
+  const { P, PU, px, py, yaw, fx, fy, sx, sy, shA, shZ, hipA, hipZ, pitch, base } = F;
+  // ① 움직임: 속도(앞·옆)·도는 빠르기·위아래 속도를 따라가는 스프링 (한 프레임에 여러 번 그려도 한 번만 움직여요)
+  const zw = shZ + base;
+  let dt = S.t == null ? -1 : now - S.t;
+  if (dt < 0 || dt > .3 || Math.hypot(px - S.x, py - S.y) > 4) {
+    Object.assign(S, { t: now, x: px, y: py, yaw, z: zw, vx: 0, vy: 0, w: 0, vz: 0, th: .05, thv: 0, ph: 0, phv: 0, tl: F.tw, tlv: 0, fp: (S.fp || 0) + 1, sp: 0 }); dt = 0;
+  }
+  if (dt > 0) {
+    const e = 1 - Math.exp(-dt * 14);
+    S.vx += ((px - S.x) / dt - S.vx) * e; S.vy += ((py - S.y) / dt - S.vy) * e;
+    S.w += (angDiff(yaw, S.yaw) / dt - S.w) * e; S.vz += ((zw - S.z) / dt - S.vz) * e;
+    S.x = px; S.y = py; S.yaw = yaw; S.z = zw; S.t = now;
+    const vf = S.vx * fx + S.vy * fy, vs = S.vx * sx + S.vy * sy, sp = Math.hypot(S.vx, S.vy), aw = Math.abs(S.w);
+    // 뒤로 젖힘: 앞으로 달릴수록·빨리 돌수록·떨어질수록(위로 들림) 크게, 뛰어오를 땐 처져요
+    const thT = clamp(.04 + Math.max(0, vf) * .125 + Math.max(0, -vf) * .03 + Math.min(.9, aw * .07) + clamp(-S.vz * .1, -.25, .8), -.1, 1.3);
+    const phT = clamp(-vs * .1 - S.w * .09, -.8, .8);   // 옆으로: 가는 쪽 반대로, 도는 쪽 바깥으로
+    const om = 7 + 2.4 * st.flut, ze = .42, n = Math.ceil(dt * om / .2), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      S.thv += (om * om * (thT - S.th) - 2 * ze * om * S.thv) * h; S.th += S.thv * h;
+      S.phv += (om * om * (phT - S.ph) - 2 * ze * om * S.phv) * h; S.ph += S.phv * h;
+      S.tlv += (196 * (F.tw - S.tl) - 16.8 * S.tlv) * h; S.tl += S.tlv * h;   // 어깨 비틀림을 늦게 따라가는 단
+    }
+    if (!isFinite(S.th + S.ph + S.tl)) { S.th = .05; S.ph = 0; S.tl = F.tw; S.thv = S.phv = S.tlv = 0; }
+    S.th = clamp(S.th, -.3, 1.5); S.ph = clamp(S.ph, -1, 1);
+    S.fp += dt * (3.2 + sp * 1.5 + aw * .5); S.sp = sp;
+    if (CK.me && (st.glow || CK.rar === 4) && G.sparks && G.sparks.length < 400 && Math.random() < dt * (st.glow ? 7 : 3.5)) S.emit = true;
+  }
+  // ② 마디: 몸 기준 (a 앞, b 오른쪽, c 높이). 깃은 목 뒤 → 두 어깨 위, 아래로는 사슬처럼 이어 내려요
+  const NU = CK_NU, NV = CK_NV, len = st.len, seg = len / (NV - 1), w0 = st.w0, w1 = st.w1;
+  const Afl = st.flut * (.035 + .1 * Math.min(1, (S.sp || 0) / 6)), fp = S.fp || 0;
+  const loc = q => { const dx = q[0] - px, dy = q[1] - py; return [dx * fx + dy * fy, dx * sx + dy * sy, q[2] - base]; };
+  const legs = [];
+  if (!pitch) for (const sd of [1, -1]) { const L = sd > 0 ? F.limbs.R : F.limbs.L; if (L) legs.push([[hipA, sd * .15, hipZ], loc(L.knee), loc(L.foot)]); }
+  const limit = (a, b, c) => {   // 그 높이·그 옆자리에서 몸 뒤쪽 끝 (망토 마디는 이보다 앞으로 못 와요)
+    let lim = 9;
+    if (c > hipZ - .45) {
+      const k = clamp((c - hipZ) / Math.max(.1, shZ - hipZ), 0, 1), sa = lerp(hipA, shA, k), R = c > hipZ ? .37 : .35;
+      if (Math.abs(b) < R) lim = sa - Math.sqrt(R * R - b * b) - .02;
+    }
+    for (const [h, kn, ft] of legs) {
+      let la = null, lb = 0;
+      if (c <= h[2] && c >= kn[2]) { const t = (h[2] - c) / Math.max(1e-3, h[2] - kn[2]); la = lerp(h[0], kn[0], t); lb = lerp(h[1], kn[1], t); }
+      else if (c < kn[2]) { const t = clamp((kn[2] - c) / Math.max(1e-3, kn[2] - ft[2]), 0, 1); la = lerp(kn[0], ft[0], t); lb = lerp(kn[1], ft[1], t); }
+      if (la == null) continue;
+      const db = b - lb; if (Math.abs(db) < .21) lim = Math.min(lim, la - Math.sqrt(.0441 - db * db) - .03);
+    }
+    return lim;
+  };
+  const NB = new Array(NU * NV), tw0 = pitch ? 0 : F.tw, tl = pitch ? 0 : S.tl;
+  for (let iu = 0; iu < NU; iu++) {
+    const u = iu / (NU - 1) * 2 - 1, au = Math.pow(Math.abs(u), 1.6);
+    let a = shA - .38 + .28 * au, c = shZ + .1 - .03 * u * u, bo = 0;
+    for (let iv = 0; iv < NV; iv++) {
+      const v = iv / (NV - 1);
+      if (pitch) {   // 구르기: 등에 감긴 채 (몸을 따라 돌아요)
+        c = shZ + .1 - v * Math.min(len, 1.05); const k = clamp((c - hipZ) / Math.max(.1, shZ - hipZ), 0, 1);
+        NB[iv * NU + iu] = [lerp(hipA, shA, k) - .4 + .26 * au * (1 - .5 * v), u * lerp(w0, w0 * 1.06, v), c]; continue;
+      }
+      if (iv > 0) {
+        const th = .1 + S.th * Math.pow(v, .85) + Afl * Math.sin(fp * 2 - v * 3.4 + u * 1.2) * v;
+        const ph = S.ph * v + Afl * .7 * Math.sin(fp * 1.6 - v * 2.8 + u * 2.3) * v + F.sway * v;
+        a += -seg * Math.sin(th) - .28 * au * .6 / (NV - 1);   // 아래로 갈수록 몸을 덜 감싸고 펴져요
+        c -= seg * Math.cos(th);
+        bo += seg * Math.sin(ph) * .9;
+      }
+      const wv = u * lerp(w0, w1, Math.pow(v, .8)) * (1 + .12 * clamp(S.th, 0, 1) * v);
+      const tv = lerp(tw0, tl, v), ct = Math.cos(tv), stt = Math.sin(tv);   // 줄마다 비틀림: 어깨는 바로, 단은 늦게
+      let b = wv + bo, A2 = a * ct - b * stt, B2 = a * stt + b * ct;
+      const lim = limit(A2, B2, c);
+      if (A2 > lim) { const d = lim - A2; a += d * ct; bo -= d * stt; b = wv + bo; A2 = a * ct - b * stt; B2 = a * stt + b * ct; }   // 몸 뒤로 밀어 내고 다음 마디는 거기서
+      NB[iv * NU + iu] = [A2, B2, c];
+    }
+  }
+  // ③ 세상 자리 → 화면 (BODY·MOBSCALE은 엔진 공과 같게)
+  const WP = new Array(NU * NV), VX = new Array(NU * NV);
+  for (let k = 0; k < NU * NV; k++) {
+    let q = P(NB[k][0], NB[k][1], NB[k][2]);
+    if (BODY) { const r = BODY(q[0], q[1], q[2], .1); q = [r[0], r[1], r[2]]; }
+    if (MOBSCALE) { const M = MOBSCALE; q = [M.x + (q[0] - M.x) * M.k, M.y + (q[1] - M.y) * M.k, q[2] * M.k]; }
+    WP[k] = q;
+  }
+  const at = (iu, iv) => WP[clamp(iv, 0, NV - 1) * NU + clamp(iu, 0, NU - 1)];
+  for (let iv = 0; iv < NV; iv++) for (let iu = 0; iu < NU; iu++) {
+    const k = iv * NU + iu, q = WP[k], pr = project(q[0], q[1], q[2]);
+    const a0 = at(iu - 1, iv), a1 = at(iu + 1, iv), b0 = at(iu, iv - 1), b1 = at(iu, iv + 1);
+    const ux = a1[0] - a0[0], uy = a1[1] - a0[1], uz = a1[2] - a0[2], vx = b1[0] - b0[0], vy = b1[1] - b0[1], vz = b1[2] - b0[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;   // 바깥(등 뒤쪽)으로
+    const ssx = (nx - ny) / R2 / nl, vv = (nx + ny) / R2 / nl, ssy = vv * SIN - nz / nl * COS, ssz = vv * COS + nz / nl * SIN;
+    VX[k] = [pr.sx, pr.sy, iu / (NU - 1) * 2 - 1, iv / (NV - 1), pr.d, ssx, ssy, ssz];
+  }
+  // ④ 색 묶음과 면 칠하기
+  const cols = cloakCols(CK.base, CK.rar), rc = c => RECOLOR ? RECOLOR(c) : c, ramp = c => rampOf(rc(c));
+  const crest = CLOAK_CREST[CK.crest || st.crest];
+  const Q = {
+    st, len, px: MOBSCALE ? 1 / MOBSCALE.k : 1, hem: CK.tat > 1 ? .3 * CK.tat : st.hem || 0, jag: CK.tat > 1 ? 'strip' : st.jag, t: now, ox: (now * 1.5) | 0, oy: (now * 4) | 0,
+    wAt: v => lerp(w0, w1, Math.pow(v, .8)),
+    R: ramp(cols.c), L: ramp(cols.lin), D: ramp(cols.dark), D2: ramp(cols.c2), H: ramp(cols.hi), T: ramp(cols.trim), A: ramp(cols.acc), K: ramp(cols.crest), P: ramp(cols.patch),
+    F: ramp(cols.flower), W: ramp(cols.silk), G: cols.glow ? ramp(cols.glow) : null, Wt: rgb(252, 248, 236),
+    band: st.trim ? .17 : CK.rar >= 3 ? .15 : CK.rar >= 1 ? .11 : 0, side: st.side ? .07 : CK.rar >= 2 && CK.rar <= 4 ? .055 : 0,
+    emb: CK.rar === 2 ? 1 : CK.rar === 3 ? 2 : CK.rar === 4 ? 3 : 0, shine: CK.rar === 4,
+    crest: crest && len > 1 ? crest : null, cw: .27, ch: .52, cy: st.hood ? .52 : .4,
+  };
+  if (st.pat === 'ember' || st.pat === 'star') Q.band = 0;   // 제 빛나는 끝이 단이에요
+  if (Q.px < 1) Q.px = Math.max(.5, Q.px);
+  for (let iv = 0; iv < NV - 1; iv++) for (let iu = 0; iu < NU - 1; iu++) {
+    const a = VX[iv * NU + iu], b = VX[iv * NU + iu + 1], c = VX[(iv + 1) * NU + iu], d = VX[(iv + 1) * NU + iu + 1];
+    cloakTri(a, b, c, Q); cloakTri(b, d, c, Q);
+  }
+  // 그림자: 망토 가운데 줄
+  const mid = NU >> 1, top = P(NB[mid][0], NB[mid][1], NB[mid][2]), bot = P(NB[(NV - 1) * NU + mid][0], NB[(NV - 1) * NU + mid][1], NB[(NV - 1) * NU + mid][2]);
+  pendingShadows.push(top, .34, lerp3(top, bot, .6), .3);
+  // ⑤ 깃 장식·앞 걸쇠·두건 (엔진 공)
+  const add = dynamicAdd, node = (iu, iv) => P(NB[iv * NU + iu][0], NB[iv * NU + iu][1], NB[iv * NU + iu][2] + (iv ? 0 : .02));
+  const cT = () => cols.trim, cD = () => cols.deco;
+  if (!pitch) {   // 걸쇠: 두 어깨 위 깃 끝에서 가슴 앞 장식까지 끈
+    const gem = CK.rar >= 3 && CK.rar <= 4 ? cols.acc : st.glow ? cols.glow : cols.deco;
+    for (const sd of [-1, 1]) {
+      const e = node(sd < 0 ? 0 : NU - 1, 0), m = PU(shA + .14, sd * .27, shZ + .13), q = PU(shA + .3, sd * .1, shZ - .02);
+      add(e, m, .04, .04, cT); add(m, q, .04, .035, cT);
+    }
+    add(PU(shA + .31, 0, shZ - .04), PU(shA + .31, 0, shZ - .04), .07, .07, () => gem, st.glow || CK.rar === 4 ? 'glow' : 'solid');
+  }
+  if (st.collar === 'fur' || st.collar === 'ermine') {   // 털깃·담비 깃: 어깨를 두른 두툼한 털
+    const fc = st.collar === 'ermine' ? [238, 234, 226] : cols.deco;
+    for (let iu = 0; iu < NU - 1; iu++) add(node(iu, 0), node(iu + 1, 0), .14, .14, () => fc, 'fur');
+    if (st.collar === 'ermine') for (const iu of [1, 3, 5]) { const q = node(iu, 0); add([q[0], q[1], q[2] + .05], [q[0], q[1], q[2] - .06], .035, .03, () => [34, 30, 36], 'solid'); }
+  }
+  if (st.collar === 'feather' || st.collar === 'leaf') {   // 어깨 깃털·잎: 바깥·아래로 뻗어요
+    for (let iu = 0; iu < NU; iu++) {
+      if (iu === NU >> 1) continue;
+      const u = iu / (NU - 1) * 2 - 1, q = NB[iu], e = P(q[0] - .06, q[1] + Math.sign(u) * .2, q[2] - .16);
+      add(node(iu, 0), e, .08, .025, iu & 1 ? () => cols.c2 : () => cols.c, st.collar === 'leaf' ? 'cloth' : 'solid');
+    }
+  }
+  if (st.collar === 'moss') for (const iu of [1, 3, 5]) { const q = node(iu, 0); add(q, q, iu === 3 ? .15 : .12, .12, () => cols.hi, 'moss'); }
+  if (st.collar === 'rope') for (let iu = 0; iu < NU - 1; iu++) add(node(iu, 0), node(iu + 1, 0), .05, .05, () => [132, 100, 64], 'cloth');
+  if (st.hood && !pitch) {   // 두건: 목덜미에 내려 둔 두건 (안쪽은 어둡게)
+    add(PU(shA - .4, 0, shZ + .26), PU(shA - .5, 0, shZ - .12), .2, .13, () => cols.c, 'cloth');
+    add(PU(shA - .36, 0, shZ + .33), PU(shA - .4, 0, shZ + .26), .09, .09, () => cols.lin, 'solid');
+    add(PU(shA - .5, 0, shZ - .12), PU(shA - .54, 0, shZ - .26), .09, .03, () => cols.c, 'cloth');
+  }
+  // ⑥ 빛나는 망토(잿불·별밤·레전더리)는 단에서 빛 알갱이가 떠올라요 (주인공 것만, 그 프레임에 한 번)
+  if (S.emit && G.sparks) {
+    S.emit = false;
+    const iu = Math.random() * (NU - 1) | 0, q = lerp3(P(NB[(NV - 1) * NU + iu][0], NB[(NV - 1) * NU + iu][1], NB[(NV - 1) * NU + iu][2]), P(NB[(NV - 1) * NU + iu + 1][0], NB[(NV - 1) * NU + iu + 1][1], NB[(NV - 1) * NU + iu + 1][2]), Math.random());
+    const gc = cols.glow || cols.acc;
+    G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: .5 + Math.random() * .7, t: 0, life: .6 + Math.random() * .4, color: Math.random() < .5 ? gc : [255, 240, 210], small: true, float: true });
+  }
+}
 // the engine's figure(), extended so armor can recolor and reshape parts, and both hands are returned
 function heroFigure(px, py, yaw, pose, t) {
   const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0;
@@ -15061,7 +15400,8 @@ function heroFigure(px, py, yaw, pose, t) {
     add([head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], [head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], .04, .04, () => t.eyes);
     add([head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], [head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], .04, .04, () => t.eyes);
   }
-  if (t.cape && !pitch) {   // the cloak hangs from the shoulders, streams back with speed and flutters with the stride
+  if (t.cloak) drawCloak(t.cloak, { P, PU, px, py, yaw, fx, fy, sx, sy, shA, shZ, hipA, hipZ, tw, pitch, base, limbs, sway: Math.sin(g) * .06 * K });   // 망토 칸 (12/4)
+  else if (t.cape && !pitch) {   // the cloak hangs from the shoulders, streams back with speed and flutters with the stride
     const fl = Math.sin(G.time * 7 + g) * .08 * K, sway = Math.sin(g) * .06 * K, ct = () => t.cape;
     let prev = [P(shA - .2, .3, shZ), P(shA - .2, -.3, shZ)];
     for (let i = 1; i <= 3; i++) {
@@ -16743,6 +17083,12 @@ function drawDrop(d) {
     else if (b.imp && b.imp.light) { for (let k = 0; k < 3; k++) sphere(x + (k - 1) * .09, y + (k % 2) * .06, z + .06, .07, [170, 220, 240], 'gloss'); }
     else if (b.imp && b.imp.regen) { sphere(x, y, z + .12, .13, [154, 216, 255], 'gloss'); sphere(x, y, z + .27, .05, WOOD_DARK, 'solid'); }
     else capsule([x - ax * .25, y - ay * .25, z + .06], [x + ax * .25, y + ay * .25, z + .1], .09, .03, () => HORN, 'solid');
+  } else if (b.slot === 'cloak') {   // 망토: 반으로 접어 둔 천 (단은 장식 색, 걸쇠 하나)
+    const cc = cloakCols(d.item.base, d.item.rarity | 0), bx = -ay, by = ax;
+    obb([x, y, z + .04], [ax * .27, ay * .27, 0], [bx * .21, by * .21, 0], [0, 0, .04], b.color, 'solid');
+    obb([x - bx * .04, y - by * .04, z + .1], [ax * .25, ay * .25, 0], [bx * .15, by * .15, 0], [0, 0, .03], b.color, 'solid');
+    capsule([x - ax * .26 + bx * .2, y - ay * .26 + by * .2, z + .06], [x + ax * .26 + bx * .2, y + ay * .26 + by * .2, z + .06], .04, .04, () => cc.trim, 'solid');
+    sphere(x + ax * .16 - bx * .1, y + ay * .16 - by * .1, z + .15, .05, cc.deco, 'gloss');
   } else sphere(x, y, z + .14, .16, b.color || STEEL, 'solid');
   castShadow(x, y, z, .2, 1, 0);
 }
@@ -17291,7 +17637,7 @@ function bagHover(at, it, ok) {   // shade the cells a dragged item would cover:
 const DOLL_POS = {   // slots stand around the hero at the height of the part they dress, so the figure stays in view
   main: [8, 14, 64, 150], ring1: [20, 252, 40, 40],
   head: [80, 18, 52, 52], chest: [80, 96, 52, 72], hands: [80, 190, 52, 52],
-  neck: [248, 18, 52, 52], relic: [248, 190, 52, 52], feet: [164, 262, 52, 48],
+  neck: [248, 18, 52, 52], cloak: [248, 96, 52, 72], relic: [248, 190, 52, 52], feet: [164, 262, 52, 48],
   off: [308, 14, 64, 140], ring2: [320, 252, 40, 40],
 };
 function dollPortrait(HR = 2, kk = 6) {

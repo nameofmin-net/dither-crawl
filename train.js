@@ -72,7 +72,7 @@
       const b = BASES[id];
       if (T.tab === 'wpn') return b.slot === 'main';
       if (T.tab === 'off') return b.slot === 'off' || b.offOk;
-      if (T.tab === 'armor') return ['head', 'chest', 'hands', 'feet'].includes(b.slot);
+      if (T.tab === 'armor') return ['head', 'chest', 'hands', 'feet', 'cloak'].includes(b.slot);
       return ['ring', 'neck', 'relic'].includes(b.slot);
     });
     return ids.map(id => { const b = BASES[id], eq = Object.values(C.equip).some(it => it && it.base === id);

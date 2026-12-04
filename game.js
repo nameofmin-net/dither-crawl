@@ -6840,19 +6840,6 @@ function drawSkillArrow(a) {
   if (Math.random() < .8) G.sparks.push({ x: a.x - a.dx * .9, y: a.y - a.dy * .9, z: AZ, vx: -a.dx * 2 + (Math.random() - .5), vy: -a.dy * 2 + (Math.random() - .5), vz: Math.random() - .5, t: 0, life: .25, color: c, small: true });
 }
 const later = (t, fn) => G.skillQ.push({ t, fn, sk: G.curSk });
-// 섬광 난무 한 번 (단검): 지금 자리에 잔상을 남기고, 대상 둘레의 다른 쪽에 번쩍 나타나 찌르기. 다섯 번이면 별 모양으로 사방을 돌아요
-function flashStrike(t, a, k, R) {
-  const p = G.player, ok = alive(t), cx = ok ? t.x : p.x + Math.cos(p.yaw) * 1.2, cy = ok ? t.y : p.y + Math.sin(p.yaw) * 1.2, rr = (ok ? t.r : .5) + .75, last = k === 4;
-  heroGhost([255, 206, 96], .32);
-  const ox = p.x, oy = p.y, nx = cx + Math.cos(a) * rr, ny = cy + Math.sin(a) * rr;
-  if (canStand(nx, ny, .4)) { p.x = nx; p.y = ny; }
-  flashLine(ox, oy, p.x, p.y);
-  p.yaw = Math.atan2(cy - p.y, cx - p.x); p.atkDir = -(p.atkDir || 1);
-  pfx('blink-in', p.x, p.y, { z: 1, r: .4, life: .35, light: .35 });
-  smearFx('stab', 1.9, .5); sound('flash_step', .6); skSwing();
-  for (const e of foesCone(1.9 + (ok ? t.r : 0), .9)) skillHit(e, .5 * R, last ? 30 * R : 0);
-  if (last) { G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, .25); later(.12, () => { sound('katana_sheath', .8); if (alive(t)) { pfx('double-slash', t.x, t.y, { z: 1, r: .85, life: .5, light: .5 }); burst(t.x, t.y, 1, 14, [255, 220, 120]); } }); }
-}
 // 발도 (한손검): 칼을 허리에 붙이고 숨을 고르다가(약 0.9초) — 번쩍, 적들 사이를 지나 저쪽에 서 있고, 칼집에 '착' 넣는 순간 모두 갈라져요
 function iaido(R, n, mult, groggy) {
   const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), tg = foesCone(5.5, .75).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 4);
@@ -9144,6 +9131,69 @@ function dgDance(R) {
   return mv;
 }
 
+// ── 치고 빠지기(12/5, 마스터 이의 알파 스트라이크처럼): 둘레에 적이 여럿이면 번쩍번쩍 옮겨 다니며 하나씩 찌르고, 끝나면 처음 자리로 빠져요.
+//    한 명뿐이면 그 둘레를 별 모양으로 돌며 사방에서. 도는 동안 무적·조작 잠금(구르기·스킬 없음)
+const DG_HOP_K = .5, DG_HOP_R = 4;   // 찌르는 몸짓 박자 배율 · 다음 대상까지(칸, 스킬 효과 범위만큼 늘어요)
+const DG_HOP_POSE = [0, 4, 1, 2, 3];   // 곧게 찌르기 → X자 → 휘감기 → 내리꽂기 → 돌며 베기 (SHADE_MOVES)
+const DG_HOP_BACK = [   // 돌아와 낮게 웅크려 뒤로 미끄러지며 멈춤: 왼손은 땅을 짚고 칼은 거꾸로 쥐어 뒤로
+  { t: 0, c: .8, st: .8, l: -.18, tw: .3, R: [-.15, .55, 1.25], Rd: [170, -15], L: [.45, -.45, .55], Ld: [20, -60] },
+  { t: .16, c: .76, l: -.1 },
+  { t: .36, c: .3, l: .1, st: .45, tw: 0, R: [.25, .4, 1.55], Rd: [0, -10], L: [.25, -.32, 1.6], Ld: [10, -10] },
+];
+function dgHopFoes(t0, max, r = DG_HOP_R) {   // t0부터 바로 앞 대상에 가장 가까운 적을 차례로 (주인공에게서 7.5칸 안)
+  const p = G.player, L = [t0]; if (G.curSk) r *= skAoe();
+  while (L.length < max) {
+    const a = L[L.length - 1]; let best = null, bd = r;
+    for (const e of G.enemies) {
+      if (!alive(e) || L.includes(e) || Math.hypot(e.x - p.x, e.y - p.y) > 7.5 + e.r) continue;
+      const d = Math.hypot(e.x - a.x, e.y - a.y) - e.r - a.r; if (d < bd) { bd = d; best = e; }
+    }
+    if (!best) break; L.push(best);
+  }
+  return L;
+}
+function dgHopSpot(e, a) {   // 대상 둘레 a 쪽에 설 자리 (막히면 옆으로 돌려 봐요)
+  const rr = e.r + .75;
+  for (const da of [0, .6, -.6, 1.2, -1.2, 2, -2, Math.PI]) { const x = e.x + Math.cos(a + da) * rr, y = e.y + Math.sin(a + da) * rr; if (canStand(x, y, .4)) return [x, y]; }
+  return null;
+}
+// o: foes 대상 줄 · n 찌르기 수(기본 대상 수, 넘으면 처음부터 다시 돎) · gap 간격 · hit(e, i, lastVisit) · col 빛 색 · pal pfx 색
+//    home() 돌아갈 자리(없으면 처음 자리, null이면 안 돌아감) · face 돌아와서 볼 적 · fin(foes) 다 찌른 뒤
+function dgChain(o) {
+  const p = G.player, T = o.foes, n = o.n || T.length, gap = o.gap || .09, col = o.col || [255, 206, 96];
+  const ch = G.dgChain = { x0: p.x, y0: p.y, a0: Math.atan2(p.y - T[0].y, p.x - T[0].x) }, end = (n - 1) * gap + (o.hold ?? .15);
+  p.lockT = Math.max(p.lockT || 0, end + .05); p.iframe = Math.max(p.iframe, end + .25); p.vx = p.vy = 0; p.atkCd = Math.max(p.atkCd || 0, end + .1);
+  for (let i = 0; i < n; i++) later(i * gap, () => {
+    if (G.dgChain !== ch || G.over) return;
+    let e = T[i % T.length]; if (!alive(e)) e = T.find(alive); if (!e) return;
+    // 설 자리: 여럿이면 지금 자리에서 들어가는 쪽 옆구리(좌우 번갈아), 한 명이면 별 모양으로 사방에서 (한 번뿐이면 옆구리)
+    const a = T.length > 1 ? Math.atan2(p.y - e.y, p.x - e.x) + (i % 2 ? .85 : -.85) : n === 1 ? ch.a0 + 1.1 : ch.a0 + i * 2.513, at = dgHopSpot(e, a), ox = p.x, oy = p.y;
+    heroGhost(col, .22, .62);
+    if (at) { p.x = at[0]; p.y = at[1]; }
+    if (Math.hypot(p.x - ox, p.y - oy) > .3) { flashLine(ox, oy, p.x, p.y, col, 1); fsSpeed(ox, oy, p.x, p.y, .16, col, 4); }
+    p.yaw = Math.atan2(e.y - p.y, e.x - p.x); p.atkDir = -(p.atkDir || 1);
+    pfx('blink-in', p.x, p.y, { z: 1, r: .4, life: .3, light: .3, palette: o.pal });
+    const mi = DG_HOP_POSE[i % DG_HOP_POSE.length]; dgMove(dgScale(SHADE_MOVES[mi], DG_HOP_K), { cdK: 1 });
+    sound('flash_step', .4); skSwing();
+    const lastV = i + T.length >= n;   // 이 적을 찌르는 마지막 차례
+    later(SHADE_HIT_T[mi] * DG_HOP_K, () => { if (G.dgChain !== ch || !alive(e)) return;
+      o.hit(e, i, lastV); cutMarks(e, 2, col).pop = .01; burst(e.x, e.y, 1.1, 6, [200, 40, 60]); G.shake = Math.max(G.shake, .07); });
+  });
+  later(end, () => {
+    if (G.dgChain !== ch) return; G.dgChain = null;
+    if (o.fin) o.fin(T);
+    const home = o.home ? o.home() : [ch.x0, ch.y0]; if (!home || G.over) return;
+    const ox = p.x, oy = p.y; heroGhost(col, .3, .75);
+    if (canStand(home[0], home[1], .4)) { p.x = home[0]; p.y = home[1]; }
+    if (Math.hypot(p.x - ox, p.y - oy) > .3) { flashLine(ox, oy, p.x, p.y, col, 1); fsSpeed(ox, oy, p.x, p.y, .2, col, 6); }
+    const f = o.face && alive(o.face) ? o.face : T.find(alive); if (f) p.yaw = Math.atan2(f.y - p.y, f.x - p.x);
+    pfx('blink-in', p.x, p.y, { z: 1, r: .5, life: .35, light: .35, palette: o.pal }); sound('flash_step', .55); dustRing(p.x, p.y, 8, .55);
+    p.iframe = Math.max(p.iframe, .25);
+    dgMove(DG_HOP_BACK, { cdK: .6, glides: [{ t0: 0, t1: .18, x1: p.x - Math.cos(p.yaw) * .8, y1: p.y - Math.sin(p.yaw) * .8, e: 'o' }] });   // 뒤로 미끄러지며
+  });
+  return ch;
+}
+
 // ── 날아가는 단검 (칼날 부채·칼춤·천 개의 칼집): 빙글빙글 돌며 날아가 맞으면 꽂혀요
 const KNIFE_STEEL = [216, 224, 238], KNIFE_GRIP = [64, 46, 40];
 function knifeThrow(x, y, z, yaw, o = {}) {
@@ -9473,7 +9523,7 @@ function drawVeiledHero() {
 
 const SKILL_LIST = [
   // 짧은검: 빠르고 치고 빠지기
-  { id: 'st_shadow', w: 'stab', tier: 3, role: '딜', name: '그림자 걸음', cd: 6, d: R => `조준한 적 뒤로 순간이동해 찌르기 (${Math.round(250 * R)}%)`,
+  { id: 'st_shadow', w: 'stab', tier: 3, role: '딜', name: '그림자 걸음', cd: 6, d: R => `조준한 적 뒤로 순간이동해 찌르기 (${Math.round(250 * R)}%). 둘레에 적이 더 있으면 2명까지 번쩍 건너가 찌르고 (${Math.round(100 * R)}%) 첫 대상 뒤로 돌아옴`,
     go: R => { const p = G.player, e = aimFoe(7); if (!e) return '대상이 없어요';
       const a = Math.atan2(e.y - p.y, e.x - p.x), tx = e.x + Math.cos(a) * (e.r + .6), ty = e.y + Math.sin(a) * (e.r + .6);
       heroGhost(DG_VC, .42, .9); pfx('shadow-tendrils', p.x, p.y, { r: .7, life: .7, palette: VOID_PAL }); burst(p.x, p.y, 1, 12, [90, 76, 130]); dustRing(p.x, p.y, 6, .35, [90, 76, 130]);
@@ -9485,7 +9535,10 @@ const SKILL_LIST = [
         { t: .18, e: 'i', R: [.78, .08, 1.25], Rd: [0, -80], c: .62, l: .52, tw: .25, RT: 1 },
         { t: .3, R: [.72, .12, 1.3], Rd: [25, -70], RT: 0 },
         { t: .5, R: [.25, .4, 1.55], Rd: [0, -10], c: .22, l: .1, tw: 0 },
-      ], { T: .5, ev: [{ t: .17, fn: () => { if (!alive(e)) return; skillHit(e, 2.5 * R); cutMarks(e, 2, [215, 196, 255]).pop = .01; G.shake = Math.max(G.shake, .14); burst(e.x, e.y, 1.2, 10, [200, 40, 60]); } }] }); } },
+      ], { T: .5, ev: [{ t: .17, fn: () => { if (!alive(e)) return; skillHit(e, 2.5 * R); cutMarks(e, 2, [215, 196, 255]).pop = .01; G.shake = Math.max(G.shake, .14); burst(e.x, e.y, 1.2, 10, [200, 40, 60]); } }] });
+      const more = dgHopFoes(e, 3).slice(1);   // 치고 빠지기(12/5): 둘레 적에게 번쩍 건너갔다가 첫 대상 뒤로
+      if (more.length) { p.lockT = Math.max(p.lockT || 0, .26); later(.24, () => dgChain({ foes: more, gap: .1, col: [176, 140, 255], pal: VOID_PAL, face: e,
+        hit: t => { skillHit(t, 1 * R); burst(t.x, t.y, 1, 6, [90, 76, 130]); }, home: () => alive(e) ? dgHopSpot(e, a) : null })); } } },
   { id: 'st_smoke', w: 'stab', tier: 3, role: '탱', name: '연막', cd: 10, d: R => `${(3 * R).toFixed(1)}초 동안 주변 적의 공격이 50% 빗나감`,
     go: R => { const p = G.player; p.smokeT = 3 * R; p.smokeAt = G.time + .22;
       dgMove([   // 연막탄을 높이 들었다가 발밑에 내리꽂아 깨뜨려요
@@ -9498,8 +9551,10 @@ const SKILL_LIST = [
         pfx('smoke-bomb', p.x, p.y, { z: .2, r: 2.1, life: 1.4 }); pfx('smoke-bomb', p.x + .6, p.y - .4, { z: .3, r: 1.4, life: 1.2, delay: .08 }); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r, col: [190, 188, 200], T: .4, slam: true });
         dustRing(p.x, p.y, 16, r * .7, [150, 148, 160]); sound('puff'); sound('thud', .5);
         for (const e of foesNear(p.x, p.y, 2.8)) { wake(e); e.slowT = Math.max(e.slowT || 0, 3 * R); e.slowK = Math.max(e.slowK || 0, .4); } } }] }); } },
-  { id: 'st_expose', w: 'stab', tier: 3, role: '디버프', name: '약점 노출', cd: 7, d: R => `대상이 받는 피해 +${Math.round(15 * R)}%, 5초`,
-    go: R => { const e = aimFoe(3); startSwing(() => { const t = e && alive(e) ? e : foesCone(2, .8)[0]; if (t) { t.vulnT = 5; t.vulnK = .15 * R; skillHit(t, 1); } }); } },
+  { id: 'st_expose', w: 'stab', tier: 3, role: '디버프', name: '약점 노출', cd: 7, d: R => `번쩍 다가가 찌르고 빠지며 대상이 받는 피해 +${Math.round(15 * R)}%, 5초 (100%). 둘레에 적이 여럿이면 4명까지 옮겨 다니며 모두에게`,
+    go: R => { const e = aimFoe(4), mark = t => { t.vulnK = Math.max(t.vulnT > 0 ? t.vulnK || 0 : 0, .15 * R); t.vulnT = Math.max(t.vulnT || 0, 5); skillHit(t, 1); xfx({ type: 'glint', x: t.x, y: t.y, z: 1.7, life: .34 }); burst(t.x, t.y, 1.5, 8, [255, 110, 110]); };
+      if (e) { dgChain({ foes: dgHopFoes(e, 4), gap: .1, col: [255, 128, 128], hit: t => mark(t) }); return; }   // 치고 빠지기(12/5)
+      startSwing(() => { const t = foesCone(2, .8)[0]; if (t) mark(t); }); } },
   { id: 'st_trip', w: 'stab', tier: 3, role: '그로기', name: '발 걸기', cd: 5, d: R => `한 손을 땅에 짚고 낮게 돌며 2.2칸 둘레를 쓸기: 그로기 +${Math.round(15 * R)}, 일반 적 넘어져 1초 기절 (80%)`,
     go: R => void dgMove([   // 한 손을 땅에 짚고 낮게 웅크려 다리로 둘레를 한 바퀴 쓸어요 (칼은 뒤로 눕혀)
         { t: 0, R: [.2, .42, 1.5], Rd: [0, -10], L: [.25, -.3, 1.5], Ld: [10, -10] },
@@ -9584,22 +9639,27 @@ const SKILL_LIST = [
     go: R => { const p = G.player; p.wallT = R; p.wallK = 1.8 * R; buffRing([150, 130, 200], 12); sound('block'); } },
   { id: 'st_bleed', w: 'stab', tier: 6, role: '디버프', name: '출혈 베기', cd: 6, d: R => `두 칼을 X자로 벌려 베어 앞쪽 적 3명에게 5초 동안 출혈 (초당 무기 피해의 ${Math.round(35 * R)}%)`,
     go: R => void dgMove(SHADE_MOVES[4], { T: .42, ev: [{ t: .16, fn: () => { for (const e of foesCone(2.1, .95).slice(0, 3)) { bleed(e, 5, avgHit() * .35 * R); skillHit(e, 1); burst(e.x, e.y, 1.1, 12, [190, 30, 44]); pfx('double-slash', e.x, e.y, { z: 1, r: .8, life: .45, palette: BLOOD_PAL }); } sound('sk_swing_h', .45); } }] }) },
-  { id: 'st_vital', w: 'stab', tier: 6, role: '그로기', name: '급소 찌르기', cd: 6, d: R => `대상 하나 그로기 +${Math.round(25 * R)} (120%)`,
+  { id: 'st_vital', w: 'stab', tier: 6, role: '그로기', name: '급소 찌르기', cd: 6, d: R => `대상 하나 그로기 +${Math.round(25 * R)} (120%). 둘레에 적이 더 있으면 2명까지 번쩍 건너가 찌르고 (그로기 +${Math.round(12 * R)}, 80%) 처음 자리로`,
     go: R => { const p = G.player, e = aimFoe(2.8); if (e) p.yaw = Math.atan2(e.y - p.y, e.x - p.x);
       p.skAnim = { k: 'pin', t0: G.time, T: .56 }; p.atkCd = Math.max(p.atkCd || 0, .5); p.lockT = Math.max(p.lockT || 0, .26);   // 허리 옆으로 바짝 당겨 겨눴다가 곧게 꽂고 비틀어요
       later(.24, () => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), t = e && alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < 3.2 + e.r ? e : foesCone(2.4, .7)[0];
         flashLine(p.x + c * .5, p.y + s * .5, (t ? t.x : p.x + c * 2) + c * .8, (t ? t.y : p.y + s * 2) + s * .8, [255, 236, 170], 1.75); if (!t) return;
-        skillHit(t, 1.2, 25 * R); xfx({ type: 'glint', x: t.x, y: t.y, z: 1.75, life: .34 }); G.shake = Math.max(G.shake, .12); burst(t.x, t.y, 1.6, 8, [200, 40, 60]); }); } },
+        skillHit(t, 1.2, 25 * R); xfx({ type: 'glint', x: t.x, y: t.y, z: 1.75, life: .34 }); G.shake = Math.max(G.shake, .12); burst(t.x, t.y, 1.6, 8, [200, 40, 60]);
+        const more = dgHopFoes(t, 3).slice(1);   // 치고 빠지기(12/5): 둘레 적의 급소도 번쩍 찌르고 처음 자리로
+        if (more.length) { p.lockT = Math.max(p.lockT || 0, .14); later(.12, () => dgChain({ foes: more, gap: .1, col: [255, 236, 170], face: t,
+          hit: t2 => { skillHit(t2, .8, 12 * R); xfx({ type: 'glint', x: t2.x, y: t2.y, z: 1.75, life: .3 }); } })); } }); } },
   { id: 'st_dance', w: 'stab', tier: 10, role: '딜', name: '칼춤', cd: 8, d: R => `가까운 적 사이를 누비며 여덟 가지 칼놀림: 찌르기·돌며 휘감기·낮게 쓸기·공중제비 내리꽂기·X자 베기·꿰뚫고 날기·칼 던지기·늦게 갈라지는 마무리 (한 번 ${Math.round(60 * R)}~${Math.round(180 * R)}%)`,
     go: R => { dgDance(R); } },
   { id: 'st_veil', w: 'stab', tier: 10, role: '탱', name: '그림자 장막', cd: 10, d: R => `${(3 * R).toFixed(1)}초 동안 숨어서 적이 노리지 못함`,
     go: R => { const p = G.player; p.veilT = 3 * R; burst(p.x, p.y, 1, 20, [70, 60, 110]); sound('puff'); } },
   { id: 'st_knives', w: 'stab', tier: 10, role: '디버프', name: '칼날 부채', cd: 7, d: R => `낮게 뛰어 한 바퀴 돌며 사방으로 단검 16개를 흩뿌림: 둘을 꿰뚫고 5.8칸까지, 맞으면 3초 동안 이동 −30% (한 개 ${Math.round(70 * R)}%)`,
     go: R => { dgFan(R); } },
-  { id: 'st_frenzy', w: 'stab', tier: 10, role: '그로기', name: '난도질', cd: 7, d: R => `대상 주위를 순간이동하며 사방에서 5번 찌르기, 마지막에 그로기 +${Math.round(30 * R)} (한 번 ${Math.round(50 * R)}%)`,
-    go: R => { const p0 = G.player, t = aimFoe(5) || foesCone(3, 1)[0]; if (!t) return '대상이 없어요';
-      const a0 = Math.atan2(p0.y - t.y, p0.x - t.x) + Math.PI; p0.lockT = .66; p0.iframe = Math.max(p0.iframe, .72); startSwing(null);
-      for (let k = 0; k < 5; k++) later(k * .12, () => flashStrike(t, a0 + k * 2.513, k, R)); } },
+  { id: 'st_frenzy', w: 'stab', tier: 10, role: '그로기', name: '난도질', cd: 7, d: R => `번쩍번쩍 순간이동하며 찌르고 처음 자리로 빠짐: 대상 하나면 사방에서 5번, 둘레에 적이 여럿이면 5명까지 옮겨 다니며 6~8번. 적마다 마지막 찌르기에 그로기 +${Math.round(30 * R)} (한 번 ${Math.round(50 * R)}%)`,
+    go: R => { const t = aimFoe(5) || foesCone(3, 1)[0]; if (!t) return '대상이 없어요';
+      const foes = dgHopFoes(t, 5);
+      dgChain({ foes, n: clamp(foes.length * 2, 5, 8), gap: .085, hit: (e, i, lastV) => skillHit(e, .5 * R, lastV ? 30 * R : 0),
+        fin: T => { sound('katana_sheath', .8); G.shake = Math.max(G.shake, .22); G.hitstop = Math.max(G.hitstop, .06);   // 칼집에 넣는 순간 찌른 자리마다 갈라져요
+          for (const e of T) if (alive(e)) { pfx('double-slash', e.x, e.y, { z: 1, r: .85, life: .5, light: .5 }); burst(e.x, e.y, 1, 12, [255, 220, 120]); } } }); } },
   // 한손검
   { id: 'sl_gale', w: 'slash', tier: 6, role: '딜', name: '질풍 베기', cd: 7, d: R => `앞으로 3번 돌진하며 베기 (한 번 ${Math.round(110 * R)}%)`,
     go: R => { for (let k = 0; k < 3; k++) later(k * .24, () => { startDash(2.4, { mult: 1.1 * R }); smearFx('slash', 2, .6); skSwing(); }); } },
@@ -9765,8 +9825,11 @@ const SKILL_LIST = [
       ], { T: .6, ev: [{ t: .18, fn: () => shadesSpawn(R) }] }); } },
   { id: 'st_u_mark', w: 'stab', tier: 20, role: '디버프', name: '암살 표식', cd: 40, d: R => `조준한 적 10초 동안 받는 피해 +${Math.round(40 * R)}%, 쓰러뜨리면 짧은검 스킬 재사용 초기화`,
     go: R => { const e = aimFoe(8); if (!e) return '대상이 없어요'; wake(e); e.vulnT = 10; e.vulnK = Math.max(e.vulnK || 0, .4 * R); e.assassinT = 10; skFx('hit', e.x, e.y, 1); G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1.8, t0: G.time }); burst(e.x, e.y, 1.6, 18, [200, 60, 80]); sound('crit'); } },
-  { id: 'st_u_para', w: 'stab', tier: 20, role: '그로기', name: '마비의 일격', cd: 45, d: R => `정예·보스의 그로기 게이지 70 즉시 채움, 일반 적 3초 기절 (${Math.round(150 * R)}%)`,
-    go: R => { const e = aimFoe(3); startSwing(() => { const t = e && alive(e) ? e : foesCone(2, .9)[0]; if (!t) return; skillHit(t, 1.5 * R); if (t.type === 'elite' || t.type === 'boss') addGroggy(t, 70); else stunFoe(t, 3); G.zaps.push({ a: [t.x - .4, t.y - .3], b: [t.x + .4, t.y + .3], t: .25, col: [255, 236, 120] }); sound('groggy'); }); } },
+  { id: 'st_u_para', w: 'stab', tier: 20, noPillar: true, role: '그로기', name: '마비의 일격', cd: 45, d: R => `번쩍 다가가 찌르고 빠지며 정예·보스의 그로기 게이지 70 즉시 채움, 일반 적 3초 기절 (${Math.round(150 * R)}%). 둘레에 적이 여럿이면 4명까지 옮겨 다니며 모두에게`,
+    go: R => { const e = aimFoe(4.5), zap = t => { skillHit(t, 1.5 * R); if (t.type === 'elite' || t.type === 'boss') addGroggy(t, 70); else stunFoe(t, 3); G.zaps.push({ a: [t.x - .4, t.y - .3], b: [t.x + .4, t.y + .3], t: .25, col: [255, 236, 120] }); sound('groggy', .7); };
+      if (e) { dgChain({ foes: dgHopFoes(e, 4, 4.5), gap: .11, col: [255, 236, 120], hit: t => zap(t),   // 치고 빠지기(12/5)
+        fin: T => { G.shake = Math.max(G.shake, .25); G.hitstop = Math.max(G.hitstop, .07); sound('katana_sheath', .8); for (const t of T) if (alive(t)) G.zaps.push({ a: [t.x + .45, t.y - .35], b: [t.x - .45, t.y + .35], t: .3, col: [255, 236, 120] }); } }); return; }
+      startSwing(() => { const t = foesCone(2, .9)[0]; if (t) zap(t); }); } },
   { id: 'sl_u_storm', w: 'slash', tier: 20, role: '딜', name: '검기 폭풍', cd: 45, d: R => `앞으로 꿰뚫는 검기 5발 (한 발 ${Math.round(180 * R)}%)`,
     go: R => { const p = G.player; startSwing(null); for (let k = 0; k < 5; k++) later(k * .07, () => { fireArrow(p.yaw + (k - 2) * .16, { mult: 1.8 * R, pierce: true, hit: new Set(), range: 9, noFall: true, big: true, speed: 22 }); smearFx('slash', 2.2, .7); skSwing(); }); } },
   { id: 'sl_u_unyield', w: 'slash', tier: 20, role: '탱', name: '불굴', cd: 50, d: R => `4초 동안 받는 피해 −70%, 맞을 때마다 반격 (${Math.round(120 * R)}%)`,

@@ -113,7 +113,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612042315"></script>
+<script src="loadfire.js?v=202612042338"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,16 +140,16 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612042315"></script>
-<script src="engine.js?v=202612042315"></script>
-<script src="items.js?v=202612042315"></script>
-<script src="pfx.js?v=202612042315"></script>
-<script src="pfx-ui.js?v=202612042315"></script>
-<script src="dungeon.js?v=202612042315"></script>
-<script src="town.js?v=202612042315"></script>
-<script src="portal.js?v=202612042315"></script>
-<script src="game.js?v=202612042315"></script>
-<script src="dragon.js?v=202612042315"></script>
+<script src="map.js?v=202612042338"></script>
+<script src="engine.js?v=202612042338"></script>
+<script src="items.js?v=202612042338"></script>
+<script src="pfx.js?v=202612042338"></script>
+<script src="pfx-ui.js?v=202612042338"></script>
+<script src="dungeon.js?v=202612042338"></script>
+<script src="town.js?v=202612042338"></script>
+<script src="portal.js?v=202612042338"></script>
+<script src="game.js?v=202612042338"></script>
+<script src="dragon.js?v=202612042338"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -472,12 +472,17 @@ function setupHero(equipIds, rarity) {
   G.enemies = []; G.fx = []; G.pxs = []; G.sparks = []; G.floaters = []; G.arrows = []; G.lobs = []; G.clouds = []; G.zaps = [];
   G.over = false; G.paused = false; G.hitstop = 0;
 }
-function placeDummy(far) {
-  const p = G.player, d = far ? 4.5 : 1.75;
+// 치고 빠지기 단검 스킬(12/5): 허수아비 여럿 [앞 거리, 옆] — 번쩍번쩍 옮겨 다니며 찌르고 처음 자리로 빠지는 모습
+const MULTI_4 = [[1.9, 0], [3.0, 1.8], [2.8, -1.9], [4.2, .3]];
+const MULTI_DUMMY = { st_frenzy: MULTI_4, st_expose: MULTI_4, st_u_para: MULTI_4, st_vital: MULTI_4.slice(0, 3), st_shadow: [[2.6, 0], [3.3, 1.8], [3.1, -1.8]] };
+function placeDummy(far, multi) {
+  const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   G.enemies = [];
-  spawnEnemy('horn', p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, 1);
-  const e = G.enemies[0];
-  e.awake = true; e.maxHp = e.hp = 99999; e.state = 'stun'; e.t = 9; e.yaw = p.yaw + Math.PI;
+  for (const [d, sd] of multi || [[far ? 4.5 : 1.75, 0]]) {
+    spawnEnemy('horn', p.x + c * d - s * sd, p.y + s * d + c * sd, 1);
+    const e = G.enemies[G.enemies.length - 1];
+    e.awake = true; e.maxHp = e.hp = 99999; e.state = 'stun'; e.t = 9; e.yaw = p.yaw + Math.PI; if (multi) e.galOff = [d, sd];
+  }
 }
 // 프롤로그 동굴 배경: wet rock heaps and dripstone round the far edge of the hall, a few stalagmites on the floor
 function caveBackdrop() {
@@ -543,7 +548,7 @@ function pick(id) {
   } else if (V.tab === 'motion') {
     const m = MOTIONS.find(x => x.id === id);
     setupHero(m.equip, rarN());
-    if (!m.roll && !m.walk && !m.celeb) placeDummy(m.far); else G.enemies = [];
+    if (!m.roll && !m.walk && !m.celeb) placeDummy(m.far, MULTI_DUMMY[m.skill]); else G.enemies = [];
     bakeScene();
   } else if (V.tab === 'map') {
     const m = MAPS.find(x => x.id === id);
@@ -863,7 +868,8 @@ function frame(now) {
       const midCombo = m.combo && p.fistN != null && p.fistN < m.combo - 1 && p.fistEnd != null && G.time - p.fistEnd < .4;   // 연타 중간엔 자리를 되돌리지 않아요
       if (!midCombo) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.vx = p.vy = 0; p.yaw = FACE; PFX.length = 0; G.fields = []; G.skillQ = []; p.sPose = null; p.leap = null; p.lockT = 0; G.xfx = []; G.rocks = []; if (p.mv) p.mv.cancel = true; p.mv = null; p.hold = null; G.kickTr = []; G.shades = []; G.knives = []; G.dgTr = []; p.decoyT = 0; galEchoAt = null; }
       const e = G.enemies[0];
-      if (e) { const d = m.dist || (m.far ? 4.5 : 1.75); e.x = p.x + Math.cos(p.yaw) * d; e.y = p.y + Math.sin(p.yaw) * d; e.vx = e.vy = 0; }
+      if (e && !e.galOff) { const d = m.dist || (m.far ? 4.5 : 1.75); e.x = p.x + Math.cos(p.yaw) * d; e.y = p.y + Math.sin(p.yaw) * d; e.vx = e.vy = 0; }
+      for (const q of G.enemies) if (q.galOff) { const [d, sd] = q.galOff, c = Math.cos(p.yaw), s = Math.sin(p.yaw); q.x = p.x + c * d - s * sd; q.y = p.y + s * d + c * sd; q.vx = q.vy = 0; }
       for (const q of G.enemies) { q.pinX = q.x; q.pinY = q.y; }   // 단검 스킬: 허수아비가 밀려 화면 밖으로 나가지 않게 제자리에
       if (m.celeb) {   // 연출: 3.6초마다 다시
         G.celebUntil = 0; G.shake = 0; const quiet = () => {};
@@ -875,7 +881,7 @@ function frame(now) {
       }
       else if (m.walk) nextAct = loopT + 1e9;
       else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
-      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 2.6, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2, fs_palm: 3, fs_dash: 2.1, st_dance: 2.4, st_u_clones: 4.6, st_u_haste: 2.9, st_smoke: 2.1 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
+      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 2.6, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2, fs_palm: 3, fs_dash: 2.1, st_dance: 2.4, st_frenzy: 2.2, st_u_clones: 4.6, st_u_haste: 2.9, st_smoke: 2.1 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
       else if (m.kick || m.hold) { p.atkCd = 0; p.volley = null; p.hold = { t: 0 }; galKickAt = loopT + 1.2 * (V.slow ? 4 : 1); nextAct = loopT + 2.6 * (V.slow ? 4 : 1); }
       else if (m.combo) { p.atkCd = 0; attack(); nextAct = loopT + (p.fistN === m.combo - 1 ? ST.interval * 1.3 + .8 : ST.interval + .04) * (V.slow ? 4 : 1); }
       else { p.atkCd = 0; attack(); nextAct = loopT + ST.interval + .55; }

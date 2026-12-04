@@ -130,6 +130,9 @@ let capture = null; // when set, sphere() records pixels instead of drawing them
 let RECOLOR = null;   // when set, every colour a creature is drawn with is swapped onto its region's palette
 let MOBSCALE = null;   // when set, a creature is drawn bigger about its own feet
 let BODY = null;     // when set, a creature's squash, stretch and lean bend every ball it is drawn with
+// Dither Crawl 12/4 열린 맵: while the hero is drawn, every pixel of the hero — seen or hidden — keeps its front-most depth here
+// ({ x0, y0, w, h, z }), so a silhouette can be shown where a tree or pillar stands in front (game.js drawXray)
+let XRAY = null;
 function sphere(x, y, z, r, c, mode) {
   if (RECOLOR) c = RECOLOR(c);
   if (BODY) { const q = BODY(x, y, z, r); x = q[0]; y = q[1]; z = q[2]; r = q[3]; }
@@ -148,6 +151,7 @@ function sphere(x, y, z, r, c, mode) {
     const dx = (ix + .5 - psx) / rp, nn = dx * dx + dy2;
     if (nn > 1) continue;
     const nz = Math.sqrt(1 - nn), d = pd + r * nz, i = iy * W + ix;
+    if (XRAY) { const X = XRAY, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
     if (d <= zb[i]) continue;
     if (GHOST && BAYER[(iy & 3) * 4 + (ix & 3)] < (iy - GHOST[0]) * GHOST[1]) continue;
     let l, vz = nz;   // vz: how much the surface faces the camera (the tube's own direction taken out) — the void's rim
@@ -288,6 +292,7 @@ function obb(c, A, B, Hh, col, mode, round) {
       if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
       const d = p.d + .02, k0 = iy * W + ix;
       if (capture) { capture.push(ix, iy, d, ramp[clamp(Math.floor(l * 4.4 + .2), 0, 4)]); continue; }
+      if (XRAY) { const X = XRAY, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
       if (d <= zb[k0]) continue;
       zb[k0] = d;
       const rim = round ? u * u + v * v > .74 : Math.abs(u) > .86 || Math.abs(v) > .86;
@@ -538,6 +543,9 @@ function plot(x, y, z, color) {
 // a gnarled trunk, then a dark core under silver-green leaf clusters that sway in drawLeaves
 const CROWN = [[.1, 0, 3.7, 1.6], [-1.4, -.7, 3.3, 1.2], [1.6, .7, 3.4, 1.25], [-.6, 1.1, 3.9, 1.1], [.9, -1.1, 4, 1.1], [.2, .1, 4.9, 1.05]];
 const LEAF_DEEP = [58, 84, 62], LEAF_MID = [100, 126, 78], LEAF_SILVER = [146, 162, 112];
+// Dither Crawl 12/4 열린 맵: with LEAF_STILL the crown is drawn straight into the baked world with its shadow (no sway, nothing per frame),
+// for the many trees out in the open ground
+let LEAF_STILL = false;
 function growTree(x, y, scale = 1, count = 420, seed = 0, palette = null) { // Dither Crawl: optional leaf palette [deep, mid, light]
   const bark = () => BARK;
   capsule([x, y, 0], [x + .3 * scale, y + .1 * scale, 2.2 * scale], .36 * scale, .22 * scale, bark, 'rough');
@@ -549,6 +557,7 @@ function growTree(x, y, scale = 1, count = 420, seed = 0, palette = null) { // D
     const rx = cx + Math.cos(a) * flat * d, ry = cy + Math.sin(a) * flat * d, rz = cz + tilt * d * .8;
     const tone = hash(k, 10) + (rz - 4.2) * .22 + (d / spread - .5) * .3;
     const pal = palette || [LEAF_DEEP, LEAF_MID, LEAF_SILVER], leaf = tone > .72 ? pal[2] : tone > .3 ? pal[1] : pal[0];
+    if (LEAF_STILL) { sphere(x + rx * scale, y + ry * scale, rz * scale, (.2 + hash(k, 11) * .22) * scale, leaf, 'rough'); if (k % 2 === 0) castShadow(x + rx * scale, y + ry * scale, rz * scale, .42 * scale); continue; }
     capture = [];
     sphere(x + rx * scale, y + ry * scale, rz * scale, (.2 + hash(k, 11) * .22) * scale, leaf, 'rough');
     leaves.push({ x: x + rx * scale, y: y + ry * scale, z: rz * scale, k, r: .42 * scale, pixels: capture });

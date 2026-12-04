@@ -7287,10 +7287,12 @@ function splash(x, y, r, share, hand, col, skip) {
 }
 // 꾹 눌러 모으기 (활·지팡이): hold the attack to draw; let go early for a normal shot. Full draw in 1.1 s.
 const HOLD_MIN = .28, HOLD_FULL = 1.1;
-/* 활 모아쏘기 연사 (12/4): 꾹 모았다 떼면 모은 만큼 1~5발을 VOLLEY_GAP마다 잇달아 쏴요(한 발 100%, 예전엔 3마리 꿰뚫는 한 발 130~250%).
+/* 활 모아쏘기 연사 (12/4): 꾹 모았다 떼면 모은 만큼 1~5발을 VOLLEY_GAP마다 잇달아 쏴요(한 발 VOLLEY_K 70%, 끝까지 모은 5발째 VOLLEY_FIN 100% → 다 모으면 380%,
+   예전엔 3마리 꿰뚫는 한 발 130~250%. 처음엔 한 발 100%(500%)였는데 꾹 눌렀다 떼기를 되풀이하면 평타보다 초당 약 1.5배라 살짝 내림(12/4 둘째)).
+   평타 간격 .43초 활 기준 초당 피해: 평타만 233% · 1발씩 250% · 3발씩 244% · 5발씩 264%(다 모으는 게 조금 낫게).
    모으기 막대 1/4마다 한 발씩 늘어 끝까지 모으면 5발. 한 발마다 그때 조준한 쪽으로(폰은 가까운 적을 다시 골라), 사이사이 시위를 다시 당기는 몸짓(drawHero),
    끝까지 모은 5발째는 크고 세게 밀쳐내요. 구르기·스킬·집중이면 남은 화살은 접어요. 무기 옵션 '투사체'·'화살 관통'은 한 발마다 그대로 붙어요 */
-const VOLLEY_MAX = 5, VOLLEY_GAP = .085;
+const VOLLEY_MAX = 5, VOLLEY_GAP = .085, VOLLEY_K = .7, VOLLEY_FIN = 1;
 const volleyN = k => 1 + Math.floor(clamp(k, 0, 1) * (VOLLEY_MAX - 1) + 1e-6);
 function volleyTick(p, dt) {
   const V = p.volley; if (!V) return;
@@ -7302,7 +7304,7 @@ function volleyTick(p, dt) {
   // 한 발마다 짧게 놓는 몸짓: wind 0이라 다음 틱에 바로 놓고(releaseSwing: 시위 소리·튕김선), 다음 발이 남았으면 그 사이 drawHero가 시위를 다시 당겨요
   p.act = { wind: 0, dur: .03, rec: last ? .2 : V.gap + .1, kind: 'shoot', lunge: -.035 };
   p.at = 0; p.atk = 1; p.released = false; p.shot = true; p.onRelease = null; p.swingSk = null; p.offTurn = false;
-  fireArrow(p.yaw, { item: C.equip.main, charged: fin ? 1 : .35 + .45 * k, mult: 1, speed: 30 + 4 * k, range: 11 + 3 * k, noFall: true, kb: fin ? 3.5 : .6 + .8 * k, big: fin, sk: null });
+  fireArrow(p.yaw, { item: C.equip.main, charged: fin ? 1 : .35 + .45 * k, mult: fin ? VOLLEY_FIN : VOLLEY_K, speed: 30 + 4 * k, range: 11 + 3 * k, noFall: true, kb: fin ? 3.5 : .6 + .8 * k, big: fin, sk: null });
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [bx, by] = bowOrigin(p.yaw);
   if (i === 0 || fin) sound('twang');
   sound('sk_whoosh', fin ? .9 : i === 0 ? .4 + .3 * k : .22 + .12 * k);

@@ -139,15 +139,15 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612032340"></script>
-<script src="engine.js?v=202612032340"></script>
-<script src="items.js?v=202612032340"></script>
-<script src="pfx.js?v=202612032340"></script>
-<script src="pfx-ui.js?v=202612032340"></script>
-<script src="dungeon.js?v=202612032340"></script>
-<script src="town.js?v=202612032340"></script>
-<script src="game.js?v=202612032340"></script>
-<script src="dragon.js?v=202612032340"></script>
+<script src="map.js?v=202612040013"></script>
+<script src="engine.js?v=202612040013"></script>
+<script src="items.js?v=202612040013"></script>
+<script src="pfx.js?v=202612040013"></script>
+<script src="pfx-ui.js?v=202612040013"></script>
+<script src="dungeon.js?v=202612040013"></script>
+<script src="town.js?v=202612040013"></script>
+<script src="game.js?v=202612040013"></script>
+<script src="dragon.js?v=202612040013"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -1217,10 +1217,10 @@ function renderOdds() {
   </div></section>
   <section><h3>2. 무엇이 떨어지나</h3>
   ${table(['대상', '장비', '금화', '그 밖에'], [
-    ['일반 몬스터', pct(DROP_CHANCE.normal) + ' 확률로 1개', pct(GOLD_CHANCE.normal), '물약 조금 차오름'],
-    ['정예', `${pct(DROP_CHANCE.elite)} 1개 + 50% 확률로 1개 더`, pct(GOLD_CHANCE.elite) + ' (일반의 5배)', '물약 1개씩'],
-    ['보스', '유니크 이상 3개', '일반의 25배', `고유 장비: ${uqs}<br>세 번째 처치마다 못 얻은 고유 보장 · 📜 보호 주문서 1장`],
-    ...CHEST.map((c, i) => [`${c.name} (${['73', '16', '7', '3', '1'][i]}%)`, `${c.items}개${c.min.length ? ` (${c.min.map(m => RARITY[m].name).join(' · ')} 이상 보장)` : ''}`, `있음 (${c.gold}배)`, i ? '물약 가득' : '']),
+    ['일반 몬스터', pct(DROP_CHANCE.normal) + ' 확률로 1개', pct(GOLD_CHANCE.normal), `물약 조금 차오름 · 식별 스크롤 ${pct(IDSC_DROP.normal)}`],
+    ['정예', `${pct(DROP_CHANCE.elite)} 1개 + 50% 확률로 1개 더`, pct(GOLD_CHANCE.elite) + ' (일반의 5배)', `물약 1개씩 · 식별 스크롤 ${pct(IDSC_DROP.elite)}`],
+    ['보스', '유니크 이상 3개', '일반의 25배', `고유 장비: ${uqs}<br>세 번째 처치마다 못 얻은 고유 보장 · 📜 보호 주문서 1장 · 식별 스크롤 3장`],
+    ...CHEST.map((c, i) => [`${c.name} (${['73', '16', '7', '3', '1'][i]}%)`, `${c.items}개${c.min.length ? ` (${c.min.map(m => RARITY[m].name).join(' · ')} 이상 보장)` : ''}`, `있음 (${c.gold}배)`, [i ? '물약 가득' : '', IDSC_CHEST[i] < 1 ? `식별 스크롤 ${pct(IDSC_CHEST[i])}` : `식별 스크롤 ${IDSC_CHEST[i]}장`].filter(Boolean).join(' · ')]),
   ])}</section>
   <section><h3>3. 행운 상점 (${LUCK_PRICE}G)</h3>
   ${table(['등급', '확률'], LUCK_WEIGHTS.map((w, i) => w ? [rn(i), pct(w / luckT)] : null).filter(Boolean))}</section>
@@ -1230,7 +1230,10 @@ function renderOdds() {
   <p>📜 <b>보호 주문서</b>: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 얻는 곳: 보스 1장 · 저주받은 상자 2장 · 보물 고블린 50% 확률로 1장 · 떠돌이 상인 판매(${scrollPrice()}G~, 레벨마다 비싸짐).</p></section>
   <section><h3>5. 옵션</h3>
   ${table(['등급', '옵션 개수'], RARITY.map((r, i) => [rn(i), r.opts[1] ? `${r.opts[0]}~${r.opts[1]}개` : i === 5 ? '고유 효과' : '없음']))}
-  <p>· <b>옵션 하나 바꾸기</b>: 고른 옵션 하나만 다른 옵션으로 바뀌어요(이미 붙은 옵션은 안 나와요). 값은 '모두 다시 뽑기'의 45% + 가루 2.<br>· <b>모두 다시 뽑기</b>: 옵션 개수와 종류를 전부 새로 뽑아요. 옵션 값은 각 옵션의 최소~최대 사이에서 고르게 나와요.</p></section>
+  <p>· <b>옵션 하나 바꾸기</b>: 고른 옵션 하나만 다른 옵션으로 바뀌어요(이미 붙은 옵션은 안 나와요). 값은 '모두 다시 뽑기'의 45% + 가루 2.<br>· <b>모두 다시 뽑기</b>: 옵션 개수와 종류를 전부 새로 뽑아요. 옵션 값은 각 옵션의 최소~최대 사이에서 고르게 나와요.</p>
+  <h4 style="color:#6fe3cf">✦ 스킬 변화 옵션 (무기)</h4>
+  <p>무기에만 붙고, 스킬이 닿는 모양을 바꿔요. 다른 옵션보다 덜 나와요(뽑힐 무게가 보통 옵션의 절반쯤). 툴팁에선 청록 ✦로 보이고, 능력치 창(P)에 합이 나와요.</p>
+  ${table(['옵션', '값', '붙는 무기', '나오는 무게', '효과'], Object.entries(OPTIONS).filter(([, d]) => d.sk).map(([, d]) => [`<span style="color:#6fe3cf">✦ ${d.name}</span>`, `+${d.min}${d.min === d.max ? '' : '~' + d.max}${d.unit}`, (d.kinds ? d.kinds.map(k => ({ shoot: '활', staff: '지팡이' })[k] || k).join(' · ') : '모든 무기') + (d.minR ? ` (${RARITY[d.minR].name}부터)` : ''), `${Math.round((d.w || 1) * 100)}%`, d.d]))}</section>
   <section><h3>6. 특수 이벤트</h3>
   ${table(['이벤트', '나올 확률', '내용'], [
     ['💰 보물 고블린', '사냥터에 들어갈 때 15%', '체력 일반의 4배 · 맞을 때마다 50% 금화 · 16초 쫓기면 도망 · 처치 시 금화 40배 + 정예급 장비 4개 + 50% 📜'],
@@ -1249,7 +1252,11 @@ function renderOdds() {
   ${table(['룬', '효과', '나오는 역할'], Object.entries(RUNES).map(([id, R]) => [`<span style="color:${R.c}">◆ ${R.n}</span>`, R.d, Object.keys(RUNE_POOL).filter(k => RUNE_POOL[k].includes(id)).join(' · ')]))}</section>
   <section><h3>10. <span style="color:#ffa040">전설 레벨</span></h3>
   <p>60레벨이 된 뒤의 경험치는 전설 레벨로 쌓여요. 전설 레벨이 오를 때마다 전설 포인트 1점을 P 능력치 창 아래 네 갈래에 찍어요(갈래마다 최대 ${PARA_CAP}점). 한 단계에 필요한 경험치는 59→60레벨의 ${Math.round(paraNeed(0) / xpNeed(59) * 100)}%에서 시작해 단계마다 1%p씩 늘어요.</p>
-  ${table(['갈래', '1점마다', `${PARA_CAP}점이면`], PARA.map(t => [`<span style="color:${t.c}">${t.n}</span>`, t.d, t.per.map(([id, v]) => fmtOption({ id, v: +(v * PARA_CAP).toFixed(1) })).join(' · ')]))}</section>`;
+  ${table(['갈래', '1점마다', `${PARA_CAP}점이면`], PARA.map(t => [`<span style="color:${t.c}">${t.n}</span>`, t.d, t.per.map(([id, v]) => fmtOption({ id, v: +(v * PARA_CAP).toFixed(1) })).join(' · ')]))}</section>
+  <section><h3>11. <span style="color:#ffe27a">미확인 장비</span>와 식별 스크롤</h3>
+  <p>유니크 이상으로 떨어진 장비는 옵션·전설 효과·세트를 숨긴 채(미확인) 떨어지기도 해요. 미확인 장비는 이름 앞에 '미확인', 가방에선 아이콘이 어둡고 왼쪽 아래에 노란 ?가 붙어요. 낄 수는 없지만 팔기·분해·창고는 돼요. 가방에서 누르면 식별 스크롤 한 장으로 감정해요.</p>
+  ${table(['등급', '미확인으로 떨어질 확률'], RARITY.map((r, i) => UNID_CHANCE[i] ? [rn(i), pct(UNID_CHANCE[i])] : null).filter(Boolean).concat([[`<span style="color:${SET_CSS}">세트</span>`, '늘 (감정하기 전엔 레전더리로 보여요)']]))}
+  <p>✦ <b>빛나는 감정</b>: 감정할 때 ${pct(ID_GLOW)} 확률로 가장 낮게 나온 옵션 하나가 최대치로 올라요.<br>📜 <b>식별 스크롤</b> 얻는 곳: 일반 몬스터 ${pct(IDSC_DROP.normal)} · 정예 ${pct(IDSC_DROP.elite)} · 상자(위 2절) · 보스 3장 · 보물 고블린 3장 · 저주받은 상자 2장 · 균열 정복 2장 · 잡화점 판매(${idPrice()}G~, 레벨마다 10+3×레벨). 잡화점에선 가방의 미확인 장비를 한꺼번에 감정할 수도 있어요.<br>상점·행운 상자·떠돌이 상인의 장비와 보스의 고유 장비는 늘 식별된 채예요.</p></section>`;
 }
 window.__gal = { pick, V, tab: goTab };
 </script>

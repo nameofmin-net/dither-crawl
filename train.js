@@ -104,6 +104,14 @@
     h += `<div class="grid">${btn('무적', T.god, F(() => T.god = !T.god))}${btn('마나 무한', T.mana, F(() => T.mana = !T.mana))}${btn('쿨타임 없음', T.cd, F(() => T.cd = !T.cd))}${btn('허수아비 ' + T.n, false, F(() => { T.n = T.n % 5 + 1; G.enemies = []; }))}${btn('모으기', false, F(() => G.enemies = []))}</div>`;
     h += `<div class="sec">등급</div><div class="grid">${RARITY.slice(0, 5).map((r, i) => `<button class="${T.rar === i ? 'on' : ''}" data-f="${F(() => T.rar = i)}" style="color:${r.css}">${r.name}</button>`).join('')}${Object.keys(SETS).map(k => `<button class="${T.rar === k ? 'on' : ''}" data-f="${F(() => T.rar = k)}" style="color:${SET_CSS}">${SETS[k].name}</button>`).join('')}</div>`;
     h += `<div class="sec">강화 +${T.enh}</div><div class="grid">${[0, 3, 5, 7, 10, 12, 15].map(n => btn('+' + n, T.enh === n, F(() => { T.enh = n; for (const it of Object.values(C.equip)) if (it) it.enh = n; ST = computeStats(); }))).join('')}</div>`;
+    { const m = C.equip.main, mk = m && BASES[m.base].kind;   // 스킬 변화 옵션(12/4): 지금 주무기에 최대치로 붙였다 뗐다
+      h += `<div class="sec">스킬 변화 옵션 · 주무기</div><div class="grid">${Object.keys(OPTIONS).filter(k => OPTIONS[k].sk).map(k => { const d = OPTIONS[k], ok = !!m && (!d.kinds || d.kinds.includes(mk)), on = ok && m.opts.some(o => o.id === k);
+        return `<button class="${on ? 'on' : ''}" data-f="${F(() => { if (!ok) { try { toast(`${d.name}<small>${m ? '이 무기 종류엔 안 붙어요' : '주무기를 먼저 고르세요'}${d.kinds ? ' · ' + d.kinds.map(x => ({ shoot: '활', staff: '지팡이' })[x] || x).join('·') + ' 전용' : ''}</small>`, 2.4); } catch (e) {} return; }
+          if (on) m.opts = m.opts.filter(o => o.id !== k); else m.opts.push({ id: k, v: d.max }); ST = computeStats(); try { hud(); } catch (e) {} })}" style="${ok ? 'color:#6fe3cf' : 'opacity:.4'}">${d.name} +${d.max}${d.unit}</button>`; }).join('')}</div>`; }
+    h += `<div class="grid">${btn('미확인 장비 3개 + 식별 스크롤 3장', false, F(() => {   // 미확인 장비(12/4) 시험: 유니크·에픽·레전더리 하나씩 가방에
+      let n = 0; for (const r of [2, 3, 4]) { const ids = dropBases((window.MAP && MAP.region) || 0), it = hideItem(maybeSet(makeItem(ids[Math.random() * ids.length | 0], r, C.level)), true), j = bagFit(it); if (j >= 0) { C.bag[j] = it; it.fresh = 1; n++; } }
+      C.idsc = (C.idsc || 0) + 3; try { if (invOpen) renderInv(); toast(`미확인 장비 ${n}개 · 식별 스크롤 3장<small>I로 가방을 열고 미확인 장비를 누르면 감정해요</small>`, 3); } catch (e) {}
+    }))}</div>`;
     h += `<div class="sec">장비</div><div class="grid">${TABS.map(([id, n]) => btn(n, T.tab === id, F(() => T.tab = id))).join('')}</div>`;
     h += `<div class="grid">${T.tab === 'wpn' ? btn('맨손<small style="opacity:.6"> 격투</small>', !C.equip.main, F(() => { C.equip.main = null; ST = computeStats(); try { hud(); } catch (e) {} })) : ''}${T.tab === 'sk' ? skills() : list()}</div>`;
     h += `<div class="grid" style="margin-top:6px">${btn('장비 모두 벗기', false, F(() => { for (const s of SLOTS) C.equip[s.id] = null; ST = computeStats(); }))}</div></div>`;

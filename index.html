@@ -697,9 +697,13 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612040423">
+<link rel="stylesheet" href="ui.css?v=202612040511">
+<script src="loadfire.js?v=202612040511"></script>
 </head>
 <body>
+<!-- 첫 로딩(12/4): 스크립트를 읽고 첫 지도를 굽는 동안 빈 HUD 대신 게임 로딩 화면(loadfire.js). game.js bootFinish가 닫음 -->
+<div id="loading"></div>
+<script>LoadFire.boot('모험을 준비하는 중…')</script>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
 <div id="stage"><canvas id="c" tabindex="0" aria-label="Dither Crawl"></canvas></div>
 <div id="labels"></div>
@@ -776,7 +780,6 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 <div id="toast"></div>
 <div id="hurtv" style="position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0px 0px 0 52px rgba(200,30,20,0.478), inset 0px 0px 0 74px rgba(200,30,20,0.319), inset 0px 0px 0 96px rgba(200,30,20,0.159);z-index:5"></div>
 <div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
-<div id="loading">숲을 그리는 중…</div>
 <div id="panels">
 <div id="stats" role="dialog" aria-label="능력치"><div class="box"><div id="sheet"></div></div></div>
 <div id="inv" role="dialog" aria-label="가방과 장비">
@@ -791,7 +794,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612040423"></script>
+<script src="map.js?v=202612040511"></script>
 <script>
 (() => {
   // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
@@ -817,17 +820,17 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612040423"></script>
-<script src="items.js?v=202612040423"></script>
-<script src="pfx.js?v=202612040423"></script>
-<script src="pfx-ui.js?v=202612040423"></script>
-<script src="title.js?v=202612040423"></script>
-<script src="dungeon.js?v=202612040423"></script>
-<script src="town.js?v=202612040423"></script>
-<script src="game.js?v=202612040423"></script>
-<script src="dragon.js?v=202612040423"></script>
-<script src="worldmap.js?v=202612040423"></script>
-<script src="camp.js?v=202612040423"></script>
-<script src="cloud.js?v=202612040423"></script>
+<script src="engine.js?v=202612040511"></script>
+<script src="items.js?v=202612040511"></script>
+<script src="pfx.js?v=202612040511"></script>
+<script src="pfx-ui.js?v=202612040511"></script>
+<script src="title.js?v=202612040511"></script>
+<script src="dungeon.js?v=202612040511"></script>
+<script src="town.js?v=202612040511"></script>
+<script src="game.js?v=202612040511"></script>
+<script src="dragon.js?v=202612040511"></script>
+<script src="worldmap.js?v=202612040511"></script>
+<script src="camp.js?v=202612040511"></script>
+<script src="cloud.js?v=202612040511"></script>
 </body>
 </html>

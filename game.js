@@ -3829,77 +3829,36 @@ function changeZone(z, side, msg) {
     save(); cloudPoke(z < 0 ? 'town' : 'zone');
   })();
 }
-// 로딩 화면: a little campfire that catches and grows brighter as the percentage climbs
-const LOAD_TIPS = [
-  '팁 · 구르기를 하는 동안에는 공격을 맞지 않아요. 바닥에 경고가 보이면 굴러서 피하세요.',
-  '팁 · 등불을 켜 두면 쓰러졌을 때 거기서 다시 일어날 수 있어요.',
-  '팁 · B(폰은 위쪽 집 버튼)를 한 번 누르면 2초 안에 마을로 돌아가요. 떠난 자리에는 등불 문이 남아요.',
-  '팁 · +7부터는 강화에 실패하면 한 단계 내려가요. 보호 주문서가 막아 줘요.',
-  '팁 · 한 번 잡은 보스는 등불에서 길을 바꾸기 전까지 다시 나오지 않아요.',
-  '팁 · 균열 조각을 모아 광장 균열 입구의 균열 상점에서 확실한 장비를 살 수 있어요.',
-  '팁 · 사냥터의 이정표 돌을 셋 깨우면 광장의 균열 입구가 열려요. 끝없이 내려가는 균열 던전이에요.',
-  '팁 · 가방의 인형을 누르면 내 캐릭터를 크게 보고 돌려 볼 수 있어요.',
-  '팁 · 지역마다 강한 속성이 달라요. 맞는 저항 장비를 챙기세요.',
-  '팁 · 엘리트 무리는 잡기 어렵지만 더 좋은 장비를 떨어뜨려요.',
-  '이야기 · 광장의 큰 등불이 꺼져 가요. 지역마다 우두머리가 그 불씨 한 조각씩을 삼켰대요.',
-  '이야기 · 나루지기 하엘은 게시판의 쪽지를 하루에도 몇 번씩 고쳐 붙여요.',
-  '이야기 · 대장장이 툴크의 모루는 할아버지 때부터 쓰던 거래요.',
-  '이야기 · 점술사 미미의 구슬 중 하나는 진짜 행운을 가져온다고들 해요.',
-  '이야기 · 하늘이 갈라진 밤, 광장 바닥에도 금이 갔대요. 그 금은 아직 아물지 않았어요.',
-];
+// 로딩 화면: a little campfire that catches and grows brighter as the percentage climbs.
+// 불 띠·글·막대·팁은 loadfire.js(window.LoadFire, <head>에서 먼저 읽음): index.html 첫 로딩도 같은 화면이라서
+const LF = window.LoadFire;
 const LOAD = { p: 0, shown: 0, t0: 0, on: false, fk: -1 };
-// 불꽃은 FIRE_N장을 가로로 이은 띠(#loadfire 캔버스)에 미리 그려 두고, CSS 애니메이션이 띠를 한 장씩 옆으로 넘김(transform).
-// transform 애니메이션은 브라우저 합성 스레드가 돌리니까 generateZone·bake가 메인 스레드를 몇 초씩 붙잡아도 불은 계속 일렁임
-// (예전엔 rAF로 매 프레임 그려서 로딩이 멈추면 불도 같이 멈췄음). 띠는 불이 커질 때만(k가 .012 넘게 바뀌면) 다시 그림.
-// steps()는 브라우저에 따라 합성 스레드에서 안 돌 수 있어서, 장마다 같은 값 두 키프레임(선형)으로 한 장씩 끊어 넘김
-const FIRE_N = 30, FIRE_T = 1.25, FIRE_W = 64, FIRE_H = 56, FIRE_PX = 4;
-const LOAD_CSS = () => {
-  let kf = '';
-  for (let i = 0; i < FIRE_N; i++) { const x = -i * FIRE_W * FIRE_PX; kf += `${(i / FIRE_N * 100).toFixed(3)}%{transform:translateX(${x}px)}${((i + 1) / FIRE_N * 100 - .001).toFixed(3)}%{transform:translateX(${x}px)}`; }
-  kf += `100%{transform:translateX(${-(FIRE_N - 1) * FIRE_W * FIRE_PX}px)}`;
-  return `#loadfirebox{width:${FIRE_W * FIRE_PX}px;height:${FIRE_H * FIRE_PX}px;overflow:hidden;flex:none}` +
-    `#loadfire{display:block;width:${FIRE_W * FIRE_N * FIRE_PX}px;height:${FIRE_H * FIRE_PX}px;image-rendering:pixelated;will-change:transform;animation:loadfire ${FIRE_T}s linear infinite}` +
-    `@keyframes loadfire{${kf}}`;
-};
 function loadShow(text) {
-  const el = $('loading');
-  if (!$('loadfirecss')) { const st = document.createElement('style'); st.id = 'loadfirecss'; st.textContent = LOAD_CSS(); document.head.appendChild(st); }
-  if (!$('loadfire')) { el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div id="loadfirebox"><canvas id="loadfire" width="${FIRE_W * FIRE_N}" height="${FIRE_H}"></canvas></div><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
-  $('loadtxt').textContent = text; $('loadtip').textContent = LOAD_TIPS[Math.random() * LOAD_TIPS.length | 0]; el.style.display = 'flex';
+  LF.show(text);
   Object.assign(LOAD, { p: 0, shown: 0, t0: performance.now(), on: true });
   fireStrip(0); loadBar(0);   // 첫 띠는 바로: 다음 칸이 무거워도 불이 이미 붙어 있게
   requestAnimationFrame(loadTick);
 }
 const loadSet = p => { LOAD.p = Math.max(LOAD.p, p); };
 const loadDone = () => new Promise(r => { LOAD.done = r; });
-// 모닥불 한 장(f번째, 한 바퀴 FIRE_N장)을 띠의 제자리(ox)에 찍음. 세기 k(0~1)에 따라 불씨 몇 개 → 높은 불길
-function fireFrame(D, SW, ox, k, f) {
-  const a = f / FIRE_N * 6.2832;
-  const px = (X, Y, r, g, b, al = 255) => { X |= 0; Y |= 0; if (X < 0 || X >= FIRE_W || Y < 0 || Y >= FIRE_H) return; const i = (Y * SW + ox + X) * 4; D[i] = r; D[i + 1] = g; D[i + 2] = b; D[i + 3] = al; };
-  const rect = (X, Y, w, h, r, g, b) => { for (let y = Y; y < Y + h; y++) for (let x = X; x < X + w; x++) px(x, y, r, g, b); };
-  // warm glow on the ground, growing with the fire
-  for (let y = 36; y < 56; y++) for (let X = 0; X < 64; X++) { const d = Math.hypot((X - 32) / 1.6, y - 46) / (6 + k * 22); if (d < 1 && ((X + y) & 1 || d < .55)) px(X, y, 255, 150 + k * 60, 70, (1 - d) * (.15 + k * .5) * 255); }
-  // logs and ring of stones
-  for (let i = 0; i < 9; i++) { const b = i / 9 * 6.283, sx = 32 + Math.cos(b) * 14 | 0, sy = 47 + Math.sin(b) * 5 | 0; rect(sx - 2, sy - 1, 4, 3, 70 + k * 60, 64 + k * 40, 60 + k * 20); }
-  rect(21, 44, 22, 3, 90, 58, 32); rect(23, 41, 18, 3, 110, 70, 38); rect(21, 46, 22, 1, 58, 36, 18);
-  // flame: from a few embers to a tall tongue, flickering (한 바퀴에 일렁임 두 번·흔들림 한 번이라 끝 장이 첫 장으로 이어짐)
-  const H = 3 + k * 26, W = 3 + k * 9;
-  for (let y = 0; y < H; y++) { const v = y / H, w = W * (1 - v * v) * (.8 + .2 * Math.sin(a * 2 + y * .7)), sway = Math.sin(a + y * .3) * v * 2.5;
-    for (let X = -w; X <= w; X++) { const e = Math.abs(X) / (w || 1); if (!(e < 1 && (e < .8 || (X + y + f) & 1))) continue;
-      if (e < .35 && v < .6) px(32 + X + sway, 42 - y, 255, 244, 200); else if (e < .7 && v < .8) px(32 + X + sway, 42 - y, 255, 194, 58); else px(32 + X + sway, 42 - y, 224, 96, 30); } }
-  // sparks rise once it has caught
-  for (let i = 0; i < k * 10; i++) { const u = (f / FIRE_N + i * .137) % 1; if (u < .7) px(32 + Math.sin(i * 7 + a) * 6 * u, 40 - u * (14 + k * 16), 255, 210, 122); else px(32 + Math.sin(i * 7 + a) * 6 * u, 40 - u * (14 + k * 16), 192, 80, 32); }
-}
-function fireStrip(k) {
-  const c = $('loadfire'), x = c.getContext('2d'), SW = FIRE_W * FIRE_N, img = LOAD.img || (LOAD.img = x.createImageData(SW, FIRE_H));
-  img.data.fill(0);
-  for (let f = 0; f < FIRE_N; f++) fireFrame(img.data, SW, f * FIRE_W, k, f);
-  x.putImageData(img, 0, 0); LOAD.fk = k;
-}
-function loadBar(k) {
-  $('loadbar').style.width = (k * 100).toFixed(0) + '%';
-  $('loadpct').textContent = (k * 100 | 0) + '%';
-  $('loading').style.background = `radial-gradient(ellipse at 50% 40%, rgb(${42 + k * 40 | 0},${30 + k * 20 | 0},${18 + k * 6 | 0}), #0e0a06)`;
+const fireStrip = k => LF.strip(k, LOAD);
+const loadBar = k => LF.bar(k);
+// 첫 로딩(index.html이 <body> 맨 앞에서 LoadFire.boot로 띄움) 동안 미뤄 둘 일: 타이틀 등장 연출처럼 화면이 보여야 하는 것.
+// 로딩 화면이 닫히면 차례로 함. 훈련장·도감은 첫 로딩 화면이 없어서 바로
+let bootQ = window.BOOT ? [] : null;
+const afterBoot = f => { if (bootQ) bootQ.push(f); else f(); };
+// game.js 준비가 끝나면: 다음 프레임(나머지 스크립트·첫 굽기까지 끝난 뒤)에 합성 스레드가 채우던 막대를 지금 자리에서 이어받아
+// 게임 로딩처럼 100%까지 채우고 닫은 뒤 미뤄 둔 일을 함
+function bootFinish() {
+  const B = window.BOOT; if (!B) return;
+  window.BOOT = null;
+  requestAnimationFrame(() => {
+    const el = $('loading'), k = LF.bootEnd();
+    Object.assign(LOAD, { p: 1, shown: k, t0: B.t0, on: true, fk: B.fk, img: B.img });
+    fireStrip(k);   // 덧그린 불 띠를 치운 그 프레임부터 지금 크기의 불
+    LOAD.done = () => { el.classList.remove('boot'); const q = bootQ || []; bootQ = null; q.forEach(f => { try { f(); } catch (e) { console.error(e); } }); };
+    requestAnimationFrame(loadTick);
+  });
 }
 function loadTick(now) {
   if (!LOAD.on) return;
@@ -19546,12 +19505,12 @@ window.titleOpen = false; let prevT = 0, keepC = null;
 function hasSave() { try { const r = localStorage.getItem(SAVE_KEY); return !!r && !oldSave(r, isGKey(SAVE_KEY)); } catch (e) { return false; } }
 function openTitle() {
   let skip = false; try { skip = sessionStorage.getItem('dc_skiptitle') === '1'; sessionStorage.removeItem('dc_skiptitle'); } catch (e) {}
-  if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { if (skip && window.TitleFx) TitleFx.veilOut(); setTimeout(() => zoneTitle(C.zone), 700); return; }
+  if (skip || !$('opening') || (/HeadlessChrome/.test(navigator.userAgent) && !/title/.test((() => { try { return top.location.search; } catch (e) { return location.search; } })()))) { afterBoot(() => { if (skip && window.TitleFx) TitleFx.veilOut(); setTimeout(() => zoneTitle(C.zone), 700); }); return; }
   window.titleOpen = true; G.paused = true;
   renderTitleSlots();
   const fresh = !$('opening').classList.contains('open');
   $('opening').classList.add('open');
-  if (window.TitleFx) TitleFx.open(fresh);   // 도트 제목·문장, 등장 연출 (title.js)
+  if (window.TitleFx) afterBoot(() => TitleFx.open(fresh));   // 도트 제목·문장, 등장 연출 (title.js). 첫 로딩 화면이 닫힌 뒤에
 }
 // 타이틀 첫 화면: 구글 계정으로 / 게스트로 입장 → 그쪽 슬롯 3개. 클라우드를 못 쓰는 주소(아티팩트 등)는 바로 게스트 슬롯
 let titleView = null;   // null = 고르기, 'guest', 'google'
@@ -19735,6 +19694,7 @@ if ($('opening')) {
   }
 }
 if (!window.TRAIN) openTitle();   // 훈련장은 캐릭터 선택 없이 바로
+bootFinish();   // 첫 로딩 화면(index.html): 다음 프레임에 100%까지 채우고 닫은 뒤 타이틀 등장 연출
 if (MAP.town) G.stock = makeStock();
 if (C.cp >= MAP.lanterns.length) C.cp = 0;
 bake();

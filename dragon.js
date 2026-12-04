@@ -418,6 +418,7 @@ function drInk(pts, col, dz = .15) {
   for (const q of pts) { const ix = q[0] | 0, iy = q[1] | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue; const i = iy * W + ix; if (q[2] + dz >= zb[i]) pix[i] = col; }
 }
 function drRing(x, y, r, n, pts, z = .04, skip) { for (let j = 0; j < n; j++) { if (skip && skip(j)) continue; const a = j / n * 6.283, q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, z); pts.push([q.sx, q.sy, q.d], [q.sx + 1, q.sy, q.d]); } }
+const DR_WARN = { vio: true };
 function drawDragonFx() {
   const t = G.time, tick = Math.floor(t * 12);
   if (G.drVoids && G.drVoids.length) for (const v of G.drVoids) {   // 어둠 웅덩이: 가운데는 별 없는 밤, 가장자리는 보라로 일렁여요
@@ -433,6 +434,7 @@ function drawDragonFx() {
   }
   if (G.drOrbs) for (const o of G.drOrbs) {   // 떨어질 자리 고리(줄어드는 안쪽 고리) + 날아가는 어둠 덩이와 꼬리
     const u = clamp(o.t / o.T, 0, 1), pts = [], inner = [];
+    warnDisc(o.x1, o.y1, o.r, u, DR_WARN);   // 12/4: 용의 예고는 모두 깜빡이는 보라 바탕 (game.js warnArea)
     drRing(o.x1, o.y1, o.r, 30, pts, .04, j => (j + tick) % 5 === 0); drRing(o.x1, o.y1, o.r * (1 - u), 18, inner);
     drInk(pts, HURT); drInk(inner, rgb(...DR_COL));
     const at = s => [lerp(o.x0, o.x1, s), lerp(o.y0, o.y1, s), lerp(o.z0, .3, s) + Math.sin(s * Math.PI) * o.arc];
@@ -444,6 +446,7 @@ function drawDragonFx() {
     if (e.state === 'dead' || !(e.kind === 'dragon' || e.trueForm)) continue;
     if (e.bState === 'w') {   // 숨결이 휩쓸 부채꼴과 시작 쪽 줄
       const pts = [], M = drMouth(e), ox = M[0], oy = M[1];
+      warnCone(ox, oy, (e.a0 + e.a1) / 2, Math.abs(angDiff(e.a1, e.a0)) + DR_BEAM_W * 2 / DR_BEAM_LEN * 1.6, DR_BEAM_LEN, null, DR_WARN, .5);
       for (let n = 0; n <= 40; n++) { if ((n + tick) % 4 === 0) continue; const a = lerp(e.a0, e.a1, n / 40), q = project(ox + Math.cos(a) * DR_BEAM_LEN, oy + Math.sin(a) * DR_BEAM_LEN, .04); pts.push([q.sx, q.sy, q.d], [q.sx + 1, q.sy, q.d]); }
       for (const a of [e.a0, e.a1]) for (let d = .5; d < DR_BEAM_LEN; d += .35) { const q = project(ox + Math.cos(a) * d, oy + Math.sin(a) * d, .04); pts.push([q.sx, q.sy, q.d]); }
       const a = e.a0; for (let d = .5; d < DR_BEAM_LEN; d += .28) for (const sd of [-1, 1]) { const q = project(ox + Math.cos(a) * d - Math.sin(a) * sd * DR_BEAM_W, oy + Math.sin(a) * d + Math.cos(a) * sd * DR_BEAM_W, .04); pts.push([q.sx, q.sy, q.d], [q.sx + 1, q.sy, q.d]); }
@@ -465,6 +468,7 @@ function drawDragonFx() {
     }
     if (e.state === 'diveAim' || e.state === 'diveDown') {   // 내리꽂을 자리: 그림자를 쫓는 빨간 고리, 안쪽이 점점 차올라요
       const u = e.state === 'diveDown' ? 1 : clamp(1 - e.t / 1.05, 0, 1), pts = [], fill = [];
+      warnDisc(e.tx, e.ty, DR_DIVE_R, u, DR_WARN);
       drRing(e.tx, e.ty, DR_DIVE_R, 44, pts, .04, j => (j + tick) % 4 === 0);
       for (let x = -DR_DIVE_R; x <= DR_DIVE_R; x += .22) for (let y = -DR_DIVE_R; y <= DR_DIVE_R; y += .22) { if (Math.hypot(x, y) > DR_DIVE_R * u) continue; const q = project(e.tx + x, e.ty + y, .04); if (bayerAt(q.sx | 0, q.sy | 0) < .18 + u * .3) fill.push([q.sx, q.sy, q.d]); }
       drInk(fill, rgb(120, 40, 90)); drInk(pts, Math.floor(t * 18) % 2 && u > .7 ? rgb(255, 255, 255) : HURT);

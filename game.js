@@ -18063,7 +18063,7 @@ function renderTown() {
     const shopG = spaceGrid(S, 'buy', (it, i, ev) => buy(i, -1, ev), (D, at) => { if (D.list === C.bag) sell(D.i, at); }, { tip: shopTip, price: shopTag, fixed: true, anyDrop: true });   // 상인 가방에 놓으면 그 자리로 팔아요
     shopG.classList.add('shopg');
     body.appendChild(col(`${b.npc}의 가방 <span class="cnt">${mine ? `물건 ${mine}개` : '다 팔렸어요'}</span>`, shopG,
-      `<div class="hint">${TOUCHY() ? '누르면 설명 · 한 번 더 누르면 사기' : '클릭: 사기 · Shift+클릭: 두루마리 다섯 장 · 내 가방으로 끌어도 돼요'}<br>${b.merch ? '떠돌이 상인은 에픽까지, 값은 조금 세요.' : '진열품은 마을에 올 때마다 바뀌어요 · 흔함·레어, 가끔 유니크까지만.'} 판 장비는 <b style="color:#a8f0a0">↺</b> 표시로 남아 판 값에 되살 수 있어요.</div>`));
+      `<div class="hint">${TOUCHY() ? '누르면 설명 · 한 번 더 누르면 사기' : '클릭: 사기 · Shift+클릭: 두루마리 다섯 장 · 내 가방으로 끌어도 돼요'}<br>${b.merch ? '떠돌이 상인은 에픽까지, 값은 조금 세요.' : '진열품은 마을에 올 때마다 바뀌어요 · 흔함·레어, 가끔 유니크까지만.'} 판 장비는 <span style="color:#a8f0a0">↺</span> 표시로 남아 판 값에 되살 수 있어요.</div>`));
     const unk = C.bag.filter(it => it && it.unid).length, have = C.idsc || 0;
     const stock = `<div class="kit"><span><img src="${iconURL('idscroll')}" alt="">식별 스크롤 <b>${have}</b></span><span><img src="${iconURL('wardscroll')}" alt="">보호 주문서 <b>${C.scrolls || 0}</b></span><span><img src="${iconURL('potion')}" alt="">물약 <b>${C.potions}/3</b> <img src="${iconURL('mpotion')}" alt=""><b>${C.mpots ?? 3}/3</b></span></div>`;
     body.appendChild(col(`내 가방 <span class="cnt">${bagCover().filter(v => v >= 0).length}/${BAG_W * BAG_H}칸</span>`, stock,

@@ -2511,19 +2511,29 @@ DN.decorateDesert = (lo, hi, inView) => {
   for (let gx = lo; gx <= hi; gx += 5.6) for (let gy = lo; gy <= hi; gy += 5.6) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3.6, y = gy + (hash(gy + 1, gx) - .5) * 3.6;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y);
-    if (d < 2.4 || d > 10 || hash(x * 1.7, y * 2.9) > .38) continue;
+    const d = decoD(x, y), wild = d === WILD;   // 열린 맵(12/4)의 들판에도 드문드문, 밑동은 막혀요
+    if (d < 2.4 || (d > 10 && !wild) || hash(x * 1.7, y * 2.9) > (wild ? .3 : .38)) continue;
     const sc = .9 + hash(x, y) * .7;
     if (hidesWalkable(x, y, 4.2 * sc, 2.6 * sc) || OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + 2.2 * sc)) continue;
     growSpire(x, y, sc, (x * 17 + y * 5) | 0);
-    OBSTACLES.push({ kind: 'none', x, y, r: 1.2 * sc });
+    spireSolid(x, y, sc, (x * 17 + y * 5) | 0, 1.2 * sc);
   }
   // 2. 가장자리: 바위·마른 덤불·풀 포기·바랜 뼈, 열린 땅엔 아주 가끔 돌멩이
   for (let gx = lo; gx <= hi; gx += 2.1) for (let gy = lo; gy <= hi; gy += 2.1) {
     const x = gx + (hash(gx, gy) - .5) * 1.6, y = gy + (hash(gy, gx) - .5) * 1.6;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7);
+    const d0 = decoD(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7);
     if (oases().some(o => Math.hypot(x - o.x, y - o.y) < o.r + 1)) continue;
+    if (d0 === WILD) {   // 열린 맵의 들판: 바위·마른 덤불·풀 포기·바랜 뼈가 드문드문
+      if (OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + .6)) continue;
+      swayOn = false;
+      if (roll < .045) growBoulder(x, y, .3 + hash(y, x) * .3, seed);
+      else if (roll < .075) growThornBush(x, y, .8, seed);
+      else if (roll < .11) dryTuft(x, y, 1, seed);
+      else if (roll < .122) bleachedBones(x, y, hash(seed, 3) * TAU, .8, seed);
+      continue;
+    }
+    const d = d0;
     if (d < .7) {
       if (d < -1.2 && roll < .025) sphere(x, y, .07, .13, STONE[2], 'rough');
       else if (d < -1.2 && roll < .034) dryTuft(x, y, .8, seed);
@@ -2538,7 +2548,7 @@ DN.decorateDesert = (lo, hi, inView) => {
     else if (roll < .42) growThornBush(x, y, big ? 1.1 : .7, seed);
     else if (roll < .6) dryTuft(x, y, big ? 1.2 : .9, seed);
     else if (roll < .66) bleachedBones(x, y, hash(seed, 3) * TAU, big ? 1 : .75, seed);
-    else if (roll < .74 && big && !hidesWalkable(x, y, 2.4)) growSpire(x, y, .5 + hash(x, y) * .2, seed);
+    else if (roll < .74 && big && !hidesWalkable(x, y, 2.4)) { const sc = .5 + hash(x, y) * .2; growSpire(x, y, sc, seed); spireSolid(x, y, sc, seed, .7); }
   }
   swayOn = true;
 };

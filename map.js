@@ -354,6 +354,7 @@ window.generateZone = function (z, seed) {
   }
   return { zone: z, seed, name: REGIONS[Z.region || 0].name, region: Z.region || 0, clearings, paths, pois, chests, lanterns, exits, ruins, pools, ferry, holes, hideout, way, bounds: B,
     gaps, bridges, bossGate, float: !!Z.float, den: Z.den || null, desert: !!Z.desert,
+    open: !Z.float,   // 열린 맵 (12/4): 맵 가장자리·보스방 둘레 벽 안쪽은 어디든 걸어요, 길은 바닥 그림 (game.js wallDist). 하늘 섬은 섬 가장자리가 곧 맵 끝이라 그대로
     elites: [last, ...(z > 0 && deadEnds.length ? [deadEnds[Math.floor(R() * deadEnds.length)]] : [])] };
 };
 

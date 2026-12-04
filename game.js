@@ -11955,14 +11955,17 @@ addEventListener('pointerdown', ev => { const el = ev.target && ev.target.closes
 function identifyBag(i) {
   const it = C.bag[i]; if (!it || !it.unid) return false;
   if (!((C.idsc || 0) > 0)) { setStatus(touchText('식별 스크롤이 없어요 · 잡화점에서 사거나 정예·상자·보스에게서 얻어요'), 2.6); sound('fail'); return false; }
-  const R = lastBagEl && lastBagEl.isConnected ? lastBagEl.getBoundingClientRect() : null;
+  const hit = lastBagEl && lastBagEl.isConnected ? lastBagEl : null, R = hit ? hit.getBoundingClientRect() : null, im = hit && hit.querySelector('img'), imgR = im ? im.getBoundingClientRect() : null;
   C.idsc--;
   const res = identifyItem(it);
   hideTip(); renderInv(); if (townOpen) renderTown();
   if (R) {
-    idBurst(R, it, res);
-    const el = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2), b = el && el.closest ? el.closest('.bitem') : null;
-    if (b) showTip(it, { target: b, clientX: R.right, clientY: R.top + 4 }, 'bag');
+    idBurst(R, it, res, imgR);
+    setTimeout(() => {   // 설명 카드는 드러난 뒤에 (그 칸에 아직 마우스가 있을 때만)
+      if (!invOpen && !townOpen) return;
+      const el = document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2), b = el && el.closest ? el.closest('.bitem') : null;
+      if (b && (TOUCHY() || b.matches(':hover'))) showTip(it, { target: b, clientX: R.right, clientY: R.top + 4 }, townOpen ? 'sell' : 'bag');
+    }, ID_REVEAL * 1000 + 120);
   }
   return true;
 }
@@ -11980,20 +11983,95 @@ function identifyItem(it, quiet) {
   res.set = wasSet; res.big = big;
   return res;
 }
-// 감정 연출(가방은 게임이 멈춰 있어서 DOM으로): 하얗게 번쩍 → 등급 색 테두리 둘이 퍼지고 → 반짝이 튀고 → '!'가 튀어 올라요
-function idBurst(R, it, res) {
+// 감정 연출(가방은 게임이 멈춰 있어서 따로 그려요): 장비 칸 위에 작은 픽셀 캔버스 둘(색·빛, 강화 연출 enhShow와 같은 규칙)
+// ① 모음(.42초): 스크롤 빛 룬 고리(rune-circle)·빛 알갱이가 안으로 빨려 들고 장비는 잿빛으로 떨림
+// ② 드러남: 하얀 번쩍 → 등급 색 mana-burst·퍼지는 디더 고리·반짝이 분수, 장비가 제 색으로 튀어 오름, 머리 위로 '감정!'
+//    에픽·레전더리·세트는 빛기둥(holy-pillar)·별 떨어짐, 빛나는 감정은 금빛 blessing
+const ID_REVEAL = .42;
+function idBurst(R, it, res, imgR) {
   unidCSS();
-  const fx = document.createElement('div'); fx.className = 'idfx' + (res && (res.glow || res.set) ? ' glow' : '');
-  fx.style.cssText = `left:${R.left}px;top:${R.top}px;width:${R.width}px;height:${R.height}px;--c:${itemCss(it)}`;
-  let h = '<div class="fl"></div><div class="rg"></div><div class="rg r2"></div>';
-  const n = res && res.big ? 18 : 12, sp = Math.max(R.width, R.height) * (res && res.big ? 1 : .8);
-  for (let k = 0; k < n; k++) {
-    const a = k / n * 6.283 + Math.random() * .4, d = sp * (.5 + Math.random() * .6);
-    h += `<i style="--k:${k % 3 === 2 ? '#fff6c8' : itemCss(it)};--dx:${Math.round(Math.cos(a) * d / 2) * 2}px;--dy:${Math.round(Math.sin(a) * d / 2) * 2}px;animation-delay:${(.05 + Math.random() * .06).toFixed(2)}s"></i>`;
-  }
-  h += `<b>${res && res.glow ? '✦' : '!'}</b>`;
-  fx.innerHTML = h; document.body.appendChild(fx);
-  setTimeout(() => fx.remove(), 1100);
+  res = res || {};
+  const big = !!res.big, glow = !!res.glow, rc = itemCss(it), rgb = hexRGB(rc), pal = enhPal(rc), spal = enhPal(SCROLL_CSS), srgb = hexRGB(SCROLL_CSS);
+  const W = 96, P = TOUCHY() ? 2 : 3, S = W * P, cx = R.left + R.width / 2, cy = R.top + R.height / 2, ox = Math.round(cx - S / 2), oy = Math.round(cy - S / 2), ir = imgR || R;
+  const word = isSet(it) ? '세트 장비!' : it.rarity >= 3 ? `${rarOf(it).name}!` : '감정!';
+  const ov = document.createElement('div'); ov.className = 'idshow' + (big ? ' big' : '');
+  ov.style.cssText = `left:${ox}px;top:${oy}px;width:${S}px;height:${S}px;--c:${rc}`;
+  ov.innerHTML = `<canvas class="c" width="${W}" height="${W}"></canvas><img src="${iconURL(it.base)}" alt="" style="left:${Math.round(ir.left - ox)}px;top:${Math.round(ir.top - oy)}px;width:${Math.round(ir.width)}px;height:${Math.round(ir.height)}px">`;
+  // 빛 판은 따로 띄워요: position fixed는 제 쌓임 맥락이라, 안에 넣으면 screen 섞기가 바깥 화면과 안 섞이고 검은 판으로 덮여요
+  const ovL = document.createElement('div'); ovL.className = 'idshow lt'; ovL.style.cssText = ov.style.cssText;
+  ovL.innerHTML = `<canvas class="l" width="${W}" height="${W}"></canvas>`;
+  const ovW = document.createElement('div'); ovW.className = 'idshow wd' + (big ? ' big' : ''); ovW.style.cssText = ov.style.cssText;
+  ovW.innerHTML = `<div class="w">${word}${glow ? `<small>✦ 빛나는 감정 · ${OPTIONS[res.glow].name} 최대치</small>` : ''}</div>`;
+  document.body.append(ov, ovL, ovW);
+  const cc = ov.querySelector('.c').getContext('2d'), cl = ovL.querySelector('.l').getContext('2d'), img = ov.querySelector('img'), wd = ovW.querySelector('.w');
+  const imC = cc.createImageData(W, W), imL = cl.createImageData(W, W), pc = new Uint32Array(imC.data.buffer), pl = new Uint32Array(imL.data.buffer);
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], C0 = W / 2;
+  const put = (buf, x, y, r, g, b, add) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= W) return; const i = y * W + x;
+    if (add) { const o = buf[i]; r = Math.min(255, r + (o & 255)); g = Math.min(255, g + ((o >>> 8) & 255)); b = Math.min(255, b + ((o >>> 16) & 255)); }
+    buf[i] = 0xff000000 | (b << 16) | (g << 8) | r; };
+  const L = window.PFXLIB, FX = [], PT = [];
+  const addFx = (name, x, y, k, p, life) => { if (!L || !L.fx || !L.fx[name]) return; const mod = L.fx[name], meta = mod.meta || {}, [w, h] = meta.size || [128, 128], [fx0, fy0] = meta.origin || [w / 2, h / 2];
+    FX.push({ inst: L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: fx0, y: fy0, light: .9, palette: p }), f: L.createFrame(w, h, 0, 0), w, h, ox: fx0, oy: fy0, x, y, k, t: 0, life: life ?? (meta.loop ? 1 : null) }); };
+  addFx('rune-circle', C0, C0 + 3, .5, spal, ID_REVEAL + .05);
+  addFx('spell-charge', C0, C0, .5, spal, ID_REVEAL);
+  let t = 0, last = performance.now(), popped = false, alive = true;
+  const T = big || glow ? 1.9 : 1.45;
+  const reveal = () => {
+    popped = true;
+    img.classList.add('pop'); wd.classList.add('on');
+    addFx('mana-burst', C0, C0, big ? .72 : .6, pal);
+    if (big) { addFx('holy-pillar', C0, C0 + 20, .62, pal); addFx('star-fall', C0, C0, .6, pal); }
+    if (glow) addFx('blessing', C0, C0, .6, GOLD_PAL);
+    const n = big ? 40 : 24;
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 26 + Math.random() * (big ? 70 : 52);
+      PT.push({ x: C0, y: C0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 18, g: 70, t: 0, life: .45 + Math.random() * .55, col: i % 4 === 0 ? [255, 250, 220] : glow && i % 3 === 0 ? [255, 214, 90] : rgb }); }
+  };
+  const frame = now => {
+    if (!alive) return;
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; t += dt;
+    if (!popped && t >= ID_REVEAL) reveal();
+    pc.fill(0); pl.fill(0);
+    // 모음: 둘레에서 빛 알갱이가 돌며 빨려 들어요
+    if (!popped) for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, r0 = 26 + Math.random() * 14;
+      PT.push({ x: C0 + Math.cos(a) * r0, y: C0 + Math.sin(a) * r0, in: true, a, r0, t: 0, life: Math.min(.4, ID_REVEAL - t + .02), col: srgb }); }
+    // 드러남: 퍼지는 고리 둘 (바깥 테는 흰빛, 안쪽은 디더로 옅어짐)
+    if (popped) for (const [d0, sp] of [[0, 1], [.12, .75]]) { const u = (t - ID_REVEAL - d0) / .5; if (u <= 0 || u >= 1) continue;
+      const Rr = 5 + 40 * sp * (1 - (1 - u) ** 2), k = 1 - u, n = Math.ceil(Rr * 6.4);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = C0 + Math.cos(a) * Rr, y = C0 + Math.sin(a) * Rr;
+        if (BAY[((y | 0) & 3) * 4 + ((x | 0) & 3)] >= k * 18) continue;
+        put(pl, x, y, (rgb[0] * .6 + 102) * k, (rgb[1] * .6 + 102) * k, (rgb[2] * .6 + 102) * k, true); } }
+    // 하얀 번쩍: 드러나는 순간 둥근 빛 판
+    if (popped && t < ID_REVEAL + .14) { const k = 1 - (t - ID_REVEAL) / .14, Rr = 16 + 10 * (1 - k);
+      for (let y = -Rr; y <= Rr; y++) for (let x = -Rr; x <= Rr; x++) { const d = Math.hypot(x, y) / Rr; if (d > 1 || BAY[((y + 64) & 3) * 4 + ((x + 64) & 3)] >= (1 - d) * k * 26) continue; put(pl, C0 + x, C0 + y, 230 * k, 226 * k, 200 * k, true); } }
+    // pixelfx: 색은 덮고 빛은 더해요
+    for (const e of FX) {
+      e.t += dt; e.inst.update(dt); if (e.life != null && e.t >= e.life) e.inst.stop();
+      L.clearFrame(e.f); e.inst.draw(e.f);
+      const k = e.k, x0 = Math.round(e.x - e.ox * k), y0 = Math.round(e.y - e.oy * k), inv = 1 / k, Cc = e.f.color, Lt = e.f.light;
+      for (let y = Math.max(0, y0); y < Math.min(W, y0 + Math.ceil(e.h * k)); y++) { const row = Math.min(e.h - 1, ((y - y0) * inv) | 0) * e.w;
+        for (let x = Math.max(0, x0); x < Math.min(W, x0 + Math.ceil(e.w * k)); x++) { const n = row + Math.min(e.w - 1, ((x - x0) * inv) | 0), c = Cc[n], l = Lt[n];
+          if (c >>> 24) { const v = (c & 255) * .3 + ((c >>> 8) & 255) * .59 + ((c >>> 16) & 255) * .11;   // 어두운 연기·그늘 색은 가방 위에서 얼룩이라 빼고, 중간 밝기는 디더로 반만
+            if (v > 150 || (v > 95 && BAY[(y & 3) * 4 + (x & 3)] < 8)) pc[y * W + x] = c; }
+          if (l & 0xf0f0f0) put(pl, x, y, l & 255, (l >>> 8) & 255, (l >>> 16) & 255, true); } }
+    }
+    for (let i = FX.length - 1; i >= 0; i--) if (FX[i].inst.done() || FX[i].t > 3) FX.splice(i, 1);
+    // 알갱이: 모음은 나선으로 안쪽, 반짝이는 꼬리 달고 튀었다 떨어짐
+    for (const q of PT) {
+      q.t += dt; const u = q.t / q.life; if (u >= 1) continue;
+      if (q.in) { const r = q.r0 * (1 - u * u), a = q.a + u * 2.2; q.x = C0 + Math.cos(a) * r; q.y = C0 + Math.sin(a) * r; const k = .5 + u * .5; put(pl, q.x, q.y, q.col[0] * k, q.col[1] * k, q.col[2] * k, true); continue; }
+      q.vy += q.g * dt; q.vx *= Math.pow(.35, dt); q.vy *= Math.pow(.6, dt); q.x += q.vx * dt; q.y += q.vy * dt;
+      const k = u < .7 ? 1 : (1 - u) / .3, c = u < .15 ? [255, 255, 240] : q.col;
+      if (u > .6 && ((q.t * 30) | 0) % 2) continue;   // 꺼질 땐 깜빡
+      put(pl, q.x, q.y, c[0] * k, c[1] * k, c[2] * k, true);
+      const sp = Math.hypot(q.vx, q.vy); if (sp > 30) put(pl, q.x - q.vx / sp, q.y - q.vy / sp, c[0] * k * .5, c[1] * k * .5, c[2] * k * .5, true);
+    }
+    for (let i = PT.length - 1; i >= 0; i--) if (PT[i].t >= PT[i].life) PT.splice(i, 1);
+    cc.putImageData(imC, 0, 0); cl.putImageData(imL, 0, 0);
+    if ((t >= T && !FX.length) || t >= T + .6) { alive = false; ov.remove(); ovL.remove(); setTimeout(() => ovW.remove(), 400); return; }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return ov;
 }
 // 잡화점 첫 칸: 식별 스크롤 사기 · 가방의 미확인 장비 모두 감정
 function idShopCol() {
@@ -12015,7 +12093,7 @@ function idShopCol() {
 function unidLines(it) {
   const n = unidCount(it);
   return Array.from({ length: n }, () => '<div class="opt unk">? ? ?</div>').join('') + (it.rarity >= 4 ? '<div class="opt fx unk">숨은 전설의 힘</div>' : '') +
-    `<div class="unidnote">미확인 장비 · 식별 스크롤로 감정하면 옵션이 드러나요 (식별해야 낄 수 있어요)<br>식별 스크롤 ${C.idsc || 0}장${(C.idsc || 0) ? '' : ' · 잡화점에서 팔아요'}</div>`;
+    `<div class="unidnote">미확인 장비 · 식별 스크롤로 감정하면 수치와 옵션이 드러나요 (식별해야 낄 수 있어요)<br>식별 스크롤 ${C.idsc || 0}장${(C.idsc || 0) ? '' : ' · 잡화점에서 팔아요'}</div>`;
 }
 const UNID_CSS = `
 .bitem.unid img, .cell.unid img { filter: grayscale(.55) brightness(.7); }
@@ -12024,20 +12102,23 @@ const UNID_CSS = `
 #tip .opt.sk, #tipc .opt.sk { color: #6fe3cf; }
 #tip .opt.sk::before, #tipc .opt.sk::before { content: '✦'; color: #3fb8a4; }
 #tip .skd, #tipc .skd { margin: 0 0 2px 13px; color: #6f9a92; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 1.35; }
-#tip .opt.unk, #tipc .opt.unk { color: #8a8496; letter-spacing: 1px; }
+#tip .opt.unk, #tipc .opt.unk, #tip .unk, #tipc .unk { color: #8a8496; letter-spacing: 1px; font-style: normal; }
 #tip .unidnote, #tipc .unidnote { margin-top: 5px; color: #d8c48a; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 1.4; }
 .unidnm { color: #ffe27a; }
-.idfx { position: fixed; pointer-events: none; z-index: 60; }
-.idfx .fl { position: absolute; inset: 0; background: #fffbe8; animation: idFl .26s steps(3) forwards; }
-@keyframes idFl { from { opacity: .9; } to { opacity: 0; } }
-.idfx .rg { position: absolute; inset: 0; border: 2px solid var(--c); box-shadow: 0 0 0 1px #000; opacity: 0; animation: idRg .55s .04s steps(6) forwards; }
-.idfx .r2 { animation-delay: .16s; }
-.idfx.glow .rg { border-color: #ffe27a; }
-@keyframes idRg { 0% { transform: scale(.5); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
-.idfx i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: var(--k); opacity: 0; animation: idSp .7s cubic-bezier(.15, .7, .4, 1) forwards; }
-@keyframes idSp { 0% { opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
-.idfx b { position: absolute; left: 50%; top: 50%; font-weight: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: #ffe27a; text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000; transform: translate(-50%, -50%); opacity: 0; animation: idBang .9s .05s ease-out forwards; }
-@keyframes idBang { 0% { transform: translate(-50%, -40%) scale(.3); opacity: 0; } 22% { transform: translate(-50%, -70%) scale(1.25); opacity: 1; } 60% { opacity: 1; } 100% { transform: translate(-50%, -130%) scale(1); opacity: 0; } }
+.idshow { position: fixed; pointer-events: none; z-index: 60; }
+.idshow canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.idshow.lt { z-index: 61; mix-blend-mode: screen; }
+.idshow.wd { z-index: 62; }
+.idshow img { position: absolute; image-rendering: pixelated; filter: grayscale(.6) brightness(.6); animation: idShake .42s steps(10) forwards; }
+@keyframes idShake { 0% { transform: none; } 20% { transform: translate(-1px, 1px); } 40% { transform: translate(2px, -1px); } 60% { transform: translate(-2px, 1px); } 80% { transform: translate(2px, 0) scale(1.04); } 100% { transform: translate(-1px, -1px) scale(1.08); } }
+.idshow img.pop { filter: none; animation: idPop .55s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes idPop { 0% { transform: scale(1.55); filter: brightness(3.2) drop-shadow(0 0 6px #fff); } 45% { filter: brightness(1.4) drop-shadow(0 0 5px var(--c)); } 100% { transform: scale(1); filter: drop-shadow(0 0 3px var(--c)); } }
+.idshow .w { position: absolute; left: 50%; top: 24%; white-space: nowrap; text-align: center; opacity: 0; font-weight: normal; font-size: 24px; font-family: Galmuri11, sans-serif; color: var(--c); text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000, 2px 2px 0 #000; transform: translate(-50%, -50%); }
+.idshow.big .w { font-size: 36px; font-family: Galmuri11, sans-serif; }
+.idshow .w small { display: block; margin-top: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffe27a; }
+.idshow .w.on { animation: idWord 1.3s ease-out forwards; }
+.idshow.big .w.on { animation-duration: 1.7s; }
+@keyframes idWord { 0% { transform: translate(-50%, -20%) scale(.3); opacity: 0; } 14% { transform: translate(-50%, -60%) scale(1.25); opacity: 1; } 26% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -85%) scale(1); opacity: 0; } }
 `;
 function unidCSS() { if (document.getElementById('unidcss')) return; const st = document.createElement('style'); st.id = 'unidcss'; st.textContent = UNID_CSS; document.head.appendChild(st); }
 unidCSS();
@@ -16858,7 +16939,7 @@ function upgradeOf(it) {
 }
 // the little marks on an item in any grid: ▲ upgrade, ✦ newly picked up, lock, red when the level is too high
 function itemMarks(el, it, where) {
-  const up = where === 'bag' || where === 'buy' || where === 'stash' || where === 'stashbag' || where === 'sell' ? upgradeOf(it) : 0;
+  const up = !it.unid && (where === 'bag' || where === 'buy' || where === 'stash' || where === 'stashbag' || where === 'sell') ? upgradeOf(it) : 0;   // 미확인은 더 좋은지도 몰라요
   if (up > 0) el.insertAdjacentHTML('beforeend', '<i class="ib up" title="지금 낀 것보다 좋아요"></i>');
   if (up < 0) el.classList.add('req');
   if (it.fresh) el.insertAdjacentHTML('beforeend', '<i class="ib nw"></i>');
@@ -16923,8 +17004,9 @@ function tipCard(it, where, vs, role) {
   const mine = statNums(it), theirs = vs && role === 'main' ? statNums(vs) : null;
   const bigK = b.kind ? '초당 피해' : mine['방어도'] ? '방어도' : null;
   const tagOf = k => theirs && mine[k] ? (theirs[k] ? deltaTag(mine[k][0] - theirs[k][0], mine[k][1], mine[k][2]) : '<em class="up">새로</em>') : '';
-  const lines = statLines(it).filter(([k]) => k !== bigK).map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}${tagOf(k)}</b></div>`).join('');
-  const big = bigK ? `<div class="big"><b>${mine[bigK][2](mine[bigK][0])}</b><span>${bigK}</span>${tagOf(bigK)}</div>` : '';
+  const hid = !!it.unid;   // 미확인: 피해·방어도 같은 숫자도 감정 전엔 몰라요 (주 능력치처럼 숫자가 아닌 줄만 보임)
+  const lines = statLines(it).filter(([k]) => k !== bigK).map(([k, v]) => `<div class="r"><span>${k}</span><b>${hid && mine[k] ? '<i class="unk">? ? ?</i>' : v + tagOf(k)}</b></div>`).join('');
+  const big = bigK ? hid ? `<div class="big"><b class="unk">? ? ?</b><span>${bigK}</span></div>` : `<div class="big"><b>${mine[bigK][2](mine[bigK][0])}</b><span>${bigK}</span>${tagOf(bigK)}</div>` : '';
   const om = vs && !vs.unid ? optMap(vs) : null, mo = optMap(it);   // 미확인 장비와는 옵션을 견주지 않아요(모르니까)
   let opts = it.opts.map(o => {
     const def = OPTIONS[o.id], f = x => (def.step ? x.toFixed(1) : Math.round(x)) + def.unit;
@@ -16951,7 +17033,7 @@ function tipCard(it, where, vs, role) {
   const eff = effIlvl(it), req = `아이템 레벨 ${it.ilvl}${eff < it.ilvl ? ` <span style="color:#ffb347">(지금은 ${eff}만큼 · Lv ${it.ilvl - ILVL_OVER}부터 제 힘)</span>` : ''} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
   return `${head}<div class="th" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${it.unid ? '미확인 ' : ''}${b.name}</div><div class="sub">${kind}</div></span></div>
     ${big}${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
-    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div>${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
+    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' && !hid ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div>${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
 }
 // 폰: 설명 카드 아래 누르는 버튼 줄(장착·팔기·사기·맡기기… · 잠그기 · 닫기). 물건을 한 번 더 눌러도 되지만, 잠그기는 폰에선 여기서만 할 수 있어요
 const TIP_ACT = { bag: '장착', equipped: '벗기', sell: '팔기', buy: '사기', smith: '고르기', smitheq: '고르기', stash: '꺼내기', stashbag: '맡기기' };
@@ -18297,8 +18379,8 @@ const SFX = {
   equip: { L: [[['knife1', 'belt'], .45]], syn: .2 },
   salvage: { L: [[['latch'], .45], [['pot'], .2]], syn: .3 },
   // 식별(12/4): 두루마리 펼치는 사각 → 차오르는 빛 → 반짝 (에픽 이상·세트·빛나는 감정은 성가와 화음까지)
-  identify: { L: [[['cloth1', 'cloth2'], .32], [['riser'], .12, .02, 2.4], [['shim_soft'], .3, .12], [['sparkle'], .42, .2]], syn: 0, rate: [.98, 1.04] },
-  identify_big: { L: [[['cloth1', 'cloth2'], .32], [['riser'], .16, .02, 2.4], [['sk_holy'], .3, .14], [['flourish'], .42, .18], [['shimmer'], .3, .3], [['sparkle'], .5, .34]], syn: 0, rate: [1, 1], duck: 1.2 },
+  identify: { L: [[['cloth1', 'cloth2'], .32], [['riser'], .14, .02, 1.6], [['shim_soft'], .3, .42], [['sparkle'], .42, .46]], syn: 0, rate: [.98, 1.04] },
+  identify_big: { L: [[['cloth1', 'cloth2'], .32], [['riser'], .18, .02, 1.6], [['sk_holy'], .32, .42], [['flourish'], .42, .45], [['shimmer'], .3, .6], [['sparkle'], .5, .66]], syn: 0, rate: [1, 1], duck: 1.4 },
   scroll_pick: { L: [[['cloth2'], .38], [['shim_soft'], .2, .03]], syn: 0, rate: [1.05, 1.15] },
   // 분해 모드(12/2): 망치 들기 · 귀한 장비 한 번 더 묻기 · 망치로 쾅(작은 모루 소리+걸쇠+가루 풀썩) · 에픽 이상은 모루 '챙'까지
   salv_on: { L: [[['smith_hammer'], .22], [['anvil_tink2'], .14, .04]], syn: 0, rate: [1.05, 1.1] },

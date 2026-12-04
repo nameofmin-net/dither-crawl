@@ -26,7 +26,7 @@ DN.PHASE = { 8: { kind: 'web', n: 6, r: [1.8, 2.5], say: '여왕이 바닥에 �
 // 깊은 틈: 바닥이 안 보이는 굴 속 낭떠러지, 거미줄 다리
 DN.PIT = { chasm: { depth: 6, wall: [[22, 18, 28], [38, 32, 46], [56, 50, 66], [80, 72, 92]], deep: [5, 4, 9] } };
 DN.BRIDGE = { chasm: 'web' };
-DN.BOSSES = { brood: { name: '거미 여왕 아르케나', home: '거미 동굴의 주인', uq: ['uq_brood', 'uq_brood2'], uqChance: .2 } };
+DN.BOSSES = { brood: { name: '거미 여왕 아르케나', home: '거미 동굴의 주인', uq: ['uq_brood', 'uq_brood2', 'uq_brood3'], uqChance: .2 } };
 DN.BOSS_LINE = { brood: '쉿… 따뜻하지? 내 아이들이 이 빛을 좋아해. 너도 곱게 감싸 줄게.' };
 DN.BOSS_TINT = { brood: [[58, 40, 62], [214, 40, 58]] };
 DN.BOSS_VOX = { brood: 'brood' };
@@ -6993,7 +6993,7 @@ const DN = window.DN, TAU = Math.PI * 2;
 const isCap = e => e && e.dn === 'corsair';
 DN.isCorsair = isCap;
 Object.assign(DN.KIND_RES, { corsair: { fire: -10, cold: 15, light: -20 } });
-Object.assign(DN.BOSSES, { corsair: { name: '붉은수염 선장 모르그', home: '검은 돛 해적선의 선장', uq: ['uq_corsair', 'uq_corsair2'], uqChance: .2 } });
+Object.assign(DN.BOSSES, { corsair: { name: '붉은수염 선장 모르그', home: '검은 돛 해적선의 선장', uq: ['uq_corsair', 'uq_corsair2', 'uq_corsair3'], uqChance: .2 } });
 Object.assign(DN.BOSS_LINE, { corsair: '하하하! 사냥선 따위로 내 배에 올라와? 좋아, 이 닻 맛을 보여 주마. 바다 밑까지 박아 주지!' });
 Object.assign(DN.BOSS_TINT, { corsair: [[200, 120, 84], [255, 190, 90]] });
 Object.assign(DN.BOSS_VOX, { corsair: 'corsair' });

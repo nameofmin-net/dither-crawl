@@ -13642,6 +13642,7 @@ function drawIcicles() {
     const k = clamp(c.t / c.T, 0, 1), pts = [], hot = [];
     if (!c.done) {
       const cr = c.r || 1.05;
+      warnDisc(c.x, c.y, cr, k);
       for (let a = 0; a < 6.283; a += .2 / cr) { const q = project(c.x + Math.cos(a) * cr, c.y + Math.sin(a) * cr, .02); (k > .7 && Math.floor(G.time * 16) % 2 ? hot : pts).push([q.sx | 0, q.sy | 0]); }
       const r = cr * k; for (let a = 0; a < 6.283; a += .4 / cr) { const q = project(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, .02); pts.push([q.sx | 0, q.sy | 0]); }
       const ec = ELEM_C[c.el || 'cold'];
@@ -13780,6 +13781,7 @@ function drawSigs() {
     if (g.shape === 'line') { const ex = g.x + Math.cos(g.a) * g.len, ey = g.y + Math.sin(g.a) * g.len; x0 = Math.min(g.x, ex) - g.w; x1 = Math.max(g.x, ex) + g.w; y0 = Math.min(g.y, ey) - g.w; y1 = Math.max(g.y, ey) + g.w; }
     else { const r = g.r1 || g.len; x0 = g.x - r; x1 = g.x + r; y0 = g.y - r; y1 = g.y + r; }
     const st = .22, blink = k > .75 && Math.floor(G.time * 18) % 2;
+    if (!g.done) warnArea(g, k, { vio: true });   // 대표기: 보라 바탕
     if (g.done) {   // the blow: a white frame, then the shape dissolving through the dither
       const u = (g.t - g.T) / .35;
       for (let x = x0; x <= x1; x += st) for (let y = y0; y <= y1; y += st) if (sigInside(g, x, y)) { const q = project(x, y, SIG_Z); if (bayerAt(q.sx | 0, q.sy | 0) > u) (u < .25 ? hot : fill).push([q.sx | 0, q.sy | 0]); }
@@ -14769,19 +14771,22 @@ function drawCanyonMarks(e) {
   const tick = Math.floor(G.time * 12);
   if (e.type === 'raider' && e.state === 'aim') {
     const pts = [], k = 1 - e.t / .75;
+    warnLine(e.x, e.y, e.yaw, 11, .3, k, null, .6);
     for (let d = .6, n = 0; d < 11; d += .35, n++) { if ((n + tick) % 3 === 0) continue; const q = project(e.x + Math.cos(e.yaw) * d, e.y + Math.sin(e.yaw) * d, 1.1); pts.push([q.sx, q.sy]); }
     drawDots(pts, k > .6 ? HURT : rgb(236, 150, 110));
   }
+  if (e.kind === 'furnace' && e.state === 'heat') warnDisc(e.x, e.y, 2.8, 1 - e.t / 2.4);
   if (e.kind === 'furnace' && e.state === 'heat') ring(e.x, e.y, 2.8 * (1 - e.t / 2.4) + .3, 32, rgb(255, 150, 70), true);
   if (e.kind === 'redback') {
-    if (e.state === 'chargeW') { const pts = [], ca = Math.cos(e.yaw), sa = Math.sin(e.yaw); for (let d = 1.4, n = 0; d < 12; d += .3, n++) { if ((n + tick) % 3 === 0) continue; for (const side of [-1, 1]) { const q = project(e.x + ca * d - sa * side * 1.4, e.y + sa * d + ca * side * 1.4, 0); pts.push([q.sx, q.sy], [q.sx + 1, q.sy], [q.sx, q.sy + 1], [q.sx + 1, q.sy + 1]); } } drawDots(pts, HURT); }
-    else if (e.state === 'stompW') { ring(e.x, e.y, 3.6, 46, HURT, true); ring(e.x, e.y, 3.6 * (1 - e.t / .85), 36, rgb(255, 150, 70), true); }
-    else if (e.state === 'spinW') ring(e.x, e.y, 1.8, 24, rgb(255, 150, 70), true);
+    if (e.state === 'chargeW') { warnLine(e.x, e.y, e.yaw, 13, e.r + .6, 1 - e.t / .9, null, 1); const pts = [], ca = Math.cos(e.yaw), sa = Math.sin(e.yaw); for (let d = 1.4, n = 0; d < 12; d += .3, n++) { if ((n + tick) % 3 === 0) continue; for (const side of [-1, 1]) { const q = project(e.x + ca * d - sa * side * 1.4, e.y + sa * d + ca * side * 1.4, 0); pts.push([q.sx, q.sy], [q.sx + 1, q.sy], [q.sx, q.sy + 1], [q.sx + 1, q.sy + 1]); } } drawDots(pts, HURT); }
+    else if (e.state === 'stompW') { warnDisc(e.x, e.y, 3.6, 1 - e.t / .85); ring(e.x, e.y, 3.6, 46, HURT, true); ring(e.x, e.y, 3.6 * (1 - e.t / .85), 36, rgb(255, 150, 70), true); }
+    else if (e.state === 'spinW' || e.state === 'spin') { warnDisc(e.x, e.y, e.r + .5, e.state === 'spin' ? 1 : 1 - e.t / .6); if (e.state === 'spinW') ring(e.x, e.y, 1.8, 24, rgb(255, 150, 70), true); }
   }
 }
 function drawFireFx() {
   for (const b of G.bombs) {   // a shrinking ring where the ember will land, the ember falling into it
     const k = 1 - b.t / b.T;
+    warnDisc(b.x, b.y, 1, k);
     ring(b.x, b.y, 1, 20, HURT, true); ring(b.x, b.y, 1 - k * .8, 14, rgb(255, 150, 70), true);
     const q = project(b.x, b.y, (1 - k) * 3);
     drawDots([[q.sx, q.sy], [q.sx + 1, q.sy], [q.sx, q.sy + 1], [q.sx + 1, q.sy + 1]], rgb(255, 200, 110));
@@ -16984,6 +16989,7 @@ function drawKeeperTelegraph(e) {
   if (e.state === 'sweepW') {
     // the fan the beam will sweep through, and an arrow of its direction
     const pts = [], k = 1 - clamp(e.t, 0, 1);
+    warnCone(e.x, e.y, (e.a0 + e.a1) / 2, Math.abs(angDiff(e.a1, e.a0)) + BEAM_W * 2 / BEAM_LEN * 1.6, BEAM_LEN, k, null, .8);
     for (let n = 0; n <= 36; n++) {
       if ((n + tick) % 4 === 0) continue;
       const a = lerp(e.a0, e.a1, n / 36), q = project(e.x + Math.cos(a) * BEAM_LEN, e.y + Math.sin(a) * BEAM_LEN, 0); pts.push([q.sx, q.sy]);
@@ -17003,6 +17009,7 @@ function drawKeeperTelegraph(e) {
     drawDots(fat(pts), rgb(255, 214, 120)); drawDots(fat(core), rgb(255, 252, 230));
   } else if (e.state === 'drownW' && e.pools) {
     const pts = [], k = 1 - clamp(e.t / 1.05, 0, 1);
+    for (const q of e.pools) warnDisc(q.x, q.y, DROWN_R, 1 - k);
     for (const q of e.pools) for (let n = 0; n < 28; n++) {
       if ((n + tick) % 4 === 0) continue;
       const a = n / 28 * 6.283, o = project(q.x + Math.cos(a) * DROWN_R, q.y + Math.sin(a) * DROWN_R, 0), i = project(q.x + Math.cos(a) * DROWN_R * k, q.y + Math.sin(a) * DROWN_R * k, 0);
@@ -17015,6 +17022,7 @@ function drawKeeperTelegraph(e) {
     drawDots(fat(pts), rgb(170, 255, 220));
   } else if (e.state === 'novaW') {
     const pts = [], n = e.hp / e.maxHp < .5 ? NOVA_N + 4 : NOVA_N, k = 1 - clamp(e.t / .7, 0, 1);
+    for (let m = 0; m < n; m++) warnLine(e.x, e.y, m / n * 6.283, 4.6, .32, 1 - k, null, .9);   // 구슬이 날아갈 줄
     for (let m = 0; m < n; m++) { const a = m / n * 6.283; for (let d = 1; d < 1 + k * 3; d += .4) { const q = project(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 0); pts.push([q.sx, q.sy]); } }
     drawDots(fat(pts), rgb(170, 255, 220));
   } else if (e.state === 'summonW') {
@@ -17056,17 +17064,19 @@ function drawSpikes() {
   G.spikes = G.spikes.filter(s => s.t < .9);
 }
 function drawBossTelegraph(e) {
-  if (e.kind === 'dragon' || e.offstage) return;   // 용의 예고는 dragon.js drawDragonFx
+  if (e.kind === 'dragon' || e.offstage || e.dn) return;   // 용의 예고는 dragon.js drawDragonFx, 던전 보스는 dungeon.js DN.drawWorld
   // fat 2x2 dots: the boss's blows hurt, so their warning has to read at a glance
   const fat = pts => { const out = []; for (const [x, y] of pts) out.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]); return out; };
   const tick = Math.floor(G.time * 12);
   if (e.state === 'slamW') {
     const pts = [], k = 1 - clamp(e.t / .95, 0, 1);
+    warnDisc(e.x, e.y, SLAM_R, k);
     for (let n = 0; n < 64; n++) { if ((n + tick) % 4 === 0) continue; const a = n / 64 * 6.283, q = project(e.x + Math.cos(a) * SLAM_R, e.y + Math.sin(a) * SLAM_R, 0); pts.push([q.sx, q.sy]); }
     for (let n = 0; n < 40; n++) { const a = n / 40 * 6.283, q = project(e.x + Math.cos(a) * SLAM_R * k, e.y + Math.sin(a) * SLAM_R * k, 0); pts.push([q.sx, q.sy]); }
     drawDots(fat(pts), HURT);
   } else if (e.state === 'rootW') {
-    const pts = [];
+    const pts = [], k = 1 - clamp(e.t / 1.05, 0, 1);
+    for (const a of e.lines) warnLine(e.x, e.y, a, ROOT_LEN, ROOT_W, k, null, 1);
     for (const a of e.lines) {
       const ca = Math.cos(a), sa = Math.sin(a);
       for (let d = 1.6, n = 0; d < ROOT_LEN; d += .32, n++) {
@@ -17143,8 +17153,84 @@ function drawQueen(e) {
   drawTongue(e, P(.6, 0, .3), QUEEN_TONGUE);
   castShadow(e.x, e.y, 1.4, 1.2, 1, 0);
 }
+/* ---------- 패턴 경고 바탕 (12/4) ----------
+   몬스터·보스 기술이 맞힐 땅 전체에 반투명한 바탕이 깜빡여요: 보통은 붉게, 보스 대표기·틈·용의 기술은 보라.
+   점선·고리 예고는 그 위에 그대로 그려요(부르는 쪽이 바탕을 먼저). 땅 픽셀에만 칠해서(recallSigil처럼 ground·zb === groundZ)
+   주인공·몹·소품은 물들지 않고, 맞힐 자리의 테두리 한 줄은 진하게. 깜빡임은 네 계단 맥박, 맞기 직전(k > .72)엔 더 빠르고 진하게.
+   한 프레임에 겹친 자리는 한 번만 칠해요(WARN_SEEN, PRESENT_N이 바뀌면 새로) — 겹친 예고가 덕지덕지 진해지지 않게.
+   모양은 대표기(sigInside)와 같아요: circle(r1, r0면 도넛)·donut·line(a, len, w: x,y에서 a 쪽으로 len)·cone(a, arc, len, r0)·inverse(r1, safe). */
+const WARN_COL = { red: [255, 36, 52], vio: [236, 84, 255] };   // 보라는 분홍 쪽으로 밝게: 틈의 보랏빛 땅에서도 묻히지 않게
+let WARN_SEEN = new Uint8Array(0), WARN_MASK = new Uint8Array(0), WARN_GEN = 0, WARN_FRAME = -1;
+function warnArea(g, k, o) {
+  if (!g) return;
+  const sh = g.shape, gx = g.x, gy = g.y;
+  if (!(gx === gx && gy === gy)) return;   // NaN이면 그리지 않아요
+  let bx0, by0, bx1, by1, ca = 0, sa = 0, cosH = -2, r0 = g.r0 || 0, r1 = g.r1 || 0;
+  if (sh === 'line') {
+    if (!(g.len > 0 && g.w > 0)) return;
+    ca = Math.cos(g.a); sa = Math.sin(g.a);
+    const ex = gx + ca * g.len, ey = gy + sa * g.len;
+    bx0 = Math.min(gx, ex) - g.w; bx1 = Math.max(gx, ex) + g.w; by0 = Math.min(gy, ey) - g.w; by1 = Math.max(gy, ey) + g.w;
+  } else {
+    if (sh === 'cone') { r1 = g.len; r0 = g.r0 == null ? .3 : g.r0; ca = Math.cos(g.a); sa = Math.sin(g.a); cosH = g.arc >= 6.283 ? -2 : Math.cos(g.arc / 2); }
+    if (!(r1 > 0)) return;
+    bx0 = gx - r1; bx1 = gx + r1; by0 = gy - r1; by1 = gy + r1;
+  }
+  // 땅 위 네모 → 화면 네모 (아이소메트릭이라 네 귀퉁이를 다 봐요)
+  const c0 = project(bx0, by0, 0), c1 = project(bx1, by0, 0), c2 = project(bx0, by1, 0), c3 = project(bx1, by1, 0);
+  const sx0 = Math.max(clipX0, Math.floor(Math.min(c0.sx, c1.sx, c2.sx, c3.sx))), sx1 = Math.min(clipX1, Math.ceil(Math.max(c0.sx, c1.sx, c2.sx, c3.sx)));
+  const sy0 = Math.max(clipY0, Math.floor(Math.min(c0.sy, c1.sy, c2.sy, c3.sy))), sy1 = Math.min(clipY1, Math.ceil(Math.max(c0.sy, c1.sy, c2.sy, c3.sy)));
+  const bw = sx1 - sx0 + 1, bh = sy1 - sy0 + 1;
+  if (bw <= 0 || bh <= 0 || bw * bh > 4e5) return;
+  if (WARN_MASK.length < bw * bh) WARN_MASK = new Uint8Array(bw * bh * 1.5 | 0);
+  const M = WARN_MASK, r02 = r0 * r0, r12 = r1 * r1, safe = sh === 'inverse' ? g.safe || [] : null, len = g.len, w = g.w;
+  // 1) 이 모양 안인 화면 픽셀 (픽셀 가운데를 땅으로 되돌려 봐요: unproject를 풀어 씀)
+  for (let iy = sy0; iy <= sy1; iy++) {
+    const v = (iy + .5 - OY) / (S * SIN), row = (iy - sy0) * bw;
+    for (let ix = sx0; ix <= sx1; ix++) {
+      const u = (ix + .5 - OX) / S, dx = (u + v) / R2 - gx, dy = (v - u) / R2 - gy;
+      let in_ = false;
+      if (sh === 'line') { const a = dx * ca + dy * sa, b = dy * ca - dx * sa; in_ = a > 0 && a < len && b < w && b > -w; }
+      else {
+        const d2 = dx * dx + dy * dy;
+        if (d2 < r12 && d2 >= r02) {
+          if (sh === 'cone') in_ = cosH < -1 || dx * ca + dy * sa >= cosH * Math.sqrt(d2);
+          else if (safe) { in_ = true; for (const q of safe) if ((dx + gx - q.x) * (dx + gx - q.x) + (dy + gy - q.y) * (dy + gy - q.y) < q.r * q.r) { in_ = false; break; } }
+          else in_ = true;
+        }
+      }
+      M[row + ix - sx0] = in_ ? 1 : 0;
+    }
+  }
+  // 2) 칠하기: 땅 픽셀만, 이번 프레임에 아직 안 칠한 곳만
+  const cw = clipX1 - clipX0 + 1, ch = clipY1 - clipY0 + 1;
+  if (WARN_SEEN.length < cw * ch) { WARN_SEEN = new Uint8Array(cw * ch); WARN_GEN = 0; }
+  if (WARN_FRAME !== PRESENT_N) { WARN_FRAME = PRESENT_N; if (++WARN_GEN > 255) { WARN_SEEN.fill(0); WARN_GEN = 1; } }
+  const col = (o && o.col) || (o && o.vio ? WARN_COL.vio : WARN_COL.red), cr = col[0], cg = col[1], cb = col[2];
+  // 깜빡임: 세모꼴 맥박을 네 계단으로(옅게 → 진하게 → 옅게), 1초에 1.8번 · 맞기 직전엔 3번 (넓은 붉은 면이라 초당 3번을 넘지 않게)
+  const late = k != null && k > .72, ph = ((STILL ? .3 : G.time) * (late ? 3 : 1.8)) % 1, q = Math.round((1 - Math.abs(ph * 2 - 1)) * 3) / 3;
+  const aF = (late ? .28 + q * .32 : .22 + q * .3) * ((o && o.al) || 1), aE = .6 + q * .35, gen = WARN_GEN;
+  const eL = sx0 > clipX0, eR = sx1 < clipX1, eT = sy0 > clipY0, eB = sy1 < clipY1;   // 화면 끝에서 잘린 쪽은 테두리가 아니에요
+  for (let iy = sy0; iy <= sy1; iy++) {
+    const row = (iy - sy0) * bw, srow = (iy - clipY0) * cw, wrow = iy * W;
+    for (let ix = sx0; ix <= sx1; ix++) {
+      const m = row + ix - sx0; if (!M[m]) continue;
+      const i = wrow + ix; if (!ground[i] || zb[i] !== groundZ[i]) continue;
+      const si = srow + ix - clipX0; if (WARN_SEEN[si] === gen) continue; WARN_SEEN[si] = gen;
+      const edge = (ix === sx0 ? eL : !M[m - 1]) || (ix === sx1 ? eR : !M[m + 1]) || (iy === sy0 ? eT : !M[m - bw]) || (iy === sy1 ? eB : !M[m + bw]);
+      const a = edge ? aE : aF + (BAYER[(iy & 3) * 4 + (ix & 3)] - .5) * .1, px = pix[i];
+      pix[i] = rgb((px & 255) + (cr - (px & 255)) * a, (px >> 8 & 255) + (cg - (px >> 8 & 255)) * a, (px >> 16 & 255) + (cb - (px >> 16 & 255)) * a);
+    }
+  }
+}
+// 자주 쓰는 모양: 원(r0면 도넛), x,y에서 a 쪽으로 d0~len 띠(반폭 w), 부채꼴
+function warnDisc(x, y, r, k, o, r0) { warnArea({ shape: 'circle', x, y, r1: r, r0: r0 || 0 }, k, o); }
+function warnLine(x, y, a, len, w, k, o, d0 = 0) { warnArea({ shape: 'line', x: x + Math.cos(a) * d0, y: y + Math.sin(a) * d0, a, len: len - d0, w }, k, o); }
+function warnCone(x, y, a, arc, len, k, o, r0) { warnArea({ shape: 'cone', x, y, a, arc, len, r0: r0 == null ? .3 : r0 }, k, o); }
 // marks on the ground: tongue lines, the lancer's reach, frost-fire lines, the queen's cold burst and where she will rise
-function lineMark(x, y, a, len, w, color, tick) {
+// (12/4) 점선 아래에 그 띠만큼 깜빡이는 바탕(warnLine) — 가는 줄(화살·실)은 반폭 .28까지 넓혀요. k는 맞기까지의 진행(있으면)
+function lineMark(x, y, a, len, w, color, tick, k, o) {
+  warnLine(x, y, a, len, Math.max(w, .28), k, o, .5);
   const pts = [], ca = Math.cos(a), sa = Math.sin(a);
   for (let d = .5, n = 0; d < len; d += .3, n++) {
     if ((n + tick) % 3 === 0) continue;
@@ -17166,6 +17252,7 @@ function drawLancerMark(e) {
 }
 function drawWispCast(e) {
   const pts = [], k = 1 - e.t / .8;
+  for (let m = 0; m < 3; m++) warnLine(e.x, e.y, e.yaw + (m - 1) * .3, 4.4, .3, k, null, .6);
   for (let m = 0; m < 3; m++) {
     const a = e.yaw + (m - 1) * .3;
     for (let d = .6; d < .6 + k * 3.5; d += .35) { const q = project(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, .02); pts.push([q.sx, q.sy]); }
@@ -17177,14 +17264,17 @@ function drawQueenMark(e) {
   const tick = Math.floor(G.time * 12);
   if (e.state === 'aim') {
     const pts = [], ca = Math.cos(e.yaw), sa = Math.sin(e.yaw);
+    warnLine(e.x, e.y, e.yaw, QUEEN_TONGUE, .8, null, null, 1);
     for (let d = 1, n = 0; d < QUEEN_TONGUE; d += .3, n++) { if ((n + tick) % 3 === 0) continue; for (const side of [-1, 1]) { const q = project(e.x + ca * d - sa * side * .8, e.y + sa * d + ca * side * .8, 0); pts.push([q.sx, q.sy]); } }
     drawDots(fat(pts), HURT);
   } else if (e.state === 'novaW' || (e.state === 'reel' && e.grab)) {
     const pts = [], k = e.state === 'novaW' ? 1 - clamp(e.t / .9, 0, 1) : 0;
+    warnDisc(e.x, e.y, QUEEN_NOVA, k);
     for (let n = 0; n < 60; n++) { if ((n + tick) % 4 === 0) continue; const a = n / 60 * 6.283, q = project(e.x + Math.cos(a) * QUEEN_NOVA, e.y + Math.sin(a) * QUEEN_NOVA, 0); pts.push([q.sx, q.sy]); }
     for (let n = 0; n < 36; n++) { const a = n / 36 * 6.283, q = project(e.x + Math.cos(a) * QUEEN_NOVA * k, e.y + Math.sin(a) * QUEEN_NOVA * k, 0); pts.push([q.sx, q.sy]); }
     drawDots(fat(pts), rgb(150, 210, 255));
   } else if (e.state === 'under' && e.next && e.t < .8) {
+    warnDisc(e.next.x, e.next.y, 2.2, 1 - e.t / .8);
     const pts = [];   // rings spreading on the hole she will come out of
     for (let r = 0; r < 3; r++) { const rr = .6 + ((G.time * 1.5 + r / 3) % 1) * 1.6; for (let n = 0; n < 24; n++) { const a = n / 24 * 6.283, q = project(e.next.x + Math.cos(a) * rr, e.next.y + Math.sin(a) * rr, 0); pts.push([q.sx, q.sy]); } }
     drawDots(fat(pts), HURT);
@@ -17291,6 +17381,8 @@ function drawBeacons() {
   }
 }
 function drawTelegraph(e) {
+  if (e.dx == null) return;
+  warnLine(e.x, e.y, Math.atan2(e.dy, e.dx), 5.6 + (e.r || .5), (e.r || .5) + .45, clamp(1 - e.t / .7, 0, 1));   // 돌진: 12칸/초 × .42초, 몸 + .6 안이면 맞아요
   const tick = Math.floor(G.time * 12), pts = [];
   for (let k = 0; k < 22; k++) {
     if ((k + tick) % 3 === 0) continue;
@@ -17664,8 +17756,9 @@ function draw() {
   drawOrbs();
   for (const c of G.clouds) { const col = c.col || SPORE_C; ring(c.x, c.y, c.r, 26, col, true); ring(c.x, c.y, c.r * .55, 14, col, true); }
   drawAshes(); drawClones(); drawFireFx(); if (window.drawDragonFx) drawDragonFx(); drawRecall(); drawMotes(); drawWeather(); drawSkillFx();
-  for (const l of G.lobs) ring(l.x1, l.y1, 1.1, 24, HURT, true);
+  for (const l of G.lobs) { warnDisc(l.x1, l.y1, 1.1, l.t / l.T); ring(l.x1, l.y1, 1.1, 24, HURT, true); }
   for (const e of G.enemies) {
+    if (e.kind === 'rift' && e.rs && e.rs.k === 'dash' && e.rs.ph === 0 && alive(e)) warnLine(e.x, e.y, Math.atan2(e.rs.dy, e.rs.dx), 8.5, e.r + .5, 1 - e.rs.t / .7);   // 틈의 구르기: 곧장 굴러올 띠
     drawCanyonMarks(e);
     if (e.type === 'fox') drawFoxMark(e);
     else if (e.type === 'lancer') drawLancerMark(e);
@@ -22658,7 +22751,10 @@ function drawBrute(e) {
   }
   if (lit && !STILL && Math.random() < .2) { const w = partProj(Bp((Math.random() - .3) * .6, (Math.random() - .5) * 1.4, 1 + Math.random() * 1.3), 0).w; G.sparks.push({ x: w[0], y: w[1], z: w[2], vx: 0, vy: 0, vz: -.4, t: 0, life: .4, color: [70, 96, 84], small: true }); }   // 물방울
   castShadow(e.x, e.y, 0, 1.4 * Math.max(.5, 1 - jz * .12), 1.2, 0);
-  // 예고: where the smash line or the landing will hit
+  // 예고: where the smash line or the landing will hit (12/4: 맞힐 땅에 깜빡이는 바탕 — 내려찍는 자리 1.8 + 앞으로 갈라지는 띠)
+  if (st === 'smashW') { const k = 1 - clamp(e.t / .85, 0, 1); warnDisc(e.x + fx * 2.6, e.y + fy * 2.6, 1.8, k); warnLine(e.x, e.y, e.yaw, 10.5, .9, k, null, 1); }
+  if (st === 'leapW' || st === 'leap') warnDisc(e.lx, e.ly, 3.2, st === 'leap' ? 1 : .3);
+  if (st === 'spinW' || st === 'spin') warnDisc(e.x, e.y, 3.3, st === 'spin' ? 1 : .4);
   if (st === 'smashW') { const pts = []; for (let k = 0; k < 40; k++) { const dd = 1.5 + k * .24, q = project(e.x + fx * dd, e.y + fy * dd, .05); if ((k + Math.floor(t * 20)) % 3) pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(255, 120, 80)); }
   if (st === 'leapW' || st === 'leap') ring(e.lx, e.ly, 3.1, 36, [255, 120, 80], true);
   if (st === 'spinW') ring(e.x, e.y, 3.2, 30, [255, 170, 90], true);

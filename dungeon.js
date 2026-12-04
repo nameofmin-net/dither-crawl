@@ -680,7 +680,7 @@ DN.drawWorld = () => {
     if (!e.dn || !alive(e)) continue;
     if (e.dn === 'spider' && e.state === 'crouch') lineMark(e.x, e.y, e.yaw, 4.4, .22, HURT, tick);
     else if ((e.dn === 'spitter') && e.state === 'aim') { const p = G.player, a = Math.atan2(p.y - e.y, p.x - e.x); lineMark(e.x, e.y, a, Math.min(11, Math.hypot(p.x - e.x, p.y - e.y) + 1), .12, silk3, tick); }
-    else if (e.dn === 'hairy' && e.state === 'leapW') ring(e.tx, e.ty, 2, 40, HURT, true);
+    else if (e.dn === 'hairy' && e.state === 'leapW') { warnDisc(e.tx, e.ty, 2); ring(e.tx, e.ty, 2, 40, HURT, true); }
     else if (e.dn === 'hairy' && e.state === 'flickW') { const a = e.yaw + Math.PI; for (const s of [-.7, 0, .7]) lineMark(e.x, e.y, a + s, 4, .1, rgb(150, 230, 90), tick); }
   }
   // 발에 감긴 실
@@ -896,6 +896,7 @@ DN.drawBrood = e => {
 };
 // 떨어질 자리: 촘촘한 붉은 테두리 + 안쪽이 차오르는 디더, 떨어지기 직전엔 흰 테
 function dropMark(x, y, R, k) {
+  warnDisc(x, y, R, k);   // 12/4: 깜빡이는 붉은 바탕 (game.js warnArea)
   const edge = [], fill = [], hot = [], th = .12 + k * .3;
   for (let a = 0; a < TAU; a += .5 / (R * S)) { const q = project(x + Math.cos(a) * R, y + Math.sin(a) * R, .02); edge.push([q.sx | 0, q.sy | 0]); }
   const rk = R * k;
@@ -916,7 +917,7 @@ DN.drawBroodWorld = () => {
     }
     if (e.state === 'stabW') { const tick = Math.floor(G.time * 12); for (const s of [-.3, .3]) lineMark(e.x, e.y, e.yaw + s, 5.3, .5, HURT, tick); }
     if (e.state === 'volleyW') { const tick = Math.floor(G.time * 12), p = G.player, a0 = Math.atan2(p.y - e.y, p.x - e.x), n = e.raged ? 7 : 5; for (let k = 0; k < n; k++) lineMark(e.x, e.y, a0 + (k - (n - 1) / 2) * .26, 8, .08, rgb(...DN.SILK[3]), tick); }
-    if (e.state === 'spitW') { const p = G.player; ring(p.x, p.y, 1.4, 28, rgb(150, 230, 90), true); }
+    if (e.state === 'spitW') { const p = G.player; warnDisc(p.x, p.y, 1.4); ring(p.x, p.y, 1.4, 28, rgb(150, 230, 90), true); }
   }
 };
 DN.bossTick = null;
@@ -1753,7 +1754,7 @@ DN.drawShot = s => {
     sphere(s.x, s.y, s.z, s.big ? .22 : .15, [32, 30, 34], 'gloss');
     const sp = G.time * 14, fz = [s.x + Math.cos(sp) * .08, s.y + Math.sin(sp) * .08, s.z + .14];
     sphere(fz[0], fz[1], fz[2], .05, [255, 220, 110], 'glow');
-    if (s.arc) ring(s.tx, s.ty, s.r || 1.7, 30, HURT, true);
+    if (s.arc) { warnDisc(s.tx, s.ty, s.r || 1.7); ring(s.tx, s.ty, s.r || 1.7, 30, HURT, true); }
   } else if (s.kind === 'spear') {
     const a = [s.x - s.dx * .9, s.y - s.dy * .9, s.z], b = [s.x + s.dx * .25, s.y + s.dy * .25, s.z];
     capsule(a, b, .025, .022, () => [128, 92, 58], 'wood'); taper(b, [b[0] + s.dx * .2, b[1] + s.dy * .2, b[2]], .045, .005, [200, 200, 206], 'blade');
@@ -1930,12 +1931,12 @@ DN.drawWorld = () => {
     const k = 1 - b.t / b.T, sw = 1 + Math.sin(G.time * (10 + k * 30)) * .08 * k;
     sphere(b.x, b.y, .15 * sw, (b.big ? .22 : .16) * sw, k > .7 && Math.floor(G.time * 20) & 1 ? [255, 120, 90] : [32, 30, 34], 'gloss');
     sphere(b.x + .04, b.y - .04, .32 - k * .1, .05, [255, 230, 120], 'glow');
-    ring(b.x, b.y, b.r, 34, k > .75 && Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true); ring(b.x, b.y, b.r * (1 - k * .9), 26, rgb(255, 160, 80), true);
+    warnDisc(b.x, b.y, b.r, k); ring(b.x, b.y, b.r, 34, k > .75 && Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true); ring(b.x, b.y, b.r * (1 - k * .9), 26, rgb(255, 160, 80), true);
     castShadow(b.x, b.y, .15, .18, 1, .4);
   }
   for (const e of G.enemies) {
     if (!e.dn || !e.dn.startsWith('gob')) continue;
-    if (e.dn === 'gobkeg' && e.state === 'dead' && !e.boomed) ring(e.x, e.y, 2.3, 34, Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true);
+    if (e.dn === 'gobkeg' && e.state === 'dead' && !e.boomed) { warnDisc(e.x, e.y, 2.3, .9); ring(e.x, e.y, 2.3, 34, Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true); }
     if (!alive(e)) continue;
     if (e.dn === 'gobgrunt' && e.state === 'windup') lineMark(e.x, e.y, e.yaw, 2.4, .18, HURT, tick);
     else if (e.dn === 'gobshield' && e.state === 'bashW') lineMark(e.x, e.y, e.yaw, 3.4, .55, HURT, tick);
@@ -2177,9 +2178,9 @@ DN.drawKingWorld = () => {
   }
   for (const e of G.enemies) {
     if (e.dn !== 'gobking' || e.state === 'dead') continue;
-    if (e.state === 'slamW') ring(e.x + Math.cos(e.yaw) * 1.7, e.y + Math.sin(e.yaw) * 1.7, 2.4, 36, e.t < .25 && Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true);
-    else if (e.state === 'spin' || e.state === 'spinW') ring(e.x, e.y, 2.8, 40, HURT, true);
-    else if (e.state === 'under' && e.sub === 'riseW') ring(e.x, e.y, 2.9, 40, e.t < .3 && Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true);
+    if (e.state === 'slamW') { warnDisc(e.x + Math.cos(e.yaw) * 1.7, e.y + Math.sin(e.yaw) * 1.7, 2.4, e.t < .25 ? 1 : .4); ring(e.x + Math.cos(e.yaw) * 1.7, e.y + Math.sin(e.yaw) * 1.7, 2.4, 36, e.t < .25 && Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true); }
+    else if (e.state === 'spin' || e.state === 'spinW') { warnDisc(e.x, e.y, 2.8, e.state === 'spin' ? 1 : .4); ring(e.x, e.y, 2.8, 40, HURT, true); }
+    else if (e.state === 'under' && e.sub === 'riseW') { warnDisc(e.x, e.y, 2.9, e.t < .3 ? 1 : .4); ring(e.x, e.y, 2.9, 40, e.t < .3 && Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true); }
     else if (e.state === 'under' && e.sub === 'hide' && Math.floor(G.time * 3) % 4 === 0) { const q = project(e.x, e.y, .95); drawDots([[q.sx | 0, (q.sy | 0) - 1], [(q.sx | 0) - 1, q.sy | 0], [(q.sx | 0) + 1, q.sy | 0], [q.sx | 0, (q.sy | 0) + 1]], rgb(255, 250, 220)); }   // 더미 속 왕관 반짝
   }
 };
@@ -2400,6 +2401,8 @@ DN.galFrame = (e, t, dt) => {
   if (!(e.dn === 'gobkeg' && e.boomed)) DN.drawer(e)(e);
 };
 DN.galOver2 = e => {
+  if (e.dn === 'gobkeg' && e.state === 'dead' && !e.boomed) warnDisc(e.x, e.y, 2.3, .9);
+  if (e.dn === 'gobking' && e.state === 'under' && e.sub === 'riseW') warnDisc(e.x, e.y, 2.9);
   if (e.dn === 'gobkeg' && e.state === 'dead' && !e.boomed) ring(e.x, e.y, 2.3, 34, Math.floor(G.time * 18) & 1 ? rgb(255, 236, 220) : HURT, true);
   if (e.dn === 'gobking' && e.state === 'under' && e.sub === 'riseW') ring(e.x, e.y, 2.9, 40, HURT, true);
 };
@@ -3370,10 +3373,10 @@ DN.drawWorld = () => {
   for (const e of G.enemies) {
     if (e.dn === 'antlion' && e.state !== 'dead' && e.pitK > .05) drawPit(e);
     if (!DRAW[e.dn] || e.state === 'dead') continue;
-    if (e.dn === 'scorp' && e.state === 'under' && e.sub === 'riseW') ring(e.x, e.y, 1.35, 36, HURT, true);
+    if (e.dn === 'scorp' && e.state === 'under' && e.sub === 'riseW') { warnDisc(e.x, e.y, 1.35); ring(e.x, e.y, 1.35, 36, HURT, true); }
     else if (e.dn === 'camellancer' && e.state === 'chargeW') lineMark(e.x, e.y, e.aim, 11, .5, HURT, tick);
     else if (e.dn === 'camelarcher' && e.state === 'drawW') lineMark(e.x, e.y, e.aim, Math.min(11, Math.hypot(G.player.x - e.x, G.player.y - e.y) + 1), .08, rgb(255, 220, 150), tick);
-    else if (e.dn === 'antlion' && e.state === 'snapW') ring(e.x, e.y, 2.1, 40, HURT, true);
+    else if (e.dn === 'antlion' && e.state === 'snapW') { warnDisc(e.x, e.y, 2.1); ring(e.x, e.y, 2.1, 40, HURT, true); }
   }
 };
 // 모래 덩이 (개미지옥이 던져요): 떨어질 자리에 고리, 닿으면 퍽
@@ -3393,7 +3396,7 @@ DN.drawShot = s => {
   }
   if (s.kind !== 'clod') return ds1 && ds1(s);
   sphere(s.x, s.y, s.z, .17, SANDR[2], 'rough'); sphere(s.x + .06, s.y - .05, s.z + .07, .1, SANDR[3], 'rough');
-  if (s.arc) ring(s.tx, s.ty, .95, 24, HURT, true);
+  if (s.arc) { warnDisc(s.tx, s.ty, .95); ring(s.tx, s.ty, .95, 24, HURT, true); }
   castShadow(s.x, s.y, s.z, .14, 1, .5);
 };
 DN.drawCamel = drawCamel; DN.drawScorp = drawScorp; DN.mound = mound;
@@ -3740,11 +3743,11 @@ DN.drawWorld = () => {
   const tick = Math.floor(G.time * 12);
   for (const e of G.enemies) {
     if (e.dn !== 'sandwhale' || e.state === 'dead') continue;
-    if (e.state === 'under' && e.sub === 'breachW' && e.bS) { const len = Math.hypot(e.bE[0] - e.bS[0], e.bE[1] - e.bS[1]); lineMark(e.bS[0], e.bS[1], e.bA, len, 1.1, HURT, tick); ring(e.bE[0], e.bE[1], 2.9, 44, HURT, true); ring(e.bS[0], e.bS[1], 2.2, 36, HURT, true); }
-    else if (e.state === 'under' && e.sub === 'bulge') ring(e.x, e.y, SURF_R, 44, HURT, false);
-    else if (e.state === 'tailW') { const q = tailAt(e); ring(q[0], q[1], TAIL_R, 40, HURT, true); }
-    else if (e.state === 'rollW') { const q = rollAt(e); ring(q[0], q[1], ROLL_R, 44, HURT, true); }
-    else if (e.state === 'inhale' || e.state === 'chompW') { const q = mouthAt(e); ring(q[0], q[1], CHOMP_R, 40, e.state === 'chompW' ? rgb(255, 236, 220) : HURT, true); }
+    if (e.state === 'under' && e.sub === 'breachW' && e.bS) { const len = Math.hypot(e.bE[0] - e.bS[0], e.bE[1] - e.bS[1]); lineMark(e.bS[0], e.bS[1], e.bA, len, 1.1, HURT, tick); warnDisc(e.bE[0], e.bE[1], 2.9); warnDisc(e.bS[0], e.bS[1], 2.2); ring(e.bE[0], e.bE[1], 2.9, 44, HURT, true); ring(e.bS[0], e.bS[1], 2.2, 36, HURT, true); }
+    else if (e.state === 'under' && e.sub === 'bulge') { warnDisc(e.x, e.y, SURF_R); ring(e.x, e.y, SURF_R, 44, HURT, false); }
+    else if (e.state === 'tailW') { const q = tailAt(e); warnDisc(q[0], q[1], TAIL_R); ring(q[0], q[1], TAIL_R, 40, HURT, true); }
+    else if (e.state === 'rollW') { const q = rollAt(e); warnDisc(q[0], q[1], ROLL_R); ring(q[0], q[1], ROLL_R, 44, HURT, true); }
+    else if (e.state === 'inhale' || e.state === 'chompW') { const q = mouthAt(e); warnDisc(q[0], q[1], CHOMP_R, e.state === 'chompW' ? 1 : .3); ring(q[0], q[1], CHOMP_R, 40, e.state === 'chompW' ? rgb(255, 236, 220) : HURT, true); }
   }
 };
 
@@ -4348,12 +4351,14 @@ DN.ogreImpact = (x, y, r, e, mul, k = .7, o = {}) => {
 };
 /* ---------- 바닥 표시 ---------- */
 function areaMark(x, y, R, k, col = HURT, hotC = rgb(255, 150, 120)) {   // 둥근 자리: 촘촘한 테두리 + 안쪽이 차오르는 디더
+  warnDisc(x, y, R, k);   // 12/4: 깜빡이는 붉은 바탕 (game.js warnArea)
   const edge = [], fill = [], hot = [], th = .12 + k * .3, rk = R * k;
   for (let a = 0; a < TAU; a += .5 / (R * S)) { const q = project(x + Math.cos(a) * R, y + Math.sin(a) * R, .02); edge.push([q.sx | 0, q.sy | 0]); }
   for (let r = .15; r < R; r += .1) for (let a = 0; a < TAU; a += .1 / r) { const q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, .02), b = bayerAt(q.sx | 0, q.sy | 0); if (r < rk && b < th) fill.push([q.sx | 0, q.sy | 0]); else if (Math.abs(r - rk) < .07) hot.push([q.sx | 0, q.sy | 0]); }
   drawDots(fill, col); drawDots(edge, k > .92 ? rgb(255, 236, 220) : col); drawDots(hot, hotC);
 }
 function sectorMark(x, y, a0, arc, R, k, r0 = .4) {   // 부채꼴: 휘두를 자리
+  warnCone(x, y, a0, arc, R, k, null, r0);
   const edge = [], fill = [], th = .1 + k * .28;
   for (let a = a0 - arc / 2; a <= a0 + arc / 2; a += .45 / (R * S)) { const q = project(x + Math.cos(a) * R, y + Math.sin(a) * R, .02); edge.push([q.sx | 0, q.sy | 0]); }
   for (const sd of [-1, 1]) for (let r = r0; r < R; r += .08) { const a = a0 + sd * arc / 2, q = project(x + Math.cos(a) * r, y + Math.sin(a) * r, .02); edge.push([q.sx | 0, q.sy | 0]); }
@@ -4851,8 +4856,8 @@ const dwO = DN.drawWorld;
 DN.drawWorld = () => {
   dwO();
   const tick = Math.floor(G.time * 12), p = G.player;
-  for (const b of G.ogBinds || []) { const k = Math.min(1, b.t / b.T); if (!b.done) runeMark(b.x, b.y, b.r * (1 - k * .08), k, b.spin); else { const a = 1 - (b.t - b.T) / .4; if (a > 0) ring(b.x, b.y, b.r * (1 + (1 - a) * .3), 30, SPIRIT[2], true); } }
-  for (const w of G.ogWaves || []) { const R = lerp(w.r0, w.r1, Math.min(1, w.t / w.T)); ring(w.x, w.y, R, Math.max(16, R * 14 | 0), rgb(255, 214, 170), false); if (R > .7) ring(w.x, w.y, R - .22, Math.max(14, R * 12 | 0), HURT, true); }
+  for (const b of G.ogBinds || []) { const k = Math.min(1, b.t / b.T); if (!b.done) warnDisc(b.x, b.y, b.r * (1 - k * .08), k); if (!b.done) runeMark(b.x, b.y, b.r * (1 - k * .08), k, b.spin); else { const a = 1 - (b.t - b.T) / .4; if (a > 0) ring(b.x, b.y, b.r * (1 + (1 - a) * .3), 30, SPIRIT[2], true); } }
+  for (const w of G.ogWaves || []) { const R = lerp(w.r0, w.r1, Math.min(1, w.t / w.T)); warnDisc(w.x, w.y, R + w.w * .6, 1, null, Math.max(0, R - w.w * .6)); ring(w.x, w.y, R, Math.max(16, R * 14 | 0), rgb(255, 214, 170), false); if (R > .7) ring(w.x, w.y, R - .22, Math.max(14, R * 12 | 0), HURT, true); }
   if (p && p.bindT > 0) {   // 영혼 사슬: 땅 네 군데에서 허리로 초록 사슬
     for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .4, g0 = [p.x + Math.cos(a) * .95, p.y + Math.sin(a) * .95, 0], h = [p.x + Math.cos(a) * .12, p.y + Math.sin(a) * .12, .95];
       for (let i = 0; i < 7; i++) { const u = i / 7, c = [lerp(g0[0], h[0], u), lerp(g0[1], h[1], u), lerp(g0[2], h[2], u) + Math.sin(u * Math.PI) * .12], q = project(...c); drawDots([[q.sx | 0, q.sy | 0], [(q.sx | 0) + (i & 1), (q.sy | 0) + 1 - (i & 1)]], i & 1 ? SPIRIT[2] : SPIRIT[1]); }
@@ -5229,7 +5234,7 @@ DN.drawWorld = () => {
     if ((st === 'smashW' || st === 'cslamW') && e.tx != null) { DN.areaMark(e.tx, e.ty, st === 'smashW' ? 2.1 : 2.2, st === 'smashW' ? 1 - e.t / BA.smashW : 1 - e.t / BA.cslamW); if (st === 'smashW') lineMark(e.x, e.y, e.yaw, 7, .3, HURT, tick); }
     else if (st === 'sweepW') DN.sectorMark(e.x, e.y, e.yaw, 4.0, 4.5, 1 - e.t / BA.sweepW, 1);
     else if (st === 'grabW') DN.sectorMark(e.x, e.y, e.yaw - .12, .9, 4.1, 1 - e.t / BA.grabW, 1);
-    else if (st === 'stompW') { const k = 1 - e.t / BA.stompW; for (let r = 2; r <= 6.5; r += 1.5) ring(e.x, e.y, r, 40, k > .7 && tick & 1 ? rgb(255, 236, 220) : HURT, true); }
+    else if (st === 'stompW') { const k = 1 - e.t / BA.stompW; warnDisc(e.x, e.y, 6.5, k, null, 1.4); for (let r = 2; r <= 6.5; r += 1.5) ring(e.x, e.y, r, 40, k > .7 && tick & 1 ? rgb(255, 236, 220) : HURT, true); }
     else if (st === 'chainW' && e.ca != null) { lineMark(e.x, e.y, e.ca, 12.5, .55, e.t < .35 ? rgb(255, 236, 220) : HURT, tick); }
     else if (st === 'leap' && e.l1) DN.areaMark(e.l1[0], e.l1[1], 2.8, 1 - e.t / BA.leap);
     else if (st === 'leapW') DN.areaMark(p.x, p.y, 2.8, .05);
@@ -6957,7 +6962,7 @@ DN.drawWorld = () => {
     else if (e.dn === 'pdrowned' && s === 'grabW') DN.sectorMark(e.x, e.y, e.yaw, 1.6, 1.9, 1 - e.t / .55, .3);
     else if (e.dn === 'pmaster' && s === 'blastW') DN.sectorMark(e.x, e.y, e.yaw, 1.0, 6.2, 1 - e.t / .8, .6);
     else if (e.dn === 'pmaster' && s === 'bashW') DN.sectorMark(e.x, e.y, e.yaw, 1.8, 2.3, 1 - e.t / .45, .4);
-    else if (e.dn === 'pcannon' && s === 'aimC') { const k = 1 - e.t / .8; ring(p.x, p.y, 1.6 * (1.4 - k * .4), 30, (tick & 1) ? HURT : rgb(255, 170, 120), true); }
+    else if (e.dn === 'pcannon' && s === 'aimC') { const k = 1 - e.t / .8; warnDisc(p.x, p.y, 1.6 * (1.4 - k * .4), k); ring(p.x, p.y, 1.6 * (1.4 - k * .4), 30, (tick & 1) ? HURT : rgb(255, 170, 120), true); }
     // 던진 줄: 작살은 밧줄, 닻은 사슬(DN.drawer가 그려요)
     if (e.hk && e.dn === 'pharpoon') {
       const H = e.hk, h = e._hand || [e.x, e.y, 1.6], tip = [e.x + Math.cos(H.a) * H.d, e.y + Math.sin(H.a) * H.d, H.caught ? 1.1 : .95];
@@ -6970,6 +6975,7 @@ DN.drawWorld = () => {
 };
 // 겨눈 줄: 총구에서 점선, 마지막엔 흰빛으로 멈춰요
 function aimLine(m, a, len, lock, tick) {
+  warnLine(m[0], m[1], a, len, .3, lock ? 1 : .3, null, .3);   // 12/4: 총알이 지나갈 띠
   const pts = [], c = Math.cos(a), s = Math.sin(a);
   for (let d = .3; d < len; d += .18) { if (((d / .18) | 0) % 3 === 2 && !lock) continue; const q = project(m[0] + c * d, m[1] + s * d, Math.max(.05, m[2] - d * .04)); pts.push([q.sx | 0, q.sy | 0]); }
   drawDots(pts, lock ? ((tick & 1) ? rgb(255, 240, 220) : rgb(255, 120, 100)) : rgb(236, 70, 52));
@@ -7272,8 +7278,8 @@ DN.drawWorld = () => {
     const st = e.state;
     if ((st === 'slamW' || st === 'cslamW') && e.tx != null) { DN.areaMark(e.tx, e.ty, 2.3, 1 - e.t / CA[st]); if (st === 'slamW') lineMark(e.x, e.y, e.yaw, 6.2, .3, HURT, tick); }
     else if (st === 'sweepW') DN.sectorMark(e.x, e.y, e.yaw, 4.2, 4.9, 1 - e.t / CA.sweepW, 1.2);
-    else if (st === 'spinW') { const k = 1 - e.t / CA.spinW; ring(e.x, e.y, 5.1, 48, k > .7 && tick & 1 ? rgb(255, 236, 220) : HURT, true); ring(e.x, e.y, 2.5, 26, HURT, true); }
-    else if (st === 'spin') ring(e.x, e.y, 5.1, 48, HURT, true);
+    else if (st === 'spinW') { const k = 1 - e.t / CA.spinW; warnDisc(e.x, e.y, 5.15, k, null, 2.45); ring(e.x, e.y, 5.1, 48, k > .7 && tick & 1 ? rgb(255, 236, 220) : HURT, true); ring(e.x, e.y, 2.5, 26, HURT, true); }
+    else if (st === 'spin') { warnDisc(e.x, e.y, 5.15, 1, null, 2.45); ring(e.x, e.y, 5.1, 48, HURT, true); }   // 닻은 몸에서 3.8칸, 닿는 반경 1.35
     else if (st === 'throwW' && e.ca != null) lineMark(e.x, e.y, e.ca, 13, .7, e.t < .32 ? rgb(255, 236, 220) : HURT, tick);
     else if ((st === 'dragW' || st === 'drag') && e.hk) lineMark(e.x, e.y, e.ca, e.hk.d, .8, st === 'dragW' && tick & 1 ? rgb(255, 236, 220) : HURT, tick);
     else if (st === 'chargeW') lineMark(e.x, e.y, e.ca != null ? e.ca : e.yaw, 6.4, .9, e.t < .2 ? rgb(255, 236, 220) : HURT, tick);

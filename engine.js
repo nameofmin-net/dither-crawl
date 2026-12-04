@@ -46,7 +46,9 @@ function copyClip(dst, src) {
   for (let y = clipY0; y <= clipY1; y++) { const a = y * W + clipX0; dst.set(src.subarray(a, y * W + clipX1 + 1), a); }
 }
 // send the visible window to the canvas
+let PRESENT_N = 0;   // Dither Crawl 12/4: 화면을 낸 횟수 (한 프레임 안에서만 쓰는 표시를 프레임마다 새로 — 패턴 경고 바탕)
 function present() {
+  PRESENT_N++;
   if (SCROLLS) for (let y = 0; y < VH; y++) { const a = (viewY + y) * W + viewX; screenPix.set(pix.subarray(a, a + VW), y * VW); }
   ctx.putImageData(image, 0, 0);
 }

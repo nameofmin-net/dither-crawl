@@ -459,7 +459,20 @@ const OPTIONS = {
   res_cold:  { name: '냉기 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'shield', 'ring', 'neck'] },
   res_light: { name: '번개 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'shield', 'ring', 'neck'] },
   gold:      { name: '골드 획득',       min: 5,  max: 15,  unit: '%',  where: ['head', 'hands', 'feet', 'ring', 'neck', 'relic'] },
+  /* 스킬 변화 옵션(12/4): 무기에만 붙고 스킬이 닿는 모양을 바꿔요. sk: 툴팁에서 청록 ✦, kinds: 이 무기 종류에만, minR: 이 등급부터, w: 뽑힐 무게(기본 1) */
+  sarea:     { name: '스킬 효과 범위',  min: 6,  max: 15,  unit: '%',  where: ['weapon'], sk: true, w: .55, d: '스킬이 닿는 반경·폭·장판이 넓어져요' },
+  sdur:      { name: '스킬 지속 시간',  min: 8,  max: 20,  unit: '%',  where: ['weapon'], sk: true, w: .45, d: '스킬로 건 버프와 바닥 장판이 오래가요' },
+  prange:    { name: '투사체 사거리',   min: 10, max: 25,  unit: '%',  where: ['weapon'], kinds: ['shoot', 'staff'], sk: true, w: .6, d: '화살·마력탄이 더 멀리 날아가고, 멀리서도 덜 약해져요' },
+  proj:      { name: '투사체',          min: 1,  max: 1,   unit: '개', where: ['weapon'], kinds: ['shoot', 'staff'], minR: 3, sk: true, w: .35, d: '평타·스킬 화살과 마력탄이 옆으로 하나 더 나가요 (쏠 때마다 왼쪽·오른쪽 번갈아, 더 나간 것은 피해 60%)' },
+  pierce:    { name: '화살 관통',       min: 1,  max: 2,   unit: '마리', where: ['weapon'], kinds: ['shoot'], sk: true, w: .45, d: '화살이 그만큼 적을 더 꿰뚫고 날아가요 (터지는 화살은 빼고)' },
 };
+// 이 장비에 붙을 수 있는 옵션들 (skip: 이미 붙은 것)
+function optionPool(base, rarity, skip) {
+  const place = optionPlace(base);
+  return Object.keys(OPTIONS).filter(k => { const d = OPTIONS[k]; return d.where.includes(place) && (!d.kinds || d.kinds.includes(base.kind)) && (rarity == null || rarity >= (d.minR || 0)) && !(skip && skip.has(k)); });
+}
+const optPick = pool => pool.splice(pickWeighted(pool.map(k => OPTIONS[k].w || 1)), 1)[0];   // 무게대로 하나 뽑아 pool에서 뺌
+const optRoll = id => { const def = OPTIONS[id], raw = def.min + Math.random() * (def.max - def.min); return { id, v: def.step ? Math.round(raw / def.step) * def.step : Math.round(raw) }; };
 function optionPlace(base) {
   if (isWeapon(base)) return 'weapon';
   if (base.slot === 'off') return 'shield';
@@ -467,8 +480,7 @@ function optionPlace(base) {
 }
 function fmtOption(o) {
   const def = OPTIONS[o.id], v = def.step ? o.v.toFixed(1) : o.v;
-  const lead = def.unit === '%' || def.unit === '%p' || def.unit === '' ? '+' : '';
-  return `${def.name} ${lead}${v}${def.unit}`;
+  return `${def.name} +${v}${def.unit}`;
 }
 
 /* ---------- making items ---------- */
@@ -482,15 +494,10 @@ const pickWeighted = w => {
 function rollOptions(base, rarity) {
   const [lo, hi] = RARITY[rarity].opts;
   if (!hi) return [];
-  const place = optionPlace(base);
-  const pool = Object.keys(OPTIONS).filter(k => OPTIONS[k].where.includes(place));
+  const pool = optionPool(base, rarity);
   const n = Math.min(pool.length, lo + Math.floor(Math.random() * (hi - lo + 1)));
   const out = [];
-  for (let k = 0; k < n; k++) {
-    const id = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], def = OPTIONS[id];
-    const raw = def.min + Math.random() * (def.max - def.min);
-    out.push({ id, v: def.step ? Math.round(raw / def.step) * def.step : Math.round(raw) });
-  }
+  for (let k = 0; k < n; k++) out.push(optRoll(optPick(pool)));
   return out;
 }
 // 밸런스 점검(11/28): 양손 베기는 여러 마리를 한 번에 베니 한 대 피해를 15% 낮춤
@@ -545,6 +552,35 @@ function setBonuses(items) {
   for (const k in n) { const S = SETS[k]; if (n[k] >= 2) opts.push(...S.b2); if (n[k] >= 4) { opts.push(...S.b4.opts); fx.push(S.b4.fx); } }
   return { n, pseudo: opts.length ? [{ base: null, opts }] : [], fx };
 }
+
+/* ---------- 미확인 장비 (12/4) ----------
+   유니크 이상으로 떨어진 장비는 옵션·전설 효과·세트를 숨긴 채(it.unid) 떨어질 수 있어요: 유니크 50% · 에픽 75% · 레전더리(세트) 늘.
+   숨긴 동안은 옵션이 없는 장비와 똑같이 다뤄져서(낄 수는 없음) 다른 코드가 몰라도 안전해요. 식별 스크롤로 감정하면 그대로 드러나고,
+   ID_GLOW 확률로 '빛나는 감정': 가장 낮게 나온 옵션 하나가 최대치로 올라요. 고유(보스 고정 장비)·상점·행운 상자 장비는 늘 식별된 채 */
+const UNID_CHANCE = [0, 0, .5, .75, 1, 0];   // 흔함 … 고유
+const ID_GLOW = .2;
+function hideItem(it, force) {   // force: 늘 숨김 (훈련장 시험)
+  if (!it || it.unid || !(it.rarity >= 2 && it.rarity <= 4)) return it;
+  if (!force && Math.random() >= (isSet(it) ? 1 : UNID_CHANCE[it.rarity])) return it;
+  it.unid = { opts: it.opts || [] };
+  if (it.fx) it.unid.fx = it.fx;
+  if (it.set) it.unid.set = it.set;
+  it.opts = []; delete it.fx; delete it.set;
+  return it;
+}
+// 감정: 숨긴 것을 돌려놓고, 빛나는 감정이면 그 옵션 id를 돌려줘요
+function revealItem(it, glowChance = ID_GLOW) {
+  const U = it && it.unid; if (!U) return null;
+  it.opts = U.opts || []; if (U.fx) it.fx = U.fx; if (U.set) it.set = U.set; delete it.unid;
+  let glow = null;
+  if (it.opts.length && Math.random() < glowChance) {
+    const room = o => { const d = OPTIONS[o.id]; return d && d.max > d.min ? (d.max - o.v) / (d.max - d.min) : 0; };
+    const o = it.opts.slice().sort((a, b) => room(b) - room(a))[0];
+    if (o && room(o) > .01) { o.v = OPTIONS[o.id].max; glow = o.id; }
+  }
+  return { glow };
+}
+const unidCount = it => (it && it.unid && it.unid.opts ? it.unid.opts.length : 0);
 
 /* ---------- numbers an item gives ---------- */
 const ilvlScale = l => Math.pow(1.075, l - 1);
@@ -766,6 +802,16 @@ function iconGrid(baseId) {
     case 'gold': disc(6, 10, 3.5, 'Y'); disc(6, 9.5, 2.8, 'y'); disc(10, 8, 3.5, 'Y'); disc(10, 7.5, 2.8, 'y'); px(9, 6, 'x'); px(5, 8, 'x'); break;
     case 'dust': disc(8, 11, 4, 'C'); disc(8, 10, 3, 'c'); px(4, 4, 'x'); px(11, 3, 'c'); px(12, 6, 'x'); px(6, 6, 'c'); px(8, 9, 'x'); break;
     case 'potion': rect(7, 2, 9, 4, 'h'); disc(8, 10, 4.5, 'R'); disc(8, 10, 3.6, 'r'); rect(5, 7, 11, 7, 'R'); px(6, 8, 'x'); px(6, 9, 'x'); break;
+    case 'mpotion': rect(7, 2, 9, 4, 'h'); disc(8, 10, 4.5, 'C'); disc(8, 10, 3.6, 'c'); rect(5, 7, 11, 7, 'C'); px(6, 8, 'x'); px(6, 9, 'x'); break;
+    // 상인 가방의 두루마리(12/4): 식별 스크롤은 하늘빛 봉인, 강화 보호 주문서는 붉은 봉인·금빛 방패 무늬
+    case 'idscroll': case 'wardscroll': {
+      const ward = baseId === 'wardscroll', s1 = ward ? 'r' : 'c', s2 = ward ? 'R' : 'C';
+      rect(4, 4, 11, 11, 'h'); line(4, 4, 11, 4, 'w'); line(4, 11, 11, 11, 'w');
+      rect(2, 3, 3, 12, 'W'); rect(12, 3, 13, 12, 'W'); line(2, 3, 2, 12, 'w'); line(12, 3, 12, 12, 'w'); px(3, 2, 'W'); px(13, 13, 'W');
+      if (ward) { rect(6, 5, 9, 7, 'y'); rect(7, 8, 8, 8, 'y'); px(6, 5, 'Y'); px(9, 5, 'Y'); } else { line(5, 6, 10, 6, 'd'); line(5, 8, 9, 8, 'd'); }
+      disc(8, 10.5, 1.7, s2); px(8, 10, s1); px(7, 12, s2); px(9, 12, s2); px(7, 13, s1); px(9, 13, s1);
+      px(14, 1, 'x'); px(13, 2, s1); px(15, 2, s1); break;
+    }
   }
   // dark outline around everything, the same ink the game uses for its numbers
   const out = g.map(r => r.slice());

@@ -67,12 +67,35 @@
     fbP.catch(e => { fbP = null; state = 'err'; note = '로그인 도구를 못 불러왔어요 · 인터넷 연결을 확인해 주세요'; render(); console.warn(e); });
     return fbP;
   }
-  async function signIn() {
-    if (!HOST_OK) return false;
-    note = ''; setBusy('구글 로그인 창을 여는 중…');
+  // 안드로이드 앱(android/, window.DCApp): 구글이 웹뷰 안 로그인을 막아서, 앱이 브라우저로 app-login.html을 열어
+  // 거기서 팝업 로그인 → 구글 ID 토큰을 들고 앱으로 돌아오면 앱이 DCAppAuth({ id, at })를 부른다 → signInWithCredential
+  const APP = window.DCApp && typeof window.DCApp.signIn === 'function' ? window.DCApp : null;
+  let appWait = null;
+  const appSignIn = () => new Promise(res => {
+    if (appWait) appWait(null);
+    appWait = res;
+    try { APP.signIn(); } catch (e) { appWait = null; res({ err: 'app/nobrowser' }); }
+  });
+  // r: { id: 구글 ID 토큰, at: 접근 토큰 } · null이면 토큰 없이 돌아옴(why 'nobrowser': 브라우저를 못 엶). 기다림이 끝난 뒤에 와도 로그인은 함
+  window.DCAppAuth = async (r, why) => {
+    const w = appWait; appWait = null;
+    if (!r || !r.id) { if (w) w(why === 'nobrowser' ? { err: 'app/nobrowser' } : null); return; }
     try {
       await loadFb();
-      if (!user) { const r = await FA.signInWithPopup(auth, new FA.GoogleAuthProvider()); if (!user && r && r.user) user = r.user; }
+      await FA.signInWithCredential(auth, FA.GoogleAuthProvider.credential(r.id, r.at || null));
+      if (w) w({ ok: true }); else say('구글 계정으로 로그인했어요');
+    } catch (e) { if (w) w({ err: e && e.code || 'fail' }); else { note = '로그인하지 못했어요 · 다시 눌러 주세요'; render(); } }
+  };
+  async function signIn() {
+    if (!HOST_OK) return false;
+    note = ''; setBusy(APP ? '브라우저에서 구글 로그인을 마치고 「앱으로 돌아가기」를 눌러 주세요' : '구글 로그인 창을 여는 중…');
+    try {
+      await loadFb();
+      if (!user && APP) {
+        const r = await appSignIn();
+        if (!r) throw { code: 'auth/popup-closed-by-user' };
+        if (r.err) throw { code: r.err };
+      } else if (!user) { const r = await FA.signInWithPopup(auth, new FA.GoogleAuthProvider()); if (!user && r && r.user) user = r.user; }
       setBusy(''); return !!user;
     } catch (e) {
       const c = e && e.code || '';
@@ -80,7 +103,9 @@
         : c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? '로그인을 취소했어요'
         : c === 'auth/network-request-failed' ? '인터넷 연결을 확인해 주세요'
         : c === 'auth/unauthorized-domain' ? '이 주소에서는 로그인할 수 없어요'
-        : '로그인하지 못했어요' + (c ? ` (${c.replace('auth/', '')})` : '');
+        : c === 'app/nobrowser' ? '브라우저를 열 수 없어요'
+        : c === 'auth/invalid-credential' || c === 'auth/invalid-idp-response' ? '로그인 정보가 맞지 않아요 · 다시 눌러 주세요'
+        : '로그인하지 못했어요' + (c ? ` (${String(c).replace('auth/', '')})` : '');
       setBusy(''); return false;
     }
   }

@@ -50,19 +50,49 @@ const segDist = (x, y, a, b) => {
   return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
 };
 const OBSTACLES = [];   // pillars and boulders inside the open ground: { x, y, r }
-// signed distance to the edge of the open ground: negative inside, positive in the forest
+// signed distance to the edge of the trails and clearings: negative inside, positive in the forest
 function mapDist(x, y) {
   if (MAP.sea && window.DN) return DN.seaDist(x, y);   // 검은 돛 해적선: 땅은 배 모양, 그 밖은 모두 바다 (dungeon.js)
+  return wetCut(x, y, trailDist(x, y));
+}
+function trailDist(x, y) {
   let d = 1e9;
   for (const c of MAP.clearings) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
   for (const [a, b] of MAP.paths) d = Math.min(d, segDist(x, y, a, b) - 3.1);
-  d += (noise(x * .35 + 9, y * .35) - .5) * 1.6;
+  return d + (noise(x * .35 + 9, y * .35) - .5) * 1.6;
+}
+// water cuts into the ground: marsh pools, the town's river (its pier stays dry)
+function wetCut(x, y, d) {
   if (MAP.pools) d = Math.max(d, inPool(x, y, d - .46) + .45);   // same as each pool's edge + .45, the far ones skipped
   if (MAP.water) {
     if (onPier(x, y)) return Math.min(d, Math.max(MAP.pier.x0 - x, x - MAP.pier.x1, MAP.pier.y0 - y, y - MAP.pier.y1) * 2);
     d = Math.max(d, waterLine(y) + .8 - x);
   }
   return d;
+}
+/* ---------- 열린 맵 (12/4, 사용자: "기둥이랑 맵 밖을 빼고는 길이랑 바닥 구분 없이") ----------
+   예전엔 공터와 그 사이 길(폭 6칸)만 디딜 수 있고 나머지 숲·바위 땅은 보이지 않는 벽이었어요. 이제 구역(배·하늘 섬 말고, map.js open)은
+   맵 가장자리 벽(RIM_M칸, 그 밖은 맵 밖)과 보스방 둘레 벽(SHELL_W칸, 문으로 들어오는 길목과 다음 구역으로 나가는 길만 뚫림) 안쪽이
+   모두 걸을 수 있는 땅이고, 길은 바닥 그림일 뿐이에요. 그 밖에 막는 것: 물·낭떠러지 띠(다리로만), 늪 웅덩이와 검은 물,
+   나무 줄기·바위 기둥 같은 큰 장식(장식이 o.solid를 남기면 bake 끝에 stampSolids가 걷기 격자에 찍어요).
+   distGrid(mapDistFast)는 이제 '벽까지 거리'(길·공터와 안쪽 들판을 합친 땅의 가장자리)라서 바닥 칠·벽 장식이 저절로 벽을 따르고,
+   길까지 거리는 trailGrid(trailDistFast)에 따로 둬요: 큰 장식이 길을 가리지 않게(hidesWalkable), 들판 장식을 고를 때(decoD), 늪 검은 물 */
+const RIM_M = 3.2, SHELL_W = 4.6;
+let SHELLS = [];
+function buildShells() {
+  SHELLS = [];
+  const g = MAP.bossGate; if (!g || !MAP.open) return;
+  const R0 = g.room;
+  SHELLS.push({ x: R0.x, y: R0.y, r: R0.r + SHELL_W });
+  for (const [a, b] of MAP.paths) if (Math.abs(a[0] - R0.x) < 1e-6 && Math.abs(a[1] - R0.y) < 1e-6) SHELLS.push({ a, b, r: 3.1 + SHELL_W });   // 보스방에서 다음 구역으로 나가는 길도 벽 사이로
+}
+// how far inside the walls (x, y) is: the rim of the map and the boss room's shell. Positive inside the wall
+function wallDist(x, y) {
+  const B = MAP_BOUNDS;
+  let w = Math.max(B.x0 + RIM_M - x, x - B.x1 + RIM_M, B.y0 + RIM_M - y, y - B.y1 + RIM_M) + (noise(x * .3 + 71, y * .3 - 13) - .5) * 2.2;
+  if (SHELLS.length) { const wob = (noise(x * .4 - 31, y * .4 + 7) - .5) * 1.4;
+    for (const s of SHELLS) w = Math.max(w, (s.a ? s.r - segDist(x, y, s.a, s.b) : s.r - Math.hypot(x - s.x, y - s.y)) + wob); }
+  return w;
 }
 // how far inside a marsh pool (x, y) is: positive in the water; the shore wobbles
 const poolEdge = (q, x, y) => q.r + (noise(x * .9 + q.x, y * .9) - .5) * .7 - Math.hypot(x - q.x, y - q.y);
@@ -89,20 +119,40 @@ const GRID = .25, GB = MAP_BOUNDS, GW = Math.ceil((GB.x1 - GB.x0) / GRID) + 1, G
 const walkGrid = new Float32Array(GW * GH);   // distance to the edge, obstacles included: for moving
 const distGrid = new Float32Array(GW * GH);   // the same without obstacles: for painting the ground
 const pathGrid = new Float32Array(GW * GH);   // distance to the nearest trail centre line
+const trailGrid = new Float32Array(GW * GH);  // 열린 맵: distance to the edge of the trails and clearings (elsewhere the same as distGrid)
+const wallGrid = new Float32Array(GW * GH);   // 열린 맵: how far into the rim or the boss room's shell (wallDist)
+let airGrid = null, AIR_ON = false;           // 열린 늪: the walk grid without the black water, so arrows and bolts fly over it
 function buildWalkGrid() {
   GAPS = MAP.gaps || []; BRIDGES = MAP.bridges || []; FLOAT = !!MAP.float; PITS = !!(GAPS.length || FLOAT);
   PIT_KIND = PITS ? (GAPS[0] ? GAPS[0].kind : (GAP_OF[MAP.region] || GAP_OF[6]).kind) : null;
   for (const b of BRIDGES) { b.c = Math.cos(b.ang); b.s = Math.sin(b.ang); }
-  stampGaps();
+  stampGaps(); buildShells();
+  const open = !!MAP.open && !MAP.sea, marsh = open && MAP.region === 1;
+  AIR_ON = marsh; if (marsh && !airGrid) airGrid = new Float32Array(GW * GH);
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const x = GB.x0 + i * GRID, y = GB.y0 + j * GRID, k = j * GW + i;
-    let d = mapDist(x, y), pd = 1e9;
-    if (GAPS.length && gapGrid[k] > -.6) d = Math.max(d, gapGrid[k] + .45);   // 지형 장치: the band is not ground you can stand on…
-    if (BRIDGES.length) d = Math.min(d, deckWalk(x, y));                     // …except on its bridge
+    let t, d, pd = 1e9, wk, air = 0;
+    if (open) {   // the walls' edge, the trails' edge; water cuts into both, and the marsh's black water out in the open stops you too
+      const tr = trailDist(x, y), w = wallDist(x, y);
+      t = wetCut(x, y, tr); d = wetCut(x, y, Math.min(tr, w)); wallGrid[k] = w;
+      wk = marsh ? Math.max(d, swampWater(x, y, t) * 6 + .45) : d;
+    } else { t = d = wk = mapDist(x, y); wallGrid[k] = -99; }
+    if (GAPS.length && gapGrid[k] > -.6) { const g = gapGrid[k] + .45; t = Math.max(t, g); d = Math.max(d, g); wk = Math.max(wk, g); }   // 지형 장치: the band is not ground you can stand on…
+    if (BRIDGES.length) { const b = deckWalk(x, y); t = Math.min(t, b); d = Math.min(d, b); wk = Math.min(wk, b); }   // …except on its bridge
+    if (marsh) air = d;
     for (const [a, b] of MAP.paths) pd = Math.min(pd, segDist(x, y, a, b));
-    distGrid[k] = d; pathGrid[k] = pd;
-    for (const o of OBSTACLES) if (!o.pass) d = Math.max(d, o.hx ? obRect(o, x, y) : o.r - Math.hypot(x - o.x, y - o.y));   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
-    walkGrid[k] = d;
+    distGrid[k] = d; trailGrid[k] = t; pathGrid[k] = pd;
+    for (const o of OBSTACLES) if (!o.pass) { const v = o.hx ? obRect(o, x, y) : o.r - Math.hypot(x - o.x, y - o.y); wk = Math.max(wk, v); if (marsh) air = Math.max(air, v); }   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
+    walkGrid[k] = wk; if (marsh) airGrid[k] = air;
+  }
+}
+// 열린 맵: the trunks and stone pillars decorateField left behind (o.solid: the radius that stops you) go into the walk grid
+function stampSolids(from) {
+  for (let n = from; n < OBSTACLES.length; n++) {
+    const o = OBSTACLES[n], r = o.solid; if (!r || o.pass) continue;
+    const R = r + 2.6, i0 = Math.max(0, Math.floor((o.x - R - GB.x0) / GRID)), i1 = Math.min(GW - 1, Math.ceil((o.x + R - GB.x0) / GRID));
+    const j0 = Math.max(0, Math.floor((o.y - R - GB.y0) / GRID)), j1 = Math.min(GH - 1, Math.ceil((o.y + R - GB.y0) / GRID));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * GW + i, v = r - Math.hypot(GB.x0 + i * GRID - o.x, GB.y0 + j * GRID - o.y); if (v > walkGrid[k]) walkGrid[k] = v; if (AIR_ON && v > airGrid[k]) airGrid[k] = v; }
   }
 }
 // 네모난 막힘(마을 집, 12/3): { x, y, hx, hy } 안이면 +, 밖이면 거리만큼 −
@@ -116,6 +166,11 @@ function sampleGrid(g, x, y, outside) {
 }
 const mapDistFast = (x, y) => sampleGrid(distGrid, x, y, 12);
 const pathDistFast = (x, y) => sampleGrid(pathGrid, x, y, 99);
+const trailDistFast = (x, y) => sampleGrid(trailGrid, x, y, 12);
+const wallDistFast = (x, y) => sampleGrid(wallGrid, x, y, 9);
+// 장식이 보는 깊이: mapDistFast 그대로(벽 안이면 +), 열린 맵의 들판(길·공터에서 .7칸 넘게 떨어진 안쪽 땅)만 WILD — 거기는 decorate가 따로 성기게 깔아요
+const WILD = 99;
+const decoD = (x, y) => { const d = mapDistFast(x, y); return MAP.open && d < .7 && trailDistFast(x, y) >= .7 ? WILD : d; };
 // how far (x, y) is from the edge of walkable ground; positive means blocked
 function blockedBy(x, y) {
   const i = Math.round((x - GB.x0) / GRID), j = Math.round((y - GB.y0) / GRID);
@@ -128,8 +183,18 @@ function moveBy(o, dx, dy, r) {
   if (!dx && !dy) return false;
   if (canStand(o.x + dx, o.y + dy, r)) { o.x += dx; o.y += dy; return false; }
   let hit = true;
-  if (canStand(o.x + dx, o.y, r)) { o.x += dx; hit = false; }
-  else if (canStand(o.x, o.y + dy, r)) { o.y += dy; hit = false; }
+  if (dx && canStand(o.x + dx, o.y, r)) { o.x += dx; hit = false; }
+  else if (dy && canStand(o.x, o.y + dy, r)) { o.y += dy; hit = false; }
+  else if (MAP.open) {   // 열린 맵의 나무 줄기·바위 기둥: 둥근 가장자리를 따라 옆으로 비켜 돌아가요 (곧장 부딪혀도 한쪽으로)
+    const m = Math.hypot(dx, dy), qx = o.x + dx, qy = o.y + dy;
+    const gx = blockedBy(qx + .25, qy) - blockedBy(qx - .25, qy), gy = blockedBy(qx, qy + .25) - blockedBy(qx, qy - .25), gl = Math.hypot(gx, gy);
+    if (gl > 1e-4) {
+      let tx = -gy / gl, ty = gx / gl, u = (dx * tx + dy * ty) / m;
+      if (Math.abs(u) < .2) u = (o.uid || .5) < .5 ? -.5 : .5;   // head-on: always round the same side
+      const sx = tx * Math.sign(u) * m * Math.max(.5, Math.abs(u)), sy = ty * Math.sign(u) * m * Math.max(.5, Math.abs(u));
+      if (canStand(o.x + sx, o.y + sy, r)) { o.x += sx; o.y += sy; hit = false; }
+    }
+  }
   return hit;
 }
 function areaAt() { return MAP.zone; }
@@ -183,7 +248,14 @@ function offPit(x, y, m) {
 }
 const offGapExact = (x, y, m) => (MAP.gaps || []).every(g => GEO.pd(g.pts, x, y) > g.hw + m);
 // projectiles: the forest and the walls stop them, the band and the sky under an island don't
-function airBlocked(x, y) { const b = blockedBy(x, y); return b > .4 && PITS && overPit(x, y, .6) ? -1 : b; }
+function airBlocked(x, y) {
+  let b = blockedBy(x, y);
+  if (b > 0 && AIR_ON) {   // 열린 늪: 검은 물 위로는 날아가요(나무·벽·닫힌 문은 그대로 막혀요)
+    const i = Math.round((x - GB.x0) / GRID), j = Math.round((y - GB.y0) / GRID);
+    if (i >= 0 && j >= 0 && i < GW && j < GH && airGrid[j * GW + i] < b) b = DOOR_SHUT ? Math.max(airGrid[j * GW + i], .55 - segDist(x, y, DOOR_A, DOOR_B)) : airGrid[j * GW + i];
+  }
+  return b > .4 && PITS && overPit(x, y, .6) ? -1 : b;
+}
 // 보스방 문: while it is shut the doorway is a wall (blockedBy adds it on top of the baked grid)
 let DOOR_SHUT = false, DOOR_A = [0, 0], DOOR_B = [0, 0];
 
@@ -218,7 +290,8 @@ function murkColor(x, y, ix, iy, depth, fine) {
   return rgb(...MURK[clamp(Math.floor((1 - clamp(depth / 1.6, 0, 1)) * 2.4 + (noise(x * .5, y * .5) - .5) * .8 + (bayerAt(ix, iy) - .5) * .7), 0, 2)]);
 }
 // out in the marsh beyond the trails the ground is half water: only to look at, you never walk there
-const swampWater = (x, y, d) => MAP.region === 1 && d > 1.3 ? noise(x * .22 + 5, y * .22 - 3) - .52 + (noise(x * .9, y * .9) - .5) * .12 : -1;
+// 열린 맵(12/4): 들판을 걸어 다니니 검은 물을 줄여(.52 → .74, 땅의 약 85%가 마른 땅) 물웅덩이 사이로 땅이 이어지게
+const swampWater = (x, y, d) => MAP.region === 1 && d > 1.3 ? noise(x * .22 + 5, y * .22 - 3) - (MAP.open ? .74 : .52) + (noise(x * .9, y * .9) - .5) * .12 : -1;
 // how far inside a lava seam / ice sheet (x, y) is: positive inside. Seams are long and thin, sheets round and wobbly
 function hazardAt(x, y, kind) {
   let w = -1e9, hit = null;
@@ -433,7 +506,7 @@ function groundColor(x, y, ix, iy, i) {
   if (MAP.sea && window.DN) return DN.deckPx(x, y, ix, iy, i, d, fine);   // 갑판 널·건널판 (dungeon.js)
   if (MAP.region >= 2) return canyonGround(x, y, ix, iy, i, d, fine);
   if (MAP.region === 1) {
-    const w = Math.max(inPool(x, y, -.55), swampWater(x, y, d) * 6);
+    const w = Math.max(inPool(x, y, -.55), swampWater(x, y, MAP.open ? trailDistFast(x, y) : d) * 6);   // 열린 맵: 검은 물은 길에서 잰 거리로 (걷기 격자와 같게)
     if (w > 0) { kinds[i] = KIND_NONE; return murkColor(x, y, ix, iy, w, fine); }
     if (w > -.55) { kinds[i] = KIND_DIRT; return rampOf(MUD)[clamp(Math.floor(1.4 + (fine - .5) * 1.4 + (noise(x * 4, y * 4) - .5) + (w + .55) * 1.2), 0, 3)]; }   // wet black mud round the water
   }
@@ -489,7 +562,7 @@ function hidesWalkable(x, y, height, wide = 2.4) {
   for (const m of mustSee) { const du = m.u - u, dv = v - m.v; if (Math.abs(du) < wide + .6 && dv > -.8 && dv < height * 1.75 + .8) return true; }
   for (let du = -wide; du <= wide; du += .8) for (let dv = -.5; dv <= height * 1.75; dv += .7) {
     const qu = u + du, qv = v - dv, qx = (qu + qv) / R2, qy = (qv - qu) / R2;
-    if (blockedBy(qx, qy) < .2) return true;
+    if ((MAP.open ? trailDistFast(qx, qy) : blockedBy(qx, qy)) < .2) return true;   // 열린 맵: 길·공터만 가리지 않으면 돼요 (들판에서 가려지면 실루엣)
   }
   return false;
 }
@@ -668,19 +741,20 @@ function decorateCave(lo, hi, inView) {
   for (let gx = lo; gx <= hi; gx += 2.6) for (let gy = lo; gy <= hi; gy += 2.6) {
     const x = gx + (hash(gx, gy + 1) - .5) * 1.6, y = gy + (hash(gy + 1, gx) - .5) * 1.6;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y), seed = (x * 17 + y * 5) | 0;
-    if (d < 1.4 || d > 7) continue;
-    const sc = .8 + hash(x, y) * .5;
-    if (hidesWalkable(x, y, 3.4 * sc, 1.8 * sc)) { if (!hidesWalkable(x, y, 1.2, 1)) growCaveRock(x, y, sc * .45, seed); continue; }
-    if (d > 2.6 && hash(seed, 31) < .22 && !hidesWalkable(x, y, 4.8, 1.2)) growStalagmite(x, y, 1.6 + hash(seed, 32), .55, seed, true);
-    else growCaveRock(x, y, sc, seed);
-    OBSTACLES.push({ kind: 'none', x, y, r: .9 * sc });
+    const d = decoD(x, y), seed = (x * 17 + y * 5) | 0, wild = d === WILD;
+    if (d < 1.4 || (d > 7 && !wild) || (wild && hash(seed, 77) > .2)) continue;   // 열린 맵의 들판: 다섯에 하나꼴로 바위 무더기·돌기둥이 서 있는 넓은 굴
+    const sc = (.8 + hash(x, y) * .5) * (wild ? .8 : 1), ga = wild ? hash(seed, 78) * 6.283 : null;
+    if (hidesWalkable(x, y, 3.4 * sc, 1.8 * sc)) { if (!hidesWalkable(x, y, 1.2, 1)) { growCaveRock(x, y, sc * .45, seed, ga); OBSTACLES.push({ kind: 'none', x, y, r: .5, solid: .45 * sc }); } continue; }
+    const col = (d > 2.6 || wild) && hash(seed, 31) < (wild ? .45 : .22) && !hidesWalkable(x, y, 4.8, 1.2);
+    if (col) growStalagmite(x, y, 1.6 + hash(seed, 32), .55, seed, true);
+    else growCaveRock(x, y, sc, seed, ga);
+    OBSTACLES.push({ kind: 'none', x, y, r: .9 * sc, solid: col ? .6 : .85 * sc });
   }
   // 2. 가장자리: stalagmites in clumps along the edge of the floor, loose stones, a few bones
   for (let gx = lo; gx <= hi; gx += 1.5) for (let gy = lo; gy <= hi; gy += 1.5) {
     const x = gx + (hash(gx, gy) - .5) * 1.2, y = gy + (hash(gy, gx) - .5) * 1.2;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7);
+    const d0 = decoD(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7), d = d0 === WILD ? (hash(seed, 91) < .14 ? 1.4 : -2) : d0;   // 들판: 일곱에 하나꼴로 석순 무더기
     if (d < .5) {
       if (d < -1 && roll < .03) sphere(x, y, .06, .12, ROCK_RED[3], 'rough');
       else if (d < -1.5 && roll > .985) { capsule([x - .25, y, .05], [x + .25, y + .1, .05], .05, .05, () => [196, 186, 160], 'solid'); sphere(x - .28, y, .07, .08, [206, 196, 170], 'solid'); }   // 뼈 한 토막
@@ -747,6 +821,24 @@ function growSpire(x, y, scale, seed) {
     z += h; w *= .78 + hash(seed, k + 29) * .12;
   }
   if (hash(seed, 40) < .6) sphere(x, y, z + .15 * scale, w * 1.1, ROCK_RED[3], 'rough');   // a balanced cap stone
+}
+// 열린 맵: 바위 기둥 하나가 막는 자리 (r: 장식끼리 띄우는 반경). 지역마다 생김이 달라서 밑동 굵기도 달라요 —
+// 후두·쌓은 바위·서리 바위·현무암 첨탑·별 조각은 동그라미 하나, 무너진 성벽 토막은 벽을 따라 동그라미 여럿(아치 밑은 비워 둬요)
+function spireSolid(x, y, sc, seed, r) {
+  const reg = MAP.region, hoodoo = [2, 5, 10].includes(ZONES[MAP.zone] ? ZONES[MAP.zone].region || 0 : 2);
+  if (reg === 4 && !hoodoo) {
+    const yaw = hash(seed, 1) * 3.14, ux = Math.cos(yaw), uy = Math.sin(yaw), len = Math.round(3 + hash(seed, 2) * 4), bw = .55 * sc;
+    const tower = hash(seed, 4) < .35, arch = !tower && hash(seed, 5) < .4, m = Math.floor(len / 2) - .5, a0 = (m - len / 2) * bw * 2;
+    OBSTACLES.push({ kind: 'none', x, y, r });
+    for (let t = -len * bw; t <= (len - .5) * bw; t += .6) {
+      if (arch && Math.abs(t - a0) < bw * 1.6) continue;
+      OBSTACLES.push({ kind: 'solid', x: x + ux * t, y: y + uy * t, r: .4, solid: .42 * sc });
+    }
+    if (tower) { const t = (len / 2 - .2) * bw * 2; OBSTACLES.push({ kind: 'solid', x: x + ux * t, y: y + uy * t, r: .8 * sc, solid: .8 * sc }); }
+    return;
+  }
+  const k = hoodoo ? .9 : reg === 3 ? .62 : reg === 6 ? .5 : reg === 7 ? .62 : 1;
+  OBSTACLES.push({ kind: 'none', x, y, r, solid: k * sc });
 }
 // 서리 고원 바위: a crag of tilted granite slabs instead of stacked crates — drifts of snow on the up-facing tops,
 // cracks of blue ice between the slabs, icicles under the overhangs, a skirt of drift snow round the foot
@@ -882,31 +974,39 @@ function decorateCanyon(lo, hi, inView) {
   for (let gx = lo; gx <= hi; gx += 4.4) for (let gy = lo; gy <= hi; gy += 4.4) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y);
-    if (d < 2 || d > 9 || hash(x * 1.7, y * 2.9) > .62) continue;
+    const d = decoD(x, y), wild = d === WILD;   // 열린 맵의 들판: 바위 기둥 사이를 누비며 걸어요
+    if (d < 2 || (d > 9 && !wild) || hash(x * 1.7, y * 2.9) > (wild ? .4 : .62)) continue;
     const sc = 1 + hash(x, y) * .5;
     if (hidesWalkable(x, y, 4.2 * sc, 2.6 * sc) || OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + 2 * sc)) continue;
     growSpire(x, y, sc, (x * 17 + y * 5) | 0);
-    OBSTACLES.push({ kind: 'none', x, y, r: 1.2 * sc });
+    spireSolid(x, y, sc, (x * 17 + y * 5) | 0, 1.2 * sc);
   }
   // 2. boulders, thorn bushes and paddles along the edges; a few pebbles out in the open
   for (let gx = lo; gx <= hi; gx += 1.9) for (let gy = lo; gy <= hi; gy += 1.9) {
     const x = gx + (hash(gx, gy) - .5) * 1.5, y = gy + (hash(gy, gx) - .5) * 1.5;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7);
+    const d = decoD(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7);
     if (d < .7) {
       if (d < -1 && hash(x * 5.1, y * 2.3) < .05) sphere(x, y, .08, .14, ROCK_RED[2], 'rough');
       else if (d < -1 && hash(x * 2.1, y * 6.3) < .03) growPaddle(x, y, .6, seed);
       continue;
     }
     if (OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + .6)) continue;
+    if (d === WILD) {   // 열린 맵의 들판: 바위·마른 덤불·선인장이 드문드문, 낮은 바위 기둥 몇
+      swayOn = false;
+      if (roll < .05) growBoulder(x, y, .3 + hash(y, x) * .3, seed);
+      else if (roll < .085) growThornBush(x, y, .7 + hash(y, x) * .4, seed);
+      else if (roll < .105) growPaddle(x, y, .8, seed);
+      else if (roll < .12 && !hidesWalkable(x, y, 2.4)) { const sc = .55 + hash(x, y) * .2; growSpire(x, y, sc, seed); spireSolid(x, y, sc, seed, .7); }
+      continue;
+    }
     if (d > 1.8) { if (roll < .025) growBoulder(x, y, .35, seed); continue; }
     swayOn = false;
     const big = !hidesWalkable(x, y, 1.6);
     if (roll < .32) growBoulder(x, y, (big ? .45 : .28) + hash(y, x) * .3, seed);
     else if (roll < .55) growThornBush(x, y, big ? 1.2 : .7, seed);
     else if (roll < .66) growPaddle(x, y, big ? 1.1 : .7, seed);
-    else if (roll < .78 && big && !hidesWalkable(x, y, 2.4)) growSpire(x, y, .55 + hash(x, y) * .2, seed);
+    else if (roll < .78 && big && !hidesWalkable(x, y, 2.4)) { const sc = .55 + hash(x, y) * .2; growSpire(x, y, sc, seed); spireSolid(x, y, sc, seed, .7); }
     else if (roll < .9) growBoulder(x, y, .3 + hash(y, x) * .2, seed);
   }
   swayOn = true;
@@ -1134,18 +1234,21 @@ function decorateMarsh(lo, hi, inView) {
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y);
-    if (d < 2.4 || d > 9 || hash(x * 1.7, y * 2.9) > .6 || swampWater(x, y, d) > -.02) continue;
+    const d = decoD(x, y), wild = d === WILD;
+    if (d < 2.4 || (d > 9 && !wild) || hash(x * 1.7, y * 2.9) > (wild ? .36 : .6) || swampWater(x, y, MAP.open ? trailDistFast(x, y) : d) > -.02) continue;
     const sc = 1.1 + hash(x, y) * .4;
     if (hidesWalkable(x, y, 6.4 * sc, 3.6 * sc) || OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + 2.5 * sc)) continue;
-    if (hash(x * 3.7, y) < .55) growDeadTree(x, y, sc, (x * 17 + y * 5) | 0); else growGiantTree(x, y, sc * .9, (x * 17 + y * 5) | 0);
-    OBSTACLES.push({ kind: 'none', x, y, r: 1.2 * sc });
+    const dead = hash(x * 3.7, y) < .55;
+    LEAF_STILL = wild && hash(x * 3.7, y * 1.3) > .3;   // 들판의 큰 나무는 열에 셋만 흔들려요
+    if (dead) growDeadTree(x, y, sc, (x * 17 + y * 5) | 0); else growGiantTree(x, y, sc * .9, (x * 17 + y * 5) | 0);
+    LEAF_STILL = false;
+    OBSTACLES.push({ kind: 'none', x, y, r: 1.2 * sc, solid: (dead ? .42 : .56) * sc });
   }
   // 2. reeds everywhere the ground is wet, a thinner undergrowth than the forest, stumps in the water
   for (let gx = lo; gx <= hi; gx += 1.9) for (let gy = lo; gy <= hi; gy += 1.9) {
     const x = gx + (hash(gx, gy) - .5) * 1.5, y = gy + (hash(gy, gx) - .5) * 1.5;
     if (!inView(x, y)) continue;
-    const d = mapDistFast(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7), pool = inPool(x, y, -1.2);
+    const d = decoD(x, y), seed = (x * 13 + y * 7) | 0, roll = hash(x * 3.3, y * 1.7), pool = inPool(x, y, -1.2);
     if (OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + .6)) continue;
     swayOn = d < 2.6 && hash(x * 2.1, y * 4.3) < .6;
     if (MAP.ferry && Math.hypot(x - MAP.ferry.x, y - MAP.ferry.y) < 3.4) continue;   // keep the punt and its post in sight
@@ -1159,18 +1262,26 @@ function decorateMarsh(lo, hi, inView) {
       continue;
     }
     if (d > 7 && roll > .35) continue;
-    const wet = swampWater(x, y, d) * 6;
+    const wet = swampWater(x, y, MAP.open ? trailDistFast(x, y) : d) * 6;
     if (wet > 0) {
       if (roll < .45) growReeds(x, y, 1.1 + hash(y, x) * .4, seed);
       else if (roll < .53) growStump(x, y, seed);
       else if (roll < .6) glowSpots.push({ x, y, z: .6 + hash(y, x), c: 2, ph: hash(seed, 3) * 6.28 });
       continue;
     }
+    if (d === WILD) {   // 열린 맵의 들판(마른 땅): 낮은 갈대·고사리·그루터기, 가끔 작은 나무(막혀요)
+      swayOn = hash(x * 2.1, y * 4.3) < .2;
+      if (roll < .14) growReeds(x, y, .5 + hash(y, x) * .3, seed);
+      else if (roll < .2) growFern(x, y, .55 + hash(y, x) * .2, seed);
+      else if (roll < .24) growStump(x, y, seed);
+      else if (roll < .27 && !hidesWalkable(x, y, 3.6)) { LEAF_STILL = true; growTree(x, y, .6 + hash(x, y) * .3, 110, seed, canopyPal); LEAF_STILL = false; OBSTACLES.push({ kind: 'none', x, y, r: .4, solid: .3 }); }
+      continue;
+    }
     const tall = 1.2 + hash(y, x) * .4;
     if (roll < .34) growReeds(x, y, hidesWalkable(x, y, 2 * tall) ? .6 : tall, seed);
     else if (roll < .5) { if (!hidesWalkable(x, y, 2.4 * tall)) growFern(x, y, tall, seed); else growFern(x, y, .6, seed); }
     else if (roll < .62) { if (!hidesWalkable(x, y, 2 * tall)) growBroadLeaf(x, y, tall * .9, seed); else growBroadLeaf(x, y, .55, seed); }
-    else if (roll < .72 && !hidesWalkable(x, y, 3.6)) growTree(x, y, .6 + hash(x, y) * .3, 110, seed, canopyPal);
+    else if (roll < .72 && !hidesWalkable(x, y, 3.6)) { growTree(x, y, .6 + hash(x, y) * .3, 110, seed, canopyPal); OBSTACLES.push({ kind: 'none', x, y, r: .4, solid: .3 }); }
     else if (roll < .8) growStump(x, y, seed);
     else if (roll < .86) {
       const r = .3 + hash(y, x) * .35;
@@ -1191,18 +1302,19 @@ function decorateField() {
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
     if (!inView(x, y) || (MAP.water && x < waterLine(y) + 2)) continue;
-    const d = mapDistFast(x, y);
-    if (d < 2.4 || d > 9 || hash(x * 1.7, y * 2.9) > .55) continue;
+    const d = decoD(x, y), wild = d === WILD;   // 열린 맵의 들판: 드문드문 선 큰 나무 사이로 걸어 다녀요
+    if (d < 2.4 || (d > 9 && !wild) || hash(x * 1.7, y * 2.9) > (wild ? .36 : .55)) continue;
     const sc = 1.15 + hash(x, y) * .35;
     if (hidesWalkable(x, y, 6.4 * sc, 3.6 * sc) || OBSTACLES.some(o => o.kind === 'none' && Math.hypot(o.x - x, o.y - y) < o.r + 2.5 * sc)) continue;
-    growGiantTree(x, y, sc, (x * 17 + y * 5) | 0);
-    OBSTACLES.push({ kind: 'none', x, y, r: 1.2 * sc });
+    LEAF_STILL = wild && hash(x * 3.7, y * 1.3) > .3;   // 들판의 큰 나무는 열에 셋만 흔들리고 나머진 구워 둬요(매 프레임 잎이 너무 많아지지 않게)
+    growGiantTree(x, y, sc, (x * 17 + y * 5) | 0); LEAF_STILL = false;
+    OBSTACLES.push({ kind: 'none', x, y, r: 1.2 * sc, solid: .62 * sc });
   }
   // 2. the undergrowth: giant ferns and broad leaves crowd the edges of every path and clearing
   for (let gx = lo; gx <= hi; gx += 1.9) for (let gy = lo; gy <= hi; gy += 1.9) {
     const x = gx + (hash(gx, gy) - .5) * 1.5, y = gy + (hash(gy, gx) - .5) * 1.5;
     if (!inView(x, y) || (MAP.water && x < waterLine(y) + .9)) continue;
-    const d = mapDistFast(x, y);
+    const d = decoD(x, y);   // 열린 맵의 들판(WILD)은 깊은 숲처럼 셋에 하나꼴로
     if (d < .7) {
       // a few glowing bulbs out in the open, low enough to walk past
       if (d < -1 && hash(x * 5.1, y * 2.3) < .07) growGlowBulbs(x, y, .8, (x * 31 + y * 3) | 0);
@@ -1212,6 +1324,15 @@ function decorateField() {
     const roll = hash(x * 3.3, y * 1.7), seed = (x * 13 + y * 7) | 0;
     if (d > 7 && roll > .35) continue;
     swayOn = d < 2.6 && hash(x * 2.1, y * 4.3) < .6;                     // deep forest: mostly hidden, keep it light
+    if (d === WILD) {   // 열린 맵의 들판: 걸어 다니는 숲 바닥이라 낮은 고사리·넓은 잎·빛버섯·이끼 바위, 가끔 작은 나무(막혀요)
+      swayOn = hash(x * 2.1, y * 4.3) < .2;
+      if (roll < .15) growFern(x, y, .55 + hash(y, x) * .25, seed);
+      else if (roll < .22) growBroadLeaf(x, y, .5 + hash(y, x) * .2, seed);
+      else if (roll < .27) growGlowBulbs(x, y, .9, seed);
+      else if (roll < .3 && !hidesWalkable(x, y, 3.6)) { LEAF_STILL = true; growTree(x, y, .6 + hash(x, y) * .3, 110, seed, canopyPal || JUNGLE); LEAF_STILL = false; OBSTACLES.push({ kind: 'none', x, y, r: .4, solid: .3 }); }
+      else if (roll < .33) { const r = .25 + hash(y, x) * .25; sphere(x, y, r * .5, r, [116, 124, 112], 'rough'); sphere(x + .1, y - .1, r * .9, r * .5, [80, 128, 70], 'rough'); castShadow(x, y, r * .6, r * .9); }
+      continue;
+    }
     const tall = 1.25 + hash(y, x) * .45;
     if (roll < .34) {
       if (!hidesWalkable(x, y, 2.4 * tall)) growFern(x, y, tall, seed);
@@ -1220,7 +1341,7 @@ function decorateField() {
       if (!hidesWalkable(x, y, 2 * tall)) growBroadLeaf(x, y, tall, seed);
       else growBroadLeaf(x, y, .6, seed);
     } else if (roll < .7) growGlowBulbs(x, y, 1, seed);
-    else if (roll < .8 && !hidesWalkable(x, y, 3.6)) growTree(x, y, .6 + hash(x, y) * .3, 110, seed, canopyPal || JUNGLE);
+    else if (roll < .8 && !hidesWalkable(x, y, 3.6)) { growTree(x, y, .6 + hash(x, y) * .3, 110, seed, canopyPal || JUNGLE); OBSTACLES.push({ kind: 'none', x, y, r: .4, solid: .3 }); }
     else if (roll < .86) {
       const r = .3 + hash(y, x) * .35;
       sphere(x, y, r * .5, r, [116, 124, 112], 'rough');
@@ -2574,6 +2695,49 @@ function gapSteer(e) {
   }
   return e.stW = best;
 }
+// 열린 맵 길찾기(12/4): 길 밖 들판엔 나무 밑동·바위 기둥·무너진 벽이 서 있어서, 적이 주인공을 곧장 노리면 그 뒤에 걸려요.
+// 주인공 둘레 22칸을 .5칸 격자로 나눠 주인공까지 걸음 수를 채워 두고(BFS, .25초마다·주인공이 움직였을 때만), 주인공이 곧장 안 보이는 적은 걸음 수가 줄어드는 쪽으로 돌아와요
+const FLOW_R = 22, FLOW_S = .5, FLOW_N = Math.round(FLOW_R * 2 / FLOW_S) + 1, FLOW = { d: new Uint16Array(FLOW_N * FLOW_N), q: new Int32Array(FLOW_N * FLOW_N), x0: 0, y0: 0, t: -9, px: 1e9, py: 1e9, on: false };
+function flowUpdate() {
+  const p = G.player, F = FLOW;
+  if (!MAP.open || !p || MAP.town) { F.on = false; return; }
+  if (F.on && G.time - F.t < .25) return;
+  if (F.on && Math.hypot(p.x - F.px, p.y - F.py) < .35 && G.time - F.t < 1) return;
+  F.t = G.time; F.px = p.x; F.py = p.y; F.on = true;
+  const N = FLOW_N, d = F.d, q = F.q; d.fill(65535);
+  F.x0 = Math.round((p.x - FLOW_R) / FLOW_S) * FLOW_S; F.y0 = Math.round((p.y - FLOW_R) / FLOW_S) * FLOW_S;
+  const c0 = Math.round((p.x - F.x0) / FLOW_S), r0 = Math.round((p.y - F.y0) / FLOW_S);
+  let h = 0, t = 0; d[r0 * N + c0] = 0; q[t++] = r0 * N + c0;
+  while (h < t) {
+    const k = q[h++], c = k % N, r = (k / N) | 0, nd = d[k] + 1;
+    for (let n = 0; n < 4; n++) {
+      const cc = c + (n === 0 ? 1 : n === 1 ? -1 : 0), rr = r + (n === 2 ? 1 : n === 3 ? -1 : 0);
+      if (cc < 0 || rr < 0 || cc >= N || rr >= N) continue;
+      const kk = rr * N + cc; if (d[kk] !== 65535) continue;
+      if (blockedBy(F.x0 + cc * FLOW_S, F.y0 + rr * FLOW_S) > -.28) { d[kk] = 65534; continue; }
+      d[kk] = nd; q[t++] = kk;
+    }
+  }
+}
+function flowSteer(e) {
+  if (e.flT > G.time) return e.flW;
+  e.flT = G.time + .25 + Math.random() * .12; e.flW = null;
+  const F = FLOW, p = G.player; if (!F.on) return null;
+  const L = Math.hypot(p.x - e.x, p.y - e.y); if (L < 1.4) return null;
+  let clear = true;   // 곧장 보이면 그대로
+  for (let s = .5; s < L - .6; s += .45) { const k = s / L; if (blockedBy(e.x + (p.x - e.x) * k, e.y + (p.y - e.y) * k) > -e.r * .5) { clear = false; break; } }
+  if (clear) return null;
+  const N = FLOW_N, c = Math.round((e.x - F.x0) / FLOW_S), r = Math.round((e.y - F.y0) / FLOW_S);
+  if (c < 1 || r < 1 || c >= N - 1 || r >= N - 1) return null;
+  let best = d0(F.d[r * N + c]), bx = 0, by = 0;
+  for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+    if (!dr && !dc) continue; const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= N || rr >= N) continue;
+    const v = d0(F.d[rr * N + cc]) + Math.hypot(dc, dr) * .35; if (v < best) { best = v; bx = dc; by = dr; }
+  }
+  if (!bx && !by) return null;
+  return e.flW = { x: F.x0 + (c + bx) * FLOW_S, y: F.y0 + (r + by) * FLOW_S };
+}
+const d0 = v => v >= 65534 ? 1e5 : v;
 // 안내: 처음 다리·떠 있는 섬·얼음 호수·용암 지대를 만나면 한 번씩
 function pitHints() {
   const p = G.player; if (!p || MAP.town || G.over || G.paused) return;
@@ -2882,7 +3046,9 @@ function bake() {
   const keep = tufts.filter(t => { const g = unproject(t.ix, t.iy); return mapDistFast(g.x, g.y) < 4 || hash(t.ix * 1.3, t.iy * .7) < .3; });
   tufts.length = 0; for (const t of keep) tufts.push(t);
   groundZ.set(zb);
+  const ob0 = OBSTACLES.length;
   decorateField();
+  if (MAP.open) stampSolids(ob0);   // 열린 맵: 큰 나무 줄기·바위 기둥은 막혀요
   for (const p of MAP.pois) buildPoi(p);
   for (const ex of MAP.exits) buildSign(ex);
   if (MAP.way) buildWaystone(MAP.way);
@@ -7424,6 +7590,30 @@ function heroMaskOn() {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) z[y * w + x] = zb[(y0 + y) * W + x0 + x];
   return { x0, y0, w, h, z };
 }
+// 실루엣 (12/4 열린 맵): 들판을 걸으면 큰 나무·바위 기둥·잎 뒤로 들어가요. 주인공을 그리는 동안 모든 픽셀의 맨 앞 깊이를 XRAY에 모아 두고(engine sphere·obb),
+// 다 그린 뒤 그 앞에 다른 게 있는 픽셀(풀잎처럼 발치에 살짝 겹친 건 빼고)이 몸의 한 부분을 넘게 가리면 금빛 테두리와 옅은 몸을 겹쳐 그려요
+const XRAY_BOX = { z: null };
+function xrayOn() {
+  const p = G.player; if (!p || window.GALLERY) return null;
+  const q = project(p.x, p.y, 0), x0 = Math.round(q.sx - S * 2.8), y0 = Math.round(q.sy - S * 7.5), w = Math.round(S * 5.6), h = Math.round(S * 9);
+  const X = XRAY_BOX; if (!X.z || X.z.length !== w * h) { X.z = new Float32Array(w * h); X.m = new Uint8Array(w * h); }
+  X.z.fill(-Infinity); X.x0 = x0; X.y0 = y0; X.w = w; X.h = h;
+  XRAY = X; return X;
+}
+const XRAY_EDGE = [255, 226, 150], XRAY_FILL = [230, 200, 140];
+function drawXray(X) {
+  const { z, m, w, h, x0, y0 } = X; let tot = 0, hid = 0;
+  for (let qy = 0; qy < h; qy++) { const iy = y0 + qy; if (iy < clipY0 || iy > clipY1) continue;
+    for (let qx = 0; qx < w; qx++) { const q = qy * w + qx, d = z[q]; m[q] = 0; if (d === -Infinity) continue; const ix = x0 + qx; if (ix < clipX0 || ix > clipX1) continue;
+      tot++; if (zb[iy * W + ix] > d + .3) { m[q] = 1; hid++; } } }
+  if (hid < 14 || hid < tot * .12) return;
+  const mix = (i, c, a) => { const o = pix[i]; pix[i] = rgb((o & 255) * (1 - a) + c[0] * a, (o >> 8 & 255) * (1 - a) + c[1] * a, (o >> 16 & 255) * (1 - a) + c[2] * a); };
+  for (let qy = 1; qy < h - 1; qy++) for (let qx = 1; qx < w - 1; qx++) {
+    const q = qy * w + qx; if (!m[q]) continue;
+    const i = (y0 + qy) * W + x0 + qx, edge = z[q - 1] === -Infinity || z[q + 1] === -Infinity || z[q - w] === -Infinity || z[q + w] === -Infinity;
+    if (edge) mix(i, XRAY_EDGE, .85); else mix(i, XRAY_FILL, ((qx + qy) & 1) ? .42 : .26);
+  }
+}
 function heroMaskOff(M) {
   if (!M) return null; const m = new Uint8Array(M.w * M.h);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const i = y * M.w + x; if (zb[(M.y0 + y) * W + M.x0 + x] !== M.z[i]) m[i] = 1; }
@@ -10501,7 +10691,7 @@ function drawMerchStall(m) {
   obb(Q(ra, 0, rz), [bf * rd, bs * rd, 0], [-bs * rw, bf * rw, 0], [0, 0, rz * .5], MERCH_C.rug, 'rough');
   for (const b of [-.3, .3]) obb(Q(ra, b, rz * 1.6), [bf * rd, bs * rd, 0], [-bs * .025, bf * .025, 0], [0, 0, .004], MERCH_C.rugB, 'solid');
   // 파는 무기 하나 (활·주먹이 아닌 것), 없으면 도감용 칼
-  const ware = m.ware !== undefined ? m.ware : (m.ware = (m.stock || []).find(it => { const b = BASES[it.base]; return b && b.slot === 'main' && b.kind !== 'shoot' && b.kind !== 'fist'; }) || null);
+  const ware = m.ware !== undefined ? m.ware : (m.ware = (m.stock || []).find(it => { if (!it || it.svc) return false; const b = BASES[it.base];   /* 상인의 가방은 빈 칸(null)이 있는 격자 */ return b && b.slot === 'main' && b.kind !== 'shoot' && b.kind !== 'fist'; }) || null);
   const show = ware || (MERCH_DEMO || (MERCH_DEMO = makeItem('wpn_1h_001', 0, 1)));
   drawHeld(show, Q(ra + .16, -.3, .07), Q(ra - .02, .3, .07), bf, bs);
   // 물약 둘(빨강·파랑), 금화 함, 두루마리
@@ -13035,6 +13225,7 @@ function update(dt) {
   G.arrows = G.arrows.filter(a => !a.dead);
 
   // enemies
+  if (G.enemies.some(e => e.awake && e.type !== 'boss')) flowUpdate(); else FLOW.on = false;   // 열린 맵 길찾기 격자
   for (const e of G.enemies) {
     if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
     const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy) + (p.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
@@ -13103,6 +13294,8 @@ function update(dt) {
     else { let mx = e.x - ex0, my = e.y - ey0; e.x = ex0; e.y = ey0;
       if (GAPS.length && e.awake && !flying && alive(e) && (mx || my) && Math.hypot(e.vx, e.vy) < 1.2 && mx * (p.x - ex0) + my * (p.y - ey0) > 0) {   // 강 건너의 적은 다리로 돌아와요
         const w = gapSteer(e); if (w) { const m = Math.hypot(mx, my), a = Math.atan2(w.y - ey0, w.x - ex0); mx = Math.cos(a) * m; my = Math.sin(a) * m; e.yaw = a; } }
+      if (FLOW.on && e.awake && e.type !== 'boss' && !flying && alive(e) && (mx || my) && Math.hypot(e.vx, e.vy) < 1.2 && mx * (p.x - ex0) + my * (p.y - ey0) > 0) {   // 열린 맵: 기둥·벽 뒤에선 돌아서 와요
+        const w = flowSteer(e); if (w) { const m = Math.hypot(mx, my), a = Math.atan2(w.y - ey0, w.x - ex0); mx = Math.cos(a) * m; my = Math.sin(a) * m; e.yaw = a; } }
       if (!(PITS && pitFall(e, mx, my, flying))) { e.bonk = moveBy(e, mx, my, e.r); if (flying && alive(e) && Math.hypot(e.vx, e.vy) > 4 && (e.bonk || Math.hypot(e.x - ex0, e.y - ey0) < Math.hypot(mx, my) * .6)) wallSlam(e); } }
   }
   G.atkE = null;
@@ -16831,7 +17024,7 @@ function draw() {
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
   const CP = window.Camp && Camp.on;   // 야영지 (camp.js): 고르는 동안 주인공은 숨고, 모닥불 둘레의 사람·소품을 그려요
-  const heroM = heroMaskOn(), rv = recallVeilOn(); if (!(CP && Camp.hideHero)) drawHero(); recallVeilOff(rv); const heroMask = heroMaskOff(heroM);   // 귀환: 몸이 빛으로 흩어짐·맺힘 if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
+  const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) drawHero(); XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM);   // 귀환: 몸이 빛으로 흩어짐·맺힘 if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
   if (CP) Camp.draw();
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
   for (const e of G.enemies) { SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null; SHARD_E = null;
@@ -16866,6 +17059,7 @@ function draw() {
   flushShadows();
   applyShadows(bakedZ);
   shadeEdges();
+  if (xr) drawXray(xr);   // 열린 맵: 나무·바위 기둥 뒤로 들어가면 주인공 실루엣
   if (heroMask) { FS_HM = heroMask; try { drawBuddhas(true); } finally { FS_HM = null; } }   // 앞·옆 모습 불상: 잎·그림자 위에(얼룩지지 않게), 주인공 자리는 비우고
   drawGlow();
   if (MAP.region === 1) drawFog();
@@ -18582,14 +18776,15 @@ function setMobLabels(on) { mobLabels = on; try { localStorage.setItem('dc_moblb
 if ($('lblbtn')) $('lblbtn').textContent = '몬스터 이름표: ' + (on ? '켜짐' : '꺼짐'); toast('몬스터 이름표 ' + (on ? '켜짐' : '꺼짐')); }
 if ($('lblbtn')) $('lblbtn').textContent = '몬스터 이름표: ' + (mobLabels ? '켜짐' : '꺼짐');
 /* 메뉴: every shortcut also as a button */
-// 전체화면: 페이지 전체(HUD 포함)를 전체화면으로. 이 화면에서 쓸 수 없으면(전체화면이 막힌 창 안, 아이폰 사파리) 버튼을 아예 숨기고
+// 전체화면: 페이지 전체(HUD 포함)를 전체화면으로(안드로이드 앱 window.DCApp은 처음부터 화면 가득이라 버튼 없음). 이 화면에서 쓸 수 없으면(전체화면이 막힌 창 안, 아이폰 사파리) 버튼을 아예 숨기고
 // Alt+Enter에는 브라우저 전체화면 안내만 띄운다 — 예전처럼 새 탭을 열면 저장이 따로라 새 게임·소리 없음으로 보였다(12/1)
 const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-const fsAvail = () => { const d = document, el = d.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen) && (d.fullscreenEnabled === true || d.webkitFullscreenEnabled === true); };
+const fsAvail = () => { const d = document, el = d.documentElement; if (window.DCApp) return false; return !!(el.requestFullscreen || el.webkitRequestFullscreen) && (d.fullscreenEnabled === true || d.webkitFullscreenEnabled === true); };
 function fsHint() { toast('이 화면에서는 전체화면을 켤 수 없어요<small>' + (TOUCHY() ? '브라우저 메뉴의 「홈 화면에 추가」로 열면 화면을 꽉 채워요' : '브라우저 전체화면(F11, 맥은 ⌃⌘F)을 써 주세요') + '</small>', 4); }
 function toggleFullscreen() {
   const d = document, el = d.documentElement;
   if (fsOn()) { const ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) ex.call(d); return; }
+  if (window.DCApp) return;   // 안드로이드 앱: 이미 화면 가득(몰입 모드)
   if (!fsAvail()) return fsHint();
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   try { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(fsHint); } catch (e) { fsHint(); }
@@ -19194,11 +19389,11 @@ function buildMinimap() {
   MINI.u0 = Math.min(...us); MINI.v0 = Math.min(...vs);
   // crop to the walkable part
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  const pts = [];
+  const pts = [], wild = [];   // 열린 맵: 길·공터는 밝게, 그 밖에 걸을 수 있는 들판은 옅게
   for (let j = 0; j < GH; j += 2) for (let i = 0; i < GW; i += 2) {
     if (walkGrid[j * GW + i] >= -.1) continue;
     const x = GB.x0 + i * GRID, y = GB.y0 + j * GRID, mx = ((x - y) / R2 - MINI.u0) * MINI.s, my = ((x + y) / R2 - MINI.v0) * MINI.s * .5;
-    pts.push([mx, my]); x0 = Math.min(x0, mx); y0 = Math.min(y0, my); x1 = Math.max(x1, mx); y1 = Math.max(y1, my);
+    (MAP.open && trailGrid[j * GW + i] >= -.1 ? wild : pts).push([mx, my]); x0 = Math.min(x0, mx); y0 = Math.min(y0, my); x1 = Math.max(x1, mx); y1 = Math.max(y1, my);
   }
   MINI.ox = x0 - 3; MINI.oy = y0 - 3;
   const c = $('mini');
@@ -19209,6 +19404,8 @@ function buildMinimap() {
   const base = document.createElement('canvas');
   base.width = c.width; base.height = c.height;
   const bc = base.getContext('2d');
+  bc.fillStyle = 'rgba(236, 230, 218, .2)';
+  for (const [x, y] of wild) bc.fillRect(Math.floor(x - MINI.ox), Math.floor(y - MINI.oy), 2, 1);
   bc.fillStyle = 'rgba(236, 230, 218, .55)';
   for (const [x, y] of pts) bc.fillRect(Math.floor(x - MINI.ox), Math.floor(y - MINI.oy), 2, 1);
   if (GAPS.length && (PIT_LOOK[PIT_KIND] || {}).lvl != null) {   // 강·용암 강은 물빛·불빛으로 (낭떠러지·하늘은 그냥 비어 보임)

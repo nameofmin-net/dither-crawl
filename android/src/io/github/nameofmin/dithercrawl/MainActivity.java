@@ -1,0 +1,421 @@
+package io.github.nameofmin.dithercrawl;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.security.SecureRandom;
+import java.util.Locale;
+
+/**
+ * 디더 크롤 앱: 화면 가득(몰입 모드·가로) 웹뷰 하나.
+ * 켜면 Site.update()로 바뀐 게임 파일만 받고, 받아 둔 파일로 https://nameofmin-net.github.io/dither-crawl/ 을 연다.
+ * 구글 로그인은 웹뷰 안에서 막혀 있어서(구글 정책) 브라우저의 app-login.html에서 하고 토큰을 받아 온다(cloud.js DCAppAuth).
+ */
+public class MainActivity extends Activity {
+    private static final int BG = 0xff120d08, GOLD = 0xffe8c170, INK = 0xffcbb89a;
+    private static final String PREFS = "app", LOGIN_STATE = "loginState", LOGIN_AT = "loginAt";
+    private static final long LOGIN_TTL = 30 * 60 * 1000L;   // 로그인 창을 연 뒤 30분 안에 돌아오면 받음
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private FrameLayout root;
+    private WebView web;
+    private LinearLayout boot;
+    private TextView status;
+    private ProgressBar bar;
+    private Button retry;
+    private Site site;
+    private boolean updating, firstRun, loaded, loginWaiting;
+    private String pendingAuth;   // 브라우저에서 받아 온 로그인 결과(JSON), 게임 페이지가 다 열리면 넘김
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        web = makeWeb();
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        boot = makeBoot();
+        root.addView(boot, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        hideBars();
+        site = new Site(getFilesDir());
+        takeAuth(getIntent());
+        startUpdate();
+    }
+
+    // ---------------------------------------------------------------- 화면
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    /** 상태 막대·내비게이션 막대 숨김(밀면 잠깐 나왔다 다시 숨음) */
+    @SuppressWarnings("deprecation")
+    private void hideBars() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) hideBars();
+    }
+
+    private LinearLayout makeBoot() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER);
+        l.setBackgroundColor(BG);
+        l.setClickable(true);
+        TextView t = new TextView(this);
+        t.setText("DITHER CRAWL");
+        t.setTextColor(GOLD);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
+        t.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        t.setLetterSpacing(.12f);
+        l.addView(t);
+        status = new TextView(this);
+        status.setTextColor(INK);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(dp(24), dp(18), dp(24), dp(10));
+        l.addView(status);
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        bar.setProgressTintList(ColorStateList.valueOf(GOLD));
+        bar.setVisibility(View.INVISIBLE);
+        l.addView(bar, new LinearLayout.LayoutParams(dp(280), dp(10)));
+        retry = new Button(this);
+        retry.setText("다시 시도");
+        retry.setVisibility(View.GONE);
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startUpdate(); }
+        });
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.topMargin = dp(16);
+        l.addView(retry, rp);
+        return l;
+    }
+
+    private void hideBoot() {
+        if (boot.getVisibility() != View.VISIBLE || boot.getTag() != null) return;
+        boot.setTag("hiding");
+        boot.animate().alpha(0).setDuration(250).withEndAction(new Runnable() {
+            @Override public void run() { boot.setVisibility(View.GONE); boot.setTag(null); }
+        });
+    }
+
+    private void showBoot(String msg) {
+        boot.animate().cancel();
+        boot.setTag(null);
+        boot.setAlpha(1);
+        boot.setVisibility(View.VISIBLE);
+        status.setText(msg);
+    }
+
+    // ---------------------------------------------------------------- 웹뷰
+
+    @SuppressWarnings("SetJavaScriptEnabled")
+    private WebView makeWeb() {
+        WebView w = new WebView(this);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);                    // 저장(localStorage)·로그인(IndexedDB)
+        s.setMediaPlaybackRequiresUserGesture(false);    // 소리: 첫 손짓 전에도 AudioContext가 돎
+        s.setUseWideViewPort(true);                      // index.html 머리 스크립트의 viewport width를 따름
+        s.setLoadWithOverviewMode(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);                              // 기기 글꼴 크기 설정이 화면 배치를 흔들지 않게
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setSupportMultipleWindows(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setUserAgentString(s.getUserAgentString() + " DitherCrawlApp/" + appVersion());
+        w.setBackgroundColor(BG);
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        w.setVerticalScrollBarEnabled(false);
+        w.setHorizontalScrollBarEnabled(false);
+        w.setHapticFeedbackEnabled(false);
+        w.setLongClickable(false);                       // 길게 눌러도 글자 고르기·진동 없음
+        w.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { return true; }
+        });
+        WebView.setWebContentsDebuggingEnabled(true);   // 시험판: PC 크롬 chrome://inspect 로 들여다볼 수 있게
+        w.addJavascriptInterface(new Bridge(), "DCApp");
+        w.setWebChromeClient(new WebChromeClient());
+        w.setWebViewClient(new Client());
+        return w;
+    }
+
+    private final class Client extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            return site.serve(r);
+        }
+
+        /** API 24+ (minSdk 24라 늘 이쪽이 불림. 빌드용 android.jar는 23이라 @Override를 못 붙임) */
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            if (!r.isForMainFrame()) return false;
+            Uri u = r.getUrl();
+            if (u.toString().startsWith(Site.BASE)) return false;   // 게임 안 페이지(도감 등)는 그대로
+            String sc = u.getScheme();
+            if ("https".equals(sc) || "http".equals(sc)) {          // 바깥 주소는 브라우저로
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (Exception e) { /* 브라우저 없음 */ }
+            }
+            return true;
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView v, String url) { hideBoot(); }
+
+        @Override
+        public void onPageFinished(WebView v, String url) {
+            hideBoot();
+            loaded = true;
+            deliverAuth();
+        }
+
+        /** 웹뷰 렌더러가 죽으면(메모리 부족 등) 앱째 꺼지지 않게 웹뷰를 새로 만들어 다시 연다 (API 26+) */
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            if (v != web) return true;
+            root.removeView(v);
+            v.destroy();
+            loaded = false;
+            web = makeWeb();
+            root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            showBoot("게임을 다시 여는 중…");
+            bar.setVisibility(View.INVISIBLE);
+            web.loadUrl(Site.BASE);
+            return true;
+        }
+    }
+
+    private void js(String code) {
+        if (web != null) web.evaluateJavascript(code, null);
+    }
+
+    /** 게임 페이지가 부르는 것: window.DCApp */
+    private final class Bridge {
+        @JavascriptInterface
+        public void signIn() {
+            ui.post(new Runnable() { @Override public void run() { startLogin(); } });
+        }
+
+        @JavascriptInterface
+        public String info() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("app", appVersion());
+                o.put("commit", site.commit());
+                o.put("sdk", Build.VERSION.SDK_INT);
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    // ---------------------------------------------------------------- 게임 파일 받기
+
+    private void startUpdate() {
+        if (updating) return;
+        updating = true;
+        firstRun = !site.ready();
+        retry.setVisibility(View.GONE);
+        bar.setVisibility(View.INVISIBLE);
+        showBoot(firstRun ? "게임 파일을 받을 준비 중…" : "업데이트 확인 중…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final int r = site.update(new Site.Progress() {
+                    @Override public void on(final int done, final int total, final long bytes, final long totalBytes) {
+                        ui.post(new Runnable() { @Override public void run() { showProgress(done, total, bytes, totalBytes); } });
+                    }
+                });
+                ui.post(new Runnable() { @Override public void run() { updating = false; updateDone(r); } });
+            }
+        }, "site-update").start();
+    }
+
+    private void showProgress(int done, int total, long bytes, long totalBytes) {
+        if (total == 0) return;
+        bar.setVisibility(View.VISIBLE);
+        bar.setProgress(totalBytes > 0 ? (int) Math.min(1000, 1000 * bytes / totalBytes) : 1000 * done / total);
+        status.setText(String.format(Locale.KOREA, "%s\n%d / %d개 · %.1f / %.1f MB",
+                firstRun ? "게임 파일 받는 중 (처음 한 번)" : "업데이트 받는 중",
+                done, total, bytes / 1048576.0, totalBytes / 1048576.0));
+    }
+
+    private void updateDone(int r) {
+        if (r == Site.EMPTY || !site.ready()) {
+            bar.setVisibility(View.INVISIBLE);
+            status.setText("게임 파일을 받지 못했어요.\n인터넷에 연결한 뒤 다시 시도해 주세요.");
+            retry.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (r == Site.OFFLINE) toast("인터넷에 연결하지 못해 받아 둔 판으로 시작해요");
+        else if (r == Site.PARTIAL) toast("업데이트를 다 받지 못해 지난 판으로 시작해요 · 다음에 켤 때 이어 받아요");
+        else if (r == Site.UPDATED && !firstRun) toast("새 판으로 업데이트했어요 (파일 " + site.changed + "개)");
+        status.setText("게임을 여는 중…");
+        bar.setVisibility(View.INVISIBLE);
+        web.loadUrl(Site.BASE);
+    }
+
+    private void toast(String m) {
+        Toast.makeText(this, m, Toast.LENGTH_LONG).show();
+    }
+
+    // ---------------------------------------------------------------- 구글 로그인 (브라우저 왕복)
+
+    private SharedPreferences prefs() { return getSharedPreferences(PREFS, MODE_PRIVATE); }
+
+    private void startLogin() {
+        byte[] b = new byte[16];
+        new SecureRandom().nextBytes(b);
+        String st = Site.hex(b);
+        prefs().edit().putString(LOGIN_STATE, st).putLong(LOGIN_AT, System.currentTimeMillis()).apply();
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Site.BASE + "app-login.html#s=" + st)).addCategory(Intent.CATEGORY_BROWSABLE));
+            loginWaiting = true;
+        } catch (Exception e) {
+            js("window.DCAppAuth&&DCAppAuth(null,'nobrowser')");
+        }
+    }
+
+    /** dithercrawl://auth?s=…&id=…&at=… (app-login.html이 돌려보냄) */
+    private void takeAuth(Intent i) {
+        Uri d = i == null ? null : i.getData();
+        if (d == null || !"dithercrawl".equals(d.getScheme()) || !"auth".equals(d.getHost())) return;
+        SharedPreferences p = prefs();
+        String want = p.getString(LOGIN_STATE, null), got = d.getQueryParameter("s"), id = d.getQueryParameter("id");
+        boolean fresh = System.currentTimeMillis() - p.getLong(LOGIN_AT, 0) < LOGIN_TTL;
+        if (want == null || !want.equals(got) || !fresh || id == null || id.length() == 0) {
+            toast("로그인 요청이 맞지 않아요 · 게임에서 다시 눌러 주세요");
+            return;
+        }
+        p.edit().remove(LOGIN_STATE).apply();   // 한 번만
+        try {
+            JSONObject o = new JSONObject();
+            o.put("id", id);
+            String at = d.getQueryParameter("at");
+            if (at != null && at.length() > 0) o.put("at", at);
+            pendingAuth = o.toString();
+        } catch (Exception e) { /* JSON은 실패하지 않음 */ }
+        i.setData(null);
+    }
+
+    private void deliverAuth() {
+        if (pendingAuth == null || !loaded) return;
+        String a = pendingAuth;
+        pendingAuth = null;
+        loginWaiting = false;
+        js("window.DCAppAuth&&DCAppAuth(" + a + ")");
+    }
+
+    private final Runnable loginGaveUp = new Runnable() {
+        @Override public void run() {
+            if (!loginWaiting || pendingAuth != null) return;
+            loginWaiting = false;   // 토큰 없이 돌아옴: 게임 쪽 기다림을 풂 (나중에 토큰이 와도 받아 줌)
+            js("window.DCAppAuth&&DCAppAuth(null)");
+        }
+    };
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        takeAuth(i);
+        deliverAuth();
+    }
+
+    // ---------------------------------------------------------------- 생명 주기·뒤로 가기
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+        hideBars();
+        if (loginWaiting) {
+            ui.removeCallbacks(loginGaveUp);
+            ui.postDelayed(loginGaveUp, 900);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null && loaded) {
+            js("try{typeof saveNow==='function'&&saveNow()}catch(e){}");   // 밀어서 끌 때를 대비해 저장 (게임도 visibilitychange에서 함)
+            web.onPause();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+
+    /** 뒤로 가기 = Esc (창 닫기·메뉴). 도감 같은 다른 페이지면 게임으로 돌아감. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web == null || !loaded) {
+            super.onBackPressed();
+            return;
+        }
+        String u = web.getUrl();
+        boolean game = u != null && (u.equals(Site.BASE) || u.startsWith(Site.BASE + "index.html") || u.startsWith(Site.BASE + "?") || u.startsWith(Site.BASE + "#"));
+        if (!game && web.canGoBack()) {
+            web.goBack();
+            return;
+        }
+        js("(function(){var t=document.activeElement||document.body;['keydown','keyup'].forEach(function(n){"
+                + "t.dispatchEvent(new KeyboardEvent(n,{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true}))})})()");
+    }
+}

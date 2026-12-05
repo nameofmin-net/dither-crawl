@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Dither Crawl · 로그인</title>
+<link rel="icon" href="/icon-192.png">
+<!-- 윈도우 앱(windows/) 전용: 앱이 이 PC 안 작은 서버(localhost)로 띄운 페이지. 팝업으로 구글 로그인 →
+     구글 ID 토큰을 같은 서버로 보내면 앱이 게임의 cloud.js DCAppAuth로 넘김. 이 브라우저의 로그인은 남기지 않음(inMemoryPersistence).
+     안드로이드 앱용 app-login.html과 같은 일 (거기선 intent:// 링크로 돌려보냄). -->
+<style>
+@font-face { font-family: 'Galmuri11'; src: url('/fonts/Galmuri11.woff2') format('woff2'); }
+@font-face { font-family: 'Galmuri11B'; src: url('/fonts/Galmuri11-Bold.woff2') format('woff2'); }
+html, body { margin: 0; height: 100%; background: #120d08; color: #e9dcc0; }
+body { display: flex; align-items: center; justify-content: center; font: 12px/1.7 'Galmuri11', monospace; }
+main { width: min(90vw, 360px); padding: 26px 22px 22px; background: #1d150d; border: 2px solid #6b5332; box-shadow: 0 0 0 4px #0b0805, 0 12px 40px #000; text-align: center; }
+h1 { margin: 0 0 16px; font: 24px/1.2 'Galmuri11B', monospace; color: #e8c170; letter-spacing: 1px; }
+#msg { margin: 0 0 18px; font: 12px/1.7 'Galmuri11', monospace; white-space: pre-line; }
+#msg.err { color: #ff9c7a; }
+#msg.ok { color: #b8e08a; }
+.btn { display: block; width: 100%; box-sizing: border-box; padding: 12px 10px; font: 12px/1.4 'Galmuri11B', monospace; color: #1a1209; background: #e8c170; border: 0; border-bottom: 3px solid #a37c3a; cursor: pointer; }
+.btn:disabled { opacity: .5; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dither Crawl</h1>
+  <p id="msg">불러오는 중…</p>
+  <button id="go" class="btn" hidden>구글 계정으로 로그인</button>
+</main>
+<script type="module">
+const CFG = { apiKey: 'AIzaSyCr5IoT4xZyDn7Afgz__SekS48zeS4SpQ8', authDomain: 'dither-66e05.firebaseapp.com', projectId: 'dither-66e05', storageBucket: 'dither-66e05.firebasestorage.app', messagingSenderId: '1081100484653', appId: '1:1081100484653:web:80cdd6a768981adaa778a4' };   // cloud.js와 같은 값
+const $ = id => document.getElementById(id);
+const say = (t, k) => { $('msg').textContent = t; $('msg').className = k || ''; };
+const st = new URLSearchParams(location.hash.slice(1)).get('s') || '';
+
+if (!/^[0-9a-f]{32}$/.test(st)) say('디더 크롤 앱에서 「구글 계정으로」를 눌러 열어 주세요.', 'err');
+else {
+  history.replaceState(null, '', location.pathname);
+  let FA = null, auth = null;
+  try {
+    const A = await import('/vendor/firebase/firebase-app.js');
+    FA = await import('/vendor/firebase/firebase-auth.js');
+    auth = FA.initializeAuth(A.initializeApp(CFG), { persistence: FA.inMemoryPersistence, popupRedirectResolver: FA.browserPopupRedirectResolver });
+    auth.languageCode = 'ko';
+    say('게임에서 쓸 구글 계정으로 로그인해 주세요.\n로그인하면 게임으로 바로 넘어가요.');
+    $('go').hidden = false;
+  } catch (e) {
+    say('로그인 도구를 못 불러왔어요 · 게임을 켠 채로 이 페이지를 새로 고쳐 주세요', 'err');
+  }
+  $('go').onclick = async () => {
+    $('go').disabled = true;
+    say('구글 로그인 창을 여는 중…');
+    try {
+      const r = await FA.signInWithPopup(auth, new FA.GoogleAuthProvider());
+      const c = FA.GoogleAuthProvider.credentialFromResult(r);
+      if (!c || !c.idToken) throw { code: 'no-token' };
+      say('게임으로 넘기는 중…');
+      let res;
+      try { res = await fetch('/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ s: st, id: c.idToken, at: c.accessToken || '' }) }); }
+      catch (e) { throw { code: 'app-gone' }; }
+      if (!res.ok) throw { code: res.status === 410 ? 'stale' : 'app-gone' };
+      $('go').hidden = true;
+      say(`${r.user.displayName || r.user.email || '구글'} 계정으로 로그인했어요.\n게임으로 돌아가면 돼요 · 이 탭은 닫아도 돼요.`, 'ok');
+      setTimeout(() => { try { window.close(); } catch (e) {} }, 1200);
+    } catch (e) {
+      $('go').disabled = false;
+      const k = e && e.code || '';
+      say(k === 'auth/popup-blocked' ? '로그인 창이 막혔어요 · 한 번 더 눌러 주세요'
+        : k === 'auth/popup-closed-by-user' || k === 'auth/cancelled-popup-request' ? '로그인을 취소했어요 · 다시 누르면 돼요'
+        : k === 'auth/network-request-failed' ? '인터넷 연결을 확인해 주세요'
+        : k === 'stale' ? '로그인 요청이 오래됐어요 · 게임에서 「구글 계정으로」를 다시 눌러 주세요'
+        : k === 'app-gone' ? '게임이 꺼져 있어요 · 게임을 켜고 「구글 계정으로」를 다시 눌러 주세요'
+        : '로그인하지 못했어요' + (k ? ` (${String(k).replace('auth/', '')})` : ''), 'err');
+      if (k === 'stale' || k === 'app-gone') $('go').hidden = true;
+    }
+  };
+}
+</script>
+</body>
+</html>

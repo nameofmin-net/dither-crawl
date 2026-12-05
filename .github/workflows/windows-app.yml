@@ -1,0 +1,61 @@
+# 윈도우 앱(windows/) 시험: 윈도우 러너에서 빌드하고 --selftest로 혼자 돌려 봄
+# (처음 받기 → 다시 켜기(그대로) → 인터넷 없이 켜기). 결과(result.json·log.txt·화면 PNG)는
+# 가지가 아닌 숨은 ref refs/dc-selftest/{run_id}에 올림(main이 아닐 때만) — git fetch origin refs/dc-selftest/{id}로 받아 봄
+name: windows-app
+on:
+  push:
+    paths: ['windows/**', '.github/workflows/windows-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  selftest:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.7'
+          cache-dependency-path: windows/go.sum
+      - name: unit tests
+        working-directory: windows
+        run: go test ./site ./login
+      - name: build
+        working-directory: windows
+        shell: bash
+        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o build/dc.exe .
+      - name: WebView2 runtime
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $v = (Get-ItemProperty $k -ErrorAction SilentlyContinue).pv
+          "WebView2 runtime: $v"
+          if (-not $v) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile mwv2.exe
+            Start-Process .\mwv2.exe -ArgumentList '/silent','/install' -Wait
+            "installed: " + (Get-ItemProperty $k -ErrorAction SilentlyContinue).pv
+          }
+      - name: selftest
+        shell: pwsh
+        env:
+          DC_GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = "$PWD\windows\build\dc.exe"
+          $data = "$PWD\st-data"
+          Start-Process $exe -ArgumentList '--selftest', "$PWD\st1", '--data', $data -Wait
+          Start-Process $exe -ArgumentList '--selftest', "$PWD\st2", '--data', $data -Wait
+          Start-Process $exe -ArgumentList '--selftest', "$PWD\st3", '--data', $data, '--fake-offline' -Wait
+          foreach ($d in 'st1','st2','st3') { "==== $d"; Get-Content "$d\result.json" -ErrorAction SilentlyContinue }
+      - name: upload results to a hidden ref
+        if: always() && github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          mkdir out
+          for d in st1 st2 st3; do [ -d $d ] && mkdir -p out/$d && cp $d/*.json $d/*.txt $d/*.png out/$d/ 2>/dev/null || true; done
+          cd out
+          git init -q
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "selftest ${{ github.run_id }} ${{ github.sha }}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/dc-selftest/${{ github.run_id }}
+          echo "refs/dc-selftest/${{ github.run_id }}"

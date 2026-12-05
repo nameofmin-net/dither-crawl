@@ -162,6 +162,7 @@ const ARMOR_IDS = ['arm_hd_001', 'arm_ch_001', 'arm_gl_001', 'arm_bt_001'];
 const MOTIONS = [
   { id: 'm_1h', name: '한손검 베기', sub: '나루 순찰검 + 나무 방패', equip: ['wpn_1h_001', 'shd_001'], desc: '반대쪽으로 칼을 젖혔다가 한 발 들어가며 벤다. 흰 테두리 초승달 잔상이 식으며 사라지고, 맞는 순간 십자 불꽃과 함께 화면이 멈춘다.' },
   { id: 'm_dg', name: '단검 쌍수', sub: '갈대 단검 두 자루', equip: ['wpn_dg_001', 'wpn_dg_001'], desc: '짧고 빠른 찌르기를 양손으로 번갈아. 잔상이 작고 촘촘하다.' },
+  { id: 'm_dg_hold', name: '단검 모아 치기', sub: '꾹 눌렀다 떼기 · 갈대 단검 두 자루', equip: ['wpn_dg_001', 'wpn_dg_001'], hold: true, dist: 3.4, desc: '누르고 있으면 낮게 웅크려 무게를 앞발에 싣고 칼을 허리 옆으로 당겨 둬요. 떼면 앞으로 쏠린 채 짧게 뛰어들어 내려앉자마자 세 번 찌르기 — 오른손, 왼손(쌍수면), 마지막은 한 걸음 깊이 파고들며 앞 줄까지 꿰뚫어요. 모은 만큼 멀리 뛰고 넓고 세게 찔러요.' },
   { id: 'm_2h', name: '양손검 휩쓸기', sub: '나무꾼 대검', equip: ['wpn_2h_001'], desc: '크게 젖힌 뒤 넓게 휩쓴다. 가장 두껍고 긴 초승달.' },
   { id: 'm_mc', name: '둔기 내려찍기', sub: '참나무 몽둥이', equip: ['wpn_mc_001'], desc: '머리 위로 들어 올렸다가 내려찍는다. 바닥에 충격파 고리와 흙이 튄다.' },
   { id: 'm_sp', name: '창 찌르기', sub: '갈대밭 창', equip: ['wpn_sp_001'], desc: '뒤로 당겼다가 길게 뻗는다. 앞으로 빛줄기 세 가닥.' },
@@ -472,12 +473,17 @@ function setupHero(equipIds, rarity) {
   G.enemies = []; G.fx = []; G.pxs = []; G.sparks = []; G.floaters = []; G.arrows = []; G.lobs = []; G.clouds = []; G.zaps = [];
   G.over = false; G.paused = false; G.hitstop = 0;
 }
-function placeDummy(far) {
-  const p = G.player, d = far ? 4.5 : 1.75;
+// 치고 빠지기 단검 스킬(12/5): 허수아비 여럿 [앞 거리, 옆] — 번쩍번쩍 옮겨 다니며 찌르고 처음 자리로 빠지는 모습
+const MULTI_4 = [[1.9, 0], [3.0, 1.8], [2.8, -1.9], [4.2, .3]];
+const MULTI_DUMMY = { st_frenzy: MULTI_4, st_expose: MULTI_4, st_u_para: MULTI_4, st_vital: MULTI_4.slice(0, 3), st_shadow: [[2.6, 0], [3.3, 1.8], [3.1, -1.8]] };
+function placeDummy(far, multi) {
+  const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   G.enemies = [];
-  spawnEnemy('horn', p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, 1);
-  const e = G.enemies[0];
-  e.awake = true; e.maxHp = e.hp = 99999; e.state = 'stun'; e.t = 9; e.yaw = p.yaw + Math.PI;
+  for (const [d, sd] of multi || [[far ? 4.5 : 1.75, 0]]) {
+    spawnEnemy('horn', p.x + c * d - s * sd, p.y + s * d + c * sd, 1);
+    const e = G.enemies[G.enemies.length - 1];
+    e.awake = true; e.maxHp = e.hp = 99999; e.state = 'stun'; e.t = 9; e.yaw = p.yaw + Math.PI; if (multi) e.galOff = [d, sd];
+  }
 }
 // 프롤로그 동굴 배경: wet rock heaps and dripstone round the far edge of the hall, a few stalagmites on the floor
 function caveBackdrop() {
@@ -543,7 +549,7 @@ function pick(id) {
   } else if (V.tab === 'motion') {
     const m = MOTIONS.find(x => x.id === id);
     setupHero(m.equip, rarN());
-    if (!m.roll && !m.walk && !m.celeb) placeDummy(m.far); else G.enemies = [];
+    if (!m.roll && !m.walk && !m.celeb) placeDummy(m.far, MULTI_DUMMY[m.skill]); else G.enemies = [];
     bakeScene();
   } else if (V.tab === 'map') {
     const m = MAPS.find(x => x.id === id);
@@ -846,7 +852,7 @@ function buildTabs() {
 
 /* ---------- every frame ---------- */
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let galKickAt = null;
+let galKickAt = null, galEchoAt = null;
 let last = performance.now();
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, .05); last = now;
@@ -861,9 +867,11 @@ function frame(now) {
     if (loopT >= nextAct && !still) {
       // start the move again from the same spot, so the loop never drifts
       const midCombo = m.combo && p.fistN != null && p.fistN < m.combo - 1 && p.fistEnd != null && G.time - p.fistEnd < .4;   // 연타 중간엔 자리를 되돌리지 않아요
-      if (!midCombo) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.vx = p.vy = 0; p.yaw = FACE; PFX.length = 0; G.fields = []; G.skillQ = []; p.sPose = null; p.leap = null; p.lockT = 0; G.xfx = []; G.rocks = []; G.traps = []; G.trapsShut = []; p.bwA = null; p.chan = null; if (p.mv) p.mv.cancel = true; p.mv = null; p.hold = null; G.kickTr = []; }
+      if (!midCombo) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; p.vx = p.vy = 0; p.yaw = FACE; PFX.length = 0; G.fields = []; G.skillQ = []; p.sPose = null; p.leap = null; p.lockT = 0; G.xfx = []; G.rocks = []; if (p.mv) p.mv.cancel = true; p.mv = null; p.hold = null; G.kickTr = []; G.shades = []; G.knives = []; G.dgTr = []; p.decoyT = 0; galEchoAt = null; G.traps = []; G.trapsShut = []; p.bwA = null; p.chan = null; }
       const e = G.enemies[0];
-      if (e) { const d = m.dist || (m.far ? 4.5 : 1.75); e.x = p.x + Math.cos(p.yaw) * d; e.y = p.y + Math.sin(p.yaw) * d; e.vx = e.vy = 0; }
+      if (e && !e.galOff) { const d = m.dist || (m.far ? 4.5 : 1.75); e.x = p.x + Math.cos(p.yaw) * d; e.y = p.y + Math.sin(p.yaw) * d; e.vx = e.vy = 0; }
+      for (const q of G.enemies) if (q.galOff) { const [d, sd] = q.galOff, c = Math.cos(p.yaw), s = Math.sin(p.yaw); q.x = p.x + c * d - s * sd; q.y = p.y + s * d + c * sd; q.vx = q.vy = 0; }
+      for (const q of G.enemies) { q.pinX = q.x; q.pinY = q.y; }   // 단검 스킬: 허수아비가 밀려 화면 밖으로 나가지 않게 제자리에
       if (m.celeb) {   // 연출: 3.6초마다 다시
         G.celebUntil = 0; G.shake = 0; const quiet = () => {};
         if (m.celeb === 'level' || m.celeb === 'para') celebrateLevel(m.celeb === 'para', quiet);
@@ -874,20 +882,22 @@ function frame(now) {
       }
       else if (m.walk) nextAct = loopT + 1e9;
       else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
-      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 3, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2, fs_palm: 3, fs_dash: 2.1, bw_u_barrage: 4.2, bw_u_sky: 3.6, bw_trap: 2.6, bw_back: 2.2, bw_heavy: 2.4, bw_smoke: 2.6, bw_leap: 2.4, bw_seek: 2.4, bw_kb: 2.2, bw_mark: 2.2 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
+      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 3, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2, fs_palm: 3, fs_dash: 2.1, st_dance: 2.4, st_frenzy: 2.2, st_u_clones: 4.6, st_u_haste: 2.9, st_smoke: 2.1, bw_u_barrage: 4.2, bw_u_sky: 3.6, bw_trap: 2.6, bw_back: 2.2, bw_heavy: 2.4, bw_smoke: 2.6, bw_leap: 2.4, bw_seek: 2.4, bw_kb: 2.2, bw_mark: 2.2 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
       else if (m.kick || m.hold) { p.atkCd = 0; p.volley = null; p.hold = { t: 0 }; galKickAt = loopT + 1.2 * (V.slow ? 4 : 1); nextAct = loopT + 2.6 * (V.slow ? 4 : 1); }
       else if (m.combo) { p.atkCd = 0; attack(); nextAct = loopT + (p.fistN === m.combo - 1 ? ST.interval * 1.3 + .8 : ST.interval + .04) * (V.slow ? 4 : 1); }
       else { p.atkCd = 0; attack(); nextAct = loopT + ST.interval + .55; }
     }
     const sdt = V.slow ? dt * .25 : dt;
-    if ((m.kick || m.hold) && p.hold && galKickAt != null && loopT >= galKickAt) { galKickAt = null; holdRelease(); }   // 돌려차기·활 연사: 꽉 모았다가 떼기
+    if ((m.kick || m.hold) && p.hold && galKickAt != null && loopT >= galKickAt) { galKickAt = null; holdRelease(); }
+    if (m.skill === 'st_u_clones' && G.shades && G.shades.length && !p.mv && p.atkCd <= 0 && loopT >= (galEchoAt ?? loopT + .9) && loopT < nextAct - .8) { galEchoAt = loopT + .62; attack(); }   // 분신이 평타를 따라 치는 모습
+    if (m.skill === 'st_u_clones' && G.shades && G.shades.length && galEchoAt == null) galEchoAt = loopT + .9;   // 돌려차기·활 연사: 꽉 모았다가 떼기
     if (m.skill === 'fs_u_vajra' && p.fsVajra && loopT >= nextAct - 2.5) p.barrierT = 0;   // 천수 불상: 6초를 다 기다리지 않고 보호막을 끝내 손바닥 비를 보여 줘요
     if (!still) update(sdt);
     if (m.walk && !still) { p.x = HERO_AT[0]; p.y = HERO_AT[1]; gaitAdvance(p, 5.2 * sdt, 5.2, sdt, 0); p.gaitK = 1; }
-    for (const e of G.enemies) { e.state = 'stun'; e.t = 9; e.hp = e.maxHp; }
+    for (const e of G.enemies) { e.state = 'stun'; e.t = 9; e.hp = e.maxHp; if (m.skill && m.skill.startsWith('st_') && e.pinX != null) { e.x = e.pinX; e.y = e.pinY; e.vx = e.vy = 0; } }
     if (m.skill && m.skill.startsWith('bw_') && !still) for (const e of G.enemies) if (Math.hypot(e.vx || 0, e.vy || 0) < 1.5) { const k = 1 - Math.exp(-sdt * 2.5); e.x += (e.hx - e.x) * k; e.y += (e.hy - e.y) * k; }   // 활 스킬: 밀려난 허수아비가 제자리로 돌아와요 (한 바퀴 GIF 안에서 화면 밖으로 사라지지 않게)
-    if (p.roll <= 0) p.yaw = FACE;
-    drawBuddhas(true); drawHero();
+    if (p.roll <= 0 && !(p.mv && p.mv.dg)) p.yaw = FACE;
+    drawBuddhas(true); (p.veilT > 0 ? drawVeiledHero : drawHero)(); drawShades(); drawKnives();
     for (const e of G.enemies) (mobDrawer(e) || drawHorn)(e);
     drawArrowBodies();   // 화살: 게임과 같은 그림 (스킬 화살 색·날개·쇠살까지)
     drawSparks();
@@ -1131,7 +1141,7 @@ function frame(now) {
     drawAttackFx(); drawSkillFx(); drawPfx(); drawRocks();
     drawArrowTrails();
     for (const f of G.floaters) { const q = project(f.x, f.y, f.z); drawNumber(q.sx, q.sy, f.value, f.color); }
-    { const p = G.player; if (p.hold && p.hold.t > HOLD_MIN * .5 && ST.mainBase.kind === 'shoot') { drawChargeArrow(p); drawHoldBar(p); } }   // 활 연사: 모으기 막대와 화살 수
+    { const p = G.player; if (p.hold && p.hold.t > HOLD_MIN * .5 && ST.mainBase.kind === 'shoot') { drawChargeArrow(p); drawHoldBar(p); } if (p.hold && p.hold.t > HOLD_MIN * .5 && ST.mainBase.kind === 'stab') { drawChargeMelee(p); drawHoldBar(p); } }   // 활 연사: 모으기 막대와 화살 수
   }
   if (V.tab === 'enemy' && G.enemies[0]) {
     const e = G.enemies[0];

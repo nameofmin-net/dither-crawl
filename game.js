@@ -5130,8 +5130,10 @@ function buildTouch() {
   }
   for (const b of ui.querySelectorAll('.top button')) b.addEventListener('click', ev => { ev.stopPropagation(); ensureAudio(); if (b.dataset.full) goFullLand(); else { padKey('keydown', b.dataset.k); padKey('keyup', b.dataset.k); } });
   { const h = document.querySelector('#opening .ohint span'); if (h) h.textContent = '왼쪽 조이스틱 이동 · 오른쪽 버튼 공격 · 메뉴는 오른쪽 위'; }
-  { const g = document.querySelector('#menu .mgrid'); if (g) { const b = document.createElement('button'); b.type = 'button'; b.id = 'joybtn'; b.textContent = joyLabel();
-    b.addEventListener('click', ev => { ev.stopPropagation(); toggleMenu(false); joyEdit(); }); const t = g.querySelector('[data-act=title]'); if (t) t.before(b); else g.appendChild(b); } }
+  { const g = $('menujoy') || document.querySelector('#menu .mgrid'); if (g) { const b = document.createElement('button'); b.type = 'button'; b.id = 'joybtn'; b.className = 'sbtn'; b.textContent = joyLabel();
+    b.addEventListener('click', ev => { ev.stopPropagation(); toggleMenu(false); joyEdit(); });
+    if (g.id === 'menujoy') { g.className = 'srow'; g.innerHTML = '<div class="sl"><b>조이스틱</b><small>자리·크기·고정 방식을 진짜 화면 위에서 끌어서 맞춰요</small></div><div class="sc"></div>'; g.querySelector('.sc').appendChild(b); }
+    else { const t = g.querySelector('[data-act=title]'); if (t) t.before(b); else g.appendChild(b); } } }
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 조이스틱', '이동 · 메뉴 「조이스틱 조정」에서 자리·크기, 고정/누른 자리'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
       ['공격 둘레 네 칸', '스킬 · 「1/2」로 쪽을 넘겨 여덟 개까지 · 빈 칸(+)을 누르거나 「1/2」를 꾹 누르면 버튼 배치 창'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
@@ -8599,7 +8601,8 @@ function camShakeXY() {
   if (K) { const u = (G.time - K.t0) / K.T; if (u >= 1 || u < 0 || STILL) G.camKick = null; else { const m = K.a * (1 - u) * (1 - u); kx = K.dx * m; ky = K.dy * m; } }
   const Q = G.camQuake;   // 방향 떨림(fsQuake): 맞은 쪽으로 빠르게 앞뒤로 흔들리다 잦아들어요
   if (Q) { const u = (G.time - Q.t0) / Q.T; if (u >= 1 || u < 0 || STILL) G.camQuake = null; else { const m = Q.amp * (1 - u) * (1 - u) * Math.cos((G.time - Q.t0) * Q.hz * 6.283); kx += Q.dx * m; ky += Q.dy * m; } }
-  return amp || kx || ky ? [((Math.random() * 2 - 1) * amp + kx) | 0, ((Math.random() * 2 - 1) * amp + ky) | 0] : [0, 0];
+  const sk = window.DISP ? DISP.shake / 100 : 1;   // 메뉴 「화면 흔들림」 세기
+  return (amp || kx || ky) && sk > 0 ? [Math.round(((Math.random() * 2 - 1) * amp + kx) * sk), Math.round(((Math.random() * 2 - 1) * amp + ky) * sk)] : [0, 0];
 }
 // 방향 떨림: 세상 방향 a로 amp 픽셀만큼 빠르게 앞뒤로 흔들리다 T초에 잦아들어요(묵직한 한 방). a가 'v'면 위아래로(땅울림)
 function fsQuake(a, amp, T, hz = 22) {
@@ -21135,6 +21138,7 @@ const fsAvail = () => { const d = document, el = d.documentElement; if (appFull(
 function fsHint() { toast('이 화면에서는 전체화면을 켤 수 없어요<small>' + (TOUCHY() ? '브라우저 메뉴의 「홈 화면에 추가」로 열면 화면을 꽉 채워요' : '브라우저 전체화면(F11, 맥은 ⌃⌘F)을 써 주세요') + '</small>', 4); }
 function toggleFullscreen() {
   const d = document, el = d.documentElement;
+  if (window.DCApp && typeof DCApp.toggleFull === 'function') { DCApp.toggleFull(); return; }   // 윈도우 앱 1.1+: 창 모드 ↔ 고른 전체화면(테두리 없는 창·전체화면, 메뉴 「화면」)
   if (fsOn()) { const ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) ex.call(d); return; }
   if (appFull()) return;   // 안드로이드 앱: 이미 화면 가득(몰입 모드)
   if (!fsAvail()) return fsHint();
@@ -21145,10 +21149,17 @@ const fsLabel = () => { const b = $('fullbtn'); if (b) b.innerHTML = (fsOn() ? '
 if ($('fullbtn') && !fsAvail()) $('fullbtn').style.display = 'none';
 document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
 function menuTab(k) {
+  if (window.GameMenu) return GameMenu.tab(k);
   for (const t of document.querySelectorAll('#menu .mtabs button')) t.classList.toggle('on', t.dataset.tab === k);
   for (const sct of document.querySelectorAll('#menu .mtab')) sct.classList.toggle('on', sct.dataset.tab === k);
 }
-function toggleMenu(open = !$('menu').classList.contains('open')) { if (open && !$('menu').classList.contains('open')) menuTab('game'); $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
+// 메뉴 창(menu.js가 짠 틀: 왼쪽 분류 + 오른쪽 설정 줄). 열면 늘 「게임」부터, 게임은 멈춤
+function toggleMenu(open = !$('menu').classList.contains('open')) {
+  const was = $('menu').classList.contains('open');
+  if (open && !was) menuTab('game');
+  $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear();
+  if (window.GameMenu && open !== was) { if (open) GameMenu.onOpen(); else GameMenu.onClose(); }
+}
 if ($('menu')) {
   $('menubtn').addEventListener('click', () => toggleMenu());
   if ($('achclose')) { $('achclose').addEventListener('click', () => toggleAch(false)); $('achdlg').addEventListener('click', ev => { if (ev.target.id === 'achdlg') toggleAch(false); }); }
@@ -21157,16 +21168,12 @@ if ($('menu')) {
   for (const t of $('menu').querySelectorAll('.mtabs button')) t.addEventListener('click', ev => { ev.stopPropagation(); menuTab(t.dataset.tab); });
   $('menu').addEventListener('click', ev => { if (ev.target.id === 'menu') toggleMenu(false); });
 
+  // 「게임」 칸의 단축키 버튼(data-k: 그 키를 누른 것처럼)·도전 과제·메인 메뉴로. 화면·소리·게임 설정 칸은 menu.js가 맡음
   for (const b of $('menu').querySelectorAll('button[data-k],button[data-act]')) b.addEventListener('click', () => {
     toggleMenu(false);
     if (b.dataset.act === 'ach') { toggleAch(true); return; }
-    if (b.dataset.act === 'labels') { setMobLabels(!mobLabels); return; }
-    if (b.dataset.act === 'loot') { setLootF(lootF + 1); return; }
-    if (b.dataset.act === 'pet') { cyclePet(); return; }
-    if (b.dataset.act === 'full') { toggleFullscreen(); return; }
     if (b.dataset.act === 'title') { try { save(); } catch (e) {} location.reload(); return; }   // 메인 메뉴로: 저장 후 타이틀 화면
-    if (b.dataset.act === 'music' || b.dataset.act === 'mute') { $(b.dataset.act === 'music' ? 'musicbtn' : 'mute').click(); return; }
-    dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
+    if (b.dataset.k) dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
   });
 }
 // 한글 입력 상태: 글자 키가 'ㅈ'이나 'Process'(IME)로 들어온다. 그럴 때는 자판 위치(e.code)로 읽는다 — 한영키를 안 눌러도 WASD·단축키가 먹게
@@ -21199,7 +21206,7 @@ addEventListener('keydown', e => {
   // 스킬 창: U를 다시 누르면 닫히고, 다른 창(가방·능력치·메뉴·업적) 키를 누르면 스킬 창을 닫고 그 창을 연다
   if (townOpen && townOpen.type === 'skills' && ['u', 'i', 'tab', 'p', 'm', 'y'].includes(k)) { closeTown(); if (k === 'u') return; }
   if (k === 'y' && !townOpen && !G.over) { toggleAch(true); return; }
-  if ($('menu') && $('menu').classList.contains('open')) { if (k === 'escape' || k === 'm') toggleMenu(false); return; }
+  if ($('menu') && $('menu').classList.contains('open')) { if (k === 'escape' && window.GameMenu && GameMenu.esc()) return; if (k === 'escape' || k === 'm') toggleMenu(false); return; }
   if (invOpen && !townOpen && k === 'x') { setSalvMode(!salvMode); return; }   // 분해 모드 켜고 끄기
   if (salvMode && k === 'escape') { setSalvMode(false); return; }
   if (k === 'm' && !townOpen && !invOpen && !statsOpen) return toggleMenu(true);
@@ -21210,6 +21217,7 @@ addEventListener('keydown', e => {
   if (k === 'escape' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); return; }
   if (k === 'u' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); }   // 가방·능력치를 열어 둔 채 U: 그 창을 닫고 스킬 창
   if (invOpen || statsOpen) return;
+  if (k === 'escape') { if (!G.changing && $('menu') && !($('joyedit') && $('joyedit').classList.contains('on'))) toggleMenu(true); return; }   // 열린 창이 없으면 Esc = 메뉴 (PC 게임처럼: 창이 있으면 그 창부터 닫힘)
   if (k === 'r' && G.over) return;
   if (k === 'u') return openTown({ type: 'skills' });
   if (k === 'j') attack();
@@ -22145,7 +22153,10 @@ function deathUI() {
   d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); };
   document.body.appendChild(d);
 }
+let capNext = 0;   // 메뉴 「최대 프레임」: 다음에 그릴 시각(ms). 모니터가 더 빨리 불러도 그만큼은 건너뜀(평균이 그 값에 맞게 cap ms씩 밀어 감)
 function frame(now) {
+  const cap = window.DISP ? DISP.cap : 0;
+  if (cap > 0) { if (now < capNext - 1.5) { requestAnimationFrame(frame); return; } capNext = Math.max(capNext + 1000 / cap, now); }
   try { pollPad(); } catch (e) {}
   try { touchTick(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
   try { hudStack(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
@@ -22155,6 +22166,7 @@ function frame(now) {
   updateMusic(clamp((now - last) / 1000, 0, .1));
   last = now;
   draw();
+  if (window.GameMenu) GameMenu.fpsTick(now);
   requestAnimationFrame(frame);
 }
 try { buildTouch(); } catch (e) { console.warn(e); }

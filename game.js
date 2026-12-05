@@ -3597,7 +3597,7 @@ function respawn(fresh, at) {
   if (fresh) { G.drops = []; G.lit = MAP.lanterns.map((l, k) => k === 0 || k <= (C.cp || 0)); populate(); if (!G.rift) { const gone = C.bossGone || []; G.enemies = G.enemies.filter(e => e.type !== 'boss' || !gone.includes(bossKey(e))); } setupChests(); evRoll(); }
   else for (const e of G.enemies) if (e.awake && e.state !== 'dead') {
     // the forest settles while you are away: woken packs go home and heal
-    e.awake = false; e.x = e.hx; e.y = e.hy; e.hp = e.maxHp; e.state = restState(e.type); e.gauge = 0; e.burn = 0;
+    e.awake = false; e.x = e.hx; e.y = e.hy; e.hp = e.maxHp; e.state = restState(e.type); e.gauge = 0; e.burn = 0; e.doom = null; e.doomN = 0; e.doomCd = 0;   // 즉사기도 처음부터 (doom.js)
     if (e.dn && window.DN && DN.restState) { const s = DN.restState(e); if (s) e.state = s; }   // 땅속 몹은 다시 모래 속으로 (dungeon.js)
   }
   if (fresh) G.pitSaid = false;
@@ -14920,7 +14920,8 @@ function update(dt) {
     if (e.state === 'dead') continue;
     G.atkE = e;
     if (e.ev) evTick(e, edt, dx, dy, dist);
-    if (e.ev === 'goblin') goblinAI(e, edt, dx, dy, dist, spd);
+    if (e.type === 'boss' && window.Doom && Doom.tick(e, dt, dx, dy, dist)) {}   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
+    else if (e.ev === 'goblin') goblinAI(e, edt, dx, dy, dist, spd);
     else if (e.ev === 'rival' && e.melee && !(e.stun > 0)) rivalMelee(e, edt, dx, dy, dist, spd);
     else if (e.stun > 0 && e.state !== 'groggy') { e.stun -= dt; }
     else if (e.fearT > 0 && e.state !== 'groggy') { const a = Math.atan2(-dy, -dx); e.vx = Math.cos(a) * 3.2 * spd; e.vy = Math.sin(a) * 3.2 * spd; e.yaw = a; }   // 공포: it runs
@@ -17925,7 +17926,7 @@ function drawAttackFx() {
     else if (f.type === 'glint') drawGlint(f);
     else if (f.type === 'gring') drawGRing(f);
   }
-  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); drawShard();
+  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); if (window.Doom) Doom.draw(); drawShard();   // Doom.draw: 즉사기 바닥 (doom.js)
   for (const s of G.pxs) {
     const q = project(s.x, s.y, s.z), c = PX_SPARK[clamp(Math.floor(s.t / s.life * 4), 0, 3)];
     const pts = [[q.sx, q.sy]];
@@ -19169,6 +19170,7 @@ function draw() {
   if (window.DN) DN.drawWorld();   // 새 던전: 실 뭉치·끈끈이 그물·독 웅덩이·예고 (dungeon.js)
   for (const o of G.orbs) { const z = 1 + Math.sin(o.t * 9) * .06; sphere(o.x, o.y, z, .14, o.fire ? [255, 170, 80] : [170, 220, 255], 'gloss'); castShadow(o.x, o.y, z, .12, 1, .4); }
   drawSpikes();
+  if (window.Doom) Doom.drawProps();   // 즉사기: 선돌·금화 더미·운석·고치 (doom.js)
   drawArrowBodies();
   for (const l of G.lobs) {
     const k = l.t / l.T, x = lerp(l.x0, l.x1, k), y = lerp(l.y0, l.y1, k), z = .6 + Math.sin(k * Math.PI) * 2.2;
@@ -19248,7 +19250,7 @@ function drawBossBar() {
   el.querySelector('.gg i').style.background = b.lock > 0 ? '#78746e' : '#ffd23c';
 }
 function drawLabels() {
-  drawBossBar();
+  drawBossBar(); if (window.Doom) Doom.hud();   // 즉사기 시전 막대·가장자리 맥박 (doom.js)
   const want = new Map();
   const onView = q => q.sx > viewX - 40 && q.sx < viewX + VW + 40 && q.sy > viewY - 20 && q.sy < viewY + VH + 20;
   for (const d of G.drops) {

@@ -1,0 +1,349 @@
+{
+  "after_login": "\"{\\\"errs\\\":[],\\\"note\\\":\\\"\\\"}\"",
+  "after_nav": "\"https://nameofmin-net.github.io/dither-crawl/\"",
+  "altenter_on": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "cdp_full": "0x0 {\"result\":{\"type\":\"string\",\"value\":\"ok\"}}",
+  "cdp_off": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "cdp_on": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "disp_altenter_back": {
+    "changed": false,
+    "client": [
+      1008,
+      576
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 52,
+      "Right": 1024,
+      "Bottom": 667
+    }
+  },
+  "disp_borderless": {
+    "changed": false,
+    "client": [
+      1024,
+      768
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "borderless",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    }
+  },
+  "disp_errs": "\"[]\"",
+  "disp_full": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "disp_full_page": "\"{\\\"w\\\":800,\\\"h\\\":600,\\\"dpr\\\":1,\\\"VW\\\":800,\\\"VH\\\":600,\\\"ok\\\":\\\"mconfirm\\\"}\"",
+  "disp_pick": [
+    800,
+    600,
+    64
+  ],
+  "disp_state": "\"{\\\"mode\\\":\\\"window\\\",\\\"last\\\":\\\"full\\\",\\\"win\\\":[1008,681],\\\"max\\\":false,\\\"mon\\\":[1024,768,64],\\\"cur\\\":[1024,768,64],\\\"full\\\":[800,600],\\\"sizes\\\":[[960,540]],\\\"modes\\\":[[1920,1080,64],[1600,1200,64],[1680,1050,64],[1600,900,64],[1280,1024,64],[1440,900,64],[1366,768,64],[1280,800,64],[1152,864,64],[1280,720,64],[1024,768,64],[800,600,64]],\\\"dpi\\\":96}\"",
+  "disp_win1024": {
+    "changed": false,
+    "client": [
+      1008,
+      576
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 52,
+      "Right": 1024,
+      "Bottom": 667
+    }
+  },
+  "disp_win1024_page": "\"{\\\"w\\\":1008,\\\"h\\\":576,\\\"dpr\\\":1,\\\"VW\\\":960,\\\"VH\\\":576}\"",
+  "disp_win1280": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "errs_end": "\"[]\"",
+  "f11_doc": "false",
+  "f11_off": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "f11_on": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "lazy": "\"200 image/gif 1063289\"",
+  "loadedSec": 9.4189412,
+  "log": [
+    "   0.43s navigated true about:blank",
+    "   0.66s update up-to-date changed=0 err=\"\"",
+    "   9.42s navigated true https://nameofmin-net.github.io/dither-crawl/",
+    "  21.68s shot shot1-title.png true",
+    "  28.54s ChangeDisplaySettingsEx 800x600@64 → 0",
+    "  28.56s display full 800x600",
+    "  30.71s shot shot2-full.png true",
+    "  30.74s display restored",
+    "  30.82s display window 0x0",
+    "  32.88s ChangeDisplaySettingsEx 800x600@64 → 0",
+    "  32.89s display full 800x600",
+    "  38.78s display restored",
+    "  38.84s display window 0x0",
+    "  38.84s fullscreen false",
+    "  40.85s display window 0x0",
+    "  43.17s display window 1024x576",
+    "  44.69s display borderless 0x0",
+    "  47.75s shot shot4-menu-borderless.png true",
+    "  47.79s ChangeDisplaySettingsEx 800x600@64 → 0",
+    "  47.80s display full 800x600",
+    "  51.03s shot shot5-menu-full.png true",
+    "  51.09s display restored",
+    "  51.14s display window 0x0",
+    "  53.55s display window 1280x720",
+    "  55.31s shot shot6-menu-window.png true",
+    "  55.34s open external https://example.com/popup",
+    "  55.36s open external https://example.com/nav",
+    "  55.40s navigated false https://nameofmin-net.github.io/dither-crawl/",
+    "  57.37s login url http://localhost:62546/login#s=afe4712f22935540e9f1c3f4d066e793",
+    "  62.18s shot shot3-end.png true"
+  ],
+  "login": {
+    "/fonts/Galmuri11.woff2": 200,
+    "/game.js": 404,
+    "/login": 200,
+    "/vendor/firebase/firebase-auth.js": 200,
+    "auth": 200
+  },
+  "missing": "\"404\"",
+  "opened": [
+    "https://example.com/popup",
+    "https://example.com/nav"
+  ],
+  "probe": "\"{\\\"href\\\":\\\"https://nameofmin-net.github.io/dither-crawl/\\\",\\\"title\\\":\\\"Dither Crawl\\\",\\\"dc\\\":true,\\\"pc\\\":true,\\\"info\\\":\\\"{\\\\\\\"app\\\\\\\":\\\\\\\"1.0\\\\\\\",\\\\\\\"os\\\\\\\":\\\\\\\"windows\\\\\\\"}\\\",\\\"saveNow\\\":\\\"function\\\",\\\"toast\\\":\\\"function\\\",\\\"auth\\\":\\\"function\\\",\\\"errs\\\":[],\\\"w\\\":1008,\\\"h\\\":681,\\\"dpr\\\":1,\\\"ua\\\":\\\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0 DitherCrawlApp/1.0 (Windows)\\\",\\\"fonts\\\":\\\"loaded\\\",\\\"titleOpen\\\":true,\\\"loading\\\":false}\"",
+  "update": {
+    "changed": 0,
+    "err": "",
+    "result": "up-to-date",
+    "sec": 0.6561233
+  }
+}

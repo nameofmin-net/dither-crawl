@@ -2329,43 +2329,186 @@ function useRiftGate() {
   }
   openTown({ type: 'rift', name: '균열 입구', npc: '틈 너머로 이어진 사냥터' });
 }
+/* ==== 균열 입구 창 (12/5, 사용자: "균열 UI 좀 더 개선, 다른 게임 참고") ====
+   디아블로 3 대균열(단계 고르기·단계마다 몬스터 레벨)·디아블로 4 악몽 던전(인장 카드: 변형·보상)·로스트아크 난이도 표를 참고.
+   왼쪽 층 사다리(1층·5의 배수층 중 최고 층까지, 다음 잠긴 층은 목표로 보임) → 가운데 고른 층의 카드(틈 그림·몬스터 Lv·변형·보상·군주) → 오른쪽 균열 상점(카드)·친구와 같이.
+   층·보상 계산은 riftLevel·startRift·riftCleared의 식을 그대로 읽어 보여 줘요(riftFloorInfo) — 규칙은 안 바뀜. CSS는 RIFT_CSS를 #riftcss로 넣음 */
+const RIFT_LORDS = ['redback', 'ashlord', 'frost'];   // 10층마다 차례로 (riftPopulate의 K 차례와 같음)
+function riftFloorInfo(d) {
+  const L = riftLevel(d), nBad = Math.min(4, 1 + Math.floor(d / 3)), nGood = d % 2 ? 1 : 0;
+  const lord = d % 10 === 0 ? RIFT_LORDS[(d / 10 - 1) % 3] : null;
+  return { d, L, nBad, nGood, lord, lordName: lord ? BOSSES[lord].name : '', shards: 2 + Math.floor(d / 2) + (lord ? 25 : 0), items: 2 + Math.floor(d / 4), ilvl: Math.min(LV_CAP, L + 1 + Math.floor(d / 3)), gold: Math.round(40 * Math.pow(1.08, L) * (1 + d * .15)) };
+}
+const riftStarts = best => { const a = [1]; for (let d = 5; d <= best; d += 5) a.push(d); return a; };   // 고를 수 있는 시작 층: 1층과 5의 배수층(최고 층까지)
+let riftSel = 0, riftSelBest = -1, riftAnim = 0;   // riftSel: 고른 시작 층(최고 층이 바뀌면 가장 깊은 층으로)
+// 작은 도트 아이콘(12x12, 2배로 보임): 균열 조각·해골·상자(등급 색)·나무 상자 … 한 번 그려 기억
+const RF_ICON = {};
+function riftIcon(kind, tint) {
+  const key = kind + (tint || '');
+  if (RF_ICON[key]) return RF_ICON[key];
+  const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d');
+  const P = (px, py, col) => { x.fillStyle = col; x.fillRect(px, py, 1, 1); };
+  const R = (x0, y0, x1, y1, col) => { x.fillStyle = col; x.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1); };
+  if (kind === 'shard') {   // 보랏빛 수정 조각: 위가 뾰족, 왼쪽 밝고 오른쪽 어두움
+    const L = '#c9a8ff', M = '#9b6bff', D = '#5a35a8', W = '#efe2ff';
+    for (let y = 1; y < 12; y++) { const w = y < 7 ? (y - 1) * .55 : 3 - (y - 7) * .7; for (let dx = -Math.floor(w); dx <= Math.ceil(w); dx++) P(6 + dx, y, dx < 0 ? L : dx === 0 ? M : D); }
+    P(6, 1, W); P(5, 3, W); P(5, 4, W); P(9, 9, D); P(3, 5, D);
+  } else if (kind === 'skull') {
+    const B = '#f0e6d0', S = '#b8a890', K = '#2a1c2c';
+    R(3, 1, 8, 6, B); R(2, 2, 9, 5, B); R(4, 7, 7, 8, B); R(4, 9, 7, 9, S); P(4, 9, K); P(6, 9, K);
+    R(3, 3, 4, 4, K); R(7, 3, 8, 4, K); P(5, 6, K); P(6, 6, K); P(2, 5, S); P(9, 5, S); P(3, 1, S); P(8, 1, S);
+  } else if (kind === 'chest') {   // 뚜껑 둥근 상자, 등급 색 테
+    const T = tint || '#c9a8ff', W = '#3a2410', Wd = '#241608', Wl = '#5a3a1a';
+    R(1, 4, 10, 10, W); R(1, 10, 10, 10, Wd); R(2, 2, 9, 3, W); P(1, 3, W); P(10, 3, W); R(3, 1, 8, 1, Wl); R(2, 2, 9, 2, Wl);
+    R(1, 6, 10, 6, T); P(1, 4, T); P(10, 4, T); R(5, 5, 6, 7, T); P(5, 6, '#ffe8a0'); P(6, 6, '#ffe8a0'); R(1, 8, 1, 10, Wd); R(10, 8, 10, 10, Wd); P(3, 3, Wl); P(4, 3, Wl);
+  } else if (kind === 'lv') {   // 작은 검
+    R(5, 1, 6, 7, '#d8e0f0'); P(5, 1, '#ffffff'); R(3, 8, 8, 8, '#b08040'); R(5, 9, 6, 10, '#6a4a28'); P(5, 11, '#ffd24a'); P(6, 11, '#ffd24a');
+  } else if (kind === 'bad') { R(2, 3, 9, 3, '#ff8a7a'); R(3, 5, 8, 5, '#ff8a7a'); R(4, 7, 7, 7, '#ff8a7a'); P(5, 9, '#ff8a7a'); P(6, 9, '#ff8a7a'); }
+  else if (kind === 'good') { P(5, 2, '#9be27a'); P(6, 2, '#9be27a'); R(4, 4, 7, 4, '#9be27a'); R(3, 6, 8, 6, '#9be27a'); R(2, 8, 9, 8, '#9be27a'); }
+  return RF_ICON[key] = c.toDataURL();
+}
+// 가운데 카드의 틈 그림(72x96, 2배): 별밤 속이 비치는 세로 금, 보랏빛 테와 번지는 빛, 둘레를 도는 돌 조각. 창이 열려 있는 동안만 약 12fps로
+function riftPortalStart(cv) {
+  const W = 72, H = 96, x = cv.getContext('2d'), img = x.createImageData(W, H), D = img.data, me = ++riftAnim;
+  const RIM = [[60, 34, 110], [120, 78, 200], [160, 120, 240], [210, 190, 255], [240, 230, 255]], VOID = [[14, 8, 28], [26, 14, 52], [44, 24, 80], [70, 40, 120]];
+  const frame = () => {
+    if (riftAnim !== me || !cv.isConnected || !townOpen || townOpen.type !== 'rift') return;
+    const t = performance.now() / 1000; D.fill(0);
+    for (let py = 0; py < H; py++) {
+      const u = py / H, k = Math.pow(Math.sin(u * Math.PI), .75), hw = k * 15 + (noise(u * 7 + 3, t * .3) - .5) * 5 * k;
+      for (let px = 0; px < W; px++) {
+        const dx = px - 36 + (noise(u * 5, 9) - .5) * 4 * k, a = Math.abs(dx), e = hw - a, i = (py * W + px) * 4;
+        let c = null, al = 255;
+        if (e > 2.2) { const s = hash(px + Math.floor(t * .7), py), st = hash(px * 3, py * 7 + Math.floor(t * 2)); c = st > .992 ? [240, 230, 255] : st > .975 ? [150, 120, 220] : VOID[Math.min(3, Math.floor(s * 2.6 + (noise(px * .09, py * .09 - t * .25)) * 1.6))]; }
+        else if (e > .3) { const b = Math.sin(t * 2.8 + py * .25) * .5 + .5; c = RIM[Math.min(4, Math.floor(2.5 + b * 2.4 - (e > 1.3 ? 1 : 0)))]; }
+        else if (e > -5) { const g = (e + 5) / 5, b = g * g * (.55 + .35 * Math.sin(t * 2.1 + u * 9)); if (bayerAt(px, py) < b) { c = RIM[g > .6 ? 1 : 0]; al = 200; } }
+        if (c) { D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; D[i + 3] = al; }
+      }
+    }
+    for (let k = 0; k < 5; k++) {   // 도는 돌 조각
+      const a = t * (.5 + k * .07) + k * 1.3, px = Math.round(36 + Math.cos(a) * (20 + k * 2)), py = Math.round(48 + Math.sin(a) * 30 + Math.sin(t * 1.5 + k) * 4), s = 1 + (k % 2), g = Math.cos(a) > 0 ? 150 : 92;
+      for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < s; xx++) { const X = px + xx, Y = py + yy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const i = (Y * W + X) * 4; D[i] = g; D[i + 1] = g - 8; D[i + 2] = g + 14; D[i + 3] = 255; }
+    }
+    x.putImageData(img, 0, 0);
+    setTimeout(() => requestAnimationFrame(frame), 80);
+  };
+  frame();
+}
+const RIFT_CSS = `
+#town .tbody.riftb { display: grid; grid-template-columns: 248px minmax(260px, 1fr) 288px; gap: 16px; align-items: stretch; }
+#town .riftb > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#town .riftb h3 { margin: 0 0 2px !important; display: flex; align-items: baseline; gap: 8px; } #town .riftb h3 small { color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; font-weight: normal; }
+#town .riftb .hint { margin: 0; }
+#town .rrows { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; max-height: 318px; padding-right: 2px; }
+#town .rrow { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid #4a3620; background: rgba(0,0,0,.25); min-height: 36px; cursor: pointer; }
+#town .rrow:hover { border-color: #8a6a3a; }
+#town .rrow .fl { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; color: #f2dcaa; } #town .rrow .fl small { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #b09a74; }
+#town .rrow .mid { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+#town .rrow .lv { font-size: 12px; font-family: Galmuri11, sans-serif; color: #c9b890; white-space: nowrap; }
+#town .rrow .tg { display: flex; gap: 5px; align-items: center; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #9a8462; white-space: nowrap; }
+#town .rrow .tg img, #town .rrow .sh img, #town .rcard .pr img, #town .rstat img, #town .rrew img, #town .thead .money img.rf { width: 12px; height: 12px; image-rendering: pixelated; }
+#town .rrow .sh { display: flex; align-items: center; gap: 3px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #c9a8ff; white-space: nowrap; }
+#town .rrow.sel { border-color: #c9a8ff; background: rgba(74, 44, 120, .4); box-shadow: inset 0 0 0 1px rgba(201,168,255,.3), 0 0 10px rgba(155,107,255,.25); }
+#town .rrow.sel .fl { color: #efe2ff; }
+#town .rrow.lord .fl { color: #ffb8a8; } #town .rrow.lord.sel .fl { color: #ffd0c4; }
+#town .rrow.lock { border-style: dashed; opacity: .62; cursor: default; } #town .rrow.lock .fl { color: #9a8462; } #town .rrow.lock:hover { border-color: #4a3620; }
+#town .rrow .bd { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #ffd24a; border: 1px solid #a8862a; padding: 0 3px; margin-left: 4px; vertical-align: 2px; }
+#town .rrow .bd.me { color: #9be27a; border-color: #4a8a3a; }
+#town .rgo { margin-top: auto; }
+#town button.waybtn.rgo { min-height: 46px; text-align: center; border-color: #a076e0 !important; background: linear-gradient(#6a44a8 0% 20%, #5c3a96 20% 50%, #4a2e7a 50% 80%, #3c2466 80% 100%) !important; }
+#town button.waybtn.rgo b { color: #f4ecff; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; } #town button.waybtn.rgo small { color: #c9b8ea; }
+#town button.waybtn.rgo:hover:not(:disabled) { border-color: #e2d0ff !important; }
+#town .rcardbox { border: 2px solid #4a3620; background: rgba(0,0,0,.22); padding: 10px 12px; display: grid; grid-template-columns: 72px 1fr; gap: 6px 12px; align-items: start; }
+#town .rcardbox canvas { width: 72px; height: 96px; image-rendering: pixelated; grid-row: 1 / span 3; }
+#town .rtitle { font-size: 24px; font-family: Galmuri11, sans-serif; color: #efe2ff; line-height: 1; } #town .rtitle small { display: block; font-size: 12px; color: #b09a74; margin-top: 4px; }
+#town .rstat { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #e6d2a8; } #town .rstat span { display: inline-flex; align-items: center; gap: 4px; } #town .rstat b { color: #fff6dc; font-weight: normal; }
+#town .rlord { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid #7a3a3a; background: rgba(120, 30, 30, .18); color: #ffb8a8; font-size: 12px; font-family: Galmuri11, sans-serif; } #town .rlord img { width: 24px; height: 24px; image-rendering: pixelated; }
+#town .rsec { border: 1px solid #4a3620; background: rgba(0,0,0,.18); padding: 6px 8px; }
+#town .rsec .t { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #9a8462; letter-spacing: 1px; margin-bottom: 4px; }
+#town .rmods { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #b09a74; } #town .rmods span { display: flex; gap: 4px; align-items: center; white-space: nowrap; } #town .rmods img { width: 12px; height: 12px; image-rendering: pixelated; }
+#town .rmods .b { color: #ff9a88; } #town .rmods .g { color: #9be27a; }
+#town .rrew { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #e6d2a8; } #town .rrew span { display: flex; gap: 5px; align-items: center; white-space: nowrap; } #town .rrew b { color: #ffe8a0; font-weight: normal; }
+#town .rbar { height: 6px; background: #2a2030; border: 1px solid #4a3a5a; margin-top: 4px; } #town .rbar i { display: block; height: 100%; background: linear-gradient(90deg, #6a3bc4, #c9a8ff); }
+#town .rshop { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#town button.rcard { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 6px 6px !important; min-height: 92px; text-align: center; }
+#town .rcard img.ic { width: 36px; height: 36px; image-rendering: pixelated; } #town .rcard.poor img.ic { filter: saturate(.3) brightness(.7); }
+#town .rcard .nm { font-size: 12px; font-family: Galmuri11, sans-serif; color: #f2dcaa; line-height: 1.15; } #town .rcard .nm small { display: block; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #b09a74; font-weight: normal; }
+#town .rcard .pr { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #c9a8ff; margin-top: auto; } #town .rcard.poor .pr { color: #ff7a6a; } #town button.rcard.poor { opacity: .7; }
+#town .riftb .coopbox { margin-top: 2px; } #town .riftb .coopbox .hint { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#town .riftb .coopbox .row { display: flex; gap: 6px; align-items: stretch; } #town .riftb .coopbox .row input { flex: 0 0 auto; width: 5.2em; min-width: 0; } #town .riftb .coopbox .row button.waybtn { flex: 1 1 0; width: auto; min-width: 0; text-align: center; }
+#town .riftb .coopbox .code { font-size: 30px; }
+#town .thead .money.rf { margin-left: auto; } #town .thead .money.rf + .money { margin-left: 8px; }
+html.touch #town .tbody.riftb { grid-template-columns: 220px minmax(0, 1fr) 236px; gap: 10px; }
+html.touch #town .rrows { max-height: none; flex: 1; }
+html.touch #town .riftb > div { overflow: hidden; } html.touch #town .riftb > div.rscroll { overflow-y: auto; }
+html.touch #town .rcardbox { grid-template-columns: 56px 1fr; padding: 8px 10px; } html.touch #town .rcardbox canvas { width: 56px; height: 75px; }
+html.touch #town .rtitle { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+html.touch #town .rshop { grid-template-columns: 1fr 1fr; } html.touch #town button.rcard { min-height: 72px; padding: 5px 4px 4px !important; } html.touch #town .rcard img.ic { width: 28px; height: 28px; }
+html.touch #town .rmodsec { display: none; }   /* 폰: 변형 목록은 자리가 모자라 뺌(들어가면 안내 글로 보임) */
+`;
 function renderRift(box) {
+  if (!$('riftcss')) { const st = document.createElement('style'); st.id = 'riftcss'; st.textContent = RIFT_CSS; document.head.appendChild(st); }
   box.innerHTML = '';
+  const co = window.Coop && Coop.on, guest = co && Coop.guest, best = co ? Coop.riftBestNow() : (C.riftBest || 0), mine = C.riftBest || 0;
+  const starts = riftStarts(best), next = Math.floor(best / 5) * 5 + 5;
+  if (!starts.includes(riftSel) || riftSelBest !== best) riftSel = starts[starts.length - 1]; riftSelBest = best;
   const head = document.createElement('div');
   head.className = 'thead';
-  head.innerHTML = `<b style="color:rgb(${RIFT_RUNE.join(',')})">균열 입구</b> <span>틈 너머, 뒤틀린 사냥터가 끝없이 이어져요</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
+  head.innerHTML = `<b style="color:rgb(${RIFT_RUNE.join(',')})">균열 입구</b> <span>틈 너머, 뒤틀린 사냥터가 끝없이 이어져요</span><span class="money rf" title="균열 조각 · 수호자를 쓰러뜨리면 얻어요"><img class="rf" src="${riftIcon('shard')}" alt="">${C.riftShards || 0}</span><span class="money" title="내 최고 층"><img class="rf" src="${riftIcon('skull')}" alt="">최고 ${mine}층</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
   box.appendChild(head);
-  const body = document.createElement('div'); body.className = 'tbody waysb t-rift';
-  box.appendChild(body);
-  const col = () => { const c = document.createElement('div'); c.className = 'wayside'; body.appendChild(c); return c; };
-  const shead = (c, t) => { const h = document.createElement('h3'); h.textContent = t; c.appendChild(h); };
-  const hint = (c, t) => { const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '0 0 6px'; h.innerHTML = t; c.appendChild(h); };
-  const sbtn = (c, html, fn) => { const b = btn(html, fn); b.className = 'waybtn'; c.appendChild(b); return b; };
+  const body = document.createElement('div'); body.className = 'tbody riftb t-rift'; box.appendChild(body);
+  const col = cls => { const c = document.createElement('div'); if (cls) c.className = cls; body.appendChild(c); return c; };
+  const h3 = (c, t, sub) => { const h = document.createElement('h3'); h.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); c.appendChild(h); return h; };
+  const hint = (c, t) => { const h = document.createElement('div'); h.className = 'hint'; h.innerHTML = t; c.appendChild(h); return h; };
+  const el = (c, cls, html) => { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; c.appendChild(d); return d; };
+  // ---- 왼쪽: 층 사다리 ----
   const L1 = col();
-  shead(L1, '균열 던전');
-  const co = window.Coop && Coop.on, best = co ? Coop.riftBestNow() : (C.riftBest || 0);   // 협동: 시작할 수 있는 층은 둘 중 더 깊이 간 쪽 기준
-  hint(L1, `최고 ${C.riftBest || 0}층${co && best > (C.riftBest || 0) ? ` (친구 ${best}층)` : ''} · 내려갈수록 강한 적과 좋은 보상`);
-  const rb = (d, t) => { const b = sbtn(L1, t, () => { closeTown(); startRift(d); }); if (co && Coop.guest) { b.disabled = true; b.classList.add('poor'); } };
-  rb(1, `<b>균열 1층부터</b><small>Lv ${riftLevel(1)}</small>`);
-  if (best >= 5) { const d = Math.floor(best / 5) * 5; rb(d, `<b>균열 ${d}층부터</b><small>Lv ${riftLevel(d)}</small>`); }
-  if (co && Coop.guest) hint(L1, '방장이 층을 골라요');
-  hint(L1, `· 층마다 균열 수호자를 쓰러뜨리면 아무 출구로나 다음 층<br>· 마을로는 귀환(${TOUCHY() ? '집 버튼' : 'B'})으로 돌아와요<br>· 10층마다 균열의 군주가 기다려요`);
-  // 균열 상점: shards from guardians buy sure things
-  const L2 = col();
-  shead(L2, '균열 상점');
-  hint(L2, `가진 조각 ${C.riftShards || 0}개 · 수호자를 쓰러뜨리면 얻어요`);
-  const L = Math.min(LV_CAP, C.level || 1);
-  const buy = (cost, label, make) => { const b = sbtn(L2, `<b>${label}</b><small>조각 ${cost}개</small>`, () => {
-    if ((C.riftShards || 0) < cost) { setStatus('균열 조각이 모자라요', 2); sound('fail'); return; }
-    const it = make(); if (it && bagPut(it) < 0) { setStatus('가방에 자리가 없어요', 2); sound('fail'); return; }
-    C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${BASES[it.base].name} 획득` : '구매했어요', 2.5); renderRift(box);
-  }); if ((C.riftShards || 0) < cost) b.classList.add('poor'); };
+  h3(L1, '층 고르기', co ? `둘 중 더 깊이 간 쪽 기준 · 최고 ${best}층` : '1층과 5의 배수층');
+  const rows = el(L1, 'rrows');
+  const rowOf = (d, lock) => {
+    const f = riftFloorInfo(d), r = el(rows, 'rrow' + (f.lord ? ' lord' : '') + (lock ? ' lock' : d === riftSel ? ' sel' : ''));
+    const badge = !lock && d === Math.floor(mine / 5) * 5 && d >= 5 ? '<i class="bd me">최고</i>' : !lock && co && d === Math.floor(best / 5) * 5 && d >= 5 && best > mine ? '<i class="bd">친구</i>' : '';
+    r.innerHTML = `<span class="fl">${d}<small>층</small></span><span class="mid"><span class="lv">${lock ? `${d}층을 깨면 열려요` : `몬스터 Lv ${f.L}`}${badge}</span><span class="tg">${f.lord ? `<img src="${riftIcon('skull')}" alt="">${f.lordName}` : `<img src="${riftIcon('bad')}" alt="">${f.nBad}${f.nGood ? ` <img src="${riftIcon('good')}" alt="">${f.nGood}` : ''} · 장비 ${f.items}개`}</span></span><span class="sh"><img src="${riftIcon('shard')}" alt="">+${f.shards}</span>`;
+    if (!lock) { r.addEventListener('click', () => { if (riftSel === d) return; riftSel = d; sound('pick'); renderRift(box); }); r.setAttribute('role', 'button'); r.tabIndex = 0; }
+    return r;
+  };
+  for (const d of starts) rowOf(d, false);
+  rowOf(next, true);
+  requestAnimationFrame(() => { const s = rows.querySelector('.rrow.sel'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' }); });
+  const F = riftFloorInfo(riftSel);
+  const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L}${co ? ' · 둘이 같이' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
+  go.className = 'waybtn rgo'; L1.appendChild(go);
+  // ---- 가운데: 고른 층 카드 ----
+  const L2 = col('rscroll');
+  const card = el(L2, 'rcardbox');
+  const cv = document.createElement('canvas'); cv.width = 72; cv.height = 96; card.appendChild(cv); riftPortalStart(cv);
+  el(card, 'rtitle', `균열 ${F.d}층<small>${F.lord ? '균열의 군주가 기다리는 층' : F.d === 1 ? '틈의 첫 층 · 수호자가 지켜요' : '수호자를 쓰러뜨리면 다음 층'}</small>`);
+  el(card, 'rstat', `<span><img src="${riftIcon('lv')}" alt="">몬스터 <b>Lv ${F.L}</b></span><span><img src="${riftIcon('bad')}" alt="">변형 <b>▼${F.nBad}${F.nGood ? ` ▲${F.nGood}` : ''}</b></span><span><img src="${riftIcon('shard')}" alt="">조각 <b>+${F.shards}</b></span>`);
+  const nextLord = Math.ceil(Math.max(F.d, 1) / 10) * 10, lordK = RIFT_LORDS[(nextLord / 10 - 1) % 3];
+  el(card, 'rlord', F.lord ? `<img src="${riftIcon('skull')}" alt=""><span><b>${F.lordName}</b>가 틈을 넘어왔어요 · 조각 +25</span>` : `<img src="${riftIcon('skull')}" alt=""><span>${nextLord}층의 군주 · <b>${BOSSES[lordK].name}</b><br><small style="color:#c99a8a">${nextLord - F.d}층 더 내려가면</small></span>`);
+  { const s = el(L2, 'rsec'); el(s, 't', '보상 · 층을 정복하면'); el(s, 'rrew', `<span><img src="${riftIcon('shard')}" alt="">균열 조각 <b>+${F.shards}</b></span><span><img src="${riftIcon('chest', '#c9a8ff')}" alt="">장비 <b>${F.items}개</b> (Lv ${F.ilvl})</span><span><img src="${iconURL('gold')}" alt="">골드 약 <b>${F.gold.toLocaleString()}</b></span><span><img src="${iconURL('idscroll')}" alt="">식별 스크롤 <b>2장</b></span>`); hint(s, '수호자가 떨어뜨려요 · 떼거리·풍요 변형이면 더'); }
+  { const s = el(L2, 'rsec rmodsec'); el(s, 't', `변형 · 들어갈 때 ▼${F.nBad}개${F.nGood ? ` ▲${F.nGood}개` : ''}가 정해져요`); el(s, 'rmods', RIFT_MODS.map(m => `<span class="${m.bad ? 'b' : 'g'}"><img src="${riftIcon(m.bad ? 'bad' : 'good')}" alt="">${m.n} <small style="color:#9a8462">${m.d}</small></span>`).join('')); }
+  { const s = el(L2, 'rsec'); el(s, 't', '다음 목표'); const goal = next, pct = Math.min(1, best / goal); el(s, 'rrew', `<span>최고 <b>${best}층</b></span><span>${goal}층을 깨면 <b>${goal}층부터</b></span>`); el(s, 'rbar', `<i style="width:${(pct * 100).toFixed(0)}%"></i>`); hint(s, `마을로는 귀환(${TOUCHY() ? '집 버튼' : 'B'})으로 · 죽으면 그 층의 보상은 없어요`); }
+  // ---- 오른쪽: 균열 상점 + 친구와 같이 ----
+  const L3 = col('rscroll');
+  h3(L3, '균열 상점', `조각 ${C.riftShards || 0}개`);
+  const shop = el(L3, 'rshop');
+  const Lc = Math.min(LV_CAP, C.level || 1);
+  const buy = (cost, name, sub, icon, make) => {
+    const poor = (C.riftShards || 0) < cost;
+    const b = btn(`<img class="ic" src="${icon}" alt=""><span class="nm">${name}<small>${sub}</small></span><span class="pr"><img src="${riftIcon('shard')}" alt="">${cost}</span>`, () => {
+      if ((C.riftShards || 0) < cost) { setStatus('균열 조각이 모자라요', 2); sound('fail'); return; }
+      const it = make(); if (it && bagPut(it) < 0) { setStatus('가방에 자리가 없어요', 2); sound('fail'); return; }
+      C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${BASES[it.base].name} 획득` : '구매했어요', 2.5); renderRift(box);
+    });
+    b.className = 'rcard' + (poor ? ' poor' : ''); b.title = `${name} · 조각 ${cost}개`; shop.appendChild(b);
+  };
   const pool = () => Object.keys(BASES).filter(id => !BASES[id].fixed && BASES[id].slot);
-  buy(12, '에픽 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 3, L)); });
-  buy(30, '레전더리 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, L)); });
-  buy(80, '고유 장비 (계획된 6종 중 하나)', () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, L));
-  buy(5, '강화 가루 30개', () => { C.dust = (C.dust || 0) + 30; return null; });
-  if (window.Coop) Coop.panel(col, shead, hint, sbtn);   // 협동(coop.js): 「친구와 같이」 방 만들기·코드로 참가
+  buy(12, '에픽 장비 상자', `무작위 부위 · Lv ${Lc}`, riftIcon('chest', '#f286bb'), () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 3, Lc)); });
+  buy(30, '레전더리 장비 상자', `무작위 부위 · Lv ${Lc}`, riftIcon('chest', '#ffa040'), () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, Lc)); });
+  buy(80, '고유 장비', `계획된 6종 중 하나`, riftIcon('chest', '#e8504a'), () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, Lc));
+  buy(5, '강화 가루 30개', '대장간 강화에', iconURL('dust'), () => { C.dust = (C.dust || 0) + 30; return null; });
+  if (window.Coop) Coop.panel(() => { const c = document.createElement('div'); L3.appendChild(c); return c; }, (c, t) => h3(c, t), hint, (c, html, fn) => { const b = btn(html, fn); b.className = 'waybtn'; c.appendChild(b); return b; });   // 협동(coop.js): 「친구와 같이」
   $('tclose').addEventListener('click', closeTown);
 }
 function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} ${ZONES[z].name}`; }

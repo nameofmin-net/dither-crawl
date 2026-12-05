@@ -340,6 +340,8 @@
     available: () => HOST_OK,
     status: () => ({ user: !!user, uid: user ? user.uid : (meta.out ? '' : meta.uid || ''), name: (user && (user.displayName || user.email)) || meta.name || '', busy: busyMsg, note, loading: !!fbP && state === 'off' }),
     state: () => state, meta: () => meta,
+    // 협동(coop.js): 구글로 로그인해 둔 계정의 ID 토큰 (익명 로그인이 막혀 있을 때 방 문서를 쓰는 데 씀)
+    idToken: async () => { if (!user) return null; try { token = await user.getIdToken(); } catch (e) { /* offline */ } return token ? { uid: user.uid, token, name: user.displayName || user.email || '' } : null; },
   };
   ensureUI(); render();
   try { const m = sessionStorage.getItem('dc_cloudmsg'); if (m) { sessionStorage.removeItem('dc_cloudmsg'); setTimeout(() => { note = '클라우드에서 불러왔어요 · ' + m; render(); if (inGame()) toast(`☁ 클라우드에서 불러왔어요<small>${esc(m)}</small>`, 3); }, 900); } } catch (e) { /* ignore */ }

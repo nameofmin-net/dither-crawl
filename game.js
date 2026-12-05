@@ -2343,10 +2343,12 @@ function renderRift(box) {
   const sbtn = (c, html, fn) => { const b = btn(html, fn); b.className = 'waybtn'; c.appendChild(b); return b; };
   const L1 = col();
   shead(L1, '균열 던전');
-  hint(L1, `최고 ${C.riftBest || 0}층 · 내려갈수록 강한 적과 좋은 보상`);
-  const rb = (d, t) => sbtn(L1, t, () => { closeTown(); startRift(d); });
+  const co = window.Coop && Coop.on, best = co ? Coop.riftBestNow() : (C.riftBest || 0);   // 협동: 시작할 수 있는 층은 둘 중 더 깊이 간 쪽 기준
+  hint(L1, `최고 ${C.riftBest || 0}층${co && best > (C.riftBest || 0) ? ` (친구 ${best}층)` : ''} · 내려갈수록 강한 적과 좋은 보상`);
+  const rb = (d, t) => { const b = sbtn(L1, t, () => { closeTown(); startRift(d); }); if (co && Coop.guest) { b.disabled = true; b.classList.add('poor'); } };
   rb(1, `<b>균열 1층부터</b><small>Lv ${riftLevel(1)}</small>`);
-  if ((C.riftBest || 0) >= 5) { const d = Math.floor(C.riftBest / 5) * 5; rb(d, `<b>균열 ${d}층부터</b><small>Lv ${riftLevel(d)}</small>`); }
+  if (best >= 5) { const d = Math.floor(best / 5) * 5; rb(d, `<b>균열 ${d}층부터</b><small>Lv ${riftLevel(d)}</small>`); }
+  if (co && Coop.guest) hint(L1, '방장이 층을 골라요');
   hint(L1, `· 층마다 균열 수호자를 쓰러뜨리면 아무 출구로나 다음 층<br>· 마을로는 귀환(${TOUCHY() ? '집 버튼' : 'B'})으로 돌아와요<br>· 10층마다 균열의 군주가 기다려요`);
   // 균열 상점: shards from guardians buy sure things
   const L2 = col();
@@ -2363,6 +2365,7 @@ function renderRift(box) {
   buy(30, '레전더리 장비 상자 (무작위 부위)', () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, L)); });
   buy(80, '고유 장비 (계획된 6종 중 하나)', () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, L));
   buy(5, '강화 가루 30개', () => { C.dust = (C.dust || 0) + 30; return null; });
+  if (window.Coop) Coop.panel(col, shead, hint, sbtn);   // 협동(coop.js): 「친구와 같이」 방 만들기·코드로 참가
   $('tclose').addEventListener('click', closeTown);
 }
 function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} ${ZONES[z].name}`; }
@@ -3630,7 +3633,8 @@ function riftMul(k) {
   const R = G.rift; if (!R || !R.mods.includes(k)) return 1;
   return { hp: 1.6, dmg: 1.4, loot: 1.6, xp: 1.6 }[k] || 1;
 }
-function riftLevel(d) { return Math.min(LV_CAP - 1, Math.max(3, (C.level || 1) - 2) + Math.floor(d / 2)); }
+const riftLv0 = () => Math.max(C.level || 1, window.Coop && Coop.on ? Coop.peerLevel() : 0);   // 협동: 둘 중 높은 레벨 기준
+function riftLevel(d) { return Math.min(LV_CAP - 1, Math.max(3, riftLv0() - 2) + Math.floor(d / 2)); }
 function startRift(d) {
   const known = (C.ways || [0]).filter(z => !ZONES[z].ferry && !ZONES[z].sea);
   const z = known[Math.floor(Math.random() * known.length)] ?? 0;
@@ -3639,6 +3643,7 @@ function startRift(d) {
   G.rift = { depth: d, z, seed: (Math.random() * 1e9) | 0, L: riftLevel(d), mods, cleared: false };
   const txt = mods.map(id => RIFT_MODS.find(m => m.id === id)).map(m => `${m.bad ? '▼' : '▲'} ${m.n}(${m.d})`).join(' · ');
   changeZone(z, 'start', `균열 ${d}층<small>몬스터 Lv ${G.rift.L} · ${txt}</small>`);
+  if (window.Coop && Coop.on) Coop.riftStart(G.rift);   // 협동 방장: 친구도 같은 층(씨앗·변형)으로
   sound('gate');
 }
 // a floor's extra foes and its guardian, far from where you step in
@@ -3790,6 +3795,7 @@ function drawTorch() {
 Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, drawProBeam, startPrologue });   /* this block is not the top level */
 function changeZone(z, side, msg) {
   if (G.changing) return;
+  if (window.Coop && Coop.on) Coop.zoneChange(z);   // 협동: 균열 층 사이가 아니면 방을 떠나요
   G.changing = true; sound('gate');
   const from = MAP.zone;
   loadShow(z < 0 ? '마을로 가는 중…' : REGIONS[ZONES[z].region || 0].verb);
@@ -3827,11 +3833,12 @@ function changeZone(z, side, msg) {
       for (let k = 0; k < 40 && !at; k++) { const s = 3 + k * .2, j = (Math.random() - .5) * k * .1, x = ex.x - ox * s - oy * j, y = ex.y - oy * s + ox * j; if (canStand(x, y, .5)) at = [x, y]; }
     }
     respawn(true, at);
-    if (G.rift && G.rift.z === z) riftPopulate();
+    if (G.rift && G.rift.z === z && !(window.Coop && Coop.guest)) riftPopulate();   // 협동 친구 쪽: 몹은 방장이 보내 줘요
     });
     G.exitCd = 1.2;
     loadSet(1); await loadDone();
     G.changing = false;
+    if (window.Coop) Coop.zoneReady(z);
     zoneTitle(z); if (msg) toast(msg, 2.2);
     save(); cloudPoke(z < 0 ? 'town' : 'zone');
   })();
@@ -3908,7 +3915,9 @@ function nearChest(r = 1.7) {
 }
 function openChest(c) {
   if (c.open) return;
+  if (window.Coop && Coop.guest && !c.net) { Coop.chest(c); return; }   // 협동 친구 쪽: 방장이 열어 줘요
   c.open = true; c.t = 0; questEvent('chest');
+  if (window.Coop && Coop.on) Coop.chestOpened(c);
   C.opened.push(spotKey('c', c.i));
   const T = CHEST[c.tier] || CHEST[0], L = Math.min(LV_CAP, areaLevel(MAP.zone) + Math.min(3, c.tier));
   const g = Math.max(1, Math.round(8 * Math.pow(1.07, L - 1) * (.7 + Math.random() * .6) * T.gold * (1 + ST.gold / 100)));
@@ -12936,6 +12945,7 @@ function terrainEvents(dt) {
 }
 function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   const p = G.player;
+  if (p.net) { if (window.Coop) Coop.hurtRemote(p, raw, fromX, fromY, attackerLevel, strong, src); return; }   // 협동: 친구 거울이 맞음 → 친구가 제 방어도로 맞아요
   if (p.iframe > 0 || G.over || p.veilT > 0) return;
   if (p.iceArmorT > 0 && G.atkE && alive(G.atkE)) { G.atkE.slowT = Math.max(G.atkE.slowT || 0, 1); G.atkE.slowK = Math.max(G.atkE.slowK || 0, .4); }   // 얼음 갑옷
   if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); if (p.hawkT > 0) hawkGuard(p); if (G.shades && G.shades.length) shadeGuard(fromX ?? p.x, fromY ?? p.y); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
@@ -13127,6 +13137,7 @@ function dealDamage(e, handItem, falloff = 1) {
   if (e.riftShield > 0) { dmg = Math.max(1, Math.round(dmg * .15)); glint(e.x, e.y, 3, '#ffe08a', false); }
   if (window.DN && DN.dmgOut) dmg = DN.dmgOut(e, dmg);   // 약화 저주·피의 의식 (dungeon.js)
   e.hp -= dmg; e.flash = .1;
+  if (window.Coop && Coop.on) Coop.onHit(e, dmg, crit);   // 협동: 방장이 때린 건 친구 화면에도
   { const skp = (SKILL_FX[rsk] || {}).pal, skEl = (rn && RUNES[rn].pal) || (['fire', 'cold', 'light'].includes(skp) ? skp : null), share = (fire + cold + light) / Math.max(1, roll);
     e.lastHit = { dmg, crit, t: G.time, sk: !!rsk, el: skEl || (share >= .25 ? (fire >= cold && fire >= light ? 'fire' : cold >= light ? 'cold' : 'light') : null), kind: b.kind }; }   // 마지막 일격: 죽는 모습을 정한다
   if (rn) runeHit(e, dmg, rn, rsk);
@@ -13138,6 +13149,7 @@ function dealDamage(e, handItem, falloff = 1) {
   const heavy = (b.kind === 'smash' ? 2.2 : b.kind === 'cleave' ? 1.3 : fin ? 2 : hook ? 1.3 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
   const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = (6 + b.kb * 8) * heavy * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1);
   e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb;
+  if (e.net && window.Coop) Coop.hitInfo(e, { a, kb, crit, burn: fire > 0 ? fire / 3 : 0, cold: cold > 0, lh: e.lastHit });   // 협동 친구 쪽: 방장에게 보낼 때 밀침·원소·마지막 일격도
   if (kb > 13) fling(e);
   if (e.type === 'horn' && e.state === 'windup') { e.state = 'stun'; e.t = .5; } // hitting a charger mid wind-up interrupts it
   if (e.type === 'spore' && e.state === 'puff') { e.state = 'idle'; e.cd = 1.2; }
@@ -13859,8 +13871,10 @@ function deathStyle(e, bodyC) {
 }
 function killEnemy(e) {
   if (e.state === 'dead') return;
+  if (e.net && !e.netDie) { if (window.Coop) Coop.wantKill(e); return; }   // 협동 친구 쪽: 죽음은 방장이 알려 줄 때만 (그때까지 체력 1로 버팀)
   if (window.finaleKill && finaleKill(e)) return;   // 마지막 보스의 첫 쓰러짐·용·물러나 있는 동안 (dragon.js)
   e.state = 'dead'; e.t = e.type === 'boss' ? .35 : .6; G.kills++;
+  if (window.Coop && Coop.on) Coop.died(e);   // 협동 방장: 친구에게 알림
   affixOnDeath(e);
   { const P0 = G.player; e.dieA = P0 ? Math.atan2(e.y - P0.y, e.x - P0.x) : 0; e.dieW = isBeetle(e) || e.type === 'elite' ? .5 : e.type === 'bat' || e.type === 'spore' || e.type === 'wisp' ? 1.3 : 1; }   // 쓰러짐: 맞은 쪽 반대로 튕겨 나가요 C.killsTotal = (C.killsTotal || 0) + 1;
   if (e.bwMarkT > G.time) bwMarkSpread(e);   // 표적 지정: 고리가 가까운 적 둘에게 옮겨붙어요
@@ -14362,12 +14376,14 @@ const UNID_CSS = `
 function unidCSS() { if (document.getElementById('unidcss')) return; const st = document.createElement('style'); st.id = 'unidcss'; st.textContent = UNID_CSS + SHOP_CSS; document.head.appendChild(st); }
 unidCSS();
 function dropAt(x, y, what) {
+  if (window.Coop && Coop.guest) return;   // 협동 친구 쪽: 드롭은 방장이 만들어 보내 줘요
   if (what.item && lootFiltered(what.item)) { dustAway(x, y, what.item); return; }
   if (what.item) hideItem(what.item);   // 유니크 이상은 옵션을 숨긴 채(미확인)로 떨어질 수 있어요
   const a = Math.random() * 6.283, d = .3 + Math.random() * .7;
   let tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d;
   if (!canStand(tx, ty, .3)) { tx = x; ty = y; }
   G.drops.push({ ...what, x: tx, y: ty, fx: x, fy: y, hop: 0, id: Math.random().toString(36).slice(2) });
+  if (window.Coop && Coop.on) Coop.drop(G.drops[G.drops.length - 1]);   // 협동 방장: 친구에게도
   if (what.item && what.item.rarity >= 1) sound('drop' + Math.min(5, what.item.rarity));
 }
 /* 전설 레벨(12/1): 60레벨 뒤 경험치는 전설 레벨로 쌓인다. 오를 때마다 전설 포인트 1 → 네 갈래(갈래마다 최대 50)에 P 창에서 찍기 */
@@ -14570,6 +14586,7 @@ function gFitIn(list, BW, BH, it) {   // 창고 탭(C.stash가 아닐 수도 있
   return -1;
 }
 function pickUp(d) {
+  if (window.Coop && Coop.on && !Coop.pick(d)) return false;   // 협동 친구 쪽: 방장에게 부탁하고 답이 오면 주워요
   if (d.gold) { C.gold += d.gold; sound('coin'); coinPop(d.x, d.y, clamp(Math.round(Math.log2(d.gold + 1)), 2, 7)); }
   else if (d.idsc) pickScroll(d);
   else {
@@ -14773,6 +14790,7 @@ function update(dt) {
   if (!G.over && !G.changing && G.exitCd <= 0) for (const ex of MAP.exits) {
     if (Math.hypot(ex.x - p.x, ex.y - p.y) > 1.6) continue;
     if (G.rift) {   // 균열: the town trail leaves the rift; any other trail goes one floor down once the guardian is dead
+      if (window.Coop && Coop.guest && Coop.exit(ex)) break;   // 협동 친구 쪽: 아래층은 방장에게 부탁
       if (ex.to === 'town') { G.rift = null; changeZone(-1, 'rift', '균열에서 빠져나왔어요<small>광장의 균열 입구로 다시 들어갈 수 있어요</small>'); break; }
       if (!G.rift.cleared) { if (!G.gateMsg || G.time - G.gateMsg > 3) { setStatus('균열 수호자를 쓰러뜨려야 아래층 길이 열려요', 3); G.gateMsg = G.time; } const a = Math.atan2(p.y - ex.y, p.x - ex.x); p.x = ex.x + Math.cos(a) * 1.7; p.y = ex.y + Math.sin(a) * 1.7; break; }
       startRift(G.rift.depth + 1); break;
@@ -14886,9 +14904,13 @@ function update(dt) {
 
   // enemies
   if (G.enemies.some(e => e.awake && e.type !== 'boss')) flowUpdate(); else FLOW.on = false;   // 열린 맵 길찾기 격자
+  const CO = window.Coop && Coop.on, coOver = G.over;   // 협동(coop.js): 몹마다 노릴 사람을 고르고, 친구를 노리는 틱 동안만 G.player를 친구 거울로
   for (const e of G.enemies) {
+    if (CO) { G.player = p; G.over = coOver; }
     if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
-    const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy) + (p.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
+    if (e.net) { Coop.mobTick(e, dt); continue; }   // 협동 친구 쪽: 방장이 보내는 자리를 따라갈 뿐 AI는 없어요
+    const tg = CO ? Coop.target(e, p) : p; if (tg !== p) { G.player = tg; G.over = false; }
+    const dx = tg.x - e.x, dy = tg.y - e.y, dist = Math.hypot(dx, dy) + (tg.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
     // packs sleep until you come close or hit one of them, then the whole pack wakes
     if (!e.awake && e.state !== 'dead') {
       const gated = e.type === 'boss' && G.door && G.door.boss === e && !G.door.done;   // 문 뒤의 보스: 문이 쾅 닫히고 화로가 켜진 뒤에 깨요
@@ -14958,6 +14980,7 @@ function update(dt) {
         const w = flowSteer(e); if (w) { const m = Math.hypot(mx, my), a = Math.atan2(w.y - ey0, w.x - ex0); mx = Math.cos(a) * m; my = Math.sin(a) * m; e.yaw = a; } }
       if (!(PITS && pitFall(e, mx, my, flying))) { e.bonk = moveBy(e, mx, my, e.r); if (flying && alive(e) && Math.hypot(e.vx, e.vy) > 4 && (e.bonk || Math.hypot(e.x - ex0, e.y - ey0) < Math.hypot(mx, my) * .6)) wallSlam(e); } }
   }
+  if (CO) { G.player = p; G.over = coOver; }
   G.atkE = null;
   ageSpikes(dt);   // 이번 프레임에 바위를 흘린 보스가 없으면(쓰러짐·없음) 세상 시간으로
   // keep enemies from stacking on each other or the player
@@ -15184,7 +15207,7 @@ function updateSigs(dt) {
     if (g.rocks) { const n0 = G.spikes.length; bruteSlabs(g.x, g.y, g.a, Math.round(g.len / .85), .85); if (g.who === 'rift') tintSlabs(n0, RIFT_SLAB); dustRing(g.x + Math.cos(g.a) * 1.5, g.y + Math.sin(g.a) * 1.5, 10, 1.4); }
     if (g.roots) for (let k = 0; k < 20; k++) { const b = k / 20 * 6.283; G.spikes.push({ x: g.x + Math.cos(b) * 3, y: g.y + Math.sin(b) * 3, a: b, t: -k * .01 }); }
     if (g.meteor || g.shape === 'inverse') G.flash = Math.max(G.flash || 0, .3);
-    for (const e of G.enemies) if (e.type !== 'boss' && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');
+    for (const e of G.enemies) if (e.type !== 'boss' && !e.net && sigInside(g, e.x, e.y)) envHit(e, .45, g.col, '보스 공격에 졸개들이 휘말렸어요!');   // 협동 친구 쪽 거울 몹은 방장이 맞혀요
     if (p.roll <= 0 && sigInside(g, p.x, p.y)) { hurtPlayer(hitDamage(g.lvl) * g.mul, cx, cy, g.lvl, true, 'boss'); if (g.el === 'cold') p.chill = 2; if (g.web && window.DN) DN.snare(1.4); }
   }
   G.sigs = G.sigs.filter(g => g.t < g.T + .35);
@@ -19191,7 +19214,7 @@ function draw() {
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
   const CP = window.Camp && Camp.on;   // 야영지 (camp.js): 고르는 동안 주인공은 숨고, 모닥불 둘레의 사람·소품을 그려요
-  const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); drawShades(); drawKnives();   // 귀환: 몸이 빛으로 흩어짐·맺힘 if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
+  const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); if (window.Coop && Coop.on) Coop.draw(); drawShades(); drawKnives();   // 귀환: 몸이 빛으로 흩어짐·맺힘 if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }
   if (CP) Camp.draw();
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
   for (const e of G.enemies) { SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null; SHARD_E = null;
@@ -19295,6 +19318,7 @@ function drawLabels() {
     const [x, y] = toScreen(q.sx, q.sy);
     want.set('e' + e.uid, { x, y, elite: true, color: lvColor(e), text: `${affixName(e)}${ELITE_NAME(e)} · 정예 Lv ${e.lvl}` });
   }
+  if (window.Coop && Coop.on) Coop.label(want, onView);   // 협동: 친구 이름표
   const ln = G.player && !G.over && !MAP.town ? nearLantern() : -1;
   if (MAP.town && G.player) {
     const n = nearNpc();
@@ -21926,7 +21950,7 @@ function deathUI() {
 @keyframes dIn{from{opacity:0}to{opacity:1}}`; document.head.appendChild(st); }
   d = document.createElement('div'); d.id = 'deathui';
   const rift = !!G.rift, z = C.zone;
-  d.innerHTML = `<h1>죽었습니다</h1><p>${C.level < 50 ? '잃은 것은 없어요' : '경험치 일부를 잃었어요'}</p><div class="row">${rift ? '' : '<button data-k="dun">던전 초입부터</button>'}<button data-k="town">마을부터</button></div>`;
+  d.innerHTML = `<h1>죽었습니다</h1><p>${C.level < 50 ? '잃은 것은 없어요' : '경험치 일부를 잃었어요'}</p>${window.Coop ? Coop.deathNote() : ''}<div class="row">${rift ? '' : '<button data-k="dun">던전 초입부터</button>'}<button data-k="town">마을부터</button></div>`;
   if (!rift) d.querySelector('[data-k=dun]').onclick = () => { if (G.changing) return; d.remove(); changeZone(z, 'start'); };
   d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); };
   document.body.appendChild(d);
@@ -21937,6 +21961,7 @@ function frame(now) {
   try { hudStack(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
   deathUI();
   G.dtLast = clamp((now - last) / 1000, 0, .04); update(G.dtLast);
+  if (window.Coop && Coop.on) { try { Coop.tick(clamp((now - last) / 1000, 0, .1)); } catch (e) { console.warn(e); } }   // 협동: 멈춰 있어도 자세·연결은 이어져요
   updateMusic(clamp((now - last) / 1000, 0, .1));
   last = now;
   draw();

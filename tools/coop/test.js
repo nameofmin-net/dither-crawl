@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 균열 2인 협동 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 방 만들기 → 코드로 참가(가짜 Firestore·진짜 WebRTC) → 균열 1층 같이 들어가기 →
-// 몹 목록 같음 → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치가 친구 화면에 → 드롭 줍기 → 죽음·부활 → 다음 층 → 나가기.
+// 몹 목록 같음 → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치가 친구 화면에 → 드롭 줍기 → 죽음·부활 →
+// 친구의 평타·스킬이 방장 화면에(그림자 세계) → 즉사기 바닥이 두 화면에 같음 → 다음 층 → 나가기.
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움)
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -33,9 +34,9 @@ async function fakeFs(route, req) {
   return json(400, {});
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(page, fn, what, ms = 15000) {
+async function until(page, fn, what, ms = 15000, arg) {
   const t0 = Date.now();
-  while (Date.now() - t0 < ms) { if (await page.evaluate(fn)) return; await sleep(100); }
+  while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return; await sleep(100); }
   throw new Error('timeout: ' + what);
 }
 let fails = 0;
@@ -60,6 +61,8 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   }
   const H = await open('h', 'u-host'), Gp = await open('g', 'u-guest');
   await H.evaluate(() => { C.name = '방장'; C.riftBest = 7; }); await Gp.evaluate(() => { C.name = '친구'; C.riftBest = 2; });
+  // 방장은 내내 안 맞게 (Lv 1 훈련장 캐릭터가 Lv 48 균열에 들어가요. 친구만 맞고 쓰러져 봐요)
+  await H.evaluate(() => setInterval(() => { if (G.player) G.player.iframe = Math.max(G.player.iframe || 0, .5); }, 50));
 
   // 1. 방 만들기 → 코드 → 참가 → 연결
   await H.evaluate(() => Coop.make());
@@ -105,6 +108,8 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await until(Gp, () => G.player.hp < ST.maxHp, '친구가 몹에게 맞음', 12000).then(() => ok(true, '몹이 가까운 친구를 때림 (hurt 전달)')).catch(e => ok(false, e.message));
   ok(await H.evaluate(u => G.enemies.find(e => e.uid === u).coopTg === 'g', tgt.u), '방장 쪽 몹이 친구를 노리는 중(coopTg)');
   ok(await H.evaluate(() => G.player.hp === ST.maxHp || G.player.hp > 0), '방장은 그동안 안 맞음');
+  // 깨운 무리가 계속 쫓아와요: 죽음 시험(7) 전까지는 친구도 안 맞게 (운 나쁘면 Lv 48 몹에 여기서 쓰러져 줍기를 못 해요)
+  await Gp.evaluate(() => { window.__inv = setInterval(() => { if (G.player && !G.over) { G.player.iframe = Math.max(G.player.iframe || 0, .5); if (G.player.hp < ST.maxHp * .6) G.player.hp = ST.maxHp; } }, 50); });
 
   // 5. 처치 → 친구 화면에서도 죽음·경험치
   const xpG0 = await Gp.evaluate(() => C.xp + C.level * 1e6), xpH0 = await H.evaluate(() => C.xp + C.level * 1e6);
@@ -122,6 +127,7 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   // 6. 드롭: 방장이 금화를 떨어뜨림 → 친구 화면에 보임 → 친구가 주움 → 둘 다 사라지고 친구 골드 +
   const gold0 = await Gp.evaluate(() => C.gold);
   await Gp.evaluate(() => { G.player.x = MAP.clearings[1].x; G.player.y = MAP.clearings[1].y; });
+  await H.evaluate(() => { G.player.x = MAP.clearings[0].x; G.player.y = MAP.clearings[0].y; });   // 방장은 멀리 (금화 자석에 방장이 먼저 줍지 않게)
   await sleep(200);
   await H.evaluate(() => { const c = MAP.clearings[1]; dropAt(c.x + 3, c.y, { gold: 77 }); });
   await until(Gp, () => G.drops.some(d => d.gold === 77 && d.net), '친구 화면에 드롭');
@@ -131,12 +137,36 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   ok(gold1 >= gold0 + 77 && !hostHas, `드롭 줍기: 친구 골드 +${gold1 - gold0}(77 포함), 방장 쪽에서도 사라짐(${!hostHas})`);
 
   // 7. 죽음 → 친구 옆 부활
-  await Gp.evaluate(() => { G.player.hp = 1; G.player.iframe = 0; hurtPlayer(99999, null, null, 50, true, 'normal'); });
+  await Gp.evaluate(() => { clearInterval(window.__inv); G.player.hp = 1; G.player.iframe = 0; hurtPlayer(99999, null, null, 50, true, 'normal'); });
   await until(Gp, () => G.over, '친구 죽음');
   await until(H, () => Coop.peer.dead, '방장이 친구 죽음을 앎');
   ok(true, '죽음 전달');
   await until(Gp, () => !G.over && G.player.hp > 0, '친구 부활', 14000).then(() => ok(true, '10초 뒤 방장 옆에서 부활')).catch(e => ok(false, e.message));
   ok(await Gp.evaluate(() => Math.hypot(G.player.x - Coop.peer.M.x, G.player.y - Coop.peer.M.y) < 5), '부활 자리는 방장 옆');
+
+  // 7-1. 친구의 평타·스킬: 방장 쪽 그림자 세계가 다시 돌려 그려요 (그림자는 방장 몹을 안 때려요)
+  await H.evaluate(() => { window.VIS = { n: 0 }; const of = Coop.drawFx; Coop.drawFx = function () { of.apply(this, arguments); const pv = Coop._test.GH().pv, M = Coop.peer.M; let n = 0; if (pv) for (const k of ['arrows', 'fx', 'xfx', 'spins', 'fields']) n += (pv[k] || []).length; if (n || M.act || M.mv || M.leap || M.dash) VIS.n++; }; });
+  await Gp.evaluate(() => { G.player.x = Coop.peer.M.x + 1.5; G.player.y = Coop.peer.M.y; attack(); });
+  await until(H, () => VIS.n > 3, '방장 화면에 친구 평타', 3000).then(() => ok(true, '친구 평타가 방장 화면에')).catch(e => ok(false, e.message));
+  const sk = await Gp.evaluate(() => { const wk = weaponKind(), s = SKILL_LIST.find(s => s.w === wk && !s.passive && s.tier <= 6); if (!s) return null; skillState().ranks[s.id] = Math.max(1, skillState().ranks[s.id] || 0); G.player.mp = 1e9; G.player.lockT = 0; G.player.leap = null; G.player.mv = null; G.player.yaw = Math.PI; return castSkill(s.id) ? s.id : null; });
+  await H.evaluate(() => { VIS.n = 0; });
+  await sleep(900);
+  ok(!!sk && await H.evaluate(() => VIS.n > 3 && Coop._test.GH().err === 0), `친구 스킬(${sk})이 방장 화면에, 그림자 오류 0`);
+
+  // 7-2. 즉사기: 방장이 시작하면 친구 화면에도 같은 바닥 (같은 씨앗·같은 칸)
+  const bu = await H.evaluate(() => { const c = Coop.peer.M; const n0 = G.enemies.length; spawnEnemy('boss', c.x + 4, c.y, G.rift.L); const e = G.enemies[G.enemies.length - 1]; if (G.enemies.length === n0) return null; e.awake = true; e.state = 'chase'; e.coopTg = 'g'; window.__boss = e; return e.uid; });
+  if (bu != null) {
+    await until(Gp, u => G.enemies.some(e => e.uid === u), '친구 쪽 보스', 4000, bu);
+    await H.evaluate(() => Doom.start(window.__boss, 'stormward', G.player));
+    await until(Gp, u => { const e = G.enemies.find(e => e.uid === u); return e && e.doom; }, '친구 쪽 즉사기', 4000, bu).catch(() => {});
+    const grid = P => P.evaluate(u => { const e = G.enemies.find(e => e.uid === u), D = e && e.doom; if (!D) return null; let s = D.seed + ':'; for (const w of D.waves) for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) s += w.kill && w.kill(D.A.x + x, D.A.y + y) ? 1 : 0; return s; }, bu);
+    const g1 = await grid(H), g2 = await grid(Gp);
+    ok(!!g1 && g1 === g2, '즉사기 바닥이 두 화면에 같음 (씨앗·칸)');
+    await H.evaluate(() => { const e = window.__boss; e.doom = null; e.hp = 0; killEnemy(e); });
+    await sleep(600);
+    ok(await Gp.evaluate(u => !G.enemies.some(e => e.uid === u && e.state !== 'dead' && e.doom), bu), '보스가 쓰러지면 친구 쪽 즉사기도 끝');
+    await Gp.evaluate(() => { if (G.over) { G.over = false; G.player.hp = ST.maxHp; } });
+  } else ok(false, '보스 소환');
 
   // 8. 투사체·대표기 복사: 방장이 포자 덩이를 띄우면 친구에게도
   await H.evaluate(() => G.lobs.push({ x: 1, y: 1, x1: 2, y1: 2, t: 0, T: 1.2, lvl: 10 }));

@@ -8,8 +8,10 @@
    쫓아오는 운석 meteors · 격자 checker · 안→밖 inout · 반쪽→반쪽 halves · 끌어당김 pull · 따라오는 그물 follow · 포격 줄 lanes.
    brk가 있는 보스(성주·대족장)는 시전 동안 최대 체력의 그만큼을 깎으면 끊겨서 그로기.
    다 버티면 보스가 잠깐 그로기(받는 피해 +50%)에 5초 동안 받는 피해 +30%. 졸개도 휘말리면 쓰러져요.
-   game.js 갈고리: 적 루프(Doom.tick이 참이면 그 보스 AI는 쉼), draw(Doom.drawProps: 선돌·금화 더미·운석·고치), drawSkillFx(Doom.draw: 바닥),
-   drawLabels(Doom.hud), respawn(e.doom·doomN 지움). 도감엔 안 읽어요. */
+   game.js 갈고리: 적 루프(Doom.tick이 참이면 그 보스 AI는 쉼, 판정은 늘 내 캐릭터 me), draw(Doom.drawProps: 선돌·금화 더미·운석·고치), drawSkillFx(Doom.draw: 바닥),
+   drawLabels(Doom.hud), respawn(e.doom·doomN 지움). 도감엔 안 읽어요.
+   2인 협동(coop.js): 방장이 시작하면 'doom'(보스·씨앗·노리는 사람 tg·그때 자리)을 보내고, 친구 쪽은 거울 보스에 같은 바닥을 만들어(netStart) 제 캐릭터만 판정해요.
+   무늬를 정하는 주사위는 씨앗(D.rnd)이라 둘이 같고, '나를 겨누는' 무늬는 보스가 노리던 사람(who)을 겨눠요. 끝(끊김·쓰러짐)은 방장이 'doomx'로. */
 (() => {
   'use strict';
   const TAU = Math.PI * 2;
@@ -66,14 +68,18 @@
   const inA = (D, x, y) => { const dx = x - D.A.x, dy = y - D.A.y, r = D.A.r + 1.2; return dx * dx + dy * dy < r * r; };
   const okSpot = (D, x, y, r = .8) => canStand(x, y, r) && Math.hypot(x - D.A.x, y - D.A.y) < D.A.r - 1.2;
   const wave = (D, o) => { const w = Object.assign({ t0: 0, done: false, ready: !o.setup }, o); D.waves.push(w); return w; };
+  const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  // 무늬가 겨누는 사람: 혼자면 나, 협동이면 보스가 노리던 사람(tg 'h' 방장·'g' 친구) — 시작 순간은 방장이 보낸 자리(D.fix)
+  const CO = () => window.Coop && Coop.on && Coop.peer && Coop.peer.M ? Coop : null;
+  const who = D => { if (D.fix) return D.fix; const c = CO(); if (!c || !D.tg) return D.me; return (D.tg === 'g') === !!c.guest ? D.me : c.peer.M; };
   const disc = (cx, cy, r) => (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r;
 
   /* ---------- 방식마다 차례(wave) 짜기: kill(x,y) 죽는 곳 · hl 살 곳(금빛) · at 판정 시각 ---------- */
   const MECH = {
     safe(D) {   // 오르둔: 둘레가 모두 뿌리에 꿰이고, 사당 빛이 비치는 원 셋만 살아요
-      const { e } = D, p = G.player, S = [];
+      const { e } = D, p = who(D), S = [];
       for (let k = 0; k < 120 && S.length < 3; k++) {
-        const a = Math.random() * TAU, d = 3 + Math.random() * 6.5, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+        const a = D.rnd() * TAU, d = 3 + D.rnd() * 6.5, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
         if (!okSpot(D, x, y, 1.1) || Math.hypot(x - e.x, y - e.y) < e.r + 2.6 || S.some(q => Math.hypot(q.x - x, q.y - y) < 5)) continue;
         S.push({ x, y, r: 1.7 });
       }
@@ -83,9 +89,9 @@
       wave(D, { at: 4.2, kill: (x, y) => !inS(x, y), hl: inS });
     },
     cover(D) {   // 하르벤·짤그락: 보스에게서 쏟아지는 빛·불길을 선돌·금화 더미가 가린 그림자만 살아요
-      const { e, C } = D, p = G.player, P = [], a0 = Math.atan2(p.y - e.y, p.x - e.x);
+      const { e, C } = D, p = who(D), P = [], a0 = Math.atan2(p.y - e.y, p.x - e.x);
       for (let k = 0; k < 3; k++) for (let tr = 0; tr < 40; tr++) {
-        const a = a0 + 1.05 + k * 2.09 + (Math.random() - .5) * .5, d = 3.8 + Math.random() * 2.4, x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
+        const a = a0 + 1.05 + k * 2.09 + (D.rnd() - .5) * .5, d = 3.8 + D.rnd() * 2.4, x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d;
         if (!okSpot(D, x, y, 1) || P.some(q => Math.hypot(q.x - x, q.y - y) < 3)) continue;
         P.push({ x, y, r: .95, h: C.prop === 'gold' ? 1.5 : 2.9, kind: C.prop, t0: 0 }); break;
       }
@@ -112,7 +118,7 @@
       wave(D, { at: 4.2, kill: (x, y) => !inR(x, y), hl: inR });
     },
     behind(D) {   // 성주: 앞쪽 240°를 대검이 쓸어요 — 등 뒤, 또는 끊기
-      const { e } = D, p = G.player, a = Math.atan2(p.y - e.y, p.x - e.x), ca = Math.cos(a), sa = Math.sin(a), cosH = Math.cos(2.1), cx = e.x, cy = e.y;
+      const { e } = D, p = who(D), a = Math.atan2(p.y - e.y, p.x - e.x), ca = Math.cos(a), sa = Math.sin(a), cosH = Math.cos(2.1), cx = e.x, cy = e.y;
       D.lockYaw = a; e.yaw = a;
       const kill = (x, y) => { const dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy); return d < 2.3 || dx * ca + dy * sa >= cosH * d; };
       wave(D, { at: 4.4, kill, hl: (x, y) => !kill(x, y) && (x - cx) * (x - cx) + (y - cy) * (y - cy) < 81 });
@@ -125,7 +131,7 @@
         wave(D, {
           t0: t, at: t + T, n: k,
           setup(w) {
-            const p = G.player, sx = e.x, sy = e.y, a = Math.atan2(p.y - sy, p.x - sx), ca = Math.cos(a), sa = Math.sin(a), hw = 1.7;
+            const p = who(D), sx = e.x, sy = e.y, a = Math.atan2(p.y - sy, p.x - sx), ca = Math.cos(a), sa = Math.sin(a), hw = 1.7;
             let L = 4; for (let d = 1; d <= 26; d += .5) { if (!canStand(sx + ca * d, sy + sa * d, 1)) break; L = d; }
             w.ex = sx + ca * Math.max(1, L - .6); w.ey = sy + sa * Math.max(1, L - .6); w.a = a; D.lockYaw = a;
             w.kill = (x, y) => { const dx = x - sx, dy = y - sy, u = dx * ca + dy * sa, v = dy * ca - dx * sa; return u > -e.r && u < L + .8 && v < hw && v > -hw; };
@@ -142,7 +148,7 @@
         wave(D, {
           t0, at, n: k, meteor: true,
           setup(w) {
-            const p = G.player; let cx = p.x, cy = p.y;
+            const p = who(D); let cx = p.x, cy = p.y;
             const dx = cx - D.A.x, dy = cy - D.A.y, d = Math.hypot(dx, dy), m = D.A.r - 1;
             if (d > m) { cx = D.A.x + dx / d * m; cy = D.A.y + dy / d * m; }
             w.cx = cx; w.cy = cy; w.r = 3.4; w.kill = disc(cx, cy, w.r);
@@ -153,7 +159,7 @@
       }
     },
     checker(D) {   // 번개빛 수호자: 바둑판 칸 — 내가 선 칸 쪽이 먼저, 그다음 나머지
-      const p = G.player, a = Math.random() * TAU, ca = Math.cos(a), sa = Math.sin(a), s = 3, ox = D.A.x, oy = D.A.y;
+      const p = who(D), a = D.rnd() * TAU, ca = Math.cos(a), sa = Math.sin(a), s = 3, ox = D.A.x, oy = D.A.y;
       const par = (x, y) => { const u = ((x - ox) * ca + (y - oy) * sa) / s, v = ((y - oy) * ca - (x - ox) * sa) / s; return (Math.floor(u) + Math.floor(v)) & 1; };
       const P0 = par(p.x, p.y);
       wave(D, { at: 4.2, kill: (x, y) => par(x, y) === P0, bolt: true });
@@ -165,8 +171,8 @@
       wave(D, { at: 5.9, kill: in2, hl: (x, y) => !in2(x, y) && in3(x, y), imp: [cx, cy] });
     },
     halves(D) {   // 용: 내가 선 반쪽이 먼저 타고, 곧 나머지 반쪽
-      const p = G.player, A = D.A; let nx = p.x - A.x, ny = p.y - A.y; const d = Math.hypot(nx, ny);
-      if (d < 1.5) { const a = Math.random() * TAU; nx = Math.cos(a); ny = Math.sin(a); } else { nx /= d; ny /= d; }
+      const p = who(D), A = D.A; let nx = p.x - A.x, ny = p.y - A.y; const d = Math.hypot(nx, ny);
+      if (d < 1.5) { const a = D.rnd() * TAU; nx = Math.cos(a); ny = Math.sin(a); } else { nx /= d; ny /= d; }
       const side = (x, y) => (x - A.x) * nx + (y - A.y) * ny > 0;
       wave(D, { at: 4.4, kill: side });
       wave(D, { at: 6.2, kill: (x, y) => !side(x, y) });
@@ -179,12 +185,12 @@
       wave(D, { at: 4.6, kill: disc(c[0], c[1], C.r || 5), imp: c });
     },
     follow(D) {   // 거미 여왕: 머리 위 큰 고치 그물이 나를 따라오다 멈추고, 곧 떨어져요
-      const p = G.player;
+      const p = who(D);
       D.fol = { x: p.x, y: p.y, lock: 2.8, r: 3.6 };
       wave(D, { at: 4.0, kill: (x, y) => { const F = D.fol; return (x - F.x) * (x - F.x) + (y - F.y) * (y - F.y) < F.r * F.r; } });
     },
     lanes(D) {   // 모르그: 배를 가로지르는 포격 줄 — 한 줄만 비어요
-      const p = G.player, A = D.A, sh = MAP.ship, a = sh ? sh.a : 0, ca = Math.cos(a), sa = Math.sin(a), LW = 2.6;
+      const p = who(D), A = D.A, sh = MAP.ship, a = sh ? sh.a : 0, ca = Math.cos(a), sa = Math.sin(a), LW = 2.6;
       const lane = (x, y) => Math.floor(((x - A.x) * ca + (y - A.y) * sa) / LW + .5);
       const mine = lane(p.x, p.y), ok = [];
       for (let k = -8; k <= 8; k++) {
@@ -193,7 +199,7 @@
         if (n >= 3) ok.push(k);
       }
       const near = ok.filter(k => Math.abs(k - mine) <= 4);
-      const safeK = (near.length ? near : ok.length ? ok : [mine + 1])[Math.floor(Math.random() * (near.length || ok.length || 1))];
+      const safeK = (near.length ? near : ok.length ? ok : [mine + 1])[Math.floor(D.rnd() * (near.length || ok.length || 1))];
       D.lanes = { ca, sa, LW, safeK };
       wave(D, { at: 4.4, kill: (x, y) => lane(x, y) !== safeK, hl: (x, y) => lane(x, y) === safeK, cannon: true });
     },
@@ -252,12 +258,18 @@
     b.className = ''; void b.offsetWidth; b.className = 'on';
     banUntil = G.time + 3;
   }
-  function start(e, id) {
-    const C = cfgOf(id), p = G.player, A = arenaOf(e);
-    const D = { id, C, e, A, t: 0, waves: [], props: [], hp0: e.hp, need: C.brk ? e.maxHp * C.brk : 0, beatAt: -9, pose: C.pose, pt: C.pt ?? .5, idle: C.idle || 'chase', lockYaw: null, mv: null, rec: null };
-    (MECH[C.m] || MECH.out)(D);
+  // me: 판정할 내 캐릭터 · net: 협동 친구 쪽(방장이 보낸 시작 { seed, tg, ex, ey, eyaw, tx, ty })
+  function start(e, id, me, net) {
+    const C = cfgOf(id), p = me || G.player, A = arenaOf(e), c = CO();
+    const seed = net ? net.seed : Math.random() * 4294967296 | 0, tg = net ? net.tg : c && e.coopTg === 'g' ? 'g' : 'h';
+    const D = { id, C, e, A, me: p, tg, seed, rnd: rng(seed), net: !!net, t: 0, waves: [], props: [], hp0: e.hp, need: C.brk ? e.maxHp * C.brk : 0, beatAt: -9, pose: C.pose, pt: C.pt ?? .5, idle: C.idle || 'chase', lockYaw: null, mv: null, rec: null };
+    const e0 = [e.x, e.y, e.yaw];
+    if (net) { e.x = net.ex; e.y = net.ey; e.yaw = net.eyaw; D.A = arenaOf(e); }   // 친구 쪽 거울 보스: 방장 쪽 그 순간 자리에서 짜요
+    const t0 = net ? { x: net.tx, y: net.ty } : who(D), fx = D.fix = { x: t0.x, y: t0.y };
+    try { (MECH[C.m] || MECH.out)(D); } finally { D.fix = null; }
     D.end = Math.max(...D.waves.map(w => w.at));
     e.doom = D; e.doomN = (e.doomN || 0) + 1; e.vx = e.vy = 0;
+    if (c && !net && c.host) c.doomStart(e, { id, seed, tg, ex: e0[0], ey: e0[1], eyaw: e0[2], tx: fx.x, ty: fx.y });
     // 못 피하게 묶어 두는 것들은 풀어 줘요 (사슬·뿌리·거미줄·손아귀·혀) — 피할 수 있어야 즉사기예요
     p.rootT = 0; p.bindT = 0; p.webT = 0; p.webRoot = 0; p.heldZ = 0; p.holdBy = null; p.pull = 0; p.puller = null;
     if (G.sigs) G.sigs = G.sigs.filter(g => g.done);   // 하던 대표기 예고는 거둬요 (바닥이 겹쳐 헷갈리지 않게)
@@ -272,25 +284,36 @@
 
   /* ---------- 매 프레임 ---------- */
   const idleOk = (e, D0) => e.state === (D0 ? D0.idle : (cfgOf(idOf(e)).idle || 'chase')) && !e.rs && !(e.riftShield > 0) && !(e.jz > .4 && e.kind !== 'dragon');
-  function tick(e, dt, dx, dy, dist) {
+  // me: 내 캐릭터(협동에서 몹 루프가 G.player를 친구 거울로 바꿔 끼운 동안에도), over: 내가 쓰러졌는지
+  function tick(e, dt, dx, dy, dist, me, over) {
     if (window.GALLERY || e.type !== 'boss' || e.offstage) return false;
-    if (window.Coop && Coop.on) { if (e.doom) finish(e.doom, 'coop'); return false; }   // 2인 협동 균열에선 아직 안 씀 (친구 화면과 맞추지 않아서)
     const id = idOf(e);
     if (e.doomFor !== id) { e.doomFor = id; e.doomN = 0; e.doom = null; }
     let D = e.doom;
-    if (!D) {
+    me = me || G.player; if (over == null) over = G.over;
+    if (!D) {   // 시작: 보스가 노리는 사람(G.player) 기준
       if (e.doomCd > 0) e.doomCd -= dt;
       const n = e.doomN || 0;
       if (n >= AT.length || G.over || G.pro || MAP.town || !e.awake || e.hp / e.maxHp > AT[n] || e.doomCd > 0 || G.bossIntro) return false;
       if (!idleOk(e) || Math.hypot(G.player.x - e.x, G.player.y - e.y) > 18) return false;
-      D = start(e, id);
+      D = start(e, id, me);
     }
-    if (G.over) { finish(D, 'over'); return true; }
-    const p = G.player;
+    const P0 = G.player, O0 = G.over; G.player = me; G.over = over;   // 여기부터는 내 캐릭터로 (판정·끌림·글)
+    try { return run(D, dt, dx, dy); }
+    finally { G.player = P0; if (P0 !== me) G.over = O0; }   // 친구 차례였으면 그 값으로 (내가 쓰러진 건 me.hp로 몹 루프가 알아요)
+  }
+  // 협동 친구 쪽: 방장이 보낸 시작으로 거울 보스에 같은 바닥 (보스 몸·상태는 방장 스냅샷이 움직여요)
+  function netStart(e, m) { if (!e || !alive(e)) return; if (e.doom) finish(e.doom, 'net'); start(e, m.id, G.player, m); }
+  function netEnd(e, why) { const D = e && e.doom; if (!D) return; if (why === 'broke') { D.waves.forEach(w => { w.done = true; }); sound('doom_break'); setStatus(`즉사기 「${D.C.n}」가 끊겼어요! 그로기`, 2.6); } finish(D, why); }
+  function netTick(e, dt) { const D = e.doom; if (!D || !D.net) return; if (!alive(e)) { finish(D, 'dead'); return; } run(D, dt, G.player.x - e.x, G.player.y - e.y); }
+  function run(D, dt, dx, dy) {
+    const e = D.e, p = G.player, c = CO();
+    if (G.over && !(c && !c.peer.dead)) { finish(D, 'over'); return true; }   // 둘 다(혼자면 나) 쓰러지면 그만
     D.t += dt;
     // 끊기: 시전 동안 최대 체력의 brk만큼 깎으면
-    if (D.need && D.rec == null && D.hp0 - e.hp >= D.need) { broke(D); return true; }
-    // 몸: 멈춰서 기를 모아요 (돌진 중엔 구르기, 끝나면 잠깐 그로기)
+    if (!D.net && D.need && D.rec == null && D.hp0 - e.hp >= D.need) { broke(D); return true; }
+    // 몸: 멈춰서 기를 모아요 (돌진 중엔 구르기, 끝나면 잠깐 그로기) — 친구 쪽 거울 보스는 방장 스냅샷이 움직여요
+    if (!D.net) {
     e.vx = e.vy = 0;
     if (D.mv) {
       const M = D.mv; M.t += dt; const k = EASE.outQuad(clamp(M.t / M.T, 0, 1));
@@ -302,6 +325,7 @@
     if (D.lockYaw != null) e.yaw += clamp(angDiff(D.lockYaw, e.yaw), -6 * dt, 6 * dt);
     else if (D.rec == null) e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -2 * dt, 2 * dt);
     if (e.kind === 'dragon') e.jz = lerp(e.jz || 0, D.rec != null ? 0 : 2.4, 1 - Math.exp(-dt * 3));
+    }
     // 차례 준비·판정
     for (const w of D.waves) if (!w.ready && D.t >= w.t0) { w.ready = true; w.t0 = D.t; w.setup(w); }
     const w = D.waves.find(q => !q.done);
@@ -319,7 +343,7 @@
       for (let q = 0; q < 2; q++) { const a = Math.random() * TAU, r = 3 + Math.random() * 7; G.sparks.push({ x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, z: .1 + Math.random() * .6, vx: -Math.cos(a) * (5 + 4 * k), vy: -Math.sin(a) * (5 + 4 * k), vz: 0, t: 0, life: r / (6 + 4 * k), color: e.dn ? [214, 184, 120] : [190, 150, 255], small: true, float: true }); }
     }
     // 따라오는 그물
-    if (D.fol && D.t < D.fol.lock) { const F = D.fol, k = 1 - Math.exp(-dt * 3.4); F.x = lerp(F.x, p.x, k); F.y = lerp(F.y, p.y, k); }
+    if (D.fol && D.t < D.fol.lock) { const F = D.fol, k = 1 - Math.exp(-dt * 3.4), tp = who(D); F.x = lerp(F.x, tp.x, k); F.y = lerp(F.y, tp.y, k); }
     else if (D.fol && !D.fol.said) { D.fol.said = true; sound('web_snare', .9); setStatus('그물이 멈췄다 · 지금 빠져나와요!', 1.4); }
     // 보스 둘레 붉은 기운
     if (D.rec == null && Math.random() < .9) { const a = Math.random() * TAU, r = Math.random() * e.r * 1.3; G.sparks.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, z: .3 + Math.random() * 2, vx: 0, vy: 0, vz: 2 + Math.random() * 2, t: 0, life: .5 + Math.random() * .4, color: Math.random() < .55 ? [255, 50, 56] : [60, 4, 14], small: true, float: true }); }
@@ -327,7 +351,7 @@
     if (!w && D.rec == null) {
       D.rec = 1.6;
       if (!G.over) {
-        e.vulnT = Math.max(e.vulnT || 0, 5); e.vulnK = Math.max(e.vulnT > 0 ? e.vulnK || 0 : 0, .3);
+        if (!D.net) { e.vulnT = Math.max(e.vulnT || 0, 5); e.vulnK = Math.max(e.vulnT > 0 ? e.vulnK || 0 : 0, .3); }
         sound('doom_safe'); pfx('blessing', p.x, p.y, { r: 1, light: .6 });
         setStatus(`즉사기 「${D.C.n}」를 버텼다! 빈틈 — 5초 동안 받는 피해 +30%`, 2.8); bossStagger(e);
       }
@@ -342,7 +366,7 @@
     const p = G.player, e = D.e;
     if (!G.over && inA(D, p.x, p.y) && w.kill(p.x, p.y)) die(D);
     else if (!G.over && D.waves.some(q => !q.done)) sound('shim_soft', .6);
-    for (const o of G.enemies) if (o !== e && alive(o) && o.type !== 'boss' && inA(D, o.x, o.y) && w.kill(o.x, o.y)) envHit(o, o.type === 'elite' ? .6 : 1, [255, 60, 60], '즉사기에 졸개들이 휩쓸렸어요!');
+    if (!D.net) for (const o of G.enemies) if (o !== e && !o.net && alive(o) && o.type !== 'boss' && inA(D, o.x, o.y) && w.kill(o.x, o.y)) envHit(o, o.type === 'elite' ? .6 : 1, [255, 60, 60], '즉사기에 졸개들이 휩쓸렸어요!');
   }
   function boom(D, w) {
     const C = D.C, A = D.A, p = G.player, pal = palOf(C.pal), fx = C.fx, pts = [];
@@ -387,6 +411,8 @@
     const e = D.e;
     if (e.doom === D) e.doom = null;
     e.doomCd = CD; D.ended = true;
+    if (D.net) return;   // 친구 쪽 거울 보스는 방장이 움직여요
+    const c = CO(); if (c && c.host && why && why !== 'net') c.doomEnd(e, why);   // 끊김·쓰러짐·둘 다 쓰러짐: 친구 쪽 바닥도 거둬요
     if (why !== 'broke' && alive(e)) {
       e.state = D.idle; e.t = 0; e.cd = 1.2; e.vx = e.vy = 0;
       if (D.idle === 'up') e.upT = Math.max(e.upT || 0, 2.5);
@@ -532,5 +558,5 @@
     if (v) { const pb = Math.exp(-(D.t - D.beatAt) * 4), o = +(.35 + .55 * pb).toFixed(2); if (v._o !== o) { v.style.opacity = o; v._o = o; } }
   }
 
-  window.Doom = { tick, draw, drawProps, hud: hudTick, start: (e, id) => start(e, id || idOf(e)), CFG, idOf };
+  window.Doom = { tick, draw, drawProps, hud: hudTick, start: (e, id) => start(e, id || idOf(e)), netStart, netEnd, netTick, CFG, idOf };
 })();

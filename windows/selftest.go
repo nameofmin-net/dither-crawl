@@ -152,7 +152,7 @@ func (t *selfTest) run() {
 	t.eval(`window.__lz='wait';fetch('gallery-skills/fs_u_seal.gif').then(r=>r.blob().then(b=>{window.__lz=r.status+' '+r.headers.get('content-type')+' '+b.size})).catch(e=>{window.__lz='err '+e});1`)
 	time.Sleep(6 * time.Second)
 	t.set("lazy", t.eval(`String(window.__lz)`))
-	t.set("missing", t.eval(`window.__mz='wait';fetch('no/such/file.js').then(r=>{window.__mz=r.status}).catch(e=>{window.__mz='err'});1`))
+	t.eval(`window.__mz='wait';fetch('no/such/file.js').then(r=>{window.__mz=r.status}).catch(e=>{window.__mz='err'});1`)
 
 	// 전체화면: F11 키 → 상태, 다시 F11, Alt+Enter, 사용자 손짓 있는 requestFullscreen(DevTools)
 	ui(func() { bringToFront(hwnd); chromium.Focus() })
@@ -215,6 +215,7 @@ func (t *selfTest) run() {
 		t.set("after_login", t.eval(`JSON.stringify({errs:(window.__dcErr||[]).slice(-5),note:(document.querySelector('#cloudnote,#ocloud')||{}).textContent||''})`))
 	}
 	t.shot("shot3-end.png")
+	t.set("missing", t.eval(`String(window.__mz)`)) // 없는 파일 → 404
 	t.set("errs_end", t.eval(`JSON.stringify(window.__dcErr||[])`))
 	_ = unsafe.Pointer(nil)
 }

@@ -88,7 +88,7 @@
   };
   async function signIn() {
     if (!HOST_OK) return false;
-    note = ''; setBusy(APP ? '브라우저에서 구글 로그인을 마치고 「앱으로 돌아가기」를 눌러 주세요' : '구글 로그인 창을 여는 중…');
+    note = ''; setBusy(APP ? (APP.pc ? '브라우저에서 구글 로그인을 마치면 게임으로 돌아와요' : '브라우저에서 구글 로그인을 마치고 「앱으로 돌아가기」를 눌러 주세요') : '구글 로그인 창을 여는 중…');
     try {
       await loadFb();
       if (!user && APP) {

@@ -20887,12 +20887,13 @@ if ($('lblbtn')) $('lblbtn').textContent = '몬스터 이름표: ' + (mobLabels 
 // 전체화면: 페이지 전체(HUD 포함)를 전체화면으로(안드로이드 앱 window.DCApp은 처음부터 화면 가득이라 버튼 없음). 이 화면에서 쓸 수 없으면(전체화면이 막힌 창 안, 아이폰 사파리) 버튼을 아예 숨기고
 // Alt+Enter에는 브라우저 전체화면 안내만 띄운다 — 예전처럼 새 탭을 열면 저장이 따로라 새 게임·소리 없음으로 보였다(12/1)
 const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-const fsAvail = () => { const d = document, el = d.documentElement; if (window.DCApp) return false; return !!(el.requestFullscreen || el.webkitRequestFullscreen) && (d.fullscreenEnabled === true || d.webkitFullscreenEnabled === true); };
+const appFull = () => !!(window.DCApp && !window.DCApp.pc);   // 안드로이드 앱은 처음부터 화면 가득(몰입 모드). 윈도우 앱(DCApp.pc)은 전체화면을 켜고 끔(앱이 창을 화면 가득으로)
+const fsAvail = () => { const d = document, el = d.documentElement; if (appFull()) return false; return !!(el.requestFullscreen || el.webkitRequestFullscreen) && (d.fullscreenEnabled === true || d.webkitFullscreenEnabled === true); };
 function fsHint() { toast('이 화면에서는 전체화면을 켤 수 없어요<small>' + (TOUCHY() ? '브라우저 메뉴의 「홈 화면에 추가」로 열면 화면을 꽉 채워요' : '브라우저 전체화면(F11, 맥은 ⌃⌘F)을 써 주세요') + '</small>', 4); }
 function toggleFullscreen() {
   const d = document, el = d.documentElement;
   if (fsOn()) { const ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) ex.call(d); return; }
-  if (window.DCApp) return;   // 안드로이드 앱: 이미 화면 가득(몰입 모드)
+  if (appFull()) return;   // 안드로이드 앱: 이미 화면 가득(몰입 모드)
   if (!fsAvail()) return fsHint();
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   try { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(fsHint); } catch (e) { fsHint(); }

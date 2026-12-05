@@ -242,8 +242,12 @@ func setupWebView() {
 		s.PutIsPinchZoomEnabled(false)
 		s.PutIsSwipeNavigationEnabled(false)
 		s.PutAreDefaultScriptDialogsEnabled(true)
-		if ua, err := s.GetUserAgent(); err == nil && ua != "" {
-			s.PutUserAgent(ua + " DitherCrawlApp/" + appName + " (Windows)")
+		// 사용자 에이전트 뒤에 앱 이름(edge의 GetUserAgent는 결과 포인터를 잘못 넘겨 늘 실패 → 직접:
+		// 설정 객체는 최신 판 하나의 표라 ICoreWebView2Settings2의 get/put_UserAgent = 21·22번)
+		if ua := getStr(unsafe.Pointer(s), 21); ua != "" {
+			if p, err := windows.UTF16PtrFromString(ua + " DitherCrawlApp/" + appName + " (Windows)"); err == nil {
+				vcall(unsafe.Pointer(s), 22, uintptr(unsafe.Pointer(p)))
+			}
 		}
 	}
 

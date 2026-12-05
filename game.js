@@ -2337,7 +2337,7 @@ const RIFT_LORDS = ['redback', 'ashlord', 'frost'];   // 10층마다 차례로 (
 function riftFloorInfo(d) {
   const L = riftLevel(d), nBad = Math.min(4, 1 + Math.floor(d / 3)), nGood = d % 2 ? 1 : 0;
   const lord = d % 10 === 0 ? RIFT_LORDS[(d / 10 - 1) % 3] : null, ward = riftWardOf(d);
-  return { d, L, nBad, nGood, lord, ward, lordName: lord ? BOSSES[lord].name : ward ? '균열의 문지기' : '', shards: 2 + Math.floor(d / 2) + (lord ? 25 : ward ? 10 : 0), items: 2 + Math.floor(d / 4), ilvl: Math.min(LV_CAP, L + 1 + Math.floor(d / 3)), gold: Math.round(40 * Math.pow(1.08, L) * (1 + d * .15)) };
+  return { d, L, nBad, nGood, lord, ward, hpK: riftHpK(d), dmgK: riftDmgK(d), lordName: lord ? BOSSES[lord].name : ward ? '균열의 문지기' : '', shards: 2 + Math.floor(d / 2) + (lord ? 25 : ward ? 10 : 0), items: 2 + Math.floor(d / 4), ilvl: Math.min(LV_CAP, L + 1 + Math.floor(d / 3)), gold: Math.round(40 * Math.pow(1.08, L) * (1 + d * .15)) };
 }
 const riftStarts = best => { const a = [1]; for (let d = 5; d <= best; d += 5) a.push(d); return a; };   // 고를 수 있는 시작 층: 1층과 5의 배수층(최고 층까지)
 let riftSel = 0, riftSelBest = -1, riftAnim = 0;   // riftSel: 고른 시작 층(최고 층이 바뀌면 가장 깊은 층으로)
@@ -2484,7 +2484,7 @@ function renderRift(box) {
   const card = el(L2, 'rcardbox');
   const cv = document.createElement('canvas'); cv.width = 72; cv.height = 96; card.appendChild(cv); riftPortalStart(cv);
   el(card, 'rtitle', `균열 ${F.d}층<small>${F.lord ? '균열의 군주가 기다리는 층' : F.ward ? '균열의 문지기가 지키는 층' : F.d === 1 ? '틈의 첫 층 · 수호자가 지켜요' : '수호자를 쓰러뜨리면 다음 층'}</small>`);
-  el(card, 'rstat', `<span><img src="${riftIcon('lv')}" alt="">몬스터 <b>Lv ${F.L}</b></span><span><img src="${riftIcon('bad')}" alt="">변형 <b>▼${F.nBad}${F.nGood ? ` ▲${F.nGood}` : ''}</b></span><span><img src="${riftIcon('shard')}" alt="">조각 <b>+${F.shards}</b></span>`);
+  el(card, 'rstat', `<span><img src="${riftIcon('lv')}" alt="">몬스터 <b>Lv ${F.L}</b></span><span><img src="${riftIcon('bad')}" alt="">변형 <b>▼${F.nBad}${F.nGood ? ` ▲${F.nGood}` : ''}</b></span><span><img src="${riftIcon('shard')}" alt="">조각 <b>+${F.shards}</b></span><span title="층이 깊을수록(변형은 따로)">적 체력 <b>×${F.hpK.toFixed(1)}</b> · 피해 <b>×${F.dmgK.toFixed(2)}</b></span>`);
   const nextB = Math.ceil((F.d + 1) / 5) * 5, nextLord = nextB % 10 === 0, lordK = RIFT_LORDS[(nextB / 10 - 1) % 3];
   el(card, 'rlord' + (F.ward ? ' ward' : ''), F.lord ? `<img src="${riftIcon('skull')}" alt=""><span><b>${F.lordName}</b>가 틈을 넘어왔어요 · 조각 +25</span>` : F.ward ? `<img src="${riftIcon('skull', '#c9a8ff')}" alt=""><span><b>균열의 문지기</b> · 들어간 구역의 주인이 틈을 넘어와요 · 조각 +10<br><small style="color:#b8a0d8">10층마다는 균열의 군주</small></span>` : `<img src="${riftIcon('skull', nextLord ? null : '#c9a8ff')}" alt=""><span>${nextB}층의 ${nextLord ? '군주' : '문지기'} · <b>${nextLord ? BOSSES[lordK].name : '그 구역의 주인'}</b><br><small style="color:#c99a8a">${nextB - F.d}층 더 내려가면</small></span>`);
   { const s = el(L2, 'rsec'); el(s, 't', '보상 · 층을 정복하면'); el(s, 'rrew', `<span><img src="${riftIcon('shard')}" alt="">균열 조각 <b>+${F.shards}</b></span><span><img src="${riftIcon('chest', '#c9a8ff')}" alt="">장비 <b>${F.items}개</b> (Lv ${F.ilvl})</span><span><img src="${iconURL('gold')}" alt="">골드 약 <b>${F.gold.toLocaleString()}</b></span><span><img src="${iconURL('idscroll')}" alt="">식별 스크롤 <b>2장</b></span>`); hint(s, '수호자가 떨어뜨려요 · 떼거리·풍요 변형이면 더'); }
@@ -3430,7 +3430,7 @@ const xpNeedV1 = l => Math.round(80 * Math.pow(l, 2.25) + 120);   // 12/2까지�
 const XP_LATE = .012;
 const xpNeed = l => Math.round(Math.min(xpNeedV1(l), 540 * Math.pow(l, 1.3) + 200) * (1 + XP_LATE * Math.max(0, l - 10)));
 const mobXp = l => Math.round(6 * Math.pow(l, 1.4) + 6);
-const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg');   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
+const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg') * riftDmgK(G.rift ? G.rift.depth : 0);   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
 
 function computeStats() {
   const eq = C.equip, items = SLOTS.map(s => eq[s.id]).filter(Boolean);
@@ -3630,7 +3630,7 @@ function spawnEnemy(type, x, y, L) {
     charges: 0, gauge: 0, lock: 0, slow: 0, burn: 0, burnDps: 0, burnTick: 0, uid: Math.random(), frost, pal, alias: A ? A.id : null });
   { const e = G.enemies[G.enemies.length - 1]; if (e.r) e.r *= 1 + ((type === 'boss' ? 1.55 : MOB_SCALE[type] || 1) - 1) * .6; }
   if (A) { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * (A.hp || 1)); if (A.r) e.r = A.r; }
-  if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * (1 + G.rift.depth * .04)); }
+  if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * riftHpK(G.rift.depth)); }
   if (frost) { const e = G.enemies[G.enemies.length - 1]; if (type === 'fox') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.r = .5; } if (type === 'beetle') { e.hp = e.maxHp = Math.round(e.maxHp * 1.2); e.r = .7; } }
   if (window.DN) DN.spawned(G.enemies[G.enemies.length - 1], type0);   // 새 던전의 몹 (dungeon.js)
   if (type === 'elite' && !MAP.town && !window.GALLERY) rollAffixes(G.enemies[G.enemies.length - 1]);
@@ -3773,6 +3773,9 @@ const RIFT_MODS = [
   { id: 'loot', n: '풍요', d: '장비 드롭 +60%' },
   { id: 'xp', n: '깨달음', d: '경험치 +60%' },
 ];
+// 층 깊이에 따른 세기(12/5, 사용자: "조금 더 어려워져도 좋을 것 같고"): 적 체력 ×(1+층×.06)(예전 .04), 적 피해 ×(1+층×.035)(예전 없음) — 만렙에선 레벨이 59에서 멈추니 깊이는 이 둘과 변형으로만 어려워져요. 군주는 (45+층)/30, 문지기는 ×(1+층×.02)
+function riftHpK(d) { return 1 + d * .06; }
+function riftDmgK(d) { return 1 + d * .035; }
 function riftMul(k) {
   const R = G.rift; if (!R || !R.mods.includes(k)) return 1;
   return { hp: 1.6, dmg: 1.4, loot: 1.6, xp: 1.6 }[k] || 1;
@@ -3810,7 +3813,7 @@ function riftPopulate() {
     spawnEnemy('boss', at[0], at[1], L + 2);
     const e = G.enemies[G.enemies.length - 1];
     Object.assign(e, RIFT_WARD_K[id], { bossId: id, riftBoss: true, riftWard: true, state: 'chase' });
-    e.hp = e.maxHp = Math.round(e.maxHp * (BOSS_HPK[id] || 42) / 30 * RIFT_WARD_HP);
+    e.hp = e.maxHp = Math.round(e.maxHp * (BOSS_HPK[id] || 42) / 30 * RIFT_WARD_HP * (1 + R.depth * .02));
     at = null;
   }
   if (at && R.depth % 10 === 0) {   // 균열의 군주: every tenth floor one of the great foes comes through, rift-touched

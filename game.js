@@ -16556,20 +16556,39 @@ function gaitFoot(g, side, rk, S) {
   const t = (u - D) / (1 - D), e = t * t * (3 - 2 * t);
   return { x: -A + 2 * A * e, lift: H * Math.sin(Math.PI * Math.pow(t, .8 - .25 * rk)), c: 0, heel: 0, toe: t < .45 ? 1 - t / .45 : -clamp((t - .7) / .3, 0, 1), A };
 }
+/* 팔 흔들기 (12/5): 팔은 반대쪽 다리와 함께 움직여요 — 오른발이 앞으로 나가면(g = 0) 왼팔이 앞·오른팔이 뒤, 왼발이 나가면 거꾸로.
+   어깨에서 앞뒤로 흔들어 뒤로 갈 땐 손이 등 뒤까지 가고(팔꿈치를 펴며), 앞으로 올 땐 팔꿈치를 더 굽혀 손이 배 앞까지(달리기).
+   걸을 땐 거의 편 팔로 작게. 무기를 쥔 손은 무게만큼 덜 흔들어요(ARM_SWING, 방패·활·양손검은 따로).
+   어깨는 앞으로 가는 팔 쪽이 앞으로 돌고(twist) 골반은 반대로, 고개는 앞을 봐요 */
+const ARM_SWING = { stab: 1, fist: 1, shoot: 1, slash: .9, staff: .8, smash: .7, thrust: .55, cleave: 1 };
+const WPN_SWAY = { stab: .45, slash: .35, smash: .3, staff: .3, thrust: .3 };   // 손에 든 무기가 아래팔을 따라 도는 몫 (나머지는 무게로 버텨요)
+// 팔 흔들기 박자: +1이면 왼팔 앞·오른팔 뒤(오른발이 앞). lead면 팔 스프링(smoothPose)이 늦게 따라오는 만큼 앞당겨요.
+// 옆으로 걸으면 덜, 뒤로 걸으면 거꾸로 흔들어요(발도 그쪽으로 디디니까)
+function armSwingPhase(p, lead) {
+  const K = p.gaitK || 0, rel = p.stepRel || 0;
+  let g = p.walk || 0;
+  if (lead) { const f = Math.hypot(Math.cos(rel), GAIT_SIDE * Math.sin(rel)), om = K * (p.gaitV || 0) * Math.PI / (p.gaitS || 1.5) / f; g += Math.atan2(28 * om, 484 - om * om); }
+  return Math.cos(g) * Math.cos(rel);
+}
+// 흔드는 팔: 위팔 각 a(아래가 0, 앞으로 +), 팔꿈치 굽힘 b. s는 이 팔이 앞(+1)·뒤(−1), amp는 무게
+// 달리기: 위팔 −1.0(뒤) ~ +.5(앞), 팔꿈치 .45 ~ .9 — 뒤로 갈 땐 손이 등 뒤로 확실히 빠지고, 앞으로 올 땐 아래팔이 배 앞에서 앞을 가리켜요
+const armSwingA = (s, rk, amp) => [lerp(-.05, -.25, rk) * (.5 + .5 * amp) + s * lerp(.4, .75, rk) * amp, lerp(.25, .68, rk) + s * lerp(.1, .23, rk) * amp];
+const armSwingF = rk => lerp(.5, .98, rk);   // 아래팔이 앞뒤로 도는 크기 (a + b)
 function heroPoseBase(p) {
   const kind = ST.mainBase.kind, bow = kind === 'shoot', shield = C.equip.off && BASES[C.equip.off.base].slot === 'off';
   if (p.roll > 0) return rollPose(1 - p.roll / ROLL_T);
-  // run cycle: legs step through (feet lift on the way forward), arms swing against the legs with bent elbows,
+  // run cycle: legs step through (feet lift on the way forward), arms swing against the legs (팔 흔들기 위),
   // the body dips at each footfall and leans into the run; standing still it breathes
   const g = p.walk || 0, K = p.gaitK || 0, breathe = Math.sin(G.time * 2.2) * (1 - K);
   const rk = p.runK == null ? 1 : p.runK, gS = p.gaitS || 1.5, c = Math.max(gaitFoot(g, 1, rk, gS).c, gaitFoot(g, -1, rk, gS).c);
   // 달리기: 디딘 발 위에서 눌렸다가(가장 낮음) 차고 나가 떠요 · 걷기: 디딘 다리 위를 지날 때 가장 높아요
   const bobZ = K * (rk * .08 * (1 - c) + (1 - rk) * .045 * c), dip = K * (rk * .07 * c + (1 - rk) * .04 * (1 - c));
-  const swing = Math.cos(g) * (.4 + .2 * rk) * K;
-  const armL = bow ? 1.1 : shield ? .75 : .08 + swing + breathe * .02;
-  const idle = { crouch: .08 + K * .08 + dip - breathe * .015, lean: K * (.1 + .14 * rk), stance: .16 * (1 - K), armR: .3 - swing * .9 + K * .1,
-    armL, bendR: .18 + K * (.45 + .3 * rk), bendL: .2 + (bow || shield ? 0 : K * (.45 + .3 * rk)), z: bobZ, gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: p.stepRel || 0,
-    twist: -Math.cos(g) * (.12 + .1 * rk) * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
+  const sw = armSwingPhase(p, true), [aR, bR] = armSwingA(-sw, rk, ARM_SWING[kind] ?? 1), [aL, bL] = armSwingA(sw, rk, bow ? .8 : G.pro ? .7 : 1);
+  const armL = bow ? lerp(1.1, aL, K) : shield ? lerp(.75, .05 + .2 * sw, K) : lerp(.08 + breathe * .02, aL, K);   // 방패: 몸 앞 허리께에 붙여 들고 조금만 흔들어요
+  const bendL = shield ? lerp(.2, 1.0 + .1 * sw, K) : lerp(.2, bL, K), tw = sw * (.12 + .1 * rk) * K;
+  const idle = { crouch: .08 + K * .08 + dip - breathe * .015, lean: K * (.1 + .14 * rk), stance: .16 * (1 - K), armR: lerp(.3, aR, K),
+    armL, bendR: lerp(.18, bR, K), bendL, z: bobZ, gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: p.stepRel || 0,
+    twist: tw, twG: armSwingPhase(p) * (.12 + .1 * rk) * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
   if (kind === 'cleave' && !shield) { const H = HOLD2H, k = 1 - .35 * K; idle.twist += H.twist * k; idle.look -= H.twist * k * .6; idle.lean += H.lean; idle.stance += .06 * (1 - K); }   // 양손검: 오른쪽 허리에 두 손, 어깨를 살짝 감아요
   if (p.atk > 0 && p.act) {
     const P = ACT_POSES[p.act.kind === 'fist' && fistForm(p.act) !== 'jab' ? 'fist_' + fistForm(p.act) : p.act.kind] || ACT_POSES.slash, ph = swingPhase(p);
@@ -16984,7 +17003,7 @@ function heroFigure(px, py, yaw, pose, t) {
   const shA = hipA + Math.sin(lean) * .95, shZ = hipZ + Math.cos(lean) * .95;
   const neck = P(shA, 0, shZ + .08), head = P(shA + Math.sin(lean) * .32, 0, shZ + .36);
   // 고개: the face can turn on its own (look), ahead of the shoulders; hair, eyes, nose and helm follow the face
-  const lk = pitch ? 0 : clamp((pose.look ?? 0) + (pose.twist || 0) * .6, -1.3, 1.3), lc = Math.cos(lk), ls = Math.sin(lk);
+  const lk = pitch ? 0 : clamp((pose.look ?? 0) + ((pose.twist || 0) - (pose.twG || 0)) * .6, -1.3, 1.3), lc = Math.cos(lk), ls = Math.sin(lk);   // 걸음으로 도는 어깨(twG)는 고개가 따라가지 않아요
   const hfx = fx * lc + sx * ls, hfy = fy * lc + sy * ls, hsx = -hfy, hsy = hfx;
   const stance = pose.stance == null ? .2 : pose.stance;
   // each foot: the planted stance, blended with the step cycle; feet stay on the ground (z ≥ 0) even when the body bobs
@@ -17150,22 +17169,24 @@ function hold2h(p, fx, fy) {
   const bob = Math.abs(Math.cos(g)) * .05 * K, sw = Math.cos(g) * .1 * K;   // 걸으면 걸음마다 살짝 들썩이고 칼끝이 좌우로 흔들려요
   const pt = H.pitch - .08 * K + Math.abs(Math.sin(g)) * .06 * K, yi = H.yawIn + sw, cp = Math.cos(pt);
   const d = [(fx * Math.cos(yi) - sx * Math.sin(yi)) * cp, (fy * Math.cos(yi) - sy * Math.sin(yi)) * cp, -Math.sin(pt)];
-  return { f: H.f + .04 * K, s: H.s, z: H.z - bob, d };
+  return { f: H.f + .04 * K - armSwingPhase(p) * .07 * K, s: H.s, z: H.z - bob, d };   // 팔 흔들기(12/5): 오른쪽 어깨가 뒤로 돌 땐 자루도 조금 뒤로
 }
 // where the weapon tip is during a swing (or at rest), for each kind of weapon
-function weaponTip(p, kindName, hand, reach, k, fx, fy) {
+function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
   const at = (a, r, z) => [p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, z];
   if (k == null) {
     const len = { stab: .55, slash: 1.05, cleave: 1.35, smash: .95, thrust: 1.2 }[kindName] || 1;
-    // 걷기 무기 자세: heavy weapons ride on the shoulder and bounce with each step; blades are carried low,
-    // point trailing back, swinging a little against the stride; standing still the weapon stands up
-    const K = p.gaitK || 0, g = p.walk || 0, bob = Math.abs(Math.cos(g)) * .1 * K, sw = Math.cos(g) * .25 * K;
-    if (kindName === 'thrust') return [hand[0] + fx * lerp(1.3, .7, K) - fy * .2 * K, hand[1] + fy * lerp(1.3, .7, K) + fx * .2 * K, hand[2] + lerp(1.0, .55, K) + bob];
+    // 걷기 무기 자세: heavy weapons ride high and bounce with each step; blades are carried low, point trailing back;
+    // standing still the weapon stands up. 팔 흔들기(12/5): 손목은 굳은 채라 무기가 아래팔과 같이 앞뒤로 돌아요
+    // (팔이 앞으로 오면 칼끝이 뒤로 눕고, 뒤로 가면 칼끝이 들려요). sd: 쥔 손(1 오른손, −1 왼손)
+    const K = p.gaitK || 0, g = p.walk || 0, bob = Math.abs(Math.cos(g)) * .1 * K, rk = p.runK == null ? 1 : p.runK;
+    const rot = -sd * armSwingPhase(p) * armSwingF(rk) * (sd > 0 ? ARM_SWING[kindName] ?? 1 : 1) * K * (WPN_SWAY[kindName] ?? .3), rc = Math.cos(rot), rs = Math.sin(rot);
+    const out = (f, s, u) => { const f2 = f * rc - u * rs, u2 = f * rs + u * rc; return [hand[0] + fx * f2 - fy * s, hand[1] + fy * f2 + fx * s, hand[2] + u2]; };
+    if (kindName === 'thrust') return out(lerp(1.3, .7, K), .2 * K, lerp(1.0, .55, K) + bob);
     if (kindName === 'cleave') { const d = hold2h(p, fx, fy).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검: 앞·아래로 (HOLD2H)
     const heavy = kindName === 'cleave' || kindName === 'smash';
-    const back = heavy ? lerp(-.35, -.55 - sw * .3, K) : lerp(.35, -.55 + sw, K), up = heavy ? lerp(len, len * .62 + bob, K) : lerp(len, len * .35 - bob * .5, K);
-    const side = heavy ? .25 * K : .3 * K;
-    return [hand[0] + fx * back - fy * side, hand[1] + fy * back + fx * side, hand[2] + up];
+    const back = heavy ? lerp(-.35, -.55, K) : lerp(.35, -.55, K), up = heavy ? lerp(len, len * .62 + bob, K) : lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K);
+    return out(back, (heavy ? .25 : .3) * K * sd, up);
   }
   const d = p.atkDir;
   switch (kindName) {
@@ -17560,17 +17581,23 @@ function drawHero() {
     let hR = up > 0 ? lerp3(string, anchor, draw) : rest;
     if (flick > 0) hR = lerp3(hR, after, Math.sin(flick * Math.PI / 2) * (1 - draw));
     if (!ph && !(p.aimT > 0) && !drawing) hR = rest;
-    pose.ikL = bowH; pose.ikLW = 1; pose.ikR = hR; pose.ikRW = up > 0 || ph ? Math.max(.6, up) : 0;
-    pose.twist = -.25 * up;
+    // 활을 든 채 달리기 (12/5): 겨누지 않을 땐 활 팔도 다른 팔처럼 흔들고(heroPoseBase), 활은 아래팔을 따라 앞뒤로 기울어요
+    const carry = (p.gaitK || 0) * (1 - up);
+    pose.ikL = bowH; pose.ikLW = 1 - carry; pose.ikR = hR; pose.ikRW = up > 0 || ph ? Math.max(.6, up) : 0;
+    pose.twist = lerp(pose.twist || 0, -.25, up);
     let ori = null, drw = draw > .02 ? draw : 0;
     if (bwq) {   // 활 스킬: 두 손 자리·활 방향(눕히기·하늘로)·당긴 정도를 w만큼
       const H = bwHands(bwq, p, yawD, bz), w = bwq.w;
-      pose.ikL = lerp3(pose.ikL, H.bowH, w); pose.ikR = lerp3(pose.ikRW > 0 ? pose.ikR : rest, H.hR, w); pose.ikRW = lerp(pose.ikRW, 1, w);
+      pose.ikL = lerp3(pose.ikL, H.bowH, w); pose.ikLW = lerp(pose.ikLW, 1, w); pose.ikR = lerp3(pose.ikRW > 0 ? pose.ikR : rest, H.hR, w); pose.ikRW = lerp(pose.ikRW, 1, w);
       pose.twist = lerp(pose.twist, bwq.body && bwq.body.twist != null ? bwq.body.twist : -.25, w);
       ori = H.ori; drw = lerp(drw, H.dr, w); if (drw < .02) drw = 0;
     }
     if (p.leap && p.leap.phase === 'air' && p.leap.flip) { pose.ikLW = 0; pose.ikRW = 0; pose.twist = 0; }   // 공중제비: 팔은 몸을 따라 돌아요
     const fig = heroFigure(p.x, p.y, yawD, pose, look);
+    if (!ori && carry > .01 && !bwq) {   // 든 활: 윗끝을 앞으로 조금 눕히고, 팔이 앞으로 오면 더·뒤로 가면 덜
+      const b = carry * (.22 + .75 * armSwingPhase(p) * armSwingF(p.runK ?? 1) * .8), cb = Math.cos(b), sb = Math.sin(b), F = [fig.fx, fig.fy, 0];
+      ori = { F: [F[0] * cb, F[1] * cb, -sb], U: [F[0] * sb, F[1] * sb, cb], S: [-fig.fy, fig.fx, 0] };
+    }
     drawBow(p, fig.handL, fig.handR, fig, drw, ori);
     if (bwq && bwq.prop === 'trap') drawTrapFolded(fig.handR[0], fig.handR[1], fig.handR[2] - .3, yawD, 0);   // 덫 설치: 오른손에 접힌 덫
     return;
@@ -17684,8 +17711,8 @@ function drawHero() {
   const fig = heroFigure(p.x, p.y, yawD, pose, look);
   if (p.shade) p.shade.fig = fig; else p.shadeFig = fig;   // 그림자 분신·장막: 눈 자리
   // the tip blends from its rest place into the act, so the blade never jumps
-  const tipOf = (kn, hand, reach, active) => {
-    const rest = weaponTip(p, kn, hand, reach, null, fig.fx, fig.fy);
+  const tipOf = (kn, hand, reach, active, sd = 1) => {
+    const rest = weaponTip(p, kn, hand, reach, null, fig.fx, fig.fy, sd);
     if (!active || !ph) return rest;
     const b = bladeK(ph), at = weaponTip(p, kn, hand, reach, b.k, fig.fx, fig.fy);
     return b.rest > 0 ? lerp3(at, rest, b.rest) : at;
@@ -17708,7 +17735,7 @@ function drawHero() {
   if (off) {
     const ob = BASES[off.base];
     if (ob.slot === 'off') { if (!thrownShield) drawShield(fig.handL, fig, off); }
-    else { let to = tipOf('stab', fig.handL, reachOf(off), p.offTurn);
+    else { let to = tipOf('stab', fig.handL, reachOf(off), p.offTurn, -1);
       if (mvL && mvL.Ld) { const h = fig.handL, d = mvL.Ld, g = GRIP_LEN.stab || .5; to = lerp3(to, [h[0] + d[0] * g, h[1] + d[1] * g, h[2] + d[2] * g], clamp(mvL.Lw, 0, 1)); }
       if (p.mv && p.mv.dg) dgTrailAdd(p.mv, -1, fig.handL, to);
       drawHeld(off, fig.handL, to, fig.fx, fig.fy); enhGlow(off, fig.handL, to); }

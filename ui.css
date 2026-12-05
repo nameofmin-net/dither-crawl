@@ -203,17 +203,7 @@ html.touch #town .wayside { width: 200px; flex: none; }
 html.touch #town .waymap { flex: 1; }
 html.touch #town .t-rift .wayside { flex: 1 1 0; width: auto; }
 html.touch #town .wayrow { grid-template-columns: 62px repeat(3, minmax(0, 1fr)); }
-/* 스킬 창: 원래 폰 배치(세 칸)를 그대로 키움 */
-html.touch #town #townbox.skw { padding: 8px 12px 8px; grid-template-columns: minmax(0, 1fr); }
-html.touch #town .skw .skhead { padding-right: 104px; flex-wrap: nowrap; }
-html.touch #town .skw .skhead .t { flex: none; white-space: nowrap; }
-html.touch #town .skw .skhead .wl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html.touch #town .skw .skhead .pt { flex: none; white-space: nowrap; }
-html.touch #town .skw .skmain { grid-template-columns: 124px minmax(0, 1fr) 270px; }
-html.touch #town .skw .sktree { grid-template-rows: repeat(5, 84px); overflow-y: auto; }
-html.touch #town .skw .node .ic { width: 48px; height: 48px; }
-html.touch #town .skw .skfoot { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-html.touch #town .skw .skdet { overflow-y: auto; }
+/* 스킬 창: 전체화면 세 칸(12/5) — 배치는 game.js SKW_CSS(폰은 html.touch 줄) */
 
 /* 가방·능력치: 한 번에 하나만, 화면을 다 씀 (가방은 장비 | 가방 나란히) */
 html.touch #panels { background: rgba(8, 6, 4, .92); }

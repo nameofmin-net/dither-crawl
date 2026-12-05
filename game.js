@@ -12620,10 +12620,13 @@ function updateSkillBar() {
 
 /* --- the U window: masteries, and picking / ranking the skills of the weapon in hand --- */
 let hoverSkill = null;
-// 룬 칸: 랭크 3부터 세 룬 중 하나. 누르면 끼우고, 끼운 룬을 다시 누르면 뺀다 (전투 중에는 못 바꿈)
-/* 스킬 창(12/1 개편) — 디아블로3(룬은 오른쪽 상세에서)·로스트아크(왼쪽 목록+오른쪽 상세·포인트 배지)·디아블로4(단계마다 가지가 뻗는 나무) 참고.
-   왼쪽: 무기 숙련도 탭 8개(아이콘·숙련도·막대·남은 포인트) / 가운데: 숙련도 3·6·10·15·20 단계 나무(노드: 아이콘·이름·랭크 칸, 배우면 역할 색 테두리)
-   / 오른쪽: 고른 스킬의 설명·다음 랭크 미리보기·배우기 버튼·단축키 칸 고르기·룬. 노드를 누르면 고르고, 배우기는 오른쪽 버튼(PC는 노드 더블클릭도) */
+/* 스킬 창(12/5 전체화면) — 로스트아크 스킬 창처럼 화면을 꽉 채우는 세 칸 (사용자가 보여 준 그림 참고).
+   머리줄: 무기 숙련도 탭 9개(아이콘·이름·숙련도·쓸 데 있는 포인트 배지·든 무기 표시) · 닫기
+   왼쪽: 고른 스킬 — 이름·랭크·칩(역할·종류·숙련도·키)·◂▸(차례로 옮기기)·설명(숫자는 금빛)·다음 랭크·룬 셋(누르면 끼우기·빼기)·정보 표, 아래에 붙은 배우기·랭크 버튼
+   가운데: 미리보기 — 도감에서 찍은 실제 시전 GIF(gallery-skills/{id}.gif, tools/skillgif)를 크게(skFitStage: 2배부터는 반 배 단위), 패시브·못 불러오면 큰 아이콘
+   오른쪽: 숙련도·남은 포인트 · 단계별 스킬(3·6·10 · 15 패시브 · 20 궁극기, 네 개씩) · 장착 칸(PC 단축키 2~9 + R 궁극기·C 방패 / 폰 공격 둘레 두 쪽)
+   노드를 누르면 고르고(왼쪽·가운데가 그 스킬로), PC는 더블클릭 = 배우기·랭크, 끌어서 장착 칸에 놓기, 마우스 올리고 2~9, ←→↑↓로 옮겨 다니기.
+   PC는 화면 끝까지(#town.skills가 HUD 위 z 46), 폰·앱은 ui.css 14절 큰 창(--ww × --wh, wk배)을 그대로 세 칸으로 */
 let skView = null, skSel = null;
 const KIND_ICON = {};
 function kindBase(k) {   // 그 무기 종류(방패)의 첫 장비
@@ -12637,174 +12640,348 @@ function kindIcon(k) {
   return (KIND_ICON[k] = best ? iconURL(best) : '');
 }
 const SKW_CSS = `
-#townbox.skw { width: min(1120px, 96vw); height: min(620px, calc(94vh - 106px)); max-height: none; padding: 12px 14px 16px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; box-sizing: border-box; overflow: hidden; }
-html.touch #townbox.skw { height: calc(100vh - 16px); margin-bottom: 0; }
-.skw .skhead { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; background: linear-gradient(90deg, transparent, #6a4a22 15%, #c8963e 50%, #6a4a22 85%, transparent) bottom / 100% 1px no-repeat; }
-.skw .skhead .t { color: #f2d898; text-shadow: 0 1px 0 #000; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
-.skw .skhead .wl { color: #b09a74; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .skhead .pt { margin-left: auto; padding: 3px 10px; border: 1px solid #8a6230; background: rgba(10, 7, 4, .6); color: #d8c8a8; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .skhead .pt b { color: #ffd24a; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
-.skw .skhead .pt.has { border-color: #e0a040; box-shadow: 0 0 8px rgba(255, 190, 70, .35); }
-.skw .skmain { display: grid; grid-template-columns: 150px minmax(0, 1fr) 320px; gap: 10px; min-height: 0; }
-.skw .sktabs { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; padding-right: 2px; }
-.skw .sktab { display: grid; grid-template-columns: 30px 1fr; column-gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid #3e2e1c; background: rgba(10, 7, 4, .45); cursor: pointer; position: relative; color: #c8b898; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .sktab:hover { border-color: #8a6230; }
-.skw .sktab img { grid-row: span 3; width: 30px; height: 30px; image-rendering: pixelated; }
-.skw .sktab.on { border-color: #e8b850; background: linear-gradient(90deg, rgba(232, 184, 80, .24), rgba(232, 184, 80, .04)); color: #fff2cc; }
-.skw .sktab .lv { color: #9a8a6a; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .sktab .bar { height: 3px; background: #2a2016; margin-top: 2px; } .skw .sktab .bar i { display: block; height: 3px; background: #c8961e; }
-.skw .sktab .bdg { position: absolute; right: 4px; top: 4px; min-width: 12px; padding: 0 3px; background: #e0602a; color: #fff; border: 1px solid #000; text-align: center; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .sktab .eq { position: absolute; right: 4px; bottom: 4px; color: #ffd24a; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .sktree { position: relative; display: grid; grid-template-rows: repeat(5, minmax(78px, 1fr)); gap: 2px; min-height: 0; overflow-y: auto; padding: 0 4px; }
-.skw .sktree::before { content: ''; position: absolute; left: 35px; top: 30px; bottom: 30px; width: 2px; background: linear-gradient(#8a6230, #3a2c1a); }
-.skw .tier { display: grid; grid-template-columns: 64px repeat(4, minmax(0, 1fr)); align-items: center; position: relative; }
-.skw .tier::before { content: ''; position: absolute; left: 64px; right: 11%; top: calc(50% - 9px); height: 2px; background: #2e2416; }
-.skw .tier.open::before { background: linear-gradient(90deg, #a07436, #4a3620); }
-.skw .tl { position: relative; z-index: 1; justify-self: center; width: 58px; padding: 4px 0; text-align: center; border: 1px solid #5a4226; background: #1c140c; color: #b09a74; line-height: 1.2; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .tl b { display: block; color: #f2d898; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
-.skw .tier.open .tl { border-color: #c8963e; box-shadow: 0 0 6px rgba(232, 184, 80, .3); }
-.skw .tier.lock .tl, .skw .tier.lock .tl b { color: #6a5a48; }
-.skw .soon { grid-column: span 4; color: #6d6678; border: 1px dashed #3a3020; padding: 10px; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; position: relative; z-index: 1; background: #120d08; }
-.skw .node { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; position: relative; width: 100%; max-width: 104px; z-index: 1; -webkit-user-select: none; user-select: none; }
-.skw .node .ic { width: 52px; height: 52px; box-sizing: border-box; border: 2px solid #4a3a26; background: #1a130c; position: relative; box-shadow: 0 2px 0 #000; transition: transform .08s; }
+#town.skills { z-index: 46; }
+body:has(#town.skills.open) #train { display: none; }   /* 훈련장 판이 창을 가리지 않게 */
+html:not(.touch) #town.skills #townbox.skw { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none !important; margin: 0 !important; }
+html:not(.touch) #town.skills #townbox.skw::after { inset: 0; }
+#townbox.skw { padding: 12px 16px 10px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; row-gap: 8px; box-sizing: border-box; overflow: hidden; }
+.skw .skhead { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 0 4px 8px; background: linear-gradient(90deg, transparent, #6a4a22 15%, #c8963e 50%, #6a4a22 85%, transparent) bottom / 100% 1px no-repeat; }
+.skw .skhead .t { flex: none; display: flex; align-items: center; gap: 8px; color: #f2d898; text-shadow: 0 2px 0 #000; font-weight: 700; font-size: 24px; font-family: Galmuri11, sans-serif; }
+.skw .skhead .t img { width: 30px; height: 30px; image-rendering: pixelated; }
+.skw .wtabs { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 5px; }
+.skw .wt { position: relative; flex: none; display: flex; align-items: center; gap: 5px; padding: 3px 9px 5px 4px; border: 1px solid #3e2e1c; background: rgba(10, 7, 4, .55); color: #b8a684; cursor: pointer; white-space: nowrap; -webkit-user-select: none; user-select: none; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .wt img { width: 26px; height: 26px; image-rendering: pixelated; }
+.skw .wt em { font-style: normal; color: #7d6e58; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .wt u { position: absolute; left: 0; bottom: 0; height: 2px; background: #a07428; }
+.skw .wt:hover { border-color: #8a6230; color: #f2dcaa; }
+.skw .wt.on { border-color: #e8b850; color: #fff2cc; background: linear-gradient(rgba(232, 184, 80, .28), rgba(232, 184, 80, .05)); box-shadow: 0 0 10px rgba(232, 184, 80, .25); }
+.skw .wt.on em { color: #e8c870; } .skw .wt.on u { background: #ffd24a; }
+.skw .wt .bdg { position: absolute; right: -5px; top: -6px; min-width: 12px; padding: 0 3px; background: #e0602a; color: #fff; border: 1px solid #000; text-align: center; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .wt .eq { position: absolute; left: -3px; top: -4px; width: 7px; height: 7px; background: #ffd24a; border: 1px solid #000; transform: rotate(45deg); }
+.skw .skhead .xbtn { flex: none; }
+.skw .skmain { display: grid; grid-template-columns: clamp(290px, 25vw, 400px) minmax(0, 1fr) clamp(320px, 27vw, 420px); gap: 12px; min-height: 0; }
+.skw .pan { border: 1px solid #4a3a26; background: rgba(8, 5, 3, .6); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5); min-height: 0; }
+.skw .pips { display: flex; gap: 2px; } .skw .pips i { width: 8px; height: 4px; background: #2c2218; border: 1px solid #000; } .skw .pips i.on { background: #ffd24a; }
+/* 왼쪽: 고른 스킬 */
+.skw .skleft { display: flex; flex-direction: column; }
+.skw .dsc { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.skw .dtop { display: flex; align-items: flex-start; gap: 8px; }
+.skw .dtop .nm { flex: 1; min-width: 0; color: #fff2cc; text-shadow: 0 2px 0 #000; line-height: 1.2; font-weight: 700; font-size: 24px; font-family: Galmuri11, sans-serif; }
+.skw .dtop .nm span { color: #ffd24a; white-space: nowrap; font-weight: normal; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .dnav { flex: none; display: flex; gap: 3px; padding-top: 3px; }
+#town .skw .dnav button { width: 26px; height: 24px; min-height: 0; padding: 0 !important; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px; }
+.skw .chips i { font-style: normal; padding: 1px 6px 2px; border: 1px solid #5a4428; background: rgba(20, 14, 8, .8); color: #c8b898; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .chips i.r { border-color: var(--rc); color: var(--rc); } .skw .chips i.u { border-color: #c8963e; color: #ffd24a; } .skw .chips i.lk { border-color: #6a3a2a; color: #e0906a; }
+.skw .dico { display: flex; align-items: center; gap: 12px; }
+.skw .dico .ic { flex: none; width: 56px; height: 56px; box-sizing: border-box; border: 2px solid var(--rc); box-shadow: 0 0 0 1px #000, 0 0 12px var(--rc); background: #1a130c; }
+.skw .dico .ic img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.skw .dico .ic.lk { border-color: #4a3a26; box-shadow: 0 0 0 1px #000; } .skw .dico .ic.lk img { filter: grayscale(1) brightness(.45); }
+.skw .dico .rk { flex: 1; min-width: 0; color: #ffd24a; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .dico .rk .pips { margin: 5px 0; } .skw .dico .rk .pips i { width: 18px; height: 6px; }
+.skw .dico .q { color: #9a8a6a; } .skw .dico .q .mp { color: #7aa0ff; }
+.skw .dd, .skw .dn { line-height: 1.6; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .dd { color: #ece2cc; } .skw .dd b { color: #ffd24a; font-weight: normal; }
+.skw .dn { color: #9fe0a0; padding: 6px 8px; border-left: 2px solid #4a8a3a; background: rgba(60, 120, 50, .1); } .skw .dn b { color: #c8ffb0; font-weight: normal; }
+.skw .sect { border-top: 1px solid #3e2e1c; padding-top: 9px; }
+.skw .sect h4 { margin: 0 0 7px; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; color: #e8c870; font-weight: normal; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .sect h4 small { color: #8a7a60; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .rgems { display: flex; gap: 12px; padding: 2px 4px 6px; }
+.skw .rg { position: relative; width: 44px; height: 44px; cursor: pointer; }
+.skw .rg::before { content: ''; position: absolute; inset: 7px; transform: rotate(45deg); border: 2px solid var(--c); background: #120d08; box-shadow: 0 0 0 1px #000; }
+.skw .rg::after { content: ''; position: absolute; inset: 9px; transform: rotate(45deg); background: var(--c); opacity: 0; }
+.skw .rg img { position: absolute; left: 11px; top: 11px; width: 22px; height: 22px; image-rendering: pixelated; z-index: 1; }
+.skw .rg:hover::before { box-shadow: 0 0 0 1px #000, 0 0 8px var(--c); }
+.skw .rg.on::before { box-shadow: 0 0 0 1px #000, 0 0 14px var(--c); } .skw .rg.on::after { opacity: .3; }
+.skw .rg.off { cursor: default; opacity: .4; } .skw .rg.off img { filter: grayscale(1); }
+.skw .rl { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 7px; align-items: start; padding: 5px 6px; margin-bottom: 2px; border: 1px solid transparent; cursor: pointer; color: #8a7a68; line-height: 1.5; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .rl img { width: 22px; height: 22px; image-rendering: pixelated; }
+.skw .rl b { color: var(--c); font-weight: normal; }
+.skw .rl:hover { border-color: #5a4428; }
+.skw .rl.on { border-color: var(--c); background: rgba(255, 240, 200, .05); color: #ece2cc; }
+.skw .rl.on b::after { content: ' · 끼움'; color: #ffd24a; }
+.skw .rl.off { cursor: default; opacity: .5; } .skw .rl.off:hover { border-color: transparent; }
+.skw .info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .info dt { color: #9a8a6a; } .skw .info dd { margin: 0; color: #ece2cc; text-align: right; } .skw .info .mp { color: #7aa0ff; }
+.skw .dact { flex: none; padding: 10px 14px 12px; border-top: 1px solid #4a3a26; background: rgba(0, 0, 0, .3); }
+#town .skw .act, #town .skw .act:disabled { width: 100%; padding: 9px 6px; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+#town .skw .act.go { border-color: #7ac060 !important; color: #e8ffd8 !important; background: linear-gradient(#3e6a2a, #24401a) !important; }
+.skw .why { margin-top: 5px; color: #e0a060; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; }
+/* 가운데: 미리보기 */
+.skw .skstage { position: relative; overflow: hidden; min-width: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #4a3a26;
+  background: radial-gradient(ellipse 75% 65% at 50% 54%, #3c414c 0%, #2b2e36 35%, #17181d 70%, #0b0b0e 100%); box-shadow: inset 0 0 0 1px #000, inset 0 0 60px rgba(0, 0, 0, .75); }
+.skw .skstage::before { content: ''; position: absolute; left: 10%; right: 10%; bottom: 6%; height: 22%; background: radial-gradient(ellipse at 50% 50%, rgba(232, 184, 80, .1), transparent 70%); pointer-events: none; }
+.skw .pv { position: relative; display: block; image-rendering: pixelated; margin-top: 10px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-composite: intersect; }
+.skw .stl { position: absolute; left: 16px; top: 12px; right: 120px; pointer-events: none; z-index: 1; }
+.skw .stl small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c8a868; text-shadow: 0 1px 0 #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .stl b { display: block; color: #fff2cc; text-shadow: 0 2px 0 #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 24px; font-family: Galmuri11, sans-serif; }
+#town .skw .rp { position: absolute; right: 12px; top: 12px; z-index: 1; min-height: 0; padding: 4px 10px !important; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .lockr { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); z-index: 1; padding: 5px 16px; white-space: nowrap; background: rgba(10, 6, 4, .85); border: 1px solid #8a6230; color: #e8c870; pointer-events: none; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .cap { position: absolute; left: 8px; right: 8px; bottom: 9px; z-index: 1; text-align: center; color: #8a8478; text-shadow: 0 1px 0 #000; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .cap.msg { color: #ffe08a; }
+.skw .pvic { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0 20px; }
+.skw .pvic .ic { width: 128px; height: 128px; box-sizing: border-box; border: 3px solid var(--rc); box-shadow: 0 0 0 2px #000, 0 0 34px var(--rc); background: #1a130c; animation: skpv 2.6s ease-in-out infinite; }
+.skw .pvic .ic img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.skw .pvic p { margin: 0; max-width: 360px; color: #c8b898; text-align: center; line-height: 1.6; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .pvic p small { color: #8a7a60; font-size: 12px; font-family: Galmuri11, sans-serif; }
+@keyframes skpv { 50% { transform: translateY(-6px); } }
+/* 오른쪽: 숙련도 · 단계별 스킬 · 장착 칸 */
+.skw .skright { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+.skw .skm { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 9px; row-gap: 3px; align-items: center; padding: 8px 10px; }
+.skw .skm > img { grid-row: span 2; width: 34px; height: 34px; image-rendering: pixelated; }
+.skw .skm .n { color: #f2d898; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .skm .s { color: #8a7a60; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .skm .bar { height: 4px; background: #2a2016; border: 1px solid #000; } .skw .skm .bar i { display: block; height: 100%; background: #c8961e; }
+.skw .skm .pt { grid-row: 1 / 3; grid-column: 3; padding: 2px 9px 3px; text-align: center; border: 1px solid #6a4a22; background: rgba(10, 7, 4, .6); color: #b8a684; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .skm .pt b { display: block; color: #ffd24a; font-weight: normal; font-size: 20px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .skm .pt.has { border-color: #e0a040; box-shadow: 0 0 8px rgba(255, 190, 70, .35); }
+.skw .sklist { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px; display: flex; flex-direction: column; }
+.skw .trow { display: grid; grid-template-columns: 44px repeat(4, minmax(0, 1fr)); align-items: center; column-gap: 2px; padding: 5px 0; }
+.skw .trow + .trow { border-top: 1px dashed #33271a; }
+html:not(.touch) .skw .sklist > .trow { flex: 1 0 auto; max-height: 130px; }   /* 키 큰 화면: 다섯 단계가 칸을 고르게 채움 */
+.skw .tl { text-align: center; color: #9a8a6a; line-height: 1.15; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .tl b { display: block; color: #f2d898; font-weight: normal; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .trow.lock .tl, .skw .trow.lock .tl b { color: #5a4c3c; }
+.skw .node { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-width: 0; cursor: pointer; position: relative; -webkit-user-select: none; user-select: none; }
+.skw .node .ic { width: 44px; height: 44px; box-sizing: border-box; border: 2px solid #4a3a26; background: #1a130c; position: relative; box-shadow: 0 2px 0 #000; transition: transform .08s; }
 .skw .node:hover .ic { transform: translateY(-1px); border-color: #8a6a40; }
 .skw .node .ic img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
-.skw .node .nm { color: #a89878; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .pips { display: flex; gap: 2px; } .skw .pips i { width: 8px; height: 4px; background: #2c2218; border: 1px solid #000; } .skw .pips i.on { background: #ffd24a; }
-.skw .node.learned .ic { border-color: var(--rc); box-shadow: 0 0 0 1px #000, 0 0 10px var(--rc); }
+.skw .node .nm { max-width: 100%; color: #a89878; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .node.learned .ic { border-color: var(--rc); box-shadow: 0 0 0 1px #000, 0 0 9px var(--rc); }
 .skw .node.learned .nm { color: #f6ead0; }
 .skw .node.avail .ic img { filter: saturate(.6) brightness(.7); }
-.skw .node.avail.can .ic::after { content: '+'; position: absolute; right: -7px; bottom: -7px; width: 16px; height: 16px; background: #3e8a34; color: #fff; border: 1px solid #000; text-align: center; line-height: 16px; animation: skpls 1.2s ease-in-out infinite; font-size: 12px; font-family: Galmuri11, sans-serif; }
-@keyframes skpls { 50% { background: #62c04e; } }
-.skw .node.lock { cursor: default; } .skw .node.lock .ic img { filter: grayscale(1) brightness(.35); } .skw .node.lock .nm { color: #5a5048; }
+.skw .node.avail.can .ic::after { content: '+'; position: absolute; right: -6px; bottom: -6px; width: 15px; height: 15px; background: #3e8a34; color: #fff; border: 1px solid #000; text-align: center; line-height: 15px; animation: skpls 1.2s ease-in-out infinite; font-size: 12px; font-family: Galmuri11, sans-serif; }
+@keyframes skpls { 50% { transform: scale(1.15); } }
+.skw .node.lock { cursor: pointer; } .skw .node.lock .ic img { filter: grayscale(1) brightness(.35); } .skw .node.lock .nm { color: #5a5048; }
 .skw .node.sel .ic { outline: 2px solid #fff2b0; outline-offset: 2px; }
 .skw .node.sel .nm { color: #fff2b0; }
-.skw .node .key { position: absolute; left: -6px; top: -6px; min-width: 10px; padding: 0 3px; background: #17120c; border: 1px solid #c8963e; color: #ffd24a; text-align: center; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .node .rn { position: absolute; right: -4px; top: -4px; width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid #000; }
-.skw .node .onp { position: absolute; left: -6px; top: -6px; padding: 0 3px; background: #1e4a1a; border: 1px solid #9fe0a0; color: #c8f8c0; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .skdet { border: 1px solid #4a3a26; background: rgba(8, 5, 3, .55); padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow-y: auto; }
-.skw .dh { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; }
-.skw .dh .ic { width: 64px; height: 64px; box-sizing: border-box; border: 2px solid var(--rc); box-shadow: 0 0 10px var(--rc); background: #1a130c; }
-.skw .dh .ic img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
-.skw .dh .nm { color: #fff2cc; text-shadow: 0 1px 0 #000; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
-.skw .dh .sub { color: #b09a74; margin-top: 2px; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .dh .rk { display: flex; gap: 6px; align-items: center; margin-top: 5px; color: #ffd24a; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .dh .rk .pips i { width: 12px; height: 6px; }
-.skw .dd { color: #ece2cc; line-height: 1.5; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .dn { color: #9fe0a0; line-height: 1.5; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .dm { color: #9a8a6a; font-size: 12px; font-family: Galmuri11, sans-serif; } .skw .dm .mp { color: #7aa0ff; }
-.skw .why { color: #e0a060; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; }
-#town .skw .act, #town .skw .act:disabled { width: 100%; padding: 8px 6px; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
-#town .skw .act.go { border-color: #7ac060 !important; color: #e8ffd8 !important; background: linear-gradient(#3e6a2a, #24401a) !important; }
-.skw .sect { border-top: 1px dashed #3e2e1c; padding-top: 7px; }
-.skw .sect h4 { margin: 0 0 5px; color: #c8a868; font-weight: normal; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .sect h4 small { color: #7d6e58; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .hk { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
-.skw .hk div { aspect-ratio: 1; position: relative; border: 1px solid #4a3a26; background: #120d08; cursor: pointer; }
-.skw .hk div:hover { border-color: #c8963e; }
-.skw .hk div.me { border-color: #ffd24a; box-shadow: 0 0 6px rgba(255, 210, 74, .5); }
-.skw .hk img { width: 100%; height: 100%; image-rendering: pixelated; display: block; opacity: .55; } .skw .hk div.me img { opacity: 1; }
-.skw .hk b { position: absolute; left: 2px; top: 0; color: #ffd24a; text-shadow: 0 1px 0 #000; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
-.skw .rnc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.skw .rnc div { padding: 6px 3px; text-align: center; border: 1px solid var(--c); background: rgba(10, 8, 14, .55); color: var(--c); cursor: pointer; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .rnc div.on { background: var(--c); color: #17120c; }
-.skw .rnc div.off { opacity: .4; cursor: default; }
-.skw .rnd { color: var(--c); line-height: 1.5; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.skw .skfoot { color: #8a7a60; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; }
-html.touch .skw .skmain { grid-template-columns: 136px minmax(0, 1fr) 300px; }
-html.touch .skw .sktree { grid-template-rows: repeat(5, minmax(72px, 1fr)); }
-html.touch .skw .node .ic { width: 48px; height: 48px; }
-html.touch .skw #tclose { display: none; } html.touch .skw .skhead { padding-right: 120px; }
-html.touch .skw .skdet { gap: 7px; padding: 8px 10px; } html.touch .skw .sktab { padding: 2px 6px; } html.touch .skw .sktab img { width: 26px; height: 26px; }
+.skw .node .key { position: absolute; left: -5px; top: -6px; min-width: 10px; padding: 0 3px; background: #17120c; border: 1px solid #c8963e; color: #ffd24a; text-align: center; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .node .onp { position: absolute; left: -5px; top: -6px; padding: 0 3px; background: #1e4a1a; border: 1px solid #9fe0a0; color: #c8f8c0; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .node .rn, .skw .hk .rn { position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #000; }
+.skw .skeq { flex: none; padding: 8px 10px 10px; }
+.skw .skeq h4 { margin: 0 0 7px; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; color: #e8c870; font-weight: normal; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+.skw .skeq h4 small { color: #8a7a60; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .hk { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.skw .hk .sl { aspect-ratio: 1; position: relative; border: 1px solid #4a3a26; background: #120d08; cursor: pointer; box-shadow: inset 0 0 0 1px #000; }
+.skw .hk .sl:hover { border-color: #c8963e; }
+.skw .hk .sl img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.skw .hk .sl.no img { filter: grayscale(.85) brightness(.5); }
+.skw .hk .sl.me { border-color: #ffd24a; box-shadow: 0 0 0 1px #000, 0 0 8px rgba(255, 210, 74, .6); }
+.skw .hk.can .sl:not(.me) { border-style: dashed; border-color: #a07c3c; }
+.skw .hk .sl.over { outline: 2px solid #ffd24a; }
+.skw .hk .sl b { position: absolute; left: 2px; top: 0; color: #ffd24a; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; font-weight: normal; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .rcs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+.skw .rs { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 7px; align-items: center; padding: 3px 5px; border: 1px solid #3e2e1c; background: rgba(10, 7, 4, .5); cursor: pointer; color: #d8c8a8; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .rs:hover { border-color: #8a6230; } .skw .rs.me { border-color: #ffd24a; }
+.skw .rs .k { grid-row: span 2; width: 32px; height: 32px; box-sizing: border-box; position: relative; border: 1px solid #5a4428; background: #120d08; }
+.skw .rs .k img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.skw .rs .k b { position: absolute; left: 2px; top: 0; color: #ffd24a; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; font-weight: normal; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .rs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skw .rs small { color: #8a7a60; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+.skw .rs.off span { color: #6a5e4e; }
+.skw .skfoot { color: #8a7a60; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-family: Galmuri11, sans-serif; }
+/* 큰 화면(1600×860 넘음, 윈도우 앱 전체화면 등): 글자·칸을 한 단계 크게 */
+@media (min-width: 1600px) and (min-height: 860px) {
+  html:not(.touch) .skw .dd, html:not(.touch) .skw .dn, html:not(.touch) .skw .rl, html:not(.touch) .skw .info { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+  html:not(.touch) .skw .rl { grid-template-columns: 22px minmax(0, 1fr); }
+  html:not(.touch) .skw .stl b { font-size: 36px; }
+  html:not(.touch) .skw .node .ic { width: 54px; height: 54px; }
+  html:not(.touch) .skw .node .nm { font-size: 12px; font-family: Galmuri11, sans-serif; }
+  html:not(.touch) .skw .trow { grid-template-columns: 52px repeat(4, minmax(0, 1fr)); padding: 7px 0; }
+  html:not(.touch) .skw .tl b { font-size: 20px; font-family: Galmuri9, Galmuri11, sans-serif; }
+  html:not(.touch) .skw .hk .sl b, html:not(.touch) .skw .rs .k b { font-size: 12px; font-family: Galmuri11, sans-serif; }
+  html:not(.touch) .skw .rs .k { width: 40px; height: 40px; } html:not(.touch) .skw .rs { grid-template-columns: 40px minmax(0, 1fr); }
+  html:not(.touch) .skw .dico .ic { width: 64px; height: 64px; }
+}
+/* 낮은 PC 화면(창 높이 800 아래, 1280×720 등): 스킬 칸을 조금 작게 해서 다섯 단계가 스크롤 없이 */
+@media (max-height: 800px) {
+  html:not(.touch) .skw .node .ic { width: 38px; height: 38px; }
+  html:not(.touch) .skw .trow { padding: 3px 0; }
+  html:not(.touch) .skw .skm { padding: 6px 10px; }
+  html:not(.touch) .skw .dsc { gap: 8px; }
+}
+/* 좁은 PC 창: 무기 탭은 아이콘·숙련도만, 아주 낮으면 스킬 이름을 빼서 다섯 단계가 들어가게 */
+@media (max-width: 1180px) { html:not(.touch) .skw .wt span { display: none; } html:not(.touch) .skw .wt { padding-right: 6px; } }
+@media (max-height: 660px) { html:not(.touch) .skw .node .nm { display: none; } html:not(.touch) .skw .skfoot { display: none; } }
+/* 폰·앱(큰 창 --ww × --wh): 탭은 아이콘만, 오른쪽은 [스킬 | 공격 둘레 두 쪽], 이름은 왼쪽에만 */
+html.touch #town.skills #townbox.skw { padding: 6px 10px 6px; row-gap: 6px; grid-template-columns: minmax(0, 1fr); }
+html.touch .skw .skhead { padding: 0 104px 5px 0; gap: 8px; }
+html.touch .skw .skhead .t { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; font-weight: normal; } html.touch .skw .skhead .t img { width: 24px; height: 24px; }
+html.touch .skw .wtabs { justify-content: flex-start; gap: 3px; }
+html.touch .skw .wt { padding: 2px 5px 4px; } html.touch .skw .wt span, html.touch .skw .wt em { display: none; }
+html.touch .skw .wt img { width: 24px; height: 24px; }
+html.touch .skw .wt .bdg { right: -4px; top: -6px; padding: 0 2px; min-width: 10px; }
+html.touch .skw .skhead .xbtn { display: none; }
+html.touch .skw .skmain { grid-template-columns: 236px minmax(0, 1fr) auto; gap: 8px; }
+html.touch .skw .dsc { padding: 8px 10px; gap: 8px; -webkit-overflow-scrolling: touch; }
+html.touch .skw .dtop .nm { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; font-weight: normal; } html.touch .skw .dtop .nm span { font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch #town .skw .dnav button { width: 30px; height: 28px; }
+html.touch .skw .dico .ic { width: 44px; height: 44px; }
+html.touch .skw .rgems { gap: 8px; padding: 0 2px 4px; }
+html.touch .skw .dact { padding: 6px 10px 8px; }
+html.touch #town .skw .act, html.touch #town .skw .act:disabled { padding: 6px 4px; min-height: 40px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch .skw .stl { left: 10px; top: 7px; right: 64px; } html.touch .skw .stl b { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; font-weight: normal; }
+html.touch #town .skw .rp { right: 6px; top: 6px; min-height: 30px; padding: 0 9px !important; } html.touch .skw .rp span { display: none; }
+html.touch .skw .lockr { top: 40px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch .skw .cap { bottom: 5px; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+html.touch .skw .pv { margin-top: 0; }
+html.touch .skw .pvic { margin-top: 34px; gap: 10px; } html.touch .skw .pvic .ic { width: 72px; height: 72px; } html.touch .skw .pvic p { font-size: 12px; font-family: Galmuri11, sans-serif; } html.touch .skw .pvic p small { display: none; }
+html.touch .skw .skright { display: grid; grid-template-columns: auto auto; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+html.touch .skw .skm { grid-column: 1 / 3; padding: 3px 8px; grid-template-columns: 22px minmax(0, 1fr) auto; } html.touch .skw .skm > img { width: 22px; height: 22px; } html.touch .skw .skm .s { display: none; }
+html.touch .skw .skm .pt { display: flex; align-items: baseline; gap: 5px; padding: 0 7px 1px; } html.touch .skw .skm .pt b { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+html.touch .skw .sklist { padding: 0 4px; width: 210px; box-sizing: border-box; }
+html.touch .skw .trow { grid-template-columns: 28px repeat(4, 42px); column-gap: 2px; padding: 2px 0; }
+html.touch .skw .tl b { font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch .skw .node .ic { width: 38px; height: 38px; } html.touch .skw .node .nm { display: none; }
+html.touch .skw .skeq { padding: 4px 6px 6px; overflow-y: auto; }
+html.touch .skw .skeq h4 { font-size: 12px; font-family: Galmuri11, sans-serif; margin-bottom: 4px; }
+html.touch .skw .skeq .arcs { flex-direction: column; gap: 4px; }
+html.touch .skw .skfoot { display: none; }
 `;
+/* 룬 무늬(9x9): 마름모 칸 안에 룬 색으로 (# 룬 색 · w 밝은 점, 바깥 1px 검은 테두리는 runeIcon이 둘러 줌) */
+const RUNE_GLYPH = {
+  fire:  ['....#....', '...##....', '...###.#.', '..#####..', '.###w###.', '.##www##.', '##wwwww##', '.##www##.', '..#####..'],
+  frost: ['....#....', '.#..#..#.', '..#.#.#..', '...###...', '####w####', '...###...', '..#.#.#..', '.#..#..#.', '....#....'],
+  storm: ['.....###.', '....###..', '...###...', '..######.', '....w##..', '....##...', '...##....', '..##.....', '.#.......'],
+  reach: ['....#....', '...###...', '....#....', '.#..w..#.', '###www###', '.#..w..#.', '....#....', '...###...', '....#....'],
+  swift: ['.........', '##..##...', '.##..##..', '..##..##.', '...w#..##', '..##..##.', '.##..##..', '##..##...', '.........'],
+  reap:  ['..#####..', '.#######.', '##.###.##', '##.###.##', '####w####', '.###.###.', '..#####..', '..#.#.#..', '.........'],
+  leech: ['....#....', '....#....', '...###...', '...###...', '..##w##..', '.##ww###.', '.##w####.', '.#######.', '..#####..'],
+};
+const runeIconC = {};
+function runeIcon(id) {
+  if (runeIconC[id]) return runeIconC[id];
+  const R = RUNES[id], rows = RUNE_GLYPH[id] || RUNE_GLYPH.reach, c = document.createElement('canvas'); c.width = c.height = 11;
+  const x = c.getContext('2d'), on = (X, Y) => !!(rows[Y] && rows[Y][X] && rows[Y][X] !== '.');
+  x.fillStyle = '#100a06';
+  for (let Y = -1; Y <= 9; Y++) for (let X = -1; X <= 9; X++) if (!on(X, Y) && (on(X + 1, Y) || on(X - 1, Y) || on(X, Y + 1) || on(X, Y - 1))) x.fillRect(X + 1, Y + 1, 1, 1);
+  rows.forEach((r, Y) => [...r].forEach((ch, X) => { if (ch === '.') return; x.fillStyle = ch === 'w' ? '#fff8e6' : R.c; x.fillRect(X + 1, Y + 1, 1, 1); }));
+  return (runeIconC[id] = c.toDataURL());
+}
+// 설명 글의 숫자(피해 %·초·칸…)를 금빛으로 (설명은 태그 없는 글이라 그대로 감쌈)
+const skNums = t => String(t).replace(/([+−-]?\d+(?:\.\d+)?(?:%|초|칸|명|마리|번|발|배)?)/g, '<b>$1</b>');
+// 미리보기 GIF 크기: 칸에 맞춰 2배부터는 반 배 단위(도트가 고르게), 그보다 좁으면 꽉 맞춤 (원본 240x180)
+const SK_PV_W = 240, SK_PV_H = 180;
+let skRO = null, skPv = null, skNote = '', skNoteT = 0;
+function skFitStage(st) {
+  const img = st && st.querySelector('.pv'); if (!img) return;
+  const touchy = TOUCHY(), W = st.clientWidth - (touchy ? 8 : 24), H = st.clientHeight - (touchy ? 44 : 84);   // 위 이름·아래 안내 자리
+  if (W <= 0 || H <= 0) return;
+  let k = Math.min(W / SK_PV_W, H / SK_PV_H);
+  k = k >= 2 ? Math.floor(k * 2) / 2 : Math.max(.6, k);   // 2배부터는 반 배씩(2·2.5·3…): 도트 폭이 고르게 번갈아요
+  img.style.width = Math.round(SK_PV_W * k) + 'px'; img.style.height = Math.round(SK_PV_H * k) + 'px';
+}
+function skStageWatch(st) {
+  if (!window.ResizeObserver) { requestAnimationFrame(() => skFitStage(st)); if (!skRO) { skRO = 1; addEventListener('resize', () => { const s = document.querySelector('#townbox.skw .skstage'); if (s) skFitStage(s); }); } return; }
+  if (!skRO) skRO = new ResizeObserver(ents => { for (const en of ents) if (en.target.isConnected) skFitStage(en.target); });
+  skRO.disconnect(); skRO.observe(st);
+}
 function renderSkills(box) {
   if (!$('skwcss')) { const st = document.createElement('style'); st.id = 'skwcss'; st.textContent = SKW_CSS; document.head.appendChild(st); }
-  const keepY = (box.querySelector('.sktree') || {}).scrollTop || 0;
+  const keepY = (box.querySelector('.sklist') || {}).scrollTop || 0, keepD = (box.querySelector('.dsc') || {}).scrollTop || 0, keepSel = box.dataset.sksel;
   box.innerHTML = ''; box.classList.add('skw'); hoverSkill = null;
-  const wk = weaponKind(), st = skillState(), calm = (G.player.combatT || 0) >= 5;
+  const wk = weaponKind(), st = skillState(), calm = (G.player.combatT || 0) >= 5, touchy = TOUCHY();
   if (!skView || !MASTERY_KINDS.includes(skView)) skView = wk;
   const k = skView, list = SKILL_LIST.filter(s => s.w === k);
   if (!skSel || !SKILLS[skSel] || SKILLS[skSel].w !== k) skSel = (list.find(s => rankOf(s.id) > 0 && !s.passive) || list.find(s => masteryLv(k) >= s.tier) || list[0] || {}).id || null;
-  const M = masteryLv(k), pts = pointsLeft(k), hb = hotbar(), touchArc = TOUCHY() && !!touch.el;   // touchArc: 폰은 단축키 2~9 대신 공격 둘레 버튼 자리
+  const order = SKILL_TIERS.flatMap(t => list.filter(s => s.tier === t));   // 오른쪽 목록 차례 (←→↑↓·◂▸)
+  box.dataset.sksel = skSel || '';
+  const M = masteryLv(k), pts = pointsLeft(k), hb = hotbar(), touchArc = touchy && !!touch.el;   // touchArc: 폰은 단축키 2~9 대신 공격 둘레 버튼 자리
   const rerender = () => renderSkills(box);
-  // 머리줄
+  const say = (t, d) => { setStatus(t, d); skNote = t; skNoteT = performance.now(); };   // 창이 화면을 다 덮어서 알림은 미리보기 아래 줄에도
+  const pick = id => { if (!id || !SKILLS[id]) return; if (SKILLS[id].w !== skView) skView = SKILLS[id].w; if (skSel !== id) { skSel = id; sound('pick'); } rerender(); };
+  // 머리줄: 제목 · 무기 탭 · 닫기
   const head = document.createElement('div'); head.className = 'skhead';
-  const Mf = M >= 20 ? 1 : clamp((masteryOf(k).xp - masteryNeed(M)) / (masteryNeed(M + 1) - masteryNeed(M) || 1), 0, 1);
-  head.innerHTML = `<span class="t">숙련도와 스킬</span><span class="wl">${MASTERY_NAME[k]} 숙련도 ${M}${M < 20 ? ` (다음까지 ${Math.round(Mf * 100)}%)` : ' · 최대'} · 피해 +${M}% · 든 무기를 쓸수록 오르고 1마다 포인트 1</span><span class="pt${pts > 0 && list.some(s => s.tier <= M && rankOf(s.id) < 5) ? ' has' : ''}">${MASTERY_NAME[k]} 남은 포인트 <b>${pts}</b></span><button type="button" id="tclose" class="xbtn" title="닫기 (U · Esc)" aria-label="닫기"></button>`;
+  head.innerHTML = `<span class="t"><img src="${touchIcon('skill')}" alt="">스킬</span><div class="wtabs"></div><button type="button" id="tclose" class="xbtn" title="닫기 (U · Esc)" aria-label="닫기"></button>`;
   box.appendChild(head);
-  const main = document.createElement('div'); main.className = 'skmain'; box.appendChild(main);
-  // 왼쪽: 무기 탭
-  const tabs = document.createElement('div'); tabs.className = 'sktabs'; main.appendChild(tabs);
+  const tabs = head.querySelector('.wtabs');
   for (const q of MASTERY_KINDS) {
     const L = masteryLv(q), m = masteryOf(q), a = masteryNeed(L), b = masteryNeed(L + 1), f = L >= 20 ? 1 : clamp((m.xp - a) / (b - a || 1), 0, 1);
     const p = SKILL_LIST.some(s => s.w === q && s.tier <= L && rankOf(s.id) < 5) ? pointsLeft(q) : 0;   // 쓸 데가 있을 때만 배지
-    const t = document.createElement('div'); t.className = 'sktab' + (q === k ? ' on' : '');
     const using = q === wk || (q === 'shield' && hasShield());
-    t.innerHTML = `<img src="${kindIcon(q)}" alt=""><span>${MASTERY_NAME[q]}</span><span class="lv">숙련도 ${L}${L >= 20 ? ' · 최대' : ''}</span><div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>${p > 0 ? `<span class="bdg">${p}</span>` : ''}${using ? '<span class="eq">든 무기</span>' : ''}`;
-    t.title = `${MASTERY_NAME[q]} 숙련도 ${L} · ${MASTERY_NAME[q]} 피해 +${L}%${L < 20 ? ` · 다음 숙련도까지 ${Math.round(f * 100)}%` : ''}`;
+    const t = document.createElement('div'); t.className = 'wt' + (q === k ? ' on' : '');
+    t.innerHTML = `<img src="${kindIcon(q)}" alt=""><span>${MASTERY_NAME[q]}</span><em>${L}</em><u style="width:${Math.round(f * 100)}%"></u>${p > 0 ? `<i class="bdg">${p}</i>` : ''}${using ? '<i class="eq"></i>' : ''}`;
+    t.title = `${MASTERY_NAME[q]} 숙련도 ${L}${L >= 20 ? ' · 최대' : ` · 다음까지 ${Math.round(f * 100)}%`} · 피해 +${L}%${using ? ' · 지금 든 무기' : ''}${p > 0 ? ` · 남은 포인트 ${p}` : ''}`;
     t.addEventListener('click', () => { if (skView === q) return; skView = q; skSel = null; sound('pick'); rerender(); });
     tabs.appendChild(t);
   }
-  // 가운데: 단계 나무
-  const tree = document.createElement('div'); tree.className = 'sktree'; main.appendChild(tree);
-  const learn = s => {   // 배우기·랭크 올리기·패시브 켜기·C 키 (예전 클릭 동작 그대로)
+  const main = document.createElement('div'); main.className = 'skmain'; box.appendChild(main);
+  const learn = s => {   // 배우기·랭크 올리기·패시브 켜기·C 키 (예전 동작 그대로)
     const r = rankOf(s.id), picked = pickOf(k, s.tier), sel = r > 0 || picked === s.id;
-    if (M < s.tier) { setStatus(`${MASTERY_NAME[k]} 숙련도 ${s.tier}에 열려요`, 1.5); sound('block'); return; }
+    if (M < s.tier) { say(`${MASTERY_NAME[k]} 숙련도 ${s.tier}에 열려요`, 1.5); sound('block'); rerender(); return; }
     if (!sel || (s.passive && picked !== s.id)) {
-      if (!r) { if (pts < 1) { setStatus('스킬 포인트가 없어요 · 숙련도를 올리면 생겨요', 2); sound('block'); return; } st.ranks[s.id] = 1; }
+      if (!r) { if (pts < 1) { say('스킬 포인트가 없어요 · 숙련도를 올리면 생겨요', 2); sound('block'); rerender(); return; } st.ranks[s.id] = 1; }
       (st.picks[k] = st.picks[k] || {})[s.tier] = s.id;
-      if (s.passive) { setStatus(`${s.name} 패시브를 켰어요`, 1.5); computeStatsSafe(); }
-      else { if (k === 'shield') st.cTier = s.tier; hotPlace(s.id); const ap = TOUCHY() && touch.el ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;
-        setStatus(r ? `${s.name}` : `${s.name}을(를) 배웠어요${ap >= 0 ? ` · 버튼 ${arcName(ap)}` : hb.includes(s.id) ? ` · 단축키 ${HOT_KEYS[hb.indexOf(s.id)]}번` : ''}`, 1.8); }
-    } else if (k === 'shield' && !s.passive && cSkill() !== s.id) { st.cTier = s.tier; setStatus(`${s.name}을(를) C 키에 놓았어요`, 1.5); }
+      if (s.passive) { say(`${s.name} 패시브를 켰어요`, 1.5); computeStatsSafe(); }
+      else { if (k === 'shield') st.cTier = s.tier; hotPlace(s.id); const ap = touchArc ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;
+        say(r ? `${s.name}` : `${s.name}을(를) 배웠어요${ap >= 0 ? ` · 버튼 ${arcName(ap)}` : hb.includes(s.id) ? ` · 단축키 ${HOT_KEYS[hb.indexOf(s.id)]}번` : ''}`, 1.8); }
+    } else if (k === 'shield' && !s.passive && cSkill() !== s.id) { st.cTier = s.tier; say(`${s.name}을(를) C 키에 놓았어요`, 1.5); }
     else {
-      if (r >= 5) { setStatus('최대 랭크예요', 1.5); return; }
-      if (pts < 1) { setStatus('스킬 포인트가 없어요', 1.5); sound('block'); return; }
-      st.ranks[s.id] = r + 1; setStatus(`${s.name} 랭크 ${r + 1}${r + 1 === RUNE_RANK ? ' · 룬을 끼울 수 있어요' : ''}`, 1.8);
+      if (r >= 5) { say('최대 랭크예요', 1.5); rerender(); return; }
+      if (pts < 1) { say('스킬 포인트가 없어요', 1.5); sound('block'); rerender(); return; }
+      st.ranks[s.id] = r + 1; say(`${s.name} 랭크 ${r + 1}${r + 1 === RUNE_RANK ? ' · 룬을 끼울 수 있어요' : ''}`, 1.8);
       if (s.passive) computeStatsSafe();
     }
     saveDirty = true; sound(r + 1 === 5 ? 'rare' : 'equip'); updateSkillBar(); rerender();
   };
-  for (const tier of SKILL_TIERS) {
-    const sl = list.filter(s => s.tier === tier), open = M >= tier;
-    const row = document.createElement('div'); row.className = 'tier ' + (open ? 'open' : 'lock');
-    row.innerHTML = `<div class="tl"><b>${tier}</b>${tier === 15 ? '패시브' : tier === 20 ? '궁극기' : '숙련도'}${open ? '' : '<br>잠김'}</div>`;
-    if (!sl.length) { row.innerHTML += '<div class="soon">다음 업데이트에서 열려요</div>'; tree.appendChild(row); continue; }
-    for (const s of sl) {
-      const r = rankOf(s.id), picked = pickOf(k, tier), learned = r > 0, rn = runeOf(s.id);
-      const n = document.createElement('div');
-      n.className = 'node ' + (!open ? 'lock' : learned ? 'learned' : 'avail' + (pts > 0 ? ' can' : '')) + (s.id === skSel ? ' sel' : '');
-      n.style.setProperty('--rc', ROLE_C[s.role]);
-      const key = hb.indexOf(s.id), ap = touchArc ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;   // 폰: 단축키 번호 대신 버튼 자리 (쪽-번)
-      const tag = s.passive ? (picked === s.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === s.id ? '<span class="key">C</span>' : tier === 20 && learned ? '<span class="key">R</span>' : touchArc ? (ap >= 0 && learned ? `<span class="key">${(ap >> 2) + 1}-${(ap & 3) + 1}</span>` : '') : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
-      n.innerHTML = `<div class="ic"><img src="${skillIconURL(s.id)}" alt="">${tag}${rn && learned ? `<span class="rn" style="background:${RUNES[rn].c}"></span>` : ''}</div><div class="nm">${s.name}</div><div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div>`;
-      n.title = `${s.name} · ${s.role}`;
-      n.addEventListener('click', () => { if (skSel !== s.id) { skSel = s.id; sound('pick'); rerender(); } });
-      n.addEventListener('dblclick', () => { if (!TOUCHY() && open) learn(s); });
-      if (learned && !s.passive) {
-        n.draggable = true;
-        n.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'skill:' + s.id); ev.dataTransfer.effectAllowed = 'copy'; });
-        n.addEventListener('pointerenter', () => { hoverSkill = s.id; });
-        n.addEventListener('pointerleave', () => { if (hoverSkill === s.id) hoverSkill = null; });
-      }
-      row.appendChild(n);
-    }
-    tree.appendChild(row);
-  }
-  // 오른쪽: 상세
-  const det = document.createElement('div'); det.className = 'skdet'; main.appendChild(det);
   const s = SKILLS[skSel];
+  const placeable = x => !!x && rankOf(x.id) > 0 && !x.passive && !(x.tier === 20 && x.w !== 'shield');   // 단축키 칸에 놓을 수 있는 스킬
+  /* ---- 왼쪽: 고른 스킬 ---- */
+  const left = document.createElement('div'); left.className = 'skleft pan'; main.appendChild(left);
+  const dsc = document.createElement('div'); dsc.className = 'dsc'; left.appendChild(dsc);
   if (s) {
-    const r = rankOf(s.id), picked = pickOf(k, s.tier), learned = r > 0, open = M >= s.tier;
+    const r = rankOf(s.id), picked = pickOf(k, s.tier), learned = r > 0, open = M >= s.tier, rn = runeOf(s.id);
     const Rn = 1 + .15 * (Math.max(1, r) - 1), cd = r2 => (s.cd * (1 - .04 * (Math.max(1, r2) - 1))).toFixed(1);
-    det.style.setProperty('--rc', ROLE_C[s.role]);
-    const kindTxt = s.passive ? `패시브 · ${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐` : s.tier === 20 && s.w !== 'shield' ? '궁극기 · R 키' : s.w === 'shield' ? (touchArc ? '방패 스킬 · C 버튼 또는 공격 둘레' : '방패 스킬 · C 키 또는 단축키') : touchArc ? '액티브 · 공격 둘레 버튼' : '액티브 · 단축키 2~9';
-    let h = `<div class="dh"><div class="ic"><img src="${skillIconURL(s.id)}" alt=""></div><div><div class="nm">${s.name}</div><div class="sub"><span style="color:${ROLE_C[s.role]}">${s.role}</span> · 숙련도 ${s.tier} · ${kindTxt}</div><div class="rk"><span class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</span>랭크 ${r} / 5</div></div></div>`;
-    h += `<div class="dd">${s.d(Rn)}</div>`;
-    if (learned && r < 5) h += `<div class="dn">다음 랭크 ▸ ${s.d(1 + .15 * r)}${s.passive ? '' : ` · 쿨타임 ${cd(r + 1)}초`}</div>`;
-    if (!s.passive) h += `<div class="dm"><span class="mp">마나 ${manaCost(s.id)}</span> · 쿨타임 ${cd(r)}초${r >= 2 ? ` (랭크로 −${(r - 1) * 4}%)` : ''}</div>`;
-    det.innerHTML = h;
-    // 행동 버튼
+    left.style.setProperty('--rc', ROLE_C[s.role]);
+    const ult = s.tier === 20 && s.w !== 'shield', at = hb.indexOf(s.id), ap = touchArc && !s.passive ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;
+    const kindTxt = s.passive ? '패시브' : ult ? '궁극기' : s.w === 'shield' ? '방패 스킬' : '액티브';
+    const keyTxt = s.passive ? (learned && picked === s.id ? '켜짐' : '') : ult ? 'R' : s.w === 'shield' && learned && cSkill() === s.id ? 'C' : touchArc ? (ap >= 0 && learned ? arcName(ap) : '') : at >= 0 && learned ? `${HOT_KEYS[at]}번` : '';
+    const i0 = order.indexOf(s);
+    let h = `<div class="dtop"><div class="nm">${s.name} <span>랭크 ${r} / 5</span></div><div class="dnav"><button type="button" data-n="-1" title="앞 스킬 (←)" aria-label="앞 스킬">◂</button><button type="button" data-n="1" title="다음 스킬 (→)" aria-label="다음 스킬">▸</button></div></div>`;
+    h += `<div class="chips"><i class="r">${s.role}</i><i${ult ? ' class="u"' : ''}>${kindTxt}</i><i>${MASTERY_NAME[s.w]} 숙련도 ${s.tier}</i>${keyTxt ? `<i class="u">${keyTxt}</i>` : ''}${open ? '' : '<i class="lk">잠김</i>'}</div>`;
+    h += `<div class="dico"><div class="ic${open ? '' : ' lk'}"><img src="${skillIconURL(s.id)}" alt=""></div><div class="rk">${learned ? `랭크 ${r}${r >= 5 ? ' · 최대' : ''}` : open ? '아직 안 배웠어요' : `숙련도 ${M} / ${s.tier}`}<div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div><div class="q">${s.passive ? `${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜져요` : `<span class="mp">마나 ${manaCost(s.id)}</span> · 쿨타임 ${cd(r)}초`}</div></div></div>`;
+    h += `<div class="dd">${skNums(s.d(Rn))}</div>`;
+    if (learned && r < 5) h += `<div class="dn">다음 랭크 ▸ ${skNums(s.d(1 + .15 * r))}${s.passive ? '' : ` · 쿨타임 <b>${cd(r + 1)}초</b>`}</div>`;
+    else if (!learned) h += `<div class="dn">랭크마다 효과 <b>+15%</b>${s.passive ? '' : ' · 쿨타임 <b>−4%</b>'} · 같은 단계 스킬도 포인트만 있으면 모두 배울 수 있어요</div>`;
+    dsc.innerHTML = h;
+    dsc.querySelectorAll('.dnav button').forEach(bn => bn.addEventListener('click', () => { const n = order[(i0 + +bn.dataset.n + order.length) % order.length]; if (n) pick(n.id); }));
+    // 룬: 랭크 3부터 셋 중 하나 (액티브만)
+    if (!s.passive) {
+      const sec = document.createElement('div'); sec.className = 'sect';
+      const cur = (st.runes || {})[s.id], lockR = r < RUNE_RANK;
+      sec.innerHTML = `<h4>룬 <small>${lockR ? `랭크 ${RUNE_RANK}에 열려요 · 셋 중 하나를 끼워 성질을 바꿔요` : calm ? '하나만 끼워요 · 다시 누르면 빼기' : '전투가 끝나고 5초 뒤에 바꿀 수 있어요'}</small></h4>`;
+      const gems = document.createElement('div'); gems.className = 'rgems'; sec.appendChild(gems);
+      const rows = document.createElement('div'); sec.appendChild(rows);
+      const toggle = id => {
+        const R = RUNES[id], on = cur === id;
+        if (lockR) { say(`룬은 랭크 ${RUNE_RANK}부터 끼울 수 있어요`, 1.5); sound('block'); rerender(); return; }
+        if (!calm && cur) { say('룬은 전투가 끝나고 5초 뒤에 바꿀 수 있어요', 1.5); sound('block'); rerender(); return; }
+        st.runes = st.runes || {}; if (on) delete st.runes[s.id]; else st.runes[s.id] = id;
+        saveDirty = true; sound(on ? 'pick' : 'rare'); say(on ? `${s.name}에서 ${R.n} 룬을 뺐어요` : `${s.name}에 ${R.n} 룬`, 1.6); updateSkillBar(); rerender();
+      };
+      for (const id of runeChoices(s.id)) {
+        const R = RUNES[id], on = cur === id;
+        const g = document.createElement('div'); g.className = 'rg' + (on ? ' on' : '') + (lockR ? ' off' : ''); g.style.setProperty('--c', R.c);
+        g.innerHTML = `<img src="${runeIcon(id)}" alt="">`; g.title = `${R.n} 룬 · ${R.d}`;
+        g.addEventListener('click', () => toggle(id)); gems.appendChild(g);
+        const l = document.createElement('div'); l.className = 'rl' + (on ? ' on' : '') + (lockR ? ' off' : ''); l.style.setProperty('--c', R.c);
+        l.innerHTML = `<img src="${runeIcon(id)}" alt=""><span><b>${R.n}</b> ${R.d}</span>`;
+        l.addEventListener('click', () => toggle(id)); rows.appendChild(l);
+      }
+      dsc.appendChild(sec);
+    }
+    // 정보 표
+    const info = document.createElement('div'); info.className = 'sect';
+    const rows = [['종류', `${kindTxt} · ${s.role}`], ['숙련도 단계', `${MASTERY_NAME[s.w]} ${s.tier}${open ? '' : ` (지금 ${M})`}`]];
+    if (!s.passive) rows.push(['마나', `<span class="mp">${manaCost(s.id)}</span>`], ['쿨타임', `${cd(r)}초${r >= 2 ? ` (랭크로 −${(r - 1) * 4}%)` : ''}`]);
+    rows.push(['쓰는 법', s.passive ? `${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐 (같은 단계 하나만)` : ult ? 'R 키 · 궁극기' : s.w === 'shield' ? (touchArc ? 'C 버튼 또는 공격 둘레' : 'C 키 또는 단축키') : touchArc ? '공격 둘레 버튼' : '단축키 2~9 · 2번은 우클릭도']);
+    if (rn) rows.push(['룬', `<span style="color:${RUNES[rn].c}">${RUNES[rn].n}</span>`]);
+    info.innerHTML = `<h4>정보</h4><dl class="info">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+    dsc.appendChild(info);
+    // 아래에 붙은 행동 버튼
+    const act = document.createElement('div'); act.className = 'dact'; left.appendChild(act);
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'act';
     let why = '';
     if (!open) { btn.textContent = `숙련도 ${s.tier}에 열려요`; btn.disabled = true; why = `${MASTERY_NAME[k]} 숙련도 ${M} / ${s.tier}`; }
@@ -12814,72 +12991,157 @@ function renderSkills(box) {
     else if (r >= 5) { btn.textContent = '최대 랭크'; btn.disabled = true; }
     else { btn.textContent = `랭크 올리기 ${r} → ${r + 1} · 포인트 1`; btn.disabled = pts < 1; btn.classList.toggle('go', pts > 0); if (pts < 1) why = '스킬 포인트가 없어요'; }
     btn.addEventListener('click', () => learn(s));
-    det.appendChild(btn);
-    if (why) { const w = document.createElement('div'); w.className = 'why'; w.textContent = why; det.appendChild(w); }
-    // 단축키 칸 (액티브만, 궁극기는 R)
-    if (learned && !s.passive && !(s.tier === 20 && s.w !== 'shield') && touchArc) {   // 12/4 폰: 2~9 대신 공격 둘레 그대로 두 쪽 — 누른 칸이 곧 그 버튼
-      const sec = document.createElement('div'); sec.className = 'sect';
-      const ak = k === 'shield' ? wk : k, cur = arcPosOf(s.id, ak);   // 방패 스킬은 든 무기의 공격 둘레에 섞여요
-      sec.innerHTML = `<h4>버튼 자리 <small>${cur >= 0 ? `지금 ${arcName(cur)} · ` : ''}공격 둘레 칸을 누르면 거기에 놓여요 · 같은 칸을 다시 누르면 빼요${ak !== wk ? ` · ${MASTERY_NAME[ak]}을(를) 들었을 때 자리` : ''}</small></h4>`;
-      const g = document.createElement('div'); g.className = 'arcs'; g.innerHTML = arcMini(arcIdx(ak), cur, .58);
-      g.addEventListener('click', ev => {
-        const c = ev.target.closest('.c'); if (!c) return; const pos = +c.dataset.p;
-        if (pos === cur) { arcClear(pos, ak); sound('pick'); setStatus(`${s.name}을(를) 버튼에서 뺐어요`, 1.2); }
-        else { const note = arcPlace(s.id, Math.min(pos, arcIdx(ak).length), ak), now = arcPosOf(s.id, ak);
-          if (now < 0) { setStatus(note, 2); sound('block'); } else { sound('equip'); setStatus(`${s.name} → ${arcName(now)}${note ? ` · ${note}` : ''}`, note ? 2.4 : 1.4); } }
+    act.appendChild(btn);
+    if (why) { const w = document.createElement('div'); w.className = 'why'; w.textContent = why; act.appendChild(w); }
+  } else dsc.innerHTML = '<div class="dd">오른쪽에서 스킬을 눌러 보세요</div>';
+  /* ---- 가운데: 미리보기 ---- */
+  const stage = document.createElement('div'); stage.className = 'skstage'; main.appendChild(stage);
+  if (s) {
+    const open = M >= s.tier;
+    stage.style.setProperty('--rc', ROLE_C[s.role]);
+    const ttl = document.createElement('div'); ttl.className = 'stl'; ttl.innerHTML = `<small>스킬 미리보기 · ${MASTERY_NAME[s.w]}</small><b>${s.name}</b>`; stage.appendChild(ttl);
+    const showIcon = msg => {
+      for (const e of stage.querySelectorAll('.pv, .pvic, .rp')) e.remove();
+      const d = document.createElement('div'); d.className = 'pvic'; d.innerHTML = `<div class="ic"><img src="${skillIconURL(s.id)}" alt=""></div><p>${msg}</p>`; stage.insertBefore(d, stage.querySelector('.cap'));
+    };
+    const cap = document.createElement('div'); cap.className = 'cap';
+    if (!s.passive) {
+      cap.textContent = '실제 시전 모습 · 랭크·룬·무기 옵션에 따라 범위와 색이 달라져요';
+      if (skPv && skPv.id === s.id && skPv.bad) { stage.appendChild(cap); showIcon('미리보기를 불러오지 못했어요<br><small>인터넷이 이어지면 다른 스킬을 골랐다 돌아오면 다시 받아요</small>'); }
+      else {
+        // 같은 스킬이면 GIF를 그대로 옮겨 와서 다시 그려도 처음부터 다시 돌지 않게
+        let img = skPv && skPv.id === s.id ? skPv.img : null;
+        if (!img) {
+          img = new Image(); img.className = 'pv'; img.alt = `${s.name} 시전 모습`; img.draggable = false;
+          const me = skPv = { id: s.id, img, bad: false, n: 0 };
+          img.addEventListener('error', () => { me.bad = true; if (img.isConnected && townOpen && townOpen.type === 'skills') renderTown(); });   // 앱이 아직 못 받았거나 끊김: 큰 아이콘으로
+          img.src = `gallery-skills/${s.id}.gif`;
+        }
+        stage.appendChild(img);
+        const rp = document.createElement('button'); rp.type = 'button'; rp.className = 'rp'; rp.innerHTML = '↺<span> 처음부터</span>'; rp.title = '미리보기를 처음부터';
+        rp.addEventListener('click', () => { const me = skPv; if (!me || me.img !== img) return; img.src = `gallery-skills/${s.id}.gif?r=${++me.n}`; sound('pick'); });   // 같은 주소는 다시 안 돌아서 새 주소로
+        stage.appendChild(rp);
+      }
+    } else {
+      stage.appendChild(cap); showIcon(`패시브 스킬이에요<br>${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜져 있어요<br><small>같은 단계 패시브는 하나만 켜져요</small>`);
+      cap.textContent = s.role + ' 패시브';
+    }
+    if (!open) { const lk = document.createElement('div'); lk.className = 'lockr'; lk.textContent = `잠김 · ${MASTERY_NAME[s.w]} 숙련도 ${s.tier}에 열려요 (지금 ${M})`; stage.appendChild(lk); }
+    if (!cap.isConnected) stage.appendChild(cap);
+    if (skNote && performance.now() - skNoteT < 2600) {   // 방금 한 일(배움·장착·룬)을 잠깐 보여 주고 원래 안내로
+      const keep = cap.textContent; cap.textContent = skNote; cap.classList.add('msg');
+      setTimeout(() => { if (cap.isConnected) { cap.textContent = keep; cap.classList.remove('msg'); } }, Math.max(300, 2600 - (performance.now() - skNoteT)));
+    }
+  }
+  /* ---- 오른쪽: 숙련도 · 단계별 스킬 · 장착 칸 ---- */
+  const right = document.createElement('div'); right.className = 'skright'; main.appendChild(right);
+  const Mf = M >= 20 ? 1 : clamp((masteryOf(k).xp - masteryNeed(M)) / (masteryNeed(M + 1) - masteryNeed(M) || 1), 0, 1);
+  const skm = document.createElement('div'); skm.className = 'skm pan';
+  const hasUse = pts > 0 && list.some(x => x.tier <= M && rankOf(x.id) < 5);
+  skm.innerHTML = `<img src="${kindIcon(k)}" alt=""><div class="n">${MASTERY_NAME[k]} 숙련도 ${M}${M >= 20 ? ' · 최대' : ''}</div><div class="pt${hasUse ? ' has' : ''}">남은 포인트<b>${pts}</b></div><div><div class="bar"><i style="width:${Math.round(Mf * 100)}%"></i></div><div class="s">${MASTERY_NAME[k]} 피해 +${M}%${M < 20 ? ` · 다음까지 ${Math.round(Mf * 100)}%` : ''} · 숙련도 1마다 포인트 1</div></div>`;
+  skm.title = `${MASTERY_NAME[k]} 숙련도는 든 무기를 쓸수록 올라요 · 1마다 스킬 포인트 1`;
+  right.appendChild(skm);
+  const lst = document.createElement('div'); lst.className = 'sklist pan'; right.appendChild(lst);
+  for (const tier of SKILL_TIERS) {
+    const sl = list.filter(x => x.tier === tier), open = M >= tier;
+    const row = document.createElement('div'); row.className = 'trow ' + (open ? 'open' : 'lock');
+    row.innerHTML = `<div class="tl"><b>${tier}</b>${tier === 15 ? '패시브' : tier === 20 ? '궁극기' : '숙련도'}</div>`;
+    for (const x of sl) {
+      const r = rankOf(x.id), picked = pickOf(k, tier), learned = r > 0, rn = runeOf(x.id);
+      const n = document.createElement('div');
+      n.className = 'node ' + (!open ? 'lock' : learned ? 'learned' : 'avail' + (pts > 0 ? ' can' : '')) + (x.id === skSel ? ' sel' : '');
+      n.style.setProperty('--rc', ROLE_C[x.role]);
+      const key = hb.indexOf(x.id), ap = touchArc ? arcPosOf(x.id, k === 'shield' ? wk : k) : -1;   // 폰: 단축키 번호 대신 버튼 자리 (쪽-번)
+      const tag = x.passive ? (picked === x.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === x.id ? '<span class="key">C</span>' : tier === 20 && learned ? '<span class="key">R</span>' : touchArc ? (ap >= 0 && learned ? `<span class="key">${(ap >> 2) + 1}-${(ap & 3) + 1}</span>` : '') : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
+      n.innerHTML = `<div class="ic"><img src="${skillIconURL(x.id)}" alt="">${tag}${rn && learned ? `<span class="rn" style="background:${RUNES[rn].c}"></span>` : ''}</div><div class="nm">${x.name}</div><div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div>`;
+      n.title = `${x.name} · ${x.role}${x.passive ? ' · 패시브' : tier === 20 ? ' · 궁극기' : ''}${open ? (learned ? ` · 랭크 ${r}` : '') : ` · 숙련도 ${tier}에 열려요`}`;
+      n.addEventListener('click', () => pick(x.id));
+      n.addEventListener('dblclick', () => { if (!touchy && open) { skSel = x.id; learn(x); } });
+      if (learned && !x.passive) {
+        n.draggable = true;
+        n.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'skill:' + x.id); ev.dataTransfer.effectAllowed = 'copy'; });
+        n.addEventListener('pointerenter', () => { hoverSkill = x.id; });
+        n.addEventListener('pointerleave', () => { if (hoverSkill === x.id) hoverSkill = null; });
+      }
+      row.appendChild(n);
+    }
+    lst.appendChild(row);
+  }
+  const eq = document.createElement('div'); eq.className = 'skeq pan'; right.appendChild(eq);
+  if (touchArc) {   // 12/4 폰: 2~9 대신 공격 둘레 그대로 두 쪽 — 누른 칸이 곧 그 버튼
+    const ak = s && s.w === 'shield' ? wk : k, can = placeable(s), cur = s ? arcPosOf(s.id, ak) : -1;
+    eq.innerHTML = `<h4>장착 <small>${can ? (cur >= 0 ? `지금 ${arcName(cur)}` : '칸을 누르면 놓여요') : '공격 둘레 버튼'}${ak !== wk ? ` · ${MASTERY_NAME[ak]}` : ''}</small></h4>`;
+    const g = document.createElement('div'); g.className = 'arcs'; g.innerHTML = arcMini(arcIdx(ak), can ? cur : -1, .44);
+    g.addEventListener('click', ev => {
+      const c = ev.target.closest('.c'); if (!c) return; const pos = +c.dataset.p, L = arcIdx(ak);
+      if (!can) { const id = pos < L.length ? hb[L[pos]] : null; if (id) pick(id); else { say(s ? (s.passive ? '패시브는 늘 켜져 있어서 놓지 않아요' : s.tier === 20 ? '궁극기는 궁극기 버튼에 저절로 놓여요' : '먼저 배워야 놓을 수 있어요') : '스킬을 먼저 골라요', 1.6); sound('block'); rerender(); } return; }
+      if (pos === cur) { arcClear(pos, ak); sound('pick'); say(`${s.name}을(를) 버튼에서 뺐어요`, 1.2); }
+      else { const note = arcPlace(s.id, Math.min(pos, L.length), ak), now = arcPosOf(s.id, ak);
+        if (now < 0) { say(note, 2); sound('block'); } else { sound('equip'); say(`${s.name} → ${arcName(now)}${note ? ` · ${note}` : ''}`, note ? 2.4 : 1.4); } }
+      updateSkillBar(); rerender();
+    });
+    eq.appendChild(g);
+  } else {
+    const can = placeable(s), at = s ? hb.indexOf(s.id) : -1;
+    eq.innerHTML = `<h4>장착 칸 <small>${can ? (at >= 0 ? `${s.name} · 지금 ${HOT_KEYS[at]}번 · 같은 칸을 누르면 빼요` : `${s.name}을(를) 놓을 칸을 누르세요`) : '스킬을 끌어다 놓거나 고르고 칸을 누르세요 · 우클릭으로 비우기'}</small></h4>`;
+    const g = document.createElement('div'); g.className = 'hk' + (can ? ' can' : '');
+    hb.forEach((id, i) => {
+      const x = id && SKILLS[id], c = document.createElement('div');
+      c.className = 'sl' + (s && id === s.id ? ' me' : '') + (x && !hotUsable(id) ? ' no' : '');
+      c.innerHTML = (x ? `<img src="${skillIconURL(id)}" alt="">` : '') + `<b>${HOT_KEYS[i]}</b>` + (x && runeOf(id) ? `<span class="rn" style="background:${RUNES[runeOf(id)].c}"></span>` : '');
+      c.title = x ? `${HOT_KEYS[i]}번${i === 0 ? '(우클릭)' : ''} · ${x.name}${hotUsable(id) ? '' : ` · ${x.w === 'shield' ? '방패 필요' : MASTERY_NAME[x.w] + ' 필요'}`}` : `${HOT_KEYS[i]}번 · 비어 있음`;
+      c.addEventListener('click', () => {
+        if (can) {
+          if (id === s.id) { hb[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); say(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); }
+          else { hotPlace(s.id, i); sound('equip'); say(`${s.name} → ${HOT_KEYS[i]}번`, 1.2); }
+          updateSkillBar(); rerender();
+        } else if (x) pick(id);
+      });
+      c.addEventListener('contextmenu', ev => { ev.preventDefault(); if (!x) return; hb[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); say(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); updateSkillBar(); rerender(); });
+      if (x) {
+        c.draggable = true;
+        c.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'hot:' + i); ev.dataTransfer.effectAllowed = 'move'; });
+        c.addEventListener('dragend', ev => { if (ev.dataTransfer.dropEffect === 'none' && hotbar()[i] === id) { hotbar()[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); say(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); updateSkillBar(); rerender(); } });
+        c.addEventListener('pointerenter', () => { hoverSkill = id; });
+        c.addEventListener('pointerleave', () => { if (hoverSkill === id) hoverSkill = null; });
+      }
+      c.addEventListener('dragover', ev => { ev.preventDefault(); c.classList.add('over'); });
+      c.addEventListener('dragleave', () => c.classList.remove('over'));
+      c.addEventListener('drop', ev => {
+        ev.preventDefault(); ev.stopPropagation(); c.classList.remove('over');
+        const d = ev.dataTransfer.getData('text/plain');
+        if (d.startsWith('skill:') && SKILLS[d.slice(6)]) { hotPlace(d.slice(6), i); sound('equip'); say(`${SKILLS[d.slice(6)].name} → ${HOT_KEYS[i]}번`, 1.2); }
+        else if (d.startsWith('hot:')) { const j = +d.slice(4); if (j !== i) { [hb[i], hb[j]] = [hb[j], hb[i]]; saveDirty = true; skillBarKey = ''; sound('equip'); } }
+        else return;
         updateSkillBar(); rerender();
       });
-      sec.appendChild(g); det.appendChild(sec);
-    } else if (learned && !s.passive && !(s.tier === 20 && s.w !== 'shield')) {
-      const sec = document.createElement('div'); sec.className = 'sect';
-      const at = hb.indexOf(s.id);
-      sec.innerHTML = `<h4>단축키 칸 <small>${at >= 0 ? `지금 ${HOT_KEYS[at]}번 · ` : ''}누르면 그 칸에 놓아요${TOUCHY() ? '' : ' · 2~9 키·끌어 놓기도 돼요'}</small></h4>`;
-      const g = document.createElement('div'); g.className = 'hk';
-      hb.forEach((id, i) => {
-        const c = document.createElement('div'); c.className = id === s.id ? 'me' : '';
-        c.innerHTML = (id && SKILLS[id] ? `<img src="${skillIconURL(id)}" alt="">` : '') + `<b>${HOT_KEYS[i]}</b>`;
-        c.title = id && SKILLS[id] ? `${HOT_KEYS[i]}번 · ${SKILLS[id].name}` : `${HOT_KEYS[i]}번 · 비어 있음`;
-        c.addEventListener('click', () => {
-          if (id === s.id) { hb[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); setStatus(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); }
-          else { hotPlace(s.id, i); sound('equip'); setStatus(`${s.name} → ${HOT_KEYS[i]}번`, 1.2); }
-          updateSkillBar(); rerender();
-        });
-        g.appendChild(c);
-      });
-      sec.appendChild(g); det.appendChild(sec);
-    }
-    // 룬 (랭크 3부터, 액티브만)
-    if (!s.passive) {
-      const sec = document.createElement('div'); sec.className = 'sect';
-      const cur = (st.runes || {})[s.id];
-      sec.innerHTML = `<h4>룬 <small>${r >= RUNE_RANK ? (calm ? '하나만 끼워요 · 다시 누르면 빼기' : '전투가 끝나고 5초 뒤에 바꿀 수 있어요') : `랭크 ${RUNE_RANK}에 열려요`}</small></h4>`;
-      const g = document.createElement('div'); g.className = 'rnc';
-      for (const id of runeChoices(s.id)) {
-        const R = RUNES[id], on = cur === id, c = document.createElement('div');
-        c.className = (on ? 'on' : '') + (r < RUNE_RANK ? ' off' : ''); c.style.setProperty('--c', R.c);
-        c.textContent = `${on ? '◆' : '◇'} ${R.n}`; c.title = `${R.n} 룬 · ${R.d}`;
-        c.addEventListener('click', () => {
-          if (r < RUNE_RANK) { setStatus(`룬은 랭크 ${RUNE_RANK}부터 끼울 수 있어요`, 1.5); sound('block'); return; }
-          if (!calm && cur) { setStatus('룬은 전투가 끝나고 5초 뒤에 바꿀 수 있어요', 1.5); sound('block'); return; }
-          st.runes = st.runes || {}; if (on) delete st.runes[s.id]; else st.runes[s.id] = id;
-          saveDirty = true; sound(on ? 'pick' : 'rare'); setStatus(on ? `${s.name}에서 ${R.n} 룬을 뺐어요` : `${s.name}에 ${R.n} 룬`, 1.6); updateSkillBar(); rerender();
-        });
-        g.appendChild(c);
-      }
-      sec.appendChild(g);
-      const show = cur && RUNES[cur] ? cur : null;
-      const d = document.createElement('div'); d.className = 'rnd';
-      if (show) { d.style.setProperty('--c', RUNES[show].c); d.textContent = `${RUNES[show].n}: ${RUNES[show].d}`; }
-      else { d.style.setProperty('--c', '#8a7a60'); d.textContent = runeChoices(s.id).map(id => `${RUNES[id].n}: ${RUNES[id].d}`).join(' · '); }
-      sec.appendChild(d); det.appendChild(sec);
-    }
-  } else det.innerHTML = '<div class="dd">스킬을 눌러 보세요</div>';
+      g.appendChild(c);
+    });
+    eq.appendChild(g);
+    // R 궁극기 · C 방패: 저절로 놓이는 칸 (누르면 그 스킬을 골라요)
+    const ru = ultId(), cu = hasShield() ? shieldId() : null, rcs = document.createElement('div'); rcs.className = 'rcs';
+    const one = (key, id, nm, none) => `<div class="rs${id ? '' : ' off'}${s && id === s.id ? ' me' : ''}" data-id="${id || ''}"><div class="k">${id ? `<img src="${skillIconURL(id)}" alt="">` : ''}<b>${key}</b></div><span>${id ? SKILLS[id].name : none}</span><small>${nm}</small></div>`;
+    rcs.innerHTML = one('R', ru, `궁극기 · ${MASTERY_NAME[wk]}`, '아직 없음') + one('C', cu, '방패 스킬', hasShield() ? '아직 없음' : '방패를 들면');
+    rcs.addEventListener('click', ev => { const el = ev.target.closest('.rs'); if (el && el.dataset.id) pick(el.dataset.id); });
+    eq.appendChild(rcs);
+  }
   const foot = document.createElement('div'); foot.className = 'skfoot';
-  foot.textContent = TOUCHY() ? '스킬을 누르면 오른쪽에 자세히 · 배우기·랭크·버튼 자리·룬은 오른쪽에서 · 랭크마다 효과 +15%, 쿨타임 −4%'
-    : '스킬을 누르면 오른쪽에 자세히 · 더블클릭: 배우기·랭크 올리기 · 랭크마다 효과 +15%, 쿨타임 −4% · 같은 단계 스킬도 포인트만 있으면 모두 배울 수 있어요';
+  foot.textContent = '스킬 누르기: 고르기 · 더블클릭: 배우기·랭크 올리기 · 끌어서 장착 칸에 · 올리고 2~9 키 · ←→↑↓ 스킬 옮기기 · U·Esc 닫기';
   box.appendChild(foot);
-  tree.scrollTop = keepY;
+  lst.scrollTop = keepY; if (keepSel === skSel) dsc.scrollTop = keepD;
+  if (s && !s.passive) skStageWatch(stage);
   $('tclose').addEventListener('click', closeTown);
+}
+// 스킬 창 방향키: ←→ 앞뒤 스킬, ↑↓ 한 단계 위아래 (오른쪽 목록 차례)
+function skStep(key) {
+  const k = skView, list = SKILL_LIST.filter(s => s.w === k), order = SKILL_TIERS.flatMap(t => list.filter(s => s.tier === t));
+  if (!order.length) return;
+  let i = Math.max(0, order.findIndex(s => s.id === skSel));
+  if (key === 'arrowleft') i = (i - 1 + order.length) % order.length;
+  else if (key === 'arrowright') i = (i + 1) % order.length;
+  else if (key === 'arrowup') i = (i - 4 + order.length) % order.length;
+  else if (key === 'arrowdown') i = (i + 4) % order.length;
+  skSel = order[i].id; sound('pick'); renderTown();
 }
 
 // 즉시 약공격: melee enemies that are already next to you swipe at once, with no telegraph. Weak (half a normal hit),
@@ -20762,7 +21024,7 @@ function openTown(b) {
   if (G.over) return;
   if (townIntro(b)) return;   // 첫 방문: 주인이 먼저 제 가게를 소개해요 (끝나면 다시 여기로)
   if (b.npc && !b.merch) b.talk = null;   // 떠돌이 상인은 openMerch가 고른 제 말(MERCH_TALK)을 해요
-  townOpen = b; G.paused = true; G.keys.clear(); smithSel = null; luckResult = null; if ($('skillbar')) $('skillbar').style.visibility = b.type === 'skills' ? '' : 'hidden';
+  townOpen = b; G.paused = true; G.keys.clear(); smithSel = null; luckResult = null; if ($('skillbar')) $('skillbar').style.visibility = 'hidden';   // 스킬 창도 화면을 다 덮고 제 장착 칸이 있어요(12/5)
   if (invOpen) toggleInv(false);
   if (statsOpen) toggleStats(false);
   G.paused = true;
@@ -21213,6 +21475,7 @@ addEventListener('keydown', e => {
   if (k === 'i' || k === 'tab') return toggleInv();
   if (k === 'p' && !townOpen) return toggleStats();
   if (townOpen && townOpen.type === 'way' && window.WorldMap && WorldMap.key(k)) return;   // 지도: 방향키·WASD·패드 십자로 돌 고르기, Enter·스페이스로 가기
+  if (townOpen && townOpen.type === 'skills' && k.startsWith('arrow')) { skStep(k); return; }   // 스킬 창: 방향키로 스킬 옮겨 다니기
   if (townOpen) { if (k === 'escape' || k === 'f') closeTown(); return; }
   if (k === 'escape' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); return; }
   if (k === 'u' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); }   // 가방·능력치를 열어 둔 채 U: 그 창을 닫고 스킬 창

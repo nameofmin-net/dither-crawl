@@ -25,7 +25,7 @@
   const DOCS = `https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents`;
   const TST = window.COOP_TEST || null;
   const HOST_OK = ['nameofmin-net.github.io', 'localhost', '127.0.0.1'].includes(location.hostname) || !!TST;
-  const COOP_HP = 1.6;          // 둘일 때 몹 체력
+  const COOP_HP = 3;            // 둘일 때 몹 체력(12/5 사용자: 1.6 → 3배)
   const REVIVE_T = 10;          // 죽은 뒤 친구 옆에서 일어나기까지
   const POSE_MS = 50, SNAP_MS = 100, PING_MS = 1000, DROP_MS = 6000, LINK_MS = 15000;
   const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

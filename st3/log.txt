@@ -1,0 +1,16 @@
+   0.43s update offline changed=0 err="Get \"http://127.0.0.1:9/commits/main\": dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it."
+   0.44s navigated false about:blank
+  12.73s navigated true https://nameofmin-net.github.io/dither-crawl/
+  25.09s shot shot1-title.png true
+  31.97s fullscreen true
+  34.36s shot shot2-full.png true
+  34.40s fullscreen false
+  36.52s fullscreen true
+  38.39s fullscreen false
+  40.43s fullscreen true
+  42.49s fullscreen false
+  44.52s open external https://example.com/popup
+  44.55s open external https://example.com/nav
+  44.59s navigated false https://nameofmin-net.github.io/dither-crawl/
+  46.57s login url http://localhost:57488/login#s=08b244d53b702f596b177af6004c37a5
+  51.44s shot shot3-end.png true

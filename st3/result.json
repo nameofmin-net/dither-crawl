@@ -1,0 +1,349 @@
+{
+  "after_login": "\"{\\\"errs\\\":[],\\\"note\\\":\\\"\\\"}\"",
+  "after_nav": "\"https://nameofmin-net.github.io/dither-crawl/\"",
+  "altenter_on": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "cdp_full": "0x0 {\"result\":{\"type\":\"string\",\"value\":\"ok\"}}",
+  "cdp_off": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "cdp_on": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "disp_altenter_back": {
+    "changed": false,
+    "client": [
+      1008,
+      576
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 52,
+      "Right": 1024,
+      "Bottom": 667
+    }
+  },
+  "disp_borderless": {
+    "changed": false,
+    "client": [
+      1024,
+      768
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "borderless",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    }
+  },
+  "disp_errs": "\"[]\"",
+  "disp_full": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "disp_full_page": "\"{\\\"w\\\":800,\\\"h\\\":600,\\\"dpr\\\":1,\\\"VW\\\":800,\\\"VH\\\":600,\\\"ok\\\":\\\"mconfirm\\\"}\"",
+  "disp_pick": [
+    800,
+    600,
+    64
+  ],
+  "disp_state": "\"{\\\"mode\\\":\\\"window\\\",\\\"last\\\":\\\"full\\\",\\\"win\\\":[1008,681],\\\"max\\\":false,\\\"mon\\\":[1024,768,64],\\\"cur\\\":[1024,768,64],\\\"full\\\":[800,600],\\\"sizes\\\":[[960,540]],\\\"modes\\\":[[1920,1080,64],[1600,1200,64],[1680,1050,64],[1600,900,64],[1280,1024,64],[1440,900,64],[1366,768,64],[1280,800,64],[1152,864,64],[1280,720,64],[1024,768,64],[800,600,64]],\\\"dpi\\\":96}\"",
+  "disp_win1024": {
+    "changed": false,
+    "client": [
+      1008,
+      576
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 52,
+      "Right": 1024,
+      "Bottom": 667
+    }
+  },
+  "disp_win1024_page": "\"{\\\"w\\\":1008,\\\"h\\\":576,\\\"dpr\\\":1,\\\"VW\\\":960,\\\"VH\\\":576}\"",
+  "disp_win1280": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "errs_end": "\"[]\"",
+  "f11_doc": "false",
+  "f11_off": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "f11_on": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "lazy": "\"200 image/gif 1063289\"",
+  "loadedSec": 7.4186069,
+  "log": [
+    "   0.27s update offline changed=0 err=\"Get \\\"http://127.0.0.1:9/commits/claude/project-thread-c3t18z\\\": dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it.\"",
+    "   0.27s navigated false about:blank",
+    "   7.42s navigated true https://nameofmin-net.github.io/dither-crawl/",
+    "  19.66s shot shot1-title.png true",
+    "  26.51s ChangeDisplaySettingsEx 800x600@64 → 0",
+    "  26.54s display full 800x600",
+    "  28.67s shot shot2-full.png true",
+    "  28.71s display restored",
+    "  28.78s display window 0x0",
+    "  30.81s ChangeDisplaySettingsEx 800x600@64 → 0",
+    "  30.86s display full 800x600",
+    "  36.71s display restored",
+    "  36.78s display window 0x0",
+    "  36.78s fullscreen false",
+    "  38.79s display window 0x0",
+    "  41.15s display window 1024x576",
+    "  42.68s display borderless 0x0",
+    "  45.69s shot shot4-menu-borderless.png true",
+    "  45.71s ChangeDisplaySettingsEx 800x600@64 → 0",
+    "  45.72s display full 800x600",
+    "  48.92s shot shot5-menu-full.png true",
+    "  48.95s display restored",
+    "  49.00s display window 0x0",
+    "  51.44s display window 1280x720",
+    "  53.16s shot shot6-menu-window.png true",
+    "  53.22s open external https://example.com/popup",
+    "  53.26s open external https://example.com/nav",
+    "  53.31s navigated false https://nameofmin-net.github.io/dither-crawl/",
+    "  55.29s login url http://localhost:51112/login#s=3c8a946842829b48b4c833b29d9b113a",
+    "  60.05s shot shot3-end.png true"
+  ],
+  "login": {
+    "/fonts/Galmuri11.woff2": 200,
+    "/game.js": 404,
+    "/login": 200,
+    "/vendor/firebase/firebase-auth.js": 200,
+    "auth": 200
+  },
+  "missing": "\"404\"",
+  "opened": [
+    "https://example.com/popup",
+    "https://example.com/nav"
+  ],
+  "probe": "\"{\\\"href\\\":\\\"https://nameofmin-net.github.io/dither-crawl/\\\",\\\"title\\\":\\\"Dither Crawl\\\",\\\"dc\\\":true,\\\"pc\\\":true,\\\"info\\\":\\\"{\\\\\\\"app\\\\\\\":\\\\\\\"1.0\\\\\\\",\\\\\\\"os\\\\\\\":\\\\\\\"windows\\\\\\\"}\\\",\\\"saveNow\\\":\\\"function\\\",\\\"toast\\\":\\\"function\\\",\\\"auth\\\":\\\"function\\\",\\\"errs\\\":[],\\\"w\\\":1008,\\\"h\\\":681,\\\"dpr\\\":1,\\\"ua\\\":\\\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0 DitherCrawlApp/1.0 (Windows)\\\",\\\"fonts\\\":\\\"loaded\\\",\\\"titleOpen\\\":true,\\\"loading\\\":false}\"",
+  "update": {
+    "changed": 0,
+    "err": "Get \"http://127.0.0.1:9/commits/claude/project-thread-c3t18z\": dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it.",
+    "result": "offline",
+    "sec": 0.26787
+  }
+}

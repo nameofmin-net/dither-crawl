@@ -1,0 +1,30 @@
+   0.27s update offline changed=0 err="Get \"http://127.0.0.1:9/commits/claude/project-thread-c3t18z\": dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it."
+   0.27s navigated false about:blank
+   7.42s navigated true https://nameofmin-net.github.io/dither-crawl/
+  19.66s shot shot1-title.png true
+  26.51s ChangeDisplaySettingsEx 800x600@64 → 0
+  26.54s display full 800x600
+  28.67s shot shot2-full.png true
+  28.71s display restored
+  28.78s display window 0x0
+  30.81s ChangeDisplaySettingsEx 800x600@64 → 0
+  30.86s display full 800x600
+  36.71s display restored
+  36.78s display window 0x0
+  36.78s fullscreen false
+  38.79s display window 0x0
+  41.15s display window 1024x576
+  42.68s display borderless 0x0
+  45.69s shot shot4-menu-borderless.png true
+  45.71s ChangeDisplaySettingsEx 800x600@64 → 0
+  45.72s display full 800x600
+  48.92s shot shot5-menu-full.png true
+  48.95s display restored
+  49.00s display window 0x0
+  51.44s display window 1280x720
+  53.16s shot shot6-menu-window.png true
+  53.22s open external https://example.com/popup
+  53.26s open external https://example.com/nav
+  53.31s navigated false https://nameofmin-net.github.io/dither-crawl/
+  55.29s login url http://localhost:51112/login#s=3c8a946842829b48b4c833b29d9b113a
+  60.05s shot shot3-end.png true

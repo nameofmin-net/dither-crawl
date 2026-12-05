@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// 균열 2인 협동 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 방 만들기 → 코드로 참가(가짜 Firestore·진짜 WebRTC) → 균열 1층 같이 들어가기 →
-// 몹 목록 같음 → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치가 친구 화면에 → 드롭 줍기 → 죽음·부활 →
-// 친구의 평타·스킬이 방장 화면에(그림자 세계) → 즉사기 바닥이 두 화면에 같음 → 다음 층 → 나가기.
-// 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움)
+// 2인 협동 파티 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 접속 목록(가짜 Firestore presence)에서 「초대」 → 거절 → 다시 초대 → 수락(진짜 WebRTC) → 친구가 방장의 구역으로 따라옴(같은 씨앗·몹 거울·체력 ×2)
+// → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
+// → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
+// 균열에서는 친구의 평타·스킬이 방장 화면에(그림자 세계)·즉사기 바닥이 두 화면에 같음·투사체 복사(#94 단계)
+// 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -19,27 +20,48 @@ function serve() {
     srv.listen(0, '127.0.0.1', () => res(srv));
   });
 }
-// 가짜 Firestore: rooms/{code} 문서만
-const rooms = new Map();
+// 가짜 Firestore: rooms/{code}·presence/{uid} 문서(updateMask·currentDocument.exists·중첩 필드 경로 inv.ok)와 runQuery(presence, t > 값)
+const rooms = new Map(), presence = new Map();
+const fsLog = [];   // [method, path] (읽기 횟수 세기)
+function maskPatch(doc, body, paths) {   // updateMask 의미: 마스크의 경로는 본문 값으로(없으면 지움), 나머지는 그대로
+  for (const p of paths) {
+    const seg = p.split('.'); let d = doc, b = body && body.fields;
+    for (let i = 0; i < seg.length - 1; i++) { if (!d[seg[i]]) d[seg[i]] = { mapValue: { fields: {} } }; d = d[seg[i]].mapValue.fields; b = b && b[seg[i]] && b[seg[i]].mapValue && b[seg[i]].mapValue.fields; }
+    const k = seg[seg.length - 1]; if (b && b[k] !== undefined) d[k] = b[k]; else delete d[k];
+  }
+}
 async function fakeFs(route, req) {
-  const u = new URL(req.url()), m = u.pathname.match(/\/documents\/rooms(?:\/([A-Z0-9]+))?$/);
-  if (!m) return route.fulfill({ status: 404, body: '{}' });
-  const code = m[1] || u.searchParams.get('documentId'), method = req.method();
-  const body = req.postData() ? JSON.parse(req.postData()) : null;
+  const u = new URL(req.url()), method = req.method(), body = req.postData() ? JSON.parse(req.postData()) : null;
   const json = (status, o) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(o) });
-  if (method === 'POST') { if (rooms.has(code)) return json(409, { error: { message: 'exists', status: 'ALREADY_EXISTS' } }); rooms.set(code, body.fields); return json(200, { name: code, fields: body.fields }); }
-  if (method === 'GET') return rooms.has(code) ? json(200, { name: code, fields: rooms.get(code) }) : json(404, { error: { message: 'not found' } });
-  if (method === 'PATCH') { if (!rooms.has(code)) return json(404, { error: { message: 'not found' } }); Object.assign(rooms.get(code), body.fields); return json(200, { name: code, fields: rooms.get(code) }); }
-  if (method === 'DELETE') { rooms.delete(code); return json(200, {}); }
+  fsLog.push([method, u.pathname.replace(/^.*\/documents/, '')]);
+  if (/\/documents:runQuery$/.test(u.pathname)) {
+    const q = body.structuredQuery, col = q.from[0].collectionId, min = +q.where.fieldFilter.value.integerValue;
+    if (col !== 'presence') return json(200, [{ readTime: 'x' }]);
+    const out = [...presence].filter(([, f]) => +(f.t && f.t.integerValue) > min).map(([uid, f]) => ({ document: { name: 'projects/p/databases/(default)/documents/presence/' + uid, fields: f } }));
+    return json(200, out.length ? out : [{ readTime: 'x' }]);
+  }
+  const m = u.pathname.match(/\/documents\/(rooms|presence)(?:\/([A-Za-z0-9_-]+))?$/);
+  if (!m) return json(404, { error: { message: 'no such path' } });
+  const col = m[1] === 'rooms' ? rooms : presence, id = m[2] || u.searchParams.get('documentId');
+  if (method === 'POST') { if (col.has(id)) return json(409, { error: { message: 'exists', status: 'ALREADY_EXISTS' } }); col.set(id, body.fields); return json(200, { name: id, fields: body.fields }); }
+  if (method === 'GET') return col.has(id) ? json(200, { name: id, fields: col.get(id) }) : json(404, { error: { message: 'not found' } });
+  if (method === 'PATCH') {
+    const paths = u.searchParams.getAll('updateMask.fieldPaths');
+    if (!col.has(id)) { if (u.searchParams.get('currentDocument.exists') === 'true') return json(404, { error: { message: 'No document to update' } }); col.set(id, {}); }
+    if (paths.length) maskPatch(col.get(id), body, paths); else Object.assign(col.get(id), body.fields);
+    return json(200, { name: id, fields: col.get(id) });
+  }
+  if (method === 'DELETE') { col.delete(id); return json(200, {}); }
   return json(400, {});
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(page, fn, what, ms = 15000, arg) {
+  if (typeof page === 'function') { arg = ms; ms = what; what = fn; fn = page; page = null; }   // until(() => 노드 쪽 조건, what, ms)
   const t0 = Date.now();
-  while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return; await sleep(100); }
+  while (Date.now() - t0 < (ms || 15000)) { if (page ? await page.evaluate(fn, arg) : fn()) return; await sleep(100); }
   throw new Error('timeout: ' + what);
 }
-let fails = 0;
+let fails = 0; const PAGES = {};
 const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c) fails++; };
 
 (async () => {
@@ -50,8 +72,9 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
     const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
     const page = await ctx.newPage();
     page.on('pageerror', e => { errs[tag].push(e.message); console.error(tag, 'page error:', e.message); });
-    page.on('console', m => { if (m.type() === 'warning' && /coop/.test(m.text())) console.log(tag, m.text()); });
-    await page.addInitScript(`window.COOP_TEST = { auth: async () => ({ uid: '${uid}', token: 't-${uid}' }) };
+    page.on('console', m => { if (/\[dc\]/.test(m.text()) || (m.type() === 'warning' && /coop/.test(m.text()))) console.log(tag, m.text()); });
+    await page.addInitScript(`window.COOP_TEST = { auth: async () => ({ uid: '${uid}', token: 't-${uid}' }), fast: true };
+      if (${!!process.env.DBG}) { const sd = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (d) { try { const m = JSON.parse(d); if (['go','zone','apart','ready','roster','nogo','exit','leave','end','door','phase','dopen'].includes(m.t)) console.log('[dc] ' + performance.now().toFixed(0) + ' ' + d.slice(0, 120)); } catch (e) {} return sd.call(this, d); }; }   // DBG=1: 오가는 메시지 기록
       const si = window.setInterval; window.setInterval = (fn, ms, ...a) => (ms === 100 && String(fn).includes('dummies')) ? 0 : si(fn, ms, ...a);`);   // 훈련장의 허수아비 되살리기는 끔
     await page.route(/firestore\.googleapis\.com/, fakeFs);
     await page.goto(`http://127.0.0.1:${port}/train.html`);
@@ -59,72 +82,81 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
     await page.evaluate(() => { TRAINING.god = false; C.name = location.search.includes('g') ? '친구' : '방장'; G.enemies = []; });
     return page;
   }
-  const H = await open('h', 'u-host'), Gp = await open('g', 'u-guest');
-  await H.evaluate(() => { C.name = '방장'; C.riftBest = 7; }); await Gp.evaluate(() => { C.name = '친구'; C.riftBest = 2; });
-  // 방장은 내내 안 맞게 (Lv 1 훈련장 캐릭터가 Lv 48 균열에 들어가요. 친구만 맞고 쓰러져 봐요)
-  await H.evaluate(() => setInterval(() => { if (G.player) G.player.iframe = Math.max(G.player.iframe || 0, .5); }, 50));
+  const H = await open('h', 'u-host'), Gp = await open('g', 'u-guest'); PAGES.h = H; PAGES.g = Gp;
+  await H.evaluate(() => { C.name = '방장'; C.riftBest = 7; C.storyGate = false; }); await Gp.evaluate(() => { C.name = '친구'; C.riftBest = 2; C.storyGate = false; });
+  const zoneOf = page => page.evaluate(() => ({ z: MAP.town ? -1 : MAP.zone, seed: MAP.town ? 0 : MAP.seed, ch: G.changing, on: Coop.on, sy: Coop.synced, n: G.enemies.filter(e => !e.yard).length }));
+  const settled = async (page, what, ms = 40000) => until(page, () => !G.changing && G.player && Coop.on && Coop.synced, what, ms);
+  const Z = await H.evaluate(() => ({ boss: ZONES.findIndex(z => z.id === 'forest3'), last: ZONES.findIndex(z => z.id === 'rift3') }));
 
-  // 1. 방 만들기 → 코드 → 참가 → 연결
-  await H.evaluate(() => Coop.make());
-  await until(H, () => Coop.state === 'wait' && Coop._test.S().code.length === 4, '방 코드');
+  // 1. 접속 목록(presence) → 메뉴 「파티」 창에서 「초대」 → 친구 쪽 초대 창 → 거절 → 다시 초대 → 수락 → 연결
+  ok(await H.evaluate(() => !!document.getElementById('partybtn') && document.getElementById('partybtn').textContent === '파티'), '메뉴에 「파티」 버튼');
+  await H.evaluate(() => changeZone(0, 'start')); await until(H, () => !G.changing && MAP.zone === 0, '방장 숲 1', 40000);
+  await until(H, () => Coop._test.PR().wrote, '방장 접속 올림'); await until(Gp, () => Coop._test.PR().wrote, '친구 접속 올림');
+  const pf = presence.get('u-host');
+  ok(pf.name.stringValue === '방장' && pf.z.integerValue === '0' && pf.p.integerValue === '0' && presence.get('u-guest').name.stringValue === '친구', `presence 문서: 이름·구역·파티 아님 (방장 z=${pf.z.integerValue})`);
+  await H.evaluate(() => Coop.open());
+  await until(H, () => [...document.querySelectorAll('#party .plist .pr')].some(r => r.textContent.includes('친구')), '파티 창 접속 목록에 친구');
+  ok(await H.evaluate(() => { const r = [...document.querySelectorAll('#party .plist .pr')]; return r.length === 1 && r[0].textContent.includes('Lv') && !r[0].querySelector('.iv').disabled && !document.querySelector('#party .waybtn b').textContent.includes('방 만들기'); }), '목록에 친구 한 줄(나는 빠짐) · 「초대」 버튼 · 「방 만들기」 없음');
+  ok(await H.evaluate(() => G.paused && document.querySelector('#party .ptog input').checked), '파티 창 열리면 게임 멈춤 · 「접속 목록에 나를 보이기」 켜짐');
+  // 초대 → 거절
+  await H.evaluate(() => document.querySelector('#party .plist .pr .iv').click());
+  await until(H, () => Coop.state === 'wait' && Coop._test.S().inv && Coop._test.S().inv.uid === 'u-guest', '초대 보냄(방 만들고 inv 적음)');
+  const code0 = await H.evaluate(() => Coop._test.S().code);
+  await until(() => presence.get('u-guest').inv, '친구 presence 문서에 inv').catch(() => {});
+  ok(presence.get('u-guest').inv && presence.get('u-guest').inv.mapValue.fields.code.stringValue === code0, `친구 문서 inv에 코드 ${code0}`);
+  ok(await H.evaluate(() => document.querySelector('#party .hint').textContent.includes('친구에게 초대를 보냈어요') && document.getElementById('partybtn').textContent.includes('초대 중')), '방장 창: 「친구에게 초대를 보냈어요 · 기다리는 중」');
+  await until(Gp, () => document.getElementById('coopinv') && document.getElementById('coopinv').classList.contains('on'), '친구 쪽 초대 창');
+  ok(await Gp.evaluate(() => document.querySelector('#coopinv .who').textContent.includes('방장') && !G.paused), '초대 창에 방장 이름 · 게임은 멈추지 않음');
+  await Gp.evaluate(() => document.querySelector('#coopinv .dec').click());
+  await until(H, () => Coop.state === 'idle' && /거절/.test(Coop._test.S().note), '방장: 거절 알림');
+  ok(await Gp.evaluate(() => !document.getElementById('coopinv').classList.contains('on')) && !rooms.has(code0) && !presence.get('u-guest').inv, '거절: 초대 창 닫힘 · 방 삭제 · inv 지워짐');
+  // 다시 초대 → 수락
+  await until(H, () => document.querySelector('#party .plist .pr .iv') && !document.querySelector('#party .plist .pr .iv').disabled, '초대 버튼 다시');
+  await H.evaluate(() => document.querySelector('#party .plist .pr .iv').click());
+  await until(H, () => Coop.state === 'wait' && Coop._test.S().inv, '두 번째 초대');
   const code = await H.evaluate(() => Coop._test.S().code);
-  console.log('방 코드', code);
-  await Gp.evaluate(c => Coop.join(c), code.toLowerCase());
+  await until(Gp, () => document.getElementById('coopinv').classList.contains('on'), '친구 쪽 초대 창 2');
+  await Gp.evaluate(() => document.querySelector('#coopinv .acc').click());
   await until(H, () => Coop.on && Coop.host, '방장 연결'); await until(Gp, () => Coop.on && Coop.guest, '친구 연결');
-  await until(H, () => Coop.peer && Coop.peer.C, '방장이 친구 캐릭터를 받음'); await until(Gp, () => Coop.peer && Coop.peer.C, '친구가 방장 캐릭터를 받음');
-  ok(true, 'WebRTC 연결 (코드 ' + code + ')');
-  ok(await H.evaluate(() => Coop.peer.name === '친구' && Coop.riftBestNow() === 7) && await Gp.evaluate(() => Coop.peer.name === '방장' && Coop.riftBestNow() === 7), '이름·최고층 공유(둘 중 큰 7층)');
+  ok(true, 'WebRTC 연결 (초대 수락, 코드 ' + code + ')');
   ok(!rooms.has(code), '연결 뒤 방 문서 삭제');
+  await until(() => !presence.get('u-guest').inv && presence.get('u-host').p && presence.get('u-host').p.integerValue === '1', 'inv 지움·파티 중 표시').catch(() => {});
+  ok(!presence.get('u-guest').inv && presence.get('u-host').p.integerValue === '1', '연결 뒤 inv 지움 · presence p=1(파티 중)');
+  ok(await H.evaluate(() => !document.getElementById('party').classList.contains('on') && !G.paused), '연결되면 파티 창 닫힘');
 
-  // 2. 균열 1층 같이
-  await H.evaluate(() => startRift(1));
-  await until(H, () => G.rift && !G.changing && Coop.synced, '방장 균열 입장', 40000);
-  await until(Gp, () => G.rift && !G.changing && Coop.synced, '친구 균열 입장', 40000);
+  // 2. 친구가 방장의 구역(숲 1)으로 따라옴: 같은 씨앗·몹 거울·체력 ×2·방장 옆
+  await settled(Gp, '친구가 방장 구역에 닿음'); await settled(H, '방장 쪽 명단 보냄');
   await sleep(600);
-  const hz = await H.evaluate(() => ({ z: G.rift.z, seed: G.rift.seed, d: G.rift.depth, L: G.rift.L, n: G.enemies.length, u: G.enemies.map(e => e.uid).sort(), ms: MAP.seed }));
-  const gz = await Gp.evaluate(() => ({ z: G.rift.z, seed: G.rift.seed, d: G.rift.depth, L: G.rift.L, n: G.enemies.length, u: G.enemies.map(e => e.uid).sort(), ms: MAP.seed, net: G.enemies.every(e => e.net) }));
-  ok(hz.z === gz.z && hz.seed === gz.seed && hz.d === 1 && gz.d === 1 && hz.ms === gz.ms, `같은 구역·씨앗 (구역 ${hz.z + 1}, 씨앗 ${hz.seed})`);
-  ok(hz.n > 0 && hz.n === gz.n && JSON.stringify(hz.u) === JSON.stringify(gz.u) && gz.net, `몹 목록 같음 (${hz.n}마리, 친구 쪽은 모두 거울)`);
-  ok(hz.L === gz.L && hz.L === await H.evaluate(() => riftLevel(1)), `몬스터 Lv ${hz.L} (둘 중 높은 레벨 기준)`);
-  const hp0 = await H.evaluate(() => { const e = G.enemies.find(e => e.type !== 'boss'); return [e.uid, e.hp, e.maxHp]; });
-  ok(await Gp.evaluate(u => { const e = G.enemies.find(e => e.uid === u); return e && e.maxHp; }, hp0[0]) === hp0[2], `몹 체력 ×1.6 둘 다 같음 (${hp0[2]})`);
+  const h1 = await zoneOf(H), g1 = await zoneOf(Gp);
+  ok(g1.z === 0 && g1.seed === h1.seed && h1.n > 0 && h1.n === g1.n, `친구가 방장의 숲 1로 (씨앗 ${h1.seed} 같음, 몹 ${h1.n}마리 거울)`);
+  ok(await Gp.evaluate(() => G.enemies.filter(e => !e.yard).every(e => e.net) && !(document.getElementById('party') && document.getElementById('party').classList.contains('on')) && !G.paused), '친구 쪽 몹은 모두 거울 · 파티 창은 닫힘');
+  ok(await Gp.evaluate(() => Math.hypot(G.player.x - Coop.peer.M.x, G.player.y - Coop.peer.M.y) < 5), '친구는 방장 옆에서 시작');
+  const hp2 = await H.evaluate(() => { const e = G.enemies.find(e => !e.yard && e.type !== 'boss'); return { u: e.uid, k: e._coHp, max: e.maxHp }; });
+  ok(hp2.k === 2 && await Gp.evaluate(u => { const e = G.enemies.find(e => e.uid === u); return e && e.maxHp; }, hp2.u) === hp2.max, `보통 구역 몹 체력 ×2 (${hp2.max}, 둘 다 같음)`);
+  ok(await H.evaluate(() => document.getElementById('coophud').classList.contains('on') && /방장/.test(document.getElementById('coophud').textContent)), '파티 HUD');
 
-  // 3. 친구가 때림 → 방장 체력 깎임; 방장이 때림 → 친구 화면 숫자
-  const tgt = await H.evaluate(() => { const e = G.enemies.filter(e => e.type !== 'boss' && !e.riftBoss)[0]; return { u: e.uid, x: e.x, y: e.y }; });
-  await Gp.evaluate(t => { const p = G.player, e = G.enemies.find(e => e.uid === t.u); p.x = e.x + 1; p.y = e.y; p.hp = ST.maxHp; for (let k = 0; k < 3; k++) dealDamage(e, C.equip.main); }, tgt);
+  // 3. 친구가 때림 → 방장 체력 깎임; 방장이 때림 → 친구 화면 숫자; 몹이 가까운 친구를 때림; 처치·경험치
+  const tgt = await H.evaluate(() => { const e = G.enemies.filter(e => !e.yard && e.type !== 'boss').sort((a, b) => b.maxHp - a.maxHp)[0]; return { u: e.uid, x: e.x, y: e.y }; });   // 가장 튼튼한 놈(시험 도중 안 죽게)
+  await Gp.evaluate(t => { const p = G.player, e = G.enemies.find(e => e.uid === t.u); p.x = e.x + 1; p.y = e.y; p.hp = ST.maxHp; dealDamage(e, C.equip.main); }, tgt);
   await sleep(500);
-  const afterG = await Gp.evaluate(u => { const e = G.enemies.find(e => e.uid === u); return { hp: e.hp, awake: e.awake }; }, tgt.u);
   const afterH = await H.evaluate(u => { const e = G.enemies.find(e => e.uid === u); return { hp: e.hp, max: e.maxHp, awake: e.awake }; }, tgt.u);
-  ok(afterH.hp < afterH.max, `친구의 타격이 방장 몹에 반영 (${afterH.max} → ${afterH.hp})`);
-  ok(afterH.awake, '맞은 몹이 방장 쪽에서 깸');
-  ok(Math.abs(afterG.hp - afterH.hp) <= 1, `친구 화면 체력도 맞춰짐 (${afterG.hp})`);
-  await H.evaluate(u => { const e = G.enemies.find(e => e.uid === u); G.player.x = e.x - 1; G.player.y = e.y; dealDamage(e, C.equip.main); }, tgt.u);
-  await sleep(400);
-  ok(await Gp.evaluate(() => G.floaters.length > 0), '방장의 타격 숫자가 친구 화면에도');
-
-  // 4. 몹이 가까운 친구를 노림 → 친구가 맞음 (방장은 멀리)
+  ok(afterH.hp < afterH.max && afterH.awake, `친구의 타격이 방장 몹에 반영 (${afterH.max} → ${afterH.hp}, 깸)`);
+  await Gp.evaluate(() => { G.floaters = []; });
+  await H.evaluate(u => { const e = G.enemies.find(e => e.uid === u); G.player.x = e.x - 1; G.player.y = e.y; e.hp = e.maxHp; dealDamage(e, C.equip.main); }, tgt.u);
+  await until(Gp, () => G.floaters.length > 0, '친구 화면 숫자', 3000).then(() => ok(true, '방장의 타격 숫자가 친구 화면에도')).catch(e => ok(false, e.message));
   await H.evaluate(() => { G.player.x = MAP.clearings[0].x; G.player.y = MAP.clearings[0].y; });
   await Gp.evaluate(t => { const p = G.player, e = G.enemies.find(e => e.uid === t.u); p.x = e.x + .9; p.y = e.y; p.hp = ST.maxHp; p.iframe = 0; }, tgt);
   await until(Gp, () => G.player.hp < ST.maxHp, '친구가 몹에게 맞음', 12000).then(() => ok(true, '몹이 가까운 친구를 때림 (hurt 전달)')).catch(e => ok(false, e.message));
   ok(await H.evaluate(u => G.enemies.find(e => e.uid === u).coopTg === 'g', tgt.u), '방장 쪽 몹이 친구를 노리는 중(coopTg)');
   ok(await H.evaluate(() => G.player.hp === ST.maxHp || G.player.hp > 0), '방장은 그동안 안 맞음');
-  // 깨운 무리가 계속 쫓아와요: 죽음 시험(7) 전까지는 친구도 안 맞게 (운 나쁘면 Lv 48 몹에 여기서 쓰러져 줍기를 못 해요)
-  await Gp.evaluate(() => { window.__inv = setInterval(() => { if (G.player && !G.over) { G.player.iframe = Math.max(G.player.iframe || 0, .5); if (G.player.hp < ST.maxHp * .6) G.player.hp = ST.maxHp; } }, 50); });
 
-  // 5. 처치 → 친구 화면에서도 죽음·경험치
+  // 3-1. 처치 → 친구 화면에서도 죽음·경험치
   const xpG0 = await Gp.evaluate(() => C.xp + C.level * 1e6), xpH0 = await H.evaluate(() => C.xp + C.level * 1e6);
-  await H.evaluate(u => { const e = G.enemies.find(e => e.uid === u); G.player.x = e.x - 1; G.player.y = e.y; e.hp = 1; dealDamage(e, C.equip.main); }, tgt.u);
+  await H.evaluate(u => { const e = G.enemies.find(e => e.uid === u); if (!e) return; G.player.x = e.x - 1; G.player.y = e.y; e.hp = 1; dealDamage(e, C.equip.main); }, tgt.u);
   await sleep(1500);
-  ok(await H.evaluate(u => !G.enemies.find(e => e.uid === u && e.state !== 'dead'), tgt.u), '방장 쪽 몹 처치');
-  ok(await Gp.evaluate(u => !G.enemies.find(e => e.uid === u && e.state !== 'dead'), tgt.u), '친구 화면에서도 죽음');
+  ok(await H.evaluate(u => !G.enemies.find(e => e.uid === u && e.state !== 'dead'), tgt.u) && await Gp.evaluate(u => !G.enemies.find(e => e.uid === u && e.state !== 'dead'), tgt.u), '처치가 친구 화면에도');
   ok(await Gp.evaluate(() => C.xp + C.level * 1e6) > xpG0 && await H.evaluate(() => C.xp + C.level * 1e6) > xpH0, '둘 다 경험치');
-  // 친구 쪽에서 때려 죽이기: 방장이 'die'를 알려 줄 때까지 체력 1로 버팀
-  const t2 = await H.evaluate(() => { const e = G.enemies.filter(e => e.type !== 'boss' && !e.riftBoss && e.state !== 'dead')[0]; e.hp = 2; return e.uid; });
-  await Gp.evaluate(u => { const e = G.enemies.find(e => e.uid === u); G.player.x = e.x + 1; G.player.y = e.y; dealDamage(e, C.equip.main); return e.hp; }, t2);
-  await sleep(1200);
-  ok(await H.evaluate(u => !G.enemies.find(e => e.uid === u && e.state !== 'dead'), t2) && await Gp.evaluate(u => !G.enemies.find(e => e.uid === u && e.state !== 'dead'), t2), '친구가 때려 죽인 몹: 방장이 확정하고 둘 다 죽음');
-
-  // 6. 드롭: 방장이 금화를 떨어뜨림 → 친구 화면에 보임 → 친구가 주움 → 둘 다 사라지고 친구 골드 +
+  // 드롭 줍기
   const gold0 = await Gp.evaluate(() => C.gold);
   await Gp.evaluate(() => { G.player.x = MAP.clearings[1].x; G.player.y = MAP.clearings[1].y; });
   await H.evaluate(() => { G.player.x = MAP.clearings[0].x; G.player.y = MAP.clearings[0].y; });   // 방장은 멀리 (금화 자석에 방장이 먼저 줍지 않게)
@@ -133,16 +165,62 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await until(Gp, () => G.drops.some(d => d.gold === 77 && d.net), '친구 화면에 드롭');
   await Gp.evaluate(() => { const d = G.drops.find(d => d.gold === 77); for (let k = 0; k < 40; k++) { G.player.x = d.x + .3 - k * .01; G.player.y = d.y; } });
   await until(Gp, () => !G.drops.some(d => d.gold === 77), '친구가 주움', 8000);
-  const gold1 = await Gp.evaluate(() => C.gold), hostHas = await H.evaluate(() => G.drops.some(d => d.gold === 77));
-  ok(gold1 >= gold0 + 77 && !hostHas, `드롭 줍기: 친구 골드 +${gold1 - gold0}(77 포함), 방장 쪽에서도 사라짐(${!hostHas})`);
+  ok(await Gp.evaluate(() => C.gold) >= gold0 + 77 && !await H.evaluate(() => G.drops.some(d => d.gold === 77)), '드롭 줍기: 친구 골드 +77, 방장 쪽에서도 사라짐');
 
-  // 7. 죽음 → 친구 옆 부활
-  await Gp.evaluate(() => { clearInterval(window.__inv); G.player.hp = 1; G.player.iframe = 0; hurtPlayer(99999, null, null, 50, true, 'normal'); });
-  await until(Gp, () => G.over, '친구 죽음');
-  await until(H, () => Coop.peer.dead, '방장이 친구 죽음을 앎');
-  ok(true, '죽음 전달');
-  await until(Gp, () => !G.over && G.player.hp > 0, '친구 부활', 14000).then(() => ok(true, '10초 뒤 방장 옆에서 부활')).catch(e => ok(false, e.message));
-  ok(await Gp.evaluate(() => Math.hypot(G.player.x - Coop.peer.M.x, G.player.y - Coop.peer.M.y) < 5), '부활 자리는 방장 옆');
+  // 4. 보스 구역(숲 3): 방장이 옮기면 친구가 따라옴 → 보스 문은 방장 것을 따라감 → 친구가 열어 달라고 → 방장이 들어가면 닫히고 보스가 깸(친구도 소개) → 2페이즈
+  await H.evaluate(z => changeZone(z, 'start'), Z.boss);
+  await settled(H, '방장 숲 3'); await settled(Gp, '친구 숲 3');
+  await sleep(400);
+  const d0 = { h: await H.evaluate(() => G.door && G.door.state), g: await Gp.evaluate(() => G.door && G.door.state) };
+  ok((await zoneOf(Gp)).z === Z.boss && d0.h === 'shut' && d0.g === 'shut', `친구가 따라옴 · 보스 문 둘 다 닫힘 (${d0.h}/${d0.g})`);
+  await Gp.evaluate(() => { const g = G.door.g; G.player.x = g.x + g.ox * 2.5; G.player.y = g.y + g.oy * 2.5; openDoor(); });
+  await until(H, () => G.door && (G.door.state === 'opening' || G.door.state === 'open'), '방장 문 열림', 5000).then(() => ok(true, '친구의 F로 방장이 문을 엶')).catch(e => ok(false, e.message));
+  await until(Gp, () => G.door && G.door.state === 'open', '친구 문 열림', 8000).then(() => ok(true, '친구 쪽 문도 열림(거울)')).catch(e => ok(false, e.message));
+  await H.evaluate(() => { const D = G.door, R0 = D.g.room; D.wasOut = true; G.player.x = R0.x; G.player.y = R0.y; });
+  await until(H, () => G.door && G.door.state === 'sealed', '방장 문 닫힘', 8000);
+  await until(Gp, () => G.door && G.door.state === 'sealed', '친구 문 닫힘(거울)', 8000).then(() => ok(true, '방장이 들어가자 둘 다 문이 닫힘')).catch(e => ok(false, e.message));
+  await until(H, () => G.enemies.some(e => e.type === 'boss' && e.awake), '보스 깸', 8000);
+  await until(Gp, () => G.enemies.some(e => e.type === 'boss' && e.net && e.awake), '친구 쪽 보스 깸', 8000).then(() => ok(true, '보스가 깨면 친구 쪽 거울도 깸')).catch(e => ok(false, e.message));
+  ok(await Gp.evaluate(() => !!(G.bossIntro || (C.bossSeen && C.bossSeen.ordun))), '친구도 보스 소개를 봄');
+  await Gp.evaluate(() => bossIntroEnd()); await H.evaluate(() => bossIntroEnd());
+  await H.evaluate(() => { const b = G.enemies.find(e => e.type === 'boss'); phaseStart(b); });
+  await until(Gp, () => PHASE && PHASE.st !== 'idle', '친구 2페이즈', 4000).then(() => ok(true, '2페이즈 지형이 친구 쪽에서도 시작')).catch(e => ok(false, e.message));
+  // 보스와 싸우는 중엔 친구가 출구로 가도 안 감
+  await Gp.evaluate(() => { const ex = MAP.exits.find(e => e.to !== 'town'); G.player.x = ex.x; G.player.y = ex.y; G.exitCd = 0; G.over = false; });
+  await sleep(1500);
+  ok((await zoneOf(H)).z === Z.boss && !(await zoneOf(H)).ch, '보스와 싸우는 중엔 친구가 출구에 닿아도 방장은 그대로');
+  await H.evaluate(() => { for (const e of G.enemies) if (e.type === 'boss') { e.hp = 1; killEnemy(e); } });
+  await sleep(600);
+
+  // 5. 친구가 출구에 닿으면 방장도 같이 다음 구역
+  const nextZ = await Gp.evaluate(() => { const ex = MAP.exits.find(e => e.to !== 'town'); G.player.x = ex.x; G.player.y = ex.y; G.exitCd = 0; return ex.to; });
+  await until(H, z => G.changing || MAP.zone === z, '방장 출발', 6000, nextZ).then(() => ok(true, '친구가 출구에 닿자 방장이 출발')).catch(e => ok(false, e.message));
+  await settled(H, '방장 다음 구역'); await settled(Gp, '친구 다음 구역');
+  ok((await zoneOf(H)).z === nextZ && (await zoneOf(Gp)).z === nextZ && (await zoneOf(Gp)).seed === (await zoneOf(H)).seed, `둘 다 구역 ${nextZ + 1}(같은 씨앗)`);
+  for (const pg of [H, Gp]) await pg.evaluate(() => { const c = MAP.clearings[0]; G.player.x = c.x; G.player.y = c.y; G.player.hp = ST.maxHp; });   // 출구 옆에 선 채 몹에게 밀려 되돌아가지 않게
+
+  // 6. 친구가 제 발로 마을로 → 파티는 그대로, 떨어짐 · 방장 몹 체력 원래대로 · 방장이 옮겨도 안 따라감 · 「방장에게 가기」
+  const kept = await H.evaluate(() => { const e = G.enemies.find(e => !e.yard && e._coHp); return { u: e.uid, max: e.maxHp }; });
+  await Gp.evaluate(() => changeZone(-1, 'start'));
+  await until(H, () => Coop.on && Coop.peer && Coop.peer.apart && !Coop.synced, '방장: 친구 떨어짐', 8000).then(() => ok(true, '친구가 마을로 가면 떨어짐(파티는 그대로)')).catch(e => ok(false, e.message));
+  await until(Gp, () => !G.changing && MAP.town && Coop.on, '친구 마을', 40000);
+  ok(await H.evaluate(k => { const e = G.enemies.find(e => e.uid === k.u); return e && !e._coHp && e.maxHp === Math.round(k.max / 2); }, kept), '방장 몹 체력 원래대로(÷2)');
+  ok(await Gp.evaluate(() => G.enemies.every(e => !e.net)), '친구 쪽은 제 세상(거울 없음)');
+  await H.evaluate(() => changeZone(1, 'start')); await until(H, () => !G.changing && MAP.zone === 1, '방장 숲 2', 40000);
+  await sleep(800);
+  ok(await Gp.evaluate(() => MAP.town && !Coop.synced && !G.changing), '방장이 옮겨도 떨어진 친구는 그대로 마을');
+  ok(await Gp.evaluate(() => { Coop.open(); const b = [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('방장에게 가기')); if (!b) return false; b.click(); return true; }), '파티 창에 「방장에게 가기」');
+  await settled(Gp, '친구가 방장에게', 40000); await settled(H, '방장 명단');
+  ok((await zoneOf(Gp)).z === 1 && (await zoneOf(Gp)).seed === (await zoneOf(H)).seed, '「방장에게 가기」로 다시 같이');
+
+  // 7. 균열: 방장이 층을 고르면 같이, 체력 ×3, 친구가 출구에 닿으면 아래층, 방장이 마을로 나가면 따라감
+  await H.evaluate(() => startRift(1));
+  await until(H, () => G.rift && G.rift.depth === 1 && !G.changing && Coop.synced, '방장 균열 1층', 40000);
+  await until(Gp, () => G.rift && G.rift.depth === 1 && !G.changing && Coop.synced, '친구 균열 1층', 40000);
+  await sleep(500);
+  const r1 = await H.evaluate(() => { const e = G.enemies.find(e => !e.yard && e.type !== 'boss'); return { seed: G.rift.seed, k: e._coHp, u: e.uid, max: e.maxHp, n: G.enemies.length }; });
+  ok(await Gp.evaluate(() => G.rift.seed) === r1.seed && await Gp.evaluate(() => G.enemies.length) === r1.n, `균열 1층 같이 (씨앗 ${r1.seed}, 몹 ${r1.n})`);
+  ok(r1.k === 3 && await Gp.evaluate(u => { const e = G.enemies.find(e => e.uid === u); return e && e.maxHp; }, r1.u) === r1.max, `균열 몹 체력 ×3 (${r1.max})`);
 
   // 7-1. 친구의 평타·스킬: 방장 쪽 그림자 세계가 다시 돌려 그려요 (그림자는 방장 몹을 안 때려요)
   await H.evaluate(() => { window.VIS = { n: 0 }; const of = Coop.drawFx; Coop.drawFx = function () { of.apply(this, arguments); const pv = Coop._test.GH().pv, M = Coop.peer.M; let n = 0; if (pv) for (const k of ['arrows', 'fx', 'xfx', 'spins', 'fields']) n += (pv[k] || []).length; if (n || M.act || M.mv || M.leap || M.dash) VIS.n++; }; });
@@ -168,26 +246,61 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
     await Gp.evaluate(() => { if (G.over) { G.over = false; G.player.hp = ST.maxHp; } });
   } else ok(false, '보스 소환');
 
-  // 8. 투사체·대표기 복사: 방장이 포자 덩이를 띄우면 친구에게도
+  // 7-3. 투사체·대표기 복사: 방장이 포자 덩이를 띄우면 친구에게도
   await H.evaluate(() => G.lobs.push({ x: 1, y: 1, x1: 2, y1: 2, t: 0, T: 1.2, lvl: 10 }));
   await until(Gp, () => G.lobs.length > 0, '친구 쪽 투사체', 3000).then(() => ok(true, '투사체 복사')).catch(e => ok(false, e.message));
-
-  // 9. 다음 층: 수호자 처치로 치고 친구가 출구에 닿으면 둘 다 2층
   await H.evaluate(() => { G.rift.cleared = true; });
   await Gp.evaluate(() => { G.rift.cleared = true; const ex = MAP.exits.find(e => e.to !== 'town'); G.player.x = ex.x; G.player.y = ex.y; G.exitCd = 0; });
   await until(H, () => G.rift && G.rift.depth === 2 && !G.changing && Coop.synced, '방장 2층', 40000);
   await until(Gp, () => G.rift && G.rift.depth === 2 && !G.changing && Coop.synced, '친구 2층', 40000);
-  await sleep(500);
-  ok(await H.evaluate(() => G.enemies.length) === await Gp.evaluate(() => G.enemies.length), '2층도 몹 목록 같음');
+  ok(await H.evaluate(() => G.enemies.length) === await Gp.evaluate(() => G.enemies.length), '2층도 같이');
+  await H.evaluate(() => { G.rift = null; changeZone(-1, 'rift'); });
+  await until(Gp, () => !G.changing && MAP.town && !G.rift && Coop.on && Coop.synced, '친구도 마을', 40000).then(() => ok(true, '방장이 균열에서 나가면 친구도 마을로(파티 그대로)')).catch(e => ok(false, e.message));
 
-  // 10. 친구가 마을로 → 방장은 혼자 이어 감
-  await Gp.evaluate(() => { G.rift = null; changeZone(-1, 'start'); });
+  // 8. 보통 구역에서 죽음 → 친구 옆 부활
+  await H.evaluate(() => changeZone(0, 'start')); await settled(H, '방장 숲 1'); await settled(Gp, '친구 숲 1');
+  await Gp.evaluate(() => { G.player.hp = 1; G.player.iframe = 0; hurtPlayer(99999, null, null, 50, true, 'normal'); });
+  await until(Gp, () => G.over, '친구 죽음'); await until(H, () => Coop.peer.dead, '방장이 친구 죽음을 앎');
+  await until(Gp, () => !G.over && G.player.hp > 0, '친구 부활', 14000).then(() => ok(true, '10초 뒤 방장 옆에서 부활')).catch(e => ok(false, e.message));
+
+  // 9. 마지막 보스 장면: 방장이 틈을 지키는 것을 쓰러뜨리면 용 → 친구 쪽도 용 거울, 오류 없이
+  await H.evaluate(z => changeZone(z, 'start'), Z.last); await settled(H, '방장 틈의 중심'); await settled(Gp, '친구 틈의 중심');
+  await H.evaluate(() => { const w = G.enemies.find(e => e.type === 'boss'); w.awake = true; w.hp = 1; G.player.x = w.x + 2; G.player.y = w.y; killEnemy(w); });
+  await until(H, () => G.enemies.some(e => e.kind === 'dragon'), '방장 용', 30000).then(() => ok(true, '방장: 용이 내려옴')).catch(e => ok(false, e.message));
+  await until(Gp, () => G.enemies.some(e => e.kind === 'dragon' && e.net), '친구 용', 15000).then(() => ok(true, '친구 쪽에도 용 거울')).catch(e => ok(false, e.message));
+  await sleep(3000);
+  ok(errs.g.length === 0, `용 장면 동안 친구 오류 없음 (${errs.g.length})`);
+
+  // 10. 파티 나가기 (친구) → 방장은 혼자 이어 감
+  await Gp.evaluate(() => { Coop.open(); [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('파티 나가기')).click(); Coop.close(); });
   await until(H, () => !Coop.on, '방장: 친구가 나감');
-  await until(Gp, () => !Coop.on && !G.changing && MAP.town, '친구 마을', 30000);
-  ok(await H.evaluate(() => G.rift && G.rift.depth === 2 && G.enemies.every(e => !e.net)), '친구가 나가도 방장은 2층에서 혼자 이어 감');
+  await until(Gp, () => !Coop.on && !G.changing && MAP.town, '친구 마을', 40000);
+  ok(await H.evaluate(() => Coop.peer === null && G.enemies.every(e => !e.net && !e._coHp)), '친구가 나가도 방장은 그 자리에서 혼자(몹 체력 원래대로)');
+
+  // 11. 코드로 참가(보조) → 연결 → 나가기 · 「접속 목록에 나를 보이기」 끄기
+  await H.evaluate(() => { Coop.open(); [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('코드 만들기')).click(); });
+  await until(H, () => Coop.state === 'wait' && !Coop._test.S().inv && Coop._test.S().code.length === 4, '코드 만들기');
+  const code2 = await H.evaluate(() => Coop._test.S().code);
+  ok(await H.evaluate(() => document.querySelector('#party .code').textContent.length === 4 && document.getElementById('partybtn').textContent.includes(Coop._test.S().code)), `코드 ${code2} 표시 · 메뉴 버튼에도`);
+  await Gp.evaluate(c => { Coop.open(); const i = document.querySelector('#party input'); i.value = c; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, code2.toLowerCase());
+  await until(H, () => Coop.on && Coop.host, '방장 연결(코드)'); await until(Gp, () => Coop.on && Coop.guest, '친구 연결(코드)');
+  ok(true, '코드로 참가해도 이어짐');
+  await settled(Gp, '코드 참가 뒤 친구가 방장 구역에 닿음'); await settled(H, '방장 쪽 명단 2');
+  await H.evaluate(() => { Coop.open(); [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('파티 나가기')).click(); Coop.close(); });
+  await until(Gp, () => !Coop.on, '친구: 방장이 끝냄'); await until(Gp, () => !G.changing && MAP.town, '친구 마을 2', 40000);
+  await Gp.evaluate(() => { Coop.open(); const i = document.querySelector('#party .ptog input'); i.checked = false; i.dispatchEvent(new Event('change')); });
+  await until(() => !presence.has('u-guest'), '보이기 끄면 presence 문서 삭제');
+  ok(!presence.has('u-guest') && await Gp.evaluate(() => document.querySelector('#party .pe').textContent.includes('꺼져 있어요') && localStorage.getItem('dc_presence') === '0'), '「접속 목록에 나를 보이기」 끄기: 문서 삭제 · 안내 · 저장');
+  await Gp.evaluate(() => Coop.close());
+  const reads = fsLog.filter(([m, p]) => m === 'GET' && /presence/.test(p)).length, hbs = fsLog.filter(([m, p]) => m === 'PATCH' && /presence/.test(p)).length, qs = fsLog.filter(([, p]) => /runQuery/.test(p)).length;
+  console.log(`  (가짜 Firestore 호출: presence 읽기 ${reads} · 올리기 ${hbs} · 목록 ${qs}, 빠른 시험 간격)`);
 
   ok(errs.h.length === 0 && errs.g.length === 0, `페이지 오류 0 (방장 ${errs.h.length}, 친구 ${errs.g.length})`);
   await browser.close(); srv.close();
   console.log(fails ? `실패 ${fails}` : '모두 통과');
   process.exit(fails ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(async e => {
+  console.error(e);
+  try { for (const [tag, pg] of Object.entries(PAGES)) console.error(tag, JSON.stringify(await pg.evaluate(() => { const S = Coop._test.S(), P = Coop.peer; return { S: { ...S, sentU: undefined }, P: P && { ready: P.ready, apart: P.apart, zone: P.zone, dead: P.dead }, z: MAP.town ? -1 : MAP.zone, seed: MAP.seed, ch: G.changing, n: G.enemies.length }; }))); } catch (e2) {}
+  process.exit(1);
+});

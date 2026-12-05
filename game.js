@@ -2685,13 +2685,16 @@ function setupBossDoor() {
 const nearDoor = () => { const D = G.door, p = G.player; return D && p && !G.over && D.state === 'shut' && Math.hypot(D.g.x - p.x, D.g.y - p.y) < 3.8 ? D : null; };
 function openDoor() {
   const D = G.door; if (!D || D.state !== 'shut') return;
+  if (window.Coop && Coop.guest && Coop.openDoor()) return;   // 협동 친구 쪽: 방장에게 열어 달라고
   D.state = 'opening'; D.slow = D.st.kind === 'seal' ? 1.2 : 1.8; D.rum = 0;
   sound(D.st.kind === 'lift' ? 'gate_lift' : D.st.kind === 'seal' ? 'rift_warp' : D.st.kind === 'web' ? 'web_tear' : 'door_open'); G.shake = Math.max(G.shake, .2); padRumble(.5, .4, 300);
   setStatus(D.st.kind === 'seal' ? '봉인이 풀린다…' : D.st.kind === 'web' ? '거미줄 장막을 찢는다…' : '문이 열린다…', 1.8);
   if (D.st.kind === 'seal') pfx('magic-circle-cast', D.g.x, D.g.y, { z: 1.4, r: 2.2, palette: VOID_PAL, life: 1.2 });
 }
+const doorShutOf = D => D.state === 'shut' || D.state === 'sealed' || D.state === 'closing' || (D.state === 'opening' && D.t < .55);
 function doorTick(dt) {
   const D = G.door; if (!D) return;
+  if (window.Coop && Coop.guest && Coop.door(D, dt)) { DOOR_SHUT = doorShutOf(D); return; }   // 협동 친구 쪽: 문은 방장 것을 따라가요 (coop.js)
   const p = G.player, g = D.g, R0 = g.room, side = (p.x - g.x) * g.ox + (p.y - g.y) * g.oy;   // > 0: outside the room
   if (side > .8) D.wasOut = true;
   const dead = !D.boss || D.boss.state === 'dead' || !G.enemies.includes(D.boss);
@@ -2728,7 +2731,7 @@ function doorTick(dt) {
     const f = GATE_FIRES[D.lit++]; D.litT = .11;
     burst(f.x, f.y, 1.05, 10, D.st.fire); sound('brazier', .55);
   }
-  DOOR_SHUT = D.state === 'shut' || D.state === 'sealed' || D.state === 'closing' || (D.state === 'opening' && D.t < .55);
+  DOOR_SHUT = doorShutOf(D);
 }
 // live: the leaves (or the portcullis, or the seal) and the brazier flames
 function drawBossDoor() {
@@ -3045,6 +3048,7 @@ function prepPhase() {
 function phaseStart(boss) {
   const P = PHASE; if (!P || P.st !== 'idle') return;
   P.st = 'warn'; P.t = 0; P.boss = boss; P.rum = 0;
+  if (window.Coop && Coop.host) Coop.phaseOn(boss);   // 협동: 친구 쪽도 같이 바뀌어요
   sound('phase_quake'); G.shake = Math.max(G.shake, .45); padRumble(.6, .5, 600);
   later(.7, () => { if (PHASE === P && P.st !== 'idle') setStatus(P.L.say, 3); });
 }
@@ -3790,7 +3794,6 @@ function startRift(d) {
   G.rift = { depth: d, z, seed: (Math.random() * 1e9) | 0, L: riftLevel(d), mods, cleared: false };
   const txt = mods.map(id => RIFT_MODS.find(m => m.id === id)).map(m => `${m.bad ? '▼' : '▲'} ${m.n}(${m.d})`).join(' · ');
   changeZone(z, 'start', `균열 ${d}층<small>몬스터 Lv ${G.rift.L} · ${txt}${riftWardOf(d) ? ` · 문지기: ${BOSSES[riftWardId(z, d)].name}` : ''}</small>`);
-  if (window.Coop && Coop.on) Coop.riftStart(G.rift);   // 협동 방장: 친구도 같은 층(씨앗·변형)으로
   sound('gate');
 }
 // a floor's extra foes and its guardian, far from where you step in
@@ -3950,7 +3953,7 @@ function drawTorch() {
 Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, drawProBeam, startPrologue });   /* this block is not the top level */
 function changeZone(z, side, msg) {
   if (G.changing) return;
-  if (window.Coop && Coop.on) Coop.zoneChange(z);   // 협동: 균열 층 사이가 아니면 방을 떠나요
+  if (window.Coop && Coop.on) Coop.zoneChange(z, side);   // 협동(coop.js): 방장은 친구에게 어디로 가는지 알리고, 친구가 제 발로 가면 파티와 떨어져요
   G.changing = true; sound('gate');
   const from = MAP.zone;
   loadShow(z < 0 ? '마을로 가는 중…' : REGIONS[ZONES[z].region || 0].verb);
@@ -3958,7 +3961,7 @@ function changeZone(z, side, msg) {
   (async () => {
     await step(.12, () => { C.zone = z; C.cp = 0; saveDirty = true; });
     let next = null;
-    await step(.45, () => { next = z < 0 ? generateTown() : generateZone(z, G.rift && G.rift.z === z ? G.rift.seed : C.seeds[z]); });
+    await step(.45, () => { const cs = window.Coop ? Coop.seedOf(z) : null; next = z < 0 ? generateTown() : generateZone(z, G.rift && G.rift.z === z ? G.rift.seed : cs != null ? cs : C.seeds[z]); });   // 협동 친구 쪽: 방장을 따라갈 땐 방장의 씨앗으로
     // the new map goes live, is baked and given its player in one go, so no frame ever sees it half made
     await step(.9, () => { window.MAP = next; if (z < 0) G.stock = makeStock(); bake(); buildMinimap();
     let at = null;
@@ -13756,7 +13759,7 @@ const BOSS_LINE = {
   rift_true: '지킨다고 했지. 그래, 아무도 이 틈을 닫지 못하게.',
 };
 function bossIntro(e) {
-  if (window.finaleIntro && finaleIntro(e)) return;   // 용을 부르던 중에 죽고 다시 왔으면 곧바로 용을 불러요 (dragon.js)
+  if (window.finaleIntro && !e.net && finaleIntro(e)) return;   // 용을 부르던 중에 죽고 다시 왔으면 곧바로 용을 불러요 (dragon.js) · 협동 친구 쪽 거울은 방장 것을 따라갈 뿐
   const id = e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun', B = bossOf(e);
   C.bossSeen = C.bossSeen || {}; const first = !C.bossSeen[id]; C.bossSeen[id] = 1; saveDirty = true;
   G.bossIntro = { e, t0: performance.now(), T: first ? 3400 : 1800 }; G.paused = true; G.keys.clear();
@@ -15045,8 +15048,8 @@ function update(dt) {
   G.exitCd = Math.max(0, G.exitCd - dt);
   if (!G.over && !G.changing && G.exitCd <= 0) for (const ex of MAP.exits) {
     if (Math.hypot(ex.x - p.x, ex.y - p.y) > 1.6) continue;
+    if (window.Coop && Coop.guest && Coop.exit(ex)) break;   // 협동 친구 쪽: 같이 있을 땐 방장에게 부탁(균열 아래층·다음 구역·마을)
     if (G.rift) {   // 균열: the town trail leaves the rift; any other trail goes one floor down once the guardian is dead
-      if (window.Coop && Coop.guest && Coop.exit(ex)) break;   // 협동 친구 쪽: 아래층은 방장에게 부탁
       if (ex.to === 'town') { G.rift = null; changeZone(-1, 'rift', '균열에서 빠져나왔어요<small>광장의 균열 입구로 다시 들어갈 수 있어요</small>'); break; }
       if (!G.rift.cleared) { if (!G.gateMsg || G.time - G.gateMsg > 3) { setStatus('균열 수호자를 쓰러뜨려야 아래층 길이 열려요', 3); G.gateMsg = G.time; } const a = Math.atan2(p.y - ex.y, p.x - ex.x); p.x = ex.x + Math.cos(a) * 1.7; p.y = ex.y + Math.sin(a) * 1.7; break; }
       startRift(G.rift.depth + 1); break;
@@ -22147,7 +22150,7 @@ function deathUI() {
 #deathui button:hover{background:#4a2a20;border-color:#e0904a}
 @keyframes dIn{from{opacity:0}to{opacity:1}}`; document.head.appendChild(st); }
   d = document.createElement('div'); d.id = 'deathui';
-  const rift = !!G.rift, z = C.zone;
+  const rift = !!G.rift || !!(window.Coop && Coop.guest && Coop.synced), z = C.zone;   // 협동 친구 쪽(같이 있을 때): 구역을 새로 열면 파티와 떨어지니 방장 옆 부활·방장의 선택을 기다려요
   d.innerHTML = `<h1>죽었습니다</h1><p>${C.level < 50 ? '잃은 것은 없어요' : '경험치 일부를 잃었어요'}</p>${window.Coop ? Coop.deathNote() : ''}<div class="row">${rift ? '' : '<button data-k="dun">던전 초입부터</button>'}<button data-k="town">마을부터</button></div>`;
   if (!rift) d.querySelector('[data-k=dun]').onclick = () => { if (G.changing) return; d.remove(); changeZone(z, 'start'); };
   d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); };

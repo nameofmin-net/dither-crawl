@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 2인 협동 파티 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 메뉴 「파티」로 방 만들기 → 코드로 참가(가짜 Firestore·진짜 WebRTC) → 친구가 방장의 구역으로 따라옴(같은 씨앗·몹 거울·체력 ×2)
+// 2인 협동 파티 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 접속 목록(가짜 Firestore presence)에서 「초대」 → 거절 → 다시 초대 → 수락(진짜 WebRTC) → 친구가 방장의 구역으로 따라옴(같은 씨앗·몹 거울·체력 ×2)
 // → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
-// → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 마지막 보스 장면(용) → 파티 나가기.
+// → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -19,24 +19,45 @@ function serve() {
     srv.listen(0, '127.0.0.1', () => res(srv));
   });
 }
-// 가짜 Firestore: rooms/{code} 문서만
-const rooms = new Map();
+// 가짜 Firestore: rooms/{code}·presence/{uid} 문서(updateMask·currentDocument.exists·중첩 필드 경로 inv.ok)와 runQuery(presence, t > 값)
+const rooms = new Map(), presence = new Map();
+const fsLog = [];   // [method, path] (읽기 횟수 세기)
+function maskPatch(doc, body, paths) {   // updateMask 의미: 마스크의 경로는 본문 값으로(없으면 지움), 나머지는 그대로
+  for (const p of paths) {
+    const seg = p.split('.'); let d = doc, b = body && body.fields;
+    for (let i = 0; i < seg.length - 1; i++) { if (!d[seg[i]]) d[seg[i]] = { mapValue: { fields: {} } }; d = d[seg[i]].mapValue.fields; b = b && b[seg[i]] && b[seg[i]].mapValue && b[seg[i]].mapValue.fields; }
+    const k = seg[seg.length - 1]; if (b && b[k] !== undefined) d[k] = b[k]; else delete d[k];
+  }
+}
 async function fakeFs(route, req) {
-  const u = new URL(req.url()), m = u.pathname.match(/\/documents\/rooms(?:\/([A-Z0-9]+))?$/);
-  if (!m) return route.fulfill({ status: 404, body: '{}' });
-  const code = m[1] || u.searchParams.get('documentId'), method = req.method();
-  const body = req.postData() ? JSON.parse(req.postData()) : null;
+  const u = new URL(req.url()), method = req.method(), body = req.postData() ? JSON.parse(req.postData()) : null;
   const json = (status, o) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(o) });
-  if (method === 'POST') { if (rooms.has(code)) return json(409, { error: { message: 'exists', status: 'ALREADY_EXISTS' } }); rooms.set(code, body.fields); return json(200, { name: code, fields: body.fields }); }
-  if (method === 'GET') return rooms.has(code) ? json(200, { name: code, fields: rooms.get(code) }) : json(404, { error: { message: 'not found' } });
-  if (method === 'PATCH') { if (!rooms.has(code)) return json(404, { error: { message: 'not found' } }); Object.assign(rooms.get(code), body.fields); return json(200, { name: code, fields: rooms.get(code) }); }
-  if (method === 'DELETE') { rooms.delete(code); return json(200, {}); }
+  fsLog.push([method, u.pathname.replace(/^.*\/documents/, '')]);
+  if (/\/documents:runQuery$/.test(u.pathname)) {
+    const q = body.structuredQuery, col = q.from[0].collectionId, min = +q.where.fieldFilter.value.integerValue;
+    if (col !== 'presence') return json(200, [{ readTime: 'x' }]);
+    const out = [...presence].filter(([, f]) => +(f.t && f.t.integerValue) > min).map(([uid, f]) => ({ document: { name: 'projects/p/databases/(default)/documents/presence/' + uid, fields: f } }));
+    return json(200, out.length ? out : [{ readTime: 'x' }]);
+  }
+  const m = u.pathname.match(/\/documents\/(rooms|presence)(?:\/([A-Za-z0-9_-]+))?$/);
+  if (!m) return json(404, { error: { message: 'no such path' } });
+  const col = m[1] === 'rooms' ? rooms : presence, id = m[2] || u.searchParams.get('documentId');
+  if (method === 'POST') { if (col.has(id)) return json(409, { error: { message: 'exists', status: 'ALREADY_EXISTS' } }); col.set(id, body.fields); return json(200, { name: id, fields: body.fields }); }
+  if (method === 'GET') return col.has(id) ? json(200, { name: id, fields: col.get(id) }) : json(404, { error: { message: 'not found' } });
+  if (method === 'PATCH') {
+    const paths = u.searchParams.getAll('updateMask.fieldPaths');
+    if (!col.has(id)) { if (u.searchParams.get('currentDocument.exists') === 'true') return json(404, { error: { message: 'No document to update' } }); col.set(id, {}); }
+    if (paths.length) maskPatch(col.get(id), body, paths); else Object.assign(col.get(id), body.fields);
+    return json(200, { name: id, fields: col.get(id) });
+  }
+  if (method === 'DELETE') { col.delete(id); return json(200, {}); }
   return json(400, {});
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(page, fn, what, ms = 15000, arg) {
+  if (typeof page === 'function') { arg = ms; ms = what; what = fn; fn = page; page = null; }   // until(() => 노드 쪽 조건, what, ms)
   const t0 = Date.now();
-  while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return; await sleep(100); }
+  while (Date.now() - t0 < (ms || 15000)) { if (page ? await page.evaluate(fn, arg) : fn()) return; await sleep(100); }
   throw new Error('timeout: ' + what);
 }
 let fails = 0; const PAGES = {};
@@ -51,7 +72,7 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
     const page = await ctx.newPage();
     page.on('pageerror', e => { errs[tag].push(e.message); console.error(tag, 'page error:', e.message); });
     page.on('console', m => { if (/\[dc\]/.test(m.text()) || (m.type() === 'warning' && /coop/.test(m.text()))) console.log(tag, m.text()); });
-    await page.addInitScript(`window.COOP_TEST = { auth: async () => ({ uid: '${uid}', token: 't-${uid}' }) };
+    await page.addInitScript(`window.COOP_TEST = { auth: async () => ({ uid: '${uid}', token: 't-${uid}' }), fast: true };
       if (${!!process.env.DBG}) { const sd = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (d) { try { const m = JSON.parse(d); if (['go','zone','apart','ready','roster','nogo','exit','leave','end','door','phase','dopen'].includes(m.t)) console.log('[dc] ' + performance.now().toFixed(0) + ' ' + d.slice(0, 120)); } catch (e) {} return sd.call(this, d); }; }   // DBG=1: 오가는 메시지 기록
       const si = window.setInterval; window.setInterval = (fn, ms, ...a) => (ms === 100 && String(fn).includes('dummies')) ? 0 : si(fn, ms, ...a);`);   // 훈련장의 허수아비 되살리기는 끔
     await page.route(/firestore\.googleapis\.com/, fakeFs);
@@ -66,26 +87,48 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   const settled = async (page, what, ms = 40000) => until(page, () => !G.changing && G.player && Coop.on && Coop.synced, what, ms);
   const Z = await H.evaluate(() => ({ boss: ZONES.findIndex(z => z.id === 'forest3'), last: ZONES.findIndex(z => z.id === 'rift3') }));
 
-  // 1. 메뉴 「파티」 창에서 방 만들기 → 코드 → 참가 → 연결
+  // 1. 접속 목록(presence) → 메뉴 「파티」 창에서 「초대」 → 친구 쪽 초대 창 → 거절 → 다시 초대 → 수락 → 연결
   ok(await H.evaluate(() => !!document.getElementById('partybtn') && document.getElementById('partybtn').textContent === '파티'), '메뉴에 「파티」 버튼');
   await H.evaluate(() => changeZone(0, 'start')); await until(H, () => !G.changing && MAP.zone === 0, '방장 숲 1', 40000);
-  await H.evaluate(() => { Coop.open(); [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('방 만들기')).click(); });
-  await until(H, () => Coop.state === 'wait' && Coop._test.S().code.length === 4, '방 코드');
+  await until(H, () => Coop._test.PR().wrote, '방장 접속 올림'); await until(Gp, () => Coop._test.PR().wrote, '친구 접속 올림');
+  const pf = presence.get('u-host');
+  ok(pf.name.stringValue === '방장' && pf.z.integerValue === '0' && pf.p.integerValue === '0' && presence.get('u-guest').name.stringValue === '친구', `presence 문서: 이름·구역·파티 아님 (방장 z=${pf.z.integerValue})`);
+  await H.evaluate(() => Coop.open());
+  await until(H, () => [...document.querySelectorAll('#party .plist .pr')].some(r => r.textContent.includes('친구')), '파티 창 접속 목록에 친구');
+  ok(await H.evaluate(() => { const r = [...document.querySelectorAll('#party .plist .pr')]; return r.length === 1 && r[0].textContent.includes('Lv') && !r[0].querySelector('.iv').disabled && !document.querySelector('#party .waybtn b').textContent.includes('방 만들기'); }), '목록에 친구 한 줄(나는 빠짐) · 「초대」 버튼 · 「방 만들기」 없음');
+  ok(await H.evaluate(() => G.paused && document.querySelector('#party .ptog input').checked), '파티 창 열리면 게임 멈춤 · 「접속 목록에 나를 보이기」 켜짐');
+  // 초대 → 거절
+  await H.evaluate(() => document.querySelector('#party .plist .pr .iv').click());
+  await until(H, () => Coop.state === 'wait' && Coop._test.S().inv && Coop._test.S().inv.uid === 'u-guest', '초대 보냄(방 만들고 inv 적음)');
+  const code0 = await H.evaluate(() => Coop._test.S().code);
+  await until(() => presence.get('u-guest').inv, '친구 presence 문서에 inv').catch(() => {});
+  ok(presence.get('u-guest').inv && presence.get('u-guest').inv.mapValue.fields.code.stringValue === code0, `친구 문서 inv에 코드 ${code0}`);
+  ok(await H.evaluate(() => document.querySelector('#party .hint').textContent.includes('친구에게 초대를 보냈어요') && document.getElementById('partybtn').textContent.includes('초대 중')), '방장 창: 「친구에게 초대를 보냈어요 · 기다리는 중」');
+  await until(Gp, () => document.getElementById('coopinv') && document.getElementById('coopinv').classList.contains('on'), '친구 쪽 초대 창');
+  ok(await Gp.evaluate(() => document.querySelector('#coopinv .who').textContent.includes('방장') && !G.paused), '초대 창에 방장 이름 · 게임은 멈추지 않음');
+  await Gp.evaluate(() => document.querySelector('#coopinv .dec').click());
+  await until(H, () => Coop.state === 'idle' && /거절/.test(Coop._test.S().note), '방장: 거절 알림');
+  ok(await Gp.evaluate(() => !document.getElementById('coopinv').classList.contains('on')) && !rooms.has(code0) && !presence.get('u-guest').inv, '거절: 초대 창 닫힘 · 방 삭제 · inv 지워짐');
+  // 다시 초대 → 수락
+  await until(H, () => document.querySelector('#party .plist .pr .iv') && !document.querySelector('#party .plist .pr .iv').disabled, '초대 버튼 다시');
+  await H.evaluate(() => document.querySelector('#party .plist .pr .iv').click());
+  await until(H, () => Coop.state === 'wait' && Coop._test.S().inv, '두 번째 초대');
   const code = await H.evaluate(() => Coop._test.S().code);
-  ok(await H.evaluate(() => document.getElementById('party').classList.contains('on') && G.paused && document.querySelector('#party .code').textContent.length === 4 && document.getElementById('partybtn').textContent.includes(Coop._test.S().code)), `파티 창에 코드 ${code} · 게임 멈춤 · 메뉴 버튼에도`);
-  await H.evaluate(() => Coop.close()); ok(await H.evaluate(() => !G.paused), '파티 창 닫으면 다시 돌아감');
-  await Gp.evaluate(() => { Coop.open(); const i = document.querySelector('#party input'); i.value = 'zzzz'; });
-  await Gp.evaluate(c => { const i = document.querySelector('#party input'); i.value = c; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, code.toLowerCase());
+  await until(Gp, () => document.getElementById('coopinv').classList.contains('on'), '친구 쪽 초대 창 2');
+  await Gp.evaluate(() => document.querySelector('#coopinv .acc').click());
   await until(H, () => Coop.on && Coop.host, '방장 연결'); await until(Gp, () => Coop.on && Coop.guest, '친구 연결');
-  ok(true, 'WebRTC 연결 (코드 ' + code + ')');
+  ok(true, 'WebRTC 연결 (초대 수락, 코드 ' + code + ')');
   ok(!rooms.has(code), '연결 뒤 방 문서 삭제');
+  await until(() => !presence.get('u-guest').inv && presence.get('u-host').p && presence.get('u-host').p.integerValue === '1', 'inv 지움·파티 중 표시').catch(() => {});
+  ok(!presence.get('u-guest').inv && presence.get('u-host').p.integerValue === '1', '연결 뒤 inv 지움 · presence p=1(파티 중)');
+  ok(await H.evaluate(() => !document.getElementById('party').classList.contains('on') && !G.paused), '연결되면 파티 창 닫힘');
 
   // 2. 친구가 방장의 구역(숲 1)으로 따라옴: 같은 씨앗·몹 거울·체력 ×2·방장 옆
   await settled(Gp, '친구가 방장 구역에 닿음'); await settled(H, '방장 쪽 명단 보냄');
   await sleep(600);
   const h1 = await zoneOf(H), g1 = await zoneOf(Gp);
   ok(g1.z === 0 && g1.seed === h1.seed && h1.n > 0 && h1.n === g1.n, `친구가 방장의 숲 1로 (씨앗 ${h1.seed} 같음, 몹 ${h1.n}마리 거울)`);
-  ok(await Gp.evaluate(() => G.enemies.filter(e => !e.yard).every(e => e.net) && !document.getElementById('party').classList.contains('on') && !G.paused), '친구 쪽 몹은 모두 거울 · 파티 창은 닫힘');
+  ok(await Gp.evaluate(() => G.enemies.filter(e => !e.yard).every(e => e.net) && !(document.getElementById('party') && document.getElementById('party').classList.contains('on')) && !G.paused), '친구 쪽 몹은 모두 거울 · 파티 창은 닫힘');
   ok(await Gp.evaluate(() => Math.hypot(G.player.x - Coop.peer.M.x, G.player.y - Coop.peer.M.y) < 5), '친구는 방장 옆에서 시작');
   const hp2 = await H.evaluate(() => { const e = G.enemies.find(e => !e.yard && e.type !== 'boss'); return { u: e.uid, k: e._coHp, max: e.maxHp }; });
   ok(hp2.k === 2 && await Gp.evaluate(u => { const e = G.enemies.find(e => e.uid === u); return e && e.maxHp; }, hp2.u) === hp2.max, `보통 구역 몹 체력 ×2 (${hp2.max}, 둘 다 같음)`);
@@ -198,6 +241,24 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await until(H, () => !Coop.on, '방장: 친구가 나감');
   await until(Gp, () => !Coop.on && !G.changing && MAP.town, '친구 마을', 40000);
   ok(await H.evaluate(() => Coop.peer === null && G.enemies.every(e => !e.net && !e._coHp)), '친구가 나가도 방장은 그 자리에서 혼자(몹 체력 원래대로)');
+
+  // 11. 코드로 참가(보조) → 연결 → 나가기 · 「접속 목록에 나를 보이기」 끄기
+  await H.evaluate(() => { Coop.open(); [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('코드 만들기')).click(); });
+  await until(H, () => Coop.state === 'wait' && !Coop._test.S().inv && Coop._test.S().code.length === 4, '코드 만들기');
+  const code2 = await H.evaluate(() => Coop._test.S().code);
+  ok(await H.evaluate(() => document.querySelector('#party .code').textContent.length === 4 && document.getElementById('partybtn').textContent.includes(Coop._test.S().code)), `코드 ${code2} 표시 · 메뉴 버튼에도`);
+  await Gp.evaluate(c => { Coop.open(); const i = document.querySelector('#party input'); i.value = c; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, code2.toLowerCase());
+  await until(H, () => Coop.on && Coop.host, '방장 연결(코드)'); await until(Gp, () => Coop.on && Coop.guest, '친구 연결(코드)');
+  ok(true, '코드로 참가해도 이어짐');
+  await settled(Gp, '코드 참가 뒤 친구가 방장 구역에 닿음'); await settled(H, '방장 쪽 명단 2');
+  await H.evaluate(() => { Coop.open(); [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('파티 나가기')).click(); Coop.close(); });
+  await until(Gp, () => !Coop.on, '친구: 방장이 끝냄'); await until(Gp, () => !G.changing && MAP.town, '친구 마을 2', 40000);
+  await Gp.evaluate(() => { Coop.open(); const i = document.querySelector('#party .ptog input'); i.checked = false; i.dispatchEvent(new Event('change')); });
+  await until(() => !presence.has('u-guest'), '보이기 끄면 presence 문서 삭제');
+  ok(!presence.has('u-guest') && await Gp.evaluate(() => document.querySelector('#party .pe').textContent.includes('꺼져 있어요') && localStorage.getItem('dc_presence') === '0'), '「접속 목록에 나를 보이기」 끄기: 문서 삭제 · 안내 · 저장');
+  await Gp.evaluate(() => Coop.close());
+  const reads = fsLog.filter(([m, p]) => m === 'GET' && /presence/.test(p)).length, hbs = fsLog.filter(([m, p]) => m === 'PATCH' && /presence/.test(p)).length, qs = fsLog.filter(([, p]) => /runQuery/.test(p)).length;
+  console.log(`  (가짜 Firestore 호출: presence 읽기 ${reads} · 올리기 ${hbs} · 목록 ${qs}, 빠른 시험 간격)`);
 
   ok(errs.h.length === 0 && errs.g.length === 0, `페이지 오류 0 (방장 ${errs.h.length}, 친구 ${errs.g.length})`);
   await browser.close(); srv.close();

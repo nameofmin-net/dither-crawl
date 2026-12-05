@@ -1,6 +1,8 @@
 'use strict';
 /* ---------- 2인 협동 파티 (12/5) ----------
-   메뉴 「파티」(어디서나) 또는 마을 균열 입구 창의 「친구와 같이」에서 방장이 방을 만들면 4글자 코드가 나오고, 친구는 제 쪽 같은 창에서 코드로 참가해요.
+   메뉴 「파티」(어디서나) 또는 마을 균열 입구 창의 「친구와 같이」에 접속 중인 사람 목록이 떠요(presence/{uid}: 게임 중이면 HB_MS마다 이름·레벨·자리를 올리고,
+   목록은 runQuery로 STALE_MS 안에 올린 사람만). 「초대」를 누르면 방을 만들고 그 사람의 presence 문서 inv 칸에 초대(이름·코드)를 적어요 → 상대는 INV_MS마다 제 문서를
+   읽다가(이 읽기가 초대 알림) 초대 창(#coopinv)이 뜨고, 수락하면 그 코드로 참가(거절하면 inv를 지워 초대한 쪽이 알아요). 4글자 코드(「코드 만들기」·「코드로 참가」)는 보조.
    이어지면 파티: 친구는 방장이 있는 구역(방장의 씨앗)으로 바로 가고, 그 뒤 방장이 구역·마을·균열 층을 옮기면 따라가요(친구가 출구에 닿으면 방장에게 부탁해 같이 가고,
    귀환·이정표 돌로 제 발로 가면 파티와 '떨어짐' — 메뉴 「파티」의 「방장에게 가기」로 다시 붙어요). 둘일 때 몹 체력은 보통 구역·던전 COOP_HP(2)배, 균열 COOP_HP_RIFT(3)배.
    보스 문·2페이즈 지형은 방장 것을 친구가 따라가요(door·phase). 둘 사이는 WebRTC DataChannel로 직접 잇고(ev: 순서·도착 보장, st: 빠른 스냅샷),
@@ -28,6 +30,8 @@
   const REVIVE_T = 10;          // 죽은 뒤 친구 옆에서 일어나기까지
   const POSE_MS = 50, SNAP_MS = 100, PING_MS = 1000, DROP_MS = 6000, LINK_MS = 15000, LOAD_MS = 45000;
   const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const FAST = !!(TST && TST.fast);   // 시험: 접속 올리기·초대 확인을 빠르게
+  const HB_MS = FAST ? 1500 : 25000, INV_MS = FAST ? 700 : 5000, LIST_MS = FAST ? 700 : 5000, STALE_MS = FAST ? 6000 : 70000, INV_TTL = FAST ? 20000 : 60000, INV_POLL_MS = FAST ? 500 : 2000;
   const $ = id => document.getElementById(id);
   const hyp = Math.hypot;
   const angD = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283185307179586; while (d < -Math.PI) d += 6.283185307179586; return d; };
@@ -35,9 +39,9 @@
   const prim = o => { if (!o || typeof o !== 'object') return o; const r = {}; for (const k in o) { const v = o[k], t = typeof v; if (k[0] === '_') continue; if (t === 'number' ? isFinite(v) : t === 'string' || t === 'boolean' || v === null) r[k] = v; } return r; };
 
   // ---- 상태 ----
-  const S = { on: false, host: false, guest: false, state: 'idle', code: '', note: '', synced: false, hostReady: false, zone: null, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null };
+  const S = { on: false, host: false, guest: false, state: 'idle', code: '', note: '', inv: null, synced: false, hostReady: false, zone: null, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null };
   let AUTH = null, pc = null, chEv = null, chSt = null, P = null, pollT = 0, linkT = 0, lastRx = 0, cancelled = false;
-  let lastTick = 0, poseT = 0, snapT = 0, pingT = 0, hudT = 0, lastPose = {}, HITQ = [], FXQ = [], deadAt = 0, deadSent = false, exitT = 0;
+  let lastTick = 0, poseT = 0, snapT = 0, pingT = 0, hudT = 0, lastPose = {}, HITQ = [], FXQ = [], deadAt = 0, deadSent = false, exitT = 0, invT = 0;
 
   // ---- 로그인 토큰 ----
   async function auth() {
@@ -48,29 +52,168 @@
       const app = A.getApps().find(a => a.name === 'coop') || A.initializeApp(CFG, 'coop'), au = FA.getAuth(app);
       let u = au.currentUser || await new Promise(res => { const off = FA.onAuthStateChanged(au, x => { off(); res(x); }); });
       if (!u) u = (await FA.signInAnonymously(au)).user;
-      return AUTH = { uid: u.uid, token: await u.getIdToken(), anon: true };
+      return AUTH = { uid: u.uid, token: await u.getIdToken(), anon: true, user: u };
     } catch (e) {
       const g = window.Cloud && await Cloud.idToken().catch(() => null);
-      if (g) return AUTH = g;
+      if (g) return AUTH = Object.assign({ fresh: () => Cloud.idToken() }, g);
       const c = e && e.code || '';
       throw new Error(c === 'auth/admin-restricted-operation' || c === 'auth/operation-not-allowed' ? '익명 로그인이 꺼져 있어요 · 메뉴에서 구글 로그인을 한 뒤 다시 눌러 주세요' : c === 'auth/network-request-failed' ? '인터넷 연결을 확인해 주세요' : '로그인하지 못했어요' + (c ? ` (${String(c).replace('auth/', '')})` : ''));
     }
   }
   // ---- Firestore REST: rooms/{code} ----
-  async function fsReq(method, path, body) {
-    const r = await fetch(DOCS + path, { method, headers: Object.assign({ Authorization: 'Bearer ' + AUTH.token }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+  async function tokenOf() {   // SDK가 만료 전에 알아서 새 토큰을 줘요(캐시)
+    if (!AUTH) await auth();
+    try { if (AUTH.user) AUTH.token = await AUTH.user.getIdToken(); else if (AUTH.fresh) { const g = await AUTH.fresh(); if (g && g.token) AUTH.token = g.token; } } catch (e) { /* 오프라인: 있던 토큰으로 */ }
+    return AUTH.token;
+  }
+  async function fsReq(method, path, body, o) {
+    const tk = o && o.keepalive ? (AUTH && AUTH.token) : await tokenOf();
+    const r = await fetch(DOCS + path, { method, keepalive: !!(o && o.keepalive), headers: Object.assign({ Authorization: 'Bearer ' + tk }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
     if (r.status === 404) return null;
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error((j.error && j.error.message) || ('HTTP ' + r.status)), { status: r.status });
     return j;
   }
-  const fields = o => { const f = {}; for (const k in o) f[k] = typeof o[k] === 'number' ? { integerValue: String(o[k]) } : { stringValue: String(o[k]) }; return { fields: f }; };
-  const unfield = d => { const o = {}; for (const k in (d && d.fields) || {}) { const v = d.fields[k]; o[k] = v.stringValue != null ? v.stringValue : v.integerValue != null ? +v.integerValue : null; } return o; };
+  const fval = v => v == null ? { nullValue: null } : typeof v === 'number' ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }) : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'object' ? { mapValue: fields(v) } : { stringValue: String(v) };
+  const fields = o => { const f = {}; for (const k in o) if (o[k] !== undefined) f[k] = fval(o[k]); return { fields: f }; };
+  const unval = v => v.stringValue != null ? v.stringValue : v.integerValue != null ? +v.integerValue : v.doubleValue != null ? v.doubleValue : v.booleanValue != null ? v.booleanValue : v.mapValue ? unfield(v.mapValue) : null;
+  const unfield = d => { const o = {}; for (const k in (d && d.fields) || {}) o[k] = unval(d.fields[k]); return o; };
   const roomCreate = (code, o) => fsReq('POST', `/rooms?documentId=${code}`, fields(o));
   const roomGet = async code => { const d = await fsReq('GET', `/rooms/${code}`); return d ? unfield(d) : null; };
   const roomPatch = (code, o) => fsReq('PATCH', `/rooms/${code}?currentDocument.exists=true&` + Object.keys(o).map(k => 'updateMask.fieldPaths=' + k).join('&'), fields(o));
   const roomDel = code => fsReq('DELETE', `/rooms/${code}`).catch(() => null);
   const failMsg = e => e && e.status === 403 ? '파이어베이스 규칙에 rooms가 없어요 · 콘솔에서 규칙을 더해 주세요' : e && e.status === 409 ? '같은 코드의 방이 있어요' : (e && e.message) || '연결하지 못했어요';
+
+
+  // ---- 접속 목록·초대: presence/{uid} { name, lvl, z, r(균열 층), p(파티 중), t(ms), inv{ from, name, lvl, code, t, ok } } ----
+  // 게임 중이면 HB_MS마다 내 자리를 올려요(PATCH, 돌아온 문서의 inv가 초대). 파티가 아닐 땐 INV_MS마다 제 문서를 읽어 초대를 확인하고,
+  // 파티 창·균열 창이 열려 있으면 LIST_MS마다 runQuery로 STALE_MS 안에 올린 사람 목록. 규칙: presence는 로그인한 사람 모두 읽기, 제 문서만 쓰기, 남의 문서는 inv 칸만.
+  const PR_KEY = 'dc_presence';
+  const PR = { on: (localStorage.getItem(PR_KEY) || '1') !== '0', wrote: false, err: '', errAt: 0, errFor: 0, hbT: -1e9, pollT: -1e9, listT: -1e9, list: [], listAt: 0, busy: false, fetching: false, inv: null, invKey: '' };
+  const inGame = () => { try { return typeof C !== 'undefined' && !!C && typeof G !== 'undefined' && !window.GALLERY && !window.titleOpen && !window.creatorScene && !G.pro; } catch (e) { return false; } };
+  const presOk = () => HOST_OK && PR.on && inGame() && document.visibilityState !== 'hidden' && !(PR.errFor && performance.now() - PR.errAt < PR.errFor);
+  const myRow = () => ({ name: String(C.name || '모험가').slice(0, 12), lvl: C.level | 0, z: zoneNow(), r: G.rift ? G.rift.depth | 0 : 0, p: S.on ? 1 : 0, t: Date.now() });
+  const presPath = uid => `/presence/${encodeURIComponent(uid)}`;
+  const mask = keys => keys.map(k => 'updateMask.fieldPaths=' + k).join('&');
+  function presErr(e) {
+    const st = e && e.status;
+    if (st === 401) { AUTH = null; PR.err = ''; PR.errFor = 5000; }   // 토큰 만료: 다시 로그인
+    else { PR.err = st === 403 ? '파이어베이스 규칙에 presence가 없어요 · 콘솔에서 규칙을 더해 주세요' : (e && e.message) || '접속 목록을 읽지 못했어요'; PR.errFor = st === 403 ? 600000 : 30000; }
+    PR.errAt = performance.now(); fillLists();
+  }
+  async function heartbeat() {   // 내 자리 올리기 → 돌아온 문서에 inv가 있으면 초대
+    if (PR.busy) return; PR.busy = true;
+    try { const a = AUTH || await auth(), row = myRow(); const d = await fsReq('PATCH', presPath(a.uid) + '?' + mask(Object.keys(row)), fields(row)); PR.wrote = true; PR.err = ''; PR.errFor = 0; gotOwn(d); }
+    catch (e) { presErr(e); } finally { PR.busy = false; }
+  }
+  async function pollInv() {   // 초대 확인(파티가 아닐 때)
+    if (PR.busy) return; PR.busy = true;
+    try { const a = AUTH || await auth(); const d = await fsReq('GET', presPath(a.uid)); PR.err = ''; PR.errFor = 0; gotOwn(d); } catch (e) { presErr(e); } finally { PR.busy = false; }
+  }
+  function gotOwn(d) {
+    const o = d ? unfield(d) : {}, inv = o.inv && typeof o.inv === 'object' && o.inv.code && o.inv.from ? o.inv : null;
+    const fresh = !!inv && Date.now() - (inv.t || 0) < INV_TTL && !(AUTH && inv.from === AUTH.uid) && !inv.ok;
+    if (fresh && !S.on && S.state !== 'link' && S.state !== 'auth') { const key = inv.from + ':' + inv.code; if (PR.invKey !== key) { PR.invKey = key; PR.inv = inv; showInv(); } }
+    else if (PR.inv && (!inv || !fresh)) hideInv();   // 초대한 쪽이 취소했거나 오래됐어요
+  }
+  const clearInv = uid => fsReq('PATCH', presPath(uid) + '?currentDocument.exists=true&updateMask.fieldPaths=inv', { fields: {} }).catch(() => null);   // inv 칸 지우기(마스크에만 있으면 지워져요)
+  async function fetchList() {
+    if (PR.fetching) return; PR.fetching = true;
+    try {
+      const a = AUTH || await auth();
+      const q = { structuredQuery: { from: [{ collectionId: 'presence' }], where: { fieldFilter: { field: { fieldPath: 't' }, op: 'GREATER_THAN', value: { integerValue: String(Date.now() - STALE_MS) } } }, orderBy: [{ field: { fieldPath: 't' }, direction: 'DESCENDING' }], limit: 60 } };
+      const r = await fsReq('POST', ':runQuery', q), rows = [];
+      for (const it of Array.isArray(r) ? r : []) {
+        if (!it.document) continue;
+        const uid = String(it.document.name).split('/').pop(); if (uid === a.uid) continue;
+        const o = unfield(it.document); rows.push({ uid, name: String(o.name || '모험가').slice(0, 12), lvl: o.lvl | 0, z: o.z == null ? -1 : o.z | 0, r: o.r | 0, p: !!o.p, t: +o.t || 0 });
+      }
+      rows.sort((x, y) => (x.p - y.p) || (y.t - x.t));
+      PR.list = rows; PR.listAt = performance.now(); PR.err = ''; PR.errFor = 0;
+    } catch (e) { presErr(e); }
+    finally { PR.fetching = false; fillLists(); }
+  }
+  const whereOf = o => o.r > 0 ? `균열 ${o.r}층` : zoneName(o.z);
+  function fillList(el) {
+    const head = `<div class="ph"><span>접속 중 ${PR.on ? PR.list.length + '명' : ''}</span><button type="button" class="rf" title="새로 고침" aria-label="새로 고침">↻</button></div>`;
+    let rows;
+    if (!PR.on) rows = '<div class="pe">접속 목록에 보이기가 꺼져 있어요 · 켜면 다른 사람을 보고 초대할 수 있어요</div>';
+    else if (PR.err) rows = `<div class="pe">${esc(PR.err)}</div>`;
+    else if (!PR.listAt) rows = '<div class="pe">불러오는 중…</div>';
+    else if (!PR.list.length) rows = '<div class="pe">지금 접속한 사람이 없어요 · 친구가 게임을 켜면 여기 보여요</div>';
+    else rows = PR.list.map(o => `<div class="pr${o.p ? ' busy' : ''}" data-uid="${esc(o.uid)}"><b>${esc(o.name)}</b><small>Lv ${o.lvl} · ${esc(whereOf(o))}${o.p ? ' · 파티 중' : ''}</small><button type="button" class="iv"${o.p || S.state !== 'idle' ? ' disabled' : ''}>초대</button></div>`).join('');
+    const html = head + rows;
+    if (el._html === html) return; el._html = html; el.innerHTML = html;
+  }
+  const fillLists = () => { try { document.querySelectorAll('.coopbox .plist').forEach(fillList); } catch (e) {} };
+  function listEl(L) {
+    const el = document.createElement('div'); el.className = 'plist';
+    el.addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return; ev.stopPropagation();
+      if (b.classList.contains('rf')) { PR.listT = -1e9; PR.listAt = 0; fillLists(); fetchList(); }
+      else if (b.classList.contains('iv')) { const o = PR.list.find(x => x.uid === b.closest('.pr').dataset.uid); if (o) invite(o); }
+    });
+    L.appendChild(el); fillList(el); return el;
+  }
+  // 「초대」: 방을 만들고 그 사람의 presence 문서 inv에 적어요. 그 뒤 INV_POLL_MS마다 그 문서를 보며 수락(inv.ok)·거절(inv 없음)·나감(오래된 t)을 알아채요
+  async function invite(row) {
+    if (S.state !== 'idle' || !row || !HOST_OK) return;
+    S.inv = { uid: row.uid, name: row.name, lvl: row.lvl, at: Date.now(), ok: false };
+    await make();
+    if (S.state !== 'wait' || !S.inv) { S.inv = null; render(); return; }
+    try { await fsReq('PATCH', presPath(row.uid) + '?currentDocument.exists=true&updateMask.fieldPaths=inv', fields({ inv: { from: AUTH.uid, name: String(C.name || '모험가').slice(0, 12), lvl: C.level | 0, code: S.code, t: Date.now() } })); }
+    catch (e) { if (S.state === 'wait') fail(e && (e.status === 404 || e.status === 403) ? `${row.name}이(가) 나갔어요` : failMsg(e)); return; }
+    render();
+    clearInterval(invT);
+    invT = setInterval(async () => {
+      if (S.state !== 'wait' || !S.inv) { clearInterval(invT); return; }
+      try {
+        const d = await fsReq('GET', presPath(row.uid)), o = d ? unfield(d) : null;
+        if (S.state !== 'wait' || !S.inv) return;
+        if (!o || Date.now() - (+o.t || 0) > STALE_MS) { fail(`${row.name}이(가) 나갔어요`); return; }
+        if (!o.inv || o.inv.code !== S.code) { fail(`${row.name}이(가) 초대를 거절했어요`); return; }
+        if (o.inv.ok) { if (!S.inv.ok) { S.inv.ok = true; S.inv.okAt = Date.now(); render(); } if (Date.now() - S.inv.okAt > LINK_MS * 2) { clearInv(row.uid); fail('연결이 되지 않았어요 · 같은 와이파이나 PC에서 다시 해 보세요'); } return; }
+        if (Date.now() - S.inv.at > INV_TTL) { clearInv(row.uid); fail(`${row.name}이(가) 답하지 않았어요`); }
+      } catch (e) { /* 다음에 */ }
+    }, INV_POLL_MS);
+  }
+  // 초대받은 쪽: 창(#coopinv) 수락·거절
+  let invEl = null, invHideT = 0;
+  function showInv() {
+    css();
+    if (!invEl) {
+      invEl = document.createElement('div'); invEl.id = 'coopinv'; document.body.appendChild(invEl);
+      invEl.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; ev.stopPropagation(); if (b.classList.contains('acc')) accept(); else decline(); });
+    }
+    const v = PR.inv;
+    invEl.innerHTML = `<div class="pan"><div class="who"><b>${esc(v.name || '친구')}</b> Lv ${v.lvl | 0} 님이 파티에 초대했어요</div><small>수락하면 그 사람이 있는 곳으로 가요 · 몹 체력 ×2(균열 ×3)</small><div class="row"><button type="button" class="acc">수락</button><button type="button" class="dec">거절</button></div></div>`;
+    invEl.classList.add('on'); try { sound('quest_banner'); } catch (e) {}
+    clearTimeout(invHideT); invHideT = setTimeout(hideInv, Math.max(1000, INV_TTL - (Date.now() - (v.t || Date.now()))));
+  }
+  function hideInv() { PR.inv = null; clearTimeout(invHideT); if (invEl) invEl.classList.remove('on'); }
+  async function accept() {
+    const v = PR.inv; if (!v) return; hideInv();
+    if (S.state === 'wait') cancel();
+    if (S.state !== 'idle') return;
+    try { toast('초대를 수락했어요<small>연결하는 중…</small>', 2); } catch (e) {}
+    try { const a = AUTH || await auth(); await fsReq('PATCH', presPath(a.uid) + '?currentDocument.exists=true&updateMask.fieldPaths=inv.ok', fields({ inv: { ok: 1 } })); } catch (e) { /* 초대한 쪽은 연결로 알아요 */ }
+    join(v.code);
+  }
+  function decline() { const v = PR.inv; if (!v) return; hideInv(); (async () => { try { const a = AUTH || await auth(); await clearInv(a.uid); } catch (e) {} })(); }
+  function presence(on) {   // 「접속 목록에 나를 보이기」
+    PR.on = !!on; try { localStorage.setItem(PR_KEY, on ? '1' : '0'); } catch (e) {}
+    if (!on) { if (PR.wrote && AUTH) fsReq('DELETE', presPath(AUTH.uid)).catch(() => null); PR.wrote = false; PR.list = []; PR.listAt = 0; hideInv(); }
+    else { PR.hbT = PR.listT = PR.pollT = -1e9; PR.err = ''; PR.errFor = 0; }
+    fillLists();
+  }
+  const riftWinOpen = () => { try { return !!(townOpen && townOpen.type === 'rift' && $('townbox')); } catch (e) { return false; } };
+  setInterval(() => {   // 게임 루프와 따로(창이 열려 멈춰 있어도)
+    if (!presOk()) return;
+    const now = performance.now();
+    if (now - PR.hbT > HB_MS) { PR.hbT = now; heartbeat(); return; }
+    if (!S.on && now - PR.pollT > INV_MS) { PR.pollT = now; pollInv(); }
+    if ((partyOpen() || riftWinOpen()) && now - PR.listT > LIST_MS) { PR.listT = now; fetchList(); }
+  }, FAST ? 150 : 500);
 
   // ---- WebRTC ----
   function makePc() {
@@ -132,21 +275,23 @@
     } catch (e) { fail(failMsg(e)); }
   }
   function linkWatch() { clearTimeout(linkT); linkT = setTimeout(() => { if (!S.on && S.state === 'link') fail('연결이 되지 않았어요 · 같은 와이파이나 PC에서 다시 해 보세요 (모바일 데이터는 막힐 때가 있어요)'); }, LINK_MS); }
-  function fail(msg) { teardown(); S.note = msg; render(); }
-  function cancel() { cancelled = true; if (S.host && S.code) roomDel(S.code); teardown(); S.note = ''; render(); }
+  function fail(msg) { if (S.host && S.code) roomDel(S.code); if (S.inv) clearInv(S.inv.uid); teardown(); S.note = msg; render(); }   // 방장이 기다리다 실패하면 방 문서도 치워요
+  function cancel() { cancelled = true; if (S.host && S.code) roomDel(S.code); if (S.inv) clearInv(S.inv.uid); teardown(); S.note = ''; render(); }
   function teardown() {
-    clearInterval(pollT); clearTimeout(linkT);
+    clearInterval(pollT); clearTimeout(linkT); clearInterval(invT);
     try { if (chEv) chEv.close(); } catch (e) {} try { if (chSt) chSt.close(); } catch (e) {} try { if (pc) pc.close(); } catch (e) {}
     pc = chEv = chSt = null; HITQ = []; FXQ = []; lastPose = {};
     const wasOn = S.on, host = S.host;
-    Object.assign(S, { on: false, host: false, guest: false, state: 'idle', code: '', synced: false, hostReady: false, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null });
-    P = null;
+    Object.assign(S, { on: false, host: false, guest: false, state: 'idle', code: '', inv: null, synced: false, hostReady: false, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null });
+    P = null; PR.hbT = -1e9;   // 접속 목록의 '파티 중' 표시를 바로 고쳐요
     if (wasOn) { if (host) coopHpOffAll(); hud(); }
   }
   function connected() {
     clearTimeout(linkT); S.on = true; S.state = 'on'; S.note = ''; lastRx = performance.now();
     P = { name: '친구', lvl: 1, best: 0, C: null, ST: null, M: mirror(), dead: false, ready: false, apart: false, zone: null, hp: 1, mhp: 1 };
     if (S.host) { roomDel(S.code); S.hostReady = !G.changing; S.hz = zoneNow(); }   // 이미 어떤 구역에 있는 채로 이어졌어요
+    clearInterval(invT); if (S.inv) { clearInv(S.inv.uid); S.inv = null; } else if (S.guest && AUTH) clearInv(AUTH.uid);   // 초대로 이어졌으면 상대 문서의 초대는 지워요
+    PR.hbT = -1e9; hideInv();
     send({ t: 'hi', ...hello() });
     close();   // 파티 창은 닫고(게임이 멈춰 있지 않게) 알림으로
     render(); hud(); try { sound('level'); } catch (e) {}
@@ -528,7 +673,25 @@ html.touch #coophud{top:4px;font-size:10px;padding:2px 8px}
 #party .hint{color:#b09a74;margin:4px 0 8px;line-height:1.5}#party .ok{margin:2px 0 4px}
 #party .waybtn{display:block;width:100%;box-sizing:border-box;text-align:left;margin:6px 0 0;padding:8px 10px;cursor:pointer;color:#ecdcbc;background:linear-gradient(#47341e,#2d1e10);border:1px solid #8a6a40;font:12px Galmuri11,sans-serif}#party .waybtn:hover{border-color:#e8c870;color:#fff2d0}
 #party .waybtn b{display:block;font-size:15px;font-family:Galmuri14,Galmuri11,sans-serif;font-weight:normal}#party .waybtn small{display:block;color:#b09a74;margin-top:2px}#party .row .waybtn{width:auto;margin:0}
-html.touch body:has(#party.on) #touchui{display:none}`;
+html.touch body:has(#party.on) #touchui{display:none}
+.coopbox .plist{border:1px solid #5a4630;background:rgba(0,0,0,.28);margin:6px 0;max-height:200px;overflow:auto}
+.coopbox .ph{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 8px;color:#b09a74;border-bottom:1px solid #3a2c1c}
+.coopbox .ph .rf{width:30px;height:28px;padding:0;border:1px solid #8a6a40;background:#2d1e10;color:#ecdcbc;font:15px Galmuri14,Galmuri11,sans-serif;cursor:pointer}.coopbox .ph .rf:hover{border-color:#e8c870}
+.coopbox .pr{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid #3a2c1c}.coopbox .pr:last-child{border-bottom:0}
+.coopbox .pr b{color:#f2d898;font:15px Galmuri14,Galmuri11,sans-serif;font-weight:normal}.coopbox .pr small{color:#b09a74;font-size:12px}.coopbox .pr.busy b{color:#8c7a5c}
+.coopbox .pr .iv{margin-left:auto;min-width:64px;height:32px;padding:0 10px;border:1px solid #8a6a40;background:linear-gradient(#47341e,#2d1e10);color:#ecdcbc;font:12px Galmuri11,sans-serif;cursor:pointer}
+.coopbox .pr .iv:hover:not(:disabled){border-color:#e8c870;color:#fff2d0}.coopbox .pr .iv:disabled{opacity:.45;cursor:default}
+.coopbox .pe{padding:10px 8px;color:#b09a74;line-height:1.5}
+.coopbox .row.codes{flex-wrap:wrap}.coopbox .row.codes .waybtn{padding:6px 10px}.coopbox .row.codes .waybtn b{font-size:12px;font-family:Galmuri11,sans-serif}
+.coopbox .ptog{display:flex;align-items:center;gap:6px;margin:8px 0 0;color:#b09a74;cursor:pointer;font:12px Galmuri11,sans-serif}.coopbox .ptog input{width:16px;height:16px;padding:0;margin:0;letter-spacing:0}
+.coopbox .code.small{font:12px Galmuri11,sans-serif;letter-spacing:2px;color:#b09a74;margin:2px 0 6px}
+#coopinv{position:fixed;left:50%;top:44px;z-index:80;display:none;transform:translateX(-50%) scale(var(--wk,1));transform-origin:top center}#coopinv.on{display:block}
+#coopinv .pan{min-width:270px;max-width:min(380px,calc(100vw - 20px));box-sizing:border-box;padding:10px 14px 12px;color:#ecdcbc;background:linear-gradient(#281d11,#181009);border:2px solid #c8963e;box-shadow:0 0 0 1px #000,0 6px 0 rgba(0,0,0,.45);font:12px Galmuri11,sans-serif;image-rendering:pixelated;animation:coopin .25s ease}
+#coopinv .who b{color:#8fc8ff;font:15px Galmuri14,Galmuri11,sans-serif;font-weight:normal}#coopinv small{display:block;color:#b09a74;margin:3px 0 8px;line-height:1.5}
+#coopinv .row{display:flex;gap:8px}#coopinv button{flex:1;height:36px;border:1px solid #8a6a40;color:#ecdcbc;background:linear-gradient(#47341e,#2d1e10);font:12px Galmuri11,sans-serif;cursor:pointer}
+#coopinv .acc{border-color:#9be27a;color:#d8ffc0}#coopinv button:hover{border-color:#e8c870;color:#fff2d0}
+@keyframes coopin{from{opacity:0;margin-top:-10px}}
+html.touch #coopinv{top:50px}`;
   const css = () => { if ($('coopcss')) return; const st = document.createElement('style'); st.id = 'coopcss'; st.textContent = CSS; document.head.appendChild(st); };
   function hud() {
     let h = $('coophud');
@@ -561,19 +724,27 @@ html.touch body:has(#party.on) #touchui{display:none}`;
       return;
     }
     if (S.state === 'wait') {
-      hint(L, rift ? '친구에게 이 코드를 알려 주세요 · 친구가 제 마을의 균열 입구에서 넣으면 이어져요' : '친구에게 이 코드를 알려 주세요 · 친구가 제 메뉴 「파티」에서 넣으면 이어져요');
-      const c = document.createElement('div'); c.className = 'code'; c.textContent = S.code; L.appendChild(c);
+      if (S.inv) {
+        hint(L, S.inv.ok ? `${S.inv.name}이(가) 수락했어요 · 연결하는 중…` : `${S.inv.name}에게 초대를 보냈어요 · 수락을 기다리는 중…`);
+        const c = document.createElement('div'); c.className = 'code small'; c.textContent = '코드 ' + S.code; L.appendChild(c);
+      } else {
+        hint(L, rift ? '친구에게 이 코드를 알려 주세요 · 친구가 제 마을의 균열 입구에서 넣으면 이어져요' : '친구에게 이 코드를 알려 주세요 · 친구가 제 메뉴 「파티」에서 넣으면 이어져요');
+        const c = document.createElement('div'); c.className = 'code'; c.textContent = S.code; L.appendChild(c);
+      }
       sbtn(L, '<b>취소</b>', cancel); return;
     }
     if (S.state === 'auth' || S.state === 'link') { hint(L, S.state === 'auth' ? '로그인하는 중…' : '연결하는 중…'); sbtn(L, '<b>취소</b>', cancel); return; }
-    hint(L, rift ? '둘이 같은 균열에 들어가요 · 몹은 방장 쪽에서 돌아가고 둘 다 경험치를 받아요' : '친구와 같은 세상에서 사냥해요 · 친구는 방장이 있는 곳으로 와서 함께 다녀요 · 몹 체력은 둘이면 ×2(균열 ×3), 경험치는 둘 다');
+    hint(L, rift ? '접속 중인 친구를 초대하면 같은 균열에 들어가요 · 몹은 방장 쪽에서 돌아가고 둘 다 경험치를 받아요' : '접속 중인 사람을 초대하면 바로 이어져요(초대받은 쪽엔 수락 창) · 친구는 방장이 있는 곳으로 와서 함께 다녀요 · 몹 체력은 둘이면 ×2(균열 ×3), 경험치는 둘 다');
     note();
-    sbtn(L, '<b>방 만들기</b><small>4글자 코드를 친구에게</small>', make);
-    const r = row();
+    listEl(L);
+    const r = row(); r.className = 'row codes';
     const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 4; inp.placeholder = '코드'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('aria-label', '방 코드');
     inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') join(inp.value); });
     const b = document.createElement('button'); b.type = 'button'; b.className = 'waybtn'; b.innerHTML = '<b>코드로 참가</b>'; b.addEventListener('click', () => join(inp.value));
-    r.appendChild(inp); r.appendChild(b);
+    const mk = document.createElement('button'); mk.type = 'button'; mk.className = 'waybtn'; mk.innerHTML = '<b>코드 만들기</b>'; mk.title = '목록에 없는 친구에게 4글자 코드로'; mk.addEventListener('click', make);
+    r.appendChild(inp); r.appendChild(b); r.appendChild(mk);
+    const tg = document.createElement('label'); tg.className = 'ptog'; tg.innerHTML = `<input type="checkbox"${PR.on ? ' checked' : ''}> 접속 목록에 나를 보이기`;
+    tg.querySelector('input').addEventListener('change', ev => presence(ev.target.checked)); L.appendChild(tg);
   }
   function panel(col, shead, hint, sbtn) {   // 균열 입구 창(renderRift)
     const L = col(); L.classList.add('coopbox');
@@ -593,6 +764,7 @@ html.touch body:has(#party.on) #touchui{display:none}`;
       addEventListener('keydown', ev => { if (!partyOpen()) return; const inp = ev.target && ev.target.tagName === 'INPUT'; if (ev.key === 'Escape' || (!inp && (ev.key === 'm' || ev.key === 'M'))) { ev.stopImmediatePropagation(); ev.preventDefault(); close(); } else if (!inp) ev.stopImmediatePropagation(); }, true);
     }
     partyEl.classList.add('on'); G.paused = true; G.keys.clear(); try { hideTip(); } catch (e) {}
+    PR.listT = PR.pollT = -1e9;   // 목록·초대를 바로 확인
     renderParty();
   }
   function close() { if (!partyOpen()) return; partyEl.classList.remove('on'); G.paused = !!(typeof padWin === 'function' && padWin()) || !!G.scene; }
@@ -604,7 +776,7 @@ html.touch body:has(#party.on) #touchui{display:none}`;
     if (!HOST_OK) { hint(bd, '이 주소에서는 협동을 쓸 수 없어요'); return; }
     body(bd, hint, sbtn, false);
   }
-  const partyLabel = () => S.on && P ? `파티 · ${P.name}` : S.state === 'wait' ? `파티 · 코드 ${S.code}` : S.state === 'auth' || S.state === 'link' ? '파티 · 연결 중…' : '파티';
+  const partyLabel = () => S.on && P ? `파티 · ${P.name}` : S.state === 'wait' ? (S.inv ? '파티 · 초대 중…' : `파티 · 코드 ${S.code}`) : S.state === 'auth' || S.state === 'link' ? '파티 · 연결 중…' : '파티';
   function menuButton() {   // 메뉴 게임 탭에 「파티」 (index·train)
     const g = document.querySelector('#menu .mgrid'); if (!g || $('partybtn')) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'partybtn'; b.textContent = partyLabel();
@@ -617,12 +789,12 @@ html.touch body:has(#party.on) #touchui{display:none}`;
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', menuButton); else menuButton();
 
-  addEventListener('pagehide', () => { if (S.on) send({ t: S.host ? 'end' : 'leave' }); });
+  addEventListener('pagehide', () => { if (S.on) send({ t: S.host ? 'end' : 'leave' }); if (PR.wrote && AUTH) { PR.wrote = false; fsReq('DELETE', presPath(AUTH.uid), null, { keepalive: true }).catch(() => null); } });
   window.Coop = {
     get on() { return S.on; }, get host() { return S.host; }, get guest() { return S.guest; }, get synced() { return S.synced; }, get state() { return S.state; }, get peer() { return P; },
-    make, join, cancel, tick, draw, label, panel, deathNote, hud, open, close, goHost,
+    make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, label, panel, deathNote, hud, open, close, goHost,
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, pick, chest, chestOpened, exit,
     zoneChange, zoneReady, seedOf, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
-    _test: { S: () => S, P: () => P, send },
+    _test: { S: () => S, P: () => P, PR: () => PR, send },
   };
 })();

@@ -274,6 +274,7 @@
   const idleOk = (e, D0) => e.state === (D0 ? D0.idle : (cfgOf(idOf(e)).idle || 'chase')) && !e.rs && !(e.riftShield > 0) && !(e.jz > .4 && e.kind !== 'dragon');
   function tick(e, dt, dx, dy, dist) {
     if (window.GALLERY || e.type !== 'boss' || e.offstage) return false;
+    if (window.Coop && Coop.on) { if (e.doom) finish(e.doom, 'coop'); return false; }   // 2인 협동 균열에선 아직 안 씀 (친구 화면과 맞추지 않아서)
     const id = idOf(e);
     if (e.doomFor !== id) { e.doomFor = id; e.doomN = 0; e.doom = null; }
     let D = e.doom;

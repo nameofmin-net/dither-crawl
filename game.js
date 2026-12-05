@@ -2336,8 +2336,8 @@ function useRiftGate() {
 const RIFT_LORDS = ['redback', 'ashlord', 'frost'];   // 10층마다 차례로 (riftPopulate의 K 차례와 같음)
 function riftFloorInfo(d) {
   const L = riftLevel(d), nBad = Math.min(4, 1 + Math.floor(d / 3)), nGood = d % 2 ? 1 : 0;
-  const lord = d % 10 === 0 ? RIFT_LORDS[(d / 10 - 1) % 3] : null;
-  return { d, L, nBad, nGood, lord, lordName: lord ? BOSSES[lord].name : '', shards: 2 + Math.floor(d / 2) + (lord ? 25 : 0), items: 2 + Math.floor(d / 4), ilvl: Math.min(LV_CAP, L + 1 + Math.floor(d / 3)), gold: Math.round(40 * Math.pow(1.08, L) * (1 + d * .15)) };
+  const lord = d % 10 === 0 ? RIFT_LORDS[(d / 10 - 1) % 3] : null, ward = riftWardOf(d);
+  return { d, L, nBad, nGood, lord, ward, hpK: riftHpK(d), dmgK: riftDmgK(d), lordName: lord ? BOSSES[lord].name : ward ? '균열의 문지기' : '', shards: 2 + Math.floor(d / 2) + (lord ? 25 : ward ? 10 : 0), items: 2 + Math.floor(d / 4), ilvl: Math.min(LV_CAP, L + 1 + Math.floor(d / 3)), gold: Math.round(40 * Math.pow(1.08, L) * (1 + d * .15)) };
 }
 const riftStarts = best => { const a = [1]; for (let d = 5; d <= best; d += 5) a.push(d); return a; };   // 고를 수 있는 시작 층: 1층과 5의 배수층(최고 층까지)
 let riftSel = 0, riftSelBest = -1, riftAnim = 0;   // riftSel: 고른 시작 층(최고 층이 바뀌면 가장 깊은 층으로)
@@ -2354,7 +2354,7 @@ function riftIcon(kind, tint) {
     for (let y = 1; y < 12; y++) { const w = y < 7 ? (y - 1) * .55 : 3 - (y - 7) * .7; for (let dx = -Math.floor(w); dx <= Math.ceil(w); dx++) P(6 + dx, y, dx < 0 ? L : dx === 0 ? M : D); }
     P(6, 1, W); P(5, 3, W); P(5, 4, W); P(9, 9, D); P(3, 5, D);
   } else if (kind === 'skull') {
-    const B = '#f0e6d0', S = '#b8a890', K = '#2a1c2c';
+    const B = tint || '#f0e6d0', S = tint ? '#8a6ab8' : '#b8a890', K = '#2a1c2c';
     R(3, 1, 8, 6, B); R(2, 2, 9, 5, B); R(4, 7, 7, 8, B); R(4, 9, 7, 9, S); P(4, 9, K); P(6, 9, K);
     R(3, 3, 4, 4, K); R(7, 3, 8, 4, K); P(5, 6, K); P(6, 6, K); P(2, 5, S); P(9, 5, S); P(3, 1, S); P(8, 1, S);
   } else if (kind === 'chest') {   // 뚜껑 둥근 상자, 등급 색 테
@@ -2410,7 +2410,8 @@ const RIFT_CSS = `
 #town .rrow .sh { display: flex; align-items: center; gap: 3px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #c9a8ff; white-space: nowrap; }
 #town .rrow.sel { border-color: #c9a8ff; background: rgba(74, 44, 120, .4); box-shadow: inset 0 0 0 1px rgba(201,168,255,.3), 0 0 10px rgba(155,107,255,.25); }
 #town .rrow.sel .fl { color: #efe2ff; }
-#town .rrow.lord .fl { color: #ffb8a8; } #town .rrow.lord.sel .fl { color: #ffd0c4; }
+#town .rrow.lord .fl { color: #ffb8a8; } #town .rrow.lord.sel .fl { color: #ffd0c4; } #town .rrow.ward .fl { color: #d8c4ff; }
+#town .rlord.ward { border-color: #6a4aa0; background: rgba(90, 50, 140, .2); color: #d8c4ff; }
 #town .rrow.lock { border-style: dashed; opacity: .62; cursor: default; } #town .rrow.lock .fl { color: #9a8462; } #town .rrow.lock:hover { border-color: #4a3620; }
 #town .rrow .bd { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #ffd24a; border: 1px solid #a8862a; padding: 0 3px; margin-left: 4px; vertical-align: 2px; }
 #town .rrow .bd.me { color: #9be27a; border-color: #4a8a3a; }
@@ -2463,12 +2464,12 @@ function renderRift(box) {
   const el = (c, cls, html) => { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; c.appendChild(d); return d; };
   // ---- 왼쪽: 층 사다리 ----
   const L1 = col();
-  h3(L1, '층 고르기', co ? `둘 중 더 깊이 간 쪽 기준 · 최고 ${best}층` : '1층과 5의 배수층');
+  h3(L1, '층 고르기', co ? `둘 중 더 깊이 간 쪽 기준 · 최고 ${best}층` : '5층마다 보스');
   const rows = el(L1, 'rrows');
   const rowOf = (d, lock) => {
-    const f = riftFloorInfo(d), r = el(rows, 'rrow' + (f.lord ? ' lord' : '') + (lock ? ' lock' : d === riftSel ? ' sel' : ''));
+    const f = riftFloorInfo(d), r = el(rows, 'rrow' + (f.lord ? ' lord' : f.ward ? ' ward' : '') + (lock ? ' lock' : d === riftSel ? ' sel' : ''));
     const badge = !lock && d === Math.floor(mine / 5) * 5 && d >= 5 ? '<i class="bd me">최고</i>' : !lock && co && d === Math.floor(best / 5) * 5 && d >= 5 && best > mine ? '<i class="bd">친구</i>' : '';
-    r.innerHTML = `<span class="fl">${d}<small>층</small></span><span class="mid"><span class="lv">${lock ? `${d}층을 깨면 열려요` : `몬스터 Lv ${f.L}`}${badge}</span><span class="tg">${f.lord ? `<img src="${riftIcon('skull')}" alt="">${f.lordName}` : `<img src="${riftIcon('bad')}" alt="">${f.nBad}${f.nGood ? ` <img src="${riftIcon('good')}" alt="">${f.nGood}` : ''} · 장비 ${f.items}개`}</span></span><span class="sh"><img src="${riftIcon('shard')}" alt="">+${f.shards}</span>`;
+    r.innerHTML = `<span class="fl">${d}<small>층</small></span><span class="mid"><span class="lv">${lock ? `${d}층을 깨면 열려요` : `몬스터 Lv ${f.L}`}${badge}</span><span class="tg">${f.lord ? `<img src="${riftIcon('skull')}" alt="">${f.lordName}` : f.ward ? `<img src="${riftIcon('skull', '#c9a8ff')}" alt="">${f.lordName} · ▼${f.nBad}${f.nGood ? ` ▲${f.nGood}` : ''}` : `<img src="${riftIcon('bad')}" alt="">${f.nBad}${f.nGood ? ` <img src="${riftIcon('good')}" alt="">${f.nGood}` : ''} · 장비 ${f.items}개`}</span></span><span class="sh"><img src="${riftIcon('shard')}" alt="">+${f.shards}</span>`;
     if (!lock) { r.addEventListener('click', () => { if (riftSel === d) return; riftSel = d; sound('pick'); renderRift(box); }); r.setAttribute('role', 'button'); r.tabIndex = 0; }
     return r;
   };
@@ -2482,10 +2483,10 @@ function renderRift(box) {
   const L2 = col('rscroll');
   const card = el(L2, 'rcardbox');
   const cv = document.createElement('canvas'); cv.width = 72; cv.height = 96; card.appendChild(cv); riftPortalStart(cv);
-  el(card, 'rtitle', `균열 ${F.d}층<small>${F.lord ? '균열의 군주가 기다리는 층' : F.d === 1 ? '틈의 첫 층 · 수호자가 지켜요' : '수호자를 쓰러뜨리면 다음 층'}</small>`);
-  el(card, 'rstat', `<span><img src="${riftIcon('lv')}" alt="">몬스터 <b>Lv ${F.L}</b></span><span><img src="${riftIcon('bad')}" alt="">변형 <b>▼${F.nBad}${F.nGood ? ` ▲${F.nGood}` : ''}</b></span><span><img src="${riftIcon('shard')}" alt="">조각 <b>+${F.shards}</b></span>`);
-  const nextLord = Math.ceil(Math.max(F.d, 1) / 10) * 10, lordK = RIFT_LORDS[(nextLord / 10 - 1) % 3];
-  el(card, 'rlord', F.lord ? `<img src="${riftIcon('skull')}" alt=""><span><b>${F.lordName}</b>가 틈을 넘어왔어요 · 조각 +25</span>` : `<img src="${riftIcon('skull')}" alt=""><span>${nextLord}층의 군주 · <b>${BOSSES[lordK].name}</b><br><small style="color:#c99a8a">${nextLord - F.d}층 더 내려가면</small></span>`);
+  el(card, 'rtitle', `균열 ${F.d}층<small>${F.lord ? '균열의 군주가 기다리는 층' : F.ward ? '균열의 문지기가 지키는 층' : F.d === 1 ? '틈의 첫 층 · 수호자가 지켜요' : '수호자를 쓰러뜨리면 다음 층'}</small>`);
+  el(card, 'rstat', `<span><img src="${riftIcon('lv')}" alt="">몬스터 <b>Lv ${F.L}</b></span><span><img src="${riftIcon('bad')}" alt="">변형 <b>▼${F.nBad}${F.nGood ? ` ▲${F.nGood}` : ''}</b></span><span><img src="${riftIcon('shard')}" alt="">조각 <b>+${F.shards}</b></span><span title="층이 깊을수록(변형은 따로)">적 체력 <b>×${F.hpK.toFixed(1)}</b> · 피해 <b>×${F.dmgK.toFixed(2)}</b></span>`);
+  const nextB = Math.ceil((F.d + 1) / 5) * 5, nextLord = nextB % 10 === 0, lordK = RIFT_LORDS[(nextB / 10 - 1) % 3];
+  el(card, 'rlord' + (F.ward ? ' ward' : ''), F.lord ? `<img src="${riftIcon('skull')}" alt=""><span><b>${F.lordName}</b>가 틈을 넘어왔어요 · 조각 +25</span>` : F.ward ? `<img src="${riftIcon('skull', '#c9a8ff')}" alt=""><span><b>균열의 문지기</b> · 들어간 구역의 주인이 틈을 넘어와요 · 조각 +10<br><small style="color:#b8a0d8">10층마다는 균열의 군주</small></span>` : `<img src="${riftIcon('skull', nextLord ? null : '#c9a8ff')}" alt=""><span>${nextB}층의 ${nextLord ? '군주' : '문지기'} · <b>${nextLord ? BOSSES[lordK].name : '그 구역의 주인'}</b><br><small style="color:#c99a8a">${nextB - F.d}층 더 내려가면</small></span>`);
   { const s = el(L2, 'rsec'); el(s, 't', '보상 · 층을 정복하면'); el(s, 'rrew', `<span><img src="${riftIcon('shard')}" alt="">균열 조각 <b>+${F.shards}</b></span><span><img src="${riftIcon('chest', '#c9a8ff')}" alt="">장비 <b>${F.items}개</b> (Lv ${F.ilvl})</span><span><img src="${iconURL('gold')}" alt="">골드 약 <b>${F.gold.toLocaleString()}</b></span><span><img src="${iconURL('idscroll')}" alt="">식별 스크롤 <b>2장</b></span>`); hint(s, '수호자가 떨어뜨려요 · 떼거리·풍요 변형이면 더'); }
   { const s = el(L2, 'rsec rmodsec'); el(s, 't', `변형 · 들어갈 때 ▼${F.nBad}개${F.nGood ? ` ▲${F.nGood}개` : ''}가 정해져요`); el(s, 'rmods', RIFT_MODS.map(m => `<span class="${m.bad ? 'b' : 'g'}"><img src="${riftIcon(m.bad ? 'bad' : 'good')}" alt="">${m.n} <small style="color:#9a8462">${m.d}</small></span>`).join('')); }
   { const s = el(L2, 'rsec'); el(s, 't', '다음 목표'); const goal = next, pct = Math.min(1, best / goal); el(s, 'rrew', `<span>최고 <b>${best}층</b></span><span>${goal}층을 깨면 <b>${goal}층부터</b></span>`); el(s, 'rbar', `<i style="width:${(pct * 100).toFixed(0)}%"></i>`); hint(s, `마을로는 귀환(${TOUCHY() ? '집 버튼' : 'B'})으로 · 죽으면 그 층의 보상은 없어요`); }
@@ -3429,7 +3430,7 @@ const xpNeedV1 = l => Math.round(80 * Math.pow(l, 2.25) + 120);   // 12/2까지�
 const XP_LATE = .012;
 const xpNeed = l => Math.round(Math.min(xpNeedV1(l), 540 * Math.pow(l, 1.3) + 200) * (1 + XP_LATE * Math.max(0, l - 10)));
 const mobXp = l => Math.round(6 * Math.pow(l, 1.4) + 6);
-const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg');   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
+const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg') * riftDmgK(G.rift ? G.rift.depth : 0);   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
 
 function computeStats() {
   const eq = C.equip, items = SLOTS.map(s => eq[s.id]).filter(Boolean);
@@ -3629,7 +3630,7 @@ function spawnEnemy(type, x, y, L) {
     charges: 0, gauge: 0, lock: 0, slow: 0, burn: 0, burnDps: 0, burnTick: 0, uid: Math.random(), frost, pal, alias: A ? A.id : null });
   { const e = G.enemies[G.enemies.length - 1]; if (e.r) e.r *= 1 + ((type === 'boss' ? 1.55 : MOB_SCALE[type] || 1) - 1) * .6; }
   if (A) { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * (A.hp || 1)); if (A.r) e.r = A.r; }
-  if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * (1 + G.rift.depth * .04)); }
+  if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * riftHpK(G.rift.depth)); }
   if (frost) { const e = G.enemies[G.enemies.length - 1]; if (type === 'fox') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.r = .5; } if (type === 'beetle') { e.hp = e.maxHp = Math.round(e.maxHp * 1.2); e.r = .7; } }
   if (window.DN) DN.spawned(G.enemies[G.enemies.length - 1], type0);   // 새 던전의 몹 (dungeon.js)
   if (type === 'elite' && !MAP.town && !window.GALLERY) rollAffixes(G.enemies[G.enemies.length - 1]);
@@ -3772,10 +3773,19 @@ const RIFT_MODS = [
   { id: 'loot', n: '풍요', d: '장비 드롭 +60%' },
   { id: 'xp', n: '깨달음', d: '경험치 +60%' },
 ];
+// 층 깊이에 따른 세기(12/5, 사용자: "조금 더 어려워져도 좋을 것 같고"): 적 체력 ×(1+층×.06)(예전 .04), 적 피해 ×(1+층×.035)(예전 없음) — 만렙에선 레벨이 59에서 멈추니 깊이는 이 둘과 변형으로만 어려워져요. 군주는 (45+층)/30, 문지기는 ×(1+층×.02)
+function riftHpK(d) { return 1 + d * .06; }
+function riftDmgK(d) { return 1 + d * .035; }
 function riftMul(k) {
   const R = G.rift; if (!R || !R.mods.includes(k)) return 1;
   return { hp: 1.6, dmg: 1.4, loot: 1.6, xp: 1.6 }[k] || 1;
 }
+// 5층마다 작은 보스 '균열의 문지기'(12/5, 사용자: "5층마다로 가자"): 5·15·25…층엔 그 층 구역 지역의 원래 보스가 균열 색으로(10층마다는 군주 그대로).
+// 지역 → 보스 id(폭풍 첨탑·별빛 틈·던전 지역은 제 보스가 제 무대(첨탑·틈·배·모래)를 써야 해서 RIFT_WARD_CYCLE 차례). 체력은 그 보스의 RIFT_WARD_HP배(Lv+2), 조각 +10, 고유는 안 떨어뜨림
+const RIFT_WARDS = { 0: 'ordun', 1: 'queen', 2: 'redback', 3: 'frost', 4: 'lord', 5: 'ashlord' }, RIFT_WARD_CYCLE = ['ordun', 'queen', 'redback', 'lord', 'frost', 'ashlord'], RIFT_WARD_HP = .6;
+const RIFT_WARD_K = { ordun: {}, queen: { kind: 'brute', r: 1.35 }, redback: { kind: 'redback', r: 1.5 }, frost: { kind: 'frost', r: 1.6 }, lord: { kind: 'redback', r: 1.5 }, ashlord: { kind: 'ashlord', r: 1.6 } };
+const riftWardOf = d => d % 5 === 0 && d % 10 !== 0;
+function riftWardId(z, d) { return RIFT_WARDS[ZONES[z] && ZONES[z].region || 0] || RIFT_WARD_CYCLE[Math.floor(d / 5) % RIFT_WARD_CYCLE.length]; }
 const riftLv0 = () => Math.max(C.level || 1, window.Coop && Coop.on ? Coop.peerLevel() : 0);   // 협동: 둘 중 높은 레벨 기준
 function riftLevel(d) { return Math.min(LV_CAP - 1, Math.max(3, riftLv0() - 2) + Math.floor(d / 2)); }
 function startRift(d) {
@@ -3785,7 +3795,7 @@ function startRift(d) {
   const nBad = Math.min(4, 1 + Math.floor(d / 3)), mods = [...bad.slice(0, nBad), ...good.slice(0, d % 2 ? 1 : 0)].map(m => m.id);
   G.rift = { depth: d, z, seed: (Math.random() * 1e9) | 0, L: riftLevel(d), mods, cleared: false };
   const txt = mods.map(id => RIFT_MODS.find(m => m.id === id)).map(m => `${m.bad ? '▼' : '▲'} ${m.n}(${m.d})`).join(' · ');
-  changeZone(z, 'start', `균열 ${d}층<small>몬스터 Lv ${G.rift.L} · ${txt}</small>`);
+  changeZone(z, 'start', `균열 ${d}층<small>몬스터 Lv ${G.rift.L} · ${txt}${riftWardOf(d) ? ` · 문지기: ${BOSSES[riftWardId(z, d)].name}` : ''}</small>`);
   if (window.Coop && Coop.on) Coop.riftStart(G.rift);   // 협동 방장: 친구도 같은 층(씨앗·변형)으로
   sound('gate');
 }
@@ -3798,6 +3808,14 @@ function riftPopulate() {
   if (R.mods.includes('elite')) for (const c of MAP.clearings.slice(1, 4)) { if (canStand(c.x + 1, c.y, 1)) spawnEnemy('elite', c.x + 1, c.y, L + 1); }
   const far = MAP.clearings.slice().sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y))[0];
   let at = null; for (let k = 0; k < 40 && !at; k++) { const a = k * 2.4, d = k * .1, x = far.x + Math.cos(a) * d, y = far.y + Math.sin(a) * d; if (canStand(x, y, 1)) at = [x, y]; }
+  if (at && riftWardOf(R.depth)) {   // 균열의 문지기: 5·15·25…층, 그 지역의 원래 보스가 균열 빛으로(작은 보스: 체력 RIFT_WARD_HP배)
+    const id = riftWardId(R.z, R.depth);
+    spawnEnemy('boss', at[0], at[1], L + 2);
+    const e = G.enemies[G.enemies.length - 1];
+    Object.assign(e, RIFT_WARD_K[id], { bossId: id, riftBoss: true, riftWard: true, state: 'chase' });
+    e.hp = e.maxHp = Math.round(e.maxHp * (BOSS_HPK[id] || 42) / 30 * RIFT_WARD_HP * (1 + R.depth * .02));
+    at = null;
+  }
   if (at && R.depth % 10 === 0) {   // 균열의 군주: every tenth floor one of the great foes comes through, rift-touched
     const K = [{ kind: 'redback', r: 1.5, state: 'chase' }, { kind: 'ashlord', r: 1.6, state: 'chase' }, { kind: 'frost', r: 1.6, state: 'chase' }][(R.depth / 10 - 1) % 3];
     spawnEnemy('boss', at[0], at[1], L + 3);
@@ -3814,7 +3832,7 @@ function riftPopulate() {
 function riftCleared(e) {
   const R = G.rift; if (!R || R.cleared) return;
   R.cleared = true; C.riftBest = Math.max(C.riftBest || 0, R.depth); saveDirty = true;
-  const sh = 2 + Math.floor(R.depth / 2) + (e.type === 'boss' ? 25 : 0); C.riftShards = (C.riftShards || 0) + sh;
+  const sh = 2 + Math.floor(R.depth / 2) + (e.riftWard ? 10 : e.type === 'boss' ? 25 : 0); C.riftShards = (C.riftShards || 0) + sh;
   for (let k = 0; k < 2 + Math.floor(R.depth / 4); k++) dropAt(e.x + (Math.random() - .5) * 1.5, e.y + (Math.random() - .5) * 1.5, { item: rollDrop('elite', R.L + 1 + Math.floor(R.depth / 3)) });
   dropAt(e.x, e.y, { gold: Math.round(40 * Math.pow(1.08, R.L) * (1 + R.depth * .15)) });
   dropScrolls(e.x, e.y, 2);
@@ -14072,7 +14090,7 @@ const BOSSES = {
   dragon: { name: '하늘을 가른 용 아그나르', home: '틈 너머 · 마지막 보스의 짐승', uq: [], uqChance: 0 },   // dragon.js: 틈을 지키는 것이 처음 쓰러지면 불러내요
   rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .25 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
 };
-const bossOf = e => BOSSES[e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun'];
+const bossOf = e => { const b = BOSSES[e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun']; return e.riftWard ? e._wardOf || (e._wardOf = { ...b, name: `균열의 문지기 · ${b.name}`, home: '균열 5층마다', uq: [], uqChance: 0 }) : b; };   // 균열의 문지기(5층마다)는 그 보스 그대로이되 이름 앞에 붙이고 고유는 안 떨어뜨림
 // a boss goes out big (after pixelfx's big-explosion and shatter-death): a long freeze on a white body, a huge poof,
 // three shock rings one after another, a second smaller burst a beat later, a shower of stars and a long shake
 function bossDeathFx(e, tint) {
@@ -14158,7 +14176,7 @@ function bossDown(e) {
   bossFallFx(e);
   if (!G.rift) { C.bossGone = (C.bossGone || []).filter(k => k.split(':')[1] == C.seeds[k.split(':')[0]]); C.bossGone.push(bossKey(e)); }
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
-  C.bossKillsBy = C.bossKillsBy || {}; const bk = e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
+  C.bossKillsBy = C.bossKillsBy || {}; const bk = e.riftWard ? 'riftward' : e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
   const nth = C.bossKillsBy[bk];
   // 고유: a fair chance every time, and certain on the third kill if it never came
   C.uqGot = C.uqGot || {};

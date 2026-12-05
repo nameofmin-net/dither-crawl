@@ -798,8 +798,8 @@ function cardHtml(id) {
   const touch = isTouch(), here = isHere(id);
   const goLine = here ? '<em class="here">지금 여기</em>' : `<em class="pc">${UI && UI.viaKey ? 'Enter로 이동' : '누르면 이동'}</em><button type="button" class="wmgo">가기</button>`;
   if (id === 'town') {
-    const open = typeof riftGateOpen === 'function' ? riftGateOpen() : false, n = ST.ways.size, need = typeof RIFT_WAYS !== 'undefined' ? RIFT_WAYS : 3;
-    return `<b>${window.TOWN_NAME || '등불 나루'} (마을)</b><small>상점 · 대장간 · 창고 · 의뢰 게시판</small><small>균열 입구 ${open ? '열림 · 광장 동쪽 보랏빛 틈' : `닫힘 · 이정표 돌 ${Math.min(n, need)}/${need}`}</small>${goLine}`;
+    const open = typeof riftGateOpen === 'function' ? riftGateOpen() : false;
+    return `<b>${window.TOWN_NAME || '등불 나루'} (마을)</b><small>상점 · 대장간 · 창고 · 의뢰 게시판</small><small>균열 입구 ${open ? '열림 · 광장 동쪽 보랏빛 틈' : '닫힘 · 마지막 보스를 쓰러뜨리면'}</small>${goLine}`;
   }
   const z = zIdx(id), Z = Zs()[z], r = Z.region || 0, s = ST.st[r], RG = (window.REGIONS || [])[r] || {};
   const lv = typeof areaLevel === 'function' ? areaLevel(z) : Z.base, cap = typeof LV_CAP !== 'undefined' ? LV_CAP : 60;

@@ -1296,7 +1296,7 @@ function decorateField() {
   const corners = [unproject(0, 0), unproject(W, 0), unproject(0, H), unproject(W, H)];
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
-  const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)) && !(PORTAL_ON && PORTAL.owns(x, y)); };   // nothing grows in the river or out over the drop (출구 입구 꾸밈 자리도 비워 둬요, portal.js)
+  const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)) && !(PORTAL_ON && PORTAL.owns(x, y)) && !(MAP.rift && window.RiftCrack && RiftCrack.owns(x, y)); };   // nothing grows in the river or out over the drop (출구 입구 꾸밈 자리·균열 입구 둘레 갈라진 땅도 비워 둬요, portal.js·riftcrack.js)
   if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.sea && window.DN) DN.decorateSea(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
@@ -2031,7 +2031,6 @@ function registerWay() {
   C.ways.push(MAP.zone); saveDirty = true; sound('rare'); G.wayWake = { t: G.time, w: MAP.way };   // 룬이 아래에서 위로 깨어나요 (drawWaystone)
   toast(`이정표 돌 등록<small>${ZONES[MAP.zone].name} · 이제 아무 이정표 돌에서 F로 올 수 있어요</small>`, 2.6);
   burst(MAP.way.x, MAP.way.y, 1.6, 16, RUNE_C);
-  if (C.ways.length === RIFT_WAYS) setTimeout(() => { toast(`멀리서 무언가 갈라지는 소리가 났어요<small>${TOWN_NAME} 광장의 균열 입구가 열렸어요 · 끝없이 내려가는 균열 던전</small>`, 4); sound('gate'); }, 2900);   // 균열 입구가 열려요 (12/3)
 }
 function usePortal() {
   if (MAP.town) { const P = C.portal; changeZone(P.zone, 'portal', `등불 문을 지나 돌아왔어요<small>${ZONES[P.zone].name}</small>`); }
@@ -2254,29 +2253,18 @@ function drawGate(x, y, t, pal = GATE_PAL.lamp, still = false) {
   castShadow(x, y, .1, .7, 1, .4);
 }
 /* ---------- 균열 입구 (12/3): 하늘이 갈라진 밤, 광장 바닥까지 금이 간 자리. 기운 선돌 둘 사이에 틈이 걸려 있어요.
-   이정표 돌을 셋(RIFT_WAYS, 이끼 숲 어귀 포함) 깨우면 틈이 벌어져(pixelfx portal) F로 균열 던전·균열 상점 창(renderRift)이 열려요.
-   닫혀 있을 땐 실금만 깜빡이고 F는 몇 개 남았는지 알려 줘요. 틈은 화면을 가로지르는 방향(세상 (1,-1))으로 서 있어요 ---------- */
-const RIFT_WAYS = 3, RIFT_STONE = [124, 116, 140], RIFT_STONE_D = [92, 84, 106], RIFT_RUNE = [196, 160, 255], RIFT_DIM = [92, 86, 108];
+   12/5부터: 마지막 보스(틈을 지키는 것 참모습)를 쓰러뜨린 뒤(C.cleared) 마을에서 땅이 갈라지며 틈이 벌어지는 장면을 한 번 보면(C.riftSeen,
+   riftcrack.js) 열려요(pixelfx portal) → F로 균열 던전·균열 상점 창(renderRift). 그 전엔 선돌 둘과 공중의 실금만 깜빡여요.
+   둘레의 갈라진 땅·수정·떠오른 조각과 그 장면은 riftcrack.js. 틈은 화면을 가로지르는 방향(세상 (1,-1))으로 서 있어요 ---------- */
+const RIFT_STONE = [124, 116, 140], RIFT_STONE_D = [92, 84, 106], RIFT_RUNE = [196, 160, 255], RIFT_DIM = [92, 86, 108];
 const RIFT_U = [Math.SQRT1_2, -Math.SQRT1_2], RIFT_V = [Math.SQRT1_2, Math.SQRT1_2];   // U: 틈을 따라 (화면 가로), V: 카메라 쪽
-const riftGateOpen = () => (C.ways || [0]).length >= RIFT_WAYS;
+const riftGateOpen = () => !!(C && (C.riftSeen || (C.riftBest || 0) > 0));   // 12/5: 마지막 보스 뒤 장면을 봤거나, 예전에 이미 균열을 다녀왔으면
+const riftPending = () => !!(C && C.cleared) && !riftGateOpen();   // 마지막 보스는 쓰러뜨렸는데 아직 열리는 장면을 못 봄 (riftcrack.js)
 const nearRiftGate = () => { const g = MAP.rift, p = G.player; return g && p && !G.over && Math.hypot(g.x - p.x, g.y - p.y) < 2.4 ? g : null; };
 const riftAt = (g, u, v, z = 0) => [g.x + RIFT_U[0] * u + RIFT_V[0] * v, g.y + RIFT_U[1] * u + RIFT_V[1] * v, z];
-// the seam in the paving: a jagged line under the tear and a few forks, the same every time (hash)
-function riftSeam(g) {
-  if (g.seam) return g.seam;
-  const pts = [];
-  const line = (u0, v0, a, len, w) => { let u = u0, v = v0; for (let s = 0; s < len; s += .07) { a += (hash(u * 9.1, v * 7.3) - .5) * .5; u += Math.cos(a) * .07; v += Math.sin(a) * .07; pts.push([u, v, w * (1 - s / len * .6)]); } };
-  line(-1.9, 0, 0, 3.8, 1);
-  for (const [u, sd, a] of [[-1.1, 1, 1.2], [-.3, -1, -1.4], [.5, 1, .9], [1.2, -1, -.8], [.1, 1, 2.2]]) line(u, sd * .05, a, .7 + hash(u, sd) * .6, .6);
-  return (g.seam = pts);
-}
-function buildRiftGate(g, open = riftGateOpen()) {
+function buildRiftGate(g, open = riftGateOpen(), pend = !open && riftPending()) {
   const at = (u, v, z) => riftAt(g, u, v, z);
-  for (const [u, v, w] of riftSeam(g)) {   // 바닥 금: 검은 틈, 열렸으면 안쪽이 보랏빛
-    const [x, y] = at(u, v, 0), r = .035 + w * .05;
-    box(x - r - .03, y - r - .03, 0, x + r + .03, y + r + .03, .012, [26, 20, 34], 0);
-    box(x - r * .45, y - r * .45, 0, x + r * .45, y + r * .45, .016, open ? [120, 78, 200] : [40, 34, 48], 0);
-  }
+  if (pend) g.runes = [];   // 열리는 장면 전: 룬은 어둡게 굽고 장면에서 켜요(riftcrack.js)
   for (const sd of [-1, 1]) {   // 기운 선돌 둘: 쌓인 거친 돌덩이가 틈 쪽으로 살짝 기울고, 카메라 쪽 면에 룬
     const H = 3.3 + (sd > 0 ? .35 : 0), U0 = 1.62, lean = .36;
     for (let z = .1; z < H; z += .12) {
@@ -2286,7 +2274,7 @@ function buildRiftGate(g, open = riftGateOpen()) {
     { const [x, y] = at(sd * (U0 - lean) - sd * .08, 0, 0); sphere(x, y, H + .02, .17, RIFT_STONE, 'rough'); }   // 깨진 머리
     for (let z = .55; z < H - .35; z += .3) {
       const k = z / H, [x, y] = at(sd * (U0 - k * lean) + (hash(z, sd * 3) - .5) * .1, .32 - k * .1, 0);
-      sphere(x, y, z, .05, open ? RIFT_RUNE : RIFT_DIM, 'gloss'); if (open) glowSpots.push({ x, y, z, c: 1, ph: z * 2.3 + sd });
+      sphere(x, y, z, .05, open ? RIFT_RUNE : RIFT_DIM, 'gloss'); if (open) glowSpots.push({ x, y, z, c: 1, ph: z * 2.3 + sd }); else if (pend) g.runes.push([x, y, z, k]);
     }
     for (let z = .4; z < H; z += .5) { const [x, y] = at(sd * (U0 - .15), 0, 0); castShadow(x, y, z, .45); }
   }
@@ -2294,38 +2282,41 @@ function buildRiftGate(g, open = riftGateOpen()) {
     const a = k / 9 * 6.283 + hash(k, 5), d = 1.9 + hash(k, 6) * .9, [x, y] = at(Math.cos(a) * d * 1.1, Math.sin(a) * d * .7, 0);
     sphere(x, y, .06, .1 + hash(k, 7) * .1, k % 3 ? RIFT_STONE : STONE_GREY, 'rough');
   }
+  if ((open || pend) && window.RiftCrack) RiftCrack.build(g, pend);   // 갈라진 땅·들린 포석·보라 수정 (선돌 다음: 땅 픽셀만 칠해요)
 }
 // 매 프레임: 열렸으면 틈(pixelfx portal, 보랏빛)을 띄워 두고 둘레를 도는 돌 조각과 바닥 금의 빛, 닫혔으면 깜빡이는 실금
 function drawRiftGate() {
   const g = MAP.rift, P = G.player;
   if (!g || !MAP.town) { if (G.riftFx) { G.riftFx.life = 0; G.riftFx = null; } return; }
+  const open = window.RiftCrack ? RiftCrack.openNow() : riftGateOpen();   // 열리는 장면에선 틈이 벌어지는 순간부터
+  if (window.RiftCrack) RiftCrack.draw(g, open);   // 갈라진 땅의 빛·떠오른 조각 (화면에 걸리면 멀어도)
   if (Math.hypot(g.x - P.x, g.y - P.y) > 26) return;
-  drawRiftTear(g, riftGateOpen());
+  drawRiftTear(g, open, true);
 }
-function drawRiftTear(g, open) {   // 도감도 이걸로 그려요
+function drawRiftTear(g, open, noCrack) {   // 도감도 이걸로 그려요
   const t = STILL ? 0 : G.time, at = (u, v, z) => riftAt(g, u, v, z);
+  if (!noCrack && window.RiftCrack) RiftCrack.draw(g, open);
   if (open) {
     if (!G.riftFx || !PFX.includes(G.riftFx)) G.riftFx = pfx('portal', g.x, g.y, { z: .05, k: .96, palette: VOID_PAL, life: 1e6, light: .6 });
     for (let k = 0; k < 6; k++) {   // 떠 있는 돌 조각: 틈 둘레를 천천히 돌며 오르내림
       const a = t * (.35 + k * .04) + k * 1.05, [x, y] = at(Math.cos(a) * 1.3, Math.sin(a) * .6, 0);
       sphere(x, y, 1.6 + Math.sin(a * 1.7 + k) * .9, .08 + hash(k, 3) * .07, k % 2 ? RIFT_STONE : [44, 38, 58], 'rough');
     }
-    const lit = [], hot = [];
-    for (const [u, v] of riftSeam(g)) { const q = project(...at(u, v, .02)), b = Math.sin(t * 2.4 - u * 3) * .5 + .5; if (bayerAt(q.sx | 0, q.sy | 0) < b * .55) (b > .85 ? hot : lit).push([q.sx | 0, q.sy | 0]); }
-    drawDots(lit, rgb(150, 104, 240)); drawDots(hot, rgb(226, 204, 255));
   } else {
     if (G.riftFx) { G.riftFx.life = 0; G.riftFx = null; }
-    if (Math.floor(t * 7) % 9 === 0 || Math.sin(t * 1.3) < .6) {   // 실금: 공중에 걸린 가는 금이 가끔씩 깜빡
+    const rv = G.riftRev && G.riftRev.g === g;   // 열리는 장면: 실금이 내내 떨며 번져요
+    if (rv || Math.floor(t * 7) % 9 === 0 || Math.sin(t * 1.3) < .6) {   // 실금: 공중에 걸린 가는 금이 가끔씩 깜빡
       const pts = [], halo = []; let u = 0;
-      for (let z = .5; z < 2.8; z += .05) { u += (hash(z * 13, 2) - .5) * .09; const q = project(...at(u, .02, z)), X = q.sx | 0, Y = q.sy | 0; pts.push([X, Y]); if (bayerAt(X, Y + ((t * 9) | 0)) < .5) halo.push([X - 1, Y], [X + 1, Y]); }
+      for (let z = .5; z < 2.8; z += .05) { u += (hash(z * 13, 2) - .5) * .09 + (rv ? (Math.random() - .5) * .03 : 0); const q = project(...at(u, .02, z)), X = q.sx | 0, Y = q.sy | 0; pts.push([X, Y]); if (bayerAt(X, Y + ((t * 9) | 0)) < (rv ? .85 : .5)) { halo.push([X - 1, Y], [X + 1, Y]); if (rv) halo.push([X - 2, Y], [X + 2, Y]); } }
       drawDots(halo, rgb(110, 80, 170)); drawDots(pts, rgb(214, 190, 255));
     }
   }
 }
 function useRiftGate() {
   if (!riftGateOpen()) {
-    const n = (C.ways || [0]).length;
-    setStatus(`틈이 아직 좁아요 · 사냥터의 이정표 돌을 깨울수록 벌어져요 (${n}/${RIFT_WAYS})`, 3); sound('fail'); return;
+    if (G.riftRev) return;
+    if (riftPending() && window.RiftCrack) { RiftCrack.start(); return; }   // 마지막 보스 뒤: 장면이 아직이면 지금
+    setStatus('틈이 아직 닫혀 있어요 · 별빛 틈의 마지막 보스를 쓰러뜨리면 벌어질 것 같아요', 3); sound('fail'); return;
   }
   openTown({ type: 'rift', name: '균열 입구', npc: '틈 너머로 이어진 사냥터' });
 }
@@ -2536,8 +2527,8 @@ function renderWays(box) {
   if (!MAP.town) { shead('마을'); sbtn(`<b>${wayDest(-1)}</b><small>상점·대장간·창고</small>`, go(-1)); }
   if (MAP.town && MAP.rift) {   // 균열 던전·균열 상점은 12/3부터 광장의 균열 입구에서 (renderRift)
     shead('균열 던전');
-    const n = (C.ways || [0]).length, h = document.createElement('div'); h.className = 'hint'; h.style.margin = '0 0 6px';
-    h.textContent = riftGateOpen() ? '광장의 균열 입구(보랏빛 틈)에서 들어가요. 균열 상점도 거기 있어요.' : `광장의 균열 입구는 이정표 돌을 ${RIFT_WAYS}개 깨우면 열려요 (지금 ${n}/${RIFT_WAYS})`;
+    const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '0 0 6px';
+    h.textContent = riftGateOpen() ? '광장의 균열 입구(보랏빛 틈)에서 들어가요. 균열 상점도 거기 있어요.' : '광장의 균열 입구는 별빛 틈의 마지막 보스를 쓰러뜨리면 열려요.';
     side.appendChild(h);
   }
   if (side.childNodes.length) body.appendChild(side);
@@ -3223,6 +3214,7 @@ function bake() {
   applyShadows(groundZ);
   if (DUSK) duskBake(); else if (MAP.den && window.DN) DN.lightBake();   // 굴의 빛 (dungeon.js)
   if (PORTAL_ON) PORTAL.post();   // 출구 둘레가 다음 지역 빛으로 물들어요
+  if (MAP.rift && window.RiftCrack) RiftCrack.post();   // 균열 입구 둘레가 보랏빛으로 (열리는 장면 전이면 원래 색에 그림자를 입혀 둠)
   finishPitFx();
   bakedPix.set(pix);
   bakedZ.set(zb);
@@ -13402,7 +13394,7 @@ function showEnding() {
     <table><tr><td>레벨</td><td>${C.level}</td></tr><tr><td>플레이 시간</td><td>${h}시간 ${m % 60}분</td></tr><tr><td>쓰러뜨린 적</td><td>${C.killsTotal || 0}</td></tr><tr><td>보스 처치</td><td>${C.bossKills || 0}번</td></tr><tr><td>틈을 닫은 횟수</td><td>${C.cleared}번</td></tr></table>
     <p class="sm">Dither Crawl · 끝까지 함께해 줘서 고마워요</p><button id="endok">계속 모험하기</button></div>`;
   document.body.appendChild(el); G.paused = true;
-  document.getElementById('endok').onclick = () => { el.remove(); G.paused = false; G.ending = null; setStatus('보스는 등불에서 다시 깨울 수 있어요 · 더 좋은 장비를 찾아 보세요', 4); };
+  document.getElementById('endok').onclick = () => { el.remove(); G.paused = false; G.ending = null; setStatus(riftPending() ? '마을 광장 쪽에서 땅이 울려요 · 마을로 돌아가 보세요 (보스는 등불에서 다시 깨울 수 있어요)' : '보스는 등불에서 다시 깨울 수 있어요 · 더 좋은 장비를 찾아 보세요', 5); };
 }
 // what some later monsters keep doing while alive (기획 표의 「하는 짓」)
 function mobTrick(e, dt) {
@@ -13510,7 +13502,7 @@ const NPC_INTRO = {
   way: () => ['손을 대자 돌에 새긴 룬이 푸르게 빛나요.',
     '사냥터에서 이정표 돌을 찾아 손을 대 두면, 어느 이정표 돌에서든 그곳 입구로 바로 갈 수 있어요.',
     `사냥터에서 마을로 돌아올 때도 이정표 돌이나 귀환(${TOUCHY() ? '집 버튼' : 'B'})을 쓰면 금방이에요.`,
-    `사냥터의 이정표 돌을 셋 깨우면, 저 옆 균열 입구도 열려요${riftGateOpen() ? ' — 벌써 열려 있네요' : ` (지금 ${(C.ways || [0]).length}/${RIFT_WAYS})`}.`],
+    `저 옆 기운 선돌 사이엔 실금이 가끔 번쩍여요. ${riftGateOpen() ? '이제 균열 입구로 벌어졌네요 — 끝없이 내려가는 균열이에요.' : '별빛 틈의 마지막 보스를 쓰러뜨리고 나면… 무언가 벌어질 것 같아요.'}`],
 };
 function townIntro(b) {
   if (!MAP.town || !C || !C.met || b.merch || window.GALLERY) return false;
@@ -14792,7 +14784,7 @@ function update(dt) {
   if (G.paused) return;
   if (G.slowT > 0) { G.slowT -= dt; dt *= G.slowT > .4 ? .22 : .22 + (1 - G.slowT / .4) * .78; if (G.slowT <= 0) G.killCam = null; }
   updateShard(dt);
-  C.playT = (C.playT || 0) + dt; updateEnding(dt);
+  C.playT = (C.playT || 0) + dt; updateEnding(dt); if (window.RiftCrack) RiftCrack.tick(dt);   // 마지막 보스 뒤 마을: 땅이 갈라지며 균열 입구가 열리는 장면 (riftcrack.js)
   G.shake = Math.max(0, G.shake - dt);
   // 타격 멈춤 없음: a stop on every blow read as lag, so the world never freezes; what used to stop it shakes the
   // screen for as long instead (hits and crits set their own, bigger shake where they land)
@@ -19520,9 +19512,9 @@ function drawLabels() {
       want.set('way', { x, y, elite: true, text: known ? `${near ? 'F: ' : ''}이정표 돌 · 순간이동` : '이정표 돌 · 가까이 가면 등록' });
     }
     const rg = MAP.rift;
-    if (rg && Math.hypot(rg.x - p.x, rg.y - p.y) < 8) {
+    if (rg && !G.riftRev && Math.hypot(rg.x - p.x, rg.y - p.y) < 8) {   // 열리는 장면 동안은 이름표 없이
       const q = project(rg.x, rg.y, 4.3), [x, y] = toScreen(q.sx, q.sy);
-      want.set('rift', { x, y, elite: true, text: riftGateOpen() ? `${nearRiftGate() ? 'F: ' : ''}균열 입구 · 균열 던전` : `균열 입구 · 닫혀 있어요 (이정표 돌 ${(C.ways || [0]).length}/${RIFT_WAYS})` });
+      want.set('rift', { x, y, elite: true, text: riftGateOpen() ? `${nearRiftGate() ? 'F: ' : ''}균열 입구 · 균열 던전` : '기운 선돌 · 닫힌 틈' });
     }
     for (const [o, txt, nr] of [[G.curse && G.curse.state === 'idle' ? G.curse : null, '저주받은 상자 · 열면 저주가 풀려나요', nearCurse], [G.merch, '떠돌이 상인 · 물건 보기', nearMerch]]) {
       if (!o || Math.hypot(o.x - p.x, o.y - p.y) > 7) continue;

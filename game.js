@@ -8674,19 +8674,23 @@ XFX_DRAW.gassho = f => {
 };
 
 // 땅에 찍힌 손자국: 처음엔 금빛으로 달아올랐다가 식으며 눌린 땅만 남아요 (a: 손끝 방향, L: 손 길이 칸)
-function fsPrint(x, y, a, L, o = {}) { return xfx({ type: 'pprint', x, y, a, L, life: o.life || 2.4, fist: !!o.fist }); }
+function fsPrint(x, y, a, L, o = {}) { return xfx({ type: 'pprint', x, y, a, L, life: o.life || 2.4, fist: !!o.fist, hotT: o.hotT || .55, keep: !!o.keep }); }
+// 손 그림자(12/4): 하늘에서 내려오는 거대한 손바닥 아래 땅에 드리우는 그림자. T초 동안 크고 옅은 데서 손 크기로 줄며 짙어져요 (손이 닿으면 fsPrint 자국이 이어받아요)
+function fsPalmShade(x, y, a, L, T) { return xfx({ type: 'pprint', x, y, a, L, life: T, shade: true, keep: true }); }   // keep: 총난타의 충격선·팔에 밀려 사라지지 않게
 XFX_DRAW.pprint = f => {
-  const R = fsR(), ca = Math.cos(f.a), sa = Math.sin(f.a), hot = 1 - clamp(f.t / .55, 0, 1), fade = clamp((f.life - f.t) / .9, 0, 1), Lr = f.L * 1.05;
+  const sh = f.shade, sk = sh ? EASE.inQuad(clamp(f.t / f.life, 0, 1)) : 0, L = sh ? f.L * (1 + .7 * (1 - sk)) : f.L;   // 그림자: 내려올수록 작고 짙게
+  const R = fsR(), ca = Math.cos(f.a), sa = Math.sin(f.a), hot = sh ? 0 : 1 - clamp(f.t / f.hotT, 0, 1), fade = sh ? .22 + .7 * sk : clamp((f.life - f.t) / .9, 0, 1), Lr = L * 1.05;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = project(f.x + dx * Lr, f.y + dy * Lr, 0); x0 = Math.min(x0, q.sx); x1 = Math.max(x1, q.sx); y0 = Math.min(y0, q.sy); y1 = Math.max(y1, q.sy); }
   x0 = Math.max(clipX0, Math.floor(x0)); x1 = Math.min(clipX1, Math.ceil(x1)); y0 = Math.max(clipY0, Math.floor(y0)); y1 = Math.min(clipY1, Math.ceil(y1));
-  const k1 = 1 / f.L, ppx = S * f.L * .75;
+  const k1 = 1 / L, ppx = S * L * .75;
   for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
     const g = unproject(ix + .5, iy + .5), dx = g.x - f.x, dy = g.y - f.y, u = (dx * ca + dy * sa) * k1 + .48, v = (-dx * sa + dy * ca) * k1;
     if (u < -.1 || u > 1 || Math.abs(v) > .6) continue;
     const sd = fsHandSd(u, v, f.fist) * ppx; if (sd > 0) continue;
     const i = iy * W + ix; if (project(g.x, g.y, .03).d <= zb[i]) continue;
     const b = bayerAt(ix, iy); if (b > fade) continue;
+    if (sh) { pix[i] = sk > .75 && sd > -1.3 ? R[4] : fsShade(pix[i], lerp(.8, .5, sk)); continue; }   // 다 내려오면 가장자리에 금빛이 비쳐요
     const rim = sd > -1.3;
     if (hot > b * .9) pix[i] = rim ? R[6] : R[hot > .5 ? 5 : 4];
     else if (rim) pix[i] = b < hot * 2 + .2 ? R[4] : fsShade(pix[i], .45);
@@ -8889,13 +8893,13 @@ function bdRest(B, id) {
     ck: [r0[0] + dx * L * .55 + qx * .4, r0[1] + dy * L * .55 + qy * .4], pq: [F.sd * .4, -1], sd: F.sd, far: F.far };
 }
 // 팔 하나 그리기(화면 좌표): 어깨 Sh → 팔꿈치 El → 손목 Wr, 손은 ang 방향으로 hs 픽셀
-function bdDrawArm(Sh, El, Wr, ang, hs, t0, shape, wk, mir, al, hot = 0, lit = 0) {
+function bdDrawArm(Sh, El, Wr, ang, hs, t0, shape, wk, mir, al, hot = 0, lit = 0, noHand = false) {
   const R = fsR(), t1 = t0 * .82, t2 = Math.max(1.1, t0 * .62);
   bdLimb(Sh.sx, Sh.sy, El.sx, El.sy, t0, t1, Sh.d, El.d, R, al, lit, true);
   bdLimb(El.sx, El.sy, Wr.sx, Wr.sy, t1, t2, El.d, Wr.d, R, al, lit, true);
   const k0 = .76, k1 = .88;   // 팔찌
   bdLimb(lerp(El.sx, Wr.sx, k0), lerp(El.sy, Wr.sy, k0), lerp(El.sx, Wr.sx, k1), lerp(El.sy, Wr.sy, k1), t2 * 1.3, t2 * 1.24, lerp(El.d, Wr.d, k0) + .01, lerp(El.d, Wr.d, k1) + .01, R, al, .4, true);
-  fsHand(Wr.sx, Wr.sy, ang, hs, Wr.d + .02, R, al, shape, hot, false, mir, wk, true);
+  if (!noHand) fsHand(Wr.sx, Wr.sy, ang, hs, Wr.d + .02, R, al, shape, hot, false, mir, wk, true);
 }
 const bdMx = B => B.view === 3 ? -1 : 1;
 function bdRestDraw(B, id, al) {
@@ -9005,7 +9009,7 @@ function bdMain(B, x, y) {
 function bdArm(B, at, o = {}) {
   let slot = o.slot;
   if (slot == null) { const q = project(at[0], at[1], 0), A = project(...bdBase(B), 0); slot = bdSlot(B, o.sd || (q.sx >= A.sx ? 1 : -1)); }
-  const f = xfx({ type: 'barm', B, at, slot, shape: o.shape ?? 1, fs: o.fs || 1, th: o.th || .26, wind: o.wind ?? .1, ext: o.ext || .07, hold: o.hold ?? .08, ret: o.ret || .22, from: o.from, front: o.front ?? .6, lit: o.lit || 0, t: -(o.delay || 0), keep: !!o.keep });
+  const f = xfx({ type: 'barm', B, at, slot, shape: o.shape ?? 1, fs: o.fs || 1, th: o.th || .26, wind: o.wind ?? .1, ext: o.ext || .07, hold: o.hold ?? .08, ret: o.ret || .22, from: o.from, front: o.front ?? .6, lit: o.lit || 0, t: -(o.delay || 0), keep: !!o.keep, drop: !!o.drop, flat: o.flat || null });
   f.life = f.wind + f.ext + f.hold + f.ret;
   f.tick = f => {
     const T = f.wind + f.ext;
@@ -9041,8 +9045,8 @@ XFX_DRAW.barm = f => {
   const t = f.t, w1 = f.wind, w2 = w1 + f.ext, w3 = w2 + f.hold, al = clamp((B.life - B.t) / .7, 0, 1);
   let Hc, m, e = 0;   // 손 가운데 자리, m 쉬는 자세(0)에서 치는 자세(1)로
   if (t < w1) { m = EASE.outQuad(t / w1); Hc = L3(rHc, Ck, m); }
-  else if (t < w2) { e = EASE.outQuart((t - w1) / f.ext); m = 1; Hc = L3(Ck, Tg, e); }
-  else if (t < w3) { m = 1; Hc = Tg; }
+  else if (t < w2) { e = (f.drop ? EASE.inQuad : EASE.outQuart)((t - w1) / f.ext); m = 1; Hc = L3(Ck, Tg, e); }   // drop: 하늘에서 떨어지듯 갈수록 빠르게
+  else if (t < w3) { m = 1; Hc = Tg; if (f.flat) { const F = f.flat, q = .44 * F.L; Hc = project(f.at[0] - Math.cos(F.a) * q, f.at[1] - Math.sin(F.a) * q, .12); Hc.d += f.front; } }   // flat: 땅을 짚은 동안 손은 땅에 납작한 손바닥(fsPrint)이 맡고, 팔은 그 손목까지
   else { const k = EASE.inOutQuad(clamp((t - w3) / f.ret, 0, 1)); m = 1 - k; Hc = L3(Tg, rHc, k); }
   const hs = lerp(rHs, f.fs * S * bdHK(B), m), l1 = Math.hypot(rEl.sx - Sh.sx, rEl.sy - Sh.sy), l2 = Math.hypot(rWr.sx - rEl.sx, rWr.sy - rEl.sy);
   const ik = bdIK(Sh, Hc, l1, l2 + hs * .45, rs.pq[0] * mx, rs.pq[1]), El = L3(rEl, ik, m);
@@ -9056,13 +9060,13 @@ XFX_DRAW.barm = f => {
   }
   if (t >= w1 && t < w2 + .06 && Math.hypot(Tg.sx - Ck.sx, Tg.sy - Ck.sy) > 6) {   // 뻗는 동안: 지나온 길에 기의 꼬리, 손 잔상과 속도선
     fsSmear(Ck, Hc, hs * (big ? .5 : .36), R, al * (t < w2 ? 1 : 1 - (t - w2) / .06));
-    for (const [g, a2] of (big ? [[.3, .14], [.55, .24], [.78, .38]] : [[.5, .22], [.76, .38]])) { const Q = L3(Ck, Tg, e * g); fsHand(Q.sx - ca * hs * .45, Q.sy - sa * hs * .45, ang, hs, Q.d - .02, R, a2 * al, f.shape, 0, false, rs.mir * mx, 1, true); }
+    if (!f.drop || t < w2) for (const [g, a2] of (big ? [[.3, .14], [.55, .24], [.78, .38]] : [[.5, .22], [.76, .38]])) { const Q = L3(Ck, Tg, e * g); fsHand(Q.sx - ca * hs * .45, Q.sy - sa * hs * .45, ang, hs, Q.d - .02, R, a2 * al, f.shape, 0, false, rs.mir * mx, 1, true); }   // drop: 닿은 뒤엔 잔상 손을 안 남겨요(허공에 손이 떠 보여서)
     const Ls = Math.min(Math.hypot(Hc.sx - El.sx, Hc.sy - El.sy), hs * 2.6), mx2 = -sa, my = ca;
     for (const k of [-1, 1]) { const off = hs * .38 * k; for (let q = hs * .3; q < Ls; q++) { const ix = Math.round(Hc.sx - ca * q + mx2 * off), iy = Math.round(Hc.sy - sa * q + my * off); if (bayerAt(ix, iy) < (1 - q / Ls) * .8 * al) fsInk(ix, iy, Hc.d, R[6]); } }
   }
   if (B.view === 2) FS_HOLE = bdHole();
-  const Wp = pop ? { sx: Hc.sx - ca * hsP * .45, sy: Hc.sy - sa * hsP * .45, d: Hc.d } : Wr;
-  try { bdDrawArm(Sh, El, Wp, ang, hsP, t0, shape, lerp(rs.wk, 1, m), rs.mir * mx, al, hot, f.lit + (big ? .2 * m : 0)); } finally { FS_HOLE = null; }
+  const flat = f.flat && f.hit && t < w3, Wp = flat ? Hc : pop ? { sx: Hc.sx - ca * hsP * .45, sy: Hc.sy - sa * hsP * .45, d: Hc.d } : Wr;
+  try { bdDrawArm(Sh, El, Wp, ang, hsP, t0, shape, lerp(rs.wk, 1, m), rs.mir * mx, al, hot, f.lit + (big ? .2 * m : 0), flat); } finally { FS_HOLE = null; }
 };
 
 // 천수 불상이 지키는 동안: 가까운 적을 불상 손바닥(셋째마다 주먹)이 내리쳐요
@@ -9520,24 +9524,36 @@ const FIST_SKILLS = [
       startMove({ T: .8, slow: .2, beats: [], body: (o, u) => { const b = Math.sin(u * Math.PI); o.crouch += .3 * b; o.stance = lerp(o.stance, .7, b); },
         arms: (L, u, W) => { const up = u < .5 ? EASE.outQuad(u / .5) : 1 - EASE.inQuad((u - .5) / .5); L.R = W([lerp(.05, .35, up), lerp(.42, .2, up), lerp(1.45, 2.55, up)]); L.L = W([lerp(.05, .35, up), lerp(-.42, -.2, up), lerp(1.45, 2.55, up)]); },
         hits: [{ t: .4, fn: () => { const p = G.player; shock(p.x, p.y, { r: 1.8, col: [255, 214, 110], dust: 8 }); G.shake = Math.max(G.shake, .25); } }] }); } },
-  { id: 'fs_u_seal', w: 'fist', tier: 20, noPillar: true, role: '디버프', name: '일곱 혈 봉인', cd: 45, d: R => `등 뒤에 솟은 불상이 손끝으로 대상의 혈 일곱 곳을 연달아 찌르고 손바닥으로 눌러 봉인: 3초 동안 꼼짝 못 하게(보스는 이동 −60%) 하고 8초 동안 받는 피해 +${Math.round(Math.min(80, 40 * R))}% (한 번 ${Math.round(60 * R)}%)`,
-    go: R => { const p = G.player, tg = aimFoe(4.5) || foesNear(p.x, p.y, 3).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (!tg) return '대상이 없어요';
-      p.yaw = Math.atan2(tg.y - p.y, tg.x - p.x); const gap = Math.max(0, Math.hypot(tg.x - p.x, tg.y - p.y) - tg.r - .85), beats = [], hits = [], Z = [.42, -.3, .15, -.4, .3, -.1, 0], tS = .16 + 7 * .075 + .06, B = fsBuddha(tS + 1.35, { rise: .22, eyeAt: .12 });
-      for (let i = 0; i < 7; i++) {
-        hits.push({ t: .16 + i * .075 + .03 - .065, fn: () => { if (!alive(tg)) return; const sd = i % 2 ? -1 : 1;   // 불상의 손끝이 박자에 맞춰 꽂혀요
-          bdArm(B, [tg.x + (Math.random() - .5) * .3, tg.y + (Math.random() - .5) * .3, 1 + Z[i]], { sd, shape: 2, fs: .62, th: .13, wind: .015, ext: .04, hold: .05, ret: .12, front: .6, k: .45 }); fsQuake(G.player.yaw, 1.4 + i * .35, .09, 30); } });
-        beats.push({ t: .16 + i * .075, w: .03, d: .045, r: .05, hand: i % 2 ? -1 : 1, form: 'poke', off: [(i % 3 - 1) * .1, Z[i]], quiet: i % 2 === 1,
-          hit: () => { if (!alive(tg)) return; skillHit(tg, .6 * R, 4); G.fx.push({ type: 'star', x: tg.x + (Math.random() - .5) * .4, y: tg.y + (Math.random() - .5) * .4, z: 1 + Z[i], t0: G.time });
-            const c = Math.cos(G.player.yaw), s = Math.sin(G.player.yaw); xfx({ type: 'fline', a: [tg.x - c * .2, tg.y - s * .2, 1.2 + Z[i]], b: [tg.x + c * 1.6, tg.y + s * 1.6, 1.2 + Z[i]], col: [255, 226, 150], life: .18 }); } });
-      }
-      hits.push({ t: tS + .1 - .21, fn: () => { if (!alive(tg)) return;   // 봉인: 가슴 앞 합장한 손이 풀려 대상을 위에서 눌러요
-        bdArm(B, [tg.x, tg.y, .6], { slot: bdMain(B, tg.x, tg.y) || 'R', shape: 0, fs: 1.7, th: .32, wind: .15, ext: .06, hold: .22, ret: .32, front: 1.3, k: 2.2, onArrive: () => fsPrint(tg.x, tg.y, Math.atan2(tg.y - bdBase(B)[1], tg.x - bdBase(B)[0]), 1.5, { life: 2.6 }) }); } });
-      beats.push({ t: tS, w: .1, d: .08, r: .26, hand: 2, form: 'palm', snd: 'punch_h', hit: () => { if (!alive(tg)) return;
-        if (tg.type === 'boss') { fsSlow(tg, 3, .6); } else { tg.stun = Math.max(tg.stun || 0, tg.type === 'elite' ? 1.8 : 3); tg.vx = tg.vy = 0; }
-        fsVuln(tg, 8, Math.min(.8, .4 * R)); skillHit(tg, .6 * R, 10);
-        pfx('hex-sigil', tg.x, tg.y, { z: 1.2, r: 1.3, life: 1.2, palette: GOLD_PAL }); pfx('holy-pillar', tg.x, tg.y, { r: 1, life: .8, palette: GOLD_PAL }); G.fx.push({ type: 'ring', x: tg.x, y: tg.y, t0: G.time, r: 2, col: [255, 214, 120], T: .45, slam: true });
-        fsBlast(tg.x, tg.y, G.player.yaw, 1.8, [255, 214, 120], { z: 1.2, pal: GOLD_PAL }); G.flash = Math.max(G.flash || 0, .12); sound('sk_curse'); sound('fs_ding', .9); sound('hit_fist_fin', .6); } });
-      startMove({ T: tS + .5, lock: true, iframe: tS + .3, beats, hits, go: { t0: 0, t1: .14, d: gap }, body: o => { o.stance = Math.max(o.stance, .55); o.lean += .08; } }); } },
+  { id: 'fs_u_seal', w: 'fist', tier: 20, noPillar: true, role: '디버프', name: '여래신장', cd: 45, d: R => `등 뒤에 솟은 불상이 거대한 손바닥을 하늘 높이 들었다가 대상 위로 내리찍어 봉인: 3.2칸 둘레 ${Math.round(260 * R)}%·1초 기절, 대상은 ${Math.round(480 * R)}%에 3초 동안 꼼짝 못 하게(보스는 이동 −60%) 하고 8초 동안 받는 피해 +${Math.round(Math.min(80, 40 * R))}%`,
+    // 12/5(사용자: "연타가 아니라 내려찍는 거만", "천 갈래는 연타가 맞고"): 일곱 번 찌르기를 빼고 불상의 거대한 손바닥 내려찍기 한 방으로. 손이 내려오는 동안 땅에 손 그림자가 짙어지고, 닿으면 땅에 납작한 금빛 손바닥이 남아요
+    go: R => { const p = G.player, tg = aimFoe(5) || foesNear(p.x, p.y, 4).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (!tg) return '대상이 없어요';
+      p.yaw = Math.atan2(tg.y - p.y, tg.x - p.x);
+      const PW = .5, PE = .13, t0 = .14, tH = t0 + PW + PE, L = 3.4, P = {}, B = fsBuddha(tH + 1.35, { rise: .24, eyeAt: .12 });
+      if (tg.type !== 'boss') tg.hitFrz = Math.max(tg.hitFrz || 0, tH + .05);   // 불상이 손을 드는 순간부터 대상은 기에 눌려 굳어요 (보스는 그대로 움직임)
+      const hits = [{ t: t0, fn: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), [bx, by] = bdBase(B);   // 합장한 팔이 풀려 손바닥을 하늘 높이 들었다가 곧장 내리꽂아요
+        const dd = Math.hypot(tg.x - p.x, tg.y - p.y); P.x = dd < 1.8 ? p.x + c * 1.8 : tg.x; P.y = dd < 1.8 ? p.y + s * 1.8 : tg.y; P.a = Math.atan2(P.y - by, P.x - bx);
+        const slot = bdMain(B, P.x, P.y) || 'R'; let fx = P.x - c * .3, fy = P.y - s * .3;
+        if (B.view === 0) {   // 앞모습(불상이 주인공 위쪽)이면 손을 그 팔 쪽 옆으로 들어요: 곧장 위로 들면 불상 몸에 겹쳐 안 보여서
+          const rs = bdRest(B, slot), shx = bdPt(B, rs.sh[0], rs.sh[1]).sx, tx = project(P.x, P.y, 0).sx;
+          for (const k of [1, -1]) { const ox = -s * 2.6 * k, oy = c * 2.6 * k; if ((project(P.x + ox, P.y + oy, 0).sx - tx) * (shx - tx) > 0) { fx += ox; fy += oy; break; } } }
+        bdArm(B, [P.x, P.y, .3], { slot, shape: 0, fs: 2.9, th: .44, wind: PW, ext: PE, hold: .42, ret: .42, from: [fx, fy, 5.8], front: 1.1, keep: true, drop: true, flat: { a: P.a, L }, onArrive: () => { fsPrint(P.x, P.y, P.a, L, { life: 3.4, hotT: .9, keep: true }); bdHit(B, P.x, P.y, 1.4, 2.8); } });   // 충격(bdHit)은 손바닥 위 높이에서: 땅 먼지·돌은 위에서 따로
+        fsPalmShade(P.x, P.y, P.a, L, PW + PE); sound('fs_heaven'); } },
+        { t: tH + .42 + .06, fn: () => { if (!alive(tg)) return;   // 손바닥이 걷히면 눌린 자리에 봉인 문양이 떠요
+          pfx('hex-sigil', tg.x, tg.y, { z: 1.2, r: 1.3, life: 1.2, palette: GOLD_PAL }); G.fx.push({ type: 'ring', x: tg.x, y: tg.y, t0: G.time, r: 1.6, col: [255, 214, 120], T: .4 }); sound('sk_curse', .7); sound('fs_ding', .8); } }];
+      // 주인공: 두 손을 머리 위로 천천히 들었다가 불상의 손바닥과 같은 박자에 내리눌러요
+      const beats = [{ t: tH - .34, w: .34, d: .08, r: .4, hand: 2, form: 'hammer', snd: 'punch_h', hit: () => { const x = P.x ?? tg.x, y = P.y ?? tg.y, a = P.a ?? G.player.yaw;
+        if (alive(tg)) { G.hitSnd = 'hit_fist_fin'; try { skillHit(tg, 4.8 * R, 38); } finally { G.hitSnd = null; }
+          if (tg.type === 'boss') fsSlow(tg, 3, .6); else { tg.stun = Math.max(tg.stun || 0, tg.type === 'elite' ? 1.8 : 3); tg.vx = tg.vy = 0; tg.hitFrz = Math.max(tg.hitFrz || 0, .2); }
+          fsVuln(tg, 8, Math.min(.8, .4 * R)); }
+        for (const e of foesNear(x, y, 3.2)) if (e !== tg) { skillHit(e, 2.6 * R, 20); shove(e, 4); stunFoe(e, 1); if (e.type !== 'boss') e.hitFrz = Math.max(e.hitFrz || 0, .16); }
+        // 흙먼지·돌은 손바닥 바깥 둘레로만, 흰 빛 덩이(fsBlast)는 빼요: 땅을 짚은 금빛 손바닥(fsPrint)이 가려지지 않게
+        G.fx.push({ type: 'ring', x, y, t0: G.time, r: 3.2, col: [255, 214, 120], T: .45, slam: true }, { type: 'ring', x, y, t0: G.time, r: 4.6, col: [255, 236, 170], T: .6 });
+        cracks(x, y, 3.8, 14); dustRing(x, y, 24, 5.4); rocks(x + Math.cos(a) * 1.9, y + Math.sin(a) * 1.9, 6, { v: 4.5, vz: 6.5 });
+        G.flash = Math.max(G.flash || 0, .18); G.shake = Math.max(G.shake, .55); fsQuake('v', 9, .5, 14); fsFocus(x, y, .7, { life: .34, al: .65, r0: S * 3.8 });
+        padRumble(1, .8, 340); sound('fs_crush'); sound('fs_bell', .6); sound('kill_big', .5); } }];
+      startMove({ T: tH + .62, lock: true, iframe: tH + .3, beats, hits,
+        body: (o, u, mv) => { o.stance = Math.max(o.stance, .58); o.lean += .06;
+          const ps = mv.t - tH; if (ps > -.34 && ps < .5) { const k = ps < 0 ? -.4 * EASE.outQuad((ps + .34) / .34) : ps < .07 ? lerp(-.4, 1, ps / .07) : 1 - EASE.inOutQuad((ps - .07) / .43); o.crouch += .28 * k; o.lean += .14 * k; } } }); } },
   { id: 'fs_u_dragon', w: 'fist', tier: 20, noPillar: true, role: '그로기', name: '용오름 주먹', cd: 40, d: R => `땅을 박차고 회오리를 감고 솟구치며 등 뒤 불상과 함께 쳐올려 3칸 둘레의 적을 높이 띄움(그로기 +${Math.round(30 * R)}), 내려앉을 때 불상의 주먹이 땅을 내리찍어 3.8칸 충격파 (모두 ${Math.round(350 * R)}%, 그로기 +${Math.round(60 * R)})`,
     go: R => { const T = 1.2, B = fsBuddha(2.05, { rise: .2, eyeAt: .1 });
       startMove({ T, lock: true, iframe: 1.1,
@@ -11094,7 +11110,7 @@ const SKILL_LOOK = {
   fs_axe:      { a: 'ground-slam', h: 'blunt-hit', hr: .95, pal: 'gold', s: 'sk_swing_h', hs: 'hit_fist_h' },
   fs_u_hundred:{ h: 'blunt-hit', hr: .6, pal: 'gold', s: 'sk_charge', hs: 'hit_fist' },
   fs_u_vajra:  { c: 'holy-pillar', cr: 1.2, pal: 'gold', s: 'sk_holy' },
-  fs_u_seal:   { h: 'hit-flash', hr: .55, pal: 'gold', s: 'sk_curse', hs: 'sk_tick' },
+  fs_u_seal:   { h: 'blunt-hit', hr: .6, pal: 'gold', s: 'sk_charge', hs: 'hit_fist_fin' },
   fs_u_dragon: { c: 'charge-up', cr: 1, pal: 'gold', h: 'uppercut', hr: 1.05, s: 'sk_charge', hs: 'hit_fist_h' },
 };
 const GOLD_PAL = ['#3a2410', '#7a4814', '#c07818', '#f0aa2c', '#ffd65a', '#fff0b4', '#ffffff'];   // 격투가 천수(千手): 금빛
@@ -11247,7 +11263,7 @@ const MOTIF_RULES = [
 ];
 // 격투 스킬은 주먹·발·손바닥 그림을 따로 써요
 const FS_MOTIF = { fs_flurry: 'bigfist', fs_guard: 'guard', fs_point: 'finger', fs_upper: 'upfist', fs_dash: 'fistdash', fs_breath: 'breath', fs_sweep: 'kick', fs_head: 'stun', fs_tornado: 'kickspin', fs_iron: 'fist',
-  fs_palm: 'palm', fs_axe: 'axekick', fs_p_flow: 'fists', fs_p_body: 'guard', fs_p_vital: 'finger', fs_p_heavy: 'fist', fs_u_hundred: 'fists', fs_u_vajra: 'breath', fs_u_seal: 'finger', fs_u_dragon: 'upfist' };
+  fs_palm: 'palm', fs_axe: 'axekick', fs_p_flow: 'fists', fs_p_body: 'guard', fs_p_vital: 'finger', fs_p_heavy: 'fist', fs_u_hundred: 'fists', fs_u_vajra: 'breath', fs_u_seal: 'palm', fs_u_dragon: 'upfist' };
 function skillMotif(s) { if (FS_MOTIF[s.id]) return FS_MOTIF[s.id]; const t = s.name + ' ' + s.id; for (const [m, re] of MOTIF_RULES) if (re.test(t)) return m; return 'cut'; }
 // 격투 그림: 주먹(앞에서 본 쥔 손) · 발차기 다리 · 손바닥 · 숨 소용돌이
 const fistGlyph = (G2, x, y, f) => { const { line, px, D, B, W } = G2; f = f || W;
@@ -21104,6 +21120,8 @@ const SFX = {
   fs_ding: { L: [[['fbell_s'], .4]], syn: 0, rate: [.97, 1.04] },   // 작은 싱잉볼 '딩'
   fs_rush: { L: [[['fdash'], .5], [['whoosh_big', 'whoosh_big2'], .34, 0, .92], [['cloth1', 'cloth2'], .2], [['deep1'], .16, .03]], syn: 0, rate: [.94, 1.02] },   // 정권 돌진: 낮게 파고드는 '후웅'
   fs_finger: { L: [[['wave_whoosh'], .42, 0, .78], [['whoosh_big', 'whoosh_big2'], .34, 0, 1.12], [['fbell_s'], .3, .02, .62], [['boom_dull'], .32, .04]], syn: 0, rate: [.96, 1.02] },   // 불상의 검결: 큰 바람·낮은 싱잉볼·둔한 쿵
+  fs_heaven: { L: [[['wave_whoosh'], .4, 0, .62], [['riser'], .16, 0, .72], [['fbell_s'], .24, .02, .5], [['whoosh_big', 'whoosh_big2'], .4, .42, .74]], syn: 0, rate: [.96, 1.02] },   // 여래신장(12/5): 불상이 손바닥을 하늘 높이 들어 올리는 낮게 차오르는 바람 → 떨어지는 큰 바람
+  fs_crush: { L: [[['boom'], .55], [['land_heavy'], .55, 0, .8], [['deep1'], .5, .01], [['fsmash'], .38, 0, .7], [['crush'], .34, .02], [['rubble'], .42, .06], [['rumble'], .32, .1]], syn: 0, rate: [.84, .9], duck: .6 },   // 거대한 손바닥이 땅을 짓누름: '쾅—' 땅 울림
   fs_ki: { L: [[['fbell_s'], .3, 0, 1.2], [['shim_soft'], .24, .02], [['riser'], .13, .05, .8]], syn: 0, rate: [.98, 1.02] },   // 장풍 모으기: '딩' 뒤로 차오르는 기
   sh_ghost: { L: [[['sk_ward'], .32], [['shimmer'], .24, .02], [['clang_h'], .2, .04, .78]], syn: 0, rate: [.96, 1.04] },   // 빛의 방패가 맺힘: 맑은 울림 + 낮은 쇳소리
   sh_ghost_hit: { L: [[['clang_big'], .42, 0, .82], [['imp_df', 'imp_ds'], .45], [['deep1'], .22, .01], [['shimmer'], .18, .03, 1.2]], syn: 0, rate: [.94, 1.04] },   // 빛의 방패가 부딪힘: '쾅-챙'

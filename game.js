@@ -16561,7 +16561,7 @@ function gaitFoot(g, side, rk, S) {
    걸을 땐 거의 편 팔로 작게. 무기를 쥔 손은 무게만큼 덜 흔들어요(ARM_SWING, 방패·활·양손검은 따로).
    어깨는 앞으로 가는 팔 쪽이 앞으로 돌고(twist) 골반은 반대로, 고개는 앞을 봐요 */
 const ARM_SWING = { stab: 1, fist: 1, shoot: 1, slash: .9, staff: .8, smash: .7, thrust: .55, cleave: 1 };
-const WPN_SWAY = { stab: .45, slash: .35, smash: .3, staff: .3, thrust: .3 };   // 손에 든 무기가 아래팔을 따라 도는 몫 (나머지는 무게로 버텨요)
+const WPN_SWAY = { stab: .45, slash: .35, smash: .6, staff: .3, thrust: .3 };   // 손에 든 무기가 아래팔을 따라 도는 몫 (나머지는 무게로 버텨요)
 // 팔 흔들기 박자: +1이면 왼팔 앞·오른팔 뒤(오른발이 앞). lead면 팔 스프링(smoothPose)이 늦게 따라오는 만큼 앞당겨요.
 // 옆으로 걸으면 덜, 뒤로 걸으면 거꾸로 흔들어요(발도 그쪽으로 디디니까)
 function armSwingPhase(p, lead) {
@@ -17184,9 +17184,9 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     const out = (f, s, u) => { const f2 = f * rc - u * rs, u2 = f * rs + u * rc; return [hand[0] + fx * f2 - fy * s, hand[1] + fy * f2 + fx * s, hand[2] + u2]; };
     if (kindName === 'thrust') return out(lerp(1.3, .7, K), .2 * K, lerp(1.0, .55, K) + bob);
     if (kindName === 'cleave') { const d = hold2h(p, fx, fy).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검: 앞·아래로 (HOLD2H)
-    const heavy = kindName === 'cleave' || kindName === 'smash';
-    const back = heavy ? lerp(-.35, -.55, K) : lerp(.35, -.55, K), up = heavy ? lerp(len, len * .62 + bob, K) : lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K);
-    return out(back, (heavy ? .25 : .3) * K * sd, up);
+    // 둔기(12/5): 걸을 땐 자루 끝을 쥐고 머리를 앞으로 (주먹에 쥔 자루는 아래팔과 직각이라 팔이 앞으로 오면 머리가 들려요)
+    if (kindName === 'smash') return out(lerp(-.35, len * .85, K), .15 * K * sd, lerp(len, len * .45 + bob, K));
+    return out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K));
   }
   const d = p.atkDir;
   switch (kindName) {

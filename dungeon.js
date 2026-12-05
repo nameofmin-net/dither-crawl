@@ -451,7 +451,7 @@ DN.bodyC = e => e.dn === 'eggsac' ? DN.SILK[2] : e.dn === 'brood' ? [70, 50, 70]
 /* ---------- 주인공에게 거는 것: 거미줄(발 묶임)·독 ---------- */
 // 거미줄: 맞을 때마다 쌓여요(최대 3초). 걸린 동안 느리고(×.42), 2.6초를 넘으면 잠깐 꼼짝 못 해요. 구르면 끊어져요
 DN.snare = (sec, x, y) => {
-  const p = G.player; if (!p || G.over || p.roll > 0) return;
+  const p = G.player; if (!p || G.over || p.roll > 0 || p.ultInv > 0) return;   // ultInv: 격투가 궁극기 동안 무적(game.js startMove inv)
   const was = p.webT || 0; p.webT = Math.min(3, was + sec);
   sound(was > 0 ? 'web_snare' : 'web_hit', .8); pfx('root-snare', p.x, p.y, { r: .7, life: .6, palette: WEB_PAL });
   if (p.webT >= 2.6 && !(p.webRoot > 0)) { p.webRoot = .9; p.rootT = Math.max(p.rootT || 0, .9); setStatus('거미줄에 칭칭 감겼어요! 구르기로 끊어요', 1.8); padRumble(.5, .3, 200); }
@@ -460,7 +460,7 @@ DN.snare = (sec, x, y) => {
 const WEB_PAL = DN.WEB_PAL = ['#14121c', '#34303e', '#5e5a6c', '#9a98aa', '#cfd0de', '#eef0f8', '#ffffff'];
 const POISON_PAL = DN.POISON_PAL = ['#0c1608', '#1c3410', '#33601a', '#58962a', '#90cc46', '#cef08a', '#ffffff'];
 DN.poison = (sec, lvl, k = 1) => {
-  const p = G.player; if (!p || G.over) return;
+  const p = G.player; if (!p || G.over || p.ultInv > 0) return;
   const dps = hitDamage(lvl) * .14 * k;
   p.poisonT = Math.max(p.poisonT || 0, sec); p.poisonDps = Math.max(p.poisonT > 0 && p.poisonDps || 0, dps);
 };
@@ -4594,7 +4594,7 @@ DN.drawOgre = drawOgre;
 // 속박 고리: 자리에 초록 고리가 생겨 좁혀지다 사슬이 솟아요 — 안에 있으면 묶여요 (구르기로 못 빠져나가니 미리 고리 밖으로)
 DN.bindAt = (x, y, R, T, e, o = {}) => { (G.ogBinds || (G.ogBinds = [])).push({ x, y, r: R, t: 0, T, lvl: e.lvl, by: e, mul: o.mul || .55, sec: o.sec || 1.5, spin: Math.random() * TAU }); sound('sh_chant', .45); pfx('magic-circle-cast', x, y, { r: R * .7, palette: SPIRIT_PAL, life: T, light: .5 }); };
 function bindPlayer(sec) {
-  const p = G.player; if (!p || G.over) return;
+  const p = G.player; if (!p || G.over || p.ultInv > 0) return;
   p.bindT = Math.max(p.bindT || 0, sec); p.rootT = Math.max(p.rootT || 0, sec);
   sound('bind_snap', .8); padRumble(.5, .4, 200);
   pfx('grasping-hands', p.x, p.y, { r: .9, palette: SPIRIT_PAL, life: .7 }); pfx('root-snare', p.x, p.y, { r: .8, palette: SPIRIT_PAL, life: sec });
@@ -4602,7 +4602,7 @@ function bindPlayer(sec) {
 }
 DN.bindPlayer = bindPlayer;
 DN.hex = sec => {
-  const p = G.player; if (!p || G.over) return;
+  const p = G.player; if (!p || G.over || p.ultInv > 0) return;
   const was = p.hexT > 0; p.hexT = Math.max(p.hexT || 0, sec);
   sound('hex_hit', .8); pfx('curse', p.x, p.y, { r: .8, palette: HEX_PAL, life: .8 });
   if (!was) setStatus('약화 저주! 주는 피해 −25% · 받는 피해 +15%', 2);

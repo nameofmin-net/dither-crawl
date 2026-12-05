@@ -8210,7 +8210,7 @@ function beatPhase(b, lt) {
   return { ph: 'r', e: 1 - EASE.inOutQuad((lt - b.w - b.d) / b.r), u: 1 };
 }
 const fsOneHand = () => !!(G.pro || (C.equip.off && BASES[C.equip.off.base].slot === 'off'));   // 왼손에 방패·횃불: 오른손만
-// 동작 시작. o: { T, beats, body(o, u, mv), arms(L, u, W, mv), spin(mv) → 라디안, go: { t0, t1, d }, sweep, hits: [{ t, fn }], lock, iframe, slow }
+// 동작 시작. o: { T, beats, body(o, u, mv), arms(L, u, W, mv), spin(mv) → 라디안, go: { t0, t1, d }, sweep, hits: [{ t, fn }], lock, iframe, inv(동작 내내 무적), slow }
 function startMove(o) {
   const p = G.player;
   if (p.mv) p.mv.cancel = true;
@@ -8221,6 +8221,8 @@ function startMove(o) {
   p.atkCd = Math.max(p.atkCd || 0, mv.T * (o.cdK ?? .8)); p.combatT = 0;
   if (o.lock) { p.lockT = Math.max(p.lockT || 0, mv.T); p.vx = p.vy = 0; }
   if (o.iframe) p.iframe = Math.max(p.iframe, o.iframe);
+  // o.inv(12/5, 사용자: "격투가 궁극기 때는 무적판정"): 동작이 끝날 때까지(+.1초) 무적 — 피해(p.iframe)뿐 아니라 묶기·거미줄·독·저주도 안 걸려요(p.ultInv, dungeon.js)
+  if (o.inv) { const T = mv.T + .1; p.iframe = Math.max(p.iframe || 0, T); p.ultInv = Math.max(p.ultInv || 0, T); }
   (mv.beats || []).forEach((b, i) => {
     b.i = i;
     later(b.t + b.w, () => { if (mv.cancel) return; beatFx(b, mv); if (b.hit) b.hit(b, mv); });
@@ -9516,12 +9518,12 @@ const FIST_SKILLS = [
         pfx('big-explosion', x, y, { r: 1.8, life: .8, palette: GOLD_PAL }); G.fx.push({ type: 'streak', x: p.x, y: p.y, yaw: p.yaw, reach: 4.4, t0: G.time, sweep: .1, ramp: skillRamp('fs_u_hundred') });
         fsBlast(x, y, p.yaw, 2.4, [255, 214, 120], { z: 1.3, pal: GOLD_PAL }); fsAirWave(5.5, 1.5, [255, 214, 120], { from: 1, speed: 28 }); cleaveLine(p.x + Math.cos(p.yaw) * .6, p.y + Math.sin(p.yaw) * .6, p.yaw, 4.4, .45, [255, 200, 110]);
         G.flash = Math.max(G.flash || 0, .16); G.shake = Math.max(G.shake, .55); sound('kill_big'); sound('slam_big', .6); padRumble(1, .6, 260); } });
-      startMove({ T: t1 + .62, lock: true, iframe: t1 + .3, beats, hits: [{ t: t1 - .06, fn: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw);   // 마지막: 불상이 합장한 팔을 풀어 크게 들었다가 거대한 주먹을 꽂아요
+      startMove({ T: t1 + .62, lock: true, inv: true, beats, hits: [{ t: t1 - .06, fn: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw);   // 마지막: 불상이 합장한 팔을 풀어 크게 들었다가 거대한 주먹을 꽂아요
         bdArm(B, [p.x + c * 1.5, p.y + s * 1.5, .9], { slot: bdMain(B, p.x + c * 1.5, p.y + s * 1.5) || 'R', shape: 1, fs: 2.2, th: .36, wind: .22, ext: .06, hold: .18, ret: .32, front: 1.4, keep: true, k: 2.4 }); sound('fs_dash', .6); } }],
         body: o => { o.stance = Math.max(o.stance, .62); o.lean += .1; o.crouch += .06; } }); } },
   { id: 'fs_u_vajra', w: 'fist', tier: 20, role: '탱', name: '천수 불상', cd: 50, d: R => `등 뒤에 금빛 천수 불상이 솟아 6초 동안 최대 체력 ${Math.round(35 * R)}% 보호막, 그동안 불상이 가까운 적을 내리침(0.75초마다 ${Math.round(80 * R)}%), 깨지거나 끝나면 불상의 손바닥이 4칸 둘레 적마다 내리꽂힘 (${Math.round(250 * R)}%·멀리 날려 보냄)`,
     go: R => { const p = G.player; p.barrier = ST.maxHp * .35 * R; p.barrierT = 6; p.fsVajra = { k: R, b: fsBuddha(6.4, { rise: .55 }), next: .75, n: 0 }; buffRing([255, 214, 110], 30);
-      startMove({ T: .8, slow: .2, beats: [], body: (o, u) => { const b = Math.sin(u * Math.PI); o.crouch += .3 * b; o.stance = lerp(o.stance, .7, b); },
+      startMove({ T: .8, slow: .2, inv: true, beats: [], body: (o, u) => { const b = Math.sin(u * Math.PI); o.crouch += .3 * b; o.stance = lerp(o.stance, .7, b); },
         arms: (L, u, W) => { const up = u < .5 ? EASE.outQuad(u / .5) : 1 - EASE.inQuad((u - .5) / .5); L.R = W([lerp(.05, .35, up), lerp(.42, .2, up), lerp(1.45, 2.55, up)]); L.L = W([lerp(.05, .35, up), lerp(-.42, -.2, up), lerp(1.45, 2.55, up)]); },
         hits: [{ t: .4, fn: () => { const p = G.player; shock(p.x, p.y, { r: 1.8, col: [255, 214, 110], dust: 8 }); G.shake = Math.max(G.shake, .25); } }] }); } },
   { id: 'fs_u_seal', w: 'fist', tier: 20, noPillar: true, role: '디버프', name: '여래신장', cd: 45, d: R => `등 뒤에 솟은 불상이 거대한 손바닥을 하늘 높이 들었다가 대상 위로 내리찍어 봉인: 3.2칸 둘레 ${Math.round(260 * R)}%·1초 기절, 대상은 ${Math.round(480 * R)}%에 3초 동안 꼼짝 못 하게(보스는 이동 −60%) 하고 8초 동안 받는 피해 +${Math.round(Math.min(80, 40 * R))}%`,
@@ -9551,12 +9553,12 @@ const FIST_SKILLS = [
         cracks(x, y, 3.8, 14); dustRing(x, y, 24, 5.4); rocks(x + Math.cos(a) * 1.9, y + Math.sin(a) * 1.9, 6, { v: 4.5, vz: 6.5 });
         G.flash = Math.max(G.flash || 0, .18); G.shake = Math.max(G.shake, .55); fsQuake('v', 9, .5, 14); fsFocus(x, y, .7, { life: .34, al: .65, r0: S * 3.8 });
         padRumble(1, .8, 340); sound('fs_crush'); sound('fs_bell', .6); sound('kill_big', .5); } }];
-      startMove({ T: tH + .62, lock: true, iframe: tH + .3, beats, hits,
+      startMove({ T: tH + .62, lock: true, inv: true, beats, hits,
         body: (o, u, mv) => { o.stance = Math.max(o.stance, .58); o.lean += .06;
           const ps = mv.t - tH; if (ps > -.34 && ps < .5) { const k = ps < 0 ? -.4 * EASE.outQuad((ps + .34) / .34) : ps < .07 ? lerp(-.4, 1, ps / .07) : 1 - EASE.inOutQuad((ps - .07) / .43); o.crouch += .28 * k; o.lean += .14 * k; } } }); } },
   { id: 'fs_u_dragon', w: 'fist', tier: 20, noPillar: true, role: '그로기', name: '용오름 주먹', cd: 40, d: R => `땅을 박차고 회오리를 감고 솟구치며 등 뒤 불상과 함께 쳐올려 3칸 둘레의 적을 높이 띄움(그로기 +${Math.round(30 * R)}), 내려앉을 때 불상의 주먹이 땅을 내리찍어 3.8칸 충격파 (모두 ${Math.round(350 * R)}%, 그로기 +${Math.round(60 * R)})`,
     go: R => { const T = 1.2, B = fsBuddha(2.05, { rise: .2, eyeAt: .1 });
-      startMove({ T, lock: true, iframe: 1.1,
+      startMove({ T, lock: true, inv: true,
         beats: [{ t: .16, w: .04, d: .3, r: .5, hand: 1, form: 'upper', snd: 'punch_h' }],
         spin: spinOver(.18, .62, 1),
         body: (o, u, mv) => { const t = mv.t;
@@ -11652,7 +11654,7 @@ function updateSkills(dt) {
   const p = G.player;
   for (const id in G.cds) if (G.cds[id] > 0) G.cds[id] -= dt;
   updateKeybar(dt);
-  for (const k of ['shWideT', 'lockT', 'dashBuffT', 'focusT', 'smokeT', 'wallT', 'guardT', 'drT', 'armT', 'steadyT', 'veilT', 'danceT', 'spinGuardT', 'reflectT', 'ripT', 'storeT', 'leechT', 'barrierT', 'aimT', 'hasteT', 'decoyT', 'counterT', 'rootT', 'nimbleT', 'hungerT', 'giantT', 'stormT', 'phalanxT', 'hawkT', 'orbitT', 'fsGuardT', 'fsIronT', 'fsBreathT']) if (p[k] > 0) p[k] -= dt;
+  for (const k of ['shWideT', 'lockT', 'dashBuffT', 'focusT', 'smokeT', 'wallT', 'guardT', 'drT', 'armT', 'steadyT', 'veilT', 'danceT', 'spinGuardT', 'reflectT', 'ripT', 'storeT', 'leechT', 'barrierT', 'aimT', 'hasteT', 'decoyT', 'counterT', 'rootT', 'nimbleT', 'hungerT', 'giantT', 'stormT', 'phalanxT', 'hawkT', 'orbitT', 'fsGuardT', 'fsIronT', 'fsBreathT', 'ultInv']) if (p[k] > 0) p[k] -= dt;
   if (p.iceArmorT > 0) p.iceArmorT -= dt;
   if (p.aegisT > 0) { p.aegisT -= dt; if ((p.aegisTick -= dt) <= 0) { p.aegisTick = 1; const el = ['fire', 'cold', 'light'][(p.aegisN = (p.aegisN || 0) + 1) % 3], col = { fire: [255, 140, 60], cold: [140, 210, 255], light: [250, 235, 120] }[el];   // 원소 결계: 불·냉기·번개 고리가 번갈아 퍼짐
     shock(p.x, p.y, { r: 2.4, col }); pfx('mana-burst', p.x, p.y, { r: 1.6, palette: ELEM_PAL[el], life: .6 }); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 2.6, col: [255, 255, 255], T: .25 }); sound(el === 'fire' ? 'sk_fire' : el === 'cold' ? 'sk_ice' : 'sk_zap', .45); G.shake = Math.max(G.shake, .1);
@@ -14626,6 +14628,7 @@ function update(dt) {
     if (p.scorch - dt <= 0) p.scorchDps = 0;
   }
   for (const k of ['atkCd', 'roll', 'rollCd', 'rollCd2', 'rollCrit', 'iframe', 'hurt', 'chill', 'scorch']) p[k] = Math.max(0, (p[k] || 0) - dt);
+  if (p.ultInv > 0) p.chill = 0;   // 격투가 궁극기 동안 무적(startMove inv): 피해 없이 서리로 느려지게 하는 것(서리 접두어·용의 웅덩이·대표기 냉기)도 안 걸려요
   // the attack act: wind-up, cut, follow-through
   if (p.at != null && !p.act) p.at = null;   // 동작이 지워진 휘두르기는 끝 (지운 곳이 p.at을 빠뜨려도 매 프레임 오류로 멈추지 않게)
   if (p.at != null) {

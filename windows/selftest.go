@@ -122,7 +122,11 @@ func (t *selfTest) state() map[string]any {
 	ui(func() {
 		wr := windowRect(hwnd)
 		mi := monitorOf(hwnd)
-		ch <- map[string]any{"full": full, "win": wr, "monitor": mi.Monitor, "fg": call(pGetForegroundWindow) == hwnd, "dpi": dpiOf(hwnd)}
+		var cr rect
+		call(pGetClientRect, hwnd, uintptr(unsafe.Pointer(&cr)))
+		mx := monitorExOf(hwnd)
+		cur, _ := displayMode(&mx.Device[0], enumCurrent)
+		ch <- map[string]any{"full": dispMode != "window", "mode": dispMode, "changed": dispChanged, "client": [2]int32{cr.Right, cr.Bottom}, "disp": [3]uint32{cur.PelsWidth, cur.PelsHeight, cur.DisplayFrequency}, "win": wr, "monitor": mi.Monitor, "fg": call(pGetForegroundWindow) == hwnd, "dpi": dpiOf(hwnd)}
 	})
 	return <-ch
 }
@@ -176,6 +180,62 @@ func (t *selfTest) run() {
 	t.eval(`document.fullscreenElement&&document.exitFullscreen();1`)
 	time.Sleep(2 * time.Second)
 	t.set("cdp_off", t.state())
+
+	// 화면 모드(1.1): 메뉴 「화면」이 쓰는 DCApp.setDisplay → 앱이 DCDisplay(상태)
+	t.eval(`DCApp.setDisplay({mode:'window'});1`)
+	time.Sleep(1500 * time.Millisecond)
+	t.eval(`DCApp.getDisplay();1`)
+	time.Sleep(800 * time.Millisecond)
+	st0 := t.eval(`JSON.stringify(window.GameMenu?GameMenu.app:'no menu.js')`)
+	t.set("disp_state", st0)
+	t.eval(`DCApp.setDisplay({mode:'window',w:1024,h:576});1`)
+	time.Sleep(1500 * time.Millisecond)
+	t.set("disp_win1024", t.state())
+	t.set("disp_win1024_page", t.eval(`JSON.stringify({w:innerWidth,h:innerHeight,dpr:devicePixelRatio,VW:typeof VW!=='undefined'?VW:0,VH:typeof VH!=='undefined'?VH:0})`))
+	t.eval(`DCApp.setDisplay({mode:'borderless'});1`)
+	time.Sleep(1500 * time.Millisecond)
+	t.set("disp_borderless", t.state())
+	t.eval(`toggleMenu(true);GameMenu.tab('disp');1`)
+	time.Sleep(1200 * time.Millisecond)
+	t.shot("shot4-menu-borderless.png")
+	// 전체화면: 바탕 화면이 아닌 해상도 하나로 바꿔 보고 → 창 모드로 돌아오면 바탕 화면 해상도로
+	var ds struct {
+		Mon   [3]int32
+		Modes [][3]int32
+	}
+	if strings.HasPrefix(st0, "{") || strings.HasPrefix(st0, "\"{") {
+		raw := st0
+		var sv string
+		if json.Unmarshal([]byte(st0), &sv) == nil {
+			raw = sv
+		}
+		json.Unmarshal([]byte(raw), &ds)
+	}
+	pick := [3]int32{}
+	for _, m := range ds.Modes {
+		if (m[0] != ds.Mon[0] || m[1] != ds.Mon[1]) && m[0] <= ds.Mon[0] {
+			pick = m
+			break
+		}
+	}
+	t.set("disp_pick", pick)
+	if pick[0] > 0 {
+		t.eval(fmt.Sprintf(`DCApp.setDisplay({mode:'full',w:%d,h:%d});1`, pick[0], pick[1]))
+		time.Sleep(3 * time.Second)
+		t.set("disp_full", t.state())
+		t.set("disp_full_page", t.eval(`JSON.stringify({w:innerWidth,h:innerHeight,dpr:devicePixelRatio,VW:typeof VW!=='undefined'?VW:0,VH:typeof VH!=='undefined'?VH:0,ok:document.getElementById('dispok').className})`))
+		t.shot("shot5-menu-full.png")
+		t.eval(`document.querySelector('#menu [data-s=keep]').click();1`)
+	}
+	sendKeys([]uint16{vkMenu, 0x0D, 0x0D, vkMenu}, []bool{false, false, true, true}) // Alt+Enter: 전체화면 → 창 모드
+	time.Sleep(2500 * time.Millisecond)
+	t.set("disp_altenter_back", t.state())
+	t.eval(`DCApp.setDisplay({mode:'window',w:1280,h:720});1`)
+	time.Sleep(1500 * time.Millisecond)
+	t.set("disp_win1280", t.state())
+	t.shot("shot6-menu-window.png")
+	t.set("disp_errs", t.eval(`JSON.stringify(window.__dcErr||[])`))
+	t.eval(`toggleMenu(false);1`)
 
 	// 바깥 주소는 막고 브라우저로
 	t.eval(`window.open('https://example.com/popup');1`)

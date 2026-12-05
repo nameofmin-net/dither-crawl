@@ -271,7 +271,6 @@
   .ach.done .ic { filter: none; } .ach.done b { color: #ffd98a; } .ach.done .bar i { background: #ffd24a; }
   #menu { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8,6,4,.55); z-index: 60; }
   #menu.open { display: flex; }
-  #menu .box { display: block !important; max-width: 520px; }
   #menu button { background: linear-gradient(#47341e 0% 16.67%, #42301c 16.67% 33.33%, #3d2b18 33.33% 50%, #372716 50% 66.67%, #322212 66.67% 83.33%, #2d1e10 83.33% 100%); color: #ecdcbc; border: 1px solid #8a6a40; border-radius: 0;  font-size: 12px; font-family: Galmuri11, sans-serif; }
   #menu button:hover { border-color: #e8c870; color: #fff2d0; }
   #musicbtn, #mute { display: none !important; }
@@ -494,8 +493,6 @@
   #keybar i { position: absolute; right: 4px; top: 6px; font: 800 12px Galmuri11, sans-serif; font-style: normal; color: #fff; z-index: 2; text-shadow: none; }
   #keybar > div.off { filter: grayscale(.8) brightness(.6); } #keybar > div:hover { border-color: #ffe0a0; }
   .obtn.slot { width: 340px; } .obtn.slot.empty { opacity: .75; } .obtn.slot.empty small { color: #9a8058; }
-  #menu .vol { display: flex; gap: 18px; flex-wrap: wrap; } #menu .vol label { font-size: 12px; font-family: Galmuri11, sans-serif; color: #d8b878; display: flex; align-items: center; gap: 8px; }
-  #menu .vol input { width: 140px; accent-color: #c8862a; }
   .btns button.on { border-color: #ffe0a0 !important; box-shadow: 0px 0px 0 4px rgba(255,200,100,0.212); }
   body:has(#town.open) #keybar, body:has(#inv.open) #keybar, body:has(#stats.open) #keybar, body:has(#menu.open) #keybar, body:has(#town.open) #zonetitle, body:has(#inv.open) #zonetitle, body:has(#stats.open) #zonetitle { display: none !important; }
   /* 가방 표시 (요즘 핵앤슬래시처럼): ▲ 지금 낀 것보다 좋음 · ✦ 새로 주움 · 자물쇠 = 분해·팔기에서 빠짐 · 붉게 = 레벨이 모자람 */
@@ -520,8 +517,8 @@
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612050723">
-<script src="loadfire.js?v=202612050723"></script>
+<link rel="stylesheet" href="ui.css?v=202612050833">
+<script src="loadfire.js?v=202612050833"></script>
 </head>
 <body>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
@@ -554,7 +551,7 @@
   <div class="orule"><b></b><em>◆</em><b></b></div>
   <div class="osub">디더 크롤 · 등불이 꺼진 숲으로</div>
   <div id="oslots"></div>
-  <div class="ohint">WASD 이동 · 클릭 공격 · M 메뉴</div>
+  <div class="ohint">WASD 이동 · 클릭 공격 · Esc 메뉴</div>
 </div></div>
 <div id="creator"><div class="cbox"><i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
   <h2>모험가 만들기</h2><div class="orule small"><b></b><em>◆</em><b></b></div>
@@ -568,33 +565,7 @@
 <div class="potslot" id="potH" title="물약 (1)"><img alt=""><b>1</b><em>3</em></div>
 <div class="potslot" id="potM" title="마나 물약 (Q)"><img alt=""><b>Q</b><em>3</em></div>
 <div id="achdlg" role="dialog" aria-label="도전 과제"><div class="box"><h3>도전 과제 <span id="achsum" style="font-size: 12px; font-family: Galmuri11, sans-serif;opacity:.75"></span></h3><div id="achlist"></div><button id="achclose" style="margin-top:10px">닫기 (Esc · Y)</button></div></div>
-<div id="menu" role="dialog" aria-label="메뉴"><div class="box">
-  <h3>메뉴</h3>
-  <div class="mtabs" role="tablist"><button type="button" data-tab="game" class="on">게임</button><button type="button" data-tab="set">설정</button><button type="button" data-tab="keys">조작</button></div>
-  <section class="mtab on" data-tab="game">
-  <div class="mgrid">
-    <button data-k="i">가방 <kbd>I</kbd></button><button data-k="p">능력치 <kbd>P</kbd></button><button data-k="u">숙련도·스킬 <kbd>U</kbd></button>
-    <button data-k="1">물약 <kbd>1</kbd></button><button data-k="q">마나 물약 <kbd>Q</kbd></button>
-    <button data-k="b">마을 귀환 <kbd>B</kbd></button><button data-k="f">줍기·열기·대화 <kbd>F</kbd></button>
-    <button data-act="ach">도전 과제 <kbd>Y</kbd></button><button data-act="title">메인 메뉴로</button>
-  </div>
-  </section>
-  <section class="mtab" data-tab="set">
-  <h3>설정</h3>
-  <div class="vol"><label>음악 크기 <input type="range" id="volmus" min="0" max="100"></label><label>효과음 크기 <input type="range" id="volsfx" min="0" max="100"></label></div>
-  <div class="mgrid"><button data-act="music">음악 켜기/끄기</button><button data-act="mute">소리 켜기/끄기</button></div>
-  <div class="hint" style="font-size: 12px; font-family: Galmuri11, sans-serif;opacity:.7">메뉴가 열려 있는 동안 게임은 멈춰요 · 슬롯 바꾸기는 새로고침 후 타이틀에서</div>
-  </section>
-  <section class="mtab" data-tab="keys">
-  <h3>조작</h3>
-  <table class="keys">
-    <tr><td>WASD</td><td>이동</td></tr><tr><td>클릭 · J</td><td>공격</td></tr><tr><td>우클릭 · 2~9</td><td>스킬 (U 창에서 단축키 칸으로 끌어 놓기)</td></tr>
-    <tr><td>Space · Shift · K</td><td>구르기</td></tr><tr><td>R · C · T · Z</td><td>궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체</td></tr><tr><td>1 / Q</td><td>물약 / 마나 물약</td></tr><tr><td>I · Tab</td><td>가방 (끌어서 장착·정리 · 가방에서 X: 분해 모드)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr>
-    <tr><td>U</td><td>숙련도·스킬</td></tr><tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>한 번 누르면 2초 안에 마을로 귀환 (공격·구르기·스킬·맞거나 다시 누르면 취소)</td></tr><tr><td>Esc · M</td><td>창 닫기 · 메뉴</td></tr>
-  </table>
-  </section>
-  <button id="menuclose" style="margin-top:10px">닫기 (Esc)</button>
-</div></div>
+<div id="menu" role="dialog" aria-label="메뉴"><div class="box"><!-- 안은 menu.js가 짬 (게임·화면·소리·게임 설정·조작) --><button id="menuclose" type="button">닫기 (Esc)</button></div></div>
 <div class="orb" id="orbL"><canvas id="orbhp" width="72" height="72"></canvas><span id="orbhpt"></span><b>생명</b></div>
 <div class="orb" id="orbR"><canvas id="orbmp" width="72" height="72"></canvas><span id="orbmpt"></span><b>마나</b></div>
 <div id="toast"></div>
@@ -615,46 +586,49 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612050723"></script>
+<script src="map.js?v=202612050833"></script>
 <script>
 (() => {
-  // pick an integer device-pixel scale so the scene keeps roughly the same on-screen size, then cover the window
-  const dpr = window.devicePixelRatio || 1, vw = innerWidth, vh = innerHeight;
-  // about 500 x 400 scene pixels on screen at least: wide enough to see the forest around you
-  const k = Math.max(1, Math.floor(Math.min(vw * dpr / 500, vh * dpr / 400)));
-  const css = k / dpr, S = 13, SQ = Math.SQRT2;
-  let VW = Math.min(960, Math.ceil(vw / css)), VH = Math.min(600, Math.ceil(vh / css));
-  // 터치(폰·태블릿): 짧은 변에 장면 픽셀 약 280개(태블릿 400). PC처럼 960x540을 다 보이면 폰에선 그림이 너무 작다.
-  // 가로로 돌렸을 때 기준·물리 픽셀로 센다(세로로 열고 돌려도 맞게, 장면 1픽셀 = 물리 픽셀 정수 개)
-  if (document.documentElement.classList.contains('touch')) {
-    const sl = Math.max(screen.width, screen.height), ss = Math.min(screen.width, screen.height);
-    const kp = Math.max(1, Math.round(ss * dpr / (ss < 600 ? 280 : 400)));
-    VW = Math.min(960, Math.ceil(sl * dpr / kp)); VH = Math.min(600, Math.ceil(ss * dpr / kp));
-  }
+  // 장면 크기(보이는 창, 장면 픽셀): 장면 1픽셀 = 기기 픽셀 k개(정수), 창을 덮게. 메뉴 「게임 해상도」(localStorage dc_disp.scale)가 k를 고르고,
+  // 'auto'면 예전 그대로: PC는 장면 픽셀이 적어도 약 500x400(숲이 넉넉히 보이게), 터치(폰·태블릿)는 짧은 변에 약 280개(태블릿 400) —
+  // PC처럼 960x540을 다 보이면 폰에선 그림이 너무 작다. 터치는 가로로 돌렸을 때 기준·물리 픽셀로 센다(세로로 열고 돌려도 맞게).
+  // 최대 960x600(넘치면 캔버스를 늘려 덮음). 게임 중에도 창 크기·설정이 바뀌면 menu.js가 ppView로 다시 재서 engine setViewSize
+  const touchy = () => document.documentElement.classList.contains('touch');
+  let pref = 'auto'; try { const d = JSON.parse(localStorage.getItem('dc_disp') || 'null'); if (d && d.scale >= 1 && d.scale <= 12) pref = d.scale | 0; } catch (e) {}
+  window.ppOut = () => {   // 덮을 화면(기기 픽셀)과 자동 k
+    const dpr = window.devicePixelRatio || 1;
+    if (touchy()) { const sl = Math.max(screen.width, screen.height), ss = Math.min(screen.width, screen.height); return { w: sl * dpr, h: ss * dpr, auto: Math.max(1, Math.round(ss * dpr / (ss < 600 ? 280 : 400))) }; }
+    return { w: innerWidth * dpr, h: innerHeight * dpr, auto: Math.max(1, Math.floor(Math.min(innerWidth * dpr / 500, innerHeight * dpr / 400))) };
+  };
+  window.ppView = (p = pref) => { const o = ppOut(), k = p > 0 ? p : o.auto; return { k, w: Math.min(960, Math.ceil(o.w / k)), h: Math.min(600, Math.ceil(o.h / k)) }; };
+  const S = 13, SQ = Math.SQRT2, pv = ppView(), VW = pv.w, VH = pv.h;
+  // 둘레 여백은 PC면 가장 큰 화면(960x600)만큼: 게임 중 창을 키워도 카메라가 가장자리에서 주인공을 가운데에 둘 수 있게(폰은 지금 크기만큼, 굽기 시간 아끼기)
+  const PW = touchy() ? VW : 960, PH = touchy() ? VH : 600;
   // the baked world covers every walkable spot plus half a screen around it, and room above for treetops
   const b = MAP_BOUNDS, us = [], vs = [];
   for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) { us.push((x - y) / SQ); vs.push((x + y) / SQ); }
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
-  const padX = Math.ceil(VW / 2) + 8, padTop = Math.ceil(VH / 2) + 70, padBottom = Math.ceil(VH / 2) + 8;
+  const padX = Math.ceil(PW / 2) + 8, padTop = Math.ceil(PH / 2) + 70, padBottom = Math.ceil(PH / 2) + 8;
   window.PP_SCENE = { scale: S, shadowX: 1.3, shadowY: -.12, viewWidth: VW, viewHeight: VH,
     width: Math.ceil((u1 - u0) * S) + padX * 2, height: Math.ceil((v1 - v0) * S * .5) + padTop + padBottom,
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612050723"></script>
-<script src="items.js?v=202612050723"></script>
-<script src="pfx.js?v=202612050723"></script>
-<script src="pfx-ui.js?v=202612050723"></script>
+<script src="engine.js?v=202612050833"></script>
+<script src="items.js?v=202612050833"></script>
+<script src="pfx.js?v=202612050833"></script>
+<script src="pfx-ui.js?v=202612050833"></script>
 <script>window.TRAIN = true;</script>
-<script src="dungeon.js?v=202612050723"></script>
-<script src="town.js?v=202612050723"></script>
-<script src="portal.js?v=202612050723"></script>
-<script src="riftcrack.js?v=202612050723"></script>
-<script src="game.js?v=202612050723"></script>
-<script src="dragon.js?v=202612050723"></script>
-<script src="doom.js?v=202612050723"></script>
-<script src="worldmap.js?v=202612050723"></script>
-<script src="coop.js?v=202612050723"></script>
-<script src="train.js?v=202612050723"></script>
+<script src="dungeon.js?v=202612050833"></script>
+<script src="town.js?v=202612050833"></script>
+<script src="portal.js?v=202612050833"></script>
+<script src="riftcrack.js?v=202612050833"></script>
+<script src="menu.js?v=202612050833"></script>
+<script src="game.js?v=202612050833"></script>
+<script src="dragon.js?v=202612050833"></script>
+<script src="doom.js?v=202612050833"></script>
+<script src="worldmap.js?v=202612050833"></script>
+<script src="coop.js?v=202612050833"></script>
+<script src="train.js?v=202612050833"></script>
 </body>
 </html>

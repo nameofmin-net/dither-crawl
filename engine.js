@@ -4,7 +4,8 @@
 const SCENE = window.PP_SCENE || {};
 const W = SCENE.width || 360, H = SCENE.height || 280, S = SCENE.scale || 10; // Dither Crawl: size and scale made configurable
 // Dither Crawl: W x H is the whole baked world; the canvas shows a VW x VH window of it (the camera)
-const VW = SCENE.viewWidth || W, VH = SCENE.viewHeight || H;
+// 12/5: 화면 크기는 게임 중에도 바뀜(setViewSize: 창 크기·메뉴 「게임 해상도」) — 세상(W x H)은 그대로, 보이는 창만
+let VW = SCENE.viewWidth || W, VH = SCENE.viewHeight || H;
 const SIN = 0.5, COS = Math.sqrt(3) / 2, R2 = Math.SQRT2;
 const OX = SCENE.ox == null ? W / 2 : SCENE.ox, OY = SCENE.oy == null ? H / 2 + (SCENE.originY || 0) : SCENE.oy;
 let SHADOW_X = SCENE.shadowX == null ? 1.3 : SCENE.shadowX, SHADOW_Y = SCENE.shadowY == null ? -.12 : SCENE.shadowY;
@@ -29,16 +30,26 @@ function bakeLeafShadows() {
 const canvas = document.getElementById('c');
 canvas.width = VW; canvas.height = VH;
 const ctx = canvas.getContext('2d');
-const image = ctx.createImageData(VW, VH);
+let image = ctx.createImageData(VW, VH);
 const SCROLLS = VW !== W || VH !== H;
 const pix = SCROLLS ? new Uint32Array(W * H) : new Uint32Array(image.data.buffer);
-const screenPix = new Uint32Array(image.data.buffer);
+let screenPix = new Uint32Array(image.data.buffer);
 // camera: top-left corner of the visible window, and the clip rectangle that all drawing stays inside
 let viewX = 0, viewY = 0, clipX0 = 0, clipY0 = 0, clipX1 = W - 1, clipY1 = H - 1;
 function setClip(x0, y0, x1, y1) { clipX0 = Math.max(0, x0 | 0); clipY0 = Math.max(0, y0 | 0); clipX1 = Math.min(W - 1, x1 | 0); clipY1 = Math.min(H - 1, y1 | 0); }
 function setView(x, y) {
   viewX = clamp(Math.round(x), 0, W - VW); viewY = clamp(Math.round(y), 0, H - VH);
   setClip(viewX - 3, viewY - 3, viewX + VW + 2, viewY + VH + 2);
+}
+// Dither Crawl 12/5: 보이는 창 크기 바꾸기(캔버스·화면 버퍼만 새로, 세상 버퍼는 그대로). 세상보다 크게는 못 함. 바뀌었으면 true
+function setViewSize(w, h) {
+  if (!SCROLLS) return false;
+  w = Math.max(64, Math.min(W, Math.round(w))); h = Math.max(64, Math.min(H, Math.round(h)));
+  if (w === VW && h === VH) return false;
+  VW = w; VH = h; canvas.width = VW; canvas.height = VH;
+  image = ctx.createImageData(VW, VH); screenPix = new Uint32Array(image.data.buffer);
+  setView(viewX, viewY);
+  return true;
 }
 // copy a rectangle of src into dst (both world sized), only inside the clip
 function copyClip(dst, src) {

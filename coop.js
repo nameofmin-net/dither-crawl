@@ -15,9 +15,14 @@
    불리면 'hurt'로 친구에게 넘겨 친구가 제 방어도로 맞아요. 투사체(포자·구슬·화살)·보스 대표기(sigs)는 생길 때 친구에게 복사해 친구 쪽에서
    제 캐릭터와 판정해요. 둘 다 경험치는 전부(killEnemy를 양쪽이 돌림), 골드·아이템은 줍는 사람, 조각·최고층은 둘 다.
 
+   친구가 쓴 평타·모아 치기·스킬은 'act' 신호 하나(무엇을·어느 쪽으로)만 보내고, 받는 쪽이 '그림자 세계'에서 같은 game.js 코드로 다시 돌려 그려요
+   (친구 거울 = 주인공, 친구 캐릭터로 바꿔 끼움, 화살·칼자국·지대·XFX 같은 주인공 몫 목록은 따로, 몹은 그림자 사본, COOP_GH 동안 피해·죽음·드롭·글 없음).
+   그래서 몸짓(휘두르기·도약·몸짓 박자·활 자세…)은 자세 신호에서 빼고 그림자 세계가 돌려요. 즉사기는 방장이 'doom'(보스·씨앗·노리는 사람)으로 알리고 둘이 같은 바닥을 그려
+   저마다 제 캐릭터만 판정해요.
    game.js 갈고리(window.Coop이 있을 때만): update 몹 루프(target·mobTick), hurtPlayer(거울이면 넘김), dealDamage(hitInfo·onHit), killEnemy(거울은 방장이 알릴 때만),
    dropAt(친구는 안 만듦·방장은 알림), pickUp(pick), openChest(chest), changeZone(zoneChange·zoneReady), 출구(exit), draw(draw), drawLabels(label),
-   renderRift(panel·riftBestNow·riftLv0), deathUI(deathNote), frame(tick), changeZone(seedOf), doorTick(door)·openDoor(openDoor), phaseStart(phaseOn), 메뉴 「파티」 버튼(#partybtn → open).
+   renderRift(panel·riftBestNow·riftLv0), deathUI(deathNote), frame(tick), changeZone(seedOf), doorTick(door)·openDoor(openDoor), phaseStart(phaseOn), 메뉴 「파티」 버튼(#partybtn → open),
+   attack·holdRelease·castSkill(act), draw(drawFx: 그림자 세계 그림). doom.js(doomStart·doomEnd·me).
    도감은 안 읽음. 시험: node tools/coop/test.js (window.COOP_TEST { auth } + 가짜 Firestore(page.route)). */
 (() => {
   if (window.GALLERY) return;
@@ -41,7 +46,7 @@
   // ---- 상태 ----
   const S = { on: false, host: false, guest: false, state: 'idle', code: '', note: '', inv: null, synced: false, hostReady: false, zone: null, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null };
   let AUTH = null, pc = null, chEv = null, chSt = null, P = null, pollT = 0, linkT = 0, lastRx = 0, cancelled = false;
-  let lastTick = 0, poseT = 0, snapT = 0, pingT = 0, hudT = 0, lastPose = {}, HITQ = [], FXQ = [], deadAt = 0, deadSent = false, exitT = 0, invT = 0;
+  let lastTick = 0, poseT = 0, snapT = 0, pingT = 0, hudT = 0, lastPose = {}, HITQ = [], FXQ = [], deadAt = 0, deadSent = false, exitT = 0, invT = 0, heldOn = false, sigT = 0, sigC = '';
 
   // ---- 로그인 토큰 ----
   async function auth() {
@@ -280,7 +285,7 @@
   function teardown() {
     clearInterval(pollT); clearTimeout(linkT); clearInterval(invT);
     try { if (chEv) chEv.close(); } catch (e) {} try { if (chSt) chSt.close(); } catch (e) {} try { if (pc) pc.close(); } catch (e) {}
-    pc = chEv = chSt = null; HITQ = []; FXQ = []; lastPose = {};
+    pc = chEv = chSt = null; ghReset(); NI.clear(); HITQ = []; FXQ = []; lastPose = {}; heldOn = false; sigC = '';
     const wasOn = S.on, host = S.host;
     Object.assign(S, { on: false, host: false, guest: false, state: 'idle', code: '', inv: null, synced: false, hostReady: false, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null });
     P = null; PR.hbT = -1e9;   // 접속 목록의 '파티 중' 표시를 바로 고쳐요
@@ -324,13 +329,15 @@
 
   // ---- 메시지 ----
   function onMsg(m) {
+    if (!P) return;   // 끊은 뒤에 늦게 온 꾸러미
     switch (m.t) {
       case 'ping': return;
+      case 'act': if (GH.q.length < 40) GH.q.push({ ...m, _at: performance.now() }); return;   // 친구가 쓴 평타·스킬: 다음 프레임에 그림자 세계에서
       case 'hi': {   // 상대 캐릭터: 능력치는 그 캐릭터로 바꿔 끼워 계산 (camp.js swap처럼)
         P.name = m.name; P.lvl = m.lvl; P.best = m.best; P.C = m.C; if (m.Z) P.zone = m.Z.z;
         const C0 = C, ST0 = ST; C = P.C; try { P.ST = computeStats(); } catch (e) { P.ST = ST0; } finally { C = C0; ST = ST0; }
         P.M.maxHp = P.ST ? P.ST.maxHp : 1; P.M.hp = P.M.maxHp; render(); hud();
-        if (S.guest && m.Z) follow(m.Z);   // 파티에 들어오면 방장이 있는 곳으로
+        if (S.guest && m.Z && !m.re) follow(m.Z);   // 파티에 들어오면 방장이 있는 곳으로 (re: 장비·스킬이 바뀌어 다시 보낸 것이면 안 따라감)
         return;
       }
       case 'p': {   // 자세
@@ -358,10 +365,12 @@
       case 'gone': if (S.guest) { const U = new Set(m.U); G.enemies = G.enemies.filter(e => !e.net || !U.has(e.uid)); } return;
       case 'die': if (S.guest) { const e = byUid(m.u); if (e) { e.netDie = true; e.lastHit = m.lh ? { ...m.lh, t: G.time } : e.lastHit; e.hp = 0; e.x = e._tx ?? e.x; e.y = e._ty ?? e.y; killEnemy(e); } } return;
       case 'hit': if (S.host) for (const h of m.H) applyHit(h); return;
-      case 'fx': if (S.guest) for (const [u, d, crit] of m.H) { const e = byUid(u); if (!e || !alive(e)) continue; e.hp -= d; e._hpL = e.hp; e.flash = .1; e.squash = .14; addFloater(e.x, e.y, 1.5 + (e.type === 'boss' ? 1.6 : e.type === 'elite' ? .5 : 0), d, crit ? SIGNAL : WHITE, crit); try { hitPfx(e, crit, null); } catch (err) {} } return;
+      case 'fx': if (S.guest) for (const [u, d, crit, h] of m.H) { const e = byUid(u); if (!e || !alive(e)) continue; { const pend = Math.max(0, (e._hpL ?? e.hp) - e.hp), base = h != null ? h : (e._hpL ?? e.hp) - d; e._hpL = base; e.hp = base - pend; } e.flash = .1; e.squash = .14; addFloater(e.x, e.y, 1.5 + (e.type === 'boss' ? 1.6 : e.type === 'elite' ? .5 : 0), d, crit ? SIGNAL : WHITE, crit); try { hitPfx(e, crit, null); } catch (err) {} } return;
       case 'hurt': if (S.guest) { const A = m.u != null ? byUid(m.u) : null; G.atkE = A && alive(A) ? A : null; try { hurtPlayer(m.raw, m.fx, m.fy, m.lvl, m.strong, m.src); } finally { G.atkE = null; } } return;
       case 'proj': if (S.guest) { for (const l of m.L || []) G.lobs.push(l); for (const o of m.O || []) G.orbs.push(o); for (const a of m.A || []) G.foeArrows.push(a); } return;
       case 'sig': if (S.guest) { G.sigs = G.sigs || []; for (const g of m.S) G.sigs.push(g); } return;
+      case 'doom': if (S.guest && window.Doom) Doom.netStart(byUid(m.u), m); return;   // 즉사기: 같은 바닥을 그리고 나만 판정
+      case 'doomx': if (S.guest && window.Doom) Doom.netEnd(byUid(m.u), m.why); return;
       // ---- 드롭·상자·출구 ----
       case 'drop': if (S.guest) G.drops.push({ ...m.d, net: true }); return;
       case 'take': if (S.host) { const d = G.drops.find(x => x.id === m.id); if (d) { G.drops = G.drops.filter(x => x !== d); send({ t: 'took', id: m.id, who: 'g' }); } } return;
@@ -370,7 +379,7 @@
       case 'exit': if (S.host && G.rift && G.rift.cleared && !G.changing) { try { toast(`${P.name}이(가) 아래층 길로 들어가요`, 2); } catch (e) {} startRift(G.rift.depth + 1); } return;
     }
   }
-  const byUid = u => G.enemies.find(e => e.uid === u);
+  const byUid = u => G.enemies.find(e => e.uid === u), NI = new Map();   // NI: 친구 쪽, 방장이 붙인 짧은 번호 → 몹
 
   // ---- 파티 이동: 방장이 이끌고 친구가 따라가요 ----
   // 방장 changeZone 맨 앞: 어디로 가는지(구역·씨앗·균열 층) 알려요. 친구 changeZone 맨 앞: 따라가는 길이면 그대로, 제 발로 가면 파티와 떨어져요(apart)
@@ -383,7 +392,7 @@
     hud();
   }
   function zoneReady(z) {   // changeZone 끝
-    S.zone = z;
+    S.zone = z; ghReset();
     if (!S.on) return;
     if (S.host) { S.hostReady = true; S.hz = z; if (P && P.ready) { if (P.zone === z) sendRoster(); else send({ t: 'zone', Z: zoneInfo() }); } hud(); return; }   // 친구가 옛 구역으로 준비됐다고 했으면(내가 굽는 동안 들어옴) 지금 자리를 한 번 더
     if (S.follow && S.follow.z === z) arrive(z);
@@ -436,7 +445,7 @@
     hud();
   }
   function takeRoster(m) {
-    G.enemies = G.enemies.filter(e => e.yard); G.drops = [];
+    G.enemies = G.enemies.filter(e => e.yard); G.drops = []; NI.clear();
     for (const en of m.E) spawnFrom(en);
     for (const d of m.D) G.drops.push({ ...d, net: true });
     for (const i of m.O) { const c = (G.chests || []).find(x => x.i === i); if (c && !c.open) { c.open = true; c.t = 9; } }
@@ -478,23 +487,49 @@
   function phaseOn(boss) { if (S.on && S.host && S.synced) send({ t: 'phase', u: boss ? boss.uid : null }); }
 
   // ---- 몹 거울 ----
-  const SKIP = new Set(['x', 'y', 'uid', 'hx', 'hy', 'net', 'netDie', 'pal', 'affix', 'coopTg', 'hitSet', 'yard', 'lastHit']);
+  // 숫자는 소수 둘째 자리까지. 고르게 변하는 값(타이머·걸음·자리·방향)은 기울기(초당)를 같이 보내 친구 쪽이 이어 가고, 그 예상에서 벗어날 때만 다시 보내요
+  const SKIP = new Set(['x', 'y', 'uid', 'hx', 'hy', 'net', 'netDie', 'pal', 'affix', 'coopTg', 'hitSet', 'yard', 'lastHit', 'flT', 'stT']);   // flT·stT: 방장 길찾기 시계
   const numArr = v => Array.isArray(v) && v.length <= 24 && v.every(x => typeof x === 'number' ? isFinite(x) : !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length <= 8 && Object.values(x).every(y => typeof y === 'number' && isFinite(y)));
-  function fieldsOf(e, L) {   // 바뀐 숫자·글자·참거짓(과 예고 줄·웅덩이 자리 같은 작은 숫자 배열)만 (L: 지난번에 보낸 값)
-    const out = {}; let n = 0;
+  const EXACT = new Set(['hp', 'maxHp', 'gauge', 'lvl', 'stage']);   // 그대로 (기울기 없음: 체력은 친구 쪽이 'hit'로 셈)
+  const FIX = { flash: 1, hitFrz: 1, upT: 1 };   // 친구 쪽 mobTick이 스스로 0까지 줄이는 값 (친구가 때려도 켜져서 기울기 대신)
+  const q2 = v => Math.round(v * 100) / 100, REFRESH = new Set(['x', 'y', 'yaw', 'hp', 'state']);
+  const ext = (v, r, el) => { const n = v + r * el; return r && (v > 0 && n < 0 || v < 0 && n > 0) ? 0 : n; };   // 기울기로 이어 가기 (0을 지나면 0)
+  const tolOf = k => k === 'x' || k === 'y' ? .12 : k === 'yaw' ? .08 : 0;   // 자리·방향은 친구 쪽이 부드럽게 따라가요
+  function fieldsOf(e, L, now, force) {   // 바뀐 것만 (L: 지난번에 보낸 값·기울기·시각)
+    const out = {}, R = L._r || (L._r = {}), T = L._t || (L._t = {}), PV = L._p || (L._p = {}), PT = L._q || (L._q = {}), PR = L._s || (L._s = {}); let n = 0;
+    const put = (k, v, num) => {
+      if (num) {
+        const has = PT[k] != null && now > PT[k], pv0 = PV[k], pr0 = PR[k], dv = has ? (k === 'yaw' ? angD(v, pv0) : v - pv0) : 0, r0 = has ? dv / (now - PT[k]) : 0;
+        PV[k] = v; PT[k] = now; PR[k] = has ? r0 : null;
+        const ex = EXACT.has(k), fx = FIX[k], ang = k === 'yaw';
+        if (typeof L[k] === 'number' && !(force && force.has(k))) {
+          const el = now - T[k];
+          const pr = fx ? Math.max(0, L[k] - el) : ex ? L[k] : ext(L[k], R[k] || 0, el);
+          const d = ang ? Math.abs(angD(v, pr)) : Math.abs(v - pr);
+          if (d <= (ex ? 0 : tolOf(k) || Math.min(.25, Math.max(.04, Math.abs(v) * .05)))) return;
+        }
+        L[k] = v; T[k] = now; out[k] = v; n++;
+        if (ex || fx) return;
+        let r = Math.abs(dv) <= .3 || pr0 != null && Math.abs(r0 - pr0) < Math.max(.5, Math.abs(r0) * .3) ? r0 : 0;   // 확 뛴 값(타이머 새로 맞춤·순간이동)은 기울기 0, 같은 빠르기로 두 번 변하면 그 기울기
+        r = Math.round(r * 10) / 10; if (Math.abs(r) < .15 || Math.abs(r) > 30) r = 0;
+        const r1 = R[k] || 0;
+        if (force && force.has(k) || (r === 0) !== (r1 === 0) || Math.abs(r - r1) > Math.max(.3, Math.abs(r1) * .25)) { R[k] = r; out[k] = [v, r]; }   // 기울기는 꽤 바뀌었을 때만: [값, 기울기]
+        return;
+      }
+      if (L[k] !== v) { L[k] = v; out[k] = v; n++; }
+    };
     for (const k in e) {
       if (k[0] === '_' || SKIP.has(k)) continue;
       const v = e[k], t = typeof v;
-      if (t === 'object' && v !== null) { if (!numArr(v)) continue; const j = JSON.stringify(v); if (L[k] !== j) { L[k] = j; out[k] = v; n++; } continue; }
-      if (t === 'number' ? !isFinite(v) : t !== 'string' && t !== 'boolean') continue;
-      if (L[k] !== v) { L[k] = v; out[k] = v; n++; }
+      if (t === 'number') { if (isFinite(v)) put(k, q2(v), true); }
+      else if (t === 'string' || t === 'boolean') put(k, v, false);
+      else if (t === 'object' && v !== null && numArr(v)) { const j = JSON.stringify(v); if (L[k] !== j) { L[k] = j; out[k] = { a: v }; n++; } }   // 작은 숫자 배열(예고 줄 e.lines 같은 것)은 { a: 배열 }로 싸서([값, 기울기] 쌍과 구분, unpack이 풂)
     }
-    const x = Math.round(e.x * 100) / 100, y = Math.round(e.y * 100) / 100;
-    if (L.x !== x || L.y !== y) { L.x = x; L.y = y; out.x = x; out.y = y; n++; }
+    put('x', q2(e.x), true); put('y', q2(e.y), true);
     return n ? out : null;
   }
   const spawnKind = e => e.type === 'elite' || e.type === 'boss' ? e.type : (e.dn || e.alias || e.type);
-  function fullOf(e) { e._last = {}; return { u: e.uid, k: spawnKind(e), x: e.x, y: e.y, lvl: e.lvl, pal: e.pal || null, affix: e.affix || null, f: fieldsOf(e, e._last) || {} }; }
+  function fullOf(e) { e._last = {}; if (!e._ni) e._ni = S.ni = (S.ni | 0) + 1; const f = fieldsOf(e, e._last, G.time) || {}; delete f.x; delete f.y; return { u: e.uid, n: e._ni, k: spawnKind(e), x: q2(e.x), y: q2(e.y), lvl: e.lvl, pal: e.pal || null, affix: e.affix || null, f }; }
   function spawnFrom(en) {
     if (byUid(en.u)) return;
     const n0 = G.enemies.length;
@@ -502,22 +537,30 @@
     else try { spawnEnemy(en.k, en.x, en.y, en.lvl); } catch (e) { try { spawnEnemy(en.f.type || 'horn', en.x, en.y, en.lvl); } catch (e2) { return; } }
     if (G.enemies.length === n0) return;
     const e = G.enemies[G.enemies.length - 1];
-    Object.assign(e, en.f); e.uid = en.u; e.x = e._tx = en.x; e.y = e._ty = en.y; e._tyaw = e.yaw; e.net = true; e.pal = en.pal; e.affix = en.affix || e.affix; e._hpL = e.hp; e._gL = e.gauge || 0; if (e.awake) e._intro = 1;
+    unpack(e, en.f); Object.assign(e, en.f); e.uid = en.u; if (en.n) NI.set(en.n, e); e.x = e._tx = en.x; e.y = e._ty = en.y; e._tyaw = e.yaw; e.net = true; e.pal = en.pal; e.affix = en.affix || e.affix; e._hpL = e.hp; e._gL = e.gauge || 0; if (e.awake) e._intro = 1;
+  }
+  function unpack(e, f) {   // [값, 기울기] → 값 (기울기는 e._rt), { a: 배열 } → 배열 (예고 줄 같은 작은 숫자 배열 거울)
+    for (const k in f) { const v = f[k]; if (!v || typeof v !== 'object') continue; if (!Array.isArray(v)) { if (v.a !== undefined) f[k] = v.a; continue; } f[k] = v[0]; const R = e._rt || (e._rt = {}); if (v[1]) R[k] = v[1]; else delete R[k]; }
   }
   function takeSnap(m) {
     for (const [u, f] of m.E) {
-      const e = byUid(u); if (!e) continue;
-      if (f.x != null) { e._tx = f.x; e._ty = f.y; if (hyp(f.x - e.x, f.y - e.y) > 4) { e.x = f.x; e.y = f.y; } }
+      const e = u >= 1 ? NI.get(u) : byUid(u); if (!e || !e.net) continue;
+      unpack(e, f);
+      const pend = 'hp' in f && e._hpL != null ? Math.max(0, e._hpL - e.hp) : 0, pg = 'gauge' in f && e._gL != null ? Math.max(0, (e.gauge || 0) - e._gL) : 0;   // 내가 깎아 두고 아직 안 보낸 몫은 남겨요
+      if (f.x != null) e._tx = f.x; if (f.y != null) e._ty = f.y;
+      if (e._tx != null && hyp(e._tx - e.x, e._ty - e.y) > 4) { e.x = e._tx; e.y = e._ty; }
       for (const k in f) { if (k === 'x' || k === 'y') continue; if (k === 'yaw') { e._tyaw = f.yaw; continue; } e[k] = f[k]; }
-      if ('hp' in f) e._hpL = f.hp; if ('gauge' in f) e._gL = f.gauge;
+      if ('hp' in f) { e._hpL = f.hp; e.hp = f.hp - pend; } if ('gauge' in f) { e._gL = f.gauge; e.gauge = f.gauge + pg; }
       if (f.awake === true && e.type === 'boss' && !e._intro) { e._intro = 1; try { bossIntro(e); bossVoice(e, 'roar', 1.15); } catch (err) {} }   // 방장이 보스를 깨우면 친구도 소개를 봐요
     }
   }
   // 친구 쪽 몹 루프: AI 대신 보간. 내가 깎아 둔 체력(dealDamage)은 'hit'로 보내고 1 아래로는 안 떨어뜨려요(죽음은 방장이 알려 줘요)
   function mobTick(e, dt) {
+    if (e.doom && window.Doom) Doom.netTick(e, dt);   // 방장이 알린 즉사기
+    if (e._rt && e.state !== 'dead') for (const k in e._rt) { const r = e._rt[k]; if (k === 'x') { if (e._tx != null) e._tx += r * dt; } else if (k === 'y') { if (e._ty != null) e._ty += r * dt; } else if (k === 'yaw') { if (e._tyaw != null) e._tyaw += r * dt; } else if (typeof e[k] === 'number') e[k] = ext(e[k], r, dt); }   // 방장이 보낸 기울기로 이어 가기
     if (e._tx != null) { const k = 1 - Math.pow(.0001, dt); e.x += (e._tx - e.x) * k; e.y += (e._ty - e.y) * k; }
     if (e._tyaw != null) e.yaw += angD(e._tyaw, e.yaw) * (1 - Math.pow(.001, dt));
-    e.flash = Math.max(0, (e.flash || 0) - dt); e.t -= dt; if (e.hitFrz > 0) e.hitFrz -= dt; if (e.upT > 0) e.upT -= dt;
+    e.flash = Math.max(0, (e.flash || 0) - dt); if (e.hitFrz > 0) e.hitFrz -= dt; if (e.upT > 0) e.upT -= dt;
     if (e.state === 'dead') return;
     if (e._hpL == null) e._hpL = e.hp;
     const d = e._hpL - e.hp, g = (e.gauge || 0) - (e._gL || 0), hi = e._hi || null;
@@ -575,8 +618,114 @@
     send({ t: 'go', z, side }); try { setStatus(`방장과 함께 ${zoneName(z)}(으)로 가요`, 2); } catch (e) {}
     return true;
   }
+  // 즉사기(doom.js): 방장이 시작·끝을 알려요
+  function doomStart(e, o) { if (S.on && S.host && S.synced && !e.net) send({ t: 'doom', u: e.uid, id: o.id, seed: o.seed, tg: o.tg, ex: r2(o.ex), ey: r2(o.ey), eyaw: r2(o.eyaw || 0), tx: r2(o.tx), ty: r2(o.ty) }); }
+  function doomEnd(e, why) { if (S.on && S.host && S.synced && !e.net) send({ t: 'doomx', u: e.uid, why }); }
   const riftBestNow = () => S.on && P ? Math.max(C.riftBest || 0, P.best || 0) : (C.riftBest || 0);
   const peerLevel = () => S.on && P ? P.lvl || 1 : 0;
+
+  // ---- 그림자 세계: 친구가 쓴 평타·모아 치기·스킬을 내 화면에서 다시 돌려요 (그림만) ----
+  // 친구 거울(P.M)을 주인공으로, 친구 캐릭터(P.C·P.ST)로 바꿔 끼우고, 주인공 몫 목록(화살·칼자국 fx·지대·XFX·분신·매…)은 따로 둔 것(GH.pv)으로
+  // 바꿔 끼워 game.js 코드를 그대로 돌려요. 몹은 그림자 사본(Object.create: 읽으면 진짜 몹, 써도 진짜는 그대로)으로 넘기고, GHOST가 서 있는 동안
+  // 피해·죽음·드롭·그로기·상태 글·진동은 game.js가 막아요. 돌고 나서 바뀐 G 값은 그림자 세계 몫으로 챙기고 내 것은 되돌려요(SHARED는 같이 씀).
+  const GH_SHARED = new Set(['floaters', 'sparks', 'drops', 'lobs', 'orbs', 'mists', 'clouds', 'zaps', 'bombs', 'flames', 'foeArrows', 'chests', 'sigs', 'icicles', 'spikes',
+    'pxs', 'poofs', 'motes', 'bits', 'dusts', 'cracks', 'rocks', 'debris', 'door', 'rift', 'merch', 'curse', 'pet', 'lit', 'cam', 'time', 'paused', 'changing', 'area', 'kills',
+    'cleared', 'trail', 'fin', 'finCam', 'bossCall', 'pitSaid', 'exitCd', 'dtLast', 'dnBombs', 'dnBooms', 'dnCarts', 'dnLines', 'dnPools', 'dnShots', 'dnWebs', 'drOrbs', 'drVoids', 'ogBinds', 'ogWaves']);
+  const GH_SPECIAL = new Set(['player', 'over', 'enemies', 'keys', 'mouse']);
+  const GH_MOTION = ['act', 'at', 'atk', 'atkCd', 'released', 'shot', 'slammed', 'dash', 'hold', 'chan', 'leap', 'bwA', 'volley', 'charge', 'mv', 'lockT', 'skAnim', 'swingSk', 'onRelease', 'queued'];
+  const UNSET = {};
+  const GH = { pv: null, q: [], err: 0, off: false, key: '', keyT: -9 };
+  function ghSeed() {   // 처음엔 주인공 몫 목록이 모두 비어 있어요
+    const pv = { xfx: [], hawk: null, knives: [], shades: [], gather: [], kickTr: [], dgTr: [], spins: [], trapsShut: [], cds: {}, cdFull: {} };
+    for (const k in G) {
+      if (GH_SHARED.has(k) || GH_SPECIAL.has(k) || k in pv) continue;
+      const v = G[k];
+      if (Array.isArray(v)) pv[k] = []; else if (v instanceof Set) pv[k] = new Set(); else if (v instanceof Map) pv[k] = new Map();
+    }
+    return pv;
+  }
+  function ghReset() {
+    GH.pv = null; GH.q = [];
+    if (P && P.M) for (const k of GH_MOTION) P.M[k] = k === 'atkCd' || k === 'lockT' ? 0 : null;
+  }
+  const ghVol = M => { const p = G.player, d = p ? hyp(M.x - p.x, M.y - p.y) : 0; return .62 * Math.max(.12, Math.min(1, 1 - (d - 5) / 16)); };
+  function ghRun(fn, o = {}) {
+    if (!P || !P.C || GH.off || !G.player || G.player === P.M) return;
+    const M = P.M, pv = GH.pv || (GH.pv = ghSeed()), saved = {}, before = {};
+    for (const k in pv) { saved[k] = k in G ? G[k] : UNSET; G[k] = pv[k]; }
+    for (const k in G) if (!GH_SHARED.has(k) && !GH_SPECIAL.has(k)) before[k] = G[k];
+    const P0 = G.player, O0 = G.over, E0 = G.enemies, K0 = G.keys, MS0 = G.mouse, C0 = C, ST0 = ST, R0 = typeof RECOLOR !== 'undefined' ? RECOLOR : null, mx = M.x, my = M.y;
+    G.player = M; G.over = false; C = P.C; if (P.ST) ST = P.ST;
+    G.enemies = o.noFoes ? [] : E0.map(e => Object.create(e));
+    const ks = new Set(M.kh || []); if (GH.key && G.time < GH.keyT) ks.add(GH.key); G.keys = ks; G.mouse = null;
+    COOP_GH = { yaw: M._tyaw != null ? M._tyaw : M.yaw, vol: ghVol(M) };
+    try { fn(M); }
+    catch (err) { GH.err++; if (GH.err <= 3) console.warn('coop ghost', err); if (GH.err > 60) { GH.off = true; console.warn('coop ghost off'); } for (const k of GH_MOTION) M[k] = k === 'atkCd' || k === 'lockT' ? 0 : null; }
+    finally {
+      COOP_GH = null;
+      M.x = mx; M.y = my;   // 몸 자리는 자세 신호가 정해요
+      G.player = P0; G.over = O0; G.enemies = E0; G.keys = K0; G.mouse = MS0; C = C0; ST = ST0; if (typeof RECOLOR !== 'undefined') RECOLOR = R0;
+      for (const k in G) {
+        if (GH_SHARED.has(k) || GH_SPECIAL.has(k)) continue;
+        const v = G[k];
+        if (k in pv) pv[k] = v;
+        else if (!(k in before)) { pv[k] = v; saved[k] = UNSET; }
+        else if (v !== before[k]) { pv[k] = v; saved[k] = before[k]; }
+      }
+      for (const k in saved) { if (saved[k] === UNSET) delete G[k]; else G[k] = saved[k]; }
+    }
+  }
+  // 내 쪽: 평타·모아 치기·스킬을 쓰면 신호 하나 (game.js attack·holdRelease·castSkill 끝에서)
+  const r2 = v => Math.round(v * 100) / 100;
+  function act(k, o = {}) { if (!S.on || !S.synced || COOP_GH) return; send({ ...o, t: 'act', k, y: o.y != null ? r2(o.y) : undefined, t2: o.t != null ? r2(o.t) : undefined }); }
+  // 친구 쪽 신호를 그림자 세계에서 다시 돌림 (매 프레임 ghostTick 안에서)
+  function ghAct(M, a) {
+    COOP_GH.yaw = a.y != null ? a.y : COOP_GH.yaw; M.yaw = COOP_GH.yaw;
+    if (a.k === 'a') {   // 평타: 친구 쪽에서 이미 막는 조건을 지나왔으니 그대로 시작
+      M.roll = 0; M.chan = null; M.lockT = 0; M.mv = null; M.leap = null; M.atk = 0; M.atkCd = 0; M.at = null; M.hold = null; M.queued = false;
+      attack();
+    } else if (a.k === 'r') {   // 모아 치기
+      M.roll = 0; M.chan = null; M.lockT = 0; M.mv = null; M.leap = null; M.atk = 0; M.atkCd = 0; M.at = null; M.volley = null;
+      M.hold = { t: a.t2 || 0 }; holdRelease();
+    } else if (a.k === 's' && a.id && typeof SKILLS !== 'undefined' && SKILLS[a.id]) {   // 스킬
+      const ck = G.castKey; G.castKey = a.k2 || ''; if (a.k2) { GH.key = a.k2; GH.keyT = G.time + .4; G.keys.add(a.k2); }
+      M.hold = null; M.volley = null;
+      try { castSkill(a.id, true); } finally { G.castKey = ck; }
+    } else if (a.k === 'h') M.hold = a.on ? { t: 0 } : null;   // 모으기 시작·그만
+  }
+  const GH_BUSY = ['act', 'dash', 'hold', 'chan', 'leap', 'bwA', 'volley', 'charge', 'mv', 'skAnim'];
+  function ghBusy(M) {   // 친구가 뭔가 하는 중이거나 화살·칼자국·지대가 남아 있으면 매 프레임, 아니면 버프 시간만 가끔
+    if (GH.q.length || M.lockT > 0) return true;
+    for (const k of GH_BUSY) if (M[k]) return true;
+    const pv = GH.pv; if (!pv) return true;
+    for (const k in pv) { const v = pv[k]; if (Array.isArray(v) ? v.length : v instanceof Set || v instanceof Map ? v.size : k === 'hawk' && v) return true; }
+    return false;
+  }
+  function ghostTick(dt) {
+    const M = P.M;
+    if (M.dead) { if (GH.q.length) GH.q = []; GH.acc = 0; return; }
+    GH.acc = (GH.acc || 0) + dt;
+    if (GH.acc < .066 && !ghBusy(M)) return;
+    dt = Math.min(.1, GH.acc); GH.acc = 0;
+    ghRun(M => {
+      const now = performance.now();
+      while (GH.q.length) { const a = GH.q.shift(); if (now - a._at < 2500) ghAct(M, a); }
+      COOP_GH.yaw = M._tyaw != null ? M._tyaw : M.yaw;
+      if (M.atkCd > 0) M.atkCd = Math.max(0, M.atkCd - dt);
+      actTick(M, dt); if (M.leap) leapTick(M, dt);
+      updateXfx(dt); dashTick(M, dt); clonesTick(dt); heroHits(M); arrowsTick(dt);
+      updateSkills(dt); updateGather(dt);
+      G.fx = G.fx.filter(fxLive);
+    });
+  }
+  // 그리기: 주인공 단계(몸·분신·단검)와 스킬 그림 단계(칼자국·화살·지대·XFX·불상…)
+  function ghDrawHero() {
+    ghRun(M => { G.over = !!M.dead; if (typeof RECOLOR !== 'undefined') RECOLOR = null; if (M.veilT > 0) drawVeiledHero(); else drawHero(); if (!M.dead) { drawShades(); drawKnives(); } }, { noFoes: true });
+  }
+  function drawFx() {
+    if (!S.on || !P || !P.C || !S.synced || G.changing || P.M.dead) return;
+    ghRun(() => { drawArrowBodies(); drawAshes(); drawClones(); drawSkillFx(); drawLeapFx(); drawXfx(); drawBuddhas(true); drawKickFx(); drawDgTrails(); drawFxList(); drawGather(); drawArrowTrails(); }, { noFoes: true });
+  }
 
   // ---- 매 프레임 ----
   function tick(dt) {
@@ -595,15 +744,23 @@
       const mv = hyp(M.x - x0, M.y - y0);
       if (mv > .0005 && dt > 0) { M.vx = (M.x - x0) / dt; M.vy = (M.y - y0) / dt; try { gaitAdvance(M, mv, hyp(M.vx, M.vy), dt, angD(Math.atan2(M.vy, M.vx), M.yaw)); } catch (e) {} }
       else { M.vx = M.vy = 0; }
-      if (M.atk) M.at += dt; if (M.roll > 0) M.roll -= dt; if (M.dash) { M.dash.t -= dt; if (M.dash.t <= 0) M.dash = null; } if (M.hold) M.hold.t += dt; if (M.chan) M.chan.t += dt;
+      if (M.roll > 0) M.roll -= dt;
       M.iframe = Math.max(0, (M.iframe || 0) - dt); M.hurt = Math.max(0, (M.hurt || 0) - dt);
     }
+    // 친구가 쓴 평타·스킬: 그림자 세계 (휘두르기·도약·몸짓·화살·칼자국·지대…)
+    if (shared && !G.paused && P.C) ghostTick(dt);
+    // 내 모으기 시작·그만 (모아 치기는 holdRelease가 'r'로)
+    if (!!(p && p.hold) !== heldOn) { heldOn = !heldOn; act('h', { on: heldOn ? 1 : 0 }); }
+    // 장비·스킬이 바뀌면 캐릭터를 다시 보내요 (친구 화면의 무기·스킬 그림이 맞게)
+    if ((sigT += dt) > 1) { sigT = 0; const sg = JSON.stringify([C.level, C.equip, C.skills, C.para]); if (sg !== sigC) { if (sigC) send({ t: 'hi', ...hello(), re: 1 }); sigC = sg; } }
     // 내 자세 보내기 (바뀐 값만)
     if (p && (poseT += dt) > POSE_MS / 1000) {
       poseT = 0;
       const f = {};
-      for (const k of POSE_KEYS) { let v = p[k]; if (v && typeof v === 'object') v = prim(v); const j = v == null ? null : JSON.stringify(v); if (lastPose[k] !== j) { lastPose[k] = j; f[k] = v == null ? null : v; } }
-      send({ t: 'p', x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, yaw: Math.round(p.yaw * 100) / 100, hp: Math.round(p.hp), mhp: ST.maxHp, f }, true);
+      for (const k of POSE_KEYS) { let v = p[k]; if (typeof v === 'number') v = Math.round(v * 1000) / 1000; const j = v == null ? null : JSON.stringify(v); if (lastPose[k] !== j) { lastPose[k] = j; f[k] = v == null ? null : v; } }
+      { const kh = []; for (const o of [p.chan, p.mv, p.charge]) if (o && o.key && G.keys.has(o.key)) kh.push(o.key); const j = kh.join(); if (lastPose.kh !== j) { lastPose.kh = j; f.kh = kh; } }   // 누르고 있는 스킬 키 (채널·모으기 스킬이 친구 화면에서도 그만큼)
+      const m = { t: 'p', x: r2(p.x), y: r2(p.y), yaw: r2(p.yaw), hp: Math.round(p.hp), mhp: ST.maxHp }; for (const k in f) { m.f = f; break; }
+      send(m, true);
     }
     // 죽음·부활
     if (G.over && !deadSent) { deadSent = true; deadAt = G.time; send({ t: 'dead' }); }
@@ -613,16 +770,19 @@
     if (S.host && shared && (snapT += dt) > SNAP_MS / 1000) {
       snapT = 0;
       const dj = JSON.stringify(doorPkt()); if (dj !== S.doorSent) { S.doorSent = dj; send({ t: 'door', D: doorPkt() }); }
-      const E = [], NEW = [], seen = new Set();
+      const E = [], NEW = [], seen = new Set(); S.snapN = ((S.snapN | 0) + 1) % 20;
       for (const e of G.enemies) {
         if (e.yard) continue; seen.add(e.uid);
         if (!e._sent) { e._sent = 1; coopHp(e); NEW.push(fullOf(e)); continue; }
-        const f = fieldsOf(e, e._last || (e._last = {})); if (f) E.push([e.uid, f]);
+        const L = e._last || (e._last = {});
+        if (!e.awake && e.state !== 'dead' && L.x === q2(e.x) && L.y === q2(e.y)) { if (e._zz) continue; e._zz = 1; } else e._zz = 0;   // 가만히 자는 몹은 한 번 보내고 쉬어요
+        const fr = e.awake && e.state !== 'dead' && ((e.uid * 1e6 | 0) + S.snapN) % 20 === 0 ? REFRESH : null;   // 2초마다 한 번은 자리·방향·상태·체력을 다시 (잃어버린 꾸러미 메우기)
+        const f = fieldsOf(e, L, G.time, fr); if (f) E.push([e._ni || e.uid, f]);   // 짧은 번호 (uid는 긴 소수)
       }
       if (NEW.length) send({ t: 'spawn', E: NEW });
       if (!S.sentU) S.sentU = new Set(); const gone = []; for (const u of S.sentU) if (!seen.has(u)) gone.push(u); for (const u of seen) S.sentU.add(u); for (const u of gone) S.sentU.delete(u);
       if (gone.length) send({ t: 'gone', U: gone });
-      if (E.length || FXQ.length) { send({ t: 'm', E, ts: now }, true); if (FXQ.length) { send({ t: 'fx', H: FXQ }); FXQ = []; } }
+      if (E.length || FXQ.length) { send({ t: 'm', E, ts: now }, true); if (FXQ.length) { for (const q of FXQ) { const e = byUid(q[0]); q.push(e ? Math.round(e.hp) : null); } send({ t: 'fx', H: FXQ }); FXQ = []; } }   // fx: 방장 쪽 남은 체력도 (스냅샷과 겹쳐 두 번 깎이지 않게)
       const L = [], O = [], A = [], SG = [];
       for (const l of G.lobs) if (!l._sent) { l._sent = 1; L.push(prim(l)); }
       for (const o of G.orbs) if (!o._sent) { o._sent = 1; O.push(prim(o)); }
@@ -634,7 +794,8 @@
     if (S.guest && HITQ.length) { send({ t: 'hit', H: HITQ }); HITQ = []; }
     if ((hudT += dt) > .1) { hudT = 0; hud(); }
   }
-  const POSE_KEYS = ['walk', 'gaitK', 'runK', 'gaitS', 'gaitV', 'stepRel', 'roll', 'rx', 'ry', 'iframe', 'hurt', 'atk', 'at', 'atkDir', 'offTurn', 'heldZ', 'combatT', 'aimT', 'fistGw', 'fsGuardT', 'veilT', 'lockT', 'recallOn', 'skAnim', 'shWideT', 'guardT', 'act', 'dash', 'hold', 'chan', 'leap', 'bwA', 'volley', 'charge'];
+  // 자세: 걸음·구르기·맞음만. 휘두르기·스킬 몸짓(act·dash·leap·mv·chan·bwA…)은 'act' 신호로 그림자 세계가 돌려요
+  const POSE_KEYS = ['walk', 'gaitK', 'runK', 'gaitS', 'gaitV', 'stepRel', 'roll', 'rx', 'ry', 'iframe', 'hurt', 'heldZ', 'recallOn'];
   function revive() {   // 친구 옆에서 일어나요
     const p = G.player, M = P.M;
     G.over = false; p.hp = Math.round(ST.maxHp * .5); const [x, y] = besideOf(M.x, M.y); p.iframe = 2; p.hurt = 0; p.heal = 0; deadSent = false;
@@ -646,9 +807,7 @@
   // ---- 그리기: 상대 캐릭터·이름표 ----
   function draw() {
     if (!S.on || !P || !P.C || !S.synced || G.changing) return;
-    const M = P.M, P0 = G.player, over = G.over, C0 = C, ST0 = ST;
-    G.player = M; G.over = !!M.dead; C = P.C; if (P.ST) ST = P.ST;
-    try { if (typeof RECOLOR !== 'undefined') RECOLOR = null; drawHero(); } catch (e) {} finally { G.player = P0; G.over = over; C = C0; ST = ST0; }
+    ghDrawHero();
   }
   function label(want, onView) {
     if (!S.on || !P || !S.synced || G.changing) return;
@@ -792,9 +951,9 @@ html.touch #coopinv{top:50px}`;
   addEventListener('pagehide', () => { if (S.on) send({ t: S.host ? 'end' : 'leave' }); if (PR.wrote && AUTH) { PR.wrote = false; fsReq('DELETE', presPath(AUTH.uid), null, { keepalive: true }).catch(() => null); } });
   window.Coop = {
     get on() { return S.on; }, get host() { return S.host; }, get guest() { return S.guest; }, get synced() { return S.synced; }, get state() { return S.state; }, get peer() { return P; },
-    make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, label, panel, deathNote, hud, open, close, goHost,
+    make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, pick, chest, chestOpened, exit,
     zoneChange, zoneReady, seedOf, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
-    _test: { S: () => S, P: () => P, PR: () => PR, send },
+    _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };
 })();

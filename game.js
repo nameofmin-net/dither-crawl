@@ -3484,6 +3484,8 @@ const G = {
   player: null, enemies: [], floaters: [], sparks: [], drops: [], arrows: [], lobs: [], orbs: [], mists: [], clouds: [], zaps: [], ashes: [], clones: [], bombs: [], flames: [], foeArrows: [], motes: [], skillQ: [], spins: [], traps: [], discs: [], fields: [], hammers: [], poofs: [], cds: {},
   mouse: null, keys: new Set(), trail: null, lit: [true, false], cam: null, fx: [], pxs: [], spikes: [], chests: [], changing: false, exitCd: 0,
 };
+// 협동(coop.js): 친구가 쓴 평타·스킬을 내 화면에서 '그림자 세계'로 다시 돌리는 동안 { yaw 조준, vol 소리 크기 }. 그동안은 그림만 — 피해·죽음·드롭·글·진동 없음
+let COOP_GH = null;
 function newPlayer(at) {
   const l = MAP.lanterns[C.cp || 0] || MAP.lanterns[0] || { x: 0, y: 0 };   // 동굴엔 등불이 없어요
   const [x, y] = at || [l.x + 1.2, l.y + 1];
@@ -4647,7 +4649,7 @@ function hud() {
   $('dust').textContent = C.dust;
 }
 let statusTimer = 0;
-function setStatus(t, hold = 2.4) { $('status').textContent = touchText(t); statusTimer = hold; }
+function setStatus(t, hold = 2.4) { if (COOP_GH) return; $('status').textContent = touchText(t); statusTimer = hold; }
 let toastTimer = 0;
 /* 구역 이름: fades in over the middle of the screen when you arrive, then away */
 function zoneTitle(z) {
@@ -4657,7 +4659,7 @@ function zoneTitle(z) {
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
-function toast(html, hold = 2.2) { const t = $('toast'); t.innerHTML = touchText(html); t.style.display = 'block'; toastTimer = hold; }
+function toast(html, hold = 2.2) { if (COOP_GH) return; const t = $('toast'); t.innerHTML = touchText(html); t.style.display = 'block'; toastTimer = hold; }
 // 터치 화면에선 키보드 키 대신 버튼 이름으로 (안내·알림·상태 글)
 const TOUCH_TXT = [['P 능력치 창', '능력치 창'], ['F를 누르면', '손 버튼을 누르면'], [' F로 ', ' 손 버튼으로 '], ['U 창에서 스킬을 끌어다 놓으세요', '스킬 창 오른쪽 단축키 칸에 놓아요'], ['U 창', '스킬 창'],
   ['클릭하거나 진열대로 끌면 팔기', '두 번 누르면 팔기'], ['클릭하거나 창고로 끌면 맡겨요.', '두 번 누르면 맡겨요.'], ['I로 열어서', '가방을 열어'], ['I에서 「정리」', '가방에서 「정리」'], ['C 키에', 'C 버튼에'],
@@ -4734,14 +4736,14 @@ function pollPad() {
   pad.down = now;
 }
 function padRumble(strong, weak, ms) {
-  if (!pad.on) return;
+  if (!pad.on || COOP_GH) return;
   try { const g = navigator.getGamepads()[pad.idx], v = g && g.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) {}
 }
 /* 모바일 터치(12/1): 왼쪽 아래 조이스틱(12/2: 기본은 고정, 메뉴 「조이스틱 조정」에서 누른 자리·자리·크기 — joyCfg), 오른쪽 아래 공격·구르기·스킬 4칸·궁극기·물약·줍기, 위에 창 버튼.
    공격·스킬을 누르면 가장 가까운 적을 자동으로 겨눈다. 터치 기기(html.touch, index.html 머리 스크립트)에서만 만든다 */
 const touch = { on: false, move: [0, 0], aim: null, aimT: -9, held: new Set(), el: null, t: 0, slots: [] };
 const TOUCHY = () => document.documentElement.classList.contains('touch');
-const stickAim = () => pad.aim != null ? pad.aim : touch.aim;
+const stickAim = () => COOP_GH ? COOP_GH.yaw : pad.aim != null ? pad.aim : touch.aim;
 function touchTarget(range) {
   const p = G.player; let best = null, bd = range, bs = 1e9;
   for (const e of G.enemies) { if (!alive(e) || e.state === 'spawn') continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.r || .5); if (d > bd) continue; const s = d + Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw)) * .8; if (s < bs) { bs = s; best = e; } }
@@ -5131,8 +5133,10 @@ function buildTouch() {
   }
   for (const b of ui.querySelectorAll('.top button')) b.addEventListener('click', ev => { ev.stopPropagation(); ensureAudio(); if (b.dataset.full) goFullLand(); else { padKey('keydown', b.dataset.k); padKey('keyup', b.dataset.k); } });
   { const h = document.querySelector('#opening .ohint span'); if (h) h.textContent = '왼쪽 조이스틱 이동 · 오른쪽 버튼 공격 · 메뉴는 오른쪽 위'; }
-  { const g = document.querySelector('#menu .mgrid'); if (g) { const b = document.createElement('button'); b.type = 'button'; b.id = 'joybtn'; b.textContent = joyLabel();
-    b.addEventListener('click', ev => { ev.stopPropagation(); toggleMenu(false); joyEdit(); }); const t = g.querySelector('[data-act=title]'); if (t) t.before(b); else g.appendChild(b); } }
+  { const g = $('menujoy') || document.querySelector('#menu .mgrid'); if (g) { const b = document.createElement('button'); b.type = 'button'; b.id = 'joybtn'; b.className = 'sbtn'; b.textContent = joyLabel();
+    b.addEventListener('click', ev => { ev.stopPropagation(); toggleMenu(false); joyEdit(); });
+    if (g.id === 'menujoy') { g.className = 'srow'; g.innerHTML = '<div class="sl"><b>조이스틱</b><small>자리·크기·고정 방식을 진짜 화면 위에서 끌어서 맞춰요</small></div><div class="sc"></div>'; g.querySelector('.sc').appendChild(b); }
+    else { const t = g.querySelector('[data-act=title]'); if (t) t.before(b); else g.appendChild(b); } } }
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 조이스틱', '이동 · 메뉴 「조이스틱 조정」에서 자리·크기, 고정/누른 자리'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
       ['공격 둘레 네 칸', '스킬 · 「1/2」로 쪽을 넘겨 여덟 개까지 · 빈 칸(+)을 누르거나 「1/2」를 꾹 누르면 버튼 배치 창'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
@@ -5421,6 +5425,7 @@ function moveInput() {
 }
 function aimYaw() {
   const p = G.player;
+  if (COOP_GH) return COOP_GH.yaw;
   if (stickAim() != null) return stickAim();
   if (!G.mouse) return p.yaw;
   const g = unproject(G.mouse.x + viewX, G.mouse.y + viewY + 1.2 * COS * S); // aim at chest height
@@ -6070,7 +6075,7 @@ function skillHit(e, mult, groggy = 0) { if (!alive(e)) return;
 function stunFoe(e, t) { if (!alive(e) || e.type === 'boss') return; e.stun = Math.max(e.stun || 0, e.type === 'elite' ? t * .5 : t); }
 // 그로기 규칙: elites and bosses fill a gauge; ordinary enemies are stunned for a moment instead
 function addGroggy(e, n) {
-  if (!alive(e)) return;
+  if (!alive(e) || COOP_GH) return;
   n *= pasGroggy();
   if (e.type === 'elite' || e.type === 'boss') {
     if (e.state === 'groggy' || e.lock > 0) return;
@@ -8250,6 +8255,7 @@ function drawHoldBar(p) {
 function holdRelease() {
   const p = G.player, h = p && p.hold; if (!h) return; p.hold = null;
   if (h.t < HOLD_MIN || G.over || p.roll > 0) { attack(); return; }
+  if (!COOP_GH && window.Coop && Coop.on) Coop.act('r', { t: h.t, y: aimYaw() });   // 협동: 모아 치기
   G.yardCharge = G.time;   // 수련장 안내: 이 뒤에 허수아비에 닿으면 모아 치기로 쳐요
   const k = Math.min(1, (h.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)), hand = C.equip.main, b = hand ? BASES[hand.base] : null;
   if (ST.mainBase.kind === 'fist') { spinKick(k); return; }   // 격투: 모아 치면 돌려차기
@@ -8598,7 +8604,8 @@ function camShakeXY() {
   if (K) { const u = (G.time - K.t0) / K.T; if (u >= 1 || u < 0 || STILL) G.camKick = null; else { const m = K.a * (1 - u) * (1 - u); kx = K.dx * m; ky = K.dy * m; } }
   const Q = G.camQuake;   // 방향 떨림(fsQuake): 맞은 쪽으로 빠르게 앞뒤로 흔들리다 잦아들어요
   if (Q) { const u = (G.time - Q.t0) / Q.T; if (u >= 1 || u < 0 || STILL) G.camQuake = null; else { const m = Q.amp * (1 - u) * (1 - u) * Math.cos((G.time - Q.t0) * Q.hz * 6.283); kx += Q.dx * m; ky += Q.dy * m; } }
-  return amp || kx || ky ? [((Math.random() * 2 - 1) * amp + kx) | 0, ((Math.random() * 2 - 1) * amp + ky) | 0] : [0, 0];
+  const sk = window.DISP ? DISP.shake / 100 : 1;   // 메뉴 「화면 흔들림」 세기
+  return (amp || kx || ky) && sk > 0 ? [Math.round(((Math.random() * 2 - 1) * amp + kx) * sk), Math.round(((Math.random() * 2 - 1) * amp + ky) * sk)] : [0, 0];
 }
 // 방향 떨림: 세상 방향 a로 amp 픽셀만큼 빠르게 앞뒤로 흔들리다 T초에 잦아들어요(묵직한 한 방). a가 'v'면 위아래로(땅울림)
 function fsQuake(a, amp, T, hz = 22) {
@@ -11581,17 +11588,22 @@ function skillFx(id, s, cost) {
     glint(p.x, p.y, 1, [200, 220, 255], true); setStatus(`메아리 · ${s.name}`, 1);
   });
 }
-function castSkill(id) {
+function castSkill(id, gh) {   // gh: 협동 친구가 쓴 스킬을 그림자 세계에서 다시 돌림(coop.js) — 막는 조건·마나·대기 시간·버프 칸 없이 그림만
   const p = G.player, s = SKILLS[id];
-  if (p.lockT > 0) return false;
-  if (p.recallOn) cancelRecall('귀환이 끊겼어요');   // 스킬을 쓰면 귀환은 멈춰요
-  if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .12) return false; p.leap = null; }   // 공중에서는 다른 스킬을 못 써요
+  if (!s) return false;
+  if (gh) p.leap = null;
+  else {
+    if (p.lockT > 0) return false;
+    if (p.recallOn) cancelRecall('귀환이 끊겼어요');   // 스킬을 쓰면 귀환은 멈춰요
+    if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .12) return false; p.leap = null; }   // 공중에서는 다른 스킬을 못 써요
+  }
   p.yaw = aimYaw(); p.combatT = 0; p.swingEmp = null; p.charge = null;
+  const yaw0 = p.yaw;
   G.castRole = s.role;
   const basicOn = p.at != null && !p.swingSk && !p.onRelease, mk = ST.mainBase.kind;   // 평타를 휘두르던 중이면: 아직 안 나간 화살·마력탄·칼질은 거두고 스킬로 (스킬과 평타가 같이 나가지 않게)
   const cancelBasic = () => { if (basicOn && p.at != null && !p.swingSk && (mk === 'shoot' || mk === 'staff' ? !p.shot : !p.released)) { p.at = null; p.atk = 0; } };
   const cost = manaCost(id);
-  if ((p.mp ?? ST.maxMp) < cost) { setStatus('마나가 모자라요', 1); sound('block'); return false; }
+  if (!gh && (p.mp ?? ST.maxMp) < cost) { setStatus('마나가 모자라요', 1); sound('block'); return false; }
   const tw = SK_TW[s.tier] || 0, rk = Math.max(1, rankOf(id));
   G.lastCast = { id, t: G.time };   // 버프 칸: 이 스킬이 건 효과로 묶어요
   G.skPunch = { id, t: G.time, tw, rk };   // 첫 타격의 무게: armed before go(), since many skills strike inside it
@@ -11602,7 +11614,7 @@ function castSkill(id) {
   try { fail = s.go(potency(id)); } finally { G.curSk = null; G.skHush = false; }
   for (const k in BUFF_INFO) if ((p[k] || 0) > bsnap[k] + .05) {   // 바로 건 효과는 이 스킬 것
     if (!BUFF_INFO[k].neg) p[k] += (p[k] - bsnap[k]) * (skDur() - 1);   // 무기 옵션 '스킬 지속 시간': 이번에 늘어난 만큼에 더
-    BUFF_SRC[k] = { src: id, T: p[k] }; buffPrev[k] = p[k];
+    if (!gh) { BUFF_SRC[k] = { src: id, T: p[k] }; buffPrev[k] = p[k]; }
   }
   if (fail) { setStatus(fail, 1); return false; }
   p.hold = null; p.volley = null;   // 연사 중이던 화살도 접어요(다음 발이 스킬 동작을 덮지 않게). 모으던 평타는 접어요: 왼쪽을 꾹 누른 채 스킬을 쓰면, 왼쪽을 뗄 때 모아 치기가 스킬 동작을 끊고 나가지 않게 (격투 스킬은 startMove가 이미 접음)
@@ -11617,6 +11629,7 @@ function castSkill(id) {
   if (G.shades && G.shades.length && id !== 'st_u_clones') shadeEcho(.8);   // 스킬을 쓰면 분신이 적에게 번쩍 날아가 찔러요
   G.cds[id] = s.cd * (1 - .04 * (Math.max(1, rankOf(id)) - 1)) * (1 - (ST.cdr || 0) / 100) * (runeOf(id) === 'swift' ? .7 : 1);
   (G.cdFull = G.cdFull || {})[id] = G.cds[id];   // 단축키 칸의 대기 막대가 실제 대기 시간으로 차오르게
+  if (!gh && window.Coop && Coop.on) Coop.act('s', { id, y: yaw0, k2: G.castKey || '' });   // 협동: 친구 화면에서도 이 스킬을 그려요
   return true;
 }
 
@@ -11629,7 +11642,7 @@ function ultCut(s) {
   for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283, r = 2.4 + (k % 3) * .5; G.sparks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: .4 + (k % 4) * .4, vx: -Math.cos(a) * r * 3.2, vy: -Math.sin(a) * r * 3.2, vz: 0, t: 0, life: .3, color: col, small: k % 2 === 0 }); }
   later(.12, () => { G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 3.4, col, T: .45, slam: true }); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 5.5, col: [255, 244, 214], T: .6 }); burst(p.x, p.y, 1.2, 30, col); if (!s.noPillar) G.fx.push({ type: 'pillar', t0: G.time }); sound('heavy'); });   // 몸짓 궁극기(격투)는 빛기둥이 동작을 가리지 않게 빼요
   sound('level');
-  const el = $('ultcut'); if (!el || G.demo) return;
+  const el = $('ultcut'); if (!el || G.demo || COOP_GH) return;
   el.style.setProperty('--uc', ROLE_C[s.role]);
   el.querySelector('.nm').innerHTML = `<small>궁극기</small>${s.name}<small>${MASTERY_NAME[s.w]}</small>`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
@@ -11709,7 +11722,7 @@ function swapWeapons() {
 }
 let keybarT = 0;
 function updateKeybar(dt) {
-  if ((keybarT -= dt) > 0) return; keybarT = .1;
+  if (COOP_GH || (keybarT -= dt) > 0) return; keybarT = .1;
   if (G.player) { buffTrack(G.player); updateBuffBar(); }
   const el = $('keybar'); if (!el) return;
   const set = (k, name, cd, max, ok) => { const b = el.querySelector(`[data-key="${k}"]`); if (!b) return; b.querySelector('em').textContent = name; b.classList.toggle('off', !ok);
@@ -12922,6 +12935,7 @@ function attack() {
   if (ST.mainBase.kind === 'shoot') sound('draw');
   if (ST.mainBase.kind === 'fist') fistCombo(p);
   if (G.shades && G.shades.length) shadeEcho(.4);   // 그림자 분신이 따라 쳐요
+  if (!COOP_GH && window.Coop && Coop.on) Coop.act('a', { y: p.yaw });   // 협동: 친구 화면에서도 이 평타를 그려요
 }
 // 주먹 5연타(12/1 밤): 잽 → 스트레이트 → 훅 → 앞차기 → 날아 차기(마무리, 날려 보냄). 앞 동작이 끝나고 FIST_COMBO_GAP 안에 다시 치면 이어져요
 // 노리는 적이 주먹 거리 밖이면(3.4칸 안) 순식간에 파고들어 붙어 쳐요(fsDashIn). 왼손이 비었을 때만 양손을 번갈아 써요 (방패·횃불을 든 왼손은 그대로)
@@ -13100,6 +13114,7 @@ function terrainEvents(dt) {
   }
 }
 function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
+  if (COOP_GH) return;
   const p = G.player;
   if (p.net) { if (window.Coop) Coop.hurtRemote(p, raw, fromX, fromY, attackerLevel, strong, src); return; }   // 협동: 친구 거울이 맞음 → 친구가 제 방어도로 맞아요
   if (p.iframe > 0 || G.over || p.veilT > 0) return;
@@ -13242,6 +13257,7 @@ function runeHit(e, dmg, rn, sk) {
   else if (rn === 'reap' && e.hp <= 0 && G.cds[sk] > 0) { G.cds[sk] = Math.max(0, G.cds[sk] - 1); glint(P.x, P.y, 1.6, RUNES.reap.c, false); }
 }
 function dealDamage(e, handItem, falloff = 1) {
+  if (COOP_GH) return;   // 협동: 친구 몫 다시 돌리기는 그림만 (피해는 친구 쪽이 'hit'로 보내요)
   if (e.yard) yardHit();
   const b = handItem ? BASES[handItem.base] : FIST, s = handItem ? itemStats(handItem) : FIST;
   const roll = s.min + Math.random() * (s.max - s.min);
@@ -14026,7 +14042,7 @@ function deathStyle(e, bodyC) {
   return null;
 }
 function killEnemy(e) {
-  if (e.state === 'dead') return;
+  if (e.state === 'dead' || COOP_GH) return;
   if (e.net && !e.netDie) { if (window.Coop) Coop.wantKill(e); return; }   // 협동 친구 쪽: 죽음은 방장이 알려 줄 때만 (그때까지 체력 1로 버팀)
   if (window.finaleKill && finaleKill(e)) return;   // 마지막 보스의 첫 쓰러짐·용·물러나 있는 동안 (dragon.js)
   e.state = 'dead'; e.t = e.type === 'boss' ? .35 : .6; G.kills++;
@@ -14532,7 +14548,7 @@ const UNID_CSS = `
 function unidCSS() { if (document.getElementById('unidcss')) return; const st = document.createElement('style'); st.id = 'unidcss'; st.textContent = UNID_CSS + SHOP_CSS; document.head.appendChild(st); }
 unidCSS();
 function dropAt(x, y, what) {
-  if (window.Coop && Coop.guest) return;   // 협동 친구 쪽: 드롭은 방장이 만들어 보내 줘요
+  if (COOP_GH || (window.Coop && Coop.guest)) return;   // 협동 친구 쪽: 드롭은 방장이 만들어 보내 줘요
   if (what.item && lootFiltered(what.item)) { dustAway(x, y, what.item); return; }
   if (what.item) hideItem(what.item);   // 유니크 이상은 옵션을 숨긴 채(미확인)로 떨어질 수 있어요
   const a = Math.random() * 6.283, d = .3 + Math.random() * .7;
@@ -14777,6 +14793,136 @@ function useLantern() {
 }
 
 /* ---------- update ---------- */
+// update()에서 떼어 낸 주인공 몫(12/5): 협동 친구가 쓴 평타·스킬도 coop.js 그림자 세계에서 같은 코드로 돌려요
+function actTick(p, dt) {   // the attack act: wind-up, cut, follow-through
+  if (p.at != null && !p.act) p.at = null;   // 동작이 지워진 휘두르기는 끝 (지운 곳이 p.at을 빠뜨려도 매 프레임 오류로 멈추지 않게)
+  if (p.at != null) {
+    p.at += dt;
+    const A = p.act;
+    if (!p.released && p.at >= A.wind) { p.released = true; releaseSwing(p); }
+    if (p.at >= A.wind + A.dur + A.rec) { p.at = null; p.atk = 0; }
+    else {
+      p.atk = 1;
+      // step into the blow during the cut
+      const ph = swingPhase(p), lunge = A.lunge ?? KINDS[ST.mainBase.kind].lunge;
+      if (ph.phase === 'cut' && !G.over) moveBy(p, Math.cos(p.yaw) * lunge / A.dur * dt, Math.sin(p.yaw) * lunge / A.dur * dt, .4);
+    }
+  }
+}
+function dashTick(p, dt) {
+  if (!p.dash) return;
+  p.dash.t -= dt;
+  moveBy(p, p.dash.vx * dt, p.dash.vy * dt, .4);
+  G.sparks.push({ x: p.x, y: p.y, z: .3 + Math.random() * .8, vx: -p.dash.vx * .15, vy: -p.dash.vy * .15, vz: .5, t: 0, life: .25, color: p.dash.col || [200, 230, 170], small: true });
+  if (!p.dash.noHit) for (const e of G.enemies) if (alive(e) && !p.hitSet.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + .8) {
+    p.hitSet.add(e); wake(e); { const was = G.curSk; G.curSk = p.dash.sk || null; try { if (G.curSk) { skFx('hit', e.x, e.y, .8); glint(e.x, e.y, 1 + (e.r || .5) * .6, ROLE_C[SKILLS[G.curSk].role], false); } dealDamage(e, C.equip.main, p.dash.mult || 1); } finally { G.curSk = was; } }
+    if (p.dash.groggy) addGroggy(e, p.dash.groggy);
+    if (p.dash.kb) shove(e, p.dash.kb);
+  }
+  if (p.dash.t <= 0) { const d = p.dash, was = G.curSk; p.dash = null; if (d.onEnd) { G.curSk = d.sk || null; try { d.onEnd(); } finally { G.curSk = was; } } }
+}
+function clonesTick(dt) {
+  for (const c of G.clones) {
+    c.t -= dt; c.life -= dt;
+    if (!c.done && c.t <= 0) {
+      c.done = true;
+      const b = c.hand ? BASES[c.hand.base] : FIST, reach = .6 + b.range, arc = KINDS[b.kind] ? KINDS[b.kind].arc : 1;
+      G.fx.push({ type: 'smear', kind: b.kind, x: c.x, y: c.y, yaw: c.yaw, dir: c.dir, reach, t0: G.time, sweep: .1, W: .55, ramp: SMEAR_RAMPS.shadow });
+      for (const e of G.enemies) {
+        if (!alive(e)) continue;
+        const d = Math.hypot(e.x - c.x, e.y - c.y);
+        if (d > reach + e.r || (Math.abs(angDiff(Math.atan2(e.y - c.y, e.x - c.x), c.yaw)) > arc && d > e.r + .3)) continue;
+        dealDamage(e, c.hand, .6 * c.k);
+      }
+    }
+  }
+  G.clones = G.clones.filter(c => c.life > 0);
+  for (const a of G.ashes) {
+    a.t -= dt;
+    for (const e of G.enemies) if (alive(e) && Math.hypot(e.x - a.x, e.y - a.y) < a.r + e.r * .5) { e.burn = Math.max(e.burn || 0, .6); e.burnDps = Math.max(e.burnDps || 0, a.dps); e.burnTick = e.burnTick || 0; }
+    if (Math.random() < dt * 14) G.sparks.push({ x: a.x + (Math.random() - .5) * a.r * 1.6, y: a.y + (Math.random() - .5) * a.r * 1.6, z: .05, vx: 0, vy: 0, vz: 1.5 + Math.random() * 1.5, t: 0, life: .5, color: Math.random() < .5 ? [255, 140, 50] : [120, 110, 104], small: true });
+  }
+  G.ashes = G.ashes.filter(a => a.t > 0);
+}
+function heroHits(p) {   // the player's hits
+  const kindName = ST.mainBase.kind, kind = KINDS[kindName];
+  const sph = p.atk > 0 ? swingPhase(p) : null;
+  if (sph && sph.phase !== 'wind') {
+    const k = sph.phase === 'cut' ? sph.k : 1;
+    const hand = p.offTurn ? C.equip.off : C.equip.main;
+    if (kindName === 'shoot') {
+      if (!p.shot) {
+        p.shot = true;
+        basicShot(p, hand);
+      }
+    } else if (kindName === 'staff') {
+      if (!p.shot && k >= .4) { p.shot = true; fireBolt(p, hand); }
+    } else if (kindName === 'smash' && !p.slammed && k >= .85) {
+      p.slammed = true; slamGround(p);
+    }
+    if (kindName !== 'shoot' && kindName !== 'staff' && sph.phase === 'cut' && k >= kind.from) {
+      const reach = .6 + (hand ? BASES[hand.base].range : FIST.range);
+      for (const e of G.enemies) {
+        if (!alive(e) || p.hitSet.has(e)) continue;
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d > reach + e.r) continue;
+        const rel = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw), tol = .3 + Math.atan2(e.r, Math.max(d, .3));
+        if (d > e.r + .3) {   // 모션 판정: only what the blade has swept through so far, and only as far as the tip has reached
+          if (Math.abs(rel) > (p.act.arc || kind.arc) + tol - .3) continue;
+          const H = SWEEP[kindName];
+          if (H && rel * (p.atkDir || 1) > -H + 2 * H * k + tol) continue;
+          if (kindName === 'thrust' && d - e.r > .5 + (reach - .5) * Math.min(1, k / .45) + .2) continue;
+        }
+        p.hitSet.add(e);
+        dealDamage(e, hand, p.act.mult || 1);
+      }
+    }
+  }
+}
+function arrowsTick(dt) {
+  const prk = projRangeK();
+  for (const ar of G.arrows) {
+    if (ar.home && !alive(ar.home) && ar.reseek) {   // 유도 화살(12/4): 대상이 쓰러지면 가까운 다음 적에게
+      let best = null, bd = 7; for (const e of G.enemies) { if (!alive(e) || (ar.hit && ar.hit.has(e))) continue; const d = Math.hypot(e.x - ar.x, e.y - ar.y); if (d < bd) { bd = d; best = e; } }
+      ar.home = best;
+    }
+    if (ar.home && alive(ar.home)) {   // 유도 화살: bend toward the mark (빛 날개 화살은 처음엔 크게 돌다가 갈수록 날카롭게 꺾여요)
+      const tr = ((ar.turn || 9) + (ar.turnUp || 0) * ar.t) * dt, want = Math.atan2(ar.home.y - ar.y, ar.home.x - ar.x), cur = Math.atan2(ar.dy, ar.dx), na = cur + Math.max(-tr, Math.min(tr, angDiff(want, cur)));
+      ar.dx = Math.cos(na); ar.dy = Math.sin(na);
+    }
+    if (ar.arcH) ar.z = AZ + ar.arcH * Math.sin(Math.PI * Math.min(1, ar.t / .5));   // 날아올랐다가 내리꽂혀요
+    const step = (ar.speed || 22) * dt, x0 = ar.x, y0 = ar.y;
+    ar.x += ar.dx * step; ar.y += ar.dy * step; ar.t += dt;
+    const flown = ar.home ? ar.t * (ar.speed || 22) : Math.hypot(ar.x - ar.sx, ar.y - ar.sy);
+    if (flown > (ar.range || 9) * prk || (!window.GALLERY && airBlocked(ar.x, ar.y) > .4)) { ar.dead = true; arrowHitFx(ar.x, ar.y, .9, Math.atan2(ar.dy, ar.dx), true); if (ar.burst) arBurst(ar, ar.x - ar.dx * .5, ar.y - ar.dy * .5); continue; }   // 도감엔 땅 격자가 없어 어디든 벽으로 나와서 벽 검사는 빼요(전엔 화살이 시위를 떠나자마자 사라졌음)
+    const pad = arHitW(ar), mx = ar.x - x0, my = ar.y - y0, ml = mx * mx + my * my || 1e-9;
+    let hits = null;
+    for (const e of G.enemies) {
+      if (!alive(e) || (ar.hit && ar.hit.has(e))) continue;
+      const h = clamp(((e.x - x0) * mx + (e.y - y0) * my) / ml, 0, 1);
+      if (Math.hypot(e.x - x0 - mx * h, e.y - y0 - my * h) < e.r + pad) (hits || (hits = [])).push([h, e]);
+    }
+    if (hits && hits.length > 1) hits.sort((a, b) => a[0] - b[0]);
+    if (hits) for (const [h, e] of hits) {
+      if (!alive(e)) continue;
+      const hx = ar.wide ? e.x - ar.dx * e.r * .6 : x0 + mx * h, hy = ar.wide ? e.y - ar.dy * e.r * .6 : y0 + my * h;   // 맞은 자리 (넓은 날개 화살은 그 적 앞)
+      const falloff = ar.noFall || flown <= 4 * prk || pasOn('bw_p_sniper') ? 1 : 1 - .4 * (flown - 4 * prk) / (5 * prk);
+      wake(e); G.runeSk = ar.sk || null; try { dealDamage(e, ar.item, falloff * (ar.mult || 1) * (ar.xk || 1)); } finally { G.runeSk = null; }
+      if (ar.groggy) addGroggy(e, ar.groggy);
+      if (ar.sk) { const was = G.curSk; G.curSk = ar.sk; skFx('hit', e.x, e.y, .8); G.curSk = was; }
+      if (ar.kb) { const a = Math.atan2(ar.dy, ar.dx); if (e.type !== 'boss') { e.vx += Math.cos(a) * ar.kb; e.vy += Math.sin(a) * ar.kb; } }
+      arrowHitFx(hx, hy, AZ, Math.atan2(ar.dy, ar.dx), false);
+      if (ar.wing != null) snipeHitFx(ar, e);
+      if (ar.onHit) ar.onHit(e, ar);
+      if (ar.pierce) { ar.hit.add(e); if (!ar.pierceMax || ar.hit.size < ar.pierceMax) continue; }   // pierceMax: 그만큼 맞히면 멈춤
+      if (ar.pn > 0) { ar.pn--; (ar.hit || (ar.hit = new Set())).add(e); continue; }   // 무기 옵션 '화살 관통'
+      if (!ar.wide) { ar.x = hx; ar.y = hy; }   // 화살은 맞은 자리에서 멈춰요
+      if (ar.burst) arBurst(ar, ar.x, ar.y);
+      ar.dead = true; break;
+    }
+  }
+  G.arrows = G.arrows.filter(a => !a.dead);
+}
 function update(dt) {
   if (statusTimer > 0 && (statusTimer -= dt) <= 0) $('status').textContent = '';
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').style.display = 'none';
@@ -14802,54 +14948,11 @@ function update(dt) {
   }
   for (const k of ['atkCd', 'roll', 'rollCd', 'rollCd2', 'rollCrit', 'iframe', 'hurt', 'chill', 'scorch']) p[k] = Math.max(0, (p[k] || 0) - dt);
   if (p.ultInv > 0) p.chill = 0;   // 격투가 궁극기 동안 무적(startMove inv): 피해 없이 서리로 느려지게 하는 것(서리 접두어·용의 웅덩이·대표기 냉기)도 안 걸려요
-  // the attack act: wind-up, cut, follow-through
-  if (p.at != null && !p.act) p.at = null;   // 동작이 지워진 휘두르기는 끝 (지운 곳이 p.at을 빠뜨려도 매 프레임 오류로 멈추지 않게)
-  if (p.at != null) {
-    p.at += dt;
-    const A = p.act;
-    if (!p.released && p.at >= A.wind) { p.released = true; releaseSwing(p); }
-    if (p.at >= A.wind + A.dur + A.rec) { p.at = null; p.atk = 0; }
-    else {
-      p.atk = 1;
-      // step into the blow during the cut
-      const ph = swingPhase(p), lunge = A.lunge ?? KINDS[ST.mainBase.kind].lunge;
-      if (ph.phase === 'cut' && !G.over) moveBy(p, Math.cos(p.yaw) * lunge / A.dur * dt, Math.sin(p.yaw) * lunge / A.dur * dt, .4);
-    }
-  }
+  actTick(p, dt);
   if (p.leap) leapTick(p, dt);
   updateRocks(dt); updateXfx(dt);
-  if (p.dash) {
-    p.dash.t -= dt;
-    moveBy(p, p.dash.vx * dt, p.dash.vy * dt, .4);
-    G.sparks.push({ x: p.x, y: p.y, z: .3 + Math.random() * .8, vx: -p.dash.vx * .15, vy: -p.dash.vy * .15, vz: .5, t: 0, life: .25, color: p.dash.col || [200, 230, 170], small: true });
-    if (!p.dash.noHit) for (const e of G.enemies) if (alive(e) && !p.hitSet.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + .8) {
-      p.hitSet.add(e); wake(e); { const was = G.curSk; G.curSk = p.dash.sk || null; try { if (G.curSk) { skFx('hit', e.x, e.y, .8); glint(e.x, e.y, 1 + (e.r || .5) * .6, ROLE_C[SKILLS[G.curSk].role], false); } dealDamage(e, C.equip.main, p.dash.mult || 1); } finally { G.curSk = was; } }
-      if (p.dash.groggy) addGroggy(e, p.dash.groggy);
-      if (p.dash.kb) shove(e, p.dash.kb);
-    }
-    if (p.dash.t <= 0) { const d = p.dash, was = G.curSk; p.dash = null; if (d.onEnd) { G.curSk = d.sk || null; try { d.onEnd(); } finally { G.curSk = was; } } }
-  }
-  for (const c of G.clones) {
-    c.t -= dt; c.life -= dt;
-    if (!c.done && c.t <= 0) {
-      c.done = true;
-      const b = c.hand ? BASES[c.hand.base] : FIST, reach = .6 + b.range, arc = KINDS[b.kind] ? KINDS[b.kind].arc : 1;
-      G.fx.push({ type: 'smear', kind: b.kind, x: c.x, y: c.y, yaw: c.yaw, dir: c.dir, reach, t0: G.time, sweep: .1, W: .55, ramp: SMEAR_RAMPS.shadow });
-      for (const e of G.enemies) {
-        if (!alive(e)) continue;
-        const d = Math.hypot(e.x - c.x, e.y - c.y);
-        if (d > reach + e.r || (Math.abs(angDiff(Math.atan2(e.y - c.y, e.x - c.x), c.yaw)) > arc && d > e.r + .3)) continue;
-        dealDamage(e, c.hand, .6 * c.k);
-      }
-    }
-  }
-  G.clones = G.clones.filter(c => c.life > 0);
-  for (const a of G.ashes) {
-    a.t -= dt;
-    for (const e of G.enemies) if (alive(e) && Math.hypot(e.x - a.x, e.y - a.y) < a.r + e.r * .5) { e.burn = Math.max(e.burn || 0, .6); e.burnDps = Math.max(e.burnDps || 0, a.dps); e.burnTick = e.burnTick || 0; }
-    if (Math.random() < dt * 14) G.sparks.push({ x: a.x + (Math.random() - .5) * a.r * 1.6, y: a.y + (Math.random() - .5) * a.r * 1.6, z: .05, vx: 0, vy: 0, vz: 1.5 + Math.random() * 1.5, t: 0, life: .5, color: Math.random() < .5 ? [255, 140, 50] : [120, 110, 104], small: true });
-  }
-  G.ashes = G.ashes.filter(a => a.t > 0);
+  dashTick(p, dt);
+  clonesTick(dt);
   if (p.queued && p.atkCd <= 0 && p.atk <= 0) { p.queued = false; attack(); }
   if (!G.over) {
     if (p.heal > 0) { const h = Math.min(p.heal, dt); p.hp = Math.min(ST.maxHp, p.hp + ST.maxHp * .4 * h / 2); p.heal -= h; }
@@ -14978,91 +15081,17 @@ function update(dt) {
     }
   }
 
-  // the player's hits
-  const kindName = ST.mainBase.kind, kind = KINDS[kindName];
-  const sph = p.atk > 0 ? swingPhase(p) : null;
-  if (sph && sph.phase !== 'wind') {
-    const k = sph.phase === 'cut' ? sph.k : 1;
-    const hand = p.offTurn ? C.equip.off : C.equip.main;
-    if (kindName === 'shoot') {
-      if (!p.shot) {
-        p.shot = true;
-        basicShot(p, hand);
-      }
-    } else if (kindName === 'staff') {
-      if (!p.shot && k >= .4) { p.shot = true; fireBolt(p, hand); }
-    } else if (kindName === 'smash' && !p.slammed && k >= .85) {
-      p.slammed = true; slamGround(p);
-    }
-    if (kindName !== 'shoot' && kindName !== 'staff' && sph.phase === 'cut' && k >= kind.from) {
-      const reach = .6 + (hand ? BASES[hand.base].range : FIST.range);
-      for (const e of G.enemies) {
-        if (!alive(e) || p.hitSet.has(e)) continue;
-        const d = Math.hypot(e.x - p.x, e.y - p.y);
-        if (d > reach + e.r) continue;
-        const rel = angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw), tol = .3 + Math.atan2(e.r, Math.max(d, .3));
-        if (d > e.r + .3) {   // 모션 판정: only what the blade has swept through so far, and only as far as the tip has reached
-          if (Math.abs(rel) > (p.act.arc || kind.arc) + tol - .3) continue;
-          const H = SWEEP[kindName];
-          if (H && rel * (p.atkDir || 1) > -H + 2 * H * k + tol) continue;
-          if (kindName === 'thrust' && d - e.r > .5 + (reach - .5) * Math.min(1, k / .45) + .2) continue;
-        }
-        p.hitSet.add(e);
-        dealDamage(e, hand, p.act.mult || 1);
-      }
-    }
-  }
+  heroHits(p);
   // arrows fly straight; past 4 tiles they hit softer, down to 60% at 9 (무기 옵션 '투사체 사거리'만큼 둘 다 멀리)
   // 판정 (12/4): 이번 프레임에 날아간 길(지난 자리 → 지금 자리) 전체로 재요 — 빠른 화살이 느린 프레임에 작은 적을 건너뛰지 않게.
   //   맞는 거리 = 적 몸 둘레 e.r + 화살 폭 arHitW(ar), 한 걸음에 여럿 걸리면 화살이 먼저 닿는 적부터
-  const prk = projRangeK();
-  for (const ar of G.arrows) {
-    if (ar.home && !alive(ar.home) && ar.reseek) {   // 유도 화살(12/4): 대상이 쓰러지면 가까운 다음 적에게
-      let best = null, bd = 7; for (const e of G.enemies) { if (!alive(e) || (ar.hit && ar.hit.has(e))) continue; const d = Math.hypot(e.x - ar.x, e.y - ar.y); if (d < bd) { bd = d; best = e; } }
-      ar.home = best;
-    }
-    if (ar.home && alive(ar.home)) {   // 유도 화살: bend toward the mark (빛 날개 화살은 처음엔 크게 돌다가 갈수록 날카롭게 꺾여요)
-      const tr = ((ar.turn || 9) + (ar.turnUp || 0) * ar.t) * dt, want = Math.atan2(ar.home.y - ar.y, ar.home.x - ar.x), cur = Math.atan2(ar.dy, ar.dx), na = cur + Math.max(-tr, Math.min(tr, angDiff(want, cur)));
-      ar.dx = Math.cos(na); ar.dy = Math.sin(na);
-    }
-    if (ar.arcH) ar.z = AZ + ar.arcH * Math.sin(Math.PI * Math.min(1, ar.t / .5));   // 날아올랐다가 내리꽂혀요
-    const step = (ar.speed || 22) * dt, x0 = ar.x, y0 = ar.y;
-    ar.x += ar.dx * step; ar.y += ar.dy * step; ar.t += dt;
-    const flown = ar.home ? ar.t * (ar.speed || 22) : Math.hypot(ar.x - ar.sx, ar.y - ar.sy);
-    if (flown > (ar.range || 9) * prk || (!window.GALLERY && airBlocked(ar.x, ar.y) > .4)) { ar.dead = true; arrowHitFx(ar.x, ar.y, .9, Math.atan2(ar.dy, ar.dx), true); if (ar.burst) arBurst(ar, ar.x - ar.dx * .5, ar.y - ar.dy * .5); continue; }   // 도감엔 땅 격자가 없어 어디든 벽으로 나와서 벽 검사는 빼요(전엔 화살이 시위를 떠나자마자 사라졌음)
-    const pad = arHitW(ar), mx = ar.x - x0, my = ar.y - y0, ml = mx * mx + my * my || 1e-9;
-    let hits = null;
-    for (const e of G.enemies) {
-      if (!alive(e) || (ar.hit && ar.hit.has(e))) continue;
-      const h = clamp(((e.x - x0) * mx + (e.y - y0) * my) / ml, 0, 1);
-      if (Math.hypot(e.x - x0 - mx * h, e.y - y0 - my * h) < e.r + pad) (hits || (hits = [])).push([h, e]);
-    }
-    if (hits && hits.length > 1) hits.sort((a, b) => a[0] - b[0]);
-    if (hits) for (const [h, e] of hits) {
-      if (!alive(e)) continue;
-      const hx = ar.wide ? e.x - ar.dx * e.r * .6 : x0 + mx * h, hy = ar.wide ? e.y - ar.dy * e.r * .6 : y0 + my * h;   // 맞은 자리 (넓은 날개 화살은 그 적 앞)
-      const falloff = ar.noFall || flown <= 4 * prk || pasOn('bw_p_sniper') ? 1 : 1 - .4 * (flown - 4 * prk) / (5 * prk);
-      wake(e); G.runeSk = ar.sk || null; try { dealDamage(e, ar.item, falloff * (ar.mult || 1) * (ar.xk || 1)); } finally { G.runeSk = null; }
-      if (ar.groggy) addGroggy(e, ar.groggy);
-      if (ar.sk) { const was = G.curSk; G.curSk = ar.sk; skFx('hit', e.x, e.y, .8); G.curSk = was; }
-      if (ar.kb) { const a = Math.atan2(ar.dy, ar.dx); if (e.type !== 'boss') { e.vx += Math.cos(a) * ar.kb; e.vy += Math.sin(a) * ar.kb; } }
-      arrowHitFx(hx, hy, AZ, Math.atan2(ar.dy, ar.dx), false);
-      if (ar.wing != null) snipeHitFx(ar, e);
-      if (ar.onHit) ar.onHit(e, ar);
-      if (ar.pierce) { ar.hit.add(e); if (!ar.pierceMax || ar.hit.size < ar.pierceMax) continue; }   // pierceMax: 그만큼 맞히면 멈춤
-      if (ar.pn > 0) { ar.pn--; (ar.hit || (ar.hit = new Set())).add(e); continue; }   // 무기 옵션 '화살 관통'
-      if (!ar.wide) { ar.x = hx; ar.y = hy; }   // 화살은 맞은 자리에서 멈춰요
-      if (ar.burst) arBurst(ar, ar.x, ar.y);
-      ar.dead = true; break;
-    }
-  }
-  G.arrows = G.arrows.filter(a => !a.dead);
+  arrowsTick(dt);
 
   // enemies
   if (G.enemies.some(e => e.awake && e.type !== 'boss')) flowUpdate(); else FLOW.on = false;   // 열린 맵 길찾기 격자
-  const CO = window.Coop && Coop.on, coOver = G.over;   // 협동(coop.js): 몹마다 노릴 사람을 고르고, 친구를 노리는 틱 동안만 G.player를 친구 거울로
+  const CO = window.Coop && Coop.on; let coOver = G.over;   // 협동(coop.js): 몹마다 노릴 사람을 고르고, 친구를 노리는 틱 동안만 G.player를 친구 거울로
   for (const e of G.enemies) {
-    if (CO) { G.player = p; G.over = coOver; }
+    if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }   // 이번 프레임에 내가 쓰러졌으면 그대로 (다음 몹 차례에 되살아나지 않게)
     if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
     if (e.net) { Coop.mobTick(e, dt); continue; }   // 협동 친구 쪽: 방장이 보내는 자리를 따라갈 뿐 AI는 없어요
     const tg = CO ? Coop.target(e, p) : p; if (tg !== p) { G.player = tg; G.over = false; }
@@ -15101,7 +15130,7 @@ function update(dt) {
     if (e.state === 'dead') continue;
     G.atkE = e;
     if (e.ev) evTick(e, edt, dx, dy, dist);
-    if (e.type === 'boss' && window.Doom && Doom.tick(e, dt, dx, dy, dist)) {}   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
+    if (e.type === 'boss' && window.Doom && Doom.tick(e, dt, dx, dy, dist, p, CO ? coOver : G.over)) {}   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
     else if (e.ev === 'goblin') goblinAI(e, edt, dx, dy, dist, spd);
     else if (e.ev === 'rival' && e.melee && !(e.stun > 0)) rivalMelee(e, edt, dx, dy, dist, spd);
     else if (e.stun > 0 && e.state !== 'groggy') { e.stun -= dt; }
@@ -15137,7 +15166,7 @@ function update(dt) {
         const w = flowSteer(e); if (w) { const m = Math.hypot(mx, my), a = Math.atan2(w.y - ey0, w.x - ex0); mx = Math.cos(a) * m; my = Math.sin(a) * m; e.yaw = a; } }
       if (!(PITS && pitFall(e, mx, my, flying))) { e.bonk = moveBy(e, mx, my, e.r); if (flying && alive(e) && Math.hypot(e.vx, e.vy) > 4 && (e.bonk || Math.hypot(e.x - ex0, e.y - ey0) < Math.hypot(mx, my) * .6)) wallSlam(e); } }
   }
-  if (CO) { G.player = p; G.over = coOver; }
+  if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }
   G.atkE = null;
   ageSpikes(dt);   // 이번 프레임에 바위를 흘린 보스가 없으면(쓰러짐·없음) 세상 시간으로
   // keep enemies from stacking on each other or the player
@@ -15189,7 +15218,7 @@ function update(dt) {
 
   for (const f of G.floaters) { f.t += dt; f.x += (f.vx || 0) * dt; f.y += (f.vy || 0) * dt; f.vz = (f.vz == null ? 1.6 : f.vz) - 5 * dt; f.z += Math.max(-.5, f.vz) * dt; }
   G.floaters = G.floaters.filter(f => f.t < (f.life || .8));
-  G.fx = G.fx.filter(f => G.time - f.t0 < (f.life || (f.type === 'pillar' ? 1.2 : f.type === 'aura' ? .85 : .6)));
+  G.fx = G.fx.filter(fxLive);
   for (const s of G.pxs) {
     s.t += dt; s.px = project(s.x, s.y, s.z);
     s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.vz -= 22 * dt;
@@ -18118,8 +18147,14 @@ function drawLeapFx() {
   }
 }
 const PX_SPARK = [rgb(255, 255, 255), rgb(255, 243, 166), rgb(255, 226, 107), rgb(255, 138, 42)];
+const fxLive = f => G.time - f.t0 < (f.life || (f.type === 'pillar' ? 1.2 : f.type === 'aura' ? .85 : .6));
 function drawAttackFx() {
   drawLeapFx(); drawXfx(); drawKickFx(); drawDgTrails();
+  drawFxList();
+  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); if (window.Doom) Doom.draw(); drawShard();   // Doom.draw: 즉사기 바닥 (doom.js)
+  drawPxs();
+}
+function drawFxList() {
   for (const f of G.fx) {
     if (f.type === 'smear') drawSmear(f);
     else if (f.type === 'streak') drawStreak(f);
@@ -18135,7 +18170,8 @@ function drawAttackFx() {
     else if (f.type === 'glint') drawGlint(f);
     else if (f.type === 'gring') drawGRing(f);
   }
-  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); if (window.Doom) Doom.draw(); drawShard();   // Doom.draw: 즉사기 바닥 (doom.js)
+}
+function drawPxs() {
   for (const s of G.pxs) {
     const q = project(s.x, s.y, s.z), c = PX_SPARK[clamp(Math.floor(s.t / s.life * 4), 0, 3)];
     const pts = [[q.sx, q.sy]];
@@ -19404,6 +19440,7 @@ function draw() {
   drawOrbs();
   for (const c of G.clouds) { const col = c.col || SPORE_C; ring(c.x, c.y, c.r, 26, col, true); ring(c.x, c.y, c.r * .55, 14, col, true); }
   drawAshes(); drawClones(); drawFireFx(); if (window.drawDragonFx) drawDragonFx(); drawRecall(); drawMotes(); drawWeather(); drawSkillFx();
+  if (window.Coop && Coop.on) Coop.drawFx();   // 협동: 친구가 쓴 평타·스킬 그림(그림자 세계)
   for (const l of G.lobs) { warnDisc(l.x1, l.y1, 1.1, l.t / l.T); ring(l.x1, l.y1, 1.1, 24, HURT, true); }
   for (const e of G.enemies) {
     if (e.kind === 'rift' && e.rs && e.rs.k === 'dash' && e.rs.ph === 0 && alive(e)) warnLine(e.x, e.y, Math.atan2(e.rs.dy, e.rs.dx), 8.5, e.r + .5, 1 - e.rs.t / .7);   // 틈의 구르기: 곧장 굴러올 띠
@@ -21104,6 +21141,7 @@ const fsAvail = () => { const d = document, el = d.documentElement; if (appFull(
 function fsHint() { toast('이 화면에서는 전체화면을 켤 수 없어요<small>' + (TOUCHY() ? '브라우저 메뉴의 「홈 화면에 추가」로 열면 화면을 꽉 채워요' : '브라우저 전체화면(F11, 맥은 ⌃⌘F)을 써 주세요') + '</small>', 4); }
 function toggleFullscreen() {
   const d = document, el = d.documentElement;
+  if (window.DCApp && typeof DCApp.toggleFull === 'function') { DCApp.toggleFull(); return; }   // 윈도우 앱 1.1+: 창 모드 ↔ 고른 전체화면(테두리 없는 창·전체화면, 메뉴 「화면」)
   if (fsOn()) { const ex = d.exitFullscreen || d.webkitExitFullscreen; if (ex) ex.call(d); return; }
   if (appFull()) return;   // 안드로이드 앱: 이미 화면 가득(몰입 모드)
   if (!fsAvail()) return fsHint();
@@ -21114,10 +21152,17 @@ const fsLabel = () => { const b = $('fullbtn'); if (b) b.innerHTML = (fsOn() ? '
 if ($('fullbtn') && !fsAvail()) $('fullbtn').style.display = 'none';
 document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
 function menuTab(k) {
+  if (window.GameMenu) return GameMenu.tab(k);
   for (const t of document.querySelectorAll('#menu .mtabs button')) t.classList.toggle('on', t.dataset.tab === k);
   for (const sct of document.querySelectorAll('#menu .mtab')) sct.classList.toggle('on', sct.dataset.tab === k);
 }
-function toggleMenu(open = !$('menu').classList.contains('open')) { if (open && !$('menu').classList.contains('open')) menuTab('game'); $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
+// 메뉴 창(menu.js가 짠 틀: 왼쪽 분류 + 오른쪽 설정 줄). 열면 늘 「게임」부터, 게임은 멈춤
+function toggleMenu(open = !$('menu').classList.contains('open')) {
+  const was = $('menu').classList.contains('open');
+  if (open && !was) menuTab('game');
+  $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear();
+  if (window.GameMenu && open !== was) { if (open) GameMenu.onOpen(); else GameMenu.onClose(); }
+}
 if ($('menu')) {
   $('menubtn').addEventListener('click', () => toggleMenu());
   if ($('achclose')) { $('achclose').addEventListener('click', () => toggleAch(false)); $('achdlg').addEventListener('click', ev => { if (ev.target.id === 'achdlg') toggleAch(false); }); }
@@ -21126,16 +21171,12 @@ if ($('menu')) {
   for (const t of $('menu').querySelectorAll('.mtabs button')) t.addEventListener('click', ev => { ev.stopPropagation(); menuTab(t.dataset.tab); });
   $('menu').addEventListener('click', ev => { if (ev.target.id === 'menu') toggleMenu(false); });
 
+  // 「게임」 칸의 단축키 버튼(data-k: 그 키를 누른 것처럼)·도전 과제·메인 메뉴로. 화면·소리·게임 설정 칸은 menu.js가 맡음
   for (const b of $('menu').querySelectorAll('button[data-k],button[data-act]')) b.addEventListener('click', () => {
     toggleMenu(false);
     if (b.dataset.act === 'ach') { toggleAch(true); return; }
-    if (b.dataset.act === 'labels') { setMobLabels(!mobLabels); return; }
-    if (b.dataset.act === 'loot') { setLootF(lootF + 1); return; }
-    if (b.dataset.act === 'pet') { cyclePet(); return; }
-    if (b.dataset.act === 'full') { toggleFullscreen(); return; }
     if (b.dataset.act === 'title') { try { save(); } catch (e) {} location.reload(); return; }   // 메인 메뉴로: 저장 후 타이틀 화면
-    if (b.dataset.act === 'music' || b.dataset.act === 'mute') { $(b.dataset.act === 'music' ? 'musicbtn' : 'mute').click(); return; }
-    dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
+    if (b.dataset.k) dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
   });
 }
 // 한글 입력 상태: 글자 키가 'ㅈ'이나 'Process'(IME)로 들어온다. 그럴 때는 자판 위치(e.code)로 읽는다 — 한영키를 안 눌러도 WASD·단축키가 먹게
@@ -21168,7 +21209,7 @@ addEventListener('keydown', e => {
   // 스킬 창: U를 다시 누르면 닫히고, 다른 창(가방·능력치·메뉴·업적) 키를 누르면 스킬 창을 닫고 그 창을 연다
   if (townOpen && townOpen.type === 'skills' && ['u', 'i', 'tab', 'p', 'm', 'y'].includes(k)) { closeTown(); if (k === 'u') return; }
   if (k === 'y' && !townOpen && !G.over) { toggleAch(true); return; }
-  if ($('menu') && $('menu').classList.contains('open')) { if (k === 'escape' || k === 'm') toggleMenu(false); return; }
+  if ($('menu') && $('menu').classList.contains('open')) { if (k === 'escape' && window.GameMenu && GameMenu.esc()) return; if (k === 'escape' || k === 'm') toggleMenu(false); return; }
   if (invOpen && !townOpen && k === 'x') { setSalvMode(!salvMode); return; }   // 분해 모드 켜고 끄기
   if (salvMode && k === 'escape') { setSalvMode(false); return; }
   if (k === 'm' && !townOpen && !invOpen && !statsOpen) return toggleMenu(true);
@@ -21179,6 +21220,7 @@ addEventListener('keydown', e => {
   if (k === 'escape' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); return; }
   if (k === 'u' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); }   // 가방·능력치를 열어 둔 채 U: 그 창을 닫고 스킬 창
   if (invOpen || statsOpen) return;
+  if (k === 'escape') { if (!G.changing && $('menu') && !($('joyedit') && $('joyedit').classList.contains('on'))) toggleMenu(true); return; }   // 열린 창이 없으면 Esc = 메뉴 (PC 게임처럼: 창이 있으면 그 창부터 닫힘)
   if (k === 'r' && G.over) return;
   if (k === 'u') return openTown({ type: 'skills' });
   if (k === 'j') attack();
@@ -21598,6 +21640,7 @@ const HUSH = new Set(['swish', 'jab', 'punch', 'punch_h', 'kick', 'heavy', 'draw
 function sound(kind, vol = 1) {
   if (!audio || muted || bgQuiet || !BUS) return;   // 뒤에 있는 동안 효과음은 아예 안 냄(멈춘 시계에 쌓였다가 돌아올 때 한꺼번에 터지지 않게)
   if (G.skHush && HUSH.has(kind)) return;
+  if (COOP_GH) { vol *= COOP_GH.vol; if (vol < .03) return; }   // 협동: 친구 쪽 소리는 거리만큼 작게
   const now = audio.currentTime, lp = lastPlay[kind];
   let n = 0;
   if (lp && now - lp.t < .05) { n = ++lp.n; if (n > 3) return; } else lastPlay[kind] = { t: now, n: 0 };
@@ -22113,7 +22156,10 @@ function deathUI() {
   d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); };
   document.body.appendChild(d);
 }
+let capNext = 0;   // 메뉴 「최대 프레임」: 다음에 그릴 시각(ms). 모니터가 더 빨리 불러도 그만큼은 건너뜀(평균이 그 값에 맞게 cap ms씩 밀어 감)
 function frame(now) {
+  const cap = window.DISP ? DISP.cap : 0;
+  if (cap > 0) { if (now < capNext - 1.5) { requestAnimationFrame(frame); return; } capNext = Math.max(capNext + 1000 / cap, now); }
   try { pollPad(); } catch (e) {}
   try { touchTick(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
   try { hudStack(clamp((now - last) / 1000, 0, .1)); } catch (e) {}
@@ -22123,6 +22169,7 @@ function frame(now) {
   updateMusic(clamp((now - last) / 1000, 0, .1));
   last = now;
   draw();
+  if (window.GameMenu) GameMenu.fpsTick(now);
   requestAnimationFrame(frame);
 }
 try { buildTouch(); } catch (e) { console.warn(e); }

@@ -40,6 +40,7 @@ jobs:
         shell: pwsh
         env:
           DC_GH_TOKEN: ${{ github.token }}
+          DC_BRANCH: ${{ github.ref_name }}
         run: |
           $exe = "$PWD\windows\build\dc.exe"
           $data = "$PWD\st-data"

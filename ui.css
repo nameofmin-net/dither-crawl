@@ -1,7 +1,7 @@
 /* PC UI 개편 (12/2): 디아블로4·패스 오브 엑자일·로스트아크·라스트 에포크와 나란히 놓고 다듬은 것.
    - 창마다 오른쪽 위 ✕, 장비 툴팁(등급 색 머리띠·아이콘·큰 대표 수치·조작 칩), 능력치 큰 수치 셋, 가방 칸 키우기
    - 지도는 오른쪽 위(구역 이름 띠·골드·의뢰가 그 밑), 마을·메뉴 창이 열리면 아래 HUD를 치움(창을 덮던 것)
-   - 메뉴는 게임·설정·조작 탭, 상점 진열품에 이름·가격표, 대장간 세 칸, 이정표는 지역 표
+   - 메뉴는 분류 탭(12/5 menu.js), 상점 진열품에 이름·가격표, 대장간 세 칸, 이정표는 지역 표
    폰(html.touch)은 따로 손보니 크기·배치는 html:not(.touch)로만 바꾼다(폰 큰 창은 맨 아래 14절). 글자 크기 규칙(갈무리9=10·20, 11=12·24, 14=15)은 그대로. */
 
 /* ---------- 1. ✕ 닫기 ---------- */
@@ -87,17 +87,7 @@ html:not(.touch) #top #info b { display: block; color: #f2d898 !important; font-
 html:not(.touch) #top #info small { display: block; color: #c8b088; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
 html:not(.touch) #top .panel::before, html:not(.touch) #top .panel::after { display: none; }
 
-/* ---------- 8. 메뉴: 게임·설정·조작 탭 ---------- */
-#menu .box { position: relative; }
-html:not(.touch) #menu .box { width: 520px; }
-#menu .mtabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 2px solid #6a5030; }
-#menu .mtabs button { flex: 1; padding: 7px 0 6px; margin-bottom: -2px; border-bottom-color: #6a5030; color: #b8a07a; }
-#menu .mtabs button.on { background: linear-gradient(#6e522f 0% 33%, #5a4226 33% 66%, #47341e 66% 100%); color: #fff2d0; border-color: #e8c870 #e8c870 #47341e; }
-#menu .mtab { display: none; } #menu .mtab.on { display: block; }
-#menu .mtab > h3:first-child { margin-top: 0 !important; }
-#menu .mtab .mgrid + .hint, #menu .mtab .vol + .mgrid { margin-top: 10px; }
-html:not(.touch) #menu table.keys { width: 100%; }
-html:not(.touch) #menu .keys td { padding: 4px 10px 4px 0; border-bottom: 1px dashed rgba(138,106,64,.35); }
+/* ---------- 8. 메뉴: 12/5부터 menu.js(#menucss)가 짬 — 왼쪽 분류(게임·화면·소리·게임 설정·조작) + 오른쪽 설정 줄 ---------- */
 
 /* ---------- 9. 마을 창 머리줄 ---------- */
 .thead { align-items: center; }
@@ -250,7 +240,7 @@ html.touch #sheet > * { break-inside: avoid; } html.touch #sheet .sec, html.touc
 html.touch #stats button { min-height: 30px; min-width: 40px; }
 
 /* 메뉴·도전 과제: 가운데 상자를 키우고 넘치면 스크롤 */
-html.touch #menu .box, html.touch #achdlg .box { transform: scale(var(--wk, 1)); max-height: calc(var(--wh, 100vh) - 16px) !important; overflow-y: auto; }
+html.touch #achdlg .box { transform: scale(var(--wk, 1)); max-height: calc(var(--wh, 100vh) - 16px) !important; overflow-y: auto; }   /* 메뉴는 menu.js가 화면 가득 */
 html.touch #menu button { min-height: 34px; }
 /* 훈련장(train.html): 큰 창이 열리면 왼쪽 위 훈련장 판을 숨김(창 제목을 가림) */
 html.touch body:has(#town.open, #inv.open, #stats.open, #menu.open) #train { display: none; }

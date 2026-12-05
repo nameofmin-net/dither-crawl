@@ -30,13 +30,15 @@ import (
 )
 
 const (
-	Repo   = "nameofmin-net/dither-crawl"
-	Branch = "main"
-	Host   = "nameofmin-net.github.io"
-	Path   = "/dither-crawl/"
-	Base   = "https://" + Host + Path
-	Raw    = "https://raw.githubusercontent.com/" + Repo + "/"
+	Repo = "nameofmin-net/dither-crawl"
+	Host = "nameofmin-net.github.io"
+	Path = "/dither-crawl/"
+	Base = "https://" + Host + Path
+	Raw  = "https://raw.githubusercontent.com/" + Repo + "/"
 )
+
+// Branch: 받아 올 가지(시험만 바꿈: DC_BRANCH)
+var Branch = "main"
 
 // API는 시험(--fake-offline)에서 바꿀 수 있게 변수로 둔다.
 var API = "https://api.github.com/repos/" + Repo + "/"

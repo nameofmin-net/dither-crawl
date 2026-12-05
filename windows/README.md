@@ -3,7 +3,7 @@
 안드로이드 앱(`android/`)과 같은 틀의 **WebView2 창**. exe 안에는 게임이 없고(약 7MB, 대부분 Go 런타임·WebView2 연결),
 켤 때 게임 파일을 받아 PC에 두고 연다. 설치 없이 exe 하나만 두고 더블클릭.
 
-## 받기 (지금 판 1.0)
+## 받기 (지금 판 1.1)
 **https://nameofmin-net.github.io/dither-crawl/windows/dither-crawl.exe** — 저장소의 `windows/dither-crawl.exe`가 그 파일.
 서명하지 않은 exe라 처음 켤 때 「Windows의 PC 보호」 창이 뜨면 **추가 정보 → 실행**.
 윈도우 10·11에 들어 있는 **Microsoft Edge WebView2 런타임**을 쓴다(없으면 앱이 설치 페이지를 안내).
@@ -37,8 +37,13 @@ exe 자체가 바뀌면 게임 받기로는 안 바뀌어서 새로 받아야 �
 
 ## 그 밖에
 - 창: 처음엔 최대화, 다음부터 지난 자리·크기. 모니터별 DPI(매니페스트 PerMonitorV2 + 웹뷰 배율 따라가기)라 도트가 흐려지지 않음.
-- 전체화면: **F11·Alt+Enter**(앱이 넣는 `inject.js`) 또는 메뉴의 전체화면 버튼 → 게임이 `requestFullscreen` → 앱이 창을 테두리 없이 화면 가득.
-  `window.DCApp.pc`가 있으면 `game.js`가 전체화면 버튼을 그대로 둔다(안드로이드 앱은 처음부터 화면 가득이라 숨김).
+- 화면 모드(1.1, `display.go`): 게임 메뉴 「화면」 탭(`menu.js`)에서 **창 모드**(안쪽 크기 1280×720·1600×900·1920×1080…·최대화)·
+  **테두리 없는 창**(바탕 화면 해상도로 모니터 가득)·**전체화면**(모니터 해상도를 바꿈 `ChangeDisplaySettingsExW` CDS_FULLSCREEN, 고른 해상도는 그 모니터가 내는 것만).
+  게임 → 앱 `chrome.webview.postMessage({t:'display', m, w, h})`(`DCApp.setDisplay`), `{t:'display?'}`(`DCApp.getDisplay`), `{t:'display', toggle:1}`;
+  앱 → 게임 `window.DCDisplay(상태)`(mode·last·win·max·mon·cur·full·sizes·modes·dpi·err). 전체화면은 다른 앱으로 넘어가면 바탕 화면 해상도로 돌리고 최소화,
+  돌아오면 다시 바꿈, 끌 때·오류 때 꼭 되돌림. 해상도를 바꾸면 게임이 12초 안에 「유지」를 안 누르면 되돌림. 고른 모드·크기는 `window.json`에.
+- **F11·Alt+Enter**(앱이 넣는 `inject.js`)·메뉴의 전체화면 버튼: 창 모드 ↔ 마지막에 고른 전체화면 쪽(처음엔 테두리 없는 창).
+  예전 게임 파일의 `requestFullscreen`도 같은 길. `window.DCApp.pc`가 있으면 `game.js`가 전체화면 버튼을 그대로 둔다(안드로이드 앱은 처음부터 화면 가득이라 숨김).
 - 끌 때 `saveNow()` 한 번(1.5초 기다림). 최소화하면 웹뷰를 숨김 → 게임은 가려진 것으로(소리 끔·저장).
 - 브라우저 단축키(F5·Ctrl+R·Ctrl+F·Ctrl+P·확대)·기본 오른쪽 클릭 메뉴 끔. 게임 밖 주소·새 창은 기본 브라우저로.
 - 하나만 켜짐: 이미 켜져 있으면 그 창을 앞으로.
@@ -58,6 +63,6 @@ VERSION_CODE=2 VERSION_NAME=1.1 PUBLISH=1 NOTES="바뀐 점 한 줄" windows/bui
 ## 시험
 - `go test ./site ./login` — 경로 검사·blob sha·로그인 서버. `DC_NET_TEST=/tmp/x go test -run TestNetwork ./site`면 실제로 받아 봄.
 - `.github/workflows/windows-app.yml` — `windows/**`가 바뀌면 GitHub 윈도우 러너에서 빌드하고 `dc.exe --selftest 폴더`로 혼자 돌려 봄
-  (처음 받기 → 다시 켜기 → `--fake-offline`). 게임 열기·오류·나중 파일·F11/Alt+Enter 전체화면·바깥 주소 막기·로그인 서버를 재고
+  (처음 받기 → 다시 켜기 → `--fake-offline`). 게임 열기·오류·나중 파일·F11/Alt+Enter 전체화면·화면 모드(창 1024×576·테두리 없음·전체화면 해상도 바꿈·되돌림)·바깥 주소 막기·로그인 서버를 재고
   `result.json`·`log.txt`·화면 PNG를 남김. main이 아니면 결과를 숨은 ref `refs/dc-selftest/{run_id}`에 올림
-  (`git fetch origin refs/dc-selftest/ID && git show FETCH_HEAD:st1/result.json`).
+  (`git fetch origin refs/dc-selftest/ID && git show FETCH_HEAD:st1/result.json`). 시험은 `DC_BRANCH`(워크플로가 그 가지 이름) 가지의 게임 파일을 받음.

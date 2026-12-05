@@ -308,10 +308,11 @@
   function ensureUI() {
     if (!$('cloudcss')) { const st = document.createElement('style'); st.id = 'cloudcss'; st.textContent = CSS; document.head.appendChild(st); }
     if (!$('cloudbox') && $('menu')) {
-      const vol = $('menu').querySelector('.vol'); const h = document.createElement('h3'); h.style.marginTop = '12px'; h.textContent = '클라우드 저장';
+      const vol = $('menu').querySelector('.vol'), slot = $('menucloud'); const h = document.createElement('h3'); h.style.marginTop = '12px'; h.textContent = '클라우드 저장';
       const box = document.createElement('div'); box.id = 'cloudbox';
       const at = vol && vol.previousElementSibling && vol.previousElementSibling.tagName === 'H3' ? vol.previousElementSibling : vol;   // '설정' 제목 앞에
-      if (at) { at.parentNode.insertBefore(h, at); at.parentNode.insertBefore(box, at); }
+      if (slot) { slot.appendChild(h); slot.appendChild(box); }   // 12/5 메뉴(menu.js): 「게임」 칸 아래
+      else if (at) { at.parentNode.insertBefore(h, at); at.parentNode.insertBefore(box, at); }
       box.addEventListener('click', ev => { const b = ev.target.closest('button[data-c]'); if (!b) return; ev.stopPropagation(); act(b.dataset.c); });
     }
   }

@@ -1,0 +1,16 @@
+   2.07s navigated true about:blank
+   7.48s update updated changed=282 err=""
+  20.36s navigated true https://nameofmin-net.github.io/dither-crawl/
+  32.72s shot shot1-title.png true
+  39.60s fullscreen true
+  41.98s shot shot2-full.png true
+  42.01s fullscreen false
+  44.14s fullscreen true
+  46.02s fullscreen false
+  48.05s fullscreen true
+  50.08s fullscreen false
+  52.11s open external https://example.com/popup
+  52.14s open external https://example.com/nav
+  52.22s navigated false https://nameofmin-net.github.io/dither-crawl/
+  54.18s login url http://localhost:53911/login#s=58efb048087c2487e463f238b2c9c94c
+  59.05s shot shot3-end.png true

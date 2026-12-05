@@ -73,8 +73,7 @@ var (
 	pendingAuth  string
 	appAsked     bool
 
-	full   bool
-	prevWP windowPlacement
+	prevWP windowPlacement // 창 모드로 돌아갈 자리 (display.go)
 
 	test *selfTest
 )
@@ -105,6 +104,7 @@ func runUI() {
 }
 
 func fatal(msg string) {
+	restoreDisplay()
 	msgBox(hwnd, msg, title, mbOK|mbIconError|mbSetFg)
 	os.Exit(1)
 }
@@ -125,6 +125,9 @@ func main() {
 			dataDir = *dataFlag
 		}
 		test = newSelfTest(*testDir)
+		if b := os.Getenv("DC_BRANCH"); b != "" { // 시험: 그 가지의 게임 파일로 (Pages와 다른 파일은 raw에서)
+			site.Branch = b
+		}
 	} else {
 		base := os.Getenv("LOCALAPPDATA")
 		if base == "" {
@@ -318,19 +321,35 @@ func createWindow() {
 	show := placeWindow()
 	call(pShowWindow, hwnd, show)
 	call(pUpdateWindow, hwnd)
+	// 지난번 화면 모드 그대로 (시험 땐 늘 창 모드로 시작)
+	if startMode.Last == "full" || startMode.Last == "borderless" {
+		lastFull = startMode.Last
+	}
+	fullW, fullH = startMode.FW, startMode.FH
+	if test == nil && (startMode.Mode == "borderless" || startMode.Mode == "full") {
+		setDisplay(startMode.Mode, fullW, fullH)
+	}
 }
 
 type savedPlace struct {
 	L, T, R, B int32
 	Max        bool
+	Mode       string `json:",omitempty"` // 화면 모드(display.go): window·borderless·full
+	Last       string `json:",omitempty"` // F11이 켜는 쪽
+	FW, FH     int32  `json:",omitempty"` // 전체화면 해상도(0 = 바탕 화면)
 }
+
+var startMode savedPlace // 켤 때 들어갈 화면 모드(window.json)
 
 func placeFile() string { return filepath.Join(dataDir, "window.json") }
 
 // placeWindow: 지난번 창 자리(없으면 1280x720을 가운데, 처음엔 최대화)
 func placeWindow() uintptr {
 	var sp savedPlace
-	if b, err := os.ReadFile(placeFile()); err == nil && json.Unmarshal(b, &sp) == nil && sp.R-sp.L >= 320 && sp.B-sp.T >= 200 {
+	if b, err := os.ReadFile(placeFile()); err == nil && json.Unmarshal(b, &sp) == nil {
+		startMode = sp
+	}
+	if sp.R-sp.L >= 320 && sp.B-sp.T >= 200 {
 		r := rect{sp.L, sp.T, sp.R, sp.B}
 		if call(pMonitorFromRect, uintptr(unsafe.Pointer(&r)), monitorDefaultNul) != 0 {
 			wp := windowPlacement{Length: uint32(unsafe.Sizeof(windowPlacement{})), ShowCmd: swShowNormal, NormalPos: r}
@@ -363,37 +382,16 @@ func placeWindow() uintptr {
 
 func savePlace() {
 	wp := prevWP
-	if !full {
+	if dispMode == "window" {
 		wp = windowPlacement{Length: uint32(unsafe.Sizeof(windowPlacement{}))}
 		call(pGetWindowPlacement, hwnd, uintptr(unsafe.Pointer(&wp)))
 	}
 	r := wp.NormalPos
-	b, _ := json.Marshal(savedPlace{r.Left, r.Top, r.Right, r.Bottom, wp.ShowCmd == swShowMaximized})
+	if r.Right-r.Left < 320 || r.Bottom-r.Top < 200 {
+		return // 아직 창 자리를 모름
+	}
+	b, _ := json.Marshal(savedPlace{r.Left, r.Top, r.Right, r.Bottom, wp.ShowCmd == swShowMaximized, dispMode, lastFull, fullW, fullH})
 	os.WriteFile(placeFile(), b, 0o644)
-}
-
-// setFull: 게임이 전체화면을 켜고 끄면(F11·Alt+Enter·메뉴) 창을 화면 가득 테두리 없이 / 원래대로
-func setFull(on bool) {
-	if on == full || hwnd == 0 {
-		return
-	}
-	style := call(pGetWindowLongPtrW, hwnd, gwlStyle)
-	if on {
-		prevWP = windowPlacement{Length: uint32(unsafe.Sizeof(windowPlacement{}))}
-		call(pGetWindowPlacement, hwnd, uintptr(unsafe.Pointer(&prevWP)))
-		mi := monitorOf(hwnd)
-		call(pSetWindowLongPtrW, hwnd, gwlStyle, style&^wsOverlappedWindow)
-		m := mi.Monitor
-		call(pSetWindowPos, hwnd, 0, uintptr(m.Left), uintptr(m.Top), uintptr(m.Right-m.Left), uintptr(m.Bottom-m.Top), swpNoOwnerZOrder|swpFrameChanged)
-	} else {
-		call(pSetWindowLongPtrW, hwnd, gwlStyle, style|wsOverlappedWindow)
-		call(pSetWindowPlacement, hwnd, uintptr(unsafe.Pointer(&prevWP)))
-		call(pSetWindowPos, hwnd, 0, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoZOrder|swpNoOwnerZOrder|swpFrameChanged)
-	}
-	full = on
-	if test != nil {
-		test.log(fmt.Sprintf("fullscreen %v", on))
-	}
 }
 
 func wndProc(h, msg, wp, lp uintptr) uintptr {
@@ -402,6 +400,9 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 		runUI()
 		return 0
 	case wmSize:
+		if wp != sizeMinimized {
+			onRestored() // 전체화면(해상도 바꿈)에서 내렸다가 다시 띄움 → 해상도 다시
+		}
 		if ready {
 			if wp == sizeMinimized {
 				chromium.Hide() // 화면에 없으면 게임도 가려진 것으로(소리 줄임·저장)
@@ -409,12 +410,21 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 				chromium.Show()
 				chromium.Resize()
 			}
+			setTimer(h, tDisp, 250) // 메뉴의 창 크기 글을 맞춤
 		}
+	case wmDisplayChange:
+		if !dispBusy && dispMode != "window" && call(pIsIconic, h) == 0 {
+			coverMonitor() // 바탕 화면 해상도가 바뀜 → 다시 가득
+		}
+		setTimer(h, tDisp, 250)
 	case wmMove, wmMoving:
 		if ready {
 			chromium.NotifyParentWindowPositionChanged()
 		}
 	case wmActivate:
+		if wp&0xffff == 0 {
+			onDeactivate(lp) // 전체화면(해상도 바꿈)에서 다른 프로그램으로 → 바탕 화면 해상도로 돌리고 내림
+		}
 		if wp&0xffff != 0 { // 다시 앞으로
 			if ready {
 				chromium.Focus()
@@ -433,6 +443,10 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 		mm.MinTrackSize = point{640 * d / 96, 400 * d / 96}
 		return 0
 	case wmDpiChanged:
+		if dispMode != "window" {
+			coverMonitor()
+			return 0
+		}
 		r := (*rect)(unsafe.Pointer(lp))
 		call(pSetWindowPos, h, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), swpNoZOrder|swpNoActivate)
 		return 0
@@ -448,6 +462,8 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 			call(pDestroyWindow, h)
 		case tAppUpdate:
 			askAppUpdate()
+		case tDisp:
+			pushDisplay()
 		case tNote:
 			if note != "" {
 				b, _ := json.Marshal(note)
@@ -471,6 +487,7 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 		call(pDestroyWindow, h)
 		return 0
 	case wmDestroy:
+		restoreDisplay()
 		call(pPostQuitMessage, 0)
 		return 0
 	}
@@ -547,8 +564,12 @@ func serveFile(args *edge.ICoreWebView2WebResourceRequestedEventArgs, rel, file 
 }
 
 type pageMsg struct {
-	T string `json:"t"`
-	U string `json:"u"`
+	T      string `json:"t"`
+	U      string `json:"u"`
+	M      string `json:"m"` // 화면 모드
+	W      int32  `json:"w"`
+	H      int32  `json:"h"`
+	Toggle int    `json:"toggle"`
 }
 
 func onMessage(message string, sender *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
@@ -573,6 +594,18 @@ func onMessage(message string, sender *edge.ICoreWebView2, _ *edge.ICoreWebView2
 		if game {
 			openExternal(m.U)
 		}
+	case "display": // 메뉴 「화면」·F11·Alt+Enter
+		if game {
+			if m.Toggle != 0 {
+				toggleDisplay()
+			} else {
+				setDisplay(m.M, m.W, m.H)
+			}
+		}
+	case "display?":
+		if game {
+			pushDisplay()
+		}
 	}
 }
 
@@ -590,6 +623,7 @@ func onNavCompleted(sender *edge.ICoreWebView2, args *edge.ICoreWebView2Navigati
 		return
 	}
 	deliverAuth()
+	pushDisplay()
 	if note != "" {
 		setTimer(hwnd, tNote, 4000)
 	}

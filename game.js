@@ -1410,7 +1410,7 @@ function drawFeature(o) {
     sphere(x, y, 2.45, .12, [220, 240, 255], 'solid');
     for (let z = .3; z < 2.2; z += .5) castShadow(x, y, z, .3);
   } else {                 // 별빛 틈: a violet star crystal hanging just off the ground
-    const f = .25 + .08 * Math.sin(G.time * 1.6 + v * 6);
+    const f = .25 + .08 * Math.sin(v * 6);   // 굽는 그림이라 시각(G.time)을 안 봐요: 예전엔 굽는 순간마다 높이가 달라 협동 두 화면의 별빛 틈 지도가 조금씩 달랐어요
     capsule([x, y, f], [x, y, f + 1.4], r * .5, .03, () => [170, 130, 240], 'gloss');
     capsule([x, y, f], [x, y, f - .35], r * .5, .02, () => [120, 90, 200], 'gloss');
     sphere(x, y, f + .7, r * .25, [250, 240, 255], 'solid');
@@ -12350,6 +12350,7 @@ function curseWave(c, n) {
   }
 }
 function openCurse(c) {
+  if (c.net && window.Coop && Coop.guest) { Coop.curse(c); return; }   // 협동 친구 쪽: 방장 것을 비춘 상자라 방장에게 열어 달라고
   c.state = 'fight'; c.t = 0; c.wave = 1;
   pfx('dark-explosion', c.x, c.y, { z: .5, r: .9, life: .6, palette: VOID_PAL }); G.shake = Math.max(G.shake, .12); sound('sig_warn');
   curseWave(c, 6);
@@ -12358,7 +12359,7 @@ function openCurse(c) {
 function updateCurse(dt) {
   const c = G.curse; if (!c) return;
   c.t += dt;
-  if (c.state !== 'fight') return;
+  if (c.state !== 'fight' || c.net) return;   // 협동 친구 쪽 상자(c.net)는 방장이 물결·열림을 돌려요 (coop.js 'ev')
   if (c.wave === 1 && (c.t > 9 || c.foes.every(e => e.state === 'dead'))) { c.wave = 2; curseWave(c, 6 + Math.floor(Math.random() * 4)); setStatus('저주가 한 번 더 몰려와요!', 2); }
   else if (c.wave === 2 && c.foes.every(e => e.state === 'dead' || !G.enemies.includes(e))) {
     c.state = 'open'; c.t = 0; C.ac = C.ac || {}; C.ac.curse = (C.ac.curse || 0) + 1;
@@ -15052,6 +15053,7 @@ function nearLantern() {
 }
 function useLantern() {
   if (G.over || G.paused || MAP.town || nearLantern() < 0) return;
+  if (window.Coop && Coop.guest && Coop.rest()) return;   // 협동 친구 쪽(같이 있을 때): 방장에게 새 길을 부탁해요(둘이 같은 새 지도로)
   restartRun();
 }
 

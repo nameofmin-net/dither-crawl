@@ -22,7 +22,8 @@
    game.js 갈고리(window.Coop이 있을 때만): update 몹 루프(target·mobTick), hurtPlayer(거울이면 넘김), dealDamage(hitInfo·onHit), killEnemy(거울은 방장이 알릴 때만),
    dropAt(친구는 안 만듦·방장은 알림), pickUp(pick), openChest(chest), changeZone(zoneChange·zoneReady), 출구(exit), draw(draw), drawLabels(label),
    renderRift(panel·riftBestNow·riftLv0), deathUI(deathNote), frame(tick), changeZone(seedOf), doorTick(door)·openDoor(openDoor), phaseStart(phaseOn), 메뉴 「파티」 버튼(#partybtn → open),
-   attack·holdRelease·castSkill(act), draw(drawFx: 그림자 세계 그림). doom.js(doomStart·doomEnd·me).
+   attack·holdRelease·castSkill(act), draw(drawFx: 그림자 세계 그림), useLantern(rest: 친구 등불은 방장에게), openCurse(curse)·updateCurse(c.net이면 방장 몫). doom.js(doomStart·doomEnd·me).
+   떠돌이 상인·저주 상자는 방장이 'ev'(자리·상태, 바뀔 때만)로 보내요: 상인 물건은 친구가 제 레벨로 꾸리고(사는 건 각자), 저주 상자는 방장이 돌려요.
    도감은 안 읽음. 시험: node tools/coop/test.js (window.COOP_TEST { auth } + 가짜 Firestore(page.route)). */
 (() => {
   if (window.GALLERY) return;
@@ -44,7 +45,7 @@
   const prim = o => { if (!o || typeof o !== 'object') return o; const r = {}; for (const k in o) { const v = o[k], t = typeof v; if (k[0] === '_') continue; if (t === 'number' ? isFinite(v) : t === 'string' || t === 'boolean' || v === null) r[k] = v; } return r; };
 
   // ---- 상태 ----
-  const S = { on: false, host: false, guest: false, state: 'idle', code: '', note: '', inv: null, synced: false, hostReady: false, zone: null, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null };
+  const S = { on: false, host: false, guest: false, state: 'idle', code: '', note: '', inv: null, synced: false, hostReady: false, zone: null, hz: null, hinfo: null, follow: null, door: null, doorSent: '', evSent: '', sentU: null };
   let AUTH = null, pc = null, chEv = null, chSt = null, P = null, pollT = 0, linkT = 0, lastRx = 0, cancelled = false;
   let lastTick = 0, poseT = 0, snapT = 0, pingT = 0, hudT = 0, lastPose = {}, HITQ = [], FXQ = [], deadAt = 0, deadSent = false, exitT = 0, invT = 0, heldOn = false, sigT = 0, sigC = '';
 
@@ -315,11 +316,14 @@
     return { name: C.name || '모험가', lvl: C.level | 0, best: C.riftBest | 0, C: c, Z: zoneInfo() };
   }
   // 지금 있는 곳(방장 → 친구): 구역·씨앗·균열이면 층 정보. z·side를 주면 그리로 가는 길(changeZone 맨 앞)
+  // 씨앗: 가는 길이면 changeZone이 실제로 굽는 씨앗(균열이면 층 씨앗, 아니면 C.seeds[z]) — 예전엔 같은 구역으로 가는 길(쉼터 등불로 길 바꾸기 restartRun)에
+  // 지금 지도의 옛 씨앗을 보내서 친구는 옛 지도에 남고 방장만 새 지도였어요. 지금 있는 곳이면 지금 지도의 씨앗(굽는 중이면 굽고 있는 씨앗)
   const zoneNow = () => typeof MAP !== 'undefined' && MAP ? (MAP.town ? -1 : MAP.zone) : (C.zone | 0);
   function zoneInfo(z, side) {
-    if (z == null) { z = zoneNow(); side = 'start'; }
+    const going = z != null;
+    if (!going) { z = zoneNow(); side = 'start'; }
     const R = G.rift && G.rift.z === z && z >= 0 ? { depth: G.rift.depth, z: G.rift.z, seed: G.rift.seed, L: G.rift.L, mods: G.rift.mods.slice() } : null;
-    return { z, side: side || 'start', seed: z < 0 ? 0 : R ? R.seed : (typeof MAP !== 'undefined' && MAP && !MAP.town && MAP.zone === z && !G.changing ? MAP.seed : C.seeds[z]), R };
+    return { z, side: side || 'start', seed: z < 0 ? 0 : R ? R.seed : (!going && typeof MAP !== 'undefined' && MAP && !MAP.town && MAP.zone === z && !G.changing ? MAP.seed : C.seeds[z]), R };
   }
   const zoneName = z => z < 0 ? (typeof TOWN_NAME !== 'undefined' ? TOWN_NAME : '마을') : ZONES[z] ? ZONES[z].name : '어딘가';
   function mirror() {
@@ -360,6 +364,9 @@
       case 'spawn': if (S.guest && S.synced) for (const en of m.E) spawnFrom(en); return;
       case 'm': if (S.guest && S.synced) takeSnap(m); return;
       case 'door': if (S.guest) S.door = m.D; return;
+      case 'ev': if (S.guest && S.synced) takeEv(m.V); return;
+      case 'curse': if (S.host && S.synced && G.curse && G.curse.state === 'idle' && !G.changing) try { openCurse(G.curse); } catch (e) {} return;   // 친구가 저주 상자를 열었어요
+      case 'rest': if (S.host) hostRest(); return;
       case 'dopen': if (S.host) try { openDoor(); } catch (e) {} return;
       case 'phase': if (S.guest && S.synced) { const b = m.u != null ? byUid(m.u) : null; try { phaseStart(b || null); } catch (e) {} } return;
       case 'gone': if (S.guest) { const U = new Set(m.U); G.enemies = G.enemies.filter(e => !e.net || !U.has(e.uid)); } return;
@@ -395,7 +402,10 @@
     S.zone = z; ghReset();
     if (!S.on) return;
     if (S.host) { S.hostReady = true; S.hz = z; if (P && P.ready) { if (P.zone === z) sendRoster(); else send({ t: 'zone', Z: zoneInfo() }); } hud(); return; }   // 친구가 옛 구역으로 준비됐다고 했으면(내가 굽는 동안 들어옴) 지금 자리를 한 번 더
-    if (S.follow && S.follow.z === z) arrive(z);
+    if (S.follow && S.follow.z === z) {
+      if (z < 0 || MAP.seed === S.follow.seed) arrive(z);
+      else S.follow.go = false;   // 방장을 따라가기 전부터 제 씨앗으로 같은 구역을 굽던 중이었어요: tick의 followNow가 방장의 씨앗으로 다시 구워요
+    }
   }
   const seedOf = z => S.on && S.guest && S.follow && S.follow.z === z && z >= 0 ? S.follow.seed : null;   // changeZone: 따라갈 땐 방장의 씨앗
   // 친구: 방장이 있는 곳으로. 지도를 굽는 중이면 tick이 끝난 뒤에(S.follow.go), 같은 구역·같은 씨앗이면 다시 굽지 않고 바로
@@ -419,7 +429,7 @@
     try { sound('gate'); } catch (e) {}
   }
   function arrive(z) {   // 친구: 방장의 구역에 닿았어요 → 내 몹·드롭·행사는 치우고(방장이 보내 줘요) 명단을 부탁
-    G.enemies = G.enemies.filter(e => e.yard); G.drops = []; G.merch = null; G.curse = null; G.lobs = []; G.orbs = []; G.foeArrows = []; G.sigs = [];
+    G.enemies = G.enemies.filter(e => e.yard); G.drops = []; G.merch = null; G.curse = null; G.evRivalAt = null; G.lobs = []; G.orbs = []; G.foeArrows = []; G.sigs = [];   // 떠돌이 상인·저주 상자는 방장 것이 'ev'로 와요 · 차원 너머의 모험가는 방장 쪽에서 나오면 몹 거울로
     send({ t: 'ready', z, d: G.rift ? G.rift.depth : -1 });
   }
   const goHost = () => { if (S.on && S.guest && !S.synced && S.hinfo) follow(S.hinfo); };   // 「방장에게 가기」
@@ -431,6 +441,49 @@
     try { toast(`${P.name}을(를) 따라<small>${zoneName(m.z)}</small>`, 2); } catch (e) {}
     changeZone(m.z, m.side || 'start');
   }
+  // 쉼터 등불(길 바꾸기 restartRun): 친구가 같이 있을 때 켜면 방장에게 부탁해요 — 제 발로 새 길을 열면 파티와 떨어져 둘이 다른 지도였어요
+  function rest() {
+    if (!S.on || !S.guest || !S.synced) return false;
+    if (exitT > performance.now() - 2000) return true;
+    exitT = performance.now(); send({ t: 'rest' });
+    try { setStatus('방장에게 새 길을 부탁했어요', 2); } catch (e) {}
+    return true;
+  }
+  function hostRest() {
+    if (G.changing || MAP.town) return;
+    const why = G.over ? '방장이 쓰러져 있어요' : G.enemies.some(e => e.type === 'boss' && e.awake && alive(e) && !e.yard) ? '방장이 보스와 싸우는 중이에요' : G.paused ? '방장이 창을 보고 있어요' : '';
+    if (why) { send({ t: 'nogo', why }); return; }
+    try { toast(`${P.name}이(가) 쉼터 등불에서 새 길을 열어요`, 2); } catch (e) {}
+    try { restartRun(); } catch (e) { console.warn(e); }
+  }
+  // 떠돌이 상인·저주 상자(방장의 evRoll): 자리·상태만 보내요. 상인의 물건은 친구가 제 레벨로 따로 꾸려요(사는 건 각자) · 저주 상자는 방장이 돌리고
+  // (물결 몹은 몹 거울로), 친구가 열면 방장에게 부탁('curse'), 열리면 친구도 제 몫 보상(물약·경험치·보호 주문서)을 받아요(장비·골드는 방장 드롭)
+  const evPkt = () => ({ m: G.merch ? [r2(G.merch.x), r2(G.merch.y), r2(G.merch.yaw || 0)] : null, c: G.curse ? { x: r2(G.curse.x), y: r2(G.curse.y), s: G.curse.state } : null });
+  function takeEv(V) {
+    const m = V.m, M = G.merch;
+    if (!m) { if (M) G.merch = null; }
+    else if (!M || !M.net || hyp(M.x - m[0], M.y - m[1]) > .05) {
+      let stock = null; try { stock = merchStock(); } catch (e) {}
+      G.merch = { x: m[0], y: m[1], yaw: m[2], stock, net: true };
+      if (stock) try { toast('<b>떠돌이 상인 미로</b>가 어딘가에 짐을 풀었어요<small>지도의 가방 표시 · 마을보다 좋은 물건을 팔아요</small>', 3); } catch (e) {}
+    }
+    const c = V.c, Cu = G.curse;
+    if (!c) { if (Cu) G.curse = null; return; }
+    if (!Cu || !Cu.net || hyp(Cu.x - c.x, Cu.y - c.y) > .05) { G.curse = { x: c.x, y: c.y, state: c.s, t: c.s === 'idle' ? 0 : 9, foes: [], net: true }; return; }
+    if (Cu.state === c.s) return;
+    const was = Cu.state; Cu.state = c.s; Cu.t = 0;
+    try {
+      if (c.s === 'fight' && was === 'idle') {
+        pfx('dark-explosion', Cu.x, Cu.y, { z: .5, r: .9, life: .6, palette: VOID_PAL }); G.shake = Math.max(G.shake, .12); sound('sig_warn');
+        toast('<b>저주받은 상자</b>의 봉인이 풀렸어요!<small>쏟아지는 저주를 모두 물리치면 상자가 열려요</small>', 3);
+      } else if (c.s === 'open') {
+        const L = Math.min(LV_CAP, areaLevel(MAP.zone) + 2);
+        pfx('holy-pillar', Cu.x, Cu.y, { z: 0, r: .8, life: .8 }); pfx('mana-burst', Cu.x, Cu.y, { z: .6, r: .8, life: .6, palette: ELEM_PAL.light }); burst(Cu.x, Cu.y, 1, 14, [255, 214, 120]);
+        C.ac = C.ac || {}; C.ac.curse = (C.ac.curse || 0) + 1; C.potions = 3; C.mpots = 3; gainXp(mobXp(L) * 6); C.scrolls = (C.scrolls || 0) + 2; saveDirty = true;
+        sound('rare'); toast('저주가 걷히고 상자가 열렸어요!<small>📜 보호 주문서 2장 · 물약 가득 · 장비는 상자 둘레에</small>', 3); hud();
+      }
+    } catch (e) { console.warn(e); }
+  }
   const coopK = () => G.rift ? COOP_HP_RIFT : COOP_HP;
   const coopHp = e => { if (e._coHp || e.yard) return; const K = coopK(); e._coHp = K; const k = e.hp / e.maxHp; e.maxHp = Math.round(e.maxHp * K); e.hp = Math.round(e.maxHp * k); };   // 둘일 때 몹 체력(보스·수호자도)
   const coopHpOff = e => { if (!e._coHp) return; const k = e.hp / e.maxHp; e.maxHp = Math.max(1, Math.round(e.maxHp / e._coHp)); e.hp = Math.max(e.state === 'dead' ? 0 : 1, Math.round(e.maxHp * k)); e._coHp = 0; e._sent = 0; };   // 친구가 떨어지면 원래 체력으로
@@ -440,7 +493,7 @@
   function sendRoster() {
     S.synced = true; P.zone = S.hz; S.sentU = new Set();
     for (const e of G.enemies) { e._sent = 1; e._last = {}; coopHp(e); if (!e.yard) S.sentU.add(e.uid); }
-    const D = doorPkt(); S.doorSent = JSON.stringify(D);
+    const D = doorPkt(); S.doorSent = JSON.stringify(D); S.evSent = '';   // 떠돌이 상인·저주 상자는 명단 뒤 첫 스냅샷에 ('ev')
     send({ t: 'roster', E: G.enemies.filter(e => !e.yard).map(fullOf), D: G.drops.map(dropPkt), O: (G.chests || []).filter(c => c.open).map(c => c.i), hx: G.player ? G.player.x : null, hy: G.player ? G.player.y : null, door: D });
     try { toast(`${P.name}와(과) 같이<small>${G.rift ? `균열 ${G.rift.depth}층` : zoneName(zoneNow())}${MAP.town ? '' : ` · 몹 체력 ×${coopK()}`}</small>`, 2.2); } catch (e) {}
     hud();
@@ -607,6 +660,7 @@
     return false;
   }
   function chest(c) { if (!(c.req > G.time - 1.5)) { c.req = G.time; send({ t: 'chest', i: c.i }); } }   // 친구: 열어 달라고
+  function curse(c) { if (!(c.req > G.time - 1.5)) { c.req = G.time; send({ t: 'curse' }); } }   // 친구: 저주 상자를 열어 달라고 (방장이 열면 'ev'로 상태가 와요)
   function chestOpened(c) { if (S.on && S.host && !c.net) send({ t: 'chest', i: c.i }); }   // 방장: 열었다고
   function exit(ex) {   // 친구가 출구에 닿음(같이 있을 때): 방장에게 부탁하고 살짝 물러서요. 균열의 마을 길은 제 발로(파티와 떨어짐)
     if (!S.on || !S.guest || !S.synced) return false;
@@ -771,6 +825,7 @@
     if (S.host && shared && (snapT += dt) > SNAP_MS / 1000) {
       snapT = 0;
       const dj = JSON.stringify(doorPkt()); if (dj !== S.doorSent) { S.doorSent = dj; send({ t: 'door', D: doorPkt() }); }
+      const ej = JSON.stringify(evPkt()); if (ej !== S.evSent) { S.evSent = ej; send({ t: 'ev', V: JSON.parse(ej) }); }
       const E = [], NEW = [], seen = new Set(); S.snapN = ((S.snapN | 0) + 1) % 20;
       for (const e of G.enemies) {
         if (e.yard) continue; seen.add(e.uid);
@@ -953,7 +1008,7 @@ html.touch #coopinv{top:50px}`;
   window.Coop = {
     get on() { return S.on; }, get host() { return S.host; }, get guest() { return S.guest; }, get synced() { return S.synced; }, get state() { return S.state; }, get peer() { return P; },
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
-    target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, pick, chest, chestOpened, exit,
+    target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, pick, chest, chestOpened, exit, curse, rest,
     zoneChange, zoneReady, seedOf, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
     _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };

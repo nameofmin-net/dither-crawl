@@ -199,6 +199,42 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   ok((await zoneOf(H)).z === nextZ && (await zoneOf(Gp)).z === nextZ && (await zoneOf(Gp)).seed === (await zoneOf(H)).seed, `둘 다 구역 ${nextZ + 1}(같은 씨앗)`);
   for (const pg of [H, Gp]) await pg.evaluate(() => { const c = MAP.clearings[0]; G.player.x = c.x; G.player.y = c.y; G.player.hp = ST.maxHp; });   // 출구 옆에 선 채 몹에게 밀려 되돌아가지 않게
 
+  // 5-1. 두 화면의 지도가 픽셀까지 같음 · 쉼터 등불로 길을 바꾸면(방장·친구 누가 켜도) 둘 다 같은 새 지도 (12/6: 방장이 등불을 켜면 옛 씨앗을 보내 친구만 옛 지도에 남았음)
+  const mapSig = pg => pg.evaluate(() => { let x = 2166136261 >>> 0; for (let i = 0; i < bakedPix.length; i += 3) { x ^= bakedPix[i]; x = Math.imul(x, 16777619) >>> 0; } return { seed: MAP.seed, z: MAP.zone, px: x, ob: OBSTACLES.length }; });
+  const sameMap = async what => { const a = await mapSig(H), b = await mapSig(Gp); ok(a.z === b.z && a.seed === b.seed && a.px === b.px && a.ob === b.ob, `${what} (씨앗 ${a.seed}/${b.seed}, 지도 픽셀 ${a.px === b.px ? '같음' : '다름'})`); return a; };
+  const m0 = await sameMap('두 화면 지도가 픽셀까지 같음');
+  await H.evaluate(() => { const l = MAP.lanterns[0]; G.lit[0] = true; G.player.x = l.x + .8; G.player.y = l.y; useLantern(); });
+  await until(H, s => !G.changing && MAP.seed !== s && Coop.synced, '방장 새 길', 40000, m0.seed); await until(Gp, s => !G.changing && MAP.seed !== s && Coop.synced, '친구도 새 길', 40000, m0.seed).catch(e => ok(false, e.message));
+  await sleep(400);
+  const m1 = await sameMap('방장이 쉼터 등불로 길을 바꾸면 친구도 같은 새 지도');
+  await Gp.evaluate(() => { const l = MAP.lanterns[0]; G.lit[0] = true; G.player.x = l.x + .8; G.player.y = l.y; useLantern(); });
+  await until(H, s => !G.changing && MAP.seed !== s && Coop.synced, '방장 새 길 2', 40000, m1.seed).catch(e => ok(false, e.message));
+  await until(Gp, s => !G.changing && MAP.seed !== s && Coop.synced, '친구 새 길 2', 40000, m1.seed).catch(e => ok(false, e.message));
+  await sleep(400);
+  await sameMap('친구가 쉼터 등불을 켜면 방장에게 부탁 → 둘 다 같은 새 지도(파티 그대로)');
+  for (const pg of [H, Gp]) await pg.evaluate(() => { const c = MAP.clearings[0]; G.player.x = c.x; G.player.y = c.y; G.player.hp = ST.maxHp; for (const e of G.enemies) if (!e.yard) e.awake = false; });
+
+  // 5-2. 떠돌이 상인·저주 상자: 방장 것이 친구 화면에도 (12/6: 방장에게만 보였음)
+  await H.evaluate(() => { const c = MAP.clearings[1]; G.merch = { x: c.x + 1, y: c.y, yaw: 1, stock: merchStock() }; G.curse = { x: c.x - 3, y: c.y + 1, state: 'idle', t: 0, foes: [] }; });
+  await until(Gp, () => G.merch && G.curse, '친구 쪽 상인·상자', 4000).catch(e => ok(false, e.message));
+  const ev = { h: await H.evaluate(() => ({ m: [G.merch.x, G.merch.y], c: [G.curse.x, G.curse.y] })), g: await Gp.evaluate(() => G.merch && G.curse ? { m: [G.merch.x, G.merch.y], c: [G.curse.x, G.curse.y], st: !!(G.merch.stock && G.merch.stock.dims) } : null) };
+  ok(ev.g && Math.hypot(ev.g.m[0] - ev.h.m[0], ev.g.m[1] - ev.h.m[1]) < .02 && Math.hypot(ev.g.c[0] - ev.h.c[0], ev.g.c[1] - ev.h.c[1]) < .02 && ev.g.st, '떠돌이 상인·저주 상자가 친구 화면에도 같은 자리 · 친구도 상인 물건(제 것)');
+  ok(await Gp.evaluate(() => { G.player.x = G.merch.x + 1.5; G.player.y = G.merch.y; openMerch(G.merch); const o = typeof townOpen !== 'undefined' && townOpen && townOpen.merch; closeTown(); return !!o; }), '친구도 상인 창을 열 수 있음');
+  const xpC0 = await Gp.evaluate(() => C.xp + C.level * 1e6);
+  await Gp.evaluate(() => { G.player.x = G.curse.x + 1; G.player.y = G.curse.y; G.potions = 0; C.potions = 0; openCurse(G.curse); });
+  await until(H, () => G.curse && G.curse.state === 'fight', '친구가 연 저주 상자 → 방장 싸움', 4000).then(() => ok(true, '친구가 저주 상자를 열면 방장 쪽에서 봉인이 풀림')).catch(e => ok(false, e.message));
+  await until(Gp, () => G.curse && G.curse.state === 'fight', '친구 쪽 상자 싸움', 4000).catch(e => ok(false, e.message));
+  await sleep(600);
+  const cf = { h: await H.evaluate(() => G.enemies.filter(e => e.cursed && e.state !== 'dead').length), g: await Gp.evaluate(() => G.enemies.filter(e => e.net && e.cursed && e.state !== 'dead').length) };
+  ok(cf.h > 0 && cf.h === cf.g, `저주 물결이 친구 화면에도 (방장 ${cf.h} · 친구 ${cf.g})`);
+  for (let w = 0; w < 2; w++) { await H.evaluate(() => { for (const e of G.curse.foes) if (e.state !== 'dead') { e.hp = 1; killEnemy(e); } }); await sleep(800); }
+  await until(H, () => G.curse && G.curse.state === 'open', '방장 상자 열림', 6000).catch(e => ok(false, e.message));
+  await until(Gp, () => G.curse && G.curse.state === 'open', '친구 상자 열림', 4000).catch(e => ok(false, e.message));
+  ok(await Gp.evaluate(x => G.curse.state === 'open' && C.potions === 3 && C.xp + C.level * 1e6 > x, xpC0), '저주가 걷히면 친구 쪽도 열림 · 친구도 제 몫(물약 가득·경험치)');
+  await H.evaluate(() => { G.merch = null; G.curse = null; });
+  await until(Gp, () => !G.merch && !G.curse, '친구 쪽 상인·상자 치움', 4000).then(() => ok(true, '방장 쪽에서 사라지면 친구 쪽도')).catch(e => ok(false, e.message));
+  for (const pg of [H, Gp]) await pg.evaluate(() => { const c = MAP.clearings[0]; G.player.x = c.x; G.player.y = c.y; G.player.hp = ST.maxHp; });
+
   // 6. 친구가 제 발로 마을로 → 파티는 그대로, 떨어짐 · 방장 몹 체력 원래대로 · 방장이 옮겨도 안 따라감 · 「방장에게 가기」
   const kept = await H.evaluate(() => { const e = G.enemies.find(e => !e.yard && e._coHp); return { u: e.uid, max: e.maxHp }; });
   await Gp.evaluate(() => changeZone(-1, 'start'));

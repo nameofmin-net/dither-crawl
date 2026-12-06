@@ -2507,6 +2507,7 @@ function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} 
 // 이정표 돌로 가기: z번 구역 입구(-1은 마을). 하엘의 부탁 전엔 이정표로도 못 나가요 (지도 worldmap.js도 이걸 불러요)
 function wayGo(z) {
   const lk = MAP.town && z >= 0 ? gateLock(z) : null; if (lk) { closeTown(); setStatus(lk, 2.6); sound('fail'); return; }
+  if (window.Coop && Coop.wayGo && Coop.wayGo(z)) { closeTown(); return; }   // 협동 친구가 같이 있을 땐 방장과 같이 가요 (coop.js)
   closeTown(); changeZone(z, 'way', z < 0 ? undefined : `이정표 돌 · ${ZONES[z].name}<small>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0] || {})}</small>`);
 }
 function renderWays(box) {
@@ -3962,7 +3963,7 @@ function changeZone(z, side, msg) {
   (async () => {
     await step(.12, () => { C.zone = z; C.cp = 0; saveDirty = true; });
     let next = null;
-    await step(.45, () => { const cs = window.Coop ? Coop.seedOf(z) : null; next = z < 0 ? generateTown() : generateZone(z, G.rift && G.rift.z === z ? G.rift.seed : cs != null ? cs : C.seeds[z]); });   // 협동 친구 쪽: 방장을 따라갈 땐 방장의 씨앗으로
+    await step(.45, () => { const cs = window.Coop ? Coop.seedOf(z) : null, cl = window.Coop ? Coop.layoutOf(z) : null; next = z < 0 ? generateTown() : cl || generateZone(z, G.rift && G.rift.z === z ? G.rift.seed : cs != null ? cs : C.seeds[z]); });   // 협동 친구 쪽: 방장을 따라갈 땐 방장의 씨앗으로(기기·판 차이로 지도 틀이 달랐으면 받아 둔 방장 지도 틀 그대로)
     // the new map goes live, is baked and given its player in one go, so no frame ever sees it half made
     await step(.9, () => { window.MAP = next; if (z < 0) G.stock = makeStock(); bake(); buildMinimap();
     let at = null;

@@ -82,14 +82,20 @@ let ramps = new WeakMap();
 // Dither Crawl: a zone's light can recolour every ramp built from here on (해질녘: things drawn each frame get the grade
 // the baked world got once). Setting it forgets the ramps made so far.
 let RAMP_GRADE = null;
-function setRampGrade(fn) { RAMP_GRADE = fn || null; ramps = new WeakMap(); }
+// 12/6 프레임: 그릴 때마다 새로 만드는 색 배열([60, 40, 36] 같은)도 값이 같으면 띠를 다시 셈하지 않게, 정수 색은 값으로도 기억(rampsV).
+// 같은 배열은 예전처럼 먼저 그 배열로 찾음 → 결과는 예전과 같음
+let rampsV = new Map();
+function setRampGrade(fn) { RAMP_GRADE = fn || null; ramps = new WeakMap(); rampsV = new Map(); }
 function rampOf(c) {
   let ramp = ramps.get(c);
   if (ramp) return ramp;
+  const c0 = c[0], c1 = c[1], c2 = c[2];
+  const key = (c0 | 0) === c0 && (c1 | 0) === c1 && (c2 | 0) === c2 && c0 >= 0 && c1 >= 0 && c2 >= 0 && c0 < 1024 && c1 < 1024 && c2 < 1024 ? c0 << 20 | c1 << 10 | c2 : -1;
+  if (key >= 0) { ramp = rampsV.get(key); if (ramp) { ramps.set(c, ramp); return ramp; } }
   const mix = (m, tint, k) => rgb(lerp(c[0] * m, tint[0], k), lerp(c[1] * m, tint[1], k), lerp(c[2] * m, tint[2], k));
   ramp = [mix(.4, COOL, .34), mix(.62, COOL, .18), mix(.84, COOL, .05), mix(1, WARM, 0), mix(1.1, WARM, .22)];
   if (RAMP_GRADE) ramp = ramp.map(RAMP_GRADE);
-  ramps.set(c, ramp);
+  ramps.set(c, ramp); if (key >= 0) rampsV.set(key, ramp);
   return ramp;
 }
 const bayerAt = (ix, iy) => BAYER[(iy & 3) * 4 + (ix & 3)];
@@ -146,11 +152,15 @@ let BODY = null;     // when set, a creature's squash, stretch and lean bend eve
 // Dither Crawl 12/4 열린 맵: while the hero is drawn, every pixel of the hero — seen or hidden — keeps its front-most depth here
 // ({ x0, y0, w, h, z }), so a silhouette can be shown where a tree or pillar stands in front (game.js drawXray)
 let XRAY = null;
+// 12/6 프레임: sphere의 재질(mode) 이름 → 숫자 (모르는 이름·없음은 0 = 기본 디더 칠하기)
+const M_ROUGH = 1, M_ROCK = 2, M_VOID = 3, M_GLOSS = 4, M_GLOW = 5, M_SOLID = 6, M_PLATE = 7, M_MAIL = 8, M_BLADE = 9, M_BARK = 10, M_MOSS = 11, M_WOOD = 12, M_LACQ = 13, M_SHELL = 14, M_ICE = 15, M_LEATHER = 16, M_CLOTH = 17, M_FUR = 18;
+const MODE_CODE = Object.assign(Object.create(null), { rough: M_ROUGH, rock: M_ROCK, void: M_VOID, gloss: M_GLOSS, glow: M_GLOW, solid: M_SOLID, plate: M_PLATE, mail: M_MAIL, blade: M_BLADE, bark: M_BARK, moss: M_MOSS, wood: M_WOOD, lacq: M_LACQ, shell: M_SHELL, ice: M_ICE, leather: M_LEATHER, cloth: M_CLOTH, fur: M_FUR });
 function sphere(x, y, z, r, c, mode) {
   if (RECOLOR) c = RECOLOR(c);
   if (BODY) { const q = BODY(x, y, z, r); x = q[0]; y = q[1]; z = q[2]; r = q[3]; }
   if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z *= M.k; r *= M.k; }
-  const ramp = rampOf(c);
+  const ramp = rampOf(c), mc = MODE_CODE[mode] || 0;   // 12/6 프레임: 재질 이름을 픽셀마다 비교하지 않고 숫자로 한 번
+  const XR = XRAY, GH = GHOST, TB = TUBE, CAP = capture, Z = zb, P = pix;   // 12/6 프레임: 픽셀마다 바깥 변수를 다시 읽지 않게(이 함수 안에선 안 바뀜)
   // Dither Crawl: project() inlined (no object per ball; same arithmetic, same pixels)
   const pu = (x - y) / R2, pv = (x + y) / R2, psx = OX + pu * S, psy = OY + (pv * SIN - z * COS) * S, pd = pv * COS + z * SIN, rp = Math.max(r * S, .75);
   const y0 = Math.max(clipY0, Math.floor(psy - rp)), y1 = Math.min(clipY1, Math.ceil(psy + rp));
@@ -164,104 +174,104 @@ function sphere(x, y, z, r, c, mode) {
     const dx = (ix + .5 - psx) / rp, nn = dx * dx + dy2;
     if (nn > 1) continue;
     const nz = Math.sqrt(1 - nn), d = pd + r * nz, i = iy * W + ix;
-    if (XRAY) { const X = XRAY, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
-    if (d <= zb[i]) continue;
-    if (GHOST && BAYER[(iy & 3) * 4 + (ix & 3)] < (iy - GHOST[0]) * GHOST[1]) continue;
+    if (XR) { const X = XR, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
+    if (d <= Z[i]) continue;
+    if (GH && BAYER[(iy & 3) * 4 + (ix & 3)] < (iy - GH[0]) * GH[1]) continue;
     let l, vz = nz;   // vz: how much the surface faces the camera (the tube's own direction taken out) — the void's rim
-    if (TUBE) {   // 매끈한 관: light from the normal with the tube's own direction taken out, so the beads don't show
-      const t = dx * TUBE[0] + dy * TUBE[1] + nz * TUBE[2]; let mx = dx - t * TUBE[0], my = dy - t * TUBE[1], mz = nz - t * TUBE[2];
-      const m = Math.hypot(mx, my, mz) || 1; mx /= m; my /= m; mz /= m;
+    if (TB) {   // 매끈한 관: light from the normal with the tube's own direction taken out, so the beads don't show
+      const t = dx * TB[0] + dy * TB[1] + nz * TB[2]; let mx = dx - t * TB[0], my = dy - t * TB[1], mz = nz - t * TB[2];
+      const m = Math.sqrt(mx * mx + my * my + mz * mz) || 1; mx /= m; my /= m; mz /= m;   // 12/6 프레임: Math.hypot은 픽셀마다 쓰기엔 몇 배 느려요(값은 마지막 자리까지 거의 같음)
       l = clamp(-.55 * mx - .6 * my + .58 * mz, 0, 1); vz = mz;
     } else l = clamp(-.55 * dx - .6 * dy + .58 * nz, 0, 1);
-    if (mode === 'rough') l += (hash(ix, iy) - .5) * .55;
-    else if (mode === 'rock') l += (GRAIN_T[(iy & 63) * 64 + (ix & 63)] - .5) * .55;
+    if (mc === M_ROUGH) l += (hash(ix, iy) - .5) * .55;
+    else if (mc === M_ROCK) l += (GRAIN_T[(iy & 63) * 64 + (ix & 63)] - .5) * .55;
     if (dy > .35) l = Math.max(l, .12 + dy * .24); // warm light bouncing off the ground
-    if (capture) {
-      capture.push(ix, iy, d, ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)]);
+    if (CAP) {
+      CAP.push(ix, iy, d, ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)]);
       continue;
     }
-    zb[i] = d;
-    if (mode === 'void') {   // Dither Crawl 별밤 몸(12/2): no shading inside, the night sky shows through (stars fixed to the world,
+    Z[i] = d;
+    if (mc === M_VOID) {   // Dither Crawl 별밤 몸(12/2): no shading inside, the night sky shows through (stars fixed to the world,
       // drifting slowly); only a rim of the given colour, bright on the lit side, says where the body's edge is
-      if (vz < .4) { pix[i] = ramp[l > .5 ? 4 : l > .22 ? 3 : 2]; continue; }
-      if (vz < .58 && BAYER[(iy & 3) * 4 + (ix & 3)] < (.58 - vz) * 4) { pix[i] = ramp[1]; continue; }
+      if (vz < .4) { P[i] = ramp[l > .5 ? 4 : l > .22 ? 3 : 2]; continue; }
+      if (vz < .58 && BAYER[(iy & 3) * 4 + (ix & 3)] < (.58 - vz) * 4) { P[i] = ramp[1]; continue; }
       const v = VOID_TEX[((iy + VOID_OY) & 127) * 128 + ((ix + VOID_OX) & 127)];
-      pix[i] = v === 6 && ((VOID_T * 2.5 + ix * .37 + iy * .61) & 3) === 0 ? VOID_COL[5] : VOID_COL[v]; continue;
+      P[i] = v === 6 && ((VOID_T * 2.5 + ix * .37 + iy * .61) & 3) === 0 ? VOID_COL[5] : VOID_COL[v]; continue;
     }
-    if (mode === 'gloss' && l > .9) { pix[i] = rgb(255, 250, 232); continue; }
-    if (mode === 'glow') { pix[i] = rp > 1.6 && nn < .22 ? rgb(255, 252, 240) : ramp[nn > .8 ? 3 : 4]; continue; }   // 스스로 빛남: 그늘 없이 밝게 (무기 장식)
+    if (mc === M_GLOSS && l > .9) { P[i] = rgb(255, 250, 232); continue; }
+    if (mc === M_GLOW) { P[i] = rp > 1.6 && nn < .22 ? rgb(255, 252, 240) : ramp[nn > .8 ? 3 : 4]; continue; }   // 스스로 빛남: 그늘 없이 밝게 (무기 장식)
     // figures get flat bands with no dither, so they read as sharp shapes against the textured ground
-    if (mode === 'solid') { pix[i] = ramp[clamp(Math.floor(l * 4.4 + .2), 1, 4)]; continue; }
+    if (mc === M_SOLID) { P[i] = ramp[clamp(Math.floor(l * 4.4 + .2), 1, 4)]; continue; }
     // 재질별 픽셀 셰이딩 (픽셀 갑옷 기법): 판금은 강한 대비와 띠 모양 반사, 사슬은 고리 무늬와 반짝임,
     // 가죽은 낮은 대비에 작은 광, 천은 세로 주름, 털은 들쭉날쭉한 가장자리
-    if (mode === 'plate') {
+    if (mc === M_PLATE) {
       let k = Math.floor(l * 5 - .3);
       if (Math.abs(dx + dy * .4 + .28) < .13 && l > .45) k = 4;   // a bright band down the curve of the plate
       if (nn > .78) k = Math.min(k, 1);                             // dark rim: the plate's edge
-      pix[i] = k >= 4 && l > .8 ? rgb(255, 250, 236) : ramp[clamp(k, 0, 4)]; continue;
+      P[i] = k >= 4 && l > .8 ? rgb(255, 250, 236) : ramp[clamp(k, 0, 4)]; continue;
     }
-    if (mode === 'mail') {
+    if (mc === M_MAIL) {
       let k = Math.floor(l * 4.4 + .2);
       if ((ix + (iy & 1)) % 2 === 0) k -= 1;                         // rows of rings
-      if (l > .78 && ((ix * 3 + iy) & 7) === 0) { pix[i] = rgb(240, 244, 255); continue; }   // glints
-      pix[i] = ramp[clamp(k, 0, 4)]; continue;
+      if (l > .78 && ((ix * 3 + iy) & 7) === 0) { P[i] = rgb(240, 244, 255); continue; }   // glints
+      P[i] = ramp[clamp(k, 0, 4)]; continue;
     }
-    if (mode === 'blade') {   // 칼날: 밝은 날 끝 한 줄, 가운데 어두운 홈, 테두리 없이
+    if (mc === M_BLADE) {   // 칼날: 밝은 날 끝 한 줄, 가운데 어두운 홈, 테두리 없이
       let k = Math.floor(l * 5 - .2);
       if (Math.abs(dx - dy) < .18) k -= 1;
-      if (l > .72 && ((ix + iy) & 1)) { pix[i] = rgb(250, 252, 255); continue; }
-      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+      if (l > .72 && ((ix + iy) & 1)) { P[i] = rgb(250, 252, 255); continue; }
+      P[i] = ramp[clamp(k, 1, 4)]; continue;
     }
-    if (mode === 'bark') {    // 나무껍질(보스): 나무와 같은 낮은 대비와 결, 결은 표에서
+    if (mc === M_BARK) {    // 나무껍질(보스): 나무와 같은 낮은 대비와 결, 결은 표에서
       let k = Math.floor(l * 3.4 + .8);
       if (GRAIN_T[(iy & 63) * 64 + ((ix >> 1) & 63)] < .18) k -= 1;
-      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+      P[i] = ramp[clamp(k, 1, 4)]; continue;
     }
-    if (mode === 'moss') {    // 이끼(보스): 털처럼 들쭉날쭉한 가장자리와 얼룩, 표에서
+    if (mc === M_MOSS) {    // 이끼(보스): 털처럼 들쭉날쭉한 가장자리와 얼룩, 표에서
       const g = GRAIN_T[(iy & 63) * 64 + (ix & 63)];
       if (nn > .7 && GRAIN_T[(ix & 63) * 64 + ((iy + 17) & 63)] < .35) continue;
-      pix[i] = ramp[clamp(Math.floor(l * 4.2 + .3 + (g - .5) * 1.1), 1, 4)]; continue;
+      P[i] = ramp[clamp(Math.floor(l * 4.2 + .3 + (g - .5) * 1.1), 1, 4)]; continue;
     }
-    if (mode === 'wood') {    // 나무: 낮은 대비, 결 따라 어두운 줄
+    if (mc === M_WOOD) {    // 나무: 낮은 대비, 결 따라 어두운 줄
       let k = Math.floor(l * 3.4 + .8);
       if (hash(ix >> 1, iy) < .18) k -= 1;
-      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+      P[i] = ramp[clamp(k, 1, 4)]; continue;
     }
-    if (mode === 'lacq') {    // 옻칠한 갑각(보스): 단단한 띠, 아주 작은 흰 광, 위쪽 테두리는 밝게·나머지 테두리는 어둡게
-      if (l > .955) { pix[i] = rgb(255, 240, 226); continue; }
+    if (mc === M_LACQ) {    // 옻칠한 갑각(보스): 단단한 띠, 아주 작은 흰 광, 위쪽 테두리는 밝게·나머지 테두리는 어둡게
+      if (l > .955) { P[i] = rgb(255, 240, 226); continue; }
       let k = Math.floor(l * 4.6 + .1);
-      if (TUBE ? vz < .42 : nn > .84) k = !TUBE && dy < -.3 && l > .5 ? 4 : Math.min(k, 1);
-      pix[i] = ramp[clamp(k, 0, 4)]; continue;
+      if (TB ? vz < .42 : nn > .84) k = !TB && dy < -.3 && l > .5 ? 4 : Math.min(k, 1);
+      P[i] = ramp[clamp(k, 0, 4)]; continue;
     }
-    if (mode === 'shell') {   // 갑각: 단단한 띠, 마디 선, 위쪽에 짧은 광
+    if (mc === M_SHELL) {   // 갑각: 단단한 띠, 마디 선, 위쪽에 짧은 광
       let k = Math.floor(l * 5 - .2);
       if (Math.abs(dy * 3 % 1) < .12 && nn < .8) k -= 1;              // segment lines
-      if (l > .82 && dx < 0) { pix[i] = rgb(255, 246, 228); continue; }
+      if (l > .82 && dx < 0) { P[i] = rgb(255, 246, 228); continue; }
       if (nn > .82) k = Math.min(k, 1);
-      pix[i] = ramp[clamp(k, 0, 4)]; continue;
+      P[i] = ramp[clamp(k, 0, 4)]; continue;
     }
-    if (mode === 'ice') {     // 얼음: 각진 면(3픽셀 칸마다 밝기가 계단처럼), 가장자리 밝은 테, 반짝임
+    if (mc === M_ICE) {     // 얼음: 각진 면(3픽셀 칸마다 밝기가 계단처럼), 가장자리 밝은 테, 반짝임
       const cell = hash(Math.floor(ix / 3), Math.floor(iy / 3));
       let k = Math.floor(l * 3.6 + cell * 1.2);
       if (nn > .7 && dy < 0) k = 4;
-      if (l > .7 && cell > .9) { pix[i] = rgb(250, 254, 255); continue; }
-      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+      if (l > .7 && cell > .9) { P[i] = rgb(250, 254, 255); continue; }
+      P[i] = ramp[clamp(k, 1, 4)]; continue;
     }
-    if (mode === 'leather') {
+    if (mc === M_LEATHER) {
       let k = Math.floor(l * 3.6 + .7);
       if (hash(ix, iy) < .07) k -= 1;                                 // grain
-      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+      P[i] = ramp[clamp(k, 1, 4)]; continue;
     }
-    if (mode === 'cloth') {
+    if (mc === M_CLOTH) {
       const k = Math.floor(l * 4.4 + .2 + Math.sin(ix * .9 + dy * 2) * .45);   // soft folds
-      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+      P[i] = ramp[clamp(k, 1, 4)]; continue;
     }
-    if (mode === 'fur') {
+    if (mc === M_FUR) {
       const k = Math.floor(l * 4.2 + .3 + (hash(ix, iy) - .5) * 1.1);
       if (nn > .7 && hash(iy, ix) < .35) continue;                     // ragged edge
-      pix[i] = ramp[clamp(k, 1, 4)]; continue;
+      P[i] = ramp[clamp(k, 1, 4)]; continue;
     }
-    pix[i] = ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)];
+    P[i] = ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)];
    }
   }
 }
@@ -295,26 +305,28 @@ function obb(c, A, B, Hh, col, mode, round) {
     const ssx = (nx - ny) / R2, vv = (nx + ny) / R2, ssy = vv * SIN - nz * COS, ssz = vv * COS + nz * SIN;
     if (ssz <= 0.02) continue;   // facing away
     const l = clamp(-.55 * ssx - .6 * ssy + .58 * ssz + .15, 0, 1);
+    if (round && f !== 0) continue;   // 12/6 프레임: 원판의 옆면은 점 하나도 안 찍으니 통째로 건너뜀(예전엔 점마다 건너뜀)
     const cu = Math.max(2, Math.ceil(len(U) * S * 2.2)), cv = Math.max(2, Math.ceil(len(V) * S * 2.2));
+    // 12/6 프레임: project()를 풀어 씀(점마다 객체를 만들지 않게, 식은 그대로)·재질 이름은 한 번 비교·바깥 변수는 한 번 읽음
+    const mPB = mode === 'plate' || mode === 'blade', mBl = mode === 'blade', mMail = mode === 'mail', mWL = mode === 'wood' || mode === 'leather', mRough = mode === 'rough';
+    const CAP = capture, XR = XRAY, c0 = c[0], c1 = c[1], c2 = c[2], N0 = N[0] * sg, N1 = N[1] * sg, N2 = N[2] * sg;
+    const kBase = Math.floor(l * 4.4 + .2);
     for (let i = 0; i <= cu; i++) for (let j = 0; j <= cv; j++) {
       const u = i / cu * 2 - 1, v = j / cv * 2 - 1;
       if (round && f === 0 && u * u + v * v > 1) continue;   // 원판: the broad faces are discs
-      if (round && f !== 0) continue;
-      const x = c[0] + N[0] * sg + U[0] * u + V[0] * v, y = c[1] + N[1] * sg + U[1] * u + V[1] * v, z = c[2] + N[2] * sg + U[2] * u + V[2] * v;
-      const p = project(x, y, z), ix = p.sx | 0, iy = p.sy | 0;
+      const x = c0 + N0 + U[0] * u + V[0] * v, y = c1 + N1 + U[1] * u + V[1] * v, z = c2 + N2 + U[2] * u + V[2] * v;
+      const pu = (x - y) / R2, pv = (x + y) / R2, ix = (OX + pu * S) | 0, iy = (OY + (pv * SIN - z * COS) * S) | 0;
       if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
-      const d = p.d + .02, k0 = iy * W + ix;
-      if (capture) { capture.push(ix, iy, d, ramp[clamp(Math.floor(l * 4.4 + .2), 0, 4)]); continue; }
-      if (XRAY) { const X = XRAY, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
+      const d = pv * COS + z * SIN + .02, k0 = iy * W + ix;
+      if (CAP) { CAP.push(ix, iy, d, ramp[clamp(kBase, 0, 4)]); continue; }
+      if (XR) { const X = XR, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
       if (d <= zb[k0]) continue;
       zb[k0] = d;
-      const rim = round ? u * u + v * v > .74 : Math.abs(u) > .86 || Math.abs(v) > .86;
-      let k = Math.floor(l * 4.4 + .2);
-      if (mode === 'plate' || mode === 'blade') { if (rim && ssy < -.1) k = 4; else if (rim) k -= 1; if (mode === 'blade' && Math.abs(v) < .2) k -= 1; }
-      else if (mode === 'mail') { if ((ix + (iy & 1)) % 2 === 0) k -= 1; }
-      else if (mode === 'wood' || mode === 'leather') { if (hash(ix >> 1, iy) < .15) k -= 1; }
-      else if (mode === 'rough') k += Math.round((hash(ix, iy) - .5) * 1.2);
-      
+      let k = kBase;
+      if (mPB) { const rim = round ? u * u + v * v > .74 : Math.abs(u) > .86 || Math.abs(v) > .86; if (rim && ssy < -.1) k = 4; else if (rim) k -= 1; if (mBl && Math.abs(v) < .2) k -= 1; }
+      else if (mMail) { if ((ix + (iy & 1)) % 2 === 0) k -= 1; }
+      else if (mWL) { if (hash(ix >> 1, iy) < .15) k -= 1; }
+      else if (mRough) k += Math.round((hash(ix, iy) - .5) * 1.2);
       pix[k0] = ramp[clamp(k, 1, 4)];
     }
   }
@@ -353,6 +365,7 @@ function castShadow(x, y, z, r, strength = 1, dither = .4) {
     if (dy2 + m > 1) continue;
     const sq = Math.sqrt(Math.max(0, 1 - dy2 - m)) * rx, xa = Math.max(x0, Math.floor(psx - .5 - sq) - 1), xb = Math.min(x1, Math.ceil(psx - .5 + sq) + 1);
     const row = iy * W, bay = (iy & 3) * 4;
+    if (xa <= xb) { if (xa < shL[iy]) shL[iy] = xa; if (xb > shR[iy]) shR[iy] = xb; if (iy < shY0) shY0 = iy; if (iy > shY1) shY1 = iy; }
     for (let ix = xa; ix <= xb; ix++) {
       const i = row + ix;
       if (shadowMask[i] >= strength) continue;
@@ -362,32 +375,54 @@ function castShadow(x, y, z, r, strength = 1, dither = .4) {
     }
   }
 }
+// 12/6 프레임: 그림자를 드리운 줄마다 그 가로 범위(shL..shR)만 적어 두고 applyShadows는 거기만 봐요(그 밖의 그림자 칸은 늘 0이라 같은 결과).
+// 화면 밖이라 못 걷은 칸이 남은 줄은 범위를 그대로 둬요(넉넉하게 둬도 0인 칸은 건너뛰니 같음)
+const shL = new Int32Array(H).fill(W), shR = new Int32Array(H).fill(-1);
+let shY0 = H, shY1 = -1;
+// 12/6 프레임: 색 곱하기를 채널마다 256칸 표로(tint·rgb와 같은 식을 미리 셈해 둔 것이라 값은 그대로). 표 하나 = [빨강 256, 초록 256 <<8, 파랑 256 <<16]
+function tintLut(r, g, b) { const L = new Int32Array(768); for (let v = 0; v < 256; v++) { L[v] = Math.min(255, (v * r) | 0); L[256 + v] = Math.min(255, (v * g) | 0) << 8; L[512 + v] = Math.min(255, (v * b) | 0) << 16; } return L; }
+let shLut1 = null, shLut2 = null, shLutK = null;
 function applyShadows(refZ) {
-  for (let iy = clipY0; iy <= clipY1; iy++) for (let i = iy * W + clipX0, end = iy * W + clipX1; i <= end; i++) {
-    const s = shadowMask[i];
-    if (!s) continue;
-    shadowMask[i] = 0;
-    if (!ground[i] || zb[i] !== refZ[i]) continue;
-    if (s === 1) tint(i, SHADE1[0], SHADE1[1], SHADE1[2]);
-    else tint(i, SHADE2[0], SHADE2[1], SHADE2[2]);
+  const S1 = SHADE1, S2 = SHADE2, k = shLutK;
+  if (!k || k[0] !== S1[0] || k[1] !== S1[1] || k[2] !== S1[2] || k[3] !== S2[0] || k[4] !== S2[1] || k[5] !== S2[2]) { shLut1 = tintLut(S1[0], S1[1], S1[2]); shLut2 = tintLut(S2[0], S2[1], S2[2]); shLutK = [S1[0], S1[1], S1[2], S2[0], S2[1], S2[2]]; }
+  const A = shLut1, B = shLut2, M = shadowMask, Gd = ground, Z = zb, P = pix;
+  const ya = Math.max(clipY0, shY0), yb = Math.min(clipY1, shY1), cx0 = clipX0, cx1 = clipX1;
+  for (let iy = ya; iy <= yb; iy++) {
+    const l = shL[iy], r = shR[iy]; if (r < 0) continue;
+    const row = iy * W;
+    for (let i = row + Math.max(cx0, l), end = row + Math.min(cx1, r); i <= end; i++) {
+      const s = M[i];
+      if (!s) continue;
+      M[i] = 0;
+      if (!Gd[i] || Z[i] !== refZ[i]) continue;
+      const c = P[i], T = s === 1 ? A : B;
+      P[i] = 0xff000000 | T[c & 255] | T[256 + (c >> 8 & 255)] | T[512 + (c >> 16 & 255)];
+    }
+    if (l >= cx0 && r <= cx1) { shL[iy] = W; shR[iy] = -1; }
   }
+  if (shY0 >= clipY0 && shY1 <= clipY1) { let lo = H, hi = -1; for (let iy = shY0; iy <= shY1; iy++) if (shR[iy] >= 0) { if (iy < lo) lo = iy; hi = iy; } shY0 = lo; shY1 = hi; }
 }
 // pixel-art edges from the depth buffer. The ground is never touched, so nothing halos around a figure:
 // an object darkens its own silhouette against the ground, and gets a warm rim only over another object
+let EDGE_LUT = null;   // 12/6 프레임: 테두리 색 셋(어둡게·따뜻한 테·옅게 어둡게)을 표로
 function shadeEdges() {
+  if (!EDGE_LUT) {
+    const Wm = new Int32Array(768); for (let v = 0; v < 256; v++) { Wm[v] = Math.min(255, lerp(v, WARM[0], .3) | 0); Wm[256 + v] = Math.min(255, lerp(v, WARM[1], .3) | 0) << 8; Wm[512 + v] = Math.min(255, lerp(v, WARM[2], .22) | 0) << 16; }
+    EDGE_LUT = [tintLut(.68, .66, .76), Wm, tintLut(.74, .72, .82)];
+  }
+  const LD = EDGE_LUT[0], LW = EDGE_LUT[1], LL = EDGE_LUT[2], Z = zb, GZ = groundZ, P = pix;
   const ya = Math.max(1, clipY0), yb = Math.min(H - 1, clipY1), xa = Math.max(1, clipX0), xb = Math.min(W - 1, clipX1);   // Dither Crawl: bounds worked out once
-  for (let iy = ya; iy < yb; iy++) for (let ix = xa; ix < xb; ix++) {
-    const i = iy * W + ix, d = zb[i];
-    if (d < -1e8 || d === groundZ[i]) continue;
+  for (let iy = ya; iy < yb; iy++) for (let i = iy * W + xa, end = iy * W + xb; i < end; i++) {
+    const d = Z[i];
+    if (d < -1e8 || d === GZ[i]) continue;
     const a = i - W, b = i + W, c = i - 1, e = i + 1;
-    if (zb[a] === groundZ[a] || zb[b] === groundZ[b] || zb[c] === groundZ[c] || zb[e] === groundZ[e]) {
-      tint(i, .68, .66, .76);
-    } else if (d - zb[a] - GRADIENT_Y > EDGE || d - zb[c] > EDGE) {
-      const p = pix[i];
-      pix[i] = rgb(lerp(p & 255, WARM[0], .3), lerp(p >> 8 & 255, WARM[1], .3), lerp(p >> 16 & 255, WARM[2], .22));
-    } else if (zb[e] - d > EDGE || zb[b] - GRADIENT_Y - d > EDGE) {
-      tint(i, .74, .72, .82);
-    }
+    let T;
+    if (Z[a] === GZ[a] || Z[b] === GZ[b] || Z[c] === GZ[c] || Z[e] === GZ[e]) T = LD;
+    else if (d - Z[a] - GRADIENT_Y > EDGE || d - Z[c] > EDGE) T = LW;
+    else if (Z[e] - d > EDGE || Z[b] - GRADIENT_Y - d > EDGE) T = LL;
+    else continue;
+    const p = P[i];
+    P[i] = 0xff000000 | T[p & 255] | T[256 + (p >> 8 & 255)] | T[512 + (p >> 16 & 255)];
   }
 }
 
@@ -413,31 +448,57 @@ function growGrass() {
 }
 // Dither Crawl: a big map has hundreds of thousands of tufts. They are in row order (growGrass), so a start index per
 // pixel row finds the ones in view without walking the whole list every frame; same tufts, same order as before
+// 12/6 프레임: 풀잎마다 쓰는 값은 납작한 배열(typed array)에 옮겨 두고 봐요(객체 수십만 개를 프레임마다 훑지 않게). 바람 단계마다
+// 한 번 셈하던 흔들림(gust)도 여기, 단계마다 칸마다 옆으로 밀리는 픽셀 수·꼭대기 한 칸 밝게(gust > 1)까지 같이 — 그림은 그대로
 let tuftRows = null, tuftKey = null;
+let tIx = null, tI = null, tH = null, tBase = null, tPhase = null, tBloom = null, tGt = null, tDx = null, tUp = null, tSC = null;
 function indexTufts() {
   for (let k = 1; k < tufts.length; k++) if (tufts[k].iy < tufts[k - 1].iy || (tufts[k].iy === tufts[k - 1].iy && tufts[k].ix < tufts[k - 1].ix)) { tufts.sort((a, b) => a.iy - b.iy || a.ix - b.ix); break; }
   tuftRows = new Int32Array(H + 2);
   for (let iy = 0, k = 0; iy <= H + 1; iy++) { while (k < tufts.length && tufts[k].iy < iy) k++; tuftRows[iy] = k; }
   tuftKey = [tufts.length, tufts[0], tufts[tufts.length - 1]];
+  const n = tufts.length;
+  tIx = new Int32Array(n); tI = new Int32Array(n); tH = new Int32Array(n); tBase = new Int32Array(n);
+  tPhase = new Float64Array(n); tBloom = new Uint32Array(n); tGt = new Float64Array(n).fill(NaN); tDx = new Int32Array(n * 4); tUp = new Int32Array(n); tSC = new Float64Array(n * 4).fill(NaN);
+  for (let k = 0; k < n; k++) { const q = tufts[k]; tIx[k] = q.ix; tI[k] = q.i; tH[k] = q.height; tBase[k] = q.base; tPhase[k] = q.phase; tBloom[k] = q.bloom >>> 0; }
+}
+// 바람 한 단계의 흔들림 gust = sin(.8t + φ) + .5 sin(2.1t + 2.3φ). 풀잎마다 sin 두 번 대신 덧셈 정리(sin(a+φ) = sin a cos φ + cos a sin φ, 풀잎의 cos φ·sin φ는
+// 처음 볼 때 한 번)로 셈. 쓰는 건 gust가 정하는 정수 셋뿐(칸마다 옆으로 밀리는 픽셀 수, gust > 1)이라, 그 경계 1e-7 안쪽이면 예전 식 그대로 다시 셈 → 그림은 픽셀까지 같음
+let tuftT = NaN, tSa = 0, tCa = 0, tSb = 0, tCb = 0;
+const TUFT_EPS = 1e-7;
+function tuftStep(k, t) {
+  if (t !== tuftT) { tuftT = t; tSa = Math.sin(t * .8); tCa = Math.cos(t * .8); tSb = Math.sin(t * 2.1); tCb = Math.cos(t * 2.1); }
+  const o = k * 4;
+  if (tSC[o] !== tSC[o]) { const ph = tPhase[k]; tSC[o] = Math.sin(ph); tSC[o + 1] = Math.cos(ph); tSC[o + 2] = Math.sin(ph * 2.3); tSC[o + 3] = Math.cos(ph * 2.3); }
+  let g = tSa * tSC[o + 1] + tCa * tSC[o] + .5 * (tSb * tSC[o + 3] + tCb * tSC[o + 2]);
+  const v2 = g * .95 * 2 / 3, v3 = g * .95 * 3 / 3, f2 = v2 - Math.floor(v2) - .5, f3 = v3 - Math.floor(v3) - .5;
+  if ((f2 < TUFT_EPS && f2 > -TUFT_EPS) || (f3 < TUFT_EPS && f3 > -TUFT_EPS) || (g - 1 < TUFT_EPS && g - 1 > -TUFT_EPS)) { const ph = tPhase[k]; g = Math.sin(t * .8 + ph) + .5 * Math.sin(t * 2.1 + ph * 2.3); }   // 경계 가까이: 예전 식
+  tDx[o + 1] = Math.round(g * .95 * 1 / 3); tDx[o + 2] = Math.round(g * .95 * 2 / 3); tDx[o + 3] = Math.round(g * .95 * 3 / 3);
+  tUp[k] = g > 1 ? 1 : 0;
+  tGt[k] = t;
 }
 function drawTufts(t) {
   if (!tuftKey || tuftKey[0] !== tufts.length || tuftKey[1] !== tufts[0] || tuftKey[2] !== tufts[tufts.length - 1]) indexTufts();
-  const r0 = Math.max(0, clipY0), r1 = Math.min(H, clipY1 + 4);
+  const r0 = Math.max(0, clipY0), r1 = Math.min(H, clipY1 + 4), cx0 = clipX0, cx1 = clipX1, cy0 = clipY0;
+  const L1 = tuftLit[1], L2 = tuftLit[2], L3 = tuftLit[3], L4 = tuftLit[4], D1 = tuftDark[1], D2 = tuftDark[2], D3 = tuftDark[3], D4 = tuftDark[4];
+  const ixs = tIx, rows = tuftRows, gts = tGt, dxs = tDx, P = pix, Z = zb, GZ = groundZ, K = kinds, SS = staticShadow;
   for (let iy = r0; iy <= r1; iy++) {
-    const end = tuftRows[iy + 1]; let lo = tuftRows[iy], hi = end;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (tufts[m].ix < clipX0) lo = m + 1; else hi = m; }
+    const end = rows[iy + 1]; let lo = rows[iy], hi = end;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (ixs[m] < cx0) lo = m + 1; else hi = m; }
     for (let n = lo; n < end; n++) {
-    const tuft = tufts[n];
-    if (tuft.ix > clipX1) break;
+    const ix = ixs[n];
+    if (ix > cx1) break;
     // the wind moves in steps (WIND_FPS), so a tuft's gust is worked out once per step and reused until the next
-    let gust; if (tuft.gt === t) gust = tuft.g; else { gust = tuft.g = Math.sin(t * .8 + tuft.phase) + .5 * Math.sin(t * 2.1 + tuft.phase * 2.3); tuft.gt = t; }
-    const colors = staticShadow[tuft.i] ? tuftDark : tuftLit;
-    for (let k = 1; k <= tuft.height; k++) {
-      const jx = tuft.ix + Math.round(gust * .95 * k / 3), jy = tuft.iy - k;
-      if (jx < clipX0 || jx > clipX1 || jy < clipY0) continue;
-      const j = jy * W + jx;
-      if ((kinds[j] !== KIND_GRASS && kinds[j] !== KIND_NONE) || zb[j] !== groundZ[j]) continue;
-      pix[j] = tuft.bloom && k === tuft.height ? tuft.bloom : colors[clamp(tuft.base + k + (gust > 1 ? 1 : 0), 1, 4)];
+    if (gts[n] !== t) tuftStep(n, t);
+    const dark = SS[tI[n]] !== 0, h = tH[n], base = tBase[n] + tUp[n], bloom = tBloom[n], o = n * 4;
+    for (let k = 1; k <= h; k++) {
+      const jx = ix + dxs[o + k], jy = iy - k;
+      if (jx < cx0 || jx > cx1 || jy < cy0) continue;
+      const j = jy * W + jx, kj = K[j];
+      if ((kj !== KIND_GRASS && kj !== KIND_NONE) || Z[j] !== GZ[j]) continue;
+      if (bloom !== 0 && k === h) { P[j] = bloom; continue; }
+      const c = base + k;   // colors[clamp(base + k + (gust > 1 ? 1 : 0), 1, 4)]
+      P[j] = dark ? (c <= 1 ? D1 : c === 2 ? D2 : c === 3 ? D3 : D4) : (c <= 1 ? L1 : c === 2 ? L2 : c === 3 ? L3 : L4);
     }
     }
   }
@@ -502,21 +563,35 @@ function visibleLeaves() {
   for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const l of leafBuckets[cy * leafCols + cx]) out.push(l);
   return out;
 }
+// 12/6 프레임: 잎 픽셀을 [화면 칸 번호(Int32)·깊이(Float64)·색(Uint32)] 세 배열로 옮겨 두고(처음 그릴 때 한 번, 굽기가 끝난 뒤라 해질녘 색까지 그대로),
+// 바람 한 단계 동안 같은 흔들림(sin 세 번)은 잎마다 기억 — 그림은 그대로
+function leafFlat(leaf) {
+  const px = leaf.pixels, n = px.length >> 2, I = new Int32Array(n), D = new Float64Array(n), Cc = new Uint32Array(n);
+  for (let q = 0; q < n; q++) { I[q] = px[q * 4 + 1] * W + px[q * 4]; D[q] = px[q * 4 + 2]; Cc[q] = px[q * 4 + 3]; }
+  leaf.fI = I; leaf.fD = D; leaf.fC = Cc; leaf.fSrc = px;
+}
 function drawLeaves(t) {
+  const Z = zb, P = pix;
   for (const leaf of visibleLeaves()) {
-    const reach = clamp((leaf.z - 2.5) / 3, .3, 1);
-    const swayX = (Math.sin(t * .9 + leaf.x * .5 + leaf.z * .7) + .55 * Math.sin(t * 2.3 + leaf.k * 1.7)) * reach;
-    const dx = Math.round(swayX * .9), dy = Math.round(Math.sin(t * 1.3 + leaf.y + leaf.k) * reach * .45);
+    let swayX, dx, dy;
+    if (leaf.swT === t) { swayX = leaf.swX; dx = leaf.swDx; dy = leaf.swDy; }
+    else {
+      const reach = clamp((leaf.z - 2.5) / 3, .3, 1);
+      swayX = (Math.sin(t * .9 + leaf.x * .5 + leaf.z * .7) + .55 * Math.sin(t * 2.3 + leaf.k * 1.7)) * reach;
+      dx = Math.round(swayX * .9); dy = Math.round(Math.sin(t * 1.3 + leaf.y + leaf.k) * reach * .45);
+      leaf.swT = t; leaf.swX = swayX; leaf.swDx = dx; leaf.swDy = dy;
+    }
     const px = leaf.pixels;
     if (px.length && (px[0] < clipX0 - 16 || px[1] < clipY0 - 16)) { if (leaf.k % 2 === 0 && !LEAF_SHADOWS_BAKED) castShadow(leaf.x + swayX * .12, leaf.y, leaf.z, leaf.r); continue; }   // only its shadow reaches the view
     const bb = leaf.bb, inside = bb && bb[0] + dx >= clipX0 && bb[1] + dy >= clipY0 && bb[2] + dx <= clipX1 && bb[3] + dy <= clipY1;
     if (inside) {   // Dither Crawl: the whole leaf is in view, so no clip test per pixel (same pixels)
-      const di = dy * W + dx;
-      for (let n = 0; n < px.length; n += 4) {
-        const i = px[n + 1] * W + px[n] + di;
-        if (px[n + 2] <= zb[i]) continue;
-        zb[i] = px[n + 2];
-        pix[i] = px[n + 3];
+      if (leaf.fSrc !== px) leafFlat(leaf);
+      const di = dy * W + dx, I = leaf.fI, D = leaf.fD, Cc = leaf.fC, n = I.length;
+      for (let q = 0; q < n; q++) {
+        const i = I[q] + di, d = D[q];
+        if (d <= Z[i]) continue;
+        Z[i] = d;
+        P[i] = Cc[q];
       }
     } else if (!bb || !(bb[2] + dx < clipX0 || bb[3] + dy < clipY0 || bb[0] + dx > clipX1 || bb[1] + dy > clipY1)) for (let n = 0; n < px.length; n += 4) {
       const ix = px[n] + dx, iy = px[n + 1] + dy;

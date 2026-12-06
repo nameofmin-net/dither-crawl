@@ -23,7 +23,12 @@
    dropAt(친구는 안 만듦·방장은 알림), tossItem(toss: 아이템 버리기 — 친구 것은 방장 세상에 'toss'), pickUp(pick), openChest(chest), changeZone(zoneChange·zoneReady), 출구(exit), draw(draw), drawLabels(label),
    renderRift(panel·riftBestNow·riftLv0), deathUI(deathNote), frame(tick), changeZone(seedOf), doorTick(door)·openDoor(openDoor), phaseStart(phaseOn), 메뉴 「파티」 버튼(#partybtn → open),
    attack·holdRelease·castSkill(act), draw(drawFx: 그림자 세계 그림), useLantern(rest: 친구 등불은 방장에게), openCurse(curse)·updateCurse(c.net이면 방장 몫). doom.js(doomStart·doomEnd·me).
-   떠돌이 상인·저주 상자는 방장이 'ev'(자리·상태, 바뀔 때만)로 보내요: 상인 물건은 친구가 제 레벨로 꾸리고(사는 건 각자), 저주 상자는 방장이 돌려요.
+   두 화면 똑같이: update 몹 루프·환경(hzOpen·hzClose·hzHold), killEnemy(hzKill), dealDamage(noRec), later(inWin·winRun), pfx·sound·burst·grit·dustRing·cracks·rocks·addFloater(rec),
+   등불 켜기(lit)·registerWay(way)·상점 사고팔기(merchSync)·drawRival(asPeer), evWorld(rivalArrive). dungeon.js 폭발·광차는 거울 몹을 안 다치게(e.net).
+   떠돌이 상인·저주 상자는 방장이 'ev'(자리·상태·상인 물건, 바뀔 때만)로 보내요: 상인 물건은 방장 것 하나(누가 사고팔면 둘 다 바뀌어요, 친구 쪽은 'mst'), 저주 상자는 방장이 돌려요.
+   두 화면 똑같이(12/6): 방장 몹 루프가 만든 위험 지대(불길·낙하물·바위판·안개·던전 거미줄·폭탄·광차·용의 어둠…)는 'haz'로, 그 루프의 그림·소리(pfx·불티·흙먼지·돌·금·숫자·소리)는
+   'fxr'로 친구 화면에 그대로(game.js hzOpen/hzClose·rec 갈고리), 내 둘레 지형 낙하물(보스방 낙하물·낙석·낙뢰)은 서로. 쉼터 등불('lit')·이정표 돌('way')은 한 사람이 하면 둘 다,
+   차원 너머의 모험가는 친구 화면에서 방장 모습(asPeer)·방장이 고른 인사로. 게임 판(?v=)이 다르면 'hi'에서 알아채 두 화면에 알려요(verCheck).
    도감은 안 읽음. 시험: node tools/coop/test.js (window.COOP_TEST { auth } + 가짜 Firestore(page.route)). */
 (() => {
   if (window.GALLERY) return;
@@ -36,7 +41,9 @@
   const REVIVE_T = 10;          // 죽은 뒤 친구 옆에서 일어나기까지
   const POSE_MS = 50, SNAP_MS = 100, PING_MS = 1000, DROP_MS = 6000, LINK_MS = 15000, LOAD_MS = 45000;
   const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const FAST = !!(TST && TST.fast);   // 시험: 접속 올리기·초대 확인을 빠르게
+  const FAST = !!(TST && TST.fast);
+  // 게임 판(12/6): index·train이 붙인 ?v=(tools/bump.py, 올릴 때마다 바뀜). 한쪽이 새로 고침 전(앱은 켜 둔 채)이면 서로 보내는 신호가 어긋나 두 화면이 따로 놀아서 알려요
+  const VER = (() => { try { const m = document.currentScript && /[?&]v=(\d+)/.exec(document.currentScript.src); return m ? m[1] : ''; } catch (e) { return ''; } })();   // 시험: 접속 올리기·초대 확인을 빠르게
   const HB_MS = FAST ? 1500 : 25000, INV_MS = FAST ? 700 : 5000, LIST_MS = FAST ? 700 : 5000, STALE_MS = FAST ? 6000 : 70000, INV_TTL = FAST ? 20000 : 60000, INV_POLL_MS = FAST ? 500 : 2000;
   const $ = id => document.getElementById(id);
   const hyp = Math.hypot;
@@ -313,7 +320,7 @@
   // 친구에게 보내는 나: 이름·레벨·최고층·그리는 데 필요한 캐릭터(가방·창고·기록은 뺌)·지금 있는 곳
   function hello() {
     const c = {}; for (const k in C) if (!['bag', 'stash', 'stashTabs', 'opened', 'found', 'bagLost', 'quests', 'ach', 'seeds', 'met', 'tut', 'story'].includes(k)) c[k] = C[k];
-    return { name: C.name || '모험가', lvl: C.level | 0, best: C.riftBest | 0, C: c, Z: zoneInfo() };
+    return { name: C.name || '모험가', lvl: C.level | 0, best: C.riftBest | 0, C: c, Z: zoneInfo(), v: VER };
   }
   // 지금 있는 곳(방장 → 친구): 구역·씨앗·균열이면 층 정보. z·side를 주면 그리로 가는 길(changeZone 맨 앞)
   // 씨앗: 가는 길이면 changeZone이 실제로 굽는 씨앗(균열이면 층 씨앗, 아니면 C.seeds[z]) — 예전엔 같은 구역으로 가는 길(쉼터 등불로 길 바꾸기 restartRun)에
@@ -340,7 +347,9 @@
       case 'hi': {   // 상대 캐릭터: 능력치는 그 캐릭터로 바꿔 끼워 계산 (camp.js swap처럼)
         P.name = m.name; P.lvl = m.lvl; P.best = m.best; P.C = m.C; if (m.Z) P.zone = m.Z.z;
         const C0 = C, ST0 = ST; C = P.C; try { P.ST = computeStats(); } catch (e) { P.ST = ST0; } finally { C = C0; ST = ST0; }
-        P.M.maxHp = P.ST ? P.ST.maxHp : 1; P.M.hp = P.M.maxHp; render(); hud();
+        P.M.maxHp = P.ST ? P.ST.maxHp : 1; P.M.hp = P.M.maxHp;
+        if (!m.re) verCheck(m.v);
+        render(); hud();
         if (S.guest && m.Z && !m.re) follow(m.Z);   // 파티에 들어오면 방장이 있는 곳으로 (re: 장비·스킬이 바뀌어 다시 보낸 것이면 안 따라감)
         return;
       }
@@ -367,6 +376,11 @@
       case 'ev': if (S.guest && S.synced) takeEv(m.V); return;
       case 'curse': if (S.host && S.synced && G.curse && G.curse.state === 'idle' && !G.changing) try { openCurse(G.curse); } catch (e) {} return;   // 친구가 저주 상자를 열었어요
       case 'rest': if (S.host) hostRest(); return;
+      case 'haz': if (S.synced && !G.changing) takeHaz(m.L); return;   // 위험 지대 (두 화면 똑같이)
+      case 'fxr': if (S.guest && S.synced && !G.changing) takeFx(m.F); return;   // 방장 몹 루프의 그림·소리
+      case 'mst': if (S.host && S.synced && G.merch && m.L) stockPut(G.merch.stock, m.L); return;   // 친구가 떠돌이 상인과 사고팔았어요
+      case 'lit': if (S.synced && !G.changing) takeLit(m.k); return;
+      case 'way': if (S.synced && !G.changing) takeWay(m.z); return;
       case 'dopen': if (S.host) try { openDoor(); } catch (e) {} return;
       case 'phase': if (S.guest && S.synced) { const b = m.u != null ? byUid(m.u) : null; try { phaseStart(b || null); } catch (e) {} } return;
       case 'gone': if (S.guest) { const U = new Set(m.U); G.enemies = G.enemies.filter(e => !e.net || !U.has(e.uid)); } return;
@@ -375,7 +389,7 @@
       case 'fx': if (S.guest) for (const [u, d, crit, h] of m.H) { const e = byUid(u); if (!e || !alive(e)) continue; { const pend = Math.max(0, (e._hpL ?? e.hp) - e.hp), base = h != null ? h : (e._hpL ?? e.hp) - d; e._hpL = base; e.hp = base - pend; } e.flash = .1; e.squash = .14; addFloater(e.x, e.y, 1.5 + (e.type === 'boss' ? 1.6 : e.type === 'elite' ? .5 : 0), d, crit ? SIGNAL : WHITE, crit); try { hitPfx(e, crit, null); } catch (err) {} } return;
       case 'hurt': if (S.guest) { const A = m.u != null ? byUid(m.u) : null; G.atkE = A && alive(A) ? A : null; try { hurtPlayer(m.raw, m.fx, m.fy, m.lvl, m.strong, m.src); } finally { G.atkE = null; } } return;
       case 'proj': if (S.guest) { for (const l of m.L || []) G.lobs.push(l); for (const o of m.O || []) G.orbs.push(o); for (const a of m.A || []) G.foeArrows.push(a); } return;
-      case 'sig': if (S.guest) { G.sigs = G.sigs || []; for (const g of m.S) G.sigs.push(g); } return;
+      case 'sig': if (S.guest) { G.sigs = G.sigs || []; for (const g of m.S) G.sigs.push(upk(g, 0)); } return;
       case 'doom': if (S.guest && window.Doom) Doom.netStart(byUid(m.u), m); return;   // 즉사기: 같은 바닥을 그리고 나만 판정
       case 'doomx': if (S.guest && window.Doom) Doom.netEnd(byUid(m.u), m.why); return;
       // ---- 드롭·상자·출구 ----
@@ -459,15 +473,16 @@
   }
   // 떠돌이 상인·저주 상자(방장의 evRoll): 자리·상태만 보내요. 상인의 물건은 친구가 제 레벨로 따로 꾸려요(사는 건 각자) · 저주 상자는 방장이 돌리고
   // (물결 몹은 몹 거울로), 친구가 열면 방장에게 부탁('curse'), 열리면 친구도 제 몫 보상(물약·경험치·보호 주문서)을 받아요(장비·골드는 방장 드롭)
-  const evPkt = () => ({ m: G.merch ? [r2(G.merch.x), r2(G.merch.y), r2(G.merch.yaw || 0)] : null, c: G.curse ? { x: r2(G.curse.x), y: r2(G.curse.y), s: G.curse.state } : null });
+  const evPkt = () => ({ m: G.merch ? [r2(G.merch.x), r2(G.merch.y), r2(G.merch.yaw || 0)] : null, s: G.merch ? stockSig(G.merch.stock) : '', c: G.curse ? { x: r2(G.curse.x), y: r2(G.curse.y), s: G.curse.state } : null });
   function takeEv(V) {
     const m = V.m, M = G.merch;
     if (!m) { if (M) G.merch = null; }
     else if (!M || !M.net || hyp(M.x - m[0], M.y - m[1]) > .05) {
-      let stock = null; try { stock = merchStock(); } catch (e) {}
+      let stock = null; try { stock = stockGrid([], ['idsc', 'ward', 'pot']); if (V.st) stockPut(stock, V.st); } catch (e) {}
       G.merch = { x: m[0], y: m[1], yaw: m[2], stock, net: true };
       if (stock) try { toast('<b>떠돌이 상인 미로</b>가 어딘가에 짐을 풀었어요<small>지도의 가방 표시 · 마을보다 좋은 물건을 팔아요</small>', 3); } catch (e) {}
     }
+    else if (V.st && M && M.stock) stockPut(M.stock, V.st);   // 방장 쪽 물건이 바뀌었어요(누가 사고팔았어요)
     const c = V.c, Cu = G.curse;
     if (!c) { if (Cu) G.curse = null; return; }
     if (!Cu || !Cu.net || hyp(Cu.x - c.x, Cu.y - c.y) > .05) { G.curse = { x: c.x, y: c.y, state: c.s, t: c.s === 'idle' ? 0 : 9, foes: [], net: true }; return; }
@@ -485,6 +500,130 @@
       }
     } catch (e) { console.warn(e); }
   }
+  // ---- 게임 판 확인 (12/6) ----
+  function verCheck(v) {
+    if (!VER || !P) return;   // 아티팩트 사본처럼 ?v=가 없는 곳
+    P.ver = v || '';
+    P.verBad = P.ver === VER ? 0 : !P.ver || P.ver < VER ? 1 : 2;   // 1: 상대가 예전 판(예전 판은 v를 안 보내요) · 2: 내가 예전 판 (자릿수가 같은 숫자라 글자로 견줘요)
+    if (!P.verBad) return;
+    P.verN = 0; P.verSy = 0; verToast(); try { sound('fail'); } catch (e) {}
+  }
+  function verToast() { try { toast(`${esc(verNote())}<small>판이 다르면 두 화면이 어긋나요</small>`, 6); setStatus(verNote(), 8); } catch (e) {} }   // 이어진 뒤 '같이'·상인 알림이 덮으니 tick이 두 번 더 띄워요
+  const verNote = () => !P || !P.verBad ? '' : P.verBad === 2 ? '내 게임이 예전 판이에요 · 새로 고침(앱은 껐다 켜기)한 뒤 다시 파티를 맺어 주세요' : `${P.name}의 게임이 예전 판이에요 · 친구에게 새로 고침(앱은 껐다 켜기)을 부탁해 주세요`;
+
+  // ---- 두 화면 똑같이 (12/6, 사용자: "모든 플레이시, 화면이 같아야해. 방장이랑 플레이어랑") ----
+  // 위험 지대: 몹·보스가 만든 것(불길·불씨·낙하물·바위판·안개·포자 구름·던전 거미줄·독 웅덩이·실 뭉치·폭탄·광차·용의 어둠·오우거 묶기·땅 울림·바닥 고리)과
+  // 내 둘레에 떨어지는 지형 낙하물(보스방 낙하물·협곡 낙석·첨탑 낙뢰)을 상대 화면에도 같은 자리·같은 시각으로 보내요('haz'). 상대 쪽에서도 그대로 돌고, 맞는 건 저마다 제 캐릭터만
+  // (몹 거울은 환경 피해를 안 받아요: game.js envHit·dungeon.js 폭발·광차). 방장 몹 루프(창 B)에서는 그림(pixelfx·소리·불티·흙먼지·돌·금·숫자)도 같이 적어 보내요('fxr').
+  // 안 보내는 것: 죽을 때 생기는 것(상대도 그 죽음을 다시 돌려요), 다른 위험에서 생기는 것(낙하물 → 불길처럼 상대 쪽에서도 생겨요), 내 스킬이 만든 것(상대 그림자 세계가 다시 만들어요), 즉사기(따로 'doom')
+  const HAZ = ['flames', 'bombs', 'icicles', 'spikes', 'mists', 'clouds', 'fx', 'dnBombs', 'dnBooms', 'dnCarts', 'dnLines', 'dnPools', 'dnShots', 'dnWebs', 'drOrbs', 'drVoids', 'ogBinds', 'ogWaves'];
+  const HZ = { d: 0, fx: false, hold: 0, mute: 0, q: [], f: [] };
+  function hzMark() { for (const k of HAZ) { const L = G[k]; if (Array.isArray(L)) for (const o of L) if (o && typeof o === 'object' && !o._hz) o._hz = 1; } }   // 지금 있는 건 다 '본 것'
+  function hzTake() {
+    for (const k of HAZ) { const L = G[k]; if (!Array.isArray(L)) continue; for (const o of L) if (o && typeof o === 'object' && !o._hz) { o._hz = 1; const r = pk(o, 0); if (r) HZ.q.push([k, r]); } }
+  }
+  // 보낼 값: 숫자·글·참거짓, 작은 배열·객체(색·팔레트·점), 몹은 { '@u': uid }, 시각 t0는 지난 시간으로(두 쪽 G.time이 달라요). 함수·Set이 들면 안 보내요(null)
+  const BAD = {};
+  let realP = null;   // 창을 연 때의 내 주인공 (몹 루프 동안 G.player는 노리는 사람으로 바뀌어요)
+  function pk(v, d) {
+    const t = typeof v;
+    if (t === 'number') return isFinite(v) ? Math.round(v * 1000) / 1000 : 0;
+    if (t === 'string' || t === 'boolean' || v == null) return v;
+    if (t !== 'object' || d > 4) return BAD;
+    if (v === realP || (v === G.player && !v.net)) return { '@p': 'me' };   // 주인공: 받는 쪽에선 그 사람의 거울
+    if (P && v === P.M) return { '@p': 'you' };   // 상대 거울: 받는 쪽에선 제 주인공
+    if (Array.isArray(v)) { if (!d || v.length > 80) return BAD; const r = []; for (const x of v) { const y = pk(x, d + 1); if (y === BAD) return BAD; r.push(y); } return r; }
+    if (v instanceof Set || v instanceof Map || v.nodeType) return BAD;
+    if (typeof v.uid === 'number' && 'hp' in v) return d ? { '@u': v.uid } : BAD;
+    const r = {};
+    for (const k in v) { if (k[0] === '_') continue; const x = v[k]; if (typeof x === 'function') { if (!d) return null; continue; } const y = pk(x, d + 1); if (y !== BAD) r[k] = y; }   // 맨 위(위험 지대 하나)에 함수가 들면 안 보내고, 못 보내는 값은 빼요
+    if (!d && typeof v.t0 === 'number') r.t0 = Math.round((G.time - v.t0) * 1000) / 1000;
+    return r;
+  }
+  function upk(v, d) {
+    if (!v || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map(x => upk(x, d + 1));
+    if (v['@u'] != null) return byUid(v['@u']) || { uid: v['@u'], hp: 0, maxHp: 1, state: 'dead', x: 0, y: 0, lvl: 1, type: 'net' };
+    if (v['@p']) return v['@p'] === 'you' ? G.player : P ? P.M : G.player;
+    for (const k in v) v[k] = upk(v[k], d + 1);
+    if (!d && typeof v.t0 === 'number') v.t0 = G.time - v.t0;
+    return v;
+  }
+  function hzOpen(fx) {   // game.js: 창을 열어요 (참이면 hzClose로 닫아요). fx: 그림도 적기(방장 몹 루프·그 루프가 미룬 일)
+    if (!S.on || !S.synced || G.changing || HZ.hold) return false;
+    if (HZ.d++ === 0) { hzMark(); HZ.fx = !!fx; realP = G.player; api.rec = HZ.fx ? rec : null; }
+    return true;
+  }
+  function hzClose() { if (HZ.d <= 0) return; if (--HZ.d === 0) { hzTake(); HZ.fx = false; api.rec = null; } }
+  function hzKill(start) {   // killEnemy 앞뒤: 그 죽음이 만드는 건 상대도 다시 돌려요
+    if (HZ.d <= 0) return;
+    if (start) { hzTake(); HZ.hold++; api.rec = null; } else { hzMark(); if (--HZ.hold <= 0) { HZ.hold = 0; api.rec = HZ.fx ? rec : null; } }
+  }
+  function hzHold(fn) { if (HZ.d <= 0) return fn(); hzTake(); HZ.hold++; api.rec = null; try { return fn(); } finally { hzMark(); if (--HZ.hold <= 0) { HZ.hold = 0; api.rec = HZ.fx ? rec : null; } } }   // 즉사기처럼 따로 맞추는 것
+  const inWin = () => HZ.d > 0 && HZ.fx && !HZ.hold;   // game.js later(): 몹 루프가 미룬 일이면 그때도 창을 열어요
+  function winRun(fn) { const o = hzOpen(true); try { fn(); } finally { if (o) hzClose(); } }
+  const REC = new Set(['pfx', 'sound', 'burst', 'grit', 'dustRing', 'cracks', 'rocks', 'addFloater']);
+  function rec(kind, args) {   // game.js 그림 함수 맨 앞: 방장 몹 루프 동안 부른 것을 적어요
+    if (HZ.hold || HZ.mute || !REC.has(kind) || HZ.f.length > 120) return;
+    const a = []; for (const x of args) { const y = pk(x, 1); a.push(y === BAD ? null : y); }
+    if (kind === 'sound') { const o = G.atkE || realP; HZ.f.push([kind, a, o ? r2(o.x) : null, o ? r2(o.y) : null]); return; }   // 소리는 난 자리도 (멀면 작게)
+    HZ.f.push([kind, a]);
+  }
+  function noRec(fn) { HZ.mute++; try { return fn(); } finally { HZ.mute--; } }   // game.js dealDamage: 그 숫자·번쩍은 'fx'로 따로 가요
+  function hzFlush() {   // 매 프레임(Coop.tick): 모은 것을 바로 보내요 (낙하물 시계가 늦지 않게)
+    if (!HZ.q.length && !HZ.f.length) return;
+    if (S.on && S.synced) { if (HZ.q.length) send({ t: 'haz', L: HZ.q }); if (HZ.f.length) send({ t: 'fxr', F: HZ.f }); }
+    HZ.q = []; HZ.f = [];
+  }
+  function takeHaz(L) {
+    for (const [k, o0] of L) {
+      if (!HAZ.includes(k)) continue;
+      const o = upk(o0, 0); o._hz = 1; o.net = 1;
+      (Array.isArray(G[k]) ? G[k] : (G[k] = [])).push(o);
+    }
+  }
+  const FXF = { pfx: (...a) => pfx(...a), sound: (k, v = 1) => sound(k, v * .75), burst: (...a) => burst(...a), grit: (...a) => grit(...a), dustRing: (...a) => dustRing(...a), cracks: (...a) => cracks(...a), rocks: (...a) => rocks(...a), addFloater: (...a) => addFloater(...a) };
+  function takeFx(F) {
+    const p = G.player;
+    for (const [k, a, x, y] of F) {
+      const f = FXF[k]; if (!f) continue;
+      const A = a.map(v => v == null ? undefined : upk(v, 1));
+      if (k === 'sound' && x != null && p) { const d = hyp(p.x - x, p.y - y), q = d < 10 ? 1 : 1 - (d - 10) / 14; if (q <= 0) continue; A[1] = (A[1] ?? 1) * q; }   // 멀리서 난 소리는 작게(24칸 넘으면 안 들려요)
+      try { f(...A); } catch (e) {}
+    }
+  }
+  // 쉼터 등불·이정표 돌: 한 사람이 밝히거나 깨우면 둘 다 (등불은 밝힌 모습·쉬기, 이정표 돌은 등록까지)
+  function lit(k) { if (S.on && S.synced) send({ t: 'lit', k }); }
+  function takeLit(k) {
+    if (!G.lit || G.lit[k] || !MAP.lanterns || !MAP.lanterns[k]) return;
+    G.lit[k] = true; const l = MAP.lanterns[k];
+    try { burst(l.x, l.y, 1.8, 16, [255, 214, 120]); sound('level', .5); setStatus(`${P ? P.name : '친구'}이(가) 등불을 밝혔어요`, 2.5); } catch (e) {}
+  }
+  function way(z) { if (S.on && S.synced && z === zoneNow()) send({ t: 'way', z }); }
+  function takeWay(z, quiet) {
+    if (MAP.town || !MAP.way || z !== MAP.zone) return;
+    C.ways = C.ways || [0]; if (C.ways.includes(z)) return;
+    C.ways.push(z); saveDirty = true; G.wayWake = { t: G.time, w: MAP.way };
+    try { if (!quiet) { sound('rare', .6); toast(`이정표 돌 등록<small>${P ? esc(P.name) : '친구'}이(가) 깨운 돌 · ${ZONES[z].name}</small>`, 2.6); } } catch (e) {}
+  }
+  // 떠돌이 상인의 물건: 방장 것 그대로(사고팔면 둘 다 바뀌어요). 진열품·판 물건 칸 번호와 아이템
+  const stockSig = St => St ? St.map((it, i) => it && !it.svc ? `${i}:${it.id || it.base}:${it.buyback != null ? it.buyback : ''}` : '').filter(Boolean).join(',') : '';
+  const stockPkt = St => { const out = []; if (St) St.forEach((it, i) => { if (it && !it.svc) out.push([i, JSON.parse(JSON.stringify(it))]); }); return out; };
+  function stockPut(St, L) {   // 받은 물건으로 바꿔요 (열린 창이 같은 배열을 보고 있어서 그 자리에서)
+    for (let i = 0; i < St.length; i++) if (St[i] && !St[i].svc) St[i] = null;
+    for (const [i, it] of L) if (i >= 0 && i < St.length && !St[i]) St[i] = it;
+    try { if (typeof townOpen !== 'undefined' && townOpen && townOpen.merch && G.merchOpen) renderTown(); } catch (e) {}
+  }
+  function merchSync() {   // game.js 상점 사기·팔기 뒤(떠돌이 상인 창): 친구가 바꾸면 방장에게, 방장이 바꾸면 다음 스냅샷('ev')이 친구에게
+    if (!S.on || !S.synced || !G.merch) return;
+    if (S.guest) send({ t: 'mst', L: stockPkt(G.merch.stock) });
+  }
+  // 차원 너머의 모험가: 친구 화면에서는 방장 모습으로 (game.js drawRival이 이 안에서 drawHero)
+  function asPeer(fn) {
+    if (!S.on || !P || !P.C || !P.ST) return fn();
+    const C0 = C, ST0 = ST; C = P.C; ST = P.ST;
+    try { return fn(); } finally { C = C0; ST = ST0; }
+  }
   const coopK = () => G.rift ? COOP_HP_RIFT : COOP_HP;
   const coopHp = e => { if (e._coHp || e.yard) return; const K = coopK(); e._coHp = K; const k = e.hp / e.maxHp; e.maxHp = Math.round(e.maxHp * K); e.hp = Math.round(e.maxHp * k); };   // 둘일 때 몹 체력(보스·수호자도)
   const coopHpOff = e => { if (!e._coHp) return; const k = e.hp / e.maxHp; e.maxHp = Math.max(1, Math.round(e.maxHp / e._coHp)); e.hp = Math.max(e.state === 'dead' ? 0 : 1, Math.round(e.maxHp * k)); e._coHp = 0; e._sent = 0; };   // 친구가 떨어지면 원래 체력으로
@@ -494,8 +633,9 @@
   function sendRoster() {
     S.synced = true; P.zone = S.hz; S.sentU = new Set();
     for (const e of G.enemies) { e._sent = 1; e._last = {}; coopHp(e); if (!e.yard) S.sentU.add(e.uid); }
-    const D = doorPkt(); S.doorSent = JSON.stringify(D); S.evSent = '';   // 떠돌이 상인·저주 상자는 명단 뒤 첫 스냅샷에 ('ev')
-    send({ t: 'roster', E: G.enemies.filter(e => !e.yard).map(fullOf), D: G.drops.map(dropPkt), O: (G.chests || []).filter(c => c.open).map(c => c.i), hx: G.player ? G.player.x : null, hy: G.player ? G.player.y : null, door: D });
+    const D = doorPkt(); S.doorSent = JSON.stringify(D); S.evSent = ''; S.stSent = null;   // 떠돌이 상인·저주 상자는 명단 뒤 첫 스냅샷에 ('ev')
+    send({ t: 'roster', E: G.enemies.filter(e => !e.yard).map(fullOf), D: G.drops.map(dropPkt), O: (G.chests || []).filter(c => c.open).map(c => c.i), hx: G.player ? G.player.x : null, hy: G.player ? G.player.y : null, door: D,
+      lit: (G.lit || []).map(v => v ? 1 : 0), w: !MAP.town && MAP.way && (C.ways || []).includes(MAP.zone) ? 1 : 0 });
     try { toast(`${P.name}와(과) 같이<small>${G.rift ? `균열 ${G.rift.depth}층` : zoneName(zoneNow())}${MAP.town ? '' : ` · 몹 체력 ×${coopK()}`}</small>`, 2.2); } catch (e) {}
     hud();
   }
@@ -505,6 +645,8 @@
     for (const d of m.D) G.drops.push({ ...d, net: true });
     for (const i of m.O) { const c = (G.chests || []).find(x => x.i === i); if (c && !c.open) { c.open = true; c.t = 9; } }
     S.synced = true; S.follow = null; S.door = m.door || null; P.zone = zoneNow();
+    if (m.lit && G.lit) m.lit.forEach((v, k) => { if (v && k < G.lit.length) G.lit[k] = true; });   // 방장이 밝힌 쉼터 등불
+    if (!MAP.town && MAP.way) { if (m.w) takeWay(MAP.zone, true); else if ((C.ways || []).includes(MAP.zone)) send({ t: 'way', z: MAP.zone }); }   // 이정표 돌: 한쪽이 깨웠으면 둘 다
     if (m.hx != null && G.player) besideOf(m.hx, m.hy);   // 방장 옆에서 시작
     try { toast(`${P.name}와(과) 같이<small>${G.rift ? `균열 ${G.rift.depth}층` : zoneName(zoneNow())}${MAP.town ? '' : ` · 몹 체력 ×${coopK()}`}</small>`, 2.2); } catch (e) {}
     hud();
@@ -593,6 +735,10 @@
     if (G.enemies.length === n0) return;
     const e = G.enemies[G.enemies.length - 1];
     unpack(e, en.f); Object.assign(e, en.f); e.uid = en.u; if (en.n) NI.set(en.n, e); e.x = e._tx = en.x; e.y = e._ty = en.y; e._tyaw = e.yaw; e.net = true; e.pal = en.pal; e.affix = en.affix || e.affix; e._hpL = e.hp; e._gL = e.gauge || 0; if (e.awake) e._intro = 1;
+    if (e.ev && S.synced) evShow(e);
+  }
+  function evShow(e) {   // 방장 쪽에 막 나타난 특수 몹: 친구 화면에도 같은 알림·연출 (모험가는 방장 모습·방장이 고른 인사)
+    try { if (e.ev === 'rival' && typeof rivalArrive === 'function') rivalArrive(e, true); else if (e.ev === 'goblin' && typeof goblinNote === 'function') goblinNote(); } catch (err) {}
   }
   function unpack(e, f) {   // [값, 기울기] → 값 (기울기는 e._rt), { a: 배열 } → 배열 (예고 줄 같은 작은 숫자 배열 거울)
     for (const k in f) { const v = f[k]; if (!v || typeof v !== 'object') continue; if (!Array.isArray(v)) { if (v.a !== undefined) f[k] = v.a; continue; } f[k] = v[0]; const R = e._rt || (e._rt = {}); if (v[1]) R[k] = v[1]; else delete R[k]; }
@@ -797,6 +943,7 @@
     lastTick = now;
     if (now - lastRx > (S.synced ? 8000 : LOAD_MS)) { lost('연결이 끊겼어요 (응답 없음)'); return; }   // 같이 있지 않을 땐 상대가 지도를 굽는 중일 수 있어요(수 초 멈춤)
     if ((pingT += dt) > PING_MS / 1000) { pingT = 0; send({ t: 'ping' }); }
+    if (P && P.verBad && P.verN < 2 && S.synced && !G.changing) { if (!P.verSy) P.verSy = now; if (now - P.verSy > (P.verN ? 7000 : 2600)) { P.verN++; P.verSy = now; verToast(); } }   // 같이 선 뒤(그때 뜨는 알림 다음에) 두 번 더
     if (S.guest) followNow();   // 방장을 따라갈 차례였는데 지도를 굽는 중이었으면 지금
     const p = G.player, M = P.M, shared = !!(S.synced && !G.changing);
     // 상대 자세 따라가기(보간)·걸음
@@ -832,7 +979,7 @@
     if (S.host && shared && (snapT += dt) > SNAP_MS / 1000) {
       snapT = 0;
       const dj = JSON.stringify(doorPkt()); if (dj !== S.doorSent) { S.doorSent = dj; send({ t: 'door', D: doorPkt() }); }
-      const ej = JSON.stringify(evPkt()); if (ej !== S.evSent) { S.evSent = ej; send({ t: 'ev', V: JSON.parse(ej) }); }
+      const ej = JSON.stringify(evPkt()); if (ej !== S.evSent) { S.evSent = ej; const V = JSON.parse(ej); if (G.merch && V.s !== S.stSent) { S.stSent = V.s; V.st = stockPkt(G.merch.stock); } send({ t: 'ev', V }); }
       const E = [], NEW = [], seen = new Set(); S.snapN = ((S.snapN | 0) + 1) % 20;
       for (const e of G.enemies) {
         if (e.yard) continue; seen.add(e.uid);
@@ -850,11 +997,12 @@
       for (const l of G.lobs) if (!l._sent) { l._sent = 1; L.push(prim(l)); }
       for (const o of G.orbs) if (!o._sent) { o._sent = 1; O.push(prim(o)); }
       for (const a of G.foeArrows) if (!a._sent) { a._sent = 1; A.push(prim(a)); }
-      for (const g of G.sigs || []) if (!g._sent) { g._sent = 1; SG.push({ ...prim(g), col: g.col ? g.col.slice() : [255, 120, 90] }); }
+      for (const g of G.sigs || []) if (!g._sent) { g._sent = 1; const r = pk(g, 0); SG.push(r && r !== BAD ? r : { ...prim(g), col: g.col ? g.col.slice() : [255, 120, 90] }); }   // 작은 배열도(틈의 별 붕괴 살 곳 safe — 빠지면 친구 쪽 sigInside가 멈췄어요)
       if (L.length || O.length || A.length) send({ t: 'proj', L, O, A });
       if (SG.length) send({ t: 'sig', S: SG });
     }
     if (S.guest && HITQ.length) { send({ t: 'hit', H: HITQ }); HITQ = []; }
+    hzFlush();
     if ((hudT += dt) > .1) { hudT = 0; hud(); }
   }
   // 자세: 걸음·구르기·맞음만. 휘두르기·스킬 몸짓(act·dash·leap·mv·chan·bwA…)은 'act' 신호로 그림자 세계가 돌려요
@@ -882,7 +1030,7 @@
 
   // ---- HUD: 위쪽 가운데 작은 파티 칸 ----
   const CSS = `#coophud{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:8px;padding:4px 10px;background:rgba(10,8,14,.72);border:1px solid #6a5a8a;color:#e8e0ff;font:12px Galmuri11,sans-serif;pointer-events:none;image-rendering:pixelated}
-#coophud.on{display:flex}#coophud b{color:#8fc8ff}#coophud .bar{width:90px;height:8px;background:#2a2030;border:1px solid #574;position:relative}#coophud .bar i{position:absolute;left:0;top:0;bottom:0;background:#d04a3a}#coophud.dead .bar i{background:#555}
+#coophud.on{display:flex}#coophud b{color:#8fc8ff}#coophud .vb{color:#ff8a6a}#coophud .bar{width:90px;height:8px;background:#2a2030;border:1px solid #574;position:relative}#coophud .bar i{position:absolute;left:0;top:0;bottom:0;background:#d04a3a}#coophud.dead .bar i{background:#555}
 html.touch #coophud{top:4px;font-size:10px;padding:2px 8px}
 .coopbox .code{font:700 30px Galmuri14,Galmuri11,sans-serif;letter-spacing:6px;color:#ffd24a;text-align:center;margin:4px 0}
 .coopbox input{font:16px Galmuri14,Galmuri11,sans-serif;width:5.5em;text-transform:uppercase;letter-spacing:4px;text-align:center;padding:6px;background:#1a1420;color:#fff;border:2px solid #7a4a30}
@@ -923,7 +1071,7 @@ html.touch #coopinv{top:50px}`;
     h.classList.toggle('dead', !!P.dead);
     const k = P.mhp ? Math.max(0, Math.min(1, P.hp / P.mhp)) : 0;
     const where = S.synced ? (P.dead ? '쓰러짐' : '') : S.host ? (P.apart ? `${zoneName(P.zone == null ? -1 : P.zone)}에 따로` : '오는 중…') : S.follow ? '가는 중…' : `방장은 ${zoneName(S.hz == null ? -1 : S.hz)} · 메뉴 「파티」`;
-    const html = `<b>${esc(P.name)}</b> Lv ${P.lvl} <span class="bar"><i style="width:${(k * 100).toFixed(0)}%"></i></span> ${where}${S.host ? ' · 방장' : ''}`;
+    const html = `<b>${esc(P.name)}</b> Lv ${P.lvl} <span class="bar"><i style="width:${(k * 100).toFixed(0)}%"></i></span> ${where}${S.host ? ' · 방장' : ''}${P.verBad ? ' · <span class="vb">게임 판이 달라요</span>' : ''}`;
     if (h._html !== html) { h._html = html; h.innerHTML = html; }
   }
   // ---- 파티 칸: 균열 입구 창의 「친구와 같이」와 메뉴 「파티」 창이 같은 내용을 그려요 ----
@@ -939,6 +1087,7 @@ html.touch #coopinv{top:50px}`;
     if (S.on && P) {
       const where = S.synced ? '같이 있어요' : S.host ? (P.apart ? `${zoneName(P.zone == null ? -1 : P.zone)}에 따로 있어요` : '오는 중') : S.follow ? '가는 중' : `방장은 ${zoneName(S.hz == null ? -1 : S.hz)}에 · 나는 따로`;
       const d = document.createElement('div'); d.className = 'ok'; d.innerHTML = `<b>${esc(P.name)}</b> Lv ${P.lvl} · 최고 ${P.best | 0}층 · ${where} (${S.host ? '내가 방장' : '방장이 이끌어요'})`; L.appendChild(d);
+      if (P.verBad) { const v = document.createElement('div'); v.className = 'note'; v.textContent = verNote(); L.appendChild(v); }
       hint(L, rift ? (S.host ? '왼쪽에서 층을 고르면 둘 다 들어가요 · 시작할 수 있는 층은 둘 중 더 깊이 간 쪽 기준' : '방장이 층을 고르면 같이 들어가요 · 창을 닫고 기다려도 돼요')
         : (S.host ? '내가 구역·마을·균열 층을 옮기면 친구가 따라와요 · 친구가 출구에 닿으면 나도 같이 가요' : '방장이 구역을 옮기면 따라가요 · 출구에 닿으면 방장에게 같이 가자고 해요 · 귀환·이정표 돌로 가면 파티와 떨어져요'));
       if (S.guest && !S.synced && !S.follow && S.hinfo) sbtn(L, `<b>방장에게 가기</b><small>${zoneName(S.hinfo.z)}</small>`, goHost);
@@ -1012,11 +1161,12 @@ html.touch #coopinv{top:50px}`;
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', menuButton); else menuButton();
 
   addEventListener('pagehide', () => { if (S.on) send({ t: S.host ? 'end' : 'leave' }); if (PR.wrote && AUTH) { PR.wrote = false; fsReq('DELETE', presPath(AUTH.uid), null, { keepalive: true }).catch(() => null); } });
-  window.Coop = {
+  const api = window.Coop = {
     get on() { return S.on; }, get host() { return S.host; }, get guest() { return S.guest; }, get synced() { return S.synced; }, get state() { return S.state; }, get peer() { return P; },
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, toss, pick, chest, chestOpened, exit, curse, rest,
     zoneChange, zoneReady, seedOf, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
+    rec: null, hzOpen, hzClose, hzKill, hzHold, noRec, inWin, winRun, lit, way, merchSync, asPeer, evArrive: e => evShow(e),
     _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };
 })();

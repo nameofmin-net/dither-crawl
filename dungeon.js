@@ -1720,7 +1720,7 @@ DN.explode = (x, y, o) => {
     if (!(p.steadyT > 0)) { const a = Math.atan2(p.y - y, p.x - x); p.vx += Math.cos(a) * 6; p.vy += Math.sin(a) * 6; }
   }
   for (const e of G.enemies) {
-    if (!alive(e) || Math.hypot(e.x - x, e.y - y) > r + (e.r || .5) * .5) continue;
+    if (!alive(e) || e.net || Math.hypot(e.x - x, e.y - y) > r + (e.r || .5) * .5) continue;   // 협동 친구 쪽 몹 거울: 폭발 피해는 방장 쪽에서만
     if (e.dn === 'gobkeg') { if (!e.lit) { e.lit = true; e.hp = 0; killEnemy(e); } continue; }
     envHit(e, e.type === 'boss' ? 1.2 : e.type === 'elite' ? .25 : .55, [255, 170, 80], isGob(e) ? '고블린이 폭탄에 휘말렸어요!' : '적이 폭발에 휘말렸어요!');
     if (alive(e) && e.type !== 'boss') { const a = Math.atan2(e.y - y, e.x - x); e.vx += Math.cos(a) * 7; e.vy += Math.sin(a) * 7; fling(e); }
@@ -2151,7 +2151,7 @@ DN.cartsTick = dt => {
       if (!(p.steadyT > 0)) { const s = Math.sign((p.x - c.x) * -Math.sin(c.a) + (p.y - c.y) * Math.cos(c.a)) || 1; p.vx += (Math.cos(c.a) * 6 - Math.sin(c.a) * 7 * s); p.vy += (Math.sin(c.a) * 6 + Math.cos(c.a) * 7 * s); }
       bossImpact(p.x, p.y, .9, { snd: 'cart_crash', rocks: false, pfx: 'blunt-hit' }); goldPop(c.x, c.y, .8, 8, 3);
     }
-    for (const o of G.enemies) if (alive(o) && o.type !== 'boss' && !o._cartHit && Math.hypot(o.x - c.x, o.y - c.y) < .9 + (o.r || .5) * .5) {
+    for (const o of G.enemies) if (alive(o) && !o.net && o.type !== 'boss' && !o._cartHit && Math.hypot(o.x - c.x, o.y - c.y) < .9 + (o.r || .5) * .5) {
       o._cartHit = c.seed; envHit(o, o.type === 'elite' ? .2 : .6, [255, 200, 100], '광차에 고블린이 치였어요!');
       if (alive(o)) { const s = Math.sign((o.x - c.x) * -Math.sin(c.a) + (o.y - c.y) * Math.cos(c.a)) || 1; o.vx += -Math.sin(c.a) * 8 * s + Math.cos(c.a) * 4; o.vy += Math.cos(c.a) * 8 * s + Math.sin(c.a) * 4; fling(o); }
     }

@@ -295,7 +295,7 @@
     try { if (chEv) chEv.close(); } catch (e) {} try { if (chSt) chSt.close(); } catch (e) {} try { if (pc) pc.close(); } catch (e) {}
     pc = chEv = chSt = null; ghReset(); NI.clear(); HITQ = []; FXQ = []; lastPose = {}; heldOn = false; sigC = ''; deadSent = false; deadAt = 0;
     const wasOn = S.on, host = S.host;
-    Object.assign(S, { on: false, host: false, guest: false, state: 'idle', code: '', inv: null, synced: false, hostReady: false, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null });
+    Object.assign(S, { on: false, host: false, guest: false, state: 'idle', code: '', inv: null, synced: false, hostReady: false, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null, gz: null, stay: false, layAsk: '', decoBad: false });
     P = null; PR.hbT = -1e9;   // 접속 목록의 '파티 중' 표시를 바로 고쳐요
     if (wasOn) { if (host) coopHpOffAll(); hud(); }
   }
@@ -364,8 +364,12 @@
       case 'leave': lost(`${P.name}이(가) 파티를 나갔어요`); return;
       case 'end': lost(`방장이 파티를 끝냈어요`); return;
       // ---- 어디로 (방장이 이끌고 친구가 따라가요) ----
-      case 'zone': if (S.guest) { if (S.synced || S.follow) follow(m.Z); else { S.hinfo = m.Z; S.hz = m.Z.z; try { toast(`방장이 ${zoneName(m.Z.z)}(으)로 갔어요<small>메뉴 「파티」의 「방장에게 가기」로 따라갈 수 있어요</small>`, 3); } catch (e) {} hud(); } } return;
-      case 'ready': if (S.host) { P.ready = true; P.apart = false; P.zone = m.z; if (!S.hostReady && !G.changing) { S.hostReady = true; S.hz = zoneNow(); } if (S.hostReady && m.z === S.hz) sendRoster(); else if (S.hostReady && !G.changing) send({ t: 'zone', Z: zoneInfo() }); hud(); } return;
+      case 'zone': if (S.guest) { if (S.synced || S.follow || (G.changing ? S.gz : zoneNow()) === m.Z.z) follow(m.Z); else { S.hinfo = m.Z; S.hz = m.Z.z; try { toast(`방장이 ${zoneName(m.Z.z)}(으)로 갔어요<small>메뉴 「파티」의 「방장에게 가기」로 따라갈 수 있어요</small>`, 3); } catch (e) {} hud(); } } return;   // 떨어져 있어도 방장이 내가 있는(가는) 구역으로 오면 방장 지도로 붙어요
+      case 'ready': if (S.host) { P.ready = true; P.apart = false; P.zone = m.z; if (!S.hostReady && !G.changing) { S.hostReady = true; S.hz = zoneNow(); }
+        const same = m.z === S.hz && (m.s == null || m.z < 0 || G.changing || MAP.seed === m.s);   // 씨앗까지 같아야 같은 지도
+        if (S.hostReady && same) sendRoster(); else if (S.hostReady && !G.changing) send({ t: 'zone', Z: zoneInfo() }); hud(); } return;
+      case 'lay?': if (S.host && !G.changing && zoneNow() === m.z) { S.synced = false; if (P) P.ready = false; send({ t: 'lay', z: MAP.zone, s: MAP.seed, R: zoneInfo().R, L: rawLayout() }); hud(); } return;   // 친구 지도 틀이 달라요: 내 것을 통째로 (친구가 다시 굽는 동안은 같이 있지 않은 것으로: 응답 없음 판정이 길어요)
+      case 'lay': if (S.guest && m.L && !G.changing && zoneNow() === m.z) { LAYS.set(`${m.z}:${m.s}`, m.L); while (LAYS.size > 6) LAYS.delete(LAYS.keys().next().value); follow({ z: m.z, seed: m.s, side: 'start', R: m.R || null }, m.L); } return;
       case 'apart': if (S.host) { P.ready = false; P.apart = true; P.zone = m.z; const was = S.synced; S.synced = false; coopHpOffAll(); hud(); render(); if (was) try { toast(`${P.name}이(가) ${zoneName(m.z)}(으)로 갔어요<small>파티는 그대로 · 구역을 옮기면 다시 따라와요</small>`, 3); } catch (e) {} } return;
       case 'go': if (S.host) hostGo(m); return;
       case 'nogo': if (S.guest) try { setStatus(m.why, 2.6); } catch (e) {} return;
@@ -408,7 +412,14 @@
   function zoneChange(z, side) {
     if (!S.on) return;
     if (S.host) { S.synced = false; S.hostReady = false; S.hz = z; S.sentU = null; S.doorSent = ''; if (P) P.ready = false; FXQ = []; send({ t: 'zone', Z: zoneInfo(z, side) }); hud(); return; }
-    if (S.follow && S.follow.z === z) return;
+    if (S.follow && S.follow.z === z) { S.follow.go = true; S.gz = z; return; }   // 따라가는 길(또는 기다리던 길로 제 발로)
+    S.gz = z;
+    const H = S.hinfo, inR = !!(G.rift && G.rift.z === z);
+    if (H && H.z === z && !!H.R === inR) {   // 방장이 있는 구역으로 제 발로(귀환 뒤 이정표 돌·마을 문·쓰러져 마을부터…): 제 씨앗으로 따로 열지 않고 방장 지도로 붙어요 (12/6, 예전엔 같은 구역인데 둘이 다른 지도였어요)
+      S.follow = { z, seed: H.seed, side: side || 'start', R: H.R || null, go: true }; S.synced = false; S.door = null; HITQ = [];
+      if (H.R) G.rift = { depth: H.R.depth, z: H.R.z, seed: H.R.seed, L: H.R.L, mods: H.R.mods.slice(), cleared: false };
+      hud(); return;
+    }
     S.follow = null; S.synced = false; S.door = null; HITQ = [];
     send({ t: 'apart', z });
     hud();
@@ -423,37 +434,68 @@
     }
   }
   const seedOf = z => S.on && S.guest && S.follow && S.follow.z === z && z >= 0 ? S.follow.seed : null;   // changeZone: 따라갈 땐 방장의 씨앗
+  // 지도 틀(map.js generateZone)도 방장 것 그대로 (12/6): 같은 씨앗이면 보통 같은 지도지만, 게임 판이 다르거나 기기마다 수학 함수(sin·cos·atan2)의 끝자리가 다르면
+  // 빈터·길·상자 자리가 어긋날 수 있어요. 명단(roster)에 방장 지도 틀의 지문(ms)을 싣고, 친구 것과 다르면 방장 지도 틀(약 10KB, 'lay')을 받아 그대로 다시 구워요
+  let rawK = '', rawS = '';
+  function rawLayout() {   // 지금 지도의 틀(JSON). 제 씨앗으로 만든 지도면 같은 씨앗으로 한 번 더 만들어 봐요(같은 기기에선 늘 같음)
+    if (typeof MAP === 'undefined' || !MAP || MAP.town || MAP.arena || MAP.cave || !(MAP.zone >= 0)) return '';
+    const k = `${MAP.zone}:${MAP.seed}`;
+    if (rawK !== k) { rawK = k; try { rawS = JSON.stringify(generateZone(MAP.zone, MAP.seed)); } catch (e) { rawS = ''; } }
+    return rawS;
+  }
+  const strHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+  const layHash = () => { const r = rawLayout(); return r ? strHash(r) : ''; };
+  const LAYS = new Map();   // 받아 둔 방장 지도 틀 (구역:씨앗 → JSON), 같은 지도로 다시 가면 또 써요
+  function layoutOf(z) {   // changeZone이 지도를 만들 때: 방장 지도 틀을 받은 길이면 그것(새 사본), 아니면 null(제 씨앗으로 만들어요)
+    rawK = '';
+    const F = S.on && S.guest ? S.follow : null;
+    if (!F || F.z !== z || z < 0) return null;
+    const J = F.L || LAYS.get(`${z}:${F.seed}`); if (!J) return null;
+    try { const L = JSON.parse(J); rawK = `${z}:${L.seed}`; rawS = J; return L; } catch (e) { return null; }
+  }
+  // 꾸밈 지문(막는 장애물·상자·등불): 지도 틀이 같아도 다르면 두 화면이 어긋나요 — 시험·콘솔에서 보려고 남겨요
+  const decoHash = () => { try { return strHash(JSON.stringify([(typeof OBSTACLES !== 'undefined' ? OBSTACLES : []).filter(o => o && o.solid).map(o => [Math.round(o.x * 10), Math.round(o.y * 10)]), (G.chests || []).map(c => [Math.round(c.x * 10), Math.round(c.y * 10), c.tier | 0]), (MAP.lanterns || []).length])); } catch (e) { return ''; } };
   // 친구: 방장이 있는 곳으로. 지도를 굽는 중이면 tick이 끝난 뒤에(S.follow.go), 같은 구역·같은 씨앗이면 다시 굽지 않고 바로
-  function follow(Z) {
+  function follow(Z, L) {
     if (!S.on || !S.guest || !Z) return;
-    S.hinfo = Z; S.hz = Z.z; S.follow = { z: Z.z, seed: Z.seed, side: Z.side || 'start', R: Z.R || null, go: false }; S.synced = false; S.door = null; HITQ = [];
+    S.hinfo = Z; S.hz = Z.z; S.follow = { z: Z.z, seed: Z.seed, side: Z.side || 'start', R: Z.R || null, go: false, L: L || null }; S.synced = false; S.door = null; HITQ = [];
     followNow(); hud();
   }
   function followNow() {
     const F = S.follow; if (!F || F.go || G.changing) return;
+    const shop = typeof townOpen !== 'undefined' && townOpen;
+    if (shop && MAP && MAP.town && F.z >= 0) { if (!F.said) { F.said = 1; try { setStatus(`방장이 ${zoneName(F.z)}(으)로 가요 · 창을 닫으면 따라가요`, 4); } catch (e) {} } return; }   // 마을 가게 창을 보는 중이면 닫을 때까지 기다려요
     F.go = true;
-    close(); try { if (typeof townOpen !== 'undefined' && townOpen) closeTown(); } catch (e) {}   // 파티 창·마을 창은 닫고 출발
-    try { const d = $('deathui'); if (d) d.remove(); } catch (e) {}
+    close();   // 파티 창은 닫고
     const dead = G.over;
+    const here = !dead && zoneNow() === F.z && !(F.L && rawLayout() !== F.L) && (F.z < 0 || MAP.seed === F.seed);   // 쓰러져 있었으면 같은 구역이어도 다시 열어요(respawn: 체력·자리·죽음 글) — 방장이 「던전 초입부터」를 고른 때 · 방장 지도 틀을 받았으면(F.L) 다시 구워요
+    if (!here) try { if (shop) closeTown(); } catch (e) {}   // 마을 창은 닫고 출발
+    try { const d = $('deathui'); if (d) d.remove(); } catch (e) {}
     G.over = false; deadAt = 0;   // 일어났다는 알림('alive')은 tick이 보내요
     G.rift = F.R ? { depth: F.R.depth, z: F.R.z, seed: F.R.seed, L: F.R.L, mods: F.R.mods.slice(), cleared: false } : null;
-    const here = !dead && zoneNow() === F.z && (F.z < 0 || MAP.seed === F.seed);   // 쓰러져 있었으면 같은 구역이어도 다시 열어요(respawn: 체력·자리·죽음 글) — 방장이 「던전 초입부터」를 고른 때
-    if (here) { arrive(F.z); return; }
+    if (here) { S.stay = !!MAP.town; arrive(F.z); return; }
     const msg = F.R ? `균열 ${F.R.depth}층 · 같이<small>몬스터 Lv ${F.R.L} · ${F.R.mods.map(id => RIFT_MODS.find(m => m.id === id)).filter(Boolean).map(m => `${m.bad ? '▼' : '▲'} ${m.n}(${m.d})`).join(' · ')}</small>` : `${P ? P.name : '방장'}을(를) 따라<small>${zoneName(F.z)}</small>`;
     changeZone(F.z, F.side, msg);
     try { sound('gate'); } catch (e) {}
   }
   function arrive(z) {   // 친구: 방장의 구역에 닿았어요 → 내 몹·드롭·행사는 치우고(방장이 보내 줘요) 명단을 부탁
     G.enemies = G.enemies.filter(e => e.yard); G.drops = []; G.merch = null; G.curse = null; G.evRivalAt = null; G.lobs = []; G.orbs = []; G.foeArrows = []; G.sigs = [];   // 떠돌이 상인·저주 상자는 방장 것이 'ev'로 와요 · 차원 너머의 모험가는 방장 쪽에서 나오면 몹 거울로
-    send({ t: 'ready', z, d: G.rift ? G.rift.depth : -1 });
+    send({ t: 'ready', z, d: G.rift ? G.rift.depth : -1, s: z < 0 ? 0 : MAP.seed });
   }
   const goHost = () => { if (S.on && S.guest && !S.synced && S.hinfo) follow(S.hinfo); };   // 「방장에게 가기」
+  // 이정표 돌(game.js wayGo 맨 앞): 친구가 같이 있을 때 다른 구역으로 가면 방장에게 부탁해 둘이 같이 가요(혼자 가면 둘이 다른 지도). 마을로 가는 건 제 발로(가게 볼일)
+  function wayReq(z) {
+    if (!S.on || !S.guest || !S.synced || z < 0 || G.changing || z === zoneNow()) return false;
+    send({ t: 'go', z, side: 'way' }); try { setStatus(`방장과 함께 ${zoneName(z)}(으)로 가요`, 2); } catch (e) {}
+    return true;
+  }
   // 방장: 친구가 출구에 닿았어요(go) → 보스와 싸우는 중·쓰러짐·잠긴 길이 아니면 같이 가요
   function hostGo(m) {
     if (G.changing) return;
     const why = G.over ? '방장이 쓰러져 있어요' : G.enemies.some(e => e.type === 'boss' && e.awake && alive(e) && !e.yard) ? '방장이 보스와 싸우는 중이에요' : m.z >= 0 && gateLock(m.z) ? gateLock(m.z) : '';
     if (why) { send({ t: 'nogo', why }); return; }
     try { toast(`${P.name}을(를) 따라<small>${zoneName(m.z)}</small>`, 2); } catch (e) {}
+    try { if (typeof townOpen !== 'undefined' && townOpen) closeTown(); } catch (e) {}
     changeZone(m.z, m.side || 'start');
   }
   // 쉼터 등불(길 바꾸기 restartRun): 친구가 같이 있을 때 켜면 방장에게 부탁해요 — 제 발로 새 길을 열면 파티와 떨어져 둘이 다른 지도였어요
@@ -635,11 +677,17 @@
     for (const e of G.enemies) { e._sent = 1; e._last = {}; coopHp(e); if (!e.yard) S.sentU.add(e.uid); }
     const D = doorPkt(); S.doorSent = JSON.stringify(D); S.evSent = ''; S.stSent = null;   // 떠돌이 상인·저주 상자는 명단 뒤 첫 스냅샷에 ('ev')
     send({ t: 'roster', E: G.enemies.filter(e => !e.yard).map(fullOf), D: G.drops.map(dropPkt), O: (G.chests || []).filter(c => c.open).map(c => c.i), hx: G.player ? G.player.x : null, hy: G.player ? G.player.y : null, door: D,
-      lit: (G.lit || []).map(v => v ? 1 : 0), w: !MAP.town && MAP.way && (C.ways || []).includes(MAP.zone) ? 1 : 0 });
+      lit: (G.lit || []).map(v => v ? 1 : 0), w: !MAP.town && MAP.way && (C.ways || []).includes(MAP.zone) ? 1 : 0, ms: layHash(), ds: decoHash() });
     try { toast(`${P.name}와(과) 같이<small>${G.rift ? `균열 ${G.rift.depth}층` : zoneName(zoneNow())}${MAP.town ? '' : ` · 몹 체력 ×${coopK()}`}</small>`, 2.2); } catch (e) {}
     hud();
   }
   function takeRoster(m) {
+    if (m.ms && !MAP.town) {   // 지도 틀 지문이 다르면 방장 지도 틀을 받아 다시 구워요(한 지도에 한 번)
+      const mine = layHash(), k = `${MAP.zone}:${MAP.seed}`;
+      if (mine && mine !== m.ms && !LAYS.has(k) && S.layAsk !== k) { S.layAsk = k; console.warn('[coop] 지도 틀이 방장과 달라요 → 방장 지도 틀을 받아요', k, mine, m.ms); send({ t: 'lay?', z: MAP.zone }); try { setStatus('방장 지도에 맞추는 중…', 3); } catch (e) {} }
+    }
+    S.decoBad = !!(m.ds && !MAP.town && decoHash() !== m.ds && layHash() === m.ms);
+    if (S.decoBad) console.warn('[coop] 지도 틀은 같은데 꾸밈(장애물·상자)이 방장과 달라요', decoHash(), m.ds);
     G.enemies = G.enemies.filter(e => e.yard); G.drops = []; NI.clear();
     for (const en of m.E) spawnFrom(en);
     for (const d of m.D) G.drops.push({ ...d, net: true });
@@ -647,7 +695,8 @@
     S.synced = true; S.follow = null; S.door = m.door || null; P.zone = zoneNow();
     if (m.lit && G.lit) m.lit.forEach((v, k) => { if (v && k < G.lit.length) G.lit[k] = true; });   // 방장이 밝힌 쉼터 등불
     if (!MAP.town && MAP.way) { if (m.w) takeWay(MAP.zone, true); else if ((C.ways || []).includes(MAP.zone)) send({ t: 'way', z: MAP.zone }); }   // 이정표 돌: 한쪽이 깨웠으면 둘 다
-    if (m.hx != null && G.player) besideOf(m.hx, m.hy);   // 방장 옆에서 시작
+    if (m.hx != null && G.player && !S.stay) besideOf(m.hx, m.hy);   // 방장 옆에서 시작 (이미 마을에 있던 채로 붙었으면 제자리)
+    S.stay = false;
     try { toast(`${P.name}와(과) 같이<small>${G.rift ? `균열 ${G.rift.depth}층` : zoneName(zoneNow())}${MAP.town ? '' : ` · 몹 체력 ×${coopK()}`}</small>`, 2.2); } catch (e) {}
     hud();
   }
@@ -1165,7 +1214,7 @@ html.touch #coopinv{top:50px}`;
     get on() { return S.on; }, get host() { return S.host; }, get guest() { return S.guest; }, get synced() { return S.synced; }, get state() { return S.state; }, get peer() { return P; },
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, toss, pick, chest, chestOpened, exit, curse, rest,
-    zoneChange, zoneReady, seedOf, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
+    zoneChange, zoneReady, seedOf, layoutOf, wayGo: wayReq, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
     rec: null, hzOpen, hzClose, hzKill, hzHold, noRec, inWin, winRun, lit, way, merchSync, asPeer, evArrive: e => evShow(e),
     _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };

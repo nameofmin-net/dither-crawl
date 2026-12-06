@@ -3,7 +3,7 @@
 // → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 아이템 버리기(서로 넘겨주기) → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
 // → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 둘 다 쓰러진 뒤 「던전 초입부터」 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
 // 균열에서는 친구의 평타·스킬이 방장 화면에(그림자 세계)·즉사기 바닥이 두 화면에 같음·투사체 복사(#94 단계)
-// 두 화면 똑같이(12/6): 상인 물건 하나·모험가 모습·쉼터 등불·이정표 돌·위험 지대와 그림(5-2·5-3)
+// 두 화면 똑같이(12/6): 상인 물건 하나·모험가 모습·쉼터 등불·이정표 돌·위험 지대와 그림(5-2·5-3), 떨어진 친구가 방장 구역에 와도 방장 지도·지도 틀이 어긋난 기기(6-1·6-2)
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -310,6 +310,25 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   ok(await Gp.evaluate(() => { Coop.open(); const b = [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('방장에게 가기')); if (!b) return false; b.click(); return true; }), '파티 창에 「방장에게 가기」');
   await settled(Gp, '친구가 방장에게', 40000); await settled(H, '방장 명단');
   ok((await zoneOf(Gp)).z === 1 && (await zoneOf(Gp)).seed === (await zoneOf(H)).seed, '「방장에게 가기」로 다시 같이');
+  // 6-1. 떨어진 친구가 방장이 있는 구역에 제 발로 와도 제 씨앗으로 따로 열지 않고 방장 지도로 붙음(12/6: 예전엔 같은 구역인데 빈터·장애물·상자가 달랐어요)
+  await Gp.evaluate(() => { C.ways = ZONES.map((z, i) => i); changeZone(-1, 'start'); }); await until(Gp, () => !G.changing && MAP.town && !Coop.synced, '친구 다시 마을', 40000);
+  await Gp.evaluate(() => wayGo(1));
+  await until(Gp, () => !G.changing && MAP.zone === 1 && Coop.synced, '이정표 돌로 방장 구역 → 붙음', 40000).then(() => ok(true, '떨어진 친구가 이정표 돌로 방장 구역에 오면 같이')).catch(e => ok(false, e.message));
+  await settled(H, '방장 명단'); await sleep(500); await sameMap('그때 두 화면 지도가 픽셀까지 같음');
+  await Gp.evaluate(() => changeZone(-1, 'start')); await until(Gp, () => !G.changing && MAP.town, '친구 마을 3', 40000);
+  await Gp.evaluate(() => changeZone(2, 'start')); await until(Gp, () => !G.changing && MAP.zone === 2, '친구 혼자 숲 3', 40000);
+  ok(await Gp.evaluate(() => !Coop.synced && MAP.seed === C.seeds[2]), '친구 혼자 숲 3(제 씨앗)');
+  await H.evaluate(() => changeZone(2, 'start'));
+  await until(Gp, () => !G.changing && MAP.zone === 2 && Coop.synced, '방장이 와서 붙음', 60000).then(() => ok(true, '떨어진 친구가 있는 구역으로 방장이 오면 친구가 방장 지도로 다시 구움')).catch(e => ok(false, e.message));
+  await settled(H, '방장 명단'); await sleep(500); await sameMap('그때 두 화면 지도가 픽셀까지 같음');
+  // 6-2. 같이 있을 때 친구가 이정표 돌로 다른 구역 → 방장도 같이 / 친구 기기 지도 틀이 어긋나면(판·기기 차이 흉내) 방장 지도 틀을 받아 다시 구움
+  await Gp.evaluate(() => { const g = window.generateZone; window.__gz = g; window.generateZone = function (z, s) { const m = g(z, s); m.clearings = m.clearings.map(c => ({ ...c, x: c.x + .37 })); return m; }; });
+  await Gp.evaluate(() => wayGo(1));
+  await until(H, () => !G.changing && MAP.zone === 1 && Coop.synced, '방장도 이정표 돌로', 60000).then(() => ok(true, '같이 있을 때 친구가 이정표 돌을 쓰면 방장도 같이')).catch(e => ok(false, e.message));
+  await until(Gp, () => !G.changing && MAP.zone === 1 && Coop.synced && Coop._test.S().layAsk === '1:' + MAP.seed, '친구 지도 틀 받음', 60000).catch(e => ok(false, e.message));
+  await until(Gp, () => !G.changing && Coop.synced, '친구 다시 같이', 60000).catch(e => ok(false, e.message));
+  await settled(H, '방장 명단'); await sleep(500); await sameMap('지도 틀이 어긋난 기기도 방장 지도 틀을 받아 픽셀까지 같음');
+  await Gp.evaluate(() => { window.generateZone = window.__gz; });
 
   // 7. 균열: 방장이 층을 고르면 같이, 체력 ×3, 친구가 출구에 닿으면 아래층, 방장이 마을로 나가면 따라감
   await H.evaluate(() => startRift(1));

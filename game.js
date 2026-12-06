@@ -3749,6 +3749,7 @@ function respawn(fresh, at) {
   if (PHASE && PHASE.st !== 'idle' && PHASE.boss && alive(PHASE.boss)) phaseReset();   // 보스가 살아 있으면 2페이즈 지형도 원래대로
   setupBossDoor();   // 보스방 문: 보스가 살아 있으면 닫힌 채로 (죽고 돌아와도 다시 닫혀 있음)
   G.over = false;
+  if (statusTimer > 1e6) { statusTimer = 0; $('status').textContent = ''; }   // 죽음 글(「어디서 다시 시작할지 고르세요」, 1e9초)은 다시 시작하면 지워요
   G.area = areaAt(G.player.x, G.player.y);
   G.cam = null;
   hud();

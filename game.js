@@ -11540,9 +11540,25 @@ function skillIconURL(id) {
 }
 // 단축키 칸 2~9: skills dragged in from the U window. A skill only fires with its own weapon (or shield) in hand.
 const HOT_N = 8, HOT_KEYS = ['2', '3', '4', '5', '6', '7', '8', '9'];
-function hotbar() { if (!C.hotbar || C.hotbar.length !== HOT_N) C.hotbar = Array(HOT_N).fill(null); return C.hotbar; }
+function hotbar() {
+  if (!C.hotbar || C.hotbar.length !== HOT_N) C.hotbar = Array(HOT_N).fill(null);
+  const hb = C.hotbar; for (let i = 0; i < HOT_N; i++) if (hb[i] && isUlt(hb[i])) hb[i] = null;   // 궁극기는 R 하나뿐: 예전 저장에서 단축키 칸에 올라간 궁극기는 내려요
+  return hb;
+}
+/* 궁극기(무기 숙련도 20)는 무기마다 하나만 R에 놓여요. 다른 궁극기를 고르면 그것으로 바뀌고,
+   쓰던 궁극기의 남은 재사용 대기는 새 궁극기가 이어받아요(싸우다 바꿔 두 번 쓰지 않게) */
+function isUlt(id) { const s = SKILLS[id]; return !!s && s.tier === 20 && s.w !== 'shield'; }
+function ultEquip(id) {
+  if (!isUlt(id) || rankOf(id) <= 0) return false;
+  const w = SKILLS[id].w, old = ultFor(w); if (old === id) return false;
+  (skillState().picks[w] = skillState().picks[w] || {})[20] = id;
+  if (old && (G.cds[old] || 0) > (G.cds[id] || 0)) { G.cds[id] = G.cds[old]; (G.cdFull = G.cdFull || {})[id] = (G.cdFull[old] || G.cds[old]); }
+  saveDirty = true; skillBarKey = ''; return true;
+}
+function placeMsg(id, key) { return isUlt(id) ? `${SKILLS[id].name} → R 궁극기` : `${SKILLS[id].name} → ${key}번`; }
 function hotUsable(id) { const s = SKILLS[id]; if (!s) return false; if (s.w === 'shield') return hasShield() && (rankOf(id) > 0 || pickOf('shield', s.tier) === id); return s.w === weaponKind() && (rankOf(id) > 0 || pickOf(s.w, s.tier) === id); }
 function hotPlace(id, i) {
+  if (isUlt(id)) { ultEquip(id); return; }   // 궁극기는 단축키 칸 대신 R
   const hb = hotbar(), from = hb.indexOf(id);
   if (i == null) { if (from >= 0) return; i = hb.indexOf(null); if (i < 0) return; }
   if (from >= 0) hb[from] = hb[i];   // dragging onto a filled slot swaps the two
@@ -11650,9 +11666,12 @@ function ultCut(s) {
   clearTimeout(ultCutTimer); ultCutTimer = setTimeout(() => el.classList.remove('on'), 1150);
 }
 /* 기획 스킬 줄: R 궁극기(숙련도 10 스킬) · C 방패 스킬 · T 유물 능력 · Z 무기 세트 교체 */
-function ultId() {
-  const w = weaponKind(), u = pickOf(w, 20);
-  if (u) return u;
+function ultId() { return ultFor(weaponKind()); }
+function ultFor(w) {   // 그 무기의 궁극기(R): 고른 것 → 배운 궁극기 → (예전 저장) 숙련도 10 스킬
+  const u = pickOf(w, 20);
+  if (u && rankOf(u) > 0) return u;
+  const u2 = SKILL_LIST.find(s => s.w === w && s.tier === 20 && rankOf(s.id) > 0);
+  if (u2) return u2.id;
   const pk = pickOf(w, 10);
   if (pk) return pk;
   return SKILL_LIST.find(s => s.w === w && s.tier === 10 && rankOf(s.id) > 0)?.id || null;
@@ -12612,7 +12631,7 @@ function updateSkillBar() {
     bar.addEventListener('drop', ev => {
       const el = ev.target.closest('.sk'); if (!el) return; ev.preventDefault(); ev.stopPropagation();
       const d = ev.dataTransfer.getData('text/plain'), i = +el.dataset.hot, hb = hotbar();
-      if (d.startsWith('skill:')) { hotPlace(d.slice(6), i); sound('equip'); setStatus(`${SKILLS[d.slice(6)].name} → ${HOT_KEYS[i]}번`, 1.2); }
+      if (d.startsWith('skill:') && SKILLS[d.slice(6)]) { hotPlace(d.slice(6), i); sound('equip'); setStatus(placeMsg(d.slice(6), HOT_KEYS[i]), 1.2); if (townOpen && townOpen.type === 'skills') renderTown(); }
       else if (d.startsWith('hot:')) { const j = +d.slice(4); [hb[i], hb[j]] = [hb[j], hb[i]]; saveDirty = true; skillBarKey = ''; sound('equip'); }
       updateSkillBar(); if (townOpen && $('town').querySelector('#tclose')) { /* the U window stays as it is */ }
     });
@@ -12786,6 +12805,7 @@ html:not(.touch) .skw .sklist > .trow { flex: 1 0 auto; max-height: 130px; }   /
 .skw .rs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .skw .rs small { color: #8a7a60; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
 .skw .rs.off span { color: #6a5e4e; }
+.skw .rs.can { border-style: dashed; border-color: #a07c3c; } .skw .rs.can .k { border-style: dashed; border-color: #ffd24a; } .skw .rs.over { outline: 2px solid #ffd24a; }
 .skw .skfoot { color: #8a7a60; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-family: Galmuri11, sans-serif; }
 /* 큰 화면(1600×860 넘음, 윈도우 앱 전체화면 등): 글자·칸을 한 단계 크게 */
 @media (min-width: 1600px) and (min-height: 860px) {
@@ -12918,11 +12938,13 @@ function renderSkills(box) {
     if (M < s.tier) { say(`${MASTERY_NAME[k]} 숙련도 ${s.tier}에 열려요`, 1.5); sound('block'); rerender(); return; }
     if (!sel || (s.passive && picked !== s.id)) {
       if (!r) { if (pts < 1) { say('스킬 포인트가 없어요 · 숙련도를 올리면 생겨요', 2); sound('block'); rerender(); return; } st.ranks[s.id] = 1; }
-      (st.picks[k] = st.picks[k] || {})[s.tier] = s.id;
+      if (!isUlt(s.id)) (st.picks[k] = st.picks[k] || {})[s.tier] = s.id;   // 궁극기는 아래 ultEquip이 (쓰던 것의 대기를 넘겨받으며)
       if (s.passive) { say(`${s.name} 패시브를 켰어요`, 1.5); computeStatsSafe(); }
+      else if (isUlt(s.id)) { ultEquip(s.id); say(r ? `궁극기 → ${s.name}` : `${s.name}을(를) 배웠어요 · 궁극기${touchArc ? '' : ' R'}`, 1.8); }
       else { if (k === 'shield') st.cTier = s.tier; hotPlace(s.id); const ap = touchArc ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;
         say(r ? `${s.name}` : `${s.name}을(를) 배웠어요${ap >= 0 ? ` · 버튼 ${arcName(ap)}` : hb.includes(s.id) ? ` · 단축키 ${HOT_KEYS[hb.indexOf(s.id)]}번` : ''}`, 1.8); }
     } else if (k === 'shield' && !s.passive && cSkill() !== s.id) { st.cTier = s.tier; say(`${s.name}을(를) C 키에 놓았어요`, 1.5); }
+    else if (isUlt(s.id) && ultFor(k) !== s.id) { ultEquip(s.id); say(`궁극기 → ${s.name}`, 1.8); }
     else {
       if (r >= 5) { say('최대 랭크예요', 1.5); rerender(); return; }
       if (pts < 1) { say('스킬 포인트가 없어요', 1.5); sound('block'); rerender(); return; }
@@ -12942,7 +12964,8 @@ function renderSkills(box) {
     left.style.setProperty('--rc', ROLE_C[s.role]);
     const ult = s.tier === 20 && s.w !== 'shield', at = hb.indexOf(s.id), ap = touchArc && !s.passive ? arcPosOf(s.id, k === 'shield' ? wk : k) : -1;
     const kindTxt = s.passive ? '패시브' : ult ? '궁극기' : s.w === 'shield' ? '방패 스킬' : '액티브';
-    const keyTxt = s.passive ? (learned && picked === s.id ? '켜짐' : '') : ult ? 'R' : s.w === 'shield' && learned && cSkill() === s.id ? 'C' : touchArc ? (ap >= 0 && learned ? arcName(ap) : '') : at >= 0 && learned ? `${HOT_KEYS[at]}번` : '';
+    const ultOn = ult && learned && ultFor(k) === s.id;   // 지금 R에 놓인 궁극기
+    const keyTxt = s.passive ? (learned && picked === s.id ? '켜짐' : '') : ult ? (ultOn ? 'R' : '') : s.w === 'shield' && learned && cSkill() === s.id ? 'C' : touchArc ? (ap >= 0 && learned ? arcName(ap) : '') : at >= 0 && learned ? `${HOT_KEYS[at]}번` : '';
     const i0 = order.indexOf(s);
     let h = `<div class="dtop"><div class="nm">${s.name} <span>랭크 ${r} / 5</span></div><div class="dnav"><button type="button" data-n="-1" title="앞 스킬 (←)" aria-label="앞 스킬">◂</button><button type="button" data-n="1" title="다음 스킬 (→)" aria-label="다음 스킬">▸</button></div></div>`;
     h += `<div class="chips"><i class="r">${s.role}</i><i${ult ? ' class="u"' : ''}>${kindTxt}</i><i>${MASTERY_NAME[s.w]} 숙련도 ${s.tier}</i>${keyTxt ? `<i class="u">${keyTxt}</i>` : ''}${open ? '' : '<i class="lk">잠김</i>'}</div>`;
@@ -12981,7 +13004,7 @@ function renderSkills(box) {
     const info = document.createElement('div'); info.className = 'sect';
     const rows = [['종류', `${kindTxt} · ${s.role}`], ['숙련도 단계', `${MASTERY_NAME[s.w]} ${s.tier}${open ? '' : ` (지금 ${M})`}`]];
     if (!s.passive) rows.push(['마나', `<span class="mp">${manaCost(s.id)}</span>`], ['쿨타임', `${cd(r)}초${r >= 2 ? ` (랭크로 −${(r - 1) * 4}%)` : ''}`]);
-    rows.push(['쓰는 법', s.passive ? `${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐 (같은 단계 하나만)` : ult ? 'R 키 · 궁극기' : s.w === 'shield' ? (touchArc ? 'C 버튼 또는 공격 둘레' : 'C 키 또는 단축키') : touchArc ? '공격 둘레 버튼' : '단축키 2~9 · 2번은 우클릭도']);
+    rows.push(['쓰는 법', s.passive ? `${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐 (같은 단계 하나만)` : ult ? `R 키 · 궁극기 (무기마다 하나${ultOn ? ' · 지금 이것' : ultFor(k) ? ` · 지금 ${SKILLS[ultFor(k)].name}` : ''})` : s.w === 'shield' ? (touchArc ? 'C 버튼 또는 공격 둘레' : 'C 키 또는 단축키') : touchArc ? '공격 둘레 버튼' : '단축키 2~9 · 2번은 우클릭도']);
     if (rn) rows.push(['룬', `<span style="color:${RUNES[rn].c}">${RUNES[rn].n}</span>`]);
     info.innerHTML = `<h4>정보</h4><dl class="info">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
     dsc.appendChild(info);
@@ -12993,6 +13016,7 @@ function renderSkills(box) {
     else if (!learned) { btn.textContent = '배우기 · 포인트 1'; btn.disabled = pts < 1; btn.classList.toggle('go', pts > 0); if (pts < 1) why = '스킬 포인트가 없어요 · 이 무기 숙련도를 올리면 생겨요'; }
     else if (s.passive && picked !== s.id) { btn.textContent = '이 패시브 켜기 (무료)'; btn.classList.add('go'); why = '같은 단계 패시브는 하나만 켜져요'; }
     else if (k === 'shield' && !s.passive && cSkill() !== s.id) { btn.textContent = 'C 키에 놓기'; btn.classList.add('go'); }
+    else if (ult && !ultOn) { btn.textContent = touchArc ? '궁극기로 쓰기 (무료)' : '궁극기로 쓰기 · R (무료)'; btn.classList.add('go'); const u = ultFor(k); why = `궁극기는 하나만 써요${u ? ` · 지금 ${SKILLS[u].name}` : ''}`; }
     else if (r >= 5) { btn.textContent = '최대 랭크'; btn.disabled = true; }
     else { btn.textContent = `랭크 올리기 ${r} → ${r + 1} · 포인트 1`; btn.disabled = pts < 1; btn.classList.toggle('go', pts > 0); if (pts < 1) why = '스킬 포인트가 없어요'; }
     btn.addEventListener('click', () => learn(s));
@@ -13057,7 +13081,7 @@ function renderSkills(box) {
       n.className = 'node ' + (!open ? 'lock' : learned ? 'learned' : 'avail' + (pts > 0 ? ' can' : '')) + (x.id === skSel ? ' sel' : '');
       n.style.setProperty('--rc', ROLE_C[x.role]);
       const key = hb.indexOf(x.id), ap = touchArc ? arcPosOf(x.id, k === 'shield' ? wk : k) : -1;   // 폰: 단축키 번호 대신 버튼 자리 (쪽-번)
-      const tag = x.passive ? (picked === x.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === x.id ? '<span class="key">C</span>' : tier === 20 && learned ? '<span class="key">R</span>' : touchArc ? (ap >= 0 && learned ? `<span class="key">${(ap >> 2) + 1}-${(ap & 3) + 1}</span>` : '') : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
+      const tag = x.passive ? (picked === x.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === x.id ? '<span class="key">C</span>' : tier === 20 && k !== 'shield' && learned ? (ultFor(k) === x.id ? '<span class="key">R</span>' : '') : touchArc ? (ap >= 0 && learned ? `<span class="key">${(ap >> 2) + 1}-${(ap & 3) + 1}</span>` : '') : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
       n.innerHTML = `<div class="ic"><img src="${skillIconURL(x.id)}" alt="">${tag}${rn && learned ? `<span class="rn" style="background:${RUNES[rn].c}"></span>` : ''}</div><div class="nm">${x.name}</div><div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div>`;
       n.title = `${x.name} · ${x.role}${x.passive ? ' · 패시브' : tier === 20 ? ' · 궁극기' : ''}${open ? (learned ? ` · 랭크 ${r}` : '') : ` · 숙련도 ${tier}에 열려요`}`;
       n.addEventListener('click', () => pick(x.id));
@@ -13075,11 +13099,11 @@ function renderSkills(box) {
   const eq = document.createElement('div'); eq.className = 'skeq pan'; right.appendChild(eq);
   if (touchArc) {   // 12/4 폰: 2~9 대신 공격 둘레 그대로 두 쪽 — 누른 칸이 곧 그 버튼
     const ak = s && s.w === 'shield' ? wk : k, can = placeable(s), cur = s ? arcPosOf(s.id, ak) : -1;
-    eq.innerHTML = `<h4>장착 <small>${can ? (cur >= 0 ? `지금 ${arcName(cur)}` : '칸을 누르면 놓여요') : '공격 둘레 버튼'}${ak !== wk ? ` · ${MASTERY_NAME[ak]}` : ''}</small></h4>`;
+    eq.innerHTML = `<h4>장착 <small>${can ? (cur >= 0 ? `지금 ${arcName(cur)}` : '칸을 누르면 놓여요') : s && isUlt(s.id) ? '궁극기는 궁극기 버튼 하나' : '공격 둘레 버튼'}${ak !== wk ? ` · ${MASTERY_NAME[ak]}` : ''}</small></h4>`;
     const g = document.createElement('div'); g.className = 'arcs'; g.innerHTML = arcMini(arcIdx(ak), can ? cur : -1, .44);
     g.addEventListener('click', ev => {
       const c = ev.target.closest('.c'); if (!c) return; const pos = +c.dataset.p, L = arcIdx(ak);
-      if (!can) { const id = pos < L.length ? hb[L[pos]] : null; if (id) pick(id); else { say(s ? (s.passive ? '패시브는 늘 켜져 있어서 놓지 않아요' : s.tier === 20 ? '궁극기는 궁극기 버튼에 저절로 놓여요' : '먼저 배워야 놓을 수 있어요') : '스킬을 먼저 골라요', 1.6); sound('block'); rerender(); } return; }
+      if (!can) { const id = pos < L.length ? hb[L[pos]] : null; if (id) pick(id); else { say(s ? (s.passive ? '패시브는 늘 켜져 있어서 놓지 않아요' : isUlt(s.id) ? '궁극기는 궁극기 버튼 하나에만 · 바꾸려면 왼쪽 「궁극기로 쓰기」' : '먼저 배워야 놓을 수 있어요') : '스킬을 먼저 골라요', 1.6); sound('block'); rerender(); } return; }
       if (pos === cur) { arcClear(pos, ak); sound('pick'); say(`${s.name}을(를) 버튼에서 뺐어요`, 1.2); }
       else { const note = arcPlace(s.id, Math.min(pos, L.length), ak), now = arcPosOf(s.id, ak);
         if (now < 0) { say(note, 2); sound('block'); } else { sound('equip'); say(`${s.name} → ${arcName(now)}${note ? ` · ${note}` : ''}`, note ? 2.4 : 1.4); } }
@@ -13088,7 +13112,8 @@ function renderSkills(box) {
     eq.appendChild(g);
   } else {
     const can = placeable(s), at = s ? hb.indexOf(s.id) : -1;
-    eq.innerHTML = `<h4>장착 칸 <small>${can ? (at >= 0 ? `${s.name} · 지금 ${HOT_KEYS[at]}번 · 같은 칸을 누르면 빼요` : `${s.name}을(를) 놓을 칸을 누르세요`) : '스킬을 끌어다 놓거나 고르고 칸을 누르세요 · 우클릭으로 비우기'}</small></h4>`;
+    const uh = s && isUlt(s.id) && rankOf(s.id) > 0 ? (s.w !== wk ? `${MASTERY_NAME[s.w]} 궁극기 · 그 무기를 들면 R` : ultId() === s.id ? `${s.name} · 지금 R 궁극기` : `R 칸을 누르면 ${s.name}(으)로 바뀌어요 · 궁극기는 하나만`) : '';
+    eq.innerHTML = `<h4>장착 칸 <small>${uh || (can ? (at >= 0 ? `${s.name} · 지금 ${HOT_KEYS[at]}번 · 같은 칸을 누르면 빼요` : `${s.name}을(를) 놓을 칸을 누르세요`) : '스킬을 끌어다 놓거나 고르고 칸을 누르세요 · 우클릭으로 비우기')}</small></h4>`;
     const g = document.createElement('div'); g.className = 'hk' + (can ? ' can' : '');
     hb.forEach((id, i) => {
       const x = id && SKILLS[id], c = document.createElement('div');
@@ -13115,7 +13140,7 @@ function renderSkills(box) {
       c.addEventListener('drop', ev => {
         ev.preventDefault(); ev.stopPropagation(); c.classList.remove('over');
         const d = ev.dataTransfer.getData('text/plain');
-        if (d.startsWith('skill:') && SKILLS[d.slice(6)]) { hotPlace(d.slice(6), i); sound('equip'); say(`${SKILLS[d.slice(6)].name} → ${HOT_KEYS[i]}번`, 1.2); }
+        if (d.startsWith('skill:') && SKILLS[d.slice(6)]) { hotPlace(d.slice(6), i); sound('equip'); say(placeMsg(d.slice(6), HOT_KEYS[i]), 1.2); }
         else if (d.startsWith('hot:')) { const j = +d.slice(4); if (j !== i) { [hb[i], hb[j]] = [hb[j], hb[i]]; saveDirty = true; skillBarKey = ''; sound('equip'); } }
         else return;
         updateSkillBar(); rerender();
@@ -13125,9 +13150,25 @@ function renderSkills(box) {
     eq.appendChild(g);
     // R 궁극기 · C 방패: 저절로 놓이는 칸 (누르면 그 스킬을 골라요)
     const ru = ultId(), cu = hasShield() ? shieldId() : null, rcs = document.createElement('div'); rcs.className = 'rcs';
-    const one = (key, id, nm, none) => `<div class="rs${id ? '' : ' off'}${s && id === s.id ? ' me' : ''}" data-id="${id || ''}"><div class="k">${id ? `<img src="${skillIconURL(id)}" alt="">` : ''}<b>${key}</b></div><span>${id ? SKILLS[id].name : none}</span><small>${nm}</small></div>`;
+    const one = (key, id, nm, none) => `<div class="rs${id ? '' : ' off'}${s && id === s.id ? ' me' : ''}${key === 'R' && s && isUlt(s.id) && s.w === wk && rankOf(s.id) > 0 && id !== s.id ? ' can' : ''}" data-k="${key}" data-id="${id || ''}"><div class="k">${id ? `<img src="${skillIconURL(id)}" alt="">` : ''}<b>${key}</b></div><span>${id ? SKILLS[id].name : none}</span><small>${nm}</small></div>`;
     rcs.innerHTML = one('R', ru, `궁극기 · ${MASTERY_NAME[wk]}`, '아직 없음') + one('C', cu, '방패 스킬', hasShield() ? '아직 없음' : '방패를 들면');
-    rcs.addEventListener('click', ev => { const el = ev.target.closest('.rs'); if (el && el.dataset.id) pick(el.dataset.id); });
+    rcs.addEventListener('click', ev => {
+      const el = ev.target.closest('.rs'); if (!el) return;
+      // 고른 스킬이 배운 궁극기면 R 칸을 눌러 그것으로 바꿔요 (단축키 칸과 같은 손버릇)
+      if (el.dataset.k === 'R' && s && isUlt(s.id) && s.w === wk && rankOf(s.id) > 0 && ru !== s.id) { ultEquip(s.id); sound('equip'); say(placeMsg(s.id), 1.4); updateSkillBar(); rerender(); return; }
+      if (el.dataset.id) pick(el.dataset.id);
+    });
+    const rEl = rcs.querySelector('.rs[data-k="R"]');   // 궁극기를 끌어다 R 칸에 놓아도 바뀌어요
+    rEl.addEventListener('dragover', ev => { ev.preventDefault(); rEl.classList.add('over'); });
+    rEl.addEventListener('dragleave', () => rEl.classList.remove('over'));
+    rEl.addEventListener('drop', ev => {
+      ev.preventDefault(); ev.stopPropagation(); rEl.classList.remove('over');
+      const d = ev.dataTransfer.getData('text/plain'), id = d.startsWith('skill:') ? d.slice(6) : null;
+      if (!id || !isUlt(id)) { say('R 칸에는 궁극기만 놓여요', 1.4); sound('block'); rerender(); return; }
+      if (SKILLS[id].w !== wk) { say(`${MASTERY_NAME[SKILLS[id].w]} 궁극기예요 · 그 무기를 들면 R에 놓여요`, 1.8); sound('block'); rerender(); return; }
+      if (ultEquip(id)) { sound('equip'); say(placeMsg(id), 1.4); }
+      updateSkillBar(); rerender();
+    });
     eq.appendChild(rcs);
   }
   const foot = document.createElement('div'); foot.className = 'skfoot';
@@ -21505,7 +21546,7 @@ addEventListener('keydown', e => {
   const k = keyOf(e);
   if (hoverSkill && townOpen && townOpen.type === 'skills' && HOT_KEYS.includes(k)) {
     e.preventDefault(); if (e.repeat) return;
-    const id = hoverSkill; hotPlace(id, HOT_KEYS.indexOf(k)); skillBarKey = ''; sound('equip'); setStatus(`${SKILLS[id].name} → ${k}번`, 1.2); updateSkillBar(); renderTown(); return;
+    const id = hoverSkill; hotPlace(id, HOT_KEYS.indexOf(k)); skillBarKey = ''; sound('equip'); setStatus(placeMsg(id, k), 1.2); updateSkillBar(); renderTown(); return;
   }
   if ((e.ctrlKey || e.metaKey) && k === 'z' && salvUndo.length && invOpen) { e.preventDefault(); undoSalvage(); return; }
   if (k === 'l' && hoverItem && (invOpen || townOpen) && !e.repeat) { e.preventDefault(); toggleLock(hoverItem); hoverItem = null; return; }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 2인 협동 파티 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 접속 목록(가짜 Firestore presence)에서 「초대」 → 거절 → 다시 초대 → 수락(진짜 WebRTC) → 친구가 방장의 구역으로 따라옴(같은 씨앗·몹 거울·체력 ×2)
-// → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
+// → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 아이템 버리기(서로 넘겨주기) → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
 // → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 둘 다 쓰러진 뒤 「던전 초입부터」 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
 // 균열에서는 친구의 평타·스킬이 방장 화면에(그림자 세계)·즉사기 바닥이 두 화면에 같음·투사체 복사(#94 단계)
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
@@ -166,6 +166,37 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await Gp.evaluate(() => { const d = G.drops.find(d => d.gold === 77); for (let k = 0; k < 40; k++) { G.player.x = d.x + .3 - k * .01; G.player.y = d.y; } });
   await until(Gp, () => !G.drops.some(d => d.gold === 77), '친구가 주움', 8000);
   ok(await Gp.evaluate(() => C.gold) >= gold0 + 77 && !await H.evaluate(() => G.drops.some(d => d.gold === 77)), '드롭 줍기: 친구 골드 +77, 방장 쪽에서도 사라짐');
+  // 3-2. 아이템 버리기(12/6): 방장이 버린 장비 → 친구 화면에 보통 드롭(걸어서 주움) · 친구가 버린 장비 → 방장 세상에(방장이 걸어서 주움), 버린 사람은 걸어 지나가도 안 주움
+  const giveIt = page => page.evaluate(() => { const b = Object.keys(BASES).find(k => BASES[k].kind === 'slash' && !BASES[k].uq), it = makeItem(b, 3, 5); it._tag = C.name === '친구' ? 'fromG' : 'fromH'; const i = bagFit(it); C.bag[i] = it; return i; });
+  const bagHas = (page, tag) => page.evaluate(t => C.bag.some(it => it && it._tag === t), tag);
+  const walkOver = (page, tag) => page.evaluate(t => { const d = G.drops.find(d => d.item && d.item._tag === t); if (!d) return false; const p = G.player; p.x = d.x - 1.2; p.y = d.y; G.keys.add('d'); return true; }, tag);
+  const stop = page => page.evaluate(() => G.keys.delete('d'));
+  await H.evaluate(() => { const c = MAP.clearings[1]; G.player.x = c.x; G.player.y = c.y; G.player.yaw = 0; });
+  await Gp.evaluate(() => { const c = MAP.clearings[1]; G.player.x = c.x - 3; G.player.y = c.y + 2; });
+  const hi = await giveIt(H);
+  ok(await H.evaluate(i => tossItem(i) && !C.bag[i] && G.drops.some(d => d.toss && d.item._tag === 'fromH'), hi), '방장이 장비를 버림 → 방장 발 앞 바닥에(toss)');
+  await until(Gp, () => G.drops.some(d => d.item && d.item._tag === 'fromH' && d.net && !d.toss), '친구 화면에 방장이 버린 장비');
+  ok(true, '친구 화면에 방장이 버린 장비가 보통 드롭으로');
+  await walkOver(H, 'fromH'); await sleep(500); await stop(H);
+  ok(!await bagHas(H, 'fromH') && await H.evaluate(() => G.drops.some(d => d.item && d.item._tag === 'fromH')), '방장은 걸어 지나가도 다시 안 주움');
+  await walkOver(Gp, 'fromH'); await until(Gp, () => C.bag.some(it => it && it._tag === 'fromH'), '친구가 걸어서 주움', 6000).catch(() => {}); await stop(Gp);
+  ok(await bagHas(Gp, 'fromH') && !await H.evaluate(() => G.drops.some(d => d.item && d.item._tag === 'fromH')), '친구가 걸어서 주움 · 방장 바닥에서도 사라짐');
+  await H.evaluate(() => { G.player.x = MAP.clearings[0].x; G.player.y = MAP.clearings[0].y; });   // 방장은 멀리(친구 발 앞에 떨어지자마자 방장이 걸어서 줍지 않게)
+  const gi = await giveIt(Gp);
+  ok(await Gp.evaluate(i => tossItem(i) && !C.bag[i] && G.drops.some(d => d.toss && d.net && d.item._tag === 'fromG'), gi), '친구가 장비를 버림 → 친구 발 앞 바닥에');
+  await until(H, () => G.drops.some(d => d.item && d.item._tag === 'fromG' && !d.toss), '방장 세상에 친구가 버린 장비');
+  ok(true, '방장 화면(세상)에 친구가 버린 장비가 보통 드롭으로');
+  await walkOver(Gp, 'fromG'); await sleep(500); await stop(Gp);
+  { const r = await Gp.evaluate(() => ({ bag: C.bag.some(it => it && it._tag === 'fromG'), drop: G.drops.some(d => d.item && d.item._tag === 'fromG') })), rh = await H.evaluate(() => ({ bag: C.bag.some(it => it && it._tag === 'fromG'), drop: G.drops.some(d => d.item && d.item._tag === 'fromG') }));
+    ok(!r.bag && r.drop && rh.drop && !rh.bag, `친구는 걸어 지나가도 다시 안 주움 (친구 가방 ${r.bag}·바닥 ${r.drop}, 방장 가방 ${rh.bag}·바닥 ${rh.drop})`); }
+  await walkOver(H, 'fromG'); await until(H, () => C.bag.some(it => it && it._tag === 'fromG'), '방장이 걸어서 주움', 6000).catch(() => {}); await stop(H);
+  await until(Gp, () => !G.drops.some(d => d.item && d.item._tag === 'fromG'), '친구 바닥에서 사라짐', 3000).catch(() => {});
+  ok(await bagHas(H, 'fromG') && !await Gp.evaluate(() => G.drops.some(d => d.item && d.item._tag === 'fromG')), '방장이 걸어서 주움 · 친구 바닥에서도 사라짐');
+  const gi2 = await giveIt(Gp); await Gp.evaluate(i => tossItem(i), gi2);
+  await until(H, () => G.drops.some(d => d.item && d.item._tag === 'fromG'), '친구가 버린 장비 2');
+  await Gp.evaluate(() => { const d = G.drops.find(d => d.item && d.item._tag === 'fromG'); G.player.x = d.x + .4; G.player.y = d.y; pickNearest(); });
+  await until(Gp, () => C.bag.some(it => it && it._tag === 'fromG'), '친구가 F로 다시 주움', 4000).catch(() => {});
+  ok(await bagHas(Gp, 'fromG') && !await H.evaluate(() => G.drops.some(d => d.item && d.item._tag === 'fromG')), '친구가 버린 걸 F로 다시 주움(방장에게 부탁) · 방장 바닥에서도 사라짐');
 
   // 4. 보스 구역(숲 3): 방장이 옮기면 친구가 따라옴 → 보스 문은 방장 것을 따라감 → 친구가 열어 달라고 → 방장이 들어가면 닫히고 보스가 깸(친구도 소개) → 2페이즈
   await H.evaluate(z => changeZone(z, 'start'), Z.boss);

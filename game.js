@@ -10905,7 +10905,7 @@ function updatePet(dt) {
   if (Math.hypot(P.x - p.x, P.y - p.y) > 14) { P.x = p.x - 1; P.y = p.y - 1; P.tgt = null; }   // 순간이동·구역 이동: 곁으로
   if (P.tgt && !G.drops.includes(P.tgt)) P.tgt = null;
   if (!P.tgt && !G.over) {   // 가까운 것부터, 너무 멀리는 안 가요
-    let bd = 7.5; for (const d of G.drops) { if (d.hop < .35 || !(d.gold || d.idsc || bagFit(d.item) >= 0)) continue; if (!d.gold && !d.idsc && (d.petT = (d.petT || G.time)) > G.time - 2.5) continue;   /* 아이템은 2.5초 보고 나서 */ const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < bd) { bd = dd; P.tgt = d; } }
+    let bd = 7.5; for (const d of G.drops) { if (d.hop < .35 || d.toss || !(d.gold || d.idsc || bagFit(d.item) >= 0)) continue; if (!d.gold && !d.idsc && (d.petT = (d.petT || G.time)) > G.time - 2.5) continue;   /* 아이템은 2.5초 보고 나서 */ const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < bd) { bd = dd; P.tgt = d; } }
   }
   let tx, ty, want;
   if (P.tgt) { tx = P.tgt.x; ty = P.tgt.y; want = 0; }
@@ -15045,6 +15045,47 @@ function pickNearest() {
   for (const d of G.drops) { const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < bd) { bd = dd; best = d; } }
   if (best) pickUp(best);
 }
+/* 아이템 버리기 (12/6, 사용자: "파티할 때 내가 다 먹어 버리네"): 가방의 장비를 발 앞 바닥에 내려놓아요 — 협동 파티에서 친구에게 넘겨줄 때.
+   PC는 장비를 창 밖(게임 화면)으로 끌어 놓기(tossZone), 폰은 설명 카드의 「버리기」(tipActs). 잠긴 장비는 안 되고, 다른 드롭처럼 구역을 떠나면 사라져요.
+   버린 사람 쪽 드롭은 d.toss: 걸어 지나가도·펫도 안 주워요(F·이름표 누르기·손 버튼으로만 다시). 협동이면 Coop.toss가 방장 것은 보통 드롭처럼('drop'),
+   친구 것은 방장 세상에 놓아 달라고('toss') 보내고, 줍기는 보통 드롭처럼 take/took — 상대 쪽엔 toss 표시가 없는 보통 드롭이라 걸어 지나가도 주워요 */
+function tossItem(i) {
+  const it = C.bag[i]; if (!it || COOP_GH) return false;
+  const why = G.over ? '쓰러져 있을 땐 버릴 수 없어요' : G.changing || G.scene || G.pro || window.titleOpen || window.GALLERY ? '지금은 버릴 수 없어요'
+    : it.lock ? `잠긴 장비예요 · ${TOUCHY() ? '「잠금 풀기」를 누르면' : 'L로 잠금을 풀면'} 버릴 수 있어요` : '';
+  if (why) { setStatus(why, 2); sound('fail'); return false; }
+  const p = G.player, a = p.yaw || 0;
+  let x = p.x + Math.cos(a) * .9, y = p.y + Math.sin(a) * .9;   // 발 앞, 막혀 있으면 발밑
+  if (!canStand(x, y, .3)) { x = p.x; y = p.y; }
+  C.bag[i] = null; delete it.fresh; if (hoverItem === it) hoverItem = null;
+  const d = { item: it, x, y, fx: p.x, fy: p.y, hop: 0, toss: 1, id: Math.random().toString(36).slice(2) };
+  G.drops.push(d);
+  if (window.Coop && Coop.on && Coop.toss) Coop.toss(d);
+  const party = window.Coop && Coop.on && Coop.synced;
+  setStatus(`바닥에 버렸어요: ${it.unid ? '미확인 ' : ''}${rarOf(it).name} ${BASES[it.base].name} · ${party ? '파티원이 주울 수 있어요 · ' : ''}다시 주우려면 ${TOUCHY() ? '손 버튼' : 'F'} · 구역을 떠나면 사라져요`, 3.2);
+  sound(it.rarity >= 1 ? 'drop' + Math.min(5, it.rarity) : 'pick');
+  saveDirty = true; hideTip(); if (invOpen) renderInv(); hud();
+  return true;
+}
+// PC: 가방 장비를 두 창(가방·능력치) 밖으로 끌면 '놓으면 바닥에 버려요' 표가 커서를 따라오고, 놓으면 tossItem
+const tossZone = ev => !!(invDrag && invDrag.from === 'bag' && ev.target && ev.target.closest && !ev.target.closest('#inv, #stats'));
+function tossHint(ev) {
+  let h = $('tosshint');
+  if (!ev) { if (h) h.classList.remove('on'); return; }
+  if (!h) {
+    h = document.createElement('div'); h.id = 'tosshint'; document.body.appendChild(h);
+    const st = document.createElement('style'); st.id = 'tosscss';
+    st.textContent = `#tosshint { position: fixed; z-index: 70; display: none; pointer-events: none; transform: translate(-50%, 26px); padding: 3px 8px 4px; white-space: nowrap; color: #ffe9b8; background: rgba(20, 14, 8, .9); border: 1px solid #b08850; box-shadow: 0 2px 0 #000; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#tosshint.on { display: block; } #tosshint b { color: #ffd24a; font-weight: normal; }`;
+    document.head.appendChild(st);
+  }
+  const it = invDrag && invDrag.it;
+  h.innerHTML = it && it.lock ? '잠긴 장비는 버릴 수 없어요' : `놓으면 <b>바닥에 버려요</b>${window.Coop && Coop.on && Coop.synced ? ' · 파티원이 주울 수 있어요' : ''}`;
+  h.style.left = ev.clientX + 'px'; h.style.top = ev.clientY + 'px'; h.classList.add('on');
+}
+addEventListener('dragover', ev => { const on = tossZone(ev); if (on) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; } tossHint(on ? ev : null); });
+addEventListener('drop', ev => { tossHint(null); if (!tossZone(ev)) return; ev.preventDefault(); const D = invDrag; invDrag = null; bagHover(-1); wantSlot(null, false); tossItem(D.i); });
+addEventListener('dragend', () => tossHint(null));
 
 function nearLantern() {
   const p = G.player;
@@ -15337,7 +15378,7 @@ function update(dt) {
     if (dd < 3.6) { d.mag = (d.mag || 0) + dt; const v = Math.min(dd, (1.5 + d.mag * 22) * dt); d.x += dx / dd * v; d.y += dy / dd * v; d.fx = d.x; d.fy = d.y; }
   }
   if (!G.over && walking) for (const d of [...G.drops]) {
-    if (d.hop < .35) continue;
+    if (d.hop < .35 || d.toss) continue;   // 내가 버린 건(tossItem) 걸어 지나가도 안 주워요
     if (Math.hypot(d.x - p.x, d.y - p.y) < 1.5) {
       if (d.gold || d.idsc || bagFit(d.item) >= 0) pickUp(d);
       else if (!(G.fullMsgT > G.time)) { G.fullMsgT = G.time + 3; setStatus(`가방에 ${itemSize(d.item).join('×')} 자리가 없어요 · I에서 「정리」하거나 분해하세요`, 2.5); sound('block'); }
@@ -20294,6 +20335,7 @@ function tipCard(it, where, vs, role) {
   const FOOT = { bag: `클릭: 장착 · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: it.buyback ? `클릭: 되사기 · ${it.buyback}G` : `클릭: 사기 · ${shopPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
     smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
   if (it.unid) { FOOT.bag = (C.idsc || 0) > 0 ? `클릭: 식별 · 스크롤 ${C.idsc}장 · ${lk}` : `식별 스크롤이 없어요 · 잡화점에서 팔아요 · ${lk}`; FOOT.smith = FOOT.smitheq = '미확인 장비는 식별한 뒤에 다룰 수 있어요'; }
+  if (!TOUCHY() && !it.lock) FOOT.bag += ' · 창 밖에 끌어 놓기: 버리기';   // 아이템 버리기(tossItem)
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
   const chips = t => t.replace(/^(클릭|한 번 더 누르기|누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
@@ -20311,6 +20353,7 @@ function tipActClick(ev) {
   const { it, el } = tipFor, a = b.dataset.ta;
   if (a === 'x') { hideTip(); if (touch.arm) touch.arm(null); return; }
   if (a === 'lock') { toggleLock(it); return; }
+  if (a === 'toss') { const i = C.bag.indexOf(it); hideTip(); if (touch.arm) touch.arm(null); if (i >= 0) tossItem(i); return; }   // 아이템 버리기
   if (a === 'go' && el && el.isConnected) { if (touch.arm) touch.arm(el); el.click(); }
   if (a === 'go5' && it.svc) { hideTip(); if (touch.arm) touch.arm(null); buySvc(it.svc, 5); }
 }
@@ -20320,7 +20363,8 @@ function tipActs(it, where) {
   const shut = where === 'sell' && it.lock, poor = where === 'buy' && C.gold < shopPrice(it);
   const go = `<button type="button" data-ta="go" class="go${poor ? ' poor' : ''}"${shut ? ' disabled' : ''}>${shut ? '잠긴 장비' : (it.unid && where === 'bag' ? '식별' : it.buyback && where === 'buy' ? '되사기' : TIP_ACT[where]) + price}</button>`;
   const lock = where !== 'buy' ? `<button type="button" data-ta="lock" class="lk${it.lock ? ' on' : ''}">${it.lock ? '잠금 풀기' : '잠그기'}</button>` : '';
-  return `<div class="tact">${go}${lock}<button type="button" data-ta="x" class="x" aria-label="닫기">✕</button></div>`;
+  const toss = where === 'bag' ? `<button type="button" data-ta="toss" class="ts"${it.lock ? ' disabled' : ''}>버리기</button>` : '';   // 가방: 발 앞 바닥에(tossItem), 잠긴 장비는 못 버림
+  return `<div class="tact">${go}${lock}${toss}<button type="button" data-ta="x" class="x" aria-label="닫기">✕</button></div>`;
 }
 // 세트 장비 설명: 몇 개 끼었는지, 2·4세트 보너스 (켜진 줄은 밝은 초록)
 function setLines(it) {

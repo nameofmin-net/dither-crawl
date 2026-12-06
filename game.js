@@ -2028,7 +2028,7 @@ function registerWay() {
   if (MAP.town || !MAP.way || C.ways.includes(MAP.zone)) return;
   const p = G.player;
   if (Math.hypot(MAP.way.x - p.x, MAP.way.y - p.y) > 2.4) return;
-  C.ways.push(MAP.zone); saveDirty = true; sound('rare'); G.wayWake = { t: G.time, w: MAP.way };   // 룬이 아래에서 위로 깨어나요 (drawWaystone)
+  C.ways.push(MAP.zone); saveDirty = true; sound('rare'); G.wayWake = { t: G.time, w: MAP.way }; if (window.Coop && Coop.on) Coop.way(MAP.zone);   // 협동: 친구도 같이 등록   // 룬이 아래에서 위로 깨어나요 (drawWaystone)
   toast(`이정표 돌 등록<small>${ZONES[MAP.zone].name} · 이제 아무 이정표 돌에서 F로 올 수 있어요</small>`, 2.6);
   burst(MAP.way.x, MAP.way.y, 1.6, 16, RUNE_C);
 }
@@ -5432,8 +5432,9 @@ function aimYaw() {
   const g = unproject(G.mouse.x + viewX, G.mouse.y + viewY + 1.2 * COS * S); // aim at chest height
   return Math.atan2(g.y - p.y, g.x - p.x);
 }
-function addFloater(x, y, z, value, color, crit) { const a = Math.random() * 6.283; G.floaters.push({ x, y, z, value, color, t: 0, crit: !!crit, vx: Math.cos(a) * .6, vy: Math.sin(a) * .6, vz: crit ? 3.2 : 2.2, life: crit ? 1.1 : .8 }); }
+function addFloater(x, y, z, value, color, crit) { if (window.Coop && Coop.rec) Coop.rec('addFloater', arguments); const a = Math.random() * 6.283; G.floaters.push({ x, y, z, value, color, t: 0, crit: !!crit, vx: Math.cos(a) * .6, vy: Math.sin(a) * .6, vz: crit ? 3.2 : 2.2, life: crit ? 1.1 : .8 }); }
 function burst(x, y, z, n, color) {
+  if (window.Coop && Coop.rec) Coop.rec('burst', arguments);   // 협동 방장 몹 루프: 친구 화면에도 (coop.js)
   for (let k = 0; k < n; k++) {
     const a = Math.random() * 6.283, s = 2 + Math.random() * 4;
     G.sparks.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 2 + Math.random() * 4, t: 0, life: .35 + Math.random() * .3, color });
@@ -5463,6 +5464,7 @@ function shock(x, y, o = {}) {
   else if (o.dust) dustRing(x, y, o.dust, (o.r || 2.4) * .45, o.dustC);
 }
 function grit(x, y, n, col, r = 2) {
+  if (window.Coop && Coop.rec) Coop.rec('grit', arguments);   // 협동 방장 몹 루프: 친구 화면에도 (coop.js)
   fxLists();
   for (let k = 0; k < n; k++) {
     const a = Math.random() * 6.283, v = (1.5 + Math.random() * 3.5) * Math.min(1.4, r / 2.2);
@@ -5471,6 +5473,7 @@ function grit(x, y, n, col, r = 2) {
   }
 }
 function dustRing(x, y, n, r, col) {
+  if (window.Coop && Coop.rec) Coop.rec('dustRing', arguments);   // 협동 방장 몹 루프: 친구 화면에도 (coop.js)
   fxLists();
   for (let k = 0; k < n; k++) {
     const a = k / n * 6.283 + Math.random() * .5, v = .8 + Math.random() * 1.4;
@@ -5478,6 +5481,7 @@ function dustRing(x, y, n, r, col) {
   }
 }
 function cracks(x, y, r, n) {
+  if (window.Coop && Coop.rec) Coop.rec('cracks', arguments);   // 협동 방장 몹 루프: 친구 화면에도 (coop.js)
   fxLists();
   const lines = [];
   for (let k = 0; k < n; k++) {
@@ -6191,6 +6195,7 @@ function leapLand(p, L) {
 }
 // 돌덩이: 큰 착지·땅 가르기에서 튀어 오르는 바위 조각 (작은 공으로 그려서 그림자·깊이가 맞아요)
 function rocks(x, y, n, o = {}) {
+  if (window.Coop && Coop.rec) Coop.rec('rocks', arguments);   // 협동 방장 몹 루프: 친구 화면에도 (coop.js)
   G.rocks = G.rocks || [];
   const col = o.col || ROCK_TONE();
   for (let k = 0; k < n; k++) {
@@ -7686,7 +7691,7 @@ function drawArrowTrails() {
     }
   }
 }
-const later = (t, fn) => G.skillQ.push({ t, fn, sk: G.curSk });
+const later = (t, fn) => G.skillQ.push({ t, fn, sk: G.curSk, hz: window.Coop && Coop.on && Coop.inWin() ? 1 : 0 });   // hz: 협동 방장 몹 루프가 미룬 일이면 그때도 친구 화면에 (coop.js)
 // 발도 (한손검): 칼을 허리에 붙이고 숨을 고르다가(약 0.9초) — 번쩍, 적들 사이를 지나 저쪽에 서 있고, 칼집에 '착' 넣는 순간 모두 갈라져요
 function iaido(R, n, mult, groggy) {
   const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), tg = foesCone(5.5, .75).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 4);
@@ -11019,6 +11024,7 @@ function pfxFree(f) {
 }
 function pfxDrop(e) { pfxFree(e.src.frame); pfxFree(e.src.back); }
 function pfx(name, x, y, o = {}) {
+  if (window.Coop && Coop.rec) Coop.rec('pfx', arguments);   // 협동 방장 몹 루프: 친구 화면에도 (coop.js)
   // pfx.js(PFXLIB)에 없으면 pfx-ui.js(PFXUI: pixelfx UI 효과·이 게임 전용 효과)에서 찾는다
   const L0 = window.PFXLIB, U = window.PFXUI, L = L0 && L0.fx[name] ? L0 : U && U.fx[name] ? U : null; if (!L || !G) return null;
   if (PFX.length > 28) pfxDrop(PFX.shift());   // 성능: at most 28 at once, the oldest goes first
@@ -11918,7 +11924,7 @@ function updateSkills(dt) {
   }
   G.hammers = G.hammers.filter(h => !h.done);
   p.combatT = (p.combatT || 0) + dt;
-  for (const q of G.skillQ) { q.t -= dt; if (q.t <= 0 && !q.done) { q.done = true; const was = G.curSk; G.curSk = q.sk || null; try { q.fn(); } finally { G.curSk = was; } } }
+  for (const q of G.skillQ) { q.t -= dt; if (q.t <= 0 && !q.done) { q.done = true; const was = G.curSk; G.curSk = q.sk || null; try { if (q.hz && window.Coop) Coop.winRun(q.fn); else q.fn(); } finally { G.curSk = was; } } }
   G.skillQ = G.skillQ.filter(q => !q.done);
   spinTick(dt);
   for (const tr of G.traps) {
@@ -12067,6 +12073,13 @@ const RIVAL_NAME = '차원 너머의 모험가';
 const RIVAL_HELLO = ['…여긴 또 어느 세계지? 너, 꽤 강해 보이는데.', '내 세계의 등불도 꺼져 가. 네 힘을 시험해 보자.', '같은 길을 걷는 자… 넌 나의 다른 가능성인가?', '틈이 날 여기로 끌어왔어. 비켜 줄 생각은 없겠지?'];
 const RIVAL_BYE = ['큭… 틈이 닫히고 있어. 다음엔… 내가 이긴다.', '이 세계의 너는 강하구나. 내 세계로 돌아가 더 단련하겠어.', '좋은 싸움이었다. 언젠가 다른 틈에서 다시 보자.', '돌아가야 해… 내 세계의 등불이 날 부르고 있어.', '기억해 둬. 난 너만큼 자라서 돌아올 거야.'];
 const pickLine = a => a[Math.floor(Math.random() * a.length)];
+const goblinNote = () => { toast('<b>보물 고블린</b>이 어딘가에 나타났어요<small>도망치기 전에 잡으면 보물이 쏟아져요</small>', 3); sound('drop4'); };   // 협동 친구 화면에도 (coop.js evShow)
+// 차원 너머의 모험가가 틈을 열고 나타남: 방장이 고른 인사(e.hiK)·만난 횟수(e.rw)라 협동 친구 화면에도 같은 글 (coop.js evShow → net)
+function rivalArrive(e, net) {
+  pfx('rune-circle', e.x, e.y, { z: .1, k: 1, palette: VOID_PAL, life: 1.1 }); pfx('blink-in', e.x, e.y, { z: .8, k: .9, palette: VOID_PAL, delay: .5 });   // 사람 크기 틈 (예전 2배는 몸보다 훨씬 컸음)
+  G.shake = Math.max(G.shake, .12); sound('rift_warp', .7);
+  toast(`<b>${RIVAL_NAME}</b> Lv ${e.lvl}${e.rw ? ` · ${e.rw + 1}번째 만남` : ''}${net ? ' · 방장의 다른 가능성' : ''}<small>“${RIVAL_HELLO[e.hiK] || pickLine(RIVAL_HELLO)}”</small>`, 4);
+}
 function evRoll() {
   G.evRivalAt = null;
   if (MAP.town || MAP.cave) { G.curse = null; G.merch = null; return; }   // 마을·프롤로그 동굴: 이벤트 없음
@@ -12077,7 +12090,7 @@ function evRoll() {
     const e = G.enemies[G.enemies.length - 1];
     Object.assign(e, { ev: 'goblin', ename: '보물 고블린', pal: [[70, 46, 10], [200, 150, 40], [255, 236, 150]], alias: null, frost: false, r: .5, evT: 0, lastHp: 0 });
     e.hp = e.maxHp = Math.round(e.maxHp * 4); e.lastHp = e.hp;
-    later(1.5, () => { toast('<b>보물 고블린</b>이 어딘가에 나타났어요<small>도망치기 전에 잡으면 보물이 쏟아져요</small>', 3); sound('drop4'); });
+    later(1.5, goblinNote);
   }
   G.curse = null; G.merch = null;
   const spots = MAP.clearings.filter(c => Math.hypot(c.x - G.player.x, c.y - G.player.y) > 10);
@@ -12097,12 +12110,11 @@ function evWorld(dt) {
   const wins = C.rivalWins || 0, L = C.level || 1;
   spawnEnemy('raider', x, y, L);
   const e = G.enemies[G.enemies.length - 1];
-  Object.assign(e, { ev: 'rival', ename: RIVAL_NAME, pal: [[30, 14, 60], [110, 70, 200], [230, 210, 255]], alias: null, frost: false, r: .45, awake: true, state: 'spawn', t: 1.1, evCd: 3, cd: 1.5 });   // 몸집이 나와 같으니 판정도 사람 크기
+  Object.assign(e, { ev: 'rival', ename: RIVAL_NAME, pal: [[30, 14, 60], [110, 70, 200], [230, 210, 255]], alias: null, frost: false, r: .45, awake: true, state: 'spawn', t: 1.1, evCd: 3, cd: 1.5,   // 몸집이 나와 같으니 판정도 사람 크기
+    hiK: Math.floor(Math.random() * RIVAL_HELLO.length), byK: Math.floor(Math.random() * RIVAL_BYE.length), rw: wins, swT: -1 });   // 인사·작별·만난 횟수·휘두르는 시각은 몹 필드라 협동 친구 화면에도 같아요
   e.hp = e.maxHp = Math.round(e.maxHp * 9 * (1 + wins * .12));
   { const k = ST.mainBase.kind; if (k !== 'shoot' && k !== 'staff') { e.melee = k; e.reach = .6 + (C.equip.main ? BASES[C.equip.main.base].range : FIST.range); } }   // 나와 같은 무기 종류로 싸움   // 나와 같은 레벨, 이길수록 조금씩 더 단단해짐
-  pfx('rune-circle', x, y, { z: .1, k: 1, palette: VOID_PAL, life: 1.1 }); pfx('blink-in', x, y, { z: .8, k: .9, palette: VOID_PAL, delay: .5 });   // 사람 크기 틈 (예전 2배는 몸보다 훨씬 컸음)
-  G.shake = Math.max(G.shake, .12); sound('rift_warp', .7);
-  toast(`<b>${RIVAL_NAME}</b> Lv ${L}${wins ? ` · ${wins + 1}번째 만남` : ''}<small>“${pickLine(RIVAL_HELLO)}”</small>`, 4);
+  rivalArrive(e);   // 협동 친구 화면엔 몹이 오면(spawn) 같은 연출·글 (coop.js evShow)
 }
 // ── 보물 고블린 (12/2 다듬음): 혼자 동전을 깨물며 쉬다가(idle) 들키면 깜짝 뛰고(startle, '!') 달아나요(run). 달리는 동안 자루의 터진
 // 구멍으로 동전이 새고(1.4초마다 진짜 골드 한 줌), 맞을 때마다 움찔하며 동전이 튀어요(절반은 골드). 쫓긴 지 GOB_PORTAL_AT초면 멈춰
@@ -12303,6 +12315,15 @@ function rivalHero(e) {
   return h;
 }
 function drawRival(e) {
+  if (e.net && window.Coop && Coop.on) {   // 협동 친구 쪽 거울: 걸음은 제 쪽에서 재고, 휘두르기는 방장이 보낸 시각(e.swT)으로, 모습은 방장 캐릭터로 (방장의 다른 가능성이니까)
+    const h = e.hero || rivalHero(e); if (h._ft !== G.time) { h._ft = G.time; rivalHero(e); }
+    if (e.melee && e.swT >= 0) { const K = KINDS[e.melee] || KINDS.slash; h.act = h.act && h.act.kind === e.melee ? h.act : { wind: K.wind * 2.6, dur: K.dur * 2.6, rec: K.rec * 2.6, kind: e.melee }; h.at = e.swT; h.atk = 1; }
+    else { h.act = null; h.at = 0; h.atk = 0; }
+    return Coop.asPeer(() => drawRivalNow(e));
+  }
+  return drawRivalNow(e);
+}
+function drawRivalNow(e) {
   const P0 = G.player, over = G.over, h = e.hero || rivalHero(e);
   const fake = { ...P0, x: e.x, y: e.y, yaw: e.yaw, walk: h.walk, gaitK: h.gaitK, runK: h.runK, gaitS: h.gaitS, stepRel: 0, roll: 0, iframe: 0, hurt: e.flash > 0 ? .2 : 0, dash: null, charge: null, sPose: null, spinAnim: null, throwAnim: null,
     atk: h.atk || 0, act: h.act || null, at: h.at || 0, offTurn: false, rival: true, veilT: 0, decoyT: 0 };
@@ -12312,7 +12333,7 @@ function drawRival(e) {
 function rivalMelee(e, dt, dx, dy, dist, spd) {
   const h = rivalHero(e), K = KINDS[e.melee] || KINDS.slash, slow = 2.6, reach = e.reach;
   if (e.swing) {
-    const S = e.swing; S.t += dt;
+    const S = e.swing; S.t += dt; e.swT = S.t;   // 협동: 친구 화면의 모험가도 같은 박자로 휘둘러요
     const A = { wind: K.wind * slow, dur: K.dur * slow, rec: K.rec * slow, kind: e.melee };
     h.act = A; h.at = S.t; h.atk = 1;
     if (!S.hit && S.t >= A.wind + A.dur * K.from) {
@@ -12322,7 +12343,7 @@ function rivalMelee(e, dt, dx, dy, dist, spd) {
       pfx(SWING_FX[e.melee] || (e.melee === 'fist' ? 'blunt-hit' : 'sword-slash'), e.x + Math.cos(e.yaw) * reach * .6, e.y + Math.sin(e.yaw) * reach * .6, { z: .8, k: .8, angle: e.yaw, palette: VOID_PAL });
       sound(e.melee === 'fist' ? 'punch' : 'swish');
     }
-    if (S.t >= A.wind + A.dur + A.rec) { e.swing = null; h.atk = 0; h.act = null; e.cd = .5 + Math.random() * .6; }
+    if (S.t >= A.wind + A.dur + A.rec) { e.swing = null; h.atk = 0; h.act = null; e.cd = .5 + Math.random() * .6; e.swT = -1; }
     return;
   }
   e.cd -= dt;
@@ -12607,7 +12628,7 @@ function evDeath(e) {
     for (let k = 0; k < 2; k++) dropAt(e.x, e.y, { item: rollDrop('elite', e.lvl + 1) });
     dropAt(e.x, e.y, { gold: Math.round(3 * Math.pow(1.07, e.lvl - 1) * 12 * (1 + ST.gold / 100)) });
     gainXp(mobXp(e.lvl) * 8);
-    toast(`<b>${RIVAL_NAME}</b>가 원래 세계로 돌아가요<small>“${pickLine(RIVAL_BYE)}”</small>`, 4.5);
+    toast(`<b>${RIVAL_NAME}</b>가 원래 세계로 돌아가요<small>“${RIVAL_BYE[e.byK] || pickLine(RIVAL_BYE)}”</small>`, 4.5);
   }
 }
 function updateSkillBar() {
@@ -13523,7 +13544,7 @@ function spawnClone(p) {
 // 적도 지형의 영향을 받아요: lava burns them, bog and ice slow them, rifts carry them off, and falling rocks,
 // lightning and a boss's own signature blows hit whatever stands there. Lure them in.
 function envHit(e, frac, col, label) {
-  if (!alive(e) || e.state === 'dead' || e.state === 'spawn' || e.ev === 'rival') return;   // 차원 너머의 모험가: 최대 체력 몇 할씩 깎는 환경 피해는 졸개용 (제 스킬에 맞아 45%씩 깎이던 것)
+  if (!alive(e) || e.state === 'dead' || e.state === 'spawn' || e.ev === 'rival' || e.net) return;   // 협동 친구 쪽 몹 거울: 환경 피해는 방장 쪽에서만 (낙석·폭발이 두 화면에 다 있어서)   // 차원 너머의 모험가: 최대 체력 몇 할씩 깎는 환경 피해는 졸개용 (제 스킬에 맞아 45%씩 깎이던 것)
   const d = Math.max(1, Math.round(e.maxHp * (e.type === 'boss' ? frac * .15 : frac)));
   e.hp -= d; e.flash = .12; addFloater(e.x, e.y, 1.3, d, rgb(...col));
   if (label && !G.envSaid) { G.envSaid = true; setStatus(label, 1.6); }
@@ -13561,7 +13582,11 @@ function runeHit(e, dmg, rn, sk) {
   else if (rn === 'leech') { const h = dmg * .05; if (P.hp < ST.maxHp) { P.hp = Math.min(ST.maxHp, P.hp + h); if (Math.random() < .3) burst(P.x, P.y, 1.2, 2, [224, 80, 122]); } }
   else if (rn === 'reap' && e.hp <= 0 && G.cds[sk] > 0) { G.cds[sk] = Math.max(0, G.cds[sk] - 1); glint(P.x, P.y, 1.6, RUNES.reap.c, false); }
 }
-function dealDamage(e, handItem, falloff = 1) {
+function dealDamage(e, handItem, falloff) {   // 협동 방장 몹 루프 안(불타기·튕김 등): 숫자·번쩍은 친구가 'fx'로 따로 그려요 — 적어 보내지 않아요 (두 번 안 뜨게)
+  if (window.Coop && Coop.rec) return Coop.noRec(() => dealDamageNow(e, handItem, falloff));
+  return dealDamageNow(e, handItem, falloff);
+}
+function dealDamageNow(e, handItem, falloff = 1) {
   if (COOP_GH) return;   // 협동: 친구 몫 다시 돌리기는 그림만 (피해는 친구 쪽이 'hit'로 보내요)
   if (e.yard) yardHit();
   const b = handItem ? BASES[handItem.base] : FIST, s = handItem ? itemStats(handItem) : FIST;
@@ -14346,7 +14371,11 @@ function deathStyle(e, bodyC) {
   }
   return null;
 }
-function killEnemy(e) {
+function killEnemy(e) {   // 협동: 죽을 때 생기는 것(불길·폭탄…)은 친구도 그 죽음을 다시 돌려 만들어요 — 방장 몹 루프 창에서 빼요
+  if (!(window.Coop && Coop.on)) return killEnemyNow(e);
+  Coop.hzKill(true); try { return killEnemyNow(e); } finally { Coop.hzKill(false); }
+}
+function killEnemyNow(e) {
   if (e.state === 'dead' || COOP_GH) return;
   if (e.net && !e.netDie) { if (window.Coop) Coop.wantKill(e); return; }   // 협동 친구 쪽: 죽음은 방장이 알려 줄 때만 (그때까지 체력 1로 버팀)
   if (window.finaleKill && finaleKill(e)) return;   // 마지막 보스의 첫 쓰러짐·용·물러나 있는 동안 (dragon.js)
@@ -14763,6 +14792,7 @@ function stockGrid(items, svc = []) {
   return g;
 }
 const shopPrice = it => it.svc ? SVC[it.svc].price() : it.buyback ?? buyPrice(it);
+const merchSync = () => { if (G.merchOpen && window.Coop && Coop.on) Coop.merchSync(); };   // 협동: 떠돌이 상인의 물건은 방장 것 하나 (친구가 사고팔면 방장에게)
 const fmtG = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : String(n);
 function shopTag(it) {   // 상인 가방 칸 아래 값표 (못 사면 빨강), 되살 수 있는 내 물건은 ↺
   if (it.svc && SVC[it.svc].once && SVC[it.svc].full()) return '<i class="pt full">가득</i>';
@@ -15307,7 +15337,11 @@ function update(dt) {
     p.mp = Math.min(ST.maxMp, (p.mp ?? ST.maxMp) + (ST.maxMp * (p.combatT > 3 ? .09 : .04) + (ST.mregen || 0)) * dt);
     if (p.mheal > 0) { const h = Math.min(p.mheal, dt); p.mp = Math.min(ST.maxMp, p.mp + ST.maxMp * .6 * h / 1.5); p.mheal -= h; }
     drawHudOrbs();
-    heroAura(dt); arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt); doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt); if (window.dragonFxTick) dragonFxTick(dt);
+    heroAura(dt);
+    const HZA = window.Coop && Coop.on && Coop.hzOpen(false);   // 협동: 내 둘레에 떨어지는 보스방 낙하물·협곡 낙석·첨탑 낙뢰는 친구 화면에도
+    arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt);
+    if (HZA) Coop.hzClose();
+    doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt); if (window.dragonFxTick) dragonFxTick(dt);
   }
 
   // player movement
@@ -15372,7 +15406,7 @@ function update(dt) {
   if (!G.over) MAP.lanterns.forEach((l, k) => {
     if (Math.hypot(l.x - p.x, l.y - p.y) > 1.8) return;
     if (!G.lit[k]) {
-      G.lit[k] = true; C.potions = 3; C.mpots = 3; saveDirty = true; sound('level');
+      G.lit[k] = true; C.potions = 3; C.mpots = 3; saveDirty = true; sound('level'); if (window.Coop && Coop.on) Coop.lit(k);   // 협동: 친구 화면에도 밝힌 등불
       setStatus('등불을 밝혔다 · 물약이 가득 찼어요. 쓰러지면 여기서 다시 시작해요.', 3.5);
       burst(l.x, l.y, 1.8, 16, [255, 214, 120]);
     }
@@ -15437,6 +15471,7 @@ function update(dt) {
   // enemies
   if (G.enemies.some(e => e.awake && e.type !== 'boss')) flowUpdate(); else FLOW.on = false;   // 열린 맵 길찾기 격자
   const CO = window.Coop && Coop.on; let coOver = G.over;   // 협동(coop.js): 몹마다 노릴 사람을 고르고, 친구를 노리는 틱 동안만 G.player를 친구 거울로
+  const HZW = CO && Coop.host && Coop.hzOpen(true);   // 협동 방장: 몹·보스가 이 루프에서 만든 위험 지대·그림·소리는 친구 화면에도 (두 화면 똑같이)
   for (const e of G.enemies) {
     if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }   // 이번 프레임에 내가 쓰러졌으면 그대로 (다음 몹 차례에 되살아나지 않게)
     if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
@@ -15477,7 +15512,7 @@ function update(dt) {
     if (e.state === 'dead') continue;
     G.atkE = e;
     if (e.ev) evTick(e, edt, dx, dy, dist);
-    if (e.type === 'boss' && window.Doom && Doom.tick(e, dt, dx, dy, dist, p, CO ? coOver : G.over)) {}   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
+    if (e.type === 'boss' && window.Doom && (HZW ? Coop.hzHold(() => Doom.tick(e, dt, dx, dy, dist, p, coOver)) : Doom.tick(e, dt, dx, dy, dist, p, CO ? coOver : G.over))) {}   // 협동: 즉사기는 따로 맞춰요('doom')   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
     else if (e.ev === 'goblin') goblinAI(e, edt, dx, dy, dist, spd);
     else if (e.ev === 'rival' && e.melee && !(e.stun > 0)) rivalMelee(e, edt, dx, dy, dist, spd);
     else if (e.stun > 0 && e.state !== 'groggy') { e.stun -= dt; }
@@ -15514,6 +15549,7 @@ function update(dt) {
       if (!(PITS && pitFall(e, mx, my, flying))) { e.bonk = moveBy(e, mx, my, e.r); if (flying && alive(e) && Math.hypot(e.vx, e.vy) > 4 && (e.bonk || Math.hypot(e.x - ex0, e.y - ey0) < Math.hypot(mx, my) * .6)) wallSlam(e); } }
   }
   if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }
+  if (HZW) Coop.hzClose();
   G.atkE = null;
   ageSpikes(dt);   // 이번 프레임에 바위를 흘린 보스가 없으면(쓰러짐·없음) 세상 시간으로
   // keep enemies from stacking on each other or the player
@@ -21283,20 +21319,20 @@ function renderTown() {
       if (!pay(shopPrice(it))) return;
       if (G.merchOpen && !it.buyback) { C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; }
       const back = it.buyback; delete it.buyback;
-      C.bag[j] = it; S[i] = null; saveDirty = true; townMsg(back ? `되샀다: ${BASES[it.base].name}` : `샀다: ${BASES[it.base].name}`); renderTown();
+      C.bag[j] = it; S[i] = null; saveDirty = true; townMsg(back ? `되샀다: ${BASES[it.base].name}` : `샀다: ${BASES[it.base].name}`); renderTown(); merchSync();
     };
     const sell = (i, at = -1) => {
       const it = C.bag[i]; if (!it) return;
       if (it.lock) { townMsg(touchText('잠긴 장비는 팔 수 없어요 · L로 풀기')); sound('fail'); return; }
       const got = sellPrice(it); C.gold += got; C.bag[i] = null; saveDirty = true; sound('coin');
       const kept = shopTake(S, it, got, at);
-      townMsg(`팔았다: ${BASES[it.base].name} +${got}G${kept ? ' · 상인 가방에서 그 값에 되살 수 있어요' : ''}`); renderTown();
+      townMsg(`팔았다: ${BASES[it.base].name} +${got}G${kept ? ' · 상인 가방에서 그 값에 되살 수 있어요' : ''}`); renderTown(); merchSync();
     };
     const sellAllR = maxR => () => {
       let got = 0, n = 0;
       C.bag.forEach((it, i) => { if (it && it.rarity <= maxR && !it.lock && !it.unid) { const g = sellPrice(it); got += g; n++; C.bag[i] = null; shopTake(S, it, g); } });
       if (!n) { townMsg('팔 장비가 없어요.'); return; }
-      C.gold += got; saveDirty = true; sound('coin'); townMsg(`${n}개를 팔아서 ${got}G를 받았어요.`); renderTown();
+      C.gold += got; saveDirty = true; sound('coin'); townMsg(`${n}개를 팔아서 ${got}G를 받았어요.`); renderTown(); merchSync();
     };
     body.classList.add('shopb');
     const mine = S.filter(x => x && !x.svc && !x.buyback).length;
@@ -21989,6 +22025,7 @@ function synthSound(kind, k, jit) {
 const lastPlay = {};
 const HUSH = new Set(['swish', 'jab', 'punch', 'punch_h', 'kick', 'heavy', 'draw', 'hum', 'orb', 'puff', 'bow', 'roll', 'growl']);
 function sound(kind, vol = 1) {
+  if (window.Coop && Coop.rec) Coop.rec('sound', arguments);   // 협동 방장 몹 루프: 친구 화면에도 (coop.js)
   if (!audio || muted || bgQuiet || !BUS) return;   // 뒤에 있는 동안 효과음은 아예 안 냄(멈춘 시계에 쌓였다가 돌아올 때 한꺼번에 터지지 않게)
   if (G.skHush && HUSH.has(kind)) return;
   if (COOP_GH) { vol *= COOP_GH.vol; if (vol < .03) return; }   // 협동: 친구 쪽 소리는 거리만큼 작게

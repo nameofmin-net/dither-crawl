@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 2인 협동 파티 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 접속 목록(가짜 Firestore presence)에서 「초대」 → 거절 → 다시 초대 → 수락(진짜 WebRTC) → 친구가 방장의 구역으로 따라옴(같은 씨앗·몹 거울·체력 ×2)
 // → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
-// → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
+// → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 둘 다 쓰러진 뒤 「던전 초입부터」 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
 // 균열에서는 친구의 평타·스킬이 방장 화면에(그림자 세계)·즉사기 바닥이 두 화면에 같음·투사체 복사(#94 단계)
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
 'use strict';
@@ -262,6 +262,23 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await Gp.evaluate(() => { G.player.hp = 1; G.player.iframe = 0; hurtPlayer(99999, null, null, 50, true, 'normal'); });
   await until(Gp, () => G.over, '친구 죽음'); await until(H, () => Coop.peer.dead, '방장이 친구 죽음을 앎');
   await until(Gp, () => !G.over && G.player.hp > 0, '친구 부활', 14000).then(() => ok(true, '10초 뒤 방장 옆에서 부활')).catch(e => ok(false, e.message));
+
+  // 8-1. 둘 다 쓰러짐 → 방장 「던전 초입부터」 → 둘 다 일어나고 서로 '쓰러짐'이 아님 · 모습·평타가 보임 (12/6: 일어남 알림이 친구 옆 부활 때만 가서 상대가 쓰러진 채 누워 있었고, 친구는 체력 0으로 같은 자리에 남았음)
+  await sleep(500);
+  await Gp.evaluate(() => { G.player.iframe = 0; hurtPlayer(99999, null, null, 50, true, 'normal'); });
+  await until(Gp, () => G.over, '친구 죽음 2'); await until(H, () => Coop.peer.dead, '방장이 친구 죽음을 앎 2');
+  await H.evaluate(() => { G.player.iframe = 0; hurtPlayer(99999, null, null, 50, true, 'normal'); });
+  await until(H, () => G.over && document.querySelector('#deathui [data-k=dun]'), '방장 죽음'); await until(Gp, () => Coop.peer.dead, '친구가 방장 죽음을 앎');
+  await H.evaluate(() => document.querySelector('#deathui [data-k=dun]').click());
+  await until(H, () => !G.changing && MAP.zone === 0 && !G.over, '방장 던전 초입', 40000);
+  await settled(Gp, '친구 다시 같이'); await settled(H, '방장 명단 다시'); await sleep(1200);
+  const dz = pg => pg.evaluate(() => ({ over: G.over, hp: G.player.hp, dead: Coop.peer.dead || Coop.peer.M.dead, hud: document.getElementById('coophud').textContent, st: document.getElementById('status').textContent }));
+  const dh = await dz(H), dg = await dz(Gp);
+  ok(!dh.over && !dg.over && dh.hp > 0 && dg.hp > 0 && !dh.dead && !dg.dead && !/쓰러짐/.test(dh.hud + dg.hud) && !/쓰러졌다/.test(dh.st + dg.st), `둘 다 쓰러진 뒤 「던전 초입부터」: 둘 다 일어남 · 서로 '쓰러짐' 아님 · 죽음 글 지움 (친구 체력 ${Math.round(dg.hp)})`);
+  for (const pg of [H, Gp]) await pg.evaluate(() => { for (const e of G.enemies) if (!e.yard) e.awake = false; G.player.vx = G.player.vy = 0; });
+  await H.evaluate(() => { VIS.n = 0; }); await Gp.evaluate(() => attack()); await sleep(900);
+  const ga = await Gp.evaluate(() => [G.player.x, G.player.y]), hm = await H.evaluate(() => [Coop.peer.M.x, Coop.peer.M.y]);
+  ok(Math.hypot(ga[0] - hm[0], ga[1] - hm[1]) < .8 && await H.evaluate(() => VIS.n > 3), `그 뒤 방장 화면에 친구 모습(${Math.hypot(ga[0] - hm[0], ga[1] - hm[1]).toFixed(2)}칸 차이)·평타가 보임`);
 
   // 9. 마지막 보스 장면: 방장이 틈을 지키는 것을 쓰러뜨리면 용 → 친구 쪽도 용 거울, 오류 없이
   await H.evaluate(z => changeZone(z, 'start'), Z.last); await settled(H, '방장 틈의 중심'); await settled(Gp, '친구 틈의 중심');

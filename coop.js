@@ -285,7 +285,7 @@
   function teardown() {
     clearInterval(pollT); clearTimeout(linkT); clearInterval(invT);
     try { if (chEv) chEv.close(); } catch (e) {} try { if (chSt) chSt.close(); } catch (e) {} try { if (pc) pc.close(); } catch (e) {}
-    pc = chEv = chSt = null; ghReset(); NI.clear(); HITQ = []; FXQ = []; lastPose = {}; heldOn = false; sigC = '';
+    pc = chEv = chSt = null; ghReset(); NI.clear(); HITQ = []; FXQ = []; lastPose = {}; heldOn = false; sigC = ''; deadSent = false; deadAt = 0;
     const wasOn = S.on, host = S.host;
     Object.assign(S, { on: false, host: false, guest: false, state: 'idle', code: '', inv: null, synced: false, hostReady: false, hz: null, hinfo: null, follow: null, door: null, doorSent: '', sentU: null });
     P = null; PR.hbT = -1e9;   // 접속 목록의 '파티 중' 표시를 바로 고쳐요
@@ -409,9 +409,10 @@
     F.go = true;
     close(); try { if (typeof townOpen !== 'undefined' && townOpen) closeTown(); } catch (e) {}   // 파티 창·마을 창은 닫고 출발
     try { const d = $('deathui'); if (d) d.remove(); } catch (e) {}
-    G.over = false; deadSent = false; deadAt = 0;
+    const dead = G.over;
+    G.over = false; deadAt = 0;   // 일어났다는 알림('alive')은 tick이 보내요
     G.rift = F.R ? { depth: F.R.depth, z: F.R.z, seed: F.R.seed, L: F.R.L, mods: F.R.mods.slice(), cleared: false } : null;
-    const here = zoneNow() === F.z && (F.z < 0 || MAP.seed === F.seed);
+    const here = !dead && zoneNow() === F.z && (F.z < 0 || MAP.seed === F.seed);   // 쓰러져 있었으면 같은 구역이어도 다시 열어요(respawn: 체력·자리·죽음 글) — 방장이 「던전 초입부터」를 고른 때
     if (here) { arrive(F.z); return; }
     const msg = F.R ? `균열 ${F.R.depth}층 · 같이<small>몬스터 Lv ${F.R.L} · ${F.R.mods.map(id => RIFT_MODS.find(m => m.id === id)).filter(Boolean).map(m => `${m.bad ? '▼' : '▲'} ${m.n}(${m.d})`).join(' · ')}</small>` : `${P ? P.name : '방장'}을(를) 따라<small>${zoneName(F.z)}</small>`;
     changeZone(F.z, F.side, msg);
@@ -764,7 +765,7 @@
     }
     // 죽음·부활
     if (G.over && !deadSent) { deadSent = true; deadAt = G.time; send({ t: 'dead' }); }
-    if (!G.over) deadSent = false;
+    if (!G.over && deadSent) { deadSent = false; if (p) send({ t: 'alive', x: r2(p.x), y: r2(p.y) }); }   // 어떻게 일어났든(던전 초입부터·마을부터·방장을 따라가며) 친구에게 알려요 — 친구 옆 부활(revive)만 알리던 때는 둘 다 쓰러진 뒤 다시 시작하면 상대 화면에 '쓰러짐'이 남았어요
     if (G.over && shared && P && !P.dead && G.time - deadAt > REVIVE_T) revive();
     // 방장: 몹 스냅샷·새 몹·사라진 몹·투사체·대표기·보스 문, 친구: 때린 것
     if (S.host && shared && (snapT += dt) > SNAP_MS / 1000) {

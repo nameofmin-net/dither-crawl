@@ -20,7 +20,7 @@
    그래서 몸짓(휘두르기·도약·몸짓 박자·활 자세…)은 자세 신호에서 빼고 그림자 세계가 돌려요. 즉사기는 방장이 'doom'(보스·씨앗·노리는 사람)으로 알리고 둘이 같은 바닥을 그려
    저마다 제 캐릭터만 판정해요.
    game.js 갈고리(window.Coop이 있을 때만): update 몹 루프(target·mobTick), hurtPlayer(거울이면 넘김), dealDamage(hitInfo·onHit), killEnemy(거울은 방장이 알릴 때만),
-   dropAt(친구는 안 만듦·방장은 알림), pickUp(pick), openChest(chest), changeZone(zoneChange·zoneReady), 출구(exit), draw(draw), drawLabels(label),
+   dropAt(친구는 안 만듦·방장은 알림), tossItem(toss: 아이템 버리기 — 친구 것은 방장 세상에 'toss'), pickUp(pick), openChest(chest), changeZone(zoneChange·zoneReady), 출구(exit), draw(draw), drawLabels(label),
    renderRift(panel·riftBestNow·riftLv0), deathUI(deathNote), frame(tick), changeZone(seedOf), doorTick(door)·openDoor(openDoor), phaseStart(phaseOn), 메뉴 「파티」 버튼(#partybtn → open),
    attack·holdRelease·castSkill(act), draw(drawFx: 그림자 세계 그림), useLantern(rest: 친구 등불은 방장에게), openCurse(curse)·updateCurse(c.net이면 방장 몫). doom.js(doomStart·doomEnd·me).
    떠돌이 상인·저주 상자는 방장이 'ev'(자리·상태, 바뀔 때만)로 보내요: 상인 물건은 친구가 제 레벨로 꾸리고(사는 건 각자), 저주 상자는 방장이 돌려요.
@@ -380,8 +380,9 @@
       case 'doomx': if (S.guest && window.Doom) Doom.netEnd(byUid(m.u), m.why); return;
       // ---- 드롭·상자·출구 ----
       case 'drop': if (S.guest) G.drops.push({ ...m.d, net: true }); return;
+      case 'toss': if (S.host && S.synced && m.d && m.d.item && !G.drops.some(x => x.id === m.d.id)) G.drops.push({ ...m.d }); return;   // 친구가 버린 아이템: 방장 세상에 보통 드롭으로(줍기는 take/took 그대로)
       case 'take': if (S.host) { const d = G.drops.find(x => x.id === m.id); if (d) { G.drops = G.drops.filter(x => x !== d); send({ t: 'took', id: m.id, who: 'g' }); } } return;
-      case 'took': if (S.guest) { const d = G.drops.find(x => x.id === m.id); if (!d) return; if (m.who === 'g') { d.mine = true; if (pickUp(d) === false) G.drops.push(d); } else G.drops = G.drops.filter(x => x !== d); } return;
+      case 'took': if (S.guest) { const d = G.drops.find(x => x.id === m.id); if (!d) return; if (m.who === 'g') { d.mine = true; if (pickUp(d) === false && !G.drops.includes(d)) G.drops.push(d); } else G.drops = G.drops.filter(x => x !== d); } return;
       case 'chest': { const c = (G.chests || []).find(x => x.i === m.i); if (!c || c.open) return; c.net = true; openChest(c); return; }
       case 'exit': if (S.host && G.rift && G.rift.cleared && !G.changing) { try { toast(`${P.name}이(가) 아래층 길로 들어가요`, 2); } catch (e) {} startRift(G.rift.depth + 1); } return;
     }
@@ -652,10 +653,16 @@
   }
   // ---- 드롭·상자·출구 ----
   function drop(d) { if (S.on && S.host && S.synced) send({ t: 'drop', d: dropPkt(d) }); }
+  // 아이템 버리기(game.js tossItem): 방장은 보통 드롭처럼 알리고, 친구는 방장 세상에 놓아 달라고(같이 있을 때만 — 떨어져 있으면 제 세상에만, d.net 없음)
+  function toss(d) {
+    if (!S.on || !S.synced) return;
+    if (S.host) { drop(d); return; }
+    d.net = true; send({ t: 'toss', d: dropPkt(d) });
+  }
   function pick(d) {   // pickUp 맨 앞: 방장은 줍고 알림, 친구는 요청만(답이 오면 d.mine으로 다시)
     if (!S.on) return true;
     if (S.host) { send({ t: 'took', id: d.id, who: 'h' }); return true; }
-    if (d.mine) return true;
+    if (d.mine || !d.net) return true;   // 방장에게서 오지 않은 드롭(파티와 떨어져 있을 때 내가 버린 것)은 그냥 주워요
     if (!(d.req > G.time - 1.5)) { d.req = G.time; send({ t: 'take', id: d.id }); }
     return false;
   }
@@ -1008,7 +1015,7 @@ html.touch #coopinv{top:50px}`;
   window.Coop = {
     get on() { return S.on; }, get host() { return S.host; }, get guest() { return S.guest; }, get synced() { return S.synced; }, get state() { return S.state; }, get peer() { return P; },
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
-    target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, pick, chest, chestOpened, exit, curse, rest,
+    target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, toss, pick, chest, chestOpened, exit, curse, rest,
     zoneChange, zoneReady, seedOf, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
     _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };

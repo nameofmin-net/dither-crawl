@@ -602,9 +602,10 @@ function drawAshDark() {
   G.ashDark = Math.max(0, k - .012);
   const q = project(G.player.x, G.player.y, 1), R0 = (1.25 - k * .7) * Math.min(W, H) * .5;
   const dark = rgb(26, 22, 24), R2 = R0 * R0, k2 = 2 * k / R0;
-  for (let iy = 0; iy < H; iy += 1) {   // 성능: skip the clear disc in each row, squared distances, no per-pixel hypot inside it
+  const xa = clipX0, xb = clipX1;   // 12/6 성능: 보이는 칸(clip)만 — 바깥 픽셀은 화면에 안 나가고 다음 프레임 copyClip이 덮음
+  for (let iy = clipY0; iy <= clipY1; iy += 1) {   // 성능: skip the clear disc in each row, squared distances, no per-pixel hypot inside it
     const dy = iy - q.sy, dy2 = dy * dy, half = dy2 < R2 ? Math.sqrt(R2 - dy2) : -1, cx0 = q.sx - half, cx1 = q.sx + half, row = iy * W;
-    for (let ix = (iy & 1); ix < W; ix += 2) {
+    for (let ix = xa + ((xa & 1) !== (iy & 1) ? 1 : 0); ix <= xb; ix += 2) {
       if (half >= 0 && ix >= cx0 && ix <= cx1) { ix = (Math.floor(cx1) + 1) | 0; ix += (ix & 1) !== (iy & 1) ? 1 : 0; ix -= 2; continue; }
       const dx = ix - q.sx, over = Math.sqrt(dx * dx + dy2) - R0;
       if (bayerAt(ix, iy) < Math.min(.85, over * k2)) pix[row + ix] = dark;
@@ -623,7 +624,10 @@ function drawStorm() {
   for (let k = 0; k < 80; k++) { const x = ((hash(k, 2) * W - t * 30) % W + W) % W, y = ((hash(k, 3) * H + t * (160 + hash(k, 4) * 80)) % H + H) % H; pts.push([x | 0, y | 0], [(x | 0) - 1, (y | 0) - 2]); }
   drawDots(pts, rgb(150, 160, 190));
   const f = (t * .23) % 1, flash = f < .02 || (f > .05 && f < .06);   // a lightning flash every few seconds
-  if (flash && G.player) { for (let i = 0; i < pix.length; i += 3) tint(i, 1.25, 1.25, 1.35); }
+  if (flash && G.player) for (let y = clipY0; y <= clipY1; y++) {   // 12/6 성능: 보이는 줄만, 세 칸마다(i % 3) 그대로
+    const a = y * W + clipX0, b = y * W + clipX1;
+    for (let i = a + (3 - a % 3) % 3; i <= b; i += 3) tint(i, 1.25, 1.25, 1.35);
+  }
 }
 function drawStars() {
   if (STILL) return;
@@ -3270,6 +3274,13 @@ function drawLava() {
   const fl = .75 + .25 * Math.sin(t * 3.1) * Math.sin(t * 1.7 + 1);
   let lo = 0, hi = LAVA.length >> 2;   // 줄 순서로 쌓여 있으니 화면 첫 줄부터 (이분 탐색), 마지막 줄을 넘으면 끝
   while (lo < hi) { const m = (lo + hi) >> 1; if (LAVA[m * 4] < y0) lo = m + 1; else hi = m; }
+  // 12/6 프레임: noise()를 겹(층)마다 바로 앞 칸의 네 모서리 hash를 기억해서 — 이웃 픽셀은 거의 같은 칸이라 sin을 다시 안 셈(식·값은 noise 그대로)
+  const NM = new Float64Array(18).fill(NaN);
+  const noiseM = (s, x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = ease(x - ix), fy = ease(y - iy), o = s * 6;
+    if (NM[o] !== ix || NM[o + 1] !== iy) { NM[o] = ix; NM[o + 1] = iy; NM[o + 2] = hash(ix, iy); NM[o + 3] = hash(ix + 1, iy); NM[o + 4] = hash(ix, iy + 1); NM[o + 5] = hash(ix + 1, iy + 1); }
+    return lerp(lerp(NM[o + 2], NM[o + 3], fx), lerp(NM[o + 4], NM[o + 5], fx), fy);
+  };
   for (let n = lo * 4; n < LAVA.length; n += 4) {
     const i = LAVA[n]; if (i >= y1) break;
     const ix = i % W; if (ix < clipX0 || ix > clipX1) continue;
@@ -3287,7 +3298,7 @@ function drawLava() {
       continue;
     }
     // crust plates drift over the flow; their edges glow
-    const pl = noise(x * 1.6 - t * .09, y * 1.6 + t * .05);
+    const pl = noiseM(0, x * 1.6 - t * .09, y * 1.6 + t * .05);
     if (w > .55 && pl > .64) {
       if (pl < .675) { pix[i] = b < .5 ? rgb(255, 200, 90) : rgb(240, 110, 40); continue; }
       const sh = hash(ix >> 1, iy >> 1);
@@ -3295,7 +3306,7 @@ function drawLava() {
       continue;
     }
     // the flow: bright veins that move, deep red pools between
-    let f = noise(x * 2.1 + t * .35, y * 2.1 - t * .2) * .6 + noise(x * 5 - t * .6, y * 4 + t * .3) * .4;
+    let f = noiseM(1, x * 2.1 + t * .35, y * 2.1 - t * .2) * .6 + noiseM(2, x * 5 - t * .6, y * 4 + t * .3) * .4;
     f += Math.min(.3, (w - .2) * .4);
     // bubbles: one per cell, swells then pops
     const cx = Math.floor(x * 1.4), cy = Math.floor(y * 1.4), ph = (t * .7 + hash(cx, cy) * 9) % 3;
@@ -4527,53 +4538,64 @@ function manaCost(id) { const s = SKILLS[id]; return Math.round((6 + (s.tier || 
 const ORB_N = 72;
 /* 구슬 고도화: a bronze housing with rivets and two horns, thick glass, liquid with a swirling surface, rising bubbles,
    a lighter "just lost" band that drains after a hit, and a glass glint on top */
-function orbPaint(cv, f, base, t, lag = f) {
-  if (!cv) return;
-  const N = ORB_N, g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data, c = N / 2 - .5, R0 = N / 2 - 9;
+// 12/6 프레임: 청동 틀·뿔(값이 늘 같음)과 유리 픽셀마다의 r·각도·빛 자리는 처음 한 번만 셈해 두고(orbTmpl), 부를 때마다는 유리 안만 —
+// 식·순서는 예전 그대로라 그림은 같음
+let orbTmpl = null;
+function orbTemplate() {
+  if (orbTmpl) return orbTmpl;
+  const N = ORB_N, c = N / 2 - .5, R0 = N / 2 - 9, rim = new Uint8ClampedArray(N * N * 4), G2 = [];
   const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
   const bay = (x, y) => B[(y & 3) * 4 + (x & 3)];
   const BRONZE = [[44, 28, 14], [92, 62, 30], [150, 108, 52], [206, 162, 90], [246, 214, 150]];
-  const put = (x, y, col) => { const i = (y * N + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; };
-  const mul = (col, k) => col.map(v => Math.max(0, Math.min(255, v * k)));
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = x - c, dy = y - c, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-    // horns: two curled bronze spurs on the upper sides
     const hornL = Math.hypot(dx + R0 * .78, dy + R0 * .78) < 5.5 - Math.max(0, -(dx + R0 * .78) - (dy + R0 * .78)) * .4;
     const hornR = Math.hypot(dx - R0 * .78, dy + R0 * .78) < 5.5 - Math.max(0, (dx - R0 * .78) - (dy + R0 * .78)) * .4;
     if (r > R0 + 7.5 && !hornL && !hornR) continue;
-    if (r > R0 || hornL || hornR) {   // the housing: bevelled bronze, lit from the upper left, rivets every 30°
-      const rim = clamp((r - R0) / 7.5, 0, 1), light = -Math.cos(a + 2.36) * .5 + .5;
-      let k = Math.floor(clamp(light * 3 + (rim < .25 ? 1 : rim > .8 ? -1 : 0) + (bay(x, y) - .5) * .9, 0, 4));
+    if (r > R0 || hornL || hornR) {
+      const rim1 = clamp((r - R0) / 7.5, 0, 1), light = -Math.cos(a + 2.36) * .5 + .5;
+      let k = Math.floor(clamp(light * 3 + (rim1 < .25 ? 1 : rim1 > .8 ? -1 : 0) + (bay(x, y) - .5) * .9, 0, 4));
       const ra = ((a + Math.PI) / (Math.PI / 6)) % 1, rr = Math.abs(r - (R0 + 3.6));
       if (Math.abs(ra - .5) < .09 && rr < 1.4 && !hornL && !hornR) k = light > .5 ? 4 : 3;
       if (r > R0 + 6.6 && !hornL && !hornR) k = 0;
-      put(x, y, BRONZE[k]); continue;
+      const i = (y * N + x) * 4, col = BRONZE[k]; rim[i] = col[0]; rim[i + 1] = col[1]; rim[i + 2] = col[2]; rim[i + 3] = 255; continue;
     }
-    // inside the glass
-    const surf = N - 9 - f * (N - 18) + Math.sin(x * .28 + t * 2.6) * 1.4 + Math.sin(x * .11 - t * 1.7) * 1.1;
-    const lagS = N - 9 - lag * (N - 18);
+    const gl = Math.hypot(dx + R0 * .32, dy + R0 * .38);
+    G2.push({ x, y, r, a, b: bay(x, y), dark: r > R0 - 1.5,
+      glint: gl < R0 * .34 && gl > R0 * .22 && dx + R0 * .32 < 1 && dy + R0 * .38 < 2 && (dx + R0 * .32) + (dy + R0 * .38) < -2 && bay(x, y) < .75,
+      spot: Math.hypot(dx + R0 * .42, dy + R0 * .1) < 2, arc: Math.abs(r - R0 * .82) < .8 && a > .3 && a < 1.2 && bay(x, y) < .5 });
+  }
+  return (orbTmpl = { rim, glass: G2 });
+}
+function orbPaint(cv, f, base, t, lag = f) {
+  if (!cv) return;
+  const T = orbTemplate(), N = ORB_N, g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data, c = N / 2 - .5, R0 = N / 2 - 9;
+  d.set(T.rim);
+  const put = (x, y, col) => { const i = (y * N + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; };
+  const mul = (col, k) => col.map(v => Math.max(0, Math.min(255, v * k)));
+  const lagS = N - 9 - lag * (N - 18), SURF = new Float64Array(N), BX = new Float64Array(5), BY = new Float64Array(5);
+  for (let x = 0; x < N; x++) SURF[x] = N - 9 - f * (N - 18) + Math.sin(x * .28 + t * 2.6) * 1.4 + Math.sin(x * .11 - t * 1.7) * 1.1;
+  for (let q = 0; q < 5; q++) { BX[q] = c + Math.sin(q * 2.1 + t * .7) * R0 * .5; BY[q] = N - 9 - ((t * (6 + q * 2) + q * 13) % (N - 18)); }
+  for (const P of T.glass) {
+    const x = P.x, y = P.y, r = P.r, a = P.a, b = P.b, surf = SURF[x];
     let col;
     if (y >= surf) {
-      // liquid: deeper toward the bottom and edges, a slow swirl of lighter dither
       const depth = (y - surf) / (N - surf + 1), edge = r / R0;
       const swirl = Math.sin(a * 3 + t * 1.3 + r * .25) * .5 + .5;
-      let k = .95 - depth * .35 - edge * edge * .45 + (swirl > .72 && bay(x, y) < .4 ? .25 : 0) + (bay(x, y) - .5) * .18;
+      let k = .95 - depth * .35 - edge * edge * .45 + (swirl > .72 && b < .4 ? .25 : 0) + (b - .5) * .18;
       if (y - surf < 1.6) k += .55;   // meniscus
       col = mul(base, k);
-      // bubbles rising
-      for (let q = 0; q < 5; q++) { const bx = c + Math.sin(q * 2.1 + t * .7) * R0 * .5, by = N - 9 - ((t * (6 + q * 2) + q * 13) % (N - 18)); if (by > surf + 2 && Math.hypot(x - bx, y - by) < 1.3) col = mul(base, 1.6); }
-    } else if (y >= lagS && lag > f) {   // what was just lost: a pale band that drains away
-      col = bay(x, y) < .6 ? mul(base, .55).map(v => v + 40) : [40, 30, 36];
+      for (let q = 0; q < 5; q++) { const bx = BX[q], by = BY[q]; if (by > surf + 2 && Math.hypot(x - bx, y - by) < 1.3) col = mul(base, 1.6); }
+    } else if (y >= lagS && lag > f) {
+      col = b < .6 ? mul(base, .55).map(v => v + 40) : [40, 30, 36];
     } else {
-      const k = .2 + (1 - r / R0) * .12 + (bay(x, y) < .25 ? .05 : 0);
+      const k = .2 + (1 - r / R0) * .12 + (b < .25 ? .05 : 0);
       col = [44 * k * 3, 34 * k * 3, 48 * k * 3];
     }
-    // the glass: a dark band at the rim, a curved glint at the upper left, a small bounce light lower right
-    if (r > R0 - 1.5) col = mul(col, .55);
-    const gl = Math.hypot(dx + R0 * .32, dy + R0 * .38);
-    if (gl < R0 * .34 && gl > R0 * .22 && dx + R0 * .32 < 1 && dy + R0 * .38 < 2 && (dx + R0 * .32) + (dy + R0 * .38) < -2 && bay(x, y) < .75) col = col.map(v => v * .35 + 255 * .65);
-    if (Math.hypot(dx + R0 * .42, dy + R0 * .1) < 2) col = [255, 250, 236];
-    if (Math.abs(r - R0 * .82) < .8 && a > .3 && a < 1.2 && bay(x, y) < .5) col = col.map(v => v * .6 + 200 * .4);
+    if (P.dark) col = mul(col, .55);
+    if (P.glint) col = col.map(v => v * .35 + 255 * .65);
+    if (P.spot) col = [255, 250, 236];
+    if (P.arc) col = col.map(v => v * .6 + 200 * .4);
     put(x, y, col);
   }
   g.putImageData(img, 0, 0);
@@ -4589,8 +4611,8 @@ function drawHudOrbs() {
   const low = fh < .3 && Math.sin(G.time * 8) > 0;
   orbPaint($('orbhp'), fh, low ? [255, 80, 60] : p.poisonT > 0 ? [90, 190, 60] : [205, 36, 28], G.time, orbLagH);
   orbPaint($('orbmp'), fm, [46, 86, 224], G.time + 1.7, orbLagM);
-  $('orbhpt').textContent = `${Math.max(0, Math.ceil(p.hp))} / ${ST.maxHp}`;
-  $('orbmpt').textContent = `${Math.floor(p.mp ?? ST.maxMp)} / ${ST.maxMp}`;
+  setT($('orbhpt'), `${Math.max(0, Math.ceil(p.hp))} / ${ST.maxHp}`);
+  setT($('orbmpt'), `${Math.floor(p.mp ?? ST.maxMp)} / ${ST.maxMp}`);
 }
 // 터치: 구슬 대신 왼쪽 위 막대 (값이 바뀔 때만 다시 씀)
 function mbarsTick(p) {
@@ -4614,41 +4636,44 @@ function ptsBadges() {
   const set = (el, n) => { if (!el) return; el.classList.toggle('pts', n > 0); if (n > 0) el.dataset.n = n; else delete el.dataset.n; };
   set($('menubtn'), sp + sk); set(document.querySelector('#menu button[data-k="p"]'), sp); set(document.querySelector('#menu button[data-k="u"]'), sk);
 }
+// 12/6 프레임: HUD 글자는 바뀔 때만 써요 — 같은 글을 다시 써도 브라우저는 레이아웃을 다시 해서, 그 프레임 이름표 자리를 잴 때(getBoundingClientRect) 몰아서 치름
+function setT(el, s) { if (el && el.textContent !== s) el.textContent = s; }
+function setH(el, s) { if (el && el._h !== s) { el.innerHTML = s; el._h = s; } }
 function hud() {
   const p = G.player;
   $('hpfill').style.width = Math.max(0, p.hp / ST.maxHp * 100) + '%';
-  $('hptext').textContent = `${Math.max(0, Math.ceil(p.hp))}/${ST.maxHp}`; drawHudOrbs();
+  setT($('hptext'), `${Math.max(0, Math.ceil(p.hp))}/${ST.maxHp}`); drawHudOrbs();
   const PL = C.level >= 60 ? paraState() : null;
-  $('lv').innerHTML = `Lv ${C.level}` + (PL && PL.lv ? ` <span style="color:#ffa040">✦${PL.lv}</span>` : '') + (C.statPoints || (PL && paraFree()) ? ` <span style="color:#c8961e">+${(C.statPoints || 0) + (PL ? paraFree() : 0)}</span>` : '');
+  setH($('lv'), `Lv ${C.level}` + (PL && PL.lv ? ` <span style="color:#ffa040">✦${PL.lv}</span>` : '') + (C.statPoints || (PL && paraFree()) ? ` <span style="color:#c8961e">+${(C.statPoints || 0) + (PL ? paraFree() : 0)}</span>` : ''));
   ptsBadges();
   const need = xpNeed(C.level);
   const xf = PL ? PL.xp / paraNeed(PL.lv) : C.xp / need;   // 60레벨부터는 전설 레벨 막대
   $('xpfill').style.width = xf * 100 + '%'; $('xpfill').style.background = PL ? '#ffa040' : '';
-  if ($('xpbig')) { $('xpbig').firstElementChild.style.width = xf * 100 + '%'; $('xpbig').dataset.t = PL ? `Lv 60 · 전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `Lv ${C.level} · ${Math.floor(xf * 100)}%`; }
-  $('xptext').textContent = PL ? `전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `${Math.floor(xf * 100)}%`;
+  if ($('xpbig')) { $('xpbig').firstElementChild.style.width = xf * 100 + '%'; const xt = PL ? `Lv 60 · 전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `Lv ${C.level} · ${Math.floor(xf * 100)}%`; if ($('xpbig').dataset.t !== xt) $('xpbig').dataset.t = xt; }
+  setT($('xptext'), PL ? `전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `${Math.floor(xf * 100)}%`);
   let pots = '';
   for (let k = 0; k < 3; k++) {
     const f = clamp(C.potions - k, 0, 1);
     pots += f >= 1 ? '<i class="pip on"></i>' : f > 0 ? `<i class="pip part" style="--f:${Math.round(f * 100)}%"></i>` : '<i class="pip"></i>';
   }
-  $('pots').innerHTML = pots;
+  setH($('pots'), pots);
   if ($('potH')) {   // 하단 물약 칸: the bottle fills to what is left, with the count beside the key
     const h = C.potions, m = C.mpots ?? 3;
-    $('potH').style.setProperty('--f', Math.round(h / 3 * 100) + '%'); $('potH').querySelector('em').textContent = Math.floor(h);
-    $('potM').style.setProperty('--f', Math.round(m / 3 * 100) + '%'); $('potM').querySelector('em').textContent = Math.floor(m);
+    $('potH').style.setProperty('--f', Math.round(h / 3 * 100) + '%'); setT($('potH').querySelector('em'), String(Math.floor(h)));
+    $('potM').style.setProperty('--f', Math.round(m / 3 * 100) + '%'); setT($('potM').querySelector('em'), String(Math.floor(m)));
     $('potH').classList.toggle('empty', h < 1); $('potM').classList.toggle('empty', m < 1);
   }
   let mp = '';
   for (let k = 0; k < 3; k++) { const f = clamp((C.mpots ?? 3) - k, 0, 1); mp += f >= 1 ? '<i class="pip mana on"></i>' : f > 0 ? `<i class="pip mana part" style="--f:${Math.round(f * 100)}%"></i>` : '<i class="pip mana"></i>'; }
-  $('mpots').innerHTML = mp;
+  setH($('mpots'), mp);
   const left = G.enemies.filter(e => e.state !== 'dead').length;
   const z = MAP.zone, opened = G.chests.filter(c => c.open).length, found = MAP.pois.filter(p => p.found).length;
   // 12/2 PC UI: 지도 밑 구역 띠 — 이름 한 줄(굵게) + 레벨·남은 적·발견·상자 한 줄 (폰은 #mzone이 따로)
   const inf = MAP.town ? `<b>${TOWN_NAME}</b><small>마을 · 상인 앞에서 F · 길 끝으로 숲</small>`
     : `<b>${G.rift ? `균열 ${G.rift.depth}층 · ` : ''}구역 ${z + 1} ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}${G.rift && G.rift.cleared ? ' · 수호자 처치' : ''} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}</small>`;
   if (inf !== hudInfoS) { hudInfoS = inf; $('info').innerHTML = inf; }
-  $('gold').textContent = C.gold;
-  $('dust').textContent = C.dust;
+  setT($('gold'), String(C.gold));
+  setT($('dust'), String(C.dust));
 }
 let statusTimer = 0;
 function setStatus(t, hold = 2.4) { if (COOP_GH) return; $('status').textContent = touchText(t); statusTimer = hold; }
@@ -11752,8 +11777,8 @@ function updateKeybar(dt) {
   if (COOP_GH || (keybarT -= dt) > 0) return; keybarT = .1;
   if (G.player) { buffTrack(G.player); updateBuffBar(); }
   const el = $('keybar'); if (!el) return;
-  const set = (k, name, cd, max, ok) => { const b = el.querySelector(`[data-key="${k}"]`); if (!b) return; b.querySelector('em').textContent = name; b.classList.toggle('off', !ok);
-    const f = cd > 0 && max ? Math.min(1, cd / max) : 0; b.style.setProperty('--cd', Math.round(f * 100) + '%'); b.querySelector('i').textContent = cd > 0 ? Math.ceil(cd) : ''; };
+  const set = (k, name, cd, max, ok) => { const b = el.querySelector(`[data-key="${k}"]`); if (!b) return; setT(b.querySelector('em'), name); b.classList.toggle('off', !ok);
+    const f = cd > 0 && max ? Math.min(1, cd / max) : 0; b.style.setProperty('--cd', Math.round(f * 100) + '%'); setT(b.querySelector('i'), cd > 0 ? String(Math.ceil(cd)) : ''); };
   const u = ultId(), sh = hasShield() ? shieldId() : null, rk = C.equip.relic ? relicPower(C.equip.relic) : null;
   set('r', u ? SKILLS[u].name : '궁극기', u ? G.cds[u] : 0, u ? SKILLS[u].cd : 0, !!u);
   set('c', sh ? SKILLS[sh].name : '방패', sh ? G.cds[sh] : 0, sh ? SKILLS[sh].cd : 0, !!sh);
@@ -19435,16 +19460,18 @@ function drawFog() {
   for (let j = 0; j < gh - 1; j++) for (let i = 0; i < gw - 1; i++) {
     const a = fogGrid[j * gw + i], b = fogGrid[j * gw + i + 1], c = fogGrid[(j + 1) * gw + i], d = fogGrid[(j + 1) * gw + i + 1];
     if (a + b + c + d <= 0) continue;
-    const bx = (gx0 + i) * cell, by = (gy0 + j) * cell;
+    const bx = (gx0 + i) * cell, by = (gy0 + j) * cell, F0 = FOG_C[0], F1 = FOG_C[1], F2 = FOG_C[2];
+    const ua = Math.max(0, x0 - bx), ub = Math.min(cell - 1, x1 - bx);   // 12/6 프레임: 칸 안에서 화면 안 열만(예전엔 점마다 건너뜀)
     for (let v = 0; v < cell; v++) {
       const iy = by + v; if (iy < y0 || iy > y1) continue;
-      const l = a + (c - a) * v / cell, r = b + (d - b) * v / cell;
-      for (let u = 0; u < cell; u++) {
-        const ix = bx + u; if (ix < x0 || ix > x1) continue;
+      const l = a + (c - a) * v / cell, r = b + (d - b) * v / cell, bq = (iy & 3) * 4, row = iy * W;
+      if (l <= 0 && r <= 0) continue;   // 이 줄은 f ≤ 0: bayer > 0이라 한 점도 안 찍힘
+      for (let u = ua; u <= ub; u++) {
+        const ix = bx + u;
         const f = l + (r - l) * u / cell;
-        if (bayerAt(ix, iy) > f * 1.6) continue;
-        const k = iy * W + ix, px = pix[k], m = .3 + f * .5;
-        pix[k] = rgb((px & 255) + (FOG_C[0] - (px & 255)) * m, (px >> 8 & 255) + (FOG_C[1] - (px >> 8 & 255)) * m, (px >> 16 & 255) + (FOG_C[2] - (px >> 16 & 255)) * m);
+        if (BAYER[bq + (ix & 3)] > f * 1.6) continue;
+        const k = row + ix, px = pix[k], m = .3 + f * .5;
+        pix[k] = rgb((px & 255) + (F0 - (px & 255)) * m, (px >> 8 & 255) + (F1 - (px >> 8 & 255)) * m, (px >> 16 & 255) + (F2 - (px >> 16 & 255)) * m);
       }
     }
   }
@@ -19769,7 +19796,7 @@ function duskBake() {
       pix[i] = po = o; pc = k;
     }
   }
-  for (const l of leaves) { const px = l.pixels; for (let n = 0; n < px.length; n += 4) px[n + 3] = lvOf(key6(px[n + 3]), lvAt(px[n], px[n + 1])); }
+  for (const l of leaves) { const px = l.pixels; l.fSrc = null; for (let n = 0; n < px.length; n += 4) px[n + 3] = lvOf(key6(px[n + 3]), lvAt(px[n], px[n + 1])); }   // 12/6: engine leafFlat 사본도 다시
   for (let k = 0; k < 5; k++) { tuftLit[k] = duskOf(tuftLit[k], D.live); tuftDark[k] = duskOf(tuftDark[k], D.live); }
   for (const t of tufts) if (t.bloom) t.bloom = duskOf(t.bloom, D.live);
   setShade(D.shLive[0], D.shLive[1]);
@@ -19864,8 +19891,10 @@ function draw() {
 }
 
 /* ---------- labels over the canvas (item names, elite names) ---------- */
+// 12/6 프레임: 이름표를 다는 동안(drawLabels)은 캔버스 자리를 한 번만 재요 — 이름표마다 재면 그때마다 레이아웃을 다시 해서(폰에서 프레임마다 수 ms)
+let toScreenR = null, toScreenOn = false;
 function toScreen(sx, sy) {
-  const r = canvas.getBoundingClientRect(), s = Math.max(r.width / VW, r.height / VH);
+  const r = toScreenOn ? toScreenR || (toScreenR = canvas.getBoundingClientRect()) : canvas.getBoundingClientRect(), s = Math.max(r.width / VW, r.height / VH);
   return [r.left + (r.width - VW * s) / 2 + (sx - viewX) * s, r.top + (r.height - VH * s) / 2 + (sy - viewY) * s];
 }
 const labelEls = new Map();
@@ -19881,6 +19910,10 @@ function drawBossBar() {
 }
 function drawLabels() {
   drawBossBar(); if (window.Doom) Doom.hud();   // 즉사기 시전 막대·가장자리 맥박 (doom.js)
+  toScreenOn = true; toScreenR = null;
+  try { drawLabelsIn(); } finally { toScreenOn = false; toScreenR = null; }
+}
+function drawLabelsIn() {
   const want = new Map();
   const onView = q => q.sx > viewX - 40 && q.sx < viewX + VW + 40 && q.sy > viewY - 20 && q.sy < viewY + VH + 20;
   for (const d of G.drops) {
@@ -19985,6 +20018,7 @@ function drawLabels() {
   for (let i = 1; i < list.length; i++) for (let j = 0; j < i; j++) {
     if (Math.abs(list[i].x - list[j].x) < 90 && Math.abs(list[i].y - list[j].y) < 18) list[i].y = list[j].y + 18;
   }
+  toScreenOn = false;   // 여기부터는 이름표 DOM을 고쳐요(재기 끝)
   for (const [id, el] of labelEls) if (!want.has(id)) { el.remove(); labelEls.delete(id); }
   for (const [id, v] of want) {
     let el = labelEls.get(id);
@@ -19999,9 +20033,13 @@ function drawLabels() {
       $('labels').appendChild(el);
       labelEls.set(id, el);
     }
-    el.textContent = TOUCHY() ? v.text.replace(/^F: /, '▶ ').replace('F 또는 ', '') : v.text;   // 폰엔 F 키가 없어요: 손 버튼·상호작용 버튼
-    if (v.color) el.style.color = v.color;
-    el.style.left = Math.round(v.x) + 'px'; el.style.top = Math.round(v.y) + 'px';
+    // 12/6 프레임: 바뀐 것만 DOM에 써요(같은 글을 프레임마다 다시 쓰면 그때마다 글 노드를 새로 만들고 레이아웃을 다시 해서)
+    const tx = TOUCHY() ? v.text.replace(/^F: /, '▶ ').replace('F 또는 ', '') : v.text;   // 폰엔 F 키가 없어요: 손 버튼·상호작용 버튼
+    if (el._tx !== tx) { el.textContent = tx; el._tx = tx; }
+    if (v.color && el._col !== v.color) { el.style.color = v.color; el._col = v.color; }
+    const lx = Math.round(v.x), ly = Math.round(v.y);
+    if (el._lx !== lx) { el.style.left = lx + 'px'; el._lx = lx; }
+    if (el._ly !== ly) { el.style.top = ly + 'px'; el._ly = ly; }
   }
 }
 

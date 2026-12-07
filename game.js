@@ -19913,10 +19913,23 @@ function toScreen(sx, sy) {
   return [r.left + (r.width - VW * s) / 2 + (sx - viewX) * s, r.top + (r.height - VH * s) / 2 + (sy - viewY) * s];
 }
 const labelEls = new Map();
+// 보스전(음악·보스 막대): 깨어난 보스가 BOSS_NEAR(20칸) 안에 오면 켜고, 그 보스가 살아 깨어 있는 동안은 BOSS_KEEP(40칸)까지,
+// 보스방 문이 닫혀 있으면 거리와 상관없이 이어 감. 보스방은 반지름 약 17칸이라 보스와 맞은편 끝에 서면 30칸 넘게 떨어져서
+// 예전엔(20칸 하나로) 방 끝에 가면 지역 곡으로 넘어갔다가, 돌아오면 보스 곡을 처음부터(보스 등장 소리까지) 다시 틀고 막대도 꺼졌다 켜졌음
+const BOSS_NEAR = 20, BOSS_KEEP = 40, BOSS_ON = new WeakSet();
+function bossEngaged(e) {
+  if (e.type !== 'boss') return false;
+  if (!e.awake || e.state === 'dead') { BOSS_ON.delete(e); return false; }
+  const p = G.player; if (!p) return false;
+  const d = Math.hypot(e.x - p.x, e.y - p.y), D = G.door;
+  if (d < BOSS_NEAR) BOSS_ON.add(e);
+  else if (d >= BOSS_KEEP && !(D && D.boss === e && D.state === 'sealed')) BOSS_ON.delete(e);
+  return BOSS_ON.has(e);
+}
 function drawBossBar() {
-  const b = G.enemies.find(e => e.type === 'boss' && e.awake && e.state !== 'dead' && !e.offstage);
+  const b = G.enemies.find(e => !e.offstage && bossEngaged(e));
   const el = $('bossbar');
-  if (!b || Math.hypot(b.x - G.player.x, b.y - G.player.y) > 20) { el.style.display = 'none'; return; }
+  if (!b) { el.style.display = 'none'; return; }
   el.style.display = 'block';
   el.querySelector('.nm').textContent = `${bossOf(b).name} · Lv ${b.lvl}${b.state === 'groggy' ? ' · 그로기!' : ''}`;
   el.querySelector('.hp i').style.width = Math.max(0, b.hp / b.maxHp * 100) + '%';
@@ -22124,8 +22137,11 @@ function musicWanted() {
   if (window.titleOpen) return 'title';
   if (MAP.cave) return G.pro && G.pro.phase !== 'walk' && G.pro.phase !== 'dark' ? 'boss' : null;   // 동굴: 물방울 소리뿐, 용이 깨어나면 보스 음악
   if (G.ending) return 'title';   // 엔딩: 타이틀 곡을 다시
-  if (MAP.region === 7 && G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss_final';
-  if (G.enemies && G.player && G.enemies.some(e => e.type === 'boss' && e.awake && e.state !== 'dead' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 20)) return 'boss';
+  if (G.enemies && G.player) {   // 보스전: 방 끝까지 가도 보스 곡 그대로 (bossEngaged)
+    let up = false;
+    for (const e of G.enemies) if (bossEngaged(e)) up = true;   // 다 훑어 보스마다 켬·끔을 맞춰 둠
+    if (up) return MAP.region === 7 ? 'boss_final' : 'boss';
+  }
   if (MAP.town) return 'town';
   if (MAP.den && window.DN) return DN.MUSIC[MAP.den] || 'castle';
   if (window.DN && DN.MUSIC_REG && DN.MUSIC_REG[MAP.region]) return DN.MUSIC_REG[MAP.region];

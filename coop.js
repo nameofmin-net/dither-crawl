@@ -318,19 +318,22 @@
     if (guest && shared && !G.changing) { G.rift = null; G.over = false; changeZone(-1, 'start'); }
   }
   // 친구에게 보내는 나: 이름·레벨·최고층·그리는 데 필요한 캐릭터(가방·창고·기록은 뺌)·지금 있는 곳
-  function hello() {
+  function hello(re) {
     const c = {}; for (const k in C) if (!['bag', 'stash', 'stashTabs', 'opened', 'found', 'bagLost', 'quests', 'ach', 'seeds', 'met', 'tut', 'story'].includes(k)) c[k] = C[k];
-    return { name: C.name || '모험가', lvl: C.level | 0, best: C.riftBest | 0, C: c, Z: zoneInfo(), v: VER };
+    return { name: C.name || '모험가', lvl: C.level | 0, best: C.riftBest | 0, C: c, Z: zoneInfo(null, null, re), v: VER };
   }
   // 지금 있는 곳(방장 → 친구): 구역·씨앗·균열이면 층 정보. z·side를 주면 그리로 가는 길(changeZone 맨 앞)
   // 씨앗: 가는 길이면 changeZone이 실제로 굽는 씨앗(균열이면 층 씨앗, 아니면 C.seeds[z]) — 예전엔 같은 구역으로 가는 길(쉼터 등불로 길 바꾸기 restartRun)에
   // 지금 지도의 옛 씨앗을 보내서 친구는 옛 지도에 남고 방장만 새 지도였어요. 지금 있는 곳이면 지금 지도의 씨앗(굽는 중이면 굽고 있는 씨앗)
   const zoneNow = () => typeof MAP !== 'undefined' && MAP ? (MAP.town ? -1 : MAP.zone) : (C.zone | 0);
-  function zoneInfo(z, side) {
+  // 지도 틀(12/7): 방장은 구역 정보에 그 지도 틀(map.js generateZone 결과 JSON, 약 7~9KB)을 같이 실어요 → 친구는 처음부터 방장 지도 틀로 구워요.
+  // 예전엔 친구가 제 기기로 같은 씨앗의 지도를 먼저 굽고, 방장이 다 구운 뒤 명단의 지문(ms)이 다르면(기기마다 수학 함수 끝자리가 달라 조금이라도 어긋나면) 방장 지도 틀을 받아 한 번 더 구웠어요
+  function zoneInfo(z, side, noL) {
     const going = z != null;
     if (!going) { z = zoneNow(); side = 'start'; }
     const R = G.rift && G.rift.z === z && z >= 0 ? { depth: G.rift.depth, z: G.rift.z, seed: G.rift.seed, L: G.rift.L, mods: G.rift.mods.slice() } : null;
-    return { z, side: side || 'start', seed: z < 0 ? 0 : R ? R.seed : (!going && typeof MAP !== 'undefined' && MAP && !MAP.town && MAP.zone === z && !G.changing ? MAP.seed : C.seeds[z]), R };
+    const seed = z < 0 ? 0 : R ? R.seed : (!going && typeof MAP !== 'undefined' && MAP && !MAP.town && MAP.zone === z && !G.changing ? MAP.seed : C.seeds[z]);
+    return { z, side: side || 'start', seed, R, L: S.host && !noL ? layFor(z, seed) : null };
   }
   const zoneName = z => z < 0 ? (typeof TOWN_NAME !== 'undefined' ? TOWN_NAME : '마을') : ZONES[z] ? ZONES[z].name : '어딘가';
   function mirror() {
@@ -416,7 +419,7 @@
     S.gz = z;
     const H = S.hinfo, inR = !!(G.rift && G.rift.z === z);
     if (H && H.z === z && !!H.R === inR) {   // 방장이 있는 구역으로 제 발로(귀환 뒤 이정표 돌·마을 문·쓰러져 마을부터…): 제 씨앗으로 따로 열지 않고 방장 지도로 붙어요 (12/6, 예전엔 같은 구역인데 둘이 다른 지도였어요)
-      S.follow = { z, seed: H.seed, side: side || 'start', R: H.R || null, go: true }; S.synced = false; S.door = null; HITQ = [];
+      S.follow = { z, seed: H.seed, side: side || 'start', R: H.R || null, go: true, L: H.L || null }; S.synced = false; S.door = null; HITQ = [];
       if (H.R) G.rift = { depth: H.R.depth, z: H.R.z, seed: H.R.seed, L: H.R.L, mods: H.R.mods.slice(), cleared: false };
       hud(); return;
     }
@@ -443,10 +446,17 @@
     if (rawK !== k) { rawK = k; try { rawS = JSON.stringify(generateZone(MAP.zone, MAP.seed)); } catch (e) { rawS = ''; } }
     return rawS;
   }
+  function layFor(z, seed) {   // 방장: 그 구역·씨앗의 지도 틀(JSON). rawLayout과 같은 자리에 기억해 두어 명단 지문(ms)도 같은 글을 봐요
+    if (!(z >= 0) || seed == null) return null;
+    const k = `${z}:${seed}`;
+    if (rawK !== k || !rawS) { try { rawS = JSON.stringify(generateZone(z, seed)); rawK = k; } catch (e) { rawK = ''; rawS = ''; return null; } }
+    return rawS;
+  }
   const strHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
   const layHash = () => { const r = rawLayout(); return r ? strHash(r) : ''; };
   const LAYS = new Map();   // 받아 둔 방장 지도 틀 (구역:씨앗 → JSON), 같은 지도로 다시 가면 또 써요
   function layoutOf(z) {   // changeZone이 지도를 만들 때: 방장 지도 틀을 받은 길이면 그것(새 사본), 아니면 null(제 씨앗으로 만들어요)
+    if (S.on && S.host) return null;   // 방장은 제 씨앗으로 (zoneInfo가 만들어 둔 지도 틀 기억은 그대로 → 명단 지문도 같은 글)
     rawK = '';
     const F = S.on && S.guest ? S.follow : null;
     if (!F || F.z !== z || z < 0) return null;
@@ -458,7 +468,7 @@
   // 친구: 방장이 있는 곳으로. 지도를 굽는 중이면 tick이 끝난 뒤에(S.follow.go), 같은 구역·같은 씨앗이면 다시 굽지 않고 바로
   function follow(Z, L) {
     if (!S.on || !S.guest || !Z) return;
-    S.hinfo = Z; S.hz = Z.z; S.follow = { z: Z.z, seed: Z.seed, side: Z.side || 'start', R: Z.R || null, go: false, L: L || null }; S.synced = false; S.door = null; HITQ = [];
+    S.hinfo = Z; S.hz = Z.z; S.follow = { z: Z.z, seed: Z.seed, side: Z.side || 'start', R: Z.R || null, go: false, L: L || Z.L || null }; S.synced = false; S.door = null; HITQ = [];
     followNow(); hud();
   }
   function followNow() {
@@ -1010,7 +1020,7 @@
     // 내 모으기 시작·그만 (모아 치기는 holdRelease가 'r'로)
     if (!!(p && p.hold) !== heldOn) { heldOn = !heldOn; act('h', { on: heldOn ? 1 : 0 }); }
     // 장비·스킬이 바뀌면 캐릭터를 다시 보내요 (친구 화면의 무기·스킬 그림이 맞게)
-    if ((sigT += dt) > 1) { sigT = 0; const sg = JSON.stringify([C.level, C.equip, C.skills, C.para]); if (sg !== sigC) { if (sigC) send({ t: 'hi', ...hello(), re: 1 }); sigC = sg; } }
+    if ((sigT += dt) > 1) { sigT = 0; const sg = JSON.stringify([C.level, C.equip, C.skills, C.para]); if (sg !== sigC) { if (sigC) send({ t: 'hi', ...hello(1), re: 1 }); sigC = sg; } }
     // 내 자세 보내기 (바뀐 값만)
     if (p && (poseT += dt) > POSE_MS / 1000) {
       poseT = 0;

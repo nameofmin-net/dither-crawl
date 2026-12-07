@@ -221,6 +221,7 @@ function scaleOpts() {
   return out;
 }
 function applyScale() {
+  if (window.Camp && Camp.on && Camp.relayout) { Camp.relayout(); return; }   // 나루터 모닥불 장면은 게임 해상도의 2배 확대 (camp.js applyView)
   if (typeof window.ppView !== 'function' || typeof setViewSize !== 'function') return;
   const v = ppView(DISP.scale); setViewSize(v.w, v.h);   // 카메라는 다음 프레임에 주인공을 다시 가운데로(updateCamera)
 }

@@ -4849,7 +4849,6 @@ html.touch #toast { max-width: calc(100vw - 470px); width: max-content; box-sizi
 html.touch #tut, html.touch #toast, html.touch #bottom > .panel:first-child { background: linear-gradient(90deg, rgba(8, 6, 8, 0), rgba(8, 6, 8, .8) 14%, rgba(8, 6, 8, .8) 86%, rgba(8, 6, 8, 0)) !important; box-shadow: none !important; border-radius: 0 !important;
   border-style: solid !important; border-width: 1px 0 !important; border-image: linear-gradient(90deg, rgba(226, 190, 120, 0), rgba(226, 190, 120, .75), rgba(226, 190, 120, 0)) 1 !important; padding: 6px 36px !important; }
 html.touch #bottom > .panel:first-child #status { color: #f2e4c4; }
-html.touch body:has(#creator.open) #stage { transform: translate(-12vw, 14vh) scale(1.7); }   /* 터치는 장면이 이미 1.4배 가까워서 */
 html.touch #mini { max-width: 180px !important; max-height: 104px !important; object-fit: contain; border: 1px solid rgba(226, 190, 120, .45) !important; border-top: none !important; background: rgba(8, 6, 8, .5) !important; box-shadow: 0 2px 6px rgba(0, 0, 0, .35) !important; }
 html.touch #zonetitle { top: 56%; } html.touch #zonetitle b { font-size: 36px; font-family: Galmuri11, sans-serif; } html.touch #zonetitle b::before, html.touch #zonetitle b::after { display: none; }
 html.touch #tclose, html.touch #menuclose, html.touch #achclose, html.touch #menu kbd { display: none !important; }

@@ -576,6 +576,8 @@
   #bigdoll .bdbar { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 8px; color: #d8b878; font-size: 12px; font-family: Galmuri11, sans-serif; }
   #bigdoll button { background: var(--wood); color: #f6e2b0; border: 1px solid #8a6230; padding: 6px 12px; cursor: pointer; font: 700 12px Galmuri11, sans-serif; }
   .lbl.foe { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; padding: 0 3px; background: rgba(16, 12, 8, .55) !important; border: 0 !important;  text-shadow: 0 1px 0 #000; }
+/* 나루터에서 깨어나는 동안(12/7, camp.js): HUD·구역 이름·이름표 없이 장면만 */
+body.campwake > *:not(#stage):not(#problack):not(#loading):not(#scene):not(#oveil):not(#campsleep):not(#rotatemsg):not(script) { visibility: hidden !important; }
 /* 프롤로그: no HUD in the cave, a whispered line under the hero, a black curtain at the end */
 body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):not(#toast):not(#touchui):not(#rotatemsg):not(script) { visibility: hidden !important; }
 #prosay { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 55; color: #e8dcc4; font-size: 20px; font-family: Galmuri9, Galmuri11, sans-serif; letter-spacing: .5px; text-shadow: none; opacity: 0; transition: opacity .6s; pointer-events: none; white-space: nowrap; }
@@ -693,8 +695,8 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612061822">
-<script src="loadfire.js?v=202612061822"></script>
+<link rel="stylesheet" href="ui.css?v=202612070128">
+<script src="loadfire.js?v=202612070128"></script>
 </head>
 <body>
 <!-- 첫 로딩(12/4): 스크립트를 읽고 첫 지도를 굽는 동안 빈 HUD 대신 게임 로딩 화면(loadfire.js). game.js bootFinish가 닫음 -->
@@ -764,7 +766,7 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612061822"></script>
+<script src="map.js?v=202612070128"></script>
 <script>
 (() => {
   // 장면 크기(보이는 창, 장면 픽셀): 장면 1픽셀 = 기기 픽셀 k개(정수), 창을 덮게. 메뉴 「게임 해상도」(localStorage dc_disp.scale)가 k를 고르고,
@@ -792,22 +794,22 @@ body.pro > *:not(#stage):not(#prosay):not(#problack):not(#loading):not(#scene):n
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612061822"></script>
-<script src="items.js?v=202612061822"></script>
-<script src="pfx.js?v=202612061822"></script>
-<script src="pfx-ui.js?v=202612061822"></script>
-<script src="title.js?v=202612061822"></script>
-<script src="dungeon.js?v=202612061822"></script>
-<script src="town.js?v=202612061822"></script>
-<script src="portal.js?v=202612061822"></script>
-<script src="riftcrack.js?v=202612061822"></script>
-<script src="menu.js?v=202612061822"></script>
-<script src="game.js?v=202612061822"></script>
-<script src="dragon.js?v=202612061822"></script>
-<script src="doom.js?v=202612061822"></script>
-<script src="worldmap.js?v=202612061822"></script>
-<script src="camp.js?v=202612061822"></script>
-<script src="cloud.js?v=202612061822"></script>
-<script src="coop.js?v=202612061822"></script>
+<script src="engine.js?v=202612070128"></script>
+<script src="items.js?v=202612070128"></script>
+<script src="pfx.js?v=202612070128"></script>
+<script src="pfx-ui.js?v=202612070128"></script>
+<script src="title.js?v=202612070128"></script>
+<script src="dungeon.js?v=202612070128"></script>
+<script src="town.js?v=202612070128"></script>
+<script src="portal.js?v=202612070128"></script>
+<script src="riftcrack.js?v=202612070128"></script>
+<script src="menu.js?v=202612070128"></script>
+<script src="game.js?v=202612070128"></script>
+<script src="dragon.js?v=202612070128"></script>
+<script src="doom.js?v=202612070128"></script>
+<script src="worldmap.js?v=202612070128"></script>
+<script src="camp.js?v=202612070128"></script>
+<script src="cloud.js?v=202612070128"></script>
+<script src="coop.js?v=202612070128"></script>
 </body>
 </html>

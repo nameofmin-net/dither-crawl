@@ -2,7 +2,7 @@
 // 제목 DITHER CRAWL과 등불 문장을 캔버스에 직접 도트로 그린다 (금빛 램프 + 바이어 디더, 외곽선, 디더 빛무리).
 // 열릴 때: 화면이 디더로 밝아지고 → 문장이 켜지고 → 제목이 왼쪽부터 불씨처럼 타오르며 나타난다.
 // 슬롯을 고르면: 문장이 확 타오르고, 고른 판자에서부터 디더로 어두워지며 들어간다.
-// game.js보다 먼저 읽힌다. game.js가 부르는 것: TitleFx.open(fresh), TitleFx.leave(btn, cb, mode), TitleFx.veilOut(), TitleFx.veil(cb, at).
+// game.js보다 먼저 읽힌다. game.js가 부르는 것: TitleFx.open(fresh), TitleFx.leave(btn, cb, mode), TitleFx.veilOut(), TitleFx.veil(cb, at, hold).
 (function () {
   'use strict';
   const BM = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
@@ -283,6 +283,6 @@
   // 다른 슬롯을 불러와 새로 열린 페이지: 까만 막에서 시작해 걷는다
   TF.veilOut = function () { veilPaint(1); setTimeout(() => veilTo(1, 0, 900), 250); };
   // 장면 바꾸기(야영지 → 아침 광장 등): 디더 막으로 덮고 cb, 잠깐 뒤 걷는다
-  TF.veil = function (cb, at) { veilTo(0, 1.02, 650, at, () => { try { cb(); } catch (e) { console.error(e); } setTimeout(() => veilTo(1, 0, 1000), 320); }); };
+  TF.veil = function (cb, at, hold) { veilTo(0, 1.02, 650, at, () => { try { cb(); } catch (e) { console.error(e); } setTimeout(() => veilTo(1, 0, 1000), hold || 320); }); };   // hold: 다 덮인 채 기다리는 ms (나루터 잠드는 글)
   TF.debug = () => ({ T: tNow(), px, W: TA && TA.W, H: TA && TA.H, intro: introOn(), busy: TF.busy });
 })();

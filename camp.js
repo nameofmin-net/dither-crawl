@@ -4,7 +4,10 @@
    고르기(pick): 마우스를 올리면 금빛 테두리와 이름표, 누르면(폰은 탭) 그 사람이 일어나 불 앞으로 걸어 나와 공격을 해 보이고(preview)
    오른쪽에 직업 설명·시작 무기·대표 스킬 셋(도감 스킬 GIF)이 떠요. '이 직업으로' → 꾸미기(custom, game.js의 #creator .cbox).
    game.js가 부르는 것: Camp.open(), Camp.close(), Camp.tick(dt), Camp.draw(), Camp.night(), Camp.camAt(), Camp.key(e), Camp.leave()
-   야영지 사람들은 drawRival처럼 G.player·C·ST를 잠깐 바꿔 끼워 그려요. 앉은 자세는 heroFigure의 pose.hipZ·pose.legs·pose.seat */
+   야영지 사람들은 drawRival처럼 G.player·C·ST를 잠깐 바꿔 끼워 그려요. 앉은 자세는 heroFigure의 pose.hipZ·pose.legs·pose.seat
+   12/7 나루터에서 깨어나기: 판은 광장이 아니라 나루터(MAP.camp). 프롤로그 뒤 해질녘, 이 불가 짚자리에서 깨어나고(open('wake'), 하엘이 곁에)
+   하엘 이야기 → 디더 막 → 고르기('손이 기억하는 무기'). 무기를 고르면 모험가는 제자리로 돌아가 앉고, 나는 부두 끝에서 강물에 얼굴을 비춰 봐요
+   (꾸미기, 물에 비친 모습 drawReflection). 모험 시작이면 불가로 돌아와 잠들고, 아침에 꺼진 모닥불(drawAsh) 옆에서 일어나요(morning) */
 (() => {
   if (!document.getElementById('creator')) return;
   const R2 = Math.SQRT2, TAU = Math.PI * 2;
@@ -36,6 +39,12 @@
   const CAMP = { on: false, F: null, folk: [], phase: 'pick', hover: -1, sel: -1, nightK: 0, nightTo: 0, hideHero: false, ui: null, fire: null, gifSk: null, flies: [] };
   const W2 = (U, V) => ({ x: CAMP.F.x + (V + U) / R2, y: CAMP.F.y + (V - U) / R2 });
   const CAM_YAW = Math.PI / 4;   // 카메라 쪽(+x +y)
+  // 판을 벌일 자리: 마을이면 나루터 모닥불(MAP.camp), 예전 지도(광장)면 큰 등불 남동쪽, 마을이 아니면 주인공 옆
+  const campSpot = p => MAP.town && MAP.camp ? { x: MAP.camp.x, y: MAP.camp.y } : MAP.town && MAP.plaza ? { x: MAP.plaza.x + 4.6, y: MAP.plaza.y + 4.4 } : { x: p.x + 1.5, y: p.y + 1.5 };
+  // 깨어나는 짚자리: 불 앞 왼쪽 바깥(사냥꾼 뒤), 몸은 화면 오른쪽(불 쪽)을 보고 누워요. 하엘은 머리맡에 무릎 꿇고 앉아 등불을 들어요
+  const WAKE_UV = [-6.6, 1.6], WAKE_YAW = -Math.PI / 4 + .25;
+  // 부두 끝: 강물이 화면 아래(카메라 쪽)에 오는 자리. 말뚝 사이, 남쪽 가장자리 가까이
+  const pierSpot = () => { const P = MAP.pier; return P ? { x: P.x0 + 3.8, y: P.y1 - .22 } : null; };
   const angMix = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
   const rigOf = (x, y, yaw) => { const fx = Math.cos(yaw), fy = Math.sin(yaw); return (a, b, z) => [x + fx * a - fy * b, y + fy * a + fx * b, z]; };
   const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -214,9 +223,59 @@
     return cap;
   }
 
+  /* ---------- 강물에 비친 모습 (꾸미기, 부두 끝) ----------
+     주인공을 한 번 더 '붙잡아'(capture) 그 픽셀을 발끝 줄을 축으로 뒤집어 물 픽셀(땅 높이 · 강 쪽 · 부두 밖)에만 찍어요.
+     물결: 줄마다 옆으로 조금 흔들리고, 아래로 갈수록 성기게(디더) · 어둡고 푸르게 */
+  function drawReflection() {
+    CAMP.refl = null;
+    const p = G.player; if (!p || !MAP.water) return;
+    const cap = [], n0 = pendingShadows.length, sp = G.sparks.length; capture = cap;
+    try { drawHero(); } catch (e) { /* ignore */ } finally { capture = null; pendingShadows.length = n0; G.sparks.length = sp; }
+    if (!cap.length) return;
+    const best = new Map();
+    for (let n = 0; n < cap.length; n += 4) { const k = cap[n + 1] * W + cap[n], b = best.get(k); if (b === undefined || cap[n + 2] > b) best.set(k, cap[n + 2]); }
+    const foot = project(p.x, p.y, 0), fy = Math.round(foot.sy), t = G.time, top = project(p.x, p.y, 2.4).sy, Hh = Math.max(8, foot.sy - top);
+    const o0 = project(0, 0, 0), S_ = project(1, 1, 0).sy - o0.sy, sx1 = project(1, -1, 0).sx - o0.sx;   // 땅 픽셀 → 땅 자리: (x+y)/2 · (x−y)/2
+    const out = [];
+    for (const k of best.keys()) {
+      const ix = k % W, iy = (k / W) | 0, ry = 2 * fy - iy + 1;
+      if (ry < clipY0 || ry > clipY1) continue;
+      const fall = (ry - fy) / Hh;   // 0 발끝 → 1 머리
+      const rx = ix + Math.round(Math.sin(ry * .9 + t * 2.6) * (.4 + fall * .8));   // 물결에 흔들림
+      if (rx < clipX0 || rx > clipX1) continue;
+      const i = ry * W + rx;
+      if (!ground[i] || zb[i] !== groundZ[i] || kinds[i] !== KIND_NONE) continue;
+      const u = (rx + .5 - o0.sx) / sx1, w = (ry + .5 - o0.sy) / S_, gx = w + u, gy = w - u;   // 강 쪽이고 부두가 아니어야 물
+      if (gx > waterLine(gy) || (typeof onPier === 'function' && onPier(gx, gy))) continue;
+      if (BAYER[(ry & 3) * 4 + (rx & 3)] < fall * fall * .55 + (Math.sin(ry * 1.7 - t * 3.1) > .9 ? .45 : 0)) continue;   // 물결 사이로 끊김
+      out.push(k, i, fall);
+    }
+    CAMP.refl = out;
+  }
+  // 밤 패스 뒤에 칠해요: 밤빛을 받은 주인공 픽셀을 그대로 물빛에 섞어(밤 디더에 묻히지 않게)
+  function paintReflection() {
+    const R = CAMP.refl; if (!R || !R.length) return;
+    for (let n = 0; n < R.length; n += 3) {
+      const c = pix[R[n]], i = R[n + 1], fall = R[n + 2], c0 = pix[i], m = .86 - fall * .36, L = 26 - fall * 14;
+      const r = ((c & 255) + L) * m + (c0 & 255) * (1 - m), g = ((c >> 8 & 255) + L) * m + (c0 >> 8 & 255) * (1 - m), b = ((c >> 16 & 255) + L) * m + (c0 >> 16 & 255) * (1 - m) + 12;
+      pix[i] = 0xff000000 | Math.min(255, b) << 16 | Math.min(255, g * .97) << 8 | Math.min(255, r * .88);
+    }
+    CAMP.refl = null;
+  }
+  // 아침의 꺼진 모닥불: 돌 둘레·검은 재·타다 남은 장작 셋, 가는 연기 (마을을 떠나기 전까지, game.js draw)
+  function drawAsh() {
+    const A = G.campAsh; if (!A || !MAP.town) return;
+    for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + .3, r = .78 + (k % 3) * .03; sphere(A.x + Math.cos(a) * r, A.y + Math.sin(a) * r, .07, .13 + (k % 2) * .03, k % 3 ? [104, 98, 94] : [128, 120, 112], 'rough'); }
+    sphere(A.x, A.y, -.02, .55, [46, 40, 38], 'rough');
+    for (const a of [.4, 2.2, 4.1]) capsule([A.x + Math.cos(a) * .42, A.y + Math.sin(a) * .42, .07], [A.x - Math.cos(a) * .05, A.y - Math.sin(a) * .05, .12], .06, .05, () => [58, 44, 36], 'wood');
+    sphere(A.x + .05, A.y - .04, .1, .07, [200, 96, 50], 'solid');   // 아직 빨간 숯 하나
+    if (Math.random() < .12) G.sparks.push({ x: A.x + (Math.random() - .5) * .3, y: A.y + (Math.random() - .5) * .3, z: .3, vx: .15, vy: -.1, vz: .55 + Math.random() * .3, t: 0, life: 2.2, color: [176, 170, 164], small: true, float: true });
+  }
+
   /* ---------- 매 프레임 ---------- */
   function draw() {
     if (!CAMP.on) return;
+    if (CAMP.pier && CAMP.phase === 'custom') drawReflection();
     drawProps();
     outline = null;
     for (const s of CAMP.folk) {
@@ -312,6 +371,8 @@
     const m = CAMP.folk[6]; if (m && m.state === 'seat' && m.orbAt) lp(m.orbAt[0], m.orbAt[1], m.orbAt[2], 26, .9);
     const sel = CAMP.folk[CAMP.sel]; if (sel && CAMP.phase !== 'pick') lp(sel.x, sel.y, 1.2, 46, .85);
     if (CAMP.phase === 'custom' && G.player) lp(G.player.x, G.player.y, 1.2, 46, .85);
+    if (G.haelAt && G.haelAt.lamp) lp(...G.haelAt.lamp, 40, .9);   // 깨어날 때 머리맡 하엘의 손등불 (town.js drawNpcs)
+    if (MAP.pier && (CAMP.pier || CAMP.phase === 'wake')) lp(MAP.pier.x0 + .65, MAP.pier.y0 - .1, 1.85, 44, .8);   // 부두 끝 등
     if (MAP.beacon) lp(MAP.beacon.x, MAP.beacon.y, 3, 70, .75);
     MAP.lanterns.forEach((l, i) => { if (G.lit[i]) lp(l.x + .3, l.y - .3, 1, 34, .7); });
     const x0 = Math.max(0, viewX), x1 = Math.min(W - 1, viewX + VW - 1), y0 = Math.max(0, viewY), y1 = Math.min(H - 1, viewY + VH - 1), N = NL - 1;
@@ -337,7 +398,8 @@
         pix[i] = 0xff000000 | (B > 255 ? 255 : B) << 16 | (G2 > 255 ? 255 : G2) << 8 | (R > 255 ? 255 : R);
       }
     }
-    // 밤 위에 그리는 것: 마우스를 올린 사람 테두리, 마법사 손 위 불꽃, 반딧불
+    // 밤 위에 그리는 것: 강물에 비친 모습, 마우스를 올린 사람 테두리, 마법사 손 위 불꽃, 반딧불
+    paintReflection();
     if (outline && outline.length) {
       const set = new Set(); for (let n = 0; n < outline.length; n += 4) set.add(outline[n + 1] * W + outline[n]);
       const gold = rgb(255, 214, 120), pts = [];
@@ -360,6 +422,7 @@
   /* ---------- 카메라·화면 확대 ---------- */
   function focus() {
     if (CAMP.phase === 'pick') { const c = W2(0, -1.2); return [c.x, c.y, 1.15]; }
+    if (CAMP.phase === 'wake' && G.player) { const p = G.player, F = CAMP.F; return [p.x * .55 + F.x * .45, p.y * .55 + F.y * .45, .9]; }   // 깨어나기: 나와 불·모험가들이 한 화면에
     const s = CAMP.folk[CAMP.sel], p = CAMP.phase === 'custom' && G.player ? G.player : s ? (s.actor || s) : null;
     return p ? [p.x, p.y, 1.3] : [CAMP.F.x, CAMP.F.y, 1];
   }
@@ -369,6 +432,7 @@
     const vw = innerWidth, vh = innerHeight, base = Math.max(vw / VW, vh / VH), narrow = vw < 760 || vh < 480;
     let k, tx = 0, ty = 0;
     if (CAMP.phase === 'pick') { k = Math.min(vw / (200 * base), vh / (120 * base)); ty = vh * .03; }
+    else if (CAMP.phase === 'wake') { k = Math.min(vw / (250 * base), vh / (150 * base)); }
     else { k = Math.min(vw * .5 / (92 * base), vh * .8 / (66 * base)); tx = -vw * (narrow ? .25 : .2); ty = vh * .06; }
     k = Math.max(1, k);
     st.style.transition = 'transform 1s ease'; st.style.transformOrigin = '50% 50%';
@@ -400,12 +464,12 @@
   function buildUI() {
     if (CAMP.ui) return CAMP.ui;
     const root = document.getElementById('creator'), ui = document.createElement('div'); ui.id = 'campui';
-    ui.innerHTML = `<div class="chead"><h2>모닥불 가의 모험가들</h2><p>함께 떠날 모험가를 골라 주세요</p></div>
+    ui.innerHTML = `<div class="chead"><h2>손이 기억하는 무기</h2><p>불가의 모험가들이 저마다 무기를 손질하고 있어요 · 손에 익은 무기를 골라 보세요</p></div>
 <div class="clabels"></div>
 <div class="cinfo"><div class="cnav"><button type="button" class="cnb" data-nav="-1" aria-label="이전 직업">◀</button><div class="cnm"><b></b><small></small></div><button type="button" class="cnb" data-nav="1" aria-label="다음 직업">▶</button></div>
 <div class="crule"><i></i><em>◆</em><i></i></div><p class="clore"></p><div class="cwpn"></div><div class="cdiff"></div>
 <div class="cskh">대표 스킬</div><div class="csks"></div><div class="cgif"><img alt=""><p></p></div>
-<div class="cbtns cact"><button type="button" class="cbk">◂ 다른 직업</button><button type="button" class="cgo go">이 직업으로 ▸</button></div></div>
+<div class="cbtns cact"><button type="button" class="cbk">◂ 다른 무기</button><button type="button" class="cgo go">이 무기로 ▸</button></div></div>
 <div class="cfoot"><button type="button" class="osm ctitle">◂ 처음으로</button><span class="chint"></span></div>`;
     root.appendChild(ui);
     const lab = ui.querySelector('.clabels');
@@ -420,7 +484,7 @@
     root.addEventListener('pointermove', ev => { if (!CAMP.on || CAMP.phase !== 'pick' || ev.pointerType === 'touch') return; const i = scene(ev) ? pickAt(ev.clientX, ev.clientY) : -1; if (i !== CAMP.hover) { CAMP.hover = i; root.style.cursor = i >= 0 ? 'pointer' : ''; if (i >= 0) sound('sk_tick', .3); } });
     root.addEventListener('pointerleave', () => { CAMP.hover = -1; });
     root.addEventListener('click', ev => {
-      if (!CAMP.on || !scene(ev)) return;
+      if (!CAMP.on || CAMP.busy || !scene(ev)) return;
       const i = pickAt(ev.clientX, ev.clientY);
       if (i >= 0 && (CAMP.phase === 'pick' || CAMP.phase === 'preview')) { if (i !== CAMP.sel || CAMP.phase === 'pick') select(i); }
       else if (CAMP.phase === 'preview' && i < 0 && ev.clientX < innerWidth * .55) toPick();
@@ -444,8 +508,9 @@
     root.classList.remove('cpick', 'cpreview', 'ccustom'); root.classList.add('c' + ph);
     if (ph !== 'pick') CAMP.hover = -1;
     root.style.cursor = '';
+    const h2 = root.querySelector('.cbox h2'); if (h2) { if (!h2.dataset.t0) h2.dataset.t0 = h2.textContent; h2.textContent = ph === 'custom' && CAMP.pier ? '강물에 비친 얼굴' : h2.dataset.t0; }   // 나루터 끝에서 강물을 내려다보며 꾸미기
     const hint = CAMP.ui && CAMP.ui.querySelector('.chint');
-    if (hint) hint.textContent = document.documentElement.classList.contains('touch') ? '모험가를 누르면 자세히 볼 수 있어요' : '모험가에게 마우스를 올리고 눌러 보세요 · ←→ 고르기 · Enter';
+    if (hint) hint.textContent = document.documentElement.classList.contains('touch') ? '모험가를 누르면 무기를 보여 줘요' : '모험가에게 마우스를 올리고 눌러 보세요 · ←→ 고르기 · Enter';
     layout(); if (window.fitSoon) fitSoon();
   }
   function fillInfo(i) {
@@ -484,40 +549,71 @@
     const s = CAMP.folk[CAMP.sel]; if (s) sendBack(s);
     CAMP.sel = -1; setPhase('pick');
   }
+  // 이 무기로: 모험가는 제자리로 돌아가 앉고, 나는 부두 끝으로(디더 막 뒤에서) — 강물에 얼굴을 비춰 보며 꾸미기
   function toCustom() {
-    const s = CAMP.folk[CAMP.sel]; if (!s) return;
-    if (!s.actor) { s.rise = 1; toActor(s); }
-    const a = s.actor;
-    if (s.state === 'out') { a.x = s.stage.x; a.y = s.stage.y; }
-    s.state = 'gone';
-    if (window.creatorUse) window.creatorUse(s.i, s.stage.x, s.stage.y, s.stageYaw);
-    CAMP.hideHero = false; setPhase('custom');
+    const s = CAMP.folk[CAMP.sel]; if (!s || CAMP.busy) return;
+    const pier = MAP.town && pierSpot(), go = () => {
+      CAMP.busy = false;
+      if (pier) { s.actor = null; s.x = s.sx; s.y = s.sy; s.yaw = s.syaw; s.state = 'seat'; s.rise = 0; CAMP.pier = true; }
+      else { if (!s.actor) { s.rise = 1; toActor(s); } const a = s.actor; if (s.state === 'out') { a.x = s.stage.x; a.y = s.stage.y; } s.state = 'gone'; }
+      const at = pier || s.stage;
+      if (window.creatorUse) window.creatorUse(s.i, at.x, at.y, pier ? CAM_YAW + .35 : s.stageYaw);
+      CAMP.hideHero = false; setPhase('custom'); G.cam = null;
+    };
+    if (pier && window.TitleFx && TitleFx.veil) { CAMP.busy = true; sound('equip', .6); TitleFx.veil(go); } else go();
   }
   // 꾸미기에서 '뒤로': 내 캐릭터는 숨기고 그 직업 사람이 다시 그 자리에
   function backToPreview() {
     const s = CAMP.folk[CAMP.sel]; if (!s) return toPick();
-    s.state = 'held'; swap(s, () => { s.actor = newPlayer([s.stage.x, s.stage.y]); }); Object.assign(s.actor, { yaw: G.player ? G.player.yaw : s.stageYaw });
-    s.state = 'demo'; s.demoT = .6; s.combo = 0;
-    CAMP.hideHero = true; setPhase('preview');
+    if (CAMP.busy) return;
+    const go = () => {
+      CAMP.busy = false; const was = CAMP.pier; CAMP.pier = false;
+      s.state = 'held'; swap(s, () => { s.actor = newPlayer([s.stage.x, s.stage.y]); }); Object.assign(s.actor, { yaw: G.player && !was ? G.player.yaw : s.stageYaw });
+      s.state = 'demo'; s.demoT = .6; s.combo = 0;
+      CAMP.hideHero = true; setPhase('preview'); G.cam = null;
+    };
+    if (CAMP.pier && window.TitleFx && TitleFx.veil) { CAMP.busy = true; TitleFx.veil(go); } else go();
   }
 
   /* ---------- 열기·닫기 ---------- */
-  function open() {
+  // mode 'wake': 프롤로그 뒤 해질녘, 불가 짚자리에서 깨어나는 동안(고르기 화면 없이 사람·불·어스름만). 그 뒤 open()이면 판은 그대로 고르기로
+  function open(mode) {
     const p = G.player; if (!p) return;
-    // 광장의 빈 자리(큰 등불 남동쪽)에 판을 벌여요. 마을이 아니면 주인공 옆
-    CAMP.F = MAP.town && MAP.plaza ? { x: MAP.plaza.x + 4.6, y: MAP.plaza.y + 4.4 } : { x: p.x + 1.5, y: p.y + 1.5 };
-    CAMP.on = true; CAMP.folk = []; CAMP.folk = SEATS.map((_, i) => makeFolk(i));
-    CAMP.flies = Array.from({ length: 14 }, (_, k) => ({ a: k * 2.4, r: 4.6 + (k % 5) * .9, w: (k % 2 ? 1 : -1) * (.05 + (k % 3) * .03) }));
-    CAMP.sel = -1; CAMP.hover = -1; CAMP.nightTo = 1; CAMP.hideHero = true; G.wakeMat = null;
+    const wake = mode === 'wake', fromWake = !wake && CAMP.on && CAMP.phase === 'wake';
+    if (!fromWake) {
+      CAMP.F = campSpot(p);
+      CAMP.on = true; CAMP.folk = []; CAMP.folk = SEATS.map((_, i) => makeFolk(i));
+      CAMP.flies = Array.from({ length: 14 }, (_, k) => ({ a: k * 2.4, r: 4.6 + (k % 5) * .9, w: (k % 2 ? 1 : -1) * (.05 + (k % 3) * .03) }));
+    }
+    CAMP.sel = -1; CAMP.hover = -1; CAMP.busy = false; CAMP.pier = false;
     G.paused = true;   // 세상은 멈추고(이야기 장면 끝에 풀려 있어요) 야영지만 tick으로 움직여요. closeTitle이 풀어요
+    if (wake) {   // 깨어나기: 이미 해가 진 뒤라 어스름은 처음부터, 주인공은 보이고 화면은 사람과 불을 함께 담게
+      CAMP.nightTo = CAMP.nightK = .9; CAMP.hideHero = false; CAMP.phase = 'wake'; layout(); return;
+    }
+    CAMP.nightTo = 1; CAMP.hideHero = true; G.wakeMat = null; G.haelAt = null;
     buildUI(); setPhase('pick');
     document.getElementById('creator').classList.add('camp');
+  }
+  // 깨어나는 자리 (game.js endPrologue): 짚자리·몸의 방향, 머리맡의 하엘
+  function wakeAt() {
+    const p = G.player; if (!p || !MAP.town) return null;
+    const F = campSpot(p), [U, V] = WAKE_UV, m = { x: F.x + (V + U) / R2, y: F.y + (V - U) / R2 };
+    const fx = Math.cos(WAKE_YAW), fy = Math.sin(WAKE_YAW);
+    return { x: m.x, y: m.y, yaw: WAKE_YAW, hael: { x: m.x - fx * 1.6 + fy * 1.2, y: m.y - fy * 1.6 - fx * 1.2 } };
+  }
+  // 아침 (game.js startAdventure 뒤): 꺼진 모닥불 옆에서 일어나 광장 쪽(동쪽)을 봐요
+  function morning() {
+    const p = G.player, F = CAMP.F || (p && campSpot(p)); if (!p || !F || !MAP.town) return;
+    const at = { x: F.x + .2, y: F.y + 2.1 };
+    if (typeof canStand !== 'function' || canStand(at.x, at.y, .5)) { p.x = at.x; p.y = at.y; }
+    p.yaw = -.35; G.cam = null;
+    G.campAsh = { x: F.x, y: F.y, t0: G.time };
   }
   // 모험 시작: 화면 확대만 풀어요(카메라가 물러남). 밤은 그대로 두었다가 디더 막 뒤에서 닫혀요(close)
   function leave() { const st = document.getElementById('stage'); if (st) { st.style.transition = 'transform 1.3s ease'; st.style.transform = ''; } }
   function close() {
     if (!CAMP.on) return;
-    CAMP.on = false; CAMP.hideHero = false; CAMP.nightK = 0; CAMP.folk = []; G.arrows = G.arrows.filter(a => !a.camp);
+    CAMP.on = false; CAMP.hideHero = false; CAMP.nightK = 0; CAMP.folk = []; CAMP.busy = false; CAMP.pier = false; G.haelAt = null; document.body.classList.remove('campwake'); G.arrows = G.arrows.filter(a => !a.camp);
     if (CAMP.fire) { const k = PFX.indexOf(CAMP.fire); if (k >= 0) { pfxDrop(PFX[k]); PFX.splice(k, 1); } CAMP.fire = null; }
     const root = document.getElementById('creator'); root.classList.remove('camp', 'cpick', 'cpreview', 'ccustom'); root.style.cursor = '';
     const st = document.getElementById('stage'); if (st) { st.style.transform = ''; st.style.transition = ''; }
@@ -526,6 +622,7 @@
   // 키보드: 고르기 ←→ Enter, 미리보기 ←→ Enter(이 직업으로) Esc(뒤로)
   function key(e) {
     if (!CAMP.on || e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return false;
+    if (CAMP.busy) return true;
     const k = e.key;
     if (CAMP.phase === 'pick') {
       if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd') { const order = ORDER, j = order.indexOf(CAMP.hover); CAMP.hover = order[(j < 0 ? 0 : j + (k === 'ArrowLeft' || k === 'a' ? 7 : 1)) % 8]; return true; }
@@ -538,5 +635,5 @@
     }
     return false;
   }
-  window.Camp = { open, close, tick, draw, night, camAt, key, leave, backToPreview, get on() { return CAMP.on; }, get phase() { return CAMP.phase; }, get hideHero() { return CAMP.on && CAMP.hideHero; }, _: CAMP, select, toCustom, toPick };
+  window.Camp = { open, close, tick, draw, night, camAt, key, leave, backToPreview, wakeAt, morning, drawAsh, get on() { return CAMP.on; }, get phase() { return CAMP.phase; }, get pier() { return CAMP.on && CAMP.pier; }, get busy() { return CAMP.busy; }, get hideHero() { return CAMP.on && CAMP.hideHero; }, _: CAMP, select, toCustom, toPick };
 })();

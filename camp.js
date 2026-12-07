@@ -36,7 +36,7 @@
     { U: 5.3, V: -.3, face: .6 },        // 7 격투가: 허공에 주먹
   ];
   const ORDER = SEATS.map((S, i) => [S.U, i]).sort((a, b) => a[0] - b[0]).map(o => o[1]);   // 화면 왼쪽부터 (←→ 고르기)
-  const CAMP = { on: false, F: null, folk: [], phase: 'pick', hover: -1, sel: -1, nightK: 0, nightTo: 0, hideHero: false, ui: null, fire: null, gifSk: null, flies: [] };
+  const CAMP = { on: false, F: null, folk: [], phase: 'pick', hover: -1, sel: -1, nightK: 0, nightTo: 0, hideHero: false, leaving: false, off: null, ui: null, fire: null, gifSk: null, flies: [] };
   const W2 = (U, V) => ({ x: CAMP.F.x + (V + U) / R2, y: CAMP.F.y + (V - U) / R2 });
   const CAM_YAW = Math.PI / 4;   // 카메라 쪽(+x +y)
   // 판을 벌일 자리: 마을이면 나루터 모닥불(MAP.camp), 예전 지도(광장)면 큰 등불 남동쪽, 마을이 아니면 주인공 옆
@@ -419,27 +419,30 @@
     }
   }
 
-  /* ---------- 카메라·화면 확대 ---------- */
+  /* ---------- 카메라 ----------
+     화면 확대(#stage CSS scale)는 12/7에 뺐어요: 정수배가 아니라(3~4.3배) 도트가 고르지 않게 깨져서. 장면은 게임과 같은 배율 그대로,
+     미리보기·꾸미기에서 사람을 화면 왼쪽(오른쪽은 설명 창)에 두는 건 카메라를 옮겨서 해요(CAMP.off, 장면 픽셀) */
   function focus() {
     if (CAMP.phase === 'pick') { const c = W2(0, -1.2); return [c.x, c.y, 1.15]; }
     if (CAMP.phase === 'wake' && G.player) { const p = G.player, F = CAMP.F; return [p.x * .55 + F.x * .45, p.y * .55 + F.y * .45, .9]; }   // 깨어나기: 나와 불·모험가들이 한 화면에
     const s = CAMP.folk[CAMP.sel], p = CAMP.phase === 'custom' && G.player ? G.player : s ? (s.actor || s) : null;
     return p ? [p.x, p.y, 1.3] : [CAMP.F.x, CAMP.F.y, 1];
   }
-  function camAt() { if (!CAMP.on) return null; const [x, y, z] = focus(); return project(x, y, z); }
+  function camAt() {
+    if (!CAMP.on) return null; const [x, y, z] = focus(), q = project(x, y, z), o = CAMP.leaving ? null : CAMP.off;
+    return o ? { sx: q.sx + o[0], sy: q.sy + o[1] } : q;
+  }
   function layout() {
     const st = document.getElementById('stage'); if (!st || !CAMP.on) return;
-    const vw = innerWidth, vh = innerHeight, base = Math.max(vw / VW, vh / VH), narrow = vw < 760 || vh < 480;
-    let k, tx = 0, ty = 0;
-    if (CAMP.phase === 'pick') { k = Math.min(vw / (200 * base), vh / (120 * base)); ty = vh * .03; }
-    else if (CAMP.phase === 'wake') { k = Math.min(vw / (250 * base), vh / (150 * base)); }
-    else { k = Math.min(vw * .5 / (92 * base), vh * .8 / (66 * base)); tx = -vw * (narrow ? .25 : .2); ty = vh * .06; }
-    k = Math.max(1, k);
-    st.style.transition = 'transform 1s ease'; st.style.transformOrigin = '50% 50%';
-    st.style.transform = `translate(${tx | 0}px, ${ty | 0}px) scale(${k.toFixed(3)})`;
+    st.style.transform = ''; st.style.transition = '';
+    const vw = innerWidth, vh = innerHeight, narrow = vw < 760 || vh < 480, M = mapper();
+    let tx = 0, ty = 0;   // 보일 자리를 화면 가운데에서 이만큼(화면 픽셀) 옮겨요
+    if (CAMP.phase === 'pick') ty = vh * .03;
+    else if (CAMP.phase !== 'wake') { tx = -vw * (narrow ? .25 : .2); ty = vh * .06; }
+    CAMP.off = [-tx / M.c, -ty / M.c];
   }
 
-  /* ---------- 화면 좌표 ↔ 장면 좌표 (#c는 object-fit: cover, #stage는 확대돼 있음) ---------- */
+  /* ---------- 화면 좌표 ↔ 장면 좌표 (#c는 object-fit: cover) ---------- */
   function mapper() {
     const cv = document.getElementById('c'), r = cv.getBoundingClientRect(), c = Math.max(r.width / VW, r.height / VH);
     return { c, ox: r.left + (r.width - VW * c) / 2, oy: r.top + (r.height - VH * c) / 2 };
@@ -494,14 +497,29 @@
   }
   function layoutLabels() {
     if (!CAMP.ui) return;
-    const M = mapper(), show = CAMP.phase === 'pick';
+    const M = mapper(), show = CAMP.phase === 'pick', put = [];
     for (const s of CAMP.folk) {
       const d = CAMP.labels[s.i]; if (!d) continue;
       if (!show || s.state === 'gone') { d.style.display = 'none'; continue; }
       const q = project(s.x, s.y, topZ(s) + .25), [cx, cy] = toClient(M, q.sx, q.sy);
-      d.style.display = ''; d.style.transform = `translate(${cx | 0}px, ${cy | 0}px) translate(-50%, -100%)`;
+      if (d.style.display) d.style.display = '';
+      if (!d._w) { d._w = d.offsetWidth; d._h = d.offsetHeight; }   // 글이 안 바뀌어서 크기는 한 번만 재요
+      put.push({ d, cx: cx | 0, cy: cy | 0, y: cy | 0 });
       d.classList.toggle('on', s.i === CAMP.hover);
     }
+    // 확대를 뺀 뒤로 사람들이 화면에서 가까워 이름표가 겹쳐요: 아래쪽(앞) 사람 것부터 제자리, 겹치는 건 그 위로 올려 쌓아요
+    put.sort((a, b) => b.cy - a.cy);
+    for (let i = 0; i < put.length; i++) {
+      const a = put[i];
+      for (let n = 0, moved = true; moved && n < 12; n++) {
+        moved = false;
+        for (let j = 0; j < i; j++) {
+          const b = put[j];
+          if (Math.abs(a.cx - b.cx) < (a.d._w + b.d._w) / 2 + 3 && a.y > b.y - b.d._h - 2 && a.y - a.d._h < b.y + 2) { a.y = b.y - b.d._h - 2; moved = true; }
+        }
+      }
+    }
+    for (const a of put) a.d.style.transform = `translate(${a.cx}px, ${a.y}px) translate(-50%, -100%)`;
   }
   function setPhase(ph) {
     CAMP.phase = ph; const root = document.getElementById('creator');
@@ -585,7 +603,7 @@
       CAMP.on = true; CAMP.folk = []; CAMP.folk = SEATS.map((_, i) => makeFolk(i));
       CAMP.flies = Array.from({ length: 14 }, (_, k) => ({ a: k * 2.4, r: 4.6 + (k % 5) * .9, w: (k % 2 ? 1 : -1) * (.05 + (k % 3) * .03) }));
     }
-    CAMP.sel = -1; CAMP.hover = -1; CAMP.busy = false; CAMP.pier = false;
+    CAMP.sel = -1; CAMP.hover = -1; CAMP.busy = false; CAMP.pier = false; CAMP.leaving = false;
     G.paused = true;   // 세상은 멈추고(이야기 장면 끝에 풀려 있어요) 야영지만 tick으로 움직여요. closeTitle이 풀어요
     if (wake) {   // 깨어나기: 이미 해가 진 뒤라 어스름은 처음부터, 주인공은 보이고 화면은 사람과 불을 함께 담게
       CAMP.nightTo = CAMP.nightK = .9; CAMP.hideHero = false; CAMP.phase = 'wake'; layout(); return;
@@ -609,11 +627,11 @@
     p.yaw = -.35; G.cam = null;
     G.campAsh = { x: F.x, y: F.y, t0: G.time };
   }
-  // 모험 시작: 화면 확대만 풀어요(카메라가 물러남). 밤은 그대로 두었다가 디더 막 뒤에서 닫혀요(close)
-  function leave() { const st = document.getElementById('stage'); if (st) { st.style.transition = 'transform 1.3s ease'; st.style.transform = ''; } }
+  // 모험 시작: 카메라가 걸어 나가는 주인공을 가운데에 둬요(CAMP.off를 안 씀). 밤은 그대로 두었다가 디더 막 뒤에서 닫혀요(close)
+  function leave() { CAMP.leaving = true; }
   function close() {
     if (!CAMP.on) return;
-    CAMP.on = false; CAMP.hideHero = false; CAMP.nightK = 0; CAMP.folk = []; CAMP.busy = false; CAMP.pier = false; G.haelAt = null; document.body.classList.remove('campwake'); G.arrows = G.arrows.filter(a => !a.camp);
+    CAMP.on = false; CAMP.leaving = false; CAMP.hideHero = false; CAMP.nightK = 0; CAMP.folk = []; CAMP.busy = false; CAMP.pier = false; G.haelAt = null; document.body.classList.remove('campwake'); G.arrows = G.arrows.filter(a => !a.camp);
     if (CAMP.fire) { const k = PFX.indexOf(CAMP.fire); if (k >= 0) { pfxDrop(PFX[k]); PFX.splice(k, 1); } CAMP.fire = null; }
     const root = document.getElementById('creator'); root.classList.remove('camp', 'cpick', 'cpreview', 'ccustom'); root.style.cursor = '';
     const st = document.getElementById('stage'); if (st) { st.style.transform = ''; st.style.transition = ''; }

@@ -420,7 +420,7 @@
   }
 
   /* ---------- 카메라 ----------
-     화면 확대(#stage CSS scale)는 12/7에 뺐어요: 정수배가 아니라(3~4.3배) 도트가 고르지 않게 깨져서. 장면은 게임과 같은 배율 그대로,
+     화면 확대(#stage CSS scale)는 12/7에 뺐어요: 정수배가 아니라(3~4.3배) 도트가 고르지 않게 깨져서. 대신 장면 해상도를 반으로 해 정확히 2배(applyView),
      미리보기·꾸미기에서 사람을 화면 왼쪽(오른쪽은 설명 창)에 두는 건 카메라를 옮겨서 해요(CAMP.off, 장면 픽셀) */
   function focus() {
     if (CAMP.phase === 'pick') { const c = W2(0, -1.2); return [c.x, c.y, 1.15]; }
@@ -432,9 +432,17 @@
     if (!CAMP.on) return null; const [x, y, z] = focus(), q = project(x, y, z), o = CAMP.leaving ? null : CAMP.off;
     return o ? { sx: q.sx + o[0], sy: q.sy + o[1] } : q;
   }
+  // 2배 확대(12/7): 화면을 CSS로 늘리지 않고 장면 해상도를 반으로(engine setViewSize) — 장면 1픽셀 = 기기 픽셀 2k개(정수)라 도트가 안 깨져요.
+  // 보이는 가운데는 그대로 두고(G.cam 보정), 닫으면(close) 게임 해상도(메뉴 DISP.scale)로 돌아가요. 창 크기가 바뀌면 menu.js applyScale도 여기로(relayout)
+  const CAMP_ZOOM = 2;
+  function applyView(on) {
+    if (typeof window.ppView !== 'function' || typeof setViewSize !== 'function') return;
+    const base = ppView(window.DISP ? DISP.scale : undefined), v = on ? ppView(base.k * CAMP_ZOOM) : base, w0 = VW, h0 = VH;
+    if (setViewSize(v.w, v.h) && G.cam) { G.cam[0] += (w0 - VW) / 2; G.cam[1] += (h0 - VH) / 2; setView(G.cam[0], G.cam[1]); }
+  }
   function layout() {
     const st = document.getElementById('stage'); if (!st || !CAMP.on) return;
-    st.style.transform = ''; st.style.transition = '';
+    st.style.transform = ''; st.style.transition = ''; applyView(true);
     const vw = innerWidth, vh = innerHeight, narrow = vw < 760 || vh < 480, M = mapper();
     let tx = 0, ty = 0;   // 보일 자리를 화면 가운데에서 이만큼(화면 픽셀) 옮겨요
     if (CAMP.phase === 'pick') ty = vh * .03;
@@ -507,7 +515,7 @@
       put.push({ d, cx: cx | 0, cy: cy | 0, y: cy | 0 });
       d.classList.toggle('on', s.i === CAMP.hover);
     }
-    // 확대를 뺀 뒤로 사람들이 화면에서 가까워 이름표가 겹쳐요: 아래쪽(앞) 사람 것부터 제자리, 겹치는 건 그 위로 올려 쌓아요
+    // 사람들이 화면에서 가까워 이름표가 겹칠 수 있어요: 아래쪽(앞) 사람 것부터 제자리, 겹치는 건 그 위로 올려 쌓아요
     put.sort((a, b) => b.cy - a.cy);
     for (let i = 0; i < put.length; i++) {
       const a = put[i];
@@ -635,6 +643,7 @@
     if (CAMP.fire) { const k = PFX.indexOf(CAMP.fire); if (k >= 0) { pfxDrop(PFX[k]); PFX.splice(k, 1); } CAMP.fire = null; }
     const root = document.getElementById('creator'); root.classList.remove('camp', 'cpick', 'cpreview', 'ccustom'); root.style.cursor = '';
     const st = document.getElementById('stage'); if (st) { st.style.transform = ''; st.style.transition = ''; }
+    applyView(false);
     if (CAMP.labels) for (const d of CAMP.labels) d.style.display = 'none';
   }
   // 키보드: 고르기 ←→ Enter, 미리보기 ←→ Enter(이 직업으로) Esc(뒤로)
@@ -653,5 +662,5 @@
     }
     return false;
   }
-  window.Camp = { open, close, tick, draw, night, camAt, key, leave, backToPreview, wakeAt, morning, drawAsh, get on() { return CAMP.on; }, get phase() { return CAMP.phase; }, get pier() { return CAMP.on && CAMP.pier; }, get busy() { return CAMP.busy; }, get hideHero() { return CAMP.on && CAMP.hideHero; }, _: CAMP, select, toCustom, toPick };
+  window.Camp = { open, close, tick, draw, night, camAt, key, leave, backToPreview, wakeAt, morning, drawAsh, get on() { return CAMP.on; }, get phase() { return CAMP.phase; }, get pier() { return CAMP.on && CAMP.pier; }, get busy() { return CAMP.busy; }, get hideHero() { return CAMP.on && CAMP.hideHero; }, _: CAMP, select, toCustom, toPick, relayout: layout };
 })();

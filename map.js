@@ -124,6 +124,9 @@ window.migrateZones = c => {
   return c;
 };
 
+// 씨앗 난수로 섞기(피셔-예이츠). 12/7: 예전엔 sort(() => R() - .5)로 섞었는데, 무작위 비교 정렬은 엔진마다(같은 크롬도 처음 몇 번과 그 뒤가) 비교 횟수·순서가 달라
+// 같은 씨앗인데 곁길·공터·상자 자리가 기기마다·부를 때마다 달랐어요(파티 두 화면 지도가 어긋난 큰 원인)
+function mapShuffle(a, R) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function mapRng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -250,7 +253,7 @@ window.generateZone = function (z, seed) {
   // 2. side trails to hollows, sometimes two deep, off to either side of the way the trail runs there
   const heading = i => { const a = clearings[Math.max(0, i - 1)], b = clearings[Math.min(n - 1, i + 1)]; return Math.atan2(b.y - a.y, b.x - a.x); };
   const offTrail = (x, y, r) => paths.every(([a, b]) => segD(x, y, a, b) > r + 2);
-  const order = [1, 2, 3, 4, 5, 6, 1, 3, 5].sort(() => R() - .5);
+  const order = mapShuffle([1, 2, 3, 4, 5, 6, 1, 3, 5], R);
   let made = 0;
   for (const i of order) {
     if (made >= 9) break;

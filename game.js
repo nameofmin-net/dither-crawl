@@ -5317,11 +5317,11 @@ function interactAt() {
 const ATK_IA = { npc: 1, merch: 1, chest: 1, way: 1, rift: 1 };
 function atkInteract(it = interactAt()) {
   if (!it || !it.lb || !(ATK_IA[it.kind] || MAP.town) || G.paused || G.over) return null;
-  const p = G.player;
-  for (const e of G.enemies) {   // 둘레 5칸에 적이 있으면 공격 그대로 (수련장 허수아비는 그 사람보다 가까울 때만)
+  const p = G.player, yh = G.yard && G.time - G.yard.at < 1.5;   // yh: 방금(1.5초 안) 허수아비를 쳤어요 — 치다가 교관 쪽으로 밀려도 공격 그대로
+  for (const e of G.enemies) {   // 둘레 5칸에 적이 있으면 공격 그대로 (수련장 허수아비는 그 사람보다 가까울 때, 또는 방금 쳤고 6칸 안이면)
     if (e.state === 'dead' || e.state === 'spawn' || e.offstage) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
-    if (e.yard ? d < it.d : d - (e.r || .5) < 5) return null;
+    if (e.yard ? d < it.d || (yh && d < 6) : d - (e.r || .5) < 5) return null;
   }
   return it;
 }

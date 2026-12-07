@@ -2948,7 +2948,7 @@ function planPhase() {
   if (L.kind === 'bite') {   // 가장자리: a bite out of the rim between each pair of braziers
     const fa = GATE_FIRES.map(f => Math.atan2(Math.sin(f.a), Math.cos(f.a))).sort((a, b) => a - b), cands = [];
     for (let k = 0; k < fa.length; k++) { const a0 = fa[k], a1 = k + 1 < fa.length ? fa[k + 1] : fa[0] + 6.283, gap = a1 - a0; if (gap > .3 && gap < 1.2) cands.push({ a: a0 + gap / 2, half: gap / 2 }); }
-    for (const c of cands.sort(() => R() - .5)) {
+    for (const c of mapShuffle(cands, R)) {   // 12/7 무작위 비교 정렬 대신(엔진마다 결과가 달라 파티 두 화면의 2페이즈 지형이 어긋날 수 있었어요)
       if (P.shapes.length >= L.n) break;
       if (Math.abs(angDiff(c.a, ga)) < .8 || xas.some(a => Math.abs(angDiff(c.a, a)) < .7)) continue;
       const s = { bite: true, a: c.a, w: Math.max(.12, c.half - 1.5 / (R0.r - 1.7)), D: L.D[0] + R() * (L.D[1] - L.D[0]) };

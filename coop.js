@@ -456,7 +456,11 @@
   const layHash = () => { const r = rawLayout(); return r ? strHash(r) : ''; };
   const LAYS = new Map();   // 받아 둔 방장 지도 틀 (구역:씨앗 → JSON), 같은 지도로 다시 가면 또 써요
   function layoutOf(z) {   // changeZone이 지도를 만들 때: 방장 지도 틀을 받은 길이면 그것(새 사본), 아니면 null(제 씨앗으로 만들어요)
-    if (S.on && S.host) return null;   // 방장은 제 씨앗으로 (zoneInfo가 만들어 둔 지도 틀 기억은 그대로 → 명단 지문도 같은 글)
+    if (S.on && S.host) {   // 방장: 친구에게 보낸 지도 틀(zoneInfo → layFor) 그대로 구워요 — 같은 씨앗을 다시 만들면 혹시라도 달라질 수 있는 일을 막아요(12/7: 예전 map.js는 무작위 비교 정렬 탓에 부를 때마다 달랐어요)
+      const sd = G.rift && G.rift.z === z ? G.rift.seed : C.seeds[z];
+      if (z >= 0 && rawS && rawK === `${z}:${sd}`) try { return JSON.parse(rawS); } catch (e) {}
+      return null;
+    }
     rawK = '';
     const F = S.on && S.guest ? S.follow : null;
     if (!F || F.z !== z || z < 0) return null;

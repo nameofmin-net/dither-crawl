@@ -88,7 +88,7 @@ const CLOCK = `(() => {
     const P = info.plaza, W0 = info.way;
     const Q = id => info.quarters.find(q => q.id === id);
     const SH = [[1, P.x - 1, P.y + 6], [2, info.pier.x1 + 3.5, info.pier.y0 - 7], [3, (W0.x + info.portal.x) / 2, W0.y - 1],
-      [4, Q('market').x + 1, Q('market').y + 3], [5, Q('smith').x - 1, Q('smith').y + 2.5], [6, Q('luck').x + 1, Q('luck').y - 2], [7, Q('yard').x + 3, Q('yard').y - 4]];
+      [4, Q('market').x + 1, Q('market').y + 3], [5, Q('smith').x - 1, Q('smith').y + 2.5], [6, Q('luck').x + 1, Q('luck').y - 2], [7, Q('yard').x + 8, Q('yard').y - 1]];
     for (const [n, x, y] of SH) {
       await page.evaluate(([x, y]) => { const p = G.player; p.x = x; p.y = y; p.yaw = .8; G.cam = null; for (let k = 0; k < 150; k++) __tick(1000 / 60); }, [x, y]);
       // 게임 화면 가운데(주인공 둘레)를 반만 잘라 두 배로: 구역 하나가 크게 보이게

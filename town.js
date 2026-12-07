@@ -710,7 +710,7 @@ function plazaDeco() {
     else { cube(x - .45, y - .45, 0, x + .45, y + .45, .5, (f, a2, z, base, ix, iy) => wStone({ c: TW.stoneW })(a2, z, base, ix, iy)); flowers(x, y, .35, 8, (x * 7) | 0); bush(x, y, .3, [80, 130, 66]); OBSTACLES.push({ kind: 'none', x, y, r: .55 }); }
   }
   // 거리 등: 길 가장자리에
-  for (const [x, y, sx, sy] of [[44, -.4, .3, -.3], [36.6, 4.5, .3, -.3], [49.3, -9.2, -.3, -.3], [46.2, -14.4, -.3, -.3], [64.4, -7.7, .3, -.3], [68.5, -12.6, .3, -.3], [70.5, -.8, .3, -.3], [78.5, -.7, .3, -.3], [60.5, 9.9, .3, -.3], [47.6, 9.3, .3, -.3], [52.6, -17.6, .3, -.3], [62.6, -16.6, .3, -.3], [31.6, -9.4, .3, -.3], [31.4, 10.7, .3, -.3]]) lampPost(x, y, 2.5, [sx, sy]);
+  for (const [x, y, sx, sy] of [[44, -.4, .3, -.3], [41.4, 4.6, .3, -.3], [49.3, -9.2, -.3, -.3], [46.2, -14.4, -.3, -.3], [64.4, -7.7, .3, -.3], [68.5, -12.6, .3, -.3], [70.5, -.8, .3, -.3], [78.5, -.7, .3, -.3], [60.5, 9.9, .3, -.3], [47.6, 9.3, .3, -.3], [52.6, -17.6, .3, -.3], [62.6, -16.6, .3, -.3], [31.6, -9.4, .3, -.3], [31.4, 10.7, .3, -.3]]) lampPost(x, y, 2.5, [sx, sy]);
   // 장터 깃발 줄·노점·수레
   const M = MAP.quarters.find(q => q.id === 'market');
   if (M) {
@@ -992,7 +992,7 @@ const FOLK_LOOK = [
 ];
 // 마을 사람: 길(MAP.walks)을 따라 오가다 끝에서 잠깐 서요. 고양이는 화덕 옆, 닭은 텃밭에
 function drawTownFolk() {
-  const W0 = MAP.walks; if (!W0) return;
+  const W0 = MAP.walks; if (!W0 || (window.Camp && Camp.on)) return;   // 나루터 야영지(밤): 마을 사람들은 집에 들어갔어요
   const t = G.time, P = G.player;
   W0.forEach((route, i) => {
     const segs = []; let tot = 0; for (let k = 1; k < route.length; k++) { const l = Math.hypot(route[k][0] - route[k - 1][0], route[k][1] - route[k - 1][1]); segs.push(l); tot += l; }
@@ -1035,6 +1035,7 @@ function drawNpcs() {
   if (!MAP.town) return;
   const p = G.player;
   for (const b of MAP.buildings) {
+    if (b.type === 'quest' && G.haelAt) { drawHaelWake(b, G.haelAt); continue; }   // 나루터에서 깨어날 때(12/7): 하엘은 짚자리 머리맡에
     const q = project(b.nx, b.ny, 1);
     if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 40 || q.sy > clipY1 + 40) continue;
     XRAY = typeof hlOn === 'function' ? hlOn(b, b.nx, b.ny) : null;   // 말을 걸 수 있는 주인: 몸 픽셀을 모아 노란 테두리 (game.js drawHl)
@@ -1089,6 +1090,17 @@ function drawNpcs() {
   XRAY = null;
   drawTownFolk();
   drawTownLife();
+}
+// 깨어날 때의 하엘: 짚자리 머리맡에 한쪽 무릎을 꿇고 앉아, 손등불을 들고 내려다봐요 (불빛은 camp.js night가 G.haelAt.lamp로)
+function drawHaelWake(b, A) {
+  const p = G.player; XRAY = null;
+  const yaw = p ? Math.atan2(p.y - A.y, p.x - A.x) : b.face, br = Math.sin(G.time * 1.6) * .03;
+  const hand = figure(A.x, A.y, yaw, { crouch: .78, lean: .34 + br, stance: .34, armR: 1.05, armL: .35 }, NPC_LOOK[b.type], dynamicAdd);
+  const lx = hand[0], ly = hand[1], lz = hand[2] - .22;
+  capsule([lx, ly, hand[2]], [lx, ly, lz + .16], .012, .012, () => [60, 56, 60], 'solid');   // 고리
+  obb([lx, ly, lz], [.09, 0, 0], [0, .09, 0], [0, 0, .12], LAMP_C, 'gloss');
+  sphere(lx, ly, lz + .15, .07, [64, 60, 70], 'solid');
+  A.lamp = [lx, ly, lz];
 }
 function nearNpc(r = 2.4) {
   if (!MAP.town || !G.player) return null;

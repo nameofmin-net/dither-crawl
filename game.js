@@ -3891,6 +3891,12 @@ function proTick(dt) {
     if (P.t > 1.4 && !P.done) { P.done = true; endPrologue(); }
   }
 }
+const WAKE_LINES = ['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.',
+  '사흘 전 새벽, 나룻배 사공이 강가 갈대밭에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.',
+  '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?',
+  '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.',
+  '이름도 얼굴도 잘 기억이 안 난다고요? …괜찮아요. 마침 오늘 밤 나루터엔 떠돌이 모험가들이 묵어 가거든요.',
+  '저 불가에 앉아 몸 좀 녹여요. 다들 제 무기를 손질하고 있을 텐데, 쥐어 보면 손이 먼저 기억해 낼지도 몰라요.'];
 function endPrologue() {
   const P = G.pro;
   const v = document.createElement('div'); v.id = 'problack'; v.innerHTML = '<p>…</p>'; document.body.appendChild(v);
@@ -3899,11 +3905,17 @@ function endPrologue() {
     G.pro = null; document.body.classList.remove('pro');   /* still no saving until the character is made */ ST = computeStats();
     changeZone(-1, 'start');
     const wait = setInterval(() => { if (G.changing) return; clearInterval(wait); v.classList.add('out'); setTimeout(() => v.remove(), 1600);
-      const p = G.player; p.yaw = -.785; G.wakeMat = { x: p.x, y: p.y, yaw: p.yaw }; G.wake = { t0: performance.now() }; G.bareTown = true; G.paused = true; G.keys.clear();
+      // 나루터에서 깨어나기 (12/7): 해질녘, 나루터 모닥불 옆 짚자리. 불가엔 하룻밤 묵어 가는 모험가들, 머리맡엔 등불을 든 하엘 (camp.js 'wake')
+      const p = G.player, wk = window.Camp && Camp.wakeAt ? Camp.wakeAt() : null;
+      if (wk) { p.x = wk.x; p.y = wk.y; p.yaw = wk.yaw; G.haelAt = { x: wk.hael.x, y: wk.hael.y }; Camp.open('wake'); G.cam = null; document.body.classList.add('campwake'); } else p.yaw = -.785;
+      G.wakeMat = { x: p.x, y: p.y, yaw: p.yaw }; G.wake = { t0: performance.now() }; G.bareTown = true; G.paused = true; G.keys.clear();
       setTimeout(() => sound('roll', .5), 2400); setTimeout(() => sound('roll', .4), 4400);
-      setTimeout(() => { G.wake = null; G.paused = false; }, WAKE_T * 1000);
-      setTimeout(() => playScene(['정신이 들어요? 다행이다… 사흘을 꼬박 잠들어 있었어요.', '나룻배 사공이 강가에 쓰러져 있는 당신을 건져 왔어요. 몸에 걸친 거라곤 다 타 버린 천 조각뿐이었고요.', '그날 밤 동쪽 하늘이 갈라지면서 불꽃이 쏟아졌어요. 혹시… 거기서 뭔가 본 거예요?', '…용이라고요? 설마. 그래도 꿈은 아니었나 봐요. 그날부터 광장의 큰 등불이 흔들리기 시작했거든요.', '그런데… 이름이 뭐였죠? 얼굴도 잘 기억이 안 나요. 거울 앞에 한번 서 봐요.'],
-        () => { G.bareTown = false; window.titleOpen = true; openCreator(); }, { title: '등불 나루에서 눈을 뜨다' }), WAKE_T * 1000 + 400);
+      setTimeout(() => { G.wake = null; if (!(window.Camp && Camp.on)) G.paused = false; }, WAKE_T * 1000);
+      setTimeout(() => playScene(WAKE_LINES, () => {   // 불가로: 디더 막 뒤에서 모험가들 사이에 앉고 → 고르기
+        window.titleOpen = true; G.paused = true; G.keys.clear();
+        const go = () => { G.bareTown = false; G.wakeMat = null; G.haelAt = null; document.body.classList.remove('campwake'); openCreator(); };
+        if (window.Camp && Camp.on && window.TitleFx && TitleFx.veil) TitleFx.veil(go); else go();
+      }, { title: '나루터에서 눈을 뜨다' }), WAKE_T * 1000 + 400);
     }, 100);
   }, 2600);
 }
@@ -3966,6 +3978,7 @@ function drawTorch() {
 Object.assign(window, { proTick, darkPass, drawTorch, drawDragon, drawProBeam, startPrologue });   /* this block is not the top level */
 function changeZone(z, side, msg) {
   if (G.changing) return;
+  G.campAsh = null;   // 나루터의 꺼진 모닥불(첫 아침)은 마을을 떠나면 치워요
   if (window.Coop && Coop.on) Coop.zoneChange(z, side);   // 협동(coop.js): 방장은 친구에게 어디로 가는지 알리고, 친구가 제 발로 가면 파티와 떨어져요
   G.changing = true; sound('gate');
   const from = MAP.zone;
@@ -13844,7 +13857,7 @@ const NPC_TALK = {
 /* ---------- 첫 방문 (12/2): 가게 주인이 처음 한 번 제 가게를 소개해요(대화 장면, 주인 얼굴). 끝나면(건너뛰어도) 그 가게 창이 열려요.
    하엘은 처음 말을 걸면 1장 대신 마을부터 둘러보라고 하고(HAEL_TOUR), 다 둘러보고 돌아오면 한마디(HAEL_BACK) 뒤에 게시판이 열려요.
    본 곳은 C.met에 (예전 저장은 migrateTut이 다 본 것으로) ---------- */
-const HAEL_TOUR = ['거울 앞에 선 모습, 제법 모험가 같네요. 몸은 좀 괜찮아요?',
+const HAEL_TOUR = ['푹 잤어요? 어젯밤 무기를 쥔 손을 보니 제법 모험가 같던데요. 몸은 좀 괜찮아요?',
   '부탁하고 싶은 게 있는데… 그 전에 나루부터 둘러봐요. 여기서 지내려면 알아 둘 게 많거든요.',
   '나루는 구역마다 가게가 있어요. 북서쪽 장터 거리엔 잡화점, 북동쪽 골목엔 대장간, 강가 나루터엔 창고, 남서쪽 점술 숲엔 미미의 운수 상자 노점. 한 번씩 들러서 인사해 두면 다들 반가워할 거예요.',
   '큰 등불 옆 이정표 돌도 꼭 만져 봐요. 그리고 남쪽 수련장의 도윤 씨가 허수아비로 몸 푸는 걸 도와줄 거예요.',
@@ -15332,6 +15345,7 @@ function update(dt) {
   if (saveDirty && (saveTimer += dt) > 1.5) { saveTimer = 0; save(); }
   else if ((saveAge += dt) > 8) saveNow();
   if (window.creatorScene && window.creatorTick) window.creatorTick(dt);
+  else if (window.Camp && Camp.on && G.paused) { G.time += dt; Camp.tick(dt); }   // 나루터에서 깨어나는 동안(camp.js 'wake'): 세상은 멈춰도 모닥불·모험가는 움직여요
   if (G.pro && !G.paused) proTick(dt);
   if (G.paused) return;
   if (G.slowT > 0) { G.slowT -= dt; dt *= G.slowT > .4 ? .22 : .22 + (1 - G.slowT / .4) * .78; if (G.slowT <= 0) G.killCam = null; }
@@ -19817,6 +19831,7 @@ function draw() {
   drawNpcs(); drawBeacon();   // drawNpcs·drawMerchant: 상호작용할 사람은 hlOn으로 몸 픽셀을 모아요 (노란 테두리)
   for (const d of G.drops) drawDrop(d);
   if (G.wakeMat && MAP.town) drawWakeMat();
+  if (G.campAsh && MAP.town && window.Camp) Camp.drawAsh();   // 나루터의 꺼진 모닥불 (camp.js, 첫 아침)
   const CP = window.Camp && Camp.on;   // 야영지 (camp.js): 고르는 동안 주인공은 숨고, 모닥불 둘레의 사람·소품을 그려요
   const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); if (window.Coop && Coop.on) Coop.draw(); drawShades(); drawKnives(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }   // 귀환: 몸이 빛으로 흩어짐·맺힘 (recallVeil) · 프롤로그 횃불·용·숨결
   if (CP) Camp.draw();
@@ -21630,6 +21645,7 @@ addEventListener('keydown', e => {
   if (skPick.on) { if (k === 'escape' || k === 'u') skPickClose(); return; }   // 폰 스킬 버튼 배치 창 (패드 B = Esc)
   if (G.bossIntro) { if (['escape', ' ', 'enter'].includes(k)) bossIntroEnd(); return; }
   if (G.scene) { if (k === 'escape') sceneEnd(); else if ([' ', 'enter', 'f', 'j'].includes(k)) sceneNext(); return; }
+  if (document.body.classList.contains('campwake')) return;   // 나루터에서 깨어나는 동안: 창·메뉴 키는 안 받음 (HUD가 숨어 있어서)
   if ($('achdlg') && $('achdlg').classList.contains('open')) { if (k === 'escape' || k === 'y') toggleAch(false); return; }
   // 스킬 창: U를 다시 누르면 닫히고, 다른 창(가방·능력치·메뉴·업적) 키를 누르면 스킬 창을 닫고 그 창을 연다
   if (townOpen && townOpen.type === 'skills' && ['u', 'i', 'tab', 'p', 'm', 'y'].includes(k)) { closeTown(); if (k === 'u') return; }
@@ -22538,20 +22554,29 @@ if ($('opening')) {
     // 걸어 나가기: the panel slides away, the camera pulls back, the hero turns and walks off along the path, then the adventure starts
     const p = G.player; if (p.walkOut > 0) return;
     $('creator').classList.remove('open'); p.at = null; p.atk = 0; p.yaw = Math.atan2(1, 1);
-    if (window.Camp && Camp.on) {   // 야영지: 불 앞에서 돌아서 어둠 쪽으로 걸어 나가면 디더 막이 덮이고, 걷히면 아침의 광장
+    if (window.Camp && Camp.on) {   // 야영지: 부두 끝에서 불가로 걸어 돌아가면 디더 막이 덮이고(잠듦), 걷히면 꺼진 모닥불 옆의 아침 (Camp.morning)
+      if (Camp.busy) { $('creator').classList.add('open'); return; }
       sound('equip'); clearInterval(prevT); Camp.leave(); p.walkOut = 2.6; p.walkDone = null;
-      const go = () => { p.walkOut = 0; p.gaitK = 0; startAdventure(); };
-      if (window.TitleFx && TitleFx.veil) setTimeout(() => TitleFx.veil(go), 650); else setTimeout(go, 1300);
+      if (Camp.pier) { const F = Camp._.F; p.yaw = Math.atan2(F.y - p.y, F.x - p.x); }
+      const go = () => { p.walkOut = 0; p.gaitK = 0; startAdventure(); if (Camp.morning) Camp.morning(); };
+      if (window.TitleFx && TitleFx.veil) setTimeout(() => { campSleep(); TitleFx.veil(go, null, 2300); }, 650); else setTimeout(go, 1300);
       return;
     }
     sound('equip'); p.walkOut = 1.3; p.walkDone = startAdventure;
     setTimeout(() => { if (p.walkDone) { p.walkOut = 0; p.gaitK = 0; const f = p.walkDone; p.walkDone = null; f(); } }, 1800);   // a slow frame rate never leaves you stuck
   });
+  // 잠드는 글: 디더 막이 다 덮인 동안 가운데에 한 줄 (TitleFx.veil이 걷히기 시작하면 사라짐)
+  function campSleep() {
+    const d = document.createElement('div'); d.id = 'campsleep'; d.textContent = '불가로 돌아와 앉자, 금세 눈꺼풀이 무거워졌다…';
+    d.style.cssText = 'position:fixed;inset:0;z-index:401;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#d8c8a8;font-size:24px;font-family:Galmuri11,sans-serif;text-shadow:0 2px 0 #000;opacity:0;transition:opacity .6s';
+    if (document.documentElement.classList.contains('touch')) d.style.fontSize = '20px';
+    document.body.appendChild(d); setTimeout(() => d.style.opacity = 1, 500); setTimeout(() => d.style.opacity = 0, 2700); setTimeout(() => d.remove(), 3400);
+  }
   function startAdventure() {
     const look = C.look || {}; C = newCharacter(); C.look = look; C.name = ($('cname').value || '').trim().slice(0, 12) || '모험가'; setStartWeapon(look.wpn || 0);
     C.storyGate = true; C.needIntro = true; C.zone = -1; C.tut = 0; C.tutV = TUT_V; C.met = {}; G.tutT = null;   // 새 모험은 마을에서, 하엘의 이야기부터 (마을 안내 → 1장)
     keepC = null; G.kills = 0; noSave = !!(window.TRAIN || window.GALLERY); closeTitle(); G.wakeMat = null;
-    setTimeout(() => { if (C.needIntro) { toast(`등불 나루<small>광장 서쪽 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); } }, 1200);
+    setTimeout(() => { if (C.needIntro) { toast(`등불 나루의 아침<small>나루터 동쪽, 의뢰 게시판의 하엘에게 말을 걸어요 (F)</small>`, 4); updateQuestHud(); } }, 1200);
   }
 }
 if (!window.TRAIN) openTitle();   // 훈련장은 캐릭터 선택 없이 바로

@@ -3,7 +3,7 @@
 // → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 아이템 버리기(서로 넘겨주기) → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
 // → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 둘 다 쓰러진 뒤 「던전 초입부터」 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
 // 균열에서는 친구의 평타·스킬이 방장 화면에(그림자 세계)·즉사기 바닥이 두 화면에 같음·투사체 복사(#94 단계)
-// 두 화면 똑같이(12/6): 상인 물건 하나·모험가 모습·쉼터 등불·이정표 돌·위험 지대와 그림(5-2·5-3), 떨어진 친구가 방장 구역에 와도 방장 지도·지도 틀이 어긋난 기기(6-1·6-2)
+// 두 화면 똑같이(12/6): 상인 물건 하나·모험가 모습·쉼터 등불·이정표 돌·위험 지대와 그림(5-2·5-3), 떨어진 친구가 방장 구역에 와도 방장 지도·지도 틀이 어긋난 기기도 한 번만 굽기(6-1·6-2)
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -75,6 +75,7 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
     page.on('pageerror', e => { errs[tag].push(e.message); console.error(tag, 'page error:', e.message); });
     page.on('console', m => { if (/\[dc\]/.test(m.text()) || (m.type() === 'warning' && /coop/.test(m.text()))) console.log(tag, m.text()); });
     await page.addInitScript(`window.COOP_TEST = { auth: async () => ({ uid: '${uid}', token: 't-${uid}' }), fast: true };
+      { window.__sent = {}; const sd0 = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (d) { const mt = typeof d === 'string' && /^\{"t":"([^"]+)"/.exec(d); if (mt) window.__sent[mt[1]] = (window.__sent[mt[1]] || 0) + 1; if (window.__noL && typeof d === 'string' && d.includes('"t":"zone"')) { try { const m = JSON.parse(d); if (m.t === 'zone' && m.Z) { m.Z.L = null; d = JSON.stringify(m); } } catch (e) {} } return sd0.call(this, d); }; }   // 보낸 메시지 수 · 지도 틀 없이 온 이동 알림 흉내(6-2)
       if (${!!process.env.DBG}) { const sd = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (d) { try { const m = JSON.parse(d); if (['go','zone','apart','ready','roster','nogo','exit','leave','end','door','phase','dopen'].includes(m.t)) console.log('[dc] ' + performance.now().toFixed(0) + ' ' + d.slice(0, 120)); } catch (e) {} return sd.call(this, d); }; }   // DBG=1: 오가는 메시지 기록
       const si = window.setInterval; window.setInterval = (fn, ms, ...a) => (ms === 100 && String(fn).includes('dummies')) ? 0 : si(fn, ms, ...a);`);   // 훈련장의 허수아비 되살리기는 끔
     await page.route(/firestore\.googleapis\.com/, fakeFs);
@@ -321,14 +322,22 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await H.evaluate(() => changeZone(2, 'start'));
   await until(Gp, () => !G.changing && MAP.zone === 2 && Coop.synced, '방장이 와서 붙음', 60000).then(() => ok(true, '떨어진 친구가 있는 구역으로 방장이 오면 친구가 방장 지도로 다시 구움')).catch(e => ok(false, e.message));
   await settled(H, '방장 명단'); await sleep(500); await sameMap('그때 두 화면 지도가 픽셀까지 같음');
-  // 6-2. 같이 있을 때 친구가 이정표 돌로 다른 구역 → 방장도 같이 / 친구 기기 지도 틀이 어긋나면(판·기기 차이 흉내) 방장 지도 틀을 받아 다시 구움
-  await Gp.evaluate(() => { const g = window.generateZone; window.__gz = g; window.generateZone = function (z, s) { const m = g(z, s); m.clearings = m.clearings.map(c => ({ ...c, x: c.x + .37 })); return m; }; });
+  // 6-2. 같이 있을 때 친구가 이정표 돌로 다른 구역 → 방장도 같이 / 친구 기기 지도 틀이 어긋나도(판·기기 차이 흉내) 방장이 이동을 알릴 때 실어 보낸 지도 틀로 처음부터 한 번만 구움(12/7: 예전엔 제 지도로 먼저 굽고 방장이 끝난 뒤 한 번 더)
+  await Gp.evaluate(() => { const g = window.generateZone; window.__gz = g; window.generateZone = function (z, s) { const m = g(z, s); m.clearings = m.clearings.map(c => ({ ...c, x: c.x + .37 })); return m; };
+    window.__cz = []; const cz = window.changeZone; window.__czf = cz; window.changeZone = function (z, s) { window.__cz.push(z); return cz.apply(this, arguments); }; window.__sent['lay?'] = 0; });
   await Gp.evaluate(() => wayGo(1));
   await until(H, () => !G.changing && MAP.zone === 1 && Coop.synced, '방장도 이정표 돌로', 60000).then(() => ok(true, '같이 있을 때 친구가 이정표 돌을 쓰면 방장도 같이')).catch(e => ok(false, e.message));
-  await until(Gp, () => !G.changing && MAP.zone === 1 && Coop.synced && Coop._test.S().layAsk === '1:' + MAP.seed, '친구 지도 틀 받음', 60000).catch(e => ok(false, e.message));
+  await until(Gp, () => !G.changing && MAP.zone === 1 && Coop.synced, '친구 같이', 60000).catch(e => ok(false, e.message));
+  await settled(H, '방장 명단'); await sleep(1500);
+  { const g = await Gp.evaluate(() => ({ cz: window.__cz.slice(), lay: window.__sent['lay?'] || 0 })); ok(g.cz.length === 1 && !g.lay, `지도 틀이 어긋난 기기도 한 번만 구움 (굽기 ${g.cz.length}번, lay? ${g.lay})`); }
+  await sameMap('그때 두 화면 지도가 픽셀까지 같음');
+  // 지도 틀 없이 온 이동 알림(예전 판 흉내): 친구가 제 지도로 굽고 명단 지문이 다르면 방장 지도 틀을 받아 다시 구움(남겨 둔 안전장치)
+  await H.evaluate(() => { window.__noL = true; });
+  await H.evaluate(() => changeZone(2, 'start'));
+  await until(Gp, () => !G.changing && MAP.zone === 2 && Coop.synced && Coop._test.S().layAsk === '2:' + MAP.seed, '친구 지도 틀 받음', 60000).catch(e => ok(false, e.message));
   await until(Gp, () => !G.changing && Coop.synced, '친구 다시 같이', 60000).catch(e => ok(false, e.message));
-  await settled(H, '방장 명단'); await sleep(500); await sameMap('지도 틀이 어긋난 기기도 방장 지도 틀을 받아 픽셀까지 같음');
-  await Gp.evaluate(() => { window.generateZone = window.__gz; });
+  await settled(H, '방장 명단'); await sleep(500); await sameMap('지도 틀 없이 와도 방장 지도 틀을 받아 픽셀까지 같음');
+  await H.evaluate(() => { window.__noL = false; }); await Gp.evaluate(() => { window.generateZone = window.__gz; window.changeZone = window.__czf; });
 
   // 7. 균열: 방장이 층을 고르면 같이, 체력 ×3, 친구가 출구에 닿으면 아래층, 방장이 마을로 나가면 따라감
   await H.evaluate(() => startRift(1));

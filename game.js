@@ -3160,6 +3160,7 @@ function drawPhase() {
 }
 function resetWorld() {
   DOOR_SHUT = false; GATE_FIRES.length = 0;
+  swayOn = true; LEAF_STILL = false;   // 12/7 굽기마다 같은 데서 시작: 전 구역 꾸밈(굴·사막 등)이 swayOn을 false로 남기면 다음 구역 큰 나무가 흔들림 없이 구워져 같은 지도 틀인데 픽셀이 달랐어요(파티 두 화면이 어긋남)
   OBSTACLES.length = 0; tufts.length = 0; leaves.length = 0; glowSpots.length = 0; fires.length = 0; beacons.length = 0;
   applyRegion(MAP.cave ? 'cave' : MAP.region || 0);
   kinds.fill(0); ground.fill(0); shadowMask.fill(0); staticShadow.fill(0);

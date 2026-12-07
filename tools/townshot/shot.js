@@ -61,7 +61,8 @@ const CLOCK = `(() => {
 
   // 전경: 세상 픽셀을 넓게 한 번 그려 그 칸을 PNG로
   const all = await page.evaluate(() => {
-    const pts = [...MAP.buildings.flatMap(b => [[b.x, b.y]]), [MAP.pier.x0 - 4, MAP.pier.y1], [MAP.exits[0].x, MAP.exits[0].y], ...(MAP.shots || []).map(s => [s.x, s.y])];
+    const pts = [...MAP.buildings.flatMap(b => [[b.x, b.y]]), [MAP.pier.x0 - 4, MAP.pier.y1], [MAP.exits[0].x, MAP.exits[0].y], ...(MAP.shots || []).map(s => [s.x, s.y]),
+      ...MAP.clearings.flatMap(c => [[c.x - c.r, c.y], [c.x + c.r, c.y], [c.x, c.y - c.r], [c.x, c.y + c.r]])];   // 12/7: 공터 끝까지 (남쪽 개울가 풀밭)
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const [x, y] of pts) for (const z of [0, 6]) { const q = project(x, y, z); x0 = Math.min(x0, q.sx); x1 = Math.max(x1, q.sx); y0 = Math.min(y0, q.sy); y1 = Math.max(y1, q.sy); }
     x0 = Math.max(0, (x0 - 70) | 0); y0 = Math.max(0, (y0 - 70) | 0); x1 = Math.min(W - 1, (x1 + 70) | 0); y1 = Math.min(H - 1, (y1 + 50) | 0);
@@ -87,7 +88,7 @@ const CLOCK = `(() => {
     const P = info.plaza, W0 = info.way;
     const Q = id => info.quarters.find(q => q.id === id);
     const SH = [[1, P.x - 1, P.y + 6], [2, info.pier.x1 + 3.5, info.pier.y0 - 7], [3, (W0.x + info.portal.x) / 2, W0.y - 1],
-      [4, Q('market').x + 1, Q('market').y + 3], [5, Q('smith').x - 1, Q('smith').y + 2.5], [6, Q('luck').x + 1, Q('luck').y - 2], [7, Q('yard').x + 3, Q('yard').y - 4]];
+      [4, Q('market').x + 1, Q('market').y + 3], [5, Q('smith').x - 1, Q('smith').y + 2.5], [6, Q('luck').x + 1, Q('luck').y - 2], [7, Q('yard').x + 8, Q('yard').y - 1]];
     for (const [n, x, y] of SH) {
       await page.evaluate(([x, y]) => { const p = G.player; p.x = x; p.y = y; p.yaw = .8; G.cam = null; for (let k = 0; k < 150; k++) __tick(1000 / 60); }, [x, y]);
       // 게임 화면 가운데(주인공 둘레)를 반만 잘라 두 배로: 구역 하나가 크게 보이게

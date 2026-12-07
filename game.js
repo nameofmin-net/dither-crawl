@@ -399,7 +399,7 @@ function pitColor(x, y, ix, iy, i, h, fine, gd) {
     let k = clamp(Math.floor(3.2 - t * 2.4 + (noise(x * .6, y * .6) - .5) * .9 + (b - .5) * .7), 0, 3);
     if (under) k = Math.max(0, k - 1);
     if (fine > .62 && !under && hash(ix * 7, iy * 3) < .5) {   // 물결: dashes that run downstream (drawPitFx)
-      const fp = flowPhase(x, y), cr = crossPhase(x, y);
+      const fp = MAP.town ? -x : flowPhase(x, y), cr = crossPhase(x, y);   // 마을 개울은 늘 서쪽(강)으로 흘러요
       if (fracP(cr * 1.6 + noise(x * 1.7, y * 1.7) * .8) < .3) pushPitFx(i, 0, fp * .3 + noise(x * 3, y * 3) * .3, rgb(...W5[Math.min(4, k + 2)]), 0);
     }
     return rgb(...W5[k]);
@@ -459,7 +459,7 @@ function deckColor(br, x, y, ix, iy, i, fine) {
 // every pixel of ground goes through here first when there is a band (or sky) on the map; 0 = ordinary ground, paint on
 function pitPixel(x, y, ix, iy, i, d, fine) {
   if (ix === 0 && iy === 0) pitTop.fill(-1e6);
-  const gd = GAPS.length ? gapDistFast(x, y) : -9, solid = gd <= 0 && !(FLOAT && d > ISLE_EDGE);
+  const gd = GAPS.length ? gapDistFast(x, y) : -9, solid = (gd <= 0 || (MAP.water && x < waterLine(y))) && !(FLOAT && d > ISLE_EDGE);   // 마을 개울(12/7): 강에 닿은 끝은 강물 그대로
   if (solid) pitTop[ix] = iy;
   const br = BRIDGES.length && (gd > -1.5 || !solid) ? bridgeAt(x, y) : null;
   if (br) { const c = deckColor(br, x, y, ix, iy, i, fine); if (c) { kinds[i] = KIND_FLOOR; return c; } }
@@ -5317,11 +5317,11 @@ function interactAt() {
 const ATK_IA = { npc: 1, merch: 1, chest: 1, way: 1, rift: 1 };
 function atkInteract(it = interactAt()) {
   if (!it || !it.lb || !(ATK_IA[it.kind] || MAP.town) || G.paused || G.over) return null;
-  const p = G.player;
-  for (const e of G.enemies) {   // 둘레 5칸에 적이 있으면 공격 그대로 (수련장 허수아비는 그 사람보다 가까울 때만)
+  const p = G.player, yh = G.yard && G.time - G.yard.at < 1.5;   // yh: 방금(1.5초 안) 허수아비를 쳤어요 — 치다가 교관 쪽으로 밀려도 공격 그대로
+  for (const e of G.enemies) {   // 둘레 5칸에 적이 있으면 공격 그대로 (수련장 허수아비는 그 사람보다 가까울 때, 또는 방금 쳤고 6칸 안이면)
     if (e.state === 'dead' || e.state === 'spawn' || e.offstage) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
-    if (e.yard ? d < it.d : d - (e.r || .5) < 5) return null;
+    if (e.yard ? d < it.d || (yh && d < 6) : d - (e.r || .5) < 5) return null;
   }
   return it;
 }

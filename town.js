@@ -110,6 +110,7 @@ const ICONS = {   // 간판 그림 8x6: . 비움, 나머지는 ICON_C 색
   trainer: ['w......w', '.w....w.', '..w..w..', '...ww...', '..o..o..', '.o....o.'],
   home:    ['........', '...rr...', '..rrrr..', '.rrrrrr.', '..wwww..', '..w..w..'],
   gate:    ['...kk...', '..kyyk..', '..kyyk..', '..kyyk..', '...kk...', '...kk...'],
+  mill:    ['.o.oo.o.', '..oooo..', 'oooyyooo', 'oooyyooo', '..oooo..', '.o.oo.o.'],   // 물레방아 바퀴
 };
 const ICON_C = { g: [120, 190, 120], w: [236, 236, 236], r: [210, 60, 60], k: [40, 38, 46], o: [196, 140, 80], y: [255, 214, 110] };
 const FEAT = {
@@ -613,6 +614,7 @@ function bShed(o) {
   { const [bx, by] = L(1.1, .1); bench(bx, by, o.front !== '+x'); }
   { const q = L(ha, hb, 0); OBSTACLES.push({ kind: 'none', x: o.x, y: o.y, hx: o.front === '+x' ? hb + .1 : ha + .1, hy: o.front === '+x' ? ha + .1 : hb + .1, r: Math.hypot(ha, hb) }); }
 }
+const buttFace = (d, x, y) => { const l = Math.hypot(d.x - x, d.y - y) || 1; return [(d.x - x) / l, (d.y - y) / l]; };   // 과녁 앞면 방향: 쏘는 자리 쪽
 function trainYard(Q) {
   const cx = Q.x, cy = Q.y, r = Q.fr + .35, P = MAP.plaza, gate = Math.atan2(P.y - cy, P.x - cx), shed = MAP.houses.find(h => h.kind === 'shed');
   const inShed = (x, y) => shed && Math.abs(x - shed.x) < (shed.front === '+x' ? shed.hb : shed.ha) + .5 && Math.abs(y - shed.y) < (shed.front === '+x' ? shed.ha : shed.hb) + .5;
@@ -630,18 +632,212 @@ function trainYard(Q) {
       return twTone(BR, base + .4 + (z > 1.3 ? -.5 : 0), ix, iy);
     });
   }
-  // 과녁 둘 (남쪽을 봐요): 짚 원판에 고리
-  for (const [dx, dy] of [[4.2, -3.6], [1.9, -5.2]]) {
-    const x = cx + dx, y = cy + dy, rr = .62;
-    for (const s of [-1, 1]) capsule([x + s * .45, y - .25, 0], [x + s * .3, y, 1.2], .04, .04, () => TW.timber, 'wood');
-    pane([x - rr, y + .05, .45], [2 * rr, 0, 0], [0, -.12, 2 * rr], twNorm(0, 1, .06), (u, z, base, ix, iy) => { const d = Math.hypot(u - rr, z - rr) / rr; if (d > 1) return 0; const ring = Math.floor(d * 5); return twTone(rampOf(ring === 0 ? [236, 190, 60] : ring === 1 || ring === 3 ? [200, 60, 50] : [236, 226, 200]), base + .3 - (d > .9 ? .8 : 0), ix, iy); });
+  const D = MAP.drills || [], at = (deg, rr) => [cx + Math.cos(deg / 180 * Math.PI) * rr, cy + Math.sin(deg / 180 * Math.PI) * rr];
+  // 과녁 (수련생 활쏘기, 쏘는 사람 쪽을 봐요): 짚 원판에 고리. 막힘은 townObstacles가 미리
+  for (const d of D) if (d.kind === 'bow') for (const [x, y] of d.butts) {
+    const rr = .62, [fx, fy] = buttFace(d, x, y), sx = -fy, sy = fx;   // 활 쏘는 수련생 쪽을 봐요
+    for (const s of [-1, 1]) capsule([x + sx * s * .45 - fx * .25, y + sy * s * .45 - fy * .25, 0], [x + sx * s * .3, y + sy * s * .3, 1.2], .04, .04, () => TW.timber, 'wood');
+    pane([x - sx * rr + fx * .05, y - sy * rr + fy * .05, .45], [2 * rr * sx, 2 * rr * sy, 0], [-fx * .12, -fy * .12, 2 * rr], twNorm(fx, fy, .06), (u, z, base, ix, iy) => { const d = Math.hypot(u - rr, z - rr) / rr; if (d > 1) return 0; const ring = Math.floor(d * 5); return twTone(rampOf(ring === 0 ? [236, 190, 60] : ring === 1 || ring === 3 ? [200, 60, 50] : [236, 226, 200]), base + .3 - (d > .9 ? .8 : 0), ix, iy); });
     castShadow(x, y, 1, .5);
-    OBSTACLES.push({ kind: 'none', x, y, r: .55 });
   }
-  // 울타리 안쪽: 짚 단·나무 말뚝(벤 자국)·물 양동이
-  for (const [dx, dy] of [[5.6, 1.8], [5, 3.2]]) { const x = cx + dx, y = cy + dy; capsule([x - .4, y, .3], [x + .4, y, .3], .3, .3, () => TW.straw, 'rough'); castShadow(x, y, .4, .5); }
-  { const x = cx - 2.6, y = cy + 4.4; capsule([x, y, 0], [x, y, 1.5], .16, .14, () => [150, 110, 70], 'wood'); for (let z = .5; z < 1.4; z += .22) capsule([x - .12, y + .1, z], [x + .1, y + .12, z + .05], .015, .015, () => [90, 60, 40], 'solid'); castShadow(x, y, .9, .2); OBSTACLES.push({ kind: 'none', x, y, r: .3 }); }
-  weaponRack(cx + 2.2, cy + 5.9, true, 'wood');
+  // 칼 연습 말뚝 (12/7): 벤 자국 난 나무 기둥, 칼이 닿는 높이엔 짚을 감고 새끼로 묶음, 발치에 나무 부스러기
+  for (const d of D) if (d.kind === 'pell') {
+    const x = d.px, y = d.py;
+    capsule([x, y, 0], [x, y, 1.95], .17, .15, () => [150, 110, 70], 'wood');
+    for (let z = .45; z < 1.1; z += .2) capsule([x - .13, y + .1, z], [x + .1, y + .13, z + .05], .015, .015, () => [90, 60, 40], 'solid');   // 벤 자국
+    capsule([x, y, 1.12], [x, y, 1.78], .21, .2, () => TW.straw, 'rough');   // 짚 감개
+    for (const z of [1.16, 1.45, 1.74]) capsule([x - .03, y - .21, z], [x + .03, y + .21, z + .02], .025, .025, () => [120, 90, 56], 'solid');   // 새끼줄
+    sphere(x, y, 1.97, .15, [130, 94, 60], 'wood');
+    for (let k = 0; k < 6; k++) { const a = k * 2.4 + x, rr = .3 + (k % 3) * .14; obb([x + Math.cos(a) * rr, y + Math.sin(a) * rr, .02], [.05, .02, 0], [-.01, .03, 0], [0, 0, .015], [190, 150, 100], 'wood'); }
+    castShadow(x, y, 1.2, .25);
+  }
+  // 울타리 안쪽: 짚 단 둘·나무칼 걸이(남쪽 울타리 밑) · 물통(헛간 옆)
+  for (const [deg, rr] of [[74, 8.3], [83, 8.4]]) { const [x, y] = at(deg, rr); capsule([x - .4, y, .3], [x + .4, y, .3], .3, .3, () => TW.straw, 'rough'); castShadow(x, y, .4, .5); }
+  { const [x, y] = at(100, 8.3); weaponRack(x, y, true, 'wood'); }
+  { const [x, y] = at(-165, 7.2); barrel(x, y, 0, .3, .62, TW.plank); sphere(x, y, .62, .24, [80, 120, 150], 'gloss'); }   // 물통
+}
+// 물레방앗간 (12/7): 돌 아랫벽·판자 윗벽·두툼한 초가지붕. 앞(남)벽 서쪽엔 굴대가 나와 물레방아를 개울 위에 매달고(바퀴는 각도마다 찍어 둔 그림, 매 프레임),
+// 마당 쪽 옆(동) 박공엔 두 짝 큰 문·바퀴 간판·다락 문·작은 창. 문 앞엔 밀가루 자루·기대 둔 맷돌·자루 실은 수레
+let TOWN_WHEEL = null, TOWN_HIVES = [], MILL_SND = 0;
+const WHEEL_N = 24, WHEEL_SYM = Math.PI / 3, WHEEL_SPIN = .55, WHEEL_WL = -.2;   // 살 여섯·물받이 열둘이라 60°마다 같은 모습 → 그 사이 24장. 초당 .55rad(서쪽으로 흐르는 물에 밑이 서쪽으로). 물낯(개울 lvl .22) 아래는 안 그려요
+function bMill(o) {
+  const ha = o.ha, hb = o.hb, h = o.h, Wh = o.wheel;
+  const sw = wStone({ c: TW.stoneW, ch: .3 }), pk = wPlank({ c: [138, 100, 66], w: .27 });
+  const wall = (a, z, base, ix, iy) => z < .95 + (noise(a * 1.3 + 4, 2) - .5) * .3 ? sw(a, z, base, ix, iy) : pk(a, z, base, ix, iy);
+  const wf = feats([{ k: 'win', a0: 2 * ha - 1.45, a1: 2 * ha - .7, z0: 1.4, z1: 2.08, sh: [112, 92, 66] }], wall);
+  const we = feats([
+    { k: 'barn', a0: .55, a1: 2.15, z0: 0, z1: 1.95 },
+    { k: 'sign', a0: .7, a1: 2.0, z0: 2.08, z1: 2.56, icon: 'mill', c: [176, 134, 84] },
+    { k: 'loft', a0: hb - .38, a1: hb + .38, z0: h + .22, z1: h + 1.0 },
+    { k: 'win', a0: 2 * hb - .95, a1: 2 * hb - .35, z0: 1.15, z1: 1.72 },
+  ], wall);
+  const F = gableHouse(o, wf, we, rThatch([196, 160, 96]), { rh: hb * 1.08, ob: .6, oa: .45 });
+  // 용마루 덮개(짚을 꼬아 얹음)와 지붕 위 누름대
+  for (let a = -ha - .3; a <= ha + .3; a += .5) sphere(...F.L(a, 0, h + F.rh - .02), .17, [168, 136, 82], 'rough');
+  // 굴대: 벽의 받침돌에서 바퀴 너머까지, 바퀴통은 그대로(돌아도 같은 모습)
+  const yW = o.y + hb, yA = Wh.y - Wh.th / 2 - .14, yB = Wh.y + Wh.th / 2 + .22;
+  cube(Wh.x - .36, yW, Wh.z - .52, Wh.x + .36, yW + .26, Wh.z + .3, (f, a, z, base, ix, iy) => wStone({ c: TW.stone2, ch: .28 })(a, z, base, ix, iy));
+  capsule([Wh.x, yW + .2, Wh.z], [Wh.x, yB, Wh.z], .1, .1, () => [82, 60, 44], 'wood');
+  capsule([Wh.x, yA, Wh.z], [Wh.x, yB - .12, Wh.z], .23, .23, () => [108, 78, 52], 'wood');   // 바퀴통
+  for (const y of [yA + .06, yB - .18]) capsule([Wh.x, y - .03, Wh.z], [Wh.x, y + .03, Wh.z], .25, .25, () => TW.iron, 'solid');   // 쇠테
+  sphere(Wh.x, yB + .02, Wh.z, .09, TW.iron, 'solid');
+  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; castShadow(Wh.x + Math.cos(a) * Wh.r * .8, Wh.y, Wh.z + Math.sin(a) * Wh.r * .8, .3, .7); }
+  buildWheel(Wh);
+  // 문 앞 마당: 밀가루 자루 더미·상자, 벽에 기대 둔 맷돌, 자루 실은 수레
+  const ex = o.x + ha, FL = [226, 218, 198];
+  sack(ex + .55, o.y + hb - .25, .3, FL); sack(ex + .95, o.y + hb - .55, .28, FL); sack(ex + .5, o.y + hb + .25, .27, [210, 196, 160]);
+  crate(ex + 1.05, o.y + hb + .2, 0, .55); sack(ex + 1.05, o.y + hb + .2 + .02, .2, FL);
+  OBSTACLES.push({ kind: 'none', x: ex + .8, y: o.y + hb - .1, r: .75 });
+  { const c = [ex + .18, o.y - hb + .75, .58];   // 맷돌: 둥근 판(굵기 축 A), 가운데 구멍
+    obb(c, [.1, 0, .03], [0, .56, 0], [-.16, 0, .54], [150, 146, 140], 'rough', true);
+    obb([c[0] + .02, c[1], c[2] + .01], [.11, 0, .033], [0, .1, 0], [-.03, 0, .1], [56, 52, 52], 'solid', true);
+    castShadow(c[0], c[1], .5, .45); }
+  handcart(ex + 3.4, o.y - 2.2, .45);
+  OBSTACLES.push({ kind: 'none', x: ex + 3.6, y: o.y - 2.1, r: 1.1 });
+  barrel(ex + .45, o.y - hb + .2); woodpile(ex + .5, o.y - hb - .55, 3, false);
+  houseObstacle(o);
+}
+// 물레방아 한 장: al = 돌아간 각도. 안팎 테 두 겹씩 양쪽, 살 여섯, 물받이 열둘. 물낯 아래로 잠긴 데는 잘라요
+function wheelDraw(Wh, al) {
+  const cx = Wh.x, cz = Wh.z, R = Wh.r, P = (rad, ph, y) => [cx + Math.cos(ph) * rad, y, cz + Math.sin(ph) * rad];
+  // 앞(남, 카메라 쪽) 테·살은 밝은 나무, 뒤(벽 쪽)는 그늘진 나무 — 두 겹이 한 덩이로 뭉개지지 않게
+  const RIM = [[96, 68, 46], [146, 104, 64]], SPK = [[104, 74, 50], [164, 120, 74]], PAD = [180, 136, 84], WET = [104, 82, 62];
+  const seg = (a, b, r, c) => {
+    if (a[2] < WHEEL_WL && b[2] < WHEEL_WL) return;
+    if (a[2] < WHEEL_WL || b[2] < WHEEL_WL) { const t = (WHEEL_WL - a[2]) / (b[2] - a[2]), m = [lerp(a[0], b[0], t), lerp(a[1], b[1], t), WHEEL_WL]; if (a[2] < WHEEL_WL) a = m; else b = m; }
+    capsule(a, b, r, r, () => c, 'wood');
+  };
+  for (const s of [0, 1]) {
+    const y = Wh.y + (s - .5) * Wh.th;
+    for (let k = 0; k < 36; k++) { const a0 = al + k / 36 * 6.283, a1 = al + (k + 1) / 36 * 6.283; seg(P(R, a0, y), P(R, a1, y), .085, RIM[s]); if (s) seg(P(R - .36, a0, y), P(R - .36, a1, y), .055, RIM[s]); }   // 안쪽 테는 앞에만 (뒤까지 두 겹이면 살이 뭉개져요)
+    for (let j = 0; j < 6; j++) { const a = al + Math.PI / 12 + j * Math.PI / 3; seg(P(.26, a, y), P(R - .36, a, y), .07, SPK[s]); }
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = al + i * Math.PI / 6, ca = Math.cos(a), sa = Math.sin(a);
+    let r0 = R - .42, r1 = R + .18;
+    if (sa < 0) { const lim = (WHEEL_WL - cz) / sa; if (lim <= r0 + .04) continue; r1 = Math.min(r1, lim); }
+    const rm = (r0 + r1) / 2, hl = (r1 - r0) / 2, wet = sa < -.2 || (ca < 0 && sa < .45);   // 개울에서 막 올라온(서쪽) 물받이는 젖어서 짙게
+    obb([cx + ca * rm, Wh.y, cz + sa * rm], [ca * hl, 0, sa * hl], [0, Wh.th / 2 + .05, 0], [-sa * .05, 0, ca * .05], wet ? WET : PAD, 'wood');
+  }
+}
+// 굽기 때 각도 24장을 찍어 둬요(capture): 한 픽셀엔 가장 앞 점만 남겨 매 프레임 그 장만 깊이 보며 찍어요
+function buildWheel(Wh) {
+  const frames = [], box = [1e9, 1e9, -1e9, -1e9];
+  for (let k = 0; k < WHEEL_N; k++) {
+    capture = []; wheelDraw(Wh, k / WHEEL_N * WHEEL_SYM); const c = capture; capture = null;
+    const best = new Map();
+    for (let n = 0; n < c.length; n += 4) { const i = c[n + 1] * W + c[n], b = best.get(i); if (b === undefined || c[n + 2] > c[b + 2]) best.set(i, n); }
+    const I = new Int32Array(best.size), D = new Float32Array(best.size), C = new Uint32Array(best.size); let j = 0;
+    for (const [i, n] of best) { I[j] = i; D[j] = c[n + 2]; C[j] = c[n + 3]; j++; box[0] = Math.min(box[0], c[n]); box[1] = Math.min(box[1], c[n + 1]); box[2] = Math.max(box[2], c[n]); box[3] = Math.max(box[3], c[n + 1]); }
+    frames.push({ I, D, C });
+  }
+  TOWN_WHEEL = { ...Wh, frames, box };
+}
+// 매 프레임: 바퀴(그 각도 그림) · 바퀴 밑 물보라와 하류로 흘러가는 거품 · 올라오는 물받이에서 떨어지는 물방울 · 가까우면 철썩·삐걱
+const FOAM_C = [rgb(236, 246, 242), rgb(184, 222, 214), rgb(150, 198, 200)];
+function waterDot(x, y, z, c) {
+  const q = project(x, y, z), ix = q.sx | 0, iy = q.sy | 0;
+  if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return;
+  const i = iy * W + ix; if (q.d < zb[i] - .02 || (kinds[i] !== KIND_PIT && kinds[i] !== KIND_NONE)) return;
+  pix[i] = c;
+}
+function drawMillWheel(t) {
+  const Wh = TOWN_WHEEL; if (!Wh) return;
+  const b = Wh.box; if (b[2] < clipX0 - 30 || b[0] > clipX1 + 30 || b[3] < clipY0 - 10 || b[1] > clipY1 + 30) return;
+  const al = ((-t * WHEEL_SPIN) % WHEEL_SYM + WHEEL_SYM) % WHEEL_SYM, F = Wh.frames[Math.floor(al / WHEEL_SYM * WHEEL_N) % WHEEL_N];
+  const I = F.I, D = F.D, Cc = F.C, all = b[0] >= clipX0 && b[2] <= clipX1 && b[1] >= clipY0 && b[3] <= clipY1;
+  for (let k = 0; k < I.length; k++) {
+    const i = I[k];
+    if (!all) { const ix = i % W, iy = (i / W) | 0; if (ix < clipX0 || ix > clipX1 || iy < clipY0 || iy > clipY1) continue; }
+    if (D[k] > zb[i]) { zb[i] = D[k]; pix[i] = Cc[k]; }
+  }
+  const cx = Wh.x, cz = Wh.z, R = Wh.r, hc = Math.sqrt(Math.max(0, R * R - (cz - WHEEL_WL) ** 2)), st = STILL ? 0 : Math.floor(t * 10);
+  // 물받이가 물을 치는 자리: 하얗게 부서지는 물
+  for (let n = 0; n < 44; n++) {
+    const h1 = hash(n, st), h2 = hash(st + 3, n * 7), x = cx + (h1 * 2 - 1) * (hc + .25), y = Wh.y + (h2 - .5) * (Wh.th + .55);
+    waterDot(x, y, WHEEL_WL, FOAM_C[Math.abs(x - cx) > hc - .3 || hash(n * 3, st) > .55 ? 0 : 1]);
+  }
+  // 하류(서쪽)로 흘러가며 흩어지는 거품
+  for (let n = 0; n < 34; n++) {
+    const u = (t * .32 + hash(n, 3)) % 1, x = cx - hc - .1 - u * 4.4, y = Wh.y + .1 + (hash(n, 5) - .5) * (.7 + u * 1.7) + Math.sin(t * 1.3 + n) * .08;
+    if (hash(n, Math.floor(t * 5 + n)) < u * .8) continue;
+    waterDot(x, y, WHEEL_WL, FOAM_C[u < .35 ? 0 : u < .7 ? 1 : 2]);
+  }
+  if (STILL) return;
+  // 올라오는(서쪽) 물받이에서 떨어지는 물방울
+  for (let n = 0; n < 16; n++) {
+    const u = (t * 1.7 + n / 16 + hash(n, 2) * .3) % 1, a0 = Math.PI + .95 - hash(n, Math.floor(t * 1.7 + n / 16)) * 1.15, r0 = R + .08;
+    const x = cx + Math.cos(a0) * r0 - u * .25, z = cz + Math.sin(a0) * r0 - 4.9 * (u * .5) ** 2, y = Wh.y + (hash(n, 4) - .5) * Wh.th;
+    if (z < WHEEL_WL) continue;
+    const q = project(x, y, z), ix = q.sx | 0, iy = q.sy | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+    const i = iy * W + ix; if (q.d + .05 < zb[i]) continue; pix[i] = n & 1 ? rgb(214, 238, 244) : rgb(160, 206, 222);
+  }
+  const p = G.player; if (p && !G.paused && G.time > MILL_SND) {
+    MILL_SND = G.time + 1.5 + Math.random() * 1.3;
+    const d = Math.hypot(p.x - cx, p.y - Wh.y); if (d < 12) { const v = 1 - d / 12; sound('splash', .14 * v); if (Math.random() < .4) sound('creak', .2 * v); }
+  }
+}
+// 개울가 꾸밈 (12/7): 기슭 길의 등·의자, 풀밭의 빨래터(빨랫돌·함지·빨랫줄)·건초 더미·벌통·꽃밭·바위
+function brookDeco() {
+  for (const [x, y] of [[49.6, 28.1], [60.6, 28.4], [71.2, 28.6], [49.8, 33.9], [62.8, 34.1]]) lampPost(x, y, 2.5, [.32, -.32]);
+  bench(55.4, 27.9, true); bench(57.6, 34.6, true);
+  // 물레방아 건너편 물가: 바퀴를 바라보는 긴 의자·등·물가 꽃
+  bench(34.4, 34.6, true); lampPost(37.6, 35.4, 2.5, [.32, -.32]); flowers(32.6, 34.8, .7, 8, 27); flowers(38.4, 33.2, .6, 7, 28);
+  // 빨래터: 물가 빨랫돌 셋, 함지·빨래 바구니, 빨랫줄에 널린 천
+  for (const [x, y, r] of [[40.9, 32.6, .46], [42.1, 32.8, .4], [43.2, 32.55, .44]]) { obb([x, y, .07], [0, 0, .07], [r, 0, 0], [0, r * .8, 0], [160, 154, 146], 'rough', true); }
+  { const x = 42.3, y = 34.1; capsule([x, y, .05], [x, y, .3], .42, .38, () => [150, 112, 72], 'wood'); obb([x, y, .33], [0, 0, .01], [.32, 0, 0], [0, .3, 0], [86, 140, 160], 'solid', true); castShadow(x, y, .3, .45); OBSTACLES.push({ kind: 'none', x, y, r: .5 }); }
+  { const x = 43.4, y = 34.6; capsule([x, y, .05], [x, y, .32], .3, .34, () => [176, 140, 86], 'rough'); for (const [dx, c] of [[-.08, [236, 232, 220]], [.1, [120, 150, 200]]]) sphere(x + dx, y, .38, .16, c, 'cloth'); castShadow(x, y, .3, .35); }
+  { const A = [39.6, 35.0], B = [43.6, 36.4], hz = 1.95;
+    for (const [x, y] of [A, B]) { capsule([x, y, 0], [x, y, hz + .15], .06, .05, () => TW.timber, 'wood'); castShadow(x, y, 1.2, .1); OBSTACLES.push({ kind: 'none', x, y, r: .2 }); }
+    const at = t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t), hz - Math.sin(t * Math.PI) * .22];
+    for (let k = 0; k < 12; k++) capsule(at(k / 12), at((k + 1) / 12), .012, .012, () => TW.rope, 'solid');
+    const ux = B[0] - A[0], uy = B[1] - A[1];
+    for (const [t0, t1, c, dz] of [[.08, .3, [236, 232, 220], .75], [.36, .52, [110, 140, 200], .55], [.58, .72, [200, 84, 72], .48], [.78, .93, [236, 220, 170], .62]]) {
+      const P0 = at(t0), R0 = rampOf(c);
+      cloth([P0[0], P0[1], P0[2] - dz], [ux * (t1 - t0), uy * (t1 - t0), 0], [0, 0, dz], (a, z, base, ix, iy) => twTone(R0, base + .5 + (Math.sin(a * 9) * .3) + (z > dz - .06 ? -.6 : 0), ix, iy));
+    }
+  }
+  // 건초 더미 둘·기대 둔 쇠스랑
+  for (const [x, y, s] of [[52.6, 42.4, .95], [54.6, 43.4, .8]]) { sphere(x, y, .55 * s, .82 * s, TW.straw, 'rough'); sphere(x, y, 1.05 * s, .55 * s, TW.straw, 'rough'); sphere(x, y, 1.42 * s, .25 * s, [196, 166, 100], 'rough'); castShadow(x, y, .9 * s, .9 * s); OBSTACLES.push({ kind: 'none', x, y, r: .85 * s }); }
+  capsule([53.7, 41.6, 0], [53.5, 41.95, 1.5], .03, .03, () => TW.timber, 'wood');
+  for (const d of [-.08, 0, .08]) capsule([53.5 + d, 41.95, 1.5], [53.5 + d * 1.4, 42.05, 1.78], .015, .012, () => TW.iron, 'solid');
+  // 벌통: 낮은 널판 위 짚 벌통 셋 (둘레를 벌이 날아요)
+  obb([71, 38.3, .2], [.35, 0, 0], [0, 1.5, 0], [0, 0, .05], TW.plank, 'wood');
+  for (const dx of [-.25, .25]) for (const dy of [-1.3, 1.3]) capsule([71 + dx, 38.3 + dy, 0], [71 + dx, 38.3 + dy, .18], .04, .04, () => TW.timber, 'wood');
+  for (const dy of [-1, 0, 1]) {
+    const x = 71, y = 38.3 + dy;
+    for (let k = 0; k < 6; k++) { const z = .28 + k * .12, r = .38 * Math.sqrt(Math.max(.05, 1 - (k / 6) ** 2)); for (let a = 0; a < 6.283; a += .45) sphere(x + Math.cos(a) * r, y + Math.sin(a) * r, z, .09, k & 1 ? [214, 180, 104] : [190, 156, 88], 'rough'); }
+    sphere(x, y, 1.02, .1, [170, 140, 80], 'rough'); sphere(x + .36, y + .05, .32, .07, [40, 30, 24], 'solid');   // 꼭지·드나드는 구멍
+    castShadow(x, y, .6, .4); TOWN_HIVES.push({ x, y, z: .7 });
+  }
+  OBSTACLES.push({ kind: 'none', x: 71, y: 38.3, hx: .5, hy: 1.6, r: 1.6 });
+  // 꽃밭·덤불·물가 바위
+  for (const [x, y, r, n, sd] of [[48.8, 40.6, 1, 12, 21], [60.2, 41.8, .9, 10, 22], [64.6, 39.8, .8, 9, 23], [68.6, 35.6, .7, 8, 24], [44.2, 39.8, .8, 9, 25], [70.2, 41.2, .9, 10, 26]]) flowers(x, y, r, n, sd);
+  for (const [x, y, s] of [[51.2, 43.4, .55], [63.2, 43.2, .6], [73.2, 36.2, .5]]) bush(x, y, s, [70, 124, 60]);
+  for (const [x, y, s] of [[38.3, 28.9, .4], [53.4, 29.2, .34], [58.8, 32.7, .38], [69.6, 32.8, .42], [74.6, 29.6, .36]]) { sphere(x, y, s * .45, s, [116, 112, 104], 'rough'); sphere(x + .08, y - .08, s * .85, s * .55, [92, 112, 66], 'rough'); castShadow(x, y, s * .5, s); }
+}
+// 개울의 오리 셋·벌통 둘레 벌 (매 프레임)
+function drawBrookLife(t) {
+  const Gp = MAP.gaps && MAP.gaps[0]; if (!Gp) return;
+  const pts = Gp.pts, yAt = x => { for (let k = 1; k < pts.length; k++) if (x <= pts[k][0]) { const a = pts[k - 1], b = pts[k], f = clamp((x - a[0]) / (b[0] - a[0]), 0, 1); return lerp(a[1], b[1], f); } return pts[pts.length - 1][1]; };
+  const c0 = project(56, 31, 0); if (!(c0.sx < clipX0 - 160 || c0.sx > clipX1 + 160 || c0.sy < clipY0 - 80 || c0.sy > clipY1 + 80)) {
+    for (let k = 0; k < 3; k++) {
+      const ph = t * .1 + k * .9, x = 56 + Math.sin(ph) * 4.2 + k * .7, dir = Math.cos(ph) >= 0 ? 1 : -1, y = yAt(x) + (k - 1) * .42 + Math.sin(t * .6 + k * 2) * .12, z = WHEEL_WL;
+      const bob = Math.sin(t * 3 + k) * .015, dip = Math.max(0, Math.sin(t * .8 + k * 2.3)) ** 12, col = k === 1 ? [236, 232, 222] : [150, 118, 84];
+      sphere(x, y, z + .1 + bob, .17, col, 'solid'); sphere(x - dir * .17, y, z + .16 + bob, .08, col, 'solid');
+      const hx = x + dir * (.17 + dip * .05), hz = z + .3 + bob - dip * .3;
+      sphere(hx, y, hz, .1, k === 1 ? col : [52, 112, 70], 'solid'); sphere(hx + dir * .11, y, hz - .03, .045, [236, 160, 50], 'solid');
+      for (let n = 1; n <= 3; n++) for (const s of [-1, 1]) waterDot(x - dir * (.2 + n * .17), y + s * n * .09, z, FOAM_C[n < 2 ? 1 : 2]);
+    }
+  }
+  if (TOWN_HIVES.length && !STILL) {
+    const h0 = TOWN_HIVES[1] || TOWN_HIVES[0], q0 = project(h0.x, h0.y, 1);
+    if (!(q0.sx < clipX0 - 40 || q0.sx > clipX1 + 40 || q0.sy < clipY0 - 40 || q0.sy > clipY1 + 40)) {
+      const a = [], b = [];
+      for (let k = 0; k < 18; k++) { const H0 = TOWN_HIVES[k % TOWN_HIVES.length], ang = t * (1.6 + hash(k, 1)) + hash(k, 2) * 6.283, rr = .4 + hash(k, 3) * 1.1 + Math.sin(t * 2.3 + k) * .2, q = project(H0.x + Math.cos(ang) * rr, H0.y + Math.sin(ang) * rr * .8, H0.z + .2 + Math.sin(t * 5 + k * 1.7) * .25 + hash(k, 4) * .5); (k % 3 ? a : b).push([q.sx | 0, q.sy | 0]); }
+      drawDots(a, rgb(250, 206, 70)); drawDots(b, rgb(46, 36, 30));
+    }
+  }
 }
 // 의뢰 게시판: 두 기둥, 작은 지붕, 쪽지들(붉은 표시 하나), 위에 등
 function bBoard(o) {
@@ -729,7 +925,7 @@ function plazaDeco() {
 function buildHouse(o) {
   if (!o.kind) o = galleryHouse(o);   // 도감: { type, x, y }만 오면 작게
   if (o.kind === 'barn') bBarn(o); else if (o.kind === 'shop') bShop(o); else if (o.kind === 'smithy') bSmithy(o); else if (o.kind === 'home') bHome(o);
-  else if (o.kind === 'tent') bTent(o); else if (o.kind === 'shed') bShed(o); else if (o.kind === 'board') bBoard(o);
+  else if (o.kind === 'tent') bTent(o); else if (o.kind === 'shed') bShed(o); else if (o.kind === 'board') bBoard(o); else if (o.kind === 'mill') bMill(o);
 }
 function galleryHouse(b) {
   const g = { shop: { kind: 'shop', ha: 3.1, hb: 2.1, h: 4.4 }, smith: { kind: 'smithy', ha: 3, hb: 2.2, h: 3.2 }, stash: { kind: 'barn', ha: 3, hb: 2.2, h: 3 }, luck: { kind: 'tent', r: 1.9, h: 3.8 }, quest: { kind: 'board' }, trainer: { kind: 'shed', ha: 2, hb: 1.3, h: 2.4, front: '+x' } }[b.type] || { kind: 'home', ha: 2.2, hb: 1.8, h: 2.4 };
@@ -737,7 +933,7 @@ function galleryHouse(b) {
 }
 function buildTown() {
   const ob0 = OBSTACLES.length;
-  TOWN_SMOKE = []; TOWN_FORGE = null; TOWN_CANDLES = []; TOWN_BALL = null; TOWN_LAMPS = []; TOWN_SIGNS = [];
+  TOWN_SMOKE = []; TOWN_FORGE = null; TOWN_CANDLES = []; TOWN_BALL = null; TOWN_LAMPS = []; TOWN_SIGNS = []; TOWN_WHEEL = null; TOWN_HIVES = [];
   for (const o of MAP.houses || []) buildHouse(o);
   const luck = (MAP.houses || []).find(o => o.kind === 'tent'); if (luck) luckYard(luck);
   const yard = (MAP.quarters || []).find(q => q.id === 'yard'); if (yard) trainYard(yard);
@@ -748,6 +944,7 @@ function buildTown() {
   buildPier();
   plazaDeco();
   dockDeco();
+  if (MAP.gaps && MAP.gaps.length) brookDeco();   // 남쪽 개울가 (12/7)
   if (MAP.hunter && window.DN && DN.buildHunter) DN.buildHunter(MAP.hunter);   // 해적 사냥선 (검은 돛 바다로 가는 배, dungeon.js)
   townTrees();
   townWalk(ob0);
@@ -809,6 +1006,7 @@ function townObstacles() {
     if (o.kind === 'tent') OBSTACLES.push({ kind: 'none', x: o.x, y: o.y, r: o.r + .1 });
     else if (o.kind === 'board') OBSTACLES.push({ kind: 'none', x: o.x, y: o.y, hx: 1.4, hy: .3, r: 1.4 });
     else houseObstacle(o);
+    if (o.kind === 'mill' && o.wheel) OBSTACLES.push({ kind: 'none', x: o.wheel.x - .9, y: o.wheel.y + 1.3, r: 3.2, pass: true });   // 물레방아 둘레엔 덤불·고사리를 안 둬요(바퀴를 가려서). 물·집이라 원래 못 걷는 자리
   }
   const sm = (MAP.houses || []).find(o => o.kind === 'smithy');
   if (sm) { const F = frameOf(sm), P0 = F.L(sm.ha - .25, sm.hb - 2.0), P1 = F.L(sm.ha + 1.55, sm.hb + .35); OBSTACLES.push({ kind: 'none', x: (P0[0] + P1[0]) / 2, y: (P0[1] + P1[1]) / 2, hx: Math.abs(P1[0] - P0[0]) / 2 + .1, hy: Math.abs(P1[1] - P0[1]) / 2 + .1, r: 1.6 }); }
@@ -816,6 +1014,11 @@ function townObstacles() {
   if (smith && smith.anvil) OBSTACLES.push({ kind: 'none', x: smith.anvil.x, y: smith.anvil.y, r: .5 }, { kind: 'none', x: smith.anvil.x + 1.9, y: smith.anvil.y - .2, hx: .6, hy: .35, r: .7 });
   OBSTACLES.push({ kind: 'none', x: MAP.well.x, y: MAP.well.y, r: .85 });
   for (const [x, y] of yardSpots()) OBSTACLES.push({ kind: 'none', x, y, r: .3 });   // 수련장 허수아비 기둥
+  for (const d of MAP.drills || []) {   // 수련생 (12/7): 서는 자리·말뚝·과녁
+    if (d.kind === 'pell') OBSTACLES.push({ kind: 'none', x: d.x, y: d.y, r: .38 }, { kind: 'none', x: d.px, y: d.py, r: .3 });
+    else if (d.kind === 'spar') for (const q of [d.a, d.b]) OBSTACLES.push({ kind: 'none', x: q[0], y: q[1], r: .42 });
+    else if (d.kind === 'bow') { OBSTACLES.push({ kind: 'none', x: d.x, y: d.y, r: .38 }); for (const [x, y] of d.butts) OBSTACLES.push({ kind: 'none', x, y, r: .55 }); }
+  }
   if (MAP.beacon) OBSTACLES.push({ kind: 'none', x: MAP.beacon.x, y: MAP.beacon.y, r: 1 });
   if (MAP.rift) for (const u of [-1.45, 0, 1.45]) { const [x, y] = riftAt(MAP.rift, u, 0); OBSTACLES.push({ kind: 'none', x, y, r: u ? .4 : .6 }); }   // 균열 입구: 선돌 둘과 틈
   if (MAP.gate) for (const s of [-1, 1]) { OBSTACLES.push({ kind: 'none', x: MAP.gate.x, y: MAP.gate.y + s * 3.3, r: .45 }); for (let k = 1; k <= 6; k++) OBSTACLES.push({ kind: 'none', x: MAP.gate.x, y: MAP.gate.y + s * (3.3 + k * .42), r: .25 }); }
@@ -830,6 +1033,8 @@ const TG = {
   moss: [[38, 46, 50], [52, 64, 62], [66, 82, 72], [84, 102, 84], [104, 120, 96]],
   soil: [[62, 44, 34], [82, 58, 42], [104, 74, 52], [124, 92, 64], [146, 112, 80]],
   plank: [[70, 52, 40], [110, 80, 54], [136, 100, 66], [156, 118, 78], [176, 138, 94]],
+  earth: [[92, 74, 56], [120, 96, 70], [146, 120, 88], [168, 142, 104], [188, 166, 128]],
+  flour: [[168, 160, 146], [194, 188, 174], [214, 208, 194], [230, 226, 212], [244, 242, 232]],
 };
 const tgPick = (R, v, ix, iy) => { const k = Math.floor(v + (bayerAt(ix, iy) - .5) * .7); return rgb(...R[k < 0 ? 0 : k > 4 ? 4 : k]); };
 function townGround(x, y, ix, iy, i, d, fine) {
@@ -907,6 +1112,26 @@ const FLOORS = {
     if (fine > .945) return rgb(240, 196, 250);
     return tgPick(TG.moss, 2 + (noise(x * 1.6, y * 1.6) - .5) * 1.6 + (fine - .5) * .7, ix, iy);
   },
+  mill(x, y, ix, iy, i, fine, Q) {   // 방앗간 마당 (12/7): 다져진 흙, 흩어진 지푸라기, 문 앞은 밀가루가 묻어 허옇게, 수레바퀴 자국
+    kinds[i] = KIND_DIRT;
+    const M = MAP.houses.find(h => h.kind === 'mill');
+    if (fine > .968 && hash(ix >> 1, iy) > .35) return rgb(220, 194, 118);   // 지푸라기
+    const fl = M ? Math.max(0, 1 - Math.hypot((x - M.x - M.ha - .7) * 1.1, (y - M.y - .2) * .75) / 2.3) : 0;
+    if (fl > 0 && bayerAt(ix, iy) < fl * .6) return tgPick(TG.flour, 2.4 + (fine - .5) * .9, ix, iy);
+    const rut = Math.abs(((x * .55 - y + 40) % 1.6 + 1.6) % 1.6 - .8) < .06 && noise(x * .4, y * .4) > .42;
+    return tgPick(TG.earth, 2.1 + (noise(x * 2.2, y * 2.2) - .5) * 1.1 + (fine - .5) * .7 - (rut ? .9 : 0), ix, iy);
+  },
+  meadow(x, y, ix, iy, i, fine, Q) {   // 개울 건너 풀밭 (12/7): 밝은 풀에 토끼풀·미나리아재비·패랭이 점, 사람이 다녀 닳은 흙길
+    if (pathDistFast(x, y) < .58 + (noise(x * 1.4, y * 1.4) - .5) * .5) {
+      kinds[i] = KIND_DIRT;
+      if (fine > .97) return rgb(...GRASS[2]);
+      return tgPick(TG.earth, 2.1 + (noise(x * 3, y * 3) - .5) * 1.1 + (fine - .5) * .6, ix, iy);
+    }
+    kinds[i] = KIND_GRASS;
+    if (fine > .972) return rgb(...[[250, 246, 230], [250, 214, 80], [236, 132, 168], [186, 156, 236]][(hash(ix >> 1, iy >> 1) * 4) | 0]);
+    const t = noise(x * .8, y * .8) * 1.05 + (fine - .5) * .5 + .22 + (noise(x * .13 + 40, y * .13) - .5) * .4;
+    return rgb(...GRASS[clamp(Math.floor(t * 4.2), 1, 4)]);
+  },
   field(x, y, ix, iy, i, fine, Q) {   // 텃밭: 이랑과 고랑
     kinds[i] = KIND_DIRT;
     const ridge = Math.cos((y - Q.y) / .95 * 6.283);
@@ -963,6 +1188,7 @@ function drawTownLife() {
   // 촛불·등 줄
   { const fl = [], hot = []; for (const c of TOWN_CANDLES) { const q = project(c.x, c.y, c.z); if (q.sx < clipX0 || q.sx > clipX1 || q.sy < clipY0 || q.sy > clipY1) continue; const j = Math.floor(t * 8 + c.x * 3) % 3; fl.push([q.sx | 0, (q.sy | 0) - 1], [q.sx | 0, (q.sy | 0) - 2 - (j === 0 ? 1 : 0)]); hot.push([q.sx | 0, q.sy | 0]); } drawDots(fl, rgb(255, 170, 70)); drawDots(hot, rgb(255, 240, 180)); }
   for (const l of TOWN_LAMPS) { const q = project(l.x, l.y, l.z); if (q.sx < clipX0 || q.sx > clipX1 || q.sy < clipY0 || q.sy > clipY1) continue; if (Math.sin(t * 2 + l.x * 3) > .2) drawDots([[q.sx - 2, q.sy], [q.sx + 2, q.sy], [q.sx, q.sy - 2], [q.sx, q.sy + 2]], rgb(...l.c)); }
+  drawMillWheel(t); drawBrookLife(t);   // 남쪽 개울가 (12/7): 물레방아·물보라·오리·벌
   // 점술 숲: 보랏빛 반딧불이 천막 둘레를 떠돌아요
   const tent = MAP.houses && MAP.houses.find(h => h.kind === 'tent');
   if (tent && !STILL) {
@@ -990,24 +1216,237 @@ const FOLK_LOOK = [
   { shirt: [90, 120, 110], stripe: [70, 96, 88], legs: [80, 70, 60], skin: [236, 204, 170], hair: [40, 34, 30] },
   { shirt: [200, 190, 160], stripe: [150, 70, 60], legs: [70, 66, 80], skin: [226, 186, 150], hair: [150, 90, 50] },
 ];
-// 마을 사람: 길(MAP.walks)을 따라 오가다 끝에서 잠깐 서요. 고양이는 화덕 옆, 닭은 텃밭에
+/* ---------- 사람 몸으로 그리는 마을 사람 (12/7) ----------
+   걷는 마을 사람·창고지기·수련생은 주인공과 같은 몸(game.js heroFigure)으로 그려요. 걸음도 주인공과 같은 식 —
+   간 거리로 발 박자(gaitAdvance: 디딘 발은 땅에 박혀 미끄러지지 않음), 반대쪽 팔 흔들기(armSwingA), 들썩임·숨쉬기, 몸 스프링(smoothPose).
+   figure 옷(shirt·stripe·legs·skin·hair)에 눈·신발·머리 모양을 더한 옷은 hfLook이 한 번 만들어 둬요 */
+const hfLook = (L, o) => L._hf || (L._hf = Object.assign({ eyes: [26, 22, 28], boot: [104, 72, 48], bootMat: 'leather', mat: 'cloth', hairStyle: 0 }, L, o));
+// 걷는 몸: 주인공 맨몸 걸음(heroPoseBase)과 같은 식. s는 사람마다 들고 다니는 상태(걸음 박자·몸 스프링), yaw는 가고 싶은 쪽
+function npcWalkPose(s, x, y, yaw) {
+  const now = G.time, dt = clamp(now - (s.t ?? now), 0, .1); s.t = now;
+  const dx = s.x == null ? 0 : x - s.x, dy = s.y == null ? 0 : y - s.y, d = Math.hypot(dx, dy); s.x = x; s.y = y;
+  if (s.fy == null) s.fy = yaw;
+  if (dt > 0) {
+    const go = d > 1e-3 && d < 1;   // 1칸 넘게 뛰었으면(화면 밖에 있다 돌아옴) 걸음 대신 자리만
+    s.fy += clamp(angDiff(yaw, s.fy), -5 * dt, 5 * dt);   // 한 번에 휙 돌지 않게
+    s.gaitV = lerp(s.gaitV || 0, go ? d / dt : 0, 1 - Math.pow(.002, dt));
+    if (go) gaitAdvance(s, d, s.gaitV, dt, angDiff(Math.atan2(dy, dx), s.fy));
+    s.gaitK = clamp((s.gaitK || 0) + (go ? dt * 9 : -dt * 7), 0, 1);
+  }
+  const g = s.walk || 0, K = s.gaitK || 0, br = Math.sin(now * 2.2 + (s.ph || 0)) * (1 - K), rk = s.runK ?? 0, gS = s.gaitS || 1;
+  const c = Math.max(gaitFoot(g, 1, rk, gS).c, gaitFoot(g, -1, rk, gS).c);
+  const sw = armSwingPhase(s, true), [aR, bR] = armSwingA(-sw, rk, 1), [aL, bL] = armSwingA(sw, rk, 1);
+  return { crouch: .06 + K * .06 + K * (rk * .07 * c + (1 - rk) * .04 * (1 - c)) - br * .015, lean: K * (.08 + .14 * rk), stance: .16 * (1 - K),
+    armR: lerp(.12, aR, K), armL: lerp(.1 + br * .02, aL, K), bendR: lerp(.22, bR, K), bendL: lerp(.2, bL, K),
+    z: K * (rk * .08 * (1 - c) + (1 - rk) * .045 * c), gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: s.stepRel || 0,
+    twist: sw * (.12 + .1 * rk) * K, twG: armSwingPhase(s) * (.12 + .1 * rk) * K, shift: .05 * K - br * .01, look: 0 };
+}
+// 몸 좌표 (heroFigure와 같은 식): 어깨 가운데에서 앞 f·오른쪽 s·위 z. D는 방향만
+function bodyFrame(x, y, yaw, pose) {
+  const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, cr = pose.crouch || 0, ln = pose.lean || 0;
+  const hipZ = 1.28 - cr * .4, shA = -cr * .15 + (pose.shift || 0) + Math.sin(ln) * .95, shZ = hipZ + Math.cos(ln) * .95 + (pose.z || 0);
+  return { L: (f, s, z) => [x + fx * (shA + f) + sx * s, y + fy * (shA + f) + sy * s, shZ + z], D: (f, s, z) => n3([fx * f + sx * s, fy * f + sy * s, z]), fx, fy, sx, sy };
+}
+const n3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const sstep = k => k * k * (3 - 2 * k);
+// 열쇠 장면 사이를 부드럽게: keys = [[u, {…}], …] (u 0~1, 차례대로). 숫자·숫자 배열 칸을 섞어요
+function kfAt(keys, u) {
+  let i = 0; while (i < keys.length - 2 && u >= keys[i + 1][0]) i++;
+  const [u0, A] = keys[i], [u1, B] = keys[i + 1], e = keys[i + 1][2] || sstep, k = e(clamp((u - u0) / ((u1 - u0) || 1), 0, 1)), o = {};
+  for (const n in A) { const a = A[n], b = B[n] ?? a; o[n] = Array.isArray(a) ? a.map((v, j) => lerp(v, b[j], k)) : lerp(a, b, k); }
+  return o;
+}
+const easeIn = k => k * k * k, easeOut = k => 1 - (1 - k) ** 3;
+// 나무 칼: 손 h에서 방향 d로 (자루·코등이·날·칼끝)
+function woodSword(h, d, L = 1.02) {
+  d = n3(d); let u = n3([d[1], -d[0], 0]); if (!isFinite(u[0]) || Math.abs(d[2]) > .97) u = [1, 0, 0];
+  const P = k => [h[0] + d[0] * k, h[1] + d[1] * k, h[2] + d[2] * k];
+  dynamicAdd(P(-.17), P(.05), .04, .04, () => [70, 46, 34], 'leather');
+  sphere(...P(-.19), .045, [120, 86, 54], 'wood');
+  const g = P(.07); capsule([g[0] - u[0] * .13, g[1] - u[1] * .13, g[2]], [g[0] + u[0] * .13, g[1] + u[1] * .13, g[2]], .032, .032, () => [128, 92, 58], 'wood');
+  dynamicAdd(P(.09), P(L), .062, .04, () => [138, 98, 60], 'wood');   // 짙은 참나무: 모래 바닥에서도 보이게
+}
+const hear = (x, y, R = 11) => { const P = G.player; if (!P || (window.Camp && Camp.on)) return 0; const d = Math.hypot(P.x - x, P.y - y); return d > R ? 0 : 1 - d / R; };
+function chips(x, y, z, n, col = [196, 156, 104]) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; G.sparks.push({ x, y, z, vx: Math.cos(a) * 1.4, vy: Math.sin(a) * 1.4, vz: 1.2 + Math.random() * 2, t: 0, life: .35, color: col, small: true }); } }
+
+/* ---------- 수련생 (12/7) ----------
+   수련장 모래 마당에서 저마다 연습해요 (자리는 map.js MAP.drills): 말뚝 치기 둘(세로·사선·가로 베기를 돌아가며, 넷째마다 숨 고르기),
+   대련 한 쌍(번갈아 치고 막기), 활쏘기 하나(화살통 → 시위 걸기 → 당겨 겨누기 → 쏘기, 과녁 둘을 번갈아, 꽂힌 화살은 마지막 셋씩).
+   말을 걸 수는 없어요(MAP.buildings에 없음). 움직임은 모두 G.time으로 정해져 두 화면이 같아요 */
+const TRAINEE_LOOK = [
+  { shirt: [214, 202, 168], stripe: [196, 184, 150], legs: [84, 70, 60], skin: [232, 196, 160], hair: [96, 62, 40], belt: [96, 66, 40], tabard: [70, 100, 160], hairStyle: 0 },
+  { shirt: [204, 194, 162], stripe: [186, 176, 144], legs: [70, 66, 78], skin: [204, 156, 120], hair: [30, 26, 30], belt: [96, 66, 40], tabard: [70, 100, 160], hairStyle: 1 },
+  { shirt: [210, 198, 166], stripe: [192, 180, 148], legs: [78, 68, 60], skin: [236, 206, 174], hair: [196, 140, 70], belt: [110, 74, 44], tabard: [70, 100, 160], hairStyle: 2 },
+  { shirt: [96, 108, 136], stripe: [84, 94, 120], legs: [60, 56, 64], skin: [220, 180, 146], hair: [60, 44, 36], belt: [110, 74, 44], knee: [120, 96, 70], hairStyle: 0 },
+  { shirt: [108, 118, 78], stripe: [94, 104, 68], legs: [86, 72, 54], skin: [226, 190, 154], hair: [140, 70, 40], belt: [96, 66, 40], cuff: [120, 82, 50], hairStyle: 2 },
+];
+const TRAINEE_S = [];   // drill마다 몸 상태 (소리 한 번만 내기 등)
+const SWORD_REST = { lean: .12, crouch: .1, twist: 0, shift: 0, stance: .34, armL: .75, bendL: 1.25 };
+// 칼 한 번 휘두르기 열쇠 장면 (몸 좌표): kind 0 세로 · 1 사선(오른 어깨 → 왼쪽 아래) · 2 가로(오른쪽 → 왼쪽). strike의 칼 방향은 맞힐 자리로 따로
+const CUT_KEYS = [
+  { wind: { h: [.02, .2, .36], d: [-.5, .06, .86], lean: -.02, crouch: .06, twist: .25, shift: -.05, armL: .9, bendL: 1.1, stance: .34 },
+    hit: { h: [.68, .05, -.42], lean: .3, crouch: .17, twist: -.2, shift: .1, armL: -.25, bendL: .5, stance: .44 }, z: 1.62 },
+  { wind: { h: [-.02, .42, .26], d: [-.35, .55, .76], lean: 0, crouch: .08, twist: .45, shift: -.05, armL: .8, bendL: 1.2, stance: .36 },
+    hit: { h: [.64, -.12, -.5], lean: .26, crouch: .2, twist: -.35, shift: .1, armL: -.15, bendL: .6, stance: .46 }, z: 1.42 },
+  { wind: { h: [.06, .55, -.22], d: [-.6, .62, .18], lean: .04, crouch: .14, twist: .6, shift: -.04, armL: .7, bendL: 1.3, stance: .4 },
+    hit: { h: [.64, -.04, -.5], lean: .22, crouch: .2, twist: -.3, shift: .08, armL: -.1, bendL: .7, stance: .46 }, z: 1.28 },
+];
+const GUARD_H = [.5, .12, -.55], GUARD_D = [.55, -.05, .84];
+// 한 사람의 칼 연습 몸짓: 겨눔 → 들기 → 베기(tm[2]에 맞음) → 멈춤 → 겨눔. C: 맞힐 자리(세계). 손 자리는 몸 좌표로 섞고, 칼 방향은 세계로 섞어요
+const CUT_TM = [.28, .55, .63, .76];
+const trBody = o => { const r = {}; for (const k in o) if (k !== 'h' && k !== 'd') r[k] = o[k]; return r; };
+function trCutPose(x, y, yaw, kind, u, C, tm = CUT_TM, ext) {
+  const K = CUT_KEYS[kind], R = SWORD_REST, Hb = ext ? { ...K.hit, ...ext } : K.hit, back = { ...Hb, lean: Hb.lean - .06 };
+  const body = kfAt([[0, R], [tm[0], R], [tm[1], trBody(K.wind)], [tm[2], trBody(Hb), easeIn], [tm[3], trBody(back), easeOut], [1, R]], u);
+  const F = bodyFrame(x, y, yaw, body), Hh = F.L(...Hb.h), Hd = n3([C[0] - Hh[0], C[1] - Hh[1], C[2] - Hh[2]]), gd = F.D(...GUARD_D), wd = F.D(...K.wind.d);
+  const hd = kfAt([[0, { h: GUARD_H, d: gd }], [tm[0], { h: GUARD_H, d: gd }], [tm[1], { h: K.wind.h, d: wd }], [tm[2], { h: Hb.h, d: Hd }, easeIn], [tm[3], { h: [Hb.h[0] - .06, Hb.h[1], Hb.h[2] + .08], d: Hd }, easeOut], [1, { h: GUARD_H, d: gd }]], u);
+  return { ...body, h: F.L(...hd.h), d: n3(hd.d) };
+}
+function drawTrainees() {
+  const D = MAP.drills; if (!D || (window.Camp && Camp.on)) return;
+  const t = G.time;
+  D.forEach((d, i) => {
+    const s = TRAINEE_S[i] || (TRAINEE_S[i] = { a: {}, b: {} });
+    if (d.kind === 'pell') drawPellDrill(d, s.a, i, t);
+    else if (d.kind === 'spar') drawSpar(d, s, i, t);
+    else if (d.kind === 'bow') drawArcher(d, s.a, i, t);
+  });
+}
+// 보이는 창(viewX·VW)과 잘림(clip) 안인지, 몸이 다 들어가게 2.5칸 여유
+const onScreen = (x, y) => { const q = project(x, y, 1), m = S * 2.5; return !(q.sx < Math.max(clipX0, viewX) - m || q.sx > Math.min(clipX1, viewX + VW) + m || q.sy < Math.max(clipY0, viewY) - m || q.sy > Math.min(clipY1, viewY + VH) + m); };
+// 말뚝 치기: 세로·사선·가로 베기를 돌아가며, 넷째마다 숨 고르기(이마 훔치기)
+function drawPellDrill(d, s, i, t) {
+  if (!onScreen(d.x, d.y)) return;
+  const P = 1.75 + i * .17, T = t + i * 1.31, n = Math.floor(T / P), u = (T - n * P) / P, kind = n % 4, yaw = Math.atan2(d.py - d.y, d.px - d.x);
+  const look = hfLook(TRAINEE_LOOK[d.look % TRAINEE_LOOK.length]);
+  let o;
+  if (kind === 3) {   // 숨 고르기: 칼끝을 내리고 왼손으로 이마를 훔쳐요
+    const w = Math.sin(clamp(u, 0, 1) * Math.PI), br = Math.sin(T * 2.6) * .02;
+    const F = bodyFrame(d.x, d.y, yaw, SWORD_REST);
+    o = { ...SWORD_REST, lean: .04 + br, crouch: .04, stance: .26, armL: lerp(.75, 2.3, w), bendL: lerp(1.25, 1.6, w), h: F.L(.42, .2, -.7), d: F.D(.7, -.1, -.3), look: -.15 * w };
+  } else {
+    // 맞힐 자리: 말뚝 앞면, 베기마다 높이가 달라요
+    const C = [d.px - Math.cos(yaw) * .05, d.py - Math.sin(yaw) * .05, CUT_KEYS[kind].z];
+    o = trCutPose(d.x, d.y, yaw, kind, u, C);
+    if (u > .62 && s.hit !== n) { s.hit = n; const v = hear(d.x, d.y); if (v > 0) { sound('thud', .16 * v); if (v > .5) sound('swish', .05 * v); } chips(C[0], C[1], C[2], 5, kind === 0 ? TW.straw : [196, 156, 104]); }
+  }
+  trainSwordBody(d.x, d.y, yaw, o, look, s);
+}
+// 칼 든 몸 그리기: o.h 오른손 자리(세계)·o.d 칼 방향, 왼손은 각도(armL·bendL) 또는 o.hL(두 손으로 막기)
+function trainSwordBody(x, y, yaw, o, look, s) {
+  const pose = { stance: o.stance, lean: o.lean, crouch: o.crouch, twist: o.twist, shift: o.shift, armR: .5, bendR: .6, armL: o.armL, bendL: o.bendL, look: o.look || 0, ikR: o.h, ikRW: 1 };
+  if (o.hL) { pose.ikL = o.hL; pose.ikLW = 1; }
+  const fig = heroFigure(x, y, yaw, pose, look);
+  woodSword(fig.handR, o.d);
+  return fig;
+}
+// 대련: 반 박자마다 치는 쪽과 막는 쪽이 바뀌어요 — 막는 쪽은 칼을 머리 위로 가로 눕히고 왼손으로 칼등을 받쳐요, 부딪히면 막는 쪽이 반걸음 밀려요
+function drawSpar(d, S, i, t) {
+  const mx = (d.a[0] + d.b[0]) / 2, my = (d.a[1] + d.b[1]) / 2; if (!onScreen(mx, my)) return;
+  const half = 1.45, T = t + i * .7, n = Math.floor(T / half), u = (T - n * half) / half, atkA = n % 2 === 0;
+  const yawA = Math.atan2(d.b[1] - d.a[1], d.b[0] - d.a[0]), yawB = yawA + Math.PI;
+  // 막는 사람의 막는 자세 (열쇠 장면 그대로라 치는 사람이 겨눌 자리가 늘 같아요)
+  const BLOCK = { ...SWORD_REST, lean: -.04, crouch: .16, twist: -.1, shift: -.04, stance: .4, armL: 1.6, bendL: 1.3 };
+  const def = atkA ? d.b : d.a, atk = atkA ? d.a : d.b, yawD = atkA ? yawB : yawA, yawT = atkA ? yawA : yawB;
+  const Fd0 = bodyFrame(def[0], def[1], yawD, BLOCK), bH = Fd0.L(.46, .3, .14), bD = Fd0.D(.05, -1, .12);
+  const C = [bH[0] + bD[0] * .55, bH[1] + bD[1] * .55, bH[2] + bD[2] * .55];
+  // 치는 사람: 세로 베기로 막는 칼 가운데를 내리쳐요
+  const cut = trCutPose(atk[0], atk[1], yawT, 0, u, C, [.2, .5, .6, .78], { stance: .5, shift: .14 });
+  // 막는 사람: 겨눔 → 들어 막기(.6 전에) → 밀림(.6) → 내림
+  const push = u > .6 ? Math.exp(-(u - .6) * 9) * Math.min(1, (u - .6) * 30) : 0;
+  const kD = kfAt([[0, { ...SWORD_REST, w: 0 }], [.32, { ...SWORD_REST, w: 0 }], [.54, { ...BLOCK, w: 1 }, easeOut], [.86, { ...BLOCK, w: 1 }], [1, { ...SWORD_REST, w: 0 }]], u);
+  kD.shift -= push * .16; kD.lean -= push * .08;
+  const Fd = bodyFrame(def[0], def[1], yawD, kD), gh = Fd.L(...GUARD_H), gd = Fd.D(...GUARD_D), bh = Fd.L(.46, .3, .14), bd = Fd.D(.05, -1, .12);
+  const dh = lerp3(gh, bh, kD.w), dd = n3(lerp3(gd, bd, kD.w)), dfn = { ...kD, h: dh, d: dd, hL: kD.w > .5 ? [dh[0] + dd[0] * .5, dh[1] + dd[1] * .5, dh[2] + dd[2] * .5 + .02] : null };
+  if (u > .6 && S.hit !== n) { S.hit = n; const v = hear(mx, my); if (v > 0) sound('hit_shoot', .2 * v); chips(C[0], C[1], C[2], 4); }
+  const LA = hfLook(TRAINEE_LOOK[d.look[0] % TRAINEE_LOOK.length]), LB = hfLook(TRAINEE_LOOK[d.look[1] % TRAINEE_LOOK.length]);
+  trainSwordBody(atk[0], atk[1], yawT, cut, atkA ? LA : LB, atkA ? S.a : S.b);
+  trainSwordBody(def[0], def[1], yawD, dfn, atkA ? LB : LA, atkA ? S.b : S.a);
+}
+// 활쏘기: 한 발에 3.4초 — 화살통(.0~.18) → 시위에 걸기(~.34) → 들어 당기기(~.55) → 겨누기(~.7) → 쏨(.7) → 손 뒤로(~.8) → 활 내림
+const BOW_P = 3.4, BOW_REL = .7, ARROW_V = 15;
+function drawArcher(d, s, i, t) {
+  const B = d.butts, nB = B.length, T = t + i * 1.9, n = Math.floor(T / BOW_P), u = (T - n * BOW_P) / BOW_P;
+  const bi = n => ((n % nB) + nB) % nB, tgt = n => { const [bx, by] = B[bi(n)], [fx, fy] = buttFace(d, bx, by), a = hash(n, 3) * 6.283, r = Math.sqrt(hash(n, 7)) * .38, z = 1.07 + Math.sin(a) * r, o = Math.cos(a) * r, k = .05 - .12 * (z - .45) / 1.24; return [bx - fy * o + fx * k, by + fx * o + fy * k, z]; };
+  const yawTo = n => { const [bx, by] = B[bi(n)]; return Math.atan2(by - d.y, bx - d.x); };
+  const yawN = yawTo(n), yawP = yawTo(n - 1), yaw = u < .3 ? yawP + angDiff(yawN, yawP) * sstep(clamp(u / .3, 0, 1)) : yawN;
+  const REST = { lean: .04, crouch: .04, twist: 0, shift: 0, stance: .26, hR: [.12, .3, -.78], hL: [.3, -.34, -.82], ax: 0, dr: 0, ar: 0 };
+  const QUIV = { ...REST, hR: [-.2, .3, .28], twist: .15, ar: 1 };
+  const NOCK = { ...REST, hR: [.42, -.06, -.38], hL: [.56, -.24, -.46], ax: .45, ar: 1, lean: .08 };
+  const DRAW = { lean: .02, crouch: .08, twist: .32, shift: .02, stance: .4, hR: [.04, .06, .18], hL: [.88, -.14, -.02], ax: 1, dr: 1, ar: 1 };
+  const AIM = { ...DRAW, hR: [.0, .07, .19] };
+  const FOL = { ...DRAW, hR: [-.18, .34, .2], dr: 0, ar: 0 };
+  const k = kfAt([[0, REST], [.08, REST], [.18, QUIV], [.34, NOCK], [.55, DRAW], [.7, AIM], [.73, FOL, easeOut], [.82, FOL], [1, REST]], u);
+  // 날아가는 화살·꽂힌 화살 (쏜 때의 몸으로 셈, 그 몸은 늘 같은 DRAW)
+  const nockAt = m => { const F = bodyFrame(d.x, d.y, yawTo(m), DRAW); return F.L(...DRAW.hR); };
+  for (let m = n; m >= n - 6; m--) {
+    const tR = (m * BOW_P + BOW_REL * BOW_P) - i * 1.9, A = nockAt(m), Hh = tgt(m), L = Math.hypot(Hh[0] - A[0], Hh[1] - A[1], Hh[2] - A[2]), tf = L / ARROW_V, dt = t - tR;
+    if (dt < 0) continue;
+    const dir = n3([Hh[0] - A[0], Hh[1] - A[1], Hh[2] - A[2]]);
+    if (dt < tf) { const k2 = dt / tf, q = [lerp(A[0], Hh[0], k2), lerp(A[1], Hh[1], k2), lerp(A[2], Hh[2], k2) + Math.sin(k2 * Math.PI) * .18]; drawArrowAt(q, dir, .78); }
+    else {
+      if (m >= n - 5 && onScreen(Hh[0], Hh[1])) drawArrowAt([Hh[0] + dir[0] * .08, Hh[1] + dir[1] * .08, Hh[2] + dir[2] * .08], dir, .66, true);   // 촉은 과녁 속
+      if (s.thunk !== m && dt - tf < .2) { s.thunk = m; const v = hear(Hh[0], Hh[1]); if (v > 0) sound('hit_shoot', .14 * v); }
+    }
+  }
+  if (!onScreen(d.x, d.y)) return;
+  if (u >= BOW_REL && s.loose !== n) { s.loose = n; const v = hear(d.x, d.y); if (v > 0) sound('bow', .22 * v); }
+  const F = bodyFrame(d.x, d.y, yaw, k), hR = F.L(...k.hR), hL = F.L(...k.hL);
+  const look = hfLook(TRAINEE_LOOK[d.look % TRAINEE_LOOK.length]);
+  const fig = heroFigure(d.x, d.y, yaw, { stance: k.stance, lean: k.lean, crouch: k.crouch, twist: k.twist, shift: k.shift, look: -k.twist * .9, ikR: hR, ikRW: 1, ikL: hL, ikLW: 1 }, look);
+  // 화살통: 등에 비스듬히, 깃이 오른 어깨 위로
+  { const q0 = F.L(-.28, .08, -.75), q1 = F.L(-.34, .26, .02); dynamicAdd(q0, q1, .1, .12, () => [120, 80, 48], 'leather'); for (let j = 0; j < 3; j++) capsule([q1[0], q1[1], q1[2]], [q1[0] + (j - 1) * .04, q1[1] - .03, q1[2] + .16], .025, .02, () => [236, 226, 200], 'solid'); }
+  // 활: 왼손에 쥔 채로, 당길수록 세워지고(ax) 두 끝이 뒤로 휘어요(dr)
+  const G0 = fig.handL, fw = [Math.cos(yaw), Math.sin(yaw), 0], up = n3(lerp3(F.D(.82, 0, .5), [0, 0, 1], k.ax)), bk = k.dr;
+  let prev = null; const tipT = [], tipB = [];
+  for (let j = 0; j <= 8; j++) {
+    const v = j / 4 - 1, bend = (.12 + .1 * bk) * v * v, q = [G0[0] + up[0] * v * .66 - fw[0] * bend, G0[1] + up[1] * v * .66 - fw[1] * bend, G0[2] + up[2] * v * .66];
+    if (prev) dynamicAdd(prev, q, Math.abs(v) < .3 ? .05 : .035, Math.abs(v) < .3 ? .05 : .03, () => Math.abs(v) < .2 ? [70, 46, 30] : [128, 88, 52], 'wood');
+    if (j === 0) tipB.push(...q); if (j === 8) tipT.push(...q); prev = q;
+  }
+  const nockP = bk > .02 ? fig.handR : lerp3(lerp3(tipT, tipB, .5), [G0[0] - fw[0] * .1, G0[1] - fw[1] * .1, G0[2]], .5);
+  capsule(tipT, nockP, .012, .012, () => [236, 230, 210], 'solid'); capsule(nockP, tipB, .012, .012, () => [236, 230, 210], 'solid');
+  if (k.ar > .5) {   // 화살: 당길 땐 시위에서 활 앞으로, 그 전엔 손에 쥐고
+    if (bk > .02) { const tip = [G0[0] + fw[0] * .14, G0[1] + fw[1] * .14, G0[2] + .02]; drawArrowAt(tip, n3([tip[0] - nockP[0], tip[1] - nockP[1], tip[2] - nockP[2]]), .8); }
+    else drawArrowAt(lerp3(fig.handR, [fig.handR[0] + fw[0], fig.handR[1] + fw[1], fig.handR[2] + .5], .35), n3([fw[0], fw[1], .7]), .72);
+  }
+}
+// 화살 한 대: 촉 q에서 뒤로 len (꽂혔으면 촉은 과녁 속)
+function drawArrowAt(q, dir, len, stuck) {
+  const b = [q[0] - dir[0] * len, q[1] - dir[1] * len, q[2] - dir[2] * len];
+  capsule(b, q, .018, .018, () => [176, 140, 96], 'wood');
+  if (!stuck) capsule(q, [q[0] - dir[0] * .07, q[1] - dir[1] * .07, q[2] - dir[2] * .07], .035, .01, () => [150, 156, 166], 'gloss');
+  const f = [b[0] + dir[0] * .14, b[1] + dir[1] * .14, b[2] + dir[2] * .14];
+  capsule(b, f, .045, .03, () => [226, 70, 60], 'solid');
+}
+
+// 마을 사람: 길(MAP.walks)을 따라 오가다 끝에서 잠깐 서요(사람 몸·걸음은 위 npcWalkPose). 고양이는 화덕 옆, 닭은 텃밭에
+const FOLK_S = [];
 function drawTownFolk() {
   const W0 = MAP.walks; if (!W0 || (window.Camp && Camp.on)) return;   // 나루터 야영지(밤): 마을 사람들은 집에 들어갔어요
   const t = G.time, P = G.player;
   W0.forEach((route, i) => {
     const segs = []; let tot = 0; for (let k = 1; k < route.length; k++) { const l = Math.hypot(route[k][0] - route[k - 1][0], route[k][1] - route[k - 1][1]); segs.push(l); tot += l; }
-    const sp = 1.3, rest = 3, per = (tot / sp + rest) * 2, u = ((t + i * 7.3) % per);
+    const sp = 1.45, rest = 3, per = (tot / sp + rest) * 2, u = ((t + i * 7.3) % per);
     let dist, back = false, moving = true;
-    if (u < tot / sp) dist = u * sp; else if (u < tot / sp + rest) { dist = tot; moving = false; } else if (u < tot / sp * 2 + rest) { dist = tot - (u - tot / sp - rest) * sp; back = true; } else { dist = 0; moving = false; }
+    let rT = 0;   // 길 끝에서 서 있은 시간
+    if (u < tot / sp) dist = u * sp; else if (u < tot / sp + rest) { dist = tot; moving = false; rT = u - tot / sp; } else if (u < tot / sp * 2 + rest) { dist = tot - (u - tot / sp - rest) * sp; back = true; } else { dist = 0; moving = false; rT = u - tot / sp * 2 - rest; back = true; }
     let k = 0; while (k < segs.length - 1 && dist > segs[k]) { dist -= segs[k]; k++; }
     const a = route[k], b = route[k + 1], f = clamp(dist / segs[k], 0, 1), x = lerp(a[0], b[0], f), y = lerp(a[1], b[1], f);
     const q = project(x, y, 1); if (q.sx < clipX0 - 30 || q.sx > clipX1 + 30 || q.sy < clipY0 - 40 || q.sy > clipY1 + 40) return;
     let yaw = Math.atan2(b[1] - a[1], b[0] - a[0]) + (back ? Math.PI : 0);
+    if (!moving && rT > 1.6) yaw += Math.PI;   // 길 끝에서 잠깐 서 있다가 돌아갈 쪽으로 돌아서요
     if (!moving && P && Math.hypot(P.x - x, P.y - y) < 3) yaw = Math.atan2(P.y - y, P.x - x);
-    const s = moving ? Math.sin(t * 7 + i) : 0;
-    figure(x, y, yaw, { stance: .12 + Math.abs(s) * .25, lean: moving ? .06 : 0, armR: .1 + Math.max(0, s) * .3, armL: i === 1 ? .7 : .1 + Math.max(0, -s) * .3 }, FOLK_LOOK[i % FOLK_LOOK.length], dynamicAdd);
-    if (i === 1) obb([x + Math.cos(yaw + 1.4) * .3, y + Math.sin(yaw + 1.4) * .3, .85], [.12, 0, 0], [0, .1, 0], [0, 0, .08], [176, 140, 80], 'wood');   // 바구니
-    if (i === 3) sphere(x + Math.cos(yaw) * .1, y + Math.sin(yaw) * .1, 2.05, .2, [200, 176, 120], 'rough');   // 머리에 인 짐
+    // 주인공과 같은 몸·같은 걸음 (12/7): 간 거리로 발 박자, 반대쪽 팔 흔들기
+    const S = FOLK_S[i] || (FOLK_S[i] = { ph: i * 1.7, bob: i });
+    const pose = npcWalkPose(S, x, y, yaw);
+    if (!onScreen(x, y)) return;   // 화면 밖: 걸음 박자만 이어 가요
+    if (i === 1) { pose.armL = .32; pose.bendL = 1.15; }   // 바구니를 옆구리에
+    if (i === 3) { pose.armR = 2.75; pose.bendR = .55; }   // 머리에 인 짐을 한 손으로 받쳐요
+    smoothPose(S, pose);
+    const fig = heroFigure(x, y, S.fy, pose, hfLook(FOLK_LOOK[i % FOLK_LOOK.length], { hairStyle: [0, 2, 1, 0][i % 4] }));
+    if (i === 1) { const h = fig.handL; obb([h[0] - fig.sx * .12, h[1] - fig.sy * .12, h[2] - .12], [fig.fx * .16, fig.fy * .16, 0], [fig.sx * .13, fig.sy * .13, 0], [0, 0, .1], [176, 140, 80], 'wood'); capsule([h[0], h[1], h[2] + .04], [h[0] - fig.sx * .12, h[1] - fig.sy * .12, h[2] - .02], .015, .015, () => [140, 104, 60], 'wood'); }   // 바구니
+    if (i === 3) { const hd = fig.head; sphere(hd[0], hd[1], hd[2] + .42, .21, [200, 176, 120], 'rough'); sphere(hd[0], hd[1], hd[2] + .25, .13, [230, 220, 196], 'cloth'); }   // 머리에 인 짐(받침 똬리)
   });
   { // 고양이: 화덕 옆 따뜻한 자리에서 낮잠, 가끔 기지개
     const fa = TOWN_FORGE_AT(); if (!fa) return;
@@ -1056,6 +1495,7 @@ function drawNpcs() {
       if (blow >= 0 && ph > .6 && G.smith.hit <= blow) { G.smith.hit = blow + 1; sound('anvil_hit', .4); pfx('parry', ax, ay, { z: .75, r: .28 + blow * .05, palette: ELEM_PAL.fire, life: .4 }); for (let i = 0; i < 5; i++) { const a2 = Math.random() * 6.283; G.sparks.push({ x: ax, y: ay, z: .6, vx: Math.cos(a2) * 1.2, vy: Math.sin(a2) * 1.2, vz: 2 + Math.random() * 2, t: 0, life: .4, color: [255, 190, 90], small: true }); } }
       continue;
     }
+    if (b.type === 'stash') { drawStashKeeper(b, near, yaw); continue; }   // 창고지기: 상자를 나르며 걸어 다녀요 (사람 몸·걸음, 12/7)
     // 생활 모션: each keeper busies themselves when you are not right beside them, and turns to you when you are
     let x = b.nx, y = b.ny, fy = yaw, pose = { stance: .12, lean: breathe, armR: b.type === 'smith' ? .5 + Math.max(0, Math.sin(G.time * 4)) * .6 : .05, armL: .1 };
     const T = G.time + b.nx * 1.7, idle = !near;
@@ -1068,11 +1508,6 @@ function drawNpcs() {
       Object.assign(pose, { armR: .9 + Math.sin(T * 6) * .3, armL: .9 - Math.sin(T * 6) * .3 });
       for (let k = 0; k < 3; k++) { const ph = T * 2.2 + k * 2.094, hx = Math.cos(ph) * .32, hz = 1.75 + Math.abs(Math.sin(ph)) * .6;
         sphere(x + Math.cos(b.face) * .35 + -Math.sin(b.face) * hx, y + Math.sin(b.face) * .35 + Math.cos(b.face) * hx, hz, .09, [[255, 200, 90], [150, 200, 255], [230, 120, 220]][k], 'gloss'); }
-    } else if (idle && b.type === 'stash') {   // 창고지기: carries a crate back and forth along the barn front
-      const c = (T * .25) % 2, w = c < 1 ? c : 2 - c, walk = Math.sin(T * 6) * .5;
-      x += (w - .5) * 2.4;
-      fy = c < 1 ? 0 : Math.PI; Object.assign(pose, { stance: .12 + walk * .2, armR: .8, armL: .8, lean: .06 });
-      obb([x + Math.cos(fy) * .35, y + Math.sin(fy) * .35, 1.15], [Math.cos(fy) * .2, Math.sin(fy) * .2, 0], [-Math.sin(fy) * .22, Math.cos(fy) * .22, 0], [0, 0, .18], [150, 108, 62], 'wood');
     } else if (idle && b.type === 'quest') {   // 나루지기: pins notes to the board, steps back to read them
       const bd = b.house || b, c = (T * .2) % 1; fy = Math.atan2(bd.y - y, bd.x - x);
       if (c < .5) Object.assign(pose, { armR: 1.3 + Math.sin(T * 9) * .1, armL: .3, lean: -.05 });
@@ -1088,8 +1523,30 @@ function drawNpcs() {
     if (b.type === 'smith') sphere(x, y, 2.0, .22, [60, 46, 40], 'solid');
   }
   XRAY = null;
+  drawTrainees();
   drawTownFolk();
   drawTownLife();
+}
+// 창고지기 베른 (12/7): 곳간 앞을 상자를 안고 오가요 — 2.4칸을 걸어가 곳간 쪽으로 돌아서 상자를 고쳐 안고, 다시 돌아와요.
+// 주인공과 같은 몸·걸음(npcWalkPose). 손님이 오면 그 자리에 서서 상자를 내려놓고 돌아봐요
+const STASH_S = { ph: 3, bob: 3 };
+function drawStashKeeper(b, near, yawP) {
+  const S = STASH_S, now = G.time, dt = clamp(now - (S.lt ?? now), 0, .1), T = now + b.nx * 1.7, u = T % 9; S.lt = now;
+  const w = u < 2 ? sstep(u / 2) : u < 4.5 ? 1 : u < 6.5 ? 1 - sstep((u - 4.5) / 2) : 0, want = b.nx + (w - .5) * 2.4;
+  if (S.wx == null || Math.abs(S.wx - want) > 4) S.wx = want;
+  if (!near) S.wx += clamp(want - S.wx, -1.9 * dt, 1.9 * dt);
+  const x = S.wx, y = b.ny, mv = !near && Math.abs(want - S.wx) > .03, endT = u < 4.5 ? u - 2 : u - 6.5;
+  const yaw = near ? yawP : mv ? (want > S.wx ? 0 : Math.PI) : endT > .3 && endT < 2.2 ? -Math.PI / 2 : (u < 4.5 ? 0 : Math.PI);
+  const pose = npcWalkPose(S, x, y, yaw), carry = !near;
+  if (!onScreen(x, y)) return;
+  if (carry) {
+    const set = !mv && endT > .6 && endT < 1.9 ? Math.sin((endT - .6) / 1.3 * Math.PI) : 0;   // 곳간 앞에서 상자를 내려 고쳐 안아요
+    Object.assign(pose, { armR: .78 - set * .3, armL: .78 - set * .3, bendR: 1.0 - set * .3, bendL: 1.0 - set * .3, crouch: (pose.crouch || 0) + set * .35, lean: (pose.lean || 0) + .04 + set * .2 });
+  }
+  smoothPose(S, pose);
+  const fig = heroFigure(x, y, S.fy, pose, hfLook(NPC_LOOK.stash, { hairStyle: 1 })), fx = fig.fx, fy = fig.fy;
+  if (carry) { const m = lerp3(fig.handR, fig.handL, .5); obb([m[0] + fx * .2, m[1] + fy * .2, m[2] + .04], [fx * .2, fy * .2, 0], [-fy * .22, fx * .22, 0], [0, 0, .18], [150, 108, 62], 'wood'); }
+  else obb([x + fig.sx * .62, y + fig.sy * .62, .18], [fx * .2, fy * .2, 0], [-fy * .22, fx * .22, 0], [0, 0, .18], [150, 108, 62], 'wood');   // 발치에 내려놓은 상자
 }
 // 깨어날 때의 하엘: 짚자리 머리맡에 한쪽 무릎을 꿇고 앉아, 손등불을 들고 내려다봐요 (불빛은 camp.js night가 G.haelAt.lamp로)
 function drawHaelWake(b, A) {

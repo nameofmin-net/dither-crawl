@@ -110,6 +110,7 @@ const ICONS = {   // 간판 그림 8x6: . 비움, 나머지는 ICON_C 색
   trainer: ['w......w', '.w....w.', '..w..w..', '...ww...', '..o..o..', '.o....o.'],
   home:    ['........', '...rr...', '..rrrr..', '.rrrrrr.', '..wwww..', '..w..w..'],
   gate:    ['...kk...', '..kyyk..', '..kyyk..', '..kyyk..', '...kk...', '...kk...'],
+  mill:    ['.o.oo.o.', '..oooo..', 'oooyyooo', 'oooyyooo', '..oooo..', '.o.oo.o.'],   // 물레방아 바퀴
 };
 const ICON_C = { g: [120, 190, 120], w: [236, 236, 236], r: [210, 60, 60], k: [40, 38, 46], o: [196, 140, 80], y: [255, 214, 110] };
 const FEAT = {
@@ -643,6 +644,189 @@ function trainYard(Q) {
   { const x = cx - 2.6, y = cy + 4.4; capsule([x, y, 0], [x, y, 1.5], .16, .14, () => [150, 110, 70], 'wood'); for (let z = .5; z < 1.4; z += .22) capsule([x - .12, y + .1, z], [x + .1, y + .12, z + .05], .015, .015, () => [90, 60, 40], 'solid'); castShadow(x, y, .9, .2); OBSTACLES.push({ kind: 'none', x, y, r: .3 }); }
   weaponRack(cx + 2.2, cy + 5.9, true, 'wood');
 }
+// 물레방앗간 (12/7): 돌 아랫벽·판자 윗벽·두툼한 초가지붕. 앞(남)벽 서쪽엔 굴대가 나와 물레방아를 개울 위에 매달고(바퀴는 각도마다 찍어 둔 그림, 매 프레임),
+// 마당 쪽 옆(동) 박공엔 두 짝 큰 문·바퀴 간판·다락 문·작은 창. 문 앞엔 밀가루 자루·기대 둔 맷돌·자루 실은 수레
+let TOWN_WHEEL = null, TOWN_HIVES = [], MILL_SND = 0;
+const WHEEL_N = 24, WHEEL_SYM = Math.PI / 3, WHEEL_SPIN = .55, WHEEL_WL = -.2;   // 살 여섯·물받이 열둘이라 60°마다 같은 모습 → 그 사이 24장. 초당 .55rad(서쪽으로 흐르는 물에 밑이 서쪽으로). 물낯(개울 lvl .22) 아래는 안 그려요
+function bMill(o) {
+  const ha = o.ha, hb = o.hb, h = o.h, Wh = o.wheel;
+  const sw = wStone({ c: TW.stoneW, ch: .3 }), pk = wPlank({ c: [138, 100, 66], w: .27 });
+  const wall = (a, z, base, ix, iy) => z < .95 + (noise(a * 1.3 + 4, 2) - .5) * .3 ? sw(a, z, base, ix, iy) : pk(a, z, base, ix, iy);
+  const wf = feats([{ k: 'win', a0: 2 * ha - 1.45, a1: 2 * ha - .7, z0: 1.4, z1: 2.08, sh: [112, 92, 66] }], wall);
+  const we = feats([
+    { k: 'barn', a0: .55, a1: 2.15, z0: 0, z1: 1.95 },
+    { k: 'sign', a0: .7, a1: 2.0, z0: 2.08, z1: 2.56, icon: 'mill', c: [176, 134, 84] },
+    { k: 'loft', a0: hb - .38, a1: hb + .38, z0: h + .22, z1: h + 1.0 },
+    { k: 'win', a0: 2 * hb - .95, a1: 2 * hb - .35, z0: 1.15, z1: 1.72 },
+  ], wall);
+  const F = gableHouse(o, wf, we, rThatch([196, 160, 96]), { rh: hb * 1.08, ob: .6, oa: .45 });
+  // 용마루 덮개(짚을 꼬아 얹음)와 지붕 위 누름대
+  for (let a = -ha - .3; a <= ha + .3; a += .5) sphere(...F.L(a, 0, h + F.rh - .02), .17, [168, 136, 82], 'rough');
+  // 굴대: 벽의 받침돌에서 바퀴 너머까지, 바퀴통은 그대로(돌아도 같은 모습)
+  const yW = o.y + hb, yA = Wh.y - Wh.th / 2 - .14, yB = Wh.y + Wh.th / 2 + .22;
+  cube(Wh.x - .36, yW, Wh.z - .52, Wh.x + .36, yW + .26, Wh.z + .3, (f, a, z, base, ix, iy) => wStone({ c: TW.stone2, ch: .28 })(a, z, base, ix, iy));
+  capsule([Wh.x, yW + .2, Wh.z], [Wh.x, yB, Wh.z], .1, .1, () => [82, 60, 44], 'wood');
+  capsule([Wh.x, yA, Wh.z], [Wh.x, yB - .12, Wh.z], .23, .23, () => [108, 78, 52], 'wood');   // 바퀴통
+  for (const y of [yA + .06, yB - .18]) capsule([Wh.x, y - .03, Wh.z], [Wh.x, y + .03, Wh.z], .25, .25, () => TW.iron, 'solid');   // 쇠테
+  sphere(Wh.x, yB + .02, Wh.z, .09, TW.iron, 'solid');
+  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; castShadow(Wh.x + Math.cos(a) * Wh.r * .8, Wh.y, Wh.z + Math.sin(a) * Wh.r * .8, .3, .7); }
+  buildWheel(Wh);
+  // 문 앞 마당: 밀가루 자루 더미·상자, 벽에 기대 둔 맷돌, 자루 실은 수레
+  const ex = o.x + ha, FL = [226, 218, 198];
+  sack(ex + .55, o.y + hb - .25, .3, FL); sack(ex + .95, o.y + hb - .55, .28, FL); sack(ex + .5, o.y + hb + .25, .27, [210, 196, 160]);
+  crate(ex + 1.05, o.y + hb + .2, 0, .55); sack(ex + 1.05, o.y + hb + .2 + .02, .2, FL);
+  OBSTACLES.push({ kind: 'none', x: ex + .8, y: o.y + hb - .1, r: .75 });
+  { const c = [ex + .18, o.y - hb + .75, .58];   // 맷돌: 둥근 판(굵기 축 A), 가운데 구멍
+    obb(c, [.1, 0, .03], [0, .56, 0], [-.16, 0, .54], [150, 146, 140], 'rough', true);
+    obb([c[0] + .02, c[1], c[2] + .01], [.11, 0, .033], [0, .1, 0], [-.03, 0, .1], [56, 52, 52], 'solid', true);
+    castShadow(c[0], c[1], .5, .45); }
+  handcart(ex + 3.4, o.y - 2.2, .45);
+  OBSTACLES.push({ kind: 'none', x: ex + 3.6, y: o.y - 2.1, r: 1.1 });
+  barrel(ex + .45, o.y - hb + .2); woodpile(ex + .5, o.y - hb - .55, 3, false);
+  houseObstacle(o);
+}
+// 물레방아 한 장: al = 돌아간 각도. 안팎 테 두 겹씩 양쪽, 살 여섯, 물받이 열둘. 물낯 아래로 잠긴 데는 잘라요
+function wheelDraw(Wh, al) {
+  const cx = Wh.x, cz = Wh.z, R = Wh.r, P = (rad, ph, y) => [cx + Math.cos(ph) * rad, y, cz + Math.sin(ph) * rad];
+  // 앞(남, 카메라 쪽) 테·살은 밝은 나무, 뒤(벽 쪽)는 그늘진 나무 — 두 겹이 한 덩이로 뭉개지지 않게
+  const RIM = [[96, 68, 46], [146, 104, 64]], SPK = [[104, 74, 50], [164, 120, 74]], PAD = [180, 136, 84], WET = [104, 82, 62];
+  const seg = (a, b, r, c) => {
+    if (a[2] < WHEEL_WL && b[2] < WHEEL_WL) return;
+    if (a[2] < WHEEL_WL || b[2] < WHEEL_WL) { const t = (WHEEL_WL - a[2]) / (b[2] - a[2]), m = [lerp(a[0], b[0], t), lerp(a[1], b[1], t), WHEEL_WL]; if (a[2] < WHEEL_WL) a = m; else b = m; }
+    capsule(a, b, r, r, () => c, 'wood');
+  };
+  for (const s of [0, 1]) {
+    const y = Wh.y + (s - .5) * Wh.th;
+    for (let k = 0; k < 36; k++) { const a0 = al + k / 36 * 6.283, a1 = al + (k + 1) / 36 * 6.283; seg(P(R, a0, y), P(R, a1, y), .085, RIM[s]); if (s) seg(P(R - .36, a0, y), P(R - .36, a1, y), .055, RIM[s]); }   // 안쪽 테는 앞에만 (뒤까지 두 겹이면 살이 뭉개져요)
+    for (let j = 0; j < 6; j++) { const a = al + Math.PI / 12 + j * Math.PI / 3; seg(P(.26, a, y), P(R - .36, a, y), .07, SPK[s]); }
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = al + i * Math.PI / 6, ca = Math.cos(a), sa = Math.sin(a);
+    let r0 = R - .42, r1 = R + .18;
+    if (sa < 0) { const lim = (WHEEL_WL - cz) / sa; if (lim <= r0 + .04) continue; r1 = Math.min(r1, lim); }
+    const rm = (r0 + r1) / 2, hl = (r1 - r0) / 2, wet = sa < -.2 || (ca < 0 && sa < .45);   // 개울에서 막 올라온(서쪽) 물받이는 젖어서 짙게
+    obb([cx + ca * rm, Wh.y, cz + sa * rm], [ca * hl, 0, sa * hl], [0, Wh.th / 2 + .05, 0], [-sa * .05, 0, ca * .05], wet ? WET : PAD, 'wood');
+  }
+}
+// 굽기 때 각도 24장을 찍어 둬요(capture): 한 픽셀엔 가장 앞 점만 남겨 매 프레임 그 장만 깊이 보며 찍어요
+function buildWheel(Wh) {
+  const frames = [], box = [1e9, 1e9, -1e9, -1e9];
+  for (let k = 0; k < WHEEL_N; k++) {
+    capture = []; wheelDraw(Wh, k / WHEEL_N * WHEEL_SYM); const c = capture; capture = null;
+    const best = new Map();
+    for (let n = 0; n < c.length; n += 4) { const i = c[n + 1] * W + c[n], b = best.get(i); if (b === undefined || c[n + 2] > c[b + 2]) best.set(i, n); }
+    const I = new Int32Array(best.size), D = new Float32Array(best.size), C = new Uint32Array(best.size); let j = 0;
+    for (const [i, n] of best) { I[j] = i; D[j] = c[n + 2]; C[j] = c[n + 3]; j++; box[0] = Math.min(box[0], c[n]); box[1] = Math.min(box[1], c[n + 1]); box[2] = Math.max(box[2], c[n]); box[3] = Math.max(box[3], c[n + 1]); }
+    frames.push({ I, D, C });
+  }
+  TOWN_WHEEL = { ...Wh, frames, box };
+}
+// 매 프레임: 바퀴(그 각도 그림) · 바퀴 밑 물보라와 하류로 흘러가는 거품 · 올라오는 물받이에서 떨어지는 물방울 · 가까우면 철썩·삐걱
+const FOAM_C = [rgb(236, 246, 242), rgb(184, 222, 214), rgb(150, 198, 200)];
+function waterDot(x, y, z, c) {
+  const q = project(x, y, z), ix = q.sx | 0, iy = q.sy | 0;
+  if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return;
+  const i = iy * W + ix; if (q.d < zb[i] - .02 || (kinds[i] !== KIND_PIT && kinds[i] !== KIND_NONE)) return;
+  pix[i] = c;
+}
+function drawMillWheel(t) {
+  const Wh = TOWN_WHEEL; if (!Wh) return;
+  const b = Wh.box; if (b[2] < clipX0 - 30 || b[0] > clipX1 + 30 || b[3] < clipY0 - 10 || b[1] > clipY1 + 30) return;
+  const al = ((-t * WHEEL_SPIN) % WHEEL_SYM + WHEEL_SYM) % WHEEL_SYM, F = Wh.frames[Math.floor(al / WHEEL_SYM * WHEEL_N) % WHEEL_N];
+  const I = F.I, D = F.D, Cc = F.C, all = b[0] >= clipX0 && b[2] <= clipX1 && b[1] >= clipY0 && b[3] <= clipY1;
+  for (let k = 0; k < I.length; k++) {
+    const i = I[k];
+    if (!all) { const ix = i % W, iy = (i / W) | 0; if (ix < clipX0 || ix > clipX1 || iy < clipY0 || iy > clipY1) continue; }
+    if (D[k] > zb[i]) { zb[i] = D[k]; pix[i] = Cc[k]; }
+  }
+  const cx = Wh.x, cz = Wh.z, R = Wh.r, hc = Math.sqrt(Math.max(0, R * R - (cz - WHEEL_WL) ** 2)), st = STILL ? 0 : Math.floor(t * 10);
+  // 물받이가 물을 치는 자리: 하얗게 부서지는 물
+  for (let n = 0; n < 44; n++) {
+    const h1 = hash(n, st), h2 = hash(st + 3, n * 7), x = cx + (h1 * 2 - 1) * (hc + .25), y = Wh.y + (h2 - .5) * (Wh.th + .55);
+    waterDot(x, y, WHEEL_WL, FOAM_C[Math.abs(x - cx) > hc - .3 || hash(n * 3, st) > .55 ? 0 : 1]);
+  }
+  // 하류(서쪽)로 흘러가며 흩어지는 거품
+  for (let n = 0; n < 34; n++) {
+    const u = (t * .32 + hash(n, 3)) % 1, x = cx - hc - .1 - u * 4.4, y = Wh.y + .1 + (hash(n, 5) - .5) * (.7 + u * 1.7) + Math.sin(t * 1.3 + n) * .08;
+    if (hash(n, Math.floor(t * 5 + n)) < u * .8) continue;
+    waterDot(x, y, WHEEL_WL, FOAM_C[u < .35 ? 0 : u < .7 ? 1 : 2]);
+  }
+  if (STILL) return;
+  // 올라오는(서쪽) 물받이에서 떨어지는 물방울
+  for (let n = 0; n < 16; n++) {
+    const u = (t * 1.7 + n / 16 + hash(n, 2) * .3) % 1, a0 = Math.PI + .95 - hash(n, Math.floor(t * 1.7 + n / 16)) * 1.15, r0 = R + .08;
+    const x = cx + Math.cos(a0) * r0 - u * .25, z = cz + Math.sin(a0) * r0 - 4.9 * (u * .5) ** 2, y = Wh.y + (hash(n, 4) - .5) * Wh.th;
+    if (z < WHEEL_WL) continue;
+    const q = project(x, y, z), ix = q.sx | 0, iy = q.sy | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+    const i = iy * W + ix; if (q.d + .05 < zb[i]) continue; pix[i] = n & 1 ? rgb(214, 238, 244) : rgb(160, 206, 222);
+  }
+  const p = G.player; if (p && !G.paused && G.time > MILL_SND) {
+    MILL_SND = G.time + 1.5 + Math.random() * 1.3;
+    const d = Math.hypot(p.x - cx, p.y - Wh.y); if (d < 12) { const v = 1 - d / 12; sound('splash', .14 * v); if (Math.random() < .4) sound('creak', .2 * v); }
+  }
+}
+// 개울가 꾸밈 (12/7): 기슭 길의 등·의자, 풀밭의 빨래터(빨랫돌·함지·빨랫줄)·건초 더미·벌통·꽃밭·바위
+function brookDeco() {
+  for (const [x, y] of [[49.6, 28.1], [60.6, 28.4], [71.2, 28.6], [49.8, 33.9], [62.8, 34.1]]) lampPost(x, y, 2.5, [.32, -.32]);
+  bench(55.4, 27.9, true); bench(57.6, 34.6, true);
+  // 물레방아 건너편 물가: 바퀴를 바라보는 긴 의자·등·물가 꽃
+  bench(34.4, 34.6, true); lampPost(37.6, 35.4, 2.5, [.32, -.32]); flowers(32.6, 34.8, .7, 8, 27); flowers(38.4, 33.2, .6, 7, 28);
+  // 빨래터: 물가 빨랫돌 셋, 함지·빨래 바구니, 빨랫줄에 널린 천
+  for (const [x, y, r] of [[40.9, 32.6, .46], [42.1, 32.8, .4], [43.2, 32.55, .44]]) { obb([x, y, .07], [0, 0, .07], [r, 0, 0], [0, r * .8, 0], [160, 154, 146], 'rough', true); }
+  { const x = 42.3, y = 34.1; capsule([x, y, .05], [x, y, .3], .42, .38, () => [150, 112, 72], 'wood'); obb([x, y, .33], [0, 0, .01], [.32, 0, 0], [0, .3, 0], [86, 140, 160], 'solid', true); castShadow(x, y, .3, .45); OBSTACLES.push({ kind: 'none', x, y, r: .5 }); }
+  { const x = 43.4, y = 34.6; capsule([x, y, .05], [x, y, .32], .3, .34, () => [176, 140, 86], 'rough'); for (const [dx, c] of [[-.08, [236, 232, 220]], [.1, [120, 150, 200]]]) sphere(x + dx, y, .38, .16, c, 'cloth'); castShadow(x, y, .3, .35); }
+  { const A = [39.6, 35.0], B = [43.6, 36.4], hz = 1.95;
+    for (const [x, y] of [A, B]) { capsule([x, y, 0], [x, y, hz + .15], .06, .05, () => TW.timber, 'wood'); castShadow(x, y, 1.2, .1); OBSTACLES.push({ kind: 'none', x, y, r: .2 }); }
+    const at = t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t), hz - Math.sin(t * Math.PI) * .22];
+    for (let k = 0; k < 12; k++) capsule(at(k / 12), at((k + 1) / 12), .012, .012, () => TW.rope, 'solid');
+    const ux = B[0] - A[0], uy = B[1] - A[1];
+    for (const [t0, t1, c, dz] of [[.08, .3, [236, 232, 220], .75], [.36, .52, [110, 140, 200], .55], [.58, .72, [200, 84, 72], .48], [.78, .93, [236, 220, 170], .62]]) {
+      const P0 = at(t0), R0 = rampOf(c);
+      cloth([P0[0], P0[1], P0[2] - dz], [ux * (t1 - t0), uy * (t1 - t0), 0], [0, 0, dz], (a, z, base, ix, iy) => twTone(R0, base + .5 + (Math.sin(a * 9) * .3) + (z > dz - .06 ? -.6 : 0), ix, iy));
+    }
+  }
+  // 건초 더미 둘·기대 둔 쇠스랑
+  for (const [x, y, s] of [[52.6, 42.4, .95], [54.6, 43.4, .8]]) { sphere(x, y, .55 * s, .82 * s, TW.straw, 'rough'); sphere(x, y, 1.05 * s, .55 * s, TW.straw, 'rough'); sphere(x, y, 1.42 * s, .25 * s, [196, 166, 100], 'rough'); castShadow(x, y, .9 * s, .9 * s); OBSTACLES.push({ kind: 'none', x, y, r: .85 * s }); }
+  capsule([53.7, 41.6, 0], [53.5, 41.95, 1.5], .03, .03, () => TW.timber, 'wood');
+  for (const d of [-.08, 0, .08]) capsule([53.5 + d, 41.95, 1.5], [53.5 + d * 1.4, 42.05, 1.78], .015, .012, () => TW.iron, 'solid');
+  // 벌통: 낮은 널판 위 짚 벌통 셋 (둘레를 벌이 날아요)
+  obb([71, 38.3, .2], [.35, 0, 0], [0, 1.5, 0], [0, 0, .05], TW.plank, 'wood');
+  for (const dx of [-.25, .25]) for (const dy of [-1.3, 1.3]) capsule([71 + dx, 38.3 + dy, 0], [71 + dx, 38.3 + dy, .18], .04, .04, () => TW.timber, 'wood');
+  for (const dy of [-1, 0, 1]) {
+    const x = 71, y = 38.3 + dy;
+    for (let k = 0; k < 6; k++) { const z = .28 + k * .12, r = .38 * Math.sqrt(Math.max(.05, 1 - (k / 6) ** 2)); for (let a = 0; a < 6.283; a += .45) sphere(x + Math.cos(a) * r, y + Math.sin(a) * r, z, .09, k & 1 ? [214, 180, 104] : [190, 156, 88], 'rough'); }
+    sphere(x, y, 1.02, .1, [170, 140, 80], 'rough'); sphere(x + .36, y + .05, .32, .07, [40, 30, 24], 'solid');   // 꼭지·드나드는 구멍
+    castShadow(x, y, .6, .4); TOWN_HIVES.push({ x, y, z: .7 });
+  }
+  OBSTACLES.push({ kind: 'none', x: 71, y: 38.3, hx: .5, hy: 1.6, r: 1.6 });
+  // 꽃밭·덤불·물가 바위
+  for (const [x, y, r, n, sd] of [[48.8, 40.6, 1, 12, 21], [60.2, 41.8, .9, 10, 22], [64.6, 39.8, .8, 9, 23], [68.6, 35.6, .7, 8, 24], [44.2, 39.8, .8, 9, 25], [70.2, 41.2, .9, 10, 26]]) flowers(x, y, r, n, sd);
+  for (const [x, y, s] of [[51.2, 43.4, .55], [63.2, 43.2, .6], [73.2, 36.2, .5]]) bush(x, y, s, [70, 124, 60]);
+  for (const [x, y, s] of [[38.3, 28.9, .4], [53.4, 29.2, .34], [58.8, 32.7, .38], [69.6, 32.8, .42], [74.6, 29.6, .36]]) { sphere(x, y, s * .45, s, [116, 112, 104], 'rough'); sphere(x + .08, y - .08, s * .85, s * .55, [92, 112, 66], 'rough'); castShadow(x, y, s * .5, s); }
+}
+// 개울의 오리 셋·벌통 둘레 벌 (매 프레임)
+function drawBrookLife(t) {
+  const Gp = MAP.gaps && MAP.gaps[0]; if (!Gp) return;
+  const pts = Gp.pts, yAt = x => { for (let k = 1; k < pts.length; k++) if (x <= pts[k][0]) { const a = pts[k - 1], b = pts[k], f = clamp((x - a[0]) / (b[0] - a[0]), 0, 1); return lerp(a[1], b[1], f); } return pts[pts.length - 1][1]; };
+  const c0 = project(56, 31, 0); if (!(c0.sx < clipX0 - 160 || c0.sx > clipX1 + 160 || c0.sy < clipY0 - 80 || c0.sy > clipY1 + 80)) {
+    for (let k = 0; k < 3; k++) {
+      const ph = t * .1 + k * .9, x = 56 + Math.sin(ph) * 4.2 + k * .7, dir = Math.cos(ph) >= 0 ? 1 : -1, y = yAt(x) + (k - 1) * .42 + Math.sin(t * .6 + k * 2) * .12, z = WHEEL_WL;
+      const bob = Math.sin(t * 3 + k) * .015, dip = Math.max(0, Math.sin(t * .8 + k * 2.3)) ** 12, col = k === 1 ? [236, 232, 222] : [150, 118, 84];
+      sphere(x, y, z + .1 + bob, .17, col, 'solid'); sphere(x - dir * .17, y, z + .16 + bob, .08, col, 'solid');
+      const hx = x + dir * (.17 + dip * .05), hz = z + .3 + bob - dip * .3;
+      sphere(hx, y, hz, .1, k === 1 ? col : [52, 112, 70], 'solid'); sphere(hx + dir * .11, y, hz - .03, .045, [236, 160, 50], 'solid');
+      for (let n = 1; n <= 3; n++) for (const s of [-1, 1]) waterDot(x - dir * (.2 + n * .17), y + s * n * .09, z, FOAM_C[n < 2 ? 1 : 2]);
+    }
+  }
+  if (TOWN_HIVES.length && !STILL) {
+    const h0 = TOWN_HIVES[1] || TOWN_HIVES[0], q0 = project(h0.x, h0.y, 1);
+    if (!(q0.sx < clipX0 - 40 || q0.sx > clipX1 + 40 || q0.sy < clipY0 - 40 || q0.sy > clipY1 + 40)) {
+      const a = [], b = [];
+      for (let k = 0; k < 18; k++) { const H0 = TOWN_HIVES[k % TOWN_HIVES.length], ang = t * (1.6 + hash(k, 1)) + hash(k, 2) * 6.283, rr = .4 + hash(k, 3) * 1.1 + Math.sin(t * 2.3 + k) * .2, q = project(H0.x + Math.cos(ang) * rr, H0.y + Math.sin(ang) * rr * .8, H0.z + .2 + Math.sin(t * 5 + k * 1.7) * .25 + hash(k, 4) * .5); (k % 3 ? a : b).push([q.sx | 0, q.sy | 0]); }
+      drawDots(a, rgb(250, 206, 70)); drawDots(b, rgb(46, 36, 30));
+    }
+  }
+}
 // 의뢰 게시판: 두 기둥, 작은 지붕, 쪽지들(붉은 표시 하나), 위에 등
 function bBoard(o) {
   const x = o.x, y = o.y;
@@ -729,7 +913,7 @@ function plazaDeco() {
 function buildHouse(o) {
   if (!o.kind) o = galleryHouse(o);   // 도감: { type, x, y }만 오면 작게
   if (o.kind === 'barn') bBarn(o); else if (o.kind === 'shop') bShop(o); else if (o.kind === 'smithy') bSmithy(o); else if (o.kind === 'home') bHome(o);
-  else if (o.kind === 'tent') bTent(o); else if (o.kind === 'shed') bShed(o); else if (o.kind === 'board') bBoard(o);
+  else if (o.kind === 'tent') bTent(o); else if (o.kind === 'shed') bShed(o); else if (o.kind === 'board') bBoard(o); else if (o.kind === 'mill') bMill(o);
 }
 function galleryHouse(b) {
   const g = { shop: { kind: 'shop', ha: 3.1, hb: 2.1, h: 4.4 }, smith: { kind: 'smithy', ha: 3, hb: 2.2, h: 3.2 }, stash: { kind: 'barn', ha: 3, hb: 2.2, h: 3 }, luck: { kind: 'tent', r: 1.9, h: 3.8 }, quest: { kind: 'board' }, trainer: { kind: 'shed', ha: 2, hb: 1.3, h: 2.4, front: '+x' } }[b.type] || { kind: 'home', ha: 2.2, hb: 1.8, h: 2.4 };
@@ -737,7 +921,7 @@ function galleryHouse(b) {
 }
 function buildTown() {
   const ob0 = OBSTACLES.length;
-  TOWN_SMOKE = []; TOWN_FORGE = null; TOWN_CANDLES = []; TOWN_BALL = null; TOWN_LAMPS = []; TOWN_SIGNS = [];
+  TOWN_SMOKE = []; TOWN_FORGE = null; TOWN_CANDLES = []; TOWN_BALL = null; TOWN_LAMPS = []; TOWN_SIGNS = []; TOWN_WHEEL = null; TOWN_HIVES = [];
   for (const o of MAP.houses || []) buildHouse(o);
   const luck = (MAP.houses || []).find(o => o.kind === 'tent'); if (luck) luckYard(luck);
   const yard = (MAP.quarters || []).find(q => q.id === 'yard'); if (yard) trainYard(yard);
@@ -748,6 +932,7 @@ function buildTown() {
   buildPier();
   plazaDeco();
   dockDeco();
+  if (MAP.gaps && MAP.gaps.length) brookDeco();   // 남쪽 개울가 (12/7)
   if (MAP.hunter && window.DN && DN.buildHunter) DN.buildHunter(MAP.hunter);   // 해적 사냥선 (검은 돛 바다로 가는 배, dungeon.js)
   townTrees();
   townWalk(ob0);
@@ -809,6 +994,7 @@ function townObstacles() {
     if (o.kind === 'tent') OBSTACLES.push({ kind: 'none', x: o.x, y: o.y, r: o.r + .1 });
     else if (o.kind === 'board') OBSTACLES.push({ kind: 'none', x: o.x, y: o.y, hx: 1.4, hy: .3, r: 1.4 });
     else houseObstacle(o);
+    if (o.kind === 'mill' && o.wheel) OBSTACLES.push({ kind: 'none', x: o.wheel.x - .9, y: o.wheel.y + 1.3, r: 3.2, pass: true });   // 물레방아 둘레엔 덤불·고사리를 안 둬요(바퀴를 가려서). 물·집이라 원래 못 걷는 자리
   }
   const sm = (MAP.houses || []).find(o => o.kind === 'smithy');
   if (sm) { const F = frameOf(sm), P0 = F.L(sm.ha - .25, sm.hb - 2.0), P1 = F.L(sm.ha + 1.55, sm.hb + .35); OBSTACLES.push({ kind: 'none', x: (P0[0] + P1[0]) / 2, y: (P0[1] + P1[1]) / 2, hx: Math.abs(P1[0] - P0[0]) / 2 + .1, hy: Math.abs(P1[1] - P0[1]) / 2 + .1, r: 1.6 }); }
@@ -830,6 +1016,8 @@ const TG = {
   moss: [[38, 46, 50], [52, 64, 62], [66, 82, 72], [84, 102, 84], [104, 120, 96]],
   soil: [[62, 44, 34], [82, 58, 42], [104, 74, 52], [124, 92, 64], [146, 112, 80]],
   plank: [[70, 52, 40], [110, 80, 54], [136, 100, 66], [156, 118, 78], [176, 138, 94]],
+  earth: [[92, 74, 56], [120, 96, 70], [146, 120, 88], [168, 142, 104], [188, 166, 128]],
+  flour: [[168, 160, 146], [194, 188, 174], [214, 208, 194], [230, 226, 212], [244, 242, 232]],
 };
 const tgPick = (R, v, ix, iy) => { const k = Math.floor(v + (bayerAt(ix, iy) - .5) * .7); return rgb(...R[k < 0 ? 0 : k > 4 ? 4 : k]); };
 function townGround(x, y, ix, iy, i, d, fine) {
@@ -907,6 +1095,26 @@ const FLOORS = {
     if (fine > .945) return rgb(240, 196, 250);
     return tgPick(TG.moss, 2 + (noise(x * 1.6, y * 1.6) - .5) * 1.6 + (fine - .5) * .7, ix, iy);
   },
+  mill(x, y, ix, iy, i, fine, Q) {   // 방앗간 마당 (12/7): 다져진 흙, 흩어진 지푸라기, 문 앞은 밀가루가 묻어 허옇게, 수레바퀴 자국
+    kinds[i] = KIND_DIRT;
+    const M = MAP.houses.find(h => h.kind === 'mill');
+    if (fine > .968 && hash(ix >> 1, iy) > .35) return rgb(220, 194, 118);   // 지푸라기
+    const fl = M ? Math.max(0, 1 - Math.hypot((x - M.x - M.ha - .7) * 1.1, (y - M.y - .2) * .75) / 2.3) : 0;
+    if (fl > 0 && bayerAt(ix, iy) < fl * .6) return tgPick(TG.flour, 2.4 + (fine - .5) * .9, ix, iy);
+    const rut = Math.abs(((x * .55 - y + 40) % 1.6 + 1.6) % 1.6 - .8) < .06 && noise(x * .4, y * .4) > .42;
+    return tgPick(TG.earth, 2.1 + (noise(x * 2.2, y * 2.2) - .5) * 1.1 + (fine - .5) * .7 - (rut ? .9 : 0), ix, iy);
+  },
+  meadow(x, y, ix, iy, i, fine, Q) {   // 개울 건너 풀밭 (12/7): 밝은 풀에 토끼풀·미나리아재비·패랭이 점, 사람이 다녀 닳은 흙길
+    if (pathDistFast(x, y) < .58 + (noise(x * 1.4, y * 1.4) - .5) * .5) {
+      kinds[i] = KIND_DIRT;
+      if (fine > .97) return rgb(...GRASS[2]);
+      return tgPick(TG.earth, 2.1 + (noise(x * 3, y * 3) - .5) * 1.1 + (fine - .5) * .6, ix, iy);
+    }
+    kinds[i] = KIND_GRASS;
+    if (fine > .972) return rgb(...[[250, 246, 230], [250, 214, 80], [236, 132, 168], [186, 156, 236]][(hash(ix >> 1, iy >> 1) * 4) | 0]);
+    const t = noise(x * .8, y * .8) * 1.05 + (fine - .5) * .5 + .22 + (noise(x * .13 + 40, y * .13) - .5) * .4;
+    return rgb(...GRASS[clamp(Math.floor(t * 4.2), 1, 4)]);
+  },
   field(x, y, ix, iy, i, fine, Q) {   // 텃밭: 이랑과 고랑
     kinds[i] = KIND_DIRT;
     const ridge = Math.cos((y - Q.y) / .95 * 6.283);
@@ -963,6 +1171,7 @@ function drawTownLife() {
   // 촛불·등 줄
   { const fl = [], hot = []; for (const c of TOWN_CANDLES) { const q = project(c.x, c.y, c.z); if (q.sx < clipX0 || q.sx > clipX1 || q.sy < clipY0 || q.sy > clipY1) continue; const j = Math.floor(t * 8 + c.x * 3) % 3; fl.push([q.sx | 0, (q.sy | 0) - 1], [q.sx | 0, (q.sy | 0) - 2 - (j === 0 ? 1 : 0)]); hot.push([q.sx | 0, q.sy | 0]); } drawDots(fl, rgb(255, 170, 70)); drawDots(hot, rgb(255, 240, 180)); }
   for (const l of TOWN_LAMPS) { const q = project(l.x, l.y, l.z); if (q.sx < clipX0 || q.sx > clipX1 || q.sy < clipY0 || q.sy > clipY1) continue; if (Math.sin(t * 2 + l.x * 3) > .2) drawDots([[q.sx - 2, q.sy], [q.sx + 2, q.sy], [q.sx, q.sy - 2], [q.sx, q.sy + 2]], rgb(...l.c)); }
+  drawMillWheel(t); drawBrookLife(t);   // 남쪽 개울가 (12/7): 물레방아·물보라·오리·벌
   // 점술 숲: 보랏빛 반딧불이 천막 둘레를 떠돌아요
   const tent = MAP.houses && MAP.houses.find(h => h.kind === 'tent');
   if (tent && !STILL) {

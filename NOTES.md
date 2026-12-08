@@ -184,3 +184,10 @@
 - 사용자: 1·2타 앞에 원 3개(shock 고리)가 그려지는 게 별로 → 고리 없앰. game.js heroHits 휩쓸기 갈래.
 - 이제: 그려진 머리 k(bladeK)가 SM_SCRAPE[0](.38)~끝(.74) 사이일 때 머리 끝 자리를 이어 붙인 긁힌 자국 xfx 'scrape'(XFX_DRAW.scrape: 어두운 고랑 + 위쪽 흙 턱, 가운데 두껍게, 1.6초 디더로 사라짐, p.scrapeF 휘두르기마다 새로), SM_SCRAPE 네 자리에서 가는 방향(접선)으로 rocks 3·grit 4·dustRing 3.
 - 확인: /tmp/mshot snap.js·gif.js (FACE=1.0), 프로젝트 파일 2h-mace/양손둔기-긁기효과-v8*.gif.
+
+## 12/8 캐릭터 체형 (샘플 그림체 쪽으로, 작업 중 · 브랜치 claude/body-shape-*)
+- 사용자가 손그림 치비 도트 샘플을 보여 줌 → 3D 몸을 그쪽으로 다듬기로(스프라이트로 바꾸진 않음). 갑옷 맞추기는 나중.
+- heroFigure 몸통: 원통 하나 → 골반·허리·가슴(가로 캡슐)·어깨선·윗가슴(BODY_FIT). 목이 드러남. 어깨선(yoke)은 늘 그림.
+- 큰 머리: BODY_FIT.head(1.45)배, 머리 조각(머리·머리카락·눈·코·투구 drawHelm)은 addH로 머리 가운데 기준 확대, 머리를 조금 올림.
+- 외곽선: drawHero가 감싸서(실제 그림은 drawHeroNow) 그리기 전 깊이를 적어 두고, 바뀐 픽셀(주인공) 바로 바깥 뒤쪽 픽셀에 HERO_OUT. capture 중엔 안 함.
+- 찍기: /tmp/mshot/turn.js (TPOSE=1이면 팔 벌린 T자·망토 뺌, FACES·MID·T·ROOT).

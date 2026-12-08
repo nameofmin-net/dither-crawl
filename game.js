@@ -17724,7 +17724,7 @@ function heroXf(px, py, yaw, pose) {
   const pz = pose.pivotZ == null ? 1 : pose.pivotZ, rc = Math.cos(pose.spinR || 0), rs = Math.sin(pose.spinR || 0);
   return (a0, b0, c) => { const a = a0 * rc - b0 * rs, b = a0 * rs + b0 * rc, dc = c - pz, a2 = a * pc + dc * ps, c2 = pz - a * ps + dc * pc; return [px + fx * a2 + sx * b, py + fy * a2 + sy * b, c2 + base]; };
 }
-const BODY_FIT = { hip: .22, waist: .2, chest: .24 };   // 몸통 굵기 (12/8 체형)
+const BODY_FIT = { hip: .22, waist: .2, chest: .24, head: 1.45 };   // 몸통 굵기 (12/8 체형)
 // the engine's figure(), extended so armor can recolor and reshape parts, and both hands are returned
 function heroFigure(px, py, yaw, pose, t) {
   const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0;
@@ -17739,7 +17739,8 @@ function heroFigure(px, py, yaw, pose, t) {
   // 앉기 (12/2 야영지): pose.hipZ로 엉덩이 높이를 바로 정하고, pose.legs{R,L}로 두 발을 제자리에 둬요(무릎은 발차기처럼 두 마디 IK)
   const hipZ = pose.hipZ ?? 1.28 - crouch * .4, hipA = -crouch * .15 + (pose.shift || 0), seat = pose.seat || 0;
   const shA = hipA + Math.sin(lean) * .95, shZ = hipZ + Math.cos(lean) * .95;
-  const neck = P(shA, 0, shZ + .08), head = P(shA + Math.sin(lean) * .32, 0, shZ + .36);
+  const HK = BODY_FIT.head, neck = P(shA, 0, shZ + .08), head = P(shA + Math.sin(lean) * .32, 0, shZ + .36 + (HK - 1) * .2);
+  const hsc = q => [head[0] + (q[0] - head[0]) * HK, head[1] + (q[1] - head[1]) * HK, head[2] + (q[2] - head[2]) * HK], addH = (a, b, r0, r1, c, m) => add(hsc(a), hsc(b), r0 * HK, r1 * HK, c, m);   // 큰 머리 (12/8 샘플 그림체)
   // 고개: the face can turn on its own (look), ahead of the shoulders; hair, eyes, nose and helm follow the face
   const lk = pitch ? 0 : clamp((pose.look ?? 0) + ((pose.twist || 0) - (pose.twG || 0)) * .6, -1.3, 1.3), lc = Math.cos(lk), ls = Math.sin(lk);   // 걸음으로 도는 어깨(twG)는 고개가 따라가지 않아요
   const hfx = fx * lc + sx * ls, hfy = fy * lc + sy * ls, hsx = -hfy, hsy = hfx;
@@ -17807,9 +17808,9 @@ function heroFigure(px, py, yaw, pose, t) {
     if (tm === 'plate') obb([c[0] + fx * .2, c[1] + fy * .2, c[2] + .06], [fx * .06, fy * .06, 0], [sx * .24, sy * .24, 0], H.map(v => v * .62), t.shirt, 'plate');
   }
   add(neck, head, .11, .12, skin);
-  add(head, head, .24, .24, skin);
-  if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
-  else add([head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], [head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], .205, .205, () => t.hair);
+  addH(head, head, .24, .24, skin);
+  if (t.helm) drawHelm(addH, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
+  else addH([head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], [head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], .205, .205, () => t.hair);
   // the shoulders turn with the swing (twist) while the hips stay facing ahead
   const shR = PU(shA, .36, shZ - .03), shL = PU(shA, -.36, shZ - .03);
   const armR = pose.armR == null ? 0 : pose.armR, armL = pose.armL == null ? .08 : pose.armL;
@@ -17859,22 +17860,22 @@ function heroFigure(px, py, yaw, pose, t) {
     add(P(shA + .14, .28, shZ - .04), P(hipA + .16, -.26, hipZ + .14), .04, .04, () => [96, 66, 40]);
     add(P(hipA + .05, -.3, hipZ + .05), P(hipA + .05, -.3, hipZ + .05), .1, .1, () => [120, 84, 50]);
     }
-    add([head[0] + hfx * .23, head[1] + hfy * .23, head[2] - .04], [head[0] + hfx * .25, head[1] + hfy * .25, head[2] - .06], .045, .04, skin);
+    addH([head[0] + hfx * .23, head[1] + hfy * .23, head[2] - .04], [head[0] + hfx * .25, head[1] + hfy * .25, head[2] - .06], .045, .04, skin);
     if (!t.helm) {
       const bk = Math.sin(G.time * 3 + g) * .04 + .1 * K, hs = t.hairStyle || 0;
-      if (hs === 0) add([head[0] - hfx * .2, head[1] - hfy * .2, head[2] + .05], [head[0] - hfx * (.36 + bk), head[1] - hfy * (.36 + bk), head[2] - .3], .1, .06, () => t.hair);
-      if (hs === 2) { add([head[0] - hfx * .14, head[1] - hfy * .14, head[2]], [head[0] - hfx * (.24 + bk), head[1] - hfy * (.24 + bk), head[2] - .55], .2, .14, () => t.hair);
-        add([head[0] + hsx * .2, head[1] + hsy * .2, head[2]], [head[0] + hsx * .22 - hfx * .05, head[1] + hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair);
-        add([head[0] - hsx * .2, head[1] - hsy * .2, head[2]], [head[0] - hsx * .22 - hfx * .05, head[1] - hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair); }
-      if (hs === 1) add([head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], [head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], .2, .2, () => t.hair);
-      add([head[0] + hfx * .14 + hsx * .1, head[1] + hfy * .14 + hsy * .1, head[2] + .2], [head[0] + hfx * .2 - hsx * .08, head[1] + hfy * .2 - hsy * .08, head[2] + .12], .07, .06, () => t.hair);
+      if (hs === 0) addH([head[0] - hfx * .2, head[1] - hfy * .2, head[2] + .05], [head[0] - hfx * (.36 + bk), head[1] - hfy * (.36 + bk), head[2] - .3], .1, .06, () => t.hair);
+      if (hs === 2) { addH([head[0] - hfx * .14, head[1] - hfy * .14, head[2]], [head[0] - hfx * (.24 + bk), head[1] - hfy * (.24 + bk), head[2] - .55], .2, .14, () => t.hair);
+        addH([head[0] + hsx * .2, head[1] + hsy * .2, head[2]], [head[0] + hsx * .22 - hfx * .05, head[1] + hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair);
+        addH([head[0] - hsx * .2, head[1] - hsy * .2, head[2]], [head[0] - hsx * .22 - hfx * .05, head[1] - hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair); }
+      if (hs === 1) addH([head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], [head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], .2, .2, () => t.hair);
+      addH([head[0] + hfx * .14 + hsx * .1, head[1] + hfy * .14 + hsy * .1, head[2] + .2], [head[0] + hfx * .2 - hsx * .08, head[1] + hfy * .2 - hsy * .08, head[2] + .12], .07, .06, () => t.hair);
     }
   }
   if (t.bare && pitch) { add(P(hipA + .02, .27, hipZ + .02), P(hipA + .02, -.27, hipZ + .02), .17, .17, () => [84, 62, 42], 'cloth'); for (const fb of [.22, -.22]) add(P(hipA + fb, .2, hipZ + .02), P(hipA + fb, -.2, hipZ + .02), .13, .13, () => [84, 62, 42], 'cloth'); }
   if (t.eyes && !pitch) {   // eyes and brow, so the face reads which way you look
     const ez = head[2] + .02, ef = .21;
-    add([head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], [head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], .04, .04, () => t.eyes);
-    add([head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], [head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], .04, .04, () => t.eyes);
+    addH([head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], [head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], .04, .04, () => t.eyes);
+    addH([head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], [head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], .04, .04, () => t.eyes);
   }
   if (t.cloak) drawCloak(t.cloak, { P, PU, px, py, yaw, fx, fy, sx, sy, shA, shZ, hipA, hipZ, tw, pitch, base, limbs, sway: Math.sin(g) * .06 * K });   // 망토 칸 (12/4)
   else if (t.cape) {   // the cloak hangs from the shoulders, streams back with speed and flutters with the stride
@@ -18283,7 +18284,26 @@ function drawShield(hand, look, item) {
   sphere(c[0] + fx * .09, c[1] + fy * .09, c[2], .09, b.color2, 'gloss');
   castShadow(c[0], c[1], c[2], .4, 1, 0);
 }
+const HERO_OUT = rgb(26, 18, 24);
 function drawHero() {
+  const p = G.player; if (!p || capture) return drawHeroNow();
+  const pu = (p.x - p.y) / R2, pv = (p.x + p.y) / R2, cx = OX + pu * S, cy = OY + (pv * SIN - (p.z || 0) * COS) * S;
+  const x0 = Math.max(clipX0, Math.floor(cx - 4.2 * S)), x1 = Math.min(clipX1, Math.ceil(cx + 4.2 * S)), y0 = Math.max(clipY0, Math.floor(cy - 4.6 * S)), y1 = Math.min(clipY1, Math.ceil(cy + 1.6 * S));
+  if (x1 <= x0 || y1 <= y0) return drawHeroNow();
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, z0 = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) z0.set(zb.subarray((y + y0) * W + x0, (y + y0) * W + x1 + 1), y * w);
+  const r = drawHeroNow();
+  const M = new Uint8Array(w * h); for (let y = 0; y < h; y++) { const o = (y + y0) * W + x0; for (let x = 0; x < w; x++) if (zb[o + x] !== z0[y * w + x]) M[y * w + x] = 1; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x; if (M[k]) continue;
+    const nb = x > 0 && M[k - 1] ? k - 1 : x < w - 1 && M[k + 1] ? k + 1 : y > 0 && M[k - w] ? k - w : y < h - 1 && M[k + w] ? k + w : -1; if (nb < 0) continue;
+    const i = (y + y0) * W + x + x0, j = ((nb / w | 0) + y0) * W + nb % w + x0;
+    if (zb[i] >= zb[j]) continue;
+    pix[i] = HERO_OUT; zb[i] = zb[j] - .001;
+  }
+  return r;
+}
+function drawHeroNow() {
   const p = G.player;
   const look = heroLook(p);
 

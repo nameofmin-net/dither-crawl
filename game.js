@@ -17724,6 +17724,7 @@ function heroXf(px, py, yaw, pose) {
   const pz = pose.pivotZ == null ? 1 : pose.pivotZ, rc = Math.cos(pose.spinR || 0), rs = Math.sin(pose.spinR || 0);
   return (a0, b0, c) => { const a = a0 * rc - b0 * rs, b = a0 * rs + b0 * rc, dc = c - pz, a2 = a * pc + dc * ps, c2 = pz - a * ps + dc * pc; return [px + fx * a2 + sx * b, py + fy * a2 + sy * b, c2 + base]; };
 }
+let TORSO_TRI = 1;   // 상체 사다리꼴 방향 (12/8)
 // the engine's figure(), extended so armor can recolor and reshape parts, and both hands are returned
 function heroFigure(px, py, yaw, pose, t) {
   const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0;
@@ -17787,7 +17788,18 @@ function heroFigure(px, py, yaw, pose, t) {
   const limbs = {};
   leg(1, -stance * 1.2, gaitFoot(g, 1, rk, gS)); leg(-1, stance * 2, gaitFoot(g, -1, rk, gS));
   const tm = t.mat || 'solid';
-  add(P(hipA, 0, hipZ), neck, .3, .32, shirt, tm);
+  // 상체 (12/8 사용자: 모서리가 둥근 이등변 사다리꼴): 가로 캡슐 줄을 허리에서 어깨까지 쌓아요. 줄 길이가 한쪽 끝으로 갈수록 줄어
+  // 앞에서 보면 모서리가 둥근 사다리꼴, 앞뒤로는 납작해요. TORSO_TRI 1이면 어깨가 넓고 허리가 좁게, -1이면 거꾸로. 위쪽 줄일수록 어깨와 같이 돌아요(twist)
+  {
+    const tq = pitch ? 0 : pose.twist || 0, N = 9, inv = TORSO_TRI > 0;
+    for (let i = 0; i <= N; i++) {
+      const s = i / N, u = lerp(.14, .93, s), a = lerp(hipA, shA, u), z = lerp(hipZ, shZ, u), wd = lerp(.13, .32, inv ? s : 1 - s), r = lerp(.17, .21, inv ? s : 1 - s);
+      const q = tq * s, c = Math.cos(q), sn = Math.sin(q), R = b => P(a * c - b * sn, a * sn + b * c, z);
+      add(R(wd), R(-wd), r, r, shirt, tm);
+    }
+    add(P(hipA, .12, hipZ + .04), P(hipA, -.12, hipZ + .04), .21, .21, shirt, tm);   // 골반
+    add(P(shA, 0, shZ - .06), neck, .15, .12, shirt, tm);   // 목 밑
+  }
   if (!pitch && tm === 'plate') {   // 가슴판
     const h0 = P(hipA, 0, hipZ + .05), h1 = neck, c = lerp3(h0, h1, .5), H = [(h1[0] - h0[0]) / 2, (h1[1] - h0[1]) / 2, (h1[2] - h0[2]) / 2];
     // 몸통은 둥근 그대로 두고, 앞에만 얇은 가슴판을 덧대요 (판금은 판, 사슬·가죽은 몸통 그대로)

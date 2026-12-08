@@ -17724,6 +17724,7 @@ function heroXf(px, py, yaw, pose) {
   const pz = pose.pivotZ == null ? 1 : pose.pivotZ, rc = Math.cos(pose.spinR || 0), rs = Math.sin(pose.spinR || 0);
   return (a0, b0, c) => { const a = a0 * rc - b0 * rs, b = a0 * rs + b0 * rc, dc = c - pz, a2 = a * pc + dc * ps, c2 = pz - a * ps + dc * pc; return [px + fx * a2 + sx * b, py + fy * a2 + sy * b, c2 + base]; };
 }
+const BODY_FIT = { hip: .22, waist: .2, chest: .24 };   // 몸통 굵기 (12/8 체형)
 // the engine's figure(), extended so armor can recolor and reshape parts, and both hands are returned
 function heroFigure(px, py, yaw, pose, t) {
   const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0;
@@ -17787,7 +17788,19 @@ function heroFigure(px, py, yaw, pose, t) {
   const limbs = {};
   leg(1, -stance * 1.2, gaitFoot(g, 1, rk, gS)); leg(-1, stance * 2, gaitFoot(g, -1, rk, gS));
   const tm = t.mat || 'solid';
-  add(P(hipA, 0, hipZ), neck, .3, .32, shirt, tm);
+  // 몸통 (12/8 체형): 원통 하나 대신 골반·허리·가슴·어깨를 따로 쌓아요. 가슴은 넓고 허리는 좁고, 앞뒤로는 납작해요.
+  // 가슴·어깨는 어깨와 같이 돌고(twist, PU), 골반은 엉덩이 쪽(P). 목은 드러나요(예전엔 원통 끝이 턱까지 덮었음)
+  const tw = pitch ? 0 : pose.twist || 0, tc = Math.cos(tw), ts = Math.sin(tw);
+  const PU = tw ? (a, b, c) => P(a * tc - b * ts, a * ts + b * tc, c) : P;
+  {
+    const sp = s => [lerp(hipA, shA, s), lerp(hipZ, shZ, s)], [wa, wz] = sp(.4), [ca, cz] = sp(.72);
+    const tw2 = tw * .5, c2 = Math.cos(tw2), s2 = Math.sin(tw2), PW = tw ? (a, b, c) => P(a * c2 - b * s2, a * s2 + b * c2, c) : P;
+    add(P(hipA, .12, hipZ + .05), P(hipA, -.12, hipZ + .05), BODY_FIT.hip, BODY_FIT.hip, shirt, tm);   // 골반
+    add(P(hipA, 0, hipZ + .12), PW(wa, 0, wz), BODY_FIT.waist + .01, BODY_FIT.waist, shirt, tm);   // 허리
+    add(PU(ca + .02, .15, cz), PU(ca + .02, -.15, cz), BODY_FIT.chest, BODY_FIT.chest, shirt, tm);   // 가슴: 넓고 납작
+    add(PU(shA - .01, .27, shZ - .07), PU(shA - .01, -.27, shZ - .07), .15, .15, shirt, tm);   // 어깨선
+    add(PU(ca + .01, 0, cz + .1), neck, .19, .13, shirt, tm);   // 윗가슴에서 목으로
+  }
   if (!pitch && tm === 'plate') {   // 가슴판
     const h0 = P(hipA, 0, hipZ + .05), h1 = neck, c = lerp3(h0, h1, .5), H = [(h1[0] - h0[0]) / 2, (h1[1] - h0[1]) / 2, (h1[2] - h0[2]) / 2];
     // 몸통은 둥근 그대로 두고, 앞에만 얇은 가슴판을 덧대요 (판금은 판, 사슬·가죽은 몸통 그대로)
@@ -17798,10 +17811,7 @@ function heroFigure(px, py, yaw, pose, t) {
   if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
   else add([head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], [head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], .205, .205, () => t.hair);
   // the shoulders turn with the swing (twist) while the hips stay facing ahead
-  const tw = pitch ? 0 : pose.twist || 0, tc = Math.cos(tw), ts = Math.sin(tw);
-  const PU = tw ? (a, b, c) => P(a * tc - b * ts, a * ts + b * tc, c) : P;
   const shR = PU(shA, .36, shZ - .03), shL = PU(shA, -.36, shZ - .03);
-  if (tw) add(lerp3(shR, shL, .12), lerp3(shR, shL, .88), .15, .15, shirt, tm);   // 어깨선: the yoke shows the chest turning
   const armR = pose.armR == null ? 0 : pose.armR, armL = pose.armL == null ? .08 : pose.armL;
   let elbowR = PU(shA + Math.sin(armR) * .46, .4, shZ - .03 - Math.cos(armR) * .46);
   // the forearm hangs from the elbow at the arm angle plus the bend

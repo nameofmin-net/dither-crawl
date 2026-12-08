@@ -5737,7 +5737,9 @@ function swingPhase(p) {
 }
 const BACK = -.22, OVER = 1.1;   // how far the blade cocks back before the cut, and how far it overshoots
 // where along the swing the blade is drawn (0 start of the cut, 1 end), and how much of the rest pose is mixed in
-function bladeK(ph) {
+function bladeK(ph, A) {
+  if (A && A.chain && ph.phase === 'wind') return { k: BACK * EASE.outQuad(ph.w), rest: 0 };   // 둔기 2타: 1타 끝 자세(이 길의 k 0)에서 바로 되감기
+  if (A && A.hold && ph.phase === 'rec') return { k: lerp(OVER, 1, EASE.outQuad(Math.min(1, ph.r / .6))), rest: EASE.inOutQuad(clamp((ph.r - .6) / .4, 0, 1)) };   // 둔기 1타: 끝 자세에서 버팀
   if (ph.phase === 'wind') return { k: BACK * EASE.outQuad(ph.w), rest: 1 - EASE.outQuad(ph.w) };
   if (ph.phase === 'cut') return { k: lerp(BACK, OVER, EASE.outQuart(ph.k)), rest: 0 };
   return { k: lerp(OVER, 1, ph.r), rest: EASE.inOutQuad(ph.r) };
@@ -8143,7 +8145,7 @@ function spinTick(dt) {
   G.spins = G.spins.filter(s => !s.over);
 }
 // body animations for skills: a full turn, a throw
-function spinBody(T = .3) { const p = G.player; p.spinAnim = { t0: G.time, T, dir: p.atkDir || 1 }; }
+function spinBody(T = .3, turns = 1) { const p = G.player; p.spinAnim = { t0: G.time, T, dir: p.atkDir || 1, turns }; }
 function throwBody(hide) { const p = G.player; p.throwAnim = { t0: G.time, T: .32, hide }; }
 function smearFx(kind, reach, W) { const p = G.player; G.fx.push({ type: 'smear', kind, x: p.x, y: p.y, yaw: p.yaw, dir: p.atkDir, reach, t0: G.time, sweep: .1, W, ramp: smearRamp() }); }
 
@@ -13293,6 +13295,7 @@ function attack() {
   if (p.lockT > 0) return;
   if (p.mv) { if (p.mv.t < p.mv.T * .8) { p.queued = true; return; } p.mv = null; }   // 격투 몸짓이 거의 끝나야 다음 주먹
   if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .14) { p.queued = true; return; } p.leap = null; }   // 착지 뒤 잠깐이 지나면 바로 이어 치기
+  if (smChainOpen(p)) { p.atk = 0; p.at = null; p.atkCd = 0; p.chainFrom = true; }   // 둔기 1타 → 2타 이음
   if (p.atk > 0 || p.atkCd > 0) { p.queued = true; return; }
   p.yaw = aimYaw();
   const kind = KINDS[ST.mainBase.kind];
@@ -13314,8 +13317,10 @@ function attack() {
 // 양손 둔기 3연타(12/8): ① 어깨 뒤에서 앞을 가로질러 묵직하게 휘두르기 → ② 그 반동으로 조금 빠르게 되돌려 치기 → ③ 상체를 크게 감았다가
 // 축을 따라 돌며 머리 위에서 내려찍기(앞쪽 땅이 갈라지고, 둘레도 맞고, 이것만 예전의 큰 넉백 kbFull). 앞 동작이 끝나고 SMASH_COMBO_GAP 안에 다시 치면 이어져요
 const SMASH_COMBO_GAP = .55;
+// 1타 끝 자세(머리가 왼쪽 뒤로 튀어 오른 채 잠깐 버팀)에서 2타를 누르면 그 자리에서 바로 반동으로 되감아 2타가 시작돼요 (쉬는 자세로 안 돌아감)
+const smChainOpen = p => p.atk > 0 && p.act && p.act.hold && !p.swingSk && p.at >= p.act.wind + p.act.dur + .03 && p.at < p.act.wind + p.act.dur + p.act.rec * .6;
 const SMASH_COMBO = [
-  { form: 'sweep', dir: -1, wind: .22, dur: .17, rec: .16, from: .12, arc: 1.6, mult: 1,   lunge: .3, ivlK: 1 },
+  { form: 'sweep', dir: -1, wind: .22, dur: .17, rec: .3,  from: .12, arc: 1.6, mult: 1,   lunge: .3, ivlK: 1, hold: true },   // hold: 끝 자세에서 잠깐 버티다가 2타로 이어져요 (smChainOpen)
   { form: 'sweep', dir: 1,  wind: .1,  dur: .14, rec: .16, from: .12, arc: 1.6, mult: 1.1, lunge: .25, ivlK: .85 },
   { form: 'leap',  dir: -1, mult: 1.8 },   // 3타: 한 손으로 둔기를 내뻗고 그 원심력으로 뛰어올라 몸을 가로로 한 바퀴 돌린 뒤 내려찍기 (smashLeap)
 ];
@@ -13324,7 +13329,7 @@ const SMASH_COMBO = [
 // 착지: 앞쪽 120°·떨어진 자리 둘레가 맞고 예전의 큰 넉백(G.basicHit 없이 dealDamage → heavy 2.2), 땅 갈라짐·돌 조각·pfx 'Ground slam'
 function smashLeap(p, S) {
   const hand = C.equip.main, reach = .6 + (hand ? BASES[hand.base].range : FIST.range), L0 = { H: 1.7, pre: .1, air: .62, land: .34, peak: .55 };
-  p.atkDir = S.dir; spinBody(L0.pre + L0.air * .66); sound('sk_whirl', .9);
+  p.atkDir = S.dir; spinBody(L0.pre + L0.air, 1.25); sound('sk_whirl', .9);   // 1.25바퀴(반대로): 다 돌았을 때 뻗은 오른팔이 앞을 가리켜요
   startLeap('smash', leapAim(2.4, 1.4), { S: { ...L0, one: true }, onLand: (x, y) => {
     const a = p.yaw, ax = x + Math.cos(a) * reach * .6, ay = y + Math.sin(a) * reach * .6;
     shock(ax, ay, { slam: true, r: 3, n: 12, dust: 10, crack: 9 }); pfx('Ground slam', ax, ay, { r: 2 }); rocks(ax, ay, 9, { v: 3, vz: 6 });
@@ -13344,7 +13349,8 @@ function smashCombo(p) {
   const S = SMASH_COMBO[p.smN];
   if (S.form === 'leap') { p.smEnd = G.time + smashLeap(p, S); return; }
   const T = atkIvl() * S.ivlK, fit = Math.min(1, T * .95 / (S.wind + S.dur + S.rec));
-  Object.assign(A, { form: S.form, wind: S.wind * fit, dur: S.dur * fit, rec: S.rec * fit, from: S.from, arc: S.arc, mult: S.mult, lunge: S.lunge, kbFull: !!S.kbFull, combo: p.smN });
+  Object.assign(A, { form: S.form, wind: S.wind * fit, dur: S.dur * fit, rec: S.rec * fit, from: S.from, arc: S.arc, mult: S.mult, lunge: S.lunge, kbFull: !!S.kbFull, combo: p.smN, hold: !!S.hold, chain: p.smN === 1 && p.chainFrom });
+  p.chainFrom = false;
   p.atkDir = S.dir; p.atkCd = T; p.scrapeN = 0;
   p.smEnd = G.time + A.wind + A.dur + A.rec;
 }
@@ -15424,7 +15430,7 @@ function update(dt) {
   updateRocks(dt); updateXfx(dt);
   dashTick(p, dt);
   clonesTick(dt);
-  if (p.queued && p.atkCd <= 0 && p.atk <= 0) { p.queued = false; attack(); }
+  if (p.queued && ((p.atkCd <= 0 && p.atk <= 0) || smChainOpen(p))) { p.queued = false; attack(); }
   if (!G.over) {
     if (p.heal > 0) { const h = Math.min(p.heal, dt); p.hp = Math.min(ST.maxHp, p.hp + ST.maxHp * .4 * h / 2); p.heal -= h; }
     if (ST.regen) p.hp = Math.min(ST.maxHp, p.hp + ST.regen * dt);
@@ -17880,7 +17886,7 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     case 'cleave': return at(p.yaw + (k * 3.4 - 1.7) * d, reach, lerp(2.3, .75, EASE.inOutQuad(clamp((k - BACK) / .9, 0, 1))));   // from over the shoulder, down through
     case 'smash': {   // 포물선 내려찍기: the head swings up over the shoulder and falls in a round arc to the ground in front
       const fm = p.act && p.act.form;
-      if (fm === 'sweep') { const u = clamp(k, 0, 1), dn = Math.sin(u * Math.PI); return at(p.yaw + (k * 4.2 - 2.1) * d, reach * (.78 + .22 * dn), lerp(1.5, .35, Math.min(1, u * 2.2)) + .25 * Math.max(0, u - .7)); }   // 연타 1·2(12/8 참고 영상): 땅을 긁듯 낮게, 몸 둘레 반 바퀴 넘게 휩쓸어요
+      if (fm === 'sweep') { const u = clamp(k, 0, 1), dn = Math.sin(u * Math.PI); return at(p.yaw + (k * 4.2 - 2.1) * d, reach * (.78 + .22 * dn), lerp(1.5, .35, Math.min(1, u * 2.2)) + 1.15 * EASE.inOutQuad(clamp((u - .62) / .38, 0, 1))); }   // 끝에선 머리가 반동으로 다시 들려요   // 연타 1·2(12/8 참고 영상): 땅을 긁듯 낮게, 몸 둘레 반 바퀴 넘게 휩쓸어요
       const th = lerp(-.4, 2.3, Math.pow(clamp(k, 0, 1), 1.5));
       const yo = fm === 'slam' ? 1.7 * Math.pow(1 - clamp(k, 0, 1), 1.4) : .25 * d * (1 - k);   // 연타 3: 오른쪽 어깨 뒤에서 몸을 돌리며 가운데로
       return at(p.yaw + yo, .15 + reach * .85 * Math.sin(th), Math.max(.3, 1.2 + 1.25 * Math.cos(th)));
@@ -18247,7 +18253,7 @@ function drawHero() {
   const sa = p.spinAnim && G.time - p.spinAnim.t0 < p.spinAnim.T ? (G.time - p.spinAnim.t0) / p.spinAnim.T : -1;
   const ta = p.throwAnim && G.time - p.throwAnim.t0 < p.throwAnim.T ? (G.time - p.throwAnim.t0) / p.throwAnim.T : -1;
   const kA = p.skAnim && G.time - p.skAnim.t0 < p.skAnim.T ? (G.time - p.skAnim.t0) / p.skAnim.T : -1;
-  const yawD = p.yaw + (sa >= 0 ? EASE.outQuad(sa) * 6.283 * (p.spinAnim.dir || 1) : 0) + (p.mv ? mvSpin(p.mv) : 0) + (pose.flinch ? Math.sin(G.time * 60) * .04 * pose.flinch : 0);
+  const yawD = p.yaw + (sa >= 0 ? EASE.outQuad(sa) * 6.283 * (p.spinAnim.turns || 1) * (p.spinAnim.dir || 1) : 0) + (p.mv ? mvSpin(p.mv) : 0) + (pose.flinch ? Math.sin(G.time * 60) * .04 * pose.flinch : 0);
   const fx0 = Math.cos(yawD), fy0 = Math.sin(yawD), sx0 = -fy0, sy0 = fx0, bz = (pose.z || 0) - (pose.crouch || 0) * .4;
   const W0 = (f, s, z) => [p.x + fx0 * f + sx0 * s, p.y + fy0 * f + sy0 * s, z + bz];
   if (kindName === 'shoot' && p.roll <= 0) {
@@ -18312,10 +18318,22 @@ function drawHero() {
     pose.kick = { side: 1, at: [-.3, .26, .3 + .12 * k], w: .7 * k, out: .3 };
   } else if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
     // 돌기: the weapon held straight out to the side while the whole body turns
-    const one = p.leap && p.leap.one;   // 둔기 3타: 한 손으로 쭉 뻗어 원심력으로 돌아요 (머리가 바깥으로 끌려 조금 처져요)
-    const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = one ? W0(.15, .78, 1.95) : W0(.3, .55 * side, 1.75), tip = one ? W0(.1, .78 + gripLen, 1.65) : W0(.35, (.55 + gripLen) * side, 1.55);
-    pose.ikR = hand; pose.ikRW = 1; if (twoHand && !one) { pose.ikL = W0(.32, .35, 1.75); pose.ikLW = 1; }
+    const one = p.leap && p.leap.one;
+    if (one) {
+      // 둔기 3타(12/8 사용자): 상체를 바닥에서 70~80°로 기울인 채 그 척추를 축으로 돌아요. 오른손 하나로 뻗은 둔기는 축에 수직인 기운 원을 그려
+      // 앞쪽이 낮고, 끝에 몸을 앞으로 확 숙이며(기울기 15° → 54°) 원의 가장 낮은 앞자리에서 머리가 땅에 꽂혀요 — 머리 위로 넘기지 않고 도는 힘 그대로
+      const S = p.spinAnim, s = clamp(sa, 0, 1), ph = EASE.outQuad(s) * 6.283 * (S.turns || 1) * (S.dir || 1), end = Math.pow(s, 3);
+      const tau = lerp(.26, .95, end), ax = Math.cos(p.yaw), ay = Math.sin(p.yaw), ps = ph + Math.PI / 2, cp = Math.cos(ps), sp = Math.sin(ps);
+      const r = [ax * Math.cos(tau) * cp - ay * sp, ay * Math.cos(tau) * cp + ax * sp, -Math.sin(tau) * cp], c = [p.x, p.y, 1.8 + bz - .25 * end];
+      const hand = [c[0] + r[0] * .8, c[1] + r[1] * .8, c[2] + r[2] * .8], L = .8 + gripLen, tip = [c[0] + r[0] * L, c[1] + r[1] * L, c[2] + r[2] * L - .12 * (1 - end)];
+      pose.ikR = hand; pose.ikRW = 1; pose.ikL = W0(.05, -.55, 1.7); pose.ikLW = .7;   // 왼손은 놓고 반대쪽으로 벌려 균형
+      pose.lean = .26 * Math.cos(ph) + .25 * end; pose.crouch = .25 + .35 * end; pose.gaitK = 0; tipSet = tip;
+      if (p === G.player) leapTrail(p.leap, hand, tip);
+    } else {
+    const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = W0(.3, .55 * side, 1.75), tip = W0(.35, (.55 + gripLen) * side, 1.55);
+    pose.ikR = hand; pose.ikRW = 1; if (twoHand) { pose.ikL = W0(.32, .35, 1.75); pose.ikLW = 1; }
     pose.lean = .15; pose.crouch = .3; pose.gaitK = 0; tipSet = tip;
+    }
   } else if (ta >= 0 && p.roll <= 0) {
     // 던지기: the arm cocks back over the shoulder, then whips through and follows down
     const left = p.throwAnim.hide === 'shield', sd = left ? -1 : 1;
@@ -18370,7 +18388,7 @@ function drawHero() {
     pose.twist = tw * sd;
   } else if (ph && p.roll <= 0) {
     // the hand rides the weapon: put it one weapon-length back from the tip, toward the chest
-    const kn = p.offTurn ? 'stab' : kindName, it = p.offTurn ? off : main, b = bladeK(ph), w = 1 - b.rest;
+    const kn = p.offTurn ? 'stab' : kindName, it = p.offTurn ? off : main, b = bladeK(ph, p.act), w = 1 - b.rest;
     const tip = weaponTip(p, kn, null, reachOf(it), b.k, fx0, fy0), chest = [p.x, p.y, 1.95 + bz];
     let ux = tip[0] - chest[0], uy = tip[1] - chest[1], uz = tip[2] - chest[2]; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
     const L = it ? GRIP_LEN[kn] || .9 : 0, hand = [tip[0] - ux * L, tip[1] - uy * L, tip[2] - uz * L];
@@ -18404,7 +18422,7 @@ function drawHero() {
   const tipOf = (kn, hand, reach, active, sd = 1) => {
     const rest = weaponTip(p, kn, hand, reach, null, fig.fx, fig.fy, sd);
     if (!active || !ph) return rest;
-    const b = bladeK(ph), at = weaponTip(p, kn, hand, reach, b.k, fig.fx, fig.fy);
+    const b = bladeK(ph, p.act), at = weaponTip(p, kn, hand, reach, b.k, fig.fx, fig.fy);
     return b.rest > 0 ? lerp3(at, rest, b.rest) : at;
   };
   const thrownMain = (ta >= .5 && p.throwAnim.hide === 'main') || G.hammers.length || G.arrows.some(a => a.spear);

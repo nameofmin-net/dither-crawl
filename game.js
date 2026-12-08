@@ -13317,6 +13317,7 @@ function attack() {
 // 양손 둔기 3연타(12/8): ① 어깨 뒤에서 앞을 가로질러 묵직하게 휘두르기 → ② 그 반동으로 조금 빠르게 되돌려 치기 → ③ 상체를 크게 감았다가
 // 축을 따라 돌며 머리 위에서 내려찍기(앞쪽 땅이 갈라지고, 둘레도 맞고, 이것만 예전의 큰 넉백 kbFull). 앞 동작이 끝나고 SMASH_COMBO_GAP 안에 다시 치면 이어져요
 const SMASH_COMBO_GAP = .55;
+const SMASH_TILT = 0;   // 3타 돌 때 척추 기울기(rad): 0 = 바닥에서 90°(똑바로 서서 수평으로 돎), .26 = 75°
 // 1타 끝 자세(머리가 왼쪽 뒤로 튀어 오른 채 잠깐 버팀)에서 2타를 누르면 그 자리에서 바로 반동으로 되감아 2타가 시작돼요 (쉬는 자세로 안 돌아감)
 const smChainOpen = p => p.atk > 0 && p.act && p.act.hold && !p.swingSk && p.at >= p.act.wind + p.act.dur + .03 && p.at < p.act.wind + p.act.dur + p.act.rec * .6;
 const SMASH_COMBO = [
@@ -18323,11 +18324,11 @@ function drawHero() {
       // 둔기 3타(12/8 사용자): 상체를 바닥에서 70~80°로 기울인 채 그 척추를 축으로 돌아요. 오른손 하나로 뻗은 둔기는 축에 수직인 기운 원을 그려
       // 앞쪽이 낮고, 끝에 몸을 앞으로 확 숙이며(기울기 15° → 54°) 원의 가장 낮은 앞자리에서 머리가 땅에 꽂혀요 — 머리 위로 넘기지 않고 도는 힘 그대로
       const S = p.spinAnim, s = clamp(sa, 0, 1), ph = EASE.outQuad(s) * 6.283 * (S.turns || 1) * (S.dir || 1), end = Math.pow(s, 3);
-      const tau = lerp(.26, .95, end), ax = Math.cos(p.yaw), ay = Math.sin(p.yaw), ps = ph + Math.PI / 2, cp = Math.cos(ps), sp = Math.sin(ps);
+      const tau = lerp(SMASH_TILT, .95, end), ax = Math.cos(p.yaw), ay = Math.sin(p.yaw), ps = ph + Math.PI / 2, cp = Math.cos(ps), sp = Math.sin(ps);
       const r = [ax * Math.cos(tau) * cp - ay * sp, ay * Math.cos(tau) * cp + ax * sp, -Math.sin(tau) * cp], c = [p.x, p.y, 1.8 + bz - .25 * end];
       const hand = [c[0] + r[0] * .8, c[1] + r[1] * .8, c[2] + r[2] * .8], L = .8 + gripLen, tip = [c[0] + r[0] * L, c[1] + r[1] * L, c[2] + r[2] * L - .12 * (1 - end)];
       pose.ikR = hand; pose.ikRW = 1; pose.ikL = W0(.05, -.55, 1.7); pose.ikLW = .7;   // 왼손은 놓고 반대쪽으로 벌려 균형
-      pose.lean = .26 * Math.cos(ph) + .25 * end; pose.crouch = .25 + .35 * end; pose.gaitK = 0; tipSet = tip;
+      pose.lean = SMASH_TILT * Math.cos(ph) + .25 * end; pose.crouch = .25 + .35 * end; pose.gaitK = 0; tipSet = tip;
       if (p === G.player) leapTrail(p.leap, hand, tip);
     } else {
     const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = W0(.3, .55 * side, 1.75), tip = W0(.35, (.55 + gripLen) * side, 1.55);

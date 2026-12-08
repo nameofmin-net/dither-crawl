@@ -17753,6 +17753,61 @@ function heroXf(px, py, yaw, pose) {
   const pz = pose.pivotZ == null ? 1 : pose.pivotZ, rc = Math.cos(pose.spinR || 0), rs = Math.sin(pose.spinR || 0);
   return (a0, b0, c) => { const a = a0 * rc - b0 * rs, b = a0 * rs + b0 * rc, dc = c - pz, a2 = a * pc + dc * ps, c2 = pz - a * ps + dc * pc; return [px + fx * a2 + sx * b, py + fy * a2 + sy * b, c2 + base]; };
 }
+// 마디 판금 (12/9 견본, 사용자가 보여 준 영상 참고): 밑옷 위에 각진 판(obb)을 마디마다 겹쳐 입고, 이음매·면갑 틈이 빛나요. t.seg = { m: 판, d: 어두운 판, g: 빛 }
+// segPlate: a→b 축을 따라 길고(반길이 = |ab|/2), 옆으로 w, out 쪽 두께 th인 판을 out 쪽으로 ofs만큼 띄워서
+function segPlate(a, b, w, th, out, col, ofs = 0, mode = 'plate') {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(u[0], u[1], u[2]) || 1e-6; u[0] /= L; u[1] /= L; u[2] /= L;
+  const d = out[0] * u[0] + out[1] * u[1] + out[2] * u[2], o = [out[0] - u[0] * d, out[1] - u[1] * d, out[2] - u[2] * d], ol = Math.hypot(o[0], o[1], o[2]) || 1e-6; o[0] /= ol; o[1] /= ol; o[2] /= ol;
+  const sd = [u[1] * o[2] - u[2] * o[1], u[2] * o[0] - u[0] * o[2], u[0] * o[1] - u[1] * o[0]];
+  obb([(a[0] + b[0]) / 2 + o[0] * ofs, (a[1] + b[1]) / 2 + o[1] * ofs, (a[2] + b[2]) / 2 + o[2] * ofs], u.map(v => v * L / 2), sd.map(v => v * w), o.map(v => v * th), col, mode);
+}
+function drawSegArmor(S, q) {
+  const { P, PU, shA, shZ, hipA, hipZ, shR, shL, elbowR, elbowL, handR, handL, limbs, head, neck, hfx, hfy, hsx, hsy, add } = q;
+  const o0 = P(0, 0, 0), u0 = PU(0, 0, 0), D = (a, b, c) => { const r = P(a, b, c); return [r[0] - o0[0], r[1] - o0[1], r[2] - o0[2]]; }, DU = (a, b, c) => { const r = PU(a, b, c); return [r[0] - u0[0], r[1] - u0[1], r[2] - u0[2]]; };
+  const F = D(1, 0, 0), FU = DU(1, 0, 0), RU = DU(0, 1, 0), UP = D(0, 0, 1), g = () => S.g, sp = s => [lerp(hipA, shA, s), lerp(hipZ, shZ, s)];
+  const mix = (A, B, k) => [A[0] * (1 - k) + B[0] * k, A[1] * (1 - k) + B[1] * k, A[2] * (1 - k) + B[2] * k];
+  // 몸통: 가슴판(넓게) · 배 판 두 마디 · 등판 · 허리띠 상자
+  const [ca, cz] = sp(.86), [ma, mz] = sp(.5), [la, lz] = sp(.28), [ba, bz] = sp(.12);
+  segPlate(PU(shA + .03, 0, shZ - .02), PU(ma + .04, 0, mz), .25, .06, FU, S.m, .22);
+  segPlate(P(ma + .03, 0, mz - .02), P(la + .02, 0, lz), .2, .05, F, S.d, .2);
+  segPlate(P(la + .02, 0, lz - .02), P(ba + .02, 0, bz + .04), .18, .05, F, S.m, .19);
+  segPlate(PU(shA - .02, 0, shZ - .03), PU(ma - .02, 0, mz), .24, .05, DU(-1, 0, 0), S.d, .2);
+  segPlate(P(hipA, 0, hipZ + .2), P(hipA, 0, hipZ + .08), .27, .22, F, S.d, 0);
+  add(P(hipA + .22, .2, hipZ + .14), P(hipA + .22, -.2, hipZ + .14), .022, .022, g, 'glow');   // 허리띠 빛
+  add(PU(shA + .29, 0, shZ - .1), P(ma + .26, 0, mz + .02), .032, .032, g, 'glow');   // 가슴 이음매 빛
+  // 어깨: 두 겹 견갑(위팔 방향을 따라), 아래 테두리 빛
+  for (const [sh, el, sd] of [[shR, elbowR, 1], [shL, elbowL, -1]]) {
+    const out = [RU[0] * sd + UP[0] * .7, RU[1] * sd + UP[1] * .7, RU[2] * sd + UP[2] * .7];
+    segPlate([sh[0], sh[1], sh[2] + .06], mix(sh, el, .3), .16, .05, out, S.m, .12);
+    segPlate(mix(sh, el, .18), mix(sh, el, .48), .14, .045, out, S.d, .11);
+    const e0 = mix(sh, el, .5); add([e0[0] + out[0] * .1, e0[1] + out[1] * .1, e0[2] + out[2] * .1], [e0[0] + out[0] * .1 + FU[0] * .12, e0[1] + out[1] * .1 + FU[1] * .12, e0[2] + out[2] * .1], .02, .02, g, 'glow');
+    segPlate(mix(sh, el, .5), mix(sh, el, .97), .1, .1, out, S.d, 0);   // 위팔 덮개
+  }
+  // 아래팔·손: 팔뚝 덮개와 건틀릿
+  for (const [el, h, sd] of [[elbowR, handR, 1], [elbowL, handL, -1]]) {
+    const out = [RU[0] * sd, RU[1] * sd, RU[2] * sd];
+    segPlate(mix(el, h, .08), mix(el, h, .82), .105, .105, out, S.m, 0);
+    segPlate(mix(el, h, .82), [h[0] + (h[0] - el[0]) * .12, h[1] + (h[1] - el[1]) * .12, h[2] + (h[2] - el[2]) * .12], .09, .085, out, S.d, 0);
+  }
+  // 다리: 허벅지 덮개 · 무릎 판(빛 점) · 정강이 판 · 쇠신, 앞에 늘어진 허리 판 두 장
+  for (const [L, sd] of [[limbs.R, 1], [limbs.L, -1]]) {
+    if (!L) continue;
+    const hip = P(hipA, sd * .15, hipZ), kn = L.knee, ft = L.foot, toe = L.toe;
+    segPlate(mix(hip, kn, .2), mix(hip, kn, .92), .12, .12, F, S.d, 0);
+    segPlate(mix(hip, kn, .9), mix(kn, ft, .15), .1, .05, F, S.m, .13);
+    const kq = mix(hip, kn, 1.02); add([kq[0] + F[0] * .19, kq[1] + F[1] * .19, kq[2]], [kq[0] + F[0] * .19, kq[1] + F[1] * .19, kq[2]], .03, .03, g, 'glow');
+    segPlate(mix(kn, ft, .15), mix(kn, ft, .92), .1, .1, F, S.m, 0);
+    segPlate(ft, [toe[0] + (toe[0] - ft[0]) * .2, toe[1] + (toe[1] - ft[1]) * .2, toe[2]], .1, .08, UP, S.d, 0);
+    segPlate(P(hipA + .2, sd * .15, hipZ + .1), P(hipA + .25, sd * .18, hipZ - .3), .12, .03, F, S.m, 0);
+  }
+  // 투구: 각진 통투구, 정수리 볏, 면갑 틈 빛
+  const hx = head[0] - neck[0], hy = head[1] - neck[1], hz = head[2] - neck[2], hl = Math.hypot(hx, hy, hz) || 1, hu = [hx / hl, hy / hl, hz / hl];
+  const hf = [hfx, hfy, 0], hs = [hsx, hsy, 0], hc = [head[0] + hu[0] * .03, head[1] + hu[1] * .03, head[2] + hu[2] * .03];
+  add([hc[0] + hu[0] * .06, hc[1] + hu[1] * .06, hc[2] + hu[2] * .06], [hc[0] + hu[0] * .06, hc[1] + hu[1] * .06, hc[2] + hu[2] * .06], .245, .245, () => S.m, 'plate');   // 둥근 정수리
+  obb([hc[0] - hu[0] * .06 + hf[0] * .03, hc[1] - hu[1] * .06 + hf[1] * .03, hc[2] - hu[2] * .06], hu.map(v => v * .17), hs.map(v => v * .225), hf.map(v => v * .24), S.m, 'plate');   // 각진 얼굴 가리개
+  segPlate([hc[0] + hf[0] * .2 + hu[0] * .27, hc[1] + hf[1] * .2 + hu[1] * .27, hc[2] + hu[2] * .27], [hc[0] - hf[0] * .22 + hu[0] * .27, hc[1] - hf[1] * .22 + hu[1] * .27, hc[2] + hu[2] * .27], .03, .05, hu, S.d, 0);
+  const vz = head[2] + .02; add([head[0] + hf[0] * .265 + hs[0] * .14, head[1] + hf[1] * .265 + hs[1] * .14, vz], [head[0] + hf[0] * .265 - hs[0] * .14, head[1] + hf[1] * .265 - hs[1] * .14, vz], .032, .032, g, 'glow');
+}
 // the engine's figure(), extended so armor can recolor and reshape parts, and both hands are returned
 function heroFigure(px, py, yaw, pose, t) {
   const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0;
@@ -17838,7 +17893,7 @@ function heroFigure(px, py, yaw, pose, t) {
     const hx = head[0] - neck[0], hy = head[1] - neck[1], hz = head[2] - neck[2], hl = Math.hypot(hx, hy, hz) || 1, dx = hx / hl, dy = hy / hl, dz = hz / hl;
     add([head[0] - dx * .09, head[1] - dy * .09, head[2] - dz * .09], [head[0] + dx * .06, head[1] + dy * .06, head[2] + dz * .06], .17, .235, skin);
   }
-  if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
+  if (t.seg) { /* 마디 판금 투구는 drawSegArmor */ } else if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
   else add([head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], [head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], .222, .222, () => t.hair);
   // the shoulders turn with the swing (twist) while the hips stay facing ahead
   const tw = pitch ? 0 : pose.twist || 0, tc = Math.cos(tw), ts = Math.sin(tw);
@@ -17893,7 +17948,7 @@ function heroFigure(px, py, yaw, pose, t) {
     add(P(hipA + .05, -.3, hipZ + .05), P(hipA + .05, -.3, hipZ + .05), .1, .1, () => [120, 84, 50]);
     }
     add([head[0] + hfx * .23, head[1] + hfy * .23, head[2] - .04], [head[0] + hfx * .25, head[1] + hfy * .25, head[2] - .06], .045, .04, skin);
-    if (!t.helm) {
+    if (!t.helm && !t.seg) {
       const bk = Math.sin(G.time * 3 + g) * .04 + .1 * K, hs = t.hairStyle || 0;
       if (hs === 0) add([head[0] - hfx * .2, head[1] - hfy * .2, head[2] + .05], [head[0] - hfx * (.36 + bk), head[1] - hfy * (.36 + bk), head[2] - .3], .1, .06, () => t.hair);
       if (hs === 2) { add([head[0] - hfx * .14, head[1] - hfy * .14, head[2]], [head[0] - hfx * (.24 + bk), head[1] - hfy * (.24 + bk), head[2] - .55], .2, .14, () => t.hair);
@@ -17929,6 +17984,7 @@ function heroFigure(px, py, yaw, pose, t) {
     add(P(shA - .05, .3, shZ + .04), P(shA - .05, -.3, shZ + .04), .1, .1, () => t.capeEdge);   // the clasp band at the collar
   }
   if (t.relic) { add(P(hipA, -.32, hipZ + .02), P(hipA + .02, -.36, hipZ - .14), .02, .02, () => [214, 176, 96]); add(P(hipA + .02, -.37, hipZ - .22), P(hipA + .02, -.37, hipZ - .22), .1, .1, () => t.relic); }
+  if (t.seg) drawSegArmor(t.seg, { P, PU, shA, shZ, hipA, hipZ, shR, shL, elbowR, elbowL, handR, handL, limbs, head, neck, hfx, hfy, hsx, hsy, add });
   return { handR, handL, elbowR, elbowL, head, fx, fy, sx, sy, legR: limbs.R, legL: limbs.L };
 }
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];

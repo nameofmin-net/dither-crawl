@@ -23,7 +23,7 @@ const KINDS = {
   stab:   { wind: .04, dur: .09, rec: .07, arc: .6,  from: .15, slow: .6,  lunge: .25 },
   slash:  { wind: .07, dur: .10, rec: .12, arc: 1.35, from: .15, slow: .42, lunge: .3 },
   cleave: { wind: .14, dur: .14, rec: .20, arc: 1.75, from: .2, slow: .3,  lunge: .35 },
-  smash:  { wind: .14, dur: .12, rec: .18, arc: 1.0, from: .85, slow: .3,  lunge: .15 },
+  smash:  { wind: .16, dur: .13, rec: .20, arc: 1.05, from: .85, slow: .3,  lunge: .18 },   // 양손 둔기(12/8): 앞쪽 120° 부채꼴
   thrust: { wind: .08, dur: .12, rec: .14, arc: .32, from: .2, slow: .4,  lunge: .5 },
   shoot:  { wind: .2, dur: .04, rec: .18, arc: 0,   from: 1,  slow: .45, lunge: -.12 },
   staff:  { wind: .13, dur: .07, rec: .16, arc: 0,   from: 1,  slow: .5,  lunge: .05 },   // 지팡이: raise, point, a bolt leaves the head
@@ -13687,8 +13687,10 @@ function dealDamageNow(e, handItem, falloff = 1) {
   if (P0.leechT > 0) P0.hp = Math.min(ST.maxHp, P0.hp + dmg * (P0.leechK || 0));
   if (emp && emp.g > 1 && e.type !== 'elite' && e.type !== 'boss') stunFoe(e, .5);
   // 밀치기: blunt weapons throw foes much further (more on a crit); a big throw sends them flying (see flung)
-  const heavy = (b.kind === 'smash' ? 2.2 : b.kind === 'cleave' ? 1.3 : fin ? 2 : hook ? 1.3 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
-  const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = (6 + b.kb * 8) * heavy * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1);
+  // 양손 둔기(12/8): 평타는 짧게 휘청일 만큼만 밀고(SMASH_TAP_KB), 예전의 큰 밀침(2.2)은 연계 3타용 — 그 타격의 p.act.kbFull을 켜면 돼요 (모아 치기·스킬은 그대로). 평타 밀침은 9까지라 날려 보내지(13) 않고 조금 밀려 휘청
+  const tap = b.kind === 'smash' && G.basicHit && !(P0.act && P0.act.kbFull);
+  const heavy = (b.kind === 'smash' ? (tap ? SMASH_TAP_KB : 2.2) : b.kind === 'cleave' ? 1.3 : fin ? 2 : hook ? 1.3 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
+  const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = Math.min(tap ? 9 : 1e9, (6 + b.kb * 8) * heavy) * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1);
   e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb;
   if (e.net && window.Coop) Coop.hitInfo(e, { a, kb, crit, burn: fire > 0 ? fire / 3 : 0, cold: cold > 0, lh: e.lastHit });   // 협동 친구 쪽: 방장에게 보낼 때 밀침·원소·마지막 일격도
   if (kb > 13) fling(e);
@@ -15290,7 +15292,7 @@ function heroHits(p) {   // the player's hits
           if (kindName === 'thrust' && d - e.r > .5 + (reach - .5) * Math.min(1, k / .45) + .2) continue;
         }
         p.hitSet.add(e);
-        dealDamage(e, hand, p.act.mult || 1);
+        G.basicHit = !p.swingSk; try { dealDamage(e, hand, p.act.mult || 1); } finally { G.basicHit = false; }
       }
     }
   }
@@ -16940,7 +16942,7 @@ const LOOK_CAPE = [{ n: '갑옷 따라' }, { n: '진홍', c: [124, 40, 40] }, { 
 const START_WPN = [
   { id: 'wpn_1h_001', n: '검사', d: '한손검 · 방패와 함께 균형 잡힌 베기' },
   { id: 'wpn_2h_001', n: '대검사', d: '양손검 · 느리지만 넓게 쓸어 베기' },
-  { id: 'wpn_mc_001', n: '전투 수도사', d: '둔기 · 내려찍어 기절시키기' },
+  { id: 'wpn_mc_001', n: '전투 수도사', d: '양손 둔기 · 멀리까지 내려찍어 기절시키기' },
   { id: 'wpn_sp_001', n: '창잡이', d: '창 · 긴 사거리의 찌르기' },
   { id: 'wpn_dg_001', n: '도적', d: '단검 · 빠른 연속 찌르기, 양손에 하나씩' },
   { id: 'wpn_bw_001', n: '사냥꾼', d: '활 · 멀리서 쏘기' },
@@ -17221,7 +17223,7 @@ function heroPoseBase(p) {
   const idle = { crouch: .08 + K * .08 + dip - breathe * .015, lean: K * (.1 + .14 * rk), stance: .16 * (1 - K), armR: lerp(.3, aR, K),
     armL, bendR: lerp(.18, bR, K), bendL, z: bobZ, gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: p.stepRel || 0,
     twist: tw, twG: armSwingPhase(p) * (.12 + .1 * rk) * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
-  if (kind === 'cleave' && !shield) { const H = HOLD2H, k = 1 - .35 * K; idle.twist += H.twist * k; idle.look -= H.twist * k * .6; idle.lean += H.lean; idle.stance += .06 * (1 - K); }   // 양손검: 오른쪽 허리에 두 손, 어깨를 살짝 감아요
+  if (is2hRest(kind) && !shield) { const H = HOLD2H, k = 1 - .35 * K; idle.twist += H.twist * k; idle.look -= H.twist * k * .6; idle.lean += H.lean; idle.stance += .06 * (1 - K); }   // 양손검: 오른쪽 허리에 두 손, 어깨를 살짝 감아요
   if (p.atk > 0 && p.act) {
     const P = ACT_POSES[p.act.kind === 'fist' && fistForm(p.act) !== 'jab' ? 'fist_' + fistForm(p.act) : p.act.kind] || ACT_POSES.slash, ph = swingPhase(p);
     let wind = { ...P.WIND }, cut = { ...P.CUT };
@@ -17792,10 +17794,12 @@ function reachArm(S, E0, H0, T, w, a, b, out, fwd) {
   const E = [S[0] + ux * along + nx * h, S[1] + uy * along + ny * h, S[2] + uz * along + nz * h];
   return [lerp3(E0, E, w), H];
 }
-const GRIP_LEN = { stab: .5, slash: .95, cleave: 1.2, smash: .85, thrust: 1.0, staff: .95 };   // hand to tip
+const GRIP_LEN = { stab: .5, slash: .95, cleave: 1.2, smash: 1.3, thrust: 1.0, staff: .95 };   // hand to tip
 /* 양손검 쉬는 자세 (12/2): 자루를 오른쪽 허리 앞에 두 손으로 쥐고 날을 앞·아래로 내려 칼끝이 앞 땅 가까이.
    f·s·z: 오른손(자루 끝 쪽) 자리(몸 앞·오른쪽·높이), pitch: 날이 내려가는 각, yawIn: 몸 가운데 쪽으로 드는 각, gap: 왼손은 날 쪽으로 이만큼 */
 const HOLD2H = { f: .25, s: .12, z: 1.5, pitch: .8, yawIn: .18, gap: .1, twist: .45, lean: .07 };
+const SMASH_TAP_KB = .45;   // 양손 둔기 평타 밀침 (예전 2.2)
+const is2hRest = kn => kn === 'cleave' || kn === 'smash';   // 쉬는 자세가 두 손으로 자루를 쥐는 무기 (양손검·양손 둔기)
 function hold2h(p, fx, fy) {
   const H = HOLD2H, K = p.gaitK || 0, g = p.walk || 0, sx = -fy, sy = fx;
   const bob = Math.abs(Math.cos(g)) * .05 * K, sw = Math.cos(g) * .1 * K;   // 걸으면 걸음마다 살짝 들썩이고 칼끝이 좌우로 흔들려요
@@ -17807,7 +17811,7 @@ function hold2h(p, fx, fy) {
 function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
   const at = (a, r, z) => [p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, z];
   if (k == null) {
-    const len = { stab: .55, slash: 1.05, cleave: 1.35, smash: .95, thrust: 1.2 }[kindName] || 1;
+    const len = { stab: .55, slash: 1.05, cleave: 1.35, smash: 1.45, thrust: 1.2 }[kindName] || 1;
     // 걷기 무기 자세: heavy weapons ride high and bounce with each step; blades are carried low, point trailing back;
     // standing still the weapon stands up. 팔 흔들기(12/5): 손목은 굳은 채라 무기가 아래팔과 같이 앞뒤로 돌아요
     // (팔이 앞으로 오면 칼끝이 뒤로 눕고, 뒤로 가면 칼끝이 들려요). sd: 쥔 손(1 오른손, −1 왼손)
@@ -17815,9 +17819,7 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     const rot = -sd * armSwingPhase(p) * armSwingF(rk) * (sd > 0 ? ARM_SWING[kindName] ?? 1 : 1) * K * (WPN_SWAY[kindName] ?? .3), rc = Math.cos(rot), rs = Math.sin(rot);
     const out = (f, s, u) => { const f2 = f * rc - u * rs, u2 = f * rs + u * rc; return [hand[0] + fx * f2 - fy * s, hand[1] + fy * f2 + fx * s, hand[2] + u2]; };
     if (kindName === 'thrust') return out(lerp(1.3, .7, K), .2 * K, lerp(1.0, .55, K) + bob);
-    if (kindName === 'cleave') { const d = hold2h(p, fx, fy).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검: 앞·아래로 (HOLD2H)
-    // 둔기(12/5): 걸을 땐 자루 끝을 쥐고 머리를 앞으로 (주먹에 쥔 자루는 아래팔과 직각이라 팔이 앞으로 오면 머리가 들려요)
-    if (kindName === 'smash') return out(lerp(-.35, len * .85, K), .15 * K * sd, lerp(len, len * .45 + bob, K));
+    if (is2hRest(kindName)) { const d = hold2h(p, fx, fy).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검·양손 둔기: 앞·아래로 (HOLD2H)
     return out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K));
   }
   const d = p.atkDir;
@@ -17982,9 +17984,9 @@ function drawHeld(item, hand, tip, fx, fy) {
     } else if (F === 'falchion') bladeChain(g, .085, .16, BL, { flare: true, point: .86 });   // 큰칼: 끝으로 넓어지는 식칼
     else bladeChain(g, .12 * WL.wide, .095 * WL.wide, BL, { point: .82 });
     pommel();
-  } else if (b.kind === 'smash') {
-    const g = lerp3(hand, tip, .78);
-    dynamicAdd(hand, g, .06, .07, () => b.shaft || WOOD, 'wood');
+  } else if (b.kind === 'smash') {   // 양손 둔기(12/8): 자루가 길고(GRIP_LEN) 머리가 HS배 커요
+    const g = lerp3(hand, tip, .8), HS = 1.4;
+    dynamicAdd(lerp3(tip, hand, 1.28), g, .065, .075, () => b.shaft || WOOD, 'wood');   // 두 손이 쥘 자루 끝이 손 뒤로 조금 나와요
     if (b.axe) {   // a broad blade on one side, a spike on the other
       const dx = tip[0] - hand[0], dy = tip[1] - hand[1], n = Math.hypot(dx, dy) || 1, cx = -dy / n, cy = dx / n;
       // 도끼 날: a flat wedge out to one side, its cutting edge brighter
@@ -18001,19 +18003,19 @@ function drawHeld(item, hand, tip, fx, fy) {
       for (const sd of [-1, 1]) sphere(tip[0] + cx * sd * 1.1, tip[1] + cy * sd * 1.1, tip[2] + .1, .08, b.head, 'solid');
       sphere(tip[0], tip[1], tip[2] - .06, .1, [80, 82, 88], 'solid');
     } else if (WL.v === 1 || WL.v === 3) {   // a flanged mace: a metal ball with spikes all round
-      sphere(tip[0], tip[1], tip[2], .17, b.head || WL.blade, 'gloss');
-      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; capsule([tip[0], tip[1], tip[2]], [tip[0] + Math.cos(a) * .26, tip[1] + Math.sin(a) * .26, tip[2] + (k % 2 ? .1 : -.06)], .05, .015, () => WL.blade, 'plate'); }
-      capsule([tip[0], tip[1], tip[2]], [tip[0], tip[1], tip[2] + .3], .05, .015, () => WL.blade, 'plate');
+      sphere(tip[0], tip[1], tip[2], .17 * HS, b.head || WL.blade, 'gloss');
+      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; capsule([tip[0], tip[1], tip[2]], [tip[0] + Math.cos(a) * .26 * HS, tip[1] + Math.sin(a) * .26 * HS, tip[2] + (k % 2 ? .1 : -.06) * HS], .05 * HS, .015, () => WL.blade, 'plate'); }
+      capsule([tip[0], tip[1], tip[2]], [tip[0], tip[1], tip[2] + .3 * HS], .05 * HS, .015, () => WL.blade, 'plate');
       if (WL.gem) sphere(tip[0], tip[1], tip[2] + .05, .06, WL.gem, 'gloss');
     } else if (WL.v === 2) {   // a war hammer: a squared head across the shaft
       const [cx, cy] = side();
-      obb(tip, [cx * .24, cy * .24, 0], [-cy * .12, cx * .12, 0], [0, 0, .12], WL.blade, 'plate');   // 망치 머리: a squared block
-      capsule([tip[0] + cx * .22, tip[1] + cy * .22, tip[2]], [tip[0] + cx * .34, tip[1] + cy * .34, tip[2] - .06], .07, .03, () => WL.blade, 'plate');
+      obb(tip, [cx * .24 * HS, cy * .24 * HS, 0], [-cy * .12 * HS, cx * .12 * HS, 0], [0, 0, .12 * HS], WL.blade, 'plate');   // 망치 머리: a squared block
+      capsule([tip[0] + cx * .22 * HS, tip[1] + cy * .22 * HS, tip[2]], [tip[0] + cx * .34 * HS, tip[1] + cy * .34 * HS, tip[2] - .06 * HS], .07 * HS, .03 * HS, () => WL.blade, 'plate');
     } else {
-      sphere(tip[0], tip[1], tip[2], .2, WOOD_DARK, 'wood');
-      sphere(tip[0] + .08, tip[1] - .05, tip[2] + .12, .07, [80, 58, 38], 'wood');
+      sphere(tip[0], tip[1], tip[2], .2 * HS, WOOD_DARK, 'wood');
+      sphere(tip[0] + .08 * HS, tip[1] - .05 * HS, tip[2] + .12 * HS, .07 * HS, [80, 58, 38], 'wood');
     }
-    castShadow(tip[0], tip[1], tip[2], .2, 1, 0);
+    castShadow(tip[0], tip[1], tip[2], .2 * HS, 1, 0);
   } else if (b.kind === 'staff') {   // 지팡이: a long shaft past the hand, a claw of wood holding a glowing stone
     const dx = tip[0] - hand[0], dy = tip[1] - hand[1], dz = tip[2] - hand[2], n = Math.hypot(dx, dy, dz) || 1, ux = dx / n, uy = dy / n, uz = dz / n;
     tip = [hand[0] + ux * GRIP_LEN.staff, hand[1] + uy * GRIP_LEN.staff, hand[2] + uz * GRIP_LEN.staff];   // 길이 고정: 손에서 늘 같은 거리
@@ -18318,7 +18320,7 @@ function drawHero() {
     const L = it ? GRIP_LEN[kn] || .9 : 0, hand = [tip[0] - ux * L, tip[1] - uy * L, tip[2] - uz * L];
     if (p.offTurn) { pose.ikL = hand; pose.ikLW = w; } else { pose.ikR = hand; pose.ikRW = w; }
     if (!p.offTurn && !shielded && (kn === 'cleave' || kn === 'smash' || kn === 'thrust')) {   // two hands on the haft
-      const g = kn === 'thrust' ? .55 : .2; pose.ikL = [hand[0] - ux * g, hand[1] - uy * g, hand[2] - uz * g]; pose.ikLW = w;
+      const g = kn === 'thrust' ? .55 : kn === 'smash' ? .32 : .2; pose.ikL = [hand[0] - ux * g, hand[1] - uy * g, hand[2] - uz * g]; pose.ikLW = w;
     }
     const ta = Math.atan2(tip[1] - p.y, tip[0] - p.x);
     const atw = clamp(angDiff(ta, p.yaw), -1.3, 1.3) * (kn === 'thrust' ? .2 : .45);
@@ -18333,7 +18335,7 @@ function drawHero() {
     p.fistGw = gw;
     if (gw > 0) { pose.ikR = W0(FIST_GUARD[0], FIST_GUARD[1], FIST_GUARD[2]); pose.ikRW = gw; if (!shielded && !G.pro) { pose.ikL = W0(FIST_GUARD[0], -FIST_GUARD[1], FIST_GUARD[2]); pose.ikLW = gw; } }
   }
-  if (kindName === 'cleave' && main && !shielded && p.roll <= 0 && !p.mv) {
+  if (is2hRest(kindName) && main && !shielded && p.roll <= 0 && !p.mv) {
     // 양손검 쉬는 자세: 두 손이 오른쪽 허리 앞 자루를 잡고, 날은 앞·아래로(칼끝이 앞 땅 가까이). 다른 동작이 손을 덜 잡은 만큼 이 자세로 섞여요
     const H = hold2h(p, fx0, fy0), wR = pose.ikR ? pose.ikRW || 0 : 0, wL = pose.ikL ? pose.ikLW || 0 : 0, fl = 1 - .7 * (pose.flinch || 0);
     const R = W0(H.f, H.s, H.z), L = [R[0] + H.d[0] * HOLD2H.gap, R[1] + H.d[1] * HOLD2H.gap, R[2] + H.d[2] * HOLD2H.gap];
@@ -22338,6 +22340,7 @@ if (!C.seeds || C.seeds.length !== ZONES.length) C.seeds = newSeeds();
 if (C.zone == null || C.zone >= ZONES.length) C.zone = 0;
 C.opened = C.opened || []; C.found = C.found || []; questInit(); setTimeout(() => { updateQuestHud(); drawTut(); }, 0);
 C.stash = C.stash || Array(STASH_W * STASH_H).fill(null);
+{ const m = C.equip.main && BASES[C.equip.main.base], o = C.equip.off; if (m && m.hands === 2 && o && bagPut(o) >= 0) C.equip.off = null; }   // 양손 둔기(12/8): 예전 한손 둔기와 같이 들던 방패는 가방으로
 if (!C.stashGrid) {   // the stash becomes a grid too
   const old = C.stash.filter(Boolean); C.stash = Array(STASH_W * STASH_H).fill(null); C.stashGrid = 1;
   old.sort((a, b) => itemArea(b) - itemArea(a));

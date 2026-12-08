@@ -17945,12 +17945,17 @@ const GRIP_LEN = { stab: .5, slash: .95, cleave: 1.2, smash: 1.3, thrust: 1.0, s
 const HOLD2H = { f: .25, s: .12, z: 1.5, pitch: .8, yawIn: .18, gap: .1, twist: .45, lean: .07 };
 const SMASH_TAP_KB = .45;   // 양손 둔기 평타 밀침 (예전 2.2)
 const is2hRest = kn => kn === 'cleave' || kn === 'smash';   // 쉬는 자세가 두 손으로 자루를 쥐는 무기 (양손검·양손 둔기)
-function hold2h(p, fx, fy) {
+const HOLD_MACE = { f: .32, s: .24, z: 1.38, df: .38, ds: -.56, gap: .66 };
+function hold2h(p, fx, fy, kind) {
   const H = HOLD2H, K = p.gaitK || 0, g = p.walk || 0, sx = -fy, sy = fx;
   const bob = Math.abs(Math.cos(g)) * .05 * K, sw = Math.cos(g) * .1 * K;   // 걸으면 걸음마다 살짝 들썩이고 칼끝이 좌우로 흔들려요
   const pt = H.pitch - .08 * K + Math.abs(Math.sin(g)) * .06 * K, yi = H.yawIn + sw, cp = Math.cos(pt);
   const d = [(fx * Math.cos(yi) - sx * Math.sin(yi)) * cp, (fy * Math.cos(yi) - sy * Math.sin(yi)) * cp, -Math.sin(pt)];
-  return { f: H.f + .04 * K - armSwingPhase(p) * .07 * K, s: H.s, z: H.z - bob, d };   // 팔 흔들기(12/5): 오른쪽 어깨가 뒤로 돌 땐 자루도 조금 뒤로
+  if (kind === 'smash') {   // 양손 둔기 (12/8): 오른손은 자루 끝(오른쪽 허리 앞), 왼손은 자루 가운데, 머리는 가슴을 가로질러 왼쪽 위 대각선
+    const M = HOLD_MACE; let df = M.df, ds = M.ds + sw * .6, dz = 1; const l = Math.hypot(df, ds, dz); df /= l; ds /= l; dz /= l;
+    return { f: M.f - armSwingPhase(p) * .05 * K, s: M.s, z: M.z - bob, d: [fx * df + sx * ds, fy * df + sy * ds, dz], gap: M.gap };
+  }
+  return { f: H.f + .04 * K - armSwingPhase(p) * .07 * K, s: H.s, z: H.z - bob, d, gap: H.gap };   // 팔 흔들기(12/5): 오른쪽 어깨가 뒤로 돌 땐 자루도 조금 뒤로
 }
 // where the weapon tip is during a swing (or at rest), for each kind of weapon
 function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
@@ -17964,7 +17969,7 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     const rot = -sd * armSwingPhase(p) * armSwingF(rk) * (sd > 0 ? ARM_SWING[kindName] ?? 1 : 1) * K * (WPN_SWAY[kindName] ?? .3), rc = Math.cos(rot), rs = Math.sin(rot);
     const out = (f, s, u) => { const f2 = f * rc - u * rs, u2 = f * rs + u * rc; return [hand[0] + fx * f2 - fy * s, hand[1] + fy * f2 + fx * s, hand[2] + u2]; };
     if (kindName === 'thrust') return out(lerp(1.3, .7, K), .2 * K, lerp(1.0, .55, K) + bob);
-    if (is2hRest(kindName)) { const d = hold2h(p, fx, fy).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검·양손 둔기: 앞·아래로 (HOLD2H)
+    if (is2hRest(kindName)) { const d = hold2h(p, fx, fy, kindName).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검·양손 둔기: 앞·아래로 (HOLD2H)
     return out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K));
   }
   const d = p.atkDir;
@@ -18404,10 +18409,10 @@ function drawHero() {
     pose.ikR = W0(FIST_GUARD[0] - .05, FIST_GUARD[1], FIST_GUARD[2] + j); pose.ikRW = 1; if (!shielded && !G.pro) { pose.ikL = W0(FIST_GUARD[0] + .04, -FIST_GUARD[1], FIST_GUARD[2] - .05); pose.ikLW = 1; }
     pose.kick = { side: 1, at: [-.3, .26, .3 + .12 * k], w: .7 * k, out: .3 };
   } else if (p.hold && p.hold.t > HOLD_MIN * .5 && kindName === 'smash' && p.roll <= 0) {
-    // 둔기 모으기 (12/8 대지 가르기): 오른손은 자루 끝(오른쪽 허리 앞), 왼손은 자루 가운데 — 머리는 가슴을 가로질러 왼쪽 위 대각선으로. 모을수록 더 세우고 높이, 꽉 차면 떨림
+    // 둔기 모으기 (12/8 대지 가르기): 쉬는 자세(HOLD_MACE, 두 손으로 자루 끝·가운데, 머리 왼쪽 위 대각선)에서 모을수록 더 세우고 높이, 꽉 차면 떨림
     const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1)), j = p.hold.t >= HOLD_FULL ? Math.sin(G.time * 70) * .02 : 0;
-    const f0 = lerp(.32, .26, k), s0 = lerp(.24, .28, k), z0 = lerp(1.38, 1.5, k) + j;
-    let df = lerp(.38, .14, k), ds = lerp(-.56, -.38, k), dz = 1; const dl = Math.hypot(df, ds, dz); df /= dl; ds /= dl; dz /= dl;
+    const M = HOLD_MACE, f0 = lerp(M.f, .26, k), s0 = lerp(M.s, .28, k), z0 = lerp(M.z, 1.5, k) + j;
+    let df = lerp(M.df, .14, k), ds = lerp(M.ds, -.38, k), dz = 1; const dl = Math.hypot(df, ds, dz); df /= dl; ds /= dl; dz /= dl;
     const R = W0(f0, s0, z0), L = W0(f0 + df * .66, s0 + ds * .66, z0 + dz * .66);
     pose.ikR = R; pose.ikRW = 1; if (!shielded) { pose.ikL = L; pose.ikLW = 1; }
     tipSet = W0(f0 + df * 1.45, s0 + ds * 1.45, z0 + dz * 1.45);
@@ -18502,8 +18507,8 @@ function drawHero() {
   }
   if (is2hRest(kindName) && main && !shielded && p.roll <= 0 && !p.mv) {
     // 양손검 쉬는 자세: 두 손이 오른쪽 허리 앞 자루를 잡고, 날은 앞·아래로(칼끝이 앞 땅 가까이). 다른 동작이 손을 덜 잡은 만큼 이 자세로 섞여요
-    const H = hold2h(p, fx0, fy0), wR = pose.ikR ? pose.ikRW || 0 : 0, wL = pose.ikL ? pose.ikLW || 0 : 0, fl = 1 - .7 * (pose.flinch || 0);
-    const R = W0(H.f, H.s, H.z), L = [R[0] + H.d[0] * HOLD2H.gap, R[1] + H.d[1] * HOLD2H.gap, R[2] + H.d[2] * HOLD2H.gap];
+    const H = hold2h(p, fx0, fy0, kindName), wR = pose.ikR ? pose.ikRW || 0 : 0, wL = pose.ikL ? pose.ikLW || 0 : 0, fl = 1 - .7 * (pose.flinch || 0);
+    const R = W0(H.f, H.s, H.z), L = [R[0] + H.d[0] * H.gap, R[1] + H.d[1] * H.gap, R[2] + H.d[2] * H.gap];
     pose.ikR = wR > 0 ? lerp3(R, pose.ikR, wR) : R; pose.ikRW = Math.max(wR, fl);
     if (wL > 0) { pose.ikL = lerp3(L, pose.ikL, wL); pose.ikLW = Math.max(wL, fl); } else { pose.ikL = L; pose.ikLW = fl * (1 - wR); }
   }

@@ -17805,9 +17805,12 @@ function heroFigure(px, py, yaw, pose, t) {
     if (tm === 'plate') obb([c[0] + fx * .2, c[1] + fy * .2, c[2] + .06], [fx * .06, fy * .06, 0], [sx * .24, sy * .24, 0], H.map(v => v * .62), t.shirt, 'plate');
   }
   add(neck, head, .11, .12, skin);
-  add(head, head, .24, .24, skin);
+  {   // 달걀형 머리 (12/8): 목에서 머리로 가는 축을 따라 턱 쪽은 좁고 정수리는 둥글게
+    const hx = head[0] - neck[0], hy = head[1] - neck[1], hz = head[2] - neck[2], hl = Math.hypot(hx, hy, hz) || 1, dx = hx / hl, dy = hy / hl, dz = hz / hl;
+    add([head[0] - dx * .09, head[1] - dy * .09, head[2] - dz * .09], [head[0] + dx * .06, head[1] + dy * .06, head[2] + dz * .06], .17, .235, skin);
+  }
   if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
-  else add([head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], [head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], .205, .205, () => t.hair);
+  else add([head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], [head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], .222, .222, () => t.hair);
   // the shoulders turn with the swing (twist) while the hips stay facing ahead
   const tw = pitch ? 0 : pose.twist || 0, tc = Math.cos(tw), ts = Math.sin(tw);
   const PU = tw ? (a, b, c) => P(a * tc - b * ts, a * ts + b * tc, c) : P;
@@ -17868,7 +17871,12 @@ function heroFigure(px, py, yaw, pose, t) {
         add([head[0] + hsx * .2, head[1] + hsy * .2, head[2]], [head[0] + hsx * .22 - hfx * .05, head[1] + hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair);
         add([head[0] - hsx * .2, head[1] - hsy * .2, head[2]], [head[0] - hsx * .22 - hfx * .05, head[1] - hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair); }
       if (hs === 1) add([head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], [head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], .2, .2, () => t.hair);
-      add([head[0] + hfx * .14 + hsx * .1, head[1] + hfy * .14 + hsy * .1, head[2] + .2], [head[0] + hfx * .2 - hsx * .08, head[1] + hfy * .2 - hsy * .08, head[2] + .12], .07, .06, () => t.hair);
+      // 덮머 (12/8): 이마를 덮는 앞머리 다섯 가닥(가운데가 길고 앞으로), 얼굴 옆을 감싸는 옆머리 두 가닥
+      for (let k = -2; k <= 2; k++) {
+        const o = k * .075, ak = Math.abs(k), f0 = .14 - ak * .015, f1 = .215 - ak * .03, z1 = head[2] + .11 + ak * .025;
+        add([head[0] + hfx * f0 + hsx * o, head[1] + hfy * f0 + hsy * o, head[2] + .21], [head[0] + hfx * f1 + hsx * o * 1.15, head[1] + hfy * f1 + hsy * o * 1.15, z1], .075, .05, () => t.hair);
+      }
+      for (const sd of [1, -1]) add([head[0] + hsx * sd * .19 + hfx * .02, head[1] + hsy * sd * .19 + hfy * .02, head[2] + .14], [head[0] + hsx * sd * .2 + hfx * .07, head[1] + hsy * sd * .2 + hfy * .07, head[2] - .1], .075, .05, () => t.hair);
     }
   }
   if (t.bare && pitch) { add(P(hipA + .02, .27, hipZ + .02), P(hipA + .02, -.27, hipZ + .02), .17, .17, () => [84, 62, 42], 'cloth'); for (const fb of [.22, -.22]) add(P(hipA + fb, .2, hipZ + .02), P(hipA + fb, -.2, hipZ + .02), .13, .13, () => [84, 62, 42], 'cloth'); }

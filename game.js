@@ -17724,7 +17724,6 @@ function heroXf(px, py, yaw, pose) {
   const pz = pose.pivotZ == null ? 1 : pose.pivotZ, rc = Math.cos(pose.spinR || 0), rs = Math.sin(pose.spinR || 0);
   return (a0, b0, c) => { const a = a0 * rc - b0 * rs, b = a0 * rs + b0 * rc, dc = c - pz, a2 = a * pc + dc * ps, c2 = pz - a * ps + dc * pc; return [px + fx * a2 + sx * b, py + fy * a2 + sy * b, c2 + base]; };
 }
-let TORSO_TRI = 1;   // 상체 사다리꼴 방향 (12/8)
 // the engine's figure(), extended so armor can recolor and reshape parts, and both hands are returned
 function heroFigure(px, py, yaw, pose, t) {
   const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0;
@@ -17789,11 +17788,11 @@ function heroFigure(px, py, yaw, pose, t) {
   leg(1, -stance * 1.2, gaitFoot(g, 1, rk, gS)); leg(-1, stance * 2, gaitFoot(g, -1, rk, gS));
   const tm = t.mat || 'solid';
   // 상체 (12/8 사용자: 모서리가 둥근 이등변 사다리꼴): 가로 캡슐 줄을 허리에서 어깨까지 쌓아요. 줄 길이가 한쪽 끝으로 갈수록 줄어
-  // 앞에서 보면 모서리가 둥근 사다리꼴, 앞뒤로는 납작해요. TORSO_TRI 1이면 어깨가 넓고 허리가 좁게, -1이면 거꾸로. 위쪽 줄일수록 어깨와 같이 돌아요(twist)
+  // 앞에서 보면 어깨가 넓고 허리가 좁은 모서리 둥근 사다리꼴, 앞뒤로는 납작해요. 위쪽 줄일수록 어깨와 같이 돌아요(twist)
   {
-    const tq = pitch ? 0 : pose.twist || 0, N = 9, inv = TORSO_TRI > 0;
+    const tq = pitch ? 0 : pose.twist || 0, N = 9;
     for (let i = 0; i <= N; i++) {
-      const s = i / N, u = lerp(.14, .93, s), a = lerp(hipA, shA, u), z = lerp(hipZ, shZ, u), wd = lerp(.13, .32, inv ? s : 1 - s), r = lerp(.17, .21, inv ? s : 1 - s);
+      const s = i / N, u = lerp(.14, .93, s), a = lerp(hipA, shA, u), z = lerp(hipZ, shZ, u), wd = lerp(.1, .25, s), r = lerp(.17, .21, s);
       const q = tq * s, c = Math.cos(q), sn = Math.sin(q), R = b => P(a * c - b * sn, a * sn + b * c, z);
       add(R(wd), R(-wd), r, r, shirt, tm);
     }
@@ -17826,7 +17825,7 @@ function heroFigure(px, py, yaw, pose, t) {
   if (pose.ikL && pose.ikLW > 0) [elbowL, handL] = reachArm(shL, elbowL, handL, pose.ikL, pose.ikLW, .46, .44, [-sx, -sy], [fx, fy]);
   if (G.player && px === G.player.x && py === G.player.y) { G._bowHand = handL; G._heroSh = [shR, shL]; G._heroShT = G.time; if (ST && ST.mainBase && ST.mainBase.kind === 'shoot') AZ = Math.max(.9, Math.min(1.8, handL[2])); }
   const vest = t.chestKind === 'vest' || t.chestKind === 'straw', armC = vest ? skin : shirt, armM = vest ? 'solid' : tm;   // 조끼·도롱이는 팔이 드러나요
-  add(shR, elbowR, .12, .1, armC, armM); add(shL, elbowL, .12, .1, armC, armM);
+  add(shR, elbowR, .155, .11, armC, armM); add(shL, elbowL, .155, .11, armC, armM);   // 어깨 쪽 위팔은 두껍게 (12/8)
   if (t.glove && t.handKind === 'wrap') { for (const [e, h] of [[elbowR, handR], [elbowL, handL]]) { add(e, h, .09, .08, skin); add(lerp3(e, h, .7), lerp3(e, h, .9), .1, .095, glove, 'cloth'); } }   // 손목띠: 감은 천만
   else if (t.glove) { add(elbowR, handR, .1, .1, glove, t.gloveMat); add(elbowL, handL, .1, .1, glove, t.gloveMat);
     if (t.handKind === 'mitten') { add(handR, handR, .13, .13, glove, 'fur'); add(handL, handL, .13, .13, glove, 'fur'); } }

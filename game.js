@@ -17135,7 +17135,7 @@ function heroLook(p) {
   const eq = C.equip, b = id => eq[id] && BASES[eq[id].base];
   const chest = b('chest'), head = b('head'), hands = b('hands'), feet = b('feet');
   const look = {
-    shirt: chest ? chest.color : HERO.shirt, stripe: chest ? chest.color2 : HERO.stripe,
+    shirt: chest ? chest.color : HERO.stripe, stripe: chest ? chest.color2 : HERO.stripe, hem: !!chest,   // 기본 옷(12/8): 줄무늬·튜닉 자락 없는 민무늬 셔츠
     legs: HERO.legs, hair: (LOOK_HAIR[(C.look || {}).hair] || LOOK_HAIR[0]).c, skin: (LOOK_SKIN[(C.look || {}).skin] || LOOK_SKIN[0]).c,
     helm: head ? head.color : null, glove: hands ? hands.color : null, boot: feet ? feet.color : null,
   };
@@ -17174,7 +17174,7 @@ function heroLook(p) {
   const OF = CLASS_OUTFIT[(C.look || {}).cls];   // 직업 옷: 빈 부위만
   if (OF) {
     look.legs = OF.legs || look.legs;
-    if (!chest) { Object.assign(look, { shirt: OF.shirt, stripe: OF.stripe, chestKind: OF.chestKind || null, mat: OF.mat || 'cloth', belt: OF.belt || null, tabard: OF.tabard || null, emblem: OF.emblem || null, pauldron: OF.pauldron || null }); look.robe = look.chestKind === 'robe'; }
+    if (!chest) { Object.assign(look, { shirt: OF.shirt, stripe: OF.stripe, hem: true, chestKind: OF.chestKind || null, mat: OF.mat || 'cloth', belt: OF.belt || null, tabard: OF.tabard || null, emblem: OF.emblem || null, pauldron: OF.pauldron || null }); look.robe = look.chestKind === 'robe'; }
     if (!hands && OF.glove) Object.assign(look, { glove: OF.glove, handKind: OF.handKind || null, gloveMat: OF.gloveMat || 'leather', gauntlet: OF.handKind === 'gauntlet' ? OF.glove : null, cuff: OF.cuff || null });
     if (!feet && OF.boot) Object.assign(look, { boot: OF.boot, footKind: OF.footKind || null, bootMat: OF.bootMat || 'leather', knee: OF.knee || null });
     if (!chest && !(capeC && (capeC.c || capeC.none))) look.cape = OF.cape;
@@ -17787,16 +17787,30 @@ function heroFigure(px, py, yaw, pose, t) {
   const limbs = {};
   leg(1, -stance * 1.2, gaitFoot(g, 1, rk, gS)); leg(-1, stance * 2, gaitFoot(g, -1, rk, gS));
   const tm = t.mat || 'solid';
-  add(P(hipA, 0, hipZ), neck, .3, .32, shirt, tm);
+  // 상체 (12/8 사용자: 모서리가 둥근 이등변 사다리꼴): 가로 캡슐 줄을 허리에서 어깨까지 쌓아요. 줄 길이가 한쪽 끝으로 갈수록 줄어
+  // 앞에서 보면 어깨가 넓고 허리가 좁은 모서리 둥근 사다리꼴, 앞뒤로는 납작해요. 위쪽 줄일수록 어깨와 같이 돌아요(twist)
+  {
+    const tq = pitch ? 0 : pose.twist || 0, N = 11;
+    for (let i = 0; i <= N; i++) {
+      const s = i / N, u = lerp(.12, .94, s), a = lerp(hipA, shA, u) + .07 * Math.max(0, Math.sin(Math.PI * (s - .3) / .7)), z = lerp(hipZ, shZ, u), wd = (.09 + .15 * Math.sin(s * Math.PI / 2)) * (s > .78 ? 1 - (s - .78) * 1.1 : 1), r = .18 + .045 * Math.sin(s * Math.PI * .6);   // 폭은 허리에서 갈비뼈까지 빨리 넓어지다 어깨에서 둥글게 줄고, 가슴 앞쪽은 둥글게 나와요
+      const q = tq * s, c = Math.cos(q), sn = Math.sin(q), R = b => P(a * c - b * sn, a * sn + b * c, z);
+      add(R(wd), R(-wd), r, r, shirt, tm);
+    }
+    add(P(hipA, .12, hipZ + .04), P(hipA, -.12, hipZ + .04), .21, .21, shirt, tm);   // 골반
+    add(P(shA, 0, shZ - .06), neck, .15, .12, shirt, tm);   // 목 밑
+  }
   if (!pitch && tm === 'plate') {   // 가슴판
     const h0 = P(hipA, 0, hipZ + .05), h1 = neck, c = lerp3(h0, h1, .5), H = [(h1[0] - h0[0]) / 2, (h1[1] - h0[1]) / 2, (h1[2] - h0[2]) / 2];
     // 몸통은 둥근 그대로 두고, 앞에만 얇은 가슴판을 덧대요 (판금은 판, 사슬·가죽은 몸통 그대로)
     if (tm === 'plate') obb([c[0] + fx * .2, c[1] + fy * .2, c[2] + .06], [fx * .06, fy * .06, 0], [sx * .24, sy * .24, 0], H.map(v => v * .62), t.shirt, 'plate');
   }
   add(neck, head, .11, .12, skin);
-  add(head, head, .24, .24, skin);
+  {   // 달걀형 머리 (12/8): 목에서 머리로 가는 축을 따라 턱 쪽은 좁고 정수리는 둥글게
+    const hx = head[0] - neck[0], hy = head[1] - neck[1], hz = head[2] - neck[2], hl = Math.hypot(hx, hy, hz) || 1, dx = hx / hl, dy = hy / hl, dz = hz / hl;
+    add([head[0] - dx * .09, head[1] - dy * .09, head[2] - dz * .09], [head[0] + dx * .06, head[1] + dy * .06, head[2] + dz * .06], .17, .235, skin);
+  }
   if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
-  else add([head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], [head[0] - hfx * .06, head[1] - hfy * .06, head[2] + .08], .205, .205, () => t.hair);
+  else add([head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], [head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], .222, .222, () => t.hair);
   // the shoulders turn with the swing (twist) while the hips stay facing ahead
   const tw = pitch ? 0 : pose.twist || 0, tc = Math.cos(tw), ts = Math.sin(tw);
   const PU = tw ? (a, b, c) => P(a * tc - b * ts, a * ts + b * tc, c) : P;
@@ -17814,7 +17828,7 @@ function heroFigure(px, py, yaw, pose, t) {
   if (pose.ikL && pose.ikLW > 0) [elbowL, handL] = reachArm(shL, elbowL, handL, pose.ikL, pose.ikLW, .46, .44, [-sx, -sy], [fx, fy]);
   if (G.player && px === G.player.x && py === G.player.y) { G._bowHand = handL; G._heroSh = [shR, shL]; G._heroShT = G.time; if (ST && ST.mainBase && ST.mainBase.kind === 'shoot') AZ = Math.max(.9, Math.min(1.8, handL[2])); }
   const vest = t.chestKind === 'vest' || t.chestKind === 'straw', armC = vest ? skin : shirt, armM = vest ? 'solid' : tm;   // 조끼·도롱이는 팔이 드러나요
-  add(shR, elbowR, .12, .1, armC, armM); add(shL, elbowL, .12, .1, armC, armM);
+  add(shR, elbowR, .155, .11, armC, armM); add(shL, elbowL, .155, .11, armC, armM);   // 어깨 쪽 위팔은 두껍게 (12/8)
   if (t.glove && t.handKind === 'wrap') { for (const [e, h] of [[elbowR, handR], [elbowL, handL]]) { add(e, h, .09, .08, skin); add(lerp3(e, h, .7), lerp3(e, h, .9), .1, .095, glove, 'cloth'); } }   // 손목띠: 감은 천만
   else if (t.glove) { add(elbowR, handR, .1, .1, glove, t.gloveMat); add(elbowL, handL, .1, .1, glove, t.gloveMat);
     if (t.handKind === 'mitten') { add(handR, handR, .13, .13, glove, 'fur'); add(handL, handL, .13, .13, glove, 'fur'); } }
@@ -17845,7 +17859,7 @@ function heroFigure(px, py, yaw, pose, t) {
       add(P(hipA - .18, 0, hipZ), P(hipA - .26 - .04 * K, 0, hipZ - .32), .1, .08, LD, 'cloth');
       add(P(hipA + .08, .2, hipZ + .08), P(hipA + .1, .23, hipZ - .14), .04, .03, () => [150, 124, 92], 'cloth');   // 매듭
     } else {
-    for (const sd of [-1, 0, 1]) add(P(hipA + sd * .02, sd * .2, hipZ + .05), P(hipA - .04 * K + (sd ? 0 : .06) + seat * sl * .75, sd * (.28 + (t.robe ? .06 : 0)) + sw, Math.max(.07, hipZ - sl * (1 - seat * .7))), .16, t.robe ? .17 : .13, sk, sm);   // 앉으면 허벅지 위로 덮여요
+    if (t.hem !== false) for (const sd of [-1, 0, 1]) add(P(hipA + sd * .02, sd * .2, hipZ + .05), P(hipA - .04 * K + (sd ? 0 : .06) + seat * sl * .75, sd * (.28 + (t.robe ? .06 : 0)) + sw, Math.max(.07, hipZ - sl * (1 - seat * .7))), .16, t.robe ? .17 : .13, sk, sm);   // 앉으면 허벅지 위로 덮여요
     add(P(shA + .14, .28, shZ - .04), P(hipA + .16, -.26, hipZ + .14), .04, .04, () => [96, 66, 40]);
     add(P(hipA + .05, -.3, hipZ + .05), P(hipA + .05, -.3, hipZ + .05), .1, .1, () => [120, 84, 50]);
     }
@@ -17857,7 +17871,12 @@ function heroFigure(px, py, yaw, pose, t) {
         add([head[0] + hsx * .2, head[1] + hsy * .2, head[2]], [head[0] + hsx * .22 - hfx * .05, head[1] + hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair);
         add([head[0] - hsx * .2, head[1] - hsy * .2, head[2]], [head[0] - hsx * .22 - hfx * .05, head[1] - hsy * .22 - hfy * .05, head[2] - .3], .07, .05, () => t.hair); }
       if (hs === 1) add([head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], [head[0] - hfx * .1, head[1] - hfy * .1, head[2] + .2], .2, .2, () => t.hair);
-      add([head[0] + hfx * .14 + hsx * .1, head[1] + hfy * .14 + hsy * .1, head[2] + .2], [head[0] + hfx * .2 - hsx * .08, head[1] + hfy * .2 - hsy * .08, head[2] + .12], .07, .06, () => t.hair);
+      // 덮머 (12/8): 이마를 덮는 앞머리 다섯 가닥(가운데가 길고 앞으로), 얼굴 옆을 감싸는 옆머리 두 가닥
+      for (let k = -2; k <= 2; k++) {
+        const o = k * .075, ak = Math.abs(k), f0 = .14 - ak * .015, f1 = .215 - ak * .03, z1 = head[2] + .11 + ak * .025;
+        add([head[0] + hfx * f0 + hsx * o, head[1] + hfy * f0 + hsy * o, head[2] + .21], [head[0] + hfx * f1 + hsx * o * 1.15, head[1] + hfy * f1 + hsy * o * 1.15, z1], .075, .05, () => t.hair);
+      }
+      for (const sd of [1, -1]) add([head[0] + hsx * sd * .19 + hfx * .02, head[1] + hsy * sd * .19 + hfy * .02, head[2] + .14], [head[0] + hsx * sd * .2 + hfx * .07, head[1] + hsy * sd * .2 + hfy * .07, head[2] - .1], .075, .05, () => t.hair);
     }
   }
   if (t.bare && pitch) { add(P(hipA + .02, .27, hipZ + .02), P(hipA + .02, -.27, hipZ + .02), .17, .17, () => [84, 62, 42], 'cloth'); for (const fb of [.22, -.22]) add(P(hipA + fb, .2, hipZ + .02), P(hipA + fb, -.2, hipZ + .02), .13, .13, () => [84, 62, 42], 'cloth'); }

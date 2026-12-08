@@ -196,3 +196,7 @@
 - holdRelease smash: 예전 몸 앞 .9칸 고리(shock)+원형 피해 대신, p.act에 heavy·crack(k)·crackHit을 실어 머리 위 내려찍기(bladeK heavy: smHeavy로 0에서 천천히 붙어 끝에 빠르게, from 9로 평소 판정 끔). 머리가 땅에 닿는 때(heroHits k≥.97 → slamGround → crackGround) 무기 끝 자리에서 앞으로 cleaveLine 균열: k<.5 1갈래, <1 2갈래(±.22), 끝까지 3갈래(0·±.4), 길이 3~6칸. 줄 위 적은 균열이 닿는 때(12.7칸/초)에 피해(1.4~2.8배)·그로기(15~35)·earth-spike. 연타 3타(둘레)와 역할을 나눔.
 - 도감 m_mc_hold(holdT .62·.95·1.3으로 1·2·3갈래 돌아가며).
 - 12/8 이어서: 양손 둔기 쉬는 자세를 HOLD_MACE로(hold2h(p, fx, fy, kind)가 smash면 오른손 자루 끝·왼손 가운데(gap .66), 머리는 왼쪽 위 대각선). 모으기 자세는 여기서 더 세우고 높임. camp.js _hold도 hold2h 결과(gap)를 씀.
+
+## 12/9 공격 연타 예약 줄임
+- 사용자: 공격을 빠르게 3번 누르면 예약돼서 나중에 줄줄이 나감. attack(): 이제 다음 공격(또는 둔기 1→2타 연계)이 가능해지기 QUEUE_WIN(.22초) 전부터 누른 것만 p.queued로 기억(atkLeft), 그보다 이른 누름은 버림. 격투 몸짓(p.mv)도 같은 창, 도약(3타) 중엔 착지 단계에서만.
+- 시험: /tmp/mshot/qtest.js(도감 m_mc에서 1타 초반 누름 → 안 쌓임, 끝 .14초 전 → 쌓임).

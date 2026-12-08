@@ -13339,14 +13339,21 @@ function drawJab(f) {
 }
 
 /* ---------- actions ---------- */
+// 공격 예약 (12/9 사용자: 빠르게 연타하면 눌린 만큼 쌓였다가 나중에 줄줄이 나갔음): 다음 공격이 가능해지기 QUEUE_WIN초 전부터 누른 것만 기억하고, 그보다 이른 누름은 버려요
+const QUEUE_WIN = .22;
+function atkLeft(p) {   // 다음 공격(또는 둔기 연계)이 가능해지기까지 남은 시간
+  const A = p.act, at = p.at || 0; let left = Math.max(p.atkCd || 0, A && p.atk > 0 ? A.wind + A.dur + A.rec - at : 0);
+  if (A && A.hold && !p.swingSk && p.atk > 0) left = Math.min(left, Math.max(0, A.wind + A.dur + .03 - at));
+  return left;
+}
 function attack() {
   const p = G.player;
   if (G.over || G.paused || p.roll > 0 || p.chan) return;
   if (p.lockT > 0) return;
-  if (p.mv) { if (p.mv.t < p.mv.T * .8) { p.queued = true; return; } p.mv = null; }   // 격투 몸짓이 거의 끝나야 다음 주먹
-  if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .14) { p.queued = true; return; } p.leap = null; }   // 착지 뒤 잠깐이 지나면 바로 이어 치기
+  if (p.mv) { if (p.mv.t < p.mv.T * .8) { if (p.mv.T * .8 - p.mv.t <= QUEUE_WIN) p.queued = true; return; } p.mv = null; }   // 격투 몸짓이 거의 끝나야 다음 주먹
+  if (p.leap) { if (p.leap.phase !== 'land' || p.leap.lt < .14) { if (p.leap.phase === 'land') p.queued = true; return; } p.leap = null; }   // 착지 뒤 잠깐이 지나면 바로 이어 치기
   if (smChainOpen(p)) { p.atk = 0; p.at = null; p.atkCd = 0; p.chainFrom = true; }   // 둔기 1타 → 2타 이음
-  if (p.atk > 0 || p.atkCd > 0) { p.queued = true; return; }
+  if (p.atk > 0 || p.atkCd > 0) { if (atkLeft(p) <= QUEUE_WIN) p.queued = true; return; }
   p.yaw = aimYaw();
   const kind = KINDS[ST.mainBase.kind];
   // the whole act fits inside the attack interval: faster weapons squeeze every phase

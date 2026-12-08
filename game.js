@@ -5739,7 +5739,7 @@ const BACK = -.22, OVER = 1.1;   // how far the blade cocks back before the cut,
 // where along the swing the blade is drawn (0 start of the cut, 1 end), and how much of the rest pose is mixed in
 function bladeK(ph, A) {
   if (A && A.chain && ph.phase === 'wind') return { k: BACK * EASE.outQuad(ph.w), rest: 0 };   // 둔기 2타: 1타 끝 자세(이 길의 k 0)에서 바로 되감기
-  if (A && A.form === 'sweep' && ph.phase === 'cut') return { k: lerp(BACK, OVER, smHeavy(ph.k)), rest: 0 };
+  if (A && (A.form === 'sweep' || A.heavy) && ph.phase === 'cut') return { k: lerp(BACK, OVER, smHeavy(ph.k)), rest: 0 };   // 둔기 휩쓸기·대지 가르기: 0에서 천천히 붙어 끝에 빠르게
   if (A && A.hold && ph.phase === 'rec') return { k: lerp(OVER, 1, EASE.outQuad(Math.min(1, ph.r / .6))), rest: EASE.inOutQuad(clamp((ph.r - .6) / .4, 0, 1)) };   // 둔기 1타: 끝 자세에서 버팀
   if (ph.phase === 'wind') return { k: BACK * EASE.outQuad(ph.w), rest: 1 - EASE.outQuad(ph.w) };
   if (ph.phase === 'cut') return { k: lerp(BACK, OVER, EASE.outQuart(ph.k)), rest: 0 };
@@ -5824,11 +5824,33 @@ function releaseSwing(p) {
   const fx = Math.cos(p.yaw), fy = Math.sin(p.yaw);
   for (let k = 0; k < 4; k++) G.sparks.push({ x: p.x - fx * .3, y: p.y - fy * .3, z: .05, vx: -fx * (1 + Math.random() * 2) + (Math.random() - .5) * 2, vy: -fy * (1 + Math.random() * 2) + (Math.random() - .5) * 2, vz: 1 + Math.random() * 1.5, t: 0, life: .3 + Math.random() * .15, color: DIRT, small: true });
 }
+// 대지 가르기 (12/8 둔기 모아 치기): 무기 끝이 땅에 닿은 자리에서 앞으로 균열이 뻗어요. 모은 만큼 1·2·3갈래(반쯤 2, 끝까지 3), 길이 3~6칸.
+// 균열이 지나가는 적은 갈라진 땅에서 솟은 바위(earth-spike)에 맞아 피해·그로기 — 균열 끝이 닿는 때에 맞춰서
+function crackGround(p, at, hand) {
+  const A = p.act, k = A.crack, n = k >= 1 ? 3 : k >= .5 ? 2 : 1, len = 3 + 3 * k, hit = A.crackHit, seen = new Set();
+  const yaws = n === 1 ? [0] : n === 2 ? [-.22, .22] : [-.4, 0, .4];
+  pfx('Ground slam', at[0], at[1], { r: 1.1 + .6 * k });
+  rocks(at[0], at[1], Math.round(6 + 4 * k), { v: 2.6, vz: 5 }); grit(at[0], at[1], 8, DIRT, 1.4); dustRing(at[0], at[1], 8, .6);
+  G.shake = Math.max(G.shake, .3 + .25 * k); G.hitstop = Math.max(G.hitstop, .08 + .04 * k); sound('heavy'); sound('rubble', .7);
+  if (ST.fx.ash) ashPatch(at[0], at[1], ST.fx.ash);
+  for (const dy of yaws) {
+    const yaw = p.yaw + dy, c = Math.cos(yaw), s = Math.sin(yaw);
+    cleaveLine(at[0] - c * .3, at[1] - s * .3, yaw, len + .3, .42 + .15 * k, [238, 194, 120]);
+    for (const e of G.enemies) {
+      if (!alive(e) || seen.has(e)) continue;
+      const rx = e.x - at[0], ry = e.y - at[1], along = rx * c + ry * s, side = Math.abs(ry * c - rx * s);
+      if (along < -.8 || along > len + .3 || side > .55 + (e.r || .4)) continue;
+      seen.add(e);
+      later(Math.max(0, along) / 12.7, () => { if (!alive(e)) return; if (hit) hit(e); addGroggy(e, 15 + 20 * k); pfx('earth-spike', e.x, e.y, { z: 0, r: .8 + .3 * k, life: .9 }); rocks(e.x, e.y, 4, { v: 2, vz: 5.5 }); });
+    }
+  }
+}
 // a heavy head meets the floor: a ring of force, flying grit, a hard shake
 function slamGround(p) {
   const k = { k: OVER, rest: 0 }, hand = p.offTurn ? C.equip.off : C.equip.main;
   const reach = .6 + (hand ? BASES[hand.base].range : FIST.range);
   const at = weaponTip(p, 'smash', [p.x, p.y, 1], reach, 1, 0, 0), big = p.act && p.act.form === 'slam' && !p.swingSk;
+  if (p.act && p.act.crack != null && !p.swingSk) { crackGround(p, at, hand); return; }
   shock(at[0], at[1], big ? { slam: true, r: 2.8, n: 10, dust: 8, crack: 8 } : { slam: true, r: 2, n: 6, dust: 4, crack: 4 });
   if (big) {   // 연타 3: 땅이 갈라지고, 머리가 떨어진 둘레(1.6칸)도 맞아요 (큰 넉백)
     pfx('Ground slam', at[0], at[1], { r: 1.8 });
@@ -8334,9 +8356,9 @@ function holdRelease() {
   const mk = ST.mainBase.kind;
   if (mk !== 'shoot' && mk !== 'staff') {   // 근접 모아치기
     const mult = 1.4 + 1.4 * k, hit = e => { wake(e); dealDamage(e, hand, mult); if (e.type !== 'boss') { const a = Math.atan2(e.y - p.y, e.x - p.x); e.vx += Math.cos(a) * (3 + 4 * k); e.vy += Math.sin(a) * (3 + 4 * k); } };
-    if (mk === 'smash') {   // 내려찍기: a ring of broken ground round the blow
-      const fx = p.x + Math.cos(p.yaw) * .9, fy = p.y + Math.sin(p.yaw) * .9, R2_ = 1.6 + 1.2 * k;
-      later(.12, () => { shock(fx, fy, { r: R2_, slam: true, col: [220, 190, 140] }); pfx('small-explosion', fx, fy, { r: R2_ * .5, life: .5 }); dustRing(fx, fy, 10, R2_ * .8); for (const e of foesNear(fx, fy, R2_)) { hit(e); addGroggy(e, 10 + 15 * k); } G.shake = Math.max(G.shake, .15 + .2 * k); sound('kill_big', .8); });
+    if (mk === 'smash') {   // 대지 가르기 (12/8): 머리 위로 들었다 무기 끝으로 내려찍으면 앞으로 균열 — 판정은 머리가 땅에 닿을 때(slamGround → crackGround)
+      Object.assign(p.act, { wind: .26, dur: .2, rec: .36, from: 9, heavy: true, crack: k, crackHit: hit });
+      p.atkCd = Math.max(p.atkCd || 0, p.act.wind + p.act.dur + p.act.rec);
     } else if (mk === 'thrust') {   // 꿰뚫기: a lunge and a long line through everything ahead
       startDash(1.2 + k, {}); later(.1, () => { for (const e of foesLine(3 + 1.5 * k, .55)) hit(e); pfx('mana-burst', p.x + Math.cos(p.yaw) * 1.5, p.y + Math.sin(p.yaw) * 1.5, { z: 1, r: .6, life: .35 }); sound('heavy'); });
     } else {   // 회전 베기: one full turn, everything round you
@@ -15372,7 +15394,7 @@ function heroHits(p) {   // the player's hits
         const kk = KS[p.scrapeN = (p.scrapeN || 0) + 1, p.scrapeN - 1], q = weaponTip(p, 'smash', null, reach, kk, 0, 0), q2 = weaponTip(p, 'smash', null, reach, kk + .04, 0, 0), tan = Math.atan2(q2[1] - q[1], q2[0] - q[0]);
         rocks(q[0], q[1], 3, { yaw: tan, spread: .9, v: 3.4, vz: 3.2, r: .08 }); grit(q[0], q[1], 4, DIRT, 1.2); dustRing(q[0], q[1], 3, .25);
       }
-    } else if (kindName === 'smash' && !p.slammed && k >= .85 && p.act.form !== 'sweep') {
+    } else if (kindName === 'smash' && !p.slammed && k >= (p.act.heavy ? .97 : .85) && p.act.form !== 'sweep') {
       p.slammed = true; slamGround(p);
     }
     const kv = p.act.form === 'sweep' && sph.phase === 'cut' ? clamp(bladeK(sph, p.act).k, 0, 1) : k;   // 둔기 휩쓸기: 그려진 머리 자리대로
@@ -17923,12 +17945,17 @@ const GRIP_LEN = { stab: .5, slash: .95, cleave: 1.2, smash: 1.3, thrust: 1.0, s
 const HOLD2H = { f: .25, s: .12, z: 1.5, pitch: .8, yawIn: .18, gap: .1, twist: .45, lean: .07 };
 const SMASH_TAP_KB = .45;   // 양손 둔기 평타 밀침 (예전 2.2)
 const is2hRest = kn => kn === 'cleave' || kn === 'smash';   // 쉬는 자세가 두 손으로 자루를 쥐는 무기 (양손검·양손 둔기)
-function hold2h(p, fx, fy) {
+const HOLD_MACE = { f: .32, s: .24, z: 1.38, df: .38, ds: -.56, gap: .66 };
+function hold2h(p, fx, fy, kind) {
   const H = HOLD2H, K = p.gaitK || 0, g = p.walk || 0, sx = -fy, sy = fx;
   const bob = Math.abs(Math.cos(g)) * .05 * K, sw = Math.cos(g) * .1 * K;   // 걸으면 걸음마다 살짝 들썩이고 칼끝이 좌우로 흔들려요
   const pt = H.pitch - .08 * K + Math.abs(Math.sin(g)) * .06 * K, yi = H.yawIn + sw, cp = Math.cos(pt);
   const d = [(fx * Math.cos(yi) - sx * Math.sin(yi)) * cp, (fy * Math.cos(yi) - sy * Math.sin(yi)) * cp, -Math.sin(pt)];
-  return { f: H.f + .04 * K - armSwingPhase(p) * .07 * K, s: H.s, z: H.z - bob, d };   // 팔 흔들기(12/5): 오른쪽 어깨가 뒤로 돌 땐 자루도 조금 뒤로
+  if (kind === 'smash') {   // 양손 둔기 (12/8): 오른손은 자루 끝(오른쪽 허리 앞), 왼손은 자루 가운데, 머리는 가슴을 가로질러 왼쪽 위 대각선
+    const M = HOLD_MACE; let df = M.df, ds = M.ds + sw * .6, dz = 1; const l = Math.hypot(df, ds, dz); df /= l; ds /= l; dz /= l;
+    return { f: M.f - armSwingPhase(p) * .05 * K, s: M.s, z: M.z - bob, d: [fx * df + sx * ds, fy * df + sy * ds, dz], gap: M.gap };
+  }
+  return { f: H.f + .04 * K - armSwingPhase(p) * .07 * K, s: H.s, z: H.z - bob, d, gap: H.gap };   // 팔 흔들기(12/5): 오른쪽 어깨가 뒤로 돌 땐 자루도 조금 뒤로
 }
 // where the weapon tip is during a swing (or at rest), for each kind of weapon
 function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
@@ -17942,7 +17969,7 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     const rot = -sd * armSwingPhase(p) * armSwingF(rk) * (sd > 0 ? ARM_SWING[kindName] ?? 1 : 1) * K * (WPN_SWAY[kindName] ?? .3), rc = Math.cos(rot), rs = Math.sin(rot);
     const out = (f, s, u) => { const f2 = f * rc - u * rs, u2 = f * rs + u * rc; return [hand[0] + fx * f2 - fy * s, hand[1] + fy * f2 + fx * s, hand[2] + u2]; };
     if (kindName === 'thrust') return out(lerp(1.3, .7, K), .2 * K, lerp(1.0, .55, K) + bob);
-    if (is2hRest(kindName)) { const d = hold2h(p, fx, fy).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검·양손 둔기: 앞·아래로 (HOLD2H)
+    if (is2hRest(kindName)) { const d = hold2h(p, fx, fy, kindName).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검·양손 둔기: 앞·아래로 (HOLD2H)
     return out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K));
   }
   const d = p.atkDir;
@@ -18381,6 +18408,14 @@ function drawHero() {
     const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1)), j = p.hold.t >= HOLD_FULL ? Math.sin(G.time * 70) * .02 : 0;
     pose.ikR = W0(FIST_GUARD[0] - .05, FIST_GUARD[1], FIST_GUARD[2] + j); pose.ikRW = 1; if (!shielded && !G.pro) { pose.ikL = W0(FIST_GUARD[0] + .04, -FIST_GUARD[1], FIST_GUARD[2] - .05); pose.ikLW = 1; }
     pose.kick = { side: 1, at: [-.3, .26, .3 + .12 * k], w: .7 * k, out: .3 };
+  } else if (p.hold && p.hold.t > HOLD_MIN * .5 && kindName === 'smash' && p.roll <= 0) {
+    // 둔기 모으기 (12/8 대지 가르기): 쉬는 자세(HOLD_MACE, 두 손으로 자루 끝·가운데, 머리 왼쪽 위 대각선)에서 모을수록 더 세우고 높이, 꽉 차면 떨림
+    const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1)), j = p.hold.t >= HOLD_FULL ? Math.sin(G.time * 70) * .02 : 0;
+    const M = HOLD_MACE, f0 = lerp(M.f, .26, k), s0 = lerp(M.s, .28, k), z0 = lerp(M.z, 1.5, k) + j;
+    let df = lerp(M.df, .14, k), ds = lerp(M.ds, -.38, k), dz = 1; const dl = Math.hypot(df, ds, dz); df /= dl; ds /= dl; dz /= dl;
+    const R = W0(f0, s0, z0), L = W0(f0 + df * .66, s0 + ds * .66, z0 + dz * .66);
+    pose.ikR = R; pose.ikRW = 1; if (!shielded) { pose.ikL = L; pose.ikLW = 1; }
+    tipSet = W0(f0 + df * 1.45, s0 + ds * 1.45, z0 + dz * 1.45);
   } else if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
     // 돌기: the weapon held straight out to the side while the whole body turns
     const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = W0(.3, .55 * side, 1.75), tip = W0(.35, (.55 + gripLen) * side, 1.55);
@@ -18472,8 +18507,8 @@ function drawHero() {
   }
   if (is2hRest(kindName) && main && !shielded && p.roll <= 0 && !p.mv) {
     // 양손검 쉬는 자세: 두 손이 오른쪽 허리 앞 자루를 잡고, 날은 앞·아래로(칼끝이 앞 땅 가까이). 다른 동작이 손을 덜 잡은 만큼 이 자세로 섞여요
-    const H = hold2h(p, fx0, fy0), wR = pose.ikR ? pose.ikRW || 0 : 0, wL = pose.ikL ? pose.ikLW || 0 : 0, fl = 1 - .7 * (pose.flinch || 0);
-    const R = W0(H.f, H.s, H.z), L = [R[0] + H.d[0] * HOLD2H.gap, R[1] + H.d[1] * HOLD2H.gap, R[2] + H.d[2] * HOLD2H.gap];
+    const H = hold2h(p, fx0, fy0, kindName), wR = pose.ikR ? pose.ikRW || 0 : 0, wL = pose.ikL ? pose.ikLW || 0 : 0, fl = 1 - .7 * (pose.flinch || 0);
+    const R = W0(H.f, H.s, H.z), L = [R[0] + H.d[0] * H.gap, R[1] + H.d[1] * H.gap, R[2] + H.d[2] * H.gap];
     pose.ikR = wR > 0 ? lerp3(R, pose.ikR, wR) : R; pose.ikRW = Math.max(wR, fl);
     if (wL > 0) { pose.ikL = lerp3(L, pose.ikL, wL); pose.ikLW = Math.max(wL, fl); } else { pose.ikL = L; pose.ikLW = fl * (1 - wR); }
   }

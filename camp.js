@@ -188,7 +188,7 @@
   function drawSeated(s) {
     const L = rigOf(s.x, s.y, s.yaw), Q = POSES[s.i](s, G.time + s.i * 1.7, L), r = s.rise, kind = CLS[s.i].kind;
     if (kind === 'shoot') Q.pose._bowRest = L(.42, -.18, 1.55);
-    if (is2hRest(kind)) { const R = L(HOLD2H.f, HOLD2H.s, HOLD2H.z), d = hold2h(fakeP(s), Math.cos(s.yaw), Math.sin(s.yaw)).d, g = HOLD2H.gap; Q.pose._hold = { R, L: [R[0] + d[0] * g, R[1] + d[1] * g, R[2] + d[2] * g] }; }
+    if (is2hRest(kind)) { const H = hold2h(fakeP(s), Math.cos(s.yaw), Math.sin(s.yaw), kind), R = L(H.f, H.s, H.z), d = H.d, g = H.gap; Q.pose._hold = { R, L: [R[0] + d[0] * g, R[1] + d[1] * g, R[2] + d[2] * g] }; }
     const pose = blendPose(Q.pose, r, s.i);
     const fig = heroFigure(s.x, s.y, s.yaw, pose, s.look), e = ez(r), H = Q.hold, item = s.C.equip.main;
     if (H.fist) { drawKnuckles(item, fig, true); return fig; }

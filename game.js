@@ -6324,6 +6324,19 @@ function cleaveLine(x, y, yaw, len, w = .4, col) {
   f.tick = f => { const k = Math.min(pts.length, Math.floor(f.t / .022) + 1); while (f.n < k) { const q = pts[f.n++]; if (f.n % 2) { dustRing(q[0], q[1], 2, .2); grit(q[0], q[1], 2, DIRT, 1); } if (f.n === pts.length) { rocks(q[0], q[1], 5, { yaw, spread: 1.4, v: 2 }); dustRing(q[0], q[1], 6, .5); } } };
   sound('ground_crack', .8);
 }
+// 둔기 휩쓸기가 땅을 긁고 간 자국: 어두운 고랑 + 위쪽 가장자리에 밀려난 흙 턱, 가운데가 두껍고 끝이 가늘어요. 천천히 디더로 사라짐
+XFX_DRAW.scrape = f => {
+  const P = f.pts, N = P.length, fade = clamp((f.life - f.t) / .6, 0, 1), groove = [], lip = [], deep = [];
+  for (let i = 1; i < N; i++) {
+    const a = P[i - 1], b = P[i], m = Math.sin(Math.PI * (i - .5) / Math.max(1, N - 1)), wide = m > .45 && N > 3;
+    for (const [ix, iy] of linePx([a[0], a[1], .02], [b[0], b[1], .02])) {
+      if (fade < 1 && bayerAt(ix, iy) > fade) continue;
+      groove.push([ix, iy]); lip.push([ix, iy - 1]);
+      if (wide) { deep.push([ix, iy]); groove.push([ix, iy + 1]); lip.push([ix + 1, iy - 1]); }
+    }
+  }
+  drawDots(lip, rgb(168, 132, 92)); drawDots(groove, rgb(70, 50, 36)); drawDots(deep, rgb(44, 32, 26));
+};
 XFX_DRAW.fissure = f => {
   const n = Math.min(f.pts.length, Math.floor(f.t / .022) + 1), heat = 1 - clamp((f.t - .1) / .6, 0, 1), fade = clamp((f.life - f.t) / .45, 0, 1), R = fxRamp(f.col), dark = [], hot = [], core = [];
   for (let i = 1; i < n; i++) {
@@ -13335,7 +13348,8 @@ const SMASH_COMBO_GAP = .55;
 const SM_HIT_U = .85;   // 3타: 공중 시간의 이만큼에서 둔기가 땅에 꽂혀요(구르기도 여기서 끝)
 const SMASH_LIE = 1.4;   // 3타: 몸이 수직에서 고꾸라지는 각도(rad) — 1.4 = 80°, 바닥과 10°쯤(사용자: 몸이랑 바닥이 수평 정도로)
 // 1타 끝 자세(머리가 왼쪽 뒤로 튀어 오른 채 잠깐 버팀)에서 2타를 누르면 그 자리에서 바로 반동으로 되감아 2타가 시작돼요 (쉬는 자세로 안 돌아감)
-const smHeavy = t => t * t * t;   // 묵직하게(12/8): 멈춘 데서(속도 0) 시작해 끝까지 계속 빨라져요 (1·2타 휘두르기·3타 구르기)
+const smHeavy = t => t * t * t;
+const SM_SCRAPE = [.38, .5, .62, .74];   // 휩쓸기에서 머리가 땅을 긁는 자리 (그려진 머리 k)   // 묵직하게(12/8): 멈춘 데서(속도 0) 시작해 끝까지 계속 빨라져요 (1·2타 휘두르기·3타 구르기)
 const smChainOpen = p => p.atk > 0 && p.act && p.act.hold && !p.swingSk && p.at >= p.act.wind + p.act.dur + .03 && p.at < p.act.wind + p.act.dur + p.act.rec * .6;
 const SMASH_COMBO = [
   { form: 'sweep', dir: 1,  wind: .3,  dur: .38, rec: .3,  from: .12, arc: 1.6, mult: 1.35, lunge: .7, ivlK: 1.8, hold: true },   // hold: 끝 자세에서 잠깐 버티다가 2타로 이어져요 (smChainOpen)
@@ -13369,7 +13383,7 @@ function smashCombo(p) {
   const T = atkIvl() * S.ivlK, fit = Math.min(1, T * .95 / (S.wind + S.dur + S.rec));
   Object.assign(A, { form: S.form, wind: S.wind * fit, dur: S.dur * fit, rec: S.rec * fit, from: S.from, arc: S.arc, mult: S.mult, lunge: S.lunge, kbFull: !!S.kbFull, combo: p.smN, hold: !!S.hold, chain: p.smN === 1 && p.chainFrom });
   p.chainFrom = false;
-  p.atkDir = S.dir; p.atkCd = T; p.scrapeN = 0;
+  p.atkDir = S.dir; p.atkCd = T; p.scrapeN = 0; p.scrapeF = null;
   p.smEnd = G.time + A.wind + A.dur + A.rec;
 }
 // 주먹 5연타(12/1 밤): 잽 → 스트레이트 → 훅 → 앞차기 → 날아 차기(마무리, 날려 보냄). 앞 동작이 끝나고 FIST_COMBO_GAP 안에 다시 치면 이어져요
@@ -15345,11 +15359,18 @@ function heroHits(p) {   // the player's hits
       }
     } else if (kindName === 'staff') {
       if (!p.shot && k >= .4) { p.shot = true; fireBolt(p, hand); }
-    } else if (kindName === 'smash' && p.act.form === 'sweep' && sph.phase === 'cut' && !p.swingSk) {   // 휩쓸기: 머리가 지나는 땅이 긁혀 흙·돌 조각이 일어나요
-      const n = Math.floor(k * 5);
-      while ((p.scrapeN || 0) < n && (p.scrapeN || 0) < 5) {
-        const kk = (++p.scrapeN) / 5 - .1, at = weaponTip(p, 'smash', null, .6 + (hand ? BASES[hand.base].range : FIST.range), kk, 0, 0);
-        if (kk > .2) shock(at[0], at[1], { slam: true, r: .7, n: 2, dust: 3, crack: 1 });
+    } else if (kindName === 'smash' && p.act.form === 'sweep' && sph.phase === 'cut' && !p.swingSk) {
+      // 휩쓸기(12/8 사용자: 원 고리 말고): 낮게 지나는 머리를 따라 땅에 파인 긁힌 자국(scrape)이 이어지고, 가는 쪽으로 흙·돌이 튀고 먼지가 일어요
+      const reach = .6 + (hand ? BASES[hand.base].range : FIST.range), kvv = clamp(bladeK(sph, p.act).k, 0, 1), KS = SM_SCRAPE, k1 = KS[KS.length - 1];
+      if (kvv >= KS[0] && kvv <= k1 + .08) {
+        const q = weaponTip(p, 'smash', null, reach, Math.min(kvv, k1), 0, 0);
+        if (!p.scrapeF) p.scrapeF = xfx({ type: 'scrape', pts: [], life: 1.6 });
+        const L = p.scrapeF.pts, e = L[L.length - 1];
+        if (!e || Math.hypot(q[0] - e[0], q[1] - e[1]) > .18) L.push([q[0], q[1]]);
+      }
+      while ((p.scrapeN || 0) < KS.length && kvv >= KS[p.scrapeN || 0]) {
+        const kk = KS[p.scrapeN = (p.scrapeN || 0) + 1, p.scrapeN - 1], q = weaponTip(p, 'smash', null, reach, kk, 0, 0), q2 = weaponTip(p, 'smash', null, reach, kk + .04, 0, 0), tan = Math.atan2(q2[1] - q[1], q2[0] - q[0]);
+        rocks(q[0], q[1], 3, { yaw: tan, spread: .9, v: 3.4, vz: 3.2, r: .08 }); grit(q[0], q[1], 4, DIRT, 1.2); dustRing(q[0], q[1], 3, .25);
       }
     } else if (kindName === 'smash' && !p.slammed && k >= .85 && p.act.form !== 'sweep') {
       p.slammed = true; slamGround(p);

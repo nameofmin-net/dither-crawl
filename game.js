@@ -18403,6 +18403,14 @@ function drawHero() {
     const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1)), j = p.hold.t >= HOLD_FULL ? Math.sin(G.time * 70) * .02 : 0;
     pose.ikR = W0(FIST_GUARD[0] - .05, FIST_GUARD[1], FIST_GUARD[2] + j); pose.ikRW = 1; if (!shielded && !G.pro) { pose.ikL = W0(FIST_GUARD[0] + .04, -FIST_GUARD[1], FIST_GUARD[2] - .05); pose.ikLW = 1; }
     pose.kick = { side: 1, at: [-.3, .26, .3 + .12 * k], w: .7 * k, out: .3 };
+  } else if (p.hold && p.hold.t > HOLD_MIN * .5 && kindName === 'smash' && p.roll <= 0) {
+    // 둔기 모으기 (12/8 대지 가르기): 오른손은 자루 끝(오른쪽 허리 앞), 왼손은 자루 가운데 — 머리는 가슴을 가로질러 왼쪽 위 대각선으로. 모을수록 더 세우고 높이, 꽉 차면 떨림
+    const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1)), j = p.hold.t >= HOLD_FULL ? Math.sin(G.time * 70) * .02 : 0;
+    const f0 = lerp(.32, .26, k), s0 = lerp(.24, .28, k), z0 = lerp(1.38, 1.5, k) + j;
+    let df = lerp(.38, .14, k), ds = lerp(-.56, -.38, k), dz = 1; const dl = Math.hypot(df, ds, dz); df /= dl; ds /= dl; dz /= dl;
+    const R = W0(f0, s0, z0), L = W0(f0 + df * .66, s0 + ds * .66, z0 + dz * .66);
+    pose.ikR = R; pose.ikRW = 1; if (!shielded) { pose.ikL = L; pose.ikLW = 1; }
+    tipSet = W0(f0 + df * 1.45, s0 + ds * 1.45, z0 + dz * 1.45);
   } else if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
     // 돌기: the weapon held straight out to the side while the whole body turns
     const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = W0(.3, .55 * side, 1.75), tip = W0(.35, (.55 + gripLen) * side, 1.55);

@@ -174,3 +174,4 @@
 - 2026-12-08: 3타 척추 기울기를 상수 SMASH_TILT로(사용자: 아예 90도로) — 0 = 똑바로 서서 수평으로 돌다가 끝에 숙여 꽂기(지금 값), .26 = 75°. GIF project-files/2h-mace/양손둔기-3연타-90도.gif·3타-90도-느리게.gif.
 - 2026-12-08: SMASH_TILT .52(척추가 수직에서 30°, 사용자: '30도'·각도는 수직 기준). GIF project-files/2h-mace/양손둔기-3연타-30도.gif·3타-30도-느리게.gif.
 - 2026-12-08: SMASH_TILT .175(수직에서 10°, 사용자 요청). GIF project-files/2h-mace/양손둔기-3연타-10도.gif·3타-10도-느리게.gif.
+- 2026-12-08: 둔기 3타를 몸을 눕혀 척추 축으로 구르기로(사용자: 한참 기울여야 해, 몸이랑 바닥이 수평 정도로 — 앞서 각도를 거꾸로 이해함) — 몸통째 척추 축 회전 pose.spinR을 heroFigure에 더함(heroXf: spinR을 pitch보다 먼저, 이름 bodyXf는 몹 함수와 겹쳐서 피함). leapPose의 L.one 공중: pitch SMASH_LIE(1.4 = 80°)×lie(처음 30%에 눕고 끝 28%에 65% 일어남)·spinR −2.5π(1.25바퀴)·pivotZ 1.15, 착지에 pitch 남은 만큼 일으킴. drawHero 도약 가지 앞에 L.one 공중이면 오른손·둔기를 몸 기준(0, .85, 2.05)·(0, .85+자루, 1.95)를 heroXf로 옮긴 자리(세로 바퀴), 땅 아래로는 자름, 왼손 놓음, leapTrail. yaw 돌기(spinBody)·SMASH_TILT 기운 원 코드는 뺌. 착지 충격 자리는 앞 1.3칸. GIF project-files/2h-mace/양손둔기-3연타-눕기.gif·3타-눕기-느리게.gif.

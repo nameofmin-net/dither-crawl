@@ -17846,12 +17846,13 @@ function heroFigure(px, py, yaw, pose, t) {
     add([head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], [head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], .04, .04, () => t.eyes);
   }
   if (t.cloak) drawCloak(t.cloak, { P, PU, px, py, yaw, fx, fy, sx, sy, shA, shZ, hipA, hipZ, tw, pitch, base, limbs, sway: Math.sin(g) * .06 * K });   // 망토 칸 (12/4)
-  else if (t.cape && !pitch) {   // the cloak hangs from the shoulders, streams back with speed and flutters with the stride
-    const fl = Math.sin(G.time * 7 + g) * .08 * K, sway = Math.sin(g) * .06 * K, ct = () => t.cape;
+  else if (t.cape) {   // the cloak hangs from the shoulders, streams back with speed and flutters with the stride
+    // 몸이 눕거나 구를 때(pitch, 둔기 3타 등 12/8): 등 위로 길게 흘러 세차게 펄럭여요 (예전엔 숨겼음)
+    const air = pitch || pose.spinR ? 1 : 0, Kc = Math.max(K, air), fl = Math.sin(G.time * (7 + 11 * air) + g) * (.08 + .1 * air) * Kc, sway = Math.sin(g) * .06 * K, ct = () => t.cape;
     let prev = [P(shA - .2, .3, shZ), P(shA - .2, -.3, shZ)];
     for (let i = 1; i <= 3; i++) {
-      const d = i / 3, a = shA - .22 - d * (.12 + K * .55) - d * d * fl * 3, z = shZ - d * (1.05 - K * .3), wd = .32 + d * .1;
-      const cur = [P(a, wd + sway * d, z), P(a, -wd + sway * d, z)];
+      const d = i / 3, a = shA - .22 - d * (.12 + Kc * .55) - d * d * fl * 3, z = shZ - d * (1.05 - Kc * .3), wd = .32 + d * .1, wv = air * Math.sin(G.time * 17 - i * 1.7) * .14 * d;
+      const cur = [P(a, wd + sway * d + wv, z), P(a, -wd + sway * d + wv, z)];
       add(prev[0], cur[0], .1, .1, ct); add(prev[1], cur[1], .1, .1, ct); add(lerp3(prev[0], prev[1], .5), lerp3(cur[0], cur[1], .5), .14, .14, ct);
       if (i === 3) add(cur[0], cur[1], .06, .06, () => t.capeEdge);
       prev = cur;

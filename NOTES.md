@@ -179,3 +179,8 @@
 - 2026-12-08: 둔기 연타 손맛(사용자: 3타 찍는 타이밍·히트 타이밍이 늦음, 긴 둔기 길이만큼 멀리, 앞으로 더 나가며, 느리게 휘두르다 마지막에 빠르게·묵직하게) — smHeavy(t)=.25t+.75t³(처음 느리고 끝에 확): 1·2타 cut의 bladeK·칼자국 head, 3타 구르기 진행. 1타 wind .26·dur .26·간격 ×1.5·1.15배·lunge .7, 2타 wind .12·dur .22·1.25배·lunge .6, 3타 2배. heroHits 휩쓸기 판정(from·모션 게이트)은 그려진 머리 kv(=bladeK 쉬운 값)로. 3타: 착지가 아니라 둔기가 땅에 닿는 순간(SM_HIT_U .85, leapTick L.onHit/hitU) 피해·충격, 그 자리 = drawHero가 그린 머리(p.leap.tipAt), 머리는 진행 .7부터 땅으로 끌려와 꽂힌 채 몸이 내려옴, 둔기 길이는 손 닿는 거리 따라(.85 + (reach−.85)×.8), 도약 거리 leapAim(3.4, 2.4)·H 1.3·air .5. 둔기 range 전부 +.3(2.6/2.7/2.8). 도감 연타: 둔기는 p.smN·smEnd로 midCombo(연타 중 자리 되돌리지 않음 — 예전엔 누를 때마다 자리를 되돌리며 3타 도약도 끊었음), 3타가 줄 서면 다음 누르기까지 2.2초. GIF project-files/2h-mace/양손둔기-3연타-v5*.gif.
 - 2026-12-08: 직업 망토(t.cape)가 몸이 눕거나 구를 때(pitch·spinR) 숨던 것(사용자: 망토가 왜 없어짐, 같이 펄럭이게) — heroFigure가 그때도 그리고, 눕는 동안은 Kc 1로 등 위로 길게 흐르며 빠르고 크게(fl ×(7+11)·.18) + 옆으로 물결(wv). 장비 망토(drawCloak)는 원래 pitch도 그렸음. GIF project-files/2h-mace/양손둔기-3연타-v6.gif·3타-v6-느리게.gif.
 - 2026-12-08: 둔기 연타 더 느리고 묵직하게(사용자: 속도가 0에서 1로 가는) — smHeavy = t³(속도 0에서 시작해 끝까지 빨라짐). 1타 wind .3·dur .38·간격 ×1.8·1.35배, 2타 wind .14·dur .3·간격 ×1.2·1.45배, 3타 pre .14·air .62·2.35배(한 바퀴 2.8초쯤, 초당 피해는 예전과 비슷). GIF project-files/2h-mace/양손둔기-3연타-v7*.gif.
+
+## 12/8 양손 둔기 1·2타 땅 긁기 효과 바꿈
+- 사용자: 1·2타 앞에 원 3개(shock 고리)가 그려지는 게 별로 → 고리 없앰. game.js heroHits 휩쓸기 갈래.
+- 이제: 그려진 머리 k(bladeK)가 SM_SCRAPE[0](.38)~끝(.74) 사이일 때 머리 끝 자리를 이어 붙인 긁힌 자국 xfx 'scrape'(XFX_DRAW.scrape: 어두운 고랑 + 위쪽 흙 턱, 가운데 두껍게, 1.6초 디더로 사라짐, p.scrapeF 휘두르기마다 새로), SM_SCRAPE 네 자리에서 가는 방향(접선)으로 rocks 3·grit 4·dustRing 3.
+- 확인: /tmp/mshot snap.js·gif.js (FACE=1.0), 프로젝트 파일 2h-mace/양손둔기-긁기효과-v8*.gif.

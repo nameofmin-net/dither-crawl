@@ -17135,7 +17135,7 @@ function heroLook(p) {
   const eq = C.equip, b = id => eq[id] && BASES[eq[id].base];
   const chest = b('chest'), head = b('head'), hands = b('hands'), feet = b('feet');
   const look = {
-    shirt: chest ? chest.color : HERO.shirt, stripe: chest ? chest.color2 : HERO.stripe,
+    shirt: chest ? chest.color : HERO.stripe, stripe: chest ? chest.color2 : HERO.stripe, hem: !!chest,   // 기본 옷(12/8): 줄무늬·튜닉 자락 없는 민무늬 셔츠
     legs: HERO.legs, hair: (LOOK_HAIR[(C.look || {}).hair] || LOOK_HAIR[0]).c, skin: (LOOK_SKIN[(C.look || {}).skin] || LOOK_SKIN[0]).c,
     helm: head ? head.color : null, glove: hands ? hands.color : null, boot: feet ? feet.color : null,
   };
@@ -17792,7 +17792,7 @@ function heroFigure(px, py, yaw, pose, t) {
   {
     const tq = pitch ? 0 : pose.twist || 0, N = 11;
     for (let i = 0; i <= N; i++) {
-      const s = i / N, u = lerp(.12, .94, s), a = lerp(hipA, shA, u), z = lerp(hipZ, shZ, u), wd = (.09 + .15 * Math.sin(s * Math.PI / 2)) * (s > .78 ? 1 - (s - .78) * 1.1 : 1), r = .18 + .045 * Math.sin(s * Math.PI * .6);   // 폭은 허리에서 갈비뼈까지 빨리 넓어지다 어깨에서 둥글게 줄어요
+      const s = i / N, u = lerp(.12, .94, s), a = lerp(hipA, shA, u) + .07 * Math.max(0, Math.sin(Math.PI * (s - .3) / .7)), z = lerp(hipZ, shZ, u), wd = (.09 + .15 * Math.sin(s * Math.PI / 2)) * (s > .78 ? 1 - (s - .78) * 1.1 : 1), r = .18 + .045 * Math.sin(s * Math.PI * .6);   // 폭은 허리에서 갈비뼈까지 빨리 넓어지다 어깨에서 둥글게 줄고, 가슴 앞쪽은 둥글게 나와요
       const q = tq * s, c = Math.cos(q), sn = Math.sin(q), R = b => P(a * c - b * sn, a * sn + b * c, z);
       add(R(wd), R(-wd), r, r, shirt, tm);
     }
@@ -17856,7 +17856,7 @@ function heroFigure(px, py, yaw, pose, t) {
       add(P(hipA - .18, 0, hipZ), P(hipA - .26 - .04 * K, 0, hipZ - .32), .1, .08, LD, 'cloth');
       add(P(hipA + .08, .2, hipZ + .08), P(hipA + .1, .23, hipZ - .14), .04, .03, () => [150, 124, 92], 'cloth');   // 매듭
     } else {
-    for (const sd of [-1, 0, 1]) add(P(hipA + sd * .02, sd * .2, hipZ + .05), P(hipA - .04 * K + (sd ? 0 : .06) + seat * sl * .75, sd * (.28 + (t.robe ? .06 : 0)) + sw, Math.max(.07, hipZ - sl * (1 - seat * .7))), .16, t.robe ? .17 : .13, sk, sm);   // 앉으면 허벅지 위로 덮여요
+    if (t.hem !== false) for (const sd of [-1, 0, 1]) add(P(hipA + sd * .02, sd * .2, hipZ + .05), P(hipA - .04 * K + (sd ? 0 : .06) + seat * sl * .75, sd * (.28 + (t.robe ? .06 : 0)) + sw, Math.max(.07, hipZ - sl * (1 - seat * .7))), .16, t.robe ? .17 : .13, sk, sm);   // 앉으면 허벅지 위로 덮여요
     add(P(shA + .14, .28, shZ - .04), P(hipA + .16, -.26, hipZ + .14), .04, .04, () => [96, 66, 40]);
     add(P(hipA + .05, -.3, hipZ + .05), P(hipA + .05, -.3, hipZ + .05), .1, .1, () => [120, 84, 50]);
     }

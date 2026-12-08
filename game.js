@@ -17790,9 +17790,9 @@ function heroFigure(px, py, yaw, pose, t) {
   // 상체 (12/8 사용자: 모서리가 둥근 이등변 사다리꼴): 가로 캡슐 줄을 허리에서 어깨까지 쌓아요. 줄 길이가 한쪽 끝으로 갈수록 줄어
   // 앞에서 보면 어깨가 넓고 허리가 좁은 모서리 둥근 사다리꼴, 앞뒤로는 납작해요. 위쪽 줄일수록 어깨와 같이 돌아요(twist)
   {
-    const tq = pitch ? 0 : pose.twist || 0, N = 9;
+    const tq = pitch ? 0 : pose.twist || 0, N = 11;
     for (let i = 0; i <= N; i++) {
-      const s = i / N, u = lerp(.14, .93, s), a = lerp(hipA, shA, u), z = lerp(hipZ, shZ, u), wd = lerp(.1, .25, s), r = lerp(.17, .21, s);
+      const s = i / N, u = lerp(.12, .94, s), a = lerp(hipA, shA, u), z = lerp(hipZ, shZ, u), wd = (.09 + .15 * Math.sin(s * Math.PI / 2)) * (s > .78 ? 1 - (s - .78) * 1.1 : 1), r = .18 + .045 * Math.sin(s * Math.PI * .6);   // 폭은 허리에서 갈비뼈까지 빨리 넓어지다 어깨에서 둥글게 줄어요
       const q = tq * s, c = Math.cos(q), sn = Math.sin(q), R = b => P(a * c - b * sn, a * sn + b * c, z);
       add(R(wd), R(-wd), r, r, shirt, tm);
     }

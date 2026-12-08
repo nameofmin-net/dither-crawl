@@ -11431,13 +11431,20 @@ function applySkillPose(p, o) {
     o.crouch = (o.crouch || 0) + .55 * k + br; o.lean = (o.lean || 0) + .32 * k; o.stance = lerp(o.stance || .2, .85, k); o.twist = (o.twist || 0) - .5 * k; o.armR = lerp(o.armR || 0, -.25, k); o.armL = lerp(o.armL || 0, .5, k); o.gaitK = 0; }
   else if (sp.k === 'lunge') { o.lean = (o.lean || 0) + .65 * bell; o.stance = lerp(o.stance || .2, .7, bell); o.crouch = (o.crouch || 0) + .2 * bell; o.armR = lerp(o.armR || 0, 1.55, bell); }
 }
+// 둔기 3타(12/8 사용자): 2타를 왼쪽으로 휘두른 관성으로 머리를 왼쪽에 두고 누워 돌아요 — 몸이 왼쪽(−90°)을 보며 앞으로 고꾸라지면 머리는 왼쪽, 뻗은 오른팔은 앞(적)을 가리켜요
+function smFace(L) {
+  if (!L || !L.one) return 0;
+  if (L.phase === 'pre') return -Math.PI / 2 * EASE.outQuad(clamp(L.t / L.pre, 0, 1)) * .5;
+  if (L.phase === 'air') return -Math.PI / 2 * (.5 + .5 * EASE.outQuad(Math.min(1, L.at / L.air / .25)));
+  return -Math.PI / 2 * (1 - EASE.inOutQuad(clamp(L.lt / L.land, 0, 1)));
+}
 // 도약 몸짓: 웅크렸다가 쭉 펴며 뛰고, 공중에선 무릎을 당겼다가, 꼭대기에서 몸을 젖히고, 내리치며 앞으로 숙여 떨어진 뒤 깊이 눌려 착지
 function leapPose(p, o) {
   const L = p.leap; o.gaitK = 0; o.look = 0; o.twist = 0;
   if (L.phase === 'pre') { const k = EASE.outQuad(clamp(L.t / L.pre, 0, 1)); o.crouch = lerp(o.crouch || 0, .62, k); o.lean = lerp(o.lean || 0, .38, k); o.stance = lerp(o.stance ?? .2, .42, k); o.z = 0; return o; }
   if (L.one && L.phase === 'air') {   // 둔기 3타: 몸이 바닥과 거의 수평(SMASH_LIE)으로 누워 척추를 축으로 1.25바퀴 굴러요, 끝에 발을 내리며 앞으로 꽂기
     const u = clamp(L.at / L.air, 0, 1), lie = EASE.outQuad(Math.min(1, u / .3)) * (1 - .65 * EASE.inQuad(clamp((u - .72) / .28, 0, 1)));
-    o.z = leapZ(L); o.air = true; o.free = true; o.pitch = SMASH_LIE * lie; o.pivotZ = 1.15; o.spinR = -2.5 * Math.PI * EASE.inOutQuad(u);
+    o.z = leapZ(L); o.air = true; o.free = true; o.pitch = SMASH_LIE * lie; o.pivotZ = 1.15; o.spinR = -.35 + 2.3 * Math.PI * (1 - EASE.inOutQuad(u));
     o.lean = 0; o.crouch = .15; o.tuck = .3 * Math.sin(u * Math.PI); o.stance = .5; o.armL = 1.6; return o;
   }
   if (L.phase === 'air') {
@@ -13327,8 +13334,8 @@ const SMASH_LIE = 1.4;   // 3타: 몸이 수직에서 고꾸라지는 각도(rad
 // 1타 끝 자세(머리가 왼쪽 뒤로 튀어 오른 채 잠깐 버팀)에서 2타를 누르면 그 자리에서 바로 반동으로 되감아 2타가 시작돼요 (쉬는 자세로 안 돌아감)
 const smChainOpen = p => p.atk > 0 && p.act && p.act.hold && !p.swingSk && p.at >= p.act.wind + p.act.dur + .03 && p.at < p.act.wind + p.act.dur + p.act.rec * .6;
 const SMASH_COMBO = [
-  { form: 'sweep', dir: -1, wind: .22, dur: .17, rec: .3,  from: .12, arc: 1.6, mult: 1,   lunge: .3, ivlK: 1, hold: true },   // hold: 끝 자세에서 잠깐 버티다가 2타로 이어져요 (smChainOpen)
-  { form: 'sweep', dir: 1,  wind: .1,  dur: .14, rec: .16, from: .12, arc: 1.6, mult: 1.1, lunge: .25, ivlK: .85 },
+  { form: 'sweep', dir: 1,  wind: .22, dur: .17, rec: .3,  from: .12, arc: 1.6, mult: 1,   lunge: .3, ivlK: 1, hold: true },   // hold: 끝 자세에서 잠깐 버티다가 2타로 이어져요 (smChainOpen)
+  { form: 'sweep', dir: -1, wind: .1,  dur: .14, rec: .16, from: .12, arc: 1.6, mult: 1.1, lunge: .25, ivlK: .85 },
   { form: 'leap',  dir: -1, mult: 1.8 },   // 3타: 한 손으로 둔기를 내뻗고 그 원심력으로 뛰어올라 몸을 가로로 한 바퀴 돌린 뒤 내려찍기 (smashLeap)
 ];
 // 3타 내려찍기(12/8 사용자: 한손으로 양손 둔기를 들고 원심력으로 점프해서 몸을 횡으로 돌린 다음 바닥에 찍기). 도약(startLeap 'smash')에 몸 돌기(spinBody)를 얹고,
@@ -18265,7 +18272,7 @@ function drawHero() {
   const sa = p.spinAnim && G.time - p.spinAnim.t0 < p.spinAnim.T ? (G.time - p.spinAnim.t0) / p.spinAnim.T : -1;
   const ta = p.throwAnim && G.time - p.throwAnim.t0 < p.throwAnim.T ? (G.time - p.throwAnim.t0) / p.throwAnim.T : -1;
   const kA = p.skAnim && G.time - p.skAnim.t0 < p.skAnim.T ? (G.time - p.skAnim.t0) / p.skAnim.T : -1;
-  const yawD = p.yaw + (sa >= 0 ? EASE.outQuad(sa) * 6.283 * (p.spinAnim.turns || 1) * (p.spinAnim.dir || 1) : 0) + (p.mv ? mvSpin(p.mv) : 0) + (pose.flinch ? Math.sin(G.time * 60) * .04 * pose.flinch : 0);
+  const yawD = p.yaw + smFace(p.leap) + (sa >= 0 ? EASE.outQuad(sa) * 6.283 * (p.spinAnim.turns || 1) * (p.spinAnim.dir || 1) : 0) + (p.mv ? mvSpin(p.mv) : 0) + (pose.flinch ? Math.sin(G.time * 60) * .04 * pose.flinch : 0);
   const fx0 = Math.cos(yawD), fy0 = Math.sin(yawD), sx0 = -fy0, sy0 = fx0, bz = (pose.z || 0) - (pose.crouch || 0) * .4;
   const W0 = (f, s, z) => [p.x + fx0 * f + sx0 * s, p.y + fy0 * f + sy0 * s, z + bz];
   if (kindName === 'shoot' && p.roll <= 0) {

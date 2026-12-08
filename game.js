@@ -13317,12 +13317,33 @@ const SMASH_COMBO_GAP = .55;
 const SMASH_COMBO = [
   { form: 'sweep', dir: -1, wind: .22, dur: .17, rec: .16, from: .12, arc: 1.6, mult: 1,   lunge: .3, ivlK: 1 },
   { form: 'sweep', dir: 1,  wind: .1,  dur: .14, rec: .16, from: .12, arc: 1.6, mult: 1.1, lunge: .25, ivlK: .85 },
-  { form: 'slam',  dir: -1, wind: .3,  dur: .14, rec: .3,  from: .85, arc: 1.05, mult: 1.8, lunge: .3,  ivlK: 1.4, kbFull: true },
+  { form: 'leap',  dir: -1, mult: 1.8 },   // 3타: 한 손으로 둔기를 내뻗고 그 원심력으로 뛰어올라 몸을 가로로 한 바퀴 돌린 뒤 내려찍기 (smashLeap)
 ];
+// 3타 내려찍기(12/8 사용자: 한손으로 양손 둔기를 들고 원심력으로 점프해서 몸을 횡으로 돌린 다음 바닥에 찍기). 도약(startLeap 'smash')에 몸 돌기(spinBody)를 얹고,
+// 도는 동안은 오른손 하나로 둔기를 옆으로 쭉 뻗어(drawHero 돌기 자세, leap.one) 머리가 큰 원을 그리고, 꼭대기를 지나 머리 위로 넘겨 앞 땅에 꽂아요.
+// 착지: 앞쪽 120°·떨어진 자리 둘레가 맞고 예전의 큰 넉백(G.basicHit 없이 dealDamage → heavy 2.2), 땅 갈라짐·돌 조각·pfx 'Ground slam'
+function smashLeap(p, S) {
+  const hand = C.equip.main, reach = .6 + (hand ? BASES[hand.base].range : FIST.range), L0 = { H: 1.7, pre: .1, air: .62, land: .34, peak: .55 };
+  p.atkDir = S.dir; spinBody(L0.pre + L0.air * .66); sound('sk_whirl', .9);
+  startLeap('smash', leapAim(2.4, 1.4), { S: { ...L0, one: true }, onLand: (x, y) => {
+    const a = p.yaw, ax = x + Math.cos(a) * reach * .6, ay = y + Math.sin(a) * reach * .6;
+    shock(ax, ay, { slam: true, r: 3, n: 12, dust: 10, crack: 9 }); pfx('Ground slam', ax, ay, { r: 2 }); rocks(ax, ay, 9, { v: 3, vz: 6 });
+    G.shake = Math.max(G.shake, .5); G.hitstop = Math.max(G.hitstop, .11); sound('hit_smash');
+    for (const e of G.enemies) {
+      if (!alive(e)) continue;
+      const d = Math.hypot(e.x - x, e.y - y), near = Math.hypot(e.x - ax, e.y - ay) < 1.7 + e.r;
+      if (!near && (d > reach + e.r || Math.abs(angDiff(Math.atan2(e.y - y, e.x - x), a)) > 1.05 + Math.atan2(e.r, Math.max(d, .3)))) continue;
+      wake(e); dealDamage(e, hand, S.mult);
+    }
+  } });
+  const T = L0.pre + L0.air + L0.land; p.atkCd = T; return T;
+}
 function smashCombo(p) {
   const A = p.act, cont = p.smEnd != null && G.time - p.smEnd < SMASH_COMBO_GAP;
   p.smN = cont ? ((p.smN || 0) + 1) % 3 : 0;
-  const S = SMASH_COMBO[p.smN], T = atkIvl() * S.ivlK, fit = Math.min(1, T * .95 / (S.wind + S.dur + S.rec));
+  const S = SMASH_COMBO[p.smN];
+  if (S.form === 'leap') { p.smEnd = G.time + smashLeap(p, S); return; }
+  const T = atkIvl() * S.ivlK, fit = Math.min(1, T * .95 / (S.wind + S.dur + S.rec));
   Object.assign(A, { form: S.form, wind: S.wind * fit, dur: S.dur * fit, rec: S.rec * fit, from: S.from, arc: S.arc, mult: S.mult, lunge: S.lunge, kbFull: !!S.kbFull, combo: p.smN });
   p.atkDir = S.dir; p.atkCd = T; p.scrapeN = 0;
   p.smEnd = G.time + A.wind + A.dur + A.rec;
@@ -18291,8 +18312,9 @@ function drawHero() {
     pose.kick = { side: 1, at: [-.3, .26, .3 + .12 * k], w: .7 * k, out: .3 };
   } else if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
     // 돌기: the weapon held straight out to the side while the whole body turns
-    const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = W0(.3, .55 * side, 1.75), tip = W0(.35, (.55 + gripLen) * side, 1.55);
-    pose.ikR = hand; pose.ikRW = 1; if (twoHand) { pose.ikL = W0(.32, .35, 1.75); pose.ikLW = 1; }
+    const one = p.leap && p.leap.one;   // 둔기 3타: 한 손으로 쭉 뻗어 원심력으로 돌아요 (머리가 바깥으로 끌려 조금 처져요)
+    const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = one ? W0(.15, .78, 1.95) : W0(.3, .55 * side, 1.75), tip = one ? W0(.1, .78 + gripLen, 1.65) : W0(.35, (.55 + gripLen) * side, 1.55);
+    pose.ikR = hand; pose.ikRW = 1; if (twoHand && !one) { pose.ikL = W0(.32, .35, 1.75); pose.ikLW = 1; }
     pose.lean = .15; pose.crouch = .3; pose.gaitK = 0; tipSet = tip;
   } else if (ta >= 0 && p.roll <= 0) {
     // 던지기: the arm cocks back over the shoulder, then whips through and follows down

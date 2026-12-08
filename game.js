@@ -13335,18 +13335,18 @@ const SMASH_COMBO_GAP = .55;
 const SM_HIT_U = .85;   // 3타: 공중 시간의 이만큼에서 둔기가 땅에 꽂혀요(구르기도 여기서 끝)
 const SMASH_LIE = 1.4;   // 3타: 몸이 수직에서 고꾸라지는 각도(rad) — 1.4 = 80°, 바닥과 10°쯤(사용자: 몸이랑 바닥이 수평 정도로)
 // 1타 끝 자세(머리가 왼쪽 뒤로 튀어 오른 채 잠깐 버팀)에서 2타를 누르면 그 자리에서 바로 반동으로 되감아 2타가 시작돼요 (쉬는 자세로 안 돌아감)
-const smHeavy = t => .25 * t + .75 * t * t * t;   // 묵직하게(12/8): 처음엔 느리게, 끝에서 확 빨라져요 (1·2타 휘두르기·3타 구르기)
+const smHeavy = t => t * t * t;   // 묵직하게(12/8): 멈춘 데서(속도 0) 시작해 끝까지 계속 빨라져요 (1·2타 휘두르기·3타 구르기)
 const smChainOpen = p => p.atk > 0 && p.act && p.act.hold && !p.swingSk && p.at >= p.act.wind + p.act.dur + .03 && p.at < p.act.wind + p.act.dur + p.act.rec * .6;
 const SMASH_COMBO = [
-  { form: 'sweep', dir: 1,  wind: .26, dur: .26, rec: .3,  from: .12, arc: 1.6, mult: 1.15, lunge: .7, ivlK: 1.5, hold: true },   // hold: 끝 자세에서 잠깐 버티다가 2타로 이어져요 (smChainOpen)
-  { form: 'sweep', dir: -1, wind: .12, dur: .22, rec: .18, from: .12, arc: 1.6, mult: 1.25, lunge: .6, ivlK: 1 },
-  { form: 'leap',  dir: -1, mult: 2 },   // 3타: 한 손으로 둔기를 내뻗고 그 원심력으로 뛰어올라 몸을 가로로 한 바퀴 돌린 뒤 내려찍기 (smashLeap)
+  { form: 'sweep', dir: 1,  wind: .3,  dur: .38, rec: .3,  from: .12, arc: 1.6, mult: 1.35, lunge: .7, ivlK: 1.8, hold: true },   // hold: 끝 자세에서 잠깐 버티다가 2타로 이어져요 (smChainOpen)
+  { form: 'sweep', dir: -1, wind: .14, dur: .3,  rec: .2,  from: .12, arc: 1.6, mult: 1.45, lunge: .6, ivlK: 1.2 },
+  { form: 'leap',  dir: -1, mult: 2.35 },   // 3타: 한 손으로 둔기를 내뻗고 그 원심력으로 뛰어올라 몸을 가로로 한 바퀴 돌린 뒤 내려찍기 (smashLeap)
 ];
 // 3타 내려찍기(12/8 사용자: 한손으로 양손 둔기를 들고 원심력으로 점프해서 몸을 횡으로 돌린 다음 바닥에 찍기). 도약(startLeap 'smash')에 몸 돌기(spinBody)를 얹고,
 // 도는 동안은 오른손 하나로 둔기를 옆으로 쭉 뻗어(drawHero 돌기 자세, leap.one) 머리가 큰 원을 그리고, 꼭대기를 지나 머리 위로 넘겨 앞 땅에 꽂아요.
 // 착지: 앞쪽 120°·떨어진 자리 둘레가 맞고 예전의 큰 넉백(G.basicHit 없이 dealDamage → heavy 2.2), 땅 갈라짐·돌 조각·pfx 'Ground slam'
 function smashLeap(p, S) {
-  const hand = C.equip.main, reach = .6 + (hand ? BASES[hand.base].range : FIST.range), L0 = { H: 1.3, pre: .12, air: .5, land: .34, peak: .45 };
+  const hand = C.equip.main, reach = .6 + (hand ? BASES[hand.base].range : FIST.range), L0 = { H: 1.3, pre: .14, air: .62, land: .34, peak: .45 };
   p.atkDir = S.dir; sound('sk_whirl', .9);
   startLeap('smash', leapAim(3.4, 2.4), { S: { ...L0, one: true, hitU: SM_HIT_U, onHit: (x, y) => {   // 머리가 땅에 닿는 그 순간(SM_HIT_U)에 맞아요
     const a = p.yaw, T = p.leap && p.leap.tipAt, ax = T ? T[0] : x + Math.cos(a) * 2.2, ay = T ? T[1] : y + Math.sin(a) * 2.2;   // 그려진 머리가 꽂힌 자리

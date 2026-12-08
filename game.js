@@ -16,7 +16,7 @@ const FIRE_C = rgb(255, 140, 50), COLD_C = rgb(140, 200, 255), LIGHT_C = rgb(250
 const TRAIL = [rgb(255, 246, 214), rgb(255, 226, 150), rgb(236, 188, 96)];
 const FIST = { name: '맨손', kind: 'fist', min: 2, max: 4, interval: .3, range: .8, kb: .3, hs: .04, groggy: 2 };   // 맨손: 주먹 (권갑과 같은 격투 숙련도·스킬, weaponKind)
 // how each kind of weapon swings: duration cap, hit arc (half angle), when in the swing it can hit, move speed while swinging
-const SWEEP = { slash: 1.3, cleave: 1.7, stab: .5 }, SMASH_SWEEP = 1.8;   // 둔기 가로 휘두르기(연타 1·2타)   // half-width of the drawn blade sweep (weaponTip)
+const SWEEP = { slash: 1.3, cleave: 1.7, stab: .5 }, SMASH_SWEEP = 2.1;   // 둔기 가로 휘두르기(연타 1·2타)   // half-width of the drawn blade sweep (weaponTip)
 const KINDS = {
   // wind: anticipation (the blade cocks back), dur: the cut itself (fast in), rec: follow-through and settle
   // lunge: how far the body steps into the blow; from: how far into the cut it starts to hit
@@ -13315,8 +13315,8 @@ function attack() {
 // 축을 따라 돌며 머리 위에서 내려찍기(앞쪽 땅이 갈라지고, 둘레도 맞고, 이것만 예전의 큰 넉백 kbFull). 앞 동작이 끝나고 SMASH_COMBO_GAP 안에 다시 치면 이어져요
 const SMASH_COMBO_GAP = .55;
 const SMASH_COMBO = [
-  { form: 'sweep', dir: -1, wind: .22, dur: .15, rec: .16, from: .15, arc: 1.25, mult: 1,   lunge: .15, ivlK: 1 },
-  { form: 'sweep', dir: 1,  wind: .1,  dur: .12, rec: .16, from: .15, arc: 1.25, mult: 1.1, lunge: .12, ivlK: .85 },
+  { form: 'sweep', dir: -1, wind: .22, dur: .17, rec: .16, from: .12, arc: 1.6, mult: 1,   lunge: .3, ivlK: 1 },
+  { form: 'sweep', dir: 1,  wind: .1,  dur: .14, rec: .16, from: .12, arc: 1.6, mult: 1.1, lunge: .25, ivlK: .85 },
   { form: 'slam',  dir: -1, wind: .3,  dur: .14, rec: .3,  from: .85, arc: 1.05, mult: 1.8, lunge: .3,  ivlK: 1.4, kbFull: true },
 ];
 function smashCombo(p) {
@@ -13324,7 +13324,7 @@ function smashCombo(p) {
   p.smN = cont ? ((p.smN || 0) + 1) % 3 : 0;
   const S = SMASH_COMBO[p.smN], T = atkIvl() * S.ivlK, fit = Math.min(1, T * .95 / (S.wind + S.dur + S.rec));
   Object.assign(A, { form: S.form, wind: S.wind * fit, dur: S.dur * fit, rec: S.rec * fit, from: S.from, arc: S.arc, mult: S.mult, lunge: S.lunge, kbFull: !!S.kbFull, combo: p.smN });
-  p.atkDir = S.dir; p.atkCd = T;
+  p.atkDir = S.dir; p.atkCd = T; p.scrapeN = 0;
   p.smEnd = G.time + A.wind + A.dur + A.rec;
 }
 // 주먹 5연타(12/1 밤): 잽 → 스트레이트 → 훅 → 앞차기 → 날아 차기(마무리, 날려 보냄). 앞 동작이 끝나고 FIST_COMBO_GAP 안에 다시 치면 이어져요
@@ -15300,6 +15300,12 @@ function heroHits(p) {   // the player's hits
       }
     } else if (kindName === 'staff') {
       if (!p.shot && k >= .4) { p.shot = true; fireBolt(p, hand); }
+    } else if (kindName === 'smash' && p.act.form === 'sweep' && sph.phase === 'cut' && !p.swingSk) {   // 휩쓸기: 머리가 지나는 땅이 긁혀 흙·돌 조각이 일어나요
+      const n = Math.floor(k * 5);
+      while ((p.scrapeN || 0) < n && (p.scrapeN || 0) < 5) {
+        const kk = (++p.scrapeN) / 5 - .1, at = weaponTip(p, 'smash', null, .6 + (hand ? BASES[hand.base].range : FIST.range), kk, 0, 0);
+        if (kk > .2) shock(at[0], at[1], { slam: true, r: .7, n: 2, dust: 3, crack: 1 });
+      }
     } else if (kindName === 'smash' && !p.slammed && k >= .85 && p.act.form !== 'sweep') {
       p.slammed = true; slamGround(p);
     }
@@ -17853,7 +17859,7 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     case 'cleave': return at(p.yaw + (k * 3.4 - 1.7) * d, reach, lerp(2.3, .75, EASE.inOutQuad(clamp((k - BACK) / .9, 0, 1))));   // from over the shoulder, down through
     case 'smash': {   // 포물선 내려찍기: the head swings up over the shoulder and falls in a round arc to the ground in front
       const fm = p.act && p.act.form;
-      if (fm === 'sweep') return at(p.yaw + (k * 3.6 - 1.8) * d, reach * (.8 + .2 * Math.sin(clamp(k, 0, 1) * Math.PI)), lerp(1.75, 1.0, clamp(k, 0, 1)));   // 연타 1·2: 허리 높이로 가로질러
+      if (fm === 'sweep') { const u = clamp(k, 0, 1), dn = Math.sin(u * Math.PI); return at(p.yaw + (k * 4.2 - 2.1) * d, reach * (.78 + .22 * dn), lerp(1.5, .35, Math.min(1, u * 2.2)) + .25 * Math.max(0, u - .7)); }   // 연타 1·2(12/8 참고 영상): 땅을 긁듯 낮게, 몸 둘레 반 바퀴 넘게 휩쓸어요
       const th = lerp(-.4, 2.3, Math.pow(clamp(k, 0, 1), 1.5));
       const yo = fm === 'slam' ? 1.7 * Math.pow(1 - clamp(k, 0, 1), 1.4) : .25 * d * (1 - k);   // 연타 3: 오른쪽 어깨 뒤에서 몸을 돌리며 가운데로
       return at(p.yaw + yo, .15 + reach * .85 * Math.sin(th), Math.max(.3, 1.2 + 1.25 * Math.cos(th)));
@@ -18013,7 +18019,7 @@ function drawHeld(item, hand, tip, fx, fy) {
     else bladeChain(g, .12 * WL.wide, .095 * WL.wide, BL, { point: .82 });
     pommel();
   } else if (b.kind === 'smash') {   // 양손 둔기(12/8): 자루가 길고(GRIP_LEN) 머리가 HS배 커요
-    const g = lerp3(hand, tip, .8), HS = 1.4;
+    const g = lerp3(hand, tip, .8), HS = 1.55;
     dynamicAdd(lerp3(tip, hand, 1.28), g, .065, .075, () => b.shaft || WOOD, 'wood');   // 두 손이 쥘 자루 끝이 손 뒤로 조금 나와요
     if (b.axe) {   // a broad blade on one side, a spike on the other
       const dx = tip[0] - hand[0], dy = tip[1] - hand[1], n = Math.hypot(dx, dy) || 1, cx = -dy / n, cy = dx / n;

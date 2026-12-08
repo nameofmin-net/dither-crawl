@@ -17174,7 +17174,7 @@ function heroLook(p) {
   const OF = CLASS_OUTFIT[(C.look || {}).cls];   // 직업 옷: 빈 부위만
   if (OF) {
     look.legs = OF.legs || look.legs;
-    if (!chest) { Object.assign(look, { shirt: OF.shirt, stripe: OF.stripe, chestKind: OF.chestKind || null, mat: OF.mat || 'cloth', belt: OF.belt || null, tabard: OF.tabard || null, emblem: OF.emblem || null, pauldron: OF.pauldron || null }); look.robe = look.chestKind === 'robe'; }
+    if (!chest) { Object.assign(look, { shirt: OF.shirt, stripe: OF.stripe, hem: true, chestKind: OF.chestKind || null, mat: OF.mat || 'cloth', belt: OF.belt || null, tabard: OF.tabard || null, emblem: OF.emblem || null, pauldron: OF.pauldron || null }); look.robe = look.chestKind === 'robe'; }
     if (!hands && OF.glove) Object.assign(look, { glove: OF.glove, handKind: OF.handKind || null, gloveMat: OF.gloveMat || 'leather', gauntlet: OF.handKind === 'gauntlet' ? OF.glove : null, cuff: OF.cuff || null });
     if (!feet && OF.boot) Object.assign(look, { boot: OF.boot, footKind: OF.footKind || null, bootMat: OF.bootMat || 'leather', knee: OF.knee || null });
     if (!chest && !(capeC && (capeC.c || capeC.none))) look.cape = OF.cape;

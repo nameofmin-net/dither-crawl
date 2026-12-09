@@ -17397,7 +17397,7 @@ function heroPoseBase(p) {
     armL, bendR: lerp(.18, bR, K), bendL, z: bobZ, gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: p.stepRel || 0,
     twist: tw, twG: armSwingPhase(p) * (.12 + .1 * rk) * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
   if (is2hRest(kind) && !shield) { const H = kind === 'cleave' ? HOLD_SHLD : HOLD2H, k = 1 - .35 * K; idle.twist += H.twist * k; idle.look -= H.twist * k * .6; idle.lean += H.lean; idle.stance += .06 * (1 - K); }   // 양손검: 오른쪽 허리에 두 손, 어깨를 살짝 감아요
-  if (kind === 'stab') {   // 단검 암습 자세: 무릎을 굽혀 낮추고 왼발·왼어깨를 앞으로 (손은 drawHero가 DG_REST로)
+  if (kind === 'stab') {   // 단검 암습 자세: 다리를 넓게 벌려 깊이 웅크리고 상체를 크게 숙여요, 왼발·왼어깨가 앞 (손은 drawHero가 DG_REST로)
     const D = DG_REST, w = p.dgW = EASE.inOutQuad(dgRestK(p)) * (1 - K);
     idle.crouch += D.crouch * w; idle.lean += D.lean * w; idle.stance = lerp(idle.stance, D.stance, w); idle.twist += D.twist * w; idle.look -= D.twist * w * .6; idle.shift += D.shift * w;
   } else p.dgW = 0;
@@ -18007,10 +18007,10 @@ const HOLD_MACE = { f: .32, s: .24, z: 1.38, df: .38, ds: -.56, gap: .66 };
 /* 양손검 어깨 걸치기 (12/9): 오른손 하나로 가슴 앞 자루를 쥐고 날을 오른쪽 어깨 위에 얹어 칼끝이 등 뒤 위로. 왼손은 놓고 걸음 따라 흔들어요.
    f·s·z: 오른손 자리, df·ds·dz: 날 방향(뒤·바깥·위), twist·lean: 어깨 감기·숙임(쉬는 자세 몸) */
 const HOLD_SHLD = { f: .34, s: .2, z: 1.98, df: -.64, ds: .18, dz: .74, twist: .12, lean: .03 };
-/* 단검 암습 자세 (12/9 사용자: 무릎을 살짝 굽혀 자세를 낮추고 한 손은 앞, 한 손은 뒤로): 서 있으면 왼발·왼어깨가 앞으로 나와 몸을 낮추고,
-   왼손은 가슴 앞으로 내밀어 칼끝을 적 쪽으로, 오른손은 허리 뒤로 당겨 칼을 거꾸로 쥔 듯 칼끝이 뒤·아래로. 걸으면 예전처럼 팔을 흔들어요(gaitK만큼 사라짐).
+/* 단검 암습 자세 (12/9 사용자: 무릎을 살짝 굽혀 자세를 낮추고 → 같은 날 둘째: 닌자 그림처럼 상체를 더 숙이고, 칼은 앞뒤로): 서 있으면 다리를 넓게 벌려 깊이 웅크리고
+   상체를 크게 앞으로 숙여요(왼발·왼어깨가 앞). 왼손은 몸 앞으로 뻗어 칼끝을 적 쪽으로, 오른손은 허리 뒤로 당겨 칼끝을 뒤로. 걸으면 예전처럼 팔을 흔들어요(gaitK만큼 사라짐).
    crouch·lean·stance·twist·shift: 몸(쉬는 자세에 더함), R·L: 손 자리(앞·오른쪽·높이, drawHero W0), Rd·Ld: 칼끝 방향(앞·오른쪽·위) */
-const DG_REST = { crouch: .44, lean: .26, stance: .3, twist: -.32, shift: .04, R: [-.2, .48, 1.5], Rd: [-.55, .25, -.55], L: [.58, -.16, 1.78], Ld: [1, .12, .3] };
+const DG_REST = { crouch: .7, lean: .78, stance: .5, twist: -.25, shift: .04, R: [-.3, .55, 1.5], Rd: [-.7, .35, -.25], L: [.62, -.2, 1.6], Ld: [1, .1, .1] };
 function dgRestK(p) {   // 다른 몸짓(격투 몸짓·돌진·도약·구르기·스킬 자세…) 동안엔 빨리 풀고, 끝나면 .3초쯤에 다시 잡아요
   const now = G.time, dt = clamp(now - (p.dgT ?? now), 0, .1), on = a => a && now - a.t0 < a.T; p.dgT = now;
   const busy = p.mv || p.dash || p.charge || p.leap || p.roll > 0 || p.heldZ > 0 || on(p.sPose) || on(p.skAnim) || p.chan || G.pro;
@@ -18044,7 +18044,7 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     const out = (f, s, u) => { const f2 = f * rc - u * rs, u2 = f * rs + u * rc; return [hand[0] + fx * f2 - fy * s, hand[1] + fy * f2 + fx * s, hand[2] + u2]; };
     if (kindName === 'thrust') return out(lerp(1.3, .7, K), .2 * K, lerp(1.0, .55, K) + bob);
     if (is2hRest(kindName)) { const d = hold2h(p, fx, fy, kindName).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검·양손 둔기: 앞·아래로 (HOLD2H)
-    if (kindName === 'stab' && p.dgW > 0) {   // 단검 암습 자세: 앞손 칼끝은 적 쪽으로, 뒷손은 거꾸로 쥔 듯 뒤·아래로 (DG_REST)
+    if (kindName === 'stab' && p.dgW > 0) {   // 단검 암습 자세: 앞손 칼끝은 적 쪽으로, 뒷손 칼끝은 뒤로 (DG_REST)
       const t = out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * .15 - bob * .5, K)), D = sd > 0 ? DG_REST.Rd : DG_REST.Ld, l = len / Math.hypot(D[0], D[1], D[2]);
       return lerp3(t, [hand[0] + (fx * D[0] - fy * D[1]) * l, hand[1] + (fy * D[0] + fx * D[1]) * l, hand[2] + D[2] * l], p.dgW);
     }
@@ -18592,7 +18592,7 @@ function drawHero() {
     if (H.one) { /* 양손검 어깨 걸치기: 왼손은 놓아 둬요 */ } else if (wL > 0) { pose.ikL = lerp3(L, pose.ikL, wL); pose.ikLW = Math.max(wL, fl); } else { pose.ikL = L; pose.ikLW = fl * (1 - wR); }
   }
   if (kindName === 'stab' && p.dgW > 0 && p.roll <= 0 && !p.mv && !(p.hold && p.hold.t > HOLD_MIN * .5)) {
-    // 단검 암습 자세: 왼손은 가슴 앞으로 내밀고 오른손은 허리 뒤로 (숨쉬기에 손도 조금 오르내림). 공격이 손을 잡은 만큼은 공격 자리를 따라요
+    // 단검 암습 자세: 왼손은 몸 앞으로 뻗고 오른손은 허리 뒤로 (숨쉬기에 손도 조금 오르내림). 공격이 손을 잡은 만큼은 공격 자리를 따라요
     const D = DG_REST, w0 = p.dgW * (1 - .7 * (pose.flinch || 0)), br = (p.brV || 0) * BREATH_Z * .6;
     const put = (T, k) => { const at = W0(T[0], T[1], T[2] + br), wa = pose['ik' + k] ? pose['ik' + k + 'W'] || 0 : 0, Wt = wa + (1 - wa) * w0;
       pose['ik' + k] = wa > 0 ? lerp3(at, pose['ik' + k], wa / Wt) : at; pose['ik' + k + 'W'] = Wt; };

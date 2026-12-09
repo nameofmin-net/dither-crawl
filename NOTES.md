@@ -218,3 +218,7 @@
 - 쌍단검(game.js KINDS 아래 DG_PAIR·dgBasic·dgPairTick): 한 번 누르면 오른손(atkDir −1, 칼끝이 오른쪽에서 가운데로) → 오른손이 거두는 동작의 DG_PAIR_GO(.3)에서 왼손(offTurn, atkDir +1, 바람 DG_PAIR_WIND .6배)이 잇달아 — 칼자국이 X자로 엇갈림. actTick이 p.dgPair === p.act일 때만 둘째를 냄(스킬 휘두르기·구르기·채널·잠금·격투 몸짓이 끼면 취소). 둘을 합친 간격 = 한 번 찌르는 간격 × 1.7, 한 번마다 그 손 피해 그대로 → 초당 피해 한 자루의 약 1.18배(예전 1.15배). ST.interval은 이제 한 번 찌르는 간격(.87 뺌), ST.dps는 쌍수면 ×2/1.7, 능력치 창 공격 간격은 두 번 합친 값「(쌍수 두 번씩)」. 첫 찌르기는 밀침 ×.2(dealDamageNow pair1: 안 그러면 첫 칼에 밀려 왼손이 헛침).
 - 파고들기(dgBasic, 한 자루·두 자루 다): 칼끝에 이미 닿는 적(사거리 + 몸, 부채꼴 KINDS.stab.arc + .3)이 없고 노린 적(fsAim)이 칼끝 밖이면 찌르기 전에 fsDashIn으로 미끄러져 붙음(DG_IN_MAX 2칸, 사거리 −.35까지, 보랏빛 잔상·속도선 DG_IN_COL, fsDashIn에 색 인자 추가). 붙는 시간만큼 바람·쿨이 늘어남. 프롤로그·마을은 안 함.
 - 도감: m_dg 설명 바꿈, m_dg_dash(한 자루, 3.3칸) 추가. 전후 GIF project-files/dagger-dual/(찍기 /tmp/dgshot/rec.js: OLD·NEW 두 판 도감 모션을 가짜 시계로 나란히).
+
+## 12/9 단검 쉬는 자세 둘째: 두 팔 벌린 닌자 자세
+- 사용자: 두 단검을 든 닌자 그림(두 팔을 벌려 낮게 웅크리고 칼끝이 몸 앞에서 V자)처럼. DG_REST만 바꿈: 몸 crouch .62·lean .34·stance .5·twist .1(거의 정면), 손 R/L [.42, ±.5, 1.55](허리 옆, 팔꿈치가 바깥으로), 칼끝 Rd/Ld [.55, ∓.8, −.4](앞·안쪽·아래). 거꾸로 쥔 뒷손은 없어짐. 사진 project-files/dagger-stance2/(찍기 /tmp/dgshot/pose.js: 도감 m_dg에서 p.yaw를 속성으로 덮어 8방향).
+- 같은 날 셋째(사용자: 상체가 더 숙여져야 하고 칼은 앞뒤로): DG_REST crouch .7·lean .78·stance .5·twist −.25(왼발·왼어깨 앞), 왼손 L [.62, −.2, 1.6] 칼끝 Ld [1, .1, .1](앞으로), 오른손 R [−.3, .55, 1.5] 칼끝 Rd [−.7, .35, −.25](뒤로). 사진 dagger-stance2/*-v2.

@@ -204,3 +204,7 @@
 ## 12/9 양손검 쉬는 자세를 어깨 걸치기로
 - 사용자: 양손검 평소에 어깨 위에 칼 올리고 있는 모습으로. hold2h(cleave)가 HOLD_SHLD(오른손 가슴 앞 f .34·s .2·z 1.98, 날 방향 뒤 −.64·바깥 .18·위 .74 ≈ 49°, 어깨 윗면 위로 지나감)를 돌려주고 one: true → drawHero는 왼손 IK를 안 건드려 왼팔이 걸음 따라 흔들림. 걸을 땐 걸음마다 칼이 어깨 위에서 조금 튐(bob·sw). heroPoseBase 어깨 감기·숙임도 HOLD_SHLD(twist .12·lean .03). 야영지 대검사도 일어서며 같은 자세(camp.js _hold.L null). 양손 둔기(HOLD_MACE)는 그대로. 평타는 어깨에서 그대로 휘둘러 이어짐. 도감 cl_ 스킬 GIF 16개 다시 찍음.
 - 찍기: /tmp/hshot/turn.js(train.html 8방향 서기·걷기, ZONE·RAD·ROOT), 사진 project-files/2h-shoulder/.
+## 12/9 가만히 서 있으면 숨쉬기
+- 사용자: 캐릭터가 가만히 있으면 숨쉬는 모션. game.js heroBreath(p, o)(heroPose에서 o.br): 들숨 .4·멈춤 .1·날숨 .4·쉼 .1 (BREATH_T 3.4초, p.bob으로 사람마다 박자 어긋남). heroFigure가 어깨선 shZ를 br × BREATH_Z(.09 = 화면 1픽셀)만 올려 목·머리·팔·손에 든 무기가 같이 오르고 다리는 그대로. 양손검·양손 둔기 쉬는 자세(hold2h)는 손이 그 .7만큼 따라 오름. 걷기·공격·스킬·모으기·구르기·맞기 등(busy)이면 .12초 안에 사라지고, 멈추면 약 .8초에 걸쳐 돌아옴(p.brK). 예전 heroPoseBase breathe(.015)는 그대로(보이지 않을 만큼 작음).
+- 전후 GIF: project-files/idle-breath/숨쉬기-전후.gif (훈련장 forest1, 무기 여섯, /tmp/breath/shot.js로 찍음).
+- 이어서(사용자: 조금 더 보이게): BREATH_Z .18(2픽셀), 들숨에 팔꿈치·손이 살짝 벌어짐(brF, 팔꿈치 .07·손 .11), 양손 쥐기 손은 .6만큼. GIF 숨쉬기-전후-v2.gif.

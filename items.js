@@ -250,6 +250,19 @@ const BASES = {
     desc: '등불 기름이 반쯤 찬 유리병이에요. 허리에 매달면 상처가 조금씩 아물어요.' },
   acc_rl_002: { name: '큰뿔 조각', type: '유물', slot: 'relic', req: 1, imp: { atk: 6 },
     desc: '큰뿔 이끼뿔의 부러진 뿔이에요. 쥐고 있으면 힘이 솟아요.' },
+  // 전사 장비 · 어디서나 (12/10): 판금·사슬, 아이콘은 32x32로 따로 그림 (AA_DRAW)
+  arm_hd_w01: { mat: 'plate', name: '쇠 투구', type: '투구', slot: 'head', req: 1, armor: 6, hp: 10, color: [138, 144, 156], color2: [92, 96, 108], icon: 'arm_hd_001',
+    desc: '쇠띠로 이어 붙인 둥근 투구예요. 코와 볼을 가려 주는 첫 전사의 투구예요.' },
+  arm_ch_w01: { mat: 'mail', name: '사슬 셔츠', type: '상의', slot: 'chest', req: 1, armor: 10, hp: 19, color: [140, 148, 162], color2: [110, 78, 50], icon: 'arm_ch_001',
+    desc: '쇠고리를 하나하나 엮은 짧은 소매 사슬옷이에요. 누빈 옷 위에 껴입어요.' },
+  arm_gl_w01: { mat: 'plate', name: '쇠 장갑', type: '장갑', slot: 'hands', req: 1, armor: 4, hp: 4, color: [140, 148, 162], color2: [200, 160, 80], icon: 'arm_gl_001',
+    desc: '손가락 마디마다 쇠판을 댄 장갑이에요. 주먹을 쥐면 쇳소리가 나요.' },
+  arm_bt_w01: { mat: 'plate', name: '쇠 정강이받이', type: '장화', slot: 'feet', req: 1, armor: 4, hp: 4, color: [140, 148, 162], color2: [110, 78, 50], icon: 'arm_bt_001',
+    desc: '정강이와 무릎을 덮는 쇠판에 발등판을 겹쳐 단 장화예요.' },
+  arm_ck_w01: { mat: 'cloth', name: '문장 망토', type: '망토', slot: 'cloak', cloak: 'cape', crest: 'shield', req: 1, armor: 3, hp: 6, color: [140, 38, 44], color2: [214, 172, 90], imp: { armor: 4 }, icon: 'arm_ck_001',
+    desc: '등에 방패와 망치를 수놓은 붉은 모직 망토예요. 놋쇠 걸쇠로 어깨에 채워요.' },
+  acc_nk_w01: { name: '쇠 인식표', type: '목걸이', slot: 'neck', req: 1, imp: { hp: 14 }, icon: 'acc_nk_001',
+    desc: '구슬 사슬에 꿴 쇠패 두 장이에요. 이름과 소속이 찍혀 있어요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -1502,7 +1515,246 @@ function weaponArt(baseId) {
   WA_CACHE.set(baseId, out);
   return out;
 }
+/* ---------- 방어구·장신구 그림 32x32 (12/10): 무기처럼 장비마다 따로 그린다 ----------
+   부위(part)마다 모양(안쪽 판정)과 겉면 방향(normal)을 정하면 왼쪽 위 빛으로 재질 띠(6단)에서 색을 고르고,
+   쇠는 반짝임, 앞 부위가 뒤 부위에 짙은 이음선, 바깥은 짙은 테두리. 그림 함수는 AA_DRAW[id] (지금은 전사 숲 구간) */
+const AA_RAMP = {   // 짙음 → 밝음 (그늘은 푸르게·보라로, 빛은 따뜻하게)
+  iron:   ['#1a1b24', '#30343f', '#4c5260', '#717886', '#9ea5b0', '#d4d9de'],
+  steel:  ['#181a26', '#2c3346', '#475268', '#6c7a92', '#9eabbe', '#dbe3ec'],
+  silver: ['#22222e', '#43465a', '#6c7086', '#9ca0b2', '#c9ccd8', '#f4f6fb'],
+  brass:  ['#2a160c', '#55300f', '#875419', '#bd8a2c', '#e6bb4e', '#fff0a4'],
+  leather:['#1e120e', '#3a2218', '#5a3624', '#7c5032', '#a16e46', '#c89464'],
+  dark:   ['#120e14', '#1c1820', '#26212b', '#302a36', '#3a3442', '#48414f'],   // 안쪽 그늘 (얼굴 구멍·고리 안)
+  linen:  ['#2a2218', '#4a3e2c', '#6e6046', '#958560', '#bba980', '#dccca0'],
+  crimson:['#1c0810', '#3a0e18', '#621822', '#8c262a', '#b43c34', '#d6664a'],
+  bone:   ['#2a2016', '#54412c', '#83704e', '#ae9b72', '#d4c49a', '#f2e8cc'],
+  horn:   ['#1c1410', '#3c2a1c', '#5e442c', '#806040', '#a48058', '#c4a074'],
+  moss:   ['#121c0c', '#203216', '#324e20', '#4a6c2a', '#6a8e36', '#94b450'],
+};
+const AA_METAL = new Set(['iron', 'steel', 'silver', 'brass']);
+const AA_RGB = Object.fromEntries(Object.entries(AA_RAMP).map(([k, v]) => [k, v.map(icHex)]));
+const AA_L = (() => { const v = [-.52, -.66, .54], n = Math.hypot(...v); return v.map(c => c / n); })();
+function aaCanvas() {
+  const N = 32, M = new Array(N * N).fill(null), V = new Float32Array(N * N), S = new Float32Array(N * N);
+  const F = new Int8Array(N * N).fill(-1), P = new Int16Array(N * N).fill(-1);
+  let parts = 0;
+  const norm = v => { const n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
+  const K = {
+    N, M, V, S, F, P,
+    // 모양 하나. inside(x, y)는 픽셀 가운데 좌표로 참/거짓. o.n: 'dome'·'cylx'(가로로 둥긂)·'cyly'·'flat'·함수(x, y) → [nx, ny, nz]
+    // o.bevel: 가장자리 둥글림 폭(픽셀), o.lift: 밝기 더하기, o.tex(x, y): 밝기 더하기, o.edge: 앞 부위 이음선(기본 참), o.shine: 반짝임 세기
+    shape(inside, mat, o = {}) {
+      const id = parts++, m = new Uint8Array(N * N); let x0 = N, x1 = -1, y0 = N, y1 = -1;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (inside(x + .5, y + .5)) { m[y * N + x] = 1; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x1 < 0) return K;
+      const at = (x, y) => x >= 0 && y >= 0 && x < N && y < N && m[y * N + x];
+      // 가장자리까지 거리 (둥글림)
+      const B = o.bevel == null ? 2 : o.bevel, BI = Math.ceil(B) + 1, D = new Float32Array(N * N);
+      if (B > 0) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y)) {
+        let d = B + 1;
+        for (let dy = -BI; dy <= BI; dy++) for (let dx = -BI; dx <= BI; dx++) if (!at(x + dx, y + dy)) d = Math.min(d, Math.hypot(dx, dy) - .5);
+        D[y * N + x] = Math.min(1, d / (B + .5));
+      }
+      const h = (x, y) => (at(x, y) ? D[y * N + x] : 0);
+      const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        if (!at(x, y)) continue;
+        let n;
+        if (typeof o.n === 'function') n = o.n(x + .5, y + .5);
+        else if (o.n === 'dome') { const u = (x + .5 - cx) / rx, v = (y + .5 - cy) / ry; n = [u, v, Math.sqrt(Math.max(.05, 1 - u * u - v * v))]; }
+        else if (o.n === 'cylx') { let a = x, b = x; while (at(a - 1, y)) a--; while (at(b + 1, y)) b++; const u = (x - (a + b) / 2) / ((b - a) / 2 + 1); n = [u, o.ty || 0, Math.sqrt(Math.max(.05, 1 - u * u))]; }
+        else if (o.n === 'cyly') { let a = y, b = y; while (at(x, a - 1)) a--; while (at(x, b + 1)) b++; const v = (y - (a + b) / 2) / ((b - a) / 2 + 1); n = [o.tx || 0, v, Math.sqrt(Math.max(.05, 1 - v * v))]; }
+        else n = [o.tx || 0, o.ty || 0, 1];
+        if (B > 0) { const gx = h(x + 1, y) - h(x - 1, y), gy = h(x, y + 1) - h(x, y - 1); n = [n[0] - gx * .9, n[1] - gy * .9, n[2]]; }
+        n = norm(n);
+        const i = y * N + x, dl = n[0] * AA_L[0] + n[1] * AA_L[1] + n[2] * AA_L[2];
+        const rz = 2 * dl * n[2] - AA_L[2];   // 반사광이 눈으로
+        M[i] = mat; P[i] = id; F[i] = -1;
+        V[i] = dl + (o.lift || 0) + (o.tex ? o.tex(x, y, n) : 0);
+        S[i] = AA_METAL.has(mat) || o.shine ? Math.pow(Math.max(0, rz), o.sharp || 14) * (o.shine == null ? 1 : o.shine) : 0;
+      }
+      if (o.edge !== false) for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {   // 이 부위가 덮은 앞쪽 테: 뒤 부위에 짙은 선
+        if (x < 0 || y < 0 || x >= N || y >= N || at(x, y)) continue;
+        const i = y * N + x; if (!M[i] || P[i] === id) continue;
+        if (at(x - 1, y) || at(x, y - 1) || at(x + 1, y) || at(x, y + 1)) F[i] = at(x - 1, y) || at(x, y - 1) ? 0 : 1;
+      }
+      return K;
+    },
+    px(x, y, mat, k) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= N || y >= N) return K; const i = y * N + x; M[i] = mat; F[i] = k; if (P[i] < 0) P[i] = parts++; return K; },
+    line(x0, y0, x1, y1, mat, k) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let s = 0; s <= n; s++) K.px(x0 + (x1 - x0) * s / n, y0 + (y1 - y0) * s / n, mat, k); return K; },
+    dark(x, y, k = 0) { x = Math.round(x); y = Math.round(y); const i = y * N + x; if (M[i]) F[i] = k; return K; },   // 그 자리 재질 그대로 단계만
+    rivet(x, y, mat = 'iron') { K.px(x, y, mat, 5); K.dark(x + 1, y, 1); K.dark(x, y + 1, 1); return K; },
+    has: (x, y) => x >= 0 && y >= 0 && x < N && y < N && !!M[y * N + x],
+    // 굵은 선(관): 점들을 Catmull-Rom으로 잇고 반지름 r(t). o.ring(t): 마디 밝기
+    tube(pts, r, mat, o = {}) {
+      const P2 = []; const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+      for (let i = 0; i + 1 < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)];
+        for (let s = 0; s < 10; s++) { const t = s / 10; P2.push([cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t)]); } }
+      P2.push(pts[pts.length - 1]);
+      const L = [0]; for (let i = 1; i < P2.length; i++) L.push(L[i - 1] + Math.hypot(P2[i][0] - P2[i - 1][0], P2[i][1] - P2[i - 1][1]));
+      const tot = L[L.length - 1] || 1, R = t => (typeof r === 'function' ? r(t) : Array.isArray(r) ? r[0] + (r[1] - r[0]) * t : r);
+      let rm = 0; for (let k = 0; k <= 20; k++) rm = Math.max(rm, R(k / 20));
+      const bx0 = Math.min(...P2.map(q => q[0])) - rm - 1, bx1 = Math.max(...P2.map(q => q[0])) + rm + 1, by0 = Math.min(...P2.map(q => q[1])) - rm - 1, by1 = Math.max(...P2.map(q => q[1])) + rm + 1;
+      const FAR = { d: 1e9, t: 0, nx: 0, ny: 0, side: 1 };
+      const near = (x, y) => { if (x < bx0 || x > bx1 || y < by0 || y > by1) return FAR;   // 멀리 있는 픽셀은 바로 넘김
+        let bd = Infinity, bi = 0, bu = 0;
+        for (let i = 0; i + 1 < P2.length; i++) { const ax = P2[i][0], ay = P2[i][1], dx = P2[i + 1][0] - ax, dy = P2[i + 1][1] - ay, l2 = dx * dx + dy * dy || 1;
+          const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), ex = x - ax - dx * u, ey = y - ay - dy * u, d2 = ex * ex + ey * ey;
+          if (d2 < bd) { bd = d2; bi = i; bu = u; } }
+        const ax = P2[bi][0], ay = P2[bi][1], dx = P2[bi + 1][0] - ax, dy = P2[bi + 1][1] - ay, ll = Math.sqrt(dx * dx + dy * dy) || 1;
+        return { d: Math.sqrt(bd), t: (L[bi] + (L[bi + 1] - L[bi]) * bu) / tot, nx: -dy / ll, ny: dx / ll, side: Math.sign((x - ax - dx * bu) * -dy + (y - ay - dy * bu) * dx) || 1 }; };
+      const memo = new Map(), get = (x, y) => { const k = (x * 64 + y) | 0; if (!memo.has(k)) memo.set(k, near(x, y)); return memo.get(k); };
+      return K.shape((x, y) => { const q = get(x, y); return q.d <= R(q.t) && (o.t0 == null || q.t >= o.t0) && (o.t1 == null || q.t <= o.t1) && (!o.cut || o.cut(x, y)); }, mat, Object.assign({ bevel: 0, n: (x, y) => { const q = get(x, y), u = Math.min(1, q.d / Math.max(.5, R(q.t))) * q.side; return [q.nx * u, q.ny * u, Math.sqrt(Math.max(.05, 1 - u * u))]; },
+        tex: o.ring ? (x, y) => o.ring(get(x + .5, y + .5).t) : null }, o));
+    },
+    // 다 그린 뒤: 색 고르기와 바깥 테두리
+    done(o = {}) {
+      const out = Array.from({ length: N }, () => Array(N).fill(null));
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const i = y * N + x, mat = M[i]; if (!mat) continue;
+        const R = AA_RGB[mat]; let k = F[i];
+        if (k < 0) { k = Math.round(1.2 + (V[i] + .45) * 2.3); k = Math.max(1, Math.min(4, k)); if (S[i] > .5) k = 5; else if (S[i] > .2) k = Math.min(5, k + 1); if (!AA_METAL.has(mat) && V[i] > .95) k = 5; }
+        out[y][x] = R[k].slice();
+      }
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {   // 바깥 테두리: 옆 재질의 가장 짙은 색을 더 어둡게
+        if (M[y * N + x]) continue; let src = null;
+        for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && M[Y * N + X]) { src = M[Y * N + X]; break; } }
+        if (src) { const c = AA_RGB[src][0]; out[y][x] = [Math.round(c[0] * .55 + 6), Math.round(c[1] * .55 + 4), Math.round(c[2] * .55 + 10)]; }
+      }
+      return out;
+    },
+  };
+  return K;
+}
+// 모양 도우미
+const aaEll = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+const aaRect = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+const aaPoly = pts => (x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+const aaAnd = (...f) => (x, y) => f.every(g => g(x, y));
+const aaOr = (...f) => (x, y) => f.some(g => g(x, y));
+const aaNot = f => (x, y) => !f(x, y);
+const aaRRect = (cx, cy, w, h, r, ang = 0) => (x, y) => { const c = Math.cos(ang), s = Math.sin(ang), u = Math.abs((x - cx) * c + (y - cy) * s) - w / 2 + r, v = Math.abs(-(x - cx) * s + (y - cy) * c) - h / 2 + r;
+  return Math.hypot(Math.max(0, u), Math.max(0, v)) + Math.min(0, Math.max(u, v)) <= r; };   // 돌린 둥근 네모
+const AA_DRAW = {};
+const AA_CACHE = new Map();
+function armorArt(baseId) {
+  if (AA_CACHE.has(baseId)) return AA_CACHE.get(baseId);
+  const fn = AA_DRAW[baseId]; let out = null;
+  if (fn) { const K = aaCanvas(); fn(K); out = K.done(); }
+  AA_CACHE.set(baseId, out);
+  return out;
+}
+// ── 전사 · 숲 구간 (판금·사슬) ──
+AA_DRAW.arm_hd_w01 = K => {   // 쇠 투구: 쇠띠로 이은 둥근 투구, 코 가리개·볼 가리개, 이마 띠에 징
+  K.shape(aaRect(12, 17, 20, 26), 'dark', { n: 'flat', bevel: 0, edge: false });   // 얼굴 구멍
+  for (const s of [-1, 1]) {   // 볼 가리개
+    const X = x => 16 + s * x;
+    K.shape(aaPoly([[X(4), 16], [X(10.5), 16], [X(11), 23], [X(9.8), 26.6], [X(8), 27.8], [X(5.6), 27.4], [X(4.2), 24]]), 'iron', { n: 'cylx', bevel: 1.5, lift: s > 0 ? -.12 : 0 });
+  }
+  K.shape(aaAnd(aaEll(16, 16.5, 11, 13.5), aaRect(0, 0, 32, 16.5)), 'iron', { n: 'dome', bevel: 1.5 });   // 머리 덮개
+  for (const s of [-1, 1]) K.tube([[16, 3.2], [16 + s * 5.6, 6], [16 + s * 9.6, 12], [16 + s * 10.6, 16]], .9, 'iron', { lift: .22, edge: true });   // 옆 쇠띠
+  K.shape(aaRect(14.6, 2.5, 17.4, 16), 'iron', { n: 'cylx', bevel: 0, lift: .25 });   // 가운데 등줄
+  K.shape(aaAnd(aaEll(16, 16.5, 11.8, 13.5), aaRect(0, 14.6, 32, 18.4)), 'iron', { n: 'cyly', bevel: 0, lift: .08 });   // 이마 띠
+  K.shape(aaPoly([[14.6, 17], [17.4, 17], [17.6, 25], [16, 26.6], [14.4, 25]]), 'iron', { n: 'cylx', bevel: 0, lift: .15 });   // 코 가리개
+  K.shape(aaEll(16, 2.9, 2, 1.7), 'iron', { n: 'dome', bevel: 0, lift: .2 });   // 꼭지
+  for (const x of [7, 10, 13, 19, 22, 25]) K.rivet(x, 16);
+  for (const [x, y] of [[16, 6], [16, 10], [16, 13], [8, 21], [23, 21]]) K.rivet(x, y);
+};
+AA_DRAW.arm_ch_w01 = K => {   // 사슬 셔츠: 짧은 소매 사슬옷, 누빈 깃, 가죽 허리띠와 놋쇠 버클
+  const mail = (x, y) => (((x + (y >> 1)) & 1) ? -.42 : .12) + ((y & 1) ? -.12 : 0);
+  K.shape(aaRect(6.6, 26, 25.4, 29.4), 'linen', { n: 'cylx', bevel: 0, lift: -.3 });   // 밑에 받쳐 입은 누빈 옷
+  for (const s of [-1, 1]) {   // 소매
+    const X = x => 16 + s * x;
+    K.shape(aaPoly([[X(7), 6], [X(11), 6.5], [X(14.6), 12.5], [X(13.6), 17.6], [X(9.5), 17.6], [X(7), 13]]), 'steel', { n: 'cylx', bevel: 1, tex: mail, lift: s > 0 ? -.1 : 0 });
+  }
+  K.shape(aaPoly([[10, 4], [22, 4], [24.6, 7], [24.6, 26], [25.6, 28.4], [6.4, 28.4], [7.4, 26], [7.4, 7]]), 'steel', { n: 'cylx', bevel: 1, tex: mail });   // 몸통
+  for (let x = 7; x <= 25; x += 2) K.dark(x, 28, 0);   // 사슬 끝 들쭉날쭉
+  K.shape(aaAnd(aaEll(16, 5.4, 6.2, 2.8), aaNot(aaEll(16, 5, 3.6, 1.5))), 'leather', { n: 'cyly', bevel: 0, lift: .1 });   // 누빈 가죽 깃
+  K.shape(aaEll(16, 5, 3.6, 1.5), 'dark', { n: 'flat', bevel: 0, edge: false });
+  K.shape(aaRect(7.4, 18.6, 24.6, 21.4), 'leather', { n: 'cyly', bevel: 0 });   // 허리띠
+  K.shape(aaRect(18, 21, 19.6, 25.4), 'leather', { n: 'cylx', bevel: 0, lift: -.1 });   // 띠 끝
+  K.shape(aaAnd(aaRect(13.6, 17.6, 18.4, 22.4), aaNot(aaRect(15, 19, 17, 21))), 'brass', { n: 'flat', bevel: 1 });   // 버클
+  K.line(15, 20, 17, 20, 'brass', 4);
+};
+AA_DRAW.arm_gl_w01 = K => {   // 쇠 장갑: 마디마다 판을 댄 손가락, 손등판·마디 둔덕, 넓게 벌어진 손목 덮개
+  const seg = t => (Math.abs(t - .36) < .045 || Math.abs(t - .68) < .045 ? -.75 : t > .9 ? .1 : 0);
+  K.tube([[10.4, 12], [10, 7.5], [10.2, 4.6]], 1.35, 'steel', { ring: seg, lift: -.06 });
+  K.tube([[13.4, 11], [13.4, 5.5], [13.5, 2.6]], 1.4, 'steel', { ring: seg });
+  K.tube([[16.6, 11], [16.8, 5.5], [17, 3]], 1.4, 'steel', { ring: seg });
+  K.tube([[19.6, 12], [20, 8], [20.4, 5.6]], 1.3, 'steel', { ring: seg, lift: -.08 });
+  K.tube([[9.6, 17.6], [6.6, 14.6], [5, 11]], [1.7, 1.3], 'steel', { ring: t => (Math.abs(t - .5) < .06 ? -.75 : 0) });   // 엄지
+  K.shape(aaPoly([[8.6, 11.6], [21.6, 11.6], [21.4, 18.6], [16, 20], [9.2, 18.6]]), 'steel', { n: 'dome', bevel: 1.5 });   // 손등판
+  K.shape(aaAnd(aaRect(8.6, 10.4, 21.4, 13), (x, y) => Math.abs(((x - 8.6) % 3) - 1.5) + (y - 10.4) * .55 < 2), 'steel', { n: 'dome', bevel: 0, lift: .18 });   // 마디 둔덕
+  K.shape(aaPoly([[10, 18.6], [21, 18.6], [21.4, 21.4], [9.6, 21.4]]), 'steel', { n: 'cylx', bevel: 0, lift: -.12 });   // 손목
+  K.shape(aaPoly([[9.6, 21], [21.4, 21], [25.4, 28.6], [5.6, 28.6]]), 'steel', { n: 'cylx', bevel: 1 });   // 손목 덮개
+  K.shape(aaPoly([[5.8, 27], [25.2, 27], [25.6, 29.4], [5.4, 29.4]]), 'brass', { n: 'cyly', bevel: 0 });   // 끝 테
+  for (const [x, y] of [[10, 23], [21, 23], [15.5, 15]]) K.rivet(x, y);
+};
+AA_DRAW.arm_bt_w01 = K => {   // 쇠 정강이받이 (두 짝, 앞에서): 무릎 덮개와 날개, 등줄 선 정강이판·가죽 끈, 겹친 발등판
+  const one = (cx, s, lift) => {
+    K.shape(aaEll(cx + s * 4.2, 7.4, 2, 2.8), 'steel', { n: 'dome', bevel: 0, lift: lift - .2 });   // 무릎 날개 (바깥쪽)
+    K.shape(aaPoly([[cx - 4, 8], [cx + 4, 8], [cx + 3.2, 22.4], [cx - 3.2, 22.4]]), 'steel', { n: 'cylx', bevel: 0, lift });   // 정강이
+    K.line(cx - .6, 10, cx - .4, 21, 'steel', 5).line(cx + .4, 10, cx + .5, 21, 'steel', 2);   // 등줄
+    K.shape(aaAnd(aaRect(cx - 5, 14, cx + 5, 15.6), aaPoly([[cx - 4, 8], [cx + 4, 8], [cx + 3.2, 22.4], [cx - 3.2, 22.4]])), 'leather', { n: 'cylx', bevel: 0, lift });   // 끈
+    K.px(cx + s * 2.6, 14.4, 'brass', 4).px(cx + s * 2.6, 15.4, 'brass', 2);
+    K.shape(aaRect(cx - 3.4, 21.6, cx + 3.4, 23.4), 'steel', { n: 'cylx', bevel: 0, lift: lift - .1 });   // 발목
+    K.shape(aaPoly([[cx - 4.6, 26.6], [cx + 4.6, 26.6], [cx + 4.8, 29], [cx - 4.8, 29]]), 'steel', { n: 'cylx', bevel: 0, lift: lift - .04 });   // 발끝
+    K.shape(aaPoly([[cx - 3.8, 23.2], [cx + 3.8, 23.2], [cx + 4.4, 26.8], [cx - 4.4, 26.8]]), 'steel', { n: 'cylx', bevel: 0, lift: lift + .06 });   // 발등
+    K.shape(aaRect(cx - 4.8, 29, cx + 4.8, 30.2), 'leather', { n: 'flat', bevel: 0, lift: lift - .3 });   // 바닥
+    K.shape(aaEll(cx, 5.6, 4.6, 3.8), 'steel', { n: 'dome', bevel: 1, lift: lift + .04 });   // 무릎 덮개
+    K.line(cx - 1, 3, cx - 1, 7.4, 'steel', 5);
+    K.rivet(cx - 2, 10).rivet(cx - 2, 19.6);
+  };
+  one(9.6, -1, -.08);
+  one(22.4, 1, 0);
+};
+AA_DRAW.arm_ck_w01 = K => {   // 문장 망토: 붉은 모직, 깃·놋쇠 걸쇠와 사슬, 등에 방패와 망치 문장
+  const fold = (x, y) => [Math.sin((x - 3) * .62 + y * .05) * .62, -.1, .8];
+  K.shape(aaPoly([[9.4, 4], [22.6, 4], [25.6, 8], [28.4, 26.6], [26, 28.8], [21.6, 27.4], [16, 29.6], [10.4, 27.4], [6, 28.8], [3.6, 26.6], [6.4, 8]]), 'crimson', { n: fold, bevel: 1,
+    tex: (x, y) => (y > 25 && ((x + y) & 1) ? -.1 : 0) });
+  K.shape(aaAnd(aaEll(16, 4.8, 9.4, 3.4), aaRect(0, 0, 32, 7.4)), 'crimson', { n: 'cyly', bevel: 0, lift: -.22 });   // 깃
+  for (let x = 11; x <= 21; x += 2) K.px(x, 6.4 + Math.abs(x - 16) * -.1 + (Math.abs(x - 16) < 3 ? .6 : 0), 'brass', x % 4 === 1 ? 4 : 3);   // 사슬
+  for (const x of [9, 23]) K.shape(aaEll(x, 6, 2, 2), 'brass', { n: 'dome', bevel: 0 });   // 걸쇠
+  K.shape(aaPoly([[11.6, 11], [20.4, 11], [20.4, 15.6], [16, 20.2], [11.6, 15.6]]), 'brass', { n: 'flat', bevel: 1 });   // 문장 방패
+  K.shape(aaPoly([[12.8, 12.2], [19.2, 12.2], [19.2, 15.2], [16, 18.6], [12.8, 15.2]]), 'crimson', { n: 'flat', bevel: 0, lift: -.55, edge: false });
+  K.line(14, 13.4, 18, 13.4, 'brass', 4).line(14, 14.2, 18, 14.2, 'brass', 3).line(16, 15, 16, 17.4, 'brass', 3);   // 망치
+};
+AA_DRAW.acc_nk_w01 = K => {   // 쇠 인식표: 구슬 사슬에 꿴 쇠패 두 장, 찍힌 글자 줄
+  for (let a = 0; a <= 40; a++) {   // 구슬 사슬 고리
+    const t = Math.PI * (.68 + a / 40 * 1.64), x = 16 + Math.cos(t) * 7.4, y = 10 + Math.sin(t) * 7.8;
+    if (y > 14.6) continue;
+    K.px(x, y, 'steel', a % 2 ? 1 : y < 5 ? 5 : 3);
+  }
+  K.shape(aaRRect(12, 20.4, 8.4, 12.4, 2.4, -.34), 'iron', { n: 'flat', tx: -.25, bevel: 1.2, lift: -.18 });   // 뒤 패
+  K.shape(aaRRect(18.6, 22.2, 8.8, 12.8, 2.4, .12), 'steel', { n: 'flat', tx: .05, bevel: 1.4 });   // 앞 패
+  K.px(10.6, 16.4, 'dark', 1).px(18, 17.4, 'dark', 1);   // 구멍
+  for (const [y, a, b] of [[20.6, 15.6, 20.6], [23, 15.4, 19.4], [25.4, 15.2, 20.2]]) for (let x = a; x <= b; x++) { K.px(x + (23 - y) * .12, y, 'steel', 1); K.px(x + (23 - y) * .12, y + 1, 'steel', 4); }
+};
+AA_DRAW.acc_rg_n01 = K => {   // 은 고리: 비스듬히 누운 은반지, 겉면에 꼰 무늬
+  const cx = 16, cy = 14, H = 3.6, o = [10.6, 6.2], i = [8.6, 4.6];
+  const inA = (x, y, s) => { const a = ((x - cx) / o[0]) ** 2 + ((y - s - cy) / o[1]) ** 2, b = ((x - cx) / i[0]) ** 2 + ((y - s - cy) / i[1]) ** 2; return a <= 1 && b > 1; };
+  const top = (x, y) => { for (let s = 0; s <= H; s += .25) if (inA(x, y, s)) return s; return -1; };
+  K.shape((x, y) => top(x, y) >= 0, 'silver', { bevel: 0, sharp: 10, n: (x, y) => {
+    const s = top(x, y), u = (x - cx) / o[0];
+    if (s < .6) return [u * .3, -.85, .5];   // 윗 테
+    const a = ((x - cx) / o[0]) ** 2 + ((y - s - cy) / o[1]) ** 2;
+    return a > .82 ? [u * .9, .2, Math.sqrt(Math.max(.05, 1 - u * u * .81))] : [-u * .8, -.3, .6];   // 겉면 / 안쪽 면
+  }, tex: (x, y) => { const s = top(x, y); const a = ((x - cx) / o[0]) ** 2 + ((y - s - cy) / o[1]) ** 2; return s > .9 && s < H - .6 && a > .78 && ((x + Math.round(s * 1.3)) % 3 === 0) ? -.55 : 0; } });
+};
+AA_DRAW.acc_rl_002 = K => {   // 큰뿔 조각: 마디진 상아빛 뿔, 끝으로 갈수록 짙고, 부러진 밑동, 이끼 한 줌
+  const path = [[7.4, 29], [9, 20.4], [12.8, 12.6], [19.4, 6.4], [27.6, 3.4]], r = t => 5 * Math.pow(1 - t, .85) + .5;
+  const along = (x, y) => (x - 7.4) * .19 - (y - 29) * .98, across = (x, y) => (x - 7.4) * .98 + (y - 29) * .19;
+  const jag = (x, y) => 2.6 + [0, .9, .3, 1.3, .5, 1.1, 0, .8][Math.floor(across(x, y) + 6) & 7];   // 들쭉날쭉 부러진 자리
+  K.tube(path, r, 'bone', { cut: (x, y) => along(x, y) > jag(x, y), ring: t => (t > .16 && t < .7 && Math.sin(t * 34) > .6 ? -.45 : 0) + (t > .7 ? -.2 : 0), lift: .05,
+    tex: null });
+  K.tube(path.slice(2), t => r(.5 + t * .5) + .05, 'horn', { edge: false, ring: t => (t > .6 ? -.15 : .05) + (t < .12 ? .12 : 0) });
+  for (let y = 18; y < 31; y++) for (let x = 0; x < 16; x++) { const d = along(x + .5, y + .5) - jag(x + .5, y + .5); if (K.has(x, y) && d < 1.1) K.px(x, y, 'bone', d < .55 ? 4 : 3); }   // 갓 부러진 속
+  K.shape(aaOr(aaEll(4.8, 21.8, 1.6, 1), aaEll(4, 23, 1, .9)), 'moss', { n: 'dome', bevel: 0, lift: -.05 });
+  K.px(6, 20.6, 'moss', 4).px(3, 22, 'moss', 3).px(5, 20.8, 'moss', 2);   // 이끼
+};
+
 function iconPixels(baseId) {
+  { const aa = armorArt(baseId); if (aa) return aa; }   // 방어구·장신구 중 따로 그린 것 (12/10)
   const art = weaponArt(baseId);   // 무기는 32x32로 바로 그린 그림, 나머지는 16x16을 Scale2x로 키운다
   const PAL = art ? art.pal : iconPal(baseId), col = c => PAL[c] || ICON_RGB[c];
   const g = art ? null : iconGrid(baseId).map(r => r.map(c => c === 'k' ? '.' : c));   // the old black outline is redrawn below

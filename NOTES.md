@@ -235,3 +235,9 @@
 - 이음: 2타도 hold → 여운 도중 누르면 다음 타(smChainOpen, 여운 내내). 1→2타 되감기는 1타 머리 자리(chainK = 1 − k)에서 꼭짓점(BACK)까지 계단 없이, 몸은 반만 되감기. 2→3타는 웅크림 SM_PRE_CHAIN(.24초)부터 한 팔 뻗은 3타 자세(drawHero 'one' 갈래가 pre부터, spinR SM_SPIN0까지, 왼손은 자루에서 천천히 놓음), 공중 첫 .2는 웅크림에서 펴기, 착지 spinR −.45에서 이어 0으로.
 - smCarry(drawHero, 둔기만): 연타 상태(smSig: idle·act·pre·air·land, 스킬·구르기·모으기 등은 null로 안 이음)가 바뀌는 순간 직전 프레임에 그린 손(IK 목표)·무기 방향(가로 각·높이 각·길이)·어깨 감기와 새 자세의 차이를 몸 둘레 각도로 기억했다가 줄여 감(smPlan: 2타→3타 'out' 휘두르던 방향 그대로 등 뒤로, 여운→쉬는 자세 SM_SETTLE .4초 왔던 쪽으로, 공중→착지는 pin으로 꽂힌 자리 그대로 잠깐 박아 둠). 3타 착지는 쉬는 자세 + 이 이음(놓았던 왼손이 다시 잡으러 옴).
 - 전후 GIF: project-files/2h-mace/둔기-연타잇기-{연속,연속-느리게,1타만,2타까지}-전후.gif (찍기 /tmp/mace/rec.js·make.sh: 도감 m_mc를 가짜 시계로, 누르기를 손으로, FACE 1.0, 예전 판은 git worktree).
+## 12/10 전사 장비 · 이끼 숲 구간 8개와 32x32 방어구 그림
+- 사용자: 능력치 계열 장비 기획(전사 판금·사슬)을 첫 던전(이끼 숲) 장비부터 품질 보기로. 참고 그림은 project-files/pixelitem-references/(32px 갑옷 아이콘 묶음 8장).
+- items.js 새 장비 6개(어디서나 드롭, region 없음): arm_hd_w01 쇠 투구·arm_ch_w01 사슬 셔츠·arm_gl_w01 쇠 장갑·arm_bt_w01 쇠 정강이받이(plate/mail → 주인공 모습 helm·mail·gauntlet·greave)·arm_ck_w01 문장 망토(cape + crest shield)·acc_nk_w01 쇠 인식표. 수치는 같은 구간 기존 장비 수준(방어구 수치 정리·능력치 줄·각인은 아직, 기획 문서에서 정할 것). 아이콘만 새로: acc_rg_n01 은 고리·acc_rl_002 큰뿔 조각.
+- 그림 도구(items.js iconPixels 앞): aaCanvas() — 부품마다 shape(마스크, 재질, {normal: dome·cylx·cyly·flat·함수, bevel, lift, tex, shine}) → 빛(n·L)·반사광을 재질 램프(AA_RAMP 6단: iron·steel·silver·brass·leather·dark·linen·crimson·bone·horn·moss)의 1~5 칸으로, 앞 부품과 닿는 곳은 어두운 선(edge), 바깥 테두리는 가장 어두운 색. tube(곡선, 반경 함수, ring 무늬)·rivet·line·dark. AA_DRAW[id]가 있으면 iconPixels가 그걸 씀(armorArt, AA_CACHE), 없으면 예전 16px 틀. iconMainColor 등 색 뽑기는 그대로 icon: 틀.
+- 그림 만드는 시간: 8개 합쳐 약 56ms(첫 그림 때 한 번, 캐시). tube는 곡선 둘레 상자 밖 픽셀은 바로 넘김.
+- 전후 사진 project-files/warrior-gear/forest-before-after.png(찍기 /tmp/wk/icons.js·sheet.py, `NOAA=1`이면 예전 그림). 훈련장 가방·툴팁·장착·도감 카드 오류 0.

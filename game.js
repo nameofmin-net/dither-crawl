@@ -17364,6 +17364,10 @@ function heroPoseBase(p) {
     armL, bendR: lerp(.18, bR, K), bendL, z: bobZ, gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: p.stepRel || 0,
     twist: tw, twG: armSwingPhase(p) * (.12 + .1 * rk) * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
   if (is2hRest(kind) && !shield) { const H = kind === 'cleave' ? HOLD_SHLD : HOLD2H, k = 1 - .35 * K; idle.twist += H.twist * k; idle.look -= H.twist * k * .6; idle.lean += H.lean; idle.stance += .06 * (1 - K); }   // 양손검: 오른쪽 허리에 두 손, 어깨를 살짝 감아요
+  if (kind === 'stab') {   // 단검 암습 자세: 무릎을 굽혀 낮추고 왼발·왼어깨를 앞으로 (손은 drawHero가 DG_REST로)
+    const D = DG_REST, w = p.dgW = EASE.inOutQuad(dgRestK(p)) * (1 - K);
+    idle.crouch += D.crouch * w; idle.lean += D.lean * w; idle.stance = lerp(idle.stance, D.stance, w); idle.twist += D.twist * w; idle.look -= D.twist * w * .6; idle.shift += D.shift * w;
+  } else p.dgW = 0;
   if (p.atk > 0 && p.act) {
     const P = ACT_POSES[p.act.kind === 'fist' && fistForm(p.act) !== 'jab' ? 'fist_' + fistForm(p.act) : p.act.form === 'sweep' ? 'cleave' : p.act.kind] || ACT_POSES.slash, ph = swingPhase(p);
     let wind = { ...P.WIND }, cut = { ...P.CUT };
@@ -17970,6 +17974,15 @@ const HOLD_MACE = { f: .32, s: .24, z: 1.38, df: .38, ds: -.56, gap: .66 };
 /* 양손검 어깨 걸치기 (12/9): 오른손 하나로 가슴 앞 자루를 쥐고 날을 오른쪽 어깨 위에 얹어 칼끝이 등 뒤 위로. 왼손은 놓고 걸음 따라 흔들어요.
    f·s·z: 오른손 자리, df·ds·dz: 날 방향(뒤·바깥·위), twist·lean: 어깨 감기·숙임(쉬는 자세 몸) */
 const HOLD_SHLD = { f: .34, s: .2, z: 1.98, df: -.64, ds: .18, dz: .74, twist: .12, lean: .03 };
+/* 단검 암습 자세 (12/9 사용자: 무릎을 살짝 굽혀 자세를 낮추고 한 손은 앞, 한 손은 뒤로): 서 있으면 왼발·왼어깨가 앞으로 나와 몸을 낮추고,
+   왼손은 가슴 앞으로 내밀어 칼끝을 적 쪽으로, 오른손은 허리 뒤로 당겨 칼을 거꾸로 쥔 듯 칼끝이 뒤·아래로. 걸으면 예전처럼 팔을 흔들어요(gaitK만큼 사라짐).
+   crouch·lean·stance·twist·shift: 몸(쉬는 자세에 더함), R·L: 손 자리(앞·오른쪽·높이, drawHero W0), Rd·Ld: 칼끝 방향(앞·오른쪽·위) */
+const DG_REST = { crouch: .44, lean: .26, stance: .3, twist: -.32, shift: .04, R: [-.2, .48, 1.5], Rd: [-.55, .25, -.55], L: [.58, -.16, 1.78], Ld: [1, .12, .3] };
+function dgRestK(p) {   // 다른 몸짓(격투 몸짓·돌진·도약·구르기·스킬 자세…) 동안엔 빨리 풀고, 끝나면 .3초쯤에 다시 잡아요
+  const now = G.time, dt = clamp(now - (p.dgT ?? now), 0, .1), on = a => a && now - a.t0 < a.T; p.dgT = now;
+  const busy = p.mv || p.dash || p.charge || p.leap || p.roll > 0 || p.heldZ > 0 || on(p.sPose) || on(p.skAnim) || p.chan || G.pro;
+  return p.dgK = clamp((p.dgK ?? 1) + (busy ? -dt * 8 : dt * 3), 0, 1);
+}
 function hold2h(p, fx, fy, kind) {
   const H = HOLD2H, K = p.gaitK || 0, g = p.walk || 0, sx = -fy, sy = fx;
   const bob = Math.abs(Math.cos(g)) * .05 * K, sw = Math.cos(g) * .1 * K;   // 걸으면 걸음마다 살짝 들썩이고 칼끝이 좌우로 흔들려요
@@ -17998,6 +18011,10 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     const out = (f, s, u) => { const f2 = f * rc - u * rs, u2 = f * rs + u * rc; return [hand[0] + fx * f2 - fy * s, hand[1] + fy * f2 + fx * s, hand[2] + u2]; };
     if (kindName === 'thrust') return out(lerp(1.3, .7, K), .2 * K, lerp(1.0, .55, K) + bob);
     if (is2hRest(kindName)) { const d = hold2h(p, fx, fy, kindName).d; return [hand[0] + d[0] * len, hand[1] + d[1] * len, hand[2] + d[2] * len]; }   // 양손검·양손 둔기: 앞·아래로 (HOLD2H)
+    if (kindName === 'stab' && p.dgW > 0) {   // 단검 암습 자세: 앞손 칼끝은 적 쪽으로, 뒷손은 거꾸로 쥔 듯 뒤·아래로 (DG_REST)
+      const t = out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * .15 - bob * .5, K)), D = sd > 0 ? DG_REST.Rd : DG_REST.Ld, l = len / Math.hypot(D[0], D[1], D[2]);
+      return lerp3(t, [hand[0] + (fx * D[0] - fy * D[1]) * l, hand[1] + (fy * D[0] + fx * D[1]) * l, hand[2] + D[2] * l], p.dgW);
+    }
     return out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K));
   }
   const d = p.atkDir;
@@ -18428,8 +18445,9 @@ function drawHero() {
   } else if (p.hold && p.hold.t > HOLD_MIN * .5 && kindName === 'stab' && p.roll <= 0) {
     // 단검 모으기: 오른손은 허리 옆으로 당겨 칼끝을 앞에, 왼손은 앞으로 내밀어 겨눠요 (꽉 차면 떨림)
     const k = EASE.outQuad(clamp((p.hold.t - HOLD_MIN * .5) / (HOLD_FULL - HOLD_MIN * .5), 0, 1)), j = p.hold.t >= HOLD_FULL ? Math.sin(G.time * 70) * .02 : 0;
-    const h = W0(lerp(.25, -.12, k), lerp(.38, .46, k), lerp(1.55, 1.5, k) + j); pose.ikR = h; pose.ikRW = .4 + .6 * k;
-    if (!shielded) { pose.ikL = W0(lerp(.25, .42, k), lerp(-.32, -.22, k), lerp(1.6, 1.85, k)); pose.ikLW = .4 + .6 * k; }
+    const D = DG_REST, r = p.dgW || 0, a = (u, v, i) => lerp(lerp(u, D.R[i], r), v, k), b = (u, v, i) => lerp(lerp(u, D.L[i], r), v, k);   // 암습 자세(DG_REST)에서 이어져요
+    const h = W0(a(.25, -.12, 0), a(.38, .46, 1), a(1.55, 1.5, 2) + j); pose.ikR = h; pose.ikRW = Math.max(.4 + .6 * k, r);
+    if (!shielded) { pose.ikL = W0(b(.25, .42, 0), b(-.32, -.22, 1), b(1.6, 1.85, 2)); pose.ikLW = Math.max(.4 + .6 * k, r); }
     tipSet = [h[0] + fx0 * .5, h[1] + fy0 * .5, h[2] + .08];
   } else if (p.hold && p.hold.t > HOLD_MIN * .5 && kindName === 'fist' && p.roll <= 0) {
     // 돌려차기 모으기: 두 주먹은 턱 앞, 찰 발(오른발)을 살짝 들어 무릎을 접어 둬요
@@ -18540,6 +18558,13 @@ function drawHero() {
     pose.ikR = wR > 0 ? lerp3(R, pose.ikR, wR) : R; pose.ikRW = Math.max(wR, fl);
     if (H.one) { /* 양손검 어깨 걸치기: 왼손은 놓아 둬요 */ } else if (wL > 0) { pose.ikL = lerp3(L, pose.ikL, wL); pose.ikLW = Math.max(wL, fl); } else { pose.ikL = L; pose.ikLW = fl * (1 - wR); }
   }
+  if (kindName === 'stab' && p.dgW > 0 && p.roll <= 0 && !p.mv && !(p.hold && p.hold.t > HOLD_MIN * .5)) {
+    // 단검 암습 자세: 왼손은 가슴 앞으로 내밀고 오른손은 허리 뒤로 (숨쉬기에 손도 조금 오르내림). 공격이 손을 잡은 만큼은 공격 자리를 따라요
+    const D = DG_REST, w0 = p.dgW * (1 - .7 * (pose.flinch || 0)), br = (p.brV || 0) * BREATH_Z * .6;
+    const put = (T, k) => { const at = W0(T[0], T[1], T[2] + br), wa = pose['ik' + k] ? pose['ik' + k + 'W'] || 0 : 0, Wt = wa + (1 - wa) * w0;
+      pose['ik' + k] = wa > 0 ? lerp3(at, pose['ik' + k], wa / Wt) : at; pose['ik' + k + 'W'] = Wt; };
+    put(D.R, 'R'); if (!shielded) put(D.L, 'L');
+  }
   const fig = heroFigure(p.x, p.y, yawD, pose, look);
   if (p.shade) p.shade.fig = fig; else p.shadeFig = fig;   // 그림자 분신·장막: 눈 자리
   // the tip blends from its rest place into the act, so the blade never jumps
@@ -18547,7 +18572,12 @@ function drawHero() {
     const rest = weaponTip(p, kn, hand, reach, null, fig.fx, fig.fy, sd);
     if (!active || !ph) return rest;
     const b = bladeK(ph, p.act), at = weaponTip(p, kn, hand, reach, b.k, fig.fx, fig.fy);
-    return b.rest > 0 ? lerp3(at, rest, b.rest) : at;
+    if (!(b.rest > 0)) return at;
+    const m = lerp3(at, rest, b.rest);
+    if (kn !== 'stab') return m;
+    // 단검: 거꾸로 쥔 칼(암습 자세)에서 바로 쥐며 칼이 짧아지지 않게 길이를 지켜요
+    const L0 = Math.hypot(at[0] - hand[0], at[1] - hand[1], at[2] - hand[2]), L1 = Math.hypot(rest[0] - hand[0], rest[1] - hand[1], rest[2] - hand[2]), Lm = Math.hypot(m[0] - hand[0], m[1] - hand[1], m[2] - hand[2]) || 1, q = lerp(L0, L1, b.rest) / Lm;
+    return [hand[0] + (m[0] - hand[0]) * q, hand[1] + (m[1] - hand[1]) * q, hand[2] + (m[2] - hand[2]) * q];
   };
   const thrownMain = (ta >= .5 && p.throwAnim.hide === 'main') || G.hammers.length || G.arrows.some(a => a.spear);
   const thrownShield = (ta >= .5 && p.throwAnim.hide === 'shield') || G.discs.length;

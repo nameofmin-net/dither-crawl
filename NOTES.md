@@ -208,3 +208,7 @@
 - 사용자: 캐릭터가 가만히 있으면 숨쉬는 모션. game.js heroBreath(p, o)(heroPose에서 o.br): 들숨 .4·멈춤 .1·날숨 .4·쉼 .1 (BREATH_T 3.4초, p.bob으로 사람마다 박자 어긋남). heroFigure가 어깨선 shZ를 br × BREATH_Z(.09 = 화면 1픽셀)만 올려 목·머리·팔·손에 든 무기가 같이 오르고 다리는 그대로. 양손검·양손 둔기 쉬는 자세(hold2h)는 손이 그 .7만큼 따라 오름. 걷기·공격·스킬·모으기·구르기·맞기 등(busy)이면 .12초 안에 사라지고, 멈추면 약 .8초에 걸쳐 돌아옴(p.brK). 예전 heroPoseBase breathe(.015)는 그대로(보이지 않을 만큼 작음).
 - 전후 GIF: project-files/idle-breath/숨쉬기-전후.gif (훈련장 forest1, 무기 여섯, /tmp/breath/shot.js로 찍음).
 - 이어서(사용자: 조금 더 보이게): BREATH_Z .18(2픽셀), 들숨에 팔꿈치·손이 살짝 벌어짐(brF, 팔꿈치 .07·손 .11), 양손 쥐기 손은 .6만큼. GIF 숨쉬기-전후-v2.gif.
+## 12/9 단검 쉬는 자세를 암습 자세로
+- 사용자: 단검도 무릎을 살짝 굽혀 자세를 낮추고 한 손은 앞, 한 손은 뒤로(암습 자세). game.js DG_REST(HOLD_SHLD 아래): 서 있으면 heroPoseBase가 몸을 crouch +.44·lean +.26·stance .3·twist −.32(왼발·왼어깨 앞, 고개는 앞)로, drawHero가 왼손을 가슴 앞(L, 칼끝은 적 쪽 Ld)·오른손을 허리 뒤(R, 거꾸로 쥔 듯 칼끝 뒤·아래 Rd, weaponTip 쉬는 자리)로. 숨쉬기(brV)에 손도 .6만큼 오르내림.
+- 세기 p.dgW = dgRestK(p)(격투 몸짓·돌진·도약·구르기·스킬 자세·채널링·프롤로그면 빨리 풀고 끝나면 .3초쯤에 다시) × (1 − gaitK): 걸을 땐 예전 팔 흔들기 그대로(12/5 사용자가 팔이 앞으로만 다니는 걸 싫어함), 멈추면 자세. 공격은 이 자세에서 나가고(공격이 손을 잡은 만큼 공격 자리), 단검 모으기도 이 손 자리에서 이어짐. tipOf: 단검은 쉬는 자리 ↔ 공격 칼끝을 섞을 때 길이를 지켜 거꾸로 쥔 칼이 짧아지지 않게.
+- 도감 st_ 스킬 GIF 16개 다시 찍음(st_u_haste는 CROP=56,24,240,180). 찍기: /tmp/dshot/turn.js(train.html 8방향 stand·walk·seq, ROOT 비교), 사진 project-files/dagger-stance/.

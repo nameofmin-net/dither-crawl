@@ -124,8 +124,9 @@
     if (P.kick) o.kick = { ...P.kick, w: P.kick.w * (1 - e) };
     if (CLS[cls].kind === 'shoot') { o.ikL = lerp3(P.ikL, o._bowRest, e); o.ikLW = 1; }   // 활은 선 자세에서도 왼손이 활을 앞에 들고 있어요 (drawHero와 같게)
     if (P._hold) {   // 양손검·양손 둔기는 일어서며 두 손이 오른쪽 허리 앞 자루로 (drawHero의 쉬는 자세 HOLD2H와 같게)
-      const H = P._hold; o.ikR = lerp3(P.ikR || H.R, H.R, e); o.ikL = lerp3(P.ikL || H.L, H.L, e); o.ikRW = lerp(P.ikRW || 0, 1, e); o.ikLW = lerp(P.ikLW || 0, 1, e);
-      o.twist += HOLD2H.twist * e; o.look -= HOLD2H.twist * .6 * e; o.lean += HOLD2H.lean * e; o.stance += .06 * e;
+      const H = P._hold, B = H.L ? HOLD2H : HOLD_SHLD; o.ikR = lerp3(P.ikR || H.R, H.R, e); o.ikRW = lerp(P.ikRW || 0, 1, e);
+      if (H.L) { o.ikL = lerp3(P.ikL || H.L, H.L, e); o.ikLW = lerp(P.ikLW || 0, 1, e); }   // 양손검은 어깨에 걸치고 왼손을 놓아요 (H.L 없음)
+      o.twist += B.twist * e; o.look -= B.twist * .6 * e; o.lean += B.lean * e; o.stance += .06 * e;
     }
     return o;
   }
@@ -188,7 +189,7 @@
   function drawSeated(s) {
     const L = rigOf(s.x, s.y, s.yaw), Q = POSES[s.i](s, G.time + s.i * 1.7, L), r = s.rise, kind = CLS[s.i].kind;
     if (kind === 'shoot') Q.pose._bowRest = L(.42, -.18, 1.55);
-    if (is2hRest(kind)) { const H = hold2h(fakeP(s), Math.cos(s.yaw), Math.sin(s.yaw), kind), R = L(H.f, H.s, H.z), d = H.d, g = H.gap; Q.pose._hold = { R, L: [R[0] + d[0] * g, R[1] + d[1] * g, R[2] + d[2] * g] }; }
+    if (is2hRest(kind)) { const H = hold2h(fakeP(s), Math.cos(s.yaw), Math.sin(s.yaw), kind), R = L(H.f, H.s, H.z), d = H.d, g = H.gap; Q.pose._hold = { R, L: H.one ? null : [R[0] + d[0] * g, R[1] + d[1] * g, R[2] + d[2] * g] }; }
     const pose = blendPose(Q.pose, r, s.i);
     const fig = heroFigure(s.x, s.y, s.yaw, pose, s.look), e = ez(r), H = Q.hold, item = s.C.equip.main;
     if (H.fist) { drawKnuckles(item, fig, true); return fig; }

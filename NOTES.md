@@ -200,3 +200,7 @@
 ## 12/9 공격 연타 예약 줄임
 - 사용자: 공격을 빠르게 3번 누르면 예약돼서 나중에 줄줄이 나감. attack(): 이제 다음 공격(또는 둔기 1→2타 연계)이 가능해지기 QUEUE_WIN(.22초) 전부터 누른 것만 p.queued로 기억(atkLeft), 그보다 이른 누름은 버림. 격투 몸짓(p.mv)도 같은 창, 도약(3타) 중엔 착지 단계에서만.
 - 시험: /tmp/mshot/qtest.js(도감 m_mc에서 1타 초반 누름 → 안 쌓임, 끝 .14초 전 → 쌓임).
+
+## 12/9 양손검 쉬는 자세를 어깨 걸치기로
+- 사용자: 양손검 평소에 어깨 위에 칼 올리고 있는 모습으로. hold2h(cleave)가 HOLD_SHLD(오른손 가슴 앞 f .34·s .2·z 1.98, 날 방향 뒤 −.64·바깥 .18·위 .74 ≈ 49°, 어깨 윗면 위로 지나감)를 돌려주고 one: true → drawHero는 왼손 IK를 안 건드려 왼팔이 걸음 따라 흔들림. 걸을 땐 걸음마다 칼이 어깨 위에서 조금 튐(bob·sw). heroPoseBase 어깨 감기·숙임도 HOLD_SHLD(twist .12·lean .03). 야영지 대검사도 일어서며 같은 자세(camp.js _hold.L null). 양손 둔기(HOLD_MACE)는 그대로. 평타는 어깨에서 그대로 휘둘러 이어짐. 도감 cl_ 스킬 GIF 16개 다시 찍음.
+- 찍기: /tmp/hshot/turn.js(train.html 8방향 서기·걷기, ZONE·RAD·ROOT), 사진 project-files/2h-shoulder/.

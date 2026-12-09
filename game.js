@@ -17350,7 +17350,7 @@ function heroPoseBase(p) {
   const idle = { crouch: .08 + K * .08 + dip - breathe * .015, lean: K * (.1 + .14 * rk), stance: .16 * (1 - K), armR: lerp(.3, aR, K),
     armL, bendR: lerp(.18, bR, K), bendL, z: bobZ, gait: g, gaitK: K, runK: rk, gaitS: gS, stepRel: p.stepRel || 0,
     twist: tw, twG: armSwingPhase(p) * (.12 + .1 * rk) * K, shift: .05 * K - breathe * .01, look: lookAt(p) };
-  if (is2hRest(kind) && !shield) { const H = HOLD2H, k = 1 - .35 * K; idle.twist += H.twist * k; idle.look -= H.twist * k * .6; idle.lean += H.lean; idle.stance += .06 * (1 - K); }   // 양손검: 오른쪽 허리에 두 손, 어깨를 살짝 감아요
+  if (is2hRest(kind) && !shield) { const H = kind === 'cleave' ? HOLD_SHLD : HOLD2H, k = 1 - .35 * K; idle.twist += H.twist * k; idle.look -= H.twist * k * .6; idle.lean += H.lean; idle.stance += .06 * (1 - K); }   // 양손검: 오른쪽 허리에 두 손, 어깨를 살짝 감아요
   if (p.atk > 0 && p.act) {
     const P = ACT_POSES[p.act.kind === 'fist' && fistForm(p.act) !== 'jab' ? 'fist_' + fistForm(p.act) : p.act.form === 'sweep' ? 'cleave' : p.act.kind] || ACT_POSES.slash, ph = swingPhase(p);
     let wind = { ...P.WIND }, cut = { ...P.CUT };
@@ -17953,9 +17953,16 @@ const HOLD2H = { f: .25, s: .12, z: 1.5, pitch: .8, yawIn: .18, gap: .1, twist: 
 const SMASH_TAP_KB = .45;   // 양손 둔기 평타 밀침 (예전 2.2)
 const is2hRest = kn => kn === 'cleave' || kn === 'smash';   // 쉬는 자세가 두 손으로 자루를 쥐는 무기 (양손검·양손 둔기)
 const HOLD_MACE = { f: .32, s: .24, z: 1.38, df: .38, ds: -.56, gap: .66 };
+/* 양손검 어깨 걸치기 (12/9): 오른손 하나로 가슴 앞 자루를 쥐고 날을 오른쪽 어깨 위에 얹어 칼끝이 등 뒤 위로. 왼손은 놓고 걸음 따라 흔들어요.
+   f·s·z: 오른손 자리, df·ds·dz: 날 방향(뒤·바깥·위), twist·lean: 어깨 감기·숙임(쉬는 자세 몸) */
+const HOLD_SHLD = { f: .34, s: .2, z: 1.98, df: -.64, ds: .18, dz: .74, twist: .12, lean: .03 };
 function hold2h(p, fx, fy, kind) {
   const H = HOLD2H, K = p.gaitK || 0, g = p.walk || 0, sx = -fy, sy = fx;
   const bob = Math.abs(Math.cos(g)) * .05 * K, sw = Math.cos(g) * .1 * K;   // 걸으면 걸음마다 살짝 들썩이고 칼끝이 좌우로 흔들려요
+  if (kind === 'cleave') {   // 양손검: 어깨 위에 날을 얹고 오른손 하나로 (걸으면 걸음마다 칼이 어깨 위에서 조금 튀어요)
+    const S = HOLD_SHLD; let df = S.df, ds = S.ds + sw * .3, dz = S.dz + bob * 1.2; const l = Math.hypot(df, ds, dz); df /= l; ds /= l; dz /= l;
+    return { f: S.f - armSwingPhase(p) * .04 * K, s: S.s, z: S.z - bob, d: [fx * df + sx * ds, fy * df + sy * ds, dz], gap: 0, one: true };
+  }
   const pt = H.pitch - .08 * K + Math.abs(Math.sin(g)) * .06 * K, yi = H.yawIn + sw, cp = Math.cos(pt);
   const d = [(fx * Math.cos(yi) - sx * Math.sin(yi)) * cp, (fy * Math.cos(yi) - sy * Math.sin(yi)) * cp, -Math.sin(pt)];
   if (kind === 'smash') {   // 양손 둔기 (12/8): 오른손은 자루 끝(오른쪽 허리 앞), 왼손은 자루 가운데, 머리는 가슴을 가로질러 왼쪽 위 대각선
@@ -18517,7 +18524,7 @@ function drawHero() {
     const H = hold2h(p, fx0, fy0, kindName), wR = pose.ikR ? pose.ikRW || 0 : 0, wL = pose.ikL ? pose.ikLW || 0 : 0, fl = 1 - .7 * (pose.flinch || 0);
     const R = W0(H.f, H.s, H.z), L = [R[0] + H.d[0] * H.gap, R[1] + H.d[1] * H.gap, R[2] + H.d[2] * H.gap];
     pose.ikR = wR > 0 ? lerp3(R, pose.ikR, wR) : R; pose.ikRW = Math.max(wR, fl);
-    if (wL > 0) { pose.ikL = lerp3(L, pose.ikL, wL); pose.ikLW = Math.max(wL, fl); } else { pose.ikL = L; pose.ikLW = fl * (1 - wR); }
+    if (H.one) { /* 양손검 어깨 걸치기: 왼손은 놓아 둬요 */ } else if (wL > 0) { pose.ikL = lerp3(L, pose.ikL, wL); pose.ikLW = Math.max(wL, fl); } else { pose.ikL = L; pose.ikLW = fl * (1 - wR); }
   }
   const fig = heroFigure(p.x, p.y, yawD, pose, look);
   if (p.shade) p.shade.fig = fig; else p.shadeFig = fig;   // 그림자 분신·장막: 눈 자리

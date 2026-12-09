@@ -242,3 +242,9 @@
 - 그림 만드는 시간: 8개 합쳐 약 56ms(첫 그림 때 한 번, 캐시). tube는 곡선 둘레 상자 밖 픽셀은 바로 넘김.
 - 전후 사진 project-files/warrior-gear/forest-before-after.png(찍기 /tmp/wk/icons.js·sheet.py, `NOAA=1`이면 예전 그림). 훈련장 가방·툴팁·장착·도감 카드 오류 0.
 - 같은 날 장착 모습(사용자: 장착 모습도): 사슬 셔츠를 끼면 color2(가죽 갈색)가 줄무늬·앞판(tabard)·문장으로 깔려 갈색 조끼처럼 보이던 것 → 아이템에 `stripe`(줄무늬 색, 없으면 color2)·`tabard: false`(앞판·문장 없음)를 읽게 함(game.js heroLook). 목걸이 줄 색 `chain`(없으면 금줄), 장신구 몸에 붙는 색 `accent`(items.js iconAccent가 먼저 봄): 쇠 인식표 쇳빛, 은 고리 은빛, 큰뿔 조각 뼛빛. 8방향 사진 project-files/warrior-gear/forest-equipped.png(찍기 /tmp/wk/lookshot.js: 훈련장 dc_disp scale 6, p.yaw 8방향).
+## 12/10 전사 장비 · 늪 구간(거미·늪·고블린) 8개
+- 사용자: 늪 해보자, 하나씩(구간마다). 표에 다 만든 칸 표시 → 두 기획 문서(능력치 계열 장비 기획·표와 정할 것)의 전사 표에서 만든 칸을 초록 바탕으로, 표 읽는 법 아래에 「초록 칸 = 32칸 아이콘까지 만들어 게임에 넣은 것」.
+- 새 장비 6개: 고블린 소굴(region 9) arm_ch_w02 고철 판금 흉갑(줄무늬 stripe 잿빛·tabard false, 어깨받이는 color2 녹빛)·arm_bt_w02 고철 정강이받이·acc_rg_w02 고철 인장 반지, 안개 늪(region 1) arm_ck_w02 늪 순찰대 망토(cloak 'oiled', 등 문장 crest 'lantern' — game.js CLOAK_CREST에 등불 7x7 더함)·acc_nk_w02 늪 순찰대 훈장(chain 청록)·acc_rl_w02 늪 괴물 엄니. 아이콘만 새로: arm_hd_n04 사슬 두건·arm_gl_n04 사슬 장갑(설명도 고침).
+- 재질 더함(AA_RAMP): scrap(고철, 쇠라 반짝임)·rust·swamp(늪 기름천)·teal·ember(등불 빛). 도우미 aaMail(사슬 무늬)·aaHash(픽셀 난수, Math.imul).
+- 도감 아이템 탭: 굴·바다 지역(region 8~12)에서만 나오는 장비 묶음도 보이게(있을 때만). 지금은 고블린 소굴 셋.
+- 사진 project-files/warrior-gear/marsh-before-after.png·marsh-equipped.png(찍기 /tmp/wk/icons2.js·equipshot2.js·lookshot.js, `IDS=…`).

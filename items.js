@@ -117,7 +117,7 @@ const BASES = {
   arm_hd_n01: {"mat": "leather", "name": "사냥꾼 모자", "type": "투구", "slot": "head", "req": 1, "armor": 5, "hp": 10, "color": [120, 90, 60], "color2": [80, 50, 20], "icon": "arm_hd_001", "desc": "이끼 숲에서 쓰던 투구이에요."},
   arm_hd_n02: {"mat": "cloth", "name": "숲 두건", "type": "투구", "slot": "head", "req": 1, "armor": 5, "hp": 10, "color": [80, 110, 70], "color2": [40, 70, 30], "imp": {"crit": 1}, "icon": "arm_hd_001", "desc": "이끼 숲에서 쓰던 투구이에요."},
   arm_hd_n03: {"mat": "leather", "name": "늪지 챙모자", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 6, "hp": 12, "color": [90, 100, 70], "color2": [50, 60, 30], "icon": "arm_hd_001", "desc": "안개 늪에서 쓰던 투구이에요."},
-  arm_hd_n04: {"mat": "mail", "name": "사슬 두건", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 7, "hp": 13, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_hd_001", "desc": "안개 늪에서 쓰던 투구이에요."},
+  arm_hd_n04: {"mat": "mail", "name": "사슬 두건", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 7, "hp": 13, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_hd_001", "desc": "쇠고리를 촘촘히 엮어 머리부터 어깨까지 덮는 두건이에요. 얼굴 둘레엔 가죽 테를 댔어요."},
   arm_hd_n05: {"mat": "plate", "name": "협곡 반투구", "type": "투구", "slot": "head", "req": 1, "region": 2, "armor": 8, "hp": 16, "color": [170, 90, 60], "color2": [130, 50, 20], "icon": "arm_hd_001", "desc": "붉은 협곡에서 쓰던 투구이에요."},
   arm_hd_n06: {"mat": "fur", "name": "곰털 모자", "type": "투구", "slot": "head", "req": 1, "region": 3, "armor": 12, "hp": 23, "color": [150, 120, 90], "color2": [110, 80, 50], "imp": {"crit": 2}, "icon": "arm_hd_001", "desc": "서리 고원에서 쓰던 투구이에요."},
   arm_hd_n07: {"mat": "plate", "name": "성채 기사 투구", "type": "투구", "slot": "head", "req": 1, "region": 4, "armor": 13, "hp": 26, "color": [180, 186, 200], "color2": [140, 146, 160], "icon": "arm_hd_001", "desc": "무너진 성채에서 쓰던 투구이에요."},
@@ -137,7 +137,7 @@ const BASES = {
   arm_gl_n01: {"mat": "leather", "name": "사냥꾼 손싸개", "type": "장갑", "slot": "hands", "req": 1, "armor": 3, "hp": 5, "color": [110, 80, 50], "color2": [70, 40, 10], "icon": "arm_gl_001", "desc": "이끼 숲에서 쓰던 장갑이에요."},
   arm_gl_n02: {"mat": "cloth", "name": "천 손목띠", "type": "장갑", "slot": "hands", "req": 1, "armor": 3, "hp": 5, "color": [120, 110, 80], "color2": [80, 70, 40], "icon": "arm_gl_001", "desc": "이끼 숲에서 쓰던 장갑이에요."},
   arm_gl_n03: {"mat": "leather", "name": "늪지 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 1, "armor": 4, "hp": 6, "color": [70, 80, 60], "color2": [30, 40, 20], "imp": {"atk": 3}, "icon": "arm_gl_001", "desc": "안개 늪에서 쓰던 장갑이에요."},
-  arm_gl_n04: {"mat": "mail", "name": "사슬 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 1, "armor": 4, "hp": 7, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_gl_001", "desc": "안개 늪에서 쓰던 장갑이에요."},
+  arm_gl_n04: {"mat": "mail", "name": "사슬 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 1, "armor": 4, "hp": 7, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_gl_001", "desc": "손등과 손목은 사슬, 손가락은 가죽인 장갑이에요. 늪 순찰대가 흔히 껴요."},
   arm_gl_n05: {"mat": "leather", "name": "약탈자 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 2, "armor": 5, "hp": 8, "color": [150, 70, 50], "color2": [110, 30, 10], "icon": "arm_gl_001", "desc": "붉은 협곡에서 쓰던 장갑이에요."},
   arm_gl_n06: {"mat": "fur", "name": "털 벙어리장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 3, "armor": 7, "hp": 12, "color": [200, 190, 170], "color2": [160, 150, 130], "imp": {"atk": 5}, "icon": "arm_gl_001", "desc": "서리 고원에서 쓰던 장갑이에요."},
   arm_gl_n07: {"mat": "plate", "name": "기사 건틀릿", "type": "장갑", "slot": "hands", "req": 1, "region": 4, "armor": 8, "hp": 13, "color": [190, 196, 210], "color2": [150, 156, 170], "icon": "arm_gl_001", "desc": "무너진 성채에서 쓰던 장갑이에요."},
@@ -263,6 +263,19 @@ const BASES = {
     desc: '등에 방패와 망치를 수놓은 붉은 모직 망토예요. 놋쇠 걸쇠로 어깨에 채워요.' },
   acc_nk_w01: { name: '쇠 인식표', type: '목걸이', slot: 'neck', req: 1, accent: [196, 202, 214], chain: [128, 134, 148], imp: { hp: 14 }, icon: 'acc_nk_001',
     desc: '구슬 사슬에 꿴 쇠패 두 장이에요. 이름과 소속이 찍혀 있어요.' },
+  // 전사 장비 · 늪 구간 (12/10): 고블린 소굴(region 9)에서 고철 셋, 안개 늪(region 1)에서 순찰대 셋. 사슬 두건·사슬 장갑(arm_hd_n04·arm_gl_n04)은 아이콘만
+  arm_ch_w02: { mat: 'plate', name: '고철 판금 흉갑', type: '상의', slot: 'chest', req: 1, region: 9, armor: 13, hp: 28, color: [138, 128, 118], color2: [150, 84, 44], stripe: [108, 100, 94], tabard: false, icon: 'arm_ch_001',
+    desc: '고블린들이 주워 모은 쇳조각을 대못으로 박아 이은 흉갑이에요. 한쪽 어깨엔 냄비 뚜껑을 댔어요.' },
+  arm_bt_w02: { mat: 'plate', name: '고철 정강이받이', type: '장화', slot: 'feet', req: 1, region: 9, armor: 5, hp: 8, color: [128, 120, 112], color2: [150, 84, 44], icon: 'arm_bt_001',
+    desc: '짝이 안 맞는 쇳조각을 밧줄로 정강이에 묶었어요. 발은 헝겊을 감은 가죽이에요.' },
+  acc_rg_w02: { name: '고철 인장 반지', type: '반지', slot: 'ring', req: 1, region: 9, accent: [160, 100, 56], imp: { atk: 4 }, icon: 'acc_rg_001',
+    desc: '녹슨 쇠고리에 너트를 붙여 고블린 얼굴을 찍은 인장이에요. 고블린 대장들이 서로 자랑하던 물건이에요.' },
+  arm_ck_w02: { mat: 'leather', name: '늪 순찰대 망토', type: '망토', slot: 'cloak', cloak: 'oiled', crest: 'lantern', req: 1, region: 1, armor: 4, hp: 7, color: [58, 80, 66], color2: [190, 150, 70], imp: { res_cold: 10 }, icon: 'arm_ck_001',
+    desc: '두건 달린 기름천 망토예요. 목에 늪 순찰대의 등불 걸쇠를 채워요. 자락엔 늘 진흙이 묻어 있어요.' },
+  acc_nk_w02: { name: '늪 순찰대 훈장', type: '목걸이', slot: 'neck', req: 1, region: 1, accent: [222, 180, 84], chain: [52, 120, 108], imp: { hp: 20 }, icon: 'acc_nk_001',
+    desc: '청록 띠에 갈대 셋을 새긴 놋쇠 메달이에요. 늪 순찰을 오래 버틴 사람에게 줘요.' },
+  acc_rl_w02: { name: '늪 괴물 엄니', type: '유물', slot: 'relic', req: 1, region: 1, accent: [222, 210, 170], imp: { atk: 8 }, icon: 'acc_rl_001',
+    desc: '검은물 웅덩이 괴물의 휜 엄니예요. 밑동엔 물때가 끼었고, 가죽 끈에 청록 구슬을 달았어요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -1518,7 +1531,7 @@ function weaponArt(baseId) {
 }
 /* ---------- 방어구·장신구 그림 32x32 (12/10): 무기처럼 장비마다 따로 그린다 ----------
    부위(part)마다 모양(안쪽 판정)과 겉면 방향(normal)을 정하면 왼쪽 위 빛으로 재질 띠(6단)에서 색을 고르고,
-   쇠는 반짝임, 앞 부위가 뒤 부위에 짙은 이음선, 바깥은 짙은 테두리. 그림 함수는 AA_DRAW[id] (지금은 전사 숲 구간) */
+   쇠는 반짝임, 앞 부위가 뒤 부위에 짙은 이음선, 바깥은 짙은 테두리. 그림 함수는 AA_DRAW[id] (지금은 전사 숲·늪 구간) */
 const AA_RAMP = {   // 짙음 → 밝음 (그늘은 푸르게·보라로, 빛은 따뜻하게)
   iron:   ['#1a1b24', '#30343f', '#4c5260', '#717886', '#9ea5b0', '#d4d9de'],
   steel:  ['#181a26', '#2c3346', '#475268', '#6c7a92', '#9eabbe', '#dbe3ec'],
@@ -1531,8 +1544,13 @@ const AA_RAMP = {   // 짙음 → 밝음 (그늘은 푸르게·보라로, 빛은
   bone:   ['#2a2016', '#54412c', '#83704e', '#ae9b72', '#d4c49a', '#f2e8cc'],
   horn:   ['#1c1410', '#3c2a1c', '#5e442c', '#806040', '#a48058', '#c4a074'],
   moss:   ['#121c0c', '#203216', '#324e20', '#4a6c2a', '#6a8e36', '#94b450'],
+  scrap:  ['#1c1716', '#352d2c', '#524644', '#74665e', '#9a8c80', '#c6b9aa'],   // 고철: 누런 기 도는 쇠
+  rust:   ['#1e0e0a', '#3e1c10', '#683018', '#924e1e', '#b8702e', '#d89850'],
+  swamp:  ['#0c1210', '#16201c', '#24342c', '#364a3c', '#4c6450', '#6c8268'],   // 늪 기름천
+  teal:   ['#0a1618', '#102c30', '#184a4a', '#246a64', '#3c8c7c', '#6cb4a0'],
+  ember:  ['#2a1006', '#5a2208', '#9a4a0c', '#d88a1c', '#f6c24a', '#fff2a0'],   // 등불 빛
 };
-const AA_METAL = new Set(['iron', 'steel', 'silver', 'brass']);
+const AA_METAL = new Set(['iron', 'steel', 'silver', 'brass', 'scrap']);
 const AA_RGB = Object.fromEntries(Object.entries(AA_RAMP).map(([k, v]) => [k, v.map(icHex)]));
 const AA_L = (() => { const v = [-.52, -.66, .54], n = Math.hypot(...v); return v.map(c => c / n); })();
 function aaCanvas() {
@@ -1752,6 +1770,114 @@ AA_DRAW.acc_rl_002 = K => {   // 큰뿔 조각: 마디진 상아빛 뿔, 끝으�
   for (let y = 18; y < 31; y++) for (let x = 0; x < 16; x++) { const d = along(x + .5, y + .5) - jag(x + .5, y + .5); if (K.has(x, y) && d < 1.1) K.px(x, y, 'bone', d < .55 ? 4 : 3); }   // 갓 부러진 속
   K.shape(aaOr(aaEll(4.8, 21.8, 1.6, 1), aaEll(4, 23, 1, .9)), 'moss', { n: 'dome', bevel: 0, lift: -.05 });
   K.px(6, 20.6, 'moss', 4).px(3, 22, 'moss', 3).px(5, 20.8, 'moss', 2);   // 이끼
+};
+
+// ── 전사 · 늪 구간 (거미·늪·고블린) ──
+const aaMail = (x, y) => (((x + (y >> 1)) & 1) ? -.42 : .12) + ((y & 1) ? -.12 : 0);
+const aaHash = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+AA_DRAW.arm_hd_n04 = K => {   // 사슬 두건: 머리부터 어깨까지 덮는 사슬, 얼굴 둘레 가죽 테
+  K.shape(aaPoly([[8, 18], [24, 18], [27.4, 24], [28.6, 28.2], [24, 29.6], [16, 30], [8, 29.6], [3.4, 28.2], [4.6, 24]]), 'steel', { n: 'cylx', bevel: 1, tex: aaMail, lift: -.06 });   // 어깨 덮개
+  for (let x = 4; x <= 28; x += 2) K.dark(x, 29 + (x % 4 ? 0 : 1), 0);
+  K.shape(aaOr(aaAnd(aaEll(16, 13.2, 9.6, 11.2), aaRect(0, 0, 32, 14)), aaPoly([[6.4, 13], [25.6, 13], [25, 21], [7, 21]])), 'steel', { n: (x, y) => { const u = (x - 16) / 10.4, v = Math.min(0, (y - 14) / 11.6); return [u, v, Math.sqrt(Math.max(.05, 1 - u * u - v * v))]; }, bevel: 1.2, tex: aaMail });   // 머리
+  K.shape(aaAnd(aaEll(16, 15.6, 6.4, 7.4), aaNot(aaEll(16, 15.8, 4.6, 5.6))), 'leather', { n: 'dome', bevel: 0, lift: .12 });   // 얼굴 테
+  K.shape(aaEll(16, 15.8, 4.6, 5.6), 'dark', { n: 'flat', bevel: 0, edge: false });
+  for (const [x, y] of [[13, 21], [19, 21], [11, 14], [21, 14]]) K.px(x, y, 'leather', 4);   // 꿰맨 자리
+};
+AA_DRAW.arm_gl_n04 = K => {   // 사슬 장갑: 가죽 손가락, 손등과 긴 손목에 사슬, 끝에 가죽 테
+  const kn = t => (Math.abs(t - .4) < .05 ? -.6 : 0);
+  K.tube([[10.6, 12], [10.2, 7.6], [10.4, 4.8]], 1.35, 'leather', { ring: kn, lift: -.06 });
+  K.tube([[13.5, 11], [13.5, 5.6], [13.6, 2.8]], 1.4, 'leather', { ring: kn });
+  K.tube([[16.6, 11], [16.8, 5.6], [17, 3.2]], 1.4, 'leather', { ring: kn });
+  K.tube([[19.6, 12], [20, 8.2], [20.3, 5.8]], 1.3, 'leather', { ring: kn, lift: -.08 });
+  K.tube([[9.6, 17.6], [6.6, 14.6], [5.2, 11.2]], [1.7, 1.3], 'leather', { ring: t => (Math.abs(t - .55) < .07 ? -.6 : 0) });   // 엄지
+  K.shape(aaPoly([[8.6, 10.6], [21.6, 10.6], [21.6, 19], [16, 20.4], [9.2, 19]]), 'steel', { n: 'dome', bevel: 1.5, tex: aaMail });   // 손등 사슬
+  K.shape(aaPoly([[9.4, 19], [21.6, 19], [24.6, 27.4], [6.4, 27.4]]), 'steel', { n: 'cylx', bevel: 1, tex: aaMail });   // 손목 사슬
+  K.shape(aaPoly([[6.4, 26.6], [24.6, 26.6], [25, 29.6], [6, 29.6]]), 'leather', { n: 'cyly', bevel: 0 });   // 끝 테
+  for (let x = 8; x <= 23; x += 3) K.px(x, 28, 'leather', 5);   // 바늘땀
+  K.shape(aaRect(8.6, 10, 21.6, 11.4), 'leather', { n: 'cyly', bevel: 0, lift: .05 });   // 손가락 밑 가죽 띠
+};
+AA_DRAW.arm_ch_w02 = K => {   // 고철 판금 흉갑: 주워 모은 쇳조각을 대충 이어 박은 흉갑, 녹, 냄비 뚜껑 어깨받이, 밧줄 끈
+  const rustT = (x, y) => (aaHash(x >> 1, y >> 1) > .78 ? -.35 : 0) + (aaHash(x, y) > .9 ? -.2 : 0);
+  const body = aaPoly([[10, 3.6], [22, 3.6], [24.4, 5.6], [26, 9], [25, 16], [23.6, 22.6], [21, 26.4], [11, 26.4], [8.4, 22.6], [7, 16], [6, 9], [7.6, 5.6]]), neck = aaEll(16, 3.4, 5, 3.2);
+  K.shape(aaAnd(body, aaNot(neck)), 'scrap', { n: 'cylx', bevel: 1.2, tex: rustT });   // 몸판
+  K.line(16, 7, 16, 25, 'scrap', 4).line(16.8, 7, 16.8, 25, 'scrap', 2);   // 가운데 능선
+  K.shape(aaAnd(body, aaPoly([[6, 8], [14.6, 7.2], [15.2, 15.2], [7, 16]])), 'rust', { n: 'flat', tx: -.3, ty: -.1, bevel: 1, tex: rustT });   // 덧댄 녹슨 판
+  K.shape(aaAnd(body, aaPoly([[17.6, 15.2], [25.6, 14.6], [24, 23.4], [18.2, 24.4]])), 'iron', { n: 'flat', tx: .25, bevel: 1, lift: .05 });   // 덧댄 쇠판
+  K.shape(aaPoly([[10.2, 18.6], [14.2, 18.2], [14.6, 22.2], [10.8, 22.6]]), 'brass', { n: 'flat', tx: -.1, bevel: .8, tex: rustT, lift: -.1 });   // 놋쇠 조각
+  for (const [x, y] of [[8, 9.2], [13.6, 8.6], [14, 14], [8.6, 14.8], [18.8, 16.2], [24.4, 15.8], [23.2, 22], [19.4, 23.2], [11, 19.4], [13.4, 21.6]]) K.rivet(x, y);
+  K.shape(aaPoly([[10.6, 25.8], [21.4, 25.8], [22, 29.4], [10, 29.4]]), 'leather', { n: 'cyly', bevel: 0, lift: -.1 });   // 아래 가죽 자락
+  for (const x of [13.6, 18.4]) K.line(x, 26.2, x, 29.2, 'leather', 1);
+  K.tube([[10.4, 3.8], [8.6, 6.2], [7.4, 9.2]], .9, 'linen', { ring: t => ((t * 6 | 0) % 2 ? -.4 : .1) });   // 밧줄 어깨끈
+  K.shape(aaEll(24.4, 6.6, 5.2, 3.4), 'rust', { n: 'dome', bevel: 1, tex: rustT, lift: -.15 });   // 냄비 뚜껑 어깨받이: 테
+  K.shape(aaEll(24.2, 6.2, 3.8, 2.3), 'rust', { n: 'dome', bevel: 0, tex: rustT, lift: .12 });   //   볼록한 가운데
+  K.shape(aaEll(24.2, 5.6, 1.3, .9), 'scrap', { n: 'dome', bevel: 0, lift: .25 });   //   손잡이
+  K.shape(aaAnd(neck, aaRect(0, 3.6, 32, 32)), 'dark', { n: 'flat', bevel: 0, edge: false });   // 목 구멍
+};
+AA_DRAW.arm_bt_w02 = K => {   // 고철 정강이받이: 짝이 안 맞는 쇳조각 정강이판을 밧줄로 묶고, 발은 헝겊 감은 가죽
+  const rustT = (x, y) => (aaHash(x >> 1, y >> 1) > .76 ? -.35 : 0);
+  const one = (cx, s, mat, lift, knee) => {
+    K.shape(aaPoly([[cx - 2.8, 22], [cx + 2.8, 22], [cx + 3.6, 26], [cx + 5, 27.4], [cx + 5, 29.8], [cx - 4.6, 29.8], [cx - 4, 26]]), 'leather', { n: 'cylx', bevel: 0, lift: lift - .1,
+      tex: (x, y) => ((y + (x >> 1)) % 3 === 0 ? -.4 : 0) });   // 헝겊 감은 발
+    K.shape(aaPoly([[cx - 3.8, 8.6], [cx + 4, 8], [cx + 3.4, 22.6], [cx - 3, 23]]), mat, { n: 'cylx', bevel: 0, lift, tex: rustT });   // 정강이판 (조금 비뚤게)
+    K.line(cx + s * .6, 9.4, cx + s * .2, 22, mat, 1);   // 이은 자리
+    for (const y of [12.6, 18.6]) K.tube([[cx - 4.4, y + .6], [cx, y + .2], [cx + 4.4, y - .4]], .75, 'linen', { ring: t => ((t * 8 | 0) % 2 ? -.4 : .1), lift });   // 밧줄
+    knee(cx);
+    K.rivet(cx + s * 1.8, 10.4).rivet(cx - s * 1.6, 21);
+  };
+  one(9.6, -1, 'rust', -.08, cx => { K.shape(aaEll(cx, 5.8, 4.6, 3.8), 'scrap', { n: 'dome', bevel: 1, lift: -.2 }); K.shape(aaEll(cx - .2, 5.4, 3.2, 2.6), 'scrap', { n: 'dome', bevel: 0, lift: .1 }); K.line(cx - 2, 5, cx + .6, 6.6, 'scrap', 1); });   // 찌그러진 냄비 무릎
+  one(22.4, 1, 'scrap', 0, cx => { K.shape(aaPoly([[cx - 4.6, 3], [cx + 4.2, 2.4], [cx + 4.8, 8.2], [cx - 4, 9]]), 'iron', { n: 'flat', tx: .15, ty: -.25, bevel: 1, lift: .02 }); K.rivet(cx - 2.6, 4.4).rivet(cx + 2.4, 4); });   // 네모 쇳조각 무릎
+};
+AA_DRAW.arm_ck_w02 = K => {   // 늪 순찰대 망토: 두건 달린 기름천 망토, 진흙 묻은 너덜한 자락, 목에 등불 걸쇠
+  const fold = (x, y) => [Math.sin((x - 2) * .7 + y * .06) * .6, -.12, .8];
+  const hem = x => 27.2 + [0, 1.8, .4, 2.2, .8, 1.6, 0, 2][(x >> 1) & 7];
+  K.shape((x, y) => aaPoly([[10, 10], [22, 10], [25.6, 15], [28.4, 24], [28, 30], [4, 30], [3.6, 24], [6.4, 15]])(x, y) && y < hem(x), 'swamp', { n: fold, bevel: 1,
+    tex: (x, y) => (y > 23 ? -.12 - (y - 23) * .07 : 0) + ((x * 7 + y * 3) % 23 === 0 ? .3 : 0) });   // 망토 (아래로 진흙, 기름 번들)
+  for (let x = 4; x < 29; x++) for (let y = 22; y < 31; y++) if (K.has(x, y) && aaHash(x * 3, y) > .84) K.px(x, y, 'leather', y > 26 ? 1 : 2);   // 진흙 튄 자국
+  K.shape(aaOr(aaAnd(aaEll(16, 10, 8.6, 8.2), aaRect(0, 0, 32, 12)), aaPoly([[7.4, 10], [24.6, 10], [23.2, 16.4], [16, 18.4], [8.8, 16.4]])), 'swamp', { n: (x, y) => { const u = (x - 16) / 9, v = (y - 10) / 9; return [u, v * .8, Math.sqrt(Math.max(.05, 1 - u * u - v * v * .6))]; }, bevel: 1.2, lift: .06 });   // 두건
+  K.line(16, 2.4, 16, 5.6, 'swamp', 1);   // 두건 솔기
+  K.shape(aaAnd(aaEll(16, 11.2, 4.8, 5.4), aaRect(0, 0, 32, 15.4)), 'dark', { n: 'flat', bevel: 0, edge: false });   // 두건 안
+  K.line(9.8, 16.2, 13.6, 17.6, 'brass', 2).line(18.4, 17.6, 22.2, 16.2, 'brass', 2);   // 걸쇠 줄
+  K.shape(aaPoly([[14.2, 16.2], [17.8, 16.2], [16, 14.6]]), 'brass', { n: 'flat', ty: -.4, bevel: 0 });   // 등불 지붕
+  K.shape(aaRect(14.2, 16.4, 17.8, 21.4), 'brass', { n: 'flat', bevel: 0, lift: -.1 });   // 틀
+  K.shape(aaRect(14.8, 17, 17.2, 20.6), 'ember', { n: 'dome', bevel: 0, lift: .15, edge: false });   // 불빛
+  K.line(16, 17, 16, 20.6, 'brass', 2).px(16, 18.6, 'ember', 5);
+  K.shape(aaRect(13.8, 21, 18.2, 22.2), 'brass', { n: 'cyly', bevel: 0 });   // 받침
+};
+AA_DRAW.acc_rg_w02 = K => {   // 고철 인장 반지: 녹슨 쇠고리에 육각 너트를 붙여 고블린 얼굴을 찍은 인장
+  const cx = 16, cy = 19.4, H = 2.6, o = [8.2, 5], i = [6.2, 3.4];
+  const inA = (x, y, s) => { const a = ((x - cx) / o[0]) ** 2 + ((y - s - cy) / o[1]) ** 2, b = ((x - cx) / i[0]) ** 2 + ((y - s - cy) / i[1]) ** 2; return a <= 1 && b > 1; };
+  const top = (x, y) => { for (let s = 0; s <= H; s += .25) if (inA(x, y, s)) return s; return -1; };
+  K.shape((x, y) => top(x, y) >= 0, 'rust', { bevel: 0, lift: -.1, n: (x, y) => { const s = top(x, y), u = (x - cx) / o[0]; if (s < .5) return [u * .3, -.85, .5];
+    const a = ((x - cx) / o[0]) ** 2 + ((y - s - cy) / o[1]) ** 2; return a > .8 ? [u * .9, .2, Math.sqrt(Math.max(.05, 1 - u * u * .81))] : [-u * .8, -.3, .6]; } });   // 고리
+  for (let y = 12; y < 28; y++) for (let x = 6; x < 27; x++) if (K.has(x, y) && aaHash(x >> 1, y) > .7) K.px(x, y, 'scrap', aaHash(x, y) > .5 ? 3 : 2);   // 녹 사이로 보이는 쇠
+  const hex = (r, yc) => aaPoly([0, 1, 2, 3, 4, 5].map(k => [16 + Math.cos(k * Math.PI / 3) * r, yc + Math.sin(k * Math.PI / 3) * r * .74]));
+  K.shape(aaAnd(hex(8, 12.8), aaRect(0, 10, 32, 32)), 'iron', { n: (x, y) => [x < 12 ? -.7 : x > 20 ? .7 : 0, .35, .6], bevel: 0, lift: -.05 });   // 너트 옆면 (모서리마다 다른 면)
+  K.line(11.8, 13.4, 11.8, 17.2, 'iron', 1).line(20.2, 13.4, 20.2, 17.2, 'iron', 1);
+  K.shape(hex(8, 10.4), 'iron', { n: 'flat', ty: -.3, bevel: 1.2, lift: .22 });   // 너트 윗면
+  K.shape(aaEll(16, 10.4, 4.6, 3.4), 'iron', { n: 'flat', ty: .3, bevel: 0, lift: .02 });   // 찍힌 면
+  for (const [x, y, k] of [[14, 9, 0], [18, 9, 0], [13, 11, 1], [14, 11.8, 0], [15, 11, 1], [16, 11.8, 0], [17, 11, 1], [18, 11.8, 0], [19, 11, 1], [12, 8, 1], [20, 8, 1]]) K.px(x, y, 'iron', k);   // 고블린 얼굴 (눈·이빨·귀)
+  for (const [x, y] of [[14, 10], [18, 10]]) K.px(x, y, 'iron', 5);
+  K.px(10, 8, 'iron', 5).px(11, 7.4, 'iron', 5);
+};
+AA_DRAW.acc_nk_w02 = K => {   // 늪 순찰대 훈장: 청록 띠 가운데 놋쇠 줄, 둥근 놋쇠 메달에 갈대 셋
+  K.shape(aaPoly([[10.4, 1.6], [21.6, 1.6], [21.6, 10], [16, 14.2], [10.4, 10]]), 'teal', { n: (x, y) => [x < 16 ? -.25 : .25, 0, 1], bevel: 0, tex: (x, y) => (x === 11 || x === 20 ? -.3 : 0) });   // 띠
+  K.shape(aaAnd(aaRect(14.6, 1.6, 17.4, 14), aaPoly([[10.4, 1.6], [21.6, 1.6], [21.6, 10], [16, 14.2], [10.4, 10]])), 'brass', { n: 'cylx', bevel: 0, lift: -.1, edge: false });   // 가운데 줄
+  K.shape(aaAnd(aaEll(16, 15.2, 2, 1.7), aaNot(aaEll(16, 15.2, .9, .7))), 'brass', { n: 'dome', bevel: 0 });   // 고리
+  K.shape(aaEll(16, 22.6, 6.8, 6.8), 'brass', { n: 'dome', bevel: 1.6 });   // 메달
+  K.shape(aaEll(16, 22.6, 4.6, 4.6), 'brass', { n: 'dome', bevel: 0, lift: -.32 });   // 오목한 안쪽
+  for (const [x, top, lean] of [[14, 19, -.3], [16, 18, 0], [18, 19.4, .3]]) { K.line(x, 26.4, x + lean * 2, top + 2, 'brass', 4); K.px(x + lean * 2, top + 1, 'brass', 1); K.px(x + lean * 2, top, 'brass', 1); K.px(x + lean * 2 + 1, top + 1, 'brass', 5); }   // 갈대
+  K.line(13, 26.6, 19, 26.6, 'brass', 1);
+};
+AA_DRAW.acc_rl_w02 = K => {   // 늪 괴물 엄니: 초승달처럼 휜 굵은 엄니, 밑동은 물때·이끼, 가죽 끈 감고 청록 구슬
+  const path = [[3.6, 22], [11, 27], [19, 25.4], [24.8, 18.6], [27, 9.4], [26, 3.6]], r = t => 4.8 * Math.pow(1 - t, .8) + .45;
+  const along = (x, y) => (x - 3.6) * .83 + (y - 22) * .56, across = (x, y) => -(x - 3.6) * .56 + (y - 22) * .83;
+  const jag = (x, y) => 2.4 + [0, .8, .2, 1.1, .4, .9, 0, .6][Math.floor(across(x, y) + 8) & 7];
+  K.tube(path, r, 'bone', { cut: (x, y) => along(x, y) > jag(x, y), ring: t => (t < .32 ? -.2 : 0) + (t > .85 ? .1 : 0), lift: .06 });
+  for (let y = 14; y < 32; y++) for (let x = 0; x < 20; x++) { const d = along(x + .5, y + .5) - jag(x + .5, y + .5); if (K.has(x, y) && d < 1) K.px(x, y, 'horn', d < .5 ? 2 : 3); }   // 뿌리 쪽 끊긴 자리
+  for (let y = 16; y < 32; y++) for (let x = 0; x < 20; x++) if (K.has(x, y) && (x < 10 || y > 27) && along(x + .5, y + .5) - jag(x + .5, y + .5) > 1 && aaHash(x, y) > .55) K.px(x, y, 'moss', aaHash(y, x) > .5 ? 2 : 3);   // 물때
+  for (const t of [9.4, 11.2]) K.tube([[t, 22.4], [t + .6, 25.4], [t + 1, 28.6]], .8, 'leather', { lift: .05 });   // 감은 가죽 끈
+  K.tube([[11.4, 28.4], [11, 30.2]], .5, 'leather', {});
+  K.shape(aaEll(10.6, 30.6, 1.4, 1.2), 'teal', { n: 'dome', bevel: 0, shine: .8 });   // 구슬
 };
 
 function iconPixels(baseId) {

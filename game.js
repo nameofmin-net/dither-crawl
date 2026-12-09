@@ -5112,7 +5112,7 @@ function buildTouch() {
   addEventListener('pointerdown', ev => {
     if (ev.pointerType !== 'touch') return; lastTouch = performance.now();
     const el = ev.target.closest && ev.target.closest(TIPS);
-    if (!el && !ev.target.closest('#tip, #tipc')) hideTip();
+    if (!el && !ev.target.closest('#tip, #tipc, #tipc2')) hideTip();
   }, true);
   addEventListener('pointerup', ev => { if (ev.pointerType === 'touch') lastTouch = performance.now(); }, true);   // 오래 누르고 뗀 것도 한 번 누르기로(설명 먼저)
   addEventListener('contextmenu', ev => { if (performance.now() - lastTouch < 1500 && ev.isTrusted) { ev.preventDefault(); ev.stopPropagation(); } }, true);   // 브라우저가 스스로 띄우는 길게 누르기 메뉴는 막는다
@@ -5120,6 +5120,7 @@ function buildTouch() {
     if (performance.now() - lastTouch > 800) return;
     const el = ev.target.closest && ev.target.closest(TIPS);
     if (!el) return;
+    if (touch.dragEnd && performance.now() - touch.dragEnd < 350) { armed = null; ev.stopPropagation(); ev.preventDefault(); return; }   // 손가락으로 끌어 놓은 뒤 따라오는 클릭은 버림(invTouchDrag)
     if (salvMode && el.closest('#inv')) { armed = null; return; }   // 분해 모드: 설명 먼저 띄우지 않고 바로(에픽 이상은 분해 모드가 한 번 더 묻는다)
     if (armed !== el || !el.isConnected) { armed = el; ev.stopPropagation(); ev.preventDefault(); return; }
     armed = null; setTimeout(hideTip, 0);
@@ -20466,12 +20467,13 @@ function renderInv() {
       el.addEventListener('pointerleave', hideTip);
       el.addEventListener('click', () => { if (salvMode) { setStatus('끼고 있는 장비는 분해 안 돼요. 먼저 벗어 주세요.', 1.8); sound('fail'); return; } unequip(s.id); });
       el.draggable = true;
-      el.addEventListener('dragstart', ev => { if (salvMode) { ev.preventDefault(); return; } hideTip(); invDrag = { from: 'equip', slot: s.id, it }; ev.dataTransfer.setData('text/plain', 'eq'); ev.dataTransfer.effectAllowed = 'move'; });
-      el.addEventListener('dragend', () => { invDrag = null; bagHover(-1); });
+      el.addEventListener('dragstart', ev => { if (salvMode) { ev.preventDefault(); return; } hideTip(); invDrag = { from: 'equip', slot: s.id, it }; wantSlot(it, true, s.id); ev.dataTransfer.setData('text/plain', 'eq'); ev.dataTransfer.effectAllowed = 'move'; });
+      el.addEventListener('dragend', () => { invDrag = null; bagHover(-1); wantSlot(null, false); });
+      el._dd = { from: 'equip', slot: s.id, it };   // 폰 손가락 끌기(invTouchDrag)
     }
-    el.addEventListener('dragover', ev => { if (invDrag && invDrag.from === 'bag') { ev.preventDefault(); el.classList.add('over'); } });
-    el.addEventListener('dragleave', () => el.classList.remove('over'));
-    el.addEventListener('drop', ev => { ev.preventDefault(); el.classList.remove('over'); if (invDrag && invDrag.from === 'bag') { equipFromBag(invDrag.i, s.id); invDrag = null; } });
+    el.addEventListener('dragover', ev => { if (invDrag && !(invDrag.from === 'equip' && invDrag.slot === s.id)) { ev.preventDefault(); slotOver(el, invDrag); } });
+    el.addEventListener('dragleave', () => el.classList.remove('over', 'nope'));
+    el.addEventListener('drop', ev => { ev.preventDefault(); el.classList.remove('over', 'nope'); const D = invDrag; invDrag = null; wantSlot(null, false); if (D) invDrop(D, { slot: s.id }); });
     eq.appendChild(el);
   }
   const bag = $('bag');
@@ -20481,7 +20483,7 @@ function renderInv() {
   bagCellFit(eq, bag);   // 칸 크기(폰은 화면에 맞춰 재서)
   winClose($('inv'), () => toggleInv(false), 'I · Esc');
   const cov = bagCover();
-  const cellAt = ev => { const r = bag.getBoundingClientRect(), off = invDrag ? invDrag.off : [0, 0], C1 = BAG_CELL * uiK(bag); const x = Math.floor((ev.clientX - r.left) / C1) - off[0], y = Math.floor((ev.clientY - r.top) / C1) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };
+  const cellAt = ev => { const r = bag.getBoundingClientRect(), off = (invDrag && invDrag.off) || [0, 0], C1 = BAG_CELL * uiK(bag); const x = Math.floor((ev.clientX - r.left) / C1) - off[0], y = Math.floor((ev.clientY - r.top) / C1) - off[1]; return x < 0 || y < 0 || x >= BAG_W || y >= BAG_H ? -1 : y * BAG_W + x; };
   for (let i = 0; i < BAG_W * BAG_H; i++) {   // the empty grid underneath
     const el = document.createElement('div'); el.className = 'bcell' + (cov[i] >= 0 ? ' used' : '');
     el.style.gridColumn = (i % BAG_W) + 1; el.style.gridRow = ((i / BAG_W) | 0) + 1;
@@ -20505,12 +20507,13 @@ function renderInv() {
     el.draggable = true;
     el.addEventListener('dragstart', ev => {
       if (salvMode) { ev.preventDefault(); return; }
-      hideTip(); wantSlot(it, true); const r = el.getBoundingClientRect();
+      hideTip(); wantSlot(it, true, -1); const r = el.getBoundingClientRect();
       invDrag = { from: 'bag', i, it, off: [Math.floor((ev.clientX - r.left) / (BAG_CELL * uiK(el))), Math.floor((ev.clientY - r.top) / (BAG_CELL * uiK(el)))] };
       ev.dataTransfer.setData('text/plain', 'bag'); ev.dataTransfer.effectAllowed = 'move';
       setTimeout(() => el.classList.add('lift'), 0);
     });
     el.addEventListener('dragend', () => { el.classList.remove('lift'); invDrag = null; bagHover(-1); wantSlot(null, false); });
+    el._dd = { from: 'bag', i, it };
     bag.appendChild(el);
   });
   bag.ondragover = ev => {
@@ -20522,14 +20525,10 @@ function renderInv() {
   bag.ondragleave = ev => { if (!bag.contains(ev.relatedTarget)) bagHover(-1); };
   bag.ondrop = ev => {
     ev.preventDefault(); if (!invDrag) return;
-    const at = cellAt(ev), D = invDrag; invDrag = null; bagHover(-1);
-    if (at < 0) return;
-    if (D.from === 'bag') {
-      if (at === D.i) return;
-      if (!bagFitsAt(D.it, at, D.i)) { setStatus('거기엔 들어가지 않아요.'); return; }
-      C.bag[D.i] = null; C.bag[at] = D.it; saveDirty = true; sound('pick'); renderInv();
-    } else unequip(D.slot, at);
+    const at = cellAt(ev), D = invDrag; invDrag = null; bagHover(-1); wantSlot(null, false);
+    if (at >= 0) invDrop(D, { at });
   };
+  bag._cellAt = cellAt; invTouchDrag();
   $('bagcount').textContent = `${cov.filter(v => v >= 0).length}/${BAG_W * BAG_H}칸`;
   if ($('invmoney')) $('invmoney').innerHTML = `<img src="${iconURL('gold')}" alt=""> ${C.gold.toLocaleString()} <img src="${iconURL('dust')}" alt=""> ${(C.dust || 0).toLocaleString()}`;
   renderSheet();
@@ -20637,10 +20636,11 @@ function statLines(it) {
   return L;
 }
 // what equipping this would change, as the few numbers that matter
-function ifEquipped(it) {
+function ifEquipped(it, want) {
   const b = BASES[it.base], eq = C.equip;
   let slot = slotFor(b);
   if (b.kind === 'stab' && eq.main && BASES[eq.main.base].kind === 'stab' && !eq.off) slot = 'off';
+  if (want) slot = want;
   const cur = eq[slot];
   const saved = eq[slot], savedOff = eq.off;
   eq[slot] = it;
@@ -20669,11 +20669,14 @@ function itemMarks(el, it, where) {
   if (it.unid) { el.classList.add('unid'); el.insertAdjacentHTML('beforeend', '<i class="ib uq">?</i>'); unidCSS(); }   // 미확인: 아이콘은 어둡게, 왼쪽 아래 노란 ?
 }
 // which equipment slot this would go into: lit up while you hover or drag it
-function wantSlot(it, on) {
-  for (const e of document.querySelectorAll('#equip .slot.want')) e.classList.remove('want');
+// drag: 끄는 중이면 놓을 수 있는 칸을 모두(가방에서 -1, 장비 칸에서면 그 칸 이름: 반지 반대쪽·단검 반대 손)
+function wantSlot(it, on, drag) {
+  for (const e of document.querySelectorAll('#equip .slot.want, #equip .slot.over, #equip .slot.nope')) e.classList.remove('want', 'over', 'nope');
   if (!on || !it) return;
-  let slot; try { slot = ifEquipped(it).slot; } catch (e) { return; }
-  const el = document.querySelector(`#equip .slot[data-slot="${slot}"]`); if (el) el.classList.add('want');
+  let slots;
+  if (drag !== undefined) slots = SLOTS.map(s => s.id).filter(id => drag === -1 ? slotOk(it, id) : id !== drag && !moveCheck(drag, id));
+  else { try { slots = [ifEquipped(it).slot]; } catch (e) { return; } }
+  for (const id of slots) { const el = document.querySelector(`#equip .slot[data-slot="${id}"]`); if (el) el.classList.add('want'); }
 }
 let hoverItem = null;   // the item under the cursor in any grid, for L (lock)
 function toggleLock(it) {
@@ -20683,8 +20686,14 @@ function toggleLock(it) {
   setStatus(it.lock ? `잠갔어요: ${BASES[it.base].name} · 분해·팔기에서 빠져요` : `잠금을 풀었어요: ${BASES[it.base].name}`, 1.6);
   hideTip(); if (invOpen) renderInv(); else if (statsOpen) renderSheet(); if (townOpen) renderTown();
 }
-function compareLines(it) {
-  const { cur, after } = ifEquipped(it);
+const SLOT_SIDE = { ring1: '왼쪽 반지', ring2: '오른쪽 반지', main: '주무기', off: '보조 손' }, SIDE_WITH = { ring1: '왼쪽 반지와', ring2: '오른쪽 반지와', main: '주무기와', off: '보조 손과' };
+function compareLines(it, where) {
+  const S = where ? cmpSlots(it, where) : [];   // 반지 둘·단검 두 자루를 다 꼈으면 두 칸 따로
+  if (S.length > 1) return S.map(s => cmpRows(it, s, `${SIDE_WITH[s]} 바꾸면`)).join('');
+  return cmpRows(it);
+}
+function cmpRows(it, slot, head0) {
+  const { cur, after } = ifEquipped(it, slot);
   const before = ST, rows = [];
   const diff = (name, a, b2, fmt) => {
     const d = b2 - a;
@@ -20697,7 +20706,7 @@ function compareLines(it) {
   diff('막기', before.block, after.block, v => Math.round(v) + '%p');
   diff('치명타', before.crit, after.crit, v => Math.round(v) + '%p');
   diff('이동 속도', before.move, after.move, v => Math.round(v) + '%');
-  const head = cur ? '바꿔 끼면 내 수치' : '빈 칸에 끼면 내 수치';
+  const head = head0 || (cur ? '바꿔 끼면 내 수치' : '빈 칸에 끼면 내 수치');
   return `<hr><div style="color:#a49c8e">${head}</div>` + (rows.length ? rows.join('') : '<div style="color:#7d7688">달라지는 주요 수치 없음</div>');
 }
 // 비교창: 가방·상점·창고·바닥의 장비에 마우스를 올리면, 그 자리에 낀 장비 설명을 옆에 같이 띄운다.
@@ -20752,7 +20761,7 @@ function tipCard(it, where, vs, role) {
   const eff = effIlvl(it), req = `아이템 레벨 ${it.ilvl}${eff < it.ilvl ? ` <span style="color:#ffb347">(지금은 ${eff}만큼 · Lv ${it.ilvl - ILVL_OVER}부터 제 힘)</span>` : ''} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
   return `${head}<div class="th" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${it.unid ? '미확인 ' : ''}${b.name}</div><div class="sub">${kind}</div></span></div>
     ${big}${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
-    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' && !hid ? compareLines(it) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div>${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
+    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' && !hid ? compareLines(it, where) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div>${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
 }
 // 폰: 설명 카드 아래 누르는 버튼 줄(장착·팔기·사기·맡기기… · 잠그기 · 닫기). 물건을 한 번 더 눌러도 되지만, 잠그기는 폰에선 여기서만 할 수 있어요
 const TIP_ACT = { bag: '장착', equipped: '벗기', sell: '팔기', buy: '사기', smith: '고르기', smitheq: '고르기', stash: '꺼내기', stashbag: '맡기기' };
@@ -20764,13 +20773,17 @@ function tipActClick(ev) {
   if (a === 'lock') { toggleLock(it); return; }
   if (a === 'toss') { const i = C.bag.indexOf(it); hideTip(); if (touch.arm) touch.arm(null); if (i >= 0) tossItem(i); return; }   // 아이템 버리기
   if (a === 'go' && el && el.isConnected) { if (touch.arm) touch.arm(el); el.click(); }
+  if (a.startsWith('go:')) { const i = C.bag.indexOf(it); hideTip(); if (touch.arm) touch.arm(null); if (i >= 0) equipFromBag(i, a.slice(3)); }   // 반지 왼쪽·오른쪽, 단검 주무기·보조 손
   if (a === 'go5' && it.svc) { hideTip(); if (touch.arm) touch.arm(null); buySvc(it.svc, 5); }
 }
+const TWO_GO = { ring1: '왼쪽에', ring2: '오른쪽에', main: '주무기로', off: '보조 손에' };   // 반지 둘·단검 두 자루를 다 꼈을 때 장착 버튼 둘
 function tipActs(it, where) {
   if (!TOUCHY() || !(where in TIP_ACT)) return '';
   const price = where === 'sell' ? ` · ${sellPrice(it)}G` : where === 'buy' ? ` · ${shopPrice(it)}G` : '';
   const shut = where === 'sell' && it.lock, poor = where === 'buy' && C.gold < shopPrice(it);
-  const go = `<button type="button" data-ta="go" class="go${poor ? ' poor' : ''}"${shut ? ' disabled' : ''}>${shut ? '잠긴 장비' : (it.unid && where === 'bag' ? '식별' : it.buyback && where === 'buy' ? '되사기' : TIP_ACT[where]) + price}</button>`;
+  const two = where === 'bag' && !it.unid ? cmpSlots(it, where) : [];
+  const go = two.length > 1 ? two.map(s => `<button type="button" data-ta="go:${s}" class="go">${TWO_GO[s]}</button>`).join('')
+    : `<button type="button" data-ta="go" class="go${poor ? ' poor' : ''}"${shut ? ' disabled' : ''}>${shut ? '잠긴 장비' : (it.unid && where === 'bag' ? '식별' : it.buyback && where === 'buy' ? '되사기' : TIP_ACT[where]) + price}</button>`;
   const lock = where !== 'buy' ? `<button type="button" data-ta="lock" class="lk${it.lock ? ' on' : ''}">${it.lock ? '잠금 풀기' : '잠그기'}</button>` : '';
   const toss = where === 'bag' ? `<button type="button" data-ta="toss" class="ts"${it.lock ? ' disabled' : ''}>버리기</button>` : '';   // 가방: 발 앞 바닥에(tossItem), 잠긴 장비는 못 버림
   return `<div class="tact">${go}${lock}${toss}<button type="button" data-ta="x" class="x" aria-label="닫기">✕</button></div>`;
@@ -20791,50 +20804,87 @@ function cmpSlot(it, where) {   // which worn slot this item would go to, when a
   if (b.kind === 'stab' && eq.main && BASES[eq.main.base].kind === 'stab' && !eq.off) slot = 'off';
   return slot;
 }
-function tipCmpEl() {
-  let c = $('tipc');
-  if (!c && $('tip')) { c = document.createElement('div'); c.id = 'tipc'; $('tip').after(c); }
+// 반지 둘을 다 꼈거나 단검을 두 손에 다 들었으면 두 칸 모두와 견줌(착용 중 카드 둘)
+function cmpSlots(it, where) {
+  const slot = cmpSlot(it, where); if (!slot) return [];
+  const b = BASES[it.base], eq = C.equip, stab = x => x && BASES[x.base].kind === 'stab';
+  if (b.slot === 'ring' && eq.ring1 && eq.ring2) return ['ring1', 'ring2'];
+  if (b.kind === 'stab' && b.offOk && stab(eq.main) && stab(eq.off)) return ['main', 'off'];
+  return [slot];
+}
+function tipCmpEl(id = 'tipc') {
+  let c = $(id);
+  if (!c && $('tip')) { c = document.createElement('div'); c.id = id; (id === 'tipc' ? $('tip') : tipCmpEl()).after(c); if (id === 'tipc2') tipc2CSS(); }
   return c;
+}
+// 둘째 착용 중 카드(#tipc2)는 #tipc 모양을 그대로: #tipc가 든 CSS 규칙을 #tipc2로 한 번 베껴 둠(index·train·ui.css·game.js 안 규칙 모두)
+function tipc2CSS() {
+  if ($('tipc2css')) return;
+  const out = [], walk = rules => { for (const r of rules) {
+    if (r.cssRules && r.media) { const sub = []; const keep = out.length; walk(r.cssRules); sub.push(...out.splice(keep)); if (sub.length) out.push(`@media ${r.media.mediaText} { ${sub.join(' ')} }`); }
+    else if (r.selectorText && r.selectorText.includes('#tipc')) { const sel = r.selectorText.split(',').filter(x => x.includes('#tipc')).map(x => x.replace(/#tipc\b/g, '#tipc2')).join(','); out.push(`${sel} { ${r.style.cssText} }`); }
+  } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} }
+  const st = document.createElement('style'); st.id = 'tipc2css'; st.textContent = out.join('\n'); document.head.appendChild(st);
 }
 let tipFor = null;   // 폰: 설명을 띄운 물건과 그 칸(버튼 줄이 누를 곳)
 function showTip(it, ev, where) {
   if (salvMode) { hideTip(); return; }   // 분해 모드: 장비 설명 카드를 안 띄움(PC 올리기·폰 누르기 둘 다). 잠금 L은 hoverItem으로 그대로
   tipFor = { it, where, el: ev && ev.target && ev.target.closest ? ev.target.closest('.bitem, #inv .slot, #town .cell') : null };
-  const slot = cmpSlot(it, where);
+  const slots = cmpSlots(it, where), slot = slots[0] || null, two = slots.length > 1;
   let cur = slot ? C.equip[slot] || null : null;
   if (cur === it) cur = null;
-  $('tip').innerHTML = tipCard(it, where, cur, 'main');
+  $('tip').innerHTML = tipCard(it, where, two ? null : cur, 'main');   // 두 칸과 견줄 땐 줄마다 ▲▼ 없이, 아래 「…와 바꾸면」 두 묶음으로
   $('tip').style.display = 'block';
   rimTip($('tip'), it);
-  const c = tipCmpEl();
+  const c = tipCmpEl(), c2 = two ? tipCmpEl('tipc2') : $('tipc2');
   if (c) {
     if (cur) { c.innerHTML = tipCard(cur, 'equipped', it, 'cur'); c.style.display = 'block'; rimTip(c, cur); }
     else if (slot) { const sn = (SLOTS.find(x => x.id === slot) || {}).name || slot; c.innerHTML = `<div class="tag">착용 중</div><div class="sub" style="margin:4px 0 0">${sn} 칸이 비어 있어요</div>`; c.style.display = 'block'; rimTip(c, null); }
     else c.style.display = 'none';
   }
+  if (c2) {
+    const cur2 = two ? C.equip[slots[1]] : null;
+    if (cur2 && cur2 !== it) { c2.innerHTML = tipCard(cur2, 'equipped', it, 'cur').replace('착용 중</div>', `착용 중 · ${SLOT_SIDE[slots[1]]}</div>`); c2.style.display = 'block'; rimTip(c2, cur2); }
+    else c2.style.display = 'none';
+    if (two && cur) c.innerHTML = c.innerHTML.replace('착용 중</div>', `착용 중 · ${SLOT_SIDE[slot]}</div>`);
+  }
   moveTip(ev);
 }
 function moveTip(ev) {
   // the card under the mouse sits next to the cursor, the worn one beyond it, both on whichever side has room
-  const t = $('tip'), c = $('tipc'), two = c && c.style.display === 'block', gap = 6;
-  if (TOUCHY() && tipFor && tipFor.el && t.style.display === 'block') return placeTipTouch(t, two ? c : null, tipFor.el);
+  const t = $('tip'), cs = [$('tipc'), $('tipc2')].filter(c => c && c.style.display === 'block'), gap = 6;
+  if (TOUCHY() && tipFor && tipFor.el && t.style.display === 'block') return placeTipTouch(t, cs, tipFor.el);
   const k = uiK(t);   // 폰은 툴팁도 창처럼 키워 그림(transform)
-  const w = t.offsetWidth * k, h = t.offsetHeight * k, wc = two ? c.offsetWidth * k : 0, hc = two ? c.offsetHeight * k : 0, W = w + (two ? gap + wc : 0);
+  const w = t.offsetWidth * k, h = t.offsetHeight * k, ws = cs.map(c => c.offsetWidth * k), W = w + ws.reduce((a, v) => a + gap + v, 0);
   let right = ev.clientX + 18 + W <= innerWidth - 8;
   if (!right && ev.clientX - 18 - W < 8) right = ev.clientX < innerWidth / 2;
   const x = right ? ev.clientX + 18 : ev.clientX - 18 - w;
   const top = k => Math.max(8, Math.min(ev.clientY + 12, innerHeight - k - 8));
-  t.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; t.style.top = top(h) + 'px';
-  if (two) { const xc = right ? x + w + gap : x - gap - wc; c.style.left = Math.max(8, Math.min(xc, innerWidth - wc - 8)) + 'px'; c.style.top = top(hc) + 'px'; }
+  if (cs.length < 2) {
+    t.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; t.style.top = top(h) + 'px';
+    if (cs[0]) { const c = cs[0], wc = ws[0], xc = right ? x + w + gap : x - gap - wc; c.style.left = Math.max(8, Math.min(xc, innerWidth - wc - 8)) + 'px'; c.style.top = top(c.offsetHeight * k) + 'px'; }
+    return;
+  }
+  // 착용 중 카드 둘(반지 왼쪽·오른쪽, 단검 두 손): 그 너머로 나란히, 자리가 모자라면 위아래로 쌓고, 그래도 안 되면 줄째 화면 안으로
+  const room = right ? innerWidth - 8 - x : x + w - 8, hs = cs.map(c => c.offsetHeight * k), wm = Math.max(...ws);
+  if (W > room && w + gap + wm <= room && hs[0] + gap + hs[1] <= innerHeight - 16) {
+    t.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; t.style.top = top(h) + 'px';
+    const xc = right ? x + w + gap : x - gap - wm, y0 = Math.max(8, Math.min(ev.clientY + 12, innerHeight - 8 - hs[0] - gap - hs[1]));
+    cs.forEach((c, j) => { c.style.left = xc + 'px'; c.style.top = (j ? y0 + hs[0] + gap : y0) + 'px'; });
+    return;
+  }
+  const x0 = Math.max(8, Math.min(right ? x : x + w - W, innerWidth - 8 - W)), order = right ? [t, ...cs] : [...cs, t], wo = right ? [w, ...ws] : [...ws, w];
+  let xc = x0; order.forEach((c, j) => { c.style.left = xc + 'px'; c.style.top = top(c.offsetHeight * k) + 'px'; xc += wo[j] + gap; });
 }
 // 폰: 누른 물건 옆(자리가 넓은 쪽)에 설명 카드와 착용 중 카드를 나란히 — 서로 겹치지 않고, 누른 물건은 되도록 가리지 않고,
 // 화면 높이에 다 들어가게 배율을 줄여서(카드 안은 스크롤이 안 되니 잘리면 못 읽음). 두 카드는 같은 배율·같은 높이에서 시작
-function placeTipTouch(t, c, el, top = 8) {
+function placeTipTouch(t, cs, el, top = 8) {   // cs: 착용 중 카드들(없거나 하나·둘)
   const wk = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wk')) || 1, gap = 8, pad = 8;
-  const w0 = t.offsetWidth, h0 = t.offsetHeight, wc0 = c ? c.offsetWidth : 0, hc0 = c ? c.offsetHeight : 0;
-  const k = Math.min(wk, (innerHeight - top - pad) / Math.max(h0, hc0, 1), (innerWidth - pad * 2 - (c ? gap : 0)) / Math.max(w0 + wc0, 1));
-  for (const e of c ? [t, c] : [t]) { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k.toFixed(3)})`; }
-  const w = w0 * k, wc = wc0 * k, W = w + (c ? gap + wc : 0), H = Math.max(h0, hc0) * k;
+  const w0 = t.offsetWidth, h0 = t.offsetHeight, wcs = cs.map(c => c.offsetWidth), hc0 = Math.max(0, ...cs.map(c => c.offsetHeight)), sw0 = wcs.reduce((a, v) => a + v, 0);
+  const k = Math.min(wk, (innerHeight - top - pad) / Math.max(h0, hc0, 1), (innerWidth - pad * 2 - cs.length * gap) / Math.max(w0 + sw0, 1));
+  for (const e of [t, ...cs]) { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${k.toFixed(3)})`; }
+  const w = w0 * k, W = w + sw0 * k + cs.length * gap, H = Math.max(h0, hc0) * k;
   const r = el.getBoundingClientRect(), room = { L: r.left - pad, R: innerWidth - r.right - pad };
   const right = room.R >= W + 12 || (room.L < W + 12 && room.R >= room.L);   // 들어가는 쪽, 둘 다 안 되면 넓은 쪽
   let x0 = right ? r.right + 12 : r.left - 12 - W;
@@ -20842,15 +20892,16 @@ function placeTipTouch(t, c, el, top = 8) {
   const y0 = Math.max(top, Math.min(r.top + r.height / 2 - H * .3, innerHeight - pad - H));
   // 오른쪽 위 ✕ 닫기 버튼(#touchclose)을 덮으면 그 아래로 내려서 다시
   const cb = touch.close && touch.close.classList.contains('on') ? touch.close.getBoundingClientRect() : null;
-  if (cb && top < cb.bottom && x0 + W > cb.left - 4 && y0 < cb.bottom + 4) return placeTipTouch(t, c, el, Math.ceil(cb.bottom + 6));
-  // 설명 카드가 물건 쪽, 착용 중 카드는 그 너머
-  const xt = right ? x0 : x0 + (c ? wc + gap : 0), xc = right ? x0 + w + gap : x0;
+  if (cb && top < cb.bottom && x0 + W > cb.left - 4 && y0 < cb.bottom + 4) return placeTipTouch(t, cs, el, Math.ceil(cb.bottom + 6));
+  // 설명 카드가 물건 쪽, 착용 중 카드는 그 너머(둘이면 왼쪽·오른쪽 차례로)
+  const xt = right ? x0 : x0 + W - w;
   t.style.left = xt + 'px'; t.style.top = y0 + 'px';
-  if (c) { c.style.left = xc + 'px'; c.style.top = y0 + 'px'; }
+  let xc = right ? x0 + w + gap : x0;
+  cs.forEach((c, j) => { c.style.left = xc + 'px'; c.style.top = y0 + 'px'; xc += wcs[j] * k + gap; });
 }
 // 12/2 PC UI: 장비 툴팁 테두리를 등급 색으로 (디아블로4처럼). 버프·스킬 툴팁은 원래 청동 테두리
 function rimTip(el, it) { if (!el) return; if (it) el.style.setProperty('border-color', `color-mix(in srgb, ${itemCss(it)} 75%, #2a1a0a)`, 'important'); else el.style.removeProperty('border-color'); }
-function hideTip() { tipFor = null; $('tip').style.display = 'none'; $('tip').style.transform = ''; if ($('tipc')) $('tipc').style.transform = ''; rimTip($('tip'), null); if ($('tipc')) { $('tipc').style.display = 'none'; rimTip($('tipc'), null); } }
+function hideTip() { tipFor = null; $('tip').style.display = 'none'; $('tip').style.transform = ''; rimTip($('tip'), null); for (const id of ['tipc', 'tipc2']) { const c = $(id); if (c) { c.style.transform = ''; c.style.display = 'none'; rimTip(c, null); } } }
 function equipChanged() {
   const hpFrac = G.player.hp / ST.maxHp;
   ST = computeStats();
@@ -20873,8 +20924,7 @@ function equipFromBag(i, want) {
   // a second short blade goes to the off hand when the main hand already holds one and it is free
   if (b.kind === 'stab' && eq.main && BASES[eq.main.base].kind === 'stab' && !eq.off) slot = 'off';
   if (want) {   // dropped on a particular slot
-    const ok = want === slot || (want.startsWith('ring') && b.slot === 'ring') || (want === 'off' && b.kind === 'stab' && b.offOk && eq.main && BASES[eq.main.base].kind === 'stab');
-    if (!ok) { setStatus('그 칸에는 낄 수 없어요.'); return false; }
+    if (!slotOk(it, want)) { setStatus(want === 'off' && b.kind === 'stab' ? '보조 손 단검은 주무기도 단검일 때 들 수 있어요.' : '그 칸에는 낄 수 없어요.'); sound('fail'); return false; }
     slot = want;
   }
   if (slot === 'off' && b.slot === 'off' && eq.main && BASES[eq.main.base].hands === 2) { setStatus('양손 무기를 들고 있어서 방패를 들 수 없어요.'); return false; }
@@ -20891,6 +20941,109 @@ function equipFromBag(i, want) {
   sound('equip');
   equipChanged(); tutMark('gear');
   return true;
+}
+// 끌어 놓기로 그 칸에 낄 수 있는지(종류만, 레벨·미확인은 낄 때 따짐): 반지는 왼쪽·오른쪽 어디든, 무기는 주무기, 단검은 주무기가 단검이면 보조 손에도
+function slotOk(it, want) {
+  const b = BASES[it.base], eq = C.equip; if (!b) return false;
+  if (want === 'ring1' || want === 'ring2') return b.slot === 'ring';
+  if (want === 'main') return !!b.kind;
+  if (want === 'off') return b.slot === 'off' || (b.kind === 'stab' && !!b.offOk && !!eq.main && BASES[eq.main.base].kind === 'stab');
+  return !b.kind && b.slot === want;
+}
+// 장비 칸끼리 옮기기: 반지 왼쪽↔오른쪽(빈 칸으로도), 두 손에 든 단검 바꿔 쥐기. 안 되면 그 까닭
+function moveCheck(a, b) {
+  const eq = C.equip, A = eq[a], B = eq[b], ring = x => x === 'ring1' || x === 'ring2', hand = x => x === 'main' || x === 'off', stab = x => x && BASES[x.base].kind === 'stab';
+  if (!A || a === b) return '그 칸에는 낄 수 없어요.';
+  if (ring(a) && ring(b)) return '';
+  if (hand(a) && hand(b)) {
+    if (!stab(A) || !stab(B)) return a === 'main' && stab(A) ? '보조 손 단검은 주무기도 단검일 때 들 수 있어요.' : '그 칸에는 낄 수 없어요.';
+    return BASES[eq.main.base].offOk ? '' : '그 단검은 보조 손에 들 수 없어요.';
+  }
+  return '그 칸에는 낄 수 없어요.';
+}
+function moveEquip(a, b) {
+  const why = moveCheck(a, b); if (why) { setStatus(why); sound('fail'); return false; }
+  const eq = C.equip; [eq[a], eq[b]] = [eq[b] || null, eq[a]];
+  sound('equip'); equipChanged(); return true;
+}
+// 끌어 놓기 한 번(PC 마우스·폰 손가락 같이): D 끄는 것 {from: 'bag', i, it} | {from: 'equip', slot, it}, T 놓은 곳 {slot} | {at: 가방 칸}
+function invDrop(D, T) {
+  if (T.slot) {
+    if (D.from === 'bag') return C.bag[D.i] === D.it && equipFromBag(D.i, T.slot);
+    return D.slot !== T.slot && C.equip[D.slot] === D.it && moveEquip(D.slot, T.slot);
+  }
+  const at = T.at; if (at == null || at < 0) return false;
+  if (D.from === 'bag') {
+    if (at === D.i || C.bag[D.i] !== D.it) return false;
+    if (!bagFitsAt(D.it, at, D.i)) { setStatus('거기엔 들어가지 않아요.'); return false; }
+    C.bag[D.i] = null; C.bag[at] = D.it; saveDirty = true; sound('pick'); renderInv(); return true;
+  }
+  return C.equip[D.slot] === D.it && unequip(D.slot, at);
+}
+function slotOver(el, D) {   // 끄는 것이 이 칸 위에: 놓을 수 있으면 노란 테, 아니면 붉은 테
+  const ok = D.from === 'bag' ? slotOk(D.it, el.dataset.slot) : !moveCheck(D.slot, el.dataset.slot);
+  el.classList.toggle('over', ok); el.classList.toggle('nope', !ok);
+}
+// 폰: 손가락으로 끌어 놓기(HTML 끌어 놓기는 터치에서 안 돼요). 가방 물건이나 낀 장비를 누른 채 조금 움직이면 아이콘이 손가락 위를 따라오고,
+// 장비 칸에 놓으면 그 칸에(반지 오른쪽·단검 보조 손·칸끼리 바꾸기), 가방 칸에 놓으면 그 자리로, 다른 데 놓으면 그대로. 안 움직이고 떼면 원래 누르기(설명 → 한 번 더 누르면 장착)
+let tDrag = null;
+const TDRAG_LIFT = 26;   // 아이콘을 손가락보다 이만큼 위에(손가락에 가리지 않게). 놓는 자리도 아이콘 가운데로 잼
+function invTouchDrag() {
+  const inv = $('inv'); if (!inv || inv._td) return; inv._td = true;
+  const st = document.createElement('style'); st.id = 'tdragcss';
+  st.textContent = `html.touch #inv .bitem, html.touch #equip .slot { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#equip .slot.over { outline: 2px solid #ffd24a; outline-offset: 2px; animation: none; } #equip .slot.nope { outline: 2px solid #e04a3a; outline-offset: 2px; animation: none; }
+#equip .slot.lift { opacity: .35; }
+#tdrag { position: fixed; z-index: 80; pointer-events: none; display: flex; align-items: center; justify-content: center; border: 2px solid; background: rgba(34, 26, 18, .82); box-shadow: 0 3px 0 rgba(0,0,0,.6); opacity: .92; }
+#tdrag img { image-rendering: pixelated; width: 80%; height: 80%; object-fit: contain; }`;
+  document.head.appendChild(st);
+  const pt = ev => ({ clientX: ev.clientX, clientY: ev.clientY - TDRAG_LIFT });
+  const target = p => {   // 손가락 위 아이콘 가운데가 가리키는 곳
+    const e = document.elementFromPoint(p.clientX, p.clientY), slot = e && e.closest && e.closest('#equip .slot');
+    if (slot) return { slot: slot.dataset.slot, el: slot };
+    const bag = $('bag'); if (e && bag.contains(e) && bag._cellAt) return { at: bag._cellAt(p) };
+    return null;
+  };
+  const clear = () => { for (const e of document.querySelectorAll('#equip .slot.over, #equip .slot.nope')) e.classList.remove('over', 'nope'); bagHover(-1); };
+  const show = ev => {
+    const T = target(pt(ev)), D = tDrag.D; clear();
+    if (T && T.slot) { if (!(D.from === 'equip' && D.slot === T.slot)) slotOver(T.el, D); }
+    else if (T && T.at >= 0) bagHover(T.at, D.it, bagFitsAt(D.it, T.at, D.from === 'bag' ? D.i : -1));
+    const g = tDrag.g; g.style.left = (ev.clientX - tDrag.gx) + 'px'; g.style.top = (ev.clientY - TDRAG_LIFT - tDrag.gy) + 'px';
+  };
+  const begin = ev => {
+    const { el, D } = tDrag, r = el.getBoundingClientRect(), k = uiK($('bag')), cell = BAG_CELL * k;
+    tDrag.on = true; hideTip(); if (touch.arm) touch.arm(null);
+    // 가방 물건: 누른 칸을 기준으로(가방에 놓을 때 그 칸이 손가락 자리로), 장비 칸: 왼쪽 위 칸
+    const [w, h] = itemSize(D.it), gw = D.from === 'bag' ? r.width : w * cell, gh = D.from === 'bag' ? r.height : h * cell;
+    D.off = D.from === 'bag' ? [Math.min(w - 1, Math.floor((tDrag.x0 - r.left) / cell)), Math.min(h - 1, Math.floor((tDrag.y0 - r.top) / cell))] : [0, 0];
+    tDrag.gx = D.from === 'bag' ? tDrag.x0 - r.left : cell / 2; tDrag.gy = D.from === 'bag' ? tDrag.y0 - r.top : cell / 2;
+    const g = document.createElement('div'); g.id = 'tdrag'; g.style.width = gw + 'px'; g.style.height = gh + 'px'; g.style.borderColor = itemCss(D.it);
+    g.innerHTML = `<img src="${iconURL(D.it.base)}" alt="">`; document.body.appendChild(g); tDrag.g = g;
+    invDrag = D; el.classList.add('lift'); wantSlot(D.it, true, D.from === 'bag' ? -1 : D.slot);
+  };
+  const end = (ev, drop) => {
+    const T = tDrag && tDrag.D;
+    if (tDrag && tDrag.on) {
+      const tg = drop ? target(pt(ev)) : null;
+      clear(); wantSlot(null, false); if (tDrag.g) tDrag.g.remove(); if (tDrag.el.isConnected) tDrag.el.classList.remove('lift');
+      invDrag = null; touch.dragEnd = performance.now();
+      if (tg) invDrop(T, tg);
+    }
+    tDrag = null;
+  };
+  inv.addEventListener('pointerdown', ev => {
+    if (ev.pointerType !== 'touch' || salvMode || tDrag) return;
+    const el = ev.target.closest && ev.target.closest('#bag .bitem, #equip .slot'); if (!el || !el._dd) return;
+    tDrag = { el, D: { ...el._dd }, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, on: false };
+  });
+  addEventListener('pointermove', ev => {
+    if (!tDrag || ev.pointerId !== tDrag.id) return;
+    if (!tDrag.on) { if (Math.hypot(ev.clientX - tDrag.x0, ev.clientY - tDrag.y0) < 10) return; begin(ev); }
+    ev.preventDefault(); show(ev);
+  }, { passive: false });
+  addEventListener('pointerup', ev => { if (tDrag && ev.pointerId === tDrag.id) end(ev, true); });
+  addEventListener('pointercancel', ev => { if (tDrag && ev.pointerId === tDrag.id) end(ev, false); });
 }
 function unequip(slot, at = -1) {
   const it = C.equip[slot]; if (!it) return false;

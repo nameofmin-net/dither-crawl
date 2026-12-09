@@ -17260,7 +17260,20 @@ function smoothPose(p, o) {
 }
 function heroPose(p) {
   const o = heroPoseRaw(p);
+  o.br = heroBreath(p, o);
   return smoothPose(p, o);
+}
+/* 숨쉬기 (12/9 사용자: 가만히 있으면 숨쉬는 모션): 서 있으면 가슴·어깨가 천천히 오르고(들숨) 잠깐 멈췄다 내려가요(날숨).
+   어깨선이 1픽셀(BREATH_Z, z .089 = 화면 1픽셀)만 올라 머리·팔·손에 든 무기가 같이 오르고 다리는 그대로라 화면이 떨리지 않아요.
+   걷기·공격·스킬·구르기·모으기 같은 걸 하면 바로 사라지고, 멈추면 천천히 돌아와요 */
+const BREATH_T = 3.4, BREATH_Z = .09;
+function heroBreath(p, o) {
+  const now = G.time, dt = clamp(now - (p.brT ?? now), 0, .1); p.brT = now;
+  const busy = (o.gaitK || 0) > .05 || o.free || o.air || p.atk > 0 || p.mv || p.hold || p.dash || p.charge || p.leap || p.roll > 0 || p.hurt > 0 || p.heldZ > 0 || p.sPose || p.skAnim || p.chan || p.bwA;
+  p.brK = clamp((p.brK || 0) + (busy ? -dt * 8 : dt * 1.2), 0, 1);
+  const u = (now / BREATH_T + (p.bob || 0)) % 1;   // 들숨 .4 · 멈춤 .1 · 날숨 .4 · 쉼 .1
+  const b = u < .4 ? EASE.inOutQuad(u / .4) : u < .5 ? 1 : u < .9 ? 1 - EASE.inOutQuad((u - .5) / .4) : 0;
+  return p.brV = b * EASE.inOutQuad(p.brK);
 }
 function heroPoseRaw(p) {
   const o = heroPoseBase(p);
@@ -17766,7 +17779,7 @@ function heroFigure(px, py, yaw, pose, t) {
   // 체중 이동: shift slides the hips (and everything above) forward or back over planted feet
   // 앉기 (12/2 야영지): pose.hipZ로 엉덩이 높이를 바로 정하고, pose.legs{R,L}로 두 발을 제자리에 둬요(무릎은 발차기처럼 두 마디 IK)
   const hipZ = pose.hipZ ?? 1.28 - crouch * .4, hipA = -crouch * .15 + (pose.shift || 0), seat = pose.seat || 0;
-  const shA = hipA + Math.sin(lean) * .95, shZ = hipZ + Math.cos(lean) * .95;
+  const shA = hipA + Math.sin(lean) * .95, shZ = hipZ + Math.cos(lean) * .95 + (pose.br || 0) * BREATH_Z;   // 숨쉬기: 어깨선이 오르내려요 (heroBreath)
   const neck = P(shA, 0, shZ + .08), head = P(shA + Math.sin(lean) * .32, 0, shZ + .36);
   // 고개: the face can turn on its own (look), ahead of the shoulders; hair, eyes, nose and helm follow the face
   const lk = pitch ? 0 : clamp((pose.look ?? 0) + ((pose.twist || 0) - (pose.twG || 0)) * .6, -1.3, 1.3), lc = Math.cos(lk), ls = Math.sin(lk);   // 걸음으로 도는 어깨(twG)는 고개가 따라가지 않아요
@@ -17960,9 +17973,9 @@ function hold2h(p, fx, fy, kind) {
   const d = [(fx * Math.cos(yi) - sx * Math.sin(yi)) * cp, (fy * Math.cos(yi) - sy * Math.sin(yi)) * cp, -Math.sin(pt)];
   if (kind === 'smash') {   // 양손 둔기 (12/8): 오른손은 자루 끝(오른쪽 허리 앞), 왼손은 자루 가운데, 머리는 가슴을 가로질러 왼쪽 위 대각선
     const M = HOLD_MACE; let df = M.df, ds = M.ds + sw * .6, dz = 1; const l = Math.hypot(df, ds, dz); df /= l; ds /= l; dz /= l;
-    return { f: M.f - armSwingPhase(p) * .05 * K, s: M.s, z: M.z - bob, d: [fx * df + sx * ds, fy * df + sy * ds, dz], gap: M.gap };
+    return { f: M.f - armSwingPhase(p) * .05 * K, s: M.s, z: M.z - bob + (p.brV || 0) * BREATH_Z * .7, d: [fx * df + sx * ds, fy * df + sy * ds, dz], gap: M.gap };
   }
-  return { f: H.f + .04 * K - armSwingPhase(p) * .07 * K, s: H.s, z: H.z - bob, d, gap: H.gap };   // 팔 흔들기(12/5): 오른쪽 어깨가 뒤로 돌 땐 자루도 조금 뒤로
+  return { f: H.f + .04 * K - armSwingPhase(p) * .07 * K, s: H.s, z: H.z - bob + (p.brV || 0) * BREATH_Z * .7, d, gap: H.gap };   // 팔 흔들기(12/5): 오른쪽 어깨가 뒤로 돌 땐 자루도 조금 뒤로
 }
 // where the weapon tip is during a swing (or at rest), for each kind of weapon
 function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {

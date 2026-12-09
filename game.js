@@ -17206,7 +17206,7 @@ function heroLook(p) {
   const eq = C.equip, b = id => eq[id] && BASES[eq[id].base];
   const chest = b('chest'), head = b('head'), hands = b('hands'), feet = b('feet');
   const look = {
-    shirt: chest ? chest.color : HERO.stripe, stripe: chest ? chest.color2 : HERO.stripe, hem: !!chest,   // 기본 옷(12/8): 줄무늬·튜닉 자락 없는 민무늬 셔츠
+    shirt: chest ? chest.color : HERO.stripe, stripe: chest ? chest.stripe || chest.color2 : HERO.stripe, hem: !!chest,   // 기본 옷(12/8): 줄무늬·튜닉 자락 없는 민무늬 셔츠
     legs: HERO.legs, hair: (LOOK_HAIR[(C.look || {}).hair] || LOOK_HAIR[0]).c, skin: (LOOK_SKIN[(C.look || {}).skin] || LOOK_SKIN[0]).c,
     helm: head ? head.color : null, glove: hands ? hands.color : null, boot: feet ? feet.color : null,
   };
@@ -17220,7 +17220,7 @@ function heroLook(p) {
   look.chestKind = chest ? chestStyle(eq.chest.base) : null; look.handKind = hands ? handStyle(eq.hands.base) : null; look.footKind = feet ? footStyle(eq.feet.base) : null;
   look.pauldron = chest && (look.chestKind === 'plate' || (look.chestKind === 'mail' && (chest.armor || 0) >= 14)) ? (chest.color2 || chest.color) : null;
   look.belt = chest ? (chest.color2 || [92, 74, 60]) : null;
-  look.neck = eq.neck ? iconAccent(eq.neck.base) : null;
+  look.neck = eq.neck ? iconAccent(eq.neck.base) : null; look.neckChain = eq.neck && BASES[eq.neck.base] && BASES[eq.neck.base].chain || null;   // 줄 색: 아이템 chain (없으면 금줄)
   look.ring = eq.ring1 || eq.ring2 ? iconAccent((eq.ring1 || eq.ring2).base) : null;
   look.relic = eq.relic ? iconAccent(eq.relic.base) : null;
   look.cuff = hands && eq.hands.rarity >= 2 ? shade(hands.color2 || hands.color, 1.4) : null;
@@ -17234,8 +17234,8 @@ function heroLook(p) {
   // 착용 고도화: each piece reads at a glance — helm shapes, a chest emblem, gauntlet cuffs, knee guards
   const hh = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   look.helmTrim = head ? (head.color2 ? shade(head.color2, 1.1) : shade(head.color, .7)) : null;
-  look.emblem = chest ? shade(chest.color2 || chest.color, 1.45) : null;
-  look.tabard = chest ? (chest.color2 || null) : null;
+  look.emblem = chest && chest.tabard !== false ? shade(chest.color2 || chest.color, 1.45) : null;   // tabard: false면 앞판·문장 없이 (아이콘대로)
+  look.tabard = chest && chest.tabard !== false ? (chest.color2 || null) : null;
   look.gauntlet = look.handKind === 'gauntlet' ? hands.color : null;
   look.knee = feet && (grey(feet.color) || (feet.armor || 0) >= 7) ? (feet.color2 || feet.color) : null;
   const capeC = LOOK_CAPE[(C.look || {}).cape];
@@ -17931,7 +17931,7 @@ function heroFigure(px, py, yaw, pose, t) {
   if (t.chestKind === 'robe') { add(shR, lerp3(shR, elbowR, .9), .14, .16, shirt, tm); add(shL, lerp3(shL, elbowL, .9), .14, .16, shirt, tm); }   // 법복: 넓은 소매
   if (t.mat === 'plate') add(P(shA + .26, 0, shZ - .1), P(hipA + .24, 0, hipZ + .2), .06, .05, () => t.shirt.map(v => Math.min(255, v + 40)), 'plate');   // 가슴판 능선
   if (t.belt) add(P(hipA + .02, .3, hipZ + .1), P(hipA + .02, -.3, hipZ + .1), .09, .09, () => t.belt);
-  if (t.neck) { add(P(shA + .2, -.12, shZ - .02), P(shA + .26, 0, shZ - .16), .025, .025, () => [214, 176, 96]); add(P(shA + .26, 0, shZ - .2), P(shA + .26, 0, shZ - .2), .075, .075, () => t.neck); }
+  if (t.neck) { add(P(shA + .2, -.12, shZ - .02), P(shA + .26, 0, shZ - .16), .025, .025, () => t.neckChain || [214, 176, 96]); add(P(shA + .26, 0, shZ - .2), P(shA + .26, 0, shZ - .2), .075, .075, () => t.neck); }
   if (t.ring) add(handR, handR, .06, .06, () => t.ring);
   if (!pitch) {
     if (t.tabard) add(P(shA + .17, 0, shZ - .12), P(hipA + .19, 0, hipZ - .18), .12, .07, () => t.tabard);   // a cloth panel down the front

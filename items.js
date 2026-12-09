@@ -177,7 +177,7 @@ const BASES = {
   shd_n08: {"name": "흑요석 방패", "type": "방패", "slot": "off", "req": 1, "region": 5, "armor": 16, "block": 25, "color": [60, 50, 70], "color2": [10, 0, 20], "form": "round", "icon": "shd_001", "desc": "흑요석 방패. 가볍고 빨리 들어요."},
   shd_n09: {"name": "폭풍 큰방패", "type": "방패", "slot": "off", "req": 1, "region": 6, "armor": 18, "block": 30, "color": [100, 120, 170], "color2": [50, 70, 120], "form": "tower", "icon": "shd_001", "desc": "폭풍 큰방패. 크고 무거워 잘 막아요."},
   shd_n10: {"name": "별자리 방패", "type": "방패", "slot": "off", "req": 1, "region": 7, "armor": 21, "block": 29, "color": [90, 70, 150], "color2": [40, 20, 100], "form": "kite", "icon": "shd_001", "desc": "별자리 방패. 아래가 뾰족해 다리까지 가려요."},
-  acc_rg_n01: {"name": "은 고리", "type": "반지", "slot": "ring", "req": 1, "imp": {"hp": 10}, "icon": "acc_rg_001", "desc": "이끼 숲에서 주운 반지이에요."},
+  acc_rg_n01: {"name": "은 고리", "type": "반지", "slot": "ring", "req": 1, "accent": [222, 226, 236], "imp": {"hp": 10}, "icon": "acc_rg_001", "desc": "이끼 숲에서 주운 반지이에요."},
   acc_rg_n02: {"name": "송진 반지", "type": "반지", "slot": "ring", "req": 1, "imp": {"crit": 2}, "icon": "acc_rg_001", "desc": "이끼 숲에서 주운 반지이에요."},
   acc_rg_n03: {"name": "물방울 반지", "type": "반지", "slot": "ring", "req": 1, "region": 1, "imp": {"res_cold": 10}, "icon": "acc_rg_001", "desc": "안개 늪에서 주운 반지이에요."},
   acc_rg_n04: {"name": "갈대 매듭 반지", "type": "반지", "slot": "ring", "req": 1, "region": 1, "imp": {"onkill": 1}, "icon": "acc_rg_001", "desc": "안개 늪에서 주운 반지이에요."},
@@ -248,12 +248,12 @@ const BASES = {
     desc: '등불 나루 뱃사람들이 걸고 다니는 부적이에요. 불, 냉기, 번개를 조금씩 막아요.' },
   acc_rl_001: { name: '등불 유리병', type: '유물', slot: 'relic', req: 1, imp: { regen: 1 },
     desc: '등불 기름이 반쯤 찬 유리병이에요. 허리에 매달면 상처가 조금씩 아물어요.' },
-  acc_rl_002: { name: '큰뿔 조각', type: '유물', slot: 'relic', req: 1, imp: { atk: 6 },
+  acc_rl_002: { name: '큰뿔 조각', type: '유물', slot: 'relic', req: 1, accent: [228, 214, 180], imp: { atk: 6 },
     desc: '큰뿔 이끼뿔의 부러진 뿔이에요. 쥐고 있으면 힘이 솟아요.' },
   // 전사 장비 · 어디서나 (12/10): 판금·사슬, 아이콘은 32x32로 따로 그림 (AA_DRAW)
   arm_hd_w01: { mat: 'plate', name: '쇠 투구', type: '투구', slot: 'head', req: 1, armor: 6, hp: 10, color: [138, 144, 156], color2: [92, 96, 108], icon: 'arm_hd_001',
     desc: '쇠띠로 이어 붙인 둥근 투구예요. 코와 볼을 가려 주는 첫 전사의 투구예요.' },
-  arm_ch_w01: { mat: 'mail', name: '사슬 셔츠', type: '상의', slot: 'chest', req: 1, armor: 10, hp: 19, color: [140, 148, 162], color2: [110, 78, 50], icon: 'arm_ch_001',
+  arm_ch_w01: { mat: 'mail', name: '사슬 셔츠', type: '상의', slot: 'chest', req: 1, armor: 10, hp: 19, color: [140, 148, 162], color2: [110, 78, 50], stripe: [112, 118, 132], tabard: false, icon: 'arm_ch_001',
     desc: '쇠고리를 하나하나 엮은 짧은 소매 사슬옷이에요. 누빈 옷 위에 껴입어요.' },
   arm_gl_w01: { mat: 'plate', name: '쇠 장갑', type: '장갑', slot: 'hands', req: 1, armor: 4, hp: 4, color: [140, 148, 162], color2: [200, 160, 80], icon: 'arm_gl_001',
     desc: '손가락 마디마다 쇠판을 댄 장갑이에요. 주먹을 쥐면 쇳소리가 나요.' },
@@ -261,7 +261,7 @@ const BASES = {
     desc: '정강이와 무릎을 덮는 쇠판에 발등판을 겹쳐 단 장화예요.' },
   arm_ck_w01: { mat: 'cloth', name: '문장 망토', type: '망토', slot: 'cloak', cloak: 'cape', crest: 'shield', req: 1, armor: 3, hp: 6, color: [140, 38, 44], color2: [214, 172, 90], imp: { armor: 4 }, icon: 'arm_ck_001',
     desc: '등에 방패와 망치를 수놓은 붉은 모직 망토예요. 놋쇠 걸쇠로 어깨에 채워요.' },
-  acc_nk_w01: { name: '쇠 인식표', type: '목걸이', slot: 'neck', req: 1, imp: { hp: 14 }, icon: 'acc_nk_001',
+  acc_nk_w01: { name: '쇠 인식표', type: '목걸이', slot: 'neck', req: 1, accent: [196, 202, 214], chain: [128, 134, 148], imp: { hp: 14 }, icon: 'acc_nk_001',
     desc: '구슬 사슬에 꿴 쇠패 두 장이에요. 이름과 소속이 찍혀 있어요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
@@ -915,6 +915,7 @@ function iconMainColor(baseId) {   // the colour an item mostly is: used to dres
   return best ? ICON_RGB[best[0]] : [200, 200, 200];
 }
 function iconAccent(baseId) {   // the brightest non-white colour: gems, glints
+  { const b = typeof BASES !== 'undefined' && BASES[baseId]; if (b && b.accent) return b.accent; }   // 따로 그린 아이콘(AA_DRAW)은 아이템이 정함
   const g = iconGrid(baseId); let best = null, bl = -1;
   for (const r of g) for (const c of r) { if (c === '.' || c === 'k' || c === 'x') continue; const q = ICON_RGB[c], l = Math.max(...q) - Math.min(...q); if (l > bl) { bl = l; best = q; } }
   return best || [255, 230, 160];

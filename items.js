@@ -208,7 +208,7 @@ const BASES = {
   acc_rl_n09: {"name": "병 속의 번개", "type": "유물", "slot": "relic", "req": 1, "region": 6, "imp": {"light": 26}, "icon": "acc_rl_001", "desc": "폭풍 첨탑에서 주운 유물이에요."},
   acc_rl_n10: {"name": "떨어진 별 부스러기", "type": "유물", "slot": "relic", "req": 1, "region": 7, "imp": {"atk": 20, "crit": 8}, "icon": "acc_rl_001", "desc": "별빛 틈에서 주운 유물이에요."},
   wpn_dg_001: { name: '갈대 단검', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, min: 5, max: 8, interval: .20, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 2, kind: 'stab',
-    desc: '갈대 끈을 감은 사냥꾼의 단검이에요. 보조 손에 하나 더 들 수 있어요.' },
+    desc: '갈대 끈을 감은 사냥꾼의 단검이에요. 보조 손에 하나 더 들면 한 번에 두 손으로 찔러요.' },
   wpn_1h_001: { name: '나루 순찰검', type: '한손검', slot: 'main', hands: 1, req: 1, min: 10, max: 14, interval: .30, range: 1.4, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     desc: '등불 나루 경비대가 쓰는 검이에요. 방패와 함께 들 수 있어요.' },
   wpn_2h_001: { name: '나무꾼 대검', type: '양손검', slot: 'main', hands: 2, req: 1, min: 20, max: 28, interval: .55, range: 1.7, stat: '힘', kb: .7, hs: .09, groggy: 8, kind: 'cleave',

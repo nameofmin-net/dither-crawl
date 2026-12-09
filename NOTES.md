@@ -212,3 +212,9 @@
 - 사용자: 단검도 무릎을 살짝 굽혀 자세를 낮추고 한 손은 앞, 한 손은 뒤로(암습 자세). game.js DG_REST(HOLD_SHLD 아래): 서 있으면 heroPoseBase가 몸을 crouch +.44·lean +.26·stance .3·twist −.32(왼발·왼어깨 앞, 고개는 앞)로, drawHero가 왼손을 가슴 앞(L, 칼끝은 적 쪽 Ld)·오른손을 허리 뒤(R, 거꾸로 쥔 듯 칼끝 뒤·아래 Rd, weaponTip 쉬는 자리)로. 숨쉬기(brV)에 손도 .6만큼 오르내림.
 - 세기 p.dgW = dgRestK(p)(격투 몸짓·돌진·도약·구르기·스킬 자세·채널링·프롤로그면 빨리 풀고 끝나면 .3초쯤에 다시) × (1 − gaitK): 걸을 땐 예전 팔 흔들기 그대로(12/5 사용자가 팔이 앞으로만 다니는 걸 싫어함), 멈추면 자세. 공격은 이 자세에서 나가고(공격이 손을 잡은 만큼 공격 자리), 단검 모으기도 이 손 자리에서 이어짐. tipOf: 단검은 쉬는 자리 ↔ 공격 칼끝을 섞을 때 길이를 지켜 거꾸로 쥔 칼이 짧아지지 않게.
 - 도감 st_ 스킬 GIF 16개 다시 찍음(st_u_haste는 CROP=56,24,240,180). 찍기: /tmp/dshot/turn.js(train.html 8방향 stand·walk·seq, ROOT 비교), 사진 project-files/dagger-stance/.
+
+## 12/9 쌍단검 두 번 찌르기, 단검 파고들기
+- 사용자: 단검을 두 손에 끼면 두 번씩 공격하는 모션, 한 손만 껴도 짧은 사거리 개선. 예전 쌍수는 누를 때마다 손을 번갈아 한 번씩(간격 ×.87).
+- 쌍단검(game.js KINDS 아래 DG_PAIR·dgBasic·dgPairTick): 한 번 누르면 오른손(atkDir −1, 칼끝이 오른쪽에서 가운데로) → 오른손이 거두는 동작의 DG_PAIR_GO(.3)에서 왼손(offTurn, atkDir +1, 바람 DG_PAIR_WIND .6배)이 잇달아 — 칼자국이 X자로 엇갈림. actTick이 p.dgPair === p.act일 때만 둘째를 냄(스킬 휘두르기·구르기·채널·잠금·격투 몸짓이 끼면 취소). 둘을 합친 간격 = 한 번 찌르는 간격 × 1.7, 한 번마다 그 손 피해 그대로 → 초당 피해 한 자루의 약 1.18배(예전 1.15배). ST.interval은 이제 한 번 찌르는 간격(.87 뺌), ST.dps는 쌍수면 ×2/1.7, 능력치 창 공격 간격은 두 번 합친 값「(쌍수 두 번씩)」. 첫 찌르기는 밀침 ×.2(dealDamageNow pair1: 안 그러면 첫 칼에 밀려 왼손이 헛침).
+- 파고들기(dgBasic, 한 자루·두 자루 다): 칼끝에 이미 닿는 적(사거리 + 몸, 부채꼴 KINDS.stab.arc + .3)이 없고 노린 적(fsAim)이 칼끝 밖이면 찌르기 전에 fsDashIn으로 미끄러져 붙음(DG_IN_MAX 2칸, 사거리 −.35까지, 보랏빛 잔상·속도선 DG_IN_COL, fsDashIn에 색 인자 추가). 붙는 시간만큼 바람·쿨이 늘어남. 프롤로그·마을은 안 함.
+- 도감: m_dg 설명 바꿈, m_dg_dash(한 자루, 3.3칸) 추가. 전후 GIF project-files/dagger-dual/(찍기 /tmp/dgshot/rec.js: OLD·NEW 두 판 도감 모션을 가짜 시계로 나란히).

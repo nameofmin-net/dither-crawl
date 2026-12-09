@@ -29,6 +29,11 @@ const KINDS = {
   staff:  { wind: .13, dur: .07, rec: .16, arc: 0,   from: 1,  slow: .5,  lunge: .05 },   // 지팡이: raise, point, a bolt leaves the head
   fist:   { wind: .05, dur: .07, rec: .1,  arc: .75, from: .35, slow: .62, lunge: .2 },   // 주먹: 턱 앞 가드에서 짧게 당겼다가 곧게 뻗는다
 };
+// 쌍단검 두 번 찌르기(12/9 사용자: 두 손에 끼면 두 번씩): 한 번 누르면 오른손 → 왼손이 잇달아 찔러요(dgBasic·dgPairTick). 둘을 합친 시간은 한 번 찌르는 간격의
+// DG_PAIR배이고 한 번마다 그 손 무기 피해 그대로라 초당 피해는 한 자루의 약 1.18배(예전 번갈아 치기 1.15배). DG_PAIR_GO: 오른손이 거두는 동작의 이만큼에서 왼손이 나가요
+const DG_PAIR = 1.7, DG_PAIR_GO = .3, DG_PAIR_WIND = .6;
+// 단검 파고들기(12/9 사용자: 짧은 사거리 개선): 노린 적이 칼끝 밖이면(DG_IN_MAX칸까지) 평타가 나가기 전에 순식간에 미끄러져 붙어요. 이미 닿는 적이 앞에 있으면 안 가요
+const DG_IN_MAX = 2, DG_IN_COL = [206, 200, 238];
 // 주먹 연타(12/1): 오른손 잽 → 왼손 스트레이트 → 오른손 훅(옆에서 휘감아 넓게·묵직하게) → 앞차기 → 날아 차기(마무리, 날려 보냄). fistCombo
 const FIST_HOOK = { wind: .1, dur: .09, rec: .16, arc: 1.25, lunge: .32 }, FIST_COMBO_GAP = .5;
 const fistForm = A => (A.power ? 'power' : A.hook ? 'hook' : 'jab');
@@ -3467,12 +3472,12 @@ function computeStats() {
   const main = eq.main, off = eq.off;
   st.mainBase = main ? BASES[main.base] : FIST;
   st.dual = !!(main && off && BASES[off.base].kind === 'stab');
-  st.interval = Math.max(.12, st.mainBase.interval / (1 + st.aspd / 100) * (st.dual ? .87 : 1));
+  st.interval = Math.max(.12, st.mainBase.interval / (1 + st.aspd / 100));   // 한 번 찌르는 간격 (쌍단검은 한 번 누르면 두 번: 그 둘에 DG_PAIR배)
   // average damage per second, for the sheet and the tooltip compare
   const handAvg = it => { if (!it) return (FIST.min + FIST.max) / 2; const s = itemStats(it); return (s.min + s.max) / 2; };
   const avg = st.dual ? (handAvg(main) + handAvg(off)) / 2 : handAvg(main);
   const elem = (st.fire + st.cold + st.light) / 100;
-  st.dps = avg * ((1 + st.atk / 100) * (1 + st.crit / 100) + elem) / st.interval;
+  st.dps = avg * ((1 + st.atk / 100) * (1 + st.crit / 100) + elem) / st.interval * (st.dual ? 2 / DG_PAIR : 1);
   return st;
 }
 // 힘·민첩 add damage, more when they are the weapon's main stat; 민첩 also speeds attacks; 활력 adds health
@@ -8658,13 +8663,13 @@ function spinKick(k) {
 // 노리는 적: 조준 방향에서 크게 벗어나지 않은 가까운 적
 const fsAim = r => { const p = G.player, e = aimFoe(r); return e && Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw)) < .9 ? e : null; };
 // 파고들기: 노리는 적이 want칸(몸 둘레 밖)보다 멀면 순식간에 미끄러져 붙어요(max칸까지). 걸리는 시간(초)을 돌려줘요, 안 가면 0
-function fsDashIn(p, tg, want, max = 2.9) {
+function fsDashIn(p, tg, want, max = 2.9, col = [236, 226, 204]) {
   if (!tg || !alive(tg) || p.rootT > 0 || p.dash) return 0;
   const gap = Math.hypot(tg.x - p.x, tg.y - p.y) - tg.r - want; if (gap < .3) return 0;
   const len = Math.min(gap, max), T = .06 + .028 * len, a = Math.atan2(tg.y - p.y, tg.x - p.x), c = Math.cos(a), s = Math.sin(a);
-  p.yaw = a; p.dash = { t: T, T, vx: c * len / T, vy: s * len / T, noHit: true, col: [236, 226, 204] };
-  fsSpeed(p.x - c * .5, p.y - s * .5, p.x + c * len, p.y + s * len, T + .17);
-  heroGhost([236, 226, 204], .16, .55, .035); later(T * .5, () => heroGhost([236, 226, 204], .14, .45, .03));
+  p.yaw = a; p.dash = { t: T, T, vx: c * len / T, vy: s * len / T, noHit: true, col };
+  fsSpeed(p.x - c * .5, p.y - s * .5, p.x + c * len, p.y + s * len, T + .17, col);
+  heroGhost(col, .16, .55, .035); later(T * .5, () => heroGhost(col, .14, .45, .03));
   dustRing(p.x - c * .3, p.y - s * .3, 4, .3); grit(p.x, p.y, 3, DIRT, 1);
   sound('fs_dash'); return T;
 }
@@ -13362,14 +13367,40 @@ function attack() {
   p.critSwing = p.rollCrit > 0; p.rollCrit = 0; p.onRelease = null; p.swingSk = null; p.combatT = 0; p.charge = null;
   p.swingEmp = p.emp && p.emp.n > 0 ? p.emp : null; if (p.swingEmp && --p.emp.n <= 0) p.emp = null;
   p.at = 0; p.atk = 1; p.atkCd = atkIvl(); p.atkDir *= -1; p.hitSet = new Set(); p.shot = false; p.released = false; p.slammed = false;
-  p.offTurn = ST.dual ? !p.offTurn : false;
-  p.act.kind = p.offTurn ? 'stab' : ST.mainBase.kind;
+  p.offTurn = false; p.dgPair = null;   // 쌍단검(12/9): 번갈아 치던 것을 한 번에 두 손으로 (오른손 먼저, 왼손은 dgPairTick)
+  p.act.kind = ST.mainBase.kind;
   p.goto = null;
   if (ST.mainBase.kind === 'shoot') sound('draw');
   if (ST.mainBase.kind === 'fist') fistCombo(p);
+  if (ST.mainBase.kind === 'stab') dgBasic(p);
   if (ST.mainBase.kind === 'smash' && !p.offTurn) smashCombo(p);
   if (G.shades && G.shades.length) shadeEcho(.4);   // 그림자 분신이 따라 쳐요
   if (!COOP_GH && window.Coop && Coop.on) Coop.act('a', { y: p.yaw });   // 협동: 친구 화면에서도 이 평타를 그려요
+}
+// 단검 평타(12/9): 쌍단검이면 오른손(칼끝이 오른쪽에서 가운데로) 찌르기 뒤 왼손(왼쪽에서)이 잇달아 — 칼자국이 X자로 엇갈려요.
+// 한 자루든 두 자루든 노린 적이 칼끝 밖이면 먼저 파고들어 붙어요(fsDashIn, DG_IN_MAX칸까지)
+function dgBasic(p) {
+  const A = p.act, K = KINDS.stab, reach = .6 + BASES[C.equip.main.base].range;
+  if (ST.dual) {
+    const P = atkIvl() * DG_PAIR, fit = Math.min(1, P * .5 * .95 / (K.wind + K.dur + K.rec));
+    Object.assign(A, { wind: K.wind * fit, dur: K.dur * fit, rec: K.rec * fit });
+    A.pair = { wind: A.wind * DG_PAIR_WIND, dur: A.dur, rec: A.rec };
+    p.atkCd = P; p.atkDir = -1; p.dgPair = A;
+  }
+  if (G.pro || MAP.town) return;
+  const near = G.enemies.some(e => { if (!alive(e)) return false; const d = Math.hypot(e.x - p.x, e.y - p.y); return d <= reach + e.r && (d < e.r + .3 || Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw)) < K.arc + .3); });
+  if (near) return;
+  const dT = fsDashIn(p, fsAim(reach + DG_IN_MAX + .1), reach - .35, DG_IN_MAX, DG_IN_COL);
+  if (dT) { A.wind += dT; p.atkCd += dT; }
+}
+// 쌍단검 둘째 찌르기: 오른손이 거두기 시작하면 왼손이 왼쪽에서 찔러요. 다른 동작(스킬 휘두르기·구르기·묶임…)이 끼어들면 안 나가요
+function dgPairTick(p) {
+  const A = p.act;
+  if (A !== p.dgPair || p.roll > 0 || p.chan || p.lockT > 0 || p.mv || G.over) { p.dgPair = null; return; }
+  const t0 = A.wind + A.dur + A.rec * DG_PAIR_GO; if (p.at < t0) return;
+  const B = A.pair; p.dgPair = null;
+  p.act = { wind: B.wind, dur: B.dur, rec: B.rec, kind: 'stab', mult: A.mult, dg2: true };
+  p.at = Math.min(p.at - t0, B.wind); p.atk = 1; p.offTurn = true; p.atkDir = 1; p.hitSet = new Set(); p.released = false; p.shot = false; p.slammed = false;
 }
 // 양손 둔기 3연타(12/8): ① 어깨 뒤에서 앞을 가로질러 묵직하게 휘두르기 → ② 그 반동으로 조금 빠르게 되돌려 치기 → ③ 상체를 크게 감았다가
 // 축을 따라 돌며 머리 위에서 내려찍기(앞쪽 땅이 갈라지고, 둘레도 맞고, 이것만 예전의 큰 넉백 kbFull). 앞 동작이 끝나고 SMASH_COMBO_GAP 안에 다시 치면 이어져요
@@ -13803,7 +13834,8 @@ function dealDamageNow(e, handItem, falloff = 1) {
   // 양손 둔기(12/8): 평타는 짧게 휘청일 만큼만 밀고(SMASH_TAP_KB), 예전의 큰 밀침(2.2)은 연계 3타용 — 그 타격의 p.act.kbFull을 켜면 돼요 (모아 치기·스킬은 그대로). 평타 밀침은 9까지라 날려 보내지(13) 않고 조금 밀려 휘청
   const tap = b.kind === 'smash' && G.basicHit && !(P0.act && P0.act.kbFull);
   const heavy = (b.kind === 'smash' ? (tap ? SMASH_TAP_KB : 2.2) : b.kind === 'cleave' ? 1.3 : fin ? 2 : hook ? 1.3 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
-  const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = Math.min(tap ? 9 : 1e9, (6 + b.kb * 8) * heavy) * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1);
+  const pair1 = G.basicHit && P0.dgPair && P0.act === P0.dgPair;   // 쌍단검 첫 찌르기(12/9): 조금만 밀어야 곧이어 나가는 왼손도 닿아요
+  const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = Math.min(tap ? 9 : 1e9, (6 + b.kb * 8) * heavy) * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1) * (pair1 ? .2 : 1);
   e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb;
   if (e.net && window.Coop) Coop.hitInfo(e, { a, kb, crit, burn: fire > 0 ? fire / 3 : 0, cold: cold > 0, lh: e.lastHit });   // 협동 친구 쪽: 방장에게 보낼 때 밀침·원소·마지막 일격도
   if (kb > 13) fling(e);
@@ -15329,6 +15361,7 @@ function actTick(p, dt) {   // the attack act: wind-up, cut, follow-through
   if (p.at != null && !p.act) p.at = null;   // 동작이 지워진 휘두르기는 끝 (지운 곳이 p.at을 빠뜨려도 매 프레임 오류로 멈추지 않게)
   if (p.at != null) {
     p.at += dt;
+    if (p.dgPair) dgPairTick(p);   // 쌍단검: 오른손 다음 왼손
     const A = p.act;
     if (!p.released && p.at >= A.wind) { p.released = true; releaseSwing(p); }
     if (p.at >= A.wind + A.dur + A.rec) { p.at = null; p.atk = 0; }
@@ -20547,7 +20580,7 @@ function renderSheet() {
     <div class="tiles"><div class="tl atk"><span>초당 피해</span><b>${ST.dps.toFixed(1)}</b></div><div class="tl hp"><span>최대 체력</span><b>${ST.maxHp}</b></div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>방어도</span><b>${ST.armor}</b><small>피해 −${dr}%</small></div></div>
     <div class="sec">공격 · 방어</div>
     <div class="r2">
-    <div class="r"><span>공격 간격</span><b>${ST.interval.toFixed(2)}초${ST.dual ? ' (쌍수)' : ''}</b></div>
+    <div class="r"><span>공격 간격</span><b>${(ST.interval * (ST.dual ? DG_PAIR : 1)).toFixed(2)}초${ST.dual ? ' (쌍수 두 번씩)' : ''}</b></div>
     <div class="r"><span>치명타</span><b>${ST.crit}% · ×2</b></div>
     <div class="r"><span>막기</span><b>${ST.block}%</b></div>
     <div class="r"><span>이동 속도</span><b>+${ST.move}%</b></div>

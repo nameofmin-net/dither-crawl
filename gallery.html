@@ -113,7 +113,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612090950"></script>
+<script src="loadfire.js?v=202612091224"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,17 +140,17 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612090950"></script>
-<script src="engine.js?v=202612090950"></script>
-<script src="items.js?v=202612090950"></script>
-<script src="pfx.js?v=202612090950"></script>
-<script src="pfx-ui.js?v=202612090950"></script>
-<script src="dungeon.js?v=202612090950"></script>
-<script src="town.js?v=202612090950"></script>
-<script src="portal.js?v=202612090950"></script>
-<script src="riftcrack.js?v=202612090950"></script>
-<script src="game.js?v=202612090950"></script>
-<script src="dragon.js?v=202612090950"></script>
+<script src="map.js?v=202612091224"></script>
+<script src="engine.js?v=202612091224"></script>
+<script src="items.js?v=202612091224"></script>
+<script src="pfx.js?v=202612091224"></script>
+<script src="pfx-ui.js?v=202612091224"></script>
+<script src="dungeon.js?v=202612091224"></script>
+<script src="town.js?v=202612091224"></script>
+<script src="portal.js?v=202612091224"></script>
+<script src="riftcrack.js?v=202612091224"></script>
+<script src="game.js?v=202612091224"></script>
+<script src="dragon.js?v=202612091224"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -162,7 +162,8 @@ const FACE = -Math.PI / 4 + .25;
 const ARMOR_IDS = ['arm_hd_001', 'arm_ch_001', 'arm_gl_001', 'arm_bt_001'];
 const MOTIONS = [
   { id: 'm_1h', name: '한손검 베기', sub: '나루 순찰검 + 나무 방패', equip: ['wpn_1h_001', 'shd_001'], desc: '반대쪽으로 칼을 젖혔다가 한 발 들어가며 벤다. 흰 테두리 초승달 잔상이 식으며 사라지고, 맞는 순간 십자 불꽃과 함께 화면이 멈춘다.' },
-  { id: 'm_dg', name: '단검 쌍수', sub: '갈대 단검 두 자루', equip: ['wpn_dg_001', 'wpn_dg_001'], desc: '짧고 빠른 찌르기를 양손으로 번갈아. 잔상이 작고 촘촘하다.' },
+  { id: 'm_dg', name: '단검 쌍수', sub: '갈대 단검 두 자루', equip: ['wpn_dg_001', 'wpn_dg_001'], desc: '한 번 누르면 두 손이 잇달아 찔러요: 오른손이 오른쪽에서 가운데로, 거두는 사이 왼손이 왼쪽에서 — 칼자국이 X자로 엇갈려요. 한 번마다 그 손 무기 피해 그대로, 두 번에 한 자루 간격의 1.7배.' },
+  { id: 'm_dg_dash', name: '단검 파고들기 (떨어진 적)', sub: '갈대 단검 한 자루 · 칼끝 밖 적이면', equip: ['wpn_dg_001'], dist: 3.3, desc: '노린 적이 칼끝 밖이면 찌르기 전에 순식간에 미끄러져 붙어요(최대 2칸). 몸 뒤로 보랏빛 잔상과 속도선. 한 자루든 두 자루든, 이미 칼끝에 닿는 적이 앞에 있으면 안 가요.' },
   { id: 'm_dg_hold', name: '단검 모아 치기', sub: '꾹 눌렀다 떼기 · 갈대 단검 두 자루', equip: ['wpn_dg_001', 'wpn_dg_001'], hold: true, dist: 3.4, desc: '누르고 있으면 낮게 웅크려 무게를 앞발에 싣고 칼을 허리 옆으로 당겨 둬요. 떼면 앞으로 쏠린 채 짧게 뛰어들어 내려앉자마자 세 번 찌르기 — 오른손, 왼손(쌍수면), 마지막은 한 걸음 깊이 파고들며 앞 줄까지 꿰뚫어요. 모은 만큼 멀리 뛰고 넓고 세게 찔러요.' },
   { id: 'm_2h', name: '양손검 휩쓸기', sub: '나무꾼 대검', equip: ['wpn_2h_001'], desc: '크게 젖힌 뒤 넓게 휩쓴다. 가장 두껍고 긴 초승달.' },
   { id: 'm_mc_hold', name: '둔기 모아 치기 (대지 가르기)', sub: '꾹 눌렀다 떼기 · 참나무 몽둥이', equip: ['wpn_mc_001'], hold: true, holdT: [.62, .95, 1.3], dist: 3.6, desc: '누르고 있으면 둔기를 머리 위로 들어 힘을 모아요. 떼면 무기 끝으로 내려찍어 앞으로 땅이 갈라져요. 조금 모으면 한 갈래, 반쯤이면 두 갈래, 끝까지면 세 갈래(3~6칸). 균열이 지나가는 적은 솟은 바위에 맞아 그로기.' },

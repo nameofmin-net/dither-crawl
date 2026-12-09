@@ -248,3 +248,8 @@
 - 재질 더함(AA_RAMP): scrap(고철, 쇠라 반짝임)·rust·swamp(늪 기름천)·teal·ember(등불 빛). 도우미 aaMail(사슬 무늬)·aaHash(픽셀 난수, Math.imul).
 - 도감 아이템 탭: 굴·바다 지역(region 8~12)에서만 나오는 장비 묶음도 보이게(있을 때만). 지금은 고블린 소굴 셋.
 - 사진 project-files/warrior-gear/marsh-before-after.png·marsh-equipped.png(찍기 /tmp/wk/icons2.js·equipshot2.js·lookshot.js, `IDS=…`).
+## 12/10 전사 장비 · 협곡 구간(협곡·모래·해적) 9개
+- 사용자: 다음 구간도. 표의 셋째 칸 그대로(투구가 둘이라 9개).
+- 새 장비 6개: 붉은 협곡(region 2) arm_gl_w03 갑충 껍질 건틀릿·arm_bt_w03 비늘 철장화·acc_rg_w03 갑충 껍질 반지·acc_rl_w03 붉은등 껍질 조각, 검은 돛 바다(region 12) arm_ck_w03 사냥선 문장 망토(cape, crest 'anchor' — game.js CLOAK_CREST에 닻)·acc_nk_w03 사냥선 선원 훈장(놋쇠 키 바퀴, chain 남색). 아이콘만 새로: arm_hd_n05 협곡 반투구·arm_hd_003 갑충 투구·arm_ch_n05 협곡 비늘갑옷(설명도, 비늘갑옷은 stripe·tabard false로 몸에 갈색 앞판 없이).
+- 재질 더함: copper(붉은 쇠, 반짝임)·chitin·redshell(껍질, aaShell = shine 1·sharp 7)·navy. 비늘 무늬 aaScale.
+- 사진 project-files/warrior-gear/canyon-before-after.png·canyon-equipped.png. 아이콘 25개 처음 그리기 합쳐 약 0.14초(아이템마다 처음 한 번, 그다음은 캐시).

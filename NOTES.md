@@ -272,3 +272,9 @@
 - 재질 더함: obsidian(검은 유리, aaGlass 반짝임)·lava(용암 빛, aaGlow 그늘 없이, aaCrack 금 긋기)·basalt(현무암, 금속 반짝임)·ash(재·김).
 - 주인공 장식(아이템 칸): 투구 `shards`(머리 둘레 흑요석 조각 다섯, 끝 밝게)·`crater`(꼭대기 바위 테·일렁이는 용암·피어올라 뒤로 흩어지는 김 셋), 상의 `lava`(가슴·등판의 용암 금과 가슴 핵, 일렁임)+spikes 흑요석, 유물 `tusk`(왼허리에 큰 엄니, 앞으로 휘어 올라감: 오우거 어금니·늪 괴물 엄니).
 - 사진 project-files/warrior-gear/volcano-before-after.png·volcano-equipped.png. 두 기획 문서 표 다섯째 칸 초록, 범례 43개.
+## 12/10 전사 장비 · 폭풍·틈 구간 8개(폭풍새 날개·번개) — 전사 표 다 채움(51개)
+- 표의 여섯째 칸. 새 장비 넷(모두 폭풍 첨탑 region 6): arm_ck_w06 번개 문장 망토(cloak 'storm' 새 모양: 바람에 찢긴 단 'rip'·금 테, crest 'bolt')·acc_rg_w06 폭풍 기사 인장·acc_nk_w06 천둥 훈장·acc_rl_w06 부서진 첨탑 문장. 아이콘·설명만 새로: arm_hd_n09 폭풍 사슬관·arm_ch_n09 피뢰 사슬옷·arm_gl_n09 폭풍 장갑·arm_bt_n09 폭풍 장화.
+- 재질 더함: storm(먹구름). 그림 도우미 aaWing(채운 날개 모양+깃 사이 선+끝 푸른 점)·aaBolt(튀는 번개 줄).
+- 주인공 장식(아이템 칸): 투구 `wings`(투구 양옆 뒤 위로 펼친 깃 다섯, 떨림: 어떤 투구 모양이든, drawHelm 끝)·장화 `wings`(발목 바깥 작은 날개 셋)·상의 `spire`(등에서 머리 위까지 솟은 피뢰침, 놋쇠 감개, 끝에서 늘 튀는 번개)·장갑 `sparks`(주먹 둘레로 번갈아 튀는 짧은 번개).
+- 사용자: 레퍼런스 폴더 참고하냐고 물음 → 폴더(project-files/pixelitem-references) 옆에 놓고 비교, 폭풍 사슬관을 다시 그림(얼굴 구멍 좁게, 쇠 머리덮개+금 테+날개가 실루엣에 붙게). 아이콘의 'dark' 얼굴 구멍은 lift를 낮춰야 짙게 나옴(밝기로 색 단을 고르므로).
+- 사진 project-files/warrior-gear/storm-before-after.png·storm-equipped.png. 두 기획 문서 표 여섯째 칸 초록, 범례 51개.

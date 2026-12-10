@@ -113,7 +113,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612100054"></script>
+<script src="loadfire.js?v=202612100130"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,17 +140,17 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612100054"></script>
-<script src="engine.js?v=202612100054"></script>
-<script src="items.js?v=202612100054"></script>
-<script src="pfx.js?v=202612100054"></script>
-<script src="pfx-ui.js?v=202612100054"></script>
-<script src="dungeon.js?v=202612100054"></script>
-<script src="town.js?v=202612100054"></script>
-<script src="portal.js?v=202612100054"></script>
-<script src="riftcrack.js?v=202612100054"></script>
-<script src="game.js?v=202612100054"></script>
-<script src="dragon.js?v=202612100054"></script>
+<script src="map.js?v=202612100130"></script>
+<script src="engine.js?v=202612100130"></script>
+<script src="items.js?v=202612100130"></script>
+<script src="pfx.js?v=202612100130"></script>
+<script src="pfx-ui.js?v=202612100130"></script>
+<script src="dungeon.js?v=202612100130"></script>
+<script src="town.js?v=202612100130"></script>
+<script src="portal.js?v=202612100130"></script>
+<script src="riftcrack.js?v=202612100130"></script>
+<script src="game.js?v=202612100130"></script>
+<script src="dragon.js?v=202612100130"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -786,22 +786,20 @@ function renderSide() {
   if (V.tab === 'items') {
     const b = BASES[V.sel], it = C.equip.main && C.equip.main.base === V.sel ? C.equip.main : C.equip.off && C.equip.off.base === V.sel ? C.equip.off : C.equip[b.slot === 'ring' ? 'ring1' : b.slot];
     const s = itemStats(it), r = b.fixed ? RARITY[5] : rarOf(it), L = [];
-    if (b.kind) L.push(['피해', `${s.min} – ${s.max}`], ['공격 간격', `${b.interval.toFixed(2)}초`], ['초당 피해', ((s.min + s.max) / 2 / b.interval).toFixed(1)], ['사거리', `${b.range}칸`], ['손', b.hands === 2 ? '양손' : '한손'], ['주 능력치', b.stat]);
-    if (s.armor) L.push(['방어도', s.armor]);
-    if (s.hp) L.push(['체력', `+${s.hp}`]);
-    if (s.block) L.push(['막기', `${s.block}%`]);
-    for (const [id, v] of Object.entries(b.imp || {})) L.push([OPTIONS[id].name, fmtOption({ id, v }).replace(OPTIONS[id].name + ' ', '') + ' (고정)']);
+    L.push(...statLines(it).map(([k, v]) => [k, v]));   // 12/10 게임 툴팁과 같은 줄(물리 피해·원소 피해·치명타 확률·초당 공격 횟수…)
+    if (b.kind) L.push(['손', b.hands === 2 ? '양손' : '한손'], ['주 능력치', b.stat]);
+    for (const [id, v] of Object.entries(b.imp || {})) if (OPTIONS[id]) L.push(['기본 옵션', fmtOption({ id, v }) + ' (고정)']);
     if (b.fx) L.push(['고유 효과', UQ_FX[b.fx].text(1)]);
     else if (rarN() === 4 && it.fx) L.push(['레전더리 효과', UQ_FX[it.fx.id].text(.5) + ' (절반 세기)']);
     L.push(['나오는 곳', b.fixed === 'plan' ? '어디서나 · 고유 등급이 뜰 때 (일반 0.1% · 정예 1% · 보스 5%)' : b.fixed === 'ordun' ? '뿌리 거인 오르둔 (20%, 세 번째엔 반드시)' : b.fixed === 'keeper' ? '등대지기 망령 하르벤 (25%, 세 번째엔 반드시)' : b.fixed && BOSSES[b.fixed] && b.fixed !== 'ordun' && b.fixed !== 'keeper' ? BOSSES[b.fixed].name + ' (세 번째엔 반드시)' : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
     const from = L.pop(), fxRows = L.filter(([k]) => k.includes('효과')), base = L.filter(([k]) => !k.includes('효과'));
-    const opts = it.opts.length ? `<div class="sec">옵션 (예시)</div>` + it.opts.map(o => `<div style="color:#8cc4ff">${fmtOption(o)}</div>`).join('') : '';
+    const opts = it.opts.length ? `<div class="sec">옵션 (예시)</div>` + it.opts.map(o => `<div style="color:#8cc4ff">${o.t ? `<b style="color:${['', '#8a8270', '#d0c8b8', '#7ab8ff', '#d098ff', '#ffd060'][o.t]}">${TIER_NUM[o.t]}</b> ` : ''}${fmtOption(o, it)}</div>`).join('') : '';
     const fx = fxRows.length ? `<div class="sec">${fxRows[0][0]}</div><div class="fx">${fxRows[0][1]}</div>` : '';
     const sets = V.rarity !== 'set' || b.fixed ? '' : setFor(b).length ? `<div class="sec">세트 (이 부위가 들어가는 세트)</div>` + setFor(b).map(k => { const S = SETS[k];
         return `<div style="color:${SET_CSS}">${S.name} · ${S.slots.map(x => SLOTS.find(q => q.id === x || q.id === x + '1').name).join('·')}</div>` +
           `<div style="opacity:.85">(2) ${S.b2.map(fmtOption).join(' · ')}</div><div style="opacity:.85;margin-bottom:4px">(4) ${S.b4.opts.map(fmtOption).join(' · ')} · ${UQ_FX[S.b4.fx].name}: ${UQ_FX[S.b4.fx].text(1)}</div>`; }).join('')
       : `<div class="sec">세트</div><div style="opacity:.8">무기·방패는 세트가 없어요. 레전더리로 보여 줘요.</div>`;
-    cardEl.innerHTML = `<div class="name" style="color:${r.css}">${b.name}</div><div class="sub">${r.name} ${b.type} · 요구 레벨 ${b.req}</div>` +
+    cardEl.innerHTML = `<div class="name" style="color:${r.css}">${itemName(it)}</div><div class="sub">${r.name} ${b.type} · 아이템 레벨 ${it.ilvl}</div>` +
       `<div class="sec">기본 수치</div>` + rows(base) + `<div class="sec">나오는 곳</div><div>${from[1]}</div>` + fx + sets + opts + dropTable(V.sel, b.fixed ? 5 : rarN()) +
       `<hr><div class="desc">${b.desc}</div><div class="id">${V.sel}${V.rarity && !b.fixed ? ' · 옵션은 뽑을 때마다 달라지는 예시예요' : ''}</div>`;
   } else if (V.tab === 'motion') {
@@ -1253,6 +1251,15 @@ function renderOdds() {
   <section><h3>5. 옵션</h3>
   ${table(['등급', '옵션 개수'], RARITY.map((r, i) => [rn(i), r.opts[1] ? `${r.opts[0]}~${r.opts[1]}개` : i === 5 ? '고유 효과' : '없음']))}
   <p>· <b>옵션 하나 바꾸기</b>: 고른 옵션 하나만 다른 옵션으로 바뀌어요(이미 붙은 옵션은 안 나와요). 값은 '모두 다시 뽑기'의 45% + 가루 2.<br>· <b>모두 다시 뽑기</b>: 옵션 개수와 종류를 전부 새로 뽑아요. 옵션 값은 각 옵션의 최소~최대 사이에서 고르게 나와요.</p>
+  <h4>옵션 단계 Ⅰ~Ⅴ (12/10)</h4>
+  <p>옵션마다 단계가 있어요. 아이템 레벨이 ${TIER_LV.slice(1).join('·')}에 닿을 때마다 한 단계 높은 범위가 열리고, 뽑을 땐 열린 가장 높은 단계가 ${TIER_W[0]}, 그 아래가 ${TIER_W.slice(1).join(' · ')} 무게라 새로 열린 단계는 귀해요. 툴팁에서 옵션 앞 칩(Ⅰ 회색 → Ⅴ 금빛)으로 보이고, 이름 앞말은 가장 높은 단계 옵션에서 따와요. 투사체·관통·무기 스킬 랭크는 단계 없이 늘 같은 값이에요.</p>
+  ${table(['아이템 레벨', '열린 단계', '뽑힐 확률 (Ⅰ · Ⅱ · Ⅲ · Ⅳ · Ⅴ)'], TIER_LV.map((l, i) => { const M = i + 1, w = TIER_W.slice(0, M), T = w.reduce((a, b) => a + b, 0), pr = [1, 2, 3, 4, 5].map(t => t <= M ? pct(w[M - t] / T) : '–'); return [`${l}부터`, TIER_NUM.slice(1, M + 1).join(' '), pr.join(' · ')]; }))}
+  <h4>무기 기본 수치 (12/10)</h4>
+  <p>무기 종류마다 기본 치명타 확률이 달라요. 무기 모양마다 기본 옵션 한 줄이 늘 붙어 있어요(예전에 주운 무기도). 기본 피해·치명타·공격 속도에 붙는 '이 무기' 옵션은 툴팁 숫자에 바로 녹아 파랗게 보여요.</p>
+  ${table(['무기', '기본 치명타', '기본 옵션 (모양: 옵션)'], Object.entries(KIND_CRIT).map(([k, c]) => [({ stab: '짧은검', slash: '한손검', cleave: '양손검', smash: '둔기·도끼', thrust: '창', shoot: '활', staff: '지팡이', fist: '권갑' })[k], c + '%', Object.entries(IMPLICIT[k] || {}).map(([f, o]) => `${f === '_' ? '그 밖' : ({ stiletto: '송곳', kris: '물결날', kukri: '굽은날', saber: '곡도', broad: '넓은검', rapier: '세검', falchion: '큰칼', zwei: '장검', morning: '가시 철퇴', hammer: '망치', double: '양날 도끼', glaive: '언월도', trident: '삼지창', halberd: '미늘창', crystal: '수정 홀', crook: '굽은 지팡이', ring: '고리 지팡이', recurve: '굽은활', long: '장궁', knuckle: '너클', cestus: '가죽 권갑', claw: '갈퀴', gauntlet: '건틀릿' })[f] || f}: ${Object.entries(o).map(([id, v]) => fmtOption({ id, v })).join(', ')}`).join(' · ')]))}
+  <h4>옵션 표 (단계별 범위)</h4>
+  ${table(['옵션', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', '붙는 곳', '이름 앞말'], Object.entries(OPTIONS).map(([id, d]) => { const f = v => fmtNum(d, v), rg = t => { const [a, b] = tierBand(d, t); return a === b ? f(a) : `${f(a)}~${f(b)}`; };
+    return [`<span style="color:${d.sk ? '#6fe3cf' : '#8cc4ff'}">${d.name}${d.d === '이 무기' ? ' (이 무기)' : d.flat ? ' 추가' : ''}</span>${d.flat ? '<br><small>무기 기본 피해의 %</small>' : ''}`, ...(d.notier ? [`늘 ${f(d.min)}${d.min === d.max ? '' : '~' + f(d.max)}`, '', '', '', ''] : [1, 2, 3, 4, 5].map(rg)), d.where.map(w => ({ weapon: '무기', shield: '방패', head: '투구', chest: '상의', hands: '장갑', feet: '장화', cloak: '망토', ring: '반지', neck: '목걸이', relic: '유물' })[w]).join('·') + (d.minR ? ` (${RARITY[d.minR].name}부터)` : ''), d.pre || '']; }))}
   <h4 style="color:#6fe3cf">✦ 스킬 변화 옵션 (무기)</h4>
   <p>무기에만 붙고, 스킬이 닿는 모양을 바꿔요. 다른 옵션보다 덜 나와요(뽑힐 무게가 보통 옵션의 절반쯤). 툴팁에선 청록 ✦로 보이고, 능력치 창(P)에 합이 나와요.</p>
   ${table(['옵션', '값', '붙는 무기', '나오는 무게', '효과'], Object.entries(OPTIONS).filter(([, d]) => d.sk).map(([, d]) => [`<span style="color:#6fe3cf">✦ ${d.name}</span>`, `+${d.min}${d.min === d.max ? '' : '~' + d.max}${d.unit}`, (d.kinds ? d.kinds.map(k => ({ shoot: '활', staff: '지팡이' })[k] || k).join(' · ') : '모든 무기') + (d.minR ? ` (${RARITY[d.minR].name}부터)` : ''), `${Math.round((d.w || 1) * 100)}%`, d.d]))}</section>

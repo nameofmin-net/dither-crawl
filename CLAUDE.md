@@ -6,7 +6,7 @@
 - `gallery-skills/` — 도감 '스킬 GIF' 탭 움짤(스킬 id.gif, 240x180·25fps). `node tools/skillgif/record.js [id 앞 글자…]`로 찍음(Playwright+ffmpeg, 전부 약 3분). 스킬 연출을 고치면 그 스킬만 다시 찍는다(예: `… record.js fs_`)
 - `map.js` (~215줄) — ZONES/REGIONS, 구역·마을·훈련장 맵 생성. 구역은 열린 맵(MAP.open: 테두리·보스방 둘레·기둥만 막히고 길은 바닥 그림, game.js wallDist·stampSolids)
 - `engine.js` (~500줄) — 렌더/엔진. 보이는 창 VW×VH는 `let`이라 setViewSize(w, h)로 게임 중에 바꿈(메뉴 「게임 해상도」·창 크기 바뀜). 처음 크기는 index·train 머리 스크립트 ppView(장면 배율 k: PC 자동 floor(min(w·dpr/500, h·dpr/400)), 폰은 짧은 변 280/400개, dc_disp.scale이면 그 값, 960×600까지)
-- `items.js` (~1370줄) — 아이템 데이터. 무기 아이콘 그림(weaponArt)도 여기
+- `items.js` (~2500줄) — 아이템 데이터. 무기 아이콘 그림(weaponArt)도 여기. 옵션 OPTIONS(이 무기 loc·단계 Ⅰ~Ⅴ tierBand/TIER_LV·이름 앞말 pre)·무기 기본 옵션 IMPLICIT·종류별 치명 KIND_CRIT, 장비 이름은 itemName(it)
 - `game.js` (~10,850줄, 855KB) — 게임 로직 전부. **통째로 읽지 말 것.** `grep -n`으로 위치를 찾고 `offset/limit`로 필요한 구간만 읽는다.
 - `loadfire.js` — 로딩 화면(모닥불 띠·글·막대·%·팁 LoadFire, index·train·gallery `<head>`). game.js loadShow(지역 이동)와 index.html 첫 로딩(LoadFire.boot → game.js bootFinish)이 같이 씀
 - `title.js` — 타이틀 화면 도트 연출(제목·문장을 캔버스에 직접 그림, 디더 등장/전환). game.js가 `window.TitleFx`로 부름. 도감은 안 읽음

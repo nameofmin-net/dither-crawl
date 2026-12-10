@@ -278,3 +278,8 @@
 - 주인공 장식(아이템 칸): 투구 `wings`(투구 양옆 뒤 위로 펼친 깃 다섯, 떨림: 어떤 투구 모양이든, drawHelm 끝)·장화 `wings`(발목 바깥 작은 날개 셋)·상의 `spire`(등에서 머리 위까지 솟은 피뢰침, 놋쇠 감개, 끝에서 늘 튀는 번개)·장갑 `sparks`(주먹 둘레로 번갈아 튀는 짧은 번개).
 - 사용자: 레퍼런스 폴더 참고하냐고 물음 → 폴더(project-files/pixelitem-references) 옆에 놓고 비교, 폭풍 사슬관을 다시 그림(얼굴 구멍 좁게, 쇠 머리덮개+금 테+날개가 실루엣에 붙게). 아이콘의 'dark' 얼굴 구멍은 lift를 낮춰야 짙게 나옴(밝기로 색 단을 고르므로).
 - 사진 project-files/warrior-gear/storm-before-after.png·storm-equipped.png. 두 기획 문서 표 여섯째 칸 초록, 범례 51개.
+## 12/10 수도사 장비 · 숲·늪 구간 18개(천·짚·갈대·연꽃) — 표 1·2칸
+- 사용자: 숲 구간이 적어서 1·2구간을 같이. 새 장비 다섯: arm_hd_m01 수행 머리띠(어디서나, helmStyle '머리띠' → 'band': 머리카락 위 굵은 천 고리+뒤 매듭, tails·leaf)·arm_gl_m02 갈대 염주 손목띠(늪, wbeads)·arm_bt_m02 갈대 각반(늪, footStyle '각반' → sandal, wraps)·arm_ck_m02 늪 순례 어깨천(늪, cloak 'pilgrim' 새 모양: 짧은 천·'fringe' 술 단·rope 깃)·acc_rl_m02 늪 연꽃 씨앗(늪, lotus). 나머지 13개는 아이콘·설명만 새로(자동 설명 "…에서 쓰던 …" 대신).
+- 재질 더함: reed(마른 갈대)·wool·skin(맨손)·stone·sage·mist(안개 구슬·유리)·lotus. 그림 도우미 aaRing(비스듬히 누운 고리: 윗 테·겉면·안쪽 면, 머리띠·이끼 고리·매듭 반지)·aaAcorn·aaWrap(비스듬히 감은 천 결)·aaBeads. 짚신은 위에서 본 모양이 동전처럼 보여 옆모습 두 짝으로.
+- 주인공 장식: 머리띠(tails를 쇠 투구 갈래 밖으로 옮겨 어떤 투구든, 머리띠는 1.25배 길게)·매듭 잎 `leaf`·삿갓 `cattail`(머리 위로 솟은 부들 두 대)·도롱이 크게(어깨·등 두 겹 짚단 아홉 줄, 앞은 트임)·목걸이 `beads`(가슴 위 구슬 한 바퀴+가운데 큰 구슬: 도토리·안개 구슬)·손목 `wbeads`(두 바퀴 구슬+큰 구슬과 술)·각반 `wraps`(정강이 덮개+굵은 끈 셋+무릎 매듭 끈)·유물 `lotus`(연밥+분홍 꽃잎)·`bottle`(등불 유리병 불빛 일렁임)·`pebble`(이끼 조약돌).
+- 사진 project-files/monk-gear/monk-before-after.png·monk-forest-equipped.png·monk-swamp-equipped.png. 두 기획 문서 수도사 표 1·2칸 초록, 범례 "수도사 숲·늪 구간 16개".

@@ -229,7 +229,8 @@ html.touch #gacha .gkinds button kbd { display: none; }
   function say(text, hold = 3.2) {
     const el = root.querySelector('.gsay'), sp = el.querySelector('span');
     clearInterval(sayT && sayT.iv); let n = 0;
-    sayT = { until: T + hold + text.length * .03, iv: setInterval(() => { n = Math.min(text.length, n + 2); sp.textContent = text.slice(0, n); if (n >= text.length) clearInterval(sayT.iv); }, 26) };
+    const iv = setInterval(() => { n = Math.min(text.length, n + 2); sp.textContent = text.slice(0, n); if (n >= text.length) clearInterval(iv); }, 26);
+    sayT = { until: T + hold + text.length * .03, iv };
     sp.textContent = ''; el.classList.add('on'); placeUI();
   }
   function banner(on) {
@@ -789,7 +790,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
     M.jump = Math.max(0, M.jump - dt * 10); M.hatJ = Math.max(0, M.hatJ - dt * 14); M.shakeHead = Math.max(0, M.shakeHead - dt);
     CAT.jump = Math.max(0, CAT.jump - dt * 18);
     shake = Math.max(0, shake - dt * 5); flash = Math.max(0, flash - dt * 2.6);
-    if (sayT && T > sayT.until) { root.querySelector('.gsay').classList.remove('on'); sayT = null; }
+    if (sayT && T > sayT.until) { root.querySelector('.gsay').classList.remove('on'); clearInterval(sayT.iv); sayT = null; }
     fxTick(dt);
     handGoal(dt);
   }
@@ -829,7 +830,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
     for (const b2 of root.querySelectorAll('.gkinds button')) { b2.classList.toggle('on', b2.dataset.k === kind); b2.querySelector('img').src = kindIcon(b2.dataset.k); }
     layout();
     pull = null; item = null; FX.length = 0; PT.length = 0; O.tier = 0; O.lev = 0; O.w = 1.2; dark = darkTo = 0; flash = 0; shake = 0;
-    M.mood = 'smile'; M.moodT = 0; M.hand = [null, null]; sayT = null; root.querySelector('.gsay').classList.remove('on'); banner(false);
+    M.mood = 'smile'; M.moodT = 0; M.hand = [null, null]; if (sayT) clearInterval(sayT.iv); sayT = null; root.querySelector('.gsay').classList.remove('on'); banner(false);
     trans = { dir: 1, t: 0 }; showCard(); GA.refresh();
     sound('ga_open');
     cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop);

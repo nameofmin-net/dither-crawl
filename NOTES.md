@@ -235,3 +235,46 @@
 - 이음: 2타도 hold → 여운 도중 누르면 다음 타(smChainOpen, 여운 내내). 1→2타 되감기는 1타 머리 자리(chainK = 1 − k)에서 꼭짓점(BACK)까지 계단 없이, 몸은 반만 되감기. 2→3타는 웅크림 SM_PRE_CHAIN(.24초)부터 한 팔 뻗은 3타 자세(drawHero 'one' 갈래가 pre부터, spinR SM_SPIN0까지, 왼손은 자루에서 천천히 놓음), 공중 첫 .2는 웅크림에서 펴기, 착지 spinR −.45에서 이어 0으로.
 - smCarry(drawHero, 둔기만): 연타 상태(smSig: idle·act·pre·air·land, 스킬·구르기·모으기 등은 null로 안 이음)가 바뀌는 순간 직전 프레임에 그린 손(IK 목표)·무기 방향(가로 각·높이 각·길이)·어깨 감기와 새 자세의 차이를 몸 둘레 각도로 기억했다가 줄여 감(smPlan: 2타→3타 'out' 휘두르던 방향 그대로 등 뒤로, 여운→쉬는 자세 SM_SETTLE .4초 왔던 쪽으로, 공중→착지는 pin으로 꽂힌 자리 그대로 잠깐 박아 둠). 3타 착지는 쉬는 자세 + 이 이음(놓았던 왼손이 다시 잡으러 옴).
 - 전후 GIF: project-files/2h-mace/둔기-연타잇기-{연속,연속-느리게,1타만,2타까지}-전후.gif (찍기 /tmp/mace/rec.js·make.sh: 도감 m_mc를 가짜 시계로, 누르기를 손으로, FACE 1.0, 예전 판은 git worktree).
+## 12/10 전사 장비 · 이끼 숲 구간 8개와 32x32 방어구 그림
+- 사용자: 능력치 계열 장비 기획(전사 판금·사슬)을 첫 던전(이끼 숲) 장비부터 품질 보기로. 참고 그림은 project-files/pixelitem-references/(32px 갑옷 아이콘 묶음 8장).
+- items.js 새 장비 6개(어디서나 드롭, region 없음): arm_hd_w01 쇠 투구·arm_ch_w01 사슬 셔츠·arm_gl_w01 쇠 장갑·arm_bt_w01 쇠 정강이받이(plate/mail → 주인공 모습 helm·mail·gauntlet·greave)·arm_ck_w01 문장 망토(cape + crest shield)·acc_nk_w01 쇠 인식표. 수치는 같은 구간 기존 장비 수준(방어구 수치 정리·능력치 줄·각인은 아직, 기획 문서에서 정할 것). 아이콘만 새로: acc_rg_n01 은 고리·acc_rl_002 큰뿔 조각.
+- 그림 도구(items.js iconPixels 앞): aaCanvas() — 부품마다 shape(마스크, 재질, {normal: dome·cylx·cyly·flat·함수, bevel, lift, tex, shine}) → 빛(n·L)·반사광을 재질 램프(AA_RAMP 6단: iron·steel·silver·brass·leather·dark·linen·crimson·bone·horn·moss)의 1~5 칸으로, 앞 부품과 닿는 곳은 어두운 선(edge), 바깥 테두리는 가장 어두운 색. tube(곡선, 반경 함수, ring 무늬)·rivet·line·dark. AA_DRAW[id]가 있으면 iconPixels가 그걸 씀(armorArt, AA_CACHE), 없으면 예전 16px 틀. iconMainColor 등 색 뽑기는 그대로 icon: 틀.
+- 그림 만드는 시간: 8개 합쳐 약 56ms(첫 그림 때 한 번, 캐시). tube는 곡선 둘레 상자 밖 픽셀은 바로 넘김.
+- 전후 사진 project-files/warrior-gear/forest-before-after.png(찍기 /tmp/wk/icons.js·sheet.py, `NOAA=1`이면 예전 그림). 훈련장 가방·툴팁·장착·도감 카드 오류 0.
+- 같은 날 장착 모습(사용자: 장착 모습도): 사슬 셔츠를 끼면 color2(가죽 갈색)가 줄무늬·앞판(tabard)·문장으로 깔려 갈색 조끼처럼 보이던 것 → 아이템에 `stripe`(줄무늬 색, 없으면 color2)·`tabard: false`(앞판·문장 없음)를 읽게 함(game.js heroLook). 목걸이 줄 색 `chain`(없으면 금줄), 장신구 몸에 붙는 색 `accent`(items.js iconAccent가 먼저 봄): 쇠 인식표 쇳빛, 은 고리 은빛, 큰뿔 조각 뼛빛. 8방향 사진 project-files/warrior-gear/forest-equipped.png(찍기 /tmp/wk/lookshot.js: 훈련장 dc_disp scale 6, p.yaw 8방향).
+## 12/10 전사 장비 · 늪 구간(거미·늪·고블린) 8개
+- 사용자: 늪 해보자, 하나씩(구간마다). 표에 다 만든 칸 표시 → 두 기획 문서(능력치 계열 장비 기획·표와 정할 것)의 전사 표에서 만든 칸을 초록 바탕으로, 표 읽는 법 아래에 「초록 칸 = 32칸 아이콘까지 만들어 게임에 넣은 것」.
+- 새 장비 6개: 고블린 소굴(region 9) arm_ch_w02 고철 판금 흉갑(줄무늬 stripe 잿빛·tabard false, 어깨받이는 color2 녹빛)·arm_bt_w02 고철 정강이받이·acc_rg_w02 고철 인장 반지, 안개 늪(region 1) arm_ck_w02 늪 순찰대 망토(cloak 'oiled', 등 문장 crest 'lantern' — game.js CLOAK_CREST에 등불 7x7 더함)·acc_nk_w02 늪 순찰대 훈장(chain 청록)·acc_rl_w02 늪 괴물 엄니. 아이콘만 새로: arm_hd_n04 사슬 두건·arm_gl_n04 사슬 장갑(설명도 고침).
+- 재질 더함(AA_RAMP): scrap(고철, 쇠라 반짝임)·rust·swamp(늪 기름천)·teal·ember(등불 빛). 도우미 aaMail(사슬 무늬)·aaHash(픽셀 난수, Math.imul).
+- 도감 아이템 탭: 굴·바다 지역(region 8~12)에서만 나오는 장비 묶음도 보이게(있을 때만). 지금은 고블린 소굴 셋.
+- 사진 project-files/warrior-gear/marsh-before-after.png·marsh-equipped.png(찍기 /tmp/wk/icons2.js·equipshot2.js·lookshot.js, `IDS=…`).
+## 12/10 전사 장비 · 협곡 구간(협곡·모래·해적) 9개
+- 사용자: 다음 구간도. 표의 셋째 칸 그대로(투구가 둘이라 9개).
+- 새 장비 6개: 붉은 협곡(region 2) arm_gl_w03 갑충 껍질 건틀릿·arm_bt_w03 비늘 철장화·acc_rg_w03 갑충 껍질 반지·acc_rl_w03 붉은등 껍질 조각, 검은 돛 바다(region 12) arm_ck_w03 사냥선 문장 망토(cape, crest 'anchor' — game.js CLOAK_CREST에 닻)·acc_nk_w03 사냥선 선원 훈장(놋쇠 키 바퀴, chain 남색). 아이콘만 새로: arm_hd_n05 협곡 반투구·arm_hd_003 갑충 투구·arm_ch_n05 협곡 비늘갑옷(설명도, 비늘갑옷은 stripe·tabard false로 몸에 갈색 앞판 없이).
+- 재질 더함: copper(붉은 쇠, 반짝임)·chitin·redshell(껍질, aaShell = shine 1·sharp 7)·navy. 비늘 무늬 aaScale.
+- 사진 project-files/warrior-gear/canyon-before-after.png·canyon-equipped.png. 아이콘 25개 처음 그리기 합쳐 약 0.14초(아이템마다 처음 한 번, 그다음은 캐시).
+## 12/10 전사 장비 · 성채 구간(성채·서리) 9개, 지역 장식 넉넉히
+- 사용자: 뿔 같은 지역 특유의 장식을 넣어도 됨(다른 지역에도). 이 칸은 모두 있는 장비라 아이콘만 새로: arm_hd_n07 성채 기사 투구(큰 뿔·금 십자 테)·arm_ch_n07 성채 판금 흉갑(어깨 뿔 가시·금 왕관 문장)·arm_ch_005 번개 막이 사슬갑옷(구리 막대와 번개 불꽃·금 번개 원판)·arm_gl_n07 기사 건틀릿(마디 가시·왕관)·arm_bt_n07 기사 철장화(골 진 날개·뾰족 발끝)·arm_ck_n09 기사단 망토(담비털 깃·왕관 방패)·acc_rg_n07 기사의 인장·acc_nk_n07 성채 훈장(은 십자·번개)·acc_rl_n07 깨진 왕관 조각. 자동 설명(…에서 쓰던 …이에요)도 다시 씀.
+- 투구 뿔: 아이템 `horns: [r,g,b]`면 어떤 투구 모양이든 주인공 머리에 뿔(game.js heroLook helmHorns → drawHelm horns). 성채 기사 투구에 씀.
+- 재질 더함: snow(흰 털)·sky(번개 빛). 흉갑 둘은 stripe·tabard false.
+- 사진 project-files/warrior-gear/castle-before-after.png·castle-equipped.png.
+## 12/10 성채 장식 더 과감하게(게임 속 주인공에서도 티 나게)
+- 사용자: 더 과감하게, 티는 나야 함. 아이콘만이 아니라 주인공 그림(game.js drawHero·drawHelm)에 지역 장식이 크게 보이게.
+- 아이템 칸 더함(상의): `spikes: [r,g,b]` 어깨에서 위로 솟은 굵은 뿔 가시 두 개(끝은 짙게), `rods: [r,g,b]` 어깨 뒤 피뢰 막대(끝 공 밝게)와 가끔 튀는 하얀 불꽃, `emblem: [r,g,b]` 가슴 문장 색(tabard false여도 문장만). 투구 `horns`는 네 마디로 굵게 휘어 올라가게(밑동 밝고 끝 짙게).
+- 성채: arm_hd_n07 horns [214,186,132]·color2 금, arm_ch_n07 spikes·emblem 금, arm_ch_005 rods 구리·emblem 금. 아이콘도 흉갑 뿔 가시·번개 막대 불꽃 키움.
+- 찍기: /tmp/wk/lookshot.js(`IDS`·`OUT`, 훈련장 장면 배율 6, 8방향). 사진 project-files/warrior-gear/castle-equipped.png·castle-before-after.png 다시.
+## 12/10 앞 구간 장비에도 지역 장식 크게(숲·고블린·늪·협곡)
+- 아이템 칸 더함: 투구 `plume`(이마에서 뒤통수로 솟은 말총 볏, 끝은 등으로 늘어지며 흔들림)·`tails`(뒤통수 매듭에서 두 갈래 천 꼬리, 휘날림), 상의 `potlid`(왼어깨 45도로 기운 큰 냄비 뚜껑: 테 12알·볼록한 판·꼭지, 그쪽 각진 어깨받이는 안 그림)·`sash`(허리에 넓게 두른 천과 오른쪽 매듭 두 자락), 망토 `lantern`(오른쪽 허리 고리에 매단 쇠 등불, 불빛 일렁임).
+- 붙인 곳: arm_hd_w01 쇠 투구 plume 붉은색(아이콘에도 붉은 말총 깃·꽂개·뒤로 늘어진 자락), arm_ch_w02 고철 판금 흉갑 potlid 녹색, arm_ck_w02 늪 순찰대 망토 lantern, arm_hd_n05 협곡 반투구 tails·arm_ch_n05 협곡 비늘갑옷 sash 붉은 천. 갑충 투구(helmKind beetle)는 주인공 뿔을 굵고 길게(밑동 밝게)·큰턱도 크게, 아이콘 뿔도 크게.
+- 사진 project-files/warrior-gear/earlier-bands-bold.png.
+## 12/10 전사 장비 · 오우거·화산 구간 9개(흑요석·용암)
+- 표의 다섯째 칸. 새 장비 셋: 잿빛 화산(region 5) arm_ck_w05 흑요석 기사 망토(cloak 'obsidian' 새 모양: 긴 망토·용암 빛 테·타들어 간 단·빛, crest 'volcano' 새 문장)·acc_rg_w05 흑요석 인장, 오우거 굴(region 11) acc_rl_w05 오우거 어금니. 아이콘·설명만 새로: arm_hd_n08 흑요석 가면투구·arm_hd_005 분화구 투구(helm 'helm'로 뿔 대신)·arm_ch_n08 용암 판금갑·arm_gl_n08 흑요석 건틀릿·arm_bt_n08 재 밟는 장화·acc_nk_n08 흑요석 목걸이.
+- 재질 더함: obsidian(검은 유리, aaGlass 반짝임)·lava(용암 빛, aaGlow 그늘 없이, aaCrack 금 긋기)·basalt(현무암, 금속 반짝임)·ash(재·김).
+- 주인공 장식(아이템 칸): 투구 `shards`(머리 둘레 흑요석 조각 다섯, 끝 밝게)·`crater`(꼭대기 바위 테·일렁이는 용암·피어올라 뒤로 흩어지는 김 셋), 상의 `lava`(가슴·등판의 용암 금과 가슴 핵, 일렁임)+spikes 흑요석, 유물 `tusk`(왼허리에 큰 엄니, 앞으로 휘어 올라감: 오우거 어금니·늪 괴물 엄니).
+- 사진 project-files/warrior-gear/volcano-before-after.png·volcano-equipped.png. 두 기획 문서 표 다섯째 칸 초록, 범례 43개.
+## 12/10 전사 장비 · 폭풍·틈 구간 8개(폭풍새 날개·번개) — 전사 표 다 채움(51개)
+- 표의 여섯째 칸. 새 장비 넷(모두 폭풍 첨탑 region 6): arm_ck_w06 번개 문장 망토(cloak 'storm' 새 모양: 바람에 찢긴 단 'rip'·금 테, crest 'bolt')·acc_rg_w06 폭풍 기사 인장·acc_nk_w06 천둥 훈장·acc_rl_w06 부서진 첨탑 문장. 아이콘·설명만 새로: arm_hd_n09 폭풍 사슬관·arm_ch_n09 피뢰 사슬옷·arm_gl_n09 폭풍 장갑·arm_bt_n09 폭풍 장화.
+- 재질 더함: storm(먹구름). 그림 도우미 aaWing(채운 날개 모양+깃 사이 선+끝 푸른 점)·aaBolt(튀는 번개 줄).
+- 주인공 장식(아이템 칸): 투구 `wings`(투구 양옆 뒤 위로 펼친 깃 다섯, 떨림: 어떤 투구 모양이든, drawHelm 끝)·장화 `wings`(발목 바깥 작은 날개 셋)·상의 `spire`(등에서 머리 위까지 솟은 피뢰침, 놋쇠 감개, 끝에서 늘 튀는 번개)·장갑 `sparks`(주먹 둘레로 번갈아 튀는 짧은 번개).
+- 사용자: 레퍼런스 폴더 참고하냐고 물음 → 폴더(project-files/pixelitem-references) 옆에 놓고 비교, 폭풍 사슬관을 다시 그림(얼굴 구멍 좁게, 쇠 머리덮개+금 테+날개가 실루엣에 붙게). 아이콘의 'dark' 얼굴 구멍은 lift를 낮춰야 짙게 나옴(밝기로 색 단을 고르므로).
+- 사진 project-files/warrior-gear/storm-before-after.png·storm-equipped.png. 두 기획 문서 표 여섯째 칸 초록, 범례 51개.

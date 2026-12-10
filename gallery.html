@@ -113,7 +113,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612091434"></script>
+<script src="loadfire.js?v=202612100054"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,17 +140,17 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612091434"></script>
-<script src="engine.js?v=202612091434"></script>
-<script src="items.js?v=202612091434"></script>
-<script src="pfx.js?v=202612091434"></script>
-<script src="pfx-ui.js?v=202612091434"></script>
-<script src="dungeon.js?v=202612091434"></script>
-<script src="town.js?v=202612091434"></script>
-<script src="portal.js?v=202612091434"></script>
-<script src="riftcrack.js?v=202612091434"></script>
-<script src="game.js?v=202612091434"></script>
-<script src="dragon.js?v=202612091434"></script>
+<script src="map.js?v=202612100054"></script>
+<script src="engine.js?v=202612100054"></script>
+<script src="items.js?v=202612100054"></script>
+<script src="pfx.js?v=202612100054"></script>
+<script src="pfx-ui.js?v=202612100054"></script>
+<script src="dungeon.js?v=202612100054"></script>
+<script src="town.js?v=202612100054"></script>
+<script src="portal.js?v=202612100054"></script>
+<script src="riftcrack.js?v=202612100054"></script>
+<script src="game.js?v=202612100054"></script>
+<script src="dragon.js?v=202612100054"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -677,7 +677,7 @@ function buildList() {
     group(list, '안개 늪에서만 나오는 것', ids(b => b.region === 1));
     group(list, '붉은 협곡에서만 나오는 것', ids(b => b.region === 2));
     group(list, '서리 고원에서만 나오는 것', ids(b => b.region === 3));
-    for (const r of [4, 5, 6, 7]) group(list, REGIONS[r].name + '에서만 나오는 것', ids(b => b.region === r));
+    for (const r of [4, 5, 6, 7, 8, 9, 10, 11, 12]) { const c = ids(b => b.region === r); if (c.length) group(list, REGIONS[r].name + '에서만 나오는 것', c); }   // 굴·바다 지역(8~)은 장비가 있을 때만
     group(list, '고유 (기획 6종 · 어디서나 아주 드물게)', ids(b => b.fixed === 'plan'));
     group(list, '고유 (보스에게서만)', ids(b => !!b.fixed && b.fixed !== 'plan'));
   } else if (V.tab === 'motion') {

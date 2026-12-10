@@ -17195,18 +17195,49 @@ function drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch) {
       for (const sd of [1, -1]) obb(H(.245, sd * .08, .03), [hfx * .01, hfy * .01, 0], [hsx * .045, hsy * .045, 0], [0, 0, .015], [255, 120, 60], 'solid');
     }
     if (k === 'beetle') {   // 갑충 투구: one curved horn up the front and two little mandibles
-      add(H(.14, 0, .2), H(.22, 0, .42), .07, .05, hc, 'plate'); add(H(.22, 0, .42), H(.12, 0, .56), .05, .02, tc);
-      for (const sd of [1, -1]) add(H(.18, sd * .16, -.12), H(.28, sd * .08, -.18), .04, .02, tc);
+      const bh = () => t.helm.map(v => Math.min(255, Math.round(v * 1.35))), bt = () => t.helm.map(v => Math.round(v * .75));   // 12/10: 멀리서도 보이게 크게 휜 장수풍뎅이 뿔
+      add(H(.12, 0, .16), H(.3, 0, .36), .13, .1, bh, 'plate'); add(H(.3, 0, .36), H(.36, 0, .6), .1, .065, bh, 'plate'); add(H(.36, 0, .6), H(.2, 0, .78), .065, .025, bt);
+      add(H(.33, 0, .5), H(.44, 0, .54), .035, .015, bt);   // 뿔 앞 작은 돌기
+      for (const sd of [1, -1]) { add(H(.16, sd * .2, -.08), H(.3, sd * .18, -.16), .06, .04, bh); add(H(.3, sd * .18, -.16), H(.36, sd * .07, -.2), .04, .015, bt); }
+    }
+    if (t.plume) {   // 깃털 장식 (아이템 plume, 12/10): 이마에서 뒤통수까지 볏처럼 솟은 말총, 끝은 등으로 늘어짐
+      const pc = t.plume, pd = () => pc.map(v => Math.round(v * .72)), q = [[.17, .3], [.08, .42], [-.05, .46], [-.18, .42], [-.29, .32], [-.36, .16], [-.4, -.04]];
+      add(H(.17, 0, .22), H(.17, 0, .3), .045, .045, tc, 'plate');
+      for (let i = 0; i < q.length - 1; i++) { const sw = i > 3 ? Math.sin(G.time * 5 + i) * .03 * (i - 3) : 0; add(H(q[i][0], 0, q[i][1]), H(q[i + 1][0], sw, q[i + 1][1]), i > 4 ? .06 : .085, i > 4 ? .045 : .08, i % 2 ? pd : () => pc, 'fur'); }
+    }
+    if (t.shards) {   // 흑요석 조각 왕관 (아이템 shards, 12/10): 머리 둘레로 비스듬히 솟은 검은 유리 조각 다섯, 끝은 밝게
+      const sc = () => t.shards, sl = () => t.shards.map(v => Math.min(255, Math.round(v * 1.9 + 20)));
+      for (const [a, len] of [[0, .42], [.95, .36], [-.95, .36], [2, .3], [-2, .3]]) { const ca = Math.cos(a), sa = Math.sin(a), b0 = H(-.04 + ca * .16, sa * .16, .22), b1 = H(-.04 + ca * (.2 + len * .3), sa * (.2 + len * .3), .22 + len * .55), b2 = H(-.04 + ca * (.24 + len * .45), sa * (.24 + len * .45), .22 + len);
+        add(b0, b1, .085, .055, sc, 'plate'); add(b1, b2, .055, .012, sl, 'plate'); }
+    }
+    if (t.crater) {   // 꼭대기 분화구 (아이템 crater, 12/10): 바위 테 안에 고인 용암이 일렁이고, 김이 피어올라 뒤로 흩어짐
+      const rc = () => t.helm.map(v => Math.min(255, Math.round(v * 1.2))), fl = .85 + .15 * Math.sin(G.time * 9), lv = () => t.crater.map(v => Math.min(255, Math.round(v * fl + 30)));
+      for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; add(H(-.03 + Math.cos(a) * .2, Math.sin(a) * .2, .3), H(-.03 + Math.cos(a + .7) * .2, Math.sin(a + .7) * .2, .3), .09, .09, rc, 'plate'); }
+      add(H(-.03, 0, .3), H(-.03, 0, .3), .17, .17, () => t.helm.map(v => Math.round(v * .6)), 'plate'); add(H(-.03, 0, .37), H(-.03, 0, .37), .135, .135, lv, 'solid');
+      for (let i = 0; i < 3; i++) { const ph = (G.time * .5 + i / 3) % 1, g = Math.round(176 + ph * 50), q = H(-.08 - ph * .42, Math.sin(G.time * 1.7 + i * 2.1) * .08, .5 + ph * .7); add(q, q, .07 + ph * .1, .07 + ph * .1, () => [g, g - 6, g - 12]); }
     }
     if (k === 'horn') horns(() => [226, 214, 186]);
+    else if (t.helmHorns) for (const sd of [1, -1]) {   // 뿔 단 투구 (아이템 horns, 12/10): 멀리서도 보이게 크게, 끝은 짙게
+      const b0 = H(.02, sd * .2, .14), b1 = H(.04, sd * .5, .2), b2 = H(.02, sd * .66, .38), b3 = H(-.03, sd * .64, .56), b4 = H(-.08, sd * .56, .68), sh = k => () => t.helmHorns.map(v => Math.min(255, Math.round(v * k)));
+      add(b0, b1, .13, .105, sh(1.08)); add(b1, b2, .105, .075, sh(1)); add(b2, b3, .075, .045, sh(.86)); add(b3, b4, .045, .015, sh(.66));
+    }
+    if (t.tails) for (const sd of [1, -1]) {   // 이마 천 꼬리 (아이템 tails, 12/10): 뒤통수 매듭에서 두 갈래로 휘날림
+      const w = G.time * 6 + sd, n0 = H(-.24, sd * .06, .04), n1 = H(-.42, sd * .12 + Math.sin(w) * .04, -.02), n2 = H(-.58, sd * .16 + Math.sin(w - .8) * .07, -.14 + Math.cos(w) * .03), n3 = H(-.7, sd * .2 + Math.sin(w - 1.6) * .1, -.3);
+      add(H(-.24, 0, .04), H(-.24, 0, .04), .07, .07, () => t.tails); add(n0, n1, .055, .05, () => t.tails); add(n1, n2, .05, .045, () => t.tails.map(v => Math.round(v * .82))); add(n2, n3, .045, .03, () => t.tails.map(v => Math.round(v * .68)));
+    }
     if (t.crest && k !== 'knight') add(H(.12, 0, .34), H(-.3, 0, .22), .06, .03, () => t.crest);
+  }
+  if (t.helmWings) for (const sd of [1, -1]) {   // 폭풍새 날개 (아이템 wings, 12/10): 투구 양옆에서 뒤 위로 펼친 깃 넷, 바람에 떨림
+    const wc = () => t.helmWings, wt = () => t.helmWings.map(v => Math.round(v * .8)), b = H(-.04, sd * .25, .12), fl = Math.sin(G.time * 11 + sd) * .02;
+    [[-.12, .5, .58], [-.22, .62, .48], [-.3, .68, .36], [-.34, .64, .24], [-.32, .54, .14]].forEach(([f, w, z], i) => { const tip = H(f + fl, sd * w, z + fl), mid = H(f * .45, sd * (.25 + (w - .25) * .55), .12 + (z - .12) * .6 + .05);
+      add(b, mid, .085, .075, wc); add(mid, tip, .075, .025, i % 2 ? wt : wc); });
   }
 }
 function heroLook(p) {
   const eq = C.equip, b = id => eq[id] && BASES[eq[id].base];
   const chest = b('chest'), head = b('head'), hands = b('hands'), feet = b('feet');
   const look = {
-    shirt: chest ? chest.color : HERO.stripe, stripe: chest ? chest.color2 : HERO.stripe, hem: !!chest,   // 기본 옷(12/8): 줄무늬·튜닉 자락 없는 민무늬 셔츠
+    shirt: chest ? chest.color : HERO.stripe, stripe: chest ? chest.stripe || chest.color2 : HERO.stripe, hem: !!chest,   // 기본 옷(12/8): 줄무늬·튜닉 자락 없는 민무늬 셔츠
     legs: HERO.legs, hair: (LOOK_HAIR[(C.look || {}).hair] || LOOK_HAIR[0]).c, skin: (LOOK_SKIN[(C.look || {}).skin] || LOOK_SKIN[0]).c,
     helm: head ? head.color : null, glove: hands ? hands.color : null, boot: feet ? feet.color : null,
   };
@@ -17217,12 +17248,15 @@ function heroLook(p) {
   look.helmKind = head ? helmStyle(eq.head.base) : null;
   look.helmMetal = head && /^(helm|half|knight|mask|beetle|horn)$/.test(look.helmKind);
   look.crest = head && eq.head.rarity >= 3 ? shade(head.color2 || head.color, 1.5) : null;
+  look.helmHorns = head && head.horns || null;
+  look.plume = head && head.plume || null; look.tails = head && head.tails || null;   // 투구 깃털 장식 · 이마 천 꼬리 (12/10)
+  look.shards = head && head.shards || null; look.crater = head && head.crater || null; look.helmWings = head && head.wings || null; look.bootWings = feet && feet.wings || null; look.handSparks = hands && hands.sparks || null;   // 흑요석 조각 왕관 · 꼭대기 분화구 (12/10)
   look.chestKind = chest ? chestStyle(eq.chest.base) : null; look.handKind = hands ? handStyle(eq.hands.base) : null; look.footKind = feet ? footStyle(eq.feet.base) : null;
   look.pauldron = chest && (look.chestKind === 'plate' || (look.chestKind === 'mail' && (chest.armor || 0) >= 14)) ? (chest.color2 || chest.color) : null;
   look.belt = chest ? (chest.color2 || [92, 74, 60]) : null;
-  look.neck = eq.neck ? iconAccent(eq.neck.base) : null;
+  look.neck = eq.neck ? iconAccent(eq.neck.base) : null; look.neckChain = eq.neck && BASES[eq.neck.base] && BASES[eq.neck.base].chain || null;   // 줄 색: 아이템 chain (없으면 금줄)
   look.ring = eq.ring1 || eq.ring2 ? iconAccent((eq.ring1 || eq.ring2).base) : null;
-  look.relic = eq.relic ? iconAccent(eq.relic.base) : null;
+  look.relic = eq.relic ? iconAccent(eq.relic.base) : null; look.relicTusk = eq.relic && BASES[eq.relic.base] && BASES[eq.relic.base].tusk || null;   // 엄니 유물은 허리에 큰 엄니로 (12/10)
   look.cuff = hands && eq.hands.rarity >= 2 ? shade(hands.color2 || hands.color, 1.4) : null;
   look.bootTrim = feet && eq.feet.rarity >= 2 ? shade(feet.color2 || feet.color, 1.4) : null;
   // 망토: a cloak in the chest piece's trim colour (a worn red one without armour), gold edge on rare chests
@@ -17234,8 +17268,9 @@ function heroLook(p) {
   // 착용 고도화: each piece reads at a glance — helm shapes, a chest emblem, gauntlet cuffs, knee guards
   const hh = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   look.helmTrim = head ? (head.color2 ? shade(head.color2, 1.1) : shade(head.color, .7)) : null;
-  look.emblem = chest ? shade(chest.color2 || chest.color, 1.45) : null;
-  look.tabard = chest ? (chest.color2 || null) : null;
+  look.emblem = chest && chest.emblem || (chest && chest.tabard !== false ? shade(chest.color2 || chest.color, 1.45) : null);   // emblem: 가슴 문장 색 따로 (12/10)
+  look.spikes = chest && chest.spikes || null; look.rods = chest && chest.rods || null; look.potlid = chest && chest.potlid || null; look.sash = chest && chest.sash || null; look.lava = chest && chest.lava || null; look.spire = chest && chest.spire || null;   // 어깨 뿔 가시 · 번개 막대 (12/10)   // tabard: false면 앞판·문장 없이 (아이콘대로)
+  look.tabard = chest && chest.tabard !== false ? (chest.color2 || null) : null;
   look.gauntlet = look.handKind === 'gauntlet' ? hands.color : null;
   look.knee = feet && (grey(feet.color) || (feet.armor || 0) >= 7) ? (feet.color2 || feet.color) : null;
   const capeC = LOOK_CAPE[(C.look || {}).cape];
@@ -17254,6 +17289,7 @@ function heroLook(p) {
   const ckB = b('cloak');
   look.cloak = ckB ? { st: ckB.cloak || 'cape', base: eq.cloak.base, rar: eq.cloak.rarity | 0, crest: ckB.crest || null, tat: ckB.tatter ? 1 + ckB.tatter : 1, S: p.clkS || (p.clkS = {}), me: p === G.player } : null;
   if (look.cloak) look.cape = null;
+  look.lantern = ckB && ckB.lantern || null;   // 망토에 딸린 허리 등불 (12/10)
   if (p.rival) { look.cape = [70, 36, 140]; look.capeEdge = [200, 170, 255]; look.hair = [226, 226, 240]; look.eyes = [190, 110, 255]; look.tabard = [110, 70, 200]; look.cloak = null; }   // 차원 너머의 나: 흰 머리, 보라 망토
   // 프롤로그 맨몸: bare skin, a ragged loincloth, bare feet, no cloak — nothing but the torch
   if ((G.pro || G.wake || G.bareTown) && !p.rival) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.cloak = null; look.belt = null; look.mat = 'solid'; }
@@ -17501,6 +17537,8 @@ const CLOAK_STYLE = {
   moss:     { len: 1.45, w0: .44, w1: .6,  flut: .7, hem: .22, jag: 'strand', pat: 'moss', collar: 'moss' },
   web:      { len: 1.5,  w0: .42, w1: .64, flut: 1.1, hem: .16, jag: 'scallop', pat: 'web', crest: 'hourglass' },
   sail:     { len: 1.6,  w0: .44, w1: .64, flut: 1.2, hem: .14, jag: 'rip', pat: 'sail', crest: 'skull', collar: 'rope', patch: 1 },
+  obsidian: { len: 1.7,  w0: .44, w1: .66, flut: .85, hem: .12, jag: 'burn', trim: 1, side: 1, glow: 1, crest: 'volcano' },
+  storm:    { len: 1.65, w0: .44, w1: .66, flut: 1.35, hem: .22, jag: 'rip', trim: 1, side: 1, crest: 'bolt' },   // 번개 문장 망토 (12/10): 바람에 찢긴 단, 금 테   // 흑요석 기사 망토 (12/10): 용암 빛 테, 타들어 간 단
 };
 // 등 가운데 문장 (7x7: # 밝은 색, o 짙은 색)
 const CLOAK_CREST = {
@@ -17511,6 +17549,9 @@ const CLOAK_CREST = {
   eclipse:   ['..###..', '.#ooo#.', '#ooooo#', '#ooooo#', '#ooooo#', '.#ooo#.', '..###..'],
   skull:     ['.#####.', '#######', '#oo#oo#', '#oo#oo#', '#######', '.##o##.', '.#.#.#.'],
   hourglass: ['.......', '.#####.', '..###..', '...#...', '..###..', '.#####.', '.......'],
+  lantern:   ['...#...', '.#####.', '.#ooo#.', '.#o#o#.', '.#ooo#.', '.#####.', '..###..'],   // 늪 순찰대 등불 (12/10)
+  anchor:    ['...#...', '..###..', '...#...', '...#...', '#..#..#', '.#.#.#.', '..###..'],   // 해적 사냥선 닻 (12/10)
+  volcano:   ['.#...#.', '...#...', '..#.#..', '..#o#..', '.##o##.', '.#####.', '#######'],   // 불 뿜는 화산 (12/10)
 };
 // 망토 색 묶음: 바탕·등급마다 한 번 만들어 둬요 (rampOf가 색 배열마다 띠를 기억해서 같은 배열을 다시 써야 해요)
 const CK_COLS = new Map();
@@ -17872,6 +17913,8 @@ function heroFigure(px, py, yaw, pose, t) {
     if (kDir) toe = lerp3(toe, P(fa + kDir[0] * .17, fb + kDir[1] * .17, footZ + kDir[2] * .17), kDir[3]);   // 찬 발: 발끝을 곧게 펴요
     else if (still && kk.toe) toe = P(fa + kk.toe[0], fb + side * kk.toe[1], footZ + kk.toe[2]);   // 꿇은 발: 발끝을 세워 땅에 대요
     add(foot, toe, t.boot ? .12 : .1, t.boot ? .11 : .09, t.boot ? boot : t.bare ? skin : () => SHOE, t.boot ? t.bootMat : 'solid');
+    if (t.bootWings) { const wc = () => t.bootWings, wt = () => t.bootWings.map(v => Math.round(v * .8)), b = P(fa - .03, fb + side * .13, footZ + .17), fl = Math.sin(G.time * 13 + side) * .015;   // 발목 날개 (장화 wings, 12/10)
+      [[-.26, .24, .44], [-.34, .27, .32], [-.34, .25, .2]].forEach(([f, w, z], i) => add(b, P(fa + f + fl, fb + side * w, footZ + z + fl), .05, .016, i % 2 ? wt : wc, 'plate')); }
     limbs[side > 0 ? 'R' : 'L'] = { knee, foot, toe };
   };
   const limbs = {};
@@ -17924,14 +17967,42 @@ function heroFigure(px, py, yaw, pose, t) {
   else if (t.glove) { add(elbowR, handR, .1, .1, glove, t.gloveMat); add(elbowL, handL, .1, .1, glove, t.gloveMat);
     if (t.handKind === 'mitten') { add(handR, handR, .13, .13, glove, 'fur'); add(handL, handL, .13, .13, glove, 'fur'); } }
   else { add(elbowR, handR, .09, .08, skin); add(elbowL, handL, .09, .08, skin); }
+  if (t.handSparks) for (const [h, sd] of [[handR, 1], [handL, -1]]) { const k = (G.time * 8 + (sd > 0 ? 0 : 1.5)) | 0; if (k % 3 === 2) continue;   // 손 번개 (아이템 sparks, 12/10): 주먹 둘레로 번갈아 튀는 짧은 번개
+    const r1 = Math.sin(k * 12.99 + sd), r2 = Math.cos(k * 7.23 + sd), r3 = Math.sin(k * 3.7 + sd * 2), q1 = [h[0] + r1 * .14, h[1] + r2 * .14, h[2] + .08 + r3 * .07], q2 = [q1[0] + r2 * .14, q1[1] - r1 * .14, q1[2] + .1];
+    add(h, q1, .028, .022, () => t.handSparks, 'solid'); add(q1, q2, .022, .012, () => t.handSparks, 'solid'); }
   if (t.cuff) { add(lerp3(elbowR, handR, .55), lerp3(elbowR, handR, .62), .12, .12, () => t.cuff); add(lerp3(elbowL, handL, .55), lerp3(elbowL, handL, .62), .12, .12, () => t.cuff); }
-  if (t.pauldron) for (const sd of [1, -1]) { const q = PU(shA - .02, sd * .4, shZ + .06); obb(q, [fx * .17, fy * .17, 0], [sx * .13, sy * .13, -sd * .05], [0, 0, .07], t.pauldron, 'plate'); }   // 각진 어깨받이
+  if (t.pauldron) for (const sd of t.potlid ? [1] : [1, -1]) { const q = PU(shA - .02, sd * .4, shZ + .06); obb(q, [fx * .17, fy * .17, 0], [sx * .13, sy * .13, -sd * .05], [0, 0, .07], t.pauldron, 'plate'); }   // 각진 어깨받이
+  if (t.spikes) for (const sd of [1, -1]) { const a = PU(shA - .02, sd * .4, shZ + .1), m = PU(shA - .04, sd * .5, shZ + .32), b = PU(shA - .07, sd * .62, shZ + .52); add(a, m, .095, .055, () => t.spikes, 'plate'); add(m, b, .055, .012, () => t.spikes.map(v => Math.round(v * .72)), 'plate'); }   // 어깨 뿔 가시
+  if (t.rods) for (const sd of [1, -1]) { const a = PU(shA - .06, sd * .4, shZ + .08), b = PU(shA - .12, sd * .6, shZ + .66); add(a, b, .05, .04, () => t.rods, 'plate'); add(b, b, .075, .075, () => t.rods.map(v => Math.min(255, v + 30)), 'plate');   // 번개 받는 막대와 튀는 불꽃
+    if (((G.time * 9 + sd * 2) | 0) % 3 === 0) { const c = PU(shA - .12 + Math.sin(G.time * 31 + sd) * .12, sd * (.6 + .14), shZ + .74 + Math.cos(G.time * 23) * .08); add(b, c, .035, .025, () => [210, 242, 255], 'solid'); } }
+  if (t.potlid) { const lid = () => t.potlid, rim = () => t.potlid.map(v => Math.round(v * .62));   // 냄비 뚜껑 어깨받이 (아이템 potlid, 12/10): 왼어깨에 큰 둥근 뚜껑, 꼭지
+    const at = (f, w, n) => PU(shA - .02 + f, -.5 - w * .6 - n * .8, shZ + .12 + w * .8 - n * .6);   // 어깨 바깥 위로 45도 기운 원판 위의 점 (f 앞뒤, w 판 위 방향, n 판 바깥)
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; add(at(Math.cos(a) * .3, Math.sin(a) * .3, 0), at(Math.cos(a + .52) * .3, Math.sin(a + .52) * .3, 0), .06, .06, rim, 'plate'); }   // 테
+    add(at(0, 0, -.1), at(0, 0, -.1), .27, .27, lid, 'plate'); add(at(0, 0, .04), at(0, 0, .04), .18, .18, lid, 'plate');   // 볼록한 뚜껑
+    add(at(0, 0, .17), at(0, 0, .27), .06, .06, () => [96, 90, 84], 'plate'); }   // 꼭지
+  if (t.lava) { const fl = .8 + .2 * Math.sin(G.time * 5.3) * Math.sin(G.time * 3.1), lv = () => t.lava.map(v => Math.min(255, Math.round(v * fl + 30))), fw = (z, d) => d * lerp(hipA + .25, shA + .27, clamp((z - hipZ) / (shZ - hipZ), 0, 1)) + d * .02;   // 용암 금 (아이템 lava, 12/10): 가슴·등판의 갈라진 틈과 가슴 가운데 핵이 일렁임
+    const crack = (pts, d) => { for (let i = 0; i + 1 < pts.length; i++) { const [s0, z0] = pts[i], [s1, z1] = pts[i + 1]; add(P(fw(shZ + z0, d), s0, shZ + z0), P(fw(shZ + z1, d), s1, shZ + z1), .028, .028, lv, 'solid'); } };
+    crack([[.24, -.14], [.12, -.26], [.18, -.4], [.07, -.52]], 1); crack([[-.22, -.18], [-.1, -.3], [-.17, -.46]], 1); crack([[.2, -.62], [.08, -.7]], 1); crack([[-.04, -.64], [-.16, -.72]], 1);
+    crack([[.18, -.16], [.06, -.3], [.14, -.48], [.02, -.62]], -1); crack([[-.2, -.22], [-.1, -.4], [-.2, -.56]], -1);
+    add(P(fw(shZ - .36, 1) + .02, 0, shZ - .36), P(fw(shZ - .36, 1) + .02, 0, shZ - .36), .075, .075, lv, 'solid'); }
+  if (t.spire) { const sc = () => t.spire, a = PU(shA - .26, .12, shZ - .24), m = PU(shA - .31, .14, shZ + .42), tp = PU(shA - .36, .16, shZ + 1.02), tk = (G.time * 10) | 0, sky = () => [210, 242, 255];   // 등의 피뢰침 (아이템 spire, 12/10): 머리 위까지 솟은 쇠 막대, 놋쇠 감개, 끝에서 늘 튀는 번개
+    add(a, tp, .045, .03, sc, 'plate'); for (const k of [.52, .6, .68]) { const q = lerp3(a, tp, k); add(q, q, .065, .065, () => [214, 180, 92], 'plate'); }
+    add(tp, tp, .07, .07, () => [176, 226, 255], 'solid');
+    if (tk % 3 !== 1) for (let j = 0; j < 2; j++) { const r1 = Math.sin(tk * 12.99 + j * 4.1), r2 = Math.cos(tk * 7.23 + j * 2.7), c1 = [tp[0] + r1 * .14, tp[1] + r2 * .14, tp[2] + .06 + j * .04], c2 = [c1[0] + r2 * .16, c1[1] - r1 * .16, c1[2] - .08 + r1 * .06];
+      add(tp, c1, .03, .025, sky, 'solid'); add(c1, c2, .025, .012, sky, 'solid'); } }
   if (t.mat === 'fur') add(lerp3(shR, shL, .1), lerp3(shR, shL, .9), .17, .17, () => t.stripe, 'fur');   // 털 목도리
   if (t.chestKind === 'straw') for (const sd of [1, 0, -1]) add(P(shA - .02, sd * .3, shZ + .02), P(shA - .12, sd * .42, shZ - .5), .2, .14, shirt, 'fur');   // 도롱이: 어깨부터 늘어진 짚
   if (t.chestKind === 'robe') { add(shR, lerp3(shR, elbowR, .9), .14, .16, shirt, tm); add(shL, lerp3(shL, elbowL, .9), .14, .16, shirt, tm); }   // 법복: 넓은 소매
   if (t.mat === 'plate') add(P(shA + .26, 0, shZ - .1), P(hipA + .24, 0, hipZ + .2), .06, .05, () => t.shirt.map(v => Math.min(255, v + 40)), 'plate');   // 가슴판 능선
   if (t.belt) add(P(hipA + .02, .3, hipZ + .1), P(hipA + .02, -.3, hipZ + .1), .09, .09, () => t.belt);
-  if (t.neck) { add(P(shA + .2, -.12, shZ - .02), P(shA + .26, 0, shZ - .16), .025, .025, () => [214, 176, 96]); add(P(shA + .26, 0, shZ - .2), P(shA + .26, 0, shZ - .2), .075, .075, () => t.neck); }
+  if (t.sash) { const sc = () => t.sash, sd2 = () => t.sash.map(v => Math.round(v * .75)), sw = Math.sin(G.time * 4) * .03;   // 허리 천 (아이템 sash, 12/10): 띠 위에 넓게 두르고 오른쪽 매듭에서 두 자락
+    add(P(hipA + .04, .3, hipZ + .16), P(hipA + .04, -.3, hipZ + .16), .14, .14, sc); add(P(hipA + .14, .26, hipZ + .14), P(hipA + .14, .26, hipZ + .14), .1, .1, sd2);
+    add(P(hipA + .14, .28, hipZ + .08), P(hipA + .16 + sw, .34, hipZ - .34), .075, .06, sc); add(P(hipA + .12, .2, hipZ + .08), P(hipA + .13 - sw, .2, hipZ - .24), .07, .055, sd2); }
+  if (t.lantern) { const lc = t.lantern, fl = .85 + .15 * Math.sin(G.time * 13) * Math.sin(G.time * 7.3), core = () => lc.map(v => Math.min(255, Math.round(v * fl + 60)));   // 허리 등불 (망토 lantern, 12/10): 오른쪽 허리 고리에 매단 쇠 등불, 불빛이 일렁임
+    const sw = Math.sin(G.time * 3.1) * .03, at = (z, d) => P(hipA + .14 + sw * d, .42, hipZ + z), cage = () => [64, 58, 52];
+    add(P(hipA + .06, .3, hipZ + .1), at(-.04, .3), .03, .03, cage); add(at(-.08, .5), at(-.08, .5), .09, .09, cage, 'plate');
+    add(at(-.26, 1), at(-.26, 1), .17, .17, core, 'solid'); add(at(-.12, 1), at(-.4, 1), .025, .025, cage, 'plate'); add(at(-.44, 1.2), at(-.44, 1.2), .1, .1, cage, 'plate'); }
+  if (t.neck) { add(P(shA + .2, -.12, shZ - .02), P(shA + .26, 0, shZ - .16), .025, .025, () => t.neckChain || [214, 176, 96]); add(P(shA + .26, 0, shZ - .2), P(shA + .26, 0, shZ - .2), .075, .075, () => t.neck); }
   if (t.ring) add(handR, handR, .06, .06, () => t.ring);
   if (!pitch) {
     if (t.tabard) add(P(shA + .17, 0, shZ - .12), P(hipA + .19, 0, hipZ - .18), .12, .07, () => t.tabard);   // a cloth panel down the front
@@ -17990,7 +18061,10 @@ function heroFigure(px, py, yaw, pose, t) {
     }
     add(P(shA - .05, .3, shZ + .04), P(shA - .05, -.3, shZ + .04), .1, .1, () => t.capeEdge);   // the clasp band at the collar
   }
-  if (t.relic) { add(P(hipA, -.32, hipZ + .02), P(hipA + .02, -.36, hipZ - .14), .02, .02, () => [214, 176, 96]); add(P(hipA + .02, -.37, hipZ - .22), P(hipA + .02, -.37, hipZ - .22), .1, .1, () => t.relic); }
+  if (t.relicTusk) { const tc = () => t.relicTusk, td = () => t.relicTusk.map(v => Math.round(v * .78)), tl = () => t.relicTusk.map(v => Math.min(255, Math.round(v * 1.1 + 10)));   // 엄니 유물 (아이템 tusk, 12/10): 왼허리 끈에 매단 큰 엄니, 끝이 앞으로 휘어 올라감
+    const b0 = P(hipA - .02, -.4, hipZ - .1), b1 = P(hipA + .1, -.43, hipZ - .3), b2 = P(hipA + .28, -.44, hipZ - .38), b3 = P(hipA + .46, -.42, hipZ - .28);
+    add(P(hipA, -.32, hipZ + .06), b0, .03, .03, () => [150, 120, 84]); add(b0, b1, .1, .085, td); add(b1, b2, .085, .06, tc); add(b2, b3, .06, .015, tl); }
+  else if (t.relic) { add(P(hipA, -.32, hipZ + .02), P(hipA + .02, -.36, hipZ - .14), .02, .02, () => [214, 176, 96]); add(P(hipA + .02, -.37, hipZ - .22), P(hipA + .02, -.37, hipZ - .22), .1, .1, () => t.relic); }
   return { handR, handL, elbowR, elbowL, head, fx, fy, sx, sy, legR: limbs.R, legL: limbs.L };
 }
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];

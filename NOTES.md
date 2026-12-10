@@ -313,3 +313,12 @@
 - ③ 지역 기운: 끼운 장비 중 한 지역(region)이 셋 이상이면 `GEAR_AURA[region]` — 발밑 고리(drawAuraRing, c[1] 색, 숨쉬듯·밝은 마디 셋이 돎) + 알갱이(drawGearAura, drawHero 바로 뒤, 깊이로 몸 뒤는 가림: snow·ember·rise·firefly·star·drift·dust·steam·spray·crackle) + 5~8초마다 pixelfx 한 번(숲 leaf-storm·서리 snowflake-burst·성채 halo·폭풍 spark-arc·별빛 blessing). halo·blessing·electrified는 `opts.actor: NO_ACTOR`를 주면 pixelfx 안에서 터짐(electrified는 actor 없이 작은 인형을 그려서 안 씀).
 - 툴팁: 설명 아래 「꾸밈 · 둘레를 비추는 빛 · 불씨 발자국 · 잿빛 화산 장비 셋이면 불티 기운」(gearFxNote, 미확인은 안 보임).
 - 한 프레임 약 0.15ms(1920x1080 훈련장 화산 판, 빛 셋·발자국 28). 찍기 /tmp/wk/fxcases.js(CASES json: 구역·장비·걷기 키·프레임). 사진 project-files/warrior-gear/gear-light-aura.png.
+
+## 12/10 도적 장비 · 숲 구간 8개 (32x32 아이콘·착용 모습)
+- 순서: 전사(#126)·수도사(#127) 다음 도적, 기획 문서 「능력치 계열 장비 기획」 표의 숲 칸부터 한 구간씩(구간마다 보고하고 「다음 고」 받고 다음).
+- 바뀐 것(items.js): 천 두건(arm_hd_001, 이끼 빛·검은 복면 mask·두건 끝 peak), 덧댄 가죽옷(arm_ch_n02, 짙은 가죽·비스듬한 띠에 던지는 칼 넷 knives), 가죽 장갑(arm_gl_001, 손가락 잘린 장갑·팔뚝 칼집 bracer), 가죽 장화(arm_bt_001, 접어 내린 목·오른쪽 장화 칼 bootKnife), 반딧불 반지(acc_rg_002, fireflies). 새것(어디서나): 그림자 두건 망토 arm_ck_r01(cloak 'shade', crest 'moon'), 초승달 펜던트 acc_nk_r01(moon), 자물쇠 따개 acc_rl_r01(picks). 램프 olive·shadow·night2·firefly·dleather, AA_DRAW는 「도적 · 숲 구간」 묶음(iconPixels 바로 앞).
+- 착용(game.js heroLook·drawHelm·drawHero·drawCloak): 두건 끝(helmPeak, 걸음에 흔들림)·복면(helmMask: 얼굴 둘레 호·뒤 매듭과 끈 둘), 가슴 칼 띠(knives, 이때는 기본 엇띠 안 그림), 손목 끈·팔뚝 칼집(bracer), 장화 접은 목(bootFold)·오른쪽 장화 칼(bootKnife), 손 둘레 반딧불 셋(fireflies), 초승달·보랏빛 돌(neckMoon), 허리 쇠고리에 따개 넷·놋쇠 열쇠(relicPicks). CLOAK_STYLE.shade: 쓴 두건(hoodUp: 머리 칸이 비면 망토 두건을 머리에 씌움, 내린 두건은 안 그림)·단이 그림자로 풀림(fade·jag tip)·그림자 연기(smoke: 단 마디에서 검보랏빛 뭉치가 뒤로 흩어짐, 걸을수록 진하게)·등에 초승달(CLOAK_CREST.moon).
+- 빛: GEAR_GLOW에 반지 fireflies(ring1·ring2, twinkle)·목걸이 moon(soft). gearFxNote가 반지(slot 'ring')도 ring1 항목으로 찾게 고침(전엔 반지 빛 꾸밈 글이 안 나왔음).
+- CLOAK_STYLE.storm 줄의 망토 설명 주석 둘(번개 문장·흑요석)은 storm 줄에 그대로.
+- 사진: project-files/rogue-gear/rogue-forest-before-after.png·rogue-forest-equipped.png (찍기 /tmp/rg/look.js CASES·eqsheet.py, 툴팁·가방·도감 오류 확인 tipcheck.js).
+- 다음: 2 거미·늪·고블린 구간.

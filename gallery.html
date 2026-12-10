@@ -462,7 +462,7 @@ function setupHero(equipIds, rarity) {
   C = newCharacter(); G.ashes = []; G.clones = []; G.traps = []; G.discs = []; G.fields = []; G.hammers = []; G.bits = []; G.dusts = []; G.cracks = []; G.skillQ = []; G.cds = {}; PFX.length = 0; G.sigs = []; if (G.player) G.player.dash = null;
   for (const s of SLOTS) C.equip[s.id] = null;
   for (const id of equipIds) {
-    const b = BASES[id], it = makeItem(id, rarity, 1);
+    const b = BASES[id], it = makeItem(id, rarity, b.fixed ? uqHomeLvl(b) || 30 : 1);   // 고유는 떨구는 보스 레벨로(옵션 범위가 레벨 따라 달라서), 계획 고유는 30
     if (b.kind) { if (!C.equip.main) C.equip.main = it; else C.equip.off = it; }
     else if (b.slot === 'off') C.equip.off = it;
     else C.equip[b.slot === 'ring' ? 'ring1' : b.slot] = it;
@@ -734,8 +734,8 @@ function dropTable(id, rar) {
   let head = '', line1 = '', line2 = '', note = '';
   const w = src => DROP_WEIGHTS[src], sum = a => a.reduce((x, y) => x + y, 0);
   if (b.fixed && b.fixed !== 'plan') {
-    const c = b.fixed === 'keeper' ? .25 : .2;
-    return `<div class="sec">드랍률</div><table class="drop"><tr><th></th><th>${(BOSSES[b.fixed] || {}).name || '보스'}</th></tr><tr><td>이 아이템</td><td>처치당 ${pct(c)}</td></tr></table><div class="drop note">못 얻었으면 세 번째 처치에 반드시 나와요.</div>`;
+    const c = (BOSSES[b.fixed] || {}).uqChance || 0;
+    return `<div class="sec">드랍률</div><table class="drop"><tr><th></th><th>${(BOSSES[b.fixed] || {}).name || '보스'}</th></tr><tr><td>이 아이템</td><td>처치당 ${pct(c)}</td></tr></table><div class="drop note">보장 드랍은 없어요. 그 보스의 고유 중 아직 못 얻은 것이 먼저 나와요.</div>`;
   }
   for (const [src, name, n] of SRC) {
     const W = w(src), p5 = W[5] / sum(W);
@@ -789,9 +789,12 @@ function renderSide() {
     for (const [id, v] of Object.entries(b.imp || {})) if (OPTIONS[id]) L.push(['기본 옵션', fmtOption({ id, v }) + ' (고정)']);
     if (b.fx) L.push(['고유 효과', UQ_FX[b.fx].text(1)]);
     else if (rarN() === 4 && it.fx) L.push(['레전더리 효과', UQ_FX[it.fx.id].text(.5) + ' (절반 세기)']);
-    L.push(['나오는 곳', b.fixed === 'plan' ? '어디서나 · 고유 등급이 뜰 때 (일반 0.1% · 정예 1% · 보스 5%)' : b.fixed === 'ordun' ? '뿌리 거인 오르둔 (20%, 세 번째엔 반드시)' : b.fixed === 'keeper' ? '등대지기 망령 하르벤 (25%, 세 번째엔 반드시)' : b.fixed && BOSSES[b.fixed] && b.fixed !== 'ordun' && b.fixed !== 'keeper' ? BOSSES[b.fixed].name + ' (세 번째엔 반드시)' : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
+    L.push(['나오는 곳', b.fixed === 'plan' ? `보스만 · 보스가 떨구는 장비가 고유 등급일 때 (${(DROP_WEIGHTS.boss[5])}%~)` : b.fixed && BOSSES[b.fixed] ? `${b.fixed === 'ordun' ? '뿌리 거인 오르둔' : BOSSES[b.fixed].name} (처치당 ${Math.round(BOSSES[b.fixed].uqChance * 100)}%)` : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
     const from = L.pop(), fxRows = L.filter(([k]) => k.includes('효과')), base = L.filter(([k]) => !k.includes('효과'));
-    const opts = it.opts.length ? `<div class="sec">옵션 (예시)</div>` + it.opts.map(o => `<div style="color:#8cc4ff">${o.t ? `<b style="color:${['', '#8a8270', '#d0c8b8', '#7ab8ff', '#d098ff', '#ffd060'][o.t]}">${TIER_NUM[o.t]}</b> ` : ''}${fmtOption(o, it)}</div>`).join('') : '';
+    // 고유 옵션(12/10): 늘 이 줄, 수치만 범위 안에서 (떨구는 보스 레벨 기준)
+    const opts = b.fixed && it.opts.length ? `<div class="sec">고유 옵션 (늘 이 ${it.opts.length}줄 · 수치는 범위 안에서 굴림${uqHomeLvl(b) ? '' : ' · 아이템 레벨 ' + it.ilvl + ' 기준, 레벨 따라 커짐'})</div>` + it.opts.map(o => { const [a, c] = uqRange(it, o), f = x => fmtNum(OPTIONS[o.id], x);
+        return `<div style="color:#8cc4ff">${fmtOption(o, it)} <span style="color:#8a8296">(${OPTIONS[o.id].flat ? `기본 피해의 ${f(o.v)}% · ` : ''}${a === c ? f(a) : f(a) + '~' + f(c)})</span></div>`; }).join('')
+      : it.opts.length ? `<div class="sec">옵션 (예시)</div>` + it.opts.map(o => `<div style="color:#8cc4ff">${o.t ? `<b style="color:${['', '#8a8270', '#d0c8b8', '#7ab8ff', '#d098ff', '#ffd060'][o.t]}">${TIER_NUM[o.t]}</b> ` : ''}${fmtOption(o, it)}</div>`).join('') : '';
     const fx = fxRows.length ? `<div class="sec">${fxRows[0][0]}</div><div class="fx">${fxRows[0][1]}</div>` : '';
     const sets = V.rarity !== 'set' || b.fixed ? '' : setFor(b).length ? `<div class="sec">세트 (이 부위가 들어가는 세트)</div>` + setFor(b).map(k => { const S = SETS[k];
         return `<div style="color:${SET_CSS}">${S.name} · ${S.slots.map(x => SLOTS.find(q => q.id === x || q.id === x + '1').name).join('·')}</div>` +
@@ -1237,7 +1240,7 @@ function renderOdds() {
   ${table(['대상', '장비', '금화', '그 밖에'], [
     ['일반 몬스터', pct(DROP_CHANCE.normal) + ' 확률로 1개', pct(GOLD_CHANCE.normal), `물약 조금 차오름 · 식별 스크롤 ${pct(IDSC_DROP.normal)}`],
     ['정예', `${pct(DROP_CHANCE.elite)} 1개 + 50% 확률로 1개 더`, pct(GOLD_CHANCE.elite) + ' (일반의 5배)', `물약 1개씩 · 식별 스크롤 ${pct(IDSC_DROP.elite)}`],
-    ['보스', '유니크 이상 3개', '일반의 25배', `고유 장비: ${uqs}<br>세 번째 처치마다 못 얻은 고유 보장 · 📜 보호 주문서 1장 · 식별 스크롤 3장`],
+    ['보스', '유니크 이상 3개', '일반의 25배', `고유 장비: ${uqs}<br>보장 드랍 없음(못 얻은 고유가 먼저) · 📜 보호 주문서 1장 · 식별 스크롤 3장`],
     ...CHEST.map((c, i) => [`${c.name} (${['73', '16', '7', '3', '1'][i]}%)`, `${c.items}개${c.min.length ? ` (${c.min.map(m => RARITY[m].name).join(' · ')} 이상 보장)` : ''}`, `있음 (${c.gold}배)`, [i ? '물약 가득' : '', IDSC_CHEST[i] < 1 ? `식별 스크롤 ${pct(IDSC_CHEST[i])}` : `식별 스크롤 ${IDSC_CHEST[i]}장`].filter(Boolean).join(' · ')]),
   ])}</section>
   <section><h3>3. 행운 상점 (${LUCK_PRICE}G)</h3>
@@ -1247,7 +1250,7 @@ function renderOdds() {
   ${table(['단계', '성공', '실패하면', '값', '성공하면 누적'], enhRows)}
   <p>📜 <b>보호 주문서</b>: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 얻는 곳: 보스 1장 · 저주받은 상자 2장 · 보물 고블린 50% 확률로 1장 · 떠돌이 상인 판매(${scrollPrice()}G~, 레벨마다 비싸짐).</p></section>
   <section><h3>5. 옵션</h3>
-  ${table(['등급', '옵션 개수'], RARITY.map((r, i) => [rn(i), r.opts[1] ? `${r.opts[0]}~${r.opts[1]}개` : i === 5 ? '고유 효과' : '없음']))}
+  ${table(['등급', '옵션 개수'], RARITY.map((r, i) => [rn(i), r.opts[1] ? `${r.opts[0]}~${r.opts[1]}개` : i === 5 ? '정해진 고유 옵션 4~6줄 (수치만 굴림)' : '없음']))}
   <p>· <b>옵션 하나 바꾸기</b>: 고른 옵션 하나만 다른 옵션으로 바뀌어요(이미 붙은 옵션은 안 나와요). 값은 '모두 다시 뽑기'의 45% + 가루 2.<br>· <b>모두 다시 뽑기</b>: 옵션 개수와 종류를 전부 새로 뽑아요. 옵션 값은 각 옵션의 최소~최대 사이에서 고르게 나와요.</p>
   <h4>옵션 단계 Ⅰ~Ⅴ (12/10)</h4>
   <p>옵션마다 단계가 있어요. 아이템 레벨이 ${TIER_LV.slice(1).join('·')}에 닿을 때마다 한 단계 높은 범위가 열리고, 뽑을 땐 열린 가장 높은 단계가 ${TIER_W[0]}, 그 아래가 ${TIER_W.slice(1).join(' · ')} 무게라 새로 열린 단계는 귀해요. 툴팁에서 옵션 앞 칩(Ⅰ 회색 → Ⅴ 금빛)으로 보이고, 이름 앞말은 가장 높은 단계 옵션에서 따와요. 투사체·관통·무기 스킬 랭크는 단계 없이 늘 같은 값이에요.</p>
@@ -1258,6 +1261,10 @@ function renderOdds() {
   <h4>옵션 표 (단계별 범위)</h4>
   ${table(['옵션', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', '붙는 곳', '이름 앞말'], Object.entries(OPTIONS).map(([id, d]) => { const f = v => fmtNum(d, v), rg = t => { const [a, b] = tierBand(d, t); return a === b ? f(a) : `${f(a)}~${f(b)}`; };
     return [`<span style="color:${d.sk ? '#6fe3cf' : '#8cc4ff'}">${d.name}${d.d === '이 무기' ? ' (이 무기)' : d.flat ? ' 추가' : ''}</span>${d.flat ? '<br><small>무기 기본 피해의 %</small>' : ''}`, ...(d.notier ? [`늘 ${f(d.min)}${d.min === d.max ? '' : '~' + f(d.max)}`, '', '', '', ''] : [1, 2, 3, 4, 5].map(rg)), d.where.map(w => ({ weapon: '무기', shield: '방패', head: '투구', chest: '상의', hands: '장갑', feet: '장화', cloak: '망토', ring: '반지', neck: '목걸이', relic: '유물' })[w]).join('·') + (d.minR ? ` (${RARITY[d.minR].name}부터)` : ''), d.pre || '']; }))}
+  <h4 style="color:${RARITY[5].css}">고유 옵션 (12/10)</h4>
+  <p>고유 장비마다 늘 같은 옵션 줄이 붙고(보스 고유 5~6줄, 계획 고유 4줄 + 고유 효과), 수치만 주울 때 범위 안에서 굴려요. 범위는 그 아이템 레벨에서 보통 장비가 뽑을 수 있는 가장 높은 단계보다 <b>한 단계 위</b>(Ⅴ 너머는 같은 폭으로 늘림)에 줄마다 세기를 곱한 것이에요(그 보스다운 대표 줄은 1.2~2.2배라 같은 레벨 보통 옵션의 최고치보다 높고, 피해 줄이 여럿 붙은 무기는 몇 줄을 낮춰 레전더리 평균의 1.2~1.8배쯤). 툴팁에서 수치 옆 옅은 괄호가 그 줄의 범위이고, 최대치면 금빛이에요. 대장간에선 줄은 그대로 두고 수치만 다시 굴려요. 예전에 주운 고유는 불러올 때 새 줄로 바뀌고, 예전 고정 수치가 있던 줄은 그 값 아래로 내려가지 않아요. 아래는 떨구는 보스 레벨 기준 범위(계획 고유는 아이템 레벨 30 예시).</p>
+  ${table(['고유', '아이템 레벨', '옵션 줄 (범위)'], Object.keys(BASES).filter(id => BASES[id].fixed).map(id => { const b = BASES[id], L = uqHomeLvl(b) || 30, it = { base: id, ilvl: L };
+    return [`<span style="color:${RARITY[5].css}">${b.name}</span><br><small>${b.type}</small>`, L + (uqHomeLvl(b) ? '' : ' (예시)'), uqSpec(id).map(([o]) => { const d = OPTIONS[o], [a, c] = uqRange(it, { id: o }), f = v => fmtNum(d, v); return `${d.name}${d.d === '이 무기' ? ' (이 무기)' : d.flat ? ' 추가' : ''} ${a === c ? f(a) : f(a) + '~' + f(c)}${d.flat ? '% (기본 피해의)' : d.unit}`; }).join('<br>')]; }))}
   <h4 style="color:#6fe3cf">✦ 스킬 변화 옵션 (무기)</h4>
   <p>무기에만 붙고, 스킬이 닿는 모양을 바꿔요. 다른 옵션보다 덜 나와요(뽑힐 무게가 보통 옵션의 절반쯤). 툴팁에선 청록 ✦로 보이고, 능력치 창(P)에 합이 나와요.</p>
   ${table(['옵션', '값', '붙는 무기', '나오는 무게', '효과'], Object.entries(OPTIONS).filter(([, d]) => d.sk).map(([, d]) => [`<span style="color:#6fe3cf">✦ ${d.name}</span>`, `+${d.min}${d.min === d.max ? '' : '~' + d.max}${d.unit}`, (d.kinds ? d.kinds.map(k => ({ shoot: '활', staff: '지팡이' })[k] || k).join(' · ') : '모든 무기') + (d.minR ? ` (${RARITY[d.minR].name}부터)` : ''), `${Math.round((d.w || 1) * 100)}%`, d.d]))}</section>

@@ -3403,6 +3403,7 @@ function loadCharacter() {
     if (raw && !oldSave(raw, isGKey(SAVE_KEY))) {   // 12/3 초기화 전 캐릭터(클라우드에서 늦게 내려온 것 등)는 새로 시작
       const c = JSON.parse(raw);
       for (const it of [...Object.values(c.equip), ...c.bag, ...(c.stash || [])]) if (it && it.uid >= itemUid) itemUid = it.uid + 1;
+      for (const it of [...Object.values(c.equip), ...c.bag, ...(c.stash || []), ...(c.stashTabs || []).flat()]) if (it) uqEnsure(it);   // 12/10 고유 옵션: 예전 고유(고정 수치)를 정해진 줄로, 예전 값 아래로는 안 내려가게
       if (!c.seeds || c.mapV !== MAP_V) { c.seeds = newSeeds(); c.mapV = MAP_V; }   // 12/1 길 짜는 법이 바뀜: 예전 씨앗의 등불 문·연 상자 자리는 새 길과 안 맞으니 새 씨앗으로
       if (!c.ways) c.ways = [0];
       if (!c.mastery) {   // saves from before 숙련도: count everything so far toward the weapon in hand
@@ -3449,6 +3450,7 @@ const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) *
 
 function computeStats() {
   const eq = C.equip, items = SLOTS.map(s => eq[s.id]).filter(Boolean);
+  for (const it of items) if (!it.uq) uqEnsure(it);   // 고유 옵션 줄(12/10): 혹시 옛 고유가 남아 있으면 여기서라도
   let armorSum = 0, hpSum = 0, block = 0;
   for (const it of items) { const s = itemStats(it); armorSum += s.armor; hpSum += s.hp; block += s.block; }
   const SB = setBonuses(items), oitems = items.concat(SB.pseudo, paraPseudo());   // 전설 레벨 포인트도 옵션처럼   // 세트 보너스는 옵션처럼 더해요
@@ -14524,18 +14526,18 @@ function killEnemyNow(e) {
 // 뿌리 거인 오르둔 falls: a shower of loot, and it grows back when the forest is laid out again
 const BOSS_NAME = '뿌리 거인 오르둔';
 const BOSSES = {
-  ordun: { name: BOSS_NAME, home: '무너진 사당의 주인', uq: ['uq_ordun', 'uq_ordun2', 'uq_ordun3'], uqChance: .2 },
-  keeper: { name: '등대지기 망령 하르벤', home: '숨은 보스 · 가라앉은 등대', uq: ['uq_keeper', 'uq_keeper2', 'uq_keeper3'], uqChance: .25 },
-  queen: { name: '검은물 거한 두르감', home: '안개 늪의 주인', uq: ['uq_queen', 'uq_queen2', 'uq_queen3'], uqChance: .2 },
-  redback: { name: '붉은등 우두머리', home: '붉은 협곡의 주인', uq: ['uq_redback', 'uq_redback2'], uqChance: .2 },
-  frost: { name: '서리 거인 이스베른', home: '서리 고원의 주인', uq: ['uq_frost', 'uq_frost2', 'uq_frost3'], uqChance: .2 },
-  lord: { name: '빈 왕좌의 성주', home: '무너진 성채의 주인', uq: ['uq_lord', 'uq_lord2', 'uq_lord3'], uqChance: .2 },
-  ashlord: { name: '재의 군주', home: '잿빛 화산의 주인', uq: ['uq_ash2', 'uq_ash3', 'uq_ash4'], uqChance: .2 },
-  stormward: { name: '번개빛 수호자', home: '폭풍 첨탑의 주인', uq: ['uq_storm', 'uq_storm2', 'uq_storm3', 'uq_storm4'], uqChance: .2 },
+  ordun: { name: BOSS_NAME, home: '무너진 사당의 주인', uq: ['uq_ordun', 'uq_ordun2', 'uq_ordun3'], uqChance: .12 },
+  keeper: { name: '등대지기 망령 하르벤', home: '숨은 보스 · 가라앉은 등대', uq: ['uq_keeper', 'uq_keeper2', 'uq_keeper3'], uqChance: .15 },
+  queen: { name: '검은물 거한 두르감', home: '안개 늪의 주인', uq: ['uq_queen', 'uq_queen2', 'uq_queen3'], uqChance: .12 },
+  redback: { name: '붉은등 우두머리', home: '붉은 협곡의 주인', uq: ['uq_redback', 'uq_redback2'], uqChance: .12 },
+  frost: { name: '서리 거인 이스베른', home: '서리 고원의 주인', uq: ['uq_frost', 'uq_frost2', 'uq_frost3'], uqChance: .12 },
+  lord: { name: '빈 왕좌의 성주', home: '무너진 성채의 주인', uq: ['uq_lord', 'uq_lord2', 'uq_lord3'], uqChance: .12 },
+  ashlord: { name: '재의 군주', home: '잿빛 화산의 주인', uq: ['uq_ash2', 'uq_ash3', 'uq_ash4'], uqChance: .12 },
+  stormward: { name: '번개빛 수호자', home: '폭풍 첨탑의 주인', uq: ['uq_storm', 'uq_storm2', 'uq_storm3', 'uq_storm4'], uqChance: .12 },
   riftlord: { name: '균열의 군주', home: '균열 심층', uq: [], uqChance: 0 },
-  rift: { name: '틈을 지키는 것', home: '별빛 틈 · 마지막 보스', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .25 },
+  rift: { name: '틈을 지키는 것', home: '별빛 틈 · 마지막 보스', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .15 },
   dragon: { name: '하늘을 가른 용 아그나르', home: '틈 너머 · 마지막 보스의 짐승', uq: [], uqChance: 0 },   // dragon.js: 틈을 지키는 것이 처음 쓰러지면 불러내요
-  rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .25 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
+  rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .15 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
 };
 const bossOf = e => { const b = BOSSES[e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun']; return e.riftWard ? e._wardOf || (e._wardOf = { ...b, name: `균열의 문지기 · ${b.name}`, home: '균열 5층마다', uq: [], uqChance: 0 }) : b; };   // 균열의 문지기(5층마다)는 그 보스 그대로이되 이름 앞에 붙이고 고유는 안 떨어뜨림
 // a boss goes out big (after pixelfx's big-explosion and shatter-death): a long freeze on a white body, a huge poof,
@@ -14625,11 +14627,11 @@ function bossDown(e) {
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
   C.bossKillsBy = C.bossKillsBy || {}; const bk = e.riftWard ? 'riftward' : e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
   const nth = C.bossKillsBy[bk];
-  // 고유: a fair chance every time, and certain on the third kill if it never came
+  // 고유: 처치마다 같은 확률(B.uqChance), 보장 드랍은 없음
   C.uqGot = C.uqGot || {};
-  // each boss has its own set: a roll picks one, preferring ones you have not found; the third kill guarantees a new one
+  // each boss has its own set: a roll picks one, preferring ones you have not found
   const list = [].concat(B.uq || []), fresh = list.filter(id => !C.uqGot[id]);
-  const uq = list.length && (Math.random() < B.uqChance || (nth >= 3 && fresh.length && nth % 3 === 0));
+  const uq = list.length && Math.random() < B.uqChance;   // 12/10 너프(사용자): 20% → 12%, 보장 드랍 없음 (예전엔 세 번째 처치마다 못 얻은 고유 보장)
   let uqId = null;
   if (uq) { const pool = fresh.length ? fresh : list, id = pool[Math.floor(Math.random() * pool.length)]; uqId = id; C.uqGot[id] = true; dropAt(e.x, e.y, { item: makeItem(id, 5, e.lvl + 1) }); }
   gainXp(mobXp(e.lvl) * 25);
@@ -20073,15 +20075,15 @@ function drawDrop(d) {
     if (b.kind === 'smash') sphere(x + ax * len / 2, y + ay * len / 2, z + .14, .14, b.head || WOOD_DARK, b.head ? 'gloss' : 'solid');
   } else if (b.slot === 'ring') {
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; sphere(x + Math.cos(a) * .1, y + Math.sin(a) * .1, z + .05, .04, BRASS, 'gloss'); }
-    sphere(x, y - .1, z + .1, .05, b.region ? TOAD_EYE : b.imp && b.imp.crit ? [154, 216, 255] : MOSS, 'gloss');
+    sphere(x, y - .1, z + .1, .05, b.region ? TOAD_EYE : (b.imp || b.imp0 || {}).crit ? [154, 216, 255] : MOSS, 'gloss');
   } else if (b.slot === 'neck') {
     for (let k = 0; k < 7; k++) sphere(x - .2 + k * .066, y + Math.sin(k / 6 * 3.14) * .12, z + .04, .03, [216, 200, 168], 'solid');
     sphere(x, y + .16, z + .07, .08, [216, 64, 44], 'gloss');
   } else if (b.slot === 'relic') {
     if (b.fixed === 'keeper') { box(x - .1, y - .1, z, x + .1, y + .1, z + .28, [70, 66, 70], 2); sphere(x, y, z + .14, .08, LAMP_C, 'gloss'); }
     else if (b.fixed === 'ordun') { sphere(x, y, z + .14, .16, [120, 116, 110], 'rough'); sphere(x + .05, y - .05, z + .2, .08, CORE_C, 'gloss'); }
-    else if (b.imp && b.imp.light) { for (let k = 0; k < 3; k++) sphere(x + (k - 1) * .09, y + (k % 2) * .06, z + .06, .07, [170, 220, 240], 'gloss'); }
-    else if (b.imp && b.imp.regen) { sphere(x, y, z + .12, .13, [154, 216, 255], 'gloss'); sphere(x, y, z + .27, .05, WOOD_DARK, 'solid'); }
+    else if ((b.imp || b.imp0 || {}).light) { for (let k = 0; k < 3; k++) sphere(x + (k - 1) * .09, y + (k % 2) * .06, z + .06, .07, [170, 220, 240], 'gloss'); }
+    else if ((b.imp || b.imp0 || {}).regen) { sphere(x, y, z + .12, .13, [154, 216, 255], 'gloss'); sphere(x, y, z + .27, .05, WOOD_DARK, 'solid'); }
     else capsule([x - ax * .25, y - ay * .25, z + .06], [x + ax * .25, y + ay * .25, z + .1], .09, .03, () => HORN, 'solid');
   } else if (b.slot === 'cloak') {   // 망토: 반으로 접어 둔 천 (단은 장식 색, 걸쇠 하나)
     const cc = cloakCols(d.item.base, d.item.rarity | 0), bx = -ay, by = ax;
@@ -21179,7 +21181,7 @@ function statLines(it) {
   if (s.block) L.push(['막기', `${s.block}%`, '']);
   return L;
 }
-// 기본 옵션(고정): 무기 모양마다 한 줄 + 고유 장비의 고정 옵션
+// 기본 옵션(고정): 무기 모양마다 한 줄 (고유는 12/10부터 정해진 옵션 줄이 it.opts에 있어서 기본 옵션이 없어요)
 function implicitLines(it) { const b = BASES[it.base]; return Object.entries(b.imp || {}).filter(([id]) => OPTIONS[id]).map(([id, v]) => ({ id, v, txt: fmtOption({ id, v }) })); }
 // what equipping this would change, as the few numbers that matter
 function ifEquipped(it, want) {
@@ -21282,13 +21284,20 @@ function deltaTag(d, dir, fmt) {
 // 12/10 참고 그림(핵앤슬래시 툴팁)처럼: 장식 이름판(이름·등급 종류) → 아이콘과 큰 수치 → 기본 수치(옵션으로 바뀐 숫자는 파랗게, 원소는 제 색) →
 // 아이템 레벨·권장 레벨 → 기본 옵션(고정) → 옵션(단계 Ⅰ~Ⅴ) → 전설 효과·세트 → 설명(고유는 인용문) → 비교 → 판매가 → 조작 칩. 칸 사이는 장식 구분선(.sep)
 const TIP_SEP = '<div class="sep"></div>';
+// 고유 옵션(12/10): 늘 붙는 줄, 수치는 이 범위에서 굴린 것 — 범위를 옅게, 최대치면 금빛 (툴팁·대장간)
+function uqRg(it, o) {
+  const def = OPTIONS[o.id]; if (!def || !o.u || !it || !isUq(it)) return '';
+  const [a, b] = uqRange(it, o), f = x => fmtNum(def, x), top = o.v >= b && b > a;
+  return `<span class="rg${top ? ' max' : ''}" title="고유 옵션 · 늘 붙는 줄이고 수치만 ${f(a)}~${f(b)}${def.flat ? '% (무기 기본 피해의 %)' : ''}에서 굴려요${top ? ' · 최대치!' : ''}">${def.flat ? `${f(o.v)}% · ` : ''}${a === b ? f(a) : `${f(a)}~${f(b)}`}</span>`;
+}
 function optLineHTML(o, it, tag, cls0) {
   const def = OPTIONS[o.id]; if (!def) return '';
   const cls = 'opt' + (def.sk ? ' sk' : '') + (def.loc ? ' loc' : '') + (cls0 ? ' ' + cls0 : ''), tr = o.t ? `<i class="tr t${o.t}" title="옵션 단계 ${o.t}/5 · 이 단계 범위 ${optRange(o).map(v => fmtNum(def, v)).join('~')}">${TIER_NUM[o.t]}</i>` : '';
   const d = def.d && def.d !== '이 무기' && cls0 !== 'lost' && cls0 !== 'imp' ? `<div class="skd">${def.d}</div>` : '';   // 기본 옵션은 설명 없이 한 줄(마우스를 올리면 title)
-  return `<div class="${cls}"${def.d && def.d !== '이 무기' ? ` title="${def.d}"` : ''}>${tr}${fmtOption(o, it)}${tag || ''}</div>${d}`;
+  return `<div class="${cls}"${def.d && def.d !== '이 무기' ? ` title="${def.d}"` : ''}>${tr}${fmtOption(o, it)}${uqRg(it, o)}${tag || ''}</div>${d}`;
 }
 function tipCard(it, where, vs, role) {
+  uqEnsure(it); if (vs) uqEnsure(vs);   // 옛 고유(고정 수치)는 처음 볼 때 정해진 줄로
   const b = BASES[it.base], r = rarOf(it), rc = itemCss(it);
   const mine = statNums(it), theirs = vs && role === 'main' ? statNums(vs) : null;
   const bigK = b.kind ? '초당 피해' : mine['방어도'] ? '방어도' : null;
@@ -22151,6 +22160,11 @@ function changeOption(it, k) {
   if ((C.dust || 0) < 2) { townMsg('가루가 모자라요 (2개 필요).'); return; }
   if (!pay(price)) return;
   C.dust -= 2;
+  if (isUq(it)) {   // 고유(12/10): 줄은 정해져 있어요. 그 줄 수치만 범위 안에서 다시
+    const o = it.opts[k], old = fmtOption(o, it); uqReroll(it, k);
+    const [, hi] = uqRange(it, o);
+    sound('rare'); townMsg(`${old} → ${fmtOption(o, it)}${o.v >= hi ? ' (최대치!)' : ''}`); smithChanged(it); hud(); renderTown(); return;
+  }
   const have = new Set(it.opts.map((o, i) => i === k ? null : o.id));
   const pool = optionPool(BASES[it.base], it.rarity, have);   // 스킬 변화 옵션도 무기 종류·등급·무게대로
   const old = fmtOption(it.opts[k], it);
@@ -22453,14 +22467,16 @@ function renderTown() {
       } else rows.push('<div class="hint" style="color:#ff9a5a">최대 강화 (+15)</div>');
       rows.push(btnRow(btn(`📜 보호 주문서 ${C.scrolls || 0}장 · ${enhProtect ? '쓰기 켜짐' : '쓰기 꺼짐'}`, () => { enhProtect = !enhProtect; renderTown(); })));
       rows.push('<div class="hint">보호 주문서: +7부터 강화할 때 한 장 써서, 실패해도 단계가 내려가지 않아요. 보스·저주받은 상자·보물 고블린에서 얻고 떠돌이 상인이 팔아요.</div>');
+      uqEnsure(it);
       if (it.rarity >= 1 && it.opts.length) {
         const price = optChangePrice(it), canPay = C.gold >= price && (C.dust || 0) >= 2;
-        orows.push(`<div class="hint" style="margin:0 0 6px">옵션 하나만 골라 새로 뽑아요 · <img class="mi" src="${iconURL('gold')}" alt="">${price.toLocaleString()} · 가루 2</div>`);
-        it.opts.forEach((o, k) => { const d = document.createElement('div'); d.className = 'orow'; d.innerHTML = `<span>${o.t ? `<i class="tr t${o.t}">${TIER_NUM[o.t]}</i>` : ''}${fmtOption(o, it)}</span>`; const b2 = btn('바꾸기', () => changeOption(it, k), !canPay); b2.title = `${price}G · 가루 2`; d.appendChild(b2); orows.push(d); });
-        const rb = btn(`모두 다시 뽑기 · ${rerollPrice(it).toLocaleString()}G`, () => {
+        const uq = isUq(it);   // 고유(12/10): 줄은 그대로, 수치만 다시 굴려요
+        orows.push(`<div class="hint" style="margin:0 0 6px">${uq ? '고유 옵션은 줄이 정해져 있어요. 한 줄의 수치만 범위 안에서 다시 굴려요' : '옵션 하나만 골라 새로 뽑아요'} · <img class="mi" src="${iconURL('gold')}" alt="">${price.toLocaleString()} · 가루 2</div>`);
+        it.opts.forEach((o, k) => { const d = document.createElement('div'); d.className = 'orow'; d.innerHTML = `<span>${o.t ? `<i class="tr t${o.t}">${TIER_NUM[o.t]}</i>` : ''}${fmtOption(o, it)}${uqRg(it, o)}</span>`; const b2 = btn(uq ? '다시 굴리기' : '바꾸기', () => changeOption(it, k), !canPay); b2.title = `${price}G · 가루 2`; d.appendChild(b2); orows.push(d); });
+        const rb = btn(`${uq ? '수치 모두 다시 굴리기' : '모두 다시 뽑기'} · ${rerollPrice(it).toLocaleString()}G`, () => {
           if (!pay(rerollPrice(it))) return;
-          it.opts = rollOptions(BASES[it.base], it.rarity, it.ilvl);
-          sound('rare'); townMsg('망치 소리와 함께 옵션이 바뀌었어요.'); smithChanged(it); renderTown();
+          if (uq) uqReroll(it); else it.opts = rollOptions(BASES[it.base], it.rarity, it.ilvl);
+          sound('rare'); townMsg(uq ? '망치 소리와 함께 수치가 새로 굴러갔어요.' : '망치 소리와 함께 옵션이 바뀌었어요.'); smithChanged(it); renderTown();
         }, C.gold < rerollPrice(it)); rb.style.width = '100%';
         orows.push(btnRow(rb));
       } else orows.push('<div class="hint">흔함 장비는 옵션이 없어요. 레어 이상만 바꿀 수 있어요.</div>');

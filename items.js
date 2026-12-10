@@ -552,47 +552,123 @@ const WEAPON_KINDS = ['wpn_dg_001', 'wpn_1h_001', 'wpn_2h_001', 'wpn_mc_001', 'w
 const isWeapon = b => !!b.kind;
 
 // option pool. where: weapon, shield, head, chest, hands, feet, cloak, ring, neck, relic
+/* 12/10 무기 능력치·옵션 개편(사용자 참고: 핵앤슬래시 툴팁) — 무기에 새로 붙는 옵션은 '이 무기'(loc) 옵션과 새 전체 옵션으로 바뀌었어요.
+   예전 무기 옵션(공격력·치명·공속·원소 %)은 장갑·반지·목걸이·유물에만 새로 붙고, 예전에 주운 무기에 붙은 것은 그대로 작동해요.
+   pre: 레어 이상 이름 앞말(가장 높은 단계 옵션), notier: 단계 없음(늘 같은 값), loc: 이 무기 숫자에 녹음(툴팁 파란 숫자) */
 const OPTIONS = {
-  atk:       { name: '공격력',          min: 4,  max: 10,  unit: '%',  where: ['weapon', 'hands', 'ring', 'relic'] },
-  crit:      { name: '치명타 확률',     min: 1,  max: 4,   unit: '%p', where: ['weapon', 'hands', 'head', 'ring', 'neck', 'relic'] },
-  aspd:      { name: '공격 속도',       min: 3,  max: 8,   unit: '%',  where: ['weapon', 'hands', 'ring'] },
-  fire:      { name: '불 피해',         min: 5,  max: 15,  unit: '%',  where: ['weapon', 'ring', 'neck'] },
-  cold:      { name: '냉기 피해',       min: 5,  max: 15,  unit: '%',  where: ['weapon', 'ring', 'neck'] },
-  light:     { name: '번개 피해',       min: 5,  max: 15,  unit: '%',  where: ['weapon', 'ring', 'neck'] },
-  onkill:    { name: '처치 시 체력 회복', min: 1, max: 3,  unit: '',   where: ['weapon', 'hands', 'relic'] },
-  hp:        { name: '최대 체력',       min: 8,  max: 20,  unit: '',   where: ['head', 'chest', 'hands', 'feet', 'cloak', 'shield', 'neck', 'relic'] },
-  armor:     { name: '방어도',          min: 5,  max: 15,  unit: '%',  where: ['head', 'chest', 'hands', 'feet', 'cloak', 'shield'] },
-  block:     { name: '막기 확률',       min: 2,  max: 5,   unit: '%p', where: ['shield'] },
-  move:      { name: '이동 속도',       min: 3,  max: 6,   unit: '%',  where: ['feet', 'cloak', 'relic'] },
-  mp:        { name: '최대 마나',       min: 6,  max: 16,  unit: '',   where: ['head', 'ring', 'neck', 'relic'] },
-  mregen:    { name: '초당 마나 회복',  min: .5, max: 2,   unit: '',   where: ['weapon', 'ring', 'neck', 'relic'], step: .1 },
-  regen:     { name: '초당 체력 재생',  min: .5, max: 1.5, unit: '',   where: ['chest', 'head', 'cloak', 'relic'], step: .1 },
-  res_fire:  { name: '불 저항',         min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'] },
-  res_cold:  { name: '냉기 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'] },
-  res_light: { name: '번개 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'] },
-  gold:      { name: '골드 획득',       min: 5,  max: 15,  unit: '%',  where: ['head', 'hands', 'feet', 'cloak', 'ring', 'neck', 'relic'] },
+  atk:       { name: '공격력',          min: 4,  max: 10,  unit: '%',  where: ['hands', 'ring', 'relic'], pre: '강력한' },
+  crit:      { name: '치명타 확률',     min: 1,  max: 4,   unit: '%p', where: ['hands', 'head', 'ring', 'neck', 'relic'], step: .1, pre: '날카로운' },
+  aspd:      { name: '공격 속도',       min: 3,  max: 8,   unit: '%',  where: ['hands', 'ring'], pre: '재빠른' },
+  fire:      { name: '불 피해',         min: 5,  max: 15,  unit: '%',  where: ['ring', 'neck'], pre: '불붙은' },
+  cold:      { name: '냉기 피해',       min: 5,  max: 15,  unit: '%',  where: ['ring', 'neck'], pre: '차가운' },
+  light:     { name: '번개 피해',       min: 5,  max: 15,  unit: '%',  where: ['ring', 'neck'], pre: '찌릿한' },
+  onkill:    { name: '처치 시 체력 회복', min: 1, max: 3,  unit: '',   where: ['weapon', 'hands', 'relic'], pre: '되살리는' },
+  hp:        { name: '최대 체력',       min: 8,  max: 20,  unit: '',   where: ['head', 'chest', 'hands', 'feet', 'cloak', 'shield', 'neck', 'relic'], pre: '튼튼한' },
+  armor:     { name: '방어도',          min: 5,  max: 15,  unit: '%',  where: ['head', 'chest', 'hands', 'feet', 'cloak', 'shield'], pre: '단단한' },
+  block:     { name: '막기 확률',       min: 2,  max: 5,   unit: '%p', where: ['shield'], pre: '막아서는' },
+  move:      { name: '이동 속도',       min: 3,  max: 6,   unit: '%',  where: ['feet', 'cloak', 'relic'], pre: '가벼운' },
+  mp:        { name: '최대 마나',       min: 6,  max: 16,  unit: '',   where: ['head', 'ring', 'neck', 'relic'], pre: '현명한' },
+  mregen:    { name: '초당 마나 회복',  min: .5, max: 2,   unit: '',   where: ['weapon', 'ring', 'neck', 'relic'], step: .1, pre: '샘솟는' },
+  regen:     { name: '초당 체력 재생',  min: .5, max: 1.5, unit: '',   where: ['chest', 'head', 'cloak', 'relic'], step: .1, pre: '되살아나는' },
+  res_fire:  { name: '불 저항',         min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'], pre: '불막이' },
+  res_cold:  { name: '냉기 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'], pre: '눈막이' },
+  res_light: { name: '번개 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'], pre: '벼락막이' },
+  gold:      { name: '골드 획득',       min: 5,  max: 15,  unit: '%',  where: ['head', 'hands', 'feet', 'cloak', 'ring', 'neck', 'relic'], pre: '황금빛' },
+  /* 이 무기 옵션(12/10): 그 무기의 피해·치명타·공격 속도 숫자에 바로 녹아요(쌍단검은 그 손만). 추가 피해 v는 '그 무기 기본 피해의 v%'로 두고 범위로 보여 줘요 */
+  wphys:     { name: '물리 피해',       min: 6,  max: 14,  unit: '%',  where: ['weapon'], loc: true, pre: '날 선', d: '이 무기' },
+  wflat:     { name: '물리 피해',       min: 6,  max: 14,  unit: '%',  where: ['weapon'], loc: true, flat: [.6, 1.4], pre: '무거운' },
+  wfire:     { name: '불 피해',         min: 8,  max: 18,  unit: '%',  where: ['weapon'], loc: true, flat: [.5, 1.5], el: 'fire', pre: '타오르는' },
+  wcold:     { name: '냉기 피해',       min: 8,  max: 18,  unit: '%',  where: ['weapon'], loc: true, flat: [.7, 1.3], el: 'cold', pre: '서리 낀' },
+  wlight:    { name: '번개 피해',       min: 8,  max: 18,  unit: '%',  where: ['weapon'], loc: true, flat: [.15, 1.85], el: 'light', pre: '번개 치는' },
+  wcrit:     { name: '치명타 확률',     min: 1,  max: 3,   unit: '%p', where: ['weapon'], loc: true, step: .1, pre: '예리한', d: '이 무기' },
+  waspd:     { name: '공격 속도',       min: 3,  max: 8,   unit: '%',  where: ['weapon'], loc: true, pre: '날랜', d: '이 무기' },
+  /* 새 전체 옵션(12/10) */
+  cdmg:      { name: '치명타 피해',     min: 10, max: 25,  unit: '%',  where: ['weapon', 'hands', 'ring', 'neck'], pre: '잔혹한' },
+  elite:     { name: '정예·보스 피해',  min: 5,  max: 12,  unit: '%',  where: ['weapon', 'ring', 'relic'], pre: '사냥꾼의' },
+  leech:     { name: '적중 시 생명력 흡수', min: .3, max: .8, unit: '%', where: ['weapon', 'hands', 'ring'], step: .1, pre: '피에 굶주린', d: '준 피해의 그만큼 체력 회복 (한 대에 최대 체력 2%까지)' },
+  mkill:     { name: '처치 시 마나 회복', min: 2, max: 5,  unit: '',   where: ['weapon', 'ring', 'neck', 'relic'], pre: '마력 먹는' },
+  grog:      { name: '그로기',          min: 10, max: 25,  unit: '%',  where: ['weapon', 'hands'], pre: '부수는', d: '정예·보스 그로기 게이지가 더 빨리 차고, 일반 몹은 더 자주 휘청여요' },
+  bleedc:    { name: '출혈 확률',       min: 5,  max: 15,  unit: '%',  where: ['weapon'], kinds: ['stab', 'slash', 'cleave', 'smash', 'thrust', 'shoot', 'fist'], pre: '찢어발기는', d: '맞히면 3초 출혈 (그 피해의 45%)' },
+  burnc:     { name: '화상 확률',       min: 5,  max: 15,  unit: '%',  where: ['weapon'], pre: '불씨 품은', d: '맞히면 3초 화상 (그 피해의 45%)' },
+  chillc:    { name: '둔화 확률',       min: 5,  max: 15,  unit: '%',  where: ['weapon'], pre: '얼어붙은', d: '맞히면 2초 동안 30% 느려져요' },
+  str:       { name: '힘',              min: 3,  max: 8,   unit: '',   where: ['weapon', 'hands', 'ring', 'neck', 'relic'], pre: '힘센' },
+  dex:       { name: '민첩',            min: 3,  max: 8,   unit: '',   where: ['weapon', 'hands', 'feet', 'ring', 'neck', 'relic'], pre: '민첩한' },
+  wil:       { name: '의지',            min: 3,  max: 8,   unit: '',   where: ['weapon', 'head', 'ring', 'neck', 'relic'], pre: '굳센' },
+  vit:       { name: '활력',            min: 3,  max: 8,   unit: '',   where: ['head', 'chest', 'feet', 'cloak', 'shield', 'ring', 'neck', 'relic'], pre: '건강한' },
+  skrank:    { name: '무기 스킬 랭크',  min: 1,  max: 1,   unit: '',   where: ['weapon'], minR: 3, w: .3, notier: true, pre: '달인의', d: '이 무기 종류 스킬(배운 것)의 랭크 효과 +1' },
   /* 스킬 변화 옵션(12/4): 무기에만 붙고 스킬이 닿는 모양을 바꿔요. sk: 툴팁에서 청록 ✦, kinds: 이 무기 종류에만, minR: 이 등급부터, w: 뽑힐 무게(기본 1) */
-  sarea:     { name: '스킬 효과 범위',  min: 6,  max: 15,  unit: '%',  where: ['weapon'], sk: true, w: .55, d: '스킬이 닿는 반경·폭·장판이 넓어져요' },
-  sdur:      { name: '스킬 지속 시간',  min: 8,  max: 20,  unit: '%',  where: ['weapon'], sk: true, w: .45, d: '스킬로 건 버프와 바닥 장판이 오래가요' },
-  prange:    { name: '투사체 사거리',   min: 10, max: 25,  unit: '%',  where: ['weapon'], kinds: ['shoot', 'staff'], sk: true, w: .6, d: '화살·마력탄이 더 멀리 날아가고, 멀리서도 덜 약해져요' },
-  proj:      { name: '투사체',          min: 1,  max: 1,   unit: '개', where: ['weapon'], kinds: ['shoot', 'staff'], minR: 3, sk: true, w: .35, d: '평타·스킬 화살과 마력탄이 옆으로 하나 더 나가요 (쏠 때마다 왼쪽·오른쪽 번갈아, 더 나간 것은 피해 60%)' },
-  pierce:    { name: '화살 관통',       min: 1,  max: 2,   unit: '마리', where: ['weapon'], kinds: ['shoot'], sk: true, w: .45, d: '화살이 그만큼 적을 더 꿰뚫고 날아가요 (터지는 화살은 빼고)' },
+  sarea:     { name: '스킬 효과 범위',  min: 6,  max: 15,  unit: '%',  where: ['weapon'], sk: true, w: .55, pre: '넓게 퍼지는', d: '스킬이 닿는 반경·폭·장판이 넓어져요' },
+  sdur:      { name: '스킬 지속 시간',  min: 8,  max: 20,  unit: '%',  where: ['weapon'], sk: true, w: .45, pre: '오래가는', d: '스킬로 건 버프와 바닥 장판이 오래가요' },
+  prange:    { name: '투사체 사거리',   min: 10, max: 25,  unit: '%',  where: ['weapon'], kinds: ['shoot', 'staff'], sk: true, w: .6, pre: '멀리 나는', d: '화살·마력탄이 더 멀리 날아가고, 멀리서도 덜 약해져요' },
+  proj:      { name: '투사체',          min: 1,  max: 1,   unit: '개', where: ['weapon'], kinds: ['shoot', 'staff'], minR: 3, sk: true, w: .35, notier: true, pre: '갈라지는', d: '평타·스킬 화살과 마력탄이 옆으로 하나 더 나가요 (쏠 때마다 왼쪽·오른쪽 번갈아, 더 나간 것은 피해 60%)' },
+  pierce:    { name: '화살 관통',       min: 1,  max: 2,   unit: '마리', where: ['weapon'], kinds: ['shoot'], sk: true, w: .45, notier: true, pre: '꿰뚫는', d: '화살이 그만큼 적을 더 꿰뚫고 날아가요 (터지는 화살은 빼고)' },
 };
+/* 옵션 단계 Ⅰ~Ⅴ(12/10): 아이템 레벨이 TIER_LV에 닿을 때마다 한 단계 높은 범위가 열려요. 옵션 하나의 전체 폭은 [min×.55, max×1.5]를 다섯으로 나눈 것
+   (예전 범위 min~max는 Ⅲ~Ⅳ 언저리). 뽑을 땐 열린 가장 높은 단계 .6 · 그 아래 1 · .8 · .5 · .3 무게라, 새로 열린 단계는 귀하고 평균은 레벨 따라 올라요:
+   예전 값 대비 평균 Lv1 ×.5 · Lv12 ×.63 · Lv24 ×.83 · Lv36 ×1.08 · Lv48 ×1.35 */
+const TIER_LV = [1, 12, 24, 36, 48], TIER_W = [.6, 1, .8, .5, .3], TIER_NUM = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
+const tierMax = ilvl => TIER_LV.filter(l => (ilvl || 1) >= l).length;
+function tierBand(def, t) {   // 단계 t(1~5)의 [아래, 위]
+  if (def.notier || !t) return [def.min, def.max];
+  const lo = def.min * .55, hi = def.max * 1.5, w = (hi - lo) / 5, q = x => (def.step ? +(Math.round(x / def.step) * def.step).toFixed(2) : Math.round(x));
+  return [Math.max(def.step || 1, q(lo + w * (t - 1))), q(lo + w * t)];
+}
+const optRange = o => tierBand(OPTIONS[o.id], o.t);
 // 이 장비에 붙을 수 있는 옵션들 (skip: 이미 붙은 것)
 function optionPool(base, rarity, skip) {
   const place = optionPlace(base);
   return Object.keys(OPTIONS).filter(k => { const d = OPTIONS[k]; return d.where.includes(place) && (!d.kinds || d.kinds.includes(base.kind)) && (rarity == null || rarity >= (d.minR || 0)) && !(skip && skip.has(k)); });
 }
 const optPick = pool => pool.splice(pickWeighted(pool.map(k => OPTIONS[k].w || 1)), 1)[0];   // 무게대로 하나 뽑아 pool에서 뺌
-const optRoll = id => { const def = OPTIONS[id], raw = def.min + Math.random() * (def.max - def.min); return { id, v: def.step ? Math.round(raw / def.step) * def.step : Math.round(raw) }; };
+// 옵션 하나 뽑기: ilvl이 있으면 단계부터(열린 단계 중 TIER_W 무게), 없으면 예전처럼 min~max
+const optRoll = (id, ilvl) => {
+  const def = OPTIONS[id];
+  let t = 0;
+  if (ilvl != null && !def.notier) { const M = tierMax(ilvl); t = M - pickWeighted(TIER_W.slice(0, M)); }
+  const [lo, hi] = tierBand(def, t), raw = lo + Math.random() * (hi - lo);
+  const o = { id, v: def.step ? Math.round(raw / def.step) * def.step : Math.round(raw) };
+  if (def.step) o.v = +o.v.toFixed(2);
+  if (t) o.t = t;
+  return o;
+};
 function optionPlace(base) {
   if (isWeapon(base)) return 'weapon';
   if (base.slot === 'off') return 'shield';
   return base.slot;
 }
-function fmtOption(o) {
-  const def = OPTIONS[o.id], v = def.step ? o.v.toFixed(1) : o.v;
-  return `${def.name} +${v}${def.unit}`;
+const fmtNum = (def, v) => (def.step ? String(+(+v).toFixed(1)) : String(Math.round(v)));
+// it: 그 장비(추가 피해를 범위로 보여 주려고). 없으면 '무기 기본 피해의 v%'
+function fmtOption(o, it) {
+  const def = OPTIONS[o.id]; if (!def) return '';
+  if (def.flat) {
+    const s = it && it.base && BASES[it.base] && BASES[it.base].kind ? itemStats(it) : null, r = s && s.flat && s.flat[o.id];
+    return r ? `${def.name} +${r[0]}–${r[1]} 추가` : `${def.name} 추가 (무기 기본 피해의 ${o.v}%)`;
+  }
+  return `${def.name} +${fmtNum(def, o.v)}${def.unit}${def.d === '이 무기' ? ' (이 무기)' : ''}`;
+}
+/* 기본 옵션(고정, 12/10): 무기 모양마다 한 줄. 바탕에 붙으니 예전에 주운 무기도 같이 받아요. 고유(fixed)는 원래 imp 그대로 */
+const IMPLICIT = {
+  stab:   { stiletto: { cdmg: 15 }, kris: { bleedc: 10 }, kukri: { aspd: 5 }, _: { cdmg: 12 } },
+  slash:  { saber: { onkill: 2 }, broad: { armor: 8 }, rapier: { crit: 1.5 }, _: { aspd: 4 } },
+  cleave: { falchion: { bleedc: 8 }, zwei: { grog: 15 }, _: { onkill: 2 } },
+  smash:  { morning: { grog: 20 }, hammer: { grog: 25 }, double: { bleedc: 10 }, _: { grog: 20 } },
+  thrust: { glaive: { elite: 8 }, trident: { mkill: 3 }, halberd: { grog: 15 }, _: { elite: 6 } },
+  staff:  { crystal: { sarea: 6 }, crook: { mregen: 1 }, ring: { sdur: 10 }, _: { mp: 12 } },
+  shoot:  { recurve: { aspd: 5 }, long: { prange: 12 }, _: { prange: 8 } },
+  fist:   { knuckle: { grog: 15 }, cestus: { armor: 8 }, claw: { bleedc: 10 }, gauntlet: { onkill: 2 }, _: { aspd: 4 } },
+};
+// 무기 종류마다 기본 치명타 확률(%) — 예전엔 모두 5%
+const KIND_CRIT = { stab: 7, slash: 5.5, cleave: 5, smash: 4.5, thrust: 5.5, shoot: 6, staff: 6, fist: 6 };
+const baseCrit = b => (b && b.crit != null ? b.crit : (b && KIND_CRIT[b.kind]) || 5);
+function applyImplicits() {   // BASES가 다 차린 뒤(아래 makeItem 앞에서) 한 번, 다른 파일이 바탕을 더하면 다시 불러도 돼요
+  for (const id in BASES) { const b = BASES[id]; if (!b.kind || b.fixed || b.imp) continue; const T = IMPLICIT[b.kind]; if (T) b.imp = { ...(T[b.form] || T._) }; }
+}
+// 레어 이상 이름: 가장 높은 단계(같으면 먼저 붙은) 옵션의 앞말 + 바탕 이름. 세트·고유·미확인은 바탕 이름 그대로
+function itemName(it) {
+  const b = it && BASES[it.base]; if (!b) return '';
+  if (b.fixed || it.unid || isSet(it) || !it.opts || !it.opts.length || it.rarity < 1) return b.name;
+  let best = null; for (const o of it.opts) { const d = OPTIONS[o.id]; if (d && d.pre && (!best || (o.t || 0) > (best.t || 0))) best = o; }
+  return best ? `${OPTIONS[best.id].pre} ${b.name}` : b.name;
 }
 
 /* ---------- making items ---------- */
@@ -603,21 +679,22 @@ const pickWeighted = w => {
   for (let i = 0; i < w.length; i++) { if ((r -= w[i]) < 0) return i; }
   return 0;
 };
-function rollOptions(base, rarity) {
+function rollOptions(base, rarity, ilvl) {
   const [lo, hi] = RARITY[rarity].opts;
   if (!hi) return [];
   const pool = optionPool(base, rarity);
   const n = Math.min(pool.length, lo + Math.floor(Math.random() * (hi - lo + 1)));
   const out = [];
-  for (let k = 0; k < n; k++) out.push(optRoll(optPick(pool)));
+  for (let k = 0; k < n; k++) out.push(optRoll(optPick(pool), ilvl || 1));
   return out;
 }
 // 밸런스 점검(11/28): 양손 베기는 여러 마리를 한 번에 베니 한 대 피해를 15% 낮춤
 for (const k in BASES) if (BASES[k].kind === 'cleave' && !BASES[k].balanced) { BASES[k].min = Math.round(BASES[k].min * .85); BASES[k].max = Math.round(BASES[k].max * .85); BASES[k].balanced = 1; }
+applyImplicits();   // 무기 모양마다 기본 옵션 한 줄(12/10)
 function makeItem(baseId, rarity, ilvl) {
   // a roll that lands on 고유 for an ordinary base becomes one of the plan's 고유 instead
   if (rarity === 5 && !BASES[baseId].fixed) baseId = PLAN_UQ[Math.floor(Math.random() * PLAN_UQ.length)];
-  const it = { uid: itemUid++, base: baseId, rarity, ilvl, opts: rollOptions(BASES[baseId], rarity) };
+  const it = { uid: itemUid++, base: baseId, rarity, ilvl, opts: rollOptions(BASES[baseId], rarity, ilvl) };
   if (rarity === 4) {
     const fits = Object.keys(UQ_FX).filter(id => UQ_FX[id].on(BASES[baseId]));
     if (fits.length) it.fx = { id: fits[Math.floor(Math.random() * fits.length)], k: .5 };
@@ -649,7 +726,7 @@ function maybeSet(it, force, want) {
   const b = it && BASES[it.base]; if (!b || b.fixed || isWeapon(b) || it.rarity < 3 || it.rarity > 4) return it;
   const fits = Object.keys(SETS).filter(k => SETS[k].slots.includes(slotKind(b)) && (!want || k === want));
   if (!fits.length || (!force && Math.random() > .25)) return it;
-  it.set = fits[Math.floor(Math.random() * fits.length)]; it.rarity = 4; it.opts = rollOptions(b, 4); delete it.fx;
+  it.set = fits[Math.floor(Math.random() * fits.length)]; it.rarity = 4; it.opts = rollOptions(b, 4, it.ilvl); delete it.fx;
   return it;
 }
 const isSet = it => !!(it && it.set && SETS[it.set]);
@@ -686,9 +763,9 @@ function revealItem(it, glowChance = ID_GLOW) {
   it.opts = U.opts || []; if (U.fx) it.fx = U.fx; if (U.set) it.set = U.set; delete it.unid;
   let glow = null;
   if (it.opts.length && Math.random() < glowChance) {
-    const room = o => { const d = OPTIONS[o.id]; return d && d.max > d.min ? (d.max - o.v) / (d.max - d.min) : 0; };
+    const room = o => { const d = OPTIONS[o.id], [lo, hi] = d ? optRange(o) : [0, 0]; return hi > lo ? (hi - o.v) / (hi - lo) : 0; };   // 그 단계 안에서
     const o = it.opts.slice().sort((a, b) => room(b) - room(a))[0];
-    if (o && room(o) > .01) { o.v = OPTIONS[o.id].max; glow = o.id; }
+    if (o && room(o) > .01) { o.v = optRange(o)[1]; glow = o.id; }
   }
   return { glow };
 }
@@ -730,19 +807,33 @@ const effIlvl = it => Math.max(1, Math.min(it.ilvl, itemLvCap()));
 function itemStats(it) {
   const b = BASES[it.base], r = RARITY[it.rarity], L = effIlvl(it), s = ilvlScale(L);
   const out = { armor: 0, hp: 0, block: 0 };
+  const en = it.enh || 0, ek = 1 + en * .05;   // 강화: +5% damage / +6% armour and health per level
   if (isWeapon(b)) {
     const w = s * wpnScale(b) * wpnTier(b.kind, L) * r.mult;
-    out.min = Math.max(1, Math.round(b.min * w));
-    out.max = Math.max(out.min, Math.round(b.max * w));
-    out.interval = b.interval;
+    let lo = b.min * w, hi = b.max * w;
+    /* 이 무기 옵션(12/10): 기본 피해 → +추가 물리 → ×물리 피해 % → ×강화. 원소 추가 피해는 기본 피해 평균의 v%를 원소마다 다른 폭으로.
+       mod: 옵션으로 바뀐 숫자(툴팁에서 파랗게) */
+    const avg0 = (lo + hi) / 2, loc = {}, mod = {}, flat = {};
+    for (const o of it.opts || []) { const d = OPTIONS[o.id]; if (d && d.loc) loc[o.id] = (loc[o.id] || 0) + o.v; }
+    for (const id of ['wflat', 'wfire', 'wcold', 'wlight']) if (loc[id]) { const f = OPTIONS[id].flat, a = avg0 * loc[id] / 100; flat[id] = [Math.max(1, Math.round(a * f[0] * ek)), Math.max(1, Math.round(a * f[1] * ek))]; }
+    if (flat.wflat) { lo += flat.wflat[0] / ek; hi += flat.wflat[1] / ek; mod.phys = 1; }
+    if (loc.wphys) { lo *= 1 + loc.wphys / 100; hi *= 1 + loc.wphys / 100; mod.phys = 1; }
+    out.min = Math.max(1, Math.round(lo * ek));
+    out.max = Math.max(out.min, Math.round(hi * ek));
+    for (const el of ['fire', 'cold', 'light']) if (flat['w' + el]) { out[el] = flat['w' + el]; mod[el] = 1; }
+    out.crit = +(baseCrit(b) + (loc.wcrit || 0)).toFixed(1); if (loc.wcrit) mod.crit = 1;
+    out.interval = b.interval / (1 + (loc.waspd || 0) / 100); if (loc.waspd) mod.aps = 1;
+    out.flat = flat; out.mod = mod;
   }
   if (b.armor) out.armor = Math.round(b.armor * s);
   if (b.hp) out.hp = Math.round(b.hp * hpScale(L));
-  const en = it.enh || 0;   // 강화: +5% damage / +6% armour and health per level
-  if (en) { if (out.min) { out.min = Math.round(out.min * (1 + en * .05)); out.max = Math.max(out.min, Math.round(out.max * (1 + en * .05))); } out.armor = Math.round(out.armor * (1 + en * .06)); out.hp = Math.round(out.hp * (1 + en * .06)); }
+  if (en) { out.armor = Math.round(out.armor * (1 + en * .06)); out.hp = Math.round(out.hp * (1 + en * .06)); }
   if (b.block) out.block = b.block;
   return out;
 }
+// 무기 하나의 평균 피해(물리 + 원소 추가)와 초당 피해 (치명·옵션 빼고, 툴팁 비교용)
+const elemAvg = s => ['fire', 'cold', 'light'].reduce((a, el) => a + (s[el] ? (s[el][0] + s[el][1]) / 2 : 0), 0);
+const wpnDps = s => ((s.min + s.max) / 2 + elemAvg(s)) / s.interval;
 const optSum = (items, id) => items.reduce((a, it) => a + it.opts.reduce((s, o) => s + (o.id === id ? o.v : 0), 0) + (((BASES[it.base] || {}).imp || {})[id] || 0), 0);
 
 /* ---------- pixel icons (16x16, drawn by code so every base has one) ---------- */

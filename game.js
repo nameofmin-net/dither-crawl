@@ -2500,7 +2500,7 @@ function renderRift(box) {
     const b = btn(`<img class="ic" src="${icon}" alt=""><span class="nm">${name}<small>${sub}</small></span><span class="pr"><img src="${riftIcon('shard')}" alt="">${cost}</span>`, () => {
       if ((C.riftShards || 0) < cost) { setStatus('균열 조각이 모자라요', 2); sound('fail'); return; }
       const it = make(); if (it && bagPut(it) < 0) { setStatus('가방에 자리가 없어요', 2); sound('fail'); return; }
-      C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${BASES[it.base].name} 획득` : '구매했어요', 2.5); renderRift(box);
+      C.riftShards -= cost; saveDirty = true; sound('salvage'); setStatus(it ? `${itemName(it)} 획득` : '구매했어요', 2.5); renderRift(box);
     });
     b.className = 'rcard' + (poor ? ' poor' : ''); b.title = `${name} · 조각 ${cost}개`; shop.appendChild(b);
   };
@@ -3450,21 +3450,26 @@ function computeStats() {
   const eq = C.equip, items = SLOTS.map(s => eq[s.id]).filter(Boolean);
   let armorSum = 0, hpSum = 0, block = 0;
   for (const it of items) { const s = itemStats(it); armorSum += s.armor; hpSum += s.hp; block += s.block; }
-  const P = { str: 0, dex: 0, vit: 0, wil: 0, ...(C.stats || {}) }, wb = eq.main ? BASES[eq.main.base] : FIST;
   const SB = setBonuses(items), oitems = items.concat(SB.pseudo, paraPseudo());   // 전설 레벨 포인트도 옵션처럼   // 세트 보너스는 옵션처럼 더해요
+  const P = { str: 0, dex: 0, vit: 0, wil: 0, ...(C.stats || {}) }, wb = eq.main ? BASES[eq.main.base] : FIST;
+  for (const k of ['str', 'dex', 'vit', 'wil']) P[k] += optSum(oitems, k);   // 능력치 옵션(12/10)은 찍은 능력치처럼
   const sb = statBonus(P, wb.stat || '힘');
   const st = {
     armor: Math.round(armorSum * (1 + optSum(oitems, 'armor') / 100)) + P.str,
     maxMp: Math.round(40 + C.level * 2 + (P.dex || 0) * 1.5 + P.wil * 2 + optSum(oitems, 'mp')), mregen: optSum(oitems, 'mregen'),
     maxHp: Math.round(60 * hpScale(C.level) + hpSum + optSum(oitems, 'hp')) + P.vit * 4,
     block: block ? Math.min(50, block + optSum(oitems, 'block')) : 0,
-    atk: optSum(oitems, 'atk') + sb.atk, crit: Math.min(60, 5 + optSum(oitems, 'crit')), aspd: optSum(oitems, 'aspd') + sb.aspd,
+    atk: optSum(oitems, 'atk') + sb.atk, critAdd: optSum(oitems, 'crit'), aspd: optSum(oitems, 'aspd') + sb.aspd,
     fire: optSum(oitems, 'fire'), cold: optSum(oitems, 'cold'), light: optSum(oitems, 'light'),
     onkill: optSum(oitems, 'onkill'), regen: optSum(oitems, 'regen'), move: optSum(oitems, 'move'), gold: optSum(oitems, 'gold'),
     resFire: Math.round(optSum(oitems, 'res_fire') + P.wil * .25), resCold: Math.round(optSum(oitems, 'res_cold') + P.wil * .25), resLight: Math.round(optSum(oitems, 'res_light') + P.wil * .25),
     kbBonus: (C.equip.off && BASES[C.equip.off.base] && BASES[C.equip.off.base].slot === 'off' && !BASES[C.equip.off.base].kind) ? .35 : 0,
     cdr: Math.min(40, Math.round(P.wil * .3 * 10) / 10),
     sarea: optSum(oitems, 'sarea'), sdur: optSum(oitems, 'sdur'), prange: optSum(oitems, 'prange'), proj: optSum(oitems, 'proj'), pierce: optSum(oitems, 'pierce'),   // 스킬 변화 옵션(12/4, 무기)
+    // 새 전체 옵션(12/10): 치명타 피해·정예 피해·흡혈·처치 마나·그로기·출혈/화상/둔화 확률·무기 스킬 랭크
+    cdmg: optSum(oitems, 'cdmg'), elite: optSum(oitems, 'elite'), leech: Math.min(5, optSum(oitems, 'leech')), mkill: optSum(oitems, 'mkill'), grog: optSum(oitems, 'grog'),
+    bleedc: Math.min(60, optSum(oitems, 'bleedc')), burnc: Math.min(60, optSum(oitems, 'burnc')), chillc: Math.min(60, optSum(oitems, 'chillc')), skrank: optSum(oitems, 'skrank'),
+    P,
   };
   st.fx = {};   // 고유 effects worn: id → strength (1 고유, .5 레전더리); the strongest counts
   for (const it of items) { const f = itemFx(it); if (f) st.fx[f.id] = Math.max(st.fx[f.id] || 0, f.k); }
@@ -3472,14 +3477,20 @@ function computeStats() {
   const main = eq.main, off = eq.off;
   st.mainBase = main ? BASES[main.base] : FIST;
   st.dual = !!(main && off && BASES[off.base].kind === 'stab');
-  st.interval = Math.max(.12, st.mainBase.interval / (1 + st.aspd / 100));   // 한 번 찌르는 간격 (쌍단검은 한 번 누르면 두 번: 그 둘에 DG_PAIR배)
-  // average damage per second, for the sheet and the tooltip compare
-  const handAvg = it => { if (!it) return (FIST.min + FIST.max) / 2; const s = itemStats(it); return (s.min + s.max) / 2; };
-  const avg = st.dual ? (handAvg(main) + handAvg(off)) / 2 : handAvg(main);
-  const elem = (st.fire + st.cold + st.light) / 100;
-  st.dps = avg * ((1 + st.atk / 100) * (1 + st.crit / 100) + elem) / st.interval * (st.dual ? 2 / DG_PAIR : 1);
+  const ms = main ? itemStats(main) : FIST;
+  st.crit = critFor(ms, st.mainBase, st);   // 무기 기본 치명타(종류마다) + 이 무기 옵션 + 전체 옵션
+  st.critMul = 2 + st.cdmg / 100;
+  st.interval = Math.max(.12, (ms.interval || st.mainBase.interval) / (1 + st.aspd / 100));   // 한 번 찌르는 간격 (쌍단검은 한 번 누르면 두 번: 그 둘에 DG_PAIR배)
+  // average damage per second, for the sheet and the tooltip compare: 물리는 공격력·치명, 원소 추가 피해는 공격력+그 원소 %·치명, 원소 %는 물리의 그만큼
+  const handOf = it => { const s = it ? itemStats(it) : FIST, b = it ? BASES[it.base] : FIST, ph = (s.min + s.max) / 2, c = critFor(s, b, st) / 100, cm = 1 + c * (st.critMul - 1);
+    let el = 0; for (const e of ['fire', 'cold', 'light']) el += (s[e] ? (s[e][0] + s[e][1]) / 2 * (1 + (st.atk + st[e]) / 100) * cm : 0) + ph * st[e] / 100;
+    return ph * (1 + st.atk / 100) * cm + el; };
+  const hit = st.dual ? (handOf(main) + handOf(off)) / 2 : handOf(main);
+  st.dps = hit / st.interval * (st.dual ? 2 / DG_PAIR : 1);
   return st;
 }
+// 치명타 확률: 그 손 무기(itemStats 결과 s, 바탕 b)의 치명타 + 전체 옵션 %p, 최대 60%
+function critFor(s, b, st = ST) { return Math.min(60, +((s && s.crit != null ? s.crit : baseCrit(b)) + (st.critAdd || 0)).toFixed(1)); }
 // 힘·민첩 add damage, more when they are the weapon's main stat; 민첩 also speeds attacks; 활력 adds health
 const STAT_INFO = [
   ['str', '힘', '공격력 +0.5% (주 능력치면 +1%) · 방어도 +1'],
@@ -3622,7 +3633,8 @@ function affixOnDeath(e) {
 // 밸런스 점검(12/2): 보스 체력은 레벨이 오를수록 더 붙어요. 능력치 포인트(레벨마다 공격력 +4~5%)·강화·등급·숙련도·치명이 곱해져서
 // 플레이어 힘이 몹 체력 곡선보다 빨리 커, 같은 레벨 보스를 평타 몇 대에 잡았어요(Lv15 약 25대 → Lv58 약 6대).
 // Lv12까지는 그대로, 그 뒤 레벨마다 +7.5%: 레벨에 맞는 장비(에픽·강화 레벨/4)로 지역 보스 평타 약 30대, 마지막 보스 약 45대
-const bossHpGrow = L => 1 + .075 * Math.max(0, L - 12);
+// 12/10 무기 옵션 개편: 옵션 단계(Ⅰ~Ⅴ)·정예 피해·출혈/화상 확률로 같은 레벨 무기가 보스에게 Lv45 +2% · Lv55 +5% · Lv60 +6% 세져서(/tmp 측정, 등급별 수백 개 평균), Lv40부터 레벨마다 +0.3%
+const bossHpGrow = L => (1 + .075 * Math.max(0, L - 12)) * (1 + .003 * Math.max(0, L - 40));
 // 정예도 같은 까닭으로(12/3): 같은 레벨 장비면 숲 정예는 평타 5~6대, 별빛 틈 정예는 1~2대였어요. Lv5부터 레벨마다 +4.5% → 끝까지 4~5대
 // 잔몹도(12/3 둘째, 사용자: 마지막 던전 잔몹이 한 방): 같은 레벨 장비로 숲 잔몹 평타 1.3대 → 별빛 틈 0.3대(한 방에 3배 넘게 넘침). 정예와 같은 곡선 → 끝까지 1대 남짓
 const mobHpGrow = L => 1 + .045 * Math.max(0, L - 5), eliteHpGrow = mobHpGrow;
@@ -4114,7 +4126,7 @@ function openChest(c) {
   later(.12, () => dropAt(c.x, c.y, { gold: g }));
   for (let k = 0; k < T.items; k++) {
     const it = rollDrop('elite', L), m = T.min[k] || 0;
-    if (it.rarity < m) { it.rarity = m; it.opts = rollOptions(BASES[it.base], it.rarity); }   // the box promises at least this much
+    if (it.rarity < m) { it.rarity = m; it.opts = rollOptions(BASES[it.base], it.rarity, it.ilvl); }   // the box promises at least this much
     later(.18 + k * .14, () => dropAt(c.x, c.y, { item: it }));   // 뚜껑이 열린 뒤에 하나씩 튀어나와요
   }
   later(.2 + T.items * .14, () => dropScrolls(c.x, c.y, IDSC_CHEST[c.tier] || 0));
@@ -6050,7 +6062,9 @@ function skillState() { C.skills = C.skills || { picks: {}, ranks: {} }; return 
 const pickOf = (kind, tier) => ((skillState().picks[kind] || {})[tier]) || null;
 const rankOf = id => skillState().ranks[id] || 0;
 const pointsLeft = kind => masteryLv(kind) - SKILL_LIST.filter(s => s.w === kind).reduce((a, s) => a + rankOf(s.id), 0);
-const potency = id => 1 + .15 * (Math.max(1, rankOf(id)) - 1);   // each rank past the first: +15%
+const potency = id => 1 + .15 * (Math.max(1, rankOf(id) + skRankBonus(id)) - 1);   // each rank past the first: +15%
+// 무기 스킬 랭크 옵션(12/10): 배운 스킬 중 지금 든 무기 종류 것만 랭크 효과 +N (찍은 포인트·룬 조건은 그대로)
+function skRankBonus(id) { const n = typeof ST !== 'undefined' && ST && ST.skrank; if (!n || !rankOf(id)) return 0; const sk = SKILLS[id]; return sk && sk.w === weaponKind() ? n : 0; }
 /* 스킬 룬(12/1): 랭크 3이 되면 스킬마다 룬 하나를 끼워 성질을 바꾼다. 스킬마다 고를 수 있는 룬은 세 가지(역할에 맞춘 넷 중 셋).
    원소 룬은 그 스킬의 칼자국·화살·타격 이펙트 색도 바꾼다. 전투가 끝나고 5초 뒤에 바꿀 수 있다 */
 const RUNE_RANK = 3;
@@ -6159,7 +6173,7 @@ function stunFoe(e, t) { if (!alive(e) || e.type === 'boss') return; e.stun = Ma
 // 그로기 규칙: elites and bosses fill a gauge; ordinary enemies are stunned for a moment instead
 function addGroggy(e, n) {
   if (!alive(e) || COOP_GH) return;
-  n *= pasGroggy();
+  n *= pasGroggy() * (1 + (ST.grog || 0) / 100);   // 그로기 옵션(12/10)
   if (e.type === 'elite' || e.type === 'boss') {
     if (e.state === 'groggy' || e.lock > 0) return;
     e.gauge += n;
@@ -7828,6 +7842,13 @@ function crowdHit(e) {
 }
 function avgHit() { const s = C.equip.main ? itemStats(C.equip.main) : FIST; return (s.min + s.max) / 2 * (1 + ST.atk / 100); }
 function bleed(e, t, dps) { if (!alive(e)) return; e.bleedT = Math.max(e.bleedT || 0, t); e.bleedDps = Math.max(e.bleedT > 0 ? e.bleedDps || 0 : 0, dps); }
+// 장비 확률 옵션(12/10): 맞힐 때마다 출혈(3초, 그 피해의 45%)·화상(3초, 45%)·둔화(2초 30%)
+function gearProcs(e, dmg) {
+  if (!alive(e) || !(ST.bleedc || ST.burnc || ST.chillc)) return;
+  if (ST.bleedc && Math.random() * 100 < ST.bleedc) bleed(e, 3, dmg * .15);
+  if (ST.burnc && Math.random() * 100 < ST.burnc) { const was = e.burn > 0 ? e.burnDps || 0 : 0; e.burn = Math.max(e.burn || 0, 3); e.burnTick = e.burnTick || 0; e.burnDps = Math.max(was, dmg * .15); }
+  if (ST.chillc && Math.random() * 100 < ST.chillc) fsSlow(e, 2, .3);
+}
 function armorDown(e, t, k) { e.breakT = Math.max(e.breakT || 0, t); e.vulnT = Math.max(e.vulnT || 0, t); e.vulnK = Math.max(e.vulnT > 0 ? e.vulnK || 0 : 0, k * .5); }   // 방어도 −X%: shells crack, and the blow lands half that much harder
 function addField(x, y, r, t, o) { const f0 = fxOf(); if (G.curSk) { r *= skAoe(); t *= skDur(); if (f0 && (f0.field || f0.area)) pfx(f0.field || f0.area, x, y, { life: Math.min(t, 4), light: .7, r: SKILLS[G.curSk] && SKILLS[G.curSk].tier === 20 ? Math.min(5, r * 1.15) : Math.min(3, r * .85), ...(palOf(f0.pal) ? { palette: palOf(f0.pal) } : {}) }); } G.fields.push({ x, y, r, t, T: t, tick: 0, ...o }); }
 // 방향 있는 pixelfx(오른쪽을 향해 그린 것)를 세상 방향 yaw로 돌리고, 화면에서 len칸만큼 닿게 크기를 맞춰요 (artLen: 그림에서 닿는 길이, 픽셀).
@@ -12514,7 +12535,7 @@ function updateCurse(dt) {
     const L = Math.min(LV_CAP, areaLevel(MAP.zone) + 2);
     pfx('holy-pillar', c.x, c.y, { z: 0, r: .8, life: .8 }); pfx('mana-burst', c.x, c.y, { z: .6, r: .8, life: .6, palette: ELEM_PAL.light }); burst(c.x, c.y, 1, 14, [255, 214, 120]);
     dropAt(c.x, c.y, { gold: Math.round(8 * Math.pow(1.07, L - 1) * 6 * (1 + ST.gold / 100)) });
-    for (let k = 0; k < 3; k++) { const it = rollDrop('elite', L); if (it.rarity < 3) { it.rarity = 3; it.opts = rollOptions(BASES[it.base], 3); } later(.15 * k, () => dropAt(c.x, c.y, { item: it })); }
+    for (let k = 0; k < 3; k++) { const it = rollDrop('elite', L); if (it.rarity < 3) { it.rarity = 3; it.opts = rollOptions(BASES[it.base], 3, it.ilvl); } later(.15 * k, () => dropAt(c.x, c.y, { item: it })); }
     later(.5, () => dropScrolls(c.x, c.y, 2));
     C.potions = 3; C.mpots = 3; gainXp(mobXp(L) * 6); C.scrolls = (C.scrolls || 0) + 2;
     sound('rare'); toast('저주가 걷히고 상자가 열렸어요!<small>유니크 이상 3개 · 📜 보호 주문서 2장 · 물약 가득</small>', 3); saveDirty = true; hud();
@@ -12523,7 +12544,7 @@ function updateCurse(dt) {
 // 떠돌이 상인: a pedlar under a towering pack; sells a few better things than the town shop, for more
 function merchStock() {
   const out = [];
-  for (let k = 0; k < 6; k++) { const it = rollDrop('elite', Math.min(LV_CAP, (C.level || 1) + 2)); const want = k < 2 ? 3 : 2; if (it.rarity < want) { it.rarity = want; it.opts = rollOptions(BASES[it.base], want); } if (it.rarity > 4) { it.rarity = 4; it.opts = rollOptions(BASES[it.base], 4); } it.merch = true; out.push(it); }
+  for (let k = 0; k < 6; k++) { const it = rollDrop('elite', Math.min(LV_CAP, (C.level || 1) + 2)); const want = k < 2 ? 3 : 2; if (it.rarity < want) { it.rarity = want; it.opts = rollOptions(BASES[it.base], want, it.ilvl); } if (it.rarity > 4) { it.rarity = 4; it.opts = rollOptions(BASES[it.base], 4, it.ilvl); } it.merch = true; out.push(it); }
   return stockGrid(out, ['idsc', 'ward', 'pot']);
 }
 const MERCH_TALK = ['길 위에서만 파는 물건이야. 다음 틈엔 여기 없을걸?', '이 짐 보이지? 세 개의 세계를 돌며 모은 거라고.', '등불 나루 잡화점엔 이런 거 없지. 값은 좀 세지만.', '서두르게. 난 바람 따라 금방 떠나거든.'];
@@ -13784,7 +13805,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   const b = handItem ? BASES[handItem.base] : FIST, s = handItem ? itemStats(handItem) : FIST;
   const roll = s.min + Math.random() * (s.max - s.min);
   const behind = Math.abs(angDiff(Math.atan2(G.player.y - e.y, G.player.x - e.x), e.yaw || 0)) > 1.9;
-  const crit = Math.random() * 100 < ST.crit + (G.player.focusT > 0 ? 25 : 0) + (behind ? 20 * pasOn('st_p_back') : 0) + (debuffed(e) ? 15 * pasOn('cl_p_wound') : 0) || !!G.player.critSwing;
+  const crit = Math.random() * 100 < critFor(s, b) + (G.player.focusT > 0 ? 25 : 0) + (behind ? 20 * pasOn('st_p_back') : 0) + (debuffed(e) ? 15 * pasOn('cl_p_wound') : 0) || !!G.player.critSwing;
   // 여섯 번째 반지: hitting the same enemy again and again stacks damage
   const P0 = G.player;
   let stackMult = 1;
@@ -13792,7 +13813,9 @@ function dealDamageNow(e, handItem, falloff = 1) {
   falloff *= stackMult;
   if (G.projK) falloff *= G.projK;   // 더 나간 투사체(무기 옵션 '투사체')가 터질 때
   const R = resOf(e); if (e.alias === 'mote') { const el = ['fire', 'cold', 'light'][e.elemI || 0]; R.fire = R.cold = R.light = -30; R[el] = 75; }
-  const fire = roll * ST.fire / 100 * (1 - R.fire / 100), cold = roll * ST.cold / 100 * (1 - R.cold / 100), light = roll * ST.light / 100 * (1 - R.light / 100);
+  // 원소: 예전 원소 % 옵션은 물리의 그만큼, 무기의 원소 추가 피해(12/10)는 공격력+그 원소 %를 받고 치명타도 같이 터져요
+  const cm = crit ? ST.critMul + (e.judgeT > 0 ? e.judgeK || 0 : 0) : 1, elv = el => (s[el] ? (s[el][0] + Math.random() * (s[el][1] - s[el][0])) * (1 + (ST.atk + ST[el]) / 100) * cm : 0) + roll * ST[el] / 100;
+  const fire = elv('fire') * (1 - R.fire / 100), cold = elv('cold') * (1 - R.cold / 100), light = elv('light') * (1 - R.light / 100);
   const groggyMult = e.state === 'groggy' ? 1.5 : 1;
   let shell = armorCut(e, b);   // 붉은 협곡: shells turn part of the blow aside
   if ((e.alias === 'warden' || (e.dn === 'gobshield' && e.state !== 'rec' && e.state !== 'bash')) && e.state !== 'groggy' && !(e.shieldBroken > 0)) {   // 녹슨 파수꾼·고블린 방패병: the shield takes blows from the front
@@ -13826,7 +13849,8 @@ function dealDamageNow(e, handItem, falloff = 1) {
   }
   const skill = pas * (1 + masteryLv(b.kind || 'slash') / 100) * (e.vulnT > 0 ? 1 + (e.vulnK || 0) : 1);   // 숙련도 +1%/lv, 약점 노출 등
   const emp = P0.swingEmp;   // 받아치기·망치질: the next swing carries more
-  let dmg = Math.max(1, Math.round((roll * (1 + ST.atk / 100) * (crit ? 2 + (e.judgeT > 0 ? e.judgeK || 0 : 0) : 1) + fire + cold + light) * falloff * groggyMult * (1 - shell) * skill * (emp ? 1 + (emp.k || 0) : 1)));
+  const eliteK = ST.elite && (e.type === 'elite' || e.type === 'boss') ? 1 + ST.elite / 100 : 1;   // 정예·보스 피해 옵션(12/10)
+  let dmg = Math.max(1, Math.round((roll * (1 + ST.atk / 100) * cm + fire + cold + light) * falloff * groggyMult * (1 - shell) * skill * eliteK * (emp ? 1 + (emp.k || 0) : 1)));
   if (P0.stored > 0 && !(P0.storeT > 0)) { dmg += Math.round(P0.stored); P0.stored = 0; G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1, t0: G.time }); }
   if (e.riftShield > 0) { dmg = Math.max(1, Math.round(dmg * .15)); glint(e.x, e.y, 3, '#ffe08a', false); }
   if (window.DN && DN.dmgOut) dmg = DN.dmgOut(e, dmg);   // 약화 저주·피의 의식 (dungeon.js)
@@ -13838,6 +13862,8 @@ function dealDamageNow(e, handItem, falloff = 1) {
   if (!G.curSk) hitPfx(e, crit, fire > cold && fire > light && fire > 0 ? 'fire' : cold > light && cold > 0 ? 'cold' : light > 0 ? 'light' : null);
   if (e.alias === 'mote') { e.elemI = ((e.elemI || 0) + 1) % 3; e.pal = MOTE_PAL[e.elemI]; }   // 떠도는 점: every hit turns it to the next element
   if (P0.leechT > 0) P0.hp = Math.min(ST.maxHp, P0.hp + dmg * (P0.leechK || 0));
+  if (ST.leech) P0.hp = Math.min(ST.maxHp, P0.hp + Math.min(ST.maxHp * .02, dmg * ST.leech / 100));   // 적중 시 생명력 흡수(12/10): 한 대에 최대 체력 2%까지
+  gearProcs(e, dmg);   // 출혈·화상·둔화 확률 옵션(12/10)
   if (emp && emp.g > 1 && e.type !== 'elite' && e.type !== 'boss') stunFoe(e, .5);
   // 밀치기: blunt weapons throw foes much further (more on a crit); a big throw sends them flying (see flung)
   // 양손 둔기(12/8): 평타는 짧게 휘청일 만큼만 밀고(SMASH_TAP_KB), 예전의 큰 밀침(2.2)은 연계 3타용 — 그 타격의 p.act.kbFull을 켜면 돼요 (모아 치기·스킬은 그대로). 평타 밀침은 9까지라 날려 보내지(13) 않고 조금 밀려 휘청
@@ -14600,6 +14626,7 @@ function killEnemyNow(e) {
   const p = G.player;
   p.mp = Math.min(ST.maxMp, (p.mp ?? 0) + 3);
   if (ST.onkill) p.hp = Math.min(ST.maxHp, p.hp + ST.onkill);
+  if (ST.mkill) p.mp = Math.min(ST.maxMp, (p.mp ?? 0) + ST.mkill);   // 처치 시 마나 회복 옵션(12/10)
   C.potions = Math.min(3, C.potions + (e.type === 'elite' ? 1 : .12)); C.mpots = Math.min(3, (C.mpots ?? 3) + (e.type === 'elite' ? 1 : .1));
   gainXp(Math.round(mobXp(e.lvl) * (e.type === 'elite' ? 5 : 1) * (e.xpK ?? 1) * riftMul('xp')));   // 일반 몹 경험치 ×0.65 보정은 12/1에 되돌림(원래대로 ×1)
   // loot
@@ -14831,8 +14858,8 @@ function identifyItem(it, quiet) {
   if (big) cloudPoke('item');
   if (!quiet) {
     sound(big ? 'identify_big' : 'identify');
-    const fx = itemFx(it), lines = it.opts.map(o => (o.id === res.glow ? '✦ ' : '') + fmtOption(o));
-    toast(`감정: <span style="color:${itemCss(it)}">${rarOf(it).name} ${BASES[it.base].name}</span><small>${wasSet ? `<b style="color:${SET_CSS}">세트 장비였어요!</b> · ` : ''}${lines.join(' · ') || '옵션 없음'}${fx ? ` · ${UQ_FX[fx.id].name}` : ''}${res.glow ? ` · <b style="color:#ffe27a">빛나는 감정! ${OPTIONS[res.glow].name} 최대치</b>` : ''}</small>`, 4);
+    const fx = itemFx(it), lines = it.opts.map(o => (o.id === res.glow ? '✦ ' : '') + fmtOption(o, it));
+    toast(`감정: <span style="color:${itemCss(it)}">${rarOf(it).name} ${itemName(it)}</span><small>${wasSet ? `<b style="color:${SET_CSS}">세트 장비였어요!</b> · ` : ''}${lines.join(' · ') || '옵션 없음'}${fx ? ` · ${UQ_FX[fx.id].name}` : ''}${res.glow ? ` · <b style="color:#ffe27a">빛나는 감정! ${OPTIONS[res.glow].name} 최대치</b>` : ''}</small>`, 4);
   }
   res.set = wasSet; res.big = big;
   return res;
@@ -15329,7 +15356,7 @@ function tossItem(i) {
   G.drops.push(d);
   if (window.Coop && Coop.on && Coop.toss) Coop.toss(d);
   const party = window.Coop && Coop.on && Coop.synced;
-  setStatus(`바닥에 버렸어요: ${it.unid ? '미확인 ' : ''}${rarOf(it).name} ${BASES[it.base].name} · ${party ? '파티원이 주울 수 있어요 · ' : ''}다시 주우려면 ${TOUCHY() ? '손 버튼' : 'F'} · 구역을 떠나면 사라져요`, 3.2);
+  setStatus(`바닥에 버렸어요: ${it.unid ? '미확인 ' : ''}${rarOf(it).name} ${itemName(it)} · ${party ? '파티원이 주울 수 있어요 · ' : ''}다시 주우려면 ${TOUCHY() ? '손 버튼' : 'F'} · 구역을 떠나면 사라져요`, 3.2);
   sound(it.rarity >= 1 ? 'drop' + Math.min(5, it.rarity) : 'pick');
   saveDirty = true; hideTip(); if (invOpen) renderInv(); hud();
   return true;
@@ -20416,7 +20443,7 @@ function drawLabelsIn() {
     const q = project(d.x, d.y, .5);
     if (!onView(q)) continue;
     const [x, y] = toScreen(q.sx, q.sy);
-    want.set(d.id, { x, y, d, text: d.gold ? `골드 ${d.gold}` : d.idsc ? `식별 스크롤${d.idsc > 1 ? ` ×${d.idsc}` : ''}` : (d.item.unid ? '미확인 ' : '') + BASES[d.item.base].name, color: d.gold ? '#ffd24a' : d.idsc ? SCROLL_CSS : itemCss(d.item) });
+    want.set(d.id, { x, y, d, text: d.gold ? `골드 ${d.gold}` : d.idsc ? `식별 스크롤${d.idsc > 1 ? ` ×${d.idsc}` : ''}` : (d.item.unid ? '미확인 ' : '') + itemName(d.item), color: d.gold ? '#ffd24a' : d.idsc ? SCROLL_CSS : itemCss(d.item) });
   }
   for (const e of G.enemies) {
     if (e.type !== 'elite' || !alive(e)) continue;
@@ -20782,11 +20809,12 @@ function renderSheet() {
     <div class="tiles"><div class="tl atk"><span>초당 피해</span><b>${ST.dps.toFixed(1)}</b></div><div class="tl hp"><span>최대 체력</span><b>${ST.maxHp}</b></div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>방어도</span><b>${ST.armor}</b><small>피해 −${dr}%</small></div></div>
     <div class="sec">공격 · 방어</div>
     <div class="r2">
-    <div class="r"><span>공격 간격</span><b>${(ST.interval * (ST.dual ? DG_PAIR : 1)).toFixed(2)}초${ST.dual ? ' (쌍수 두 번씩)' : ''}</b></div>
-    <div class="r"><span>치명타</span><b>${ST.crit}% · ×2</b></div>
+    <div class="r"><span>초당 공격 횟수</span><b>${(1 / (ST.interval * (ST.dual ? DG_PAIR : 1))).toFixed(2)}${ST.dual ? ' (쌍수 두 번씩)' : ''}</b></div>
+    <div class="r"><span>치명타</span><b>${ST.crit.toFixed(1)}% · ×${+ST.critMul.toFixed(2)}</b></div>
     <div class="r"><span>막기</span><b>${ST.block}%</b></div>
     <div class="r"><span>이동 속도</span><b>+${ST.move}%</b></div>
     <div class="r"><span>스킬 재사용</span><b>−${ST.cdr || 0}%</b></div>
+    ${gearStatRows()}
     </div>
     ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r"><span style="color:${SET_CSS}">${SETS[k].name}</span><b style="color:${n >= 2 ? SET_CSS : 'inherit'}">${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}${skillModRows()}
     <div class="sec">속성</div>
@@ -20797,13 +20825,17 @@ function renderSheet() {
     </div>
     <div class="sec">능력치 <b>${C.statPoints ? `<span style="color:#ffd24a">남은 포인트 ${C.statPoints}</span>` : '남은 포인트 0'}</b></div>
     <div class="mainst">${wpn ? `<img src="${iconURL(wpn.base)}" alt="">` : ''}<span>${wpn ? `<b>${BASES[wpn.base].name}</b>` : '맨손'}의 주 능력치</span><em>${mainKeys.map(k => statIcon(k)).join('')}${main}</em></div>
-    ${STAT_INFO.map(([k, name]) => `<div class="r stat${mainKeys.includes(k) ? ' main' : ''}"><span>${statIcon(k)}${name} <b>${C.stats[k] || 0}</b>${mainKeys.includes(k) ? '<em class="mt">주</em>' : ''}</span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">${statDesc(k, main)}</div>`).join('')}
+    ${STAT_INFO.map(([k, name]) => `<div class="r stat${mainKeys.includes(k) ? ' main' : ''}"><span>${statIcon(k)}${name} <b>${C.stats[k] || 0}</b>${ST.P && ST.P[k] > (C.stats[k] || 0) ? `<b class="gb" title="장비 옵션" style="color:#8cc4ff"> +${ST.P[k] - (C.stats[k] || 0)}</b>` : ''}${mainKeys.includes(k) ? '<em class="mt">주</em>' : ''}</span><span><button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">${statDesc(k, main)}</div>`).join('')}
     ${paraSheet()}
     <div class="hint">${C.level >= 60 ? `전설 경험치 ${paraState().xp} / ${paraNeed(paraState().lv)}` : `경험치 ${C.xp} / ${xpNeed(C.level)}`}<br>골드 ${C.gold} · 가루 ${C.dust}</div>
     <div class="hint">${TOUCHY() ? '' : '<kbd>P</kbd> 닫기 · <kbd>I</kbd> 가방도 같이 열기'}</div>`;
   for (const b of document.querySelectorAll('#sheet .sp')) b.addEventListener('click', () => spendStat(b.dataset.k, +b.dataset.n));
   for (const b of document.querySelectorAll('#sheet .pp')) b.addEventListener('click', () => spendPara(b.dataset.k, +b.dataset.n));
 }
+// 능력치 창: 새 전체 옵션(12/10) 붙은 것만 — 정예 피해·흡혈·처치 마나·그로기·출혈/화상/둔화·무기 스킬 랭크
+const GEAR_ROWS = [['elite', '정예·보스 피해', '+', '%'], ['leech', '생명력 흡수', '', '%'], ['mkill', '처치 시 마나', '+', ''], ['onkill', '처치 시 체력', '+', ''], ['grog', '그로기', '+', '%'],
+  ['bleedc', '출혈 확률', '', '%'], ['burnc', '화상 확률', '', '%'], ['chillc', '둔화 확률', '', '%'], ['skrank', '무기 스킬 랭크', '+', '']];
+function gearStatRows() { return GEAR_ROWS.filter(([k]) => ST[k] > 0).map(([k, n, pre, u]) => `<div class="r"><span>${n}</span><b>${pre}${+(+ST[k]).toFixed(1)}${u}</b></div>`).join(''); }
 // 능력치 창: 무기의 스킬 변화 옵션 (붙은 것만, 청록 ✦)
 const SKOPT_CSS = '#6fe3cf';
 function skillModRows() {
@@ -20823,21 +20855,25 @@ function spendStat(k, n) {
   sound('equip');
   equipChanged();
 }
+// 장비 기본 수치 줄: [이름, 값(글), 꾸밈 클래스] — 12/10 참고 그림 순서: 물리 피해 → 원소 피해(색) → 치명타 확률 → 초당 공격 횟수 → 사거리.
+// 꾸밈 aug = 이 무기 옵션으로 바뀐 숫자(파랗게), el-fire… = 원소 색. 기본 옵션(고정)은 implicitLines로 따로
 function statLines(it) {
-  const b = BASES[it.base], s = itemStats(it), L = [];
+  const b = BASES[it.base], s = itemStats(it), L = [], m = s.mod || {};
   if (b.kind) {
-    L.push(['피해', `${s.min} – ${s.max}`]);
-    L.push(['공격 간격', `${b.interval.toFixed(2)}초`]);
-    L.push(['초당 피해', ((s.min + s.max) / 2 / b.interval).toFixed(1)]);
-    L.push(['사거리', `${b.range}칸`]);
-    L.push(['주 능력치', b.stat]);
+    L.push(['물리 피해', `${s.min} – ${s.max}`, m.phys ? 'aug' : '']);
+    for (const el of ['fire', 'cold', 'light']) if (s[el]) L.push([`${ELEM_NAME[el]} 피해`, `${s[el][0]} – ${s[el][1]}`, 'el-' + el]);
+    L.push(['치명타 확률', `${s.crit.toFixed(2)}%`, m.crit ? 'aug' : '']);
+    L.push(['초당 공격 횟수', (1 / s.interval).toFixed(2), m.aps ? 'aug' : '']);
+    L.push(['초당 피해', wpnDps(s).toFixed(1), '']);
+    L.push(['사거리', `${b.range}칸`, '']);
   }
-  if (s.armor) L.push(['방어도', s.armor]);
-  if (s.hp) L.push(['체력', `+${s.hp}`]);
-  if (s.block) L.push(['막기', `${s.block}%`]);
-  for (const [id, v] of Object.entries(b.imp || {})) L.push([OPTIONS[id].name, fmtOption({ id, v }).replace(OPTIONS[id].name + ' ', '')]);
+  if (s.armor) L.push(['방어도', String(s.armor), '']);
+  if (s.hp) L.push(['체력', `+${s.hp}`, '']);
+  if (s.block) L.push(['막기', `${s.block}%`, '']);
   return L;
 }
+// 기본 옵션(고정): 무기 모양마다 한 줄 + 고유 장비의 고정 옵션
+function implicitLines(it) { const b = BASES[it.base]; return Object.entries(b.imp || {}).filter(([id]) => OPTIONS[id]).map(([id, v]) => ({ id, v, txt: fmtOption({ id, v }) })); }
 // what equipping this would change, as the few numbers that matter
 function ifEquipped(it, want) {
   const b = BASES[it.base], eq = C.equip;
@@ -20886,7 +20922,7 @@ function toggleLock(it) {
   if (!it) return;
   it.lock = it.lock ? 0 : 1; if (!it.lock) delete it.lock;
   saveDirty = true; sound('pick');
-  setStatus(it.lock ? `잠갔어요: ${BASES[it.base].name} · 분해·팔기에서 빠져요` : `잠금을 풀었어요: ${BASES[it.base].name}`, 1.6);
+  setStatus(it.lock ? `잠갔어요: ${itemName(it)} · 분해·팔기에서 빠져요` : `잠금을 풀었어요: ${itemName(it)}`, 1.6);
   hideTip(); if (invOpen) renderInv(); else if (statsOpen) renderSheet(); if (townOpen) renderTown();
 }
 const SLOT_SIDE = { ring1: '왼쪽 반지', ring2: '오른쪽 반지', main: '주무기', off: '보조 손' }, SIDE_WITH = { ring1: '왼쪽 반지와', ring2: '오른쪽 반지와', main: '주무기와', off: '보조 손과' };
@@ -20910,19 +20946,23 @@ function cmpRows(it, slot, head0) {
   diff('치명타', before.crit, after.crit, v => Math.round(v) + '%p');
   diff('이동 속도', before.move, after.move, v => Math.round(v) + '%');
   const head = head0 || (cur ? '바꿔 끼면 내 수치' : '빈 칸에 끼면 내 수치');
-  return `<hr><div style="color:#a49c8e">${head}</div>` + (rows.length ? rows.join('') : '<div style="color:#7d7688">달라지는 주요 수치 없음</div>');
+  return `<hr><div class="cmph">${head}</div>` + (rows.length ? rows.join('') : '<div class="cmph" style="color:#7d7688">달라지는 주요 수치 없음</div>');
 }
 // 비교창: 가방·상점·창고·바닥의 장비에 마우스를 올리면, 그 자리에 낀 장비 설명을 옆에 같이 띄운다.
 // 올린 장비 쪽에는 수치마다 ▲(좋아짐)·▼(나빠짐), 새로 생기는 옵션과 없어지는 옵션을 표시한다
 const CMP_WHERE = new Set(['bag', 'buy', 'stash', 'stashbag', 'ground', 'sell']);
-const NUM_FMT = { '피해': v => String(+v.toFixed(1)), '공격 간격': v => v.toFixed(2) + '초', '초당 피해': v => v.toFixed(1), '사거리': v => +v.toFixed(1) + '칸', '막기': v => Math.round(v) + '%' };
+const NUM_FMT = { '물리 피해': v => String(+v.toFixed(1)), '불 피해': v => String(+v.toFixed(1)), '냉기 피해': v => String(+v.toFixed(1)), '번개 피해': v => String(+v.toFixed(1)),
+  '치명타 확률': v => v.toFixed(2) + '%', '초당 공격 횟수': v => v.toFixed(2), '초당 피해': v => v.toFixed(1), '사거리': v => +v.toFixed(1) + '칸', '막기': v => Math.round(v) + '%' };
 function statNums(it) {   // the same rows as statLines, as numbers: [value, 1 if more is better / -1 if less is, format]
   const b = BASES[it.base], s = itemStats(it), m = {}, f = k => NUM_FMT[k] || (v => String(Math.round(v)));
-  if (b.kind) { const avg = (s.min + s.max) / 2; m['피해'] = [avg, 1, f('피해')]; m['공격 간격'] = [b.interval, -1, f('공격 간격')]; m['초당 피해'] = [avg / b.interval, 1, f('초당 피해')]; m['사거리'] = [b.range, 1, f('사거리')]; }
+  if (b.kind) {
+    m['물리 피해'] = [(s.min + s.max) / 2, 1, f('물리 피해')];
+    for (const el of ['fire', 'cold', 'light']) if (s[el]) m[`${ELEM_NAME[el]} 피해`] = [(s[el][0] + s[el][1]) / 2, 1, f(`${ELEM_NAME[el]} 피해`)];
+    m['치명타 확률'] = [s.crit, 1, f('치명타 확률')]; m['초당 공격 횟수'] = [1 / s.interval, 1, f('초당 공격 횟수')]; m['초당 피해'] = [wpnDps(s), 1, f('초당 피해')]; m['사거리'] = [b.range, 1, f('사거리')];
+  }
   if (s.armor) m['방어도'] = [s.armor, 1, f('방어도')];
   if (s.hp) m['체력'] = [s.hp, 1, f('체력')];
   if (s.block) m['막기'] = [s.block, 1, f('막기')];
-  for (const [id, v] of Object.entries(b.imp || {})) { const d = OPTIONS[id]; m[d.name] = [v, 1, x => (d.step ? x.toFixed(1) : Math.round(x)) + d.unit]; }
   return m;
 }
 const optMap = it => { const m = {}; for (const o of it.opts || []) m[o.id] = (m[o.id] || 0) + o.v; return m; };
@@ -20932,24 +20972,41 @@ function deltaTag(d, dir, fmt) {
   return `<em class="${good ? 'up' : 'down'}">${good ? '▲' : '▼'}${fmt(Math.abs(d))}</em>`;
 }
 // one card. role 'main': the item under the mouse, marked against vs (the worn one). role 'cur': the worn one, marking what would go
+// 12/10 참고 그림(핵앤슬래시 툴팁)처럼: 장식 이름판(이름·등급 종류) → 아이콘과 큰 수치 → 기본 수치(옵션으로 바뀐 숫자는 파랗게, 원소는 제 색) →
+// 아이템 레벨·권장 레벨 → 기본 옵션(고정) → 옵션(단계 Ⅰ~Ⅴ) → 전설 효과·세트 → 설명(고유는 인용문) → 비교 → 판매가 → 조작 칩. 칸 사이는 장식 구분선(.sep)
+const TIP_SEP = '<div class="sep"></div>';
+function optLineHTML(o, it, tag, cls0) {
+  const def = OPTIONS[o.id]; if (!def) return '';
+  const cls = 'opt' + (def.sk ? ' sk' : '') + (def.loc ? ' loc' : '') + (cls0 ? ' ' + cls0 : ''), tr = o.t ? `<i class="tr t${o.t}" title="옵션 단계 ${o.t}/5 · 이 단계 범위 ${optRange(o).map(v => fmtNum(def, v)).join('~')}">${TIER_NUM[o.t]}</i>` : '';
+  const d = def.d && def.d !== '이 무기' && cls0 !== 'lost' && cls0 !== 'imp' ? `<div class="skd">${def.d}</div>` : '';   // 기본 옵션은 설명 없이 한 줄(마우스를 올리면 title)
+  return `<div class="${cls}"${def.d && def.d !== '이 무기' ? ` title="${def.d}"` : ''}>${tr}${fmtOption(o, it)}${tag || ''}</div>${d}`;
+}
 function tipCard(it, where, vs, role) {
-  // 12/2 PC UI: 디아블로4·PoE처럼 등급 색 머리띠(아이콘·이름·종류) → 큰 대표 수치(초당 피해·방어도) → 수치 → 옵션(◆) → 설명 → 레벨·판매가 → 조작 칩
   const b = BASES[it.base], r = rarOf(it), rc = itemCss(it);
   const mine = statNums(it), theirs = vs && role === 'main' ? statNums(vs) : null;
   const bigK = b.kind ? '초당 피해' : mine['방어도'] ? '방어도' : null;
   const tagOf = k => theirs && mine[k] ? (theirs[k] ? deltaTag(mine[k][0] - theirs[k][0], mine[k][1], mine[k][2]) : '<em class="up">새로</em>') : '';
   const hid = !!it.unid;   // 미확인: 피해·방어도 같은 숫자도 감정 전엔 몰라요 (주 능력치처럼 숫자가 아닌 줄만 보임)
-  const lines = statLines(it).filter(([k]) => k !== bigK).map(([k, v]) => `<div class="r"><span>${k}</span><b>${hid && mine[k] ? '<i class="unk">? ? ?</i>' : v + tagOf(k)}</b></div>`).join('');
-  const big = bigK ? hid ? `<div class="big"><b class="unk">? ? ?</b><span>${bigK}</span></div>` : `<div class="big"><b>${mine[bigK][2](mine[bigK][0])}</b><span>${bigK}</span>${tagOf(bigK)}</div>` : '';
+  const unk = '<i class="unk">? ? ?</i>';
+  let lines = statLines(it).filter(([k]) => k !== bigK).map(([k, v, c]) => `<div class="r${c ? ' ' + c : ''}"><span>${k}</span><b>${hid && mine[k] ? unk : v + tagOf(k)}</b></div>`).join('');
+  if (b.kind) lines += `<div class="r ms"><span>주 능력치</span><b>${b.stat || '힘'}</b></div>`;
+  const big = bigK ? `<div class="bigv"><b${hid ? ' class="unk"' : ''}>${hid ? '? ? ?' : mine[bigK][2](mine[bigK][0])}</b><span>${bigK}${hid ? '' : tagOf(bigK)}</span></div>` : `<div class="bigv"><span>${b.type}</span></div>`;
+  const hero = `<div class="hero"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span>${big}</div>`;
+  // 아이템 레벨·권장 레벨: 캐릭터 레벨 + ILVL_OVER보다 높으면 그만큼만 힘을 내요(effIlvl)
+  const eff = effIlvl(it), rec = Math.max(b.req || 1, it.ilvl - ILVL_OVER), low = eff < it.ilvl;
+  const lv = `<div class="lv"><span>아이템 레벨 <b>${it.ilvl}</b></span><span${low ? ' class="low"' : ''}>권장 레벨 <b>${rec}</b>${low ? ` · 지금은 ${eff}만큼` : ''}</span></div>`;
+  const imps = implicitLines(it).map(o => optLineHTML(o, it, '', 'imp')).join('');
   const om = vs && !vs.unid ? optMap(vs) : null, mo = optMap(it);   // 미확인 장비와는 옵션을 견주지 않아요(모르니까)
   let opts = it.opts.map(o => {
-    const def = OPTIONS[o.id], f = x => (def.step ? x.toFixed(1) : Math.round(x)) + def.unit;
-    let tag = '', cls = 'opt' + (def.sk ? ' sk' : '');   // 스킬 변화 옵션은 청록 ✦ + 한 줄 설명
-    if (role === 'main' && om) tag = o.id in om ? deltaTag(o.v - om[o.id], 1, f) : '<em class="up">새 옵션</em>';
-    if (role === 'cur' && om && !(o.id in om)) { cls += ' lost'; tag = '<em class="down">빠짐</em>'; }
-    return `<div class="${cls}">${tag}${fmtOption(o)}</div>${def.sk && role !== 'cur' ? `<div class="skd">${def.d}</div>` : ''}`;
+    const def = OPTIONS[o.id]; if (!def) return '';
+    const f = x => fmtNum(def, x) + def.unit;
+    let tag = '', cls = '';
+    const fa = x => { const r = def.flat && x.base && itemStats(x).flat[o.id]; return r ? (r[0] + r[1]) / 2 : null; };   // 추가 피해는 범위 평균끼리(12/10)
+    if (role === 'main' && om) tag = !(o.id in om) ? '<em class="up">새 옵션</em>' : def.flat && fa(it) != null && fa(vs) != null ? deltaTag(fa(it) - fa(vs), 1, x => String(Math.round(x))) : deltaTag(o.v - om[o.id], 1, f);
+    if (role === 'cur' && om && !(o.id in om)) { cls = 'lost'; tag = '<em class="down">빠짐</em>'; }
+    return optLineHTML(o, it, tag, cls);
   }).join('');
-  if (role === 'main' && vs && !it.unid && om) opts += vs.opts.filter(o => !(o.id in mo)).map(o => `<div class="opt lost"><em class="down">없어짐</em>${fmtOption(o)}</div>`).join('');
+  if (role === 'main' && vs && !it.unid && om) opts += vs.opts.filter(o => !(o.id in mo)).map(o => optLineHTML(o, vs, '<em class="down">없어짐</em>', 'lost')).join('');
   if (it.unid) opts = unidLines(it);
   const fx = itemFx(it);
   const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
@@ -20961,10 +21018,14 @@ function tipCard(it, where, vs, role) {
   const chips = t => t.replace(/^(클릭|한 번 더 누르기|누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
   const kind = isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}${it.unid ? ' · <span class="unidnm">미확인</span>' : ''}`;
-  const eff = effIlvl(it), req = `아이템 레벨 ${it.ilvl}${eff < it.ilvl ? ` <span style="color:#ffb347">(지금은 ${eff}만큼 · Lv ${it.ilvl - ILVL_OVER}부터 제 힘)</span>` : ''} · ${b.req > C.level ? `<span style="color:#ff5a48">요구 레벨 ${b.req}</span>` : `요구 레벨 ${b.req}`}${where !== 'buy' && where !== 'sell' ? ` · 팔면 ${sellPrice(it)}G` : ''}`;
-  return `${head}<div class="th" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${it.unid ? '미확인 ' : ''}${b.name}</div><div class="sub">${kind}</div></span></div>
-    ${big}${lines}${opts ? '<hr>' + opts : ''}${fx ? `<hr><div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : ''}${setLines(it)}` +
-    (role === 'cur' ? `<div class="req">${req}</div>` : `${where !== 'equipped' && where !== 'smitheq' && !hid ? compareLines(it, where) : ''}<hr><div class="desc">${b.desc}</div><div class="req">${req}</div>${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
+  const nm = `${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${it.unid ? '미확인 ' : ''}${itemName(it)}`;
+  const fxl = fx ? `<div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : '';
+  const desc = b.desc ? (b.fixed ? `<div class="desc fl">“${b.desc}”</div>` : `<div class="desc">${b.desc}</div>`) : '';
+  const sell = where !== 'buy' && where !== 'sell' ? `<div class="req">팔면 ${sellPrice(it)}G</div>` : '';
+  const body = [lines, lv, imps, opts, fxl + setLines(it).replace(/^<hr>/, '')].filter(Boolean).join(TIP_SEP);
+  return `${head}<div class="th" style="--rc:${rc}"><i class="orn l"></i><span class="tn"><div class="name" style="color:${rc}">${nm}</div><div class="sub">${kind}</div></span><i class="orn r"></i></div>
+    ${hero}${body}` +
+    (role === 'cur' ? '' : `${where !== 'equipped' && where !== 'smitheq' && !hid ? compareLines(it, where) : ''}${desc ? TIP_SEP + desc : ''}${sell}${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
 }
 // 폰: 설명 카드 아래 누르는 버튼 줄(장착·팔기·사기·맡기기… · 잠그기 · 닫기). 물건을 한 번 더 눌러도 되지만, 잠그기는 폰에선 여기서만 할 수 있어요
 const TIP_ACT = { bag: '장착', equipped: '벗기', sell: '팔기', buy: '사기', smith: '고르기', smitheq: '고르기', stash: '꺼내기', stashbag: '맡기기' };
@@ -21103,7 +21164,7 @@ function placeTipTouch(t, cs, el, top = 8) {   // cs: 착용 중 카드들(없�
   cs.forEach((c, j) => { c.style.left = xc + 'px'; c.style.top = y0 + 'px'; xc += wcs[j] * k + gap; });
 }
 // 12/2 PC UI: 장비 툴팁 테두리를 등급 색으로 (디아블로4처럼). 버프·스킬 툴팁은 원래 청동 테두리
-function rimTip(el, it) { if (!el) return; if (it) el.style.setProperty('border-color', `color-mix(in srgb, ${itemCss(it)} 75%, #2a1a0a)`, 'important'); else el.style.removeProperty('border-color'); }
+function rimTip(el, it) { if (!el) return; if (it) { el.style.setProperty('border-color', `color-mix(in srgb, ${itemCss(it)} 75%, #2a1a0a)`, 'important'); el.style.setProperty('--rc', itemCss(it)); } else { el.style.removeProperty('border-color'); el.style.removeProperty('--rc'); } }   // --rc: 이름판·구분선 마름모(12/10)
 function hideTip() { tipFor = null; $('tip').style.display = 'none'; $('tip').style.transform = ''; rimTip($('tip'), null); for (const id of ['tipc', 'tipc2']) { const c = $(id); if (c) { c.style.transform = ''; c.style.display = 'none'; rimTip(c, null); } } }
 function equipChanged() {
   const hpFrac = G.player.hp / ST.maxHp;
@@ -21695,7 +21756,7 @@ function enhShow(it, from, to, ok, done, saved) {
       spray(22 + hi * 3, ITEM[0], ITEM[1], { v: [45, 110], life: [.6, 1.1], spread: 2.2, g: 120, col: hexRGB(g) });
       GLOW.push({ x: ITEM[0], y: ITEM[1], r: 15 + hi * .7, sq: 1, a: .85, t: 0, T: .7, col: hexRGB(g) });
       sound(to >= 10 ? 'victory' : to >= 7 ? 'rare' : 'level'); sound('sk_ward', .35);
-      w.innerHTML = `<span style="color:${g}">+${to} 성공!</span><small>${BASES[it.base].name}</small>`;
+      w.innerHTML = `<span style="color:${g}">+${to} 성공!</span><small>${itemName(it)}</small>`;
     } else {
       ov.classList.add('fail'); replay(item, 'drop'); kick(3, .2); const c = document.createElement('div'); c.className = 'crack'; stage.appendChild(c);
       addFx('smoke-bomb', ITEM[0], ITEM[1] + 6, .24, ['#16141a', '#2a2830', '#46434e', '#66626e', '#8a8692', '#b0acb8', '#d8d4dc'], .6);
@@ -21784,9 +21845,9 @@ function changeOption(it, k) {
   C.dust -= 2;
   const have = new Set(it.opts.map((o, i) => i === k ? null : o.id));
   const pool = optionPool(BASES[it.base], it.rarity, have);   // 스킬 변화 옵션도 무기 종류·등급·무게대로
-  const old = fmtOption(it.opts[k]);
-  it.opts[k] = optRoll(optPick(pool));
-  sound('rare'); townMsg(`${old} → ${fmtOption(it.opts[k])}`); smithChanged(it); hud(); renderTown();
+  const old = fmtOption(it.opts[k], it);
+  it.opts[k] = optRoll(optPick(pool), it.ilvl);   // 단계도 아이템 레벨대로 새로(12/10)
+  sound('rare'); townMsg(`${old} → ${fmtOption(it.opts[k], it)}${it.opts[k].t ? ` (${TIER_NUM[it.opts[k].t]}단계)` : ''}`); smithChanged(it); hud(); renderTown();
 }
 // 강화 빛: from +1 a faint shimmer along the blade, brighter and warmer every few levels, sparks from +7, a flame-lick from +13
 const ENH_COL = e => e >= 13 ? [[255, 120, 50], [255, 220, 120]] : e >= 10 ? [[255, 200, 70], [255, 250, 200]] : e >= 7 ? [[170, 110, 255], [235, 215, 255]] : e >= 4 ? [[90, 180, 255], [210, 240, 255]] : [[200, 200, 190], [255, 255, 245]];
@@ -21826,8 +21887,8 @@ function makeStock() {
   const out = [];
   for (let k = 0; k < 8; k++) {
     const it = rollDrop('normal', Math.max(1, C.level));
-    if (k >= 5 && it.rarity < 1) { it.rarity = 1 + (Math.random() < .25 ? 1 : 0); it.opts = rollOptions(BASES[it.base], it.rarity); }
-    if (it.rarity > 2) { it.rarity = 2; it.opts = rollOptions(BASES[it.base], 2); unSet(it); }   // the shop never sells the good stuff
+    if (k >= 5 && it.rarity < 1) { it.rarity = 1 + (Math.random() < .25 ? 1 : 0); it.opts = rollOptions(BASES[it.base], it.rarity, it.ilvl); }
+    if (it.rarity > 2) { it.rarity = 2; it.opts = rollOptions(BASES[it.base], 2, it.ilvl); unSet(it); }   // the shop never sells the good stuff
     out.push(it);
   }
   return stockGrid(out, ['idsc', 'pot']);
@@ -21911,7 +21972,7 @@ function itemGrid(list, where, onClick, cols = 8, drag) {
   list.forEach((it, i) => {
     const el = document.createElement('div');
     el.className = 'cell' + (wide ? ' wide' : '') + (where === 'smith' || where === 'smitheq' ? (it && it === smithSel ? ' sel' : '') : '');
-    el.innerHTML = cellHTML(it) + (wide && it ? `<span class="nm" style="color:${itemCss(it)}">${BASES[it.base].name}<small>${rarOf(it).name} ${BASES[it.base].type}</small></span><span class="pr${C.gold < buyPrice(it) ? ' no' : ''}"><img src="${iconURL('gold')}" alt="">${buyPrice(it).toLocaleString()}</span>` : wide ? '<span class="nm sold">팔렸어요</span>' : '');
+    el.innerHTML = cellHTML(it) + (wide && it ? `<span class="nm" style="color:${itemCss(it)}">${itemName(it)}<small>${rarOf(it).name} ${BASES[it.base].type}</small></span><span class="pr${C.gold < buyPrice(it) ? ' no' : ''}"><img src="${iconURL('gold')}" alt="">${buyPrice(it).toLocaleString()}</span>` : wide ? '<span class="nm sold">팔렸어요</span>' : '');
     if (wide && it) itemMarks(el, it, 'buy');
     if (it) {
       el.style.borderColor = itemCss(it);
@@ -22005,14 +22066,14 @@ function renderTown() {
       if (!pay(shopPrice(it))) return;
       if (G.merchOpen && !it.buyback) { C.ac = C.ac || {}; C.ac.merch = (C.ac.merch || 0) + 1; }
       const back = it.buyback; delete it.buyback;
-      C.bag[j] = it; S[i] = null; saveDirty = true; townMsg(back ? `되샀다: ${BASES[it.base].name}` : `샀다: ${BASES[it.base].name}`); renderTown(); merchSync();
+      C.bag[j] = it; S[i] = null; saveDirty = true; townMsg(back ? `되샀다: ${itemName(it)}` : `샀다: ${itemName(it)}`); renderTown(); merchSync();
     };
     const sell = (i, at = -1) => {
       const it = C.bag[i]; if (!it) return;
       if (it.lock) { townMsg(touchText('잠긴 장비는 팔 수 없어요 · L로 풀기')); sound('fail'); return; }
       const got = sellPrice(it); C.gold += got; C.bag[i] = null; saveDirty = true; sound('coin');
       const kept = shopTake(S, it, got, at);
-      townMsg(`팔았다: ${BASES[it.base].name} +${got}G${kept ? ' · 상인 가방에서 그 값에 되살 수 있어요' : ''}`); renderTown(); merchSync();
+      townMsg(`팔았다: ${itemName(it)} +${got}G${kept ? ' · 상인 가방에서 그 값에 되살 수 있어요' : ''}`); renderTown(); merchSync();
     };
     const sellAllR = maxR => () => {
       let got = 0, n = 0;
@@ -22044,7 +22105,7 @@ function renderTown() {
     const it = smithSel, rows = [], orows = [];
     if (it) {
       const r = rarOf(it), en = it.enh || 0, rc = itemCss(it);
-      card = `<div class="selcard" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${en ? `<span style="color:${ENH_CSS(en)}">+${en}</span> ` : ''}${BASES[it.base].name}</div><div class="sub">${r.name} ${BASES[it.base].type} · 아이템 레벨 ${it.ilvl}</div></span></div>` +
+      card = `<div class="selcard" style="--rc:${rc}"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span><span class="tn"><div class="name" style="color:${rc}">${en ? `<span style="color:${ENH_CSS(en)}">+${en}</span> ` : ''}${itemName(it)}</div><div class="sub">${r.name} ${BASES[it.base].type} · 아이템 레벨 ${it.ilvl}</div></span></div>` +
         (en >= ENH_MAX ? '<div class="tcard">' + statLines(it).map(([k, v]) => `<div class="opt">${k} ${v}</div>`).join('') + '</div>' : '');   /* 수치는 아래 강화 표에서 지금 ▶ 다음으로 보여 줘요 */
       // 강화 창: 재료 + 장비 → 지금과 다음 단계 수치 비교 → 안내 한 줄 → 수수료 → 큰 강화 버튼
       if (en < ENH_MAX) {
@@ -22056,7 +22117,7 @@ function renderTown() {
         const warn = !risky ? '<span style="color:#8fe07a">안전 구간이에요. 실패해도 단계가 내려가지 않아요.</span>'
           : scroll ? '<span style="color:#9ad8ff">보호 주문서를 한 장 써요. 실패해도 단계가 그대로예요.</span>' : '<span style="color:#ff8a6a">안전 구간이 아니에요. 실패하면 한 단계 내려가요.</span>';
         rows.push(`<div style="background:#1a161e;border:2px solid #4a3c2c;margin-top:8px">
-          <div style="text-align:center;padding:6px;border-bottom:2px solid #4a3c2c;color:#ffd24a">+${en} ${BASES[it.base].name} 강화</div>
+          <div style="text-align:center;padding:6px;border-bottom:2px solid #4a3c2c;color:#ffd24a">+${en} ${itemName(it)} 강화</div>
           <div class="enhvis" style="display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 0">${slot(iconURL('dust'), `${C.dust || 0}/${d}`)}<span style="font-size: 24px; font-family: Galmuri11, sans-serif;color:#c8bca8">+</span>${slot(iconURL(it.base), null, en ? '+' + en : '')}</div>
           ${row('강화 단계', '+' + en, '+' + (en + 1))}${diff}<div style="display:flex;justify-content:space-between;padding:3px 6px;border-top:1px solid #2c2530"><span style="color:#c8bca8">성공 확률</span><span style="color:${rate >= 70 ? '#8fe07a' : rate >= 40 ? '#ffd24a' : '#ff8a6a'}">${rate}%</span></div>
           <div style="text-align:center;padding:8px 4px;font-size: 12px; font-family: Galmuri11, sans-serif;border-top:1px solid #2c2530">${warn}</div>
@@ -22074,10 +22135,10 @@ function renderTown() {
       if (it.rarity >= 1 && it.opts.length) {
         const price = optChangePrice(it), canPay = C.gold >= price && (C.dust || 0) >= 2;
         orows.push(`<div class="hint" style="margin:0 0 6px">옵션 하나만 골라 새로 뽑아요 · <img class="mi" src="${iconURL('gold')}" alt="">${price.toLocaleString()} · 가루 2</div>`);
-        it.opts.forEach((o, k) => { const d = document.createElement('div'); d.className = 'orow'; d.innerHTML = `<span>${fmtOption(o)}</span>`; const b2 = btn('바꾸기', () => changeOption(it, k), !canPay); b2.title = `${price}G · 가루 2`; d.appendChild(b2); orows.push(d); });
+        it.opts.forEach((o, k) => { const d = document.createElement('div'); d.className = 'orow'; d.innerHTML = `<span>${o.t ? `<i class="tr t${o.t}">${TIER_NUM[o.t]}</i>` : ''}${fmtOption(o, it)}</span>`; const b2 = btn('바꾸기', () => changeOption(it, k), !canPay); b2.title = `${price}G · 가루 2`; d.appendChild(b2); orows.push(d); });
         const rb = btn(`모두 다시 뽑기 · ${rerollPrice(it).toLocaleString()}G`, () => {
           if (!pay(rerollPrice(it))) return;
-          it.opts = rollOptions(BASES[it.base], it.rarity);
+          it.opts = rollOptions(BASES[it.base], it.rarity, it.ilvl);
           sound('rare'); townMsg('망치 소리와 함께 옵션이 바뀌었어요.'); smithChanged(it); renderTown();
         }, C.gold < rerollPrice(it)); rb.style.width = '100%';
         orows.push(btnRow(rb));
@@ -22105,8 +22166,8 @@ function renderTown() {
     if (luckResult) {
       const it = luckResult, r = rarOf(it);
       res = `<div class="tcard reveal" style="border-color:${r.css}"><img src="${iconURL(it.base)}" alt="" style="width:48px;height:48px;image-rendering:pixelated;float:right">` +
-        `<div class="name" style="color:${r.css}">${BASES[it.base].name}</div><div class="sub">${r.name} ${BASES[it.base].type}</div>` +
-        it.opts.map(o => `<div class="opt">${fmtOption(o)}</div>`).join('') + '</div>';
+        `<div class="name" style="color:${r.css}">${itemName(it)}</div><div class="sub">${r.name} ${BASES[it.base].type}</div>` +
+        it.opts.map(o => `<div class="opt">${fmtOption(o, it)}</div>`).join('') + '</div>';
     }
     const c1 = col('운수 상자', `<div class="hint">흔함은 나오지 않아요.<br>${odds}</div>`, btnRow(...buttons), note);
     const c2 = col('방금 연 상자', res);

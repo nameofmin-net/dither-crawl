@@ -17199,7 +17199,10 @@ function drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch) {
       for (const sd of [1, -1]) add(H(.18, sd * .16, -.12), H(.28, sd * .08, -.18), .04, .02, tc);
     }
     if (k === 'horn') horns(() => [226, 214, 186]);
-    else if (t.helmHorns) horns(() => t.helmHorns);   // 뿔 단 투구 (아이템 horns, 12/10)
+    else if (t.helmHorns) for (const sd of [1, -1]) {   // 뿔 단 투구 (아이템 horns, 12/10): 멀리서도 보이게 크게, 끝은 짙게
+      const b0 = H(.02, sd * .2, .14), b1 = H(.04, sd * .5, .2), b2 = H(.02, sd * .66, .38), b3 = H(-.03, sd * .64, .56), b4 = H(-.08, sd * .56, .68), sh = k => () => t.helmHorns.map(v => Math.min(255, Math.round(v * k)));
+      add(b0, b1, .13, .105, sh(1.08)); add(b1, b2, .105, .075, sh(1)); add(b2, b3, .075, .045, sh(.86)); add(b3, b4, .045, .015, sh(.66));
+    }
     if (t.crest && k !== 'knight') add(H(.12, 0, .34), H(-.3, 0, .22), .06, .03, () => t.crest);
   }
 }
@@ -17236,7 +17239,8 @@ function heroLook(p) {
   // 착용 고도화: each piece reads at a glance — helm shapes, a chest emblem, gauntlet cuffs, knee guards
   const hh = id => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   look.helmTrim = head ? (head.color2 ? shade(head.color2, 1.1) : shade(head.color, .7)) : null;
-  look.emblem = chest && chest.tabard !== false ? shade(chest.color2 || chest.color, 1.45) : null;   // tabard: false면 앞판·문장 없이 (아이콘대로)
+  look.emblem = chest && chest.emblem || (chest && chest.tabard !== false ? shade(chest.color2 || chest.color, 1.45) : null);   // emblem: 가슴 문장 색 따로 (12/10)
+  look.spikes = chest && chest.spikes || null; look.rods = chest && chest.rods || null;   // 어깨 뿔 가시 · 번개 막대 (12/10)   // tabard: false면 앞판·문장 없이 (아이콘대로)
   look.tabard = chest && chest.tabard !== false ? (chest.color2 || null) : null;
   look.gauntlet = look.handKind === 'gauntlet' ? hands.color : null;
   look.knee = feet && (grey(feet.color) || (feet.armor || 0) >= 7) ? (feet.color2 || feet.color) : null;
@@ -17930,6 +17934,9 @@ function heroFigure(px, py, yaw, pose, t) {
   else { add(elbowR, handR, .09, .08, skin); add(elbowL, handL, .09, .08, skin); }
   if (t.cuff) { add(lerp3(elbowR, handR, .55), lerp3(elbowR, handR, .62), .12, .12, () => t.cuff); add(lerp3(elbowL, handL, .55), lerp3(elbowL, handL, .62), .12, .12, () => t.cuff); }
   if (t.pauldron) for (const sd of [1, -1]) { const q = PU(shA - .02, sd * .4, shZ + .06); obb(q, [fx * .17, fy * .17, 0], [sx * .13, sy * .13, -sd * .05], [0, 0, .07], t.pauldron, 'plate'); }   // 각진 어깨받이
+  if (t.spikes) for (const sd of [1, -1]) { const a = PU(shA - .02, sd * .4, shZ + .1), m = PU(shA - .04, sd * .5, shZ + .32), b = PU(shA - .07, sd * .62, shZ + .52); add(a, m, .095, .055, () => t.spikes, 'plate'); add(m, b, .055, .012, () => t.spikes.map(v => Math.round(v * .72)), 'plate'); }   // 어깨 뿔 가시
+  if (t.rods) for (const sd of [1, -1]) { const a = PU(shA - .06, sd * .4, shZ + .08), b = PU(shA - .12, sd * .6, shZ + .66); add(a, b, .05, .04, () => t.rods, 'plate'); add(b, b, .075, .075, () => t.rods.map(v => Math.min(255, v + 30)), 'plate');   // 번개 받는 막대와 튀는 불꽃
+    if (((G.time * 9 + sd * 2) | 0) % 3 === 0) { const c = PU(shA - .12 + Math.sin(G.time * 31 + sd) * .12, sd * (.6 + .14), shZ + .74 + Math.cos(G.time * 23) * .08); add(b, c, .035, .025, () => [210, 242, 255], 'solid'); } }
   if (t.mat === 'fur') add(lerp3(shR, shL, .1), lerp3(shR, shL, .9), .17, .17, () => t.stripe, 'fur');   // 털 목도리
   if (t.chestKind === 'straw') for (const sd of [1, 0, -1]) add(P(shA - .02, sd * .3, shZ + .02), P(shA - .12, sd * .42, shZ - .5), .2, .14, shirt, 'fur');   // 도롱이: 어깨부터 늘어진 짚
   if (t.chestKind === 'robe') { add(shR, lerp3(shR, elbowR, .9), .14, .16, shirt, tm); add(shL, lerp3(shL, elbowL, .9), .14, .16, shirt, tm); }   // 법복: 넓은 소매

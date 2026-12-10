@@ -120,7 +120,7 @@ const BASES = {
   arm_hd_n04: {"mat": "mail", "name": "사슬 두건", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 7, "hp": 13, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_hd_001", "desc": "쇠고리를 촘촘히 엮어 머리부터 어깨까지 덮는 두건이에요. 얼굴 둘레엔 가죽 테를 댔어요."},
   arm_hd_n05: {"mat": "plate", "name": "협곡 반투구", "type": "투구", "slot": "head", "req": 1, "region": 2, "armor": 8, "hp": 16, "color": [170, 90, 60], "color2": [130, 50, 20], "icon": "arm_hd_001", "desc": "붉은 쇠로 두드린 반투구예요. 협곡 약탈자처럼 이마에 붉은 천을 둘렀어요."},
   arm_hd_n06: {"mat": "fur", "name": "곰털 모자", "type": "투구", "slot": "head", "req": 1, "region": 3, "armor": 12, "hp": 23, "color": [150, 120, 90], "color2": [110, 80, 50], "imp": {"crit": 2}, "icon": "arm_hd_001", "desc": "서리 고원에서 쓰던 투구이에요."},
-  arm_hd_n07: {"mat": "plate", "name": "성채 기사 투구", "type": "투구", "slot": "head", "req": 1, "region": 4, "armor": 13, "hp": 26, "color": [180, 186, 200], "color2": [140, 146, 160], "horns": [226, 214, 186], "icon": "arm_hd_001", "desc": "금 테를 두른 성채 기사의 통투구예요. 양옆으로 큰 뿔이 휘어 있어요."},
+  arm_hd_n07: {"mat": "plate", "name": "성채 기사 투구", "type": "투구", "slot": "head", "req": 1, "region": 4, "armor": 13, "hp": 26, "color": [180, 186, 200], "color2": [214, 176, 92], "horns": [214, 186, 132], "icon": "arm_hd_001", "desc": "금 테를 두른 성채 기사의 통투구예요. 양옆으로 큰 뿔이 휘어 있어요."},
   arm_hd_n08: {"mat": "plate", "name": "흑요석 가면투구", "type": "투구", "slot": "head", "req": 1, "region": 5, "armor": 16, "hp": 33, "color": [60, 50, 70], "color2": [20, 10, 30], "icon": "arm_hd_001", "desc": "잿빛 화산에서 쓰던 투구이에요."},
   arm_hd_n09: {"mat": "mail", "name": "폭풍 사슬관", "type": "투구", "slot": "head", "req": 1, "region": 6, "armor": 18, "hp": 36, "color": [120, 140, 180], "color2": [80, 100, 140], "icon": "arm_hd_001", "desc": "폭풍 첨탑에서 쓰던 투구이에요."},
   arm_hd_n10: {"mat": "cloth", "name": "별빛 두건", "type": "투구", "slot": "head", "req": 1, "region": 7, "armor": 22, "hp": 44, "color": [90, 70, 150], "color2": [50, 30, 110], "imp": {"crit": 3}, "icon": "arm_hd_001", "desc": "별빛 틈에서 쓰던 투구이에요."},
@@ -130,7 +130,7 @@ const BASES = {
   arm_ch_n04: {"mat": "leather", "name": "늪 사공 조끼", "type": "상의", "slot": "chest", "req": 1, "region": 1, "armor": 12, "hp": 26, "color": [70, 90, 80], "color2": [30, 50, 40], "imp": {"regen": 1}, "icon": "arm_ch_001", "desc": "안개 늪에서 쓰던 상의이에요."},
   arm_ch_n05: {"mat": "mail", "name": "협곡 비늘갑옷", "type": "상의", "slot": "chest", "req": 1, "region": 2, "armor": 14, "hp": 32, "color": [170, 100, 70], "color2": [130, 60, 30], "stripe": [146, 84, 56], "tabard": false, "icon": "arm_ch_001", "desc": "붉은 쇠 비늘을 겹겹이 단 갑옷이에요. 허리엔 붉은 천을 매요."},
   arm_ch_n06: {"mat": "fur", "name": "설원 털조끼", "type": "상의", "slot": "chest", "req": 1, "region": 3, "armor": 21, "hp": 46, "color": [200, 200, 210], "color2": [160, 160, 170], "icon": "arm_ch_001", "desc": "서리 고원에서 쓰던 상의이에요."},
-  arm_ch_n07: {"mat": "plate", "name": "성채 판금 흉갑", "type": "상의", "slot": "chest", "req": 1, "region": 4, "armor": 23, "hp": 52, "color": [190, 196, 210], "color2": [150, 156, 170], "stripe": [158, 164, 178], "tabard": false, "icon": "arm_ch_001", "desc": "가운데 능선이 선 은빛 판금 흉갑이에요. 가슴엔 금 왕관 문장, 어깨받이엔 뿔 가시가 솟아 있어요."},
+  arm_ch_n07: {"mat": "plate", "name": "성채 판금 흉갑", "type": "상의", "slot": "chest", "req": 1, "region": 4, "armor": 23, "hp": 52, "color": [190, 196, 210], "color2": [150, 156, 170], "stripe": [158, 164, 178], "tabard": false, "emblem": [240, 200, 92], "spikes": [206, 212, 226], "icon": "arm_ch_001", "desc": "가운데 능선이 선 은빛 판금 흉갑이에요. 가슴엔 금 왕관 문장, 어깨받이엔 뿔 가시가 솟아 있어요."},
   arm_ch_n08: {"mat": "plate", "name": "용암 판금갑", "type": "상의", "slot": "chest", "req": 1, "region": 5, "armor": 29, "hp": 65, "color": [80, 50, 50], "color2": [40, 10, 10], "imp": {"regen": 2}, "icon": "arm_ch_001", "desc": "잿빛 화산에서 쓰던 상의이에요."},
   arm_ch_n09: {"mat": "mail", "name": "피뢰 사슬옷", "type": "상의", "slot": "chest", "req": 1, "region": 6, "armor": 32, "hp": 72, "color": [110, 130, 170], "color2": [70, 90, 130], "icon": "arm_ch_001", "desc": "폭풍 첨탑에서 쓰던 상의이에요."},
   arm_ch_n10: {"mat": "cloth", "name": "별무늬 법복", "type": "상의", "slot": "chest", "req": 1, "region": 7, "armor": 40, "hp": 88, "color": [70, 50, 130], "color2": [30, 10, 90], "icon": "arm_ch_001", "desc": "별빛 틈에서 쓰던 상의이에요."},
@@ -347,7 +347,7 @@ const BASES = {
     head: [200, 200, 140], shaft: [70, 70, 80], desc: '탑 꼭대기 피뢰침을 뽑아 만든 철퇴예요. 방패 든 적을 깨기 좋아요.' },
   shd_004: { name: '성벽 큰방패', type: '방패', slot: 'off', req: 1, region: 4, armor: 18, block: 24, imp: { res_light: 8 }, color: [110, 118, 140], color2: [60, 64, 80], icon: 'shd_001',
     desc: '성벽 조각처럼 크고 무거운 방패예요. 번개 저항이 붙어 있어요.' },
-  arm_ch_005: { mat: 'mail', name: '번개 막이 사슬갑옷', type: '상의', slot: 'chest', req: 1, region: 4, armor: 22, hp: 50, imp: { res_light: 10 }, color: [130, 136, 150], color2: [80, 84, 100], stripe: [112, 118, 132], tabard: false, icon: 'arm_ch_001',
+  arm_ch_005: { mat: 'mail', name: '번개 막이 사슬갑옷', type: '상의', slot: 'chest', req: 1, region: 4, armor: 22, hp: 50, imp: { res_light: 10 }, color: [130, 136, 150], color2: [80, 84, 100], stripe: [112, 118, 132], tabard: false, emblem: [240, 200, 92], rods: [204, 116, 56], icon: 'arm_ch_001',
     desc: '고리 사이에 구리선을 엮은 사슬갑옷이에요. 번개를 땅으로 흘려 보내요.' },
   // 잿빛 화산 (region 5)
   wpn_ax_002: { name: '흑요석 도끼', type: '도끼', slot: 'main', hands: 2, req: 1, region: 5, min: 42, max: 57, interval: .59, range: 2.6, stat: '힘', kb: .9, hs: .1, groggy: 14, kind: 'smash', imp: { fire: 8 }, icon: 'wpn_ax_001',
@@ -2037,7 +2037,7 @@ AA_DRAW.arm_ch_n07 = K => {   // 성채 판금 흉갑: 가운데 능선, 금 테
   K.line(16, 8.4, 16, 23.4, 'steel', 5).line(17, 8.4, 17, 23.4, 'steel', 2);   // 능선
   K.tube([[9.6, 5.2], [12.6, 7.4], [16, 8], [19.4, 7.4], [22.4, 5.2]], .8, 'brass', {});   // 목둘레 금 테
   for (const s of [-1, 1]) {
-    K.tube([[16 + s * 9.6, 5.4], [16 + s * 10.6, 2.4], [16 + s * 12.4, .9]], [1.2, .25], 'steel', { lift: .15 });   // 뿔 가시
+    K.tube([[16 + s * 9.8, 7], [16 + s * 11.4, 3.4], [16 + s * 14.2, .8]], [2.1, .3], 'steel', { lift: .18, ring: t => (t > .7 ? .1 : 0) });   // 뿔 가시 (크게)
     for (let k = 1; k >= 0; k--) {   // 어깨받이 두 겹
       const e = aaEll(16 + s * (10.2 + k * .6), 8 + k * 2.6, 4.6 - k * .6, 3.2);
       K.shape(e, 'steel', { n: 'dome', bevel: 1, lift: -.06 * k + (s > 0 ? -.1 : 0) });
@@ -2060,7 +2060,8 @@ AA_DRAW.arm_ch_005 = K => {   // 번개 막이 사슬갑옷: 긴 사슬옷, 판�
   for (const s of [-1, 1]) {   // 구리 막대
     K.tube([[16 + s * 8.6, 6.6], [16 + s * 10.6, 2.2]], .7, 'copper', {});
     K.shape(aaEll(16 + s * 10.8, 1.8, 1.1, 1.1), 'copper', { n: 'dome', bevel: 0, lift: .2 });
-    for (const [dx, dy] of [[1.6, 0], [2.4, 1.2], [-1.4, -.6]]) K.px(16 + s * (10.8 + dx), 1.8 + dy, 'sky', 5);
+    K.line(16 + s * 12, 1.2, 16 + s * 13.4, 2.6, 'sky', 5).line(16 + s * 13.4, 2.6, 16 + s * 12.6, 3.4, 'sky', 4).line(16 + s * 12.6, 3.4, 16 + s * 14.4, 5.4, 'sky', 5);   // 튀는 번개
+    K.px(16 + s * 9.4, .8, 'sky', 4).px(16 + s * 9, 2.6, 'sky', 3);
   }
   K.shape(aaEll(16, 15, 4.4, 4.4), 'navy', { n: 'dome', bevel: 1, lift: .1 });   // 가슴 원판
   K.shape(aaAnd(aaEll(16, 15, 4.4, 4.4), aaNot(aaEll(16, 15, 3.4, 3.4))), 'brass', { n: 'dome', bevel: 0 });

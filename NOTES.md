@@ -258,3 +258,8 @@
 - 투구 뿔: 아이템 `horns: [r,g,b]`면 어떤 투구 모양이든 주인공 머리에 뿔(game.js heroLook helmHorns → drawHelm horns). 성채 기사 투구에 씀.
 - 재질 더함: snow(흰 털)·sky(번개 빛). 흉갑 둘은 stripe·tabard false.
 - 사진 project-files/warrior-gear/castle-before-after.png·castle-equipped.png.
+## 12/10 성채 장식 더 과감하게(게임 속 주인공에서도 티 나게)
+- 사용자: 더 과감하게, 티는 나야 함. 아이콘만이 아니라 주인공 그림(game.js drawHero·drawHelm)에 지역 장식이 크게 보이게.
+- 아이템 칸 더함(상의): `spikes: [r,g,b]` 어깨에서 위로 솟은 굵은 뿔 가시 두 개(끝은 짙게), `rods: [r,g,b]` 어깨 뒤 피뢰 막대(끝 공 밝게)와 가끔 튀는 하얀 불꽃, `emblem: [r,g,b]` 가슴 문장 색(tabard false여도 문장만). 투구 `horns`는 네 마디로 굵게 휘어 올라가게(밑동 밝고 끝 짙게).
+- 성채: arm_hd_n07 horns [214,186,132]·color2 금, arm_ch_n07 spikes·emblem 금, arm_ch_005 rods 구리·emblem 금. 아이콘도 흉갑 뿔 가시·번개 막대 불꽃 키움.
+- 찍기: /tmp/wk/lookshot.js(`IDS`·`OUT`, 훈련장 장면 배율 6, 8방향). 사진 project-files/warrior-gear/castle-equipped.png·castle-before-after.png 다시.

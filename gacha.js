@@ -31,11 +31,9 @@
   const HAT = pal(['#2a1440', '#45246a', '#643a92', '#8456b8', '#a678d6']);
   const GOLD = pal(['#5a3810', '#9a6820', '#d8a448', '#f4d47c', '#fff2c0']);
   const CLOTH = pal(['#1e0c2e', '#341650', '#4c2470', '#663490', '#8048ac']);
-  // 드레스(짙은 자줏빛 벨벳)·비치는 소매·검정 스타킹·구두·의자 벨벳·나무
+  // 드레스(짙은 자줏빛 벨벳)·비치는 소매·의자 벨벳·나무
   const DRESS = pal(['#110818', '#1e0f2c', '#2e1842', '#44245c', '#5e3478']);
   const SLV = pal(['#22142e', '#382448', '#503460', '#6c4a7c', '#8c6698']);
-  const STK = pal(['#08060b', '#140e16', '#261a24', '#3e2a34', '#624450', '#946c74']);
-  const SHOE = pal(['#08040c', '#1a0c1c', '#30162e', '#522a48', '#946080']);
   const VEL = pal(['#1a0610', '#300b1c', '#4a132c', '#661e3e', '#863052']);
   const WOOD = pal(['#160a08', '#2a1610', '#44261a', '#623a26', '#845436']);
   const LIP = HX('#8e2040'), LIPH = HX('#c84a68'), LIPD = HX('#5a1028'), MOLE = HX('#3e1a22'), CHOK = HX('#1a0a1e');
@@ -100,7 +98,7 @@
   const FX = [], PT = [], MOTES = [];
   // 미미: 얼굴(mood), 손 자리(부드럽게 따라감), 몸 들썩
   const M = { mood: 'smile', moodT: 0, blink: 2.5, hand: [null, null], jump: 0, hatJ: 0, shakeHead: 0, act: 'wave', actT: 1.8, lx: 0, ly: 0, wind: 0, talkU: 0, kick: 0, clapT: 0,
-    lean: { x: 0, v: 0 }, tilt: { x: 0, v: 0 }, tip: { x: 0, v: 0 }, tipY: { x: 3, v: 0 }, chm: { x: 0, v: 0 }, ear: { x: 0, v: 0 }, hair: { x: 0, v: 0 }, foot: { x: 0, v: 0 } };
+    lean: { x: 0, v: 0 }, tilt: { x: 0, v: 0 }, tip: { x: 0, v: 0 }, tipY: { x: 3, v: 0 }, chm: { x: 0, v: 0 }, ear: { x: 0, v: 0 }, hair: { x: 0, v: 0 } };
   // 구슬: 지금 색(단), 돌기, 떠오름, 밝기
   const O = { tier: 0, spin: 0, w: 1.2, lev: 0, I: .55, pulse: 0, white: 0 };
   const CAT = { jump: 0, blink: 3 };
@@ -270,7 +268,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
     bakeBG(); bakeFG();
     DV = new Float32Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (x - mx) / 1.3, dy = y - (my - 24); DV[y * W + x] = cl01((Math.sqrt(dx * dx + dy * dy) - 34) / 150); }
-    tmpl = null; LEGC = null; placeUI();
+    tmpl = null; placeUI();
   }
 
   /* ---------- 굽기: 천막 안(뒤) ---------- */
@@ -350,19 +348,9 @@ html.touch #gacha .gkinds button kbd { display: none; }
       }
       for (let y = cy0 + ry - 6; y <= cy0 + ry + 2; y++) for (let x = mx - 80; x <= mx + 80; x++) { const e = Math.hypot((x - mx) / 80, (y - (cy0 + ry - 2)) / 5); if (e < 1 && bay(x, y) < .5) putT(A, x, y, mul(A[y * W + x] || 0, .7)); }
     }
-    // 미미 의자: 높은 등받이(포도주빛 벨벳에 단추 누빔), 짙은 나무 틀에 금박, 굽은 다리 (앉은 몸·꼰 다리 뒤로 보임)
+    // 미미 의자: 높은 등받이(포도주빛 벨벳에 단추 누빔), 짙은 나무 틀에 금박, 꼭대기 금 구슬 (앉은 몸 뒤로 보이고 아래는 탁자보에 가려짐)
     { const cx0 = mx, top = my - 50, ow = 26;
-      for (let y = my + 27; y <= my + 35; y++) for (let x = cx0 - 36; x <= cx0 + 36; x++) { const e = Math.hypot((x - cx0) / 36, (y - my - 31) / 4); if (e < 1 && bay(x, y) < .75 - e * .5) A[y * W + x] = mul(A[y * W + x], .55); }   // 바닥 그림자
-      const leg = (s, x0, y0, y1, back) => {
-        for (let y = y0; y <= y1; y++) {
-          const t = (y - y0) / (y1 - y0), x = Math.round(x0 + s * (Math.sin(t * Math.PI * .9) * 2.2 - t * t * 1.6)), gd = t < .22 && !back;
-          if (back) { putT(A, x, y, WOOD[1]); putT(A, x + 1, y, WOOD[0]); continue; }
-          putT(A, x - 1, y, gd ? GOLD[3] : WOOD[3]); putT(A, x, y, gd ? GOLD[2] : WOOD[2]); putT(A, x + 1, y, gd ? GOLD[1] : WOOD[1]);
-          if (y === y1) { putT(A, x + s * 2, y, GOLD[1]); putT(A, x - 1, y + 1, GOLD[1]); putT(A, x, y + 1, GOLD[0]); putT(A, x + 1, y + 1, GOLD[0]); }
-        }
-      };
-      leg(-1, cx0 - 19, my + 11, my + 28, true); leg(1, cx0 + 19, my + 11, my + 28, true);
-      for (let y = top - 7; y <= my + 3; y++) for (let x = cx0 - ow; x <= cx0 + ow; x++) {   // 등받이
+      for (let y = top - 7; y <= my; y++) for (let x = cx0 - ow; x <= cx0 + ow; x++) {   // 등받이
         const dx = x - cx0, yo = top - 6 * Math.sqrt(Math.max(0, 1 - (dx / (ow + .5)) ** 2)); if (y < yo) continue;
         const ring = Math.min(ow - Math.abs(dx), y - yo);
         let c;
@@ -381,17 +369,6 @@ html.touch #gacha .gkinds button kbd { display: none; }
         const fx = cx0 + s * (ow - 1), fy = top - 2;
         disk(fx + .5, fy - .5, 2.3, GOLD[1], A); putT(A, fx - 1, fy - 1, GOLD[3]); putT(A, fx, fy - 2, GOLD[3]); putT(A, fx - 1, fy, GOLD[2]); putT(A, fx, fy - 3, GOLD[2]); putT(A, fx, fy - 4, GOLD[3]);
       }
-      for (let y = my + 1; y <= my + 11; y++) for (let x = cx0 - 29; x <= cx0 + 29; x++) {   // 앉는 자리: 방석 윗면·금 술띠·앞면·나무 띠
-        const dx = x - cx0, ry = y - my; if (Math.abs(dx) > 29 - Math.max(0, 2 - ry)) continue;
-        let c;
-        if (ry <= 4) c = ramp(VEL, .62 - dx / 29 * .2 - ry * .03, x, y);
-        else if (ry === 5) c = (x & 1) ? GOLD[2] : GOLD[1];
-        else if (ry <= 8) c = ramp(VEL, .3 - dx / 29 * .12, x, y);
-        else if (ry === 9) c = GOLD[0];
-        else c = Math.abs(dx) < 4 && ry === 10 ? GOLD[2] : ramp(WOOD, .45 - dx / 29 * .2, x, y);
-        A[y * W + x] = c;
-      }
-      leg(-1, cx0 - 26, my + 12, my + 33, false); leg(1, cx0 + 26, my + 12, my + 33, false);
     }
     // 왼쪽: 책 더미 위 촛불(불꽃은 매 프레임), 오른쪽: 고양이 방석
     const bx = mx - 104, by = my + 34;
@@ -411,54 +388,36 @@ html.touch #gacha .gkinds button kbd { display: none; }
       for (const s of [-1, 1]) { putT(A, cx + s * 13, cy + 1, GOLD[2]); putT(A, cx + s * 13, cy + 2, GOLD[1]); putT(A, cx + s * 14, cy + 3, GOLD[2]); }
     }
   }
-  /* ---------- 굽기: 탁자(미미 앞) — 기둥 하나짜리 작은 원탁: 별무늬 벨벳 보(짧은 자락·금 술), 짙은 나무 기둥에 금 고리, 굽은 발 셋 ---------- */
+  /* ---------- 굽기: 탁자(미미 앞) — 별무늬 벨벳 보, 금테, 술 ---------- */
   function bakeFG() {
     const A = FG; A.fill(0);
-    const rx = 26, ry = 6, cy = my;
-    // 기둥: 위에서부터 [y, 반지름] 마디를 이어 깎음, 금 고리 셋
-    const PR = [[8, 2.6], [12, 2.2], [17, 4.6], [21, 4.4], [24, 2.4], [27, 2.2], [29, 3.6], [32, 2.4], [36, 3.4], [39, 5.4]], RING = [9, 27, 38];
-    const prof = y => { for (let i = 1; i < PR.length; i++) if (y <= PR[i][0]) { const [y0, r0] = PR[i - 1], [y1, r1] = PR[i], t = (y - y0) / (y1 - y0); return r0 + (r1 - r0) * (t * t * (3 - 2 * t)); } return 0; };
-    for (let dy = PR[0][0]; dy <= PR[PR.length - 1][0]; dy++) {
-      const r = prof(dy), gold = RING.some(g => Math.abs(dy - g) < 1);
-      for (let x = Math.floor(mx - r); x <= mx + r; x++) {
-        const u = (x + .5 - mx) / (r || 1); if (Math.abs(u) > 1) continue;
-        const f = .62 - u * .36 + (1 - u * u) * .1;
-        putT(A, x, cy + dy, gold ? ramp(GOLD, f + .1, x, cy + dy) : ramp(WOOD, f, x, cy + dy));
-      }
-    }
-    for (const s of [-1, 0, 1]) {   // 굽은 발: 양옆은 밖으로 휘어 끝이 말리고, 가운데는 앞으로 짧게
-      const n = s ? 16 : 6;
-      for (let i = 0; i <= n; i++) {
-        const t = i / n, x = s ? mx + s * (3 + t * 12 - Math.sin(t * Math.PI) * 1.5) : mx, y = cy + 37 + (s ? Math.sin(t * Math.PI * .5) * 5 - (t > .85 ? (t - .85) * 10 : 0) : t * 5), w = s ? 1.8 - t * .6 : 2.2 - t * .4;
-        for (let yy = Math.floor(y - w); yy <= y + w; yy++) for (let xx = Math.floor(x - w); xx <= x + w; xx++) {
-          const ddx = xx + .5 - x, ddy = yy + .5 - y; if (ddx * ddx + ddy * ddy > w * w) continue;
-          putT(A, xx, yy, ramp(WOOD, .55 - ddy / w * .25 - ddx / w * .15 - (s > 0 ? .1 : 0), xx, yy));
-        }
-        if (i === n && s) { putT(A, Math.round(x + s), Math.round(y) - 1, GOLD[2]); putT(A, Math.round(x), Math.round(y) - 2, GOLD[1]); }
-      }
-    }
-    // 바닥 그림자
-    for (let y = cy + 40; y <= cy + 47; y++) for (let x = mx - 22; x <= mx + 22; x++) { const e = Math.hypot((x - mx) / 22, (y - cy - 43) / 3.5); if (e < 1 && !A[y * W + x] && bay(x, y) < .75 - e * .5) BG[y * W + x] = mul(BG[y * W + x], .5); }
-    // 탁자 윗면(보)
+    const rx = 66, ry = 12, cy = my, hem = my + 44;
     for (let y = cy - ry; y <= cy + ry; y++) for (let x = mx - rx; x <= mx + rx; x++) {
       const e = ((x - mx) / rx) ** 2 + ((y - cy) / ry) ** 2; if (e > 1) continue;
-      const dd = Math.hypot((x - mx + 10) / rx, (y - cy + 2) / ry);
+      const dd = Math.hypot((x - mx + 16) / rx, (y - cy + 3) / ry);
       let c = ramp(CLOTH, .95 - dd * .55, x, y);
-      if (e > .84) c = y > cy ? (e > .93 ? GOLD[1] : GOLD[2]) : CLOTH[1];
-      else if (((x - mx + 300) % 12) === 6 && ((y - cy + 50) % 5) === 0) c = GOLD[1];
+      if (e > .86) c = y > cy ? (e > .94 ? GOLD[1] : GOLD[2]) : CLOTH[1];
+      else if (((x - mx + 300) % 14) === 0 && ((y - cy + 50) % 6) === 0) c = GOLD[1];
       putT(A, x, y, c);
     }
-    // 짧은 자락: 앞일수록 길게, 물결 밑단에 금테, 물결 끝마다 금 술
-    for (let x = mx - rx - 1; x <= mx + rx + 1; x++) {
-      const ex = (x - mx) / rx, fr = Math.sqrt(Math.max(0, 1 - ex * ex)), top = cy + Math.round(ry * fr);
-      const q = ((x - mx + 700) % 8) / 8, h = top + Math.round(2 + fr * 3 + Math.sin(q * Math.PI) * 1.6);
+    // 탁자보 자락: 아래로 갈수록 넓게 퍼지고, 굵은 주름이 물결치며 밑단도 주름 따라 오르내림
+    for (let x = mx - rx - 16; x <= mx + rx + 16; x++) {
+      const ex = (x - mx) / rx, top = Math.abs(ex) <= 1 ? cy + Math.round(ry * Math.sqrt(1 - ex * ex)) : cy + 1;
+      const ph = (x - mx) * .21 + Math.sin(x * .053) * 1.6, fold = Math.sin(ph), lit = Math.cos(ph);
+      const h = hem + Math.round(fold * 2.4 + 1.6);
       for (let y = top; y <= h; y++) {
-        let c = ramp(CLOTH, .48 + Math.cos(q * TAU) * .12 - Math.abs(ex) ** 3 * .35 + (x < mx ? .05 : -.05) - (y - top) * .02, x, y);
-        if (y === top) c = GOLD[2]; else if (y === h) c = GOLD[0]; else if (y === h - 1) c = (x & 1) ? GOLD[2] : GOLD[1];
+        const k = (y - cy) / (hem - cy), lim = rx + Math.pow(Math.max(0, k), 1.4) * 13; if (Math.abs(x - mx) > lim) continue;
+        const edge = Math.abs(x - mx) / lim, deep = cl01((y - top) / 10);
+        let c = ramp(CLOTH, .5 + (fold * .1 + lit * .2) * deep - edge ** 3 * .45 - k * .12 + (x < mx ? .06 : -.04), x, y);
+        if (y - top < 2) c = y - top < 1 ? GOLD[2] : GOLD[0];
+        else if (h - y < 3) c = h - y < 1 ? GOLD[0] : (x & 1 ? GOLD[2] : GOLD[1]);
+        else { const sx = (x - mx + 600) % 18, sy = (y - cy + (Math.floor((x - mx + 600) / 18) & 1) * 7) % 14; if ((sx === 9 && Math.abs(sy - 7) <= 1) || (sy === 7 && Math.abs(sx - 9) <= 1)) c = sx === 9 && sy === 7 ? GOLD[2] : mix(c, GOLD[1], .7); }
         putT(A, x, y, c);
       }
-      if (q === 0 && Math.abs(ex) < .97) { putT(A, x, h + 1, GOLD[1]); putT(A, x, h + 2, GOLD[2]); putT(A, x, h + 3, GOLD[3]); putT(A, x - 1, h + 3, GOLD[1]); putT(A, x + 1, h + 3, GOLD[1]); putT(A, x, h + 4, GOLD[1]); }
+      const lim2 = rx + 13; if (((x - mx + 600) % 9) === 4 && Math.abs(x - mx) < lim2) { putT(A, x, h + 1, GOLD[1]); putT(A, x, h + 2, GOLD[2]); putT(A, x, h + 3, GOLD[1]); putT(A, x, h + 4, GOLD[0]); }
     }
+    // 바닥 그림자
+    for (let y = hem + 2; y <= hem + 9; y++) for (let x = mx - rx - 18; x <= mx + rx + 18; x++) { const e = Math.hypot((x - mx) / (rx + 18), (y - hem - 4) / 5); if (e < 1 && !A[y * W + x] && bay(x, y) < .6 - e * .4) BG[y * W + x] = mul(BG[y * W + x], .5); }
     const idx = []; for (let i = 0; i < A.length; i++) if (A[i]) idx.push(i); FGI = Int32Array.from(idx);
   }
 
@@ -526,7 +485,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
 
   /* ---------- 미미 ---------- */
   // 그림은 겹(layer)마다 칠한 뒤 바깥 테두리와 구슬 쪽 가장자리 빛(rim)을 얹어 판에 붙임.
-  //   몸(뒷머리·꼰 다리·드레스·얼굴·앞머리·모자) → 탁자 → (구슬 뒤로 간 팔) → 구슬 → 옆머리·귀고리 → 팔(윗팔은 옆머리 밑, 아래팔·손은 위)
+  //   몸(뒷머리·드레스·얼굴·앞머리·모자) → 탁자 → (구슬 뒤로 간 팔) → 구슬 → 옆머리·귀고리 → 팔(윗팔은 옆머리 밑, 아래팔·손은 위)
   // 움직임은 용수철(sprg): 몸 기울기·고개 갸웃·모자 끝·참·귀고리·머리카락이 한 박자 늦게 따라옴. 한가할 땐 몸짓(act)을 바꿈
   const IRIS = pal(['#1e0c32', '#40237a', '#7052c0', '#a890ec']), SCL = HX('#e6def2'), LIDS = HX('#8a5a78');
   const sprg = (s, g, k, c, dt) => { const n = Math.ceil(dt * 240) || 1, h = dt / n; for (let i = 0; i < n; i++) { s.v += ((g - s.x) * k - s.v * c) * h; s.x += s.v * h; } };
@@ -539,8 +498,8 @@ html.touch #gacha .gkinds button kbd { display: none; }
   const hput = (x, y, c) => put(x + shr(y), y, c);
 
   let LAY = null, CM = null;
-  function layer(draw, rim = 1, keep = false, legs = false) {   // legs: 꼰 다리·치마까지 (몸 겹만)
-    const x0 = Math.max(1, mx - (legs ? 80 : 66)), x1 = Math.min(W - 2, mx + 66), y0 = Math.max(1, my - 128), y1 = Math.min(H - 2, my + (legs ? 50 : 14));
+  function layer(draw, rim = 1, keep = false) {
+    const x0 = Math.max(1, mx - 66), x1 = Math.min(W - 2, mx + 66), y0 = Math.max(1, my - 128), y1 = Math.min(H - 2, my + 12);
     if (!LAY || LAY.length !== W * H) { LAY = new Uint32Array(W * H); CM = new Uint8Array(W * H); }
     for (let y = y0 - 1; y <= y1 + 1; y++) LAY.fill(0, y * W + x0 - 1, y * W + x1 + 2);
     const sv = B; B = LAY; try { draw(); } finally { B = sv; }
@@ -593,8 +552,6 @@ html.touch #gacha .gkinds button kbd { display: none; }
     sprg(M.chm, -M.tip.v * .02, 30, 2.5, dt);
     sprg(M.ear, -M.tilt.x * .5, 34, 2.6, dt); M.ear.v -= vx * dt * .3;
     sprg(M.hair, -M.lean.x * .8, 20, 4, dt); M.hair.v -= vx * dt * 1.4;
-    const dd = doing();   // 꼰 다리 발끝: 천천히 까딱, 기쁘면 빠르게, 놀라면 차올림
-    sprg(M.foot, Math.sin(T * 1.7) * .09 + (dd === 'happy' ? Math.sin(T * 7) * .16 : dd === 'shock' ? .4 : dd === 'wow' ? .2 : dd === 'spin' ? Math.sin(T * 3.2) * .05 : 0), 60, 6, dt);
     M.kick = Math.max(0, M.kick - dt * 4); M.clapT += dt;
   }
 
@@ -640,8 +597,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
     }
     { const y = y0 + 26; put(tx - 2, y + 1, GOLD[2]); put(tx - 2, y + 2, GOLD[1]); put(tx - 1, y + 3, pl[3]); }   // 허리띠 늘어뜨린 사슬 끝 구슬
   }
-  // 다리: 오른다리를 왼다리 위로 꼬고 탁자 왼쪽으로 뻗음. 비치는 검정 스타킹(가운데는 살빛이 살짝, 가장자리는 짙게, 빛 쪽에 윤기)과 굽 높은 구두.
-  //   치마는 무릎 조금 위까지. 위 다리 발끝은 용수철(M.foot)로 까딱임
+  // 팔 마디 붓: 뼈 한 마디를 픽셀마다 투영해 두께·빛 쪽(v)·가장자리(k)로 칠함
   const LT = [-.6, -.8];
   function limb(ax, ay, bx, by, ra, rb, bg, paint) {
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, L = Math.sqrt(L2), nx = -dy / L, ny = dx / L, sg = nx * LT[0] + ny * LT[1] > 0 ? 1 : -1, R = Math.max(ra, rb) + bg + 1;
@@ -650,61 +606,6 @@ html.touch #gacha .gkinds button kbd { display: none; }
       const r = ra + (rb - ra) * t + bg * Math.sin(Math.PI * cl01(t / .8)), d = Math.sqrt(qx * qx + qy * qy); if (d > r) continue;
       paint(x, y, t, (qx * nx + qy * ny) / r * sg, d / r, t * L);
     }
-  }
-  const stk = (x, y, v, k, hi = 0) => {   // 가운데는 살빛이 비치고 가장자리는 짙게, 빛 쪽에 윤기 줄
-    let f = .28 + .32 * (1 - k * k) + .16 * v + hi;
-    if (Math.abs(v - .45) < .14) f += .26; else if (v > .8) f += .12;
-    put(x, y, ramp(STK, f, x, y));
-  };
-  function leg(hx, hy, kx, ky, ax, ay, tx, ty, hem, part = 3) {   // part 1 넓적다리, 2 종아리·발
-    if (part & 1) limb(hx, hy, kx, ky, 5.4, 3.8, 0, (x, y, t, v, k, d) => {   // 넓적다리: 치마 → 금 밑단 → 스타킹
-      if (t < hem) put(x, y, ramp(DRESS, .46 + v * .22 + (1 - k * k) * .06 - t * .05, x, y));
-      else if (t < hem + .05) put(x, y, v > 0 ? GOLD[2] : GOLD[1]);
-      else stk(x, y, v, k, t > .85 ? (t - .85) * .8 : 0);
-    });
-    if (!(part & 2)) return;
-    limb(kx, ky, ax, ay, 3.4, 1.6, .7, (x, y, t, v, k) => stk(x, y, v, k, t < .12 ? .1 : 0));   // 종아리
-    // 발: 뒤꿈치 → 발끝. 발등 윗부분만 스타킹, 나머지는 구두(빛 쪽 광택)
-    const fdx = tx - ax, fdy = ty - ay, fl = Math.hypot(fdx, fdy) || 1, sx = fdx / fl, sy = fdy / fl, bx = sy, by = -sx;   // b: 발바닥 쪽
-    const hx2 = ax - sx * 1.2 - bx * .3, hy2 = ay - sy * 1.2 - by * .3;
-    limb(hx2, hy2, tx, ty, 2.2, 1.1, 0, (x, y, t, v, k) => {
-      if (t < .38 && v > .1) stk(x, y, v, k);
-      else put(x, y, v > .35 && k < .8 ? SHOE[4] : ramp(SHOE, .45 + v * .3 - t * .1, x, y));
-    });
-    const gx = bx * .87 + sx * .5, gy = by * .87 + sy * .5;   // 굽: 발바닥 수직에서 발끝 쪽으로 30도(디딘 발이면 곧게 섬)
-    for (let q = 1.4; q <= 6; q += .5) put(hx2 + gx * q, hy2 + gy * q, q > 5.4 ? GOLD[1] : SHOE[1]);
-  }
-  // 긴 치마 자락: 무릎에서 바닥까지 떨어지고(굵은 주름), 왼쪽은 트임이라 꼰 다리가 그 사이로 나옴. 트임 가장자리·밑단에 금줄
-  function skirt() {
-    const y0 = my + 6, y1 = my + 42;
-    for (let y = y0; y <= y1 + 2; y++) {
-      const t = (y - y0) / (y1 - y0), xl = mx - 20 - t * 4 + Math.sin(y * .35) * .6, xr = mx + 13 + t * 8;
-      for (let x = Math.floor(xl); x <= xr; x++) {
-        const hem = y1 + Math.round(Math.sin((x - mx) * .42) * 1.2 + (x > mx ? 1 : 0)); if (y > hem) continue;
-        const u = (x - xl) / (xr - xl), fold = Math.sin((x - mx) * .42 + .8);
-        let c = ramp(DRESS, .4 + fold * .16 * cl01(t * 3) - u * .14 - (1 - cl01(t * 4)) * .14 - t * .06, x, y);
-        if (x - xl < 1) c = y < y0 + 4 ? DRESS[1] : (y & 1) ? GOLD[2] : GOLD[1];   // 트임 금줄
-        else if (hem - y < 1) c = GOLD[0]; else if (hem - y < 2) c = (x & 1) ? GOLD[2] : GOLD[1];
-        put(x, y, c);
-      }
-    }
-  }
-  let LEGC = null;   // 안 움직이는 치마·왼다리·오른 넓적다리는 한 번만 그려 둠(판 크기가 바뀌면 다시)
-  function legs() {
-    const X = mx, Y = my, kx = X - 35, ky = Y + 8;
-    if (!LEGC) {
-      const sv = B, tmp = new Uint32Array(W * H); B = tmp;
-      try {
-        skirt();
-        leg(X - 4, Y + 8, X - 31, Y + 13, X - 34, Y + 39, X - 41.5, Y + 43.5, .66);   // 왼다리: 발은 바닥에
-        leg(X - 2, Y + 4, kx, ky, 0, 0, 0, 0, .66, 1);   // 오른다리 넓적다리: 왼다리 위에 꼼
-      } finally { B = sv; }
-      const ix = []; for (let i = 0; i < tmp.length; i++) if (tmp[i]) ix.push(i);
-      LEGC = { ix: Int32Array.from(ix), c: Uint32Array.from(ix, i => tmp[i]) };
-    }
-    for (let i = 0, n = LEGC.ix.length; i < n; i++) B[LEGC.ix[i]] = LEGC.c[i];
-    const th = .7 + M.foot.x, ax = kx - Math.sin(th) * 27, ay = ky + Math.cos(th) * 27, tf = th + .5;
-    leg(0, 0, kx, ky, ax, ay, ax - Math.sin(tf) * 8, ay + Math.cos(tf) * 8, .66, 2);   // 오른 종아리·발: 발끝이 떠서 까딱임
   }
   function face(hx, hy) {
     const md = M.mood, spin = spinning(), tl = M.tilt.x;
@@ -810,7 +711,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
     const ex = Math.round(sx + Math.sin(a) * 6), ey = Math.round(sy + Math.cos(a) * 6), tw = Math.sin(T * 3.1) > .3;
     star4(ex, ey, tw ? 2 : 1, GOLD[2], GOLD[4]); put(ex, ey, tw ? WHITE : GOLD[4]);
   }
-  function mimiBody() { const hx = M.hx, hy = M.hy; backHair(hx, hy); legs(); torso(M.tx, hy); face(hx, hy); bangs(hx, hy); hat(hx, hy); }
+  function mimiBody() { const hx = M.hx, hy = M.hy; backHair(hx, hy); torso(M.tx, hy); face(hx, hy); bangs(hx, hy); hat(hx, hy); }
 
   // 앞 겹: 옆머리 + 귀고리 (어깨 위로 늘어져 윗팔을 가림)
   function sideLocks(hx, hy) {
@@ -1165,7 +1066,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
     B.set(BG);
     drawLanterns(); drawCandles(); drawCat();
     motesTick(Math.min(.05, 1 / 60), pull && !pull.shown ? cl01(pull.t / 1.2) : 0);
-    layer(mimiBody, 1, false, true);
+    layer(mimiBody);
     for (let i = 0; i < FGI.length; i++) B[FGI[i]] = FG[FGI[i]];
     const back = [-1, 1].filter(s => { const h = M.hand[s < 0 ? 0 : 1]; return h && !h.front; }), front = [-1, 1].filter(s => { const h = M.hand[s < 0 ? 0 : 1]; return h && h.front; });
     if (back.length) layer(() => { for (const s of back) { armUp(s, false); armLow(s); } });

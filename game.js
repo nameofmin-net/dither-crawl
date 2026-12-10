@@ -3415,6 +3415,7 @@ function loadCharacter() {
       while (c.seeds.length < ZONES.length) c.seeds.push(1 + Math.floor(Math.random() * 1e6));   // new zones since this save
       migrateZones(c); migrateStory(c); migrateTut(c);   // 12/2 새 던전: 사이에 끼어든 구역·이야기 장에 맞춰 번호를 옮겨요
       migrateXp(c);   // 12/3 경험치 곡선: 모은 경험치는 그대로, 레벨은 새 곡선으로 다시 셈
+      delete c.rivalWins; if (c.ac) delete c.ac.rival;   // 12/10 차원 너머의 모험가를 뺌: 이긴 수만 지우고 받은 도전 과제 표시(achDone)는 그대로
       return c;
     }
   } catch (e) { /* storage blocked or broken: start fresh */ }
@@ -3873,7 +3874,7 @@ function startPrologue() {
   noSave = true; G.pro = { phase: 'walk', t: 0, eq, said: {}, hits: 0, rise: 0, flash: 0, fade: 0 };
   document.body.classList.add('pro');
   window.MAP = generateCave(); bake(); try { buildMinimap(); } catch (e) {}
-  respawn(true, [MAP.clearings[0].x - 2, MAP.clearings[0].y]); G.enemies = []; G.chests = []; G.curse = null; G.merch = null; G.evRivalAt = null; G.drops = []; G.player.yaw = 0;
+  respawn(true, [MAP.clearings[0].x - 2, MAP.clearings[0].y]); G.enemies = []; G.chests = []; G.curse = null; G.merch = null; G.drops = []; G.player.yaw = 0;
   proSay('…차갑다. 여기가 어디지.', 3.2);
 }
 function proSay(t, hold = 3) { const el = $('prosay') || (() => { const d = document.createElement('div'); d.id = 'prosay'; document.body.appendChild(d); return d; })(); el.textContent = t; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, hold * 1000); }
@@ -4562,7 +4563,7 @@ function mobScaleOf(e) {
     if (e.wokeAt == null) return k * .9;
     const t = clamp((G.time - e.wokeAt) / 1.3, 0, 1);
     return k * (t < 1 ? .9 + .1 * EASE.outQuad(t) + Math.sin(t * Math.PI) * .12 : 1);
-  } if (e.ev === 'rival') return 1;   // 차원 너머의 모험가: 나와 같은 몸집 (약탈자 1.6배를 빌려 쓰지 않음)
+  }
   return (MOB_SCALE[e.type] || 1) * (e.type !== 'elite' && e.ename ? 1.15 : 1); }
 function manaCost(id) { const s = SKILLS[id]; return Math.round((6 + (s.tier || 1) * 1.1 + Math.min(10, s.cd || 0) * .8) * (runeOf(id) === 'swift' ? .75 : 1)); }
 /* 디아블로식 구슬: two dithered glass orbs in the bottom corners, life on the left, mana on the right */
@@ -12196,21 +12197,11 @@ function drawSpin(f) {
 
 /* --- the skill bar at the bottom of the screen --- */
 let skillBarKey = '';
-// ── 특수 이벤트: 보물 고블린, 차원 너머의 모험가 ─────────────────────
+// ── 특수 이벤트: 보물 고블린 ─────────────────────
 const VOID_PAL = ['#1a0d33', '#3d1f73', '#6a3bc4', '#9b6bff', '#c9a8ff', '#efe2ff', '#ffffff'];
-const RIVAL_NAME = '차원 너머의 모험가';
-const RIVAL_HELLO = ['…여긴 또 어느 세계지? 너, 꽤 강해 보이는데.', '내 세계의 등불도 꺼져 가. 네 힘을 시험해 보자.', '같은 길을 걷는 자… 넌 나의 다른 가능성인가?', '틈이 날 여기로 끌어왔어. 비켜 줄 생각은 없겠지?'];
-const RIVAL_BYE = ['큭… 틈이 닫히고 있어. 다음엔… 내가 이긴다.', '이 세계의 너는 강하구나. 내 세계로 돌아가 더 단련하겠어.', '좋은 싸움이었다. 언젠가 다른 틈에서 다시 보자.', '돌아가야 해… 내 세계의 등불이 날 부르고 있어.', '기억해 둬. 난 너만큼 자라서 돌아올 거야.'];
 const pickLine = a => a[Math.floor(Math.random() * a.length)];
 const goblinNote = () => { toast('<b>보물 고블린</b>이 어딘가에 나타났어요<small>도망치기 전에 잡으면 보물이 쏟아져요</small>', 3); sound('drop4'); };   // 협동 친구 화면에도 (coop.js evShow)
-// 차원 너머의 모험가가 틈을 열고 나타남: 방장이 고른 인사(e.hiK)·만난 횟수(e.rw)라 협동 친구 화면에도 같은 글 (coop.js evShow → net)
-function rivalArrive(e, net) {
-  pfx('rune-circle', e.x, e.y, { z: .1, k: 1, palette: VOID_PAL, life: 1.1 }); pfx('blink-in', e.x, e.y, { z: .8, k: .9, palette: VOID_PAL, delay: .5 });   // 사람 크기 틈 (예전 2배는 몸보다 훨씬 컸음)
-  G.shake = Math.max(G.shake, .12); sound('rift_warp', .7);
-  toast(`<b>${RIVAL_NAME}</b> Lv ${e.lvl}${e.rw ? ` · ${e.rw + 1}번째 만남` : ''}${net ? ' · 방장의 다른 가능성' : ''}<small>“${RIVAL_HELLO[e.hiK] || pickLine(RIVAL_HELLO)}”</small>`, 4);
-}
 function evRoll() {
-  G.evRivalAt = null;
   if (MAP.town || MAP.cave) { G.curse = null; G.merch = null; return; }   // 마을·프롤로그 동굴: 이벤트 없음
   const z = MAP.zone, far = MAP.clearings.filter(c => !c.pocket && Math.hypot(c.x - G.player.x, c.y - G.player.y) > 14);
   if (Math.random() < .15 && far.length) {   // 보물 고블린: 지역에 들어올 때 15%
@@ -12227,23 +12218,6 @@ function evRoll() {
   if (spots.length && Math.random() < .2) { const q = spotIn(spots[Math.floor(Math.random() * spots.length)]); if (q) G.curse = { x: q[0], y: q[1], state: 'idle', t: 0, foes: [] }; }   // 저주받은 상자 20%
   if (spots.length && Math.random() < .2) { const q = spotIn(spots[Math.floor(Math.random() * spots.length)]); if (q && !(G.curse && Math.hypot(G.curse.x - q[0], G.curse.y - q[1]) < 5)) { const m = G.merch = { x: q[0], y: q[1], yaw: Math.random() * 6.28, stock: merchStock() };   // 떠돌이 상인 20%
     later(G.enemies.some(e => e.ev === 'goblin') ? 4.8 : 1.8, () => { if (G.merch === m) toast('<b>떠돌이 상인 미로</b>가 어딘가에 짐을 풀었어요<small>지도의 가방 표시 · 마을보다 좋은 물건을 팔아요</small>', 3); }); } }
-  if ((C.level || 1) >= 4 && Math.random() < .3) G.evRivalAt = G.time + 20 + Math.random() * 35;   // 차원 너머의 모험가: 30%, 잠시 뒤 틈을 열고 나타남
-}
-function evWorld(dt) {
-  if (G.evRivalAt == null || G.time < G.evRivalAt || G.over || MAP.town) return;
-  const p = G.player;
-  if (G.enemies.some(e => e.type === 'boss' && e.awake && alive(e))) { G.evRivalAt = G.time + 10; return; }
-  let x = p.x, y = p.y;
-  for (let k = 0; k < 30; k++) { const a = Math.random() * 6.283, d = 4.5 + Math.random() * 2; if (canStand(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, .8)) { x = p.x + Math.cos(a) * d; y = p.y + Math.sin(a) * d; break; } }
-  G.evRivalAt = null;
-  const wins = C.rivalWins || 0, L = C.level || 1;
-  spawnEnemy('raider', x, y, L);
-  const e = G.enemies[G.enemies.length - 1];
-  Object.assign(e, { ev: 'rival', ename: RIVAL_NAME, pal: [[30, 14, 60], [110, 70, 200], [230, 210, 255]], alias: null, frost: false, r: .45, awake: true, state: 'spawn', t: 1.1, evCd: 3, cd: 1.5,   // 몸집이 나와 같으니 판정도 사람 크기
-    hiK: Math.floor(Math.random() * RIVAL_HELLO.length), byK: Math.floor(Math.random() * RIVAL_BYE.length), rw: wins, swT: -1 });   // 인사·작별·만난 횟수·휘두르는 시각은 몹 필드라 협동 친구 화면에도 같아요
-  e.hp = e.maxHp = Math.round(e.maxHp * 9 * (1 + wins * .12));
-  { const k = ST.mainBase.kind; if (k !== 'shoot' && k !== 'staff') { e.melee = k; e.reach = .6 + (C.equip.main ? BASES[C.equip.main.base].range : FIST.range); } }   // 나와 같은 무기 종류로 싸움   // 나와 같은 레벨, 이길수록 조금씩 더 단단해짐
-  rivalArrive(e);   // 협동 친구 화면엔 몹이 오면(spawn) 같은 연출·글 (coop.js evShow)
 }
 // ── 보물 고블린 (12/2 다듬음): 혼자 동전을 깨물며 쉬다가(idle) 들키면 깜짝 뛰고(startle, '!') 달아나요(run). 달리는 동안 자루의 터진
 // 구멍으로 동전이 새고(1.4초마다 진짜 골드 한 줌), 맞을 때마다 움찔하며 동전이 튀어요(절반은 골드). 쫓긴 지 GOB_PORTAL_AT초면 멈춰
@@ -12418,89 +12392,6 @@ XFX_DRAW.gobsack = f => {
   B(P(.32, .05, .06), .12, GOB_C.sackd); for (let n = 0; n < 5; n++) B(P(-.05 + Math.cos(n * 1.3) * .3, Math.sin(n * 1.3) * .32, .12), .03, GOB_C.rope, 'solid');
   if (f.t > .3) for (const [a, s2] of [[.42, .08], [.38, -.06], [.5, -.02]]) B(P(a, s2, .03), .045, GOB_C.gold, 'gloss');
 };
-function evTick(e, dt, dx, dy, dist) {
-  if (e.ev !== 'rival' || !alive(e)) return;
-  { const h = rivalHero(e); if (!e.melee) { const aim = e.state === 'aim', loose = e.state === 'loose'; h.atk = aim || loose ? 1 : 0; h.act = { wind: .75, dur: .05, rec: .35, kind: 'shoot' }; h.at = aim ? .75 - Math.max(0, e.t) : loose ? .8 + (.35 - Math.max(0, e.t)) : 0; } }
-  if (Math.random() < dt * 3) G.sparks.push({ x: e.x + (Math.random() - .5) * .45, y: e.y + (Math.random() - .5) * .45, z: .3 + Math.random() * 1, vx: 0, vy: 0, vz: .6, t: 0, life: .45, color: Math.random() < .5 ? [150, 100, 255] : [230, 210, 255], small: true });   // 몸에서 이는 보라 불티: 가끔만
-  e.skCd = (e.skCd ?? 4) - dt;
-  if (e.skCd <= 0 && dist < 9 && !e.swing && !G.over && !(e.stun > 0)) { e.skCd = 5 + Math.random() * 3; rivalSkill(e, dx, dy, dist); return; }
-  e.evCd -= dt;
-  if (e.evCd > 0 || G.over || e.stun > 0) return;
-  e.evCd = 2.6 + Math.random() * 1.6;
-  if (dist > 8 || dist < 2 || Math.random() < .4) {   // 차원 걸음: 틈을 열고 내 곁으로
-    for (let k = 0; k < 20; k++) { const a = Math.random() * 6.283, d = 4 + Math.random() * 2, nx = G.player.x + Math.cos(a) * d, ny = G.player.y + Math.sin(a) * d;
-      if (canStand(nx, ny, .8)) { pfx('blink-out', e.x, e.y, { z: .8, k: .75, palette: VOID_PAL }); e.x = nx; e.y = ny; pfx('blink-in', nx, ny, { z: .8, k: .75, palette: VOID_PAL }); sound('rift_warp', .35); e.state = 'chase'; e.cd = .5; break; } }
-  } else if (!e.melee) {   // 부채꼴 세 발
-    const a0 = Math.atan2(dy, dx); e.yaw = a0;
-    for (let k = -1; k <= 1; k++) { const a = a0 + k * .22; G.foeArrows.push({ x: e.x + Math.cos(a) * .5, y: e.y + Math.sin(a) * .5, dx: Math.cos(a), dy: Math.sin(a), t: 0, lvl: e.lvl, src: 'normal' }); }
-    pfx('spell-charge', e.x, e.y, { z: .9, k: .7, palette: VOID_PAL }); sound('bow');
-  }
-}
-// 차원 너머의 모험가: drawn with the hero's own body and gear (swapped in for a moment), white hair and a violet cape
-function rivalHero(e) {
-  const h = e.hero || (e.hero = { walk: 0, gaitK: 0, px: e.x, py: e.y });
-  const mv = Math.hypot(e.x - h.px, e.y - h.py); h.px = e.x; h.py = e.y;
-  const dt = G.dtLast || .016; h.v = lerp(h.v || 0, mv / dt, .2); gaitAdvance(h, mv, h.v, dt, 0); h.gaitK = lerp(h.gaitK, mv > .004 ? 1 : 0, .2);
-  return h;
-}
-function drawRival(e) {
-  if (e.net && window.Coop && Coop.on) {   // 협동 친구 쪽 거울: 걸음은 제 쪽에서 재고, 휘두르기는 방장이 보낸 시각(e.swT)으로, 모습은 방장 캐릭터로 (방장의 다른 가능성이니까)
-    const h = e.hero || rivalHero(e); if (h._ft !== G.time) { h._ft = G.time; rivalHero(e); }
-    if (e.melee && e.swT >= 0) { const K = KINDS[e.melee] || KINDS.slash; h.act = h.act && h.act.kind === e.melee ? h.act : { wind: K.wind * 2.6, dur: K.dur * 2.6, rec: K.rec * 2.6, kind: e.melee }; h.at = e.swT; h.atk = 1; }
-    else { h.act = null; h.at = 0; h.atk = 0; }
-    return Coop.asPeer(() => drawRivalNow(e));
-  }
-  return drawRivalNow(e);
-}
-function drawRivalNow(e) {
-  const P0 = G.player, over = G.over, h = e.hero || rivalHero(e);
-  const fake = { ...P0, x: e.x, y: e.y, yaw: e.yaw, walk: h.walk, gaitK: h.gaitK, runK: h.runK, gaitS: h.gaitS, stepRel: 0, roll: 0, iframe: 0, hurt: e.flash > 0 ? .2 : 0, dash: null, charge: null, sPose: null, spinAnim: null, throwAnim: null,
-    atk: h.atk || 0, act: h.act || null, at: h.at || 0, offTurn: false, rival: true, veilT: 0, decoyT: 0 };
-  G.player = fake; G.over = false; RECOLOR = null;
-  try { drawHero(); } catch (err) {} finally { G.player = P0; G.over = over; }
-}
-function rivalMelee(e, dt, dx, dy, dist, spd) {
-  const h = rivalHero(e), K = KINDS[e.melee] || KINDS.slash, slow = 2.6, reach = e.reach;
-  if (e.swing) {
-    const S = e.swing; S.t += dt; e.swT = S.t;   // 협동: 친구 화면의 모험가도 같은 박자로 휘둘러요
-    const A = { wind: K.wind * slow, dur: K.dur * slow, rec: K.rec * slow, kind: e.melee };
-    h.act = A; h.at = S.t; h.atk = 1;
-    if (!S.hit && S.t >= A.wind + A.dur * K.from) {
-      S.hit = true;
-      const p = G.player, ddx = p.x - e.x, ddy = p.y - e.y, d = Math.hypot(ddx, ddy), off = Math.abs(angDiff(Math.atan2(ddy, ddx), e.yaw));
-      if (d < reach + .4 && off < Math.max(.6, K.arc) && p.roll <= 0) hurtPlayer(hitDamage(e.lvl) * 1.2, e.x, e.y, e.lvl, e.melee === 'smash' || e.melee === 'cleave', 'normal');
-      pfx(SWING_FX[e.melee] || (e.melee === 'fist' ? 'blunt-hit' : 'sword-slash'), e.x + Math.cos(e.yaw) * reach * .6, e.y + Math.sin(e.yaw) * reach * .6, { z: .8, k: .8, angle: e.yaw, palette: VOID_PAL });
-      sound(e.melee === 'fist' ? 'punch' : 'swish');
-    }
-    if (S.t >= A.wind + A.dur + A.rec) { e.swing = null; h.atk = 0; h.act = null; e.cd = .5 + Math.random() * .6; e.swT = -1; }
-    return;
-  }
-  e.cd -= dt;
-  e.yaw += clamp(angDiff(Math.atan2(dy, dx), e.yaw), -7 * dt, 7 * dt);
-  if (dist > reach * .8) { const s2 = 3.7 * spd; e.x += dx / (dist || 1) * s2 * dt; e.y += dy / (dist || 1) * s2 * dt; }
-  if (e.cd <= 0 && dist < reach + .3 && !G.over) { e.swing = { t: 0 }; e.yaw = Math.atan2(dy, dx); }
-}
-// 모험가의 스킬: my own weapon's skills, read off its name, with a violet floor warning first (보스 패턴 장치 재사용)
-function rivalSkill(e, dx, dy, dist) {
-  const kind = e.melee || 'shoot', p = G.player, top = (C.rivalWins || 0) >= 3 ? 20 : 10;   // 맨손·권갑이면 격투 스킬
-  const pool = SKILL_LIST.filter(s => s.w === kind && !s.passive && s.tier <= top);
-  if (!pool.length) return;
-  const sk = pool[Math.floor(Math.random() * pool.length)], F = SKILL_FX[sk.id] || {}, a = Math.atan2(dy, dx);
-  const fx = { warn: 'rune-circle', boom: [F.area || F.hit || 'mana-burst', F.hit || 'hit-spark'] };
-  const base = { T: 1.05, col: [170, 110, 255], mul: sk.tier >= 20 ? 2.4 : 1.6, fx, who: 'rival', lvl: e.lvl, soft: true };   // soft: 보스보다 작은 예고·폭발 이펙트
-  e.yaw = a;   // 범위는 내 스킬만큼 (사람 몸집에 맞춰 보스 크기에서 약 2할 줄임)
-  if (kind === 'thrust') sigAdd(e, { ...base, shape: 'line', x: e.x, y: e.y, a, len: 6, w: .6 });
-  else if (kind === 'shoot') for (let k = -1; k <= 1; k++) sigAdd(e, { ...base, shape: 'line', x: e.x, y: e.y, a: a + k * .3, len: 8, w: .45 });
-  else if (kind === 'slash') sigAdd(e, { ...base, shape: 'cone', x: e.x, y: e.y, a, arc: 2.2, len: Math.max(3.2, Math.min(dist + 1.2, 4.8)) });
-  else if (kind === 'stab') sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 1.4, T: .85 });
-  else if (kind === 'fist') sigAdd(e, { ...base, shape: 'circle', x: e.x, y: e.y, r1: Math.max(2.2, Math.min(dist + .8, 2.9)), T: .9 });   // 격투: 제자리 돌려차기가 둘레를 휩쓸어요
-  else sigAdd(e, { ...base, shape: 'circle', x: p.x, y: p.y, r1: 2.2 });   // cleave, smash: a big blow where I stand
-  if (F.cast) pfx(F.cast, e.x, e.y, { z: 0, r: F.cr, life: F.life || 1.3, palette: VOID_PAL });   // 내가 그 스킬을 쓸 때와 같은 크기
-  pfx('spell-charge', e.x, e.y, { z: .9, k: .7, palette: VOID_PAL });
-  if (e.melee) later(base.T - K_WIND(e.melee), () => { if (alive(e)) e.swing = { t: 0, skill: true }; });
-  setStatus(`${RIVAL_NAME}: 「${sk.name}」!`, 1.6); sound('sig_warn', .7);
-}
-const K_WIND = k => (KINDS[k] || KINDS.slash).wind * 2.6;
 // 저주받은 상자: open it and the curse spills out as two waves of the zone's monsters; clear them and the box gives up its hoard
 const CURSE_PAL = [[40, 14, 50], [130, 50, 150], [240, 170, 255]];
 function nearCurse(r = 1.9) { const c = G.curse, p = G.player; return c && c.state === 'idle' && Math.hypot(c.x - p.x, c.y - p.y) < r ? c : null; }
@@ -12708,8 +12599,6 @@ const ACH = [
   ['lava10', '🌋', '불구덩이 배웅', '용암 위에서 적 10마리 처치', () => acv('lava'), 10, 600, 15],
   ['gob1', '💰', '도둑 잡았다!', '보물 고블린 잡기', () => acv('goblin'), 1, 500, 10],
   ['gob10', '🤑', '황금 사냥꾼', '보물 고블린 10마리 잡기', () => acv('goblin'), 10, 4000, 50],
-  ['rival1', '🌀', '다른 세계의 나', '차원 너머의 모험가 이기기', () => C.rivalWins || 0, 1, 600, 15],
-  ['rival5', '✨', '차원을 넘는 맞수', '차원 너머의 모험가 5번 이기기', () => C.rivalWins || 0, 5, 3000, 60],
   ['curse3', '🟣', '저주 풀이꾼', '저주받은 상자 3개 열기', () => acv('curse'), 3, 1500, 30],
   ['merch5', '🎒', '단골 손님', '떠돌이 상인에게 5번 사기', () => acv('merch'), 5, 800, 20],
   ['enh7', '🔨', '대장장이 견습', '장비를 +7까지 강화', () => acv('enhMax'), 7, 1000, 0],
@@ -12749,15 +12638,6 @@ function evDeath(e) {
     later(1, () => dropScrolls(e.x, e.y, 3));
     const sc = Math.random() < .5 ? 1 : 0; C.scrolls = (C.scrolls || 0) + sc;
     toast(`<b>보물 고블린</b>을 잡았어요!<small>금화 ${g} · 장비 4개${sc ? ' · 📜 보호 주문서 1장' : ''}</small>`, 3); sound('victory');
-  } else if (e.ev === 'rival') {
-    C.rivalWins = (C.rivalWins || 0) + 1;
-    pfx('implosion', e.x, e.y, { z: .8, k: .7, palette: VOID_PAL }); pfx('blink-out', e.x, e.y, { z: .8, k: .8, palette: VOID_PAL, delay: .3 });   // 사람 크기로 틈에 빨려 듦
-    G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.5, col: [200, 170, 255] });
-    G.slowT = Math.max(G.slowT || 0, .6); G.flash = Math.max(G.flash || 0, .15);
-    for (let k = 0; k < 2; k++) dropAt(e.x, e.y, { item: rollDrop('elite', e.lvl + 1) });
-    dropAt(e.x, e.y, { gold: Math.round(3 * Math.pow(1.07, e.lvl - 1) * 12 * (1 + ST.gold / 100)) });
-    gainXp(mobXp(e.lvl) * 8);
-    toast(`<b>${RIVAL_NAME}</b>가 원래 세계로 돌아가요<small>“${RIVAL_BYE[e.byK] || pickLine(RIVAL_BYE)}”</small>`, 4.5);
   }
 }
 function updateSkillBar() {
@@ -13757,7 +13637,7 @@ function spawnClone(p) {
 // 적도 지형의 영향을 받아요: lava burns them, bog and ice slow them, rifts carry them off, and falling rocks,
 // lightning and a boss's own signature blows hit whatever stands there. Lure them in.
 function envHit(e, frac, col, label) {
-  if (!alive(e) || e.state === 'dead' || e.state === 'spawn' || e.ev === 'rival' || e.net) return;   // 협동 친구 쪽 몹 거울: 환경 피해는 방장 쪽에서만 (낙석·폭발이 두 화면에 다 있어서)   // 차원 너머의 모험가: 최대 체력 몇 할씩 깎는 환경 피해는 졸개용 (제 스킬에 맞아 45%씩 깎이던 것)
+  if (!alive(e) || e.state === 'dead' || e.state === 'spawn' || e.net) return;   // 협동 친구 쪽 몹 거울: 환경 피해는 방장 쪽에서만 (낙석·폭발이 두 화면에 다 있어서)
   const d = Math.max(1, Math.round(e.maxHp * (e.type === 'boss' ? frac * .15 : frac)));
   e.hp -= d; e.flash = .12; addFloater(e.x, e.y, 1.3, d, rgb(...col));
   if (label && !G.envSaid) { G.envSaid = true; setStatus(label, 1.6); }
@@ -15749,10 +15629,8 @@ function update(dt) {
     if (e.state === 'spawn') { if (e.t <= 0) e.state = restState(e.type); continue; }
     if (e.state === 'dead') continue;
     G.atkE = e;
-    if (e.ev) evTick(e, edt, dx, dy, dist);
     if (e.type === 'boss' && window.Doom && (HZW ? Coop.hzHold(() => Doom.tick(e, dt, dx, dy, dist, p, coOver)) : Doom.tick(e, dt, dx, dy, dist, p, CO ? coOver : G.over))) {}   // 협동: 즉사기는 따로 맞춰요('doom')   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
     else if (e.ev === 'goblin') goblinAI(e, edt, dx, dy, dist, spd);
-    else if (e.ev === 'rival' && e.melee && !(e.stun > 0)) rivalMelee(e, edt, dx, dy, dist, spd);
     else if (e.stun > 0 && e.state !== 'groggy') { e.stun -= dt; }
     else if (e.fearT > 0 && e.state !== 'groggy') { const a = Math.atan2(-dy, -dx); e.vx = Math.cos(a) * 3.2 * spd; e.vy = Math.sin(a) * 3.2 * spd; e.yaw = a; }   // 공포: it runs
     else if (e.dn && window.DN) { DN.ai(e, edt, dx, dy, dist, spd); if (e.type === 'boss' && e.awake && !G.over) bossSignature(e, edt); }   // 새 던전의 몹 (dungeon.js)
@@ -15827,7 +15705,7 @@ function update(dt) {
   }
   G.orbs = G.orbs.filter(o => !o.dead);
   updateFireFx(dt);
-  registerWay(); updateRecall(dt); updateMotes(dt); updateSkills(dt); updatePfx(dt); evWorld(dt); updateCurse(dt); if ((G.achT = (G.achT || 0) + dt) > 1) { G.achT = 0; achTick(); } updatePoofs(dt); updateSkillBar();
+  registerWay(); updateRecall(dt); updateMotes(dt); updateSkills(dt); updatePfx(dt); updateCurse(dt); if ((G.achT = (G.achT || 0) + dt) > 1) { G.achT = 0; achTick(); } updatePoofs(dt); updateSkillBar();
   { const hv = $('hurtv'); if (hv) { const o = Math.max(0, G.player.hurt || 0) / .25 * .8; if (hv._o !== o) { hv.style.opacity = o; hv._o = o; } } }
   for (const m of G.mists) m.t -= dt;
   G.mists = G.mists.filter(m => m.t > 0);
@@ -15957,13 +15835,13 @@ function sigWarnFx(g) {
   const f = g.fx || SIG_FX[g.who]; if (!f) return;
   const [x, y] = sigSpots(g, 1)[0];
   if (g.shape === 'inverse') { for (const q of g.safe || []) pfx('halo', q.x, q.y, { life: g.T, r: q.r || 1.2, light: .9 }); pfx(f.warn, g.x, g.y, { life: g.T, r: 1.6 }); return; }
-  pfx(f.warn, x, y, { life: g.T, r: sigFxR(g) * (g.soft ? .55 : .8), light: g.soft ? .3 : .6 });
+  pfx(f.warn, x, y, { life: g.T, r: sigFxR(g) * .8, light: .6 });
 }
 function sigBoomFx(g) {
   const f = g.fx || SIG_FX[g.who]; if (!f) return;
-  const n0 = g.shape === 'line' ? (g.len > 10 ? 2 : 1) : g.shape === 'donut' ? 5 : g.shape === 'cone' ? 3 : g.r1 > 2.5 ? 4 : 1, n = g.soft ? Math.min(n0, 2) : n0;   // soft(차원 너머의 모험가): 터지는 그림 둘까지, 작고 덜 밝게
+  const n = g.shape === 'line' ? (g.len > 10 ? 2 : 1) : g.shape === 'donut' ? 5 : g.shape === 'cone' ? 3 : g.r1 > 2.5 ? 4 : 1;
   if (f.boom.includes('lightning-strike')) sound('thunder_crack', .75);
-  sigSpots(g, n).forEach(([x, y], i) => pfx(f.boom[i % f.boom.length], x, y, { r: sigFxR(g) * (g.soft ? .7 : 1), delay: i * .04, light: g.soft ? .45 : .85, ...(f.boom[i % f.boom.length] === 'scythe-reap' || f.boom[i % f.boom.length] === 'heavy-cleave' ? screenDir(x, y, g.a || 0) : {}) }));
+  sigSpots(g, n).forEach(([x, y], i) => pfx(f.boom[i % f.boom.length], x, y, { r: sigFxR(g), delay: i * .04, light: .85, ...(f.boom[i % f.boom.length] === 'scythe-reap' || f.boom[i % f.boom.length] === 'heavy-cleave' ? screenDir(x, y, g.a || 0) : {}) }));
 }
 function bossSignature(e, dt) {
   if (e.offstage || e.kind === 'dragon') return;   // 용의 대표기 하늘 가르기는 dragon.js가 기술 순서에 넣어요
@@ -16000,12 +15878,12 @@ function updateSigs(dt) {
     g.done = true; sigBoomFx(g);
     const col = g.col, cx = g.shape === 'line' ? g.x + Math.cos(g.a) * g.len / 2 : g.shape === 'cone' ? g.x + Math.cos(g.a) * g.len * .5 : g.x,
       cy = g.shape === 'line' ? g.y + Math.sin(g.a) * g.len / 2 : g.shape === 'cone' ? g.y + Math.sin(g.a) * g.len * .5 : g.y;
-    shock(cx, cy, { r: g.r1 || g.len * .5 || 2, col, n: g.soft ? 5 : 8, slam: !!(g.meteor || g.roots || g.rocks || g.shape === 'inverse') });
-    G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : g.soft ? .1 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요
+    shock(cx, cy, { r: g.r1 || g.len * .5 || 2, col, n: 8, slam: !!(g.meteor || g.roots || g.rocks || g.shape === 'inverse') });
+    G.shake = Math.max(G.shake, g.roots || g.meteor ? .75 : g.shape === 'inverse' ? .45 : .18);   // 지진 같은 기술은 화면을 크게 흔들어요
     {   // 터지는 소리(빠져 있던 것)·땅울림·밀림·진동: 큰 기술은 크게, 한 프레임에 여러 줄이 터져도 소리는 한 번
       const big = !!(g.roots || g.meteor || g.rocks || g.shape === 'inverse'), near = clamp(1.3 - Math.hypot(cx - p.x, cy - p.y) / 14, .3, 1), inS = sigInside(g, p.x, p.y);
       if (G._sigSnd !== G.time && !g.bolt) { G._sigSnd = G.time; sound(big ? 'sig_boom_b' : 'sig_boom_s', (big ? 1 : .65) * (inS ? 1 : near)); }   // 번개 줄기는 sigBoomFx의 천둥이 그 소리
-      fsQuake('v', (big ? 6.5 : g.soft ? 1.5 : 2.6) * near, big ? .65 : .3, big ? 10 : 16);
+      fsQuake('v', (big ? 6.5 : 2.6) * near, big ? .65 : .3, big ? 10 : 16);
       if (big) { padRumble(.9 * near, .7, 420); if (Math.hypot(cx - p.x, cy - p.y) > .5) fsKick(Math.atan2(p.y - cy, p.x - cx), 4 * near); if (g.meteor || g.shape === 'inverse') fsFocus(cx, cy, .5, { life: .3, n: 26, al: .5 }); }
       else padRumble(.35 * near, .35, 130);
     }
@@ -17346,9 +17224,8 @@ function heroLook(p) {
   look.cloak = ckB ? { st: ckB.cloak || 'cape', base: eq.cloak.base, rar: eq.cloak.rarity | 0, crest: ckB.crest || null, tat: ckB.tatter ? 1 + ckB.tatter : 1, S: p.clkS || (p.clkS = {}), me: p === G.player } : null;
   if (look.cloak) look.cape = null;
   look.lantern = ckB && ckB.lantern || null;   // 망토에 딸린 허리 등불 (12/10)
-  if (p.rival) { look.cape = [70, 36, 140]; look.capeEdge = [200, 170, 255]; look.hair = [226, 226, 240]; look.eyes = [190, 110, 255]; look.tabard = [110, 70, 200]; look.cloak = null; }   // 차원 너머의 나: 흰 머리, 보라 망토
   // 프롤로그 맨몸: bare skin, a ragged loincloth, bare feet, no cloak — nothing but the torch
-  if ((G.pro || G.wake || G.bareTown) && !p.rival) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.cloak = null; look.belt = null; look.mat = 'solid'; }
+  if (G.pro || G.wake || G.bareTown) { look.bare = true; look.shirt = look.stripe = look.legs = look.skin; look.cape = null; look.cloak = null; look.belt = null; look.mat = 'solid'; }
   if (p.hurt > 0) { look.shirt = [200, 90, 80]; look.stripe = [220, 120, 100]; }
   return look;
 }
@@ -26020,7 +25897,6 @@ function mobDrawer(e) {
   if (e.dn && window.DN) return DN.drawer(e);
   const A = { warden: drawWarden, armor: drawStruckArmor, xbow: drawCrossbowman, slime: drawLavaSlime, crow: drawAshCrow, obsidian: drawObsidianGolem,
     thunderbird: drawThunderbird, stoneguard: drawRuneStone, windsprite: drawWindSprite, mote: drawMote, mirror: drawMirrorShade, shard: drawStarShard };
-  if (e.ev === 'rival') return drawRival;
   if (e.ev === 'goblin') return drawGoblin;
   if (e.alias && A[e.alias]) return A[e.alias];
   const B = { lord: drawThroneLord, ashlord: drawAshLord, stormward: drawStormGuardian, rift: drawRiftWarden, dragon: window.drawDragonBoss };

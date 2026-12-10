@@ -4,7 +4,7 @@
    고르기(pick): 마우스를 올리면 금빛 테두리와 이름표, 누르면(폰은 탭) 그 사람이 일어나 불 앞으로 걸어 나와 공격을 해 보이고(preview)
    오른쪽에 직업 설명·시작 무기·대표 스킬 셋(도감 스킬 GIF)이 떠요. '이 직업으로' → 꾸미기(custom, game.js의 #creator .cbox).
    game.js가 부르는 것: Camp.open(), Camp.close(), Camp.tick(dt), Camp.draw(), Camp.night(), Camp.camAt(), Camp.key(e), Camp.leave()
-   야영지 사람들은 drawRival처럼 G.player·C·ST를 잠깐 바꿔 끼워 그려요. 앉은 자세는 heroFigure의 pose.hipZ·pose.legs·pose.seat
+   야영지 사람들은 G.player·C·ST를 잠깐 바꿔 끼워 drawHero로 그려요. 앉은 자세는 heroFigure의 pose.hipZ·pose.legs·pose.seat
    12/7 나루터에서 깨어나기: 판은 광장이 아니라 나루터(MAP.camp). 프롤로그 뒤 해질녘, 이 불가 짚자리에서 깨어나고(open('wake'), 하엘이 곁에)
    하엘 이야기 → 디더 막 → 고르기('손이 기억하는 무기'). 무기를 고르면 모험가는 제자리로 돌아가 앉고, 나는 부두 끝에서 강물에 얼굴을 비춰 봐요
    (꾸미기, 물에 비친 모습 drawReflection). 모험 시작이면 불가로 돌아와 잠들고, 아침에 꺼진 모닥불(drawAsh) 옆에서 일어나요(morning) */

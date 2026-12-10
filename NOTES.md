@@ -306,3 +306,10 @@
 - 재질 더함: night·lilac. 그림 도우미 aaTwinkle(반짝이는 별). 구름 짚신·구름 향로는 aaFluff로 구름. 향로 연기를 V자로 펼치니 뼈 왕관처럼 보여서 한쪽으로 뭉게뭉게 오르게.
 - 주인공 장식: 머리띠 `bolt`(이마에서 지그재그로 솟은 금 번개 — 옆 흔들림을 ±.15로 크게 해야 막대가 아니라 번개로 보임)·`zap`(끝자락을 따라 튀는 푸른 번개)·상의 `stars`(천 속에서 돌아가며 반짝이는 별, 허리 둘레를 맴도는 별 셋 'glow')·장화 `clouds`(발밑 구름 뭉치 다섯, 출렁임)·목걸이 `star`(가운데 별 구슬과 빛살 넷이 숨 쉬듯 — 'glow' 재질은 번져 덩어리로 보여서 'solid')·유물 `censer`(왼허리 사슬에 흔들리는 놋쇠 향로, 구멍 불빛, 오르는 향 연기, 가끔 번개).
 - 사진 project-files/monk-gear/monk-storm-icons.png·monk-storm-equipped.png. 두 기획 문서 수도사 표 6칸 초록 → 수도사 표 끝, 범례 "수도사 … 폭풍·틈 구간 48개".
+## 12/10 장비 빛·발자국·지역 기운(꾸밈) — 전사·수도사 만든 장비
+- 사용자: 지금까지 만든 것 중 광원(빛)·아우라 같은 꾸밈을 넣어 보기. 능력치는 그대로, 그림만. 내 주인공만(협동 친구 거울엔 없음).
+- game.js 새 묶음(drawGlow 뒤, `gearFx` 장비가 바뀔 때만 다시 뽑음): ① 빛 `GEAR_GLOW`(부위·아이템 칸 → 색·반경·세기·흔들림 fire/pulse/twinkle/spark/spire/hand): 등불 망토·등불 유리병·분화구 투구·용암 판금갑·피뢰침·번개 막대·손 번개·천둥 머리띠·잿불 각반·별빛 도복·얼음 속 꽃·온천 조약돌·구름 향로·얼음/별 염주·얼음 결정, 빛나는 망토 모양(glow: 잿불·별·흑요석·잿빛·별빛 어깨천)은 color2로, 아이템 `light: {c, r, k, fl}`(재 밟는 장화). draw()의 drawLava 뒤 `drawGearGround`가 굽힌 세상 위 주인공 둘레 땅에 더함(빛 셋까지, 1 - Π(1 - v)로 포화, 디더 4단). 세기는 둘레 굽힌 픽셀 밝기(gearDarkAt → GFX_DARK 천천히 따라감)로: 밝은 낮(훈련장·서리·모래)은 0, 굴·늪·화산·별빛 틈은 셈.
+- ② 발자국: 장화 `steps`(ember 재 밟는 장화·잿불 각반 / snow 눈길 각반 설피 테 / cloud 구름 짚신 / spark 폭풍 장화 / wet 갈대 각반 / dust 모래 짚신·비늘 철장화(stepC 붉은 흙)). 걸은 .55칸마다 G.gsteps(최대 48, respawn에서 비움), 땅 깊이 보고 칠함(gpx·gmul).
+- ③ 지역 기운: 끼운 장비 중 한 지역(region)이 셋 이상이면 `GEAR_AURA[region]` — 발밑 고리(drawAuraRing, c[1] 색, 숨쉬듯·밝은 마디 셋이 돎) + 알갱이(drawGearAura, drawHero 바로 뒤, 깊이로 몸 뒤는 가림: snow·ember·rise·firefly·star·drift·dust·steam·spray·crackle) + 5~8초마다 pixelfx 한 번(숲 leaf-storm·서리 snowflake-burst·성채 halo·폭풍 spark-arc·별빛 blessing). halo·blessing·electrified는 `opts.actor: NO_ACTOR`를 주면 pixelfx 안에서 터짐(electrified는 actor 없이 작은 인형을 그려서 안 씀).
+- 툴팁: 설명 아래 「꾸밈 · 둘레를 비추는 빛 · 불씨 발자국 · 잿빛 화산 장비 셋이면 불티 기운」(gearFxNote, 미확인은 안 보임).
+- 한 프레임 약 0.15ms(1920x1080 훈련장 화산 판, 빛 셋·발자국 28). 찍기 /tmp/wk/fxcases.js(CASES json: 구역·장비·걷기 키·프레임). 사진 project-files/warrior-gear/gear-light-aura.png.

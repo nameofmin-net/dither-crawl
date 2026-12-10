@@ -3767,7 +3767,7 @@ function respawn(fresh, at) {
   if (window.finaleRespawn) finaleRespawn(fresh);   // 마지막 보스 장면·용 치우기 (dragon.js)
   ST = computeStats();
   G.player = newPlayer(at);
-  G.floaters = []; G.sparks = []; G.spikes = []; G.arrows = []; G.lobs = []; G.orbs = []; G.mists = []; G.ashes = []; G.clones = []; G.bombs = []; G.flames = []; G.foeArrows = []; G.fields = []; G.hammers = []; G.poofs = []; G.bits = []; G.dusts = []; G.cracks = []; G.icicles = []; G.sigs = []; G.clouds = []; G.zaps = []; G.fx = []; G.pxs = []; G.motes = []; G.spins = []; G.shades = []; G.knives = []; G.dgTr = [];
+  G.floaters = []; G.gsteps = []; G.sparks = []; G.spikes = []; G.arrows = []; G.lobs = []; G.orbs = []; G.mists = []; G.ashes = []; G.clones = []; G.bombs = []; G.flames = []; G.foeArrows = []; G.fields = []; G.hammers = []; G.poofs = []; G.bits = []; G.dusts = []; G.cracks = []; G.icicles = []; G.sigs = []; G.clouds = []; G.zaps = []; G.fx = []; G.pxs = []; G.motes = []; G.spins = []; G.shades = []; G.knives = []; G.dgTr = [];
   if (window.DN) DN.reset();
   if (fresh) { G.drops = []; G.lit = MAP.lanterns.map((l, k) => k === 0 || k <= (C.cp || 0)); populate(); if (!G.rift) { const gone = C.bossGone || []; G.enemies = G.enemies.filter(e => e.type !== 'boss' || !gone.includes(bossKey(e))); } setupChests(); evRoll(); }
   else for (const e of G.enemies) if (e.awake && e.state !== 'dead') {
@@ -20333,6 +20333,306 @@ function drawGlow() {
     drawDots([[q.sx, q.sy]], (DUSK ? MOTE_DUSK : MOTE)[k % 3]);
   }
 }
+/* ---------- 장비 빛·발자국·지역 기운 (12/10 사용자: 지금까지 만든 장비 중 광원(빛)·아우라 같은 꾸밈) ----------
+   낀 장비에서 한 번 뽑아 두고(gearFx, 부위마다 base가 바뀔 때만):
+   ① 빛 — 등불·용암·불씨·번개·얼음·별·향로를 지닌 장비는 주인공 둘레 땅을 그 빛으로 물들여요(drawGearGround: 굽힌 세상을 다 깐 뒤
+      몸을 그리기 전에 픽셀마다 더하기, 디더 4단). 어두운 곳(굴·해질녘·별빛 틈)일수록 세게: 발밑 둘레 굽힌 픽셀 밝기를 재서 천천히 따라가요.
+   ② 발자국 — 장화 steps: ember 식어 가는 불씨 발자국·snow 설피 자국·cloud 걸음마다 뭉게구름·spark 정전기·wet 젖은 자국·dust 흙먼지.
+   ③ 지역 기운 — 한 지역 장비를 셋 이상 끼면 몸 둘레에 그 지역 기운(눈송이·불티·반딧불·별·번개·김…, drawGearAura)과 가끔 pixelfx 한 번.
+   그림만 바뀌고 능력치는 그대로. 내 주인공만(협동 친구 거울엔 없음). */
+const GEAR_SLOTS = ['head', 'chest', 'hands', 'feet', 'cloak', 'neck', 'ring1', 'ring2', 'relic'];
+// [부위, 아이템 칸, 빛] — c가 없으면 칸 값([r,g,b])이 빛 색. r 반경(칸)·k 세기·fl 흔들림·at [앞, 옆](주인공 기준, 옆 + = 오른쪽 허리)
+const GEAR_GLOW = [
+  ['cloak', 'lantern', { r: 3.2, k: .95, fl: 'fire', at: [0, .42] }],                 // 늪 순찰대 망토의 허리 등불
+  ['relic', 'bottle', { r: 2.8, k: .85, fl: 'fire', at: [0, -.44] }],              // 등불 유리병
+  ['head', 'crater', { r: 2.6, k: .75, fl: 'fire' }],                              // 분화구 투구
+  ['chest', 'lava', { r: 2.8, k: .8, fl: 'pulse' }],                              // 용암 판금갑
+  ['chest', 'spire', { c: [180, 226, 255], r: 3, k: .85, fl: 'spire', at: [-.3, .15] }],   // 피뢰 사슬옷: 번개 튈 때마다
+  ['chest', 'rods', { c: [180, 226, 255], r: 2.4, k: .6, fl: 'spark' }],           // 번개 막이 사슬갑옷
+  ['hands', 'sparks', { r: 2.2, k: .65, fl: 'hand', at: [.3, 0] }],                // 폭풍 장갑·천둥 염주 손목띠
+  ['head', 'bolt', { r: 2, k: .55, fl: 'pulse' }],                               // 천둥 수행 머리띠
+  ['feet', 'embers', { r: 2, k: .6, fl: 'fire' }],                               // 잿불 각반
+  ['chest', 'stars', { c: [206, 182, 255], r: 2.4, k: .55, fl: 'twinkle' }],      // 별빛 도복
+  ['relic', 'iceflower', { r: 2.4, k: .6, fl: 'soft', at: [0, -.44] }],           // 얼음 속 꽃
+  ['relic', 'hotstone', { c: [255, 150, 70], r: 2, k: .5, fl: 'pulse', at: [0, -.44] }],   // 온천 조약돌
+  ['relic', 'censer', { c: [255, 180, 96], r: 2.6, k: .7, fl: 'fire', at: [.1, -.48] }],       // 구름 향로
+  ['neck', 'icy', { c: [170, 226, 255], r: 1.8, k: .45, fl: 'soft' }],              // 얼음 구슬 염주
+  ['neck', 'star', { c: [255, 236, 170], r: 1.9, k: .5, fl: 'twinkle' }],         // 별 구슬 염주
+  ['head', 'flake', { r: 1.8, k: .38, fl: 'twinkle' }],                            // 설산 수행 머리띠의 얼음 결정
+];
+// 지역 기운: kind 모양·n 알갱이 수·c 색들·fx 가끔 띄우는 pixelfx [이름, 옵션]
+const GEAR_AURA = {
+  0: { kind: 'drift', n: 8, c: [[150, 206, 96], [196, 236, 130], [120, 170, 80]], fx: ['leaf-storm', { r: .8, life: 1.3, light: .5 }] },
+  1: { kind: 'firefly', n: 10, c: [[214, 255, 120], [255, 252, 200], [120, 170, 70]] },
+  2: { kind: 'dust', n: 11, c: [[206, 120, 84], [236, 170, 120], [160, 86, 60]] },
+  3: { kind: 'snow', n: 15, c: [[240, 248, 255], [190, 226, 255], [150, 196, 240]], fx: ['snowflake-burst', { z: 1, r: .55, life: 1.1, palette: ELEM_PAL.cold, light: .6 }] },
+  4: { kind: 'rise', n: 9, c: [[255, 226, 140], [255, 248, 206], [214, 170, 80]], fx: ['halo', { z: 2.05, r: .32, life: 1.6, palette: GOLD_PAL, light: .6 }] },
+  5: { kind: 'ember', n: 14, c: [[255, 242, 170], [255, 170, 60], [210, 80, 36]] },
+  6: { kind: 'crackle', n: 7, c: [[200, 236, 255], [255, 255, 255], [120, 170, 255]], fx: ['spark-arc', { z: .9, r: .5, life: .6, palette: ELEM_PAL.cold, light: .7 }] },
+  7: { kind: 'star', n: 11, c: [[255, 244, 210], [206, 180, 255], [140, 110, 240]], fx: ['blessing', { r: .62, life: 1.6, palette: VOID_PAL, light: .6 }] },
+  8: { kind: 'firefly', n: 7, c: [[160, 255, 200], [226, 255, 236], [90, 170, 120]] },
+  9: { kind: 'ember', n: 9, c: [[255, 226, 120], [230, 170, 60], [150, 100, 40]] },
+  10: { kind: 'dust', n: 12, c: [[252, 240, 210], [255, 250, 230], [176, 134, 84]] },
+  11: { kind: 'steam', n: 6, c: [[240, 238, 232], [214, 212, 206], [186, 184, 180]] },
+  12: { kind: 'spray', n: 10, c: [[190, 230, 240], [244, 252, 255], [110, 170, 190]] },
+};
+// 툴팁 한 줄 (꾸밈): 이 장비가 주는 빛·발자국, 같은 지역 셋이면 무슨 기운인지
+const GSTEP_NAME = { ember: '불씨 발자국', snow: '설피 자국', cloud: '걸음마다 작은 구름', spark: '정전기 발걸음', wet: '젖은 발자국', dust: '흙먼지 발걸음' };
+const GAURA_NAME = ['떨어지는 잎', '반딧불', '붉은 흙먼지', '눈송이', '금빛 먼지', '불티', '번개', '별빛', '알 빛', '금빛 불티', '모래 회오리', '김', '물보라'];
+const GEAR_TIP_SLOTS = new Set(['head', 'chest', 'hands', 'feet', 'cloak', 'neck', 'ring', 'relic']);
+function gearFxNote(b) {
+  if (!b || !GEAR_TIP_SLOTS.has(b.slot)) return '';
+  const s = [], cs = b.slot === 'cloak' && CLOAK_STYLE[b.cloak];
+  if (b.light || (cs && cs.glow) || GEAR_GLOW.some(([sl, f]) => sl === b.slot && b[f])) s.push('둘레를 비추는 빛');
+  if (b.steps && GSTEP_NAME[b.steps]) s.push(GSTEP_NAME[b.steps]);
+  if (b.region != null && GEAR_AURA[b.region] && REGIONS[b.region]) s.push(`${REGIONS[b.region].name} 장비 셋이면 ${GAURA_NAME[b.region]} 기운`);
+  return s.length ? `<div class="desc" style="color:#b9aee0">꾸밈 · ${s.join(' · ')}</div>` : '';
+}
+const GEAR_AURA_RGB = {};
+for (const r in GEAR_AURA) GEAR_AURA_RGB[r] = GEAR_AURA[r].c.map(c => rgb(...c));
+let GFX = null, GFX_KEY = null, GFX_DARK = .3, GFX_T = 0, GFX_FX = 0;
+function gearFx() {
+  const eq = C.equip, key = GEAR_SLOTS.map(s => eq[s] ? eq[s].base : '').join('|');
+  if (GFX && key === GFX_KEY) return GFX;
+  const lights = [], cnt = {}; let steps = null, stepC = null;
+  for (const s of GEAR_SLOTS) {
+    const b = eq[s] && BASES[eq[s].base]; if (!b) continue;
+    if (b.region != null) cnt[b.region] = (cnt[b.region] || 0) + 1;
+    for (const [sl, f, o] of GEAR_GLOW) if (sl === s && b[f]) lights.push({ ...o, c: o.c || (Array.isArray(b[f]) ? b[f] : [255, 200, 120]) });
+    const cs = s === 'cloak' && CLOAK_STYLE[b.cloak];
+    if (cs && cs.glow && b.color2) lights.push({ c: b.color2, r: 2.2, k: .4, fl: 'pulse', at: [-.3, 0] });   // 빛나는 망토(잿불·별·흑요석…)
+    if (b.light) lights.push({ r: 2.2, k: .5, fl: 'fire', ...b.light });   // 아이템이 따로 적은 빛
+    if (s === 'feet' && b.steps) { steps = b.steps; stepC = b.stepC || null; }
+  }
+  lights.sort((a, b) => b.r * b.k - a.r * a.k); if (lights.length > 3) lights.length = 3;
+  let aura = null, best = 2;
+  for (const r in cnt) if (cnt[r] > best && GEAR_AURA[r]) { best = cnt[r]; aura = +r; }
+  GFX_KEY = key;
+  return GFX = { lights, steps, stepC, aura };
+}
+// 흔들림: 불은 일렁, 용암·돌은 천천히 숨쉬듯, 번개는 튈 때만 번쩍
+function gearFlick(m, t, n) {
+  switch (m) {
+    case 'fire': return 1 + Math.sin(t * 11 + n * 2) * .07 + Math.sin(t * 27 + n) * .05;
+    case 'pulse': return .84 + Math.sin(t * 2.2 + n) * .16;
+    case 'twinkle': return .82 + Math.sin(t * 3.1 + n) * Math.sin(t * 1.7) * .2;
+    case 'spire': { const k = (t * 10) | 0; return k % 3 === 1 ? .2 : .7 + hash(k, 7) * .4; }   // drawHero 피뢰침 번개와 같은 박자
+    case 'hand': { const k = (t * 8) | 0; return k % 3 === 2 ? .18 : .6 + hash(k, 3) * .35; }   // 손 번개와 같은 박자
+    case 'spark': { const k = (t * 9) | 0; return hash(k, n + 5) > .7 ? 1 : .2; }
+    default: return .92 + Math.sin(t * 1.3 + n) * .08;
+  }
+}
+// 둘레가 얼마나 어두운지 (0 밝은 낮 … 1 굴 속): 발밑 둘레 굽힌 픽셀 열둘의 밝기
+function gearDarkAt(p) {
+  const q = project(p.x, p.y, 0); let s = 0, n = 0;
+  for (let k = 0; k < 12; k++) {
+    const a = k * 2.4, d = 6 + (k % 3) * 9, ix = (q.sx + Math.cos(a) * d) | 0, iy = (q.sy + Math.sin(a) * d * .55) | 0;
+    if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
+    const c = bakedPix[iy * W + ix]; s += ((c & 255) * .3 + (c >> 8 & 255) * .59 + (c >> 16 & 255) * .11) / 255; n++;
+  }
+  return clamp((.56 - (n ? s / n : .5)) / .4, 0, 1);
+}
+// 빛 여럿은 한 번에: 픽셀마다 빛의 몫 v = (1 - d²)² × 세기를 모아 1 - Π(1 - v)로 포화(겹쳐도 하얗게 타지 않게), 색은 몫만큼 섞어요
+function gearLightPass(p, L, t) {
+  const fx = Math.cos(p.yaw || 0), fy = Math.sin(p.yaw || 0), sx = -fy, sy = fx, amb = clamp((GFX_DARK - .12) / .7, 0, 1) * .95;   // 밝은 낮엔 안 보이고(낮에 빛 얼룩은 때처럼 보여서), 어두울수록 세게
+  const Ls = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let n = 0; n < L.length; n++) {
+    const l = L[n], fl = gearFlick(l.fl, t, n), g = Math.min(.92, l.k * fl * amb); if (g < .05) continue;
+    const at = l.at || [0, 0], q = project(p.x + fx * at[0] + sx * at[1], p.y + fy * at[0] + sy * at[1], 0);
+    const rx = l.r * S * (.94 + .06 * Math.min(1, fl)), ry = rx * .56, cx = q.sx, cy = q.sy - rx * .05;   // 벽도 조금 비추게 위로 살짝
+    Ls.push([cx, cy, 1 / rx, 1 / ry, g, l.c[0] / 255, l.c[1] / 255, l.c[2] / 255]);
+    x0 = Math.min(x0, cx - rx); x1 = Math.max(x1, cx + rx); y0 = Math.min(y0, cy - ry); y1 = Math.max(y1, cy + ry);
+  }
+  if (!Ls.length) return;
+  x0 = Math.max(clipX0, Math.ceil(x0)); x1 = Math.min(clipX1, Math.floor(x1)); y0 = Math.max(clipY0, Math.ceil(y0)); y1 = Math.min(clipY1, Math.floor(y1));
+  const nL = Ls.length;
+  for (let y = y0; y <= y1; y++) {
+    const bq = (y & 3) * 4, row = y * W;
+    for (let x = x0; x <= x1; x++) {
+      let keep = 1, wr = 0, wg = 0, wb = 0, ws = 0;
+      for (let n = 0; n < nL; n++) {
+        const l = Ls[n], dx = (x - l[0]) * l[2], dy = (y - l[1]) * l[3], d2 = dx * dx + dy * dy; if (d2 >= 1) continue;
+        const f = 1 - d2, v = f * f * l[4]; keep *= 1 - Math.min(.95, v); wr += v * l[5]; wg += v * l[6]; wb += v * l[7]; ws += v;
+      }
+      if (!ws) continue;
+      const lv = Math.floor((1 - keep) * 4 + BAYER[bq + (x & 3)]); if (lv <= 0) continue;
+      const a = (lv > 4 ? 4 : lv) * .25 / ws, i = row + x, c = pix[i], r = c & 255, gg = c >> 8 & 255, b = c >> 16 & 255;
+      pix[i] = 0xff000000 | Math.min(255, b + (b * .65 + 64) * a * wb) << 16 | Math.min(255, gg + (gg * .65 + 64) * a * wg) << 8 | Math.min(255, r + (r * .65 + 64) * a * wr);
+    }
+  }
+}
+/* 발자국: 걸은 거리 .55칸마다 왼발·오른발 번갈아 (G.gsteps, 지역을 옮기거나 다시 서면 비움) */
+const GSTEP_LIFE = { ember: 3.4, snow: 5, cloud: .85, spark: 1.4, wet: 4, dust: 2.4 };
+const GSTEP_RGB = {
+  ember: [rgb(255, 240, 170), rgb(255, 160, 56), rgb(206, 76, 32), rgb(112, 44, 34), rgb(150, 56, 30)],
+  snow: [rgb(240, 248, 255), rgb(200, 220, 240), rgb(170, 196, 226)],
+  cloud: [rgb(246, 248, 252), rgb(214, 220, 236), rgb(184, 192, 214)],
+  spark: [rgb(255, 255, 255), rgb(200, 236, 255), rgb(70, 74, 96)],
+};
+function gearStepTick(p, F, t) {
+  const st = p._gst || (p._gst = { x: p.x, y: p.y, side: 1 }), dx = p.x - st.x, dy = p.y - st.y, d = Math.hypot(dx, dy);
+  if (d > 2.5 || (p.leap && p.leap.phase === 'air') || p.heldZ > 0 || G.over) { st.x = p.x; st.y = p.y; return; }
+  if (d < .55) return;
+  const ux = dx / d, uy = dy / d; st.side = -st.side; st.x = p.x; st.y = p.y;
+  const L = G.gsteps || (G.gsteps = []); if (L.length > 48) L.shift();
+  const s = { k: F.steps, c: F.stepC, x: p.x - uy * .14 * st.side, y: p.y + ux * .14 * st.side, ux, uy, t0: t, h: Math.random() };
+  L.push(s);
+  if (s.k === 'ember' && Math.random() < .7) G.sparks.push({ x: s.x, y: s.y, z: .05, vx: (Math.random() - .5) * .3, vy: (Math.random() - .5) * .3, vz: .8 + Math.random() * .9, t: 0, life: .75, color: Math.random() < .5 ? [255, 196, 90] : [255, 120, 40], small: true, float: true });
+  if (s.k === 'spark' && Math.random() < .45) G.sparks.push({ x: s.x, y: s.y, z: .1, vx: (Math.random() - .5) * 1.2, vy: (Math.random() - .5) * 1.2, vz: 2 + Math.random() * 1.5, t: 0, life: .3, color: [214, 240, 255], small: true });
+}
+// 땅 픽셀 하나: 앞을 가린 것(벽·나무)이 있으면 안 칠해요
+function gpx(x, y, d, c) {
+  const ix = Math.round(x), iy = Math.round(y); if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return;
+  const i = iy * W + ix; if (zb[i] > d + .25) return; pix[i] = c;
+}
+function gmul(x, y, d, kr, kg, kb) {
+  const ix = Math.round(x), iy = Math.round(y); if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return;
+  const i = iy * W + ix; if (zb[i] > d + .25) return; const c = pix[i];
+  pix[i] = 0xff000000 | ((c >> 16 & 255) * kb) << 16 | ((c >> 8 & 255) * kg) << 8 | (c & 255) * kr;
+}
+const gfade = (x, y, k, from) => k > from && bayerAt(Math.round(x), Math.round(y)) > (1 - k) / (1 - from);   // 끝 무렵 디더로 흩어짐
+function drawGearSteps(t) {
+  const L = G.gsteps; if (!L || !L.length) return;
+  let w = 0; for (const s of L) if (t - s.t0 < GSTEP_LIFE[s.k]) L[w++] = s; L.length = w;
+  for (const s of L) {
+    const u = t - s.t0, k = u / GSTEP_LIFE[s.k], q = project(s.x, s.y, 0), cx = q.sx, cy = q.sy;
+    if (cx < clipX0 - 12 || cx > clipX1 + 12 || cy < clipY0 - 16 || cy > clipY1 + 12) continue;
+    const e = project(s.x + s.ux, s.y + s.uy, 0); let dx = e.sx - cx, dy = e.sy - cy; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;   // 걸음 방향(화면)
+    const foot = [[cx + dx * 1.7, cy + dy * 1.7], [cx + dx * .7, cy + dy * .7], [cx - dx * 1.5, cy - dy * 1.5]];   // 앞꿈치 둘 · 뒤꿈치
+    if (s.k === 'ember') {   // 갓 밟은 자리는 하얗게 달았다가 주황 → 검붉게 식어요
+      const R = GSTEP_RGB.ember, c = u < .25 ? R[0] : u < 1.1 ? R[1] : u < 2.1 ? R[2] : R[3];
+      if (u < .9) for (const [x, y] of [foot[0], foot[2]]) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (bayerAt(Math.round(x + ox), Math.round(y + oy)) < .5 - u * .5) gpx(x + ox, y + oy, q.d, R[4]);
+      for (const [x, y] of foot) if (!gfade(x, y, k, .65)) gpx(x, y, q.d, c);
+    } else if (s.k === 'snow') {   // 설피: 길쭉한 둥근 테와 가운데 끈 자국
+      const R = GSTEP_RGB.snow, px = -dy, py = dx;
+      for (let j = 0; j < 14; j++) { const a = j / 14 * 6.2832, x = cx + dx * Math.cos(a) * 2.8 + px * Math.sin(a) * 1.7, y = cy + dy * Math.cos(a) * 2.8 + py * Math.sin(a) * 1.7; if (!gfade(x, y, k, .55)) gpx(x, y, q.d, R[j % 7 ? 0 : 1]); }
+      for (const v of [-1, 0, 1]) { const x = cx + dx * v, y = cy + dy * v; if (!gfade(x, y, k, .5)) gpx(x, y, q.d, R[2]); }
+      if (u < .35) for (let j = 0; j < 3; j++) { const a = s.h * 6 + j * 2.1, r = 1.5 + u * 9; gpx(cx + Math.cos(a) * r, cy - u * 8 + Math.sin(a) * r * .4, q.d + .3, R[0]); }   // 눈가루가 살짝 튐
+    } else if (s.k === 'cloud') {   // 걸음마다 작은 뭉게구름 둘이 발끝에서 피어올라 흩어져요
+      const R = GSTEP_RGB.cloud, z = project(s.x - s.ux * .15, s.y - s.uy * .15, .15 + u * .45);
+      for (let j = 0; j < 2; j++) {
+        const ox = (j ? 1 : -1) * (1.2 + u * 2.4) + (s.h - .5) * 2, oy = -u * 4 - (j ? 0 : 1), r = .9 + u * 1.3 + (j ? 0 : .4);
+        for (let yy = -Math.ceil(r); yy <= Math.ceil(r); yy++) for (let xx = -Math.ceil(r); xx <= Math.ceil(r); xx++) {
+          const dd = (xx * xx + yy * yy) / (r * r); if (dd > 1) continue;
+          const x = z.sx + ox + xx, y = z.sy + oy + yy; if (gfade(x, y, k, .2)) continue;
+          gpx(x, y, z.d, yy > r * .35 ? R[2] : dd > .55 ? R[1] : R[0]);
+        }
+      }
+    } else if (s.k === 'spark') {   // 정전기: 밟는 순간 발밑에서 짧은 번개, 남는 건 그을린 자국
+      const R = GSTEP_RGB.spark;
+      for (const [x, y] of foot) if (!gfade(x, y, k, .3)) gpx(x, y, q.d, R[2]);
+      if (u < .2) {
+        const j1 = Math.sin(s.h * 40) * 3, j2 = Math.cos(s.h * 23) * 3, pts = [[cx, cy], [cx + j1, cy - 3], [cx - j2, cy - 6], [cx + j2 * .6, cy - 9]];
+        for (let j = 0; j < 3; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay))); for (let i = 0; i <= n; i++) gpx(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, q.d + 1, j === 0 && i < 2 ? R[0] : R[1]); }
+      }
+    } else if (s.k === 'wet') {   // 젖은 발자국: 땅이 어둑해졌다가 말라 가요
+      for (const [x, y] of foot) if (!gfade(x, y, k, .45)) gmul(x, y, q.d, .58, .64, .66);
+      if (u < .5) gpx(cx - dx * 2.6 + (s.h - .5) * 2, cy - dy * 2.6 - 1, q.d, rgb(170, 214, 214));   // 떨어진 물방울
+    } else if (s.k === 'dust') {   // 흙먼지: 발밑에서 퍼지며 가라앉아요
+      const c0 = s.c ? rgb(...s.c) : rgb(250, 236, 200), c1 = s.c ? rgb(...s.c.map(v => v * .75)) : rgb(176, 134, 84);
+      for (const [x, y] of foot) if (!gfade(x, y, k, .3)) gmul(x, y, q.d, .7, .66, .62);   // 움푹 눌린 자국
+      if (u < .7) for (let j = 0; j < 5; j++) { const a = s.h * 6 + j * 1.26, r = 1 + u * 8, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * .45 - u * 4 * (1 - u); if (!gfade(x, y, u / .7, .3)) gpx(x, y, q.d + .2, j % 2 ? c1 : c0); }
+    }
+  }
+}
+// 몸을 그리기 전 땅 위: 빛과 발자국
+function drawGearGround() {
+  const p = G.player; if (!p || G.over || G.pro || G.wake || (window.Camp && Camp.on)) return;
+  const F = gearFx(), t = G.time, dt = clamp(t - GFX_T, 0, .2); GFX_T = t;
+  if (F.lights.length) { GFX_DARK += (gearDarkAt(p) - GFX_DARK) * Math.min(1, dt * 2.5); gearLightPass(p, F.lights, t); }
+  if (F.steps && !COOP_GH) gearStepTick(p, F, t);
+  drawGearSteps(t);
+  if (F.aura != null && !STILL && !(p.veilT > 0)) drawAuraRing(p, F.aura, t);
+}
+// 지역 기운의 발밑 고리: 그 지역 빛으로 숨쉬듯 밝아졌다 흐려지는 둥근 띠(땅에 섞어 칠함), 밝은 마디 셋이 천천히 돌아요
+function drawAuraRing(p, rg, t) {
+  const c = GEAR_AURA[rg].c[1], q = project(p.x, p.y, 0), rx = 1.25 * S, ry = rx * .5, br = .55 + .45 * Math.sin(t * 2.1);
+  const x0 = Math.max(clipX0, Math.ceil(q.sx - rx - 1)), x1 = Math.min(clipX1, Math.floor(q.sx + rx + 1)), y0 = Math.max(clipY0, Math.ceil(q.sy - ry - 1)), y1 = Math.min(clipY1, Math.floor(q.sy + ry + 1));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const dx = (x - q.sx) / rx, dy = (y - q.sy) / ry, d = Math.sqrt(dx * dx + dy * dy); if (d < .62 || d > 1.04) continue;
+    const band = 1 - Math.abs(d - .86) / .2; if (band <= 0) continue;
+    const ang = Math.atan2(dy, dx), seg = Math.max(0, Math.sin(ang * 3 - t * 1.4)), v = band * (.38 + .3 * br + .45 * seg * seg);
+    if (v < bayerAt(x, y) + .04) continue;
+    const i = y * W + x; if (zb[i] > q.d + (y - q.sy) / (S * SIN) * COS + .3) continue;   // 그 자리 땅 깊이보다 앞에 무언가(몸·벽) 있으면
+    const o = pix[i], m = v > .7 ? .85 : .55;
+    pix[i] = rgb((o & 255) * (1 - m) + c[0] * m, (o >> 8 & 255) * (1 - m) + c[1] * m, (o >> 16 & 255) * (1 - m) + c[2] * m);
+  }
+}
+/* 지역 기운: 알갱이마다 정해진 박자로 생겼다 사라져요(상태 없이 시각만으로). 몸 뒤로 간 알갱이는 몸에 가려요(깊이) */
+function apx(x, y, z, c) {
+  const q = project(x, y, z), ix = Math.round(q.sx), iy = Math.round(q.sy); if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return false;
+  const i = iy * W + ix; if (zb[i] > q.d + .05) return false; pix[i] = c; return true;
+}
+function apxS(q, ox, oy, c) {   // 같은 깊이로 옆 픽셀 (반짝임 팔·잎 두 번째 점)
+  const ix = Math.round(q.sx) + ox, iy = Math.round(q.sy) + oy; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return;
+  const i = iy * W + ix; if (zb[i] > q.d + .05) return; pix[i] = c;
+}
+function drawGearAura() {
+  const p = G.player; if (!p || G.over || G.pro || G.wake || STILL || (window.Camp && Camp.on) || p.veilT > 0) return;
+  const F = gearFx(); if (F.aura == null) return;
+  const A = GEAR_AURA[F.aura], R = GEAR_AURA_RGB[F.aura], t = G.time, X = p.x, Y = p.y;
+  for (let k = 0; k < A.n; k++) {
+    const h0 = hash(k, 17), T = { snow: 2.6, ember: 1.6, rise: 2.4, drift: 3, dust: 1.3, steam: 2.2, spray: 1.2 }[A.kind] || 4;
+    const cyc = t / T + h0, ci = Math.floor(cyc), u = cyc - ci, h1 = hash(k, ci), h2 = hash(ci, k + 3), a0 = h1 * 6.2832;
+    switch (A.kind) {
+      case 'snow': {   // 위에서 몸 둘레로 내려앉는 눈송이, 셋에 하나는 큰 결정
+        const r = .35 + h2 * .8, a = a0 + u * .9, x = X + Math.cos(a) * r + Math.sin(t * 1.3 + k) * .08, y = Y + Math.sin(a) * r, z = 2.6 - u * 2.6, q = project(x, y, z);
+        if (gfade(q.sx, q.sy, u, .8)) break;
+        if (apx(x, y, z, R[k % 3 === 0 ? 0 : 1]) && k % 3 === 0) { apxS(q, 1, 0, R[2]); apxS(q, -1, 0, R[2]); apxS(q, 0, 1, R[2]); apxS(q, 0, -1, R[2]); }
+        break;
+      }
+      case 'ember': case 'rise': {   // 발밑에서 흔들리며 솟는 불티 (성채: 느린 금빛 먼지)
+        const slow = A.kind === 'rise', r = .25 + h2 * (slow ? .7 : .45), a = a0 + Math.sin(t * 2 + k) * .4, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r, z = .1 + u * (slow ? 2.4 : 2.8), q = project(x, y, z);
+        if (gfade(q.sx, q.sy, u, .6)) break;
+        apx(x, y, z, u < .25 ? R[0] : u < .6 ? R[1] : R[2]);
+        break;
+      }
+      case 'firefly': case 'star': {   // 몸 둘레를 천천히 도는 빛, 깜빡임 (별: 밝을 때 십자)
+        const dir = k % 2 ? 1 : -1, a = k * 2.1 + t * .35 * dir + Math.sin(t * .7 + k) * .6, r = .7 + .28 * Math.sin(t * .5 + k * 1.3), z = 1 + .65 * Math.sin(t * .8 + k * 2);
+        const b = Math.sin(t * (A.kind === 'star' ? 3.4 : 2.3) + k * 1.9); if (b < -.15) break;
+        const x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r, q = project(x, y, z);
+        if (!apx(x, y, z, b > .5 ? R[1] : R[0])) break;
+        if (b > .7) { const arm = A.kind === 'star' && b > .88 ? 2 : 1; for (let j = 1; j <= arm; j++) { const c = j === 1 ? R[0] : R[2]; apxS(q, j, 0, c); apxS(q, -j, 0, c); apxS(q, 0, j, c); apxS(q, 0, -j, c); } }
+        break;
+      }
+      case 'drift': {   // 잎: 머리 위에서 몸 둘레로 팔랑이며 떨어짐
+        const r = .45 + h2 * .7 + u * .3, a = a0 + u * 1.6, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r, z = 2.4 - u * 2.4 + Math.sin(u * 9 + k) * .12, q = project(x, y, z);
+        if (gfade(q.sx, q.sy, u, .75)) break;
+        if (apx(x, y, z, R[k % 2])) apxS(q, Math.sin(u * 9 + k) > 0 ? 1 : -1, 1, R[2]);
+        break;
+      }
+      case 'dust': {   // 발밑을 감아 도는 모래·흙 회오리
+        const a = a0 + u * 4.2, r = .45 + u * .5, z = .05 + u * .8, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r, q = project(x, y, z);
+        if (gfade(q.sx, q.sy, u, .5)) break;
+        apx(x, y, z, R[k % 3]);
+        break;
+      }
+      case 'steam': {   // 어깨 위로 피어오르는 김 덩이
+        const sd = k % 2 ? 1 : -1, fx = Math.cos(p.yaw), fy = Math.sin(p.yaw), x = X - fy * sd * .3 + Math.sin(t + k) * .1, y = Y + fx * sd * .3, z = 1.6 + u * 1.6, q = project(x, y, z), rr = 1 + u * 1.6;
+        for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { if (xx * xx + yy * yy > rr * rr) continue; const ix = q.sx + xx * rr * .8, iy = q.sy + yy * rr * .8; if (gfade(ix, iy, u, .2) || bayerAt(Math.round(ix), Math.round(iy)) > .7) continue; apxS(q, Math.round(xx * rr * .8), Math.round(yy * rr * .8), R[yy < 0 ? 0 : 1]); }
+        break;
+      }
+      case 'spray': {   // 몸 둘레에서 튀어 오르는 물보라
+        const r = .4 + u * .55, x = X + Math.cos(a0) * r, y = Y + Math.sin(a0) * r, z = .2 + Math.sin(u * Math.PI) * (.8 + h2 * .7), q = project(x, y, z);
+        if (gfade(q.sx, q.sy, u, .7)) break;
+        apx(x, y, z, R[u < .3 ? 1 : k % 2 ? 0 : 2]);
+        break;
+      }
+      case 'crackle': {   // 몸 둘레에서 툭툭 튀는 짧은 번개
+        const st = Math.floor(t * 7 + k * .37); if (hash(st, k) > .4) break;
+        const a = hash(k, st + 9) * 6.2832, r = .35 + hash(st, k + 4) * .3, z = .4 + hash(k + 2, st) * 1.5, q = project(X + Math.cos(a) * r, Y + Math.sin(a) * r, z);
+        let x0 = 0, y0 = 0; if (!apx(X + Math.cos(a) * r, Y + Math.sin(a) * r, z, R[1])) break;
+        for (let j = 0; j < 3; j++) { const x1 = x0 + (hash(st + j, k) > .5 ? 1 : -1), y1 = y0 + (hash(k + j, st) > .5 ? 1 : -1) * 2; apxS(q, x1, y1, R[j ? 0 : 1]); apxS(q, Math.round((x0 + x1) / 2), y0 + Math.sign(y1 - y0), R[2]); x0 = x1; y0 = y1; }
+        break;
+      }
+    }
+  }
+  // 가끔 pixelfx 한 번 (5~8초마다, 치는 중엔 미뤄요)
+  if (A.fx && !COOP_GH && t > GFX_FX) {
+    if (p.atk > 0 || p.roll > 0) GFX_FX = t + 1;
+    else { GFX_FX = t + 5 + Math.random() * 3; pfx(A.fx[0], p.x, p.y, { follow: p, layered: true, ...A.fx[1] }); }
+  }
+}
 /* ---------- 해질녘 (ZONES[z].light === 'dusk') ----------
    The sun hangs low: shadows run long and violet (setSun), the lit side of everything turns gold and the shade cools.
    All of it is worked out once, when the zone is baked (duskBake): the baked world, the leaves' pixels and the grass
@@ -20393,6 +20693,7 @@ function draw() {
   copyClip(pix, bakedPix);
   copyClip(zb, bakedZ);
   drawLava(); drawPitFx();
+  drawGearGround();   // 장비 빛·발자국 (12/10): 몸보다 먼저, 땅 위에
   pendingShadows.length = 0;
   drawRifts(); hlPick();
   MAP.lanterns.forEach((l, k) => drawLantern(l, G.lit[k]));
@@ -20405,7 +20706,7 @@ function draw() {
   if (G.wakeMat && MAP.town) drawWakeMat();
   if (G.campAsh && MAP.town && window.Camp) Camp.drawAsh();   // 나루터의 꺼진 모닥불 (camp.js, 첫 아침)
   const CP = window.Camp && Camp.on;   // 야영지 (camp.js): 고르는 동안 주인공은 숨고, 모닥불 둘레의 사람·소품을 그려요
-  const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); if (window.Coop && Coop.on) Coop.draw(); drawShades(); drawKnives(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }   // 귀환: 몸이 빛으로 흩어짐·맺힘 (recallVeil) · 프롤로그 횃불·용·숨결
+  const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); drawGearAura(); if (window.Coop && Coop.on) Coop.draw(); drawShades(); drawKnives(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }   // 귀환: 몸이 빛으로 흩어짐·맺힘 (recallVeil) · 프롤로그 횃불·용·숨결
   if (CP) Camp.draw();
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
   for (const e of G.enemies) { SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null; SHARD_E = null;
@@ -21100,10 +21401,11 @@ function tipCard(it, where, vs, role) {
   const fxl = fx ? `<div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : '';
   const desc = b.desc ? (b.fixed ? `<div class="desc fl">“${b.desc}”</div>` : `<div class="desc">${b.desc}</div>`) : '';
   const sell = where !== 'buy' && where !== 'sell' ? `<div class="req">팔면 ${sellPrice(it)}G</div>` : '';
+  const gnote = it.unid ? '' : gearFxNote(b);   // 장비 빛·발자국·지역 기운 (꾸밈, 12/10)
   const body = [lines, lv, imps, opts, fxl + setLines(it).replace(/^<hr>/, '')].filter(Boolean).join(TIP_SEP);
   return `${head}<div class="th" style="--rc:${rc}"><i class="orn l"></i><span class="tn"><div class="name" style="color:${rc}">${nm}</div><div class="sub">${kind}</div></span><i class="orn r"></i></div>
     ${hero}${body}` +
-    (role === 'cur' ? '' : `${where !== 'equipped' && where !== 'smitheq' && !hid ? compareLines(it, where) : ''}${desc ? TIP_SEP + desc : ''}${sell}${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
+    (role === 'cur' ? '' : `${where !== 'equipped' && where !== 'smitheq' && !hid ? compareLines(it, where) : ''}${desc || gnote ? TIP_SEP + desc + gnote : ''}${sell}${tipActs(it, where) || `<div class="foot">${chips(FOOT[where] || '클릭: 주우러 가기')}</div>`}`);
 }
 // 폰: 설명 카드 아래 누르는 버튼 줄(장착·팔기·사기·맡기기… · 잠그기 · 닫기). 물건을 한 번 더 눌러도 되지만, 잠그기는 폰에선 여기서만 할 수 있어요
 const TIP_ACT = { bag: '장착', equipped: '벗기', sell: '팔기', buy: '사기', smith: '고르기', smitheq: '고르기', stash: '꺼내기', stashbag: '맡기기' };

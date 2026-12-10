@@ -24,11 +24,11 @@
    renderRift(panel·riftBestNow·riftLv0), deathUI(deathNote), frame(tick), changeZone(seedOf), doorTick(door)·openDoor(openDoor), phaseStart(phaseOn), 메뉴 「파티」 버튼(#partybtn → open),
    attack·holdRelease·castSkill(act), draw(drawFx: 그림자 세계 그림), useLantern(rest: 친구 등불은 방장에게), openCurse(curse)·updateCurse(c.net이면 방장 몫). doom.js(doomStart·doomEnd·me).
    두 화면 똑같이: update 몹 루프·환경(hzOpen·hzClose·hzHold), killEnemy(hzKill), dealDamage(noRec), later(inWin·winRun), pfx·sound·burst·grit·dustRing·cracks·rocks·addFloater(rec),
-   등불 켜기(lit)·registerWay(way)·상점 사고팔기(merchSync)·drawRival(asPeer), evWorld(rivalArrive). dungeon.js 폭발·광차는 거울 몹을 안 다치게(e.net).
+   등불 켜기(lit)·registerWay(way)·상점 사고팔기(merchSync). dungeon.js 폭발·광차는 거울 몹을 안 다치게(e.net).
    떠돌이 상인·저주 상자는 방장이 'ev'(자리·상태·상인 물건, 바뀔 때만)로 보내요: 상인 물건은 방장 것 하나(누가 사고팔면 둘 다 바뀌어요, 친구 쪽은 'mst'), 저주 상자는 방장이 돌려요.
    두 화면 똑같이(12/6): 방장 몹 루프가 만든 위험 지대(불길·낙하물·바위판·안개·던전 거미줄·폭탄·광차·용의 어둠…)는 'haz'로, 그 루프의 그림·소리(pfx·불티·흙먼지·돌·금·숫자·소리)는
-   'fxr'로 친구 화면에 그대로(game.js hzOpen/hzClose·rec 갈고리), 내 둘레 지형 낙하물(보스방 낙하물·낙석·낙뢰)은 서로. 쉼터 등불('lit')·이정표 돌('way')은 한 사람이 하면 둘 다,
-   차원 너머의 모험가는 친구 화면에서 방장 모습(asPeer)·방장이 고른 인사로. 게임 판(?v=)이 다르면 'hi'에서 알아채 두 화면에 알려요(verCheck).
+   'fxr'로 친구 화면에 그대로(game.js hzOpen/hzClose·rec 갈고리), 내 둘레 지형 낙하물(보스방 낙하물·낙석·낙뢰)은 서로. 쉼터 등불('lit')·이정표 돌('way')은 한 사람이 하면 둘 다.
+   게임 판(?v=)이 다르면 'hi'에서 알아채 두 화면에 알려요(verCheck).
    도감은 안 읽음. 시험: node tools/coop/test.js (window.COOP_TEST { auth } + 가짜 Firestore(page.route)). */
 (() => {
   if (window.GALLERY) return;
@@ -493,7 +493,7 @@
     try { sound('gate'); } catch (e) {}
   }
   function arrive(z) {   // 친구: 방장의 구역에 닿았어요 → 내 몹·드롭·행사는 치우고(방장이 보내 줘요) 명단을 부탁
-    G.enemies = G.enemies.filter(e => e.yard); G.drops = []; G.merch = null; G.curse = null; G.evRivalAt = null; G.lobs = []; G.orbs = []; G.foeArrows = []; G.sigs = [];   // 떠돌이 상인·저주 상자는 방장 것이 'ev'로 와요 · 차원 너머의 모험가는 방장 쪽에서 나오면 몹 거울로
+    G.enemies = G.enemies.filter(e => e.yard); G.drops = []; G.merch = null; G.curse = null; G.lobs = []; G.orbs = []; G.foeArrows = []; G.sigs = [];   // 떠돌이 상인·저주 상자는 방장 것이 'ev'로 와요
     send({ t: 'ready', z, d: G.rift ? G.rift.depth : -1, s: z < 0 ? 0 : MAP.seed });
   }
   const goHost = () => { if (S.on && S.guest && !S.synced && S.hinfo) follow(S.hinfo); };   // 「방장에게 가기」
@@ -674,12 +674,6 @@
     if (!S.on || !S.synced || !G.merch) return;
     if (S.guest) send({ t: 'mst', L: stockPkt(G.merch.stock) });
   }
-  // 차원 너머의 모험가: 친구 화면에서는 방장 모습으로 (game.js drawRival이 이 안에서 drawHero)
-  function asPeer(fn) {
-    if (!S.on || !P || !P.C || !P.ST) return fn();
-    const C0 = C, ST0 = ST; C = P.C; ST = P.ST;
-    try { return fn(); } finally { C = C0; ST = ST0; }
-  }
   const coopK = () => G.rift ? COOP_HP_RIFT : COOP_HP;
   const coopHp = e => { if (e._coHp || e.yard) return; const K = coopK(); e._coHp = K; const k = e.hp / e.maxHp; e.maxHp = Math.round(e.maxHp * K); e.hp = Math.round(e.maxHp * k); };   // 둘일 때 몹 체력(보스·수호자도)
   const coopHpOff = e => { if (!e._coHp) return; const k = e.hp / e.maxHp; e.maxHp = Math.max(1, Math.round(e.maxHp / e._coHp)); e.hp = Math.max(e.state === 'dead' ? 0 : 1, Math.round(e.maxHp * k)); e._coHp = 0; e._sent = 0; };   // 친구가 떨어지면 원래 체력으로
@@ -800,8 +794,8 @@
     unpack(e, en.f); Object.assign(e, en.f); e.uid = en.u; if (en.n) NI.set(en.n, e); e.x = e._tx = en.x; e.y = e._ty = en.y; e._tyaw = e.yaw; e.net = true; e.pal = en.pal; e.affix = en.affix || e.affix; e._hpL = e.hp; e._gL = e.gauge || 0; if (e.awake) e._intro = 1;
     if (e.ev && S.synced) evShow(e);
   }
-  function evShow(e) {   // 방장 쪽에 막 나타난 특수 몹: 친구 화면에도 같은 알림·연출 (모험가는 방장 모습·방장이 고른 인사)
-    try { if (e.ev === 'rival' && typeof rivalArrive === 'function') rivalArrive(e, true); else if (e.ev === 'goblin' && typeof goblinNote === 'function') goblinNote(); } catch (err) {}
+  function evShow(e) {   // 방장 쪽에 막 나타난 특수 몹: 친구 화면에도 같은 알림
+    try { if (e.ev === 'goblin' && typeof goblinNote === 'function') goblinNote(); } catch (err) {}
   }
   function unpack(e, f) {   // [값, 기울기] → 값 (기울기는 e._rt), { a: 배열 } → 배열 (예고 줄 같은 작은 숫자 배열 거울)
     for (const k in f) { const v = f[k]; if (!v || typeof v !== 'object') continue; if (!Array.isArray(v)) { if (v.a !== undefined) f[k] = v.a; continue; } f[k] = v[0]; const R = e._rt || (e._rt = {}); if (v[1]) R[k] = v[1]; else delete R[k]; }
@@ -1229,7 +1223,7 @@ html.touch #coopinv{top:50px}`;
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, toss, pick, chest, chestOpened, exit, curse, rest,
     zoneChange, zoneReady, seedOf, layoutOf, wayGo: wayReq, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
-    rec: null, hzOpen, hzClose, hzKill, hzHold, noRec, inWin, winRun, lit, way, merchSync, asPeer, evArrive: e => evShow(e),
+    rec: null, hzOpen, hzClose, hzKill, hzHold, noRec, inWin, winRun, lit, way, merchSync, evArrive: e => evShow(e),
     _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };
 })();

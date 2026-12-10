@@ -314,6 +314,13 @@
 - 툴팁: 설명 아래 「꾸밈 · 둘레를 비추는 빛 · 불씨 발자국 · 잿빛 화산 장비 셋이면 불티 기운」(gearFxNote, 미확인은 안 보임).
 - 한 프레임 약 0.15ms(1920x1080 훈련장 화산 판, 빛 셋·발자국 28). 찍기 /tmp/wk/fxcases.js(CASES json: 구역·장비·걷기 키·프레임). 사진 project-files/warrior-gear/gear-light-aura.png.
 
+## 12/10 차원 너머의 모험가(미지의 모험가) 뺌
+- 사용자: "미지의모험가 시스템 제거". 4레벨부터 구역에 들어올 때 30%로 20~55초 뒤 나타나던 내 모습의 특수 몹(흰 머리·보라 망토, 내 무기·스킬, 이긴 수만큼 단단해짐)을 통째로 뺌.
+- game.js: RIVAL_NAME·RIVAL_HELLO·RIVAL_BYE·rivalArrive·evWorld·evTick·rivalHero·drawRival·drawRivalNow·rivalMelee·rivalSkill·K_WIND, evRoll의 예약(G.evRivalAt), 몹 루프·mobDrawer·mobScaleOf·envHit의 rival 갈래, evDeath 처치 보상, heroLook의 p.rival 색, 대표기 soft(모험가만 씀: sigWarnFx·sigBoomFx·updateSigs), 도전 과제 rival1·rival5(18개가 됨). 보물 고블린·저주 상자·떠돌이 상인은 그대로.
+- 예전 저장: loadCharacter에서 C.rivalWins·C.ac.rival만 지움. 받은 도전 과제 표시(achDone.rival1·rival5)는 남김(목록 수는 ACH 기준이라 안 보임, 예전 판을 다시 열어도 보상이 두 번 안 나옴). 받은 금화·가루는 그대로.
+- coop.js: asPeer(모험가를 방장 모습으로)·evShow의 rival 갈래·G.evRivalAt. 도감(gallery.html): 적 카드·특수 이벤트 표 줄. 시험: tools/coop/test.js 5-3의 모험가 확인, tools/perf/bench.js의 G.evRivalAt.
+- 확인: 헤드리스 훈련장 구역에서 evRoll 60번·싸움 4초·도전 과제 창·rivalWins 든 예전 저장 읽기(오류는 시험 틀 탓인 train.js dummies뿐, main도 같음), 도감 특수 이벤트 3개, node tools/coop/test.js.
+
 ## 12/10 도적 장비 · 숲 구간 8개 (32x32 아이콘·착용 모습)
 - 순서: 전사(#126)·수도사(#127) 다음 도적, 기획 문서 「능력치 계열 장비 기획」 표의 숲 칸부터 한 구간씩(구간마다 보고하고 「다음 고」 받고 다음).
 - 바뀐 것(items.js): 천 두건(arm_hd_001, 이끼 빛·검은 복면 mask·두건 끝 peak), 덧댄 가죽옷(arm_ch_n02, 짙은 가죽·비스듬한 띠에 던지는 칼 넷 knives), 가죽 장갑(arm_gl_001, 손가락 잘린 장갑·팔뚝 칼집 bracer), 가죽 장화(arm_bt_001, 접어 내린 목·오른쪽 장화 칼 bootKnife), 반딧불 반지(acc_rg_002, fireflies). 새것(어디서나): 그림자 두건 망토 arm_ck_r01(cloak 'shade', crest 'moon'), 초승달 펜던트 acc_nk_r01(moon), 자물쇠 따개 acc_rl_r01(picks). 램프 olive·shadow·night2·firefly·dleather, AA_DRAW는 「도적 · 숲 구간」 묶음(iconPixels 바로 앞).

@@ -3,7 +3,7 @@
 // → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 아이템 버리기(서로 넘겨주기) → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
 // → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 둘 다 쓰러진 뒤 「던전 초입부터」 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
 // 균열에서는 친구의 평타·스킬이 방장 화면에(그림자 세계)·즉사기 바닥이 두 화면에 같음·투사체 복사(#94 단계)
-// 두 화면 똑같이(12/6): 상인 물건 하나·모험가 모습·쉼터 등불·이정표 돌·위험 지대와 그림(5-2·5-3), 떨어진 친구가 방장 구역에 와도 방장 지도·지도 틀이 어긋난 기기도 한 번만 굽기(6-1·6-2)
+// 두 화면 똑같이(12/6): 상인 물건 하나·쉼터 등불·이정표 돌·위험 지대와 그림(5-2·5-3), 떨어진 친구가 방장 구역에 와도 방장 지도·지도 틀이 어긋난 기기도 한 번만 굽기(6-1·6-2)
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -280,13 +280,7 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await until(Gp, () => !G.merch && !G.curse, '친구 쪽 상인·상자 치움', 4000).then(() => ok(true, '방장 쪽에서 사라지면 친구 쪽도')).catch(e => ok(false, e.message));
   for (const pg of [H, Gp]) await pg.evaluate(() => { const c = MAP.clearings[0]; G.player.x = c.x; G.player.y = c.y; G.player.hp = ST.maxHp; });
 
-  // 5-3. 두 화면 똑같이 (12/6): 차원 너머의 모험가(방장 모습·같은 인사)·쉼터 등불·이정표 돌·방장 몹 루프의 위험 지대와 그림·대표기의 작은 배열
-  await H.evaluate(() => { G.evRivalAt = G.time + .2; });
-  await until(Gp, () => G.enemies.some(e => e.ev === 'rival' && e.net), '친구 쪽 모험가', 5000).catch(e => ok(false, e.message));
-  const rv = { h: await H.evaluate(() => { const e = G.enemies.find(e => e.ev === 'rival'); return e ? e.hiK : null; }), g: await Gp.evaluate(() => { const e = G.enemies.find(e => e.ev === 'rival'); return e ? e.hiK : null; }) };
-  ok(rv.h != null && rv.h === rv.g, `모험가가 친구 화면에도 · 같은 인사 (${rv.h}/${rv.g})`);
-  ok(await Gp.evaluate(() => new Promise(r => { let n = null; const f = window.drawRivalNow; window.drawRivalNow = function () { n = C.name; return f.apply(this, arguments); }; setTimeout(() => { window.drawRivalNow = f; r(n === '방장'); }, 400); })), '친구 화면의 모험가는 방장 캐릭터로 그림');
-  await H.evaluate(() => { for (const e of G.enemies) if (e.ev === 'rival') { e.ev = null; e.hp = 0; killEnemy(e); } });
+  // 5-3. 두 화면 똑같이 (12/6): 쉼터 등불·이정표 돌·방장 몹 루프의 위험 지대와 그림·대표기의 작은 배열
   const lk = await H.evaluate(() => { const k = MAP.lanterns.findIndex((l, i) => !G.lit[i]); if (k >= 0) { const l = MAP.lanterns[k]; G.player.x = l.x + .5; G.player.y = l.y; } return k; });
   if (lk >= 0) await until(Gp, k => G.lit[k], '친구 쪽 등불', 3000, lk).then(() => ok(true, '방장이 밝힌 쉼터 등불이 친구 쪽에도')).catch(e => ok(false, e.message));
   for (const pg of [H, Gp]) await pg.evaluate(() => { C.ways = (C.ways || [0]).filter(z => z !== MAP.zone); });

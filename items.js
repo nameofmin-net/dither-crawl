@@ -17,7 +17,6 @@ const DROP_WEIGHTS = {
   elite:  [0, 45, 35, 15, 4, 0],
   boss:   [0, 0, 43, 40, 15, 2],
 };
-const UQ_PITY = 4;   // 보스 전용 고유: 못 얻은 게 있으면 그 보스를 이만큼 잡을 때마다 반드시 (12/10 너프: 3 → 4)
 // 레전더리 and 고유 grow by 0.05%p per area level, up to double
 function dropWeights(src, lvl) {
   const w = DROP_WEIGHTS[src].slice(), up = .05 * Math.max(0, (lvl || 1) - 1);

@@ -14627,11 +14627,11 @@ function bossDown(e) {
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
   C.bossKillsBy = C.bossKillsBy || {}; const bk = e.riftWard ? 'riftward' : e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
   const nth = C.bossKillsBy[bk];
-  // 고유: a fair chance every time, and certain on the third kill if it never came
+  // 고유: 처치마다 같은 확률(B.uqChance), 보장 드랍은 없음
   C.uqGot = C.uqGot || {};
-  // each boss has its own set: a roll picks one, preferring ones you have not found; the third kill guarantees a new one
+  // each boss has its own set: a roll picks one, preferring ones you have not found
   const list = [].concat(B.uq || []), fresh = list.filter(id => !C.uqGot[id]);
-  const uq = list.length && (Math.random() < B.uqChance || (nth >= UQ_PITY && fresh.length && nth % UQ_PITY === 0));   // 12/10 너프: 20% → 12%, 세 번째 → 네 번째마다
+  const uq = list.length && Math.random() < B.uqChance;   // 12/10 너프(사용자): 20% → 12%, 보장 드랍 없음 (예전엔 세 번째 처치마다 못 얻은 고유 보장)
   let uqId = null;
   if (uq) { const pool = fresh.length ? fresh : list, id = pool[Math.floor(Math.random() * pool.length)]; uqId = id; C.uqGot[id] = true; dropAt(e.x, e.y, { item: makeItem(id, 5, e.lvl + 1) }); }
   gainXp(mobXp(e.lvl) * 25);

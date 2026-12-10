@@ -98,7 +98,7 @@ const VIEWS = {
       else { const z = ZONES.findIndex(Z => Z.id === sc.zone); C.zone = z; C.ways = [0, z]; window.MAP = generateZone(z, 7); }
       bake(); try { buildMinimap(); } catch (e) {}
       respawn(true);
-      G.curse = null; G.merch = null; G.gob = null; G.evRivalAt = 1e9;
+      G.curse = null; G.merch = null; G.gob = null;
       const p = G.player; let at;
       if (sc.boss) {
         const b = G.enemies.find(e => e.type === 'boss');

@@ -313,3 +313,10 @@
 - ③ 지역 기운: 끼운 장비 중 한 지역(region)이 셋 이상이면 `GEAR_AURA[region]` — 발밑 고리(drawAuraRing, c[1] 색, 숨쉬듯·밝은 마디 셋이 돎) + 알갱이(drawGearAura, drawHero 바로 뒤, 깊이로 몸 뒤는 가림: snow·ember·rise·firefly·star·drift·dust·steam·spray·crackle) + 5~8초마다 pixelfx 한 번(숲 leaf-storm·서리 snowflake-burst·성채 halo·폭풍 spark-arc·별빛 blessing). halo·blessing·electrified는 `opts.actor: NO_ACTOR`를 주면 pixelfx 안에서 터짐(electrified는 actor 없이 작은 인형을 그려서 안 씀).
 - 툴팁: 설명 아래 「꾸밈 · 둘레를 비추는 빛 · 불씨 발자국 · 잿빛 화산 장비 셋이면 불티 기운」(gearFxNote, 미확인은 안 보임).
 - 한 프레임 약 0.15ms(1920x1080 훈련장 화산 판, 빛 셋·발자국 28). 찍기 /tmp/wk/fxcases.js(CASES json: 구역·장비·걷기 키·프레임). 사진 project-files/warrior-gear/gear-light-aura.png.
+
+## 12/10 차원 너머의 모험가(미지의 모험가) 뺌
+- 사용자: "미지의모험가 시스템 제거". 4레벨부터 구역에 들어올 때 30%로 20~55초 뒤 나타나던 내 모습의 특수 몹(흰 머리·보라 망토, 내 무기·스킬, 이긴 수만큼 단단해짐)을 통째로 뺌.
+- game.js: RIVAL_NAME·RIVAL_HELLO·RIVAL_BYE·rivalArrive·evWorld·evTick·rivalHero·drawRival·drawRivalNow·rivalMelee·rivalSkill·K_WIND, evRoll의 예약(G.evRivalAt), 몹 루프·mobDrawer·mobScaleOf·envHit의 rival 갈래, evDeath 처치 보상, heroLook의 p.rival 색, 대표기 soft(모험가만 씀: sigWarnFx·sigBoomFx·updateSigs), 도전 과제 rival1·rival5(18개가 됨). 보물 고블린·저주 상자·떠돌이 상인은 그대로.
+- 예전 저장: loadCharacter에서 C.rivalWins·C.ac.rival만 지움. 받은 도전 과제 표시(achDone.rival1·rival5)는 남김(목록 수는 ACH 기준이라 안 보임, 예전 판을 다시 열어도 보상이 두 번 안 나옴). 받은 금화·가루는 그대로.
+- coop.js: asPeer(모험가를 방장 모습으로)·evShow의 rival 갈래·G.evRivalAt. 도감(gallery.html): 적 카드·특수 이벤트 표 줄. 시험: tools/coop/test.js 5-3의 모험가 확인, tools/perf/bench.js의 G.evRivalAt.
+- 확인: 헤드리스 훈련장 구역에서 evRoll 60번·싸움 4초·도전 과제 창·rivalWins 든 예전 저장 읽기(오류는 시험 틀 탓인 train.js dummies뿐, main도 같음), 도감 특수 이벤트 3개, node tools/coop/test.js.

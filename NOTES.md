@@ -263,3 +263,7 @@
 - 아이템 칸 더함(상의): `spikes: [r,g,b]` 어깨에서 위로 솟은 굵은 뿔 가시 두 개(끝은 짙게), `rods: [r,g,b]` 어깨 뒤 피뢰 막대(끝 공 밝게)와 가끔 튀는 하얀 불꽃, `emblem: [r,g,b]` 가슴 문장 색(tabard false여도 문장만). 투구 `horns`는 네 마디로 굵게 휘어 올라가게(밑동 밝고 끝 짙게).
 - 성채: arm_hd_n07 horns [214,186,132]·color2 금, arm_ch_n07 spikes·emblem 금, arm_ch_005 rods 구리·emblem 금. 아이콘도 흉갑 뿔 가시·번개 막대 불꽃 키움.
 - 찍기: /tmp/wk/lookshot.js(`IDS`·`OUT`, 훈련장 장면 배율 6, 8방향). 사진 project-files/warrior-gear/castle-equipped.png·castle-before-after.png 다시.
+## 12/10 앞 구간 장비에도 지역 장식 크게(숲·고블린·늪·협곡)
+- 아이템 칸 더함: 투구 `plume`(이마에서 뒤통수로 솟은 말총 볏, 끝은 등으로 늘어지며 흔들림)·`tails`(뒤통수 매듭에서 두 갈래 천 꼬리, 휘날림), 상의 `potlid`(왼어깨 45도로 기운 큰 냄비 뚜껑: 테 12알·볼록한 판·꼭지, 그쪽 각진 어깨받이는 안 그림)·`sash`(허리에 넓게 두른 천과 오른쪽 매듭 두 자락), 망토 `lantern`(오른쪽 허리 고리에 매단 쇠 등불, 불빛 일렁임).
+- 붙인 곳: arm_hd_w01 쇠 투구 plume 붉은색(아이콘에도 붉은 말총 깃·꽂개·뒤로 늘어진 자락), arm_ch_w02 고철 판금 흉갑 potlid 녹색, arm_ck_w02 늪 순찰대 망토 lantern, arm_hd_n05 협곡 반투구 tails·arm_ch_n05 협곡 비늘갑옷 sash 붉은 천. 갑충 투구(helmKind beetle)는 주인공 뿔을 굵고 길게(밑동 밝게)·큰턱도 크게, 아이콘 뿔도 크게.
+- 사진 project-files/warrior-gear/earlier-bands-bold.png.

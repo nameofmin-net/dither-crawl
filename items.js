@@ -118,7 +118,7 @@ const BASES = {
   arm_hd_n02: {"mat": "cloth", "name": "숲 두건", "type": "투구", "slot": "head", "req": 1, "armor": 5, "hp": 10, "color": [80, 110, 70], "color2": [40, 70, 30], "imp": {"crit": 1}, "icon": "arm_hd_001", "desc": "이끼 숲에서 쓰던 투구이에요."},
   arm_hd_n03: {"mat": "leather", "name": "늪지 챙모자", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 6, "hp": 12, "color": [90, 100, 70], "color2": [50, 60, 30], "icon": "arm_hd_001", "desc": "안개 늪에서 쓰던 투구이에요."},
   arm_hd_n04: {"mat": "mail", "name": "사슬 두건", "type": "투구", "slot": "head", "req": 1, "region": 1, "armor": 7, "hp": 13, "color": [140, 144, 150], "color2": [100, 104, 110], "icon": "arm_hd_001", "desc": "쇠고리를 촘촘히 엮어 머리부터 어깨까지 덮는 두건이에요. 얼굴 둘레엔 가죽 테를 댔어요."},
-  arm_hd_n05: {"mat": "plate", "name": "협곡 반투구", "type": "투구", "slot": "head", "req": 1, "region": 2, "armor": 8, "hp": 16, "color": [170, 90, 60], "color2": [130, 50, 20], "icon": "arm_hd_001", "desc": "붉은 쇠로 두드린 반투구예요. 협곡 약탈자처럼 이마에 붉은 천을 둘렀어요."},
+  arm_hd_n05: {"mat": "plate", "name": "협곡 반투구", "type": "투구", "slot": "head", "req": 1, "region": 2, "armor": 8, "hp": 16, "color": [170, 90, 60], "color2": [130, 50, 20], "tails": [222, 62, 44], "icon": "arm_hd_001", "desc": "붉은 쇠로 두드린 반투구예요. 협곡 약탈자처럼 이마에 붉은 천을 둘렀어요."},
   arm_hd_n06: {"mat": "fur", "name": "곰털 모자", "type": "투구", "slot": "head", "req": 1, "region": 3, "armor": 12, "hp": 23, "color": [150, 120, 90], "color2": [110, 80, 50], "imp": {"crit": 2}, "icon": "arm_hd_001", "desc": "서리 고원에서 쓰던 투구이에요."},
   arm_hd_n07: {"mat": "plate", "name": "성채 기사 투구", "type": "투구", "slot": "head", "req": 1, "region": 4, "armor": 13, "hp": 26, "color": [180, 186, 200], "color2": [214, 176, 92], "horns": [214, 186, 132], "icon": "arm_hd_001", "desc": "금 테를 두른 성채 기사의 통투구예요. 양옆으로 큰 뿔이 휘어 있어요."},
   arm_hd_n08: {"mat": "plate", "name": "흑요석 가면투구", "type": "투구", "slot": "head", "req": 1, "region": 5, "armor": 16, "hp": 33, "color": [60, 50, 70], "color2": [20, 10, 30], "icon": "arm_hd_001", "desc": "잿빛 화산에서 쓰던 투구이에요."},
@@ -128,7 +128,7 @@ const BASES = {
   arm_ch_n02: {"mat": "leather", "name": "덧댄 가죽옷", "type": "상의", "slot": "chest", "req": 1, "armor": 9, "hp": 21, "color": [120, 84, 54], "color2": [80, 44, 14], "icon": "arm_ch_001", "desc": "이끼 숲에서 쓰던 상의이에요."},
   arm_ch_n03: {"mat": "cloth", "name": "갈대 도롱이", "type": "상의", "slot": "chest", "req": 1, "region": 1, "armor": 11, "hp": 25, "color": [160, 150, 90], "color2": [120, 110, 50], "icon": "arm_ch_001", "desc": "안개 늪에서 쓰던 상의이에요."},
   arm_ch_n04: {"mat": "leather", "name": "늪 사공 조끼", "type": "상의", "slot": "chest", "req": 1, "region": 1, "armor": 12, "hp": 26, "color": [70, 90, 80], "color2": [30, 50, 40], "imp": {"regen": 1}, "icon": "arm_ch_001", "desc": "안개 늪에서 쓰던 상의이에요."},
-  arm_ch_n05: {"mat": "mail", "name": "협곡 비늘갑옷", "type": "상의", "slot": "chest", "req": 1, "region": 2, "armor": 14, "hp": 32, "color": [170, 100, 70], "color2": [130, 60, 30], "stripe": [146, 84, 56], "tabard": false, "icon": "arm_ch_001", "desc": "붉은 쇠 비늘을 겹겹이 단 갑옷이에요. 허리엔 붉은 천을 매요."},
+  arm_ch_n05: {"mat": "mail", "name": "협곡 비늘갑옷", "type": "상의", "slot": "chest", "req": 1, "region": 2, "armor": 14, "hp": 32, "color": [170, 100, 70], "color2": [130, 60, 30], "stripe": [146, 84, 56], "tabard": false, "sash": [222, 62, 44], "icon": "arm_ch_001", "desc": "붉은 쇠 비늘을 겹겹이 단 갑옷이에요. 허리엔 붉은 천을 매요."},
   arm_ch_n06: {"mat": "fur", "name": "설원 털조끼", "type": "상의", "slot": "chest", "req": 1, "region": 3, "armor": 21, "hp": 46, "color": [200, 200, 210], "color2": [160, 160, 170], "icon": "arm_ch_001", "desc": "서리 고원에서 쓰던 상의이에요."},
   arm_ch_n07: {"mat": "plate", "name": "성채 판금 흉갑", "type": "상의", "slot": "chest", "req": 1, "region": 4, "armor": 23, "hp": 52, "color": [190, 196, 210], "color2": [150, 156, 170], "stripe": [158, 164, 178], "tabard": false, "emblem": [240, 200, 92], "spikes": [206, 212, 226], "icon": "arm_ch_001", "desc": "가운데 능선이 선 은빛 판금 흉갑이에요. 가슴엔 금 왕관 문장, 어깨받이엔 뿔 가시가 솟아 있어요."},
   arm_ch_n08: {"mat": "plate", "name": "용암 판금갑", "type": "상의", "slot": "chest", "req": 1, "region": 5, "armor": 29, "hp": 65, "color": [80, 50, 50], "color2": [40, 10, 10], "imp": {"regen": 2}, "icon": "arm_ch_001", "desc": "잿빛 화산에서 쓰던 상의이에요."},
@@ -251,7 +251,7 @@ const BASES = {
   acc_rl_002: { name: '큰뿔 조각', type: '유물', slot: 'relic', req: 1, accent: [228, 214, 180], imp: { atk: 6 },
     desc: '큰뿔 이끼뿔의 부러진 뿔이에요. 쥐고 있으면 힘이 솟아요.' },
   // 전사 장비 · 어디서나 (12/10): 판금·사슬, 아이콘은 32x32로 따로 그림 (AA_DRAW)
-  arm_hd_w01: { mat: 'plate', name: '쇠 투구', type: '투구', slot: 'head', req: 1, armor: 6, hp: 10, color: [138, 144, 156], color2: [92, 96, 108], icon: 'arm_hd_001',
+  arm_hd_w01: { mat: 'plate', name: '쇠 투구', type: '투구', slot: 'head', req: 1, armor: 6, hp: 10, color: [138, 144, 156], color2: [92, 96, 108], plume: [178, 46, 44], icon: 'arm_hd_001',
     desc: '쇠띠로 이어 붙인 둥근 투구예요. 코와 볼을 가려 주는 첫 전사의 투구예요.' },
   arm_ch_w01: { mat: 'mail', name: '사슬 셔츠', type: '상의', slot: 'chest', req: 1, armor: 10, hp: 19, color: [140, 148, 162], color2: [110, 78, 50], stripe: [112, 118, 132], tabard: false, icon: 'arm_ch_001',
     desc: '쇠고리를 하나하나 엮은 짧은 소매 사슬옷이에요. 누빈 옷 위에 껴입어요.' },
@@ -264,13 +264,13 @@ const BASES = {
   acc_nk_w01: { name: '쇠 인식표', type: '목걸이', slot: 'neck', req: 1, accent: [196, 202, 214], chain: [128, 134, 148], imp: { hp: 14 }, icon: 'acc_nk_001',
     desc: '구슬 사슬에 꿴 쇠패 두 장이에요. 이름과 소속이 찍혀 있어요.' },
   // 전사 장비 · 늪 구간 (12/10): 고블린 소굴(region 9)에서 고철 셋, 안개 늪(region 1)에서 순찰대 셋. 사슬 두건·사슬 장갑(arm_hd_n04·arm_gl_n04)은 아이콘만
-  arm_ch_w02: { mat: 'plate', name: '고철 판금 흉갑', type: '상의', slot: 'chest', req: 1, region: 9, armor: 13, hp: 28, color: [138, 128, 118], color2: [150, 84, 44], stripe: [108, 100, 94], tabard: false, icon: 'arm_ch_001',
+  arm_ch_w02: { mat: 'plate', name: '고철 판금 흉갑', type: '상의', slot: 'chest', req: 1, region: 9, armor: 13, hp: 28, color: [138, 128, 118], color2: [150, 84, 44], stripe: [108, 100, 94], tabard: false, potlid: [178, 98, 50], icon: 'arm_ch_001',
     desc: '고블린들이 주워 모은 쇳조각을 대못으로 박아 이은 흉갑이에요. 한쪽 어깨엔 냄비 뚜껑을 댔어요.' },
   arm_bt_w02: { mat: 'plate', name: '고철 정강이받이', type: '장화', slot: 'feet', req: 1, region: 9, armor: 5, hp: 8, color: [128, 120, 112], color2: [150, 84, 44], icon: 'arm_bt_001',
     desc: '짝이 안 맞는 쇳조각을 밧줄로 정강이에 묶었어요. 발은 헝겊을 감은 가죽이에요.' },
   acc_rg_w02: { name: '고철 인장 반지', type: '반지', slot: 'ring', req: 1, region: 9, accent: [160, 100, 56], imp: { atk: 4 }, icon: 'acc_rg_001',
     desc: '녹슨 쇠고리에 너트를 붙여 고블린 얼굴을 찍은 인장이에요. 고블린 대장들이 서로 자랑하던 물건이에요.' },
-  arm_ck_w02: { mat: 'leather', name: '늪 순찰대 망토', type: '망토', slot: 'cloak', cloak: 'oiled', crest: 'lantern', req: 1, region: 1, armor: 4, hp: 7, color: [58, 80, 66], color2: [190, 150, 70], imp: { res_cold: 10 }, icon: 'arm_ck_001',
+  arm_ck_w02: { mat: 'leather', name: '늪 순찰대 망토', type: '망토', slot: 'cloak', cloak: 'oiled', crest: 'lantern', lantern: [255, 190, 84], req: 1, region: 1, armor: 4, hp: 7, color: [58, 80, 66], color2: [190, 150, 70], imp: { res_cold: 10 }, icon: 'arm_ck_001',
     desc: '두건 달린 기름천 망토예요. 목에 늪 순찰대의 등불 걸쇠를 채워요. 자락엔 늘 진흙이 묻어 있어요.' },
   acc_nk_w02: { name: '늪 순찰대 훈장', type: '목걸이', slot: 'neck', req: 1, region: 1, accent: [222, 180, 84], chain: [52, 120, 108], imp: { hp: 20 }, icon: 'acc_nk_001',
     desc: '청록 띠에 갈대 셋을 새긴 놋쇠 메달이에요. 늪 순찰을 오래 버틴 사람에게 줘요.' },
@@ -1683,7 +1683,9 @@ function armorArt(baseId) {
   return out;
 }
 // ── 전사 · 숲 구간 (판금·사슬) ──
-AA_DRAW.arm_hd_w01 = K => {   // 쇠 투구: 쇠띠로 이은 둥근 투구, 코 가리개·볼 가리개, 이마 띠에 징
+AA_DRAW.arm_hd_w01 = K => {   // 쇠 투구: 쇠띠로 이은 둥근 투구, 코 가리개·볼 가리개, 이마 띠에 징, 꼭대기에 붉은 말총 깃(12/10)
+  const hair = (x, y) => ((x * 2 + (y >> 2)) % 3 === 0 ? -.32 : .06) + (aaHash(x, y) > .85 ? -.15 : 0);
+  K.tube([[19.6, 3.4], [24.4, 6.4], [26.8, 11], [27.2, 16.6]], [2.2, .7], 'crimson', { tex: hair, lift: -.15 });   // 등으로 늘어진 말총 자락 (투구 뒤)
   K.shape(aaRect(12, 17, 20, 26), 'dark', { n: 'flat', bevel: 0, edge: false });   // 얼굴 구멍
   for (const s of [-1, 1]) {   // 볼 가리개
     const X = x => 16 + s * x;
@@ -1694,9 +1696,10 @@ AA_DRAW.arm_hd_w01 = K => {   // 쇠 투구: 쇠띠로 이은 둥근 투구, 코
   K.shape(aaRect(14.6, 2.5, 17.4, 16), 'iron', { n: 'cylx', bevel: 0, lift: .25 });   // 가운데 등줄
   K.shape(aaAnd(aaEll(16, 16.5, 11.8, 13.5), aaRect(0, 14.6, 32, 18.4)), 'iron', { n: 'cyly', bevel: 0, lift: .08 });   // 이마 띠
   K.shape(aaPoly([[14.6, 17], [17.4, 17], [17.6, 25], [16, 26.6], [14.4, 25]]), 'iron', { n: 'cylx', bevel: 0, lift: .15 });   // 코 가리개
-  K.shape(aaEll(16, 2.9, 2, 1.7), 'iron', { n: 'dome', bevel: 0, lift: .2 });   // 꼭지
+  K.shape(aaPoly([[14.2, 11.4], [12.4, 7], [12.8, 3], [14.6, .6], [17.4, 0], [20.2, 1], [22.2, 3.6], [22, 7], [19.6, 9.4], [17.8, 11.4]]), 'crimson', { n: 'cylx', bevel: 1, tex: hair, lift: .1 });   // 붉은 말총 깃
+  K.shape(aaRect(14, 10.4, 18, 12.8), 'brass', { n: 'cylx', bevel: 0, lift: .1 });   // 깃 꽂개
   for (const x of [7, 10, 13, 19, 22, 25]) K.rivet(x, 16);
-  for (const [x, y] of [[16, 6], [16, 10], [16, 13], [8, 21], [23, 21]]) K.rivet(x, y);
+  for (const [x, y] of [[16, 14.4], [8, 21], [23, 21]]) K.rivet(x, y);
 };
 AA_DRAW.arm_ch_w01 = K => {   // 사슬 셔츠: 짧은 소매 사슬옷, 누빈 깃, 가죽 허리띠와 놋쇠 버클
   const mail = (x, y) => (((x + (y >> 1)) & 1) ? -.42 : .12) + ((y & 1) ? -.12 : 0);
@@ -1922,7 +1925,8 @@ AA_DRAW.arm_hd_003 = K => {   // 갑충 투구: 바위 갑충 머리 껍질, 가
   }
   K.shape(aaAnd(aaEll(16, 17.4, 11, 12.6), aaRect(0, 0, 32, 21)), 'chitin', Object.assign({ n: 'dome', bevel: 1.5, tex: (x, y) => (y === 9 || y === 13 ? -.35 : 0) }, aaShell));   // 머리 껍질
   K.line(16, 6, 16, 20, 'chitin', 0).line(17, 6, 17, 20, 'chitin', 3);   // 가운데 이음
-  K.tube([[16.4, 9.4], [15.8, 5.6], [17, 2.2], [19.4, 1.4]], [2.4, .6], 'chitin', Object.assign({ ring: t => (t < .2 ? -.1 : .05) }, aaShell));   // 뿔
+  K.tube([[16.2, 12], [15, 6.6], [15.8, 2.4], [19, .4], [22.6, 1.2]], [3, .6], 'chitin', Object.assign({ ring: t => (t < .15 ? -.1 : t > .8 ? -.2 : .05) + (t > .2 && t < .6 && Math.sin(t * 46) > .7 ? -.25 : 0), lift: .7, edge: true }, aaShell));   // 큰 장수풍뎅이 뿔 (12/10 더 크게)
+  K.tube([[15.4, 6.8], [12.4, 5.6], [11.2, 3.4]], [1.2, .4], 'chitin', Object.assign({ lift: .5 }, aaShell));   // 뿔 곁가지
   for (const s of [-1, 1]) { K.shape(aaPoly([[16 + s * 3.6, 17.4], [16 + s * 9.4, 16.6], [16 + s * 9, 18.6], [16 + s * 4, 19]]), 'dark', { n: 'flat', bevel: 0, edge: false }); }   // 눈 틈
   K.px(10, 7, 'chitin', 5).px(11, 6, 'chitin', 5);
 };

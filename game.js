@@ -14526,18 +14526,18 @@ function killEnemyNow(e) {
 // 뿌리 거인 오르둔 falls: a shower of loot, and it grows back when the forest is laid out again
 const BOSS_NAME = '뿌리 거인 오르둔';
 const BOSSES = {
-  ordun: { name: BOSS_NAME, home: '무너진 사당의 주인', uq: ['uq_ordun', 'uq_ordun2', 'uq_ordun3'], uqChance: .2 },
-  keeper: { name: '등대지기 망령 하르벤', home: '숨은 보스 · 가라앉은 등대', uq: ['uq_keeper', 'uq_keeper2', 'uq_keeper3'], uqChance: .25 },
-  queen: { name: '검은물 거한 두르감', home: '안개 늪의 주인', uq: ['uq_queen', 'uq_queen2', 'uq_queen3'], uqChance: .2 },
-  redback: { name: '붉은등 우두머리', home: '붉은 협곡의 주인', uq: ['uq_redback', 'uq_redback2'], uqChance: .2 },
-  frost: { name: '서리 거인 이스베른', home: '서리 고원의 주인', uq: ['uq_frost', 'uq_frost2', 'uq_frost3'], uqChance: .2 },
-  lord: { name: '빈 왕좌의 성주', home: '무너진 성채의 주인', uq: ['uq_lord', 'uq_lord2', 'uq_lord3'], uqChance: .2 },
-  ashlord: { name: '재의 군주', home: '잿빛 화산의 주인', uq: ['uq_ash2', 'uq_ash3', 'uq_ash4'], uqChance: .2 },
-  stormward: { name: '번개빛 수호자', home: '폭풍 첨탑의 주인', uq: ['uq_storm', 'uq_storm2', 'uq_storm3', 'uq_storm4'], uqChance: .2 },
+  ordun: { name: BOSS_NAME, home: '무너진 사당의 주인', uq: ['uq_ordun', 'uq_ordun2', 'uq_ordun3'], uqChance: .12 },
+  keeper: { name: '등대지기 망령 하르벤', home: '숨은 보스 · 가라앉은 등대', uq: ['uq_keeper', 'uq_keeper2', 'uq_keeper3'], uqChance: .15 },
+  queen: { name: '검은물 거한 두르감', home: '안개 늪의 주인', uq: ['uq_queen', 'uq_queen2', 'uq_queen3'], uqChance: .12 },
+  redback: { name: '붉은등 우두머리', home: '붉은 협곡의 주인', uq: ['uq_redback', 'uq_redback2'], uqChance: .12 },
+  frost: { name: '서리 거인 이스베른', home: '서리 고원의 주인', uq: ['uq_frost', 'uq_frost2', 'uq_frost3'], uqChance: .12 },
+  lord: { name: '빈 왕좌의 성주', home: '무너진 성채의 주인', uq: ['uq_lord', 'uq_lord2', 'uq_lord3'], uqChance: .12 },
+  ashlord: { name: '재의 군주', home: '잿빛 화산의 주인', uq: ['uq_ash2', 'uq_ash3', 'uq_ash4'], uqChance: .12 },
+  stormward: { name: '번개빛 수호자', home: '폭풍 첨탑의 주인', uq: ['uq_storm', 'uq_storm2', 'uq_storm3', 'uq_storm4'], uqChance: .12 },
   riftlord: { name: '균열의 군주', home: '균열 심층', uq: [], uqChance: 0 },
-  rift: { name: '틈을 지키는 것', home: '별빛 틈 · 마지막 보스', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .25 },
+  rift: { name: '틈을 지키는 것', home: '별빛 틈 · 마지막 보스', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .15 },
   dragon: { name: '하늘을 가른 용 아그나르', home: '틈 너머 · 마지막 보스의 짐승', uq: [], uqChance: 0 },   // dragon.js: 틈을 지키는 것이 처음 쓰러지면 불러내요
-  rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .25 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
+  rift_true: { name: '틈의 주인', home: '틈을 지키는 것 · 참모습', uq: ['uq_rift', 'uq_rift2', 'uq_rift3', 'uq_rift4'], uqChance: .15 },   // 용의 불을 삼킨 참모습 (bossId는 그대로 rift)
 };
 const bossOf = e => { const b = BOSSES[e.trueForm ? 'rift_true' : e.bossId || e.kind || 'ordun']; return e.riftWard ? e._wardOf || (e._wardOf = { ...b, name: `균열의 문지기 · ${b.name}`, home: '균열 5층마다', uq: [], uqChance: 0 }) : b; };   // 균열의 문지기(5층마다)는 그 보스 그대로이되 이름 앞에 붙이고 고유는 안 떨어뜨림
 // a boss goes out big (after pixelfx's big-explosion and shatter-death): a long freeze on a white body, a huge poof,
@@ -14631,7 +14631,7 @@ function bossDown(e) {
   C.uqGot = C.uqGot || {};
   // each boss has its own set: a roll picks one, preferring ones you have not found; the third kill guarantees a new one
   const list = [].concat(B.uq || []), fresh = list.filter(id => !C.uqGot[id]);
-  const uq = list.length && (Math.random() < B.uqChance || (nth >= 3 && fresh.length && nth % 3 === 0));
+  const uq = list.length && (Math.random() < B.uqChance || (nth >= UQ_PITY && fresh.length && nth % UQ_PITY === 0));   // 12/10 너프: 20% → 12%, 세 번째 → 네 번째마다
   let uqId = null;
   if (uq) { const pool = fresh.length ? fresh : list, id = pool[Math.floor(Math.random() * pool.length)]; uqId = id; C.uqGot[id] = true; dropAt(e.x, e.y, { item: makeItem(id, 5, e.lvl + 1) }); }
   gainXp(mobXp(e.lvl) * 25);

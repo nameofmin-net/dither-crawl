@@ -26,7 +26,7 @@ DN.PHASE = { 8: { kind: 'web', n: 6, r: [1.8, 2.5], say: '여왕이 바닥에 �
 // 깊은 틈: 바닥이 안 보이는 굴 속 낭떠러지, 거미줄 다리
 DN.PIT = { chasm: { depth: 6, wall: [[22, 18, 28], [38, 32, 46], [56, 50, 66], [80, 72, 92]], deep: [5, 4, 9] } };
 DN.BRIDGE = { chasm: 'web' };
-DN.BOSSES = { brood: { name: '거미 여왕 아르케나', home: '거미 동굴의 주인', uq: ['uq_brood', 'uq_brood2', 'uq_brood3'], uqChance: .2 } };
+DN.BOSSES = { brood: { name: '거미 여왕 아르케나', home: '거미 동굴의 주인', uq: ['uq_brood', 'uq_brood2', 'uq_brood3'], uqChance: .12 } };
 DN.BOSS_LINE = { brood: '쉿… 따뜻하지? 내 아이들이 이 빛을 좋아해. 너도 곱게 감싸 줄게.' };
 DN.BOSS_TINT = { brood: [[58, 40, 62], [214, 40, 58]] };
 DN.BOSS_VOX = { brood: 'brood' };
@@ -1045,7 +1045,7 @@ DN.GATE[9] = { kind: 'lift', stone: [74, 58, 44], door: [104, 76, 46], band: [64
 DN.PHASE[9] = { kind: 'caltrop', n: 6, r: [1.8, 2.5], say: '짤그락이 마름쇠를 쫙 뿌렸어요! 밟으면 느려지고 찔려요 · 구르면 괜찮아요', crack: [60, 44, 30], warn: [255, 210, 90], dust: [120, 96, 66] };
 DN.PIT.shaft = { depth: 6, wall: [[28, 20, 14], [46, 34, 24], [64, 48, 34], [86, 66, 46]], deep: [6, 4, 3] };
 DN.BRIDGE.shaft = 'wood';
-Object.assign(DN.BOSSES, { gobking: { name: '고블린 왕 짤그락', home: '고블린 소굴의 왕', uq: ['uq_gobking', 'uq_gobking2'], uqChance: .2 } });
+Object.assign(DN.BOSSES, { gobking: { name: '고블린 왕 짤그락', home: '고블린 소굴의 왕', uq: ['uq_gobking', 'uq_gobking2'], uqChance: .12 } });
 Object.assign(DN.BOSS_LINE, { gobking: '킥킥킥… 반짝이는 건 전부 내 거야! 얘들아, 저 녀석 주머니부터 털어라!' });
 Object.assign(DN.BOSS_TINT, { gobking: [[84, 110, 50], [255, 204, 70]] });
 Object.assign(DN.BOSS_VOX, { gobking: 'gobking' });
@@ -3418,7 +3418,7 @@ const WC = { hide: [154, 128, 96], back: [118, 96, 72], belly: [226, 208, 170], 
 const SURFACED = new Set(['up', 'tailW', 'tail', 'rollW', 'roll', 'blowW', 'blow', 'inhaleW', 'inhale', 'chompW', 'chomp', 'callW']);
 const WA = { breachW: 1.0, breach: 1.25, bulge: .9, surface: .55, tailW: .75, tail: .32, rollW: .7, roll: .45, blowW: .6, blow: .7, inhaleW: .45, inhale: 1.9, chompW: .22, chomp: .3, diveW: .75, callW: 1.1 };
 DN.WA = WA;
-Object.assign(DN.BOSSES, { sandwhale: { name: '모래고래 우르사크', home: '모래 바다의 주인', uq: ['uq_whale', 'uq_whale2'], uqChance: .2 } });
+Object.assign(DN.BOSSES, { sandwhale: { name: '모래고래 우르사크', home: '모래 바다의 주인', uq: ['uq_whale', 'uq_whale2'], uqChance: .12 } });
 Object.assign(DN.BOSS_LINE, { sandwhale: '우우우우… (모래 밑 깊은 곳에서 노래가 울려요. 등 위의 폐허가 천천히 솟아올라요)' });
 Object.assign(DN.BOSS_TINT, { sandwhale: [[150, 126, 96], [255, 184, 60]] });
 Object.assign(DN.BOSS_VOX, { sandwhale: 'sandwhale' });
@@ -3950,7 +3950,7 @@ DN.GATE[11] = { kind: 'swing', stone: [98, 84, 70], door: [100, 72, 48], band: [
 DN.PHASE[11] = { kind: 'rune', n: 5, r: [1.7, 2.3], say: '바르곤이 주술 가면을 썼어요! 초록 고리 안에 오래 서 있으면 사슬에 묶여요 · 고리 밖으로', crack: [30, 80, 52], warn: [150, 255, 190], dust: [120, 110, 96] };
 DN.PIT.spring = { lvl: .3, wall: [[70, 58, 46], [106, 86, 64], [156, 128, 92], [210, 188, 150]], water: [[30, 82, 92], [48, 118, 124], [82, 160, 156], [142, 204, 192], [228, 246, 238]], flow: .22 };
 DN.BRIDGE.spring = 'stone';
-Object.assign(DN.BOSSES, { ogrechief: { name: '오우거 대족장 바르곤', home: '오우거 동굴의 대족장', uq: ['uq_ogre', 'uq_ogre2'], uqChance: .2 } });
+Object.assign(DN.BOSSES, { ogrechief: { name: '오우거 대족장 바르곤', home: '오우거 동굴의 대족장', uq: ['uq_ogre', 'uq_ogre2'], uqChance: .12 } });
 Object.assign(DN.BOSS_LINE, { ogrechief: '크르르… 작은 고기. 냄새 좋다. 바르곤 배고프다. 아주, 아주 많이!' });
 Object.assign(DN.BOSS_TINT, { ogrechief: [[130, 110, 92], [255, 170, 70]] });
 Object.assign(DN.BOSS_VOX, { ogrechief: 'ogrechief' });
@@ -6999,7 +6999,7 @@ const DN = window.DN, TAU = Math.PI * 2;
 const isCap = e => e && e.dn === 'corsair';
 DN.isCorsair = isCap;
 Object.assign(DN.KIND_RES, { corsair: { fire: -10, cold: 15, light: -20 } });
-Object.assign(DN.BOSSES, { corsair: { name: '붉은수염 선장 모르그', home: '검은 돛 해적선의 선장', uq: ['uq_corsair', 'uq_corsair2', 'uq_corsair3'], uqChance: .2 } });
+Object.assign(DN.BOSSES, { corsair: { name: '붉은수염 선장 모르그', home: '검은 돛 해적선의 선장', uq: ['uq_corsair', 'uq_corsair2', 'uq_corsair3'], uqChance: .12 } });
 Object.assign(DN.BOSS_LINE, { corsair: '하하하! 사냥선 따위로 내 배에 올라와? 좋아, 이 닻 맛을 보여 주마. 바다 밑까지 박아 주지!' });
 Object.assign(DN.BOSS_TINT, { corsair: [[200, 120, 84], [255, 190, 90]] });
 Object.assign(DN.BOSS_VOX, { corsair: 'corsair' });

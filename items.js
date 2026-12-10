@@ -334,6 +334,23 @@ const BASES = {
     desc: '협곡 바닥에서 주운 붉은 돌을 둥글게 갈아 꿴 염주예요. 가운데 호박빛 큰 구슬 밑으로 붉은 술이 늘어져요.' },
   acc_rl_m03: { name: '순례자의 조롱박', type: '유물', slot: 'relic', req: 1, region: 10, accent: [214, 150, 70], gourd: [214, 150, 70], imp: { regen: 3 }, icon: 'acc_rl_001',
     desc: '물을 담아 허리에 차는 잘록한 조롱박이에요. 나무 마개를 끼우고 붉은 끈으로 묶었어요. 사막에선 이 한 모금이 목숨이에요.' },
+  // 수도사 장비 · 성채·서리 구간 (12/10): 여덟 다 새로, 서리 고원(region 3). 흰 털·쪽빛 무명·얼음 구슬
+  arm_hd_m04: { mat: 'fur', name: '설산 수행 머리띠', type: '투구', slot: 'head', req: 1, region: 3, armor: 9, hp: 16, color: [232, 236, 242], color2: [64, 96, 146], tails: [64, 96, 146], muffs: [232, 236, 242], flake: [196, 236, 255], imp: { res_cold: 8 }, icon: 'arm_hd_001',
+    desc: '흰 털을 두툼하게 덧댄 머리띠예요. 귀까지 털로 덮고, 이마엔 녹지 않는 얼음 결정을 달았어요. 쪽빛 끝자락이 눈보라에 길게 날려요.' },
+  arm_ch_m04: { mat: 'cloth', name: '털 덧댄 도복', type: '상의', slot: 'chest', style: 'coat', req: 1, region: 3, armor: 15, hp: 36, color: [70, 98, 140], color2: [52, 72, 106], stripe: [52, 72, 106], fur: [236, 238, 242], sash: [168, 52, 46], tabard: false, imp: { res_cold: 10 }, icon: 'arm_ch_001',
+    desc: '쪽빛 무명을 두 겹으로 누빈 도복이에요. 깃과 소맷부리에 흰 털을 두툼하게 덧대고, 붉은 허리 천을 질끈 맸어요.' },
+  arm_gl_m04: { mat: 'cloth', name: '털 손목 붕대', type: '장갑', slot: 'hands', req: 1, region: 3, armor: 6, hp: 10, color: [218, 214, 204], color2: [64, 96, 146], wfur: [236, 238, 242], imp: { aspd: 5 }, icon: 'arm_gl_001',
+    desc: '언 손이 갈라지지 않게 무명 붕대를 감고, 손목엔 흰 털 토시를 끼웠어요. 쪽빛 끈으로 묶었어요.' },
+  arm_bt_m04: { mat: 'cloth', name: '눈길 각반', type: '장화', slot: 'feet', req: 1, region: 3, armor: 6, hp: 10, color: [226, 230, 236], color2: [64, 96, 146], wraps: [64, 96, 146], snowshoe: [150, 108, 64], imp: { move: 5 }, icon: 'arm_bt_001',
+    desc: '털 버선 위로 정강이를 쪽빛 끈으로 감은 각반이에요. 발밑엔 나뭇가지를 휘어 엮은 설피를 매달아 깊은 눈에도 빠지지 않아요.' },
+  arm_ck_m04: { mat: 'fur', name: '설산 어깨 털', type: '망토', slot: 'cloak', cloak: 'pelt', req: 1, region: 3, armor: 7, hp: 12, color: [230, 234, 240], color2: [150, 160, 178], imp: { res_cold: 6 }, icon: 'arm_ck_001',
+    desc: '설산 흰 표범의 털가죽을 통째로 어깨에 걸쳤어요. 앞발 두 짝이 가슴 위로 늘어지고, 등에는 잿빛 얼룩이 남아 있어요.' },
+  acc_rg_m04: { name: '털실 매듭 반지', type: '반지', slot: 'ring', req: 1, region: 3, accent: [150, 214, 244], imp: { aspd: 5 }, icon: 'acc_rg_001',
+    desc: '흰 털실과 쪽빛 털실을 꼬아 매듭지은 반지예요. 매듭 가운데 작은 얼음 구슬을 끼웠어요.' },
+  acc_nk_m04: { name: '얼음 구슬 염주', type: '목걸이', slot: 'neck', req: 1, region: 3, accent: [214, 244, 255], beads: [[168, 220, 246], [92, 146, 200]], icy: 1, imp: { atk: 11 }, icon: 'acc_nk_001',
+    desc: '설산 얼음 동굴에서 캔 얼음 구슬을 꿴 염주예요. 가운데 길쭉한 얼음 결정은 손에 쥐어도 녹지 않고 차갑게 빛나요.' },
+  acc_rl_m04: { name: '얼음 속 꽃', type: '유물', slot: 'relic', req: 1, region: 3, accent: [214, 56, 72], iceflower: [178, 226, 250], imp: { regen: 4 }, icon: 'acc_rl_001',
+    desc: '눈 속에 피었다가 그대로 얼어붙은 붉은 꽃이에요. 얼음 덩이를 끈에 묶어 차고 다니면 꽃잎이 아직 살아 있는 듯 붉어요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -873,7 +890,7 @@ function chestStyle(id) {
   return 'tunic';
 }
 function handStyle(id) { const b = typeof BASES !== 'undefined' && BASES[id]; if (!b) return 'glove'; const n = b.name;
-  return /손목띠/.test(n) ? 'wrap' : /벙어리/.test(n) ? 'mitten' : /건틀릿|손아귀/.test(n) || b.mat === 'plate' ? 'gauntlet' : 'glove'; }
+  return /손목띠|붕대/.test(n) ? 'wrap' : /벙어리/.test(n) ? 'mitten' : /건틀릿|손아귀/.test(n) || b.mat === 'plate' ? 'gauntlet' : 'glove'; }
 // 망토 모양 (12/4): 바탕의 cloak 값 (game.js CLOAK_STYLE)
 function cloakStyle(id) { const b = typeof BASES !== 'undefined' && BASES[id]; return (b && b.cloak) || 'cape'; }
 function footStyle(id) { const b = typeof BASES !== 'undefined' && BASES[id]; if (!b) return 'boot'; const n = b.name;
@@ -1681,7 +1698,7 @@ function weaponArt(baseId) {
 }
 /* ---------- 방어구·장신구 그림 32x32 (12/10): 무기처럼 장비마다 따로 그린다 ----------
    부위(part)마다 모양(안쪽 판정)과 겉면 방향(normal)을 정하면 왼쪽 위 빛으로 재질 띠(6단)에서 색을 고르고,
-   쇠는 반짝임, 앞 부위가 뒤 부위에 짙은 이음선, 바깥은 짙은 테두리. 그림 함수는 AA_DRAW[id] (지금은 전사 전 구간, 수도사 숲·늪·협곡 구간) */
+   쇠는 반짝임, 앞 부위가 뒤 부위에 짙은 이음선, 바깥은 짙은 테두리. 그림 함수는 AA_DRAW[id] (지금은 전사 전 구간, 수도사 숲·늪·협곡·서리 구간) */
 const AA_RAMP = {   // 짙음 → 밝음 (그늘은 푸르게·보라로, 빛은 따뜻하게)
   iron:   ['#1a1b24', '#30343f', '#4c5260', '#717886', '#9ea5b0', '#d4d9de'],
   steel:  ['#181a26', '#2c3346', '#475268', '#6c7a92', '#9eabbe', '#dbe3ec'],
@@ -1719,6 +1736,8 @@ const AA_RAMP = {   // 짙음 → 밝음 (그늘은 푸르게·보라로, 빛은
   lotus:  ['#280c18', '#501a30', '#82304c', '#b04c6a', '#d87c94', '#f6b6c6'],   // 연꽃잎
   sand:   ['#2c1e12', '#5a3e22', '#8a6438', '#b48c52', '#d8b474', '#f2d8a2'],   // 모래 빛 천·갈대
   gourd:  ['#2a1408', '#562a10', '#88481c', '#b8702e', '#dc9c4c', '#f6c87c'],   // 조롱박
+  ice:    ['#0e1a2c', '#1c3a5a', '#2f6690', '#5598c4', '#94cdea', '#e8fbff'],   // 얼음 결정·얼음 구슬
+  slate:  ['#0e121c', '#1c2638', '#2c3d58', '#41587c', '#5f7aa0', '#8aa4c4'],   // 쪽빛 무명
 };
 const AA_METAL = new Set(['iron', 'steel', 'silver', 'brass', 'scrap', 'copper', 'basalt']);
 const AA_RGB = Object.fromEntries(Object.entries(AA_RAMP).map(([k, v]) => [k, v.map(icHex)]));
@@ -2876,6 +2895,121 @@ AA_DRAW.acc_rl_m03 = K => {   // 순례자의 조롱박: 잘록한 조롱박, �
   K.shape(aaEll(19.6, 16.6, 1.6, 1.4), 'crimson', { n: 'dome', bevel: 0, lift: .2 });
   K.tube([[20, 17.8], [21.4, 21], [20.6, 23.4]], .55, 'crimson', { lift: -.05 });
   K.line(10.4, 19, 9.6, 24.6, 'gourd', 5).line(9.6, 24.6, 10.6, 27, 'gourd', 4);   // 빛
+};
+
+// ── 수도사 · 성채·서리 구간 (흰 털·쪽빛 무명·얼음 구슬) ──
+const aaFur = (x, y) => (aaHash(x, y) > .86 ? -.26 : aaHash(y, x) > .8 ? .12 : 0) + (((x + y * 2) % 5) === 0 ? -.14 : 0) + .06;   // 흰 털결
+const aaFluff = (K, cx, cy, rx, ry, lift = 0, n = 'dome') => {   // 둥근 털 뭉치 (가장자리가 보송보송)
+  const fz = (x, y) => { const a = Math.atan2(y - cy, x - cx), w = 1 + Math.sin(a * 7 + cx) * .1 + Math.sin(a * 13 + cy) * .06; return ((x - cx) / (rx * w)) ** 2 + ((y - cy) / (ry * w)) ** 2 <= 1; };
+  K.shape(fz, 'snow', { n, bevel: Math.min(rx, ry) * .45, lift, tex: aaFur });
+};
+AA_DRAW.arm_hd_m04 = K => {   // 설산 수행 머리띠: 흰 털을 두툼하게 덧댄 고리, 귀를 덮는 털 뭉치 둘, 이마의 얼음 결정, 뒤에서 날리는 쪽빛 끝자락
+  for (const [pts, r, lift] of [[[[23.4, 9], [26.4, 13], [26, 19], [28.6, 24.4], [27.6, 30.4]], [1.6, 1.1], -.2], [[[24.6, 8.6], [28.8, 11.6], [29.6, 17], [31, 22]], [1.6, 1.1], -.08]])
+    K.tube(pts, r, 'slate', { lift, ring: t => (Math.sin(t * 15) > .55 ? -.4 : 0) });   // 쪽빛 끝자락 (뒤로)
+  const cx = 15, cy = 9.4;
+  aaRing(K, cx, cy, 4.4, [11.4, 6.2], [9.2, 4.6], 'snow', { tex: (x, y, s, f) => aaFur(x, y) + (!f ? -.25 : 0) });   // 털 고리
+  for (let a = 0; a < 6.283; a += .42) { const x = cx + Math.cos(a) * 11.4, y = cy + Math.sin(a) * 6.2 + (Math.sin(a) > 0 ? 4.4 : 0); if (Math.sin(a) < -.2) continue; K.shape(aaEll(x, y, 1.4, 1.2), 'snow', { n: 'dome', bevel: 0, lift: -.05, tex: aaFur }); }   // 보송한 가장자리
+  aaFluff(K, 4.8, 15.6, 4.4, 5.4, -.04);   // 왼 귀 털
+  aaFluff(K, 25.4, 15.4, 4.4, 5.4, .1);   // 오른 귀 털
+  K.shape(aaEll(23.6, 8.2, 2.2, 2), 'slate', { n: 'dome', bevel: .6, lift: -.05 });   // 뒤 매듭
+  const cr = aaPoly([[15, 11.6], [18, 16.6], [15, 22.2], [12, 16.6]]);   // 이마 얼음 결정
+  K.shape(cr, 'ice', { n: (x, y) => [x < 15 ? -.6 : .5, y < 16.6 ? -.6 : .35, .6], bevel: 0, lift: .2, shine: 1, sharp: 5 });
+  K.line(10.4, 16.6, 12, 16.6, 'ice', 4).line(18, 16.6, 19.6, 16.6, 'ice', 3);   // 곁가지
+  K.line(11.6, 13.6, 12.8, 14.6, 'ice', 4).line(18.4, 13.6, 17.2, 14.6, 'ice', 4);
+  K.px(14, 14, 'ice', 5).px(15, 12, 'ice', 5);
+};
+AA_DRAW.arm_ch_m04 = K => {   // 털 덧댄 도복: 쪽빛 무명을 가로로 누빈 긴 도복, 넓은 소매 끝 흰 털, 깃을 따라 두툼한 흰 털, 붉은 허리 천
+  const quilt = (x, y) => (y % 4 === 0 ? -.32 : 0) + (Math.sin(x * 1.3) > .86 && y > 21 ? -.2 : 0);
+  for (const s of [-1, 1]) {   // 넓은 소매
+    const X = x => 16 + s * x;
+    K.shape(aaPoly([[X(6.6), 5.4], [X(10.4), 6], [X(15.2), 18.6], [X(15.4), 21], [X(10.2), 21.6], [X(8.4), 14]]), 'slate', { n: (x, y) => [s * .5, .05, .85], bevel: 1, lift: s > 0 ? -.12 : 0, tex: quilt });
+    aaFluff(K, X(12.8), 22.2, 3.4, 2.3, s > 0 ? -.05 : .05, 'cylx');   // 소맷부리 털
+  }
+  K.shape(aaPoly([[10, 4], [22, 4], [24, 8], [24.4, 27], [25.4, 30.6], [6.6, 30.6], [7.6, 27], [8, 8]]), 'slate', { n: 'cylx', bevel: 1.1, tex: quilt });   // 몸판
+  K.shape(aaRect(6.8, 28.6, 25.2, 30.6), 'slate', { n: 'cylx', bevel: 0, lift: -.3, edge: false });   // 단
+  K.shape(aaRect(7.6, 17.4, 24.4, 21), 'crimson', { n: 'cyly', bevel: 0, lift: .05, tex: (x, y) => (y === 19 ? -.25 : 0) });   // 붉은 허리 천
+  K.shape(aaEll(20.6, 19.2, 2.1, 1.8), 'crimson', { n: 'dome', bevel: 0, lift: .2 });   // 매듭
+  K.tube([[21, 21], [21.8, 24.6], [21, 28]], [1.2, .9], 'crimson', { lift: .05 }).tube([[19.8, 21], [19, 24], [19.4, 26.6]], [1.1, .8], 'crimson', { lift: -.12 });
+  for (let i = 0; i <= 7; i++) { const t = i / 7, x = 10.6 + t * 8.6, y = 4.4 + t * 12.4; K.shape(aaEll(x, y, 2.3, 1.9), 'snow', { n: 'dome', bevel: .5, lift: .05 - t * .08, tex: aaFur }); }   // 엇갈린 깃 털 (왼섶 위로)
+  for (let i = 0; i <= 3; i++) { const t = i / 3, x = 21.2 - t * 3.6, y = 4.6 + t * 5; K.shape(aaEll(x, y, 2, 1.7), 'snow', { n: 'dome', bevel: .4, lift: -.06, tex: aaFur }); }
+  K.shape(aaAnd(aaEll(16, 4.2, 6.4, 2.6), aaNot(aaEll(16, 3.6, 3.6, 1.4))), 'snow', { n: 'cyly', bevel: .6, lift: .1, tex: aaFur });   // 목 둘레 털
+  K.shape(aaEll(16, 3.6, 3.6, 1.4), 'dark', { n: 'flat', bevel: 0, edge: false });
+};
+AA_DRAW.arm_gl_m04 = K => {   // 털 손목 붕대: 무명 붕대를 감은 손, 손목에 끼운 흰 털 토시, 쪽빛 끈 매듭과 늘어진 끈
+  aaWrapHand(K, false, 'linen');
+  aaFluff(K, 15.4, 24.8, 8.6, 5.4, .08, 'cylx');   // 털 토시
+  K.tube([[8.2, 23.6], [12, 25.4], [16, 25.8], [20, 25.4], [23.4, 23.8]], .75, 'slate', { lift: .2, ring: t => ((t * 18 | 0) % 2 ? -.3 : .1) });   // 쪽빛 끈
+  K.shape(aaEll(21.6, 25, 1.6, 1.4), 'slate', { n: 'dome', bevel: 0, lift: .25 });   // 매듭
+  K.tube([[22, 26.4], [23.6, 28.6], [23, 31]], .55, 'slate', { lift: .05 }).tube([[22.8, 26], [25.4, 27.6], [26.6, 30.4]], .55, 'slate', { lift: -.05 });
+};
+AA_DRAW.arm_bt_m04 = K => {   // 눈길 각반 (두 짝): 흰 털 버선에 쪽빛 끈을 엇갈려 감은 정강이, 발밑에 나뭇가지를 휘어 엮은 둥근 설피
+  const shoe = (cx, cy, lift) => {   // 설피: 비스듬히 누운 둥근 나무 테, 안은 엮은 끈 (사이로 비침)
+    const o = aaEll(cx, cy, 7.4, 4.8), i = aaEll(cx, cy, 5.8, 3.4);
+    K.shape(aaAnd(o, aaNot(i)), 'horn', { n: (x, y) => [(x - cx) / 9, (y - cy) / 5, .7], bevel: 0, lift: lift + .15, tex: (x, y) => ((x * 2 + y) % 5 === 0 ? -.3 : .05) });   // 휜 나무 테
+    for (let x = Math.floor(cx - 6); x <= cx + 6; x++) for (let y = Math.floor(cy - 4); y <= cy + 4; y++) if (i(x + .5, y + .5) && ((((x - y) % 3) + 3) % 3 === 0 || (((x + y) % 3) + 3) % 3 === 0)) K.px(x, y, 'linen', y > cy ? 4 : 2);   // 엮은 끈
+  };
+  const one = (cx, cy, top, lift) => {
+    shoe(cx, cy, lift - .1);
+    K.shape(aaPoly([[cx - 3, cy - 3], [cx + 3, cy - 3], [cx + 3.4, cy + .4], [cx - 3.4, cy + .4]]), 'snow', { n: 'cylx', bevel: 0, lift: lift - .05, tex: aaFur });   // 털 버선발
+    K.shape(aaPoly([[cx - 3.4, top], [cx + 3.4, top], [cx + 3, cy - 2.6], [cx - 3, cy - 2.6]]), 'snow', { n: 'cylx', bevel: 0, lift: lift + .1, tex: (x, y) => (aaHash(x, y) > .8 ? -.2 : 0) });   // 털 버선 정강이
+    for (let y = top + 4.2; y <= cy - 7; y += 5.2) { K.line(cx - 3.2, y, cx + 3.2, y + 2.8, 'slate', 3); K.line(cx + 3.2, y, cx - 3.2, y + 2.8, 'slate', 2); }   // 엇갈린 쪽빛 끈
+    K.tube([[cx - 3.4, cy - .8], [cx, cy + .2], [cx + 3.4, cy - .8]], .7, 'slate', { lift: lift + .2 });   // 설피 묶은 끈
+    aaFluff(K, cx, top + .8, 4.8, 2.6, lift + .1, 'dome');   // 무릎 아래 털 단
+  };
+  one(9, 22.6, 1.6, -.2);
+  one(22.6, 26.4, 5.4, 0);
+};
+AA_DRAW.arm_ck_m04 = K => {   // 설산 어깨 털: 흰 표범 털가죽을 통째로 걸친 어깨 털, 위에 머리 가죽(둥근 귀·옅은 눈), 양옆으로 늘어진 앞발, 잿빛 고리 얼룩
+  const body = aaOr(aaPoly([[8.4, 9], [23.6, 9], [27.4, 12.4], [30.2, 21.6], [16, 24.6], [1.8, 21.6], [4.6, 12.4]]), aaEll(16, 21.2, 14.2, 3.6));
+  K.shape(body, 'snow', { n: (x, y) => [Math.sin((x - 2) * .55) * .35 + (x - 16) / 30, -.2, .8], bevel: 1.2, lift: -.06, tex: aaFur });
+  for (let x = 3; x <= 29; x += 2) { const yb = 21.2 + 3.6 * Math.sqrt(Math.max(0, 1 - ((x - 16) / 14.2) ** 2)); K.shape(aaEll(x, yb + .4, 1.2, 1.5), 'snow', { n: 'dome', bevel: 0, lift: -.12, tex: aaFur }); }   // 털 단
+  const ros = (x, y) => { for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-2, 0], [2, 0], [-1, 1], [1, 1]]) if (K.has(x + dx, y + dy)) K.px(x + dx, y + dy, 'stone', (dx + dy) & 1 ? 3 : 4); };
+  for (const [x, y] of [[11, 14.6], [21, 14.6], [16, 19], [9, 21], [23, 21], [16, 13.4]]) ros(x, y);   // 표범 고리 얼룩
+  for (const s of [-1, 1]) {   // 양옆으로 늘어진 앞발
+    const X = x => 16 + s * x, lift = s > 0 ? -.02 : .1;
+    K.tube([[X(10.6), 10], [X(11.6), 17], [X(11.4), 24.4]], [2.4, 2], 'snow', { lift, tex: aaFur });
+    K.shape(aaEll(X(11.4), 26.2, 2.8, 2.3), 'snow', { n: 'dome', bevel: .6, lift: lift + .05, tex: aaFur });   // 발
+    for (const d of [-1.5, 0, 1.5]) K.px(Math.round(X(11.4) + d), 28.4, 'bone', 4).px(Math.round(X(11.4) + d), 29, 'dark', 2);   // 발톱
+    ros(Math.round(X(11.4)), 18);
+  }
+  for (const s of [-1, 1]) aaFluff(K, 16 + s * 4.4, 2.8, 2, 1.8, .05);   // 둥근 귀
+  for (const s of [-1, 1]) K.px(Math.round(16 + s * 4.4 - (s > 0 ? 1 : 0)), 3, 'stone', 2);   // 귀 안
+  K.shape(aaEll(16, 7, 6.2, 4.6), 'snow', { n: 'dome', bevel: 1.2, lift: .1, tex: aaFur });   // 머리
+  K.shape(aaEll(16, 9.4, 3.2, 2.2), 'snow', { n: 'dome', bevel: .6, lift: .25 });   // 주둥이
+  K.shape(aaEll(16, 8.4, 1.2, .9), 'lotus', { n: 'dome', bevel: 0, lift: -.1 });   // 코
+  for (const s of [-1, 1]) { const x = Math.round(16 + s * 2.8 - (s > 0 ? 1 : 0)); K.px(x, 6, 'dark', 1).px(x + s, 6, 'ice', 4).px(x - s, 6, 'dark', 2); }   // 옅은 눈
+  for (const [x, y] of [[14, 4], [16, 3.6], [18, 4], [12, 7.4], [20, 7.4]]) K.px(x, Math.round(y), 'stone', 3);   // 이마 점
+};
+AA_DRAW.acc_rg_m04 = K => {   // 털실 매듭 반지: 흰 털실과 쪽빛 털실을 꼬아 만든 고리, 위 매듭에 낀 작은 얼음 구슬
+  const ring = { tex: (x, y, s, f) => (((x + y) % 3 === 0) ? -.25 : 0) + (f ? 0 : -.2) };
+  aaRing(K, 16, 16.4, 3.4, [9.8, 6.2], [7.2, 4], 'slate', ring);
+  aaRing(K, 16, 16.4, 3.4, [9.8, 6.2], [7.2, 4], 'snow', { ...ring, lift: .05, cut: (x, y) => ((((x + y * 2) % 6) + 6) % 6) < 3 });   // 꼰 흰 실
+  for (const [x, l] of [[12.4, .08], [19.6, -.02]]) aaFluff(K, x, 10.6, 2.8, 2.4, l);   // 매듭
+  K.tube([[19.6, 12.6], [21.4, 15.4], [20.6, 18]], .6, 'slate', { lift: .1 }).tube([[20.4, 12.4], [23, 14.6], [23.4, 17.4]], .6, 'snow', { lift: .05 });   // 늘어진 실
+  K.shape(aaEll(16, 9.8, 3, 2.6), 'ice', { n: 'dome', bevel: 0, lift: .3, shine: 1, sharp: 6 });   // 얼음 구슬
+  K.px(15, 8.6, 'ice', 5);
+};
+AA_DRAW.acc_nk_m04 = K => {   // 얼음 구슬 염주: 맑은 얼음 구슬과 쪽빛 구슬을 꿴 염주, 가운데 길쭉한 얼음 결정과 흰 털 술
+  const arc = []; for (let k = 0; k <= 14; k++) { const a = Math.PI * (1 - k / 14); arc.push([16 + Math.cos(a) * 11.8, 1.8 + Math.sin(a) * 12.4]); }
+  arc.forEach(([x, y], i) => { if (i === 7) return; K.shape(aaEll(x, y, 1.4, 1.35), i % 2 ? 'slate' : 'ice', { n: 'dome', bevel: 0, lift: i % 2 ? .15 : .05, shine: 1, sharp: 6 }); });
+  const cr = aaPoly([[16, 12.6], [19, 15.6], [19, 22.6], [16, 27.6], [13, 22.6], [13, 15.6]]);   // 얼음 결정 (육각 기둥)
+  K.shape(cr, 'ice', { n: (x, y) => [x < 14.6 ? -.7 : x > 17.4 ? .7 : 0, y < 15.6 ? -.7 : y > 22.6 ? .5 : 0, .55], bevel: 0, lift: .15, shine: 1, sharp: 5 });
+  K.line(14.6, 14.2, 14.6, 24, 'ice', 5).line(17.4, 16, 17.4, 25, 'ice', 2);   // 모서리
+  K.shape(aaRRect(16, 12, 3, 1.6, .6), 'slate', { n: 'cyly', bevel: 0, lift: .1 });   // 고리
+};
+AA_DRAW.acc_rl_m04 = K => {   // 얼음 속 꽃: 모난 얼음 덩이 속에 얼어붙은 붉은 꽃, 덩이를 묶은 삼끈과 고리
+  K.tube([[13, 7], [10.6, 3.6], [13.6, 1.4], [16.4, 3.4], [15.6, 6.6]], .6, 'linen', { lift: -.1, ring: t => ((t * 16 | 0) % 2 ? -.3 : .08) });   // 고리
+  const blk = aaPoly([[9, 7.4], [21.6, 6], [27.4, 13], [26.4, 25.4], [18, 30.6], [6.4, 27.2], [4.4, 14.4]]);
+  const fc = (x, y) => (y < 10.6 + (x - 9) * .1 ? 0 : x > 21.4 - (y - 10) * .2 ? 1 : 2);   // 면: 0 윗면 · 1 오른 옆면 · 2 앞면
+  K.shape(blk, 'ice', { n: (x, y) => [[0, -.8, .5], [.75, -.1, .6], [-.15, 0, .95]][fc(x, y)], bevel: 0, lift: -.18 });   // 얼음 덩이
+  for (let a = 0; a < 5; a++) { const g = a / 5 * 6.283 - 1.2; K.shape(aaEll(14 + Math.cos(g) * 3.4, 19 + Math.sin(g) * 3.2, 2.6, 2.2), 'crimson', { n: 'dome', bevel: 0, lift: -.02 }); }   // 꽃잎
+  K.shape(aaEll(14, 19, 1.6, 1.5), 'gourd', { n: 'dome', bevel: 0, lift: .1 });   // 꽃술
+  K.tube([[14.6, 23.4], [15.6, 27.6]], .55, 'moss', { lift: -.15 });   // 줄기
+  for (let x = 4; x <= 28; x++) for (let y = 6; y <= 31; y++) if (blk(x + .5, y + .5) && fc(x + .5, y + .5) === 2 && (x * 2 + y * 3) % 5 === 0 && aaHash(x, y) > .4) K.px(x, y, 'ice', 3);   // 얼음 결 (꽃 위로도)
+  K.line(9.4, 10.4, 21.4, 9.6, 'ice', 5).line(21.4, 9.6, 26.2, 24.6, 'ice', 2).line(21.4, 9.6, 18, 29.4, 'ice', 4);   // 모서리
+  K.line(7.4, 13, 8.4, 20, 'ice', 5).line(23.6, 13, 24.4, 17, 'ice', 5).px(11, 11.6, 'ice', 5).px(25, 21, 'ice', 4);   // 빛
+  K.tube([[8.4, 8.4], [15, 8], [21.6, 7.4]], .8, 'linen', { lift: .15, ring: t => ((t * 14 | 0) % 2 ? -.3 : .1) });   // 묶은 끈
+  K.shape(aaEll(14.4, 8, 1.5, 1.3), 'linen', { n: 'dome', bevel: 0, lift: .2 });
 };
 
 function iconPixels(baseId) {

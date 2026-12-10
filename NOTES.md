@@ -290,3 +290,9 @@
 - 재질 더함: sand·gourd. 그림 도우미 aaWrapHand(천 감은 손, mirror). 삿갓 가리개 아이콘은 얼굴 구멍을 크게 뚫으면 다리 달린 탁자처럼 보여서, 테 밑 그늘만 얇게 두고 천이 아래로 퍼지게.
 - 주인공 장식: 삿갓 `veil`(테 밑에서 옆·뒤로 어깨까지 늘어진 천 열한 줄, 단에 테 색 줄)·상의 `scarf`(목에 두툼히 감고 끝자락이 등 뒤로)·유물 `gourd`(왼허리 조롱박, 붉은 끈)·장화 `wrapLo`(wraps를 발목만, 매듭·끈도 wraps 색). 삿갓 결 줄무늬는 이제 테 색(color2) 대신 같은 짚 빛을 짙게(붉은 테 색이면 우산처럼 보여서) — 갈대 삿갓도 조금 바뀜.
 - 사진 project-files/monk-gear/monk-canyon-icons.png·monk-canyon-equipped.png. 두 기획 문서 수도사 표 3칸 초록, 범례 "수도사 숲·늪·협곡 구간 24개".
+## 12/10 수도사 장비 · 성채·서리 구간 8개(흰 털·쪽빛 무명·얼음) — 표 4칸
+- 여덟 다 새로, 서리 고원(region 3): arm_hd_m04 설산 수행 머리띠(mat fur, muffs·flake·tails)·arm_ch_m04 털 덧댄 도복(style 'coat', fur·sash)·arm_gl_m04 털 손목 붕대(handStyle에 '붕대' → wrap, wfur)·arm_bt_m04 눈길 각반(wraps·snowshoe)·arm_ck_m04 설산 어깨 털(cloak 'pelt' 새 모양: pat 'leopard' 잿빛 고리 얼룩, collar 'pelt')·acc_rg_m04 털실 매듭 반지·acc_nk_m04 얼음 구슬 염주(beads+icy)·acc_rl_m04 얼음 속 꽃(iceflower).
+- 재질 더함: ice·slate. 그림 도우미 aaFur(흰 털결)·aaFluff(보송한 털 뭉치). 어깨 털 아이콘은 앞발만 늘어뜨리면 소매 달린 털옷처럼 보여서 위에 표범 머리 가죽(둥근 귀·옅은 눈·분홍 코)을 얹음. 설피는 다리에 가려 안 보여서 둥근 테를 크게, 안쪽은 끈만 찍고 비침.
+- 주인공 장식: 머리띠 털이면 고리 두툼히·`muffs`(귀 덮는 털 뭉치)·`flake`(이마 위 여섯 갈래 얼음 결정, 가끔 반짝 — 눈 가리지 않게 띠 위로)·상의 `fur`(목·어깨 털 고리, 엇갈린 앞섶 털, 소맷부리 털)·장갑 `wfur`(손목 털 토시+쪽빛 끈)·장화 `snowshoe`(발밑 둥근 설피 테와 끈, 발 따라 움직임)·망토 'pelt'(털 깃, 가슴 앞 앞발 둘과 발톱, 등 위 표범 머리)·목걸이 `icy`(가운데 아래로 길쭉한 얼음 결정, 반짝)·유물 `iceflower`(왼허리 얼음 덩이, 앞면 붉은 꽃, 아래로 서늘한 김).
+- 이 판 전에 main(PR 128 무기 옵션) 합침: ?v= 줄은 main 쪽, NOTES는 둘 다.
+- 사진 project-files/monk-gear/monk-frost-icons.png·monk-frost-equipped.png. 두 기획 문서 수도사 표 4칸 초록, 범례 "수도사 숲·늪·협곡·서리 구간 32개".

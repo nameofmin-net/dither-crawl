@@ -29,9 +29,14 @@
   const SKIN = pal(['#7a4a44', '#b07862', '#d8a084', '#eec4a2', '#fadcc0']);
   const HAIR = pal(['#120c1a', '#1d1430', '#2b1f45', '#3e2f62', '#57458a', '#7a66b4']);
   const HAT = pal(['#2a1440', '#45246a', '#643a92', '#8456b8', '#a678d6']);
-  const ROBE = pal(['#2c1a46', '#4a2e70', '#6c4898', '#9468c0', '#b48ade']);
   const GOLD = pal(['#5a3810', '#9a6820', '#d8a448', '#f4d47c', '#fff2c0']);
   const CLOTH = pal(['#1e0c2e', '#341650', '#4c2470', '#663490', '#8048ac']);
+  // 드레스(짙은 자줏빛 벨벳)·비치는 소매·의자 벨벳·나무
+  const DRESS = pal(['#110818', '#1e0f2c', '#2e1842', '#44245c', '#5e3478']);
+  const SLV = pal(['#22142e', '#382448', '#503460', '#6c4a7c', '#8c6698']);
+  const VEL = pal(['#1a0610', '#300b1c', '#4a132c', '#661e3e', '#863052']);
+  const WOOD = pal(['#160a08', '#2a1610', '#44261a', '#623a26', '#845436']);
+  const LIP = HX('#8e2040'), LIPH = HX('#c84a68'), LIPD = HX('#5a1028'), MOLE = HX('#3e1a22'), CHOK = HX('#1a0a1e');
   const OUT = HX('#120a1c'), UND = HX('#2a1838'), MOUTH = HX('#9a3c52'), BLUSH = HX('#f0909c'), EYE = HX('#24141c'), WHITE = HX('#fffaf0');
   // 구슬·빛 등급 색 (0 처음 보랏빛, 1 레어, 2 유니크, 3 에픽, 4 레전더리): 구슬 다섯 단, pixelfx 일곱 단, 빛 [r,g,b], 글자 css
   const TIER = [
@@ -343,6 +348,28 @@ html.touch #gacha .gkinds button kbd { display: none; }
       }
       for (let y = cy0 + ry - 6; y <= cy0 + ry + 2; y++) for (let x = mx - 80; x <= mx + 80; x++) { const e = Math.hypot((x - mx) / 80, (y - (cy0 + ry - 2)) / 5); if (e < 1 && bay(x, y) < .5) putT(A, x, y, mul(A[y * W + x] || 0, .7)); }
     }
+    // 미미 의자: 높은 등받이(포도주빛 벨벳에 단추 누빔), 짙은 나무 틀에 금박, 꼭대기 금 구슬 (앉은 몸 뒤로 보이고 아래는 탁자보에 가려짐)
+    { const cx0 = mx, top = my - 50, ow = 26;
+      for (let y = top - 7; y <= my; y++) for (let x = cx0 - ow; x <= cx0 + ow; x++) {   // 등받이
+        const dx = x - cx0, yo = top - 6 * Math.sqrt(Math.max(0, 1 - (dx / (ow + .5)) ** 2)); if (y < yo) continue;
+        const ring = Math.min(ow - Math.abs(dx), y - yo);
+        let c;
+        if (ring < 1) c = WOOD[1];
+        else if (ring < 2) c = dx < -2 || y - yo < 1.5 ? (bay(x, y) < .5 ? GOLD[3] : GOLD[2]) : GOLD[1];
+        else if (ring < 3) c = WOOD[0];
+        else {
+          const ly = y - top, a = (dx + ly) / 9, b = (dx - ly) / 9, fa = a - Math.round(a), fb = b - Math.round(b);
+          const puff = Math.min(Math.abs(fa), Math.abs(fb)) * 2;   // 0 누빔 주름 → 1 칸 가운데
+          c = ramp(VEL, .22 + puff * .4 - dx / ow * .12 - ly * .004 - (1 - Math.min(1, Math.abs(dx) / 16)) * .14, x, y);
+          if (Math.abs(fa) < .09 && Math.abs(fb) < .09) c = GOLD[1];
+        }
+        A[y * W + x] = c;
+      }
+      for (const s of [-1, 1]) {   // 꼭대기 금 구슬 장식
+        const fx = cx0 + s * (ow - 1), fy = top - 2;
+        disk(fx + .5, fy - .5, 2.3, GOLD[1], A); putT(A, fx - 1, fy - 1, GOLD[3]); putT(A, fx, fy - 2, GOLD[3]); putT(A, fx - 1, fy, GOLD[2]); putT(A, fx, fy - 3, GOLD[2]); putT(A, fx, fy - 4, GOLD[3]);
+      }
+    }
     // 왼쪽: 책 더미 위 촛불(불꽃은 매 프레임), 오른쪽: 고양이 방석
     const bx = mx - 104, by = my + 34;
     if (bx > 4) {
@@ -458,9 +485,9 @@ html.touch #gacha .gkinds button kbd { display: none; }
 
   /* ---------- 미미 ---------- */
   // 그림은 겹(layer)마다 칠한 뒤 바깥 테두리와 구슬 쪽 가장자리 빛(rim)을 얹어 판에 붙임.
-  //   몸(뒷머리·가운·얼굴·앞머리·모자) → 탁자 → (구슬 뒤로 간 팔) → 구슬 → 어깨 망토·옆머리·귀고리 → 팔(윗팔은 망토 밑, 아래팔·손은 위)
+  //   몸(뒷머리·드레스·얼굴·앞머리·모자) → 탁자 → (구슬 뒤로 간 팔) → 구슬 → 옆머리·귀고리 → 팔(윗팔은 옆머리 밑, 아래팔·손은 위)
   // 움직임은 용수철(sprg): 몸 기울기·고개 갸웃·모자 끝·참·귀고리·머리카락이 한 박자 늦게 따라옴. 한가할 땐 몸짓(act)을 바꿈
-  const IRIS = pal(['#1e0c32', '#40237a', '#7052c0', '#a890ec']), SCL = HX('#e6def2'), TONG = HX('#e07080'), CAPE = HAT;
+  const IRIS = pal(['#1e0c32', '#40237a', '#7052c0', '#a890ec']), SCL = HX('#e6def2'), LIDS = HX('#8a5a78');
   const sprg = (s, g, k, c, dt) => { const n = Math.ceil(dt * 240) || 1, h = dt / n; for (let i = 0; i < n; i++) { s.v += ((g - s.x) * k - s.v * c) * h; s.x += s.v * h; } };
   const IDLE = [['hover', 4], ['rest', 2], ['look', 2], ['cat', 1.2], ['chin', 1.6], ['hat', 1], ['wave', .6]];
   function pickIdle() { let s = 0; for (const [, w] of IDLE) s += w; let r = Math.random() * s; for (const [a, w] of IDLE) if ((r -= w) < 0) return a; return 'rest'; }
@@ -544,29 +571,51 @@ html.touch #gacha .gkinds button kbd { display: none; }
       }
     }
   }
+  // 드레스: 어깨가 드러나는 오프숄더(가슴선은 얕은 하트 모양에 금줄), 잘록한 허리에 금사슬, 앉은 엉덩이까지. 목엔 벨벳 초커(펜던트는 구슬 색)
   function torso(tx, hy) {
-    const y0 = hy + 10;
+    const y0 = hy + 10, pl = TIER[O.tier].orb;
     for (let y = hy + 5; y <= y0 + 3; y++) for (let x = tx - 2; x <= tx + 2; x++) put(x, y, y < hy + 10 ? SKIN[1] : x > tx ? SKIN[2] : SKIN[3]);   // 목(턱 그늘)
-    for (let y = y0; y <= my + 2; y++) {
-      const dy = y - y0, hw = dy < 5 ? 4 + ez(dy / 5) * 9 : 13 + Math.min(1, (dy - 5) / 8) * .6 - Math.max(0, dy - 18) * .1;
-      for (let x = Math.round(tx - hw); x <= Math.round(tx + hw); x++) {
+    for (let x = tx - 2; x <= tx + 2; x++) put(x, hy + 11, CHOK);
+    put(tx, hy + 12, pl[3]); put(tx, hy + 13, pl[2]);
+    for (let y = y0; y <= my + 8; y++) {
+      const dy = y - y0, hw = dy < 5 ? 4 + ez(dy / 5) * 9 : dy < 14 ? 13 - (dy - 5) * .11 : dy < 27 ? 12 - ez((dy - 14) / 13) * 2.6 : 9.4 + ez(Math.min(1, (dy - 27) / 16)) * 4.8;
+      const rb = y > my + 3 ? Math.sqrt(Math.max(0, 1 - ((y - my - 3) / 6) ** 2)) : 1;
+      for (let x = Math.round(tx - hw * rb); x <= Math.round(tx + hw * rb); x++) {
         if (Math.abs(x - tx) <= 2 && dy < 3) continue;
-        const u = (x - tx) / hw, ax = Math.abs(x - tx);
-        let c = ramp(ROBE, .58 - u * .28 - dy * .004 + Math.sin((x - tx) * .8 + dy * .05) * .06 * cl01((dy - 10) / 8), x, y);
-        if (ax <= 1) c = ramp(ROBE, .3 - dy * .004, x, y);   // 앞섶 그늘
+        const u = (x - tx) / hw, ax = Math.abs(x - tx), edge = 6.5 - Math.max(0, 1 - Math.abs(ax - 4.5) / 4) + (ax < 1.5 ? 1.5 : 0);
+        let c;
+        if (dy < edge) { c = ramp(SKIN, .8 - u * .25 - dy * .012, x, y); if (dy === 2 && ax >= 3 && ax <= 6) c = mul(SKIN[2], .96); }   // 맨 어깨·쇄골
+        else if (dy < edge + 1) c = x < tx - 3 ? GOLD[3] : (x & 1) ? GOLD[2] : GOLD[1];   // 가슴선 금줄
+        else {
+          let f = .55 - u * .3 - dy * .003 + (1 - u * u) * .06;
+          if (Math.abs(ax - 5.5) < .6 && dy > 9 && dy < 34) f -= .1;   // 솔기
+          c = ramp(DRESS, f, x, y);
+          if (dy === 26) c = x < tx ? GOLD[3] : GOLD[2]; else if (dy === 27) c = ((x + 64) % 3) ? GOLD[1] : GOLD[0];   // 금사슬 허리띠
+        }
         put(x, y, c);
       }
+    }
+    { const y = y0 + 26; put(tx - 2, y + 1, GOLD[2]); put(tx - 2, y + 2, GOLD[1]); put(tx - 1, y + 3, pl[3]); }   // 허리띠 늘어뜨린 사슬 끝 구슬
+  }
+  // 팔 마디 붓: 뼈 한 마디를 픽셀마다 투영해 두께·빛 쪽(v)·가장자리(k)로 칠함
+  const LT = [-.6, -.8];
+  function limb(ax, ay, bx, by, ra, rb, bg, paint) {
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, L = Math.sqrt(L2), nx = -dy / L, ny = dx / L, sg = nx * LT[0] + ny * LT[1] > 0 ? 1 : -1, R = Math.max(ra, rb) + bg + 1;
+    for (let y = Math.floor(Math.min(ay, by) - R); y <= Math.max(ay, by) + R; y++) for (let x = Math.floor(Math.min(ax, bx) - R); x <= Math.max(ax, bx) + R; x++) {
+      const px = x + .5 - ax, py = y + .5 - ay, t = cl01((px * dx + py * dy) / L2), qx = px - dx * t, qy = py - dy * t;
+      const r = ra + (rb - ra) * t + bg * Math.sin(Math.PI * cl01(t / .8)), d = Math.sqrt(qx * qx + qy * qy); if (d > r) continue;
+      paint(x, y, t, (qx * nx + qy * ny) / r * sg, d / r, t * L);
     }
   }
   function face(hx, hy) {
     const md = M.mood, spin = spinning(), tl = M.tilt.x;
     for (let y = hy - 10; y <= hy + 9; y++) {   // 둥근 볼, 뾰족한 턱
-      const e = (y - hy + .5) / 9.6; let hw = 8.5 * Math.sqrt(Math.max(0, 1 - e * e)); if (y > hy + 2) hw *= 1 - (y - hy - 2) * .06;
+      const e = (y - hy + .5) / 9.6; let hw = 8.3 * Math.sqrt(Math.max(0, 1 - e * e)); if (y > hy + 2) hw *= 1 - (y - hy - 2) * .068;
       for (let x = Math.round(hx - hw); x <= Math.round(hx + hw); x++) { const u = (x - hx) / (hw + .01); hput(x, y, ramp(SKIN, .8 - u * .26 - Math.max(0, e) * .2 - (y > hy + 5 && u > .25 ? .12 : 0), x, y)); }
     }
     // 눈썹 (앞머리 사이로 보임)
     for (const s of [-1, 1]) {
-      const bx = hx + s * 4, by = hy - 3 + (md === 'shock' || md === 'wow' ? -1 : 0), BR = mix(HAIR[3], SKIN[1], .4);
+      const bx = hx + s * 4, by = hy - 3 + (md === 'shock' || md === 'wow' ? -1 : 0), BR = mix(HAIR[2], SKIN[1], .3);
       const inn = md === 'sad' ? -1 : md === 'focus' || spin ? 1 : 0;
       hput(bx, by + inn, BR); hput(bx + s, by, BR); hput(bx + s * 2, by + (md === 'sad' ? 1 : 0), BR);
     }
@@ -578,8 +627,8 @@ html.touch #gacha .gkinds button kbd { display: none; }
       let kd = spin ? 'focus' : md;
       if ((md === 'wink' && s > 0) || md === 'happy') kd = 'arc';
       else if (blink && kd !== 'shock' && kd !== 'focus') kd = 'closed';
-      if (kd === 'arc') { E(0, 2, EYE); E(1, 1, EYE); E(2, 2, EYE); E(oc, 3, EYE); continue; }
-      if (kd === 'closed') { E(0, 2, EYE); E(1, 3, EYE); E(2, 2, EYE); E(oc, 2, EYE); E(ic, 1, mul(SKIN[1], 1.1)); continue; }
+      if (kd === 'arc') { E(0, 2, EYE); E(1, 1, EYE); E(2, 2, EYE); E(oc, 3, EYE); E(oc + (s < 0 ? -1 : 1), 2, EYE); continue; }
+      if (kd === 'closed') { E(0, 2, EYE); E(1, 3, EYE); E(2, 3, EYE); E(oc, 2, EYE); E(oc + (s < 0 ? -1 : 1), 1, EYE); E(ic, 1, LIDS); E(1, 1, LIDS); continue; }   // 감으면 긴 속눈썹
       if (kd === 'shock') {
         for (let c = 0; c < 3; c++) { E(c, -1, EYE); for (let r = 0; r < 4; r++) E(c, r, SCL); }
         E(oc, -1, EYE); E(1, 1, EYE); E(1, 2, IRIS[1]); E(0, 3, mul(SCL, .85)); E(2, 3, mul(SCL, .85)); continue;
@@ -588,33 +637,34 @@ html.touch #gacha .gkinds button kbd { display: none; }
         for (let c = 0; c < 3; c++) { E(c, 1, EYE); E(c, 2, IRIS[1]); E(c, 3, c === 1 ? pl[4] : pl[3]); }
         E(oc, 1, EYE); E(oc, 2, EYE); continue;
       }
-      const big = kd === 'wow', top = big ? -1 : ly > 0 ? 1 : 0;
+      const big = kd === 'wow', top = big ? -1 : ly > 0 || (md === 'smile' && ly === 0 && (M.act === 'look' || M.act === 'chin')) ? 1 : 0, ow = s < 0 ? -1 : 1;   // 손님을 볼 땐 눈꺼풀을 반쯤 내린 나른한 눈
       for (let c = 0; c < 3; c++) {
-        E(c, top, EYE);
+        E(c, top - 1, LIDS); E(c, top, EYE);
         for (let r = top + 1; r <= 3; r++) {
-          const ci = c - lx, rr = r - top;
-          let col = ci < 0 || ci > 2 ? SCL : rr === 1 ? IRIS[0] : rr === 2 ? (ci === 1 ? IRIS[0] : IRIS[1]) : ci === 1 ? IRIS[3] : IRIS[2];
+          const ci = c - lx, rb = 3 - r;
+          let col = ci < 0 || ci > 2 ? SCL : rb === 0 ? (ci === 1 ? IRIS[3] : IRIS[2]) : rb === 1 ? (ci === 1 ? IRIS[0] : IRIS[1]) : IRIS[0];
           if (ly < 0 && r === 3) col = ci === 1 ? IRIS[2] : SCL;
           E(c, r, col);
         }
       }
-      E(oc, top, EYE); if (!big) E(oc, top + 1, mul(EYE, 1.5));
+      E(oc, top, EYE); E(oc + ow, top - 1, EYE); E(oc, top - 1, mul(EYE, 1.3)); if (!big) E(oc, top + 1, mul(EYE, 1.5));   // 날개 아이라인
       E(Math.max(0, Math.min(2, (big ? 0 : 0) + lx)), top + 1, WHITE);   // 반짝
       if (big) { E(2, 2, WHITE); E(1, 3, pl[4]); }
       if (md === 'sad') { E(oc, top + 1, EYE); if (s < 0 && (T % 3) < 2) hput(c0 + oc, Y + 4 + Math.floor((T % 3) * 2), HX('#9ad0ff')); }
       E(1, 4, mul(SKIN[2], .95));   // 아래 눈꺼풀
     }
-    // 볼·코·입
+    // 볼·코·입술(포도주빛, 아랫입술에 윤기)·입가 점. 평소엔 한쪽 입꼬리만 올린 웃음
     const hot = md === 'happy' || md === 'wink' || md === 'wow' || md === 'shock';
-    for (const s of [-1, 1]) for (const dx of [5, 6]) { const x = hx + s * dx, y = hy + 4; if (hot || ((x + y) & 1)) hput(x, y, BLUSH); }
+    if (hot) for (const s of [-1, 1]) for (const dx of [5, 6]) { const x = hx + s * dx, y = hy + 4; if (((x + y) & 1) || dx === 5) hput(x, y, BLUSH); }
     hput(hx, hy + 4, mul(SKIN[3], .86));
-    const talk = T < M.talkU && (T * 9 % 1) < .55, my6 = hy + 6;
-    if (md === 'shock') { for (let y = 0; y < 3; y++) for (let x = -1; x <= 1; x++) hput(hx + x, my6 + y, y === 2 && x === 0 ? TONG : MOUTH); }
-    else if (md === 'sad') { hput(hx - 1, my6 + 1, MOUTH); hput(hx, my6, MOUTH); hput(hx + 1, my6 + 1, MOUTH); }
-    else if (md === 'happy' || md === 'wink') { for (let x = -2; x <= 2; x++) hput(hx + x, my6, MOUTH); hput(hx - 1, my6 + 1, MOUTH); hput(hx, my6 + 1, TONG); hput(hx + 1, my6 + 1, MOUTH); }
-    else if (md === 'wow' || talk || (spin && Math.sin(T * 9) > .2)) { hput(hx - 1, my6, MOUTH); hput(hx, my6, MOUTH); hput(hx + 1, my6, MOUTH); hput(hx - 1, my6 + 1, MOUTH); hput(hx, my6 + 1, TONG); hput(hx + 1, my6 + 1, MOUTH); }
-    else if (spin) { hput(hx - 1, my6 + 1, MOUTH); hput(hx, my6 + 1, MOUTH); hput(hx + 1, my6 + 1, MOUTH); }
-    else { hput(hx - 1, my6, MOUTH); hput(hx, my6 + 1, MOUTH); hput(hx + 1, my6, MOUTH); }
+    const talk = T < M.talkU && (T * 9 % 1) < .55, m = hy + 6, IN = HX('#3a0c1c'), L = (x, y, c) => hput(hx + x, m + y, c);
+    if (md === 'shock') { for (let y = 0; y < 3; y++) for (let x = -1; x <= 1; x++) L(x, y, y === 0 || x !== 0 ? LIP : y === 2 ? LIPH : IN); }
+    else if (md === 'sad') { L(-1, 1, LIPD); L(0, 0, LIP); L(1, 1, LIPD); L(0, 1, LIPH); }
+    else if (md === 'happy' || md === 'wink') { L(-2, 0, LIPD); L(-1, 0, LIP); L(0, 0, IN); L(1, 0, LIP); L(2, -1, LIPD); L(-1, 1, LIP); L(0, 1, LIPH); L(1, 1, LIP); }
+    else if (md === 'wow' || talk || (spin && Math.sin(T * 9) > .2)) { L(-1, 0, LIP); L(0, 0, LIPD); L(1, 0, LIP); L(-1, 1, LIP); L(0, 1, IN); L(1, 1, LIP); L(0, 2, LIPH); }
+    else if (spin) { L(-1, 0, LIPD); L(0, 0, LIP); L(1, 0, LIPD); L(0, 1, LIPH); }
+    else { L(-1, 0, LIP); L(0, 0, LIPD); L(1, 0, LIP); L(2, -1, mul(SKIN[2], .82)); L(0, 1, LIPH); }
+    hput(hx + 4, hy + 8, MOLE);
   }
   // 앞머리: 뾰족한 다발 일곱(가운데 한 가닥은 눈 사이로)
   const BANGS = [[-9, 2.8, 4], [-6, 2.2, 0], [-3, 2.2, -1], [0, 1.6, 1], [3, 2.2, -1], [6, 2.2, 0], [9, 2.8, 4]];
@@ -663,29 +713,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
   }
   function mimiBody() { const hx = M.hx, hy = M.hy; backHair(hx, hy); torso(M.tx, hy); face(hx, hy); bangs(hx, hy); hat(hx, hy); }
 
-  // 어깨 망토(케이프): 둥근 어깨, 아래는 물결, 앞은 초승달 브로치로 여밈 + 옆머리 + 귀고리
-  function capelet(tx, hy) {
-    const y0 = hy + 10, wd = M.wind;
-    for (let x = tx - 20; x <= tx + 20; x++) {
-      const ax = Math.abs(x - tx), u = (x - tx) / 17.5; if (Math.abs(u) > 1.1) continue;
-      const yt = y0 + (ax <= 3 ? 1 : Math.round(1 + 6.6 * Math.pow(Math.min(1, ax / 17.5), 2.2))) + (Math.abs(u) > 1 ? Math.round((Math.abs(u) - 1) * 30) : 0);
-      const yb = y0 + 12 + Math.round(2.2 * (1 - Math.min(1, u * u)) + Math.abs(Math.sin((x - tx) * Math.PI / 5)) * 1.4 + Math.sin(x * .7 - T * 11) * wd * 1.3);
-      for (let y = yt; y <= yb; y++) {
-        const dy = y - y0, open = dy > 3 && ax < (dy - 3) * .42;
-        if (open) continue;
-        const trim = y >= yb - 1 || (dy > 3 && ax < (dy - 3) * .42 + 1.3) || (ax <= 3 && y <= y0 + 1);
-        let c;
-        if (trim) c = y === yb ? GOLD[0] : (x < tx ? GOLD[2] : GOLD[1]);
-        else {
-          const f = .62 - u * .3 + (1 - (y - yt) / Math.max(1, yb - yt)) * .14 - dy * .008 + Math.sin((x - tx) * .9) * .05;
-          c = ramp(CAPE, f, x, y);
-          if (hash(x * 7 + 3, y * 5 + 1) < .035 && y < yb - 2) c = GOLD[1];   // 수놓은 별가루
-        }
-        put(x, y, c);
-      }
-    }
-    { const x = tx, y = y0 + 2; put(x - 1, y - 1, GOLD[3]); put(x - 2, y, GOLD[3]); put(x - 2, y + 1, GOLD[2]); put(x - 1, y + 2, GOLD[1]); put(x, y + 2, GOLD[1]); put(x, y, HX('#6ad0ff')); put(x + 1, y, HX('#b8f0ff')); put(x, y + 1, HX('#3a8ad0')); }   // 초승달 브로치 + 보석
-  }
+  // 앞 겹: 옆머리 + 귀고리 (어깨 위로 늘어져 윗팔을 가림)
   function sideLocks(hx, hy) {
     for (const s of [-1, 1]) for (let y = hy - 3; y <= hy + 27; y++) {
       const t = (y - hy + 3) / 30, hw = (1.9 - t * .6) * (t > .82 ? (1 - t) / .18 : 1);
@@ -699,9 +727,9 @@ html.touch #gacha .gkinds button kbd { display: none; }
       put(ex, ey, GOLD[3]); put(ex - s, ey + 1, GOLD[2]); put(ex, ey + 2, GOLD[1]); put(ex + s, ey + 1, GOLD[4]);
     }
   }
-  function mimiFront() { capelet(M.tx, M.hy); sideLocks(M.hx, M.hy); }
+  function mimiFront() { sideLocks(M.hx, M.hy); }
 
-  // 팔: 어깨 → 팔꿈치 → 손목. 넓은 종 모양 소매가 아래팔 밑으로 늘어지고, 소맷부리 금테 안에서 손이 나옴
+  // 팔: 어깨 → 팔꿈치 → 손목. 어깨는 맨살, 오프숄더 띠 아래로 비치는 소매. 넓은 종 모양 소매가 아래팔 밑으로 늘어지고, 소맷부리 금테 안에서 손이 나옴
   const HANDS = {
     rest: [[.25, 1.6], [.05, 2], [-.15, 1.9], [-.35, 1.5]], open: [[.5, 3], [.17, 3.6], [-.15, 3.4], [-.48, 2.6]],
     flat: [[.12, 3.2], [.04, 3.5], [-.04, 3.3], [-.12, 2.8]], cup: [[.3, 1.8], [.1, 2.1], [-.1, 2], [-.3, 1.7]],
@@ -714,13 +742,16 @@ html.touch #gacha .gkinds button kbd { display: none; }
       const i = yy * W + xx; if (mask && CM[i]) continue;
       const v = dy / r; let f = .7 - v * .24 - dx / r * s * .05 - t * .06;
       if (fore && (t * 6 + .3) % 1 < .14 && v > -.4) f -= .13;   // 주름
-      B[i] = ramp(ROBE, f, xx, yy);
+      B[i] = ramp(SLV, f, xx, yy);
     }
   }
   function armUp(s, mask) {
     const h = M.hand[s < 0 ? 0 : 1]; if (!h) return;
     const Sx = M.tx + s * 12, Sy = M.hy + 15;
-    for (let i = 0; i <= 18; i++) { const t = i / 18; sleeve(Sx + (h.ex - Sx) * t, Sy + (h.ey - Sy) * t, 3 + t * .3, s, t, false, mask); }
+    limb(Sx, Sy, h.ex, h.ey, 3, 3.3, 0, (x, y, t, v, k, at) => {   // at: 어깨에서 픽셀
+      if (mask && CM[y * W + x]) return;
+      put(x, y, at < 2.6 ? ramp(SKIN, .82 + v * .12 - k * .1, x, y) : at < 3.6 ? (v > 0 ? GOLD[2] : GOLD[1]) : at < 5.6 ? ramp(DRESS, .5 + v * .2, x, y) : ramp(SLV, .68 + v * .26 - t * .06, x, y));
+    });
   }
   function armLow(s) {
     const h = M.hand[s < 0 ? 0 : 1]; if (!h) return;
@@ -734,7 +765,7 @@ html.touch #gacha .gkinds button kbd { display: none; }
         const rr = r * (1 - .3 * k / dr), cy = y + k, last = k === dr;
         for (let yy = Math.floor(cy - rr); yy <= cy + rr; yy++) for (let xx = Math.floor(x - rr); xx <= x + rr; xx++) {
           const ddx = xx + .5 - x, ddy = yy + .5 - cy; if (ddx * ddx + ddy * ddy > rr * rr) continue;
-          put(xx, yy, last && ddy / rr > .3 && t > .25 ? ((xx & 1) ? GOLD[2] : GOLD[1]) : ramp(ROBE, .46 - k / dr * .12 + (((xx + 64) % 4) === 0 ? -.08 : 0), xx, yy));
+          put(xx, yy, last && ddy / rr > .3 && t > .25 ? ((xx & 1) ? GOLD[2] : GOLD[1]) : ramp(SLV, .46 - k / dr * .12 + (((xx + 64) % 4) === 0 ? -.08 : 0), xx, yy));
         }
       }
     }

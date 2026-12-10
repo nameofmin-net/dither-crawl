@@ -329,3 +329,13 @@
 - CLOAK_STYLE.storm 줄의 망토 설명 주석 둘(번개 문장·흑요석)은 storm 줄에 그대로.
 - 사진: project-files/rogue-gear/rogue-forest-before-after.png·rogue-forest-equipped.png (찍기 /tmp/rg/look.js CASES·eqsheet.py, 툴팁·가방·도감 오류 확인 tipcheck.js).
 - 다음: 2 거미·늪·고블린 구간.
+
+## 12/10 운수 상자 뽑기 화면 (gacha.js)
+- 사용자: "랜덤 상점도 대화걸면 화면전환해서. 뽑기 누르면 상점주인이 마법구슬을 돌리면서 뽑히는 효과, 등급별로 연출 다르게".
+- 미미에게 말을 걸면(F·폰 대화) 예전 마을 창 대신 gacha.js 전용 화면: 화면이 디더로 어두워졌다가 별빛 천막 안(.62초), 나갈 땐 거꾸로(Esc·F·✕·폰 닫기). townOpen은 그대로 써서 멈춤·창 키 막기·폰 닫기 버튼이 예전처럼.
+- 그림: 장면 픽셀 크기 K는 기기 픽셀 정수배(높이 약 220, 1080p 384×216). 천막 천 폭·솔기·금별, 초승달 걸개(미미 뒤 후광), 등 줄·매단 수정, 책 더미 촛불·수정, 방석 위 검은 고양이, 깔개·널마루, 별무늬 벨벳 탁자. 미미는 모자(끝이 흔들림·별 반짝)·앞머리·금 귀고리·V깃 목걸이·넓은 소매, 얼굴 smile·focus(눈 감고 중얼)·wink·happy·wow·shock·sad, 손은 쉬기·구슬 둘레 돌리기·내밀기·들기.
+- 뽑기: game.js luckDraw(kind)(예전 창도 같이 씀)로 값을 치르고 바로 가방에, 그다음 연출만. 구슬이 떠오르며 빨라지고(먼지가 빨려 듦, rune-circle·spell-charge) 1.15초부터 .62초마다 레어 파랑 → 유니크 보라 → 에픽 분홍 → 레전더리 금으로 한 칸씩(ga_step1~4 딩이 높아짐). 에픽부터 천막이 어두워지고 implosion 뒤 터짐.
+- 나올 때: 공통 mana-burst·별 알갱이·디더 번쩍(구슬에서 번짐)·흔들림, 아이템이 구슬에서 솟아 빙글 돌고 멈춤(등급 색 테두리·빛). 유니크 +rune-circle, 에픽 +star-fall·EPIC! 글자(level-up text)·빛살, 레전더리 +holy-pillar·LEGENDARY!·feather-burst·별똥 둘·금화 비·고양이 깜짝. 아래 띠(등급·이름), 오른쪽 결과 카드(올리면·누르면 툴팁).
+- 넘기기: 장면 누르기·Space. 상자 1~4·←→, 고른 상자는 localStorage dc_luckkind. 세트는 maybeSet이 레전더리로 올리므로 레전더리 연출 + '세트' 말.
+- 덮은 동안 game.js frame이 draw()를 건너뜀(Gacha.cover). 소리는 SFX·SOUNDS2에 ga_* 더함(샘플은 이미 있는 것).
+- 확인(헤드리스 train.html 1280×720·960×540·아이폰 13 가로): 등급마다 연출·카드·띠, 닫기 뒤 townOpen·멈춤 풀림, index·gallery·train 오류 0. 사진·GIF project-files/gacha/.

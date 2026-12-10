@@ -22191,6 +22191,17 @@ const rerollPrice = it => Math.round(60 * Math.pow(1.6, it.rarity - 1) * ilvlSca
 const LUCK_PRICE = 400, LUCK_WEIGHTS = [0, 50, 30, 15, 5, 0];   // 흔함 … 고유
 const LUCK_KINDS = [['weapon', '무기 상자'], ['armor', '방어구 상자'], ['acc', '장신구 상자'], ['any', '아무거나 상자']];
 const isAcc = b => ['ring', 'neck', 'relic'].includes(b.slot);
+// 운수 상자 하나 열기 (12/10 뽑기 화면 gacha.js와 예전 창이 같이 씀): 값을 치르고 아이템을 만들어 바로 가방에 넣어요(연출은 그다음).
+// 못 열면 { why: 'bag' | 'gold', short }
+function luckDraw(kind) {
+  if (bagFit({ base: 'wpn_2h_001' }) < 0) return { why: 'bag' };
+  if (C.gold < LUCK_PRICE) return { why: 'gold', short: LUCK_PRICE - C.gold };
+  pay(LUCK_PRICE);
+  const ids = dropBases(C.ferry ? 1 : 0).concat(C.ferry ? dropBases(0) : []).filter((id, i, a) => a.indexOf(id) === i).filter(id => { const b = BASES[id]; return kind === 'any' || (kind === 'weapon' ? isWeapon(b) : kind === 'acc' ? isAcc(b) : !isWeapon(b) && !isAcc(b)); });
+  const it = maybeSet(makeItem(ids[Math.floor(Math.random() * ids.length)], pickWeighted(LUCK_WEIGHTS), Math.max(1, C.level + 1)));
+  bagPut(it); luckResult = it; saveDirty = true;
+  return { it };
+}
 function makeStock() {
   const out = [];
   for (let k = 0; k < 8; k++) {
@@ -22210,11 +22221,12 @@ function openTown(b) {
   if (invOpen) toggleInv(false);
   if (statsOpen) toggleStats(false);
   G.paused = true;
+  if (b.type === 'luck' && window.Gacha) { Gacha.open(b); return; }   // 운수 상자 노점: 천막 안 뽑기 화면으로 넘어가요 (gacha.js)
   $('town').classList.add('open'); $('town').classList.toggle('skills', b.type === 'skills');
   sound('equip');
   renderTown();
 }
-function closeTown() { for (const e of document.querySelectorAll('.idshow')) e.remove(); if (G.merchOpen) { G.stock = G.stockKeep; G.merchOpen = false; } townOpen = null; G.paused = false; if ($('skillbar')) $('skillbar').style.visibility = ''; $('town').classList.remove('open'); hideTip(); hud(); }
+function closeTown() { if (window.Gacha) Gacha.hide(); for (const e of document.querySelectorAll('.idshow')) e.remove(); if (G.merchOpen) { G.stock = G.stockKeep; G.merchOpen = false; } townOpen = null; G.paused = false; if ($('skillbar')) $('skillbar').style.visibility = ''; $('town').classList.remove('open'); hideTip(); hud(); }
 // a grid of item cells; each gets its tooltip and click
 /* 마을 격자: the bag and the stash drawn as real grids, and dragging between them (and onto the shop counter) */
 let townDrag = null;
@@ -22347,6 +22359,7 @@ function townMsg(t) { townNote = t; const el = $('townnote'); if (el) el.textCon
 function renderTown() {
   const b = townOpen, box = $('townbox');
   if (!b) return;
+  if (b.type === 'luck' && window.Gacha && Gacha.on) return Gacha.refresh();   // 뽑기 화면이 떠 있으면 그 화면의 골드·가방만 다시
   box.classList.toggle('skw', b.type === 'skills'); box.classList.toggle('wm', b.type === 'way' && !!window.WorldMap);
   if (b.type === 'way') return renderWays(box);
   if (b.type === 'rift') return renderRift(box);
@@ -22461,11 +22474,10 @@ function renderTown() {
   } else if (b.type === 'luck') {
     const odds = RARITY.map((r, i) => (LUCK_WEIGHTS[i] ? `<span style="color:${r.css}">${r.name} ${LUCK_WEIGHTS[i]}%</span>` : '')).filter(Boolean).join(' · ');
     const buttons = LUCK_KINDS.map(([kind, name]) => btn(`${name} · ${LUCK_PRICE}G`, () => {
-      if (bagFit({ base: 'wpn_2h_001' }) < 0) { townMsg('가방에 큰 물건이 들어갈 자리가 없어요.'); return; }
-      if (!pay(LUCK_PRICE)) return;
-      const ids = dropBases(C.ferry ? 1 : 0).concat(C.ferry ? dropBases(0) : []).filter((id, i, a) => a.indexOf(id) === i).filter(id => { const b = BASES[id]; return kind === 'any' || (kind === 'weapon' ? isWeapon(b) : kind === 'acc' ? isAcc(b) : !isWeapon(b) && !isAcc(b)); });
-      const it = maybeSet(makeItem(ids[Math.floor(Math.random() * ids.length)], pickWeighted(LUCK_WEIGHTS), Math.max(1, C.level + 1)));
-      bagPut(it); luckResult = it; saveDirty = true;
+      const r = luckDraw(kind);
+      if (r.why === 'bag') { townMsg('가방에 큰 물건이 들어갈 자리가 없어요.'); return; }
+      if (r.why === 'gold') { pay(LUCK_PRICE); return; }
+      const it = r.it;
       sound(it.rarity >= 3 ? 'level' : 'rare');
       townMsg(it.rarity >= 3 ? '와! 상자에서 빛이 터져 나왔어요.' : '가방에 넣었어요.');
       renderTown();
@@ -22647,6 +22659,7 @@ addEventListener('keydown', e => {
   if (G.bossIntro) { if (['escape', ' ', 'enter'].includes(k)) bossIntroEnd(); return; }
   if (G.scene) { if (k === 'escape') sceneEnd(); else if ([' ', 'enter', 'f', 'j'].includes(k)) sceneNext(); return; }
   if (document.body.classList.contains('campwake')) return;   // 나루터에서 깨어나는 동안: 창·메뉴 키는 안 받음 (HUD가 숨어 있어서)
+  if (window.Gacha && Gacha.on) { Gacha.key(k, e); return; }   // 운수 상자 뽑기 화면: Esc 나가기 · Space/Enter 뽑기·넘기기 · 1~4 상자 (gacha.js)
   if ($('achdlg') && $('achdlg').classList.contains('open')) { if (k === 'escape' || k === 'y') toggleAch(false); return; }
   // 스킬 창: U를 다시 누르면 닫히고, 다른 창(가방·능력치·메뉴·업적) 키를 누르면 스킬 창을 닫고 그 창을 연다
   if (townOpen && townOpen.type === 'skills' && ['u', 'i', 'tab', 'p', 'm', 'y'].includes(k)) { closeTown(); if (k === 'u') return; }
@@ -23625,7 +23638,7 @@ function frame(now) {
   if (window.Coop && Coop.on) { try { Coop.tick(clamp((now - last) / 1000, 0, .1)); } catch (e) { console.warn(e); } }   // 협동: 멈춰 있어도 자세·연결은 이어져요
   updateMusic(clamp((now - last) / 1000, 0, .1));
   last = now;
-  draw();
+  if (!(window.Gacha && Gacha.cover)) draw();   // 뽑기 화면이 다 덮은 동안엔 세상을 안 그려요 (멈춰 있고 안 보임)
   if (window.GameMenu) GameMenu.fpsTick(now);
   requestAnimationFrame(frame);
 }

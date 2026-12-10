@@ -301,3 +301,8 @@
 - 아이콘에 김(수건·조약돌)을 그려 보니 테두리가 붙어 철사처럼 보여서 뺐고(김은 입었을 때만), 조약돌엔 물방울.
 - 주인공 장식: 머리띠 `tusks`(양옆에 뿔처럼 휘어 솟은 엄니 — 'plate' 재질이면 검게 나와 기본 재질)·`hbeads`(띠 앞 뼈 구슬 일곱)·상의 `towel`(왼어깨에 걸친 흰 수건, 앞뒤 자락 끝에 청록 줄)·`steam`(어깨 바깥에서 피어오르는 흰 김 넷)·장갑 `wfang`(손목 큰 구슬 밑 송곳니)·장화 `embers`(감은 틈의 잿불이 숨 쉬듯 붉게 'glow', 발목에서 튀어 오르는 불티)·목걸이 `fang`(가죽 감은 밑동에서 아래로 휜 큰 엄니)·유물 `hotstone`(검은 돌, 주황 물때 띠, 늘 김).
 - 사진 project-files/monk-gear/monk-ogre-icons.png·monk-ogre-equipped.png. 두 기획 문서 수도사 표 5칸 초록, 범례 "수도사 숲·늪·협곡·서리·화산 구간 40개".
+## 12/10 수도사 장비 · 폭풍·틈 구간 8개(천둥·구름·별빛) — 표 6칸, 수도사 표 끝
+- 여덟 다 새로. 폭풍 첨탑(region 6): arm_hd_m06 천둥 수행 머리띠(bolt·zap·tails)·arm_gl_m06 천둥 염주 손목띠(wbeads+전사 것과 같은 sparks)·arm_bt_m06 구름 짚신(wrapLo+clouds)·acc_rg_m06 구름 매듭 반지·acc_rl_m06 구름 향로(censer). 별빛 틈(region 7): arm_ch_m06 별빛 도복(style 'robe', stars·sash)·arm_ck_m06 별빛 어깨천(cloak 'starlet' 새 모양: pat 'star'·glow·'fringe' 술·rope 깃, tie 놋쇠)·acc_nk_m06 별 구슬 염주(beads+star).
+- 재질 더함: night·lilac. 그림 도우미 aaTwinkle(반짝이는 별). 구름 짚신·구름 향로는 aaFluff로 구름. 향로 연기를 V자로 펼치니 뼈 왕관처럼 보여서 한쪽으로 뭉게뭉게 오르게.
+- 주인공 장식: 머리띠 `bolt`(이마에서 지그재그로 솟은 금 번개 — 옆 흔들림을 ±.15로 크게 해야 막대가 아니라 번개로 보임)·`zap`(끝자락을 따라 튀는 푸른 번개)·상의 `stars`(천 속에서 돌아가며 반짝이는 별, 허리 둘레를 맴도는 별 셋 'glow')·장화 `clouds`(발밑 구름 뭉치 다섯, 출렁임)·목걸이 `star`(가운데 별 구슬과 빛살 넷이 숨 쉬듯 — 'glow' 재질은 번져 덩어리로 보여서 'solid')·유물 `censer`(왼허리 사슬에 흔들리는 놋쇠 향로, 구멍 불빛, 오르는 향 연기, 가끔 번개).
+- 사진 project-files/monk-gear/monk-storm-icons.png·monk-storm-equipped.png. 두 기획 문서 수도사 표 6칸 초록 → 수도사 표 끝, 범례 "수도사 … 폭풍·틈 구간 48개".

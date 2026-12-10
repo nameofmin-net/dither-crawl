@@ -351,6 +351,23 @@ const BASES = {
     desc: '설산 얼음 동굴에서 캔 얼음 구슬을 꿴 염주예요. 가운데 길쭉한 얼음 결정은 손에 쥐어도 녹지 않고 차갑게 빛나요.' },
   acc_rl_m04: { name: '얼음 속 꽃', type: '유물', slot: 'relic', req: 1, region: 3, accent: [214, 56, 72], iceflower: [178, 226, 250], imp: { regen: 4 }, icon: 'acc_rl_001',
     desc: '눈 속에 피었다가 그대로 얼어붙은 붉은 꽃이에요. 얼음 덩이를 끈에 묶어 차고 다니면 꽃잎이 아직 살아 있는 듯 붉어요.' },
+  // 수도사 장비 · 오우거·화산 구간 (12/10): 여덟 다 새로. 오우거 동굴(region 11) 여섯: 뼈 구슬·온천, 잿빛 화산(region 5) 둘: 잿불
+  arm_hd_m05: { mat: 'leather', name: '뼈 구슬 머리띠', type: '투구', slot: 'head', req: 1, region: 11, armor: 11, hp: 20, color: [116, 80, 52], color2: [226, 210, 170], tusks: [232, 218, 180], hbeads: [[226, 210, 170], [150, 112, 72]], tails: [116, 80, 52], imp: { atk: 10 }, icon: 'arm_hd_001',
+    desc: '거수 가죽을 꼬아 만든 머리띠에 오우거 뼈를 깎은 구슬을 줄줄이 꿰었어요. 양옆에는 오우거 엄니 두 개를 뿔처럼 세워 묶었어요.' },
+  arm_ch_m05: { mat: 'cloth', name: '온천 수행 도복', type: '상의', slot: 'chest', style: 'vest', req: 1, region: 11, armor: 18, hp: 44, color: [184, 168, 138], color2: [150, 132, 102], stripe: [150, 132, 102], sash: [58, 128, 124], towel: [238, 234, 222], steam: 1, tabard: false, imp: { regen: 4 }, icon: 'arm_ch_001',
+    desc: '오우거 동굴 깊은 곳 온천에서 수행하는 이들의 소매 없는 삼베 도복이에요. 어깨에 흰 수건을 걸치고, 몸에서는 아직 김이 피어올라요.' },
+  arm_gl_m05: { mat: 'cloth', name: '뼈 염주 손목띠', type: '장갑', slot: 'hands', req: 1, region: 11, armor: 7, hp: 12, color: [150, 112, 80], color2: [100, 70, 46], wbeads: [[226, 210, 170], [176, 140, 96]], wfang: [236, 224, 190], imp: { aspd: 6 }, icon: 'arm_gl_001',
+    desc: '가죽 끈을 감은 손목에 뼈 구슬을 두 바퀴 둘렀어요. 매듭에는 오우거 송곳니 하나를 매달아, 주먹을 뻗을 때마다 흔들려요.' },
+  arm_bt_m05: { mat: 'cloth', name: '잿불 각반', type: '장화', slot: 'feet', req: 1, region: 5, armor: 7, hp: 12, color: [58, 52, 54], color2: [36, 32, 34], wraps: [86, 74, 70], embers: [255, 138, 46], imp: { move: 5 }, icon: 'arm_bt_001',
+    desc: '화산 재에 그을린 검은 천을 정강이에 감은 각반이에요. 감은 틈마다 잿불이 박혀 걸을 때마다 붉게 숨 쉬고, 불티가 발목에서 튀어 올라요.' },
+  arm_ck_m05: { mat: 'cloth', name: '잿빛 수행 어깨천', type: '망토', slot: 'cloak', cloak: 'cinder', req: 1, region: 5, armor: 9, hp: 15, color: [104, 98, 98], color2: [255, 132, 44], imp: { res_fire: 10 }, icon: 'arm_ck_001',
+    desc: '화산 둘레를 도는 수행자의 잿빛 어깨천이에요. 단이 타들어 가며 아직 잿불이 남아 있고, 불티가 흩날려요.' },
+  acc_rg_m05: { name: '뼈 매듭 반지', type: '반지', slot: 'ring', req: 1, region: 11, accent: [226, 210, 170], imp: { aspd: 6 }, icon: 'acc_rg_001',
+    desc: '가죽 끈 세 가닥을 땋아 고리를 만들고, 매듭에 뼈 구슬 하나를 꿰었어요.' },
+  acc_nk_m05: { name: '뼈 염주', type: '목걸이', slot: 'neck', req: 1, region: 11, accent: [236, 224, 190], beads: [[226, 210, 170], [150, 112, 72]], fang: 1, imp: { atk: 14 }, icon: 'acc_nk_001',
+    desc: '오우거 뼈를 깎은 구슬과 가죽 구슬을 번갈아 꿴 염주예요. 가운데에는 휘어진 오우거 엄니를 매달았어요.' },
+  acc_rl_m05: { name: '온천 조약돌', type: '유물', slot: 'relic', req: 1, region: 11, accent: [226, 140, 70], hotstone: [74, 70, 76], imp: { regen: 5 }, icon: 'acc_rl_001',
+    desc: '오우거 동굴 온천 바닥에서 건진 매끈한 검은 돌이에요. 주황빛 물때 줄이 감겨 있고, 꺼낸 지 오래인데도 따뜻한 김이 나요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -1698,7 +1715,7 @@ function weaponArt(baseId) {
 }
 /* ---------- 방어구·장신구 그림 32x32 (12/10): 무기처럼 장비마다 따로 그린다 ----------
    부위(part)마다 모양(안쪽 판정)과 겉면 방향(normal)을 정하면 왼쪽 위 빛으로 재질 띠(6단)에서 색을 고르고,
-   쇠는 반짝임, 앞 부위가 뒤 부위에 짙은 이음선, 바깥은 짙은 테두리. 그림 함수는 AA_DRAW[id] (지금은 전사 전 구간, 수도사 숲·늪·협곡·서리 구간) */
+   쇠는 반짝임, 앞 부위가 뒤 부위에 짙은 이음선, 바깥은 짙은 테두리. 그림 함수는 AA_DRAW[id] (지금은 전사 전 구간, 수도사 숲·늪·협곡·서리·화산 구간) */
 const AA_RAMP = {   // 짙음 → 밝음 (그늘은 푸르게·보라로, 빛은 따뜻하게)
   iron:   ['#1a1b24', '#30343f', '#4c5260', '#717886', '#9ea5b0', '#d4d9de'],
   steel:  ['#181a26', '#2c3346', '#475268', '#6c7a92', '#9eabbe', '#dbe3ec'],
@@ -3010,6 +3027,83 @@ AA_DRAW.acc_rl_m04 = K => {   // 얼음 속 꽃: 모난 얼음 덩이 속에 얼
   K.line(7.4, 13, 8.4, 20, 'ice', 5).line(23.6, 13, 24.4, 17, 'ice', 5).px(11, 11.6, 'ice', 5).px(25, 21, 'ice', 4);   // 빛
   K.tube([[8.4, 8.4], [15, 8], [21.6, 7.4]], .8, 'linen', { lift: .15, ring: t => ((t * 14 | 0) % 2 ? -.3 : .1) });   // 묶은 끈
   K.shape(aaEll(14.4, 8, 1.5, 1.3), 'linen', { n: 'dome', bevel: 0, lift: .2 });
+};
+
+// ── 수도사 · 오우거·화산 구간 (뼈 구슬·거수 가죽·온천 김·잿불) ──
+AA_DRAW.arm_hd_m05 = K => {   // 뼈 구슬 머리띠: 거수 가죽을 꼰 고리, 앞에 꿴 뼈 구슬, 양옆에 뿔처럼 세운 오우거 엄니 둘, 왼쪽으로 늘어진 가죽 끈과 구슬
+  for (const [pts, lift] of [[[[5.4, 16.4], [4.4, 21], [5.4, 25.4], [4.2, 30]], -.12], [[[6.6, 16.8], [7.6, 21.4], [6.8, 26.4]], -.02]]) K.tube(pts, [1.1, .8], 'leather', { lift, ring: t => ((t * 10 | 0) % 2 ? -.3 : .05) });   // 늘어진 가죽 끈
+  aaBeads(K, [[4.6, 23.4], [5.2, 28.2], [7.2, 24]], ['bone', 'horn', 'bone']);
+  const tusk = (s, lift) => { const X = x => 16 + s * x; K.tube([[X(9.4), 13.6], [X(12.4), 9.6], [X(12.6), 5], [X(10.6), 1.2]], t => 2.4 * Math.pow(1 - t, .75) + .4, 'bone', { lift, ring: t => (t > .82 ? .2 : 0) + (t > .25 && t < .6 && Math.sin(t * 40) > .7 ? -.3 : 0) });
+    K.tube([[X(8.6), 14], [X(10.6), 13.4], [X(11.8), 12.4]], .8, 'leather', { lift: lift + .1, ring: t => ((t * 8 | 0) % 2 ? -.35 : .1) }); };   // 엄니와 묶은 끈
+  tusk(-1, -.08); tusk(1, .02);
+  const cx = 16, cy = 12.4;
+  aaRing(K, cx, cy, 4.2, [11.2, 5.8], [9.2, 4.4], 'leather', { tex: (x, y, s, f) => ((((x + y * 2 + Math.round(s * 2)) % 5) + 5) % 5 < 2 ? -.32 : .06) + (!f ? -.2 : 0) });   // 꼰 가죽 고리
+  for (let k = 0; k <= 8; k++) { const u = -.88 + k * .22, x = cx + u * 11.2, y = cy + 5.8 * Math.sqrt(1 - u * u) + 2.1; K.shape(aaEll(x, y, 1.35, 1.6), k % 3 === 1 ? 'horn' : 'bone', { n: 'dome', bevel: 0, lift: .12, shine: .5, sharp: 6 }); }   // 뼈 구슬
+};
+AA_DRAW.arm_ch_m05 = K => {   // 온천 수행 도복: 소매 없는 삼베 도복, 엇갈린 깃, 청록 허리 천, 왼어깨에 걸친 흰 수건 (김은 입었을 때만)
+  K.shape(aaPoly([[9, 4.6], [23, 4.6], [24.8, 9.6], [25.2, 27], [26, 30.4], [6, 30.4], [6.8, 27], [7.2, 9.6]]), 'linen', { n: 'cylx', bevel: 1.1, tex: (x, y) => ((x * 3 + y) % 7 === 0 ? -.25 : 0) + (aaHash(x, y) > .9 ? -.2 : 0) });   // 몸판 (삼베 결)
+  for (const s of [-1, 1]) K.shape(aaEll(16 + s * 8.6, 8.6, 1.6, 3.4), 'dark', { n: 'flat', bevel: 0, edge: false, lift: -.1 });   // 진동 (소매 없음)
+  K.line(12, 4.8, 19.6, 17, 'linen', 1).line(12.6, 4.6, 20, 16.6, 'linen', 4).line(20.2, 5, 17.2, 10, 'linen', 1);   // 엇갈린 깃
+  K.shape(aaEll(16, 4.6, 4, 1.5), 'dark', { n: 'flat', bevel: 0, edge: false });
+  K.shape(aaRect(6.8, 17.4, 25.2, 21), 'teal', { n: 'cyly', bevel: 0, lift: .05, tex: (x, y) => (y === 19 ? -.25 : 0) });   // 청록 허리 천
+  K.shape(aaEll(11.4, 19.2, 2, 1.8), 'teal', { n: 'dome', bevel: 0, lift: .2 });
+  K.tube([[11, 21], [10.4, 24.4], [11.2, 27.6]], [1.1, .8], 'teal', { lift: .05 }).tube([[12.4, 21], [13.4, 24], [13, 26.4]], [1, .7], 'teal', { lift: -.12 });
+  K.shape(aaPoly([[19.4, 3.6], [24.6, 3.2], [24.4, 20.4], [25.2, 24.4], [19.6, 24.4], [20.2, 20.4]]), 'snow', { n: (x, y) => [(x - 22) / 8, -.1, .9], bevel: .6, lift: .12, tex: (x, y) => ((x * 2 + y * 3) % 7 === 0 ? -.15 : 0) });   // 왼어깨에 걸친 수건 (앞자락)
+  for (const y of [19, 21]) K.line(19.8, y, 24.8, y, 'teal', 4);   // 수건 줄
+  K.shape(aaPoly([[19.4, 3.6], [24.6, 3.2], [27.2, 4.8], [26, 7.4], [24.4, 6]]), 'snow', { n: 'flat', ty: -.6, bevel: .4, lift: .25 });   // 어깨 위로 넘어간 자락
+  for (let x = 20; x <= 25; x++) K.line(x, 24.4, x + (x % 2 ? .2 : -.2), 26 + (x % 3 === 0 ? .8 : 0), 'snow', x % 2 ? 4 : 3);   // 수건 올
+};
+AA_DRAW.arm_gl_m05 = K => {   // 뼈 염주 손목띠: 가죽 끈을 감은 손, 손목에 두 바퀴 감은 뼈 구슬, 매듭에 매단 오우거 송곳니
+  aaWrapHand(K, true, 'leather');
+  for (const [yc, ph] of [[22.4, 0], [26.2, 1]]) for (let k = 0, x = 11 + ph; x <= 23; x += 2.4, k++) { const y = yc + Math.sin((x - 10.4) / 13 * Math.PI) * 1.4;
+    K.shape(aaEll(x, y, 1.3, 1.3), (k + ph) % 3 === 1 ? 'horn' : 'bone', { n: 'dome', bevel: 0, lift: .12, shine: .5, sharp: 6 }); }
+  K.shape(aaEll(9.4, 24.2, 1.8, 1.7), 'leather', { n: 'dome', bevel: 0, lift: .2 });   // 매듭
+  K.tube([[9.2, 25.4], [8.4, 28.2], [9.2, 31.4]], t => 1.7 * (1 - t) + .35, 'bone', { lift: .15, ring: t => (t > .8 ? .2 : 0) });   // 송곳니
+};
+AA_DRAW.arm_bt_m05 = K => {   // 잿불 각반 (두 짝): 재에 그을린 검은 천을 정강이에 감고, 감은 틈마다 잿불이 붉게, 발목에서 튀는 불티
+  const one = (cx, lift, ph) => {
+    K.shape(aaRRect(cx, 29.2, 11, 2.2, 1), 'basalt', { n: 'flat', ty: -.4, bevel: 0, lift: lift - .1 });   // 바닥
+    K.shape(aaPoly([[cx - 4.2, 24.6], [cx + 4.2, 24.6], [cx + 5, 28.4], [cx - 5, 28.4]]), 'ash', { n: 'cylx', bevel: 0, lift: lift - .05 });   // 감은 발
+    K.shape(aaPoly([[cx - 4.4, 6.4], [cx + 4.4, 6.4], [cx + 3.6, 25], [cx - 3.6, 25]]), 'ash', { n: 'cylx', bevel: 0, lift, tex: aaWrap(.55, ph) });   // 감은 검은 천
+    for (let y = 9; y <= 24; y += 2.6) { const a = (aaHash(y | 0, cx | 0) - .5) * 4, w = 1.2 + aaHash(cx | 0, y | 0) * 2.2; K.line(cx + a - w, y + 1.4 * (w / 3.4) * .6, cx + a + w, y - .4 * (w / 3.4), 'lava', aaHash(y | 0, ph) > .5 ? 3 : 2); }   // 감은 틈의 잿불 (군데군데)
+    K.shape(aaRRect(cx, 6.6, 9.6, 2.4, 1), 'ash', { n: 'cyly', bevel: 0, lift: lift + .1 });   // 무릎 아래 단
+    K.tube([[cx - 4.6, 7], [cx - 6.2, 10], [cx - 5.6, 13]], .55, 'ash', { lift: lift - .1 });   // 늘어진 끝
+  };
+  one(9.4, -.18, 0); one(22.6, 0, 1);
+  for (const [x, y, l] of [[15.6, 21, 4], [16.4, 17.6, 3], [14.8, 14.4, 2], [28.4, 22.6, 4], [29.2, 18.6, 3], [3.2, 19.6, 3]]) K.px(x, y, 'ember', l);   // 불티
+};
+AA_DRAW.arm_ck_m05 = K => {   // 잿빛 수행 어깨천: 어깨·등을 덮는 잿빛 천, 아래로 갈수록 그을리고 단은 타들어 가며 잿불, 삼끈 깃, 날리는 불티
+  const burn = x => 24.6 + Math.sin(x * 1.6) * 1 + (aaHash(x | 0, 7) > .6 ? -1.4 : 0);
+  const body = (x, y) => aaPoly([[10.4, 5.4], [21.6, 5.4], [25.6, 9.8], [29.6, 26], [2.4, 26], [6.4, 9.8]])(x, y) && y < burn(x);
+  K.shape(body, 'ash', { n: (x, y) => [Math.sin((x - 2) * .6) * .5 + (x - 16) / 34, -.2, .8], bevel: 1.1, tex: (x, y) => (y > burn(x) - 6 ? -.18 : 0) + (y > burn(x) - 3 ? -.3 : 0) + (aaHash(x, y) > .9 ? -.2 : 0) });
+  for (let x = 2; x < 30; x++) { const y = Math.floor(burn(x + .5) - .5); if (K.has(x, y)) K.px(x, y, 'lava', aaHash(x, 1) > .4 ? 4 : 3); if (K.has(x, y - 1) && aaHash(x, 2) > .5) K.px(x, y - 1, 'lava', 2); }   // 타들어 간 단
+  K.shape(aaAnd(aaEll(16, 8.4, 6.8, 2.4), aaRect(0, 7.4, 32, 12)), 'ash', { n: 'cyly', bevel: 0, lift: .15 });   // 깃
+  K.shape(aaEll(16, 7.6, 4, 1.5), 'dark', { n: 'flat', bevel: 0, edge: false });
+  K.tube([[9.4, 9.4], [16, 11.6], [22.6, 9.4]], .8, 'linen', { lift: .15, ring: t => ((t * 14 | 0) % 2 ? -.3 : .1) });   // 삼끈
+  K.shape(aaEll(16, 11.8, 1.5, 1.3), 'linen', { n: 'dome', bevel: 0, lift: .2 });
+  for (const [x, y, l] of [[6, 28.4, 4], [9.6, 30.4, 3], [14, 28.8, 4], [20.4, 30, 3], [24.6, 28.2, 4], [27.6, 30.6, 2], [17.4, 31, 2]]) K.px(x, y, 'ember', l);   // 불티
+};
+AA_DRAW.acc_rg_m05 = K => {   // 뼈 매듭 반지: 가죽 끈 세 가닥을 땋은 고리, 매듭에 꿴 뼈 구슬
+  aaRing(K, 16, 16.4, 3.2, [9.6, 6], [7.4, 4.2], 'leather', { tex: (x, y, s, f) => ((((x + y * 2 + Math.round(s * 2)) % 6) + 6) % 6 < 2 ? -.42 : (x + y) % 3 === 0 ? .15 : 0) + (f ? 0 : -.15) });   // 땋은 고리
+  for (const [x, l] of [[12.2, .08], [19.8, -.02]]) K.shape(aaEll(x, 10.8, 2.6, 2.2), 'leather', { n: 'dome', bevel: .6, lift: l, tex: (X, Y) => ((X + Y * 2) % 3 === 0 ? -.35 : 0) });   // 매듭
+  K.shape(aaRRect(16, 9.6, 6.4, 5, 2.2), 'bone', { n: 'cylx', bevel: .8, lift: .2, shine: .5, sharp: 6, tex: (x, y) => (x === 16 ? -.3 : 0) });   // 뼈 구슬 (새긴 줄)
+  K.px(13, 8, 'bone', 5);
+};
+AA_DRAW.acc_nk_m05 = K => {   // 뼈 염주: 뼈 구슬과 가죽 구슬을 번갈아 꿴 염주, 가운데 가죽으로 감은 휘어진 오우거 엄니
+  const arc = []; for (let k = 0; k <= 14; k++) { const a = Math.PI * (1 - k / 14); arc.push([16 + Math.cos(a) * 11.8, 1.8 + Math.sin(a) * 12.4]); }
+  arc.forEach(([x, y], i) => { if (i === 7) return; K.shape(aaEll(x, y, 1.35, 1.35), i % 2 ? 'horn' : 'bone', { n: 'dome', bevel: 0, lift: .1, shine: .5, sharp: 6 }); });
+  K.tube([[16.6, 14.6], [18.4, 19.6], [18.2, 25], [15.4, 29.6], [12.4, 30.6]], t => 3 * Math.pow(1 - t, .8) + .4, 'bone', { lift: .1, ring: t => (t > .85 ? .2 : 0) + (t > .2 && t < .55 && Math.sin(t * 50) > .75 ? -.3 : 0) });   // 엄니
+  K.shape(aaRRect(16.8, 15, 5.6, 3.2, 1.2), 'leather', { n: 'cylx', bevel: 0, lift: .2, tex: (x, y) => ((x + y) % 2 ? -.3 : .05) });   // 감은 가죽
+  for (const [x, y] of [[17.6, 20], [18, 22.4]]) K.px(x, y, 'crimson', 3);   // 새긴 무늬
+};
+AA_DRAW.acc_rl_m05 = K => {   // 온천 조약돌: 매끈한 검은 돌, 주황빛 물때 줄, 젖은 광과 물방울 (김은 찼을 때만)
+  K.tube([[13, 12.6], [10.4, 9.6], [12.6, 7.4], [15, 9], [14.8, 12.4]], .55, 'linen', { lift: -.1, ring: t => ((t * 14 | 0) % 2 ? -.3 : .08) });   // 고리
+  const stone = aaEll(16, 21, 10.4, 8.6);
+  K.shape(stone, 'basalt', { n: 'dome', bevel: 2.4, shine: 1, sharp: 12, tex: (x, y) => (aaHash(x, y) > .88 ? -.2 : 0) });
+  for (const [dy, lv] of [[-2.4, 3], [1.6, 4], [4.2, 3]]) for (let x = 6; x <= 26; x++) { const y = Math.round(21 + dy + Math.sin(x * .45 + dy) * 1.2 + (x - 16) * .16); if (K.has(x, y) && aaHash(x, Math.round(dy * 3)) > .12) K.px(x, y, 'gourd', lv - (Math.abs(x - 16) > 8 ? 1 : 0)); }   // 물때 줄
+  K.tube([[8.6, 14.8], [16, 13.2], [23.4, 15]], .8, 'linen', { lift: .15, ring: t => ((t * 14 | 0) % 2 ? -.3 : .1) });   // 묶은 끈
+  K.line(10.6, 17, 13, 15.6, 'basalt', 5).px(11, 19, 'basalt', 5);   // 젖은 광
+  for (const [x, y] of [[22.6, 25.6], [12.4, 27.4]]) { K.shape(aaEll(x, y, 1.1, 1.4), 'mist', { n: 'dome', bevel: 0, lift: .2, shine: 1, sharp: 6 }); }   // 물방울
 };
 
 function iconPixels(baseId) {

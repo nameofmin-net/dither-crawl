@@ -296,3 +296,8 @@
 - 주인공 장식: 머리띠 털이면 고리 두툼히·`muffs`(귀 덮는 털 뭉치)·`flake`(이마 위 여섯 갈래 얼음 결정, 가끔 반짝 — 눈 가리지 않게 띠 위로)·상의 `fur`(목·어깨 털 고리, 엇갈린 앞섶 털, 소맷부리 털)·장갑 `wfur`(손목 털 토시+쪽빛 끈)·장화 `snowshoe`(발밑 둥근 설피 테와 끈, 발 따라 움직임)·망토 'pelt'(털 깃, 가슴 앞 앞발 둘과 발톱, 등 위 표범 머리)·목걸이 `icy`(가운데 아래로 길쭉한 얼음 결정, 반짝)·유물 `iceflower`(왼허리 얼음 덩이, 앞면 붉은 꽃, 아래로 서늘한 김).
 - 이 판 전에 main(PR 128 무기 옵션) 합침: ?v= 줄은 main 쪽, NOTES는 둘 다.
 - 사진 project-files/monk-gear/monk-frost-icons.png·monk-frost-equipped.png. 두 기획 문서 수도사 표 4칸 초록, 범례 "수도사 숲·늪·협곡·서리 구간 32개".
+## 12/10 수도사 장비 · 오우거·화산 구간 8개(뼈 구슬·온천·잿불) — 표 5칸
+- 여덟 다 새로. 오우거 동굴(region 11): arm_hd_m05 뼈 구슬 머리띠(tusks·hbeads·tails)·arm_ch_m05 온천 수행 도복(style 'vest' 소매 없음, towel·steam·sash)·arm_gl_m05 뼈 염주 손목띠(wbeads+wfang)·acc_rg_m05 뼈 매듭 반지·acc_nk_m05 뼈 염주(beads+fang)·acc_rl_m05 온천 조약돌(hotstone). 잿빛 화산(region 5): arm_bt_m05 잿불 각반(wraps+embers)·arm_ck_m05 잿빛 수행 어깨천(cloak 'cinder' 새 모양: pat ember·jag burn·glow, 걸쇠 끈은 새 값 st.tie로 삼끈 빛 — 둘째 색이 주황이라 가슴에 주황 끈이 X로 보여서).
+- 아이콘에 김(수건·조약돌)을 그려 보니 테두리가 붙어 철사처럼 보여서 뺐고(김은 입었을 때만), 조약돌엔 물방울.
+- 주인공 장식: 머리띠 `tusks`(양옆에 뿔처럼 휘어 솟은 엄니 — 'plate' 재질이면 검게 나와 기본 재질)·`hbeads`(띠 앞 뼈 구슬 일곱)·상의 `towel`(왼어깨에 걸친 흰 수건, 앞뒤 자락 끝에 청록 줄)·`steam`(어깨 바깥에서 피어오르는 흰 김 넷)·장갑 `wfang`(손목 큰 구슬 밑 송곳니)·장화 `embers`(감은 틈의 잿불이 숨 쉬듯 붉게 'glow', 발목에서 튀어 오르는 불티)·목걸이 `fang`(가죽 감은 밑동에서 아래로 휜 큰 엄니)·유물 `hotstone`(검은 돌, 주황 물때 띠, 늘 김).
+- 사진 project-files/monk-gear/monk-ogre-icons.png·monk-ogre-equipped.png. 두 기획 문서 수도사 표 5칸 초록, 범례 "수도사 숲·늪·협곡·서리·화산 구간 40개".

@@ -283,3 +283,8 @@
 - 재질 더함: reed(마른 갈대)·wool·skin(맨손)·stone·sage·mist(안개 구슬·유리)·lotus. 그림 도우미 aaRing(비스듬히 누운 고리: 윗 테·겉면·안쪽 면, 머리띠·이끼 고리·매듭 반지)·aaAcorn·aaWrap(비스듬히 감은 천 결)·aaBeads. 짚신은 위에서 본 모양이 동전처럼 보여 옆모습 두 짝으로.
 - 주인공 장식: 머리띠(tails를 쇠 투구 갈래 밖으로 옮겨 어떤 투구든, 머리띠는 1.25배 길게)·매듭 잎 `leaf`·삿갓 `cattail`(머리 위로 솟은 부들 두 대)·도롱이 크게(어깨·등 두 겹 짚단 아홉 줄, 앞은 트임)·목걸이 `beads`(가슴 위 구슬 한 바퀴+가운데 큰 구슬: 도토리·안개 구슬)·손목 `wbeads`(두 바퀴 구슬+큰 구슬과 술)·각반 `wraps`(정강이 덮개+굵은 끈 셋+무릎 매듭 끈)·유물 `lotus`(연밥+분홍 꽃잎)·`bottle`(등불 유리병 불빛 일렁임)·`pebble`(이끼 조약돌).
 - 사진 project-files/monk-gear/monk-before-after.png·monk-forest-equipped.png·monk-swamp-equipped.png. 두 기획 문서 수도사 표 1·2칸 초록, 범례 "수도사 숲·늪 구간 16개".
+## 12/10 수도사 장비 · 협곡·모래 구간 8개(사막 순례자·붉은 돌) — 표 3칸
+- 여덟 다 새로: 모래 바다(region 10) arm_hd_m03 사막 순례 삿갓(veil)·arm_ch_m03 사막 순례 도복(style 'robe', sash·scarf)·arm_bt_m03 모래 짚신(wraps+wrapLo)·arm_ck_m03 사막 순례 어깨천(cloak 'dune' 새 모양: 내린 두건·'fringe' 술·새 무늬 pat 'stripe' = 단 가까이 둘째 색 줄 둘)·acc_rg_m03 모래 매듭 반지·acc_rl_m03 순례자의 조롱박(gourd), 붉은 협곡(region 2) arm_gl_m03 붉은 염주 손목띠(wbeads)·acc_nk_m03 붉은 돌 염주(beads).
+- 재질 더함: sand·gourd. 그림 도우미 aaWrapHand(천 감은 손, mirror). 삿갓 가리개 아이콘은 얼굴 구멍을 크게 뚫으면 다리 달린 탁자처럼 보여서, 테 밑 그늘만 얇게 두고 천이 아래로 퍼지게.
+- 주인공 장식: 삿갓 `veil`(테 밑에서 옆·뒤로 어깨까지 늘어진 천 열한 줄, 단에 테 색 줄)·상의 `scarf`(목에 두툼히 감고 끝자락이 등 뒤로)·유물 `gourd`(왼허리 조롱박, 붉은 끈)·장화 `wrapLo`(wraps를 발목만, 매듭·끈도 wraps 색). 삿갓 결 줄무늬는 이제 테 색(color2) 대신 같은 짚 빛을 짙게(붉은 테 색이면 우산처럼 보여서) — 갈대 삿갓도 조금 바뀜.
+- 사진 project-files/monk-gear/monk-canyon-icons.png·monk-canyon-equipped.png. 두 기획 문서 수도사 표 3칸 초록, 범례 "수도사 숲·늪·협곡 구간 24개".

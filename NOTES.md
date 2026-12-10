@@ -253,3 +253,8 @@
 - 새 장비 6개: 붉은 협곡(region 2) arm_gl_w03 갑충 껍질 건틀릿·arm_bt_w03 비늘 철장화·acc_rg_w03 갑충 껍질 반지·acc_rl_w03 붉은등 껍질 조각, 검은 돛 바다(region 12) arm_ck_w03 사냥선 문장 망토(cape, crest 'anchor' — game.js CLOAK_CREST에 닻)·acc_nk_w03 사냥선 선원 훈장(놋쇠 키 바퀴, chain 남색). 아이콘만 새로: arm_hd_n05 협곡 반투구·arm_hd_003 갑충 투구·arm_ch_n05 협곡 비늘갑옷(설명도, 비늘갑옷은 stripe·tabard false로 몸에 갈색 앞판 없이).
 - 재질 더함: copper(붉은 쇠, 반짝임)·chitin·redshell(껍질, aaShell = shine 1·sharp 7)·navy. 비늘 무늬 aaScale.
 - 사진 project-files/warrior-gear/canyon-before-after.png·canyon-equipped.png. 아이콘 25개 처음 그리기 합쳐 약 0.14초(아이템마다 처음 한 번, 그다음은 캐시).
+## 12/10 전사 장비 · 성채 구간(성채·서리) 9개, 지역 장식 넉넉히
+- 사용자: 뿔 같은 지역 특유의 장식을 넣어도 됨(다른 지역에도). 이 칸은 모두 있는 장비라 아이콘만 새로: arm_hd_n07 성채 기사 투구(큰 뿔·금 십자 테)·arm_ch_n07 성채 판금 흉갑(어깨 뿔 가시·금 왕관 문장)·arm_ch_005 번개 막이 사슬갑옷(구리 막대와 번개 불꽃·금 번개 원판)·arm_gl_n07 기사 건틀릿(마디 가시·왕관)·arm_bt_n07 기사 철장화(골 진 날개·뾰족 발끝)·arm_ck_n09 기사단 망토(담비털 깃·왕관 방패)·acc_rg_n07 기사의 인장·acc_nk_n07 성채 훈장(은 십자·번개)·acc_rl_n07 깨진 왕관 조각. 자동 설명(…에서 쓰던 …이에요)도 다시 씀.
+- 투구 뿔: 아이템 `horns: [r,g,b]`면 어떤 투구 모양이든 주인공 머리에 뿔(game.js heroLook helmHorns → drawHelm horns). 성채 기사 투구에 씀.
+- 재질 더함: snow(흰 털)·sky(번개 빛). 흉갑 둘은 stripe·tabard false.
+- 사진 project-files/warrior-gear/castle-before-after.png·castle-equipped.png.

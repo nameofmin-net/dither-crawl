@@ -17199,6 +17199,7 @@ function drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch) {
       for (const sd of [1, -1]) add(H(.18, sd * .16, -.12), H(.28, sd * .08, -.18), .04, .02, tc);
     }
     if (k === 'horn') horns(() => [226, 214, 186]);
+    else if (t.helmHorns) horns(() => t.helmHorns);   // 뿔 단 투구 (아이템 horns, 12/10)
     if (t.crest && k !== 'knight') add(H(.12, 0, .34), H(-.3, 0, .22), .06, .03, () => t.crest);
   }
 }
@@ -17217,6 +17218,7 @@ function heroLook(p) {
   look.helmKind = head ? helmStyle(eq.head.base) : null;
   look.helmMetal = head && /^(helm|half|knight|mask|beetle|horn)$/.test(look.helmKind);
   look.crest = head && eq.head.rarity >= 3 ? shade(head.color2 || head.color, 1.5) : null;
+  look.helmHorns = head && head.horns || null;
   look.chestKind = chest ? chestStyle(eq.chest.base) : null; look.handKind = hands ? handStyle(eq.hands.base) : null; look.footKind = feet ? footStyle(eq.feet.base) : null;
   look.pauldron = chest && (look.chestKind === 'plate' || (look.chestKind === 'mail' && (chest.armor || 0) >= 14)) ? (chest.color2 || chest.color) : null;
   look.belt = chest ? (chest.color2 || [92, 74, 60]) : null;

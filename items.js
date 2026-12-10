@@ -533,7 +533,7 @@ const BASES = {
     desc: '식은 용암을 깎아 만든 장화예요. 뜨거운 땅도 가볍게 건너요. 재의 군주에게서만 나와요.' },
   uq_storm2: { name: '천둥 부르는 창', type: '창', slot: 'main', hands: 2, req: 1, fixed: 'stormward', min: 34, max: 46, interval: .36, range: 2.9, stat: '힘+민첩', kb: .6, hs: .07, groggy: 8, kind: 'thrust', imp: { light: 22, aspd: 6 }, icon: 'wpn_sp_003',
     blade: [220, 230, 255], desc: '첨탑 꼭대기 피뢰침을 뽑아 만든 창이에요. 찌를 때마다 하늘이 응답해요. 번개빛 수호자에게서만 나와요.' },
-  uq_rift2: { name: '별을 꿴 목걸이', type: '목걸이', slot: 'neck', req: 1, fixed: 'rift', imp: { res_fire: 15, res_cold: 15, res_light: 15, crit: 6, mp: 30 }, icon: 'acc_nk_003',
+  uq_rift2: { name: '별을 꿴 목걸이', type: '목걸이', slot: 'neck', req: 1, fixed: 'rift', imp: { res_fire: 15, res_cold: 15, res_light: 15, crit: 6, mp: 30 }, icon: 'acc_nk_002',
     desc: '틈 너머 별 셋을 실에 꿰어 만든 목걸이예요. 세 속성이 모두 비켜 가요. 틈을 지키는 것에게서만 나와요.' },
   uq_keeper2: { name: '가라앉은 등대 렌즈', type: '목걸이', slot: 'neck', req: 1, fixed: 'keeper', imp: { light: 10, gold: 25, mregen: 2 }, icon: 'acc_nk_002',
     desc: '물에 잠긴 등대의 렌즈 조각이에요. 어둠 속 금빛을 먼저 찾아내요. 등대지기 망령 하르벤에게서만 나와요.' },
@@ -719,7 +719,144 @@ const IMPLICIT = {
 const KIND_CRIT = { stab: 7, slash: 5.5, cleave: 5, smash: 4.5, thrust: 5.5, shoot: 6, staff: 6, fist: 6 };
 const baseCrit = b => (b && b.crit != null ? b.crit : (b && KIND_CRIT[b.kind]) || 5);
 function applyImplicits() {   // BASES가 다 차린 뒤(아래 makeItem 앞에서) 한 번, 다른 파일이 바탕을 더하면 다시 불러도 돼요
-  for (const id in BASES) { const b = BASES[id]; if (!b.kind || b.fixed || b.imp) continue; const T = IMPLICIT[b.kind]; if (T) b.imp = { ...(T[b.form] || T._) }; }
+  for (const id in BASES) {
+    const b = BASES[id];
+    if (b.fixed && b.imp) { b.imp0 = b.imp; delete b.imp; }   // 고유의 예전 고정 수치는 imp0으로 (고유 옵션 줄 UQ_MODS가 대신해요. 바닥 그림·옛 저장 옮기기에만 씀)
+    if (!b.kind || b.fixed || b.imp) continue; const T = IMPLICIT[b.kind]; if (T) b.imp = { ...(T[b.form] || T._) };
+  }
+}
+/* 고유 옵션(12/10 둘째, 사용자: 고유가 매력 없음 → 줄 수를 늘리고, 줄 종류는 고정, 수치만 다른 아이템처럼 랜덤).
+   고유마다 늘 같은 옵션 줄(UQ_MODS, 'id*k' · k 없으면 1)이 붙고, 수치는 줍는 그때 범위 안에서 굴려요(o.u = 1, it.uq = UQ_V).
+   범위: 그 아이템 레벨에서 보통 장비가 뽑을 수 있는 가장 높은 단계보다 한 단계 위(Ⅴ 너머는 같은 폭으로 늘림) × k.
+   k는 그 고유의 대표 줄(예전 고정 수치가 있던 줄)이 1.2~2.2라 같은 레벨 보통 옵션의 최고치보다 높고, 피해 줄이 여럿인 무기는 몇 줄을 1 아래로
+   (같은 레벨 레전더리 평균 대비 초당 피해: 예전 고유 1.02~1.45배 → 1.26~1.82배, 헤드리스로 무기마다 40개·레전더리 200개 평균).
+   단계 없는 옵션(notier: 무기 스킬 랭크·투사체·관통)은 그 옵션 범위 그대로. 대장간에선 줄은 그대로 두고 수치만 다시 굴려요 */
+const UQ_V = 1;
+const UQ_MODS = {
+  // 뿌리 거인 오르둔 (이끼 숲)
+  uq_ordun: 'hp*2 armor*1.3 regen*1.4 vit onkill',
+  uq_ordun2: 'atk*1.3 regen*1.2 str grog hp',
+  uq_ordun3: 'hp*1.8 regen*1.4 armor vit move',
+  // 등대지기 망령 하르벤 (가라앉은 등대, 숨은 보스)
+  uq_keeper: 'light*1.3 crit*1.3 move*1.2 mp wil',
+  uq_keeper2: 'light*1.2 gold*1.9 mregen*1.4 res_light crit',
+  uq_keeper3: 'wlight*1.2 mregen*1.3 wil mkill sarea mp',
+  // 검은물 거한 두르감 (안개 늪)
+  uq_queen: 'wcold onkill*1.4 chillc str leech cold*.8',
+  uq_queen2: 'res_cold*1.8 mp*1.6 mregen*1.3 vit cold',
+  uq_queen3: 'wcold*1.2 mp*1.8 chillc wil sdur mregen',
+  // 거미 여왕 아르케나 (거미 동굴)
+  uq_brood: 'wcrit*1.8 waspd*1.3 bleedc*1.4 cdmg dex leech',
+  uq_brood2: 'aspd*1.4 move*1.3 dex crit leech',
+  uq_brood3: 'aspd*1.3 res_cold*1.2 move dex hp',
+  // 고블린 왕 짤그락 (고블린 소굴)
+  uq_gobking: 'gold*2.2 wphys*1.2 grog*1.2 crit*1.2 str mkill',
+  uq_gobking2: 'gold*2 hp*1.3 res_fire*1.2 armor vit',
+  // 붉은등 우두머리 (붉은 협곡)
+  uq_redback: 'res_fire*1.5 hp*1.4 armor*1.2 block vit',
+  uq_redback2: 'wcrit*1.5 wfire*.8 cdmg bleedc dex leech',
+  // 모래고래 우르사크 (모래 바다)
+  uq_whale: 'wphys*1.3 elite*1.4 res_fire*1.2 str bleedc grog',
+  uq_whale2: 'res_fire*1.4 mp*1.4 move*1.3 wil mregen',
+  // 붉은수염 선장 모르그 (검은 돛 바다)
+  uq_corsair: 'wcrit*1.6 gold*1.6 wphys cdmg bleedc onkill',
+  uq_corsair2: 'gold*1.6 crit*1.3 move*1.2 hp vit',
+  uq_corsair3: 'gold*1.6 move*1.3 hp res_cold armor',
+  // 빈 왕좌의 성주 (무너진 성채)
+  uq_lord: 'res_light*1.5 block*1.4 armor*1.2 hp wil',
+  uq_lord2: 'wlight*.8 armor*1.3 wphys*.8 str cdmg elite',
+  uq_lord3: 'res_light*1.3 armor*1.3 hp*1.2 vit regen',
+  // 서리 거인 이스베른 (서리 고원)
+  uq_frost: 'cold*1.3 hp*1.4 res_cold*1.4 vit elite',
+  uq_frost2: 'wcold wcrit chillc*1.2 dex prange pierce',
+  uq_frost3: 'res_cold*1.5 hp*1.4 armor vit regen',
+  // 오우거 대족장 바르곤 (오우거 동굴)
+  uq_ogre: 'wphys*1.4 hp*1.8 grog*1.3 str leech elite',
+  uq_ogre2: 'mp*1.4 mregen*1.4 res_cold*1.2 wil sdur',
+  // 재의 군주 (잿빛 화산)
+  uq_ash2: 'wfire burnc*1.3 str grog elite res_fire',
+  uq_ash3: 'move*1.3 res_fire*1.5 fire armor vit',
+  uq_ash4: 'wfire burnc*1.2 wil sarea mkill res_fire',
+  // 번개빛 수호자 (폭풍 첨탑)
+  uq_storm: 'light*1.4 move*1.3 crit*1.3 dex mkill',
+  uq_storm2: 'wlight waspd*.8 dex elite mkill res_light',
+  uq_storm3: 'wlight light*.8 wil mkill proj sarea',
+  uq_storm4: 'move*1.4 light*1.3 res_light*1.2 armor dex',
+  // 틈을 지키는 것 (별빛 틈, 마지막 보스): 한 줄 더
+  uq_rift: 'fire*1.2 cold*1.2 light*1.2 hp*1.8 atk crit',
+  uq_rift2: 'res_fire*1.2 res_cold*1.2 res_light*1.2 crit*1.4 mp*1.3 cdmg',
+  uq_rift3: 'wfire*.55 wcold*.55 wlight*.55 wil*1.3 sarea skrank',
+  uq_rift4: 'crit*1.4 res_fire*1.1 res_cold*1.1 res_light*1.1 hp*1.3 move',
+  // 계획 고유 (어디서나, 고유 효과가 온전한 세기라 네 줄)
+  uq_horn: 'wphys dex elite waspd',
+  uq_ash: 'wfire wphys str burnc',
+  uq_twin: 'wcrit waspd dex cdmg',
+  uq_wind: 'move*1.3 dex armor res_light',
+  uq_thorn: 'armor*1.3 hp*1.2 vit regen',
+  uq_sixth: 'atk*1.2 crit aspd cdmg',
+  uq_split: 'wfire*1.2 wil mregen sarea',
+  uq_echo: 'mp*1.3 mregen wil crit',
+  uq_sky: 'light*1.3 aspd crit dex',
+  uq_gale: 'move*1.3 res_cold dex hp',
+  uq_spring: 'mregen*1.3 mp wil res_fire',
+};
+const UQ_SPEC = new Map();
+// 그 고유의 옵션 줄 [[id, k], …]. 표에 없는 고유(나중에 더한 것)는 예전 고정 수치 줄(k 1.3) + 그 부위에 붙는 옵션으로 넷까지 (바탕 id로 늘 같은 줄)
+function uqSpec(baseId) {
+  if (UQ_SPEC.has(baseId)) return UQ_SPEC.get(baseId);
+  const b = BASES[baseId], s = UQ_MODS[baseId];
+  let out = [];
+  if (s) out = s.trim().split(/\s+/).map(w => { const [id, k] = w.split('*'); return [id, k ? +k : 1]; }).filter(([id]) => OPTIONS[id]);
+  else if (b && b.fixed) {
+    out = Object.keys(b.imp0 || {}).filter(id => OPTIONS[id]).map(id => [id, 1.3]);
+    const pool = optionPool(b, 5).filter(id => !OPTIONS[id].notier && !out.some(l => l[0] === id));
+    let h = 7; for (const ch of baseId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    while (out.length < 4 && pool.length) { out.push([pool.splice(h % pool.length, 1)[0], 1]); h = (h * 1103515245 + 12345) >>> 0; }
+  }
+  UQ_SPEC.set(baseId, out);
+  return out;
+}
+// 고유 줄 하나의 [아래, 위]: 아이템 레벨에서 열린 가장 높은 단계 + 1 (6 = Ⅴ 너머 같은 폭) × k
+function uqBand(def, ilvl, k = 1) {
+  if (def.notier) return [def.min, def.max];
+  const t = tierMax(ilvl) + 1, lo = def.min * .55, w = (def.max * 1.5 - lo) / 5;
+  const q = x => (def.step ? +(Math.round(x / def.step) * def.step).toFixed(2) : Math.round(x));
+  const a = Math.max(def.step || 1, q((lo + w * (t - 1)) * k));
+  return [a, Math.max(a, q((lo + w * t) * k))];
+}
+const uqK = (baseId, id) => { const l = uqSpec(baseId).find(x => x[0] === id); return l ? l[1] : 1; };
+const uqRange = (it, o) => uqBand(OPTIONS[o.id], it.ilvl || 1, uqK(it.base, o.id));
+function uqRollLine(id, ilvl, k) {
+  const def = OPTIONS[id], [a, b] = uqBand(def, ilvl, k), raw = a + Math.random() * (b - a);
+  return { id, v: def.step ? +(Math.round(raw / def.step) * def.step).toFixed(2) : Math.round(raw), u: 1 };
+}
+// old: 예전 고정 수치(옛 저장의 고유를 옮길 때) — 그 줄은 예전 값 아래로 내려가지 않게(범위 위끝까지만)
+function rollUq(baseId, ilvl, old) {
+  return uqSpec(baseId).map(([id, k]) => {
+    const o = uqRollLine(id, ilvl, k);
+    if (old && old[id] != null) o.v = Math.max(o.v, Math.min(old[id], uqBand(OPTIONS[id], ilvl, k)[1]));
+    return o;
+  });
+}
+const isUq = it => !!(it && BASES[it.base] && BASES[it.base].fixed);
+// 예전에 주운 고유(옵션 없이 바탕 고정 수치만)를 새 줄로. 불러올 때 한 번(game.js loadCharacter), 혹시 빠진 것은 계산·툴팁에서
+function uqEnsure(it) {
+  if (!isUq(it) || it.uq) return it;
+  it.opts = rollUq(it.base, it.ilvl || 1, BASES[it.base].imp0); it.uq = UQ_V;
+  return it;
+}
+// 대장간: 줄은 그대로, 수치만 다시 (k: 그 줄 번호, 없으면 모두)
+function uqReroll(it, k) {
+  if (!isUq(it)) return;
+  uqEnsure(it);
+  it.opts.forEach((o, i) => { if (k == null || i === k) { const n = uqRollLine(o.id, it.ilvl || 1, uqK(it.base, o.id)); o.v = n.v; o.u = 1; } });
+}
+// 도감: 고유를 떨구는 보스의 아이템 레벨(구역 기본 레벨 + 보스 2 + 1, 등대지기는 + 1 더). 계획 고유는 어디서나라 null
+function uqHomeLvl(b) {
+  if (!b || !b.fixed || b.fixed === 'plan' || typeof ZONES === 'undefined') return null;
+  if (b.fixed === 'ordun') return 8;   // 무너진 사당(구역 기본 5)의 오르둔은 Lv 7
+  const z = ZONES.find(q => (b.fixed === 'keeper' ? q.lighthouse : q.boss === b.fixed));
+  return z ? Math.min(61, z.base + (b.fixed === 'keeper' ? 4 : 3)) : null;
 }
 // 레어 이상 이름: 가장 높은 단계(같으면 먼저 붙은) 옵션의 앞말 + 바탕 이름. 세트·고유·미확인은 바탕 이름 그대로
 function itemName(it) {
@@ -752,7 +889,9 @@ applyImplicits();   // 무기 모양마다 기본 옵션 한 줄(12/10)
 function makeItem(baseId, rarity, ilvl) {
   // a roll that lands on 고유 for an ordinary base becomes one of the plan's 고유 instead
   if (rarity === 5 && !BASES[baseId].fixed) baseId = PLAN_UQ[Math.floor(Math.random() * PLAN_UQ.length)];
-  const it = { uid: itemUid++, base: baseId, rarity, ilvl, opts: rollOptions(BASES[baseId], rarity, ilvl) };
+  const fixed = BASES[baseId].fixed;   // 고유: 정해진 줄, 수치만 굴려요(12/10)
+  const it = { uid: itemUid++, base: baseId, rarity, ilvl, opts: fixed ? rollUq(baseId, ilvl || 1) : rollOptions(BASES[baseId], rarity, ilvl) };
+  if (fixed) it.uq = UQ_V;
   if (rarity === 4) {
     const fits = Object.keys(UQ_FX).filter(id => UQ_FX[id].on(BASES[baseId]));
     if (fits.length) it.fx = { id: fits[Math.floor(Math.random() * fits.length)], k: .5 };

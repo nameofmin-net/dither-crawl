@@ -79,6 +79,10 @@ html:not(.touch) #tip, html:not(.touch) #tipc { width: 320px; }
 #tip .opt.sk::before, #tipc .opt.sk::before { content: '✦'; display: inline; margin-right: 3px; width: auto; }
 #tip .opt.fx, #tipc .opt.fx { line-height: 1.4; }
 #tip .opt em, #tipc .opt em { float: none; margin-left: 6px; }
+/* 고유 옵션(12/10): 굴린 범위를 옅게 (최대치면 금빛) */
+#tip .opt .rg, #tipc .opt .rg, #town .orow .rg { margin-left: 5px; color: #7d7488; font-style: normal; font-size: 10px; font-family: Galmuri9, sans-serif; }
+#tip .opt .rg::before, #tipc .opt .rg::before, #town .orow .rg::before { content: '('; } #tip .opt .rg::after, #tipc .opt .rg::after, #town .orow .rg::after { content: ')'; }
+#tip .opt .rg.max, #tipc .opt .rg.max, #town .orow .rg.max { color: #ffd060; }
 #tip .opt .tr, #tipc .opt .tr, #town .orow .tr { display: inline-block; min-width: 13px; margin-right: 5px; padding: 0 2px; border: 1px solid; font-style: normal; text-align: center; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 12px; vertical-align: 1px; background: rgba(0,0,0,.4); }
 .tr.t1 { color: #8a8270; border-color: #4a4236; } .tr.t2 { color: #d0c8b8; border-color: #6a6254; } .tr.t3 { color: #7ab8ff; border-color: #3a5a88; }
 .tr.t4 { color: #d098ff; border-color: #6a3e98; } .tr.t5 { color: #ffd060; border-color: #b08020; box-shadow: 0 0 6px rgba(255,200,80,.45); }

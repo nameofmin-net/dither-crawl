@@ -471,3 +471,11 @@
 - 발자국 'sprig' 풀싹 발자국(밟은 자리에서 풀싹이 돋아 잎을 펴고 시듦), GEAR_GLOW 반지 resin 호박빛.
 - 사진: project-files/hunter-gear/hunter-forest-before-after.png·hunter-forest-equipped.png (forest3 돌바닥이 잘 보임, /tmp/rg/look.js CLS=5 WPN=wpn_bw_001).
 - 다음: 2 거미·늪·고블린 구간.
+
+## 12/11 사냥꾼 장비 2구간: 거미·늪·고블린 (9개, 새 장비 4개)
+- items.js: 램프 toad, 그리개 aaWart·aaStalk와 9개 그림(늪지 챙모자·독거미 가죽 외투·늪지 장갑·늪 걷개 장화·갈대 장화·갈대깃 망토·두꺼비 눈 반지·거미 송곳니 목걸이·두꺼비 가죽 미끼). 새 장비 arm_ch_h02(region 8)·arm_ck_h02(region 1, cloak 'reedcloak')·acc_nk_h02(region 8)·acc_rl_h02(region 1).
+- game.js 착용: 모자 wideBrim(넓게 처진 챙·청둥오리 깃)·gnatNet(옆·뒤로만 늘어진 모기 그물, 앞은 말아 올림)·dragonfly(챙에 앉았다가 7초마다 머리 둘레 한 바퀴), 상의 spiderLegs(어깨에서 굽어 솟은 거미 다리 셋씩, 붉은 마디, 가끔 꿈틀)·widowMark(등 붉은 모래시계, 몸 겉면이 shA-.29쯤이라 -.33에), 장갑 reedWrap·handLeech·gloveDrip, 장화 reedTips(무릎 둘레로 벌어진 갈대, 부들 이삭), 반지 toadEye(끔뻑), 목걸이 spiderFang(fangs 앞 분기, 독 방울), 유물 toadLure(foxTail 앞, 턱 주머니가 부풂).
+- 망토 CLOAK_STYLE.reedcloak: cloakPix 'reed'(v<.34는 왜가리 깃 두 줄, 아래는 갈대 줄기·노끈 두 줄), collar 'heron'(어깨 짧은 깃), shed 'feather' + st.shedC로 떨어지는 깃 색 따로.
+- 발자국 'wade' 둥글게 퍼지는 물결(물결 두 겹·튀는 방울), GEAR_GLOW 반지 toadEye·목걸이 spiderFang.
+- 사진: project-files/hunter-gear/hunter-marsh-before-after.png·hunter-marsh-equipped.png. 찍는 도구는 project-files/gear-tools/(README), 이 카메라는 앞 yaw .785·뒤 -2.356.
+- 다음: 사냥꾼 3 오우거·화산 구간 (새 스레드에서).

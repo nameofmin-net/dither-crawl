@@ -114,7 +114,7 @@
   ];
   const STAND = { crouch: .08, lean: 0, stance: .16, shift: 0, look: 0, twist: 0, armR: .3, armL: .08, bendR: .18, bendL: .2, z: 0 };
   // 일어서기: 앉은 자세 → 선 자세 (r 0 → 1). 발 IK·손 IK가 풀리고 엉덩이가 올라와요
-  function blendPose(P, r, cls) {
+  function blendPose(P, r, kind) {
     if (r <= 0) return P;
     const o = { ...P }, e = ez(r);
     for (const k in STAND) o[k] = lerp(P[k] ?? STAND[k], STAND[k], e);
@@ -122,7 +122,7 @@
     if (P.legs) o.legs = { R: P.legs.R && { ...P.legs.R, w: 1 - e }, L: P.legs.L && { ...P.legs.L, w: 1 - e } };
     o.ikRW = (P.ikRW || 0) * (1 - e); o.ikLW = (P.ikLW || 0) * (1 - e); o.seat = (P.seat || 0) * (1 - e);
     if (P.kick) o.kick = { ...P.kick, w: P.kick.w * (1 - e) };
-    if (CLS[cls].kind === 'shoot') { o.ikL = lerp3(P.ikL, o._bowRest, e); o.ikLW = 1; }   // 활은 선 자세에서도 왼손이 활을 앞에 들고 있어요 (drawHero와 같게)
+    if (kind === 'shoot') { o.ikL = lerp3(P.ikL, o._bowRest, e); o.ikLW = 1; }   // 활은 선 자세에서도 왼손이 활을 앞에 들고 있어요 (drawHero와 같게)
     if (P._hold) {   // 양손검·양손 둔기는 일어서며 두 손이 오른쪽 허리 앞 자루로 (drawHero의 쉬는 자세 HOLD2H와 같게)
       const H = P._hold, B = H.L ? HOLD2H : HOLD_SHLD; o.ikR = lerp3(P.ikR || H.R, H.R, e); o.ikRW = lerp(P.ikRW || 0, 1, e);
       if (H.L) { o.ikL = lerp3(P.ikL || H.L, H.L, e); o.ikLW = lerp(P.ikLW || 0, 1, e); }   // 양손검은 어깨에 걸치고 왼손을 놓아요 (H.L 없음)
@@ -155,16 +155,19 @@
     const F = CAMP.F, t = G.time;
     for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + .3, r = .78 + (k % 3) * .03; sphere(F.x + Math.cos(a) * r, F.y + Math.sin(a) * r, .07, .13 + (k % 2) * .03, k % 3 ? [104, 98, 94] : [128, 120, 112], 'rough'); }
     sphere(F.x, F.y, -.02, .55, [40, 30, 26], 'rough');   // 재
-    // 0 검사의 통나무 (자리 뒤로 걸쳐 놓음)
-    const f0 = CAMP.folk[0]; if (f0) { const L = rigOf(f0.sx, f0.sy, f0.syaw); capsule(L(-.14, -1.05, .25), L(-.14, 1.0, .25), .25, .24, () => [112, 78, 50], 'wood'); for (const b of [-1.05, 1.0]) sphere(...L(-.14, b, .25), .2, [176, 140, 96], 'wood'); capsule(L(-.14, -.3, .44), L(-.1, -.1, .5), .03, .02, () => [86, 120, 60], 'solid'); }
-    // 5 사냥꾼 옆: 짧은 통나무 하나와 화살통
-    const f5 = CAMP.folk[5]; if (f5) { const L = rigOf(f5.sx, f5.sy, f5.syaw); capsule(L(-.7, -.9, .2), L(-.95, .55, .2), .2, .2, () => [100, 70, 46], 'wood'); capsule(L(-.62, .6, .05), L(-.5, .72, .7), .1, .1, () => [120, 82, 50], 'leather'); for (let k = 0; k < 4; k++) capsule(L(-.5, .72, .7), L(-.48 + k * .03, .74 - k * .03, .92), .02, .02, () => [236, 226, 206], 'solid'); }
-    // 4 도적의 상자 두 개
-    const f4 = CAMP.folk[4]; if (f4) { const L = rigOf(f4.sx, f4.sy, f4.syaw), fx = Math.cos(f4.syaw), fy = Math.sin(f4.syaw);
-      obb(L(-.08, 0, .38), [fx * .44, fy * .44, 0], [-fy * .44, fx * .44, 0], [0, 0, .38], [132, 98, 60], 'wood');
-      for (const z of [.12, .64]) obb(L(-.08, 0, z), [fx * .46, fy * .46, 0], [-fy * .46, fx * .46, 0], [0, 0, .035], [86, 62, 40], 'wood');
-      obb(L(.1, -.78, .26), [fx * .27, fy * .27, 0], [-fy * .3, fx * .3, 0], [0, 0, .26], [120, 88, 54], 'wood');
-      capsule(L(.15, -.8, .56), L(.15, -.8, .66), .1, .08, () => [90, 110, 120], 'gloss'); }   // 상자 위 물병
+    for (const f of CAMP.folk) {
+      const kd = f.kind || CLS[f.i].kind, L = rigOf(f.sx, f.sy, f.syaw);
+      // 검사(고르기에선 통나무에 앉는 사람 모두)의 통나무 (자리 뒤로 걸쳐 놓음)
+      if (kd === 'slash' || f.log) { capsule(L(-.14, -1.05, .25), L(-.14, 1.0, .25), .25, .24, () => [112, 78, 50], 'wood'); for (const b of [-1.05, 1.0]) sphere(...L(-.14, b, .25), .2, [176, 140, 96], 'wood'); capsule(L(-.14, -.3, .44), L(-.1, -.1, .5), .03, .02, () => [86, 120, 60], 'solid'); }
+      // 사냥꾼 옆: 짧은 통나무 하나와 화살통
+      if (kd === 'shoot') { capsule(L(-.7, -.9, .2), L(-.95, .55, .2), .2, .2, () => [100, 70, 46], 'wood'); capsule(L(-.62, .6, .05), L(-.5, .72, .7), .1, .1, () => [120, 82, 50], 'leather'); for (let k = 0; k < 4; k++) capsule(L(-.5, .72, .7), L(-.48 + k * .03, .74 - k * .03, .92), .02, .02, () => [236, 226, 206], 'solid'); }
+      // 도적의 상자 두 개
+      if (kd === 'stab') { const fx = Math.cos(f.syaw), fy = Math.sin(f.syaw);
+        obb(L(-.08, 0, .38), [fx * .44, fy * .44, 0], [-fy * .44, fx * .44, 0], [0, 0, .38], [132, 98, 60], 'wood');
+        for (const z of [.12, .64]) obb(L(-.08, 0, z), [fx * .46, fy * .46, 0], [-fy * .46, fx * .46, 0], [0, 0, .035], [86, 62, 40], 'wood');
+        obb(L(.1, -.78, .26), [fx * .27, fy * .27, 0], [-fy * .3, fx * .3, 0], [0, 0, .26], [120, 88, 54], 'wood');
+        capsule(L(.15, -.8, .56), L(.15, -.8, .66), .1, .08, () => [90, 110, 120], 'gloss'); }   // 상자 위 물병
+    }
     // 천막: 불 너머 오른쪽 뒤. 용마루가 카메라 쪽을 향해 열린 앞면(어두운 속)이 보여요
     { const c = W2(1.55, -5.75), a = CAM_YAW - Math.PI / 2 + .5, L = rigOf(c.x, c.y, a), fx = Math.cos(a), fy = Math.sin(a), bx = -fy, by = fx, RZ = 1.5, HW = .95, HL = 1.05;
       for (const sd of [1, -1]) obb(L(sd * HW / 2, 0, RZ / 2), [fx * HW / 2 * sd, fy * HW / 2 * sd, -RZ / 2 + .01], [bx * HL, by * HL, 0], [fx * .03 * sd, fy * .03 * sd, .02], sd > 0 ? [180, 160, 114] : [150, 130, 92], 'cloth');
@@ -187,12 +190,14 @@
   /* ---------- 사람 그리기 ---------- */
   const fakeP = s => ({ x: s.x, y: s.y, yaw: s.yaw, gaitK: 0, walk: 0, atkDir: 1 });
   function drawSeated(s) {
-    const L = rigOf(s.x, s.y, s.yaw), Q = POSES[s.i](s, G.time + s.i * 1.7, L), r = s.rise, kind = CLS[s.i].kind;
+    const L = rigOf(s.x, s.y, s.yaw), Q = (s.pf || POSES[s.i])(s, G.time + s.i * 1.7 + (s.ph || 0), L), r = s.rise, kind = s.kind || CLS[s.i].kind;
     if (kind === 'shoot') Q.pose._bowRest = L(.42, -.18, 1.55);
     if (is2hRest(kind)) { const H = hold2h(fakeP(s), Math.cos(s.yaw), Math.sin(s.yaw), kind), R = L(H.f, H.s, H.z), d = H.d, g = H.gap; Q.pose._hold = { R, L: H.one ? null : [R[0] + d[0] * g, R[1] + d[1] * g, R[2] + d[2] * g] }; }
-    const pose = blendPose(Q.pose, r, s.i);
+    const pose = blendPose(Q.pose, r, kind);
     const fig = heroFigure(s.x, s.y, s.yaw, pose, s.look), e = ez(r), H = Q.hold, item = s.C.equip.main;
-    if (H.fist) { drawKnuckles(item, fig, true); return fig; }
+    if (s.shield && r < .3) drawShield(L(.12, -.66, .42), { fx: fig.fx, fy: fig.fy, sx: fig.sx, sy: fig.sy }, s.shield);   // 고르기(12/11): 방패는 통나무 옆에 세워 둬요
+    if (!item) return fig;
+    if (H.fist) { if (BASES[item.base].kind === 'fist') drawKnuckles(item, fig, true); return fig; }
     if (H.bow) { drawBow(fakeP(s), fig.handL, fig.handR, fig, H.k * (1 - e)); return fig; }
     const hand = fig.handR, rest = weaponTip(fakeP(s), kind, hand, .6 + BASES[item.base].range, null, fig.fx, fig.fy);
     let h0, tip0;
@@ -280,7 +285,7 @@
     drawProps();
     outline = null;
     for (const s of CAMP.folk) {
-      if (s.i === CAMP.hover && CAMP.phase === 'pick' && s.state !== 'gone') outline = captureFolk(s);
+      if ((CAMP.phase === 'select' ? CAMP.folk.indexOf(s) === CAMP.hover : s.i === CAMP.hover && CAMP.phase === 'pick') && s.state !== 'gone') outline = captureFolk(s);
       drawFolk(s);
     }
   }
@@ -303,10 +308,10 @@
     layoutLabels();
   }
   function folkTick(s, dt) {
-    s.t += dt;
-    if (s.i === 0 && s.state === 'seat' && s.fxAt && s.fxU > .97 && Math.random() < dt * 14) G.sparks.push({ x: s.fxAt[0], y: s.fxAt[1], z: s.fxAt[2] + .05, vx: (Math.random() - .5) * 1.5, vy: (Math.random() - .5) * 1.5, vz: 1 + Math.random(), t: 0, life: .25, color: [255, 236, 180], small: true });   // 숫돌 불똥
-    if (s.i === 2 && s.state === 'seat' && Math.random() < dt * 1.6) { const a = Math.random() * TAU; G.sparks.push({ x: s.x + Math.cos(a) * .5, y: s.y + Math.sin(a) * .5, z: .3, vx: 0, vy: 0, vz: .45, t: 0, life: 1.6, color: [255, 226, 140], small: true, float: true }); }   // 기 모으는 금빛
-    if (s.i === 6 && s.state === 'seat' && s.orbAt && Math.random() < dt * 10) G.sparks.push({ x: s.orbAt[0] + (Math.random() - .5) * .1, y: s.orbAt[1] + (Math.random() - .5) * .1, z: s.orbAt[2], vx: (Math.random() - .5) * .3, vy: (Math.random() - .5) * .3, vz: .7, t: 0, life: .5, color: s.orbC, small: true, float: true });
+    s.t += dt; const kd = s.kind || CLS[s.i].kind;
+    if (kd === 'slash' && s.state === 'seat' && s.fxAt && s.fxU > .97 && Math.random() < dt * 14) G.sparks.push({ x: s.fxAt[0], y: s.fxAt[1], z: s.fxAt[2] + .05, vx: (Math.random() - .5) * 1.5, vy: (Math.random() - .5) * 1.5, vz: 1 + Math.random(), t: 0, life: .25, color: [255, 236, 180], small: true });   // 숫돌 불똥
+    if (kd === 'smash' && s.state === 'seat' && Math.random() < dt * 1.6) { const a = Math.random() * TAU; G.sparks.push({ x: s.x + Math.cos(a) * .5, y: s.y + Math.sin(a) * .5, z: .3, vx: 0, vy: 0, vz: .45, t: 0, life: 1.6, color: [255, 226, 140], small: true, float: true }); }   // 기 모으는 금빛
+    if (kd === 'staff' && s.state === 'seat' && s.orbAt && Math.random() < dt * 10) G.sparks.push({ x: s.orbAt[0] + (Math.random() - .5) * .1, y: s.orbAt[1] + (Math.random() - .5) * .1, z: s.orbAt[2], vx: (Math.random() - .5) * .3, vy: (Math.random() - .5) * .3, vz: .7, t: 0, life: .5, color: s.orbC, small: true, float: true });
     if (s.state === 'rising') { s.rise = Math.min(1, s.rise + dt / .45); if (s.rise >= 1) toActor(s); }
     else if (s.state === 'sitting') { s.rise = Math.max(0, s.rise - dt / .45); if (s.rise <= 0) s.state = 'seat'; }
     const a = s.actor; if (!a) return;
@@ -321,7 +326,7 @@
     if (s.state === 'demo' || s.state === 'held') {
       a.gaitK = Math.max(0, (a.gaitK || 0) - dt * 7);
       a.yaw = angMix(a.yaw, s.stageYaw, Math.min(1, dt * 6));
-      if (s.state === 'demo') { s.demoT -= dt; if (s.demoT <= 0 && a.at == null) { demoSwing(s); s.combo = (s.combo + 1) % 4; s.demoT = s.combo === 0 ? 1.5 : .05; } }
+      if (s.state === 'demo') { s.demoT -= dt; if (s.demoT <= 0 && a.at == null) { if (s.demoLeft != null && s.demoLeft-- <= 0) s.state = 'held'; else { demoSwing(s); s.combo = (s.combo + 1) % 4; s.demoT = s.combo === 0 ? 1.5 : s.demoLeft != null ? .25 : .05; } } }   // 고르기: 두 번 휘두르고 쉬어요
     }
     if (a.at != null && a.act) {
       a.at += dt; a.atk = 1; const A = a.act;
@@ -334,23 +339,24 @@
     swap(s, () => { s.actor = newPlayer([s.x, s.y]); });
     Object.assign(s.actor, { yaw: s.yaw, gaitK: 0, walk: 0 });
     s.state = 'out'; s.rise = 1; s.leg = 0;
-    s.stageYaw = CAM_YAW - .55;   // 카메라 쪽 오른 아래를 보고 휘둘러요 (3/4 모습)
+    s.stageYaw = CAMP.phase === 'select' ? CAM_YAW - .3 : CAM_YAW - .55;   // 카메라 쪽 오른 아래를 보고 휘둘러요 (3/4 모습)
   }
   // 공격 해 보이기: 셋은 평타, 넷째는 쉬어요 (주먹은 잽 · 스트레이트 · 훅)
   function demoSwing(s) {
     if (s.combo === 3) return;
-    const a = s.actor, kind = CLS[s.i].kind, K = KINDS[kind];
+    const a = s.actor, kind = s.kind || CLS[s.i].kind, K = KINDS[kind];
     a.act = { wind: K.wind * 1.25, dur: K.dur * 1.25, rec: K.rec * 1.25, kind };
     if (kind === 'fist') { a.act.hand = s.combo === 1 ? -1 : 1; if (s.combo === 2) a.act.hook = true; }
     a.at = 0; a.atk = 1; a.released = false; a.hitSet = new Set(); a.atkDir = -(a.atkDir || 1);
   }
   function demoHit(s) {
-    const a = s.actor, kind = CLS[s.i].kind, fx = Math.cos(a.yaw), fy = Math.sin(a.yaw), reach = .6 + BASES[s.C.equip.main.base].range;
+    const a = s.actor, kind = s.kind || CLS[s.i].kind, fx = Math.cos(a.yaw), fy = Math.sin(a.yaw), main = s.C.equip.main, reach = .6 + (main ? BASES[main.base].range : .4);
     sound(kind === 'shoot' ? 'bow' : kind === 'staff' ? 'orb' : kind === 'fist' ? 'punch' : kind === 'cleave' || kind === 'smash' ? 'heavy' : 'swish', .55);
     // 근접은 칼자국(drawHero)에 칼끝 불꽃만 (평타 큰 효과 heavy-cleave·blunt-hit은 이 확대에선 흰 빛 덩이로 화면을 덮어요)
     if (SWING_FX[kind] || kind === 'fist') pfx('hit-spark', a.x + fx * (kind === 'fist' ? .9 : reach * .8), a.y + fy * (kind === 'fist' ? .9 : reach * .8), { z: kind === 'fist' ? 1.3 : .9, ...screenDir(a.x, a.y, a.yaw), k: .8, light: .8 });
     else {   // 활·지팡이: 화살·원소 구슬을 쏘아 보내요 (G.arrows에 camp 표시, 움직임은 tick에서)
-      const o = { x: a.x + fx * .7, y: a.y + fy * .7, dx: fx, dy: fy, sx: a.x, sy: a.y, item: s.C.equip.main, t: 0, camp: kind === 'staff' ? 9 : 15 };
+      if (!main) return;
+      const o = { x: a.x + fx * .7, y: a.y + fy * .7, dx: fx, dy: fy, sx: a.x, sy: a.y, item: main, t: 0, camp: kind === 'staff' ? 9 : 15 };
       if (kind === 'staff') Object.assign(o, { bolt: true, col: ELEM[(s.combo - 1 + 3) % 3], r: .14 });
       G.arrows.push(o);
     }
@@ -369,7 +375,7 @@
     const lp = (x, y, z, r, p) => { const q = project(x, y, z); lights.push([q.sx, q.sy, 1 / (r * r), p]); };
     const fl = 1 + Math.sin(t * 11) * .035 + Math.sin(t * 23.7) * .02;
     lp(CAMP.F.x, CAMP.F.y, .6, 118 * fl, 1);
-    const m = CAMP.folk[6]; if (m && m.state === 'seat' && m.orbAt) lp(m.orbAt[0], m.orbAt[1], m.orbAt[2], 26, .9);
+    const orbs = CAMP.folk.filter(m => m.state === 'seat' && m.orbAt && (m.kind || CLS[m.i].kind) === 'staff'); for (const m of orbs) lp(m.orbAt[0], m.orbAt[1], m.orbAt[2], 26, .9);
     const sel = CAMP.folk[CAMP.sel]; if (sel && CAMP.phase !== 'pick') lp(sel.x, sel.y, 1.2, 46, .85);
     if (CAMP.phase === 'custom' && G.player) lp(G.player.x, G.player.y, 1.2, 46, .85);
     if (G.haelAt && G.haelAt.lamp) lp(...G.haelAt.lamp, 40, .9);   // 깨어날 때 머리맡 하엘의 손등불 (town.js drawNpcs)
@@ -407,7 +413,7 @@
       for (const key of set) for (const o of [1, -1, W, -W]) if (!set.has(key + o)) { const kk = key + o; pts.push([kk % W, (kk / W) | 0]); }
       drawDots(pts, gold);
     }
-    if (m && m.state === 'seat' && m.orbAt) {
+    for (const m of orbs) {
       const q = project(...m.orbAt), c = m.orbC, R = fxRamp(c), pts = [[], [], []];
       for (let n = 0; n < 16; n++) { const u = (t * 2.2 + n * .37) % 1, a = n * 2.4 + t * 3, rr = (1 - u) * 2.6, h = u * 7; pts[u < .3 ? 2 : u < .6 ? 1 : 0].push([Math.round(q.sx + Math.cos(a) * rr), Math.round(q.sy + Math.sin(a) * rr * .6 - h)]); }
       drawDots(pts[0], R[3]); drawDots(pts[1], R[5]); drawDots(pts[2], R[6]);
@@ -425,6 +431,7 @@
      미리보기·꾸미기에서 사람을 화면 왼쪽(오른쪽은 설명 창)에 두는 건 카메라를 옮겨서 해요(CAMP.off, 장면 픽셀) */
   function focus() {
     if (CAMP.phase === 'pick') { const c = W2(0, -1.2); return [c.x, c.y, 1.15]; }
+    if (CAMP.phase === 'select') { const c = W2(-.4, -1.3); return [c.x, c.y, 1.1]; }
     if (CAMP.phase === 'wake' && G.player) { const p = G.player, F = CAMP.F; return [p.x * .55 + F.x * .45, p.y * .55 + F.y * .45, .9]; }   // 깨어나기: 나와 불·모험가들이 한 화면에
     const s = CAMP.folk[CAMP.sel], p = CAMP.phase === 'custom' && G.player ? G.player : s ? (s.actor || s) : null;
     return p ? [p.x, p.y, 1.3] : [CAMP.F.x, CAMP.F.y, 1];
@@ -435,10 +442,10 @@
   }
   // 2배 확대(12/7): 화면을 CSS로 늘리지 않고 장면 해상도를 반으로(engine setViewSize) — 장면 1픽셀 = 기기 픽셀 2k개(정수)라 도트가 안 깨져요.
   // 보이는 가운데는 그대로 두고(G.cam 보정), 닫으면(close) 게임 해상도(메뉴 DISP.scale)로 돌아가요. 창 크기가 바뀌면 menu.js applyScale도 여기로(relayout)
-  const CAMP_ZOOM = 2;
+  const CAMP_ZOOM = 2, SEL_ZOOM = 2.5;   // 고르기(12/11)는 셋만 앉아 있어서 더 가까이
   function applyView(on) {
     if (typeof window.ppView !== 'function' || typeof setViewSize !== 'function') return;
-    const base = ppView(window.DISP ? DISP.scale : undefined), v = on ? ppView(base.k * CAMP_ZOOM) : base, w0 = VW, h0 = VH;
+    const base = ppView(window.DISP ? DISP.scale : undefined), v = on ? ppView(Math.round(base.k * (CAMP.phase === 'select' ? SEL_ZOOM : CAMP_ZOOM))) : base, w0 = VW, h0 = VH;
     if (setViewSize(v.w, v.h) && G.cam) { G.cam[0] += (w0 - VW) / 2; G.cam[1] += (h0 - VH) / 2; setView(G.cam[0], G.cam[1]); }
   }
   function layout() {
@@ -447,6 +454,7 @@
     const vw = innerWidth, vh = innerHeight, narrow = vw < 760 || vh < 480, M = mapper();
     let tx = 0, ty = 0;   // 보일 자리를 화면 가운데에서 이만큼(화면 픽셀) 옮겨요
     if (CAMP.phase === 'pick') ty = vh * .03;
+    else if (CAMP.phase === 'select') { tx = -vw * (narrow ? .17 : .14); ty = vh * .05; }
     else if (CAMP.phase !== 'wake') { tx = -vw * (narrow ? .25 : .2); ty = vh * .06; }
     CAMP.off = [-tx / M.c, -ty / M.c];
   }
@@ -458,16 +466,16 @@
   }
   const toClient = (M, sx, sy) => [M.ox + (sx - viewX) * M.c, M.oy + (sy - viewY) * M.c];
   const toScene = (M, cx, cy) => [(cx - M.ox) / M.c + viewX, (cy - M.oy) / M.c + viewY];
-  const topZ = s => s.actor ? 2.75 : [1.95, 2.7, 1.55, 3.45, 2.6, 2.05, 2.6, 2.55][s.i];   // 머리나 세운 무기 끝
+  const topZ = s => s.actor ? 2.75 : s.tz || [1.95, 2.7, 1.55, 3.45, 2.6, 2.05, 2.6, 2.55][s.i];   // 머리나 세운 무기 끝
   function pickAt(cx, cy) {
     const M = mapper(), [sx, sy] = toScene(M, cx, cy);
     let best = -1, bd = 1e9;
     for (const s of CAMP.folk) {
       if (s.state === 'gone') continue;
-      const f = project(s.x, s.y, s.i === 4 && !s.actor ? .75 : 0), h = project(s.x, s.y, topZ(s));
+      const f = project(s.x, s.y, (s.kind || CLS[s.i].kind) === 'stab' && !s.actor ? .75 : 0), h = project(s.x, s.y, topZ(s));
       if (sx < f.sx - 11 || sx > f.sx + 11 || sy < h.sy - 4 || sy > f.sy + 4) continue;
       const d = Math.abs(sx - f.sx) + Math.abs(sy - (f.sy + h.sy) / 2) * .5 - (s.x + s.y) * .01;
-      if (d < bd) { bd = d; best = s.i; }
+      if (d < bd) { bd = d; best = CAMP.folk.indexOf(s); }
     }
     return best;
   }
@@ -505,16 +513,16 @@
     CAMP.ui = ui; return ui;
   }
   function layoutLabels() {
-    if (!CAMP.ui) return;
-    const M = mapper(), show = CAMP.phase === 'pick', put = [];
+    if (!CAMP.ui && CAMP.phase !== 'select') return;
+    const M = mapper(), show = CAMP.phase === 'pick' || CAMP.phase === 'select', put = [];
     for (const s of CAMP.folk) {
-      const d = CAMP.labels[s.i]; if (!d) continue;
+      const d = s.lab || (CAMP.labels && CAMP.labels[s.i]); if (!d) continue;
       if (!show || s.state === 'gone') { d.style.display = 'none'; continue; }
       const q = project(s.x, s.y, topZ(s) + .25), [cx, cy] = toClient(M, q.sx, q.sy);
       if (d.style.display) d.style.display = '';
       if (!d._w) { d._w = d.offsetWidth; d._h = d.offsetHeight; }   // 글이 안 바뀌어서 크기는 한 번만 재요
       put.push({ d, cx: cx | 0, cy: cy | 0, y: cy | 0 });
-      d.classList.toggle('on', s.i === CAMP.hover);
+      d.classList.toggle('on', CAMP.phase === 'select' ? CAMP.folk.indexOf(s) === CAMP.hover || CAMP.folk.indexOf(s) === CAMP.sel : s.i === CAMP.hover);
     }
     // 사람들이 화면에서 가까워 이름표가 겹칠 수 있어요: 아래쪽(앞) 사람 것부터 제자리, 겹치는 건 그 위로 올려 쌓아요
     put.sort((a, b) => b.cy - a.cy);
@@ -640,6 +648,7 @@
   function leave() { CAMP.leaving = true; }
   function close() {
     if (!CAMP.on) return;
+    if (CAMP.phase === 'select') { for (const f of CAMP.folk) if (f.lab) f.lab.remove(); if (SEL) SEL.labs.style.display = 'none'; const op = document.getElementById('opening'); if (op) { op.classList.remove('osel'); op.style.cursor = ''; } CAMP.phase = 'pick'; }
     CAMP.on = false; CAMP.leaving = false; CAMP.hideHero = false; CAMP.nightK = 0; CAMP.folk = []; CAMP.busy = false; CAMP.pier = false; G.haelAt = null; document.body.classList.remove('campwake'); G.arrows = G.arrows.filter(a => !a.camp);
     if (CAMP.fire) { const k = PFX.indexOf(CAMP.fire); if (k >= 0) { pfxDrop(PFX[k]); PFX.splice(k, 1); } CAMP.fire = null; }
     const root = document.getElementById('creator'); root.classList.remove('camp', 'cpick', 'cpreview', 'ccustom'); root.style.cursor = '';
@@ -652,6 +661,13 @@
     if (!CAMP.on || e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return false;
     if (CAMP.busy) return true;
     const k = e.key;
+    if (CAMP.phase === 'select') {   // 고르기: ←→↑↓ 사람 바꾸기 · Enter 들어가기 · Esc 처음으로
+      const n = CAMP.folk.length, cb = SEL && SEL.cb; if (!cb) return false;
+      if (/^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|a|d|w|s)$/.test(k) && n) { const order = CAMP.folk.map((f, j) => j).sort((a, b) => (CAMP.folk[a].sx - CAMP.folk[a].sy) - (CAMP.folk[b].sx - CAMP.folk[b].sy)), j = order.indexOf(CAMP.sel), d = /^(ArrowLeft|ArrowUp|a|w)$/.test(k) ? -1 : 1; cb.pick(CAMP.folk[order[((j < 0 ? 0 : j + d) + n) % n]].slot); return true; }
+      if (k === 'Enter' || k === ' ') { const f = CAMP.folk[CAMP.sel]; if (f) cb.enter(f.slot); return true; }
+      if (k === 'Escape') { cb.back(); return true; }
+      return false;
+    }
     if (CAMP.phase === 'pick') {
       if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd') { const order = ORDER, j = order.indexOf(CAMP.hover); CAMP.hover = order[(j < 0 ? 0 : j + (k === 'ArrowLeft' || k === 'a' ? 7 : 1)) % 8]; return true; }
       if (k === 'Enter' || k === ' ') { if (CAMP.hover >= 0) select(CAMP.hover); return true; }
@@ -663,5 +679,95 @@
     }
     return false;
   }
-  window.Camp = { open, close, tick, draw, night, camAt, key, leave, backToPreview, wakeAt, morning, drawAsh, get on() { return CAMP.on; }, get phase() { return CAMP.phase; }, get pier() { return CAMP.on && CAMP.pier; }, get busy() { return CAMP.busy; }, get hideHero() { return CAMP.on && CAMP.hideHero; }, _: CAMP, select, toCustom, toPick, relayout: layout };
+
+  /* ---------- 캐릭터 고르기 (12/11) ----------
+     타이틀에서 구글·게스트를 고르면, 캐릭터가 있을 때 해질녘 나루터 모닥불가에 내 캐릭터(슬롯 셋 중 있는 것)가 앉아 있어요.
+     저마다 들고 있는 주무기로 앉는 자세가 정해지고(SELP), 그림은 저장된 캐릭터 그대로(C·ST를 바꿔 끼워 heroFigure·drawHero).
+     고른 사람은 일어나 한 발 나와 카메라 쪽을 보고 무기를 한두 번 휘둘러 보여요(drawHero: 방패·망토·장비 그대로).
+     화면(카드·버튼)은 game.js renderTitleSlots, 여기는 장면·이름표·누르기만. cb: { hover(slot), pick(slot), enter(slot), back() } */
+  const SEAT = { hipZ: .74, seat: 1, legs: { R: { at: [.54, .27, .12], n: [1, .2, .55] }, L: { at: [.6, -.25, .12], n: [1, .2, .55] } } };
+  const SELP = {
+    slash: POSES[0],
+    // 대검: 통나무에 앉아 땅에 꽂은 대검 자루 끝에 두 손을 포개고
+    cleave: (s, t, L) => { const br = Math.sin(t * 1.5), grip = L(.56, .03, 1.1 + br * .01), tip = L(.7, .05, -.14);
+      return { pose: { ...SEAT, shift: -.04, lean: .22 + br * .02, look: Math.sin(t * .35) * .4, ikR: grip, ikRW: 1, ikL: L(.54, -.02, 1.22 + br * .01), ikLW: 1 }, hold: { ref: grip, tip } }; },
+    smash: POSES[2],
+    // 창: 앉아서 창을 세워 쥐고, 왼손은 무릎에
+    thrust: (s, t, L) => { const hand = L(.26, .4, 1.06), tip = L(.32, .46, 2.95);
+      return { pose: { ...SEAT, lean: .14, look: Math.sin(t * .42) * .6, ikR: hand, ikRW: 1, ikL: L(.54, -.24, .84), ikLW: .8 }, hold: { ref: hand, tip, ground: true } }; },
+    stab: POSES[4],
+    shoot: POSES[5],
+    // 지팡이: 앉아서 지팡이를 짚고 왼손 위에 원소 불꽃
+    staff: (s, t, L) => { const b = Math.sin(t * 2.1) * .03, hand = L(.26, .42, 1.02), palm = L(.48, -.12, 1.14 + b);
+      s.orbAt = [palm[0], palm[1], palm[2] + .3 + b]; s.orbC = ELEM[Math.floor(t / 3.2) % 3];
+      return { pose: { ...SEAT, lean: .14, look: -.3, ikR: hand, ikRW: 1, ikL: palm, ikLW: 1, bendL: 1.2 }, hold: { ref: hand, tip: L(.28, .44, 2.25), ground: true } }; },
+    // 권갑: 무릎에 팔을 얹고 가끔 주먹으로 손바닥을 툭
+    fist: (s, t, L) => { const c = (t / 3.4) % 1, hit = c > .7 && c < .84 ? Math.sin((c - .7) / .14 * Math.PI) : 0, palm = L(.52, -.06, 1.02), fR = lerp3(L(.48, .2, .98), L(.56, -.01, 1.06), hit);
+      return { pose: { ...SEAT, lean: .3, look: -.1, ikR: fR, ikRW: 1, ikL: palm, ikLW: 1 }, hold: { fist: true } }; },
+  };
+  const SEL_TZ = { slash: 1.95, cleave: 1.95, smash: 1.55, thrust: 2.95, stab: 2.6, shoot: 2.05, staff: 2.3, fist: 1.95 };
+  // 자리 (불 기준 U 오른쪽, V 화면 아래): 사람 수마다
+  const SEL_SEATS = [[[-1.6, -2.4]], [[-1.75, -2.5], [1.75, -2.5]], [[-1.75, -2.55], [1.8, -2.5], [-3.35, .15]]];   // 불 뒤 양옆 둘(불꽃에 안 가리게) + 왼쪽 앞 하나
+  let SEL = null;
+  function kindOf(c) { const m = c && c.equip && c.equip.main; return m && BASES[m.base] ? BASES[m.base].kind : 'fist'; }
+  function makeSelFolk(e, k, n) {
+    const [U, V] = SEL_SEATS[n - 1][k], at = W2(U, V), toF = Math.atan2(CAMP.F.y - at.y, CAMP.F.x - at.x), yaw = angMix(toF, CAM_YAW, .45);
+    const c = e.C, kind = SELP[kindOf(c)] ? kindOf(c) : 'fist', ci = Math.max(0, START_WPN.findIndex(w => BASES[w.id].kind === kind));
+    const off = c.equip.off && BASES[c.equip.off.base] && BASES[c.equip.off.base].slot === 'off' ? c.equip.off : null;
+    const s = { i: ci, kind, pf: SELP[kind], log: !['smash', 'stab', 'shoot'].includes(kind), shield: kind === 'slash' || kind === 'smash' ? off : null, ph: k * 2.3, tz: SEL_TZ[kind],
+      slot: e.slot, raw: e.raw, x: at.x, y: at.y, yaw, sx: at.x, sy: at.y, syaw: yaw, C: c, ST: null, look: null, rise: 0, state: 'seat', actor: null, t: 0, via: [] };
+    try { swap(s, () => { s.ST = computeStats(); }); } catch (err) { /* 예전 저장: 능력치 없이도 그려요 */ }
+    try { swap(s, () => { s.look = heroLook({ x: s.x, y: s.y }); }); } catch (err) { s.look = null; }
+    const fw = W2(U + (CAMP.F.x - at.x) * 0, V); void fw;
+    s.stage = { x: at.x + Math.cos(yaw) * .75, y: at.y + Math.sin(yaw) * .75 };   // 일어나 한 발 앞으로
+    s.lab = document.createElement('div'); s.lab.className = 'clab oslab';
+    s.lab.innerHTML = `<b></b><small></small>`; s.lab.querySelector('b').textContent = e.name; s.lab.querySelector('small').textContent = `Lv ${e.lvl}`;
+    SEL.labs.appendChild(s.lab);
+    return s;
+  }
+  // list: [{ slot, raw, C, name, lvl }] (있는 슬롯만, 최대 셋). 다시 부르면(클라우드 맞추기 등) 바뀐 사람만 다시 앉혀요
+  function openSelect(list, cb, sel) {
+    const p = G.player; if (!p) return;
+    const root = document.getElementById('opening');
+    if (!SEL) { SEL = { cb: null, labs: document.createElement('div') }; SEL.labs.className = 'oslabels'; root.appendChild(SEL.labs);
+      const scene = ev => CAMP.on && CAMP.phase === 'select' && !ev.target.closest('button, .oscards, .osgo, .osfoot, .oshead, input');
+      root.addEventListener('pointermove', ev => { if (!scene(ev) || ev.pointerType === 'touch') { if (CAMP.phase === 'select' && CAMP.hover >= 0 && !scene(ev)) { CAMP.hover = -1; root.style.cursor = ''; } return; } const i = pickAt(ev.clientX, ev.clientY); if (i !== CAMP.hover) { CAMP.hover = i; root.style.cursor = i >= 0 ? 'pointer' : ''; if (i >= 0) sound('sk_tick', .3); if (SEL.cb) SEL.cb.hover(i >= 0 ? CAMP.folk[i].slot : -1); } });
+      root.addEventListener('click', ev => { if (!scene(ev) || CAMP.busy) return; const i = pickAt(ev.clientX, ev.clientY); if (i >= 0 && SEL.cb) SEL.cb.pick(CAMP.folk[i].slot); });
+      root.addEventListener('dblclick', ev => { if (!scene(ev) || CAMP.busy) return; const i = pickAt(ev.clientX, ev.clientY); if (i >= 0 && SEL.cb) SEL.cb.enter(CAMP.folk[i].slot); });
+    }
+    SEL.cb = cb;
+    const same = CAMP.on && CAMP.phase === 'select' && CAMP.folk.length === list.length && CAMP.folk.every((f, k) => f.slot === list[k].slot && f.raw === list[k].raw);
+    if (!same) {
+      for (const f of CAMP.folk) if (f.lab) f.lab.remove();
+      if (!CAMP.on || CAMP.phase !== 'select') {
+        CAMP.F = campSpot(p);
+        CAMP.flies = Array.from({ length: 14 }, (_, k) => ({ a: k * 2.4, r: 4.6 + (k % 5) * .9, w: (k % 2 ? 1 : -1) * (.05 + (k % 3) * .03) }));
+      }
+      CAMP.on = true; CAMP.folk = [];
+      CAMP.folk = list.map((e, k) => makeSelFolk(e, k, list.length));
+      CAMP.sel = -1; CAMP.hover = -1;
+    }
+    CAMP.busy = false; CAMP.pier = false; CAMP.leaving = false; G.paused = true;
+    CAMP.nightTo = .6; if (!same) CAMP.nightK = .6;   // 해질녘: 밤보다 덜 어둡게 CAMP.hideHero = true; G.wakeMat = null; G.haelAt = null;
+    CAMP.phase = 'select'; root.classList.add('osel'); SEL.labs.style.display = '';
+    layout();
+    if (sel != null) selFocus(sel);
+  }
+  // 고른 슬롯의 사람: 일어나 한 발 나와 카메라 쪽을 봐요 (다른 사람은 다시 앉아요)
+  function selFocus(slot) {
+    if (!CAMP.on || CAMP.phase !== 'select') return;
+    const k = CAMP.folk.findIndex(f => f.slot === slot); if (k === CAMP.sel) return;
+    const prev = CAMP.folk[CAMP.sel]; if (prev) sendBack(prev);
+    CAMP.sel = k; const s = CAMP.folk[k]; if (!s) return;
+    if (s.state === 'seat' || s.state === 'sitting') s.state = 'rising';
+    else if (s.state === 'back') { s.state = 'out'; s.leg = 0; }
+    s.demoLeft = 2; s.stageYaw = CAM_YAW - .3;
+  }
+  function closeSelect() {
+    for (const f of CAMP.folk) if (f.lab) f.lab.remove();
+    if (SEL) SEL.labs.style.display = 'none';
+    const root = document.getElementById('opening'); if (root) { root.classList.remove('osel'); root.style.cursor = ''; }
+    if (CAMP.on && CAMP.phase === 'select') close();
+  }
+  window.Camp = { open, close, tick, draw, night, camAt, key, leave, backToPreview, wakeAt, morning, drawAsh, get on() { return CAMP.on; }, get phase() { return CAMP.phase; }, get pier() { return CAMP.on && CAMP.pier; }, get busy() { return CAMP.busy; }, get hideHero() { return CAMP.on && CAMP.hideHero; }, _: CAMP, select, toCustom, toPick, relayout: layout, openSelect, selFocus, closeSelect };
 })();

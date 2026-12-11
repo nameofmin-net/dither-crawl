@@ -173,7 +173,7 @@
   }
 
   // ── 디더 막: 화면 전체를 4px 칸으로 덮고 걷는다 ──
-  let veil = null, vctx = null, vimg = null, vAnim = null;
+  let veil = null, vctx = null, vimg = null, vAnim = null, vLev = 0, vSeq = 0;
   function veilEnsure() {
     const W = Math.ceil(innerWidth / 4), H = Math.ceil(innerHeight / 4);
     if (!veil) {
@@ -186,6 +186,7 @@
   const VC = P('#050604');
   function veilPaint(p, cx, cy) {   // p: 0 = 걷힘, 1 이상 = 다 덮임. cx, cy가 있으면 그 점에서부터 번진다
     veilEnsure(); const W = veil.width, H = veil.height, buf = new Uint32Array(vimg.data.buffer);
+    vLev = Math.max(0, p);
     if (p <= 0) { veil.style.display = 'none'; return; }
     veil.style.display = 'block';
     const md = cx != null ? Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) : 1;
@@ -269,20 +270,24 @@
   // mode: 'clear' 이어 하기(제목만 닫힘) · 'black' 새 모험(프롤로그) · 'reload' 다른 슬롯 불러오기
   TF.leave = function (btn, cb, mode) {
     if (TF.busy || !setup()) return; finishIntro();
-    TF.busy = true; flareT0 = now(); flare = 0;
+    TF.busy = true; flareT0 = now(); flare = 0; const my = ++vSeq;   // 앞의 veil이 걷으려던 차례는 버린다
     op.classList.add('ogo'); if (btn) btn.classList.add('ochosen');
     const r = btn ? btn.getBoundingClientRect() : { x: innerWidth / 2, y: innerHeight / 2, width: 0, height: 0 };
     const at = [r.x + r.width / 2, r.y + r.height / 2];
-    setTimeout(() => veilTo(0, 1.02, 700, at, () => {
+    setTimeout(() => veilTo(Math.min(vLev, 1.02), 1.02, Math.max(1, 700 * (1 - Math.min(vLev, 1.02) / 1.02)), at, () => {
       try { cb(); } catch (e) { console.error(e); }
       if (mode === 'reload') return;
       TF.busy = false; flare = 0; op.classList.remove('ogo'); if (btn) btn.classList.remove('ochosen');
-      setTimeout(() => veilTo(1, 0, mode === 'black' ? 1100 : 800), mode === 'black' ? 350 : 200);
+      setTimeout(() => { if (my === vSeq) veilTo(1, 0, mode === 'black' ? 1100 : 800); }, mode === 'black' ? 350 : 200);
     }), 380);
   };
   // 다른 슬롯을 불러와 새로 열린 페이지: 까만 막에서 시작해 걷는다
   TF.veilOut = function () { veilPaint(1); setTimeout(() => veilTo(1, 0, 900), 250); };
   // 장면 바꾸기(야영지 → 아침 광장 등): 디더 막으로 덮고 cb, 잠깐 뒤 걷는다
-  TF.veil = function (cb, at, hold) { veilTo(0, 1.02, 650, at, () => { try { cb(); } catch (e) { console.error(e); } setTimeout(() => veilTo(1, 0, 1000), hold || 320); }); };   // hold: 다 덮인 채 기다리는 ms (나루터 잠드는 글)
+  // 막이 아직 덮여 있거나 걷히는 중에 또 부르면 지금 덮인 만큼에서 이어 덮고, 앞의 막이 걷히려던 차례는 버린다(타이틀 장면 바꾸기를 빨리 두 번 누를 때)
+  TF.veil = function (cb, at, hold) {
+    const my = ++vSeq, from = Math.min(vLev, 1.02);
+    veilTo(from, 1.02, Math.max(1, 650 * (1 - from / 1.02)), at, () => { try { cb(); } catch (e) { console.error(e); } setTimeout(() => { if (my === vSeq) veilTo(1, 0, 1000); }, hold || 320); });
+  };   // hold: 다 덮인 채 기다리는 ms (나루터 잠드는 글)
   TF.debug = () => ({ T: tNow(), px, W: TA && TA.W, H: TA && TA.H, intro: introOn(), busy: TF.busy });
 })();

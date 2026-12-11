@@ -24668,54 +24668,144 @@ function titleBtn(cls, html, fn) { const b = document.createElement('button'); b
 function renderTitleSlots() {
   const box = $('oslots'); if (!box) return;
   const CL = window.Cloud, can = !!(CL && CL.available()), st = can ? CL.status() : {};
-  if (CL && !can) titleView = 'guest';
-  if (titleView === 'google' && (!st.uid || (!st.user && !st.busy))) titleView = null;   // 로그아웃·로그인 풀림
-  const view = can ? titleView : 'guest';   // cloud.js가 아직 안 읽혔으면 잠깐 게스트 슬롯 (읽히면 refreshTitle로 다시 그림)
-  box.innerHTML = '';
+  if (titleView === 'google' && (!can || !st.uid || (!st.user && !st.busy))) titleView = null;   // 로그아웃·로그인 풀림
+  const view = titleView;
   const note = t => { const n = document.createElement('div'); n.className = 'onote'; n.textContent = t; box.appendChild(n); };
-  if (!view) {
-    const sub = st.busy ? st.busy : st.user ? `${escT(st.name)} · 슬롯 3개 · PC·폰 이어하기` : st.uid ? `${escT(st.name)} · 슬롯 3개` : '로그인하면 PC·폰에서 같은 캐릭터로';
-    box.appendChild(titleBtn('obtn omode', `☁ 구글 계정으로<small>${sub}</small>`, () => {
-      if (st.busy) return; sound('rare', .6);
-      CL.enter().then(uid => { if (uid) { setSaveMode('g:' + uid); titleView = 'google'; } renderTitleSlots(); });
-    }));
-    box.appendChild(titleBtn('obtn omode', `게스트로 입장<small>이 기기에만 저장 · 슬롯 3개</small>`, () => { sound('rare', .6); setSaveMode('guest'); titleView = 'guest'; renderTitleSlots(); }));
-    if (st.note) note(st.note);
-    fitSoon(); return;
+  if (!view) {   // 첫 화면(숲): 구글 계정으로 / 게스트로 입장 (클라우드를 못 쓰는 주소는 '모험 시작' 하나)
+    titleMode('main', () => {
+      box.innerHTML = '';
+      if (can) {
+        const sub = st.busy ? st.busy : st.user ? `${escT(st.name)} · 슬롯 3개 · PC·폰 이어하기` : st.uid ? `${escT(st.name)} · 슬롯 3개` : '로그인하면 PC·폰에서 같은 캐릭터로';
+        box.appendChild(titleBtn('obtn omode', `☁ 구글 계정으로<small>${sub}</small>`, () => {
+          if (st.busy) return; sound('rare', .6);
+          CL.enter().then(uid => { if (uid) { setSaveMode('g:' + uid); titleView = 'google'; } renderTitleSlots(); });
+        }));
+      }
+      box.appendChild(titleBtn('obtn omode', can ? `게스트로 입장<small>이 기기에만 저장 · 슬롯 3개</small>` : `모험 시작<small>이 기기에 저장 · 슬롯 3개</small>`, () => { sound('rare', .6); setSaveMode('guest'); titleView = 'guest'; renderTitleSlots(); }));
+      if (st.note) note(st.note);
+      fitSoon();
+    });
+    return;
   }
   const google = view === 'google';
   if (google && saveMode !== 'g:' + st.uid) setSaveMode('g:' + st.uid);
-  if (!google && saveMode !== 'guest' && (titleView === 'guest' || (CL && !can))) setSaveMode('guest');
-  SAVE_KEYS.forEach((key, i) => {
-    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw && oldSave(raw, isGKey(key))) raw = null; if (raw) info = JSON.parse(raw); } catch (e) {}
-    const tag = '슬롯';
-    const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>${tag} ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${info.zone < 0 ? TOWN_NAME : (ZONES[zoneNow(info, info.zone)] || ZONES[0]).name}</small>` : `${tag} ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
-    const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);
-    if (info) {   // 캐릭터 삭제: two presses, the second within 3 seconds
-      const del = titleBtn('odel', '삭제', () => {
-        if (!del.armed) { del.armed = setTimeout(() => { del.armed = 0; del.textContent = '삭제'; del.classList.remove('armed'); }, 3000); del.textContent = '정말?'; del.classList.add('armed'); sound('trap_warn', .6); return; }
-        clearTimeout(del.armed); deleteSlot(i);
-      });
-      del.title = google ? '캐릭터 삭제 (클라우드에서도)' : '캐릭터 삭제';
-      row.appendChild(del);
-      if (!google && can) {   // 게스트 캐릭터를 빈 구글 슬롯으로 복사 (게스트 쪽은 그대로)
-        const cp = titleBtn('ocopy', '☁ 복사', () => {
-          if (CL.status().busy) return;
-          CL.copyIn(raw).then(j => { if (j >= 0) { sound('rare', .8); setSaveMode('g:' + CL.status().uid); titleView = 'google'; } renderTitleSlots(); });
-        });
-        cp.title = '구글 계정 슬롯으로 복사'; row.appendChild(cp);
-      }
-    }
-    box.appendChild(row);
+  if (!google && saveMode !== 'guest') setSaveMode('guest');
+  const slots = SAVE_KEYS.map((key, i) => {
+    let info = null, raw = null; try { raw = localStorage.getItem(key); if (raw && oldSave(raw, isGKey(key))) raw = null; if (raw) info = JSON.parse(raw); } catch (e) { info = null; }
+    return info ? { slot: i, raw, info } : { slot: i, raw: null, info: null };
   });
-  const foot = document.createElement('div'); foot.className = 'ofoot';
-  if (can) foot.appendChild(titleBtn('osm', '◂ 처음으로', () => { titleView = null; renderTitleSlots(); }));
-  if (google) foot.appendChild(titleBtn('osm', `☁ ${escT(st.name || '구글 계정')} · 로그아웃`, () => { CL.signOut().then(() => { titleView = null; renderTitleSlots(); }); }));
-  else if (can) { const t = document.createElement('span'); t.className = 'onote'; t.textContent = '게스트 · 이 기기에만 저장돼요'; foot.appendChild(t); }
-  if (foot.childNodes.length) box.appendChild(foot);
+  if (slots.some(e => e.info) && window.Camp && Camp.openSelect) return renderSelect(slots, google, can, st, CL);
+  titleMode('main', () => renderSlotList(slots, google, can, st, CL));
+}
+// 빈 슬롯만 있을 때(숲 화면 왼쪽): 슬롯 셋 + 아래 줄
+function renderSlotList(slots, google, can, st, CL) {
+  const box = $('oslots'); box.innerHTML = '';
+  const note = t => { const n = document.createElement('div'); n.className = 'onote'; n.textContent = t; box.appendChild(n); };
+  for (const { slot: i, raw, info } of slots) {
+    const b = titleBtn('obtn slot' + (info ? '' : ' empty'), info ? `<span class="sn${[...(info.name || '모험가')].length > 7 ? ' long' : ''}">${escT(info.name || '모험가')}</span><small>슬롯 ${i + 1} · Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${slotPlace(info)}</small>` : `슬롯 ${i + 1} · 비어 있음<small>새 모험 시작</small>`, bb => pickSlot(i, !!info, bb));
+    const row = document.createElement('div'); row.className = 'oslotrow'; row.appendChild(b);
+    if (info) slotTools(row, i, raw, google, can, CL);
+    box.appendChild(row);
+  }
+  titleFoot(box, google, can, st, CL);
   if (google && (st.busy || st.note)) note(st.busy || st.note);
   else if (!google && can && st.note) note(st.note);
   fitSoon();
+}
+const slotPlace = info => info.zone < 0 ? TOWN_NAME : (ZONES[zoneNow(info, info.zone)] || ZONES[0]).name;
+function slotClass(info) {   // 카드에 적을 직업 이름: 만들 때 고른 직업, 없으면 지금 주무기 종류로
+  const m = info.equip && info.equip.main, k = m && BASES[m.base] ? BASES[m.base].kind : null, cls = info.look && START_WPN[info.look.cls];
+  if (cls) return cls.n; const w = START_WPN.find(w => BASES[w.id].kind === k); return w ? w.n : '모험가';
+}
+// 슬롯 줄의 삭제(두 번 누르기)·☁ 복사(게스트 → 빈 구글 슬롯)
+function slotTools(row, i, raw, google, can, CL) {
+  const del = titleBtn('odel', '삭제', () => {
+    if (!del.armed) { del.armed = setTimeout(() => { del.armed = 0; del.textContent = '삭제'; del.classList.remove('armed'); }, 3000); del.textContent = '정말?'; del.classList.add('armed'); sound('trap_warn', .6); return; }
+    clearTimeout(del.armed); deleteSlot(i);
+  });
+  del.title = google ? '캐릭터 삭제 (클라우드에서도)' : '캐릭터 삭제';
+  row.appendChild(del);
+  if (!google && can) {
+    const cp = titleBtn('ocopy', '☁ 복사', () => {
+      if (CL.status().busy) return;
+      CL.copyIn(raw).then(j => { if (j >= 0) { sound('rare', .8); setSaveMode('g:' + CL.status().uid); titleView = 'google'; } renderTitleSlots(); });
+    });
+    cp.title = '구글 계정 슬롯으로 복사'; row.appendChild(cp);
+  }
+}
+function titleFoot(box, google, can, st, CL) {
+  const foot = document.createElement('div'); foot.className = 'ofoot';
+  foot.appendChild(titleBtn('osm', '◂ 처음으로', () => { titleView = null; renderTitleSlots(); }));
+  if (google) foot.appendChild(titleBtn('osm', `☁ ${escT(st.name || '구글 계정')} · 로그아웃`, () => { CL.signOut().then(() => { titleView = null; renderTitleSlots(); }); }));
+  else if (can) { const t = document.createElement('span'); t.className = 'onote'; t.textContent = '게스트 · 이 기기에만 저장돼요'; foot.appendChild(t); }
+  box.appendChild(foot);
+}
+// 타이틀 두 장면: 'main' 숲(titlescene.js) · 'select' 마을 나루터의 내 캐릭터들(camp.js openSelect). 바뀔 때는 디더 막 뒤에서
+function titleMode(mode, fn) {
+  const op = $('opening'), cur = op.classList.contains('osel') || (window.Camp && Camp.on && Camp.phase === 'select') ? 'select' : 'main';
+  if (cur === mode || !window.TitleFx || !TitleFx.veil || !op.classList.contains('open')) { if (cur !== mode && mode === 'main' && window.Camp) Camp.closeSelect(); fn(); return; }
+  if (titleMode.busy) { titleMode.next = [mode, fn]; return; }
+  titleMode.busy = true;
+  TitleFx.veil(() => {
+    if (mode === 'main' && window.Camp) Camp.closeSelect();
+    fn(); titleMode.busy = false;
+    const nx = titleMode.next; titleMode.next = null; if (nx) titleMode(...nx);
+  }, null, mode === 'select' ? 420 : 260);
+}
+// 캐릭터 고르기 화면 (12/11): 해질녘 나루터 모닥불가에 내 캐릭터들이 앉아 있고, 오른쪽에 슬롯 카드 셋, 아래에 「모험 계속」
+// 장면을 띄우는 판은 마을이어야 해요: 지금 판이 마을이 아니면(구역에서 끝낸 캐릭터) 마을을 구워 두고, 고르면 새로 읽어요(titleTownSwap)
+let titleSel = -1;
+function titleTown() {
+  if (MAP.town) return;
+  window.MAP = generateTown(); G.stock = makeStock(); bake(); try { buildMinimap(); } catch (e) {}
+  respawn(true); G.enemies = []; G.chests = []; G.drops = []; G.merch = null; G.curse = null;
+  window.titleTownSwap = true;
+}
+function renderSelect(slots, google, can, st, CL) {
+  const op = $('opening'), list = slots.filter(e => e.info).slice(0, 3).map(e => ({ slot: e.slot, raw: e.raw, C: e.info, name: e.info.name || '모험가', lvl: e.info.level || 1 }));
+  if (!list.some(e => e.slot === titleSel)) titleSel = list.some(e => e.slot === saveSlot) ? saveSlot : list[0].slot;
+  const cb = {
+    hover: i => { for (const c of op.querySelectorAll('.oscard')) c.classList.toggle('hov', +c.dataset.slot === i); },
+    pick: i => { if (i === titleSel) return; titleSel = i; sound('equip', .5); Camp.selFocus(i); paint(); },
+    enter: i => { const b = op.querySelector('.osgobtn'); if (i !== titleSel) cb.pick(i); pickSlot(i, true, b); },
+    back: () => { titleView = null; renderTitleSlots(); },
+  };
+  let el = $('osel');
+  const build = () => {
+    if (!el) { el = document.createElement('div'); el.id = 'osel'; op.appendChild(el); }
+    el.innerHTML = `<div class="oshead"><h2>모험가 고르기</h2><p>등불 나루 · 나루터 모닥불</p></div><div class="oscards"></div>
+<div class="osgo"><div class="osname"><b></b><small></small></div></div><div class="osfoot"></div>`;
+    const cards = el.querySelector('.oscards');
+    for (const { slot: i, raw, info } of slots) {
+      const card = document.createElement('div'); card.className = 'oscard' + (info ? '' : ' empty'); card.dataset.slot = i;
+      const main = titleBtn('oscmain', info ? `<span class="sn">${escT(info.name || '모험가')}</span><small>Lv ${info.level}${info.para && info.para.lv ? ' ✦' + info.para.lv : ''} · ${escT(slotClass(info))}</small><small class="pl">${escT(slotPlace(info))}</small><i>슬롯 ${i + 1}</i>`
+        : `<span class="sn">＋ 새 모험 시작</span><small>슬롯 ${i + 1} · 비어 있음</small>`, bb => { if (info) { if (titleSel === i) cb.enter(i); else cb.pick(i); } else pickSlot(i, false, bb); });
+      main.addEventListener('pointerenter', () => { if (info) { const k = Camp._.folk.findIndex(f => f.slot === i); Camp._.hover = k; } });
+      main.addEventListener('pointerleave', () => { Camp._.hover = -1; });
+      card.appendChild(main);
+      if (info) { const tools = document.createElement('div'); tools.className = 'osctools'; slotTools(tools, i, raw, google, can, CL); card.appendChild(tools); }
+      cards.appendChild(card);
+    }
+    const go = titleBtn('obtn osgobtn', '모험 계속 ▸', () => cb.enter(titleSel));
+    el.querySelector('.osgo').appendChild(go);
+    titleFoot(el.querySelector('.osfoot'), google, can, st, CL);
+    const hint = document.createElement('span'); hint.className = 'onote oshint';
+    hint.textContent = document.documentElement.classList.contains('touch') ? '모험가를 누르면 일어나요 · 한 번 더 누르면 출발' : '모험가를 누르거나 ←→ · Enter 출발 · Esc 처음으로';
+    el.querySelector('.osfoot').appendChild(hint);
+    if (google && (st.busy || st.note) || !google && can && st.note) { const n = document.createElement('span'); n.className = 'onote'; n.textContent = st.busy || st.note; el.querySelector('.osfoot').appendChild(n); }
+    paint();
+  };
+  function paint() {
+    if (!el) return;
+    for (const c of el.querySelectorAll('.oscard')) c.classList.toggle('on', +c.dataset.slot === titleSel);
+    const e = list.find(e => e.slot === titleSel);
+    if (e) { el.querySelector('.osname b').textContent = e.name; el.querySelector('.osname small').textContent = `Lv ${e.lvl} · ${slotClass(e.C)} · ${slotPlace(e.C)}`; }
+  }
+  titleMode('select', () => {
+    $('oslots').innerHTML = '';
+    if (!(Camp.on && Camp.phase === 'select')) titleTown();
+    build(); Camp.openSelect(list, cb, titleSel); fitSoon();
+  });
 }
 // 짧은 화면(폰 주소창·아래 막대가 있는 브라우저)에서 타이틀·캐릭터 만들기 상자가 잘리지 않게: 넘치면 통째로 줄임 (scale은 배치를 안 바꿈)
 function fitTall() {
@@ -24742,13 +24832,13 @@ function pickSlot(i, filled, btn) {
   if (!window.TitleFx) return pickSlotNow(i, filled);
   if (TitleFx.busy) return;
   sound('rare', .8);
-  TitleFx.leave(btn, () => pickSlotNow(i, filled), !filled ? 'black' : SAVE_KEYS[i] === SAVE_KEY && !window.loadedStale ? 'clear' : 'reload');
+  TitleFx.leave(btn, () => pickSlotNow(i, filled), !filled ? 'black' : SAVE_KEYS[i] === SAVE_KEY && !window.loadedStale && !window.titleTownSwap ? 'clear' : 'reload');
 }
 function pickSlotNow(i, filled) {
   const same = SAVE_KEYS[i] === SAVE_KEY && !window.loadedStale; window.prevSlot = saveSlot; window.prevKey = SAVE_KEY;
   saveSlot = i; SAVE_KEY = SAVE_KEYS[i]; try { localStorage.setItem('dc_slot', i); } catch (e) {}
-  if (!filled) { window.titleOpen = false; $('opening').classList.remove('open'); clearInterval(prevT); G.paused = false; keepC = C; C = newCharacter(); C.look = {}; C.zone = -1; return startPrologue(); }   // 새 캐릭터: 프롤로그가 먼저, 캐릭터는 마을에서 깨어나 만들어요
-  if (same) return closeTitle();
+  if (!filled) { if (window.Camp && Camp.on) Camp.close(); window.titleOpen = false; $('opening').classList.remove('open'); clearInterval(prevT); G.paused = false; keepC = C; C = newCharacter(); C.look = {}; C.zone = -1; return startPrologue(); }   // 새 캐릭터: 프롤로그가 먼저, 캐릭터는 마을에서 깨어나 만들어요
+  if (same && !window.titleTownSwap) return closeTitle();   // 고르기 장면 때문에 마을을 구웠으면(titleTown) 그 캐릭터의 판을 새로 읽어요
   noSave = true;   // 나가면서(beforeunload) 메모리의 캐릭터를 방금 고른 슬롯에 덮어쓰지 않게
   try { sessionStorage.setItem('dc_skiptitle', '1'); } catch (e) {}
   location.reload();   // a different slot: load it fresh

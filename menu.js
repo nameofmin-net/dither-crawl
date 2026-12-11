@@ -21,11 +21,12 @@ if (![0, 30, 60, 120].includes(DISP.cap)) DISP.cap = 0;
 if (DISP.scale !== 'auto' && !(DISP.scale >= 1 && DISP.scale <= 12)) DISP.scale = 'auto';
 const saveDisp = () => { try { localStorage.setItem('dc_disp', JSON.stringify(DISP)); } catch (e) {} };
 
-/* ---------- 어디서 도나: web(브라우저) · win(윈도우 앱 1.1+, 창 모드 API) · win1(예전 윈도우 앱) · android ---------- */
-const appKind = () => { const a = window.DCApp; if (!a) return 'web'; if (!a.pc) return 'android'; return typeof a.setDisplay === 'function' ? 'win' : 'win1'; };
+/* ---------- 어디서 도나: web(브라우저) · win(윈도우 앱 1.1+, 창 모드 API) · win1(예전 윈도우 앱) · mac(맥 앱, 창 전체화면 DCApp.toggleFull·isFull) · android ---------- */
+const appKind = () => { const a = window.DCApp; if (!a) return 'web'; if (a.os === 'mac') return 'mac'; if (!a.pc) return 'android'; return typeof a.setDisplay === 'function' ? 'win' : 'win1'; };
 const touchy = () => document.documentElement.classList.contains('touch');
-const fsNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-const fsCan = () => { try { return typeof fsAvail === 'function' ? fsAvail() : false; } catch (e) { return false; } };
+const macFull = () => { try { return appKind() === 'mac' && !!DCApp.isFull(); } catch (e) { return false; } };
+const fsNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || macFull();
+const fsCan = () => { if (appKind() === 'mac') return true; try { return typeof fsAvail === 'function' ? fsAvail() : false; } catch (e) { return false; } };
 
 /* ---------- 도트 아이콘 (12x12, 2배) ---------- */
 const ICONS = {
@@ -102,7 +103,7 @@ MENU.querySelector('.box').innerHTML = `
       <tr><td>I · Tab</td><td>가방 (끌어서 장착·정리 · 가방에서 X: 분해 모드)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr><tr><td>U</td><td>숙련도·스킬</td></tr>
       <tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>한 번 누르면 2초 안에 마을로 귀환 (공격·구르기·스킬·맞거나 다시 누르면 취소)</td></tr>
       <tr><td>G</td><td>아이템 필터 (고른 등급 이하 장비 자동 분해)</td></tr><tr><td>Y</td><td>도전 과제</td></tr>
-      <tr><td>Esc · M</td><td>메뉴 열기·닫기 · 열린 창 닫기</td></tr><tr><td>Alt+Enter</td><td>전체화면 켜기/끄기 <span class="winonly">(윈도우 앱은 F11도)</span></td></tr>
+      <tr><td>Esc · M</td><td>메뉴 열기·닫기 · 열린 창 닫기</td></tr><tr><td>Alt+Enter</td><td>전체화면 켜기/끄기 <span class="winonly">(윈도우 앱은 F11도)</span><span class="maconly">(맥 앱은 ⌃⌘F도)</span></td></tr>
       <tr><td>게임패드</td><td>왼쪽 스틱 이동 · 오른쪽 스틱 조준 · RT 공격 · A 구르기 · B 줍기·대화(창 닫기) · LT·X·Y·LB·RB 스킬 2~6 · RS 궁극기 · LS 방패 · ↑↓ 물약 · ← 유물 · → 무기 교체 · View 가방 · Menu 메뉴</td></tr>
     </table>
   </section>
@@ -167,6 +168,7 @@ const CSS = `
 #menu table.keys { width: 100%; border-collapse: collapse; }
 #menu .keys td { padding: 5px 10px 5px 0; border-bottom: 1px dashed rgba(138,106,64,.35); vertical-align: top; }
 html:not(.dcwin) #menu .winonly { display: none; }
+html:not(.dcmac) #menu .maconly { display: none; }
 #fpsc { position: fixed; left: 50%; top: 4px; transform: translateX(-50%); z-index: 58; padding: 1px 6px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #c8f0a0; background: rgba(0,0,0,.55); pointer-events: none; display: none; text-shadow: 0 1px 0 #000; }
 #fpsc.on { display: block; }
 /* 폰: 큰 창처럼 화면 가득(--ww x --wh를 --wk배), 오른쪽 위 ✕ 자리는 비워 둠 */
@@ -186,6 +188,7 @@ html.touch #menu .step .sv { min-width: 170px; }
 { const st = document.createElement('style'); st.id = 'menucss'; st.textContent = CSS; document.head.appendChild(st); }
 const fpsEl = document.createElement('div'); fpsEl.id = 'fpsc'; document.body.appendChild(fpsEl);
 if (appKind() === 'win' || appKind() === 'win1') document.documentElement.classList.add('dcwin');
+if (appKind() === 'mac') { document.documentElement.classList.add('dcmac'); addEventListener('dcfullchange', () => { try { refresh(); } catch (e) {} }); }   // 맥 앱: 창 전체화면이 바뀌면(초록 단추·⌃⌘F) 메뉴 글도
 
 /* ---------- 칸 그리기 ---------- */
 const Q = s => MENU.querySelector(s);
@@ -306,6 +309,9 @@ function refreshDisp() {
     const m = appMode();
     segFill('mode', [['window', '창 모드'], ['borderless', '테두리 없는 창'], ['full', '전체화면']], m);
     setText('modesub', !app ? '창 정보를 받는 중…' : m === 'window' ? '테두리가 있는 창 · 크기를 골라요' : m === 'borderless' ? '모니터 가득, 바탕 화면 해상도 그대로 · 다른 창으로 넘나들기 쉬워요' : '모니터 해상도를 바꿔 가득 채워요 · Alt+Tab 하면 바탕 화면으로 돌아가요');
+  } else if (kind === 'mac') {
+    segFill('mode', [['window', '창 모드'], ['borderless', '테두리 없는 창', '맥 앱은 창 모드·전체화면만 있어요'], ['full', '전체화면']], fsNow() ? 'full' : 'window');
+    setText('modesub', '전체화면 <kbd>⌃⌘F</kbd> · <kbd>Option+Enter</kbd> · 창의 초록 단추');
   } else if (kind === 'android') {
     segFill('mode', [['window', '창 모드', '앱은 늘 전체화면이에요'], ['borderless', '테두리 없는 창', '앱은 늘 전체화면이에요'], ['full', '전체화면', '앱은 늘 전체화면이에요']], 'full');
     setText('modesub', '안드로이드 앱은 늘 화면을 꽉 채워요');
@@ -326,8 +332,8 @@ function refreshDisp() {
     rowOff('res', m === 'borderless');
   } else {
     const dev = kind === 'android' || touchy();
-    stepFill('res', `${outW} × ${outH}<small>${dev ? '기기 화면' : '지금 창 크기'}</small>`, false, { why: dev ? '기기 화면 그대로예요' : WIN_WHY });
-    setText('ressub', dev ? '기기 화면 그대로 · 아래 「게임 해상도」로 도트 크기를 골라요' : kind === 'win1' ? '창 크기는 창 테두리를 끌어서 · 새 판(1.1)에서 고를 수 있어요' : '브라우저는 창 크기를 못 바꿔요 · 창 테두리를 끌거나 아래 「게임 해상도」로');
+    stepFill('res', `${outW} × ${outH}<small>${dev ? '기기 화면' : '지금 창 크기'}</small>`, false, { why: dev ? '기기 화면 그대로예요' : kind === 'mac' ? '창 테두리를 끌어서 바꿔요' : WIN_WHY });
+    setText('ressub', dev ? '기기 화면 그대로 · 아래 「게임 해상도」로 도트 크기를 골라요' : kind === 'mac' ? '창 크기는 창 테두리를 끌어서 · 아래 「게임 해상도」로 도트 크기를 골라요' : kind === 'win1' ? '창 크기는 창 테두리를 끌어서 · 새 판(1.1)에서 고를 수 있어요' : '브라우저는 창 크기를 못 바꿔요 · 창 테두리를 끌거나 아래 「게임 해상도」로');
     rowOff('res', true);
   }
   Q('#dispapply').classList.toggle('on', kind === 'win' && staged());
@@ -338,7 +344,7 @@ function refreshDisp() {
   const b = Q('input[data-s="bright"]'); if (document.activeElement !== b) b.value = DISP.bright; Q('[data-row="bright"] .rv').textContent = DISP.bright + '%';
   const k = Q('input[data-s="shake"]'); if (document.activeElement !== k) k.value = DISP.shake; Q('[data-row="shake"] .rv').textContent = DISP.shake ? DISP.shake + '%' : '끔';
   segFill('fps', [[1, '켜기'], [0, '끄기']], DISP.fps ? 1 : 0);
-  setText('dispnote', kind === 'win' ? '윈도우 앱' : kind === 'win1' ? '윈도우 앱 (예전 판)' : kind === 'android' ? '안드로이드 앱' : touchy() ? '모바일 브라우저' : '브라우저');
+  setText('dispnote', kind === 'win' ? '윈도우 앱' : kind === 'win1' ? '윈도우 앱 (예전 판)' : kind === 'mac' ? '맥 앱' : kind === 'android' ? '안드로이드 앱' : touchy() ? '모바일 브라우저' : '브라우저');
 }
 function refreshSnd() {
   try {

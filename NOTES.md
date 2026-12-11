@@ -488,3 +488,10 @@
 - SND_LUFS: 바뀐 16종(block·bow·groggy·heavy·hit_fist·hit_shoot·hit_slash·hit_smash·hit_stab·jab·kill_big·roll·shell·splat·swish·thud)을 같은 lufs로 다시 잼. hit_smash(−23.8→−28.9)·splat(−24.2→−28.1)처럼 예전 값이 지금 재는 값과 어긋나 있던 건 스킬 타격음(sndGain)이 원래 뜻한 단계 크기로 돌아감(조금 커짐)
 - 확인: train.html 헤드리스(/tmp 시험) el_* 50개 디코드, 31종 sound() 샘플로 울림, 싸움 몇 초 페이지 오류 0
 - 다음: 소리 목록 문서(https://claude.ai/artifact/Mc7Pe72qJaus2YMqi4djux)의 2차~ 그룹
+
+## 12/11 일레븐랩스로 게임 효과음 다시 뽑기 — 2차: 스킬 시전 공용 (30종)
+- 미리듣기 페이지(tools/elevensfx.py PAGE)에 소리마다 「다시 뽑기」 버튼, 고른 것 저장 키를 차례마다 따로(`elsfx_picks_{B}`, 이 페이지 이름만)
+- 고른 22: zap 3·heavy 2·bash 2·throw 3·fire 3·thunder 3·dark 1·holy 1·charge 1·cry 4·smoke 4·fall 4·tick 3·markshot 2·hit2 2(b7), whirl 8·mastered 4(b8), beam 12·blink 9·shield 10·ward 11·curse 10(b9: 소리마다 글 두 갈래 A·B로 8개씩). 지금 소리 유지: sweep·dodge·boomshot·earth·ice·hit3·hit4
+- 잇기: game.js SFX 22종을 `{ L: [[['el_종류'], 크기]], syn: 0, rate }`로(예전 겹·신스 없음), 크기는 `lufs 종류`가 예전 값 ±0.2 안이 되게. SND_LUFS 고침: sk_zap·bash·throw·fire·thunder·cry·smoke·fall·tick·whirl·shield·ward. 예전 샘플 sk_beam은 sk_pierce·bw_pierce가 아직 씀
+- 확인: train.html 헤드리스에서 22종 sound()가 샘플로 울림, el_* 72개 디코드, 오류 0
+- 남은 것: sk_volley(화살비가 쏟아질 때 bwRain·sl_u_storm) 네 번째로 떨어지는 소리 쪽 b10(후보 16~23) 고르는 중. 그다음 소리 목록 문서의 다음 그룹(스킬 연출 효과)

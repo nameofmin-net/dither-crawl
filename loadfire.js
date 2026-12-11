@@ -42,7 +42,25 @@
   const holds = (name, vals) => '@keyframes ' + name + '{' + vals.map(([u, v], i) => { const u2 = i + 1 < vals.length ? vals[i + 1][0] - 4e-6 / BOOT_D : 1; return pc(u) + '{' + v + '}' + pc(u2) + '{' + v + '}'; }).join('') + '}';
   // 부드럽게 바뀌는 키프레임: 시간표를 40칸으로 찍음
   const smooth = (name, fn) => { let kf = ''; for (let i = 0; i <= 40; i++) kf += pc(i / 40) + '{' + fn(bootF(i / 40)) + '}'; return '@keyframes ' + name + '{' + kf + '}'; };
-  const bg = k => `radial-gradient(ellipse at 50% 40%, rgb(${42 + k * 40 | 0},${30 + k * 20 | 0},${18 + k * 6 | 0}), #0e0a06)`;
+  // 불빛(12/11): 로딩 화면은 캄캄하게(#000) 시작해서 불이 커질수록 둘레가 밝아짐. 모닥불 둘레에 빛 웅덩이(#lflight 캔버스: 타원 띠 LIGHT_C,
+  // 띠 끝은 4x4 바이어 디더로 다음 띠와 섞이고 바깥은 투명, 화면 4px = 1칸 도트)를 깔고 세기 k에 따라 크기(scale)·밝기(opacity)만 바꿈
+  // → 첫 로딩도 CSS 애니메이션(합성 스레드)으로 같은 값. 빛은 10%부터 켜져(LIGHT_K0) 100%에서 다 밝음: 처음은 작은 불씨만 보이는 어둠
+  const LIGHT_C = [[128, 86, 42], [108, 71, 35], [88, 57, 28], [68, 44, 22], [48, 31, 15], [30, 19, 10], [15, 10, 5]], LIGHT_K0 = .1;
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function paintLight(c, LW, LH) {
+    c.width = LW; c.height = LH;
+    const x = c.getContext('2d'), img = x.createImageData(LW, LH), D = img.data, NB = LIGHT_C.length;
+    for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
+      const b = Math.hypot((i + .5) / LW * 2 - 1, (j + .5) / LH * 2 - 1) * NB; let n = b | 0;
+      if ((b - n - .55) / .45 > (BAYER[(j & 3) * 4 + (i & 3)] + .5) / 16) n++;   // 띠의 바깥 45%만 디더
+      if (n >= NB) continue;
+      const o = (j * LW + i) * 4, cc = LIGHT_C[n]; D[o] = cc[0]; D[o + 1] = cc[1]; D[o + 2] = cc[2]; D[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+  }
+  const lightE = k => Math.min(1, Math.max(0, (k - LIGHT_K0) / (1 - LIGHT_K0)));
+  const lightS = e => .22 + .78 * e, lightO = e => e * e * (3 - 2 * e);   // 크기는 고르게, 밝기는 처음·끝을 천천히(smoothstep)
+  const lightCss = k => { const e = lightE(k); return `transform:scale(${lightS(e).toFixed(4)});opacity:${lightO(e).toFixed(4)}`; };
   function bootCss() {
     const run = `${BOOT_D}s linear both`, tens = [], ones = [];
     for (let p = Math.round(BOOT_A * 100); p <= Math.round(BOOT_B * 100); p++) {
@@ -53,9 +71,8 @@
     let out =
       // 타이틀(z 90)·폰 버튼보다 위, title.js 디더 막(z 400)보다 아래
       `#loading.boot{z-index:399}` +
-      `#loading .lfwarm{position:absolute;inset:0;pointer-events:none;background:${bg(1)};opacity:0}` +
-      `#loading.bootrun .lfwarm{will-change:opacity;animation:lfwarm ${run}}` +
-      smooth('lfwarm', k => `opacity:${((k - BOOT_A) / (1 - BOOT_A)).toFixed(3)}`) +
+      `#loading.bootrun #lflight{animation:lflight ${run}}` +
+      smooth('lflight', lightCss) +
       `#loading.bootrun #loadbar{width:100%!important;transform-origin:0 50%;will-change:transform;animation:lfbar ${run}}` +
       smooth('lfbar', k => `transform:scaleX(${k.toFixed(4)})`) +
       `#loadpct .lfdg{display:inline-block;height:${LH}px;line-height:${LH}px;overflow:hidden;vertical-align:top}` +
@@ -84,6 +101,7 @@
     for (let i = 0; i < N; i++) kf += at(i / N + FD - FE) + tx(i ? i - 1 : N - 1) + at(i / N + FD) + tx(i);
     kf += '100%' + tx(N - 1);
     return `#loadfirebox{width:${W * PX}px;height:${H * PX}px;overflow:hidden;flex:none}` +
+      `#lflight{position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated;opacity:0;transform-origin:50% 50%;will-change:transform,opacity}` +
       `#loadfire{display:block;width:${W * N * PX}px;height:${H * PX}px;image-rendering:pixelated;will-change:transform;animation:loadfire ${T}s linear infinite}` +
       `@keyframes loadfire{${kf}}` +
       bootCss();
@@ -92,22 +110,36 @@
   function ensure() {
     if (!$('loadfirecss')) { const st = document.createElement('style'); st.id = 'loadfirecss'; st.textContent = css(); document.head.appendChild(st); }
     const el = $('loading');
-    if (el && !$('loadfire')) el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div id="loadfirebox"><canvas id="loadfire" width="${W * N}" height="${H}"></canvas></div><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`;
+    if (el && !$('loadfire')) { el.style.background = '#000'; el.style.overflow = 'hidden'; el.innerHTML = `<canvas id="lflight" width="1" height="1"></canvas><div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:10px"><div id="loadfirebox"><canvas id="loadfire" width="${W * N}" height="${H}"></canvas></div><div id="loadtxt"></div><div style="width:220px;height:8px;background:#1c140c;border:2px solid #4a3220;box-shadow:0 2px 0 #000"><div id="loadbar" style="height:100%;width:0;background:linear-gradient(#ffd27a,#d07a2a)"></div></div><div id="loadpct" style="font-size: 12px; font-family: Galmuri11, sans-serif;color:#c8a878"></div><div id="loadtip" style="max-width:420px;margin-top:8px;font-size: 12px; font-family: Galmuri11, sans-serif;color:#a89070;text-align:center;line-height:1.6"></div></div>`; }
     return el;
   }
   // 글·팁을 바꾸고 보이게
   function show(text) {
     const el = ensure();
     $('loadtxt').textContent = text; $('loadtip').textContent = TIPS[Math.random() * TIPS.length | 0]; el.style.display = 'flex';
+    place();
     return el;
   }
+  // 빛 웅덩이를 불 상자의 모닥불 자리(상자 가로 가운데·세로 72%)에 맞춤: 다 밝을 때 가로 반지름이 화면 긴 변의 .62, 납작하게 .7.
+  // 칸은 화면 4px(너무 크면 600칸까지). 보일 때마다·창 크기가 바뀔 때, 크기가 바뀌었을 때만 다시 그림
+  function place() {
+    const el = $('loading'), lt = $('lflight'), b = $('loadfirebox');
+    if (!lt || !b || el.style.display === 'none') return;
+    const q = el.getBoundingClientRect(), r = b.getBoundingClientRect(), x = r.left - q.left + r.width / 2, y = r.top - q.top + r.height * .72;
+    const RX = Math.max(q.width, q.height) * .62, RY = RX * .7, LW = Math.min(600, Math.round(RX / 2)), LH = Math.max(2, Math.round(LW * .7));
+    if (lt.width !== LW || lt.height !== LH) paintLight(lt, LW, LH);
+    Object.assign(lt.style, { left: (x - RX | 0) + 'px', top: (y - RY | 0) + 'px', width: (2 * RX | 0) + 'px', height: (2 * RY | 0) + 'px' });
+  }
+  addEventListener('resize', place);
   // 모닥불 한 장(f번째, 한 바퀴 N장)을 띠의 제자리(ox)에 찍음. 세기 k(0~1)에 따라 불씨 몇 개 → 높은 불길
   function frame(D, SW, ox, k, f) {
     const a = f / N * 6.2832;
     const px = (X, Y, r, g, b, al = 255) => { X |= 0; Y |= 0; if (X < 0 || X >= W || Y < 0 || Y >= H) return; const i = (Y * SW + ox + X) * 4; D[i] = r; D[i + 1] = g; D[i + 2] = b; D[i + 3] = al; };
     const rect = (X, Y, w, h, r, g, b) => { for (let y = Y; y < Y + h; y++) for (let x = X; x < X + w; x++) px(x, y, r, g, b); };
     // warm glow on the ground, growing with the fire
-    for (let y = 36; y < 56; y++) for (let X = 0; X < 64; X++) { const d = Math.hypot((X - 32) / 1.6, y - 46) / (6 + k * 22); if (d < 1 && ((X + y) & 1 || d < .55)) px(X, y, 255, 150 + k * 60, 70, (1 - d) * (.15 + k * .5) * 255); }
+    // (12/11) 불이 크면 빛이 상자 끝(옆·위 36줄·아래)까지 닿아 네모로 잘려 보였음 → 끝에서 몇 칸 안쪽부터 옅어짐(ed)
+    for (let y = 36; y < 56; y++) for (let X = 0; X < 64; X++) { const d = Math.hypot((X - 32) / 1.6, y - 46) / (6 + k * 22), ed = Math.min(1, (31.5 - Math.abs(X - 31.5)) / 9, (y - 35.5) / 5, (55.5 - y) / 4);
+      if (d < 1 && ((X + y) & 1 || d < .55)) px(X, y, 255, 150 + k * 60, 70, (1 - d) * (.15 + k * .5) * ed * 255); }
     // logs and ring of stones
     for (let i = 0; i < 9; i++) { const b = i / 9 * 6.283, sx = 32 + Math.cos(b) * 14 | 0, sy = 47 + Math.sin(b) * 5 | 0; rect(sx - 2, sy - 1, 4, 3, 70 + k * 60, 64 + k * 40, 60 + k * 20); }
     rect(21, 44, 22, 3, 90, 58, 32); rect(23, 41, 18, 3, 110, 70, 38); rect(21, 46, 22, 1, 58, 36, 18);
@@ -126,24 +158,29 @@
     for (let f = 0; f < N; f++) frame(img.data, SW, f * W, k, f);
     x.putImageData(img, 0, 0); store.fk = k;
   }
-  // 막대·%·배경(불이 클수록 따뜻하게)
+  // 막대·%·불빛(불이 클수록 둘레가 넓고 밝게)
   function bar(k, noWidth) {
     if (!noWidth) $('loadbar').style.width = (k * 100).toFixed(0) + '%';
     $('loadpct').textContent = (k * 100 | 0) + '%';
-    $('loading').style.background = bg(k);
+    const lt = $('lflight'), e = lightE(k);
+    if (lt) { lt.style.transform = `scale(${lightS(e).toFixed(4)})`; lt.style.opacity = lightO(e).toFixed(4); }
   }
-  // 합성 스레드가 채우고 있는 첫 로딩 막대가 지금 몇인지(0~1)
+  // 합성 스레드가 채우고 있는 첫 로딩 막대가 지금 몇인지(0~1).
+  // (12/11) 메인 스레드가 내내 스크립트를 읽느라 바쁘면 크롬은 애니메이션 시작 시각을 늦게(끝나기 직전에) 정해서, 계산된 값(getComputedStyle)이
+  // 화면은 92%인데 11%쯤으로 나왔음 → 끝날 때 막대가 10%대로 떨어지고 불·불빛이 한 번 꺼졌다 다시 커졌음(헤드리스 재현).
+  // 그래서 boot()부터 흐른 시간으로 시간표 값을 셈(bootT0, 첫 화면이 늦게 그려졌어도 몇 % 앞설 뿐), 계산된 값이 더 크면 그것
+  let bootT0 = 0;
   function barNow() {
-    try { const m = /matrix\(([-\d.e]+)/.exec(getComputedStyle($('loadbar')).transform); if (m) return Math.max(0, Math.min(1, +m[1])); } catch (e) {}
-    return .5;
+    let k = bootT0 ? bootF(Math.min(1, (performance.now() - bootT0) / 1000 / BOOT_D)) : 0;
+    try { const m = /matrix\(([-\d.e]+)/.exec(getComputedStyle($('loadbar')).transform); if (m) k = Math.max(k, +m[1]); } catch (e) {}
+    return Math.max(0, Math.min(1, k || .5));
   }
   // index.html 첫 로딩: <body> 맨 앞의 #loading을 띄움. 불은 세기 단계별 띠를 겹쳐 두고(#lff0~3) 시간표대로 하나씩 보임.
   // 끝내는 건 game.js bootFinish(→ bootEnd)
   function boot(text) {
-    const el = show(text), B = window.BOOT = { t0: performance.now(), fk: -1 };
+    const el = show(text), B = window.BOOT = { t0: bootT0 = performance.now(), fk: -1 };
     el.classList.add('boot', 'bootrun');
-    const box = $('loadfirebox'), warm = document.createElement('div'); warm.className = 'lfwarm'; el.insertBefore(warm, el.firstChild);
-    el.lastChild.style.position = 'relative';
+    const box = $('loadfirebox');
     FIRES.forEach(([k], i) => {
       const c = document.createElement('canvas'); c.id = 'lff' + i; c.className = 'lff'; c.width = W * N; c.height = H; box.appendChild(c);
       const st = {}; strip(k, st, c);
@@ -154,11 +191,11 @@
     // game.js가 도중에 오류로 멈추면 bootFinish가 안 오니, 페이지를 다 읽은 뒤에도 남아 있으면 그냥 닫음(로딩 화면에 갇히지 않게)
     addEventListener('load', () => { if (window.BOOT === B) { window.BOOT = null; bootEnd(); el.classList.remove('boot'); el.style.display = 'none'; } });
   }
-  // 첫 로딩 애니메이션을 멈추고 지금 막대 자리(0~1)를 돌려줌: 덧그린 불 띠·온기 판을 치우고 보통 로딩 화면으로
+  // 첫 로딩 애니메이션을 멈추고 지금 막대 자리(0~1)를 돌려줌: 덧그린 불 띠를 치우고 보통 로딩 화면으로
   function bootEnd() {
     const el = $('loading'), k = barNow();
     el.classList.remove('bootrun');
-    el.querySelectorAll('.lff, .lfwarm').forEach(n => n.remove());
+    el.querySelectorAll('.lff').forEach(n => n.remove());
     bar(k);
     return k;
   }

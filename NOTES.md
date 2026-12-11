@@ -435,6 +435,7 @@
 - 확인: 툴팁·가방·도감 오류 없음, 훈련장 castle2에 세워 찍음(망토 숨기는 뒤에서 막 멈춤 / 2.5초 가만히 비교).
 - 사진: project-files/rogue-gear/rogue-castle-before-after.png·rogue-castle-equipped.png
 - 다음: 5 오우거·화산 구간.
+
 ## 12/11 일레븐랩스로 스킬 효과음 고도화
 - 사용자: "일레븐랩스 mcp로 스킬 사운드좀 고도화해보자". 일레븐랩스 커넥터(MCP, creative_* 도구)의 sfx 노드 `eleven_text_to_sound_v3`로 소리 9종 × 후보 4개(약 85크레딧, flow "Dither Crawl 스킬 효과음")를 만들고, 미리듣기 아티팩트(https://claude.ai/artifact/QqZxVo2VqKkA7fAgEbucuR, 지금 게임 소리와 같은 크기로 나란히)에서 사용자가 고름: giant_rise 2, giant_slam 3, orb_gather 2, orb_boom 1, whoosh 3, shadow_step 1, dagger_slice 4, bow_heavy 4, holy_pillar 3 → `audio/sfx/el_*.mp3`
 - 받는 주소 elevenlabsusercontent.com을 환경 네트워크 허용 목록에 더함(12/11). 원본·다듬은 후보·미리듣기는 프로젝트 파일 `sfx-eleven/`(raw·prev)

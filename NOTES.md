@@ -401,3 +401,11 @@
 - 어깨 갑옷(pauldron, 앞 겹이라 윗팔을 가림): 위에서 내려다본 동심원으로 판(lame)을 나눠 판마다 위 끝 빛·아래 끝 그늘 줄, 바깥 위로 솟은 테. 팔: 윗팔 맨살(limb), 팔꿈치 덮개 + 3px마다 틈 있는 강철 마디 팔뚝, 손은 손가락 없는 검은 장갑(sleeve·종 소매 없앰)
 - 의자 벨벳은 짙은 보라로(붉은 가시가 묻히지 않게). layer에 왼쪽·위 가장자리 옅은 찬 빛(검은 옷 윤곽). 유니크 대사 '제 모자 색' → '보랏빛이 잘 어울리네요'
 - 확인: 몸짓·뽑기 단계 전부, index·gallery·train 오류 0, 1080p 한 프레임 약 1.2ms. 사진 project-files/gacha/9-미미-마녀기사-비교.png
+
+## 12/11 맥 앱 DMG (mac/)
+- 요청: "dmg파일로 하나 만들어 줘, 맥에서 실행하게". 윈도우 앱과 같은 틀(앱엔 게임 없음, 켤 때 main의 바뀐 파일만 받음)로 Go + cgo Objective-C(WKWebView) 앱을 만들고 GitHub 맥 러너에서 구움
+- windows/site·windows/login 패키지를 그대로 씀(mac/go.mod replace). WKWebView는 https 주소를 못 가로채서 앱 안 서버 http://localhost:47615/dither-crawl/ 로 내줌(고정 포트: localStorage가 주소마다 따로) — cloud.js HOST_OK·Firebase 승인 도메인에 localhost가 있어 구글 저장 그대로, 로그인은 윈도우처럼 기본 브라우저 왕복
+- 게임 쪽: inject.js가 DCApp {pc, os:'mac', toggleFull, isFull}, menu.js appKind 'mac'(「맥 앱」·창 모드/전체화면만·'dcfullchange'로 메뉴 다시, 조작표 「맥 앱은 ⌃⌘F도」)
+- 빌드 mac/build.sh(arm64+amd64 lipo, ad-hoc 서명, DMG에 Applications 바로가기·「처음 켤 때 읽어 주세요.txt」), 시험 .github/workflows/mac-app.yml(--selftest: 받기 8초·293개 → 타이틀·전체화면 켜고 끄기·나중 파일·로그인 서버·Host 막기·훈련장, 오류 0, 두 번째는 up-to-date 0.7초). 결과·DMG는 숨은 ref refs/dc-mac/{run_id}
+- 공증이 없어 처음 켤 때 게이트키퍼가 막음: 시스템 설정 → 개인정보 보호 및 보안 → 「그래도 열기」 또는 xattr -dr com.apple.quarantine. DMG는 저장소에 안 올림(윈도우·안드로이드 앱이 mac/을 받아 감) → 프로젝트 파일 mac/DitherCrawl-1.0.dmg
+- 남은 것: 앱 새 판 알림(version.json)·DMG 받는 주소 없음, 인텔 맥 조각은 빌드만(러너는 애플 실리콘)

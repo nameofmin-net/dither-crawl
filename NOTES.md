@@ -447,3 +447,12 @@
   - 잇기: game.js SFX boss_in·victory(el_*, duck 5·5.5), gacha.js SFX ga_open·ga_close·ga_spin·ga_step1~4(el_ga_step을 빠르기 1·1.12·1.26·1.41로, 3·4칸은 sparkle·shimmer 살짝)·ga_suck·ga_r3·ga_r4·ga_fail. 새 소리는 신스 겹 syn 0. 크기는 예전 겹과 같은 LUFS(±0.2)
   - elevensfx.py: now가 신스 겹(SOUNDS2, gacha.js가 더한 것 포함)도 numpy로 흉내 내 섞음(syn_table·synth_wav), sfx_table이 gacha.js의 SFX 더하기도 읽음
   - 확인: train.html에서 Gacha.open → 등급 1~4 강제로 뽑아 ga_spin·ga_step1~n·ga_suck(3·4)·ga_r{n} 순서대로, 골드 0이면 ga_fail, 닫으면 ga_close. el_* 19개 디코드, 페이지 오류 0 (헤드리스 rAF가 느려 등급 4는 실제 4초쯤 걸림)
+
+## 12/11 일레븐랩스로 게임 효과음 다시 뽑기 — 1차: 전투 기본·평타
+- 사용자: "게임에 모든 사운드를 다시 뽑아보자, 배경음악 빼고 그룹별로" → 소리 목록 문서(그룹 6개)를 만들고 "전투 기본·평타부터". 42종 × 후보 넷(tools/elevensfx.py b=5, 약 219크레딧), 미리듣기 https://claude.ai/artifact/MYRGh7TsfqxvVeoVynVWR5
+- 고른 28: hit_slash 3, hit_stab 3, hit_shoot 1, hit_fist 2, hit_fist_h 3, hit_fist_fin 2, shell 1, block 1, kill 1, kill_big 2, hurt 3, groggy 4, fling 1, wall_slam 1, thud 2, puff 4, swish 2, heavy 2, jab 3, punch_h 1, kick 4, kick_spin 3, bow 4, hum 4, step_wet 3, squelch 1, leap_land 4, slam_big 2
+- 안 고른 14는 글을 바꿔 다시(b=6, 후보 번호 i0부터, 미리듣기 https://claude.ai/artifact/Xss5c1HvwF7RZsuvnFYy7e — 페이지에 「지금 소리 유지」 버튼을 더함): hit_smash 6, splat 6, roll 8. 나머지 11(armor_crack·hit_kick·crit·hurt_boss·punch·kick_h·draw·orb·step·leap_up·leap_fall)은 지금 소리 그대로
+- 잇기: game.js SFX 31종을 `{ L: [[['el_종류'], 크기]], syn: 0 }`로(신스 겹 없음). fling·wall_slam·squelch는 예전엔 신스뿐이라 SFX를 새로 둠. 크기는 `python3 tools/elevensfx.py lufs 종류`로 예전 겹과 같은 LUFS(±0.2), 신스뿐이던 셋은 now 합성 크기(fling은 −45라 들리지 않아 swish만큼 −34). 빠르기를 크게 낮추던 것(kick .8~.9·slam_big .85~.92 등)은 1 둘레로, step_wet의 lp 1100은 뺌
+- SND_LUFS: 바뀐 16종(block·bow·groggy·heavy·hit_fist·hit_shoot·hit_slash·hit_smash·hit_stab·jab·kill_big·roll·shell·splat·swish·thud)을 같은 lufs로 다시 잼. hit_smash(−23.8→−28.9)·splat(−24.2→−28.1)처럼 예전 값이 지금 재는 값과 어긋나 있던 건 스킬 타격음(sndGain)이 원래 뜻한 단계 크기로 돌아감(조금 커짐)
+- 확인: train.html 헤드리스(/tmp 시험) el_* 50개 디코드, 31종 sound() 샘플로 울림, 싸움 몇 초 페이지 오류 0
+- 다음: 소리 목록 문서(https://claude.ai/artifact/Mc7Pe72qJaus2YMqi4djux)의 2차~ 그룹

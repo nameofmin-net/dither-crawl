@@ -247,11 +247,54 @@ LIST = [
     dict(b=5, name='slam_big', ko='큰 착지·내려찍기 쿵', dur=2.0, n=4, pi=0.5,
          prompt='Massive ground slam, huge earth-shaking boom with rocks crumbling and a rumbling tail',
          now=[('slam_big', 0, 1)], to='SFX slam_big'),
+    # 6차 (12/11): 1차(5)에서 안 고른 14개를 글 바꿔 다시 (후보 번호는 i0부터 이어서)
+    dict(b=6, i0=4, name='hit_smash', ko='둔기 타격 (다시)', dur=0.8, n=4, pi=0.6,
+         prompt='Heavy war hammer blow landing on a monster, thick wooden-metal thunk with a bone crunch and a deep bass punch, very short, video game impact, no reverb',
+         now=[('hit_smash', 0, 1)], to='SFX hit_smash'),
+    dict(b=6, i0=4, name='hit_kick', ko='발차기 타격 (다시)', dur=0.6, n=4, pi=0.6,
+         prompt='Martial arts kick connecting with a body, crisp leather slap layered with a deep thud, kung fu movie impact, very short, dry',
+         now=[('hit_kick', 0, 1)], to='SFX hit_kick'),
+    dict(b=6, i0=4, name='crit', ko='치명타 (다시)', dur=0.7, n=4, pi=0.6,
+         prompt='Critical strike in an action RPG, powerful blade impact with a bright high metallic shing and a quick bass punch, very short and punchy',
+         now=[('crit', 0, 1)], to='SFX crit'),
+    dict(b=6, i0=4, name='hurt_boss', ko='보스가 큰 피해를 받음 (다시)', dur=0.9, n=4, pi=0.6,
+         prompt='Giant beast struck by a heavy blow, thick meaty thwack with a deep bass thump and rattling scales, short, no growl, no voice',
+         now=[('hurt_boss', 0, 1)], to='SFX hurt_boss'),
+    dict(b=6, i0=4, name='splat', ko='피 튀는 타격 (다시)', dur=0.5, n=4, pi=0.6,
+         prompt='Short wet blood spray from a sword cut, quick juicy splatter, crisp and tight, video game gore hit',
+         now=[('splat', 0, 1)], to='SFX splat'),
+    dict(b=6, i0=5, name='armor_crack', ko='보호막·갑옷이 깨짐 (다시)', dur=0.8, n=4, pi=0.6,
+         prompt='Heavy plate armor breaking apart, sharp metal snap followed by a glassy magic shield shatter, short impactful break, game sound',
+         now=[('armor_crack', 0, 1)], to='SFX armor_crack'),
+    dict(b=6, i0=5, name='punch', ko='주먹 평타 (다시)', dur=0.5, n=4, pi=0.6,
+         prompt='Quick martial arts punch swipe, tight short air whoosh, kung fu movie swish, crisp, no impact',
+         now=[('punch', 0, 1)], to='SFX punch'),
+    dict(b=6, i0=5, name='kick_h', ko='센 발차기 (다시)', dur=0.8, n=4, pi=0.6,
+         prompt='Heavy roundhouse kick, strong thick air whoosh, kung fu movie whoosh, punchy and short, no impact',
+         now=[('kick_h', 0, 1)], to='SFX kick_h'),
+    dict(b=6, i0=5, name='draw', ko='활시위 당기기 (다시)', dur=0.8, n=4, pi=0.55,
+         prompt='Pulling back a wooden longbow, taut bowstring stretching with a short creak, close-up, quiet, no release',
+         now=[('draw', 0, 1)], to='SFX draw'),
+    dict(b=6, i0=6, name='orb', ko='지팡이 평타 구슬 (다시)', dur=0.6, n=4, pi=0.55,
+         prompt='Small magic bolt fired from a wizard staff, quick bright arcane zap with a soft sparkle tail, fantasy game spell, short',
+         now=[('orb', 0, 1)], to='SFX orb'),
+    dict(b=6, i0=6, name='roll', ko='구르기 (다시)', dur=0.6, n=4, pi=0.55,
+         prompt='Fast combat dodge roll on grass and dirt, quick body tumble with leather armor creak and cloth rustle, short',
+         now=[('roll', 0, 1)], to='SFX roll'),
+    dict(b=6, i0=6, name='step', ko='발소리 (다시)', dur=0.5, n=4, pi=0.55,
+         prompt='One single quiet footstep on packed earth, soft leather boot heel scuff, very short, close-mic, no echo',
+         now=[('step', 0, 1)], to='SFX step'),
+    dict(b=6, i0=6, name='leap_up', ko='도약해 뛰어오름 (다시)', dur=0.6, n=4, pi=0.55,
+         prompt='Powerful jump take-off, boot push-off scuff and a quick upward whoosh, short game jump sound, no voice',
+         now=[('leap_up', 0, 1)], to='SFX leap_up'),
+    dict(b=6, i0=6, name='leap_fall', ko='도약 뒤 떨어짐 (다시)', dur=0.8, n=4, pi=0.55,
+         prompt='Diving down from a high leap, wind rush accelerating toward the ground, rising whoosh, no impact',
+         now=[('leap_fall', 0, 1)], to='SFX leap_fall'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)'}
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)'}
 
 
 def gen(names):
@@ -497,7 +540,8 @@ def page():
         cells = []
         nowf = f"now_{c['name']}.mp3"
         if os.path.exists(os.path.join(PREV, nowf)):
-            cells.append(f'<div class="c">{card(nowf, "지금", True)}</div>')
+            cells.append(f'<div class="c">{card(nowf, "지금", True)}'
+                         f'<button class="pk" data-n="{c["name"]}" data-i="지금" aria-pressed="false">지금 소리 유지</button></div>')
         for i in range(c.get('i0', 1), c.get('i0', 1) + c['n'] + 8):   # 다시 뽑아 더 생긴 후보도 (없는 번호는 건너뜀)
             f = f"{c['name']}_{i}.mp3"
             if os.path.exists(os.path.join(PREV, f)):

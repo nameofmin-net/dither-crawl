@@ -6172,7 +6172,7 @@ function skillHit(e, mult, groggy = 0) { if (!alive(e)) return;
     if (sip) { const p = G.player; if (G.time - (p.sipT || 0) > .25) { p.sipT = G.time; p.hp = Math.min(ST.maxHp, p.hp + ST.maxHp * .008 * sip); } }
   } wake(e); skFx('hit', e.x, e.y, .8);  dealDamage(e, C.equip.main, mult); if (groggy) addGroggy(e, groggy); crowdHit(e);
   const col = ROLE_C[G.castRole] || '#ffffff'; glint(e.x, e.y, 1 + (e.r || .5) * .6, col, mult >= 2); burst(e.x, e.y, 1, 3, hexRGB(col));
-  if (G.curSk && G.curSk.startsWith('sm_') && !COOP_GH) { const p = G.player; fsKick(Math.atan2(e.y - p.y, e.x - p.x), Math.min(5, 1.8 + mult * 1.1)); G.hitstop = Math.max(G.hitstop, .05 + Math.min(.06, mult * .015)); G.shake = Math.max(G.shake, .18); grit(e.x, e.y, 3, DIRT, 1); rocks(e.x, e.y, 2, { v: 2.5, vz: 3 }); } }   // 둔기 스킬 (12/11): 맞힐 때마다 묵직하게
+  if (G.curSk && G.curSk.startsWith('sm_') && G.curSk !== 'sm_whirl' && !COOP_GH) { const p = G.player; fsKick(Math.atan2(e.y - p.y, e.x - p.x), Math.min(5, 1.8 + mult * 1.1)); G.hitstop = Math.max(G.hitstop, .05 + Math.min(.06, mult * .015)); G.shake = Math.max(G.shake, .18); grit(e.x, e.y, 3, DIRT, 1); rocks(e.x, e.y, 2, { v: 2.5, vz: 3 }); } }   // 둔기 스킬 (12/11): 맞힐 때마다 묵직하게
 function stunFoe(e, t) { if (!alive(e) || e.type === 'boss') return; e.stun = Math.max(e.stun || 0, e.type === 'elite' ? t * .5 : t); }
 // 그로기 규칙: elites and bosses fill a gauge; ordinary enemies are stunned for a moment instead
 function addGroggy(e, n) {
@@ -7878,8 +7878,7 @@ function chanTick(p, dt) {
   const held = (ch.key && G.keys.has(ch.key)) || (G.demoHold && ch.t < Math.min(ch.max, 2.2));
   const was = G.curSk; G.curSk = ch.sk;
   try {
-    if (ch.kind === 'whirl' && ch.sk === 'sm_whirl') smWhirlTick(p, ch, dt);   // 둔기 (12/11): 두 손으로 돌리며 땅을 쓸어요
-    else if (ch.kind === 'whirl') {
+    if (ch.kind === 'whirl') {
       if (ch.tick <= 0) { ch.tick = .3; spinFx(2.3, e => skillHit(e, .55 * ch.R), { T: .28, dir: 1, soft: true }); sound('sk_whirl', .8); }
       p.mp = Math.max(0, (p.mp ?? ST.maxMp) - dt * 5);
     } else if (ch.kind === 'beam') {
@@ -10537,7 +10536,17 @@ function smArms(a, W, mv) {
   if (L) { a.L = W(lerp3(L, on, clamp(g, 0, 1))); a.Lw = 1; }
   else if (g > .01) { a.L = W(on); a.Lw = Math.min(1, g * 1.5); } else a.Lw = 0;
 }
+// 무게감 (12/11 사용자: "전체적으로 평타 3타처럼 무게감 있는 속도로 느리게"): 시간표를 그대로 늘려요 — 내려찍는 칸(e: 'h', 멈춘 데서 붙어 끝에 확)은
+// 평타 3타처럼 길게(SM_WEIGHT.h배, 적어도 min초), 나머지(들어 올리기·버티기·돌아오기)는 o배. 이벤트·미끄러짐·모으기 틈도 같은 지도로 옮겨요
+const SM_WEIGHT = { h: 2.4, min: .3, o: 1.3 };
+function smWarp(keys) {
+  const P = [[0, 0]]; let acc = 0;
+  for (let i = 1; i < keys.length; i++) { const d = keys[i].t - keys[i - 1].t; acc += d <= .01 ? Math.max(0, d) : keys[i].e === 'h' ? Math.max(SM_WEIGHT.min, d * SM_WEIGHT.h) : d * SM_WEIGHT.o; P.push([keys[i].t, acc]); }
+  return t => { if (t <= 0) return t; for (let i = 1; i < P.length; i++) if (t <= P[i][0]) { const [a0, b0] = P[i - 1], [a1, b1] = P[i]; return a1 > a0 ? b0 + (t - a0) / (a1 - a0) * (b1 - b0) : b1; } const [a, b] = P[P.length - 1]; return b + (t - a) * SM_WEIGHT.o; };
+}
 function smMove(keys, o = {}) {
+  const W = smWarp(keys), T0 = o.T || keys[keys.length - 1].t; keys = keys.map(k => ({ ...k, t: W(k.t) }));
+  o = { ...o, T: W(T0), ev: o.ev && o.ev.map(e => ({ ...e, t: W(e.t) })), glides: o.glides && o.glides.map(g => ({ ...g, t0: W(g.t0), t1: W(g.t1) })), ch: o.ch && [W(o.ch[0]), W(o.ch[1]), o.ch[2]] };
   const mv = dgMove(keys, o);
   mv.arms = (a, u, W, m) => smArms(a, W, m); mv.sm = true; mv.wl = o.wl || SM_LEN; mv.trK = .5;
   if (o.ch) { const [c0, c1, big] = o.ch, col = SM_GLOW[smTier()] || SM_GLOW[3], tk = mv.tick; mv.tick = (m, dt) => { if (tk) tk(m, dt); if (m.t >= c0 && m.t <= c1) smChargeTick(dt, clamp((m.t - c0) / (c1 - c0), 0, 1), smHead(m), { big: big || 1, col }); }; }   // 힘 모으기
@@ -10658,14 +10667,6 @@ XFX_DRAW.smBoulder = f => {
   }
   castShadow(f.x, f.y, f.z, .45, 1, .5);
 };
-// 둔기 돌리기 (철퇴 윈드휠): 두 손으로 자루 끝을 쥐고 몸째 돌며 땅 가까이 둘레를 쓸어요 — 0.3초마다 한 바퀴, 머리가 지나는 자리에 흙·돌이 튀고 긁힌 자국
-function smWhirlTick(p, ch, dt) {
-  if (ch.tick <= 0) { ch.tick = .3; spinBody(.3); p.spinAnim.lin = true; spinAttack(2.8, e => skillHit(e, .55 * ch.R), { T: .28, dir: 1, ring: false, smear: false }); sound('sk_whirl', .8); dustRing(p.x, p.y, 7, 1.5); G.shake = Math.max(G.shake, .16); if (!COOP_GH) fsQuake('v', 1.4, .18, 16); }
-  const A = p.spinAnim, u = A ? clamp((G.time - A.t0) / A.T, 0, 1) : 0, a = p.yaw + u * 6.283 * ((A && A.dir) || 1) + 1.34, r = 1.62;
-  ch.scr = (ch.scr || 0) - dt;
-  if (ch.scr <= 0) { ch.scr = .04; const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r, ta = a + 1.3; grit(x, y, 3, DIRT, 1.6); if (G.dusts) G.dusts.push({ x, y, z: .15, vx: Math.cos(ta) * 2.4 + Math.cos(a) * 1.6, vy: Math.sin(ta) * 2.4 + Math.sin(a) * 1.6, t: 0, life: .55, r0: .14, r1: .4, c: [168, 150, 124] }); if (Math.random() < .25) rocks(x, y, 1, { v: 2.4, vz: 2.6 }); if (G.dusts && Math.random() < .5) G.dusts.push({ x, y, z: .1, vx: -Math.sin(a) * 1.2, vy: Math.cos(a) * 1.2, t: 0, life: .5, r0: .12, r1: .3, c: [150, 128, 100] }); }
-  p.mp = Math.max(0, (p.mp ?? ST.maxMp) - dt * 5);
-}
 // 땅 픽셀에만 찍는 점 (그 위에 사람·몹·소품이 서 있으면 그 자리는 건너뜀: 구운 깊이 그대로인 땅만)
 function groundDots(points, color) {
   for (const [sx, sy] of points) { const ix = sx | 0, iy = sy | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue; const i = iy * W + ix; if (ground[i] && zb[i] === bakedZ[i]) pix[i] = color; }
@@ -10986,7 +10987,7 @@ const SKILL_LIST = [
       rocks(x, y, 10, { v: 2.4 }); sound('sword_plant'); sound('rubble', .8); later(.1, () => sound('rumble', .5));
       for (const e of foesNear(x, y, 2.8)) skillHit(e, 1.1, 25 * R); } }) },
   // 둔기 (12/11 리마스터)
-  { id: 'sm_whirl', w: 'smash', tier: 6, role: '딜', name: '철퇴 윈드휠', cd: 7, d: R => `누르고 있는 동안 두 손으로 자루 끝을 쥐고 몸째 팽이처럼 돌며, 땅을 긁는 머리로 주변을 계속 강타 (0.3초마다 ${Math.round(55 * R)}%, 최대 4초, 마나를 계속 씀)`,
+  { id: 'sm_whirl', w: 'smash', tier: 6, role: '딜', name: '철퇴 윈드휠', cd: 7, d: R => `누르고 있는 동안 철퇴를 돌리며 움직이고 주변을 계속 강타 (0.3초마다 ${Math.round(55 * R)}%, 최대 4초, 마나를 계속 씀)`,
     go: R => { startChan('whirl', R, 4); } },
   { id: 'sm_shock', w: 'smash', tier: 6, role: '탱', name: '충격 고리', cd: 8, d: R => `둔기를 거꾸로 들어 자루 끝으로 발밑을 찍으면 둘레에 바위 가시가 솟아 주변 적을 밀어내고, ${(2 * R).toFixed(1)}초 동안 받는 피해 −20%`,
     go: R => smMove([
@@ -11030,7 +11031,7 @@ const SKILL_LIST = [
         { t: .46, e: 'x', sp: -T0, c: .2, l: .25, st: .6, tw: .45, R: [.74, .1, 1.85], Rd: [0, 10], gp: .2 },   // 앞으로 놓아요
         { t: .52, g: 1 }, { t: .53, g: 0, L: [.35, -.45, 1.6] },
         { t: .72, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0, g: 1 },
-      ], { T: .72, ch: [.1, .38, 1], ev: [{ t: .2, fn: () => sound('sk_whirl', .6) }, { t: .45, fn: mv => { const h = smHead(mv, .45);
+      ], { T: .72, ch: [.1, .38, 1], ev: [{ t: .2, fn: () => sound('sk_whirl', .6) }, { t: .45, fn: mv => { const h = smHead(mv);
         G.hammers.push({ x: h[0], y: h[1], dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), d: 0, max: 7.5, back: false, hitA: new Set(), hitB: new Set(), mult: 1.5 * R, spin: 0, z: 1.2, sm: true });
         sound('sk_throw'); dustRing(p.x, p.y, 6, .8); } }] }); } },
   { id: 'sm_forge', w: 'smash', tier: 10, role: '탱', name: '대장장이의 인내', cd: 10, d: R => `낮게 버티고 앉아 둔기 머리를 모루처럼 땅에 대면 머리가 달아올라, 4초 동안 받은 피해의 ${Math.round(30 * R)}%를 다음 공격에 더함 · 그동안 피해 −15%`,
@@ -19125,10 +19126,6 @@ function drawHero() {
     const R = W0(f0, s0, z0), L = W0(f0 + df * .66, s0 + ds * .66, z0 + dz * .66);
     pose.ikR = R; pose.ikRW = 1; if (!shielded) { pose.ikL = L; pose.ikLW = 1; }
     tipSet = W0(f0 + df * 1.45, s0 + ds * 1.45, z0 + dz * 1.45);
-  } else if (sa >= 0 && p.roll <= 0 && kindName === 'smash') {
-    // 둔기 돌기 (12/11): 두 손으로 자루 끝을 쥐고 팔을 옆으로 뻗어, 몸을 뒤로 젖혀 버티며 머리가 땅 가까이 둘레를 쓸어요
-    pose.ikR = W0(.24, .48, 1.38); pose.ikRW = 1; if (!shielded) { pose.ikL = W0(.2, .3, 1.44); pose.ikLW = 1; }
-    pose.lean = -.14; pose.crouch = .38; pose.stance = .55; pose.gaitK = 0; tipSet = W0(.37, 1.55, .36);
   } else if (sa >= 0 && p.roll <= 0 && kindName !== 'shoot') {
     // 돌기: the weapon held straight out to the side while the whole body turns
     const side = (p.spinAnim.dir || 1) > 0 ? 1 : 1, hand = W0(.3, .55 * side, 1.75), tip = W0(.35, (.55 + gripLen) * side, 1.55);

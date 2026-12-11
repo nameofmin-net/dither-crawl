@@ -452,6 +452,23 @@ const BASES = {
     desc: '재로 하얗게 바랜 해골 목걸이예요. 갈라진 금 사이로 용암 빛이 비치고, 가끔 턱이 덜컥 벌어지며 불티를 뱉어요.' },
   acc_rl_r05: { name: '흑요석 단검 조각', type: '유물', slot: 'relic', req: 1, region: 5, accent: [255, 120, 40], shard: [44, 32, 62], imp: { crit: 3, atk: 10 }, icon: 'acc_rl_001',
     desc: '화산 제단에서 부러진 흑요석 단검의 날 조각이에요. 아직 열기가 남아 날 끝이 붉게 달아 있고, 차고 다니면 허리 곁에 떠서 천천히 돌아요.' },
+  // 도적 장비 · 폭풍·틈 구간 (12/11): 별빛 틈을 드나드는 그믐밤 도적 차림 여덟 (모두 새로, 장화만 폭풍)
+  arm_hd_r06: { mat: 'cloth', name: '그믐 두건', type: '투구', slot: 'head', req: 1, region: 7, armor: 13, hp: 25, color: [34, 30, 52], color2: [22, 20, 36], mask: [28, 24, 42], moonPin: [220, 224, 246], glowEyes: [196, 160, 255], imp: { crit: 4 }, icon: 'arm_hd_001',
+    desc: '달이 다 진 그믐밤처럼 검은 두건과 복면이에요. 이마엔 은빛 그믐달 핀을 꽂았고, 그늘진 얼굴 속에서 두 눈만 보랏빛으로 빛나요.' },
+  arm_ch_r06: { mat: 'leather', name: '그림자 가죽 코트', type: '상의', slot: 'chest', style: 'coat', req: 1, region: 7, armor: 22, hp: 52, color: [34, 30, 46], color2: [22, 20, 30], stripe: [28, 24, 38], tabard: false, collarUp: [28, 24, 38], riftStitch: [176, 130, 255], coatWisp: [56, 46, 80], imp: { crit: 3, aspd: 5 }, icon: 'arm_ch_001',
+    desc: '그림자를 무두질해 지은 긴 가죽 코트예요. 솔기마다 별빛 틈의 보랏빛 실이 비치고, 자락 끝에서 그림자가 연기처럼 풀려 올라요.' },
+  arm_gl_r06: { mat: 'leather', name: '그림자 실 장갑', type: '장갑', slot: 'hands', req: 1, region: 7, armor: 9, hp: 15, color: [30, 28, 40], color2: [20, 18, 28], shadowThread: [150, 110, 230], imp: { aspd: 6, crit: 2 }, icon: 'arm_gl_001',
+    desc: '그림자 실로 뜬 얇은 검은 장갑이에요. 손끝마다 풀린 보랏빛 실이 늘어져, 손을 놀리면 허공에 가는 자국을 남겨요.' },
+  arm_bt_r06: { mat: 'leather', name: '바람 발자국 장화', type: '장화', slot: 'feet', req: 1, region: 6, armor: 9, hp: 15, color: [70, 84, 116], color2: [46, 56, 82], windTail: [206, 228, 255], steps: 'gale', imp: { move: 8 }, icon: 'arm_bt_001',
+    desc: '폭풍 봉우리의 바람을 신발끈에 묶은 가벼운 장화예요. 발목의 흰 끈 자락이 늘 바람에 날리고, 밟은 자리엔 작은 회오리가 일었다 흩어져요.' },
+  arm_ck_r06: { mat: 'cloth', name: '그믐 두건 망토', type: '망토', slot: 'cloak', cloak: 'gloam', req: 1, region: 7, armor: 11, hp: 18, color: [30, 26, 46], color2: [176, 130, 255], imp: { crit: 4 }, icon: 'arm_ck_001',
+    desc: '두건을 깊이 눌러쓰는 그믐밤 빛 망토예요. 아랫자락이 찢겨 별빛 틈이 열려 있어, 그 사이로 밤하늘이 흐르고 별이 반짝여요.' },
+  acc_rg_r06: { name: '그믐달 반지', type: '반지', slot: 'ring', req: 1, region: 7, accent: [214, 206, 255], crescentRing: [214, 206, 255], imp: { crit: 4, atk: 12 }, icon: 'acc_rg_001',
+    desc: '가느다란 그믐달을 깎아 얹은 은 반지예요. 끼고 있으면 작은 그믐달이 손 위에 떠올라 천천히 돌고, 곁을 작은 별 하나가 맴돌아요.' },
+  acc_nk_r06: { name: '그림자 사슬 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 7, accent: [150, 110, 230], chain: [52, 46, 72], shadowChain: [150, 110, 230], imp: { crit: 3, move: 5 }, icon: 'acc_nk_001',
+    desc: '무게가 없는 그림자 쇠사슬에 검은 구슬을 꿴 목걸이예요. 사슬 고리가 물속처럼 떠서 일렁이고, 구슬 둘레로 보랏빛이 번져요.' },
+  acc_rl_r06: { name: '별을 훔친 주머니', type: '유물', slot: 'relic', req: 1, region: 7, accent: [255, 236, 170], starPouch: [52, 40, 96], imp: { crit: 3, gold: 12 }, icon: 'acc_rl_001',
+    desc: '밤하늘에서 훔친 별을 담아 금실로 묶은 벨벳 주머니예요. 주둥이 틈으로 별빛이 새고, 가끔 별 하나가 빠져나와 반짝이며 떠올라요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -4043,6 +4060,95 @@ AA_DRAW.acc_rl_r05 = K => {   // 흑요석 단검 조각: 비스듬히 뜬 부�
   { const [a0, a1] = P(.12, .1), [b0, b1] = P(.72, .1); K.line(a0, a1, b0, b1, 'obsidian', 5); }   // 능선 빛
   for (const [x, y, r, a] of [[24.6, 20.6, 1.6, .6], [4.6, 12.4, 1.2, -.4], [12.8, 3.6, 1, .3]]) K.shape(aaRRect(x, y, r * 2, r * 1.2, .3, a), 'obsidian', Object.assign({ n: 'flat', tx: .3, ty: -.5, bevel: 0, lift: .2 }, aaGlass));   // 둘레를 도는 파편
   for (const [x, y, m, k] of [[29, 3, 'lava', 4], [28, 8, 'ember', 3], [30, 6, 'lava', 3], [22, 2, 'ember', 3], [3, 30, 'ash', 3], [8, 30, 'ash', 2]]) K.px(x, y, m, k);   // 열기 불티
+};
+// ── 도적 · 폭풍·틈 구간 (그믐밤 차림: 그믐달 핀 두건·보랏빛 솔기 그림자 코트·그림자 실 장갑·바람 끈 장화·별빛 틈 망토·그믐달 반지·떠 있는 그림자 사슬·별을 훔친 주머니) ──
+const aaStar = (K, x, y, m, big) => { K.px(x, y, m, 5); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) K.px(x + dx, y + dy, m, big ? 4 : 3); if (big) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) K.px(x + dx, y + dy, m, 2); };   // 반짝이는 별 (십자)
+AA_DRAW.arm_hd_r06 = K => {   // 그믐 두건: 밤빛 검은 두건, 이마의 은빛 그믐달 핀, 코까지 올린 검은 복면, 그늘 속 보랏빛으로 빛나는 두 눈, 두건 위 작은 별
+  K.shape(aaPoly([[6.4, 20], [25.6, 20], [28.8, 29.6], [3.2, 29.6]]), 'night2', { n: 'cylx', bevel: 1, lift: -.15, tex: aaFold(1.2) });   // 어깨 자락
+  K.shape(aaOr(aaEll(16, 14, 10.6, 10.8), aaPoly([[9, 7], [16, 1.2], [23, 7]])), 'night2', { n: (x, y) => { const u = (x - 16) / 11, v = (y - 13) / 12; return [u, v, Math.sqrt(Math.max(.05, 1 - u * u - v * v))]; }, bevel: 1.6, shine: 1 });   // 두건
+  K.shape(aaAnd(aaEll(16, 16.4, 8.2, 8.8), aaNot(aaEll(16, 16.8, 6.6, 7.4))), 'night2', { n: 'dome', bevel: .6, lift: .2, edge: false });   // 접힌 테
+  K.shape(aaEll(16, 16.8, 6.6, 7.4), 'dark', { n: 'flat', bevel: 0, lift: -.9, edge: false });   // 그늘진 얼굴
+  K.shape(aaAnd(aaEll(16, 17, 6.8, 7.6), aaRect(0, 17.4, 32, 32)), 'shadow', { n: (x, y) => [(x - 16) / 9, (y - 20) / 9, .85], bevel: .8, lift: .05, tex: aaFold(1.3) });   // 복면
+  for (const cx of [13, 19]) { K.shape(aaEll(cx, 14.8, 1.6, 1), 'lilac', aaGlow); K.px(cx, 14.8, 'lilac', 5).px(cx - 1, 14.8, 'lilac', 4); }   // 빛나는 두 눈
+  K.shape(aaAnd(aaEll(16, 7.6, 2.8, 2.8), aaNot(aaEll(17.6, 6.8, 2.4, 2.4))), 'silver', { n: 'dome', bevel: 0, lift: .35, shine: 1, sharp: 8 });   // 그믐달 핀
+  K.px(14, 9, 'silver', 5);
+  for (const [x, y, m, k] of [[10, 5, 'lilac', 4], [22, 9, 'silver', 4], [7, 12, 'lilac', 3], [25, 14, 'lilac', 3], [12, 3, 'silver', 3]]) K.px(x, y, m, k);   // 두건의 작은 별
+  aaStar(K, 27, 4, 'lilac', 0);
+};
+AA_DRAW.arm_ch_r06 = K => {   // 그림자 가죽 코트: 무릎까지 오는 검은 가죽 코트, 높이 세운 깃, 솔기마다 비치는 보랏빛 틈 실, 갈라진 자락 끝에서 풀려 오르는 그림자
+  const body = aaPoly([[9, 4.4], [13.4, 3.6], [16, 6.6], [18.6, 3.6], [23, 4.4], [27.6, 8], [29.6, 20.6], [26, 21.2], [25, 13.6], [27.6, 29.6], [17.4, 30.6], [16, 25], [14.6, 30.6], [4.4, 29.6], [7, 13.6], [6, 21.2], [2.4, 20.6], [4.4, 8]]);
+  K.shape(body, 'jet', { n: 'cylx', bevel: 1.2, lift: -.02, shine: 1, tex: (x, y) => (aaHash(x, y) > .9 ? -.18 : 0) });   // 코트·소매
+  K.shape(aaPoly([[10.4, 1], [14, 1.6], [16, 5.6], [18, 1.6], [21.6, 1], [21.2, 7], [16, 9.4], [10.8, 7]]), 'jet', { n: 'cyly', bevel: .8, lift: .15, shine: 1 });   // 세운 깃
+  K.shape(aaEll(16, 2.4, 2.8, 1.2), 'dark', { n: 'flat', bevel: 0, edge: false });
+  for (const [x0, y0, x1, y1] of [[16, 9.6, 16, 24.4], [9.4, 8.6, 8.4, 28.6], [22.6, 8.6, 23.6, 28.6], [5, 9, 3.6, 20], [27, 9, 28.4, 20]]) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) if (i % 3 !== 2) K.px(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 'lilac', i % 3 ? 3 : 4); }   // 보랏빛 틈 실 솔기
+  K.shape(aaRect(7, 17.6, 25, 19.4), 'shadow', { n: 'cyly', bevel: 0, lift: .2 });   // 허리띠
+  aaRing(K, 16, 18.5, .5, [1.8, 1.4], [.8, .4], 'silver', { shine: 1, sharp: 7 });
+  for (const [x, y, k] of [[5, 31, 3], [7, 30, 4], [12, 31, 3], [20, 31, 3], [25, 30, 4], [28, 31, 3], [9, 31, 2], [23, 31, 2]]) K.px(x, y, 'night2', k);   // 풀려 오르는 그림자
+};
+AA_DRAW.arm_gl_r06 = K => {   // 그림자 실 장갑: 얇은 검은 장갑, 손끝마다 풀려 허공으로 늘어진 보랏빛 그림자 실, 손목의 실 감개
+  const fing = [[[9.4, 15], [8.8, 9.6], [8.6, 6.4]], [[12.6, 14], [12.4, 7.4], [12.4, 4.2]], [[15.8, 14], [16, 7.4], [16.2, 4.4]], [[18.8, 15], [19.4, 10], [19.8, 7.4]]];
+  fing.forEach(([, , [x, y]], i) => { for (let k = 0; k < 18; k++) { const t = k / 17, px = x + t * (8 + i * 1.6) + Math.sin(t * 6 + i) * 1.4, py = y - t * (5 + i) + t * t * 6; if (px < 31.5 && py > .5) K.px(px, py, 'lilac', k < 6 ? 4 : k < 12 ? 3 : 2); } });   // 풀린 그림자 실
+  fing.forEach((p, i) => K.tube(p, 1.25, 'night2', { lift: i === 0 || i === 3 ? -.08 : .04, ring: t => (t > .5 && t < .58 ? -.3 : 0) }));   // 손가락
+  fing.forEach(([, , [x, y]]) => K.px(x, y - 1, 'lilac', 5));   // 손끝 실매듭
+  K.tube([[8.4, 20], [5.6, 16.8], [4.4, 13.4]], [1.7, 1.3], 'night2', { lift: -.1 });   // 엄지
+  K.shape(aaPoly([[7.6, 13.6], [20.6, 13.6], [20.4, 21], [15, 22], [8.2, 21]]), 'night2', { n: 'dome', bevel: 1.4, lift: -.06, shine: 1 });   // 손등
+  for (const [x, y] of [[11, 16], [13, 18], [15, 16], [17, 18], [19, 16]]) K.px(x, y, 'lilac', 3);   // 손등의 실 땀
+  K.shape(aaPoly([[8.6, 20.6], [20.4, 20.6], [21.4, 30.6], [7.8, 30.6]]), 'night2', { n: 'cylx', bevel: .6, lift: -.12 });   // 팔뚝
+  K.shape(aaRect(8.2, 22, 21, 25), 'lilac', { n: 'cyly', bevel: 0, lift: -.35, tex: (x, y) => ((y | 0) % 2 ? -.2 : .1) });   // 손목 실 감개
+};
+AA_DRAW.arm_bt_r06 = K => {   // 바람 발자국 장화 (두 짝): 가벼운 먹구름빛 가죽 장화, 발목에 묶어 늘 바람에 날리는 흰 끈 자락, 발밑에 이는 작은 회오리
+  const one = (dx, dy, lift, ph) => {
+    const X = x => x + dx, Y = y => y + dy;
+    const shaft = aaPoly([[X(7.4), Y(3)], [X(15), Y(2.6)], [X(15.2), Y(16.6)], [X(20), Y(18.4)], [X(24.6), Y(19.6)], [X(26.2), Y(21.6)], [X(25.4), Y(23.8)], [X(6.4), Y(23.8)], [X(6.8), Y(16)]]);
+    K.shape(shaft, 'storm', { n: 'cylx', bevel: 1.4, lift, shine: 1 });   // 가벼운 가죽
+    K.shape(aaPoly([[X(5.8), Y(22.8)], [X(26), Y(22.8)], [X(25.4), Y(25)], [X(6.2), Y(25)]]), 'navy', { n: 'flat', ty: .3, bevel: 0, lift });   // 바닥
+    K.shape(aaRRect(X(11.2), Y(11.6), 9.6, 2.2, .8), 'silver', { n: 'cyly', bevel: .3, lift: lift + .15 });   // 발목 끈
+    K.tube([[X(6.6), Y(11.6)], [X(3.6), Y(9.6 + ph)], [X(1.4), Y(11.4 - ph)], [X(.2), Y(9 + ph)]], [.9, .4], 'silver', { lift: lift + .1 });   // 날리는 끈 자락
+    K.shape(aaRRect(X(11.2), Y(3.6), 9.2, 2.2, 1), 'navy', { n: 'cyly', bevel: .4, lift: lift + .15 });   // 목 단
+  };
+  one(4.6, -1.6, -.25, 1); one(-.8, 4.6, 0, -1);
+  for (const [cx, cy, r] of [[8, 29.6, 3.2], [24, 29.2, 2.6]]) for (let k = 0; k < 14; k++) { const a = k / 14 * 5.4, rr = r * (1 - k / 22); K.px(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * .45, 'sky', k < 5 ? 5 : k < 10 ? 4 : 3); }   // 발밑 회오리
+};
+AA_DRAW.arm_ck_r06 = K => {   // 그믐 두건 망토: 깊이 눌러쓴 두건의 밤빛 망토, 아랫자락이 찢겨 열린 별빛 틈(밤하늘·별), 찢긴 가장자리는 보랏빛으로 타요
+  const body = aaPoly([[10, 7], [22, 7], [26.4, 12], [29.4, 31], [2.6, 31], [5.6, 12]]);
+  const edge = x => 19.6 + Math.sin(x * .9) * 1.6 + Math.sin(x * 2.3 + 1) * 1 + (Math.abs(x - 16) < 3 ? 2 : 0);   // 틈이 열린 높이
+  K.shape((x, y) => body(x, y) && y < edge(x), 'night2', { n: (x, y) => [Math.sin((x - 2) * .7) * .5 + (x - 16) / 30, -.1, .8], bevel: 1, shine: 1 });   // 망토 천
+  K.shape((x, y) => body(x, y) && y >= edge(x), 'night', { n: 'flat', bevel: 0, lift: -.5, edge: false, tex: (x, y) => (aaHash(x >> 1, y >> 1) > .7 ? .25 : 0) });   // 별빛 틈 (밤하늘)
+  K.shape((x, y) => body(x, y) && y >= edge(x) - 1.2 && y < edge(x) + .6, 'lilac', aaGlow);   // 찢긴 가장자리 빛
+  for (const [x, y, big] of [[9, 26, 1], [20, 28, 0], [14, 29, 0], [24, 25, 0], [6, 29, 0], [17, 24.6, 0]]) aaStar(K, x, y, big ? 'gold' : 'silver', big);   // 틈의 별
+  K.shape(aaOr(aaEll(16, 8.4, 7.4, 7), aaPoly([[10, 4], [16, .4], [22, 4]])), 'night2', { n: 'dome', bevel: 1.2, lift: .15, shine: 1 });   // 쓴 두건
+  K.shape(aaEll(16, 10.2, 4.4, 4.4), 'dark', { n: 'flat', bevel: 0, edge: false });   // 두건 속 어둠
+  for (const cx of [14.2, 17.8]) K.px(cx, 10.4, 'lilac', 5);   // 어둠 속 눈빛
+};
+AA_DRAW.acc_rg_r06 = K => {   // 그믐달 반지: 은 가락지, 받침 위에 떠오른 가느다란 은빛 그믐달, 둘레를 맴도는 작은 별과 옅은 달무리
+  aaRing(K, 16, 23.6, 2.6, [9, 5.2], [6.4, 3.2], 'silver', { shine: 1, sharp: 7 });   // 가락지
+  K.shape(aaEll(16, 18.6, 3, 1.2), 'silver', { n: 'dome', bevel: 0, lift: .2, shine: 1 });   // 받침
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; if (k % 2) K.px(16 + Math.cos(a) * 8.4, 9.6 + Math.sin(a) * 7.4, 'lilac', 2); }   // 달무리
+  K.shape(aaAnd(aaEll(16, 9.6, 6, 6), aaNot(aaEll(19.4, 8, 5.2, 5.2))), 'silver', { n: (x, y) => [(x - 16) / 8, (y - 9.6) / 8 - .2, .8], bevel: .6, lift: .2, shine: 1, sharp: 9 });   // 그믐달
+  K.shape(aaAnd(aaEll(16, 9.6, 6, 6), aaNot(aaEll(19.4, 8, 5.2, 5.2)), aaRect(0, 0, 13.4, 32)), 'lilac', { n: 'flat', bevel: 0, lift: .4, edge: false });   // 달 바깥 보랏빛
+  K.px(12, 6, 'silver', 5).px(11, 8, 'silver', 5);
+  aaStar(K, 24, 5, 'gold', 1); aaStar(K, 7, 15, 'lilac', 0);   // 맴도는 별
+};
+AA_DRAW.acc_nk_r06 = K => {   // 그림자 사슬 목걸이: 물속처럼 떠서 일렁이는 검보랏빛 쇠사슬 고리, 가운데 검은 구슬과 번지는 보랏빛 테
+  const chain = t => { const a = Math.PI * (1 - t); return [16 + Math.cos(a) * 11.4, 1.4 + Math.sin(a) * 9.6 + Math.sin(t * 18) * 1.1]; };
+  for (let k = 0; k <= 12; k++) { if (k === 6) continue; const [x, y] = chain(k / 12), o = k % 2; aaRing(K, x, y, .5, o ? [1.1, 1.7] : [1.7, 1.1], o ? [.3, .8] : [.8, .3], 'night2', { shine: 1, sharp: 6 }); if (k % 3 === 0) K.px(x, y - 1, 'lilac', 4); }   // 떠 있는 사슬 고리
+  K.shape(aaEll(16, 20.4, 6.6, 6.6), 'lilac', aaGlow);   // 번지는 보랏빛
+  K.shape(aaEll(16, 20.4, 5.4, 5.4), 'night', { n: 'flat', bevel: 0, edge: false, lift: .2 });
+  K.shape(aaEll(16, 20.4, 4.6, 4.6), 'jet', { n: 'dome', bevel: .6, lift: -.2, shine: 1, sharp: 9 });   // 검은 구슬
+  K.px(14, 18, 'lilac', 5).px(15, 18, 'lilac', 4).px(14, 19, 'lilac', 3);
+  aaRing(K, 16, 13.4, .6, [1.6, 1.4], [.6, .5], 'night2', { shine: 1 });
+  for (const [x, y, k] of [[6, 22, 3], [26, 24, 3], [9, 28, 2], [23, 29, 2]]) K.px(x, y, 'lilac', k);
+};
+AA_DRAW.acc_rl_r06 = K => {   // 별을 훔친 주머니: 금실로 묶은 밤빛 벨벳 주머니, 주둥이 틈으로 새는 별빛, 빠져나와 반짝이며 떠오르는 별
+  K.shape(aaEll(15.6, 21.6, 9, 8), 'night', { n: 'dome', bevel: 1.4, lift: -.05, shine: 1, tex: (x, y) => (aaHash(x, y) > .9 ? .3 : 0) });   // 불룩한 벨벳 주머니
+  K.shape(aaPoly([[11.4, 11], [20.2, 11], [19, 14.6], [12.6, 14.6]]), 'night', { n: 'cyly', bevel: .4, lift: .1, tex: (x) => ((x | 0) % 2 ? -.2 : .1) });   // 오므린 주둥이 (주름)
+  K.shape(aaEll(15.8, 10.6, 4.6, 1.6), 'gold', aaGlow);   // 주둥이로 새는 별빛
+  K.shape(aaEll(15.8, 10.6, 2.6, .8), 'gold', { n: 'flat', bevel: 0, edge: false, lift: .8 });
+  K.tube([[11.4, 15.2], [15.8, 16], [20.2, 15.2]], .7, 'gold', { lift: .3 });   // 금실 매듭
+  K.tube([[20, 15.4], [22.6, 18.6], [21.8, 21.4]], .5, 'gold', { lift: .2 }); K.tube([[19.6, 15.6], [21, 19.6]], .45, 'gold', { lift: .1 });   // 늘어진 끈
+  for (const [x, y] of [[10, 22], [19, 25], [13, 27], [21, 20], [9, 18]]) K.px(x, y, 'lilac', 3);   // 벨벳에 비친 별
+  aaStar(K, 15, 6, 'gold', 1); aaStar(K, 22, 3, 'gold', 0); aaStar(K, 9, 4, 'silver', 0);   // 빠져나온 별
+  K.px(26, 7, 'gold', 4).px(5, 9, 'gold', 3).px(19, 1, 'silver', 4);
 };
 function iconPixels(baseId) {
   { const aa = armorArt(baseId); if (aa) return aa; }   // 방어구·장신구 중 따로 그린 것 (12/10)

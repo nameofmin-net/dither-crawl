@@ -442,3 +442,11 @@
 - 확인: 툴팁·가방·도감 오류 없음, 훈련장 volcano1에 세워 찍음(volcano2 넓은 터는 둘레가 용암이라 사진엔 안 씀).
 - 사진: project-files/rogue-gear/rogue-volcano-before-after.png·rogue-volcano-equipped.png
 - 다음: 6 폭풍·틈 구간(마지막).
+
+## 12/11 도적 장비 6구간: 폭풍·틈 (그믐밤 8개, 도적 끝)
+- 새 장비 8개(장화만 폭풍 region 6, 나머지 틈 region 7): arm_hd_r06 그믐 두건(두건 + mask, moonPin 이마 은빛 그믐달·가끔 반짝, glowEyes 그늘 속 두 눈이 보랏빛으로 숨 쉬듯·가끔 번뜩), arm_ch_r06 그림자 가죽 코트(style 'coat', collarUp, riftStitch 앞섶·옆 솔기의 보랏빛 틈 실(빛이 위에서 아래로 흐름), coatWisp 자락 끝에서 풀려 오르는 그림자 연기), arm_gl_r06 그림자 실 장갑(shadowThread 두 손끝을 잇는 처진 실 두 가닥 + 손끝마다 늘어져 날리는 실), arm_bt_r06 바람 발자국 장화(windTail 발목 흰 끈과 뒤로 펄럭이는 두 자락, steps 'gale' 흰 바람 줄 소용돌이 .9초), arm_ck_r06 그믐 두건 망토(CLOAK_STYLE.gloam: 두건 씀·glow, 새 무늬 'rift' 아랫자락이 찢겨 별빛 틈(VOID_TEX 밤하늘·별)·가장자리 보랏빛), acc_rg_r06 그믐달 반지(crescentRing 오른손 위에 떠서 도는 그믐달·맴도는 별), acc_nk_r06 그림자 사슬 목걸이(shadowChain 떠서 일렁이는 고리·검은 구슬과 보랏빛 테), acc_rl_r06 별을 훔친 주머니(starPouch 왼허리 벨벳 주머니·주둥이 별빛·별이 빠져나와 떠오름).
+- 아이콘 32칸 8개(items.js AA_DRAW, 별 그리는 aaStar 도우미). GEAR_GLOW 7줄. 틈 셋이면 기존 별빛 기운.
+- 필드 이름은 game.js에 이미 있는 낱말(wisp·crescent·gust)과 안 겹치게 coatWisp·crescentRing·gale.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 rift1·storm1에 세워 찍음(틈 바닥이 보라라 폭풍 구역 사진도 같이).
+- 사진: project-files/rogue-gear/rogue-rift-before-after.png·rogue-rift-equipped.png
+- 도적 6구간 전부 끝(숲 8 + 거미·늪·고블린 10 + 협곡·모래·해적 9 + 성채 8 + 화산 8 + 폭풍·틈 8 = 51개).

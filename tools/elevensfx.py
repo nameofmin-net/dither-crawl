@@ -483,11 +483,36 @@ LIST = [
     dict(b=12, i0=1, name='fs_breath_on', ko='호흡 가다듬기 (지금: 딩 → 0.47초 뒤 범종)', dur=1.2, n=8, pi=0.6,
          prompt='A: Calm deep meditative breath in and slow exhale, soft warm wind swirling around the body, martial arts healing focus, no bell, no music / B: Inner chi restoring, gentle rising airy whoosh with a soft warm low hum and a relaxed exhale, no bell, no chime, short',
          now=[('fs_ding', 0, .8), ('wave_whoosh', .47, .8), ('thud', .47, .7), ('fs_bell', .47, .45)], to='SFX fs_breath_on'),
+    # 13차 (12/11): 12차에서 다시 고른 7개, 프롬프트 앞에 "게임 효과음"이라고 밝혀서 (앞 4개 A, 뒤 4개 B)
+    dict(b=13, i0=9, name='recall_on', ko='귀환 시작 (다시)', dur=1.4, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: town recall spell starting to channel, magical rising shimmer with soft sparkles swirling upward, clean and readable, no bell, no chime, no music / B: Game SFX, pixel art RPG: teleport charging up, smooth ascending magic whoosh with crackling light particles, arcade style, no bell, no chime, no music',
+         now=[('recall_on', 0, 1)], to='SFX recall_on'),
+    dict(b=13, i0=9, name='recall_go', ko='귀환 출발 (다시)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: hero teleports away, quick magical vwoosh upward with a bright sparkly burst, punchy and clean, no bell, no chime / B: Game SFX, pixel art RPG: warp out, fast rising magical zip ending in a soft pop of light particles, arcade style, no bell, no chime',
+         now=[('recall_go', 0, 1)], to='SFX recall_go'),
+    dict(b=13, i0=9, name='recall_land', ko='마을 도착 (다시)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: hero teleports in and lands, magical downward whoosh and a soft sparkly poof on arrival, clean and short, no bell, no chime / B: Game SFX, pixel art RPG: warp in, quick descending magic zip and a gentle landing thump with fading sparkles, arcade style, no bell, no chime',
+         now=[('recall_land', 0, 1)], to='SFX recall_land'),
+    dict(b=13, i0=9, name='snipe_full', ko='모아쏘기 꽉 참 (다시)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: charged shot ready cue, quick bright magical energy zing up with a crisp click, clear game feedback, very short, no bell, no chime / B: Game SFX, action RPG archer: bow charge complete, fast rising energy whine snapping to full power with a tight bowstring creak, arcade style, very short, no bell, no chime',
+         now=[('snipe_full', 0, 1)], to='SFX snipe_full'),
+    dict(b=13, i0=9, name='snipe_shot_full', ko='최대로 모은 모아쏘기 발사 (다시)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: fully charged power arrow shot, sharp bowstring snap and a powerful energy blast whoosh, punchy and satisfying, no bell, no chime / B: Game SFX, anime action game: max charged arrow fired, heavy bow twang with a booming magical laser whoosh, punchy and short, no bell, no chime',
+         now=[('snipe_shot_full', 0, 1)], to='SFX snipe_shot_full'),
+    dict(b=13, i0=9, name='fs_ki_full', ko='장풍 기가 꽉 찼을 때 (다시)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art martial arts action RPG: chi fully charged cue, quick powerful energy surge with a deep whoomp, punchy and readable, no bell, no chime / B: Game SFX, anime fighting game: ki power-up complete, short crackling aura burst with a low hum, punchy, no bell, no chime',
+         now=[('fs_ding', 0, .7)], to='SFX fs_ki_full'),
+    dict(b=13, i0=9, name='fs_guard_on', ko='철벽 막기 자세 (다시)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art martial arts action RPG: fighter snaps into an iron guard stance, sharp cloth snap and a solid deep thump with a brief energy aura burst, no bell, no metal / B: Game SFX, anime fighting game: block stance activated, quick dense energy barrier whoomp with a firm low thud, punchy and short, no bell, no chime',
+         now=[('fs_ding', 0, .7), ('thud', 0, .9)], to='SFX fs_guard_on'),
+    dict(b=13, i0=9, name='fs_iron_on', ko='금강신 (새로, 지금: 싱잉볼 딩)', dur=0.8, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art martial arts action RPG: diamond body buff activated, fighter hardens like stone, deep dense thump with a rising heavy energy hum and a short crackle, punchy, no bell, no chime / B: Game SFX, anime fighting game: iron body power-up, heavy low stomp with a crunchy rock crack and a short golden aura whoosh, punchy and short, no bell, no chime',
+         now=[('fs_ding', 0, .7)], to='SFX fs_iron_on'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)'}
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)'}
 
 
 def gen(names):

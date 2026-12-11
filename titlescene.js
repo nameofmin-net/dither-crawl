@@ -470,8 +470,8 @@ html body #opening { background: #070906; align-items: stretch; justify-content:
 #opening .obox { position: absolute; z-index: 1; left: clamp(20px, 5.5vw, 110px); top: 50%; translate: 0 -54%; text-align: left; padding: 0; }
 #opening .obox::before { display: none; }
 #opening .ocwrap { display: none; }
-#opening .otitle { justify-content: flex-start; margin: 0; }
-#opening .orule { margin: calc(var(--px, 4px) * -4) 0 4px; width: min(100%, 560px); justify-content: flex-start; }
+#opening .otitle { justify-content: flex-start; margin: 0 0 0 calc(var(--px, 4px) * -11); }
+#opening .orule { margin: calc(var(--px, 4px) * -6) 0 4px; width: min(100%, calc(var(--tw, 600px) - var(--px, 4px) * 22)); justify-content: flex-start; }
 #opening .orule b:first-child { flex: none; width: 18px; }
 #opening .osub { margin: 6px 0 clamp(18px, 6vh, 64px); letter-spacing: 2px; }
 #opening #oslots { display: flex; flex-direction: column; align-items: flex-start; }

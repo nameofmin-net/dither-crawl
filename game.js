@@ -10842,7 +10842,7 @@ XFX_DRAW.smCharge = f => {
    (3단계 허리 위 → 궁극기 온몸). 주인공이 그려진 픽셀은 건너뛰어(heroMask) 주인공은 늘 거신 앞에 보여요 */
 const SM_GIANT = { 3: { k: 2.2, a: .72, cut: .95 }, 6: { k: 2.4, a: .78, cut: .93 }, 10: { k: 2.6, a: .84, cut: .9 }, 20: { k: 2.9, a: .9, cut: .86 } };   // 12/11 사용자: "상체만 나오는게 멋진거같은데?" → 모든 단계 허리 위만 (단계는 크기·짙기로)
 const GI_RAMP = [[22, 2, 6], [58, 6, 12], [104, 12, 18], [160, 22, 24], [214, 40, 30], [252, 86, 48], [255, 170, 108], [255, 240, 206]].map(c => rgb(...c));
-let SM_GD = false, GI_D = null, GI_C = null, GI_M = null;
+let SM_GD = false, GI_D = null, GI_C = null, GI_M = null, GI_B = null;
 function smLocal(mv, t) {   // t 시각 둔기 머리의 몸 기준 자리 [앞, 옆]
   const Tr = mv.dg, R = dgAt(Tr, 'R', t) || SM_REST.R, v = dgVec(dgAt(Tr, 'Rd', t) || SM_REST.Rd), L = mv.wl || SM_LEN;
   return [R[0] + v[0] * L, R[1] + v[1] * L];
@@ -10887,8 +10887,8 @@ function smGiantDraw(mask) {
   const fq = project(...sc(p.x, p.y, z0)), kS = k * S, x0 = Math.max(clipX0, Math.floor(fq.sx - 2.7 * kS)) - 2, x1 = Math.min(clipX1, Math.ceil(fq.sx + 2.7 * kS)) + 2;
   const y0 = Math.max(clipY0, Math.floor(fq.sy - 3.3 * kS)) - 6, y1 = Math.min(clipY1, Math.ceil(fq.sy + 1.7 * kS)) + 2; if (x1 - x0 < 6 || y1 - y0 < 8) return;
   const w = x1 - x0 + 1, h = y1 - y0 + 1, N = w * h;
-  if (!GI_D || GI_D.length < N) { GI_D = new Float32Array(N * 1.3 | 0); GI_C = new Uint32Array(N * 1.3 | 0); GI_M = new Uint8Array(N * 1.3 | 0); }
-  const D = GI_D, Cc = GI_C, Mk = GI_M; D.fill(-1e9, 0, N); Mk.fill(0, 0, N);
+  if (!GI_D || GI_D.length < N) { GI_D = new Float32Array(N * 1.3 | 0); GI_C = new Uint32Array(N * 1.3 | 0); GI_M = new Uint8Array(N * 1.3 | 0); GI_B = new Uint8Array(N * 1.3 | 0); }
+  const D = GI_D, Cc = GI_C, Mk = GI_M, Bm = GI_B; D.fill(-1e9, 0, N); Mk.fill(0, 0, N); Bm.fill(0, 0, N);
   const kCap = capture, kCz = CAPZ, kMs = MOBSCALE, kRc = RECOLOR, kHs = G._heroSh, kHsT = G._heroShT, kBh = G._bowHand, kTip = p.tipW, kFig = p.shadeFig, kPs = pendingShadows.length, kCs = castShadow;
   MOBSCALE = { x: ax, y: ay, k, z0 }; capture = []; CAPZ = { x0, y0, w, h, d: D, c: Cc }; RECOLOR = null; SM_GD = true; castShadow = () => {};
   let tip = null, fig = null;
@@ -10928,7 +10928,7 @@ function smGiantDraw(mask) {
       else if (dn) { ci = 4; a = .9; }
       else if (sk && (ix - sk.x) * (ix - sk.x) + (iy - sk.y) * (iy - sk.y) * 1.1 < sk.r2) { const lum = lumOf(Cc[j]); ci = clamp(Math.round(2.6 + lum * 3.4 + (b - .5) * .8), 3, 6); a = .95; }   // 해골 머리뼈: 몸보다 밝은 뼛빛, 빛 받는 쪽이 밝게
       else { const lum = lumOf(Cc[j]), bg = lumOf(pix[i]); ci = clamp(Math.floor(1.2 + bg * 1.7 + lum * 2.4 + (b - .5) * .9), 1, 5) + (hash(ix, iy + tr) > .94 ? 2 : 0); a = A; }   // 붉은 유리: 뒤 땅 무늬가 붉게 비쳐요
-      giBlend(i, GI_RAMP[Math.min(ci, 7)], a * fade);
+      giBlend(i, GI_RAMP[Math.min(ci, 7)], a * fade); if (fade > .55 && !up && !lf && !rt && !dn) Bm[j] = 1;   // 뼈가 비칠 수 있는 속
       if (fade >= .7) {   // 바깥 빛무리 1픽셀
         const ha = .5 * vis * fade;
         if (lf) halo(ix - 1, iy, j - 1, d, ha); if (rt) halo(ix + 1, iy, j + 1, d, ha); if (dn) halo(ix, iy + 1, j + w, d, ha * .7);
@@ -10948,6 +10948,24 @@ function smGiantDraw(mask) {
       for (let s2 = 0; s2 <= steps; s2++) { const u = s2 / steps, cx = lerp(a1.sx, b1.sx, u), cy = lerp(a1.sy, b1.sy, u), dd = lerp(a1.d, b1.d, u);
         for (let oy = -Math.ceil(rad); oy <= rad; oy++) for (let ox = -Math.ceil(rad); ox <= rad; ox++) { const r2 = Math.hypot(ox, oy) / Math.max(rad, .5); if (r2 > 1) continue; const ix = cx + ox | 0, iy = cy + oy | 0; if (!onClip(ix, iy) || inM(ix, iy)) continue; const ii = iy * W + ix; if (dd + .5 <= zb[ii]) continue; if (bayerAt(ix, iy) < age * .9) continue; giBlend(ii, GI_RAMP[r2 < .4 && age < .4 ? 7 : age < .5 ? 6 : 5], (1 - age) * .9 * vis); } }
     }
+  }
+  // 4b) 비치는 뼈 (12/11 사용자: "살짝 보이는 뼈도 그려보ㅓ"): 붉은 몸속에 척추·갈비뼈·복장뼈·빗장뼈·팔뼈가 희미하게 (몸속 픽셀에만, 뒤 땅이 비치듯 옅게)
+  if (fig && fig.hip && fig.chest && fig.shR && vis > .3) {
+    const tw = fig.tw || 0, ct = Math.cos(tw), st2 = Math.sin(tw), Fc = [fig.fx * ct + fig.sx * st2, fig.fy * ct + fig.sy * st2], Sc = [-fig.fx * st2 + fig.sx * ct, -fig.fy * st2 + fig.sy * ct];
+    const add3 = (P, f, s, z) => [P[0] + Fc[0] * f + Sc[0] * s, P[1] + Fc[1] * f + Sc[1] * s, P[2] + z], kS3 = k * S, wide = kS3 > 36, ba = (.42 + .1 * Math.sin(T * 5)) * vis;
+    const px = (ix, iy, c, a) => { const X = ix - x0, Y = iy - y0; if (X < 1 || Y < 1 || X >= w - 1 || Y >= h - 1) return; const j = Y * w + X; if (Bm[j] !== 1) return; Bm[j] = 2; giBlend(iy * W + ix, c, a); };
+    const seg = (A, B, a = ba, c = GI_RAMP[6]) => { const p1 = project(...sc(A[0], A[1], A[2])), p2 = project(...sc(B[0], B[1], B[2])), n = Math.max(1, Math.ceil(Math.max(Math.abs(p2.sx - p1.sx), Math.abs(p2.sy - p1.sy))));
+      for (let i2 = 0; i2 <= n; i2++) { const ix = Math.round(lerp(p1.sx, p2.sx, i2 / n)), iy = Math.round(lerp(p1.sy, p2.sy, i2 / n)); px(ix, iy, c, a); if (wide) px(ix + 1, iy, c, a * .7); } };
+    const poly = (pts, a, c) => { for (let i2 = 1; i2 < pts.length; i2++) seg(pts[i2 - 1], pts[i2], a, c); };
+    const hip = fig.hip, ch = fig.chest, nk = lerp3(ch, fig.head, .42);
+    poly([hip, lerp3(hip, ch, .5), ch, nk], ba * 1.15, GI_RAMP[7]);   // 척추
+    for (let i2 = 0; i2 < 4; i2++) {   // 갈비뼈 네 쌍: 등뼈에서 옆으로 돌아 앞(복장뼈)으로, 아래로 갈수록 짧게
+      const B = lerp3(ch, hip, .1 + .14 * i2), wr = .27 - .025 * i2;
+      for (const sd of [-1, 1]) { const pts = []; for (let q = 0; q <= 8; q++) { const th = q / 8 * Math.PI; pts.push(add3(B, -.09 * Math.cos(th) + .03, sd * wr * Math.sin(th), -.07 * Math.sin(th) - .03 * q / 8)); } poly(pts, ba, GI_RAMP[6]); }
+    }
+    seg(add3(lerp3(ch, hip, .04), .13, 0, 0), add3(lerp3(ch, hip, .5), .13, 0, 0), ba * .9);   // 복장뼈
+    const cl = add3(ch, .11, 0, .05); seg(cl, fig.shR, ba); seg(cl, fig.shL, ba);   // 빗장뼈
+    for (const [s0, e0, h0] of [[fig.shR, fig.elbowR, fig.handR], [fig.shL, fig.elbowL, fig.handL]]) if (e0 && h0) { seg(s0, e0, ba * 1.1, GI_RAMP[7]); seg(e0, h0, ba, GI_RAMP[6]); }   // 위팔·아래팔뼈
   }
   // 5) 해골 얼굴 (12/11 사용자: "해골 얼굴처럼 보이게 해봐"): 이쪽을 보는 쪽만 — 검은 눈구멍 속 노랗게 타는 눈, 세모 콧구멍, 위아래 이빨
   if (fig && fig.head && sk && vis > .35) {
@@ -18809,7 +18827,7 @@ function heroFigure(px, py, yaw, pose, t) {
       add(top, bot, i === 3 ? .032 : .02, i === 3 ? .032 : .016, col, 'plate'); if (i === 0) add(bot, P(hipA + .1 + o * 1.6 + s2 + .06, -.45, hipZ - .25 - L), .018, .014, col, 'plate'); if (i === 3) add(bot, bot, .045, .045, col, 'plate'); });
   }
   else if (t.relic) { add(P(hipA, -.32, hipZ + .02), P(hipA + .02, -.36, hipZ - .14), .02, .02, () => [214, 176, 96]); add(P(hipA + .02, -.37, hipZ - .22), P(hipA + .02, -.37, hipZ - .22), .1, .1, () => t.relic); }
-  return { handR, handL, elbowR, elbowL, head, fx, fy, sx, sy, legR: limbs.R, legL: limbs.L };
+  return { handR, handL, elbowR, elbowL, head, fx, fy, sx, sy, legR: limbs.R, legL: limbs.L, hip: P(hipA, 0, hipZ + .04), chest: P(shA, 0, shZ - .06), shR, shL, tw: pitch ? 0 : pose.twist || 0 };   // hip·chest·shR·shL·tw: 둔기 거신의 비치는 뼈
 }
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 // two-bone arm: from shoulder S to the target T (blended in by w), elbow pushed toward `out` (the arm's own side) and down

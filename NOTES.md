@@ -498,3 +498,11 @@
 - 손으로 찍던 불(frame(): 네모 불길·돌 고리)을 pixelfx 'Campfire'로 바꿈. 로딩 중엔 메인 스레드가 멈추니 매 프레임 그릴 수 없어서 미리 구운 그림: `tools/loadfire/campfire-grow.js`(campfire.js를 옮겨 세기 heat 0~1을 더함: 낮으면 불길이 낮고 가늘고 연기·불티·튀는 불꽃·빛이 적은 숯불) → `tools/loadfire/bake.mjs`가 세기 [heat, height] 5단 × 3초 60칸(20fps)을 88x104 칸(128 판에서 [20,22]-[108,126])으로 찍어 10x6 판, 세기 판을 아래로 쌓아 loadfire.png(880x3120, PIL 256색 약 270KB). 둘레의 옅은 빛(알파 60 아래)은 버림(빛 웅덩이 #lflight가 맡음, 판 끝이 네모로 보이던 것), 판 끝 12칸은 옅게.
 - loadfire.js: FIRE = {W 88, H 104, N 60, COLS 10, ROWS 6, T 3, LEVELS 5}(굽기가 찍어 주는 줄). 로딩 화면을 처음 띄울 때(ensure) 그림을 받아(주소에 loadfire.js의 ?v=) 세기마다 캔버스 #lfl0~4(880x624)에 옮김. 칸 넘기기는 전과 같은 키프레임(칸 경계 + 2ms, 틈 4µs)을 2D translate px로, 그림 1픽셀 = 화면 3px(낮은 화면 2·큰 화면 4: SCALES 미디어 쿼리마다 lffr2~4). 세기 LV_AT [0,.28,.46,.64,.8]: 지역 이동은 strip(k)가 위 판을 .35초 나타낸 뒤 아래 판을 .35초 지움(통나무가 흐려지지 않게), 내려갈 땐 바로. 첫 로딩은 같은 차례를 lfv0~4 애니메이션으로. 빛 웅덩이 가운데는 상자 세로 85%(숯불), 칸 = 그림 픽셀 크기(최대 900칸). game.js 쪽은 그대로(LF.strip(k, LOAD)·bootEnd).
 - 시험: 프레임 시각 검사(30~240Hz 3000프레임씩 반쯤 넘어간 칸 0, 무작위 2만 번 중 1~2, 첫 로딩 숫자 반 칸 0·불 판이 하나도 안 보이는 프레임 0), 세기별 사진(1280x720·740x360·1920x1200), 첫 로딩 녹화(13%부터 불, 91%까지 고르게 커짐, 끝 이어받기 k .907), 지역 이동 녹화(굽는 동안 불 계속 일렁임). 사진: project-files/loadfire-flicker/불-전후.png·새-모닥불.gif
+
+## 12/11 일레븐랩스로 게임 효과음 다시 뽑기 — 2차: 스킬 시전 공용 (30종)
+- 미리듣기 페이지(tools/elevensfx.py PAGE)에 소리마다 「다시 뽑기」 버튼, 고른 것 저장 키를 차례마다 따로(`elsfx_picks_{B}`, 이 페이지 이름만)
+- 고른 22: zap 3·heavy 2·bash 2·throw 3·fire 3·thunder 3·dark 1·holy 1·charge 1·cry 4·smoke 4·fall 4·tick 3·markshot 2·hit2 2(b7), whirl 8·mastered 4(b8), beam 12·blink 9·shield 10·ward 11·curse 10(b9: 소리마다 글 두 갈래 A·B로 8개씩). 지금 소리 유지: sweep·dodge·boomshot·earth·ice·hit3·hit4·volley
+- 잇기: game.js SFX 22종을 `{ L: [[['el_종류'], 크기]], syn: 0, rate }`로(예전 겹·신스 없음), 크기는 `lufs 종류`가 예전 값 ±0.2 안이 되게. SND_LUFS 고침: sk_zap·bash·throw·fire·thunder·cry·smoke·fall·tick·whirl·shield·ward. 예전 샘플 sk_beam은 sk_pierce·bw_pierce가 아직 씀
+- 확인: train.html 헤드리스에서 22종 sound()가 샘플로 울림, el_* 72개 디코드, 오류 0
+- 지금 소리 유지에 sk_volley도(b10 화살비 떨어지는 소리 후보 16~23까지 들어 보고 유지). 다음: 소리 목록 문서의 다음 그룹(스킬 연출 효과)
+- 구르기(roll, 1차에서 바꾼 것)를 더 부드러운 재질로 다시(b11, 풀밭 천 굴러가는 쪽 A 10~13·흙 망토 쪽 B 14~17) → roll 13. 가죽·쇠 소리 뺌, rate [.96, 1.05], 음량은 예전과 같은 −28.4 LUFS

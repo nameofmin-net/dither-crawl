@@ -450,3 +450,12 @@
 - 확인: 툴팁·가방·도감 오류 없음, 훈련장 rift1·storm1에 세워 찍음(틈 바닥이 보라라 폭풍 구역 사진도 같이).
 - 사진: project-files/rogue-gear/rogue-rift-before-after.png·rogue-rift-equipped.png
 - 도적 6구간 전부 끝(숲 8 + 거미·늪·고블린 10 + 협곡·모래·해적 9 + 성채 8 + 화산 8 + 폭풍·틈 8 = 51개).
+
+## 12/11 사냥꾼 장비 1구간: 숲 (10개, 32x32 아이콘·착용 모습)
+- 순서: 도적 다음 사냥꾼(궁수), 기획 문서 표의 숲 칸. 있던 9개는 아이콘·설명·모습을 새로, 새것 깃털 망토 arm_ck_h01(어디서나, cloak 'kestrel').
+- items.js: 램프 fox·amber, 도우미 aaFelt·aaLeaf·aaLeafAt, AA_DRAW는 「사냥꾼 · 숲 구간」 묶음(iconPixels 앞). 사냥꾼 모자(capFeather 꿩 깃)·숲 두건(leafy)·나그네 웃옷(cowl·quiver·fletch, tabard 없음)·사냥꾼 손싸개(armGuard)·길잡이 장화(bootCuff·bootLace·steps 'sprig')·송진 반지(resin)·송곳니 목걸이(fangs)·여우 꼬리(foxTail).
+- game.js: drawHelm cap에 뾰족한 펠트 머리·앞챙·뒤챙과 아홉 마디 꿩 깃(검은 띠·흰 끝, 까딱), hood에 잎 15장(팔랑)과 잔가지. 상의 접은 두건 깃(cowl)·등에 비스듬히 멘 화살통(놋쇠 테, 붉은 깃 화살 다섯), 왼팔뚝 가죽 보호대(엇갈린 끈·잎)와 오른손 깍지, 장화 양털 접단·털끝·오른 장화 풀싹·앞 끈, 반지 송진 덩어리와 맺혀 떨어지는 방울, 목걸이 송곳니 다섯(가운데 큼)·나무 구슬, 왼허리 여우 꼬리(걸음마다 살랑, 흰 끝).
+- 망토: CLOAK_STYLE.kestrel(무늬 'hawk' = 띠무늬 매 깃 비늘, 흰 끝은 둘째 색, 어깨 깃 깃), leaf·kestrel에 shed(단에서 잎·깃 하나가 빙글 팔랑 떨어짐, 걸으면 셋).
+- 발자국 'sprig' 풀싹 발자국(밟은 자리에서 풀싹이 돋아 잎을 펴고 시듦), GEAR_GLOW 반지 resin 호박빛.
+- 사진: project-files/hunter-gear/hunter-forest-before-after.png·hunter-forest-equipped.png (forest3 돌바닥이 잘 보임, /tmp/rg/look.js CLS=5 WPN=wpn_bw_001).
+- 다음: 2 거미·늪·고블린 구간.

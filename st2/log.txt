@@ -1,0 +1,11 @@
+   0.0s game base http://localhost:49207/dither-crawl/
+   1.2s update up-to-date changed=0 err= commit=defcbce7890e371629cff0833d90f8d5c1097ec3
+  16.1s navigated true http://localhost:49207/dither-crawl/
+  26.1s title {"href":"http://localhost:49207/dither-crawl/","title":"Dither Crawl","app":"mac","full":false,"secure":true,"vw":880,"vh":585,"dpr":1,"canvas":8,"err":[],"rtc":"function","audio":"function","G":"object","ls":"1","cloud":"object","player":true}
+  26.2s snapshot shot1-title.png true
+  26.2s login url http://localhost:49220/login#s=cb37da5f6457c0c580fd489839aef0b0
+  29.4s snapshot shot2-full.png true
+  49.7s navigated true http://localhost:49207/dither-crawl/train.html
+  63.8s train {"href":"http://localhost:49207/dither-crawl/train.html","title":"Dither Crawl","app":"mac","full":false,"secure":true,"vw":880,"vh":585,"dpr":1,"canvas":4,"err":[],"rtc":"function","audio":"function","G":"object","ls":"1","cloud":"undefined","player":true}
+  63.9s snapshot shot3-train.png true
+  63.9s finish

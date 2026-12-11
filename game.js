@@ -10850,7 +10850,7 @@ function smLocal(mv, t) {   // t 시각 둔기 머리의 몸 기준 자리 [앞,
 // 도감(window.GALLERY)은 게임보다 두 배쯤 가까이 보여서 거신을 0.8배로 (GIF 칸에 머리까지 들어오게)
 const smGiantVis = g => Math.min(1, (G.time - g.t0) / .22) * (g.die != null ? clamp(1 - (G.time - g.die) / .4, 0, 1) : 1);
 function smGiantStart(mv, o) {
-  if (COOP_GH || o.giant === false || !G.player) return;
+  if (COOP_GH || o.giant === false || !G.player || (G.smSum && G.smSum.die == null)) return;   // 거신 강림으로 감싸고 있을 땐 따라 하는 거신을 또 안 띄워요
   const tier = smTier(), cf = SM_GIANT[tier] || SM_GIANT[3], ti = o.giantAt ?? (o.ev && o.ev.length ? o.ev[0].t : mv.T * .5), lo = smLocal(mv, ti), old = G.smGiant;
   G.smGiant = { mv, tier, noHot: !!o.giantNoHot, k: (o.giantK || cf.k) * (window.GALLERY ? .8 : 1), a: cf.a, cut: o.giantCut ?? cf.cut, lf: clamp(lo[0] * .55, .2, 1.3), ls: clamp(lo[1] * .55, -.4, .4), t0: G.time - (old ? smGiantVis(old) : 0) * .22, die: null, lt: G.time, tr: [] };
 }
@@ -10919,13 +10919,14 @@ function smGiantPaint(g, p, ax, ay, z0, lz, vis, mask) {
     const wob = (Math.sin(T * 7 + iy * .3) + Math.sin(T * 11.3 + iy * .17)) * .06 * hpx;
     for (let X = 2; X < w - 2; X++) {
       const j = Y * w + X, d = D[j]; if (d === -1e9) continue;
-      const ix = x0 + X; if (ix < clipX0 || ix > clipX1 || inM(ix, iy)) continue;
+      const ix = x0 + X; if (ix < clipX0 || ix > clipX1) continue; const hm = inM(ix, iy); if (hm && !g.encl) continue;
       const i = iy * W + ix; if (d <= zb[i]) continue;
       const b = bayerAt(ix, iy);
       if (vis < 1 && b > vis * 1.15) continue;
       if (tS && !g.noHot) { const dx = ix - tS.sx, dy = (iy - tS.sy) * 1.15, q = Math.sqrt(dx * dx + dy * dy) / rr; if (q < 1.15) { giBlend(i, GI_RAMP[q < .5 ? 7 : q < .85 ? 6 : 5], vis < 1 ? vis : 1); continue; } }   // 달군 쇠 메 머리
       const lc = cutY + (hash(ix, tf) - .5) * .12 * hpx + wob * .4; let fade = 1;
       if (iy > lc - fadeL && !onArm(ix, iy)) { fade = 1 - (iy - (lc - fadeL)) / fadeL; if (fade <= 0 || b > fade) continue; }
+      if (hm) { giBlend(i, GI_RAMP[clamp(Math.floor(2.2 + lumOf(pix[i]) * 4.4), 2, 7)], .34 * vis * fade); continue; }   // 거신 강림: 감싼 주인공이 붉은 유리 너머로 비쳐요
       const up = D[j - w] === -1e9, dn = D[j + w] === -1e9, lf = D[j - 1] === -1e9, rt = D[j + 1] === -1e9;
       let ci, a;
       if (up) { ci = hash(ix, tf) > .65 ? 7 : 6; a = 1; }
@@ -11013,7 +11014,7 @@ function smGiantPaint(g, p, ax, ay, z0, lz, vis, mask) {
    둔기를 내리꽂고 포효하면 붉은 해골 거신이 땅에서 솟아 R·10초 동안 곁에 떠서 같이 싸워요(G.smSum). 몸은 주인공 거신과 같은 그림(smGiantPaint)이지만
    제 자리·제 몸짓(dgMvNew)으로 움직여요: 쉬는 동안엔 주인공 뒤 오른쪽에 떠 있다가, 8칸 안 적을 보면 다가가 메로 내려찍고(오른 어깨 대각선·머리 위 번갈아),
    세 번째마다 앞으로 땅이 물결쳐요. 허리 아래는 불꽃으로 스러지고 허리가 땅 위 1칸쯤에 떠요. 끝나면 땅속으로 가라앉아요 */
-const SUM_K = 2.5, SUM_REACH = 3.1;
+const SUM_K = 3, SUM_NEAR = 5.5;   // 주인공을 감싼 채 이만큼 안으로 들어온 적만 쳐요 (12/11 사용자: "주인공을 완전 감싸고, 움직이지않게 근처에오는애들 때리게")
 const SUM_MOVES = {
   slam: { T: 1, hit: .42, keys: [
     { t: 0, ...SM_REST },
@@ -11030,7 +11031,7 @@ const SUM_MOVES = {
 };
 function smSumStart(x, y, R) {
   if (COOP_GH) return; const p = G.player, dur = 10 * R * skDur();
-  G.smSum = { x, y, yaw: p.yaw, born: G.time, end: G.time + dur, die: null, mv: null, cd: .6, n: 0, R, k: SUM_K * (window.GALLERY ? .8 : 1), a: .86, cut: .95, tr: [], lt: G.time,
+  G.smSum = { x, y, yaw: p.yaw, born: G.time, end: G.time + dur, die: null, mv: null, cd: .6, n: 0, R, k: SUM_K * (window.GALLERY ? .8 : 1), a: .86, cut: .95, encl: true, tr: [], lt: G.time,
     walk: 0, gaitK: 0, runK: 0, gaitS: 0, stepRel: 0, bob: 0, hurt: 0, poseS: null, clkS: null };
   p.drT = Math.max(p.drT || 0, dur); p.drK = Math.max(p.drK || 0, .3);   // 거신이 곁에 있는 동안 받는 피해 −30%
   pfx('flame-pillar', x, y, { z: 0, r: 1.6, life: 1, palette: ELEM_PAL.fire }); for (let k = 0; k < 6; k++) cleaveLine(x, y, k / 6 * 6.283 + Math.random() * .4, 1.4 + Math.random(), .3, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.6 });
@@ -11048,14 +11049,18 @@ function smSumAttack(S0, tg) {
 }
 function smSumHit(S0, mv, kind) {
   const lo = smLocal(mv, mv.t), c = Math.cos(mv.yaw), s = Math.sin(mv.yaw), k = S0.k, x = S0.x + (c * lo[0] - s * lo[1]) * k, y = S0.y + (s * lo[0] + c * lo[1]) * k, R = S0.R;
-  const was = G.curSk, wk = G.kbFrom; G.curSk = 'sm_u_giant'; G.kbFrom = { x: S0.x, y: S0.y, kb: .45 };   // 거신 쪽에서 밀되 반쯤만: 멀리 날아가 버리면 다음 내리치기가 안 닿아요
+  const was = G.curSk, wk = G.kbFrom; G.curSk = 'sm_u_giant'; G.kbFrom = { x: S0.x, y: S0.y, kb: .3 };   // 거신(주인공) 쪽에서 밀되 조금만: 멀리 날아가 버리면 다음 내리치기가 안 닿아요
   try {
     smSlam(x, y, kind === 'quake' ? 1.9 : 1.5, { R: kind === 'quake' ? 2.8 : 2.3, cracks: kind === 'quake' ? 9 : 6, yaw: mv.yaw, giant: false });
     for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283, v = 1.5 + Math.random() * 4.5; G.sparks.push({ x, y, z: .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 6, t: 0, life: .45 + Math.random() * .4, color: i % 3 ? [255, 196, 110] : [255, 246, 214], small: i % 4 === 0 }); }   // 쇠 두드릴 때 튀는 불똥
     pfx('hit-spark', x, y, { z: .3, r: 1.3, palette: ELEM_PAL.fire });
-    const seen = new Set(); for (const e of foesNear(x, y, kind === 'quake' ? 2.8 : 2.3)) { seen.add(e); skillHit(e, 1.8 * R, 12); fsLaunch(e, .3, .25); }
+    // 메가 닿는 자리 둘레 + 거신(=주인공) 앞 부채꼴(메 길이만큼): 주인공 바로 곁에 붙은 적도 맞아요
+    const seen = new Set(), reach = Math.hypot(lo[0], lo[1]) * k + 1.2, arc = kind === 'diag' ? .95 : .75;
+    for (const e of foesNear(S0.x, S0.y, reach)) if (Math.abs(angDiff(Math.atan2(e.y - S0.y, e.x - S0.x), mv.yaw)) < arc || Math.hypot(e.x - S0.x, e.y - S0.y) < 1.4) seen.add(e);
+    for (const e of foesNear(x, y, kind === 'quake' ? 2.8 : 2.3)) seen.add(e);
+    for (const e of seen) { skillHit(e, 1.8 * R, 12); fsLaunch(e, .3, .25); }
     if (kind === 'quake') for (let row = 0; row < 3; row++) later(.08 * (row + 1), () => {   // 앞으로 땅이 물결쳐요
-      const was2 = G.curSk, wk2 = G.kbFrom; G.curSk = 'sm_u_giant'; G.kbFrom = { x: S0.x, y: S0.y, kb: .45 };
+      const was2 = G.curSk, wk2 = G.kbFrom; G.curSk = 'sm_u_giant'; G.kbFrom = { x: S0.x, y: S0.y, kb: .3 };
       try { const d = 1.6 + row * 1.2, n = 2 + row; for (let i = 0; i < n; i++) { const a = mv.yaw + (i / (n - 1) - .5) * (.8 + row * .12), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; smSpike(px, py, .7 + row * .08, { n: 2 }); for (const e of foesNear(px, py, .9)) if (!seen.has(e)) { seen.add(e); skillHit(e, 1.2 * R, 15); fsLaunch(e, .35, .3); } }
         sound('rubble', .45); } finally { G.curSk = was2; G.kbFrom = wk2; } });
   } finally { G.curSk = was; G.kbFrom = wk; }
@@ -11064,23 +11069,19 @@ function smSumTick(dt) {
   const S0 = G.smSum; if (!S0) return; const p = G.player;
   if (S0.die == null && (G.over || MAP.town || G.time >= S0.end)) { S0.die = G.time; S0.mv = null; sound('rumble', .5); for (let k = 0; k < 4; k++) cleaveLine(S0.x, S0.y, Math.random() * 6.283, 1 + Math.random(), .26, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.2 }); }
   if (S0.die != null) { if (G.time - S0.die > .65) G.smSum = null; return; }
+  // 제 발로 돌아다니지 않고 주인공을 감싼 채 붙어 다녀요: 주인공 둘레 SUM_NEAR칸 안에 들어온 가장 가까운 적 쪽으로 돌아서 내리쳐요
+  const f = Math.min(1, dt * 14); S0.x += (p.x - S0.x) * f; S0.y += (p.y - S0.y) * f;
   if (S0.mv) { const mv = S0.mv; mv.t += dt; dgTick(mv, dt, S0); if (mv.t >= mv.T) S0.mv = null; }
-  let tg = null, bd = 1e9; for (const e of foesNear(p.x, p.y, 8)) { const d = Math.hypot(e.x - S0.x, e.y - S0.y); if (d < bd) { bd = d; tg = e; } }
-  // 자리: 쉴 땐 주인공 뒤 오른쪽, 적이 있으면 메가 닿을 만큼 떨어진 곳(주인공에게서 4.5칸 안). 영체라 벽은 안 막아요
-  let tx, ty;
-  if (tg) { const a = Math.atan2(S0.y - tg.y, S0.x - tg.x); tx = tg.x + Math.cos(a) * SUM_REACH; ty = tg.y + Math.sin(a) * SUM_REACH; const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d > 4.5) { tx = p.x + dx / d * 4.5; ty = p.y + dy / d * 4.5; } }
-  else { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); tx = p.x - c * 1.3 - s * 1.5; ty = p.y - s * 1.3 + c * 1.5; }
-  const dx = tx - S0.x, dy = ty - S0.y, d = Math.hypot(dx, dy), sp = Math.min(d * 3, 7) * (S0.mv ? .35 : 1);
-  if (d > .05) { S0.x += dx / d * Math.min(d, sp * dt); S0.y += dy / d * Math.min(d, sp * dt); }
-  if (!S0.mv) { const want = tg ? Math.atan2(tg.y - S0.y, tg.x - S0.x) : p.yaw; S0.yaw += angDiff(want, S0.yaw) * Math.min(1, dt * 6); }
+  let tg = null, bd = 1e9; for (const e of foesNear(p.x, p.y, SUM_NEAR)) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; tg = e; } }
+  if (!S0.mv) { const want = tg ? Math.atan2(tg.y - S0.y, tg.x - S0.x) : p.yaw; S0.yaw += angDiff(want, S0.yaw) * Math.min(1, dt * 8); }
   else S0.yaw = S0.mv.yaw;
-  S0.cd -= dt; if (!S0.mv && tg && S0.cd <= 0 && bd < SUM_REACH + 1.6) smSumAttack(S0, tg);
+  S0.cd -= dt; if (!S0.mv && tg && S0.cd <= 0) smSumAttack(S0, tg);
 }
 function smSumDraw(mask) {
   const S0 = G.smSum; if (!S0) return; const vis = smSumVis(S0); if (vis <= 0) return;
-  // 허리(주인공 몸 기준 높이 .95)가 땅 위 1.1칸쯤에 떠서 천천히 오르내리고, 처음엔 땅속에서 솟아오르고 끝엔 가라앉아요
+  // 허리(주인공 몸 기준 높이 .95)가 땅 위 1.25칸쯤(주인공 허리 위로 갈비뼈가 감싸게)에 떠서 천천히 오르내리고, 처음엔 땅속에서 솟아오르고 끝엔 가라앉아요
   const up = EASE.outQuad(clamp((G.time - S0.born) / .7, 0, 1)) * (S0.die != null ? 1 - clamp((G.time - S0.die) / .6, 0, 1) : 1), k = S0.k;
-  const hipW = 1.1 + Math.sin(G.time * 1.7) * .08 - (1 - up) * 2.6, z0 = (hipW - .95 * k) / (1 - k);
+  const hipW = 1.25 + Math.sin(G.time * 1.7) * .06 - (1 - up) * 3, z0 = (hipW - .95 * k) / (1 - k);
   smGiantPaint(S0, smSumFake(S0), S0.x, S0.y, z0, 0, vis, mask);
 }
 const SKILL_LIST = [
@@ -11552,7 +11553,7 @@ const SKILL_LIST = [
             for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; later(.04 * (k % 3), () => rocks(x + Math.cos(a) * 1.4, y + Math.sin(a) * 1.4, 2, { v: 3.5, vz: 8 })); }   // 뭉쳤던 바위가 흩어져요
             for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .2; later(.05 + .03 * (k % 2), () => smSpike(x + Math.cos(a) * 3.3, y + Math.sin(a) * 3.3, .95, { n: 2 })); }
             for (const t of foesNear(x, y, 4.2)) skillHit(t, 4 * R, 30); }); } }] }); } },
-  { id: 'sm_u_giant', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '탱', name: '거신 강림', cd: 60, d: R => `둔기를 땅에 내리꽂고 포효하면 붉은 해골 거신이 땅에서 솟아, ${(10 * R).toFixed(1)}초 동안 곁에서 같이 싸움: 가까운 적에게 다가가 메로 내려찍고(${Math.round(180 * R)}%, 세 번째마다 앞으로 땅이 물결침), 그동안 받는 피해 −30%`,
+  { id: 'sm_u_giant', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '탱', name: '거신 강림', cd: 60, d: R => `둔기를 땅에 내리꽂고 포효하면 붉은 해골 거신이 땅에서 솟아 ${(10 * R).toFixed(1)}초 동안 몸을 감쌈: 다가오는 적(${SUM_NEAR}칸 안)을 그 자리에서 메로 내려찍고(${Math.round(180 * R)}%, 세 번째마다 앞으로 땅이 물결침), 그동안 받는 피해 −30%`,
     // 12/11 사용자: "얘 소환해서 같이싸우는 스킬도넣자" · "궁극기중 하나 빼도됨" — 예전 '거인의 분노'(바위 갑옷·스킬 범위 +50%) 자리. 몸짓은 그대로, 포효할 때 smSumStart
     go: R => smMove([
         { t: 0, ...SM_REST },
@@ -11563,7 +11564,7 @@ const SKILL_LIST = [
         { t: 1.15, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, g: 1, L: SM_REST.R },
       ], { T: 1.15, ch: [.03, .22, 1.6], inv: true, giant: false, ev: [{ t: .34, fn: mv => { const h = smHead(mv); smSlam(h[0], h[1], 1.4, { cracks: 8, R: 3.2 }); } },
         { t: .44, fn: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); sound('growl'); G.shake = Math.max(G.shake, .8); if (!COOP_GH) fsQuake('v', 4, 1.1, 8); G.flash = Math.max(G.flash || 0, .12); dustRing(p.x, p.y, 14, 1.6);
-          smSumStart(p.x - c * 1.3 - s * 1.5, p.y - s * 1.3 + c * 1.5, R); } }] }) },
+          smSumStart(p.x, p.y, R); } }] }) },
   { id: 'sm_u_collapse', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '디버프', name: '대지 붕괴', cd: 50, d: R => `높이 뛰어 제자리를 내려찍으면 땅이 조준한 곳까지 갈라져 무너짐: 8초 동안 그 구덩이 안 이동 −${Math.round(Math.min(70, 50 * R))}%, 그 안의 적 방어도 −${Math.round(20 * R)}%`,
     go: R => { const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4;
       smMove([

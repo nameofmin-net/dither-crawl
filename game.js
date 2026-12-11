@@ -19290,7 +19290,7 @@ function drawHero() {
       tipMain = [h[0] + Math.cos(e) * Math.cos(a) * l, h[1] + Math.cos(e) * Math.sin(a) * l, Math.max(.02, h[2] + Math.sin(e) * l)];
     }
     if (p.smW && p.smW.t === G.time) { /* 한 프레임에 두 번 그림: 처음 것 그대로 */ }
-    else p.smW = { t: G.time, sig: p.smSig, obj: p.smObj, R: smCyl(p, pose.ikR), L: pose.ikL ? smCyl(p, pose.ikL) : null, Lw: pose.ikL ? pose.ikLW || 0 : 0, D: wd(tipMain), tw: pose.twist || 0, dir: p.atkDir || 1 };
+    else p.smW = { t: G.time, sig: p.smSig, obj: p.smObj, R: pose.ikR ? smCyl(p, pose.ikR) : null, L: pose.ikL ? smCyl(p, pose.ikL) : null, Lw: pose.ikL ? pose.ikLW || 0 : 0, D: wd(tipMain), tw: pose.twist || 0, dir: p.atkDir || 1 };
   }
   if (kindName === 'fist') { if (main) drawKnuckles(main, fig, !shielded && !G.pro); }
   else if (!thrownMain) { drawHeld(main, fig.handR, tipMain, fig.fx, fig.fy); enhGlow(main, fig.handR, tipMain); }

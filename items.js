@@ -520,6 +520,23 @@ const BASES = {
     desc: '은가락지 위에 녹지 않는 얼음으로 깎은 작은 깃털이 서 있어요. 깃 끝에서 이따금 눈송이가 피어올라 흩날려요.' },
   acc_nk_h04: { name: '설원 늑대 이빨 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 3, accent: [240, 240, 236], chain: [96, 70, 52], wolfTooth: [240, 240, 234], imp: { atk: 8, crit: 2 }, icon: 'acc_nk_001',
     desc: '서리 늑대 우두머리의 커다란 송곳니 두 개를 흰 털 뭉치와 함께 가죽끈에 꿴 목걸이예요. 사이사이 얼음빛 구슬을 꿰었고, 이빨 끝엔 늘 서리가 앉아 있어요.' },
+  // 사냥꾼 오우거·화산 구간 (12/11): 오우거 골짜기 짐승 뼈와 털가죽, 화산 재 까마귀 깃
+  arm_hd_h05: { mat: 'leather', name: '뼈깃 사냥 모자', type: '투구', slot: 'head', req: 1, region: 11, armor: 11, hp: 21, color: [74, 56, 44], color2: [48, 36, 30], boneSkull: [232, 222, 196], darkFeather: [40, 36, 48], imp: { crit: 3, atk: 6 }, icon: 'arm_hd_001',
+    desc: '그을린 가죽 모자 앞에 큰 까마귀 머리뼈를 얹고, 뒤로 검은 깃을 부채처럼 꽂았어요. 옆 띠에 꿴 뼈 구슬이 걸을 때마다 달그락거려요.' },
+  arm_ch_h05: { mat: 'leather', name: '오우거 가죽 외투', type: '상의', slot: 'chest', req: 1, region: 11, armor: 20, hp: 46, color: [118, 112, 74], color2: [84, 80, 52], stripe: [104, 98, 64], tabard: false, ogreTusk: [236, 226, 196], hideStitch: [214, 196, 150], hidePatch: [150, 110, 76], imp: { crit: 3, atk: 8 }, icon: 'arm_ch_001',
+    desc: '쓰러뜨린 오우거의 두꺼운 가죽을 굵은 힘줄로 얼기설기 기워 지은 외투예요. 두 어깨엔 휘어 솟은 오우거 엄니를 박고, 뼈 단추로 여몄어요.' },
+  arm_gl_h05: { mat: 'leather', name: '뼈 활 깍지', type: '장갑', slot: 'hands', req: 1, region: 11, armor: 8, hp: 13, color: [92, 66, 46], color2: [62, 44, 30], boneRing: [234, 224, 198], boneBracer: [214, 202, 172], imp: { aspd: 5, crit: 2 }, icon: 'arm_gl_001',
+    desc: '엄지에 깎은 뼈 깍지를 끼고, 활 쥐는 팔뚝엔 짐승 뼈 판 세 장을 힘줄로 동여맸어요. 시위가 뼈에 스칠 때마다 마른 소리가 나요.' },
+  arm_bt_h05: { mat: 'leather', name: '털가죽 사냥 장화', type: '장화', slot: 'feet', req: 1, region: 11, armor: 8, hp: 13, color: [86, 62, 44], color2: [58, 42, 30], shaggy: [104, 76, 54], shagTie: [196, 176, 136], steps: 'paw', imp: { move: 6 }, icon: 'arm_bt_001',
+    desc: '털이 긴 짐승 가죽을 털째 감아 지은 장화예요. 발바닥에 짐승 발 모양 가죽을 덧대서, 지나간 자리엔 사람 대신 짐승 발자국이 남아요.' },
+  arm_ck_h05: { mat: 'cloth', name: '까마귀깃 망토', type: '망토', slot: 'cloak', cloak: 'raven', req: 1, region: 5, armor: 9, hp: 15, color: [34, 30, 40], color2: [255, 128, 52], imp: { crit: 3, res_fire: 6 }, icon: 'arm_ck_001',
+    desc: '화산 재 까마귀의 검은 깃을 빽빽이 엮은 망토예요. 깃마다 보랏빛 윤이 돌고, 불길을 스친 단 끝은 아직 불씨가 남아 붉게 일렁여요.' },
+  acc_rg_h05: { name: '까마귀 발톱 반지', type: '반지', slot: 'ring', req: 1, region: 5, accent: [255, 128, 52], ravenClaw: [44, 40, 48], imp: { crit: 3, fire: 10 }, icon: 'acc_rg_001',
+    desc: '재 까마귀의 검은 발톱이 꺼지지 않는 불씨 한 알을 움켜쥔 반지예요. 손을 쥐면 불씨가 숨 쉬듯 밝아지고 불티가 튀어요.' },
+  acc_nk_h05: { name: '큰 짐승 이빨 줄', type: '목걸이', slot: 'neck', req: 1, region: 11, accent: [236, 226, 200], chain: [150, 120, 80], bigTeeth: [236, 226, 200], imp: { atk: 10, crit: 2 }, icon: 'acc_nk_001',
+    desc: '오우거 골짜기에서 잡은 큰 짐승들의 이빨을 굵은 삼끈에 줄줄이 꿰었어요. 가운데 엄니가 가장 크고, 사이사이 뼈 구슬을 끼웠어요.' },
+  acc_rl_h05: { name: '재 까마귀 깃', type: '유물', slot: 'relic', req: 1, region: 5, accent: [255, 128, 52], ashFeather: [44, 40, 48], imp: { crit: 3, fire: 8 }, icon: 'acc_rl_001',
+    desc: '화산 둘레를 나는 재 까마귀의 꽁지깃이에요. 검은 깃 가장자리가 숯불처럼 타들어 가며 빛나고, 흔들면 불티가 흩날려요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -4673,6 +4690,84 @@ AA_DRAW.acc_nk_h04 = K => {   // 설원 늑대 이빨 목걸이: 가죽끈에 �
     K.px(x - sd * 1.6, y + 14.6, 'snow', 5).px(x - sd * 1.2, y + 13.6, 'ice', 5);   // 끝에 앉은 서리
   }
   aaFluffM(K, 16, 14.2, 3.4, 4.2, 'snow', .2);   // 흰 털 뭉치
+};
+// ── 사냥꾼 · 오우거·화산 구간 (까마귀 머리뼈와 검은 깃 모자·엄니 박은 오우거 가죽 외투·뼈 깍지와 뼈 팔찌·털가죽 장화·불씨 남은 까마귀깃 망토·불씨 움켜쥔 까마귀 발톱 반지·큰 짐승 이빨 줄·타들어 가는 재 까마귀 깃) ──
+AA_DRAW.arm_hd_h05 = K => {   // 뼈깃 사냥 모자: 그을린 가죽 모자, 앞에 얹은 큰 까마귀 머리뼈 (긴 부리가 앞으로, 퀭한 눈구멍), 뒤로 부채처럼 꽂은 검은 깃 다섯 (보랏빛 윤), 옆 띠에 꿴 뼈 구슬
+  const fe = [[[12.4, 13], [8.8, 7.6], [6.6, 3]], [[13.8, 12], [12.2, 6.4], [11.8, 2.2]], [[15.6, 12], [16.4, 6.4], [17.4, 2.6]], [[17.4, 12.6], [20.4, 7.6], [23, 4.4]], [[11.4, 14], [6.6, 10.6], [3.2, 8.4]]];
+  fe.forEach((p, i) => aaQuill(K, p, i === 4 ? 1.8 : 2.1, 'jet', { lift: i & 1 ? -.1 : .05, band: 0, shaft: 'night', shaftK: 4, tipMat: 'night', tip: .2 }));   // 검은 깃 (끝 보랏빛)
+  K.shape(aaEll(16, 20.4, 14.4, 4.4), 'dleather', { n: 'dome', bevel: 1.2, lift: -.15, tex: aaFelt });   // 챙
+  K.shape((x, y) => aaEll(16, 17.4, 9, 8.4)(x, y) && y < 20.4, 'dleather', { n: 'dome', bevel: 1.6, tex: aaFelt });   // 머리
+  K.shape(aaRect(7, 17.6, 25, 19.8), 'leather', { n: 'cyly', bevel: 0, lift: .1, tex: (x) => ((x | 0) % 3 === 0 ? -.3 : 0) });   // 띠
+  for (const [x, y] of [[8.4, 21], [7.6, 23.4], [7.2, 25.8]]) K.shape(aaEll(x, y, 1.2, 1.1), 'bone', { n: 'dome', bevel: 0, lift: .2 });   // 뼈 구슬
+  K.line(8.4, 19.6, 7.2, 26.4, 'leather', 2);
+  K.shape(aaEll(18.6, 13.6, 4.4, 3.8), 'bone', { n: 'dome', bevel: 1, lift: .3, shine: .5 });   // 머리뼈
+  K.shape(aaPoly([[20.6, 12.4], [29.4, 17.6], [28.6, 18.6], [20.8, 16.2]]), 'bone', { n: (x, y) => [.2, -.6, .7], bevel: .6, lift: .35 });   // 긴 부리
+  K.line(21.4, 14.4, 28.8, 18.2, 'bone', 1);
+  K.shape(aaEll(19.6, 13.4, 1.4, 1.3), 'jet', { n: 'flat', bevel: 0, lift: .4 }); K.px(19.6, 13, 'ember', 4);   // 퀭한 눈구멍 (안에 불씨 한 점)
+};
+AA_DRAW.arm_ch_h05 = K => {   // 오우거 가죽 외투: 누르스름한 잿빛 초록 오우거 가죽을 굵은 힘줄로 얼기설기 기운 외투 (덧댄 가죽 조각·엇갈린 바늘땀), 두 어깨에 휘어 솟은 엄니, 뼈 단추, 털 깃
+  const body = aaPoly([[8.6, 7], [12.6, 6], [16, 9], [19.4, 6], [23.4, 7], [27.4, 10], [29.4, 22], [25.8, 22.6], [24.8, 14], [25.6, 27], [26.4, 29.4], [5.6, 29.4], [6.4, 27], [7.2, 14], [6.2, 22.6], [2.6, 22], [4.6, 10]]);
+  K.shape(body, 'olive', { n: 'cylx', bevel: 1.2, tex: (x, y) => aaFelt(x, y) + (aaHash(x >> 1, y >> 1) > .85 ? -.2 : 0) });   // 오우거 가죽
+  for (const [x0, y0, x1, y1] of [[8.6, 16, 13.4, 22], [19, 22, 24.6, 27.6], [4, 12, 6.8, 17]]) K.shape(aaRect(x0, y0, x1, y1), 'leather', { n: 'flat', bevel: .6, lift: .1, tex: aaFelt });   // 덧댄 가죽 조각
+  const st = (x0, y0, x1, y1) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; K.px(x - .8, y - .8, 'linen', 4).px(x + .8, y + .8, 'linen', 4).px(x + .8, y - .8, 'linen', 3).px(x - .8, y + .8, 'linen', 3); } };   // 엇갈린 바늘땀
+  st(8.6, 16, 13.4, 16); st(13.4, 16, 13.4, 22); st(19, 22, 24.6, 22); st(19, 22, 19, 27.6); st(16, 10, 16, 28);
+  for (const y of [13, 18.6, 24.2]) K.tube([[14.2, y], [17.8, y + .4]], .75, 'bone', { lift: .3, ring: t => (t < .15 || t > .85 ? .3 : 0) });   // 뼈 단추
+  aaFluffM(K, 16, 7.6, 7.4, 2.6, 'mud', .05);   // 털 깃
+  for (const sd of [-1, 1]) { K.shape(aaEll(16 + sd * 10.2, 8.6, 2.2, 1.6), 'dleather', { n: 'dome', bevel: .5, lift: .2 }); K.tube([[16 + sd * 10.2, 8.4], [16 + sd * 12.4, 5.4], [16 + sd * 12, 2.6], [16 + sd * 10.6, 1.6]], t => 1.5 * (1 - t * .75), 'bone', { lift: .3, shine: .6, ring: t => (t < .15 ? -.4 : 0) }); }   // 어깨 엄니 (가죽 받침에 박음)
+};
+AA_DRAW.arm_gl_h05 = K => {   // 뼈 활 깍지: 짙은 가죽 장갑, 엄지에 낀 굵은 뼈 깍지(깎은 홈), 팔뚝을 덮은 짐승 뼈 판 세 장과 엇갈려 동여맨 힘줄
+  K.shape(aaPoly([[8, 13.6], [21, 13], [21.8, 22.4], [16, 23.6], [8.6, 22.2]]), 'dleather', { n: 'dome', bevel: 1.6, tex: aaFelt });   // 손등
+  [[[10, 14], [9.6, 9.4], [9.8, 6.6]], [[13, 13.4], [12.8, 8], [13, 5]], [[16, 13.4], [16, 8], [16.2, 5.2]], [[19, 13.8], [19.4, 9.4], [19.6, 7]]].forEach((p, i) => K.tube(p, 1.4, 'dleather', { lift: i === 3 ? -.1 : 0, ring: t => (t > .45 && t < .52 ? -.3 : 0) }));
+  K.tube([[8.6, 20], [5.6, 16.4], [4.6, 12.4]], [2, 1.6], 'dleather', {});   // 엄지
+  aaRing(K, 5.4, 15.4, .5, [2.6, 2.2], [1.1, .8], 'bone', { shine: 1 }); K.px(4, 15, 'bone', 1).px(6.8, 16, 'bone', 1);   // 뼈 깍지
+  for (const [y0, y1] of [[23.4, 26.6], [26.8, 29.8]]) K.shape(aaPoly([[7, y0], [23, y0 - .4], [23.6, y1], [6.6, y1 + .2]]), 'bone', { n: 'cylx', bevel: .8, lift: .15, tex: (x, y) => (aaHash(x, y) > .88 ? -.3 : 0) });   // 뼈 판
+  for (const x of [9, 14, 19]) { K.line(x - 1.4, 23, x + 1.4, 30, 'leather', 2); K.line(x + 1.4, 23, x - 1.4, 30, 'leather', 1); }   // 엇갈린 힘줄
+};
+AA_DRAW.arm_bt_h05 = K => {   // 털가죽 사냥 장화 (두 짝, 옆에서): 털이 긴 짙은 짐승 가죽을 털째 감은 장화 (아래로 늘어진 들쭉날쭉한 털 끝), 두 번 동여맨 옅은 끈, 발바닥의 짐승 발 모양 덧댄 가죽
+  const one = (dx, dy, lift) => {
+    const X = x => x + dx, Y = y => y + dy;
+    K.shape(aaPoly([[X(14), Y(15)], [X(20.6), Y(18.2)], [X(25), Y(20.2)], [X(26), Y(23.4)], [X(8), Y(23.4)]]), 'leather', { n: 'cylx', bevel: 1.4, lift: lift - .05 });   // 발등 가죽
+    const fur = (x, y) => x > X(6) && x < X(16.6) && y > Y(3.6) && y < Y(19.2 + Math.floor(aaHash(Math.floor(x), 9) * 4));
+    K.shape(fur, 'mud', { n: 'cylx', bevel: 1.2, lift, tex: (x, y) => ((Math.floor(x) + Math.floor(y / 3)) % 3 === 0 ? -.35 : .05) + (aaHash(x, y) > .85 ? .2 : 0) });   // 털째 감은 짐승 가죽 (세로 털결)
+    for (let x = 6.6; x < 16.4; x += 1.6) K.px(X(x), Y(3.4), 'mud', 4).px(X(x + .8), Y(2.6), 'mud', 3);   // 위로 삐친 털
+    for (const y of [8.8, 14.6]) K.shape(aaRect(X(5.6), Y(y), X(17), Y(y + 1.2)), 'linen', { n: 'cyly', bevel: 0, lift: lift + .2 });   // 동여맨 끈
+    for (const [x, r] of [[13, 1.6], [17.4, 1], [20.4, 1], [23.4, 1]]) K.shape(aaEll(X(x), Y(24.2), r + .4, .8), 'dleather', { n: 'flat', bevel: 0, lift: lift + .1 });   // 짐승 발 모양 밑창
+  };
+  one(4.4, -1.2, -.25);
+  one(-.6, 4.6, 0);
+};
+AA_DRAW.arm_ck_h05 = K => {   // 까마귀깃 망토: 화산 재 까마귀의 검은 깃을 빽빽이 엮은 망토 (깃마다 보랏빛 윤·밝은 깃대), 어깨를 두른 뾰족한 깃 목깃, 불길을 스친 단 끝은 불씨가 남아 붉게 일렁임
+  K.shape(aaPoly([[10.6, 7], [21.4, 7], [26.6, 13], [29, 27], [3, 27], [5.4, 13]]), 'jet', { n: 'cylx', bevel: 1, lift: -.2 });   // 바탕
+  const fea = (x, y, w, h, lift, i) => { K.shape(aaPoly([[x - w, y], [x + w, y], [x + w * .7, y + h * .75], [x, y + h], [x - w * .7, y + h * .75]]), i % 3 === 1 ? 'night' : 'jet', { n: (px) => [(px - x) * .18, -.25, .9], bevel: .7, lift }); K.line(x, y + .6, x, y + h - 1.2, 'night', 5); };
+  const rows = [[21, 8, 1.9, 8.4, 3.4, 25.2], [16, 7, 2, 7.6, 4.8, 23.8], [11, 6, 2, 7, 6.4, 22.4]];
+  rows.forEach(([y, n, w, h, xa, xb], r) => { for (let i = 0; i < n; i++) fea(xa + (xb - xa) * i / (n - 1) + (r & 1) * .4, y, w, h, -.1 + r * .08, i + r); });   // 깃 줄 (아래 줄부터)
+  for (const [x, y] of [[4, 28.6], [7.4, 29.2], [10.6, 29.6], [14, 29.6], [17.4, 29.6], [20.8, 29.4], [24.2, 29.2], [27.6, 28.6]]) { K.px(x, y, 'lava', 4).px(x, y - 1, 'ember', 3).px(x + 1, y - 1, 'lava', 3); }   // 단 끝 불씨
+  for (let i = 0; i < 11; i++) { const a = Math.PI * (1.08 - i / 10 * 1.16), x0 = 16 + Math.cos(a) * 5.4, y0 = 9.4 - Math.sin(a) * 1.6, x1 = 16 + Math.cos(a) * 10.4, y1 = 9.4 - Math.sin(a) * 5.4 - 1.4; K.tube([[x0, y0], [x1, y1]], t => 1.3 * (1 - t * .8), i & 1 ? 'night' : 'jet', { lift: .3, ring: t => (t > .7 ? .3 : 0) }); }   // 뾰족한 깃 목깃
+  K.shape(aaEll(16, 9, 3.6, 1.4), 'dark', { n: 'flat', bevel: 0, edge: false });
+  for (const [x, y] of [[3, 3], [28, 5], [26, 1]]) K.px(x, y, 'ember', 5);   // 불티
+};
+AA_DRAW.acc_rg_h05 = K => {   // 까마귀 발톱 반지: 무쇠 가락지 위에서 검은 까마귀 발톱 넷이 움켜쥔 꺼지지 않는 불씨 한 알, 튀는 불티
+  aaRing(K, 16, 23, 2.4, [9, 5], [7.2, 3.4], 'iron', { shine: 1 });
+  K.shape(aaEll(16, 12.4, 5.4, 5.4), 'lava', { n: 'dome', bevel: 1, lift: .4, shine: 1, sharp: 6 }); K.shape(aaEll(15, 11.2, 2.2, 2), 'ember', { n: 'flat', bevel: 0, lift: .6 });   // 불씨
+  for (const [x0, x1, y1] of [[11.2, 9.4, 8], [13.6, 12.6, 5.4], [18.4, 19.4, 5.4], [20.8, 22.6, 8]]) K.tube([[16 + (x0 - 16) * .4, 19], [x0, 15.4], [x1, y1]], t => 1.1 * (1 - t * .75), 'jet', { lift: .5, shine: .6, sharp: 8, ring: t => (t > .35 && t < .45 ? -.3 : 0) });   // 발톱
+  K.shape(aaEll(16, 18.6, 3.6, 1.8), 'jet', { n: 'dome', bevel: .5, lift: .3, tex: (x) => ((x | 0) & 1 ? -.2 : .05) });   // 비늘 발목
+  for (const [x, y, k] of [[10, 4, 5], [22, 2, 4], [25, 6, 3], [7, 8, 3]]) K.px(x, y, 'ember', k);
+};
+AA_DRAW.acc_nk_h05 = K => {   // 큰 짐승 이빨 줄: 굵은 삼끈에 줄줄이 꿴 큰 짐승 이빨 다섯 (가운데 엄니가 가장 큼, 밑동은 누렇게), 사이사이 뼈 구슬
+  const cord = t => { const a = Math.PI * (1 - t); return [16 + Math.cos(a) * 12.6, 1 + Math.sin(a) * 11]; };
+  const pts = []; for (let k = 0; k <= 12; k++) pts.push(cord(k / 12));
+  K.tube(pts, .85, 'linen', { lift: .05, ring: t => ((t * 26 | 0) % 2 ? -.3 : .1) });   // 삼끈
+  const teeth = [[.3, 5.6, 1.5], [.4, 7.4, 1.8], [.5, 11, 2.4], [.6, 7.4, 1.8], [.7, 5.6, 1.5]];
+  for (const [t, L, w] of teeth) { const [x, y] = cord(t), lean = (t - .5) * 6; K.tube([[x, y], [x + lean * .3, y + L * .6], [x + lean * .7 - (t === .5 ? 1.4 : 0), y + L]], u => w * (1 - u * .82), 'bone', { lift: t === .5 ? .2 : .05, shine: .6, sharp: 7, ring: u => (u < .22 ? -.35 : 0) }); }   // 이빨 (밑동 누렇게)
+  for (const t of [.25, .35, .45, .55, .65, .75]) { const [x, y] = cord(t); K.shape(aaEll(x, y + .2, 1.3, 1.2), 'bone', { n: 'dome', bevel: 0, lift: .25 }); K.px(x, y + .2, 'bone', 1); }   // 뼈 구슬
+};
+AA_DRAW.acc_rl_h05 = K => {   // 재 까마귀 깃: 비스듬한 검은 꽁지깃 (보랏빛 윤), 가장자리가 숯불처럼 타들어 가며 빛남, 흩날리는 불티
+  const fp = [[7.4, 28], [11.8, 20], [17.6, 11], [24.6, 3.6]];
+  K.tube(fp, t => (t < .08 ? .6 : 4.2 * (1 - Math.max(0, t - .7) * 2)), 'lava', { lift: -.1, edge: true });   // 타들어 가는 가장자리
+  K.tube(fp, t => (t < .08 ? .5 : 3.2 * (1 - Math.max(0, t - .7) * 2.2)), 'jet', { lift: .05, edge: false, ring: t => (t > .25 && t < .3 ? -.3 : 0) });   // 검은 깃판
+  for (let i = 0; i + 1 < fp.length; i++) K.line(fp[i][0], fp[i][1], fp[i + 1][0], fp[i + 1][1], 'night', 5);   // 깃대 (보랏빛 윤)
+  for (const [x, y] of [[14.4, 12.6], [20.6, 9.4], [11, 18.4], [18.4, 6.6]]) K.px(x, y, 'ember', 5).px(x + 1, y, 'lava', 4);   // 타들어 간 자국
+  for (const [x, y, k] of [[26, 9, 5], [28, 13, 4], [23, 15, 3], [5, 20, 4], [27, 2, 3]]) K.px(x, y, 'ember', k);   // 불티
 };
 function iconPixels(baseId) {
   { const aa = armorArt(baseId); if (aa) return aa; }   // 방어구·장신구 중 따로 그린 것 (12/10)

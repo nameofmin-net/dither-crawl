@@ -447,10 +447,52 @@
   - 잇기: game.js SFX boss_in·victory(el_*, duck 5·5.5), gacha.js SFX ga_open·ga_close·ga_spin·ga_step1~4(el_ga_step을 빠르기 1·1.12·1.26·1.41로, 3·4칸은 sparkle·shimmer 살짝)·ga_suck·ga_r3·ga_r4·ga_fail. 새 소리는 신스 겹 syn 0. 크기는 예전 겹과 같은 LUFS(±0.2)
   - elevensfx.py: now가 신스 겹(SOUNDS2, gacha.js가 더한 것 포함)도 numpy로 흉내 내 섞음(syn_table·synth_wav), sfx_table이 gacha.js의 SFX 더하기도 읽음
   - 확인: train.html에서 Gacha.open → 등급 1~4 강제로 뽑아 ga_spin·ga_step1~n·ga_suck(3·4)·ga_r{n} 순서대로, 골드 0이면 ga_fail, 닫으면 ga_close. el_* 19개 디코드, 페이지 오류 0 (헤드리스 rAF가 느려 등급 4는 실제 4초쯤 걸림)
+
+## 12/11 도적 장비 5구간: 오우거·화산 (숯검정 8개)
+- 문서 표대로 이 구간 도적 장비는 전부 화산(region 5) 새 장비 8개(오우거 것은 없음): arm_hd_r05 재 가림 복면(두건 + mask 잿빛 복면, goggles 두 눈 굵은 쇠 테 보안경·호박빛 알이 불빛처럼 일렁·하얀 반사·가죽 끈), arm_ch_r05 흑요석 비늘 가죽옷(style 'tunic' — 이름의 '비늘' 때문에 mail로 안 가게, scales 가슴 5줄·어깨 큰 비늘 gloss, seams 비늘 틈 용암 빛이 숨 쉬듯), arm_gl_r05 숯검정 장갑(cinderTip 두 손끝 불씨 glow·손끝에서 오르는 잿빛 연기), arm_bt_r05 숯검정 장화(bootCrack 장화 목의 갈라진 틈 두 줄이 붉게 숨 쉼, steps 'soot' 그을음 발자국: 검게 눌린 자국·갓 밟은 자리 불씨 깜빡·가는 연기, 3.2초), arm_ck_r05 재 넝마 망토(CLOAK_STYLE.ashrag: jag 'strip' 넝마·holes·새 무늬 'singe' 찢긴 끝과 구멍 둘레가 타오름·glow(불티·뒤 빛)·smoke 잿빛 연기), acc_rg_r05 그을린 해골 반지(skullRing 오른손 위 탄 해골·눈구멍 불씨 깜빡·번쩍·연기), acc_nk_r05 재 해골 목걸이(ashSkull 뼈 구슬·바랜 해골·금의 용암 빛·3.2초마다 턱이 벌어지며 불티), acc_rl_r05 흑요석 단검 조각(유물 shard → look.relicShard: 왼허리 곁에 떠서 도는 부러진 흑요석 날, 붉게 단 끝, 도는 파편 둘).
+- 아이콘 32칸 8개(items.js AA_DRAW, 기존 램프 obsidian·lava·basalt·ash·ember·bone). GEAR_GLOW 8줄(chest seams·hands cinderTip·feet bootCrack·head goggles·ring skullRing·neck ashSkull·relic shard). 화산 셋이면 기존 불티 기운.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 volcano1에 세워 찍음(volcano2 넓은 터는 둘레가 용암이라 사진엔 안 씀).
+- 사진: project-files/rogue-gear/rogue-volcano-before-after.png·rogue-volcano-equipped.png
+- 다음: 6 폭풍·틈 구간(마지막).
+
+## 12/11 도적 장비 6구간: 폭풍·틈 (그믐밤 8개, 도적 끝)
+- 새 장비 8개(장화만 폭풍 region 6, 나머지 틈 region 7): arm_hd_r06 그믐 두건(두건 + mask, moonPin 이마 은빛 그믐달·가끔 반짝, glowEyes 그늘 속 두 눈이 보랏빛으로 숨 쉬듯·가끔 번뜩), arm_ch_r06 그림자 가죽 코트(style 'coat', collarUp, riftStitch 앞섶·옆 솔기의 보랏빛 틈 실(빛이 위에서 아래로 흐름), coatWisp 자락 끝에서 풀려 오르는 그림자 연기), arm_gl_r06 그림자 실 장갑(shadowThread 두 손끝을 잇는 처진 실 두 가닥 + 손끝마다 늘어져 날리는 실), arm_bt_r06 바람 발자국 장화(windTail 발목 흰 끈과 뒤로 펄럭이는 두 자락, steps 'gale' 흰 바람 줄 소용돌이 .9초), arm_ck_r06 그믐 두건 망토(CLOAK_STYLE.gloam: 두건 씀·glow, 새 무늬 'rift' 아랫자락이 찢겨 별빛 틈(VOID_TEX 밤하늘·별)·가장자리 보랏빛), acc_rg_r06 그믐달 반지(crescentRing 오른손 위에 떠서 도는 그믐달·맴도는 별), acc_nk_r06 그림자 사슬 목걸이(shadowChain 떠서 일렁이는 고리·검은 구슬과 보랏빛 테), acc_rl_r06 별을 훔친 주머니(starPouch 왼허리 벨벳 주머니·주둥이 별빛·별이 빠져나와 떠오름).
+- 아이콘 32칸 8개(items.js AA_DRAW, 별 그리는 aaStar 도우미). GEAR_GLOW 7줄. 틈 셋이면 기존 별빛 기운.
+- 필드 이름은 game.js에 이미 있는 낱말(wisp·crescent·gust)과 안 겹치게 coatWisp·crescentRing·gale.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 rift1·storm1에 세워 찍음(틈 바닥이 보라라 폭풍 구역 사진도 같이).
+- 사진: project-files/rogue-gear/rogue-rift-before-after.png·rogue-rift-equipped.png
+- 도적 6구간 전부 끝(숲 8 + 거미·늪·고블린 10 + 협곡·모래·해적 9 + 성채 8 + 화산 8 + 폭풍·틈 8 = 51개).
+
+## 12/11 사냥꾼 장비 1구간: 숲 (10개, 32x32 아이콘·착용 모습)
+- 순서: 도적 다음 사냥꾼(궁수), 기획 문서 표의 숲 칸. 있던 9개는 아이콘·설명·모습을 새로, 새것 깃털 망토 arm_ck_h01(어디서나, cloak 'kestrel').
+- items.js: 램프 fox·amber, 도우미 aaFelt·aaLeaf·aaLeafAt, AA_DRAW는 「사냥꾼 · 숲 구간」 묶음(iconPixels 앞). 사냥꾼 모자(capFeather 꿩 깃)·숲 두건(leafy)·나그네 웃옷(cowl·quiver·fletch, tabard 없음)·사냥꾼 손싸개(armGuard)·길잡이 장화(bootCuff·bootLace·steps 'sprig')·송진 반지(resin)·송곳니 목걸이(fangs)·여우 꼬리(foxTail).
+- game.js: drawHelm cap에 뾰족한 펠트 머리·앞챙·뒤챙과 아홉 마디 꿩 깃(검은 띠·흰 끝, 까딱), hood에 잎 15장(팔랑)과 잔가지. 상의 접은 두건 깃(cowl)·등에 비스듬히 멘 화살통(놋쇠 테, 붉은 깃 화살 다섯), 왼팔뚝 가죽 보호대(엇갈린 끈·잎)와 오른손 깍지, 장화 양털 접단·털끝·오른 장화 풀싹·앞 끈, 반지 송진 덩어리와 맺혀 떨어지는 방울, 목걸이 송곳니 다섯(가운데 큼)·나무 구슬, 왼허리 여우 꼬리(걸음마다 살랑, 흰 끝).
+- 망토: CLOAK_STYLE.kestrel(무늬 'hawk' = 띠무늬 매 깃 비늘, 흰 끝은 둘째 색, 어깨 깃 깃), leaf·kestrel에 shed(단에서 잎·깃 하나가 빙글 팔랑 떨어짐, 걸으면 셋).
+- 발자국 'sprig' 풀싹 발자국(밟은 자리에서 풀싹이 돋아 잎을 펴고 시듦), GEAR_GLOW 반지 resin 호박빛.
+- 사진: project-files/hunter-gear/hunter-forest-before-after.png·hunter-forest-equipped.png (forest3 돌바닥이 잘 보임, /tmp/rg/look.js CLS=5 WPN=wpn_bw_001).
+- 다음: 2 거미·늪·고블린 구간.
+
+## 12/11 사냥꾼 장비 2구간: 거미·늪·고블린 (9개, 새 장비 4개)
+- items.js: 램프 toad, 그리개 aaWart·aaStalk와 9개 그림(늪지 챙모자·독거미 가죽 외투·늪지 장갑·늪 걷개 장화·갈대 장화·갈대깃 망토·두꺼비 눈 반지·거미 송곳니 목걸이·두꺼비 가죽 미끼). 새 장비 arm_ch_h02(region 8)·arm_ck_h02(region 1, cloak 'reedcloak')·acc_nk_h02(region 8)·acc_rl_h02(region 1).
+- game.js 착용: 모자 wideBrim(넓게 처진 챙·청둥오리 깃)·gnatNet(옆·뒤로만 늘어진 모기 그물, 앞은 말아 올림)·dragonfly(챙에 앉았다가 7초마다 머리 둘레 한 바퀴), 상의 spiderLegs(어깨에서 굽어 솟은 거미 다리 셋씩, 붉은 마디, 가끔 꿈틀)·widowMark(등 붉은 모래시계, 몸 겉면이 shA-.29쯤이라 -.33에), 장갑 reedWrap·handLeech·gloveDrip, 장화 reedTips(무릎 둘레로 벌어진 갈대, 부들 이삭), 반지 toadEye(끔뻑), 목걸이 spiderFang(fangs 앞 분기, 독 방울), 유물 toadLure(foxTail 앞, 턱 주머니가 부풂).
+- 망토 CLOAK_STYLE.reedcloak: cloakPix 'reed'(v<.34는 왜가리 깃 두 줄, 아래는 갈대 줄기·노끈 두 줄), collar 'heron'(어깨 짧은 깃), shed 'feather' + st.shedC로 떨어지는 깃 색 따로.
+- 발자국 'wade' 둥글게 퍼지는 물결(물결 두 겹·튀는 방울), GEAR_GLOW 반지 toadEye·목걸이 spiderFang.
+- 사진: project-files/hunter-gear/hunter-marsh-before-after.png·hunter-marsh-equipped.png. 찍는 도구는 project-files/gear-tools/(README), 이 카메라는 앞 yaw .785·뒤 -2.356.
+- 다음: 사냥꾼 3 오우거·화산 구간 (새 스레드에서).
+
+## 12/11 일레븐랩스로 게임 효과음 다시 뽑기 — 1차: 전투 기본·평타
+- 사용자: "게임에 모든 사운드를 다시 뽑아보자, 배경음악 빼고 그룹별로" → 소리 목록 문서(그룹 6개)를 만들고 "전투 기본·평타부터". 42종 × 후보 넷(tools/elevensfx.py b=5, 약 219크레딧), 미리듣기 https://claude.ai/artifact/MYRGh7TsfqxvVeoVynVWR5
+- 고른 28: hit_slash 3, hit_stab 3, hit_shoot 1, hit_fist 2, hit_fist_h 3, hit_fist_fin 2, shell 1, block 1, kill 1, kill_big 2, hurt 3, groggy 4, fling 1, wall_slam 1, thud 2, puff 4, swish 2, heavy 2, jab 3, punch_h 1, kick 4, kick_spin 3, bow 4, hum 4, step_wet 3, squelch 1, leap_land 4, slam_big 2
+- 안 고른 14는 글을 바꿔 다시(b=6, 후보 번호 i0부터, 미리듣기 https://claude.ai/artifact/Xss5c1HvwF7RZsuvnFYy7e — 페이지에 「지금 소리 유지」 버튼을 더함): hit_smash 6, splat 6, roll 8. 나머지 11(armor_crack·hit_kick·crit·hurt_boss·punch·kick_h·draw·orb·step·leap_up·leap_fall)은 지금 소리 그대로
+- 잇기: game.js SFX 31종을 `{ L: [[['el_종류'], 크기]], syn: 0 }`로(신스 겹 없음). fling·wall_slam·squelch는 예전엔 신스뿐이라 SFX를 새로 둠. 크기는 `python3 tools/elevensfx.py lufs 종류`로 예전 겹과 같은 LUFS(±0.2), 신스뿐이던 셋은 now 합성 크기(fling은 −45라 들리지 않아 swish만큼 −34). 빠르기를 크게 낮추던 것(kick .8~.9·slam_big .85~.92 등)은 1 둘레로, step_wet의 lp 1100은 뺌
+- SND_LUFS: 바뀐 16종(block·bow·groggy·heavy·hit_fist·hit_shoot·hit_slash·hit_smash·hit_stab·jab·kill_big·roll·shell·splat·swish·thud)을 같은 lufs로 다시 잼. hit_smash(−23.8→−28.9)·splat(−24.2→−28.1)처럼 예전 값이 지금 재는 값과 어긋나 있던 건 스킬 타격음(sndGain)이 원래 뜻한 단계 크기로 돌아감(조금 커짐)
+- 확인: train.html 헤드리스(/tmp 시험) el_* 50개 디코드, 31종 sound() 샘플로 울림, 싸움 몇 초 페이지 오류 0
+- 다음: 소리 목록 문서(https://claude.ai/artifact/Mc7Pe72qJaus2YMqi4djux)의 2차~ 그룹
+
 - 2026-12-11: 로딩 화면 불이 막 깜빡이던 것(사용자 제보) — loadfire.js 불 띠 키프레임(장 i를 i/N ~ (i+1)/N − 0.001%에 두고 넘김) 자리를 `toFixed(3)`로 반올림해서, 넘기는 틈(12.5µs)이 정확한 장 경계를 덮었음. 합성 스레드는 애니메이션 시작 + n·화면 간격에 값을 재는데 한 장(41.67ms)이 60Hz 2.5프레임·120Hz 5프레임·144Hz 6프레임이라 화면 프레임이 장 경계에 딱 걸리고, 그때 띠가 두 장 사이(위로 반올림된 경계는 67% 지점)에 서서 불이 상자 오른쪽으로 튄 잘린 장이 보였음(60Hz 초당 4번, 120Hz 8번). 헤드리스 녹화는 프레임 시각이 고르지 않아 안 보였음. 고침: 넘김을 장 경계보다 2ms 뒤로(FD, 흔한 화면 빈도 30~240Hz 프레임 시각에서 0.5ms 넘게 떨어짐), 틈은 4µs(FE, 크롬 합성은 µs로 반올림해서 1µs는 겹칠 수 있음), 자리는 소수 여섯째 자리. 첫 로딩의 % 숫자 띠·불 세기 묶음(holds)도 같은 자리 수·4µs 틈. 시험: 애니메이션을 멈추고 currentTime을 30·60·75·90·120·144·165·240Hz 프레임 시각(µs 반올림)에 세워 띠 transform이 256의 배수인지(전 60Hz 133/2000·144Hz 111/2000 → 후 모두 0), 첫 로딩 10초 60·144Hz(숫자 반 칸 전 2 → 0), 녹화로 첫 로딩·지역 이동 그대로. 사진: project-files/loadfire-flicker/60Hz-프레임-전후.png
 - 2026-12-11: 로딩 화면이 캄캄하게 시작해서 불이 커질수록 밝아지게(사용자: "완전 어둡다가 밝아지게") — loadfire.js: #loading 바닥은 #000, 모닥불 둘레에 도트 빛 웅덩이 #lflight(캔버스, 화면 4px = 1칸·최대 600칸, 타원 띠 LIGHT_C 7단, 띠 바깥 45%는 4x4 바이어 디더, 바깥 투명, 다 밝을 때 가로 반지름 = 화면 긴 변 .62·세로 .7배, 가운데는 불 상자 가로 가운데·세로 72%: place()가 보일 때·창 크기 바뀔 때 맞춤)를 깔고 세기 k에 따라 scale(.22→1)·opacity(smoothstep)만 바꿈. 빛은 10%(LIGHT_K0)부터 켜짐. 지역 이동은 bar(k)가 매 프레임, 첫 로딩은 같은 값을 CSS 애니메이션 lflight(예전 .lfwarm·bg() 대신). 불 상자 바닥빛이 상자 끝까지 닿아 네모로 잘려 보이던 것 → 옆 9칸·위 5칸·아래 4칸 안쪽부터 옅게. 같이 고친 것: 첫 로딩이 끝날 때 막대가 92%에서 11%로 떨어지며 불·빛이 한 번 꺼졌다 다시 커지던 것(예전부터, 헤드리스 재현) — 메인 스레드가 스크립트를 읽느라 내내 바쁘면 크롬이 애니메이션 시작 시각을 늦게 정해 getComputedStyle 값이 화면과 어긋남 → barNow는 boot()부터 흐른 시간으로 시간표 값을 셈(bootT0, 계산된 값이 더 크면 그것). 시험: 헤드리스 세기별 사진·첫 로딩 녹화(밝기 2 → 95 고르게, 끝 이어받기 떨어짐 없음)·지역 이동 녹화, 앞 항목의 프레임 시각 검사 그대로 0. 사진: project-files/loadfire-flicker/로딩-밝기-전후.png·첫-로딩-어둠에서-밝게.gif
 
-## 2026-12-11 로딩 화면 모닥불을 pixelfx 모닥불로
+## 12/11 로딩 화면 모닥불을 pixelfx 모닥불로
 - 손으로 찍던 불(frame(): 네모 불길·돌 고리)을 pixelfx 'Campfire'로 바꿈. 로딩 중엔 메인 스레드가 멈추니 매 프레임 그릴 수 없어서 미리 구운 그림: `tools/loadfire/campfire-grow.js`(campfire.js를 옮겨 세기 heat 0~1을 더함: 낮으면 불길이 낮고 가늘고 연기·불티·튀는 불꽃·빛이 적은 숯불) → `tools/loadfire/bake.mjs`가 세기 [heat, height] 5단 × 3초 60칸(20fps)을 88x104 칸(128 판에서 [20,22]-[108,126])으로 찍어 10x6 판, 세기 판을 아래로 쌓아 loadfire.png(880x3120, PIL 256색 약 270KB). 둘레의 옅은 빛(알파 60 아래)은 버림(빛 웅덩이 #lflight가 맡음, 판 끝이 네모로 보이던 것), 판 끝 12칸은 옅게.
 - loadfire.js: FIRE = {W 88, H 104, N 60, COLS 10, ROWS 6, T 3, LEVELS 5}(굽기가 찍어 주는 줄). 로딩 화면을 처음 띄울 때(ensure) 그림을 받아(주소에 loadfire.js의 ?v=) 세기마다 캔버스 #lfl0~4(880x624)에 옮김. 칸 넘기기는 전과 같은 키프레임(칸 경계 + 2ms, 틈 4µs)을 2D translate px로, 그림 1픽셀 = 화면 3px(낮은 화면 2·큰 화면 4: SCALES 미디어 쿼리마다 lffr2~4). 세기 LV_AT [0,.28,.46,.64,.8]: 지역 이동은 strip(k)가 위 판을 .35초 나타낸 뒤 아래 판을 .35초 지움(통나무가 흐려지지 않게), 내려갈 땐 바로. 첫 로딩은 같은 차례를 lfv0~4 애니메이션으로. 빛 웅덩이 가운데는 상자 세로 85%(숯불), 칸 = 그림 픽셀 크기(최대 900칸). game.js 쪽은 그대로(LF.strip(k, LOAD)·bootEnd).
 - 시험: 프레임 시각 검사(30~240Hz 3000프레임씩 반쯤 넘어간 칸 0, 무작위 2만 번 중 1~2, 첫 로딩 숫자 반 칸 0·불 판이 하나도 안 보이는 프레임 0), 세기별 사진(1280x720·740x360·1920x1200), 첫 로딩 녹화(13%부터 불, 91%까지 고르게 커짐, 끝 이어받기 k .907), 지역 이동 녹화(굽는 동안 불 계속 일렁임). 사진: project-files/loadfire-flicker/불-전후.png·새-모닥불.gif

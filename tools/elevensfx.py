@@ -451,11 +451,94 @@ LIST = [
     dict(b=11, i0=10, name='roll', ko='구르기 (부드럽게)', dur=0.6, n=8, pi=0.6,
          prompt='A: Soft dodge roll on grass, gentle fabric and cloth tumble with a muffled soft thump, smooth and quiet, no metal, no leather creak, short / B: Quick roll over soft earth and leaves, light padded body tumble with a soft whoosh of a cloak, muted and smooth, no clanking, short game sound',
          now=[('roll', 0, 1)], to='SFX roll'),
+    # 12차 (12/11) 이어서: 귀환·도착·모아쏘기의 종소리 (앞 4개 A, 뒤 4개 B)
+    dict(b=12, i0=1, name='recall_on', ko='귀환 시작 (지금: 싱잉볼 딩)', dur=1.4, n=8, pi=0.6,
+         prompt='A: Magical town portal spell charging, soft rising airy shimmer and a warm swelling hum, gentle and smooth, fantasy RPG, no bell, no chime / B: Golden light gathering around a hero before teleport, soft sparkling rising whoosh with a warm magical swell, no bell, no chime, no voice',
+         now=[('recall_on', 0, 1)], to='SFX recall_on'),
+    dict(b=12, i0=1, name='recall_go', ko='귀환 출발 (지금: 빛의 종)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Teleport departure, bright magical whoosh upward and a soft airy pop as the hero vanishes in light, fantasy RPG, no bell, no chime, short / B: Hero dissolving into a column of golden light, rising shimmering rush and a soft vanishing swoosh, no bell, no chime, short',
+         now=[('recall_go', 0, 1)], to='SFX recall_go'),
+    dict(b=12, i0=1, name='recall_land', ko='마을 도착 (지금: 싱잉볼이 섞임)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Arriving by magic teleport, soft airy whoosh down and a gentle sparkling landing pop, warm and calm, fantasy RPG, no bell, no chime, short / B: Golden light settling as a hero appears, descending shimmer whoosh with a soft footstep landing, cozy fantasy town arrival, no bell, no chime, short',
+         now=[('recall_land', 0, 1)], to='SFX recall_land'),
+    dict(b=12, i0=1, name='snipe_full', ko='모아쏘기 꽉 참 (지금: 싱잉볼 딩)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Bow fully drawn with magical power charged, tight bowstring creak and a bright sparkling energy surge, fantasy archer, no bell, no chime, short / B: Archer charge shot ready, quick rising magical whine snapping to full with a crisp shimmer, game charge complete cue, no bell, no chime, short',
+         now=[('snipe_full', 0, 1)], to='SFX snipe_full'),
+    dict(b=12, i0=1, name='snipe_shot_full', ko='최대로 모은 모아쏘기 발사 (지금: 빛의 종이 섞임)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Fully charged magic arrow released, powerful bowstring snap and a huge piercing whoosh of light tearing through the air, fantasy archer, no bell, short / B: Overcharged sniper arrow shot, heavy twang with a booming wind blast and a sizzling light trail, anime fantasy game, no bell, no chime, short',
+         now=[('snipe_shot_full', 0, 1)], to='SFX snipe_shot_full'),
+    # 12차 (12/11): 격투가 종소리 바꾸기 — 불상(궁극기) 빼고 종·싱잉볼이 나던 자리에 새 소리 (앞 4개 A, 뒤 4개 B)
+    dict(b=12, i0=1, name='fs_ki_full', ko='장풍 기가 꽉 찼을 때 (지금: 싱잉볼 딩)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Martial arts chi energy fully charged, deep warm whoomp of rising air pressure with a low resonant hum, no bell, no chime, short / B: Kung fu fighter focusing inner energy, quick sharp breath in followed by a heavy low energy pulse, punchy, no bell, no chime, short',
+         now=[('fs_ding', 0, .7)], to='SFX fs_ki_full'),
+    dict(b=12, i0=1, name='fs_palm_boom', ko='장풍 최대로 쏠 때 (지금: 딩·범종이 섞임)', dur=0.9, n=8, pi=0.6,
+         prompt='A: Powerful palm strike energy blast, deep air cannon boom with a rushing wind wave, martial arts game, no bell, no chime, short / B: Huge kung fu chi wave released, thick low whoosh and a punchy concussive thump, anime fighting game, no bell, no chime, short',
+         now=[('fs_dash', 0, .7), ('wave_whoosh', 0, .8), ('boom_dull', 0, .7), ('fs_ding', 0, .5), ('fs_bell', 0, .35), ('slam_big', 0, .3)], to='SFX fs_palm_boom'),
+    dict(b=12, i0=1, name='fs_dash_hit', ko='정권 돌진 끝 거대한 검결 손 (지금: 싱잉볼·범종)', dur=0.8, n=8, pi=0.6,
+         prompt='A: Devastating straight punch impact, deep bass thump with an air pressure shockwave burst, martial arts game, no bell, no metal, short / B: Giant energy hand strikes forward, heavy whooshing air slam and a deep punchy impact, anime martial arts game, no bell, no chime, short',
+         now=[('fs_finger', 0, 1), ('fs_bell', 0, .3), ('slam_big', 0, .35)], to='SFX fs_dash_hit'),
+    dict(b=12, i0=1, name='fs_guard_on', ko='철벽 막기 자세 (지금: 싱잉볼 딩)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Martial artist snapping into an iron defensive stance, firm cloth snap and a solid low body thump with a short energy hum, no bell, no metal, short / B: Golden chi shield forming around a fighter, dense low energy whoomp with a soft shimmering air pulse, no bell, no chime, short',
+         now=[('fs_ding', 0, .7), ('thud', 0, .9), ('clang_big', 0, .35)], to='SFX fs_guard_on'),
+    dict(b=12, i0=1, name='fs_breath_on', ko='호흡 가다듬기 (지금: 딩 → 0.47초 뒤 범종)', dur=1.2, n=8, pi=0.6,
+         prompt='A: Calm deep meditative breath in and slow exhale, soft warm wind swirling around the body, martial arts healing focus, no bell, no music / B: Inner chi restoring, gentle rising airy whoosh with a soft warm low hum and a relaxed exhale, no bell, no chime, short',
+         now=[('fs_ding', 0, .8), ('wave_whoosh', .47, .8), ('thud', .47, .7), ('fs_bell', .47, .45)], to='SFX fs_breath_on'),
+    # 13차 (12/11): 12차에서 다시 고른 7개, 프롬프트 앞에 "게임 효과음"이라고 밝혀서 (앞 4개 A, 뒤 4개 B)
+    dict(b=13, i0=9, name='recall_on', ko='귀환 시작 (다시)', dur=1.4, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: town recall spell starting to channel, magical rising shimmer with soft sparkles swirling upward, clean and readable, no bell, no chime, no music / B: Game SFX, pixel art RPG: teleport charging up, smooth ascending magic whoosh with crackling light particles, arcade style, no bell, no chime, no music',
+         now=[('recall_on', 0, 1)], to='SFX recall_on'),
+    dict(b=13, i0=9, name='recall_go', ko='귀환 출발 (다시)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: hero teleports away, quick magical vwoosh upward with a bright sparkly burst, punchy and clean, no bell, no chime / B: Game SFX, pixel art RPG: warp out, fast rising magical zip ending in a soft pop of light particles, arcade style, no bell, no chime',
+         now=[('recall_go', 0, 1)], to='SFX recall_go'),
+    dict(b=13, i0=9, name='recall_land', ko='마을 도착 (다시)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: hero teleports in and lands, magical downward whoosh and a soft sparkly poof on arrival, clean and short, no bell, no chime / B: Game SFX, pixel art RPG: warp in, quick descending magic zip and a gentle landing thump with fading sparkles, arcade style, no bell, no chime',
+         now=[('recall_land', 0, 1)], to='SFX recall_land'),
+    dict(b=13, i0=9, name='snipe_full', ko='모아쏘기 꽉 참 (다시)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: charged shot ready cue, quick bright magical energy zing up with a crisp click, clear game feedback, very short, no bell, no chime / B: Game SFX, action RPG archer: bow charge complete, fast rising energy whine snapping to full power with a tight bowstring creak, arcade style, very short, no bell, no chime',
+         now=[('snipe_full', 0, 1)], to='SFX snipe_full'),
+    dict(b=13, i0=9, name='snipe_shot_full', ko='최대로 모은 모아쏘기 발사 (다시)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art fantasy action RPG: fully charged power arrow shot, sharp bowstring snap and a powerful energy blast whoosh, punchy and satisfying, no bell, no chime / B: Game SFX, anime action game: max charged arrow fired, heavy bow twang with a booming magical laser whoosh, punchy and short, no bell, no chime',
+         now=[('snipe_shot_full', 0, 1)], to='SFX snipe_shot_full'),
+    dict(b=13, i0=9, name='fs_ki_full', ko='장풍 기가 꽉 찼을 때 (다시)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art martial arts action RPG: chi fully charged cue, quick powerful energy surge with a deep whoomp, punchy and readable, no bell, no chime / B: Game SFX, anime fighting game: ki power-up complete, short crackling aura burst with a low hum, punchy, no bell, no chime',
+         now=[('fs_ding', 0, .7)], to='SFX fs_ki_full'),
+    dict(b=13, i0=9, name='fs_guard_on', ko='철벽 막기 자세 (다시)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art martial arts action RPG: fighter snaps into an iron guard stance, sharp cloth snap and a solid deep thump with a brief energy aura burst, no bell, no metal / B: Game SFX, anime fighting game: block stance activated, quick dense energy barrier whoomp with a firm low thud, punchy and short, no bell, no chime',
+         now=[('fs_ding', 0, .7), ('thud', 0, .9)], to='SFX fs_guard_on'),
+    dict(b=13, i0=9, name='fs_iron_on', ko='금강신 (새로, 지금: 싱잉볼 딩)', dur=0.8, n=8, pi=0.6,
+         prompt='A: Video game sound effect for a 2D pixel art martial arts action RPG: diamond body buff activated, fighter hardens like stone, deep dense thump with a rising heavy energy hum and a short crackle, punchy, no bell, no chime / B: Game SFX, anime fighting game: iron body power-up, heavy low stomp with a crunchy rock crack and a short golden aura whoosh, punchy and short, no bell, no chime',
+         now=[('fs_ding', 0, .7)], to='SFX fs_iron_on'),
+    # 14차 (12/11): 13차도 엉뚱한 소리가 나서 — 생성기 안내대로 한 문장에 소리 하나만 또렷하게, 부정어(no bell)·그림 말(pixel art) 빼고, 화면에서 그 순간 실제로 일어나는 일을 소리로.
+    #   글 셋 × 4개 = 12개 뽑아 CLAP(소리-글 맞춤)으로 종·음악·목소리 같은 걸 걸러 8개만 보여 줌. nb=True면 '지금 소리에서 종만 뺀 것'도 같이(nobell)
+    dict(b=14, i0=17, name='recall_on', ko='귀환 시작 (세 번째)', dur=1.4, n=12, pi=0.6, nb=True,
+         prompt='A: Soft airy riser swelling upward, smooth breathy whoosh building in pitch / B: Warm magical energy charging up, low hum slowly rising and swelling / C: Gentle reverse wind swell growing louder, soft and airy',
+         now=[('recall_on', 0, 1)], to='SFX recall_on'),
+    dict(b=14, i0=17, name='recall_go', ko='귀환 출발 (세 번째)', dur=1.0, n=12, pi=0.6, nb=True,
+         prompt='A: Fast upward whoosh, bright airy swoosh rising quickly into the distance / B: Teleport zap, quick energy burst with a rising swish / C: Magic portal vanish, short bright whoosh and a soft airy pop',
+         now=[('recall_go', 0, 1)], to='SFX recall_go'),
+    dict(b=14, i0=17, name='recall_land', ko='마을 도착 (세 번째)', dur=1.0, n=12, pi=0.6, nb=True,
+         prompt='A: Soft downward whoosh ending in a light airy thump / B: Teleport arrival, quick reverse swoosh and a soft magical poof / C: Gentle energy landing, short descending swish with a muffled soft impact',
+         now=[('recall_land', 0, 1)], to='SFX recall_land'),
+    dict(b=14, i0=17, name='snipe_full', ko='모아쏘기 꽉 참 (세 번째, 날개가 금빛으로 한 번 퍼덕)', dur=0.6, n=12, pi=0.6, nb=True,
+         prompt='A: Single strong bird wing flap with feathers fluttering, close-mic / B: Short bright energy charge-up zing ending in a soft wing flutter / C: Quick crisp power-up swish, bright and airy, short',
+         now=[('snipe_full', 0, 1)], to='SFX snipe_full'),
+    dict(b=14, i0=17, name='snipe_shot_full', ko='최대로 모은 모아쏘기 발사 (세 번째)', dur=1.0, n=12, pi=0.6, nb=True,
+         prompt='A: Powerful bow shot, heavy string thwack and a fast piercing arrow whoosh / B: Magic arrow launch, sharp bowstring snap followed by a booming energy blast whoosh / C: Heavy crossbow release, deep twang and a fast loud air whoosh',
+         now=[('snipe_shot_full', 0, 1)], to='SFX snipe_shot_full'),
+    dict(b=14, i0=17, name='fs_ki_full', ko='장풍 기가 꽉 찼을 때 (세 번째)', dur=0.6, n=12, pi=0.6, nb=False,
+         prompt='A: Short deep whoomp of air pressure, punchy sub-bass pulse / B: Quick burst of crackling energy with a low rumble, short / C: Sharp rush of air bursting outward, short and punchy',
+         now=[('fs_ding', 0, .7)], to='SFX fs_ki_full'),
+    dict(b=14, i0=17, name='fs_guard_on', ko='철벽 막기 (세 번째, 발 구르고 두 팔 올림)', dur=0.6, n=12, pi=0.6, nb=True,
+         prompt='A: Heavy foot stomp on a stone floor, deep thud with a dusty crack / B: Two forearms snapping up into a block, quick cloth whip and a firm leather slap / C: Short low energy shield pulse, dense whoomp',
+         now=[('fs_ding', 0, .7), ('thud', 0, .9)], to='SFX fs_guard_on'),
+    dict(b=14, i0=17, name='fs_iron_on', ko='금강신 (두 번째, 0.22초 뒤 큰 손바닥 넷이 땅을 내리찍음)', dur=0.8, n=12, pi=0.6, nb=False,
+         prompt='A: Deep heavy whoosh of a huge object swinging down fast / B: Low rushing air swell rising quickly, heavy and short / C: Stone body hardening, deep rocky crunch and a low rumble, short',
+         now=[('fs_ding', 0, .7)], to='SFX fs_iron_on'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)'}
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)'}
 
 
 def gen(names):
@@ -603,6 +686,20 @@ def now():
         if I is not None: print('now', c['name'], f'{I:.1f} LUFS -> -16')
 
 
+BELLS = {'fbell', 'fbell_s', 'holy_bell'}
+
+
+def nobell():
+    """nb=True인 것: 지금 소리에서 종 샘플(BELLS) 겹만 뺀 것 → PREV/nobell_{이름}.mp3 (게임에서 그 겹만 지우는 안)"""
+    import copy
+    T = copy.deepcopy(sfx_table())
+    for S in T.values(): S['L'] = [L for L in S['L'] if L[0][0] not in BELLS]
+    for c in CUR:
+        if not c.get('nb'): continue
+        I = mix(c['now'], T, os.path.join(PREV, f"nobell_{c['name']}.mp3"))
+        print('nobell', c['name'], f'{I:.1f} LUFS -> -16' if I is not None else '남는 소리 없음')
+
+
 def measure(args):
     """python3 tools/elevensfx.py lufs 종류[:크기] … — 한꺼번에 울린 크기(LUFS). game.js SND_LUFS를 맞출 때"""
     T = sfx_table()
@@ -707,6 +804,10 @@ def page():
         if os.path.exists(os.path.join(PREV, nowf)):
             cells.append(f'<div class="c">{card(nowf, "지금", True)}'
                          f'<button class="pk" data-n="{c["name"]}" data-i="지금" aria-pressed="false">지금 소리 유지</button></div>')
+        nbf = f"nobell_{c['name']}.mp3"
+        if c.get('nb') and os.path.exists(os.path.join(PREV, nbf)):
+            cells.append(f'<div class="c">{card(nbf, "지금에서 종만 뺌", True)}'
+                         f'<button class="pk" data-n="{c["name"]}" data-i="종만 빼기" aria-pressed="false">종만 빼기</button></div>')
         for i in range(c.get('i0', 1), c.get('i0', 1) + c['n'] + 8):   # 다시 뽑아 더 생긴 후보도 (없는 번호는 건너뜀)
             f = f"{c['name']}_{i}.mp3"
             if os.path.exists(os.path.join(PREV, f)):
@@ -731,6 +832,7 @@ if __name__ == '__main__':
     if cmd == 'gen': gen(rest)
     elif cmd == 'prep': prep()
     elif cmd == 'now': now()
+    elif cmd == 'nobell': nobell()
     elif cmd == 'lufs': measure(rest)
     elif cmd == 'page': page()
     elif cmd == 'pick': pick(rest[0], int(rest[1]))

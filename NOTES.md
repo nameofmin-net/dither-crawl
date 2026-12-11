@@ -479,4 +479,13 @@
 - 발자국 'wade' 둥글게 퍼지는 물결(물결 두 겹·튀는 방울), GEAR_GLOW 반지 toadEye·목걸이 spiderFang.
 - 사진: project-files/hunter-gear/hunter-marsh-before-after.png·hunter-marsh-equipped.png. 찍는 도구는 project-files/gear-tools/(README), 이 카메라는 앞 yaw .785·뒤 -2.356.
 - 다음: 사냥꾼 3 오우거·화산 구간 (새 스레드에서).
+
+## 12/11 일레븐랩스로 게임 효과음 다시 뽑기 — 1차: 전투 기본·평타
+- 사용자: "게임에 모든 사운드를 다시 뽑아보자, 배경음악 빼고 그룹별로" → 소리 목록 문서(그룹 6개)를 만들고 "전투 기본·평타부터". 42종 × 후보 넷(tools/elevensfx.py b=5, 약 219크레딧), 미리듣기 https://claude.ai/artifact/MYRGh7TsfqxvVeoVynVWR5
+- 고른 28: hit_slash 3, hit_stab 3, hit_shoot 1, hit_fist 2, hit_fist_h 3, hit_fist_fin 2, shell 1, block 1, kill 1, kill_big 2, hurt 3, groggy 4, fling 1, wall_slam 1, thud 2, puff 4, swish 2, heavy 2, jab 3, punch_h 1, kick 4, kick_spin 3, bow 4, hum 4, step_wet 3, squelch 1, leap_land 4, slam_big 2
+- 안 고른 14는 글을 바꿔 다시(b=6, 후보 번호 i0부터, 미리듣기 https://claude.ai/artifact/Xss5c1HvwF7RZsuvnFYy7e — 페이지에 「지금 소리 유지」 버튼을 더함): hit_smash 6, splat 6, roll 8. 나머지 11(armor_crack·hit_kick·crit·hurt_boss·punch·kick_h·draw·orb·step·leap_up·leap_fall)은 지금 소리 그대로
+- 잇기: game.js SFX 31종을 `{ L: [[['el_종류'], 크기]], syn: 0 }`로(신스 겹 없음). fling·wall_slam·squelch는 예전엔 신스뿐이라 SFX를 새로 둠. 크기는 `python3 tools/elevensfx.py lufs 종류`로 예전 겹과 같은 LUFS(±0.2), 신스뿐이던 셋은 now 합성 크기(fling은 −45라 들리지 않아 swish만큼 −34). 빠르기를 크게 낮추던 것(kick .8~.9·slam_big .85~.92 등)은 1 둘레로, step_wet의 lp 1100은 뺌
+- SND_LUFS: 바뀐 16종(block·bow·groggy·heavy·hit_fist·hit_shoot·hit_slash·hit_smash·hit_stab·jab·kill_big·roll·shell·splat·swish·thud)을 같은 lufs로 다시 잼. hit_smash(−23.8→−28.9)·splat(−24.2→−28.1)처럼 예전 값이 지금 재는 값과 어긋나 있던 건 스킬 타격음(sndGain)이 원래 뜻한 단계 크기로 돌아감(조금 커짐)
+- 확인: train.html 헤드리스(/tmp 시험) el_* 50개 디코드, 31종 sound() 샘플로 울림, 싸움 몇 초 페이지 오류 0
+- 다음: 소리 목록 문서(https://claude.ai/artifact/Mc7Pe72qJaus2YMqi4djux)의 2차~ 그룹
 - 2026-12-11: 무기마다 따로인 단축키 칸(사용자: 1번 무기칸 둔기·2번 대검, 대검으로 스킬 3개 넣고 둔기로 바꿔 넣으면 대검 칸이 다 빠짐) — 원인: 단축키 칸 2~9가 한 줄(C.hotbar)이라 두 무기가 같은 칸을 같이 써서, 둔기를 들고 2·3·4번에 넣으면 흐리게 보이던 대검 스킬을 덮어씀. game.js: C.hotbars[무기 종류] = 8칸, hotbar(k = 든 무기)(방패·모르는 값은 든 무기 줄), hotKindOf(id)(그 스킬의 무기, 방패 스킬은 든 무기), hotPlace(id, i, k = hotKindOf(id)), hotDrop(id)(모든 줄에서 빼기: 숙련 초기화·train.js). 무기를 바꿔 들면 그 무기 줄이 HUD·폰 공격 둘레·키 2~9에. 스킬 창은 보고 있는 무기 탭의 줄(머리 '장착 칸 · 양손검', 방패 탭은 든 무기 줄), 다른 무기 스킬을 놓으면 '… → 양손검 칸 4번'. 예전 저장: 처음 읽을 때 한 줄을 스킬 무기대로 같은 자리에 나눠 담고(방패 스킬은 두 무기 세트의 무기 줄 둘 다) C.hotbar 지움, 둘 다 없으면 예전 hotSeed처럼 고른 스킬로 채움(hotSeed 없앰). 이미 덮어써진 대검 칸은 되살릴 수 없어 다시 넣어야 함. 시험(헤드리스 train.html PC 1600×900·아이폰 13 가로, 스킬 창을 실제로 눌러): 고치기 전 판은 대검 칸이 둔기 스킬로 바뀜(FAIL) → 고친 판은 세트를 오가도 각자 그대로·키 2가 그 무기 스킬, 예전 한 줄 나눠 담기·고른 스킬로 채우기·숙련 초기화·저장 왕복, index·gallery 오류 0.

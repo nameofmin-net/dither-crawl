@@ -12201,10 +12201,10 @@ function fxOf() { return G.curSk ? SKILL_FX[G.curSk] : null; }
    a ring in the role colour; ranks 3+ add sparks. 최대 랭크(5): a small gold flourish when you cast it. */
 const SK_TW = { 3: 0, 6: 1, 10: 2, 15: 2, 20: 3 };
 const SK_CAST_DB = [-23, -22, -21, -20];
-const SND_LUFS = { block: -31.3, bow: -32.3, crit: -24.3, draw: -28.9, groggy: -24.9, heavy: -31.5, hit_fist: -26.2, hit_shoot: -30.5, hit_slash: -22.7, hit_smash: -23.8, hit_stab: -27.6,
-  jab: -27.9, kill_big: -21.8, roll: -26.7, salvage: -26, shell: -28.2, sk_beam_on: -25.8, sk_blink: -22.4, sk_charge: -21.9, sk_cry: -23.8, sk_curse: -26.7, sk_dark: -20.2, sk_earth: -24.6,
+const SND_LUFS = { block: -32.2, bow: -32.4, crit: -24.3, draw: -28.9, groggy: -26.6, heavy: -31.8, hit_fist: -26.3, hit_shoot: -28.7, hit_slash: -22.9, hit_smash: -28.9, hit_stab: -29.2,
+  jab: -28.9, kill_big: -22.8, roll: -28.4, salvage: -26, shell: -29.6, sk_beam_on: -25.8, sk_blink: -22.4, sk_charge: -21.9, sk_cry: -23.8, sk_curse: -26.7, sk_dark: -20.2, sk_earth: -24.6,
   sk_fall: -16.7, sk_fire: -26.4, sk_holy: -26.2, sk_ice: -25.7, sk_shield: -28.2, sk_smoke: -25, sk_throw: -25.2, sk_thunder: -29.3, sk_tick: -31.4, sk_volley: -19.8, sk_ward: -24.1,
-  sk_whirl: -23.4, sk_whoosh: -21.5, sk_zap: -29.4, splat: -24.2, swish: -33.6, thud: -29.5,
+  sk_whirl: -23.4, sk_whoosh: -21.5, sk_zap: -29.4, splat: -28.1, swish: -34, thud: -29.7,
   sk_swing: -24.1, sk_swing_h: -22.7, sk_stab: -24.7, sk_sweep: -26.1, sk_heavy: -22.4, sk_bash: -28, sk_pierce: -22.8, sk_knock: -26.1, sk_markshot: -28.6,
   sk_heavyshot: -24.1, sk_boomshot: -32, sk_dodge: -23.7, dg_shadow: -22.6 };   // 12/11 일레븐랩스 소리로 바뀐 것은 tools/elevensfx.py lufs로 다시 잼
 const sndGain = (kind, db) => SND_LUFS[kind] == null ? .8 : clamp(Math.pow(10, (db - SND_LUFS[kind]) / 20), .4, 2.6);
@@ -24058,13 +24058,13 @@ function BOSS_VOX_SFX() {
   return o;
 }
 const SFX = {
-  hit_slash: { L: [[['slash1', 'slash2'], .5], [['imp_lh', 'imp_mf'], .45]], syn: .45 },
-  hit_smash: { L: [[['imp_hh', 'imp_hf'], .75], [['deep1'], .25]], syn: .5 },
-  hit_stab: { L: [[['imp_lh'], .55], [['slash2'], .25]], syn: .4 },
-  hit_shoot: { L: [[['imp_lf', 'imp_lh'], .5]], syn: .4 },
-  hit_fist: { L: [[['fpunch1', 'fpunch2', 'fpunch3'], .42], [['imp_mf', 'imp_ms'], .42], [['cloth1', 'cloth2'], .12]], syn: .2, rate: [.96, 1.1] },   // fpunch·fsmash·fkick·fdash: tools/punchgen.py로 합성
-  hit_fist_h: { L: [[['fpunch_h1', 'fpunch_h2'], .48], [['imp_hf', 'imp_df'], .5], [['deep1'], .2, .01]], syn: .2, rate: [.92, 1.02] },
-  hit_fist_fin: { L: [[['fsmash'], .6], [['imp_hf'], .45], [['fpunch_h1', 'fpunch_h2'], .3], [['deep1'], .32, .012]], syn: .2, rate: [.95, 1.02] },
+  hit_slash: { L: [[['el_hit_slash'], .457]], syn: 0 },   // el_*: 12/11 일레븐랩스 효과음 v3로 다시 뽑은 소리 (tools/elevensfx.py 5차, 크기는 예전 겹과 같은 LUFS)
+  hit_smash: { L: [[['el_hit_smash'], .23]], syn: 0 },
+  hit_stab: { L: [[['el_hit_stab'], .209]], syn: 0 },
+  hit_shoot: { L: [[['el_hit_shoot'], .359]], syn: 0 },
+  hit_fist: { L: [[['el_hit_fist'], .483]], syn: 0, rate: [.96, 1.06] },
+  hit_fist_h: { L: [[['el_hit_fist_h'], .582]], syn: 0, rate: [.96, 1.04] },
+  hit_fist_fin: { L: [[['el_hit_fist_fin'], .692]], syn: 0, rate: [.97, 1.03] },
   hit_kick: { L: [[['fkick'], .5], [['imp_ms', 'imp_mf'], .35], [['cloth1', 'cloth2'], .15]], syn: .2, rate: [.94, 1.06] },
   fs_dash: { L: [[['fdash'], .42], [['cloth1', 'cloth2'], .22]], syn: .2, rate: [.95, 1.12] },
   fs_bell: { L: [[['fbell'], .62]], syn: 0, rate: [.98, 1.02] },   // 천수: 큰 범종 '데엥—' (tools/bellgen.py)
@@ -24077,21 +24077,21 @@ const SFX = {
   sh_ghost: { L: [[['sk_ward'], .32], [['shimmer'], .24, .02], [['clang_h'], .2, .04, .78]], syn: 0, rate: [.96, 1.04] },   // 빛의 방패가 맺힘: 맑은 울림 + 낮은 쇳소리
   sh_ghost_hit: { L: [[['clang_big'], .42, 0, .82], [['imp_df', 'imp_ds'], .45], [['deep1'], .22, .01], [['shimmer'], .18, .03, 1.2]], syn: 0, rate: [.94, 1.04] },   // 빛의 방패가 부딪힘: '쾅-챙'
   crit: { L: [[['imp_hh'], .75], [['shimmer'], .3, .02]], syn: .5 },
-  shell: { L: [[['clang1', 'clang2', 'clang3'], .45], [['pot'], .22]], syn: .3 },
-  block: { L: [[['clang1', 'clang2', 'clang3'], .55]], syn: .25 },
-  kill: { L: [[['wet1', 'wet2'], .45], [['pop1', 'pop2'], .35, .03]], syn: .35 },
-  kill_big: { L: [[['deep1'], .6], [['boom'], .45], [['pop1'], .4, .04]], syn: .35 },
-  hurt: { L: [[['imp_ms'], .6], [['cloth1'], .3]], syn: .5 },
-  roll: { L: [[['cloth1', 'cloth2'], .45], [['whoosh_s'], .3]], syn: .2 },
-  swish: { L: [[['dswing1', 'dswing2', 'dswing3'], .45]], syn: .25 },
-  jab: { L: [[['swish_s', 'swish_m'], .35]], syn: .3 },
+  shell: { L: [[['el_shell'], .224]], syn: 0 },
+  block: { L: [[['el_block'], .184]], syn: 0 },
+  kill: { L: [[['el_kill'], .231]], syn: 0 },
+  kill_big: { L: [[['el_kill_big'], .447]], syn: 0 },
+  hurt: { L: [[['el_hurt'], .332]], syn: 0 },
+  roll: { L: [[['el_roll'], .272]], syn: 0 },
+  swish: { L: [[['el_swish'], .2]], syn: 0 },
+  jab: { L: [[['el_jab'], .334]], syn: 0 },
   punch: { L: [[['whoosh_s'], .3], [['cloth1', 'cloth2'], .22]], syn: .3, rate: [1.25, 1.45] },
-  punch_h: { L: [[['whoosh_m'], .38], [['cloth1', 'cloth2'], .28]], syn: .3, rate: [1, 1.1] },
-  kick: { L: [[['whoosh_m'], .42], [['cloth1', 'cloth2'], .3]], syn: .3, rate: [.8, .9] },
+  punch_h: { L: [[['el_punch_h'], .32]], syn: 0, rate: [.97, 1.05] },
+  kick: { L: [[['el_kick'], .327]], syn: 0, rate: [.95, 1.05] },
   kick_h: { L: [[['aswing1', 'aswing2'], .4], [['whoosh_m'], .3], [['cloth1', 'cloth2'], .3, .02]], syn: .25, rate: [.85, .95] },
-  kick_spin: { L: [[['whoosh_big', 'whoosh_big2'], .42], [['cloth1', 'cloth2'], .32], [['aswing1', 'aswing2'], .25, .12]], syn: .2, rate: [.95, 1.05] },
-  heavy: { L: [[['aswing1', 'aswing2'], .5]], syn: .2 },
-  bow: { L: [[['bow1', 'bow2'], .6]], syn: .2 },
+  kick_spin: { L: [[['el_kick_spin'], .248]], syn: 0, rate: [.95, 1.05] },
+  heavy: { L: [[['el_heavy'], .211]], syn: 0 },
+  bow: { L: [[['el_bow'], .301]], syn: 0 },
   draw: { L: [[['draw'], .35]], syn: .1 },
   coin: { L: [[['coins1', 'coins2'], .45]], syn: .4 },
   pick: { L: [[['cloth2'], .4], [['bubble'], .3]], syn: .3 },
@@ -24122,20 +24122,23 @@ const SFX = {
   salv_hit_big: { L: [[['anvil_ting1', 'anvil_ting2'], .3], [['smith_hammer'], .34], [['latch'], .3, .01], [['poof'], .3, .04], [['shim_soft'], .18, .08]], syn: 0, rate: [.96, 1.03] },
   potion: { L: [[['cure'], .55]], syn: .2 },
   growl: { L: [[['growl'], .4]], syn: .3, rate: [.75, 1.25] },
-  puff: { L: [[['poof'], .4]], syn: .3 },
-  thud: { L: [[['imp_df', 'imp_ds'], .55]], syn: .4 },
-  groggy: { L: [[['faller'], .4], [['imp_hf'], .4]], syn: .4 },
-  hum: { L: [[['shim_soft'], .3]], syn: .4 },
+  puff: { L: [[['el_puff'], .266]], syn: 0 },
+  thud: { L: [[['el_thud'], .26]], syn: 0 },
+  groggy: { L: [[['el_groggy'], .305]], syn: 0 },
+  hum: { L: [[['el_hum'], .193]], syn: 0 },
+  fling: { L: [[['el_fling'], .137]], syn: 0 },   // 날려 보낸 몹 (예전엔 신스뿐, 아주 작아서 휘두르기 swish만큼)
+  wall_slam: { L: [[['el_wall_slam'], .468]], syn: 0 },   // 날아간 몹이 벽에 쾅 (예전 신스와 같은 크기)
+  squelch: { L: [[['el_squelch'], .051]], syn: 0, rate: [.9, 1.08] },   // 늪 진창을 밟음 (예전 신스와 같은 크기)
   // 귀환 (12/3, 있던 샘플 겹침): 시작 = 싱잉볼 '딩'+반짝+천천히 오르는 라이저(빛기둥이 솟는 RECALL_GO 즈음 꼭대기),
   // 떠남 = 종+순간이동+큰 바람+반짝이, 닿음 = 성가 빛+반짝+낮은 싱잉볼, 끊김 = 풀썩+낮은 반짝
   recall_on: { L: [[['fbell_s'], .3], [['shim_soft'], .25, .04], [['riser'], .42, .08, .76]], syn: 0, rate: [1, 1] },
   recall_go: { L: [[['holy_bell'], .42], [['sk_blink'], .34], [['whoosh_big'], .2, 0, 1.25], [['sparkle'], .5, .12]], syn: 0, rate: [1, 1], duck: .8 },
   recall_land: { L: [[['sk_holy'], .36], [['shimmer'], .3, .06], [['poof'], .14, .02], [['fbell_s'], .2, .08, .84]], syn: 0, rate: [1, 1] },
   recall_off: { L: [[['poof'], .22], [['shim_soft'], .16, 0, .7]], syn: 0, rate: [1, 1] },
-  splat: { L: [[['slime'], .35], [['wet1'], .25]], syn: .4 },
+  splat: { L: [[['el_splat'], .261]], syn: 0 },
   orb: { L: [[['shield'], .3]], syn: .5 },
   step: { L: [[STEPS, .1]], syn: 0, lp: 1500, rate: [.85, 1.1] },
-  step_wet: { L: [[STEPS, .08], [['slime'], .06]], syn: 0, lp: 1100, rate: [.8, 1] },
+  step_wet: { L: [[['el_step_wet'], .153]], syn: 0, rate: [.9, 1.05] },
   gate: { L: [[['door'], .35]], syn: 0 },
   boss_in: { L: [[['el_boss_in'], .47]], syn: 0, rate: [1, 1], duck: 5 },   // el_boss_in·el_victory: 12/11 일레븐랩스 음악 v2.5로 만든 짧은 곡
   victory: { L: [[['el_victory'], .49]], syn: 0, rate: [1, 1], duck: 5.5 },
@@ -24184,8 +24187,8 @@ const SFX = {
   // 도약·대지 (12/1, OpenGameArt CC0 샘플): 차고 오름 · 떨어지는 바람 · 착지 · 큰 착지 · 돌 무너짐 · 땅울림 · 땅 갈라짐 · 칼 울림 · 갑옷 깨짐 · 칼 꽂기 · 큰 휘두르기
   leap_up: { L: [[['jump_whump'], .5], [['cloth1', 'cloth2'], .3, .02]], syn: 0, rate: [.92, 1.02] },
   leap_fall: { L: [[['whoosh_big', 'whoosh_big2'], .5]], syn: 0, rate: [.9, 1] },
-  leap_land: { L: [[['land_heavy'], .55], [['imp_df'], .3], [['rubble'], .18, .03]], syn: 0, rate: [.92, 1.02] },
-  slam_big: { L: [[['land_heavy'], .6], [['boom_dull'], .5], [['rubble'], .4, .05], [['deep1'], .3]], syn: 0, rate: [.85, .92] },
+  leap_land: { L: [[['el_leap_land'], 1.27]], syn: 0, rate: [.96, 1.03] },
+  slam_big: { L: [[['el_slam_big'], .617]], syn: 0, rate: [.95, 1.02] },
   rubble: { L: [[['rubble'], .45]], syn: 0, rate: [.9, 1.1] },
   rumble: { L: [[['rumble'], .55]], syn: 0, rate: [.9, 1] },
   ground_crack: { L: [[['crush'], .5], [['grind_stone'], .4, .03]], syn: 0, rate: [.88, 1] },

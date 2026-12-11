@@ -10187,7 +10187,7 @@ function dgChain(o) {
     if (canStand(home[0], home[1], .4)) { p.x = home[0]; p.y = home[1]; }
     if (Math.hypot(p.x - ox, p.y - oy) > .3) { flashLine(ox, oy, p.x, p.y, col, 1); fsSpeed(ox, oy, p.x, p.y, .2, col, 6); }
     const f = o.face && alive(o.face) ? o.face : T.find(alive); if (f) p.yaw = Math.atan2(f.y - p.y, f.x - p.x);
-    pfx('blink-in', p.x, p.y, { z: 1, r: .5, life: .35, light: .35, palette: o.pal }); sound('flash_step', .55); dustRing(p.x, p.y, 8, .55);
+    pfx('blink-in', p.x, p.y, { z: 1, r: .5, life: .35, light: .35, palette: o.pal }); sound(o.hopSnd || 'flash_step', .55); dustRing(p.x, p.y, 8, .55);
     p.iframe = Math.max(p.iframe, .25);
     dgMove(DG_HOP_BACK, { cdK: .6, glides: [{ t0: 0, t1: .18, x1: p.x - Math.cos(p.yaw) * .8, y1: p.y - Math.sin(p.yaw) * .8, e: 'o' }] });   // 뒤로 미끄러지며
   });
@@ -10704,7 +10704,7 @@ function smOrb() {
       }
       if (Math.random() < dt * 30) { const z = Math.random() * 2 - 1, a = Math.random() * 6.283, q = Math.sqrt(1 - z * z), R2 = Rb * (1.7 + Math.random() * .6), dx = Math.cos(a) * q, dy = Math.sin(a) * q, sp = f.spin;   // 빨려 드는 불티
         G.sparks.push({ x: f.x + dx * R2, y: f.y + dy * R2, z: f.z + z * R2, vx: -dx * 3 - dy * 2.4 * sp, vy: -dy * 3 + dx * 2.4 * sp, vz: -z * 3, t: 0, life: .28, color: Math.random() < .5 ? [255, 150, 70] : [255, 226, 150], float: true, small: true }); }
-      f.snd -= dt; if (f.snd <= 0) { f.snd = .5; sound('rumble', .35); }
+      if (!f.gs) { f.gs = 1; sound('orb_gather'); }   // 12/11 일레븐랩스 소용돌이 한 번 (예전: .5초마다 rumble)
       f.ck -= dt; if (f.ck <= 0) { f.ck = .28; cleaveLine(f.x, f.y, Math.random() * 6.283, 1.2 + Math.random() * 1.4, .26, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.6 }); }   // 구슬 아래 땅이 달군 금으로 갈라져요
       if (G.dusts && Math.random() < dt * 22) { const a = Math.random() * 6.283, d = 1.2 + Math.random() * 2.4, sp = f.spin; G.dusts.push({ x: f.x + Math.cos(a) * d, y: f.y + Math.sin(a) * d, z: .1, vx: -Math.cos(a) * 2 - Math.sin(a) * 2.6 * sp, vy: -Math.sin(a) * 2 + Math.cos(a) * 2.6 * sp, t: 0, life: .7, r0: .15, r1: .4, c: [120, 100, 84] }); }   // 땅먼지가 소용돌이로
     }
@@ -10865,7 +10865,7 @@ function smGiantHit(x, y, k) {
   for (let i = 0; i < 22 * big; i++) { const a = Math.random() * 6.283, v = 1.5 + Math.random() * 4.5; G.sparks.push({ x: gx, y: gy, z: .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 6, t: 0, life: .45 + Math.random() * .45, color: i % 3 ? [255, 196, 110] : [255, 246, 214], small: i % 4 === 0 }); }   // 쇠 두드릴 때 튀는 불똥
   for (let i = 0; i < 3 + (big > 1 ? 2 : 0); i++) cleaveLine(gx, gy, g.mv.yaw + (Math.random() - .5) * 2.2, (1.1 + Math.random() * .8) * big, .3, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.2 });
   rocks(gx, gy, Math.round(5 * big), { v: 2, vz: 6 }); dustRing(gx, gy, 8, .9 * big, [150, 110, 96]);
-  G.shake = Math.max(G.shake, Math.min(1, .45 + .1 * k)); if (!COOP_GH) fsQuake('v', 2.4 * big, .2, 13); sound('heavy', .6);
+  G.shake = Math.max(G.shake, Math.min(1, .45 + .1 * k)); if (!COOP_GH) fsQuake('v', 2.4 * big, .2, 13); sound('giant_slam', big >= 1.4 ? 1 : big > 1 ? .85 : .7);   // 12/11 달군 쇠 '쾅-치익' (예전 heavy)
 }
 const giBlend = (i, c, a) => { if (a >= .98) { pix[i] = c; return; } const o = pix[i], b = 1 - a; pix[i] = rgb((c & 255) * a + (o & 255) * b, (c >>> 8 & 255) * a + (o >>> 8 & 255) * b, (c >>> 16 & 255) * a + (o >>> 16 & 255) * b); };
 const v3n = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -11061,7 +11061,7 @@ function smSumStart(x, y, R) {
     walk: 0, gaitK: 0, runK: 0, gaitS: 0, stepRel: 0, bob: 0, hurt: 0, poseS: null, clkS: null };
   p.drT = Math.max(p.drT || 0, dur); p.drK = Math.max(p.drK || 0, .3);   // 거신이 곁에 있는 동안 받는 피해 −30%
   pfx('flame-pillar', x, y, { z: 0, r: 1.6, life: 1, palette: ELEM_PAL.fire }); for (let k = 0; k < 6; k++) cleaveLine(x, y, k / 6 * 6.283 + Math.random() * .4, 1.4 + Math.random(), .3, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.6 });
-  rocks(x, y, 10, { v: 3, vz: 7 }); dustRing(x, y, 12, 1.4, [150, 110, 96]); sound('rumble', .9); sound('fireball_boom', .5);
+  rocks(x, y, 10, { v: 3, vz: 7 }); dustRing(x, y, 12, 1.4, [150, 110, 96]); sound('giant_rise');   // 12/11 일레븐랩스 (예전 rumble+fireball_boom)
 }
 function smSumFake(S0) { const f = shadeFake(S0); f.shade = S0; f.smC = null; f.smW = null; f.smSig = null; f.hold = null; f.chan = null; f.tipW = null; f.liftZ = 0; return f; }
 const smSumVis = S0 => Math.min(1, (G.time - S0.born) / .5) * (S0.die != null ? clamp(1 - (G.time - S0.die) / .6, 0, 1) : 1);
@@ -11077,7 +11077,7 @@ function smSumHit(S0, mv, kind) {
   const lo = smLocal(mv, mv.t), c = Math.cos(mv.yaw), s = Math.sin(mv.yaw), k = S0.k, x = S0.x + (c * lo[0] - s * lo[1]) * k, y = S0.y + (s * lo[0] + c * lo[1]) * k, R = S0.R;
   const was = G.curSk, wk = G.kbFrom; G.curSk = 'sm_u_giant'; G.kbFrom = { x: S0.x, y: S0.y, kb: .3 };   // 거신(주인공) 쪽에서 밀되 조금만: 멀리 날아가 버리면 다음 내리치기가 안 닿아요
   try {
-    smSlam(x, y, kind === 'quake' ? 1.9 : 1.5, { R: kind === 'quake' ? 2.8 : 2.3, cracks: kind === 'quake' ? 9 : 6, yaw: mv.yaw, giant: false });
+    smSlam(x, y, kind === 'quake' ? 1.9 : 1.5, { R: kind === 'quake' ? 2.8 : 2.3, cracks: kind === 'quake' ? 9 : 6, yaw: mv.yaw, giant: false }); sound('giant_slam', kind === 'quake' ? 1 : .85);
     for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283, v = 1.5 + Math.random() * 4.5; G.sparks.push({ x, y, z: .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 6, t: 0, life: .45 + Math.random() * .4, color: i % 3 ? [255, 196, 110] : [255, 246, 214], small: i % 4 === 0 }); }   // 쇠 두드릴 때 튀는 불똥
     pfx('hit-spark', x, y, { z: .3, r: 1.3, palette: ELEM_PAL.fire });
     // 메가 닿는 자리 둘레 + 거신(=주인공) 앞 부채꼴(메 길이만큼): 주인공 바로 곁에 붙은 적도 맞아요
@@ -11126,7 +11126,7 @@ const SKILL_LIST = [
         { t: .5, R: [.25, .4, 1.55], Rd: [0, -10], c: .22, l: .1, tw: 0 },
       ], { T: .5, ev: [{ t: .17, fn: () => { if (!alive(e)) return; skillHit(e, 2.5 * R); cutMarks(e, 2, [215, 196, 255]).pop = .01; G.shake = Math.max(G.shake, .14); burst(e.x, e.y, 1.2, 10, [200, 40, 60]); } }] });
       const more = dgHopFoes(e, 3).slice(1);   // 치고 빠지기(12/5): 둘레 적에게 번쩍 건너갔다가 첫 대상 뒤로
-      if (more.length) { p.lockT = Math.max(p.lockT || 0, .26); later(.24, () => dgChain({ foes: more, gap: .1, col: [176, 140, 255], pal: VOID_PAL, face: e,
+      if (more.length) { p.lockT = Math.max(p.lockT || 0, .26); later(.24, () => dgChain({ foes: more, gap: .1, col: [176, 140, 255], pal: VOID_PAL, face: e, hopSnd: 'dg_shadow',
         hit: t => { skillHit(t, 1 * R); burst(t.x, t.y, 1, 6, [90, 76, 130]); }, home: () => alive(e) ? dgHopSpot(e, a) : null })); } } },
   { id: 'st_smoke', w: 'stab', tier: 3, role: '탱', name: '연막', cd: 10, d: R => `${(3 * R).toFixed(1)}초 동안 주변 적의 공격이 50% 빗나감`,
     go: R => { const p = G.player; p.smokeT = 3 * R; p.smokeAt = G.time + .22;
@@ -11575,7 +11575,7 @@ const SKILL_LIST = [
         { t: .95, fn: () => { if (B) B.gather = false; G.shake = Math.max(G.shake, .3); sound('sk_earth', .6); } },
         { t: 1.27, fn: () => { if (!B) return; G.hitstop = Math.max(G.hitstop, .14); G.shake = Math.max(G.shake, .6); if (!COOP_GH) fsKick(G.player.yaw, 5); G.flash = Math.max(G.flash || 0, .15); sound('sk_throw'); sound('slam_big', .6);
           for (let k = 0; k < 16; k++) { const a = p.yaw + (Math.random() - .5) * 1.6, v = 3 + Math.random() * 4; G.sparks.push({ x: B.x, y: B.y, z: B.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: Math.random() * 3, t: 0, life: .35, color: k % 2 ? [255, 210, 120] : [255, 140, 60], small: k % 3 === 0 }); }
-          smOrbFly(B, x, y, .6, f => { smSlam(x, y, 2.2, { pfx: 'big-explosion', r: 3.4, cracks: 12, R: 4.2 }); burst(x, y, 1, 36, [255, 140, 60]); G.shake = Math.max(G.shake, 1); if (!COOP_GH) fsQuake('v', 7.5, 1, 11); G.hitstop = Math.max(G.hitstop, .14); sound('fireball_boom', .9); sound('lava_hiss', .5);
+          smOrbFly(B, x, y, .6, f => { smSlam(x, y, 2.2, { pfx: 'big-explosion', r: 3.4, cracks: 12, R: 4.2 }); burst(x, y, 1, 36, [255, 140, 60]); G.shake = Math.max(G.shake, 1); if (!COOP_GH) fsQuake('v', 7.5, 1, 11); G.hitstop = Math.max(G.hitstop, .14); sound('orb_boom');   /* 12/11 일레븐랩스 (예전 fireball_boom+lava_hiss) */
             for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; later(.04 * (k % 3), () => rocks(x + Math.cos(a) * 1.4, y + Math.sin(a) * 1.4, 2, { v: 3.5, vz: 8 })); }   // 뭉쳤던 바위가 흩어져요
             for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .2; later(.05 + .03 * (k % 2), () => smSpike(x + Math.cos(a) * 3.3, y + Math.sin(a) * 3.3, .95, { n: 2 })); }
             for (const t of foesNear(x, y, 4.2)) skillHit(t, 4 * R, 30); }); } }] }); } },
@@ -12029,7 +12029,7 @@ function blitPfx(e, f, B, sx, zMax) {
 const VP = 'void', LP = 'light', FP = 'fire', CP = 'cold';
 const SKILL_LOOK = {
   // 짧은검 — 그림자처럼 짧고 날카롭게
-  st_shadow:  { c: 'blink-out', cr: .7, pal: VP, h: 'double-slash', hr: .6, s: 'sk_blink' },
+  st_shadow:  { c: 'blink-out', cr: .7, pal: VP, h: 'double-slash', hr: .6, s: 'dg_shadow' },
   st_smoke:   { s: 'sk_smoke' },
   st_expose:  { h: 'hex-sigil', hr: .5, pal: VP, s: 'sk_curse', p: 'lunge' },
   st_trip:     { c: 'heavy-landing', cr: .5, h: 'blunt-hit', hr: .5, s: 'sk_sweep', hs: 'thud' },
@@ -12040,7 +12040,7 @@ const SKILL_LOOK = {
   st_dance:   { h: 'dagger-flurry', hr: .45, pal: VP, s: 'sk_whirl', hs: 'sk_tick' },
   st_veil:    { c: 'shadow-tendrils', cr: .9, pal: VP, s: 'sk_dark', p: 'crouch' },
   st_knives:  { h: 'hit-spark', hr: .4, s: 'sk_throw', hs: 'hit_stab' },
-  st_frenzy:  { h: 'dagger-flurry', hr: .45, s: 'sk_blink', hs: 'sk_tick' },
+  st_frenzy:  { h: 'dagger-flurry', hr: .45, s: 'dg_shadow', hs: 'sk_tick' },
   st_u_haste: { c: 'charge-up', cr: .8, pal: VP, s: 'sk_charge' },
   st_u_clones:{ c: 'smoke-bomb', cr: 1.2, pal: VP, s: 'sk_blink' },
   st_u_mark:  { h: 'curse', hr: .6, pal: VP, s: 'sk_curse', p: 'raise' },
@@ -12204,9 +12204,9 @@ const SK_CAST_DB = [-23, -22, -21, -20];
 const SND_LUFS = { block: -31.3, bow: -32.3, crit: -24.3, draw: -28.9, groggy: -24.9, heavy: -31.5, hit_fist: -26.2, hit_shoot: -30.5, hit_slash: -22.7, hit_smash: -23.8, hit_stab: -27.6,
   jab: -27.9, kill_big: -21.8, roll: -26.7, salvage: -26, shell: -28.2, sk_beam_on: -25.8, sk_blink: -22.4, sk_charge: -21.9, sk_cry: -23.8, sk_curse: -26.7, sk_dark: -20.2, sk_earth: -24.6,
   sk_fall: -16.7, sk_fire: -26.4, sk_holy: -26.2, sk_ice: -25.7, sk_shield: -28.2, sk_smoke: -25, sk_throw: -25.2, sk_thunder: -29.3, sk_tick: -31.4, sk_volley: -19.8, sk_ward: -24.1,
-  sk_whirl: -23.4, sk_whoosh: -21.3, sk_zap: -29.4, splat: -24.2, swish: -33.6, thud: -29.5,
-  sk_swing: -23.8, sk_swing_h: -22.3, sk_stab: -24.8, sk_sweep: -26.1, sk_heavy: -22.4, sk_bash: -28, sk_pierce: -22.8, sk_knock: -26.1, sk_markshot: -28.6,
-  sk_heavyshot: -24.1, sk_boomshot: -32, sk_dodge: -23.7 };
+  sk_whirl: -23.4, sk_whoosh: -21.5, sk_zap: -29.4, splat: -24.2, swish: -33.6, thud: -29.5,
+  sk_swing: -24.1, sk_swing_h: -22.7, sk_stab: -24.7, sk_sweep: -26.1, sk_heavy: -22.4, sk_bash: -28, sk_pierce: -22.8, sk_knock: -26.1, sk_markshot: -28.6,
+  sk_heavyshot: -24.1, sk_boomshot: -32, sk_dodge: -23.7, dg_shadow: -22.6 };   // 12/11 일레븐랩스 소리로 바뀐 것은 tools/elevensfx.py lufs로 다시 잼
 const sndGain = (kind, db) => SND_LUFS[kind] == null ? .8 : clamp(Math.pow(10, (db - SND_LUFS[kind]) / 20), .4, 2.6);
 const SK_STOP = [.025, .04, .055, .075], SK_SHAKE = [0, .05, .1, .18];
 function skPunch(x, y) {
@@ -24056,11 +24056,11 @@ const SFX = {
   step: { L: [[STEPS, .1]], syn: 0, lp: 1500, rate: [.85, 1.1] },
   step_wet: { L: [[STEPS, .08], [['slime'], .06]], syn: 0, lp: 1100, rate: [.8, 1] },
   gate: { L: [[['door'], .35]], syn: 0 },
-  boss_in: { L: [[['boss_in'], .55]], syn: 0, rate: [1, 1], duck: 4 },
-  victory: { L: [[['victory'], .55]], syn: 0, rate: [1, 1], duck: 5 },
+  boss_in: { L: [[['el_boss_in'], .47]], syn: 0, rate: [1, 1], duck: 5 },   // el_boss_in·el_victory: 12/11 일레븐랩스 음악 v2.5로 만든 짧은 곡
+  victory: { L: [[['el_victory'], .49]], syn: 0, rate: [1, 1], duck: 5.5 },
   fail: { L: [[['fail'], .5]], syn: 0, rate: [1, 1], duck: 2 },
   // 스킬 소리 (tools/sfxgen.py로 직접 합성): each skill family has its own voice
-  sk_whoosh: { L: [[['sk_whoosh'], .5], [['aswing1', 'aswing2'], .25]], syn: 0 },
+  sk_whoosh: { L: [[['el_whoosh'], .55]], syn: 0 },   // 12/11 일레븐랩스 '후웅' (tools/elevensfx.py whoosh 3, 예전 sk_whoosh 샘플+aswing)
   sk_whirl: { L: [[['sk_whirl'], .5], [['whoosh_m'], .2]], syn: 0, rate: [.9, 1.12] },
   sk_fire: { L: [[['sk_fire'], .5]], syn: 0 },
   sk_ice: { L: [[['ice_crack1', 'ice_crack2', 'ice_crack3'], .31]], syn: 0, rate: [.92, 1.06] },   // 12/3 두툼한 얼음 '콰직' (tools/icegen.py): 예전 sk_ice는 높은 울림만 남아 유리 같았음
@@ -24083,9 +24083,9 @@ const SFX = {
   sk_smoke: { L: [[['sk_smoke'], .45], [['poof'], .3]], syn: 0 },
   sk_tick: { L: [[['sk_tick'], .3]], syn: 0, rate: [.85, 1.25] },
   // 기본 공격과 똑같이 들리던 스킬들의 목소리 (12/1): 있는 샘플을 겹쳐 만든 소리. 크기는 SND_LUFS(ffmpeg ebur128로 잼)
-  sk_swing: { L: [[['sk_whoosh'], .4], [['dswing1', 'dswing2', 'dswing3'], .3]], syn: 0, rate: [1.05, 1.15] },   // 스킬로 휘두를 때 (평타는 swish)
-  sk_swing_h: { L: [[['sk_whoosh'], .45], [['aswing1', 'aswing2'], .35]], syn: 0, rate: [.8, .9] },
-  sk_stab: { L: [[['swish_m'], .35], [['sk_whoosh'], .3], [['shimmer'], .12, .03]], syn: 0, rate: [1.2, 1.3] },   // 날카롭게 '쉭-챙'
+  sk_swing: { L: [[['el_whoosh'], .43], [['dswing1', 'dswing2', 'dswing3'], .3]], syn: 0, rate: [1.05, 1.15] },   // 스킬로 휘두를 때 (평타는 swish)
+  sk_swing_h: { L: [[['el_whoosh'], .58], [['aswing1', 'aswing2'], .35]], syn: 0, rate: [.8, .9] },
+  sk_stab: { L: [[['el_dagger_slice'], .37]], syn: 0, rate: [1, 1.08] },   // 날카롭게 '쉭-챙' (12/11 일레븐랩스 dagger_slice 4, 예전 swish_m+sk_whoosh+shimmer)
   sk_sweep: { L: [[['whoosh_m'], .4], [['cloth1', 'cloth2'], .3], [['sk_whoosh'], .2, .02]], syn: 0, rate: [.85, .95] },   // 낮게 쓸기
   sk_heavy: { L: [[['whoosh_h'], .45], [['sk_whoosh'], .3], [['deep1'], .15, .04]], syn: 0, rate: [.8, .88] },   // 크게 젖혀 '후웅-쿵'
   sk_bash: { L: [[['clang_h'], .35], [['whoosh_m'], .35], [['imp_df'], .2, .03]], syn: 0 },   // 방패 '웅-쾅'
@@ -24144,7 +24144,7 @@ const SFX = {
   bw_trap_set: { L: [[['latch'], .5], [['metal_step'], .42], [['clang1', 'clang2'], .22, .02, 1.3]], syn: 0, rate: [.95, 1.05] },
   bw_trap_snap: { L: [[['clang_big'], .45], [['latch'], .4], [['imp_hf'], .42], [['metal_thud'], .3, .01]], syn: 0, rate: [.95, 1.05] },
   bw_creak: { L: [[['wood_creak'], .45], [['draw'], .32]], syn: 0, rate: [.82, .92] },   // 활이 휘는 삐걱
-  bw_kb_shot: { L: [[['bow1', 'bow2'], .55], [['boom_dull'], .4, .01], [['whoosh_h'], .4, .02], [['imp_df'], .28]], syn: 0, rate: [.8, .88] },
+  bw_kb_shot: { L: [[['el_bow_heavy'], .95], [['boom_dull'], .35, .01], [['imp_df'], .25]], syn: 0, rate: [.86, .93] },   // 12/11 일레븐랩스 굵은 시위를 낮게
   bw_kb_hit: { L: [[['imp_hf', 'imp_hh'], .55], [['boom_dull'], .42], [['deep1'], .22, .01]], syn: 0, rate: [.9, 1] },
   bw_bowl: { L: [[['imp_hf', 'imp_hh'], .5], [['boom_dull'], .32], [['cloth1', 'cloth2'], .2]], syn: 0, rate: [.95, 1.1] },
   bw_pierce: { L: [[['bow1', 'bow2'], .5], [['sk_beam'], .3, .01], [['whoosh_s'], .35, .01], [['shim_soft'], .25, .03]], syn: 0, rate: [1.12, 1.2] },
@@ -24152,15 +24152,21 @@ const SFX = {
   bw_lob: { L: [[['bow1', 'bow2'], .45], [['whoosh_s'], .3, .05, .8]], syn: 0, rate: [.95, 1.05] },
   bw_smoke_pop: { L: [[['poof'], .5], [['sk_smoke'], .42], [['boom_dull'], .2]], syn: 0 },
   bw_mark_hit: { L: [[['sk_curse'], .3], [['holy_bell'], .2, .02, 1.3], [['imp_lh'], .25]], syn: 0 },
-  bw_heavy_shot: { L: [[['bow1', 'bow2'], .6], [['boom'], .35, .01], [['whoosh_big'], .35, .02], [['deep1'], .3, .01], [['wood_creak'], .2, 0, 1.4]], syn: 0, rate: [.78, .84], duck: .4 },
+  bw_heavy_shot: { L: [[['el_bow_heavy'], .72], [['boom'], .25, .01], [['deep1'], .25, .01]], syn: 0, rate: [.95, 1.02], duck: .4 },   // 12/11 일레븐랩스 bow_heavy 4 (굵은 시위·삐걱·화살 바람) + 쿵
   bw_pin: { L: [[['metal_thud'], .45], [['imp_hf'], .4], [['rubble'], .2, .03]], syn: 0 },
   bw_wing: { L: [[['cloth1', 'cloth2'], .35, 0, .7], [['whoosh_m'], .35, .01, .75], [['shim_soft'], .15, .05]], syn: 0, rate: [.9, 1] },   // 날갯짓 '푸웅'
   bw_sky_up: { L: [[['bow1', 'bow2'], .45], [['wave_whoosh'], .35, .01, 1.3], [['sk_beam_on'], .3, .03], [['sparkle'], .2, .08]], syn: 0, rate: [1, 1.05] },
   bw_seek_launch: { L: [[['bow1', 'bow2'], .4], [['whoosh_s'], .25, .02, 1.2], [['shim_soft'], .15, .04]], syn: 0, rate: [1.05, 1.15] },
   bw_holy_boom: { L: [[['imp_lf'], .4], [['sparkle'], .3], [['boom_dull'], .2]], syn: 0, rate: [1, 1.15] },
-  bw_judg: { L: [[['holy_descend'], .45], [['holy_bell'], .4, .05], [['boom'], .45], [['deep1'], .35, .02]], syn: 0, rate: [.96, 1.02], duck: .5 },   // 심판의 빛기둥
+  bw_judg: { L: [[['el_holy_pillar'], .5], [['deep1'], .3, .02]], syn: 0, rate: [.98, 1.02], duck: .5 },   // 심판의 빛기둥 (12/11 일레븐랩스 holy_pillar 3: 성가가 내리꽂혀 쿵·종)
   bw_halo: { L: [[['fbell_s'], .3], [['holy_bell'], .2, .03], [['sparkle'], .25, .05], [['sk_holy'], .2, .02]], syn: 0, rate: [1, 1] },   // 날개·후광이 펼쳐질 때
   coin_ring: { L: [[['coin_ring'], .35]], syn: 0, rate: [.96, 1.1] },
+  // 일레븐랩스 효과음 v3로 만든 스킬 소리 (12/11, tools/elevensfx.py · audio/sfx/el_*): 소리마다 후보 넷을 만들어 사용자가 고름
+  giant_rise: { L: [[['el_giant_rise'], .55], [['rumble'], .22, .1]], syn: 0, rate: [.97, 1.02], duck: .8 },   // 거신 강림: 불기둥과 함께 땅에서 솟는 해골 거신의 포효
+  giant_slam: { L: [[['el_giant_slam'], .57]], syn: 0, rate: [.93, 1.05] },   // 거신 메가 땅을 찍음: 달군 쇠 '쾅-치익'
+  orb_gather: { L: [[['el_orb_gather'], .33]], syn: 0, rate: [.98, 1.02] },   // 쇳물 구슬: 바위가 빨려 드는 소용돌이
+  orb_boom: { L: [[['el_orb_boom'], .61]], syn: 0, rate: [.96, 1.02], duck: .5 },   // 던진 쇳물 구슬이 떨어져 터짐
+  dg_shadow: { L: [[['el_shadow_step'], .5]], syn: 0, rate: [.95, 1.08] },   // 단검 그림자 걸음·난도질: 그림자 순간이동
   // 보물 고블린 (12/2): 목소리는 tools/gobvox.py (OpenGameArt CC0 악마 목소리를 빠르게 돌려 작고 높게), 나머지는 있던 샘플을 겹침
   gob_laugh: { L: [[['gob_laugh'], .5]], syn: 0, rate: [.96, 1.08] },
   gob_squeak: { L: [[['gob_squeak1', 'gob_squeak2'], .45]], syn: 0, rate: [.95, 1.12] },

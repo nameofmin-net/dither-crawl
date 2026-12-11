@@ -436,6 +436,18 @@
 - 사진: project-files/rogue-gear/rogue-castle-before-after.png·rogue-castle-equipped.png
 - 다음: 5 오우거·화산 구간.
 
+## 12/11 일레븐랩스로 스킬 효과음 고도화
+- 사용자: "일레븐랩스 mcp로 스킬 사운드좀 고도화해보자". 일레븐랩스 커넥터(MCP, creative_* 도구)의 sfx 노드 `eleven_text_to_sound_v3`로 소리 9종 × 후보 4개(약 85크레딧, flow "Dither Crawl 스킬 효과음")를 만들고, 미리듣기 아티팩트(https://claude.ai/artifact/QqZxVo2VqKkA7fAgEbucuR, 지금 게임 소리와 같은 크기로 나란히)에서 사용자가 고름: giant_rise 2, giant_slam 3, orb_gather 2, orb_boom 1, whoosh 3, shadow_step 1, dagger_slice 4, bow_heavy 4, holy_pillar 3 → `audio/sfx/el_*.mp3`
+- 받는 주소 elevenlabsusercontent.com을 환경 네트워크 허용 목록에 더함(12/11). 원본·다듬은 후보·미리듣기는 프로젝트 파일 `sfx-eleven/`(raw·prev)
+- `tools/elevensfx.py`: prep(앞뒤 무음·페이드·−16 LUFS 모노 mp3) · now(지금 게임 소리를 SFX 겹대로 ffmpeg로 섞음) · page(미리듣기) · pick · `lufs 종류[:크기]…`(SFX 겹을 울린 크기 = SND_LUFS 값과 같은 방법) · gen(API 키로 직접 만들 때)
+- 게임에 잇기(크기는 예전 소리와 같게, SND_LUFS도 다시 잼): SFX sk_whoosh·sk_swing·sk_swing_h(스킬 휘두르기)는 el_whoosh, sk_stab(단검·창 찌르기)은 el_dagger_slice, bw_heavy_shot·bw_kb_shot은 el_bow_heavy(+쿵), bw_judg는 el_holy_pillar(+deep1). 새 SFX: giant_rise(smSumStart, 예전 rumble+fireball_boom), giant_slam(smGiantHit 예전 heavy, smSumHit 거신 강림 내리치기에도), orb_gather(smOrb 모을 때 한 번, 예전 .5초마다 rumble), orb_boom(운석 낙하 떨어질 때, 예전 fireball_boom+lava_hiss), dg_shadow(st_shadow·st_frenzy 시전 소리 + st_shadow 이어 건너가기 dgChain hopSnd)
+- 확인: 도감에서 sm_u_giant·sm_u_meteor·sm_leap·sm_quake·st_shadow·st_frenzy·st_vital·bw_kb·bw_heavy·bw_u_sky·sl_dash를 돌려 새 소리가 다 불리고 오류 0, el_* 9개 디코드 됨
+- 남은 것: 다른 무기(검·양손검·창·방패·격투·법사) 스킬, 피격음·처치음도 같은 방법으로 넓힐 수 있음
+- 2차(같은 날): "보스 시작 브금·미미 상점·보스 처치 브금" → 보스 등장·처치는 일레븐랩스 음악 모델(eleven_music_v2_5, 4.5·6초, 연주곡)로, 운수 상자 소리 9종과 레벨 업은 효과음 v3로 후보 넷씩. 안 고른 건 글을 바꿔 두 번 더 뽑음(tools/elevensfx.py LIST의 b=3·4, 후보 번호 i0부터). 고른 것: boss_in 3 · victory 3 · ga_open 4 · ga_step 4 · ga_epic 2 · ga_legend 3 · ga_close 1 · ga_spin 8 · ga_suck 5 · ga_fail 6. 레벨 업(levelup)·매직/레어(ga_r1·ga_r2)는 사용자가 지금 소리를 남기기로
+  - 잇기: game.js SFX boss_in·victory(el_*, duck 5·5.5), gacha.js SFX ga_open·ga_close·ga_spin·ga_step1~4(el_ga_step을 빠르기 1·1.12·1.26·1.41로, 3·4칸은 sparkle·shimmer 살짝)·ga_suck·ga_r3·ga_r4·ga_fail. 새 소리는 신스 겹 syn 0. 크기는 예전 겹과 같은 LUFS(±0.2)
+  - elevensfx.py: now가 신스 겹(SOUNDS2, gacha.js가 더한 것 포함)도 numpy로 흉내 내 섞음(syn_table·synth_wav), sfx_table이 gacha.js의 SFX 더하기도 읽음
+  - 확인: train.html에서 Gacha.open → 등급 1~4 강제로 뽑아 ga_spin·ga_step1~n·ga_suck(3·4)·ga_r{n} 순서대로, 골드 0이면 ga_fail, 닫으면 ga_close. el_* 19개 디코드, 페이지 오류 0 (헤드리스 rAF가 느려 등급 4는 실제 4초쯤 걸림)
+
 ## 12/11 도적 장비 5구간: 오우거·화산 (숯검정 8개)
 - 문서 표대로 이 구간 도적 장비는 전부 화산(region 5) 새 장비 8개(오우거 것은 없음): arm_hd_r05 재 가림 복면(두건 + mask 잿빛 복면, goggles 두 눈 굵은 쇠 테 보안경·호박빛 알이 불빛처럼 일렁·하얀 반사·가죽 끈), arm_ch_r05 흑요석 비늘 가죽옷(style 'tunic' — 이름의 '비늘' 때문에 mail로 안 가게, scales 가슴 5줄·어깨 큰 비늘 gloss, seams 비늘 틈 용암 빛이 숨 쉬듯), arm_gl_r05 숯검정 장갑(cinderTip 두 손끝 불씨 glow·손끝에서 오르는 잿빛 연기), arm_bt_r05 숯검정 장화(bootCrack 장화 목의 갈라진 틈 두 줄이 붉게 숨 쉼, steps 'soot' 그을음 발자국: 검게 눌린 자국·갓 밟은 자리 불씨 깜빡·가는 연기, 3.2초), arm_ck_r05 재 넝마 망토(CLOAK_STYLE.ashrag: jag 'strip' 넝마·holes·새 무늬 'singe' 찢긴 끝과 구멍 둘레가 타오름·glow(불티·뒤 빛)·smoke 잿빛 연기), acc_rg_r05 그을린 해골 반지(skullRing 오른손 위 탄 해골·눈구멍 불씨 깜빡·번쩍·연기), acc_nk_r05 재 해골 목걸이(ashSkull 뼈 구슬·바랜 해골·금의 용암 빛·3.2초마다 턱이 벌어지며 불티), acc_rl_r05 흑요석 단검 조각(유물 shard → look.relicShard: 왼허리 곁에 떠서 도는 부러진 흑요석 날, 붉게 단 끝, 도는 파편 둘).
 - 아이콘 32칸 8개(items.js AA_DRAW, 기존 램프 obsidian·lava·basalt·ash·ember·bone). GEAR_GLOW 8줄(chest seams·hands cinderTip·feet bootCrack·head goggles·ring skullRing·neck ashSkull·relic shard). 화산 셋이면 기존 불티 기운.

@@ -17,6 +17,8 @@ const OUT = path.join(ROOT, 'gallery-skills');
 const FPS = +(process.env.FPS || 25);
 // 주인공(가운데)·가까운 허수아비·먼 허수아비(4.5칸)와 대부분의 이펙트가 들어오는 칸
 const CROP = (([x, y, w, h]) => ({ x, y, w, h }))((process.env.CROP || '56,44,240,180').split(',').map(Number));
+// 둔기 스킬은 등 뒤 붉은 거신(game.js smGiantDraw)의 머리·치켜든 메까지 들어오게 칸을 28픽셀 위로 (CROP을 주면 그대로)
+const cropOf = id => !process.env.CROP && id.startsWith('sm_') && id !== 'sm_whirl' ? { ...CROP, y: CROP.y - 28 } : CROP;
 const LEAD = .12, TAIL = .12;   // 시전 전 가만히 선 모습 · 다음 시전 직전에 끊는 시간 (초)
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/json' };
@@ -89,7 +91,7 @@ function encode(frames, file) {
         const d = document.getElementById('c').getContext('2d').getImageData(C.x, C.y, C.w, C.h).data;
         let s = ''; for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000));
         return { b: btoa(s), loopT, nextAct };
-      }, [dt, CROP]);
+      }, [dt, cropOf(id)]);
       frames.push(Buffer.from(r.b, 'base64'));
       if (end == null && r.loopT >= .4) end = r.nextAct - TAIL;   // 시전하며 도감이 정한 다음 시전 시각
       if (end != null && r.loopT >= end) break;

@@ -146,6 +146,7 @@ const VOID_TEX = (() => {
 let GHOST = null;   // Dither Crawl 12/2 망령: [y0, 1/(y1-y0)] — below screen row y0 a ball fades out in Bayer dither, gone by y1
 let TUBE = null;   // set by capsule(): the tube's axis in screen space
 let capture = null; // when set, sphere() records pixels instead of drawing them
+let CAPZ = null;   // {x0, y0, w, h, d: Float32Array, c: Uint32Array}: capture 중 이 칸 안 픽셀마다 가장 앞 것만 받아 둠 (둔기 거신: 겹친 공을 다 쌓지 않게)
 let RECOLOR = null;   // when set, every colour a creature is drawn with is swapped onto its region's palette
 let MOBSCALE = null;   // when set, a creature is drawn bigger about its own feet
 let BODY = null;     // when set, a creature's squash, stretch and lean bend every ball it is drawn with
@@ -158,9 +159,9 @@ const MODE_CODE = Object.assign(Object.create(null), { rough: M_ROUGH, rock: M_R
 function sphere(x, y, z, r, c, mode) {
   if (RECOLOR) c = RECOLOR(c);
   if (BODY) { const q = BODY(x, y, z, r); x = q[0]; y = q[1]; z = q[2]; r = q[3]; }
-  if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z *= M.k; r *= M.k; }
+  if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z = M.z0 ? M.z0 + (z - M.z0) * M.k : z * M.k; r *= M.k; }   // z0: 떠 있는 높이는 키우지 않음 (둔기 거신)
   const ramp = rampOf(c), mc = MODE_CODE[mode] || 0;   // 12/6 프레임: 재질 이름을 픽셀마다 비교하지 않고 숫자로 한 번
-  const XR = XRAY, GH = GHOST, TB = TUBE, CAP = capture, Z = zb, P = pix;   // 12/6 프레임: 픽셀마다 바깥 변수를 다시 읽지 않게(이 함수 안에선 안 바뀜)
+  const XR = XRAY, GH = GHOST, TB = TUBE, CAP = capture, CZ = CAPZ, Z = zb, P = pix;   // 12/6 프레임: 픽셀마다 바깥 변수를 다시 읽지 않게(이 함수 안에선 안 바뀜)
   // Dither Crawl: project() inlined (no object per ball; same arithmetic, same pixels)
   const pu = (x - y) / R2, pv = (x + y) / R2, psx = OX + pu * S, psy = OY + (pv * SIN - z * COS) * S, pd = pv * COS + z * SIN, rp = Math.max(r * S, .75);
   const y0 = Math.max(clipY0, Math.floor(psy - rp)), y1 = Math.min(clipY1, Math.ceil(psy + rp));
@@ -176,6 +177,7 @@ function sphere(x, y, z, r, c, mode) {
     const nz = Math.sqrt(1 - nn), d = pd + r * nz, i = iy * W + ix;
     if (XR) { const X = XR, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
     if (d <= Z[i]) continue;
+    let cj = 0; if (CZ) { const qx = ix - CZ.x0, qy = iy - CZ.y0; if (qx < 0 || qy < 0 || qx >= CZ.w || qy >= CZ.h) continue; cj = qy * CZ.w + qx; if (d <= CZ.d[cj]) continue; }
     if (GH && BAYER[(iy & 3) * 4 + (ix & 3)] < (iy - GH[0]) * GH[1]) continue;
     let l, vz = nz;   // vz: how much the surface faces the camera (the tube's own direction taken out) — the void's rim
     if (TB) {   // 매끈한 관: light from the normal with the tube's own direction taken out, so the beads don't show
@@ -187,7 +189,8 @@ function sphere(x, y, z, r, c, mode) {
     else if (mc === M_ROCK) l += (GRAIN_T[(iy & 63) * 64 + (ix & 63)] - .5) * .55;
     if (dy > .35) l = Math.max(l, .12 + dy * .24); // warm light bouncing off the ground
     if (CAP) {
-      CAP.push(ix, iy, d, ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)]);
+      const cc = ramp[clamp(Math.floor(l * 4.4 + .2 + (bayerAt(ix, iy) - .5) * .7), 0, 4)];
+      if (CZ) { CZ.d[cj] = d; CZ.c[cj] = cc; } else CAP.push(ix, iy, d, cc);
       continue;
     }
     Z[i] = d;
@@ -296,7 +299,7 @@ function capsule(a, b, r0, r1, colorOf, mode) {
 function obb(c, A, B, Hh, col, mode, round) {
   if (RECOLOR) col = RECOLOR(col);
   if (BODY) { const q = BODY(c[0], c[1], c[2], 1); c = [q[0], q[1], q[2]]; }
-  if (MOBSCALE) { const M = MOBSCALE; c = [M.x + (c[0] - M.x) * M.k, M.y + (c[1] - M.y) * M.k, c[2] * M.k]; A = A.map(v => v * M.k); B = B.map(v => v * M.k); Hh = Hh.map(v => v * M.k); }
+  if (MOBSCALE) { const M = MOBSCALE; c = [M.x + (c[0] - M.x) * M.k, M.y + (c[1] - M.y) * M.k, M.z0 ? M.z0 + (c[2] - M.z0) * M.k : c[2] * M.k]; A = A.map(v => v * M.k); B = B.map(v => v * M.k); Hh = Hh.map(v => v * M.k); }
   const ramp = rampOf(col), axes = [A, B, Hh];
   const len = v => Math.hypot(v[0], v[1], v[2]) || 1e-6;
   for (let f = 0; f < 3; f++) for (const sg of [-1, 1]) {
@@ -318,7 +321,7 @@ function obb(c, A, B, Hh, col, mode, round) {
       const pu = (x - y) / R2, pv = (x + y) / R2, ix = (OX + pu * S) | 0, iy = (OY + (pv * SIN - z * COS) * S) | 0;
       if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue;
       const d = pv * COS + z * SIN + .02, k0 = iy * W + ix;
-      if (CAP) { CAP.push(ix, iy, d, ramp[clamp(kBase, 0, 4)]); continue; }
+      if (CAP) { const CZ = CAPZ; if (CZ) { const qx = ix - CZ.x0, qy = iy - CZ.y0; if (qx < 0 || qy < 0 || qx >= CZ.w || qy >= CZ.h || d <= zb[k0]) continue; const cj = qy * CZ.w + qx; if (d > CZ.d[cj]) { CZ.d[cj] = d; CZ.c[cj] = ramp[clamp(kBase, 0, 4)]; } continue; } CAP.push(ix, iy, d, ramp[clamp(kBase, 0, 4)]); continue; }
       if (XR) { const X = XR, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
       if (d <= zb[k0]) continue;
       zb[k0] = d;
@@ -350,7 +353,7 @@ function box(x0, y0, z0, x1, y1, z1, c, seed = 0) {
   for (let a = y0; a <= y1; a += step) for (let b = z0; b <= z1; b += step) paint(x1, a, b, 1.2, noise(a * .8 + seed, b * 9));
 }
 function castShadow(x, y, z, r, strength = 1, dither = .4) {
-  if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z *= M.k; r *= M.k; }
+  if (MOBSCALE) { const M = MOBSCALE; x = M.x + (x - M.x) * M.k; y = M.y + (y - M.y) * M.k; z = M.z0 ? M.z0 + (z - M.z0) * M.k : z * M.k; r *= M.k; }   // z0: 떠 있는 높이는 키우지 않음 (둔기 거신)
   // a tall thing standing on the ground: sweep the blob from its foot out to the tip so the shadow stays attached
   if (window.BAKING && z > r * .9 && !castShadow.inner) { castShadow.inner = true; const n = Math.min(Math.ceil(8 * SHADOW_K), Math.ceil(z * SHADOW_K / Math.max(.25, r * .6))); for (let k = 0; k < n; k++) castShadow(x, y, z * k / n, r * (1 - k / n * .25), strength, dither); castShadow.inner = false; }
   // Dither Crawl: same pixels as before, found faster — project() inlined, rows and row ends that can't pass skipped

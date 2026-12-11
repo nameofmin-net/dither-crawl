@@ -8619,7 +8619,7 @@ function mvLimbs(mv, W0) {
 }
 // 발 궤적: 무릎~발끝이 지나간 자리를 칼자국처럼 이어 칠해요 (차는 순간만)
 function kickTrailAdd(lg, kick, ramp) {
-  if (!lg || !kick || !kick.trail) return;
+  if (!lg || !kick || !kick.trail || SM_GD) return;
   const L = G.kickTr || (G.kickTr = []), last = L[L.length - 1];
   if (last && last.t === G.time && last.id === kick.id) return;
   L.push({ k: lg.knee.slice(), f: lg.toe.slice(), t: G.time, id: kick.id, ramp }); if (L.length > 40) L.shift();
@@ -8790,7 +8790,7 @@ function fsInk(ix, iy, d, c) { if (ix < clipX0 || iy < clipY0 || ix > clipX1 || 
 let FS_HOLE = null, FS_HM = null;
 // 앞·옆 모습 불상은 나무 잎보다 나중에 그려요(잎에 얼룩지게 가리지 않게). 대신 주인공을 그릴 때 바뀐 깊이 칸을 기억해 두고 그 자리는 비워요
 function heroMaskOn() {
-  if (!G.xfx || !G.xfx.some(f => f.type === 'buddha' && f.view !== 2)) return null;
+  if (!G.smGiant && (!G.xfx || !G.xfx.some(f => f.type === 'buddha' && f.view !== 2))) return null;   // 둔기 거신도 주인공 자리를 비워요
   const p = G.player, q = project(p.x, p.y, 0), x0 = Math.max(clipX0, Math.round(q.sx - S * 2.6)), y0 = Math.max(clipY0, Math.round(q.sy - S * 7)), x1 = Math.min(clipX1, Math.round(q.sx + S * 2.6)), y1 = Math.min(clipY1, Math.round(q.sy + S * 1.2));   // 뛰어오른 몸·큰 무기까지
   if (x1 < x0 || y1 < y0) return null; const w = x1 - x0 + 1, h = y1 - y0 + 1, z = new Float32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) z[y * w + x] = zb[(y0 + y) * W + x0 + x];
@@ -9946,6 +9946,7 @@ function dgTick(mv, dt, who) {
 }
 // 칼자국 띠: 칼을 든 손~칼끝이 지나간 자리를 프레임마다 이어 칠해요 (띠 번호가 켜진 동안만)
 function dgTrailAdd(mv, side, h, t) {
+  if (SM_GD) return;   // 거신을 그리는 동안엔 흔적을 안 남겨요
   const n = dgAt(mv.dg, side > 0 ? 'RT' : 'LT', mv.t); if (!n) return;
   const L = G.dgTr || (G.dgTr = []), id = mv.id * 64 + (side > 0 ? 0 : 32) + n;
   for (let i = L.length - 1; i >= 0 && i >= L.length - 8; i--) if (L[i].id === id && L[i].time === G.time) return;   // 한 프레임에 두 번 그려도(잔상) 한 번만
@@ -10549,6 +10550,7 @@ function smMove(keys, o = {}) {
   o = { ...o, T: W(T0), ev: o.ev && o.ev.map(e => ({ ...e, t: W(e.t) })), glides: o.glides && o.glides.map(g => ({ ...g, t0: W(g.t0), t1: W(g.t1) })), ch: o.ch && [W(o.ch[0]), W(o.ch[1]), o.ch[2]] };
   const mv = dgMove(keys, o);
   mv.arms = (a, u, W, m) => smArms(a, W, m); mv.sm = true; mv.wl = o.wl || SM_LEN; mv.trK = .5;
+  smGiantStart(mv, o);   // 붉은 대장장이 거신
   if (o.ch) { const [c0, c1, big] = o.ch, col = SM_GLOW[smTier()] || SM_GLOW[3], tk = mv.tick; mv.tick = (m, dt) => { if (tk) tk(m, dt); if (m.t >= c0 && m.t <= c1) smChargeTick(dt, clamp((m.t - c0) / (c1 - c0), 0, 1), smHead(m), { big: big || 1, col }); }; }   // 힘 모으기
   return mv;
 }
@@ -10580,6 +10582,7 @@ function smSlam(x, y, k = 1, o = {}) {
   G.shake = Math.max(G.shake, Math.min(1, .28 + .26 * k)); G.hitstop = Math.max(G.hitstop, .06 + .045 * Math.min(k, 1.6));
   if (!COOP_GH) { fsQuake('v', Math.min(7, 1.8 + 2.4 * k), .24 + .12 * Math.min(k, 2), 15); if (k >= 1.2) G.flash = Math.max(G.flash || 0, Math.min(.3, .08 + .1 * (k - 1.2))); }
   sound('heavy', .85); sound('rubble', Math.min(1, .35 + .3 * k)); if (k >= .9) sound('ground_crack', .6);
+  if (G.smGiant && o.giant !== false) smGiantHit(x, y, k);   // 거신의 메도 함께
 }
 // 바위 가시: 땅에서 솟았다가 부서져 내려앉는 돌기둥(pixelfx earth-spike) + 돌 조각
 function smSpike(x, y, r = .8, o = {}) {
@@ -10760,6 +10763,136 @@ XFX_DRAW.smCharge = f => {
   if (k >= 1 && Math.floor(t * 14) % 2 === 0) { const L = Math.round((10 + 6 * B) * u / 16), st = []; for (let s = -L; s <= L; s++) { st.push([cx + s, cy], [cx, cy + Math.round(s * .7)]); if (Math.abs(s) < L * .4) st.push([cx + s, cy - 1], [cx + s, cy + 1]); } drawDots(st, rgb(255, 255, 255)); }   // 다 모이면 하얀 십자 반짝
   sphere(H[0], H[1], H[2], (.07 + .08 * k) * B, C, 'glow');
 };
+/* ==== 붉은 대장장이 거신 (12/11, 사용자: "아직 딱콩 같은 스킬들이 많네.. 붉은 씰루엣을 띈 스사노오 컨셉의 대장장이 컨셉으로 더 고도화 해보자") ====
+   둔기 스킬(smMove)을 쓰는 동안 등 뒤에 붉은 영체 거신이 솟아 주인공 몸짓을 그대로 크게 따라 해요. 주인공을 MOBSCALE로 키워 그린 픽셀만 받아(capture)
+   붉은 반투명 몸·밝은 테두리·바깥 빛무리·위로 날름거리는 불꽃 가장자리로 칠하고, 대장장이 꼴(넓은 어깨받이·수염·네모난 큰 메 머리)을 덧그려요.
+   메 머리는 달군 쇠처럼 하얗게 빛나고 휘두르면 붉은 잔상이 남아요. 키우는 중심은 '내려찍는 자리'(첫 ev 때 둔기 머리)의 반쯤이라
+   거신은 주인공 바로 뒤에 서서 주인공보다 조금 더 멀리 내려찍어요(smGiantHit: 그 자리에 불똥·달군 금). 단계가 오를수록 크고 짙고 아래까지 드러나요
+   (3단계 허리 위 → 궁극기 온몸). 주인공이 그려진 픽셀은 건너뛰어(heroMask) 주인공은 늘 거신 앞에 보여요 */
+const SM_GIANT = { 3: { k: 2.2, a: .72, cut: .95 }, 6: { k: 2.4, a: .78, cut: .62 }, 10: { k: 2.6, a: .84, cut: .34 }, 20: { k: 2.9, a: .9, cut: 0 } };
+const GI_RAMP = [[22, 2, 6], [58, 6, 12], [104, 12, 18], [160, 22, 24], [214, 40, 30], [252, 86, 48], [255, 170, 108], [255, 240, 206]].map(c => rgb(...c));
+let SM_GD = false, GI_D = null, GI_C = null, GI_M = null;
+function smLocal(mv, t) {   // t 시각 둔기 머리의 몸 기준 자리 [앞, 옆]
+  const Tr = mv.dg, R = dgAt(Tr, 'R', t) || SM_REST.R, v = dgVec(dgAt(Tr, 'Rd', t) || SM_REST.Rd), L = mv.wl || SM_LEN;
+  return [R[0] + v[0] * L, R[1] + v[1] * L];
+}
+// 도감(window.GALLERY)은 게임보다 두 배쯤 가까이 보여서 거신을 0.8배로 (GIF 칸에 머리까지 들어오게)
+const smGiantVis = g => Math.min(1, (G.time - g.t0) / .22) * (g.die != null ? clamp(1 - (G.time - g.die) / .4, 0, 1) : 1);
+function smGiantStart(mv, o) {
+  if (COOP_GH || o.giant === false || !G.player) return;
+  const tier = smTier(), cf = SM_GIANT[tier] || SM_GIANT[3], ti = o.giantAt ?? (o.ev && o.ev.length ? o.ev[0].t : mv.T * .5), lo = smLocal(mv, ti), old = G.smGiant;
+  G.smGiant = { mv, tier, k: (o.giantK || cf.k) * (window.GALLERY ? .8 : 1), a: cf.a, cut: o.giantCut ?? cf.cut, lf: clamp(lo[0] * .55, .2, 1.3), ls: clamp(lo[1] * .55, -.4, .4), t0: G.time - (old ? smGiantVis(old) : 0) * .22, die: null, lt: G.time, tr: [] };
+}
+function smGiantAnchor(g, p = G.player) { const c = Math.cos(g.mv.yaw), s = Math.sin(g.mv.yaw); return [p.x + c * g.lf - s * g.ls, p.y + s * g.lf + c * g.ls]; }
+// 거신의 메가 땅에 닿는 자리: 주인공이 내려찍은 자리(x, y)를 거신 크기로 옮긴 곳 — 달군 금·쇳물 불똥·한 번 더 쿵
+function smGiantHit(x, y, k) {
+  const g = G.smGiant, p = G.player; if (!g || g.die != null || COOP_GH || Math.hypot(x - p.x, y - p.y) > 2.8) return;
+  const [ax, ay] = smGiantAnchor(g), gx = ax + (x - ax) * g.k, gy = ay + (y - ay) * g.k, big = g.tier >= 20 ? 1.4 : g.tier >= 10 ? 1.15 : 1;
+  pfx('hit-spark', gx, gy, { z: .3, r: 1.3 * big, palette: ELEM_PAL.fire });
+  for (let i = 0; i < 22 * big; i++) { const a = Math.random() * 6.283, v = 1.5 + Math.random() * 4.5; G.sparks.push({ x: gx, y: gy, z: .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 6, t: 0, life: .45 + Math.random() * .45, color: i % 3 ? [255, 196, 110] : [255, 246, 214], small: i % 4 === 0 }); }   // 쇠 두드릴 때 튀는 불똥
+  for (let i = 0; i < 3 + (big > 1 ? 2 : 0); i++) cleaveLine(gx, gy, g.mv.yaw + (Math.random() - .5) * 2.2, (1.1 + Math.random() * .8) * big, .3, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.2 });
+  rocks(gx, gy, Math.round(5 * big), { v: 2, vz: 6 }); dustRing(gx, gy, 8, .9 * big, [150, 110, 96]);
+  G.shake = Math.max(G.shake, Math.min(1, .45 + .1 * k)); if (!COOP_GH) fsQuake('v', 2.4 * big, .2, 13); sound('heavy', .6);
+}
+const giBlend = (i, c, a) => { if (a >= .98) { pix[i] = c; return; } const o = pix[i], b = 1 - a; pix[i] = rgb((c & 255) * a + (o & 255) * b, (c >>> 8 & 255) * a + (o >>> 8 & 255) * b, (c >>> 16 & 255) * a + (o >>> 16 & 255) * b); };
+const v3n = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+// 대장장이 꼴: 주인공 몸 기준 자리로 덧그려요(MOBSCALE가 같이 키움) — 넓은 어깨받이·수염·네모난 큰 메 머리
+function smGiantKit(p, fig) {
+  if (!fig || !fig.head) return; const h = fig.head, C = [120, 110, 100];
+  for (const sd of [-1, 1]) sphere(h[0] + fig.sx * .3 * sd - fig.fx * .03, h[1] + fig.sy * .3 * sd - fig.fy * .03, h[2] - .36, .17, C, 'solid');
+  sphere(h[0] + fig.fx * .12, h[1] + fig.fy * .12, h[2] - .14, .11, [90, 80, 70], 'solid'); sphere(h[0] + fig.fx * .13, h[1] + fig.fy * .13, h[2] - .25, .08, [80, 70, 60], 'solid');
+  const t = p.tipW, hd = fig.handR; if (!t || !hd) return;
+  const u = v3n([t[0] - hd[0], t[1] - hd[1], t[2] - hd[2]]), sv = [fig.sx, fig.sy, 0], cr = v3n([u[1] * sv[2] - u[2] * sv[1], u[2] * sv[0] - u[0] * sv[2], u[0] * sv[1] - u[1] * sv[0]]), q = .2;
+  obb([t[0] + u[0] * .04, t[1] + u[1] * .04, t[2] + u[2] * .04], cr.map(v => v * .3), u.map(v => v * q * .8), sv.map(v => v * q), [190, 180, 170], 'solid');
+}
+function smGiantDraw(mask) {
+  const g = G.smGiant, p = G.player; if (!g || !p) return;
+  if (G.over) { G.smGiant = null; return; }
+  if (g.die == null && p.mv !== g.mv) g.die = G.time;
+  const vis = smGiantVis(g); if (g.die != null && vis <= 0) { G.smGiant = null; return; }
+  const k = g.k, z0 = p.liftZ || 0, [ax, ay] = smGiantAnchor(g), sc = (x, y, z) => [ax + (x - ax) * k, ay + (y - ay) * k, z0 + (z - z0) * k];
+  // 1) 크게 키운 주인공(+ 대장장이 꼴)을 칸 하나에 픽셀마다 가장 앞 것만 받기 (engine CAPZ: 겹친 공을 다 쌓지 않아 빨라요 · 흔적·발밑 그림자는 안 남겨요)
+  const fq = project(...sc(p.x, p.y, z0)), kS = k * S, x0 = Math.max(clipX0, Math.floor(fq.sx - 2.7 * kS)) - 2, x1 = Math.min(clipX1, Math.ceil(fq.sx + 2.7 * kS)) + 2;
+  const y0 = Math.max(clipY0, Math.floor(fq.sy - 3.3 * kS)) - 6, y1 = Math.min(clipY1, Math.ceil(fq.sy + 1.7 * kS)) + 2; if (x1 - x0 < 6 || y1 - y0 < 8) return;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, N = w * h;
+  if (!GI_D || GI_D.length < N) { GI_D = new Float32Array(N * 1.3 | 0); GI_C = new Uint32Array(N * 1.3 | 0); GI_M = new Uint8Array(N * 1.3 | 0); }
+  const D = GI_D, Cc = GI_C, Mk = GI_M; D.fill(-1e9, 0, N); Mk.fill(0, 0, N);
+  const kCap = capture, kCz = CAPZ, kMs = MOBSCALE, kRc = RECOLOR, kHs = G._heroSh, kHsT = G._heroShT, kBh = G._bowHand, kTip = p.tipW, kFig = p.shadeFig, kPs = pendingShadows.length, kCs = castShadow;
+  MOBSCALE = { x: ax, y: ay, k, z0 }; capture = []; CAPZ = { x0, y0, w, h, d: D, c: Cc }; RECOLOR = null; SM_GD = true; castShadow = () => {};
+  let tip = null, fig = null;
+  try { drawHero(); tip = p.tipW; fig = p.shadeFig; smGiantKit(p, fig); } catch (e) {} finally {
+    capture = kCap; CAPZ = kCz; MOBSCALE = kMs; RECOLOR = kRc; SM_GD = false; castShadow = kCs; pendingShadows.length = kPs;
+    G._heroSh = kHs; G._heroShT = kHsT; G._bowHand = kBh; p.tipW = kTip; p.shadeFig = kFig;
+  }
+  // 3) 칠하기: 속은 붉은 반투명(밝은 쪽이 조금 더 밝게, 위로 흐르는 불티), 가장자리는 밝은 테두리 + 바깥 빛무리, 윗가장자리는 날름거리는 불꽃
+  const feet = project(...sc(p.x, p.y, z0)), hpx = S * COS * k, cutY = g.cut > 0 ? feet.sy - g.cut * hpx : 1e9, fadeL = .32 * hpx, A = g.a, T = G.time;
+  let tS = null, rr = 0; if (tip) { const tw = sc(tip[0], tip[1], tip[2]); tS = project(...tw); rr = Math.max(2, .24 * k * S); g.tipG = tw; }
+  const segs = [], ar = .15 * k * S;   // 팔·메는 허리 아래로 내려가도 다 보여요 (몸만 아래가 스러짐)
+  if (fig && fig.head && g.cut > 0) {
+    const hd = fig.head, P = v => { const q = project(...sc(v[0], v[1], v[2])); return [q.sx, q.sy]; };
+    for (const sd of [1, -1]) { const sh = P([hd[0] + fig.sx * .3 * sd, hd[1] + fig.sy * .3 * sd, hd[2] - .36]), el = sd > 0 ? fig.elbowR : fig.elbowL, ha = sd > 0 ? fig.handR : fig.handL; if (!el || !ha) continue; const e2 = P(el), h2 = P(ha); segs.push([sh, e2], [e2, h2]); if (sd > 0 && tS) segs.push([h2, [tS.sx, tS.sy]]); }
+  }
+  const ar2 = ar * ar, onArm = (ix, iy) => { for (const [a, b] of segs) { const vx = b[0] - a[0], vy = b[1] - a[1], wx = ix - a[0], wy = iy - a[1], t = clamp((wx * vx + wy * vy) / (vx * vx + vy * vy || 1), 0, 1), ex = wx - vx * t, ey = wy - vy * t; if (ex * ex + ey * ey < ar2) return true; } return false; };
+  const Mm = mask, inM = (ix, iy) => { if (!Mm || !Mm.m) return false; const mx = ix - Mm.x0, my = iy - Mm.y0; return mx >= 0 && my >= 0 && mx < Mm.w && my < Mm.h && Mm.m[my * Mm.w + mx] === 1; };
+  const tf = T * 12 | 0, tr = T * 22 | 0, halo = (ix, iy, jj, d, a) => { if (Mk[jj] || inM(ix, iy) || !onClip(ix, iy)) return; Mk[jj] = 1; const ii = iy * W + ix; if (d > zb[ii]) giBlend(ii, GI_RAMP[4], a); };
+  for (let Y = 2; Y < h - 2; Y++) {
+    const iy = y0 + Y; if (iy < clipY0 || iy > clipY1) continue;
+    const wob = (Math.sin(T * 7 + iy * .3) + Math.sin(T * 11.3 + iy * .17)) * .06 * hpx;
+    for (let X = 2; X < w - 2; X++) {
+      const j = Y * w + X, d = D[j]; if (d === -1e9) continue;
+      const ix = x0 + X; if (ix < clipX0 || ix > clipX1 || inM(ix, iy)) continue;
+      const i = iy * W + ix; if (d <= zb[i]) continue;
+      const b = bayerAt(ix, iy);
+      if (vis < 1 && b > vis * 1.15) continue;
+      if (tS) { const dx = ix - tS.sx, dy = (iy - tS.sy) * 1.15, q = Math.sqrt(dx * dx + dy * dy) / rr; if (q < 1.15) { giBlend(i, GI_RAMP[q < .5 ? 7 : q < .85 ? 6 : 5], vis < 1 ? vis : 1); continue; } }   // 달군 쇠 메 머리
+      const lc = cutY + (hash(ix, tf) - .5) * .12 * hpx + wob * .4; let fade = 1;
+      if (iy > lc - fadeL && !onArm(ix, iy)) { fade = 1 - (iy - (lc - fadeL)) / fadeL; if (fade <= 0 || b > fade) continue; }
+      const up = D[j - w] === -1e9, dn = D[j + w] === -1e9, lf = D[j - 1] === -1e9, rt = D[j + 1] === -1e9;
+      let ci, a;
+      if (up) { ci = hash(ix, tf) > .65 ? 7 : 6; a = 1; }
+      else if (lf || rt) { ci = 6; a = .95; }
+      else if (dn) { ci = 4; a = .9; }
+      else { const lum = lumOf(Cc[j]), bg = lumOf(pix[i]); ci = clamp(Math.floor(1.2 + bg * 1.7 + lum * 2.4 + (b - .5) * .9), 1, 5) + (hash(ix, iy + tr) > .94 ? 2 : 0); a = A; }   // 붉은 유리: 뒤 땅 무늬가 붉게 비쳐요
+      giBlend(i, GI_RAMP[Math.min(ci, 7)], a * fade);
+      if (fade >= .7) {   // 바깥 빛무리 1픽셀
+        const ha = .5 * vis * fade;
+        if (lf) halo(ix - 1, iy, j - 1, d, ha); if (rt) halo(ix + 1, iy, j + 1, d, ha); if (dn) halo(ix, iy + 1, j + w, d, ha * .7);
+      }
+      if (up && fade >= 1) {   // 불꽃 혀: 윗가장자리에서 1~4픽셀 위로 날름
+        const fl = hash(ix * 3 + 1, tf + (ix >> 1)), L = fl > .4 ? 1 + (fl > .7) + (fl > .88) + (fl > .97) : 1;
+        for (let q = 1; q <= L; q++) { const jy = iy - q, jj = j - q * w; if (jy < clipY0 || jj < 0 || D[jj] !== -1e9 || Mk[jj] || inM(ix, jy)) break; Mk[jj] = 1; const ii = jy * W + ix; if (d <= zb[ii]) break; giBlend(ii, GI_RAMP[Math.max(4, 7 - q)], (.85 - .15 * q) * vis); }
+      }
+    }
+  }
+  // 4) 휘두른 메 머리의 붉은 잔상 (빠르게 움직일 때만)
+  if (g.tipG) {
+    const tw = g.tipG, L = g.tr; L.push([tw[0], tw[1], tw[2], T]); while (L.length && T - L[0][3] > .13) L.shift();
+    for (let n = L.length - 1; n > 0; n--) {
+      const P = L[n], Q = L[n - 1], a1 = project(P[0], P[1], P[2]), b1 = project(Q[0], Q[1], Q[2]), age = (T - Q[3]) / .13, len = Math.hypot(a1.sx - b1.sx, a1.sy - b1.sy);
+      if (len < 2) continue; const rad = rr * (1 - age) * .9, steps = Math.ceil(len);
+      for (let s2 = 0; s2 <= steps; s2++) { const u = s2 / steps, cx = lerp(a1.sx, b1.sx, u), cy = lerp(a1.sy, b1.sy, u), dd = lerp(a1.d, b1.d, u);
+        for (let oy = -Math.ceil(rad); oy <= rad; oy++) for (let ox = -Math.ceil(rad); ox <= rad; ox++) { const r2 = Math.hypot(ox, oy) / Math.max(rad, .5); if (r2 > 1) continue; const ix = cx + ox | 0, iy = cy + oy | 0; if (!onClip(ix, iy) || inM(ix, iy)) continue; const ii = iy * W + ix; if (dd + .5 <= zb[ii]) continue; if (bayerAt(ix, iy) < age * .9) continue; giBlend(ii, GI_RAMP[r2 < .4 && age < .4 ? 7 : age < .5 ? 6 : 5], (1 - age) * .9 * vis); } }
+    }
+  }
+  // 5) 눈: 얼굴이 이쪽을 볼 때 노랗게 타는 두 점
+  if (fig && fig.head && vis > .5) {
+    const hd = fig.head, a1 = project(...sc(hd[0], hd[1], hd[2])), b1 = project(...sc(hd[0] + fig.fx, hd[1] + fig.fy, hd[2]));
+    if (b1.d > a1.d) for (const sd of [-1, 1]) {
+      const e = project(...sc(hd[0] + fig.fx * .24 + fig.sx * .1 * sd, hd[1] + fig.fy * .24 + fig.sy * .1 * sd, hd[2] + .02)), ix = e.sx | 0, iy = e.sy | 0, X = ix - x0, Y = iy - y0;
+      if (X < 2 || Y < 2 || X >= w - 2 || Y >= h - 2 || D[Y * w + X] === -1e9 || inM(ix, iy) || !onClip(ix, iy)) continue;
+      pix[iy * W + ix] = GI_RAMP[7]; if (onClip(ix + sd, iy) && !inM(ix + sd, iy)) pix[iy * W + ix + sd] = GI_RAMP[6];
+    }
+  }
+  // 6) 불티: 몸에서 붉은 불티가 위로, 달군 머리에선 쇳물 방울이 떨어져요
+  const dt = Math.min(.05, Math.max(0, T - g.lt)); g.lt = T; if (STILL || COOP_GH) return;
+  const bx = ax + (p.x - ax) * k, by = ay + (p.y - ay) * k, lo = Math.max(0, g.cut);
+  let ne = dt * 40 * vis; ne = Math.floor(ne) + (Math.random() < ne % 1 ? 1 : 0);
+  for (let n = ne; n > 0; n--) {
+    const an = Math.random() * 6.283, r = Math.random() * .42 * k;
+    G.sparks.push({ x: bx + Math.cos(an) * r, y: by + Math.sin(an) * r, z: z0 + (lo + Math.random() * (1.6 - lo)) * k, vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: .8 + Math.random() * 1.4, t: 0, life: .45 + Math.random() * .5, color: Math.random() < .3 ? [255, 170, 90] : [236, 58, 34], float: true, small: true });
+  }
+  if (g.tipG && Math.random() < dt * 16 * vis) { const t3 = g.tipG; G.sparks.push({ x: t3[0], y: t3[1], z: t3[2], vx: (Math.random() - .5) * 1.4, vy: (Math.random() - .5) * 1.4, vz: Math.random() * 1.5, t: 0, life: .4 + Math.random() * .2, color: [255, 214, 140], small: true }); }
+}
 const SKILL_LIST = [
   // 짧은검: 빠르고 치고 빠지기
   { id: 'st_shadow', w: 'stab', tier: 3, role: '딜', name: '그림자 걸음', cd: 6, d: R => `조준한 적 뒤로 순간이동해 찌르기 (${Math.round(250 * R)}%). 둘레에 적이 더 있으면 2명까지 번쩍 건너가 찌르고 (${Math.round(100 * R)}%) 첫 대상 뒤로 돌아옴`,
@@ -18526,7 +18659,8 @@ function heroFigure(px, py, yaw, pose, t) {
     add([head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], [head[0] + hfx * ef + hsx * .09, head[1] + hfy * ef + hsy * .09, ez], .04, .04, () => t.eyes);
     add([head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], [head[0] + hfx * ef - hsx * .09, head[1] + hfy * ef - hsy * .09, ez], .04, .04, () => t.eyes);
   }
-  if (t.cloak) drawCloak(t.cloak, { P, PU, px, py, yaw, fx, fy, sx, sy, shA, shZ, hipA, hipZ, tw, pitch, base, limbs, sway: Math.sin(g) * .06 * K });   // 망토 칸 (12/4)
+  if (SM_GD) {}   // 둔기 거신: 망토 없이 (어깨·팔 꼴이 드러나게)
+  else if (t.cloak) drawCloak(t.cloak, { P, PU, px, py, yaw, fx, fy, sx, sy, shA, shZ, hipA, hipZ, tw, pitch, base, limbs, sway: Math.sin(g) * .06 * K });   // 망토 칸 (12/4)
   else if (t.cape) {   // the cloak hangs from the shoulders, streams back with speed and flutters with the stride
     // 몸이 눕거나 구를 때(pitch, 둔기 3타 등 12/8): 등 위로 길게 흘러 세차게 펄럭여요 (예전엔 숨겼음)
     const air = pitch || pose.spinR ? 1 : 0, Kc = Math.max(K, air), fl = Math.sin(G.time * (7 + 11 * air) + g) * (.08 + .1 * air) * Kc, sway = Math.sin(g) * .06 * K, ct = () => t.cape;
@@ -19043,7 +19177,7 @@ function drawHero() {
     const t = (performance.now() - G.wake.t0) / 1000, look2 = t > 3.6 && t < 4.4 ? Math.sin((t - 3.6) * 7) * .28 : 0;
     heroFigure(p.x, p.y, p.yaw + look2, wakePose(t), look); return;
   }
-  const pose = heroPose(p);
+  const pose = heroPose(p); if (p === G.player) p.liftZ = pose.z || 0;   // 떠 있는 높이 (거신은 이만큼만 같이 떠요)
   const bwq = bwPoseNow(p); if (bwq) bwBody(pose, bwq);   // 활 스킬 몸짓 (12/4): 스킬마다 정한 몸·다리를 평소 자세와 섞어요
   if (bwq && (pose.z || 0) > .05 && !p.leap) castShadow(p.x, p.y, 0, .5 * (1 - .3 * clamp(pose.z, 0, 1)), 2, .25);   // 날개로 떠 있을 때 발밑 그림자
   if (p.leap && p.leap.phase === 'air') castShadow(p.x, p.y, 0, .5 * (1 - .4 * clamp((pose.z || 0) / 4, 0, 1)), 2, .25);   // 발밑 그림자: 높이 뜰수록 작게
@@ -21091,7 +21225,8 @@ function draw() {
   shadeEdges();
   if (xr) drawXray(xr);   // 열린 맵: 나무·바위 기둥 뒤로 들어가면 주인공 실루엣
   drawHl();   // 말을 걸 수 있는 사람 둘레 노란 테두리
-  if (heroMask) { FS_HM = heroMask; try { drawBuddhas(true); } finally { FS_HM = null; } }   // 앞·옆 모습 불상: 잎·그림자 위에(얼룩지지 않게), 주인공 자리는 비우고
+  if (heroMask) { FS_HM = heroMask; try { drawBuddhas(true); } finally { FS_HM = null; } }
+  if (G.smGiant) smGiantDraw(heroMask);   // 붉은 대장장이 거신: 잎·그림자 위에, 주인공 자리는 비우고   // 앞·옆 모습 불상: 잎·그림자 위에(얼룩지지 않게), 주인공 자리는 비우고
   drawGlow();
   if (MAP.region === 1) drawFog();
   if (MAP.cave || MAP.den) drawCaveDrips(G.paused ? 0 : G.dtLast || 1 / 60); else if (MAP.region === 2) drawEmbers(); else if (MAP.region >= 3) drawSky();

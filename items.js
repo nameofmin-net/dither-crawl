@@ -187,7 +187,7 @@ const BASES = {
     desc: '서리 늑대의 흰 털가죽을 통째로 두른 긴 망토예요. 등줄기엔 잿빛 털이 짙게 흐르고 목둘레엔 두툼한 털깃을 둘렀어요. 걸으면 털에 앉은 눈이 포슬포슬 떨어져요.' },
   arm_ck_n09: {"mat": "cloth", "name": "기사단 망토", "type": "망토", "slot": "cloak", "cloak": "royal", "req": 1, "region": 4, "armor": 8, "hp": 13, "color": [44, 62, 134], "color2": [214, 180, 92], "imp": {"res_light": 12}, "icon": "arm_ck_001", "desc": "성채 기사단의 문장이 수놓인 남색 망토예요. 금실 테두리가 아직도 빛나요."},
   arm_ck_n10: {"mat": "cloth", "name": "잿불 망토", "type": "망토", "slot": "cloak", "cloak": "ember", "req": 1, "region": 5, "armor": 10, "hp": 16, "color": [58, 48, 50], "color2": [255, 120, 40], "imp": {"res_fire": 18}, "icon": "arm_ck_001", "desc": "화산재에 그을린 검은 망토예요. 타다 만 끝자락에서 불씨가 꺼지지 않아요."},
-  arm_ck_n11: {"mat": "cloth", "name": "폭풍깃 망토", "type": "망토", "slot": "cloak", "cloak": "feather", "req": 1, "region": 6, "armor": 11, "hp": 18, "color": [96, 112, 150], "color2": [214, 226, 246], "imp": {"move": 6}, "icon": "arm_ck_001", "desc": "폭풍 첨탑 새들의 깃털을 겹겹이 엮은 망토예요. 바람을 받으면 깃이 일어서요."},
+  arm_ck_n11: {"mat": "cloth", "name": "폭풍깃 망토", "type": "망토", "slot": "cloak", "cloak": "stormfeather", "req": 1, "region": 6, "armor": 11, "hp": 18, "color": [66, 82, 118], "color2": [206, 236, 255], "imp": {"move": 6}, "icon": "arm_ck_001", "desc": "폭풍 첨탑 천둥새들의 깃을 겹겹이 엮은 망토예요. 목둘레엔 끝이 금빛인 긴 깃을 세웠고, 바람을 받으면 깃이 일어서며 깃 사이로 번개가 번쩍 지나가요."},
   arm_ck_n12: {"mat": "cloth", "name": "별밤 망토", "type": "망토", "slot": "cloak", "cloak": "star", "req": 1, "region": 7, "armor": 13, "hp": 22, "color": [40, 30, 76], "color2": [170, 128, 250], "imp": {"res_fire": 8, "res_cold": 8, "res_light": 8}, "icon": "arm_ck_001", "desc": "밤하늘을 오려 낸 듯한 망토예요. 안에서 별이 천천히 흘러가요."},
   shd_n01: {"name": "둥근 판자 방패", "type": "방패", "slot": "off", "req": 1, "armor": 5, "block": 15, "color": [140, 108, 70], "color2": [90, 58, 20], "form": "round", "icon": "shd_001", "desc": "둥근 판자 방패. 가볍고 빨리 들어요."},
   shd_n02: {"name": "연 방패", "type": "방패", "slot": "off", "req": 1, "armor": 5, "block": 15, "color": [150, 60, 50], "color2": [100, 10, 0], "form": "kite", "icon": "shd_001", "desc": "연 방패. 아래가 뾰족해 다리까지 가려요."},
@@ -537,6 +537,21 @@ const BASES = {
     desc: '오우거 골짜기에서 잡은 큰 짐승들의 이빨을 굵은 삼끈에 줄줄이 꿰었어요. 가운데 엄니가 가장 크고, 사이사이 뼈 구슬을 끼웠어요.' },
   acc_rl_h05: { name: '재 까마귀 깃', type: '유물', slot: 'relic', req: 1, region: 5, accent: [255, 128, 52], ashFeather: [44, 40, 48], imp: { crit: 3, fire: 8 }, icon: 'acc_rl_001',
     desc: '화산 둘레를 나는 재 까마귀의 꽁지깃이에요. 검은 깃 가장자리가 숯불처럼 타들어 가며 빛나고, 흔들면 불티가 흩날려요.' },
+  // 사냥꾼 폭풍 구간 (12/11): 폭풍 첨탑의 천둥새 깃 — 먹구름 빛 깃에 번개 띠, 끝마다 금빛, 가끔 깃 사이로 번개가 튐
+  arm_hd_h06: { mat: 'cloth', name: '천둥새깃 모자', type: '투구', slot: 'head', req: 1, region: 6, armor: 13, hp: 25, color: [62, 70, 92], color2: [40, 46, 62], thunderCrest: [76, 100, 146], boltPin: [240, 206, 92], imp: { crit: 3, res_light: 8 }, icon: 'arm_hd_001',
+    desc: '먹구름 빛 펠트 모자에 천둥새 깃을 볏처럼 높이 세웠어요. 깃마다 번개 띠가 그어져 있고, 놋쇠 번개 핀이 깃을 붙들어요. 폭풍이 다가오면 깃 끝 사이로 작은 번개가 튀어요.' },
+  arm_ch_h06: { mat: 'cloth', name: '천둥새깃 외투', type: '상의', slot: 'chest', req: 1, region: 6, armor: 22, hp: 52, color: [66, 78, 104], color2: [44, 52, 72], stripe: [58, 68, 92], tabard: false, featherCape: [84, 110, 156], boltTrim: [248, 222, 118], imp: { crit: 3, res_light: 10 }, icon: 'arm_ch_001',
+    desc: '어깨에 천둥새 깃을 겹겹이 단 짧은 깃 덧옷을 걸친 외투예요. 앞섶을 따라 금실로 번개 무늬를 수놓았고, 바람이 불면 어깨 깃이 일제히 일어서요.' },
+  arm_gl_h06: { mat: 'leather', name: '깃털 활 깍지', type: '장갑', slot: 'hands', req: 1, region: 6, armor: 9, hp: 15, color: [58, 64, 84], color2: [38, 42, 56], cuffFeather: [84, 110, 156], fingerSpark: [200, 236, 255], imp: { aspd: 6, light: 6 }, icon: 'arm_gl_001',
+    desc: '손목에 천둥새 솜깃을 두른 먹빛 활 장갑이에요. 시위를 놓을 때마다 손가락 끝에서 파란 불꽃이 탁 튀어요.' },
+  arm_bt_h06: { mat: 'leather', name: '천둥새깃 장화', type: '장화', slot: 'feet', req: 1, region: 6, armor: 9, hp: 15, color: [56, 62, 82], color2: [36, 40, 54], ankleWing: [84, 110, 156], steps: 'bolt', imp: { move: 7 }, icon: 'arm_bt_001',
+    desc: '발목 양옆에 천둥새 날개깃을 단 가벼운 장화예요. 내디딜 때마다 발밑에 작은 번개 자국이 그어졌다 사라져요.' },
+  acc_rg_h06: { name: '천둥새 깃 반지', type: '반지', slot: 'ring', req: 1, region: 6, accent: [150, 210, 255], thunderRing: [84, 110, 156], imp: { light: 12, crit: 2 }, icon: 'acc_rg_001',
+    desc: '은가락지 위에 천둥새 깃 한 가닥을 세운 반지예요. 깃 둘레를 작은 번개가 맴돌아요.' },
+  acc_nk_h06: { name: '천둥새 깃 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 6, accent: [240, 206, 92], chain: [190, 150, 70], thunderNeck: [84, 110, 156], imp: { res_light: 12, crit: 2 }, icon: 'acc_nk_001',
+    desc: '번개를 새긴 놋쇠 원판 밑에 천둥새 깃 세 가닥을 매단 목걸이예요. 원판이 번쩍일 때마다 깃이 살짝 일어서요.' },
+  acc_rl_h06: { name: '번개 맞은 화살촉', type: '유물', slot: 'relic', req: 1, region: 6, accent: [190, 230, 255], boltHead: [190, 230, 255], imp: { light: 14, crit: 2 }, icon: 'acc_rl_001',
+    desc: '폭풍 첨탑에서 번개를 맞고 유리처럼 녹아 굳은 화살촉이에요. 아직 번개가 안에 갇혀 있어서 가끔 파직 소리를 내며 튀어요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -4768,6 +4783,81 @@ AA_DRAW.acc_rl_h05 = K => {   // 재 까마귀 깃: 비스듬한 검은 꽁지�
   for (let i = 0; i + 1 < fp.length; i++) K.line(fp[i][0], fp[i][1], fp[i + 1][0], fp[i + 1][1], 'night', 5);   // 깃대 (보랏빛 윤)
   for (const [x, y] of [[14.4, 12.6], [20.6, 9.4], [11, 18.4], [18.4, 6.6]]) K.px(x, y, 'ember', 5).px(x + 1, y, 'lava', 4);   // 타들어 간 자국
   for (const [x, y, k] of [[26, 9, 5], [28, 13, 4], [23, 15, 3], [5, 20, 4], [27, 2, 3]]) K.px(x, y, 'ember', k);   // 불티
+};
+// ── 사냥꾼 · 폭풍 구간 (천둥새 깃 볏 모자·깃 덧옷과 금실 번개 외투·솜깃 토시와 손끝 불꽃·발목 날개깃 장화·번개가 스치는 폭풍깃 망토·깃 반지·깃 세 가닥 목걸이·녹아 굳은 화살촉) ──
+const aaZig = (K, x0, y0, x1, y1, n, amp, mat, k) => { let px = x0, py = y0; for (let i = 1; i <= n; i++) { const t = i / n, o = i === n ? 0 : (i & 1 ? amp : -amp), dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, x = x0 + dx * t - dy / L * o, y = y0 + dy * t + dx / L * o; K.line(px, py, x, y, mat, k); px = x; py = y; } };   // 번개 지그재그 줄
+const aaTFeather = (K, pts, w, lift) => {   // 천둥새 깃 하나: 먹구름 빛 깃판, 가운데를 가로지르는 번개 띠(하늘빛), 끝은 금빛, 밝은 깃대
+  aaQuill(K, pts, w, 'storm', { lift, band: 0, shaft: 'slate', shaftK: 5, tipMat: 'gold', tip: .16 });
+  const [a, b] = [pts[Math.floor(pts.length / 2) - 1] || pts[0], pts[Math.floor(pts.length / 2)]]; const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w * .9, ny = dx / L * w * .9;
+  aaZig(K, b[0] - nx, b[1] - ny, b[0] + nx, b[1] + ny, 3, .8, 'sky', 5);
+};
+AA_DRAW.arm_hd_h06 = K => {   // 천둥새깃 모자: 먹구름 빛 펠트 모자, 볏처럼 높이 세운 천둥새 깃 다섯 (번개 띠·금빛 끝), 놋쇠 번개 핀, 깃 끝 사이로 튀는 번개
+  for (const [p, w, l] of [[[[13, 13], [9.6, 7.4], [6.6, 2.4]], 2, -.1], [[[14.4, 12.4], [13, 6], [12.2, 1]], 2.1, 0], [[[16.2, 12.4], [17, 6], [18.2, 1.2]], 2.1, .05], [[[17.6, 13], [20.8, 7.6], [24, 3.6]], 2, -.05]]) aaTFeather(K, p, w, l);
+  aaZig(K, 8, 2, 12, 1.4, 3, .7, 'sky', 5); aaZig(K, 18.6, 1.4, 23.4, 3.2, 3, .7, 'sky', 5);   // 깃 끝 사이 번개
+  K.shape(aaEll(16, 21, 13.6, 4), 'slate', { n: 'dome', bevel: 1.2, lift: -.15, tex: aaFelt });   // 챙
+  K.shape((x, y) => aaEll(16, 18, 8.4, 7.6)(x, y) && y < 21, 'slate', { n: 'dome', bevel: 1.6, tex: aaFelt });   // 머리
+  K.shape(aaRect(7.6, 17.8, 24.4, 19.8), 'storm', { n: 'cyly', bevel: 0, lift: .1 });   // 띠
+  K.shape(aaPoly([[17.4, 13.4], [20.6, 13.4], [18.8, 16.6], [21, 16.6], [16.8, 22], [17.8, 18], [15.8, 18]]), 'brass', { n: 'flat', tx: -.3, ty: -.4, bevel: .5, lift: .4, shine: 1 });   // 놋쇠 번개 핀
+};
+AA_DRAW.arm_ch_h06 = K => {   // 천둥새깃 외투: 먹구름 빛 외투, 어깨에 걸친 천둥새 깃 덧옷 (깃이 두 줄로 겹치고 끝 금빛·번개 띠), 앞섶을 따라 금실 번개 무늬
+  const body = aaPoly([[8.6, 7], [12.6, 6], [16, 9], [19.4, 6], [23.4, 7], [27.4, 10], [29.4, 22], [25.8, 22.6], [24.8, 14], [25.6, 27], [26.4, 29.4], [5.6, 29.4], [6.4, 27], [7.2, 14], [6.2, 22.6], [2.6, 22], [4.6, 10]]);
+  K.shape(body, 'slate', { n: 'cylx', bevel: 1.2, tex: aaFelt });
+  K.line(16, 9, 16, 29, 'storm', 1);
+  for (const sd of [-1, 1]) aaZig(K, 16 + sd * 1.6, 13, 16 + sd * 1.6, 29, 6, .9, 'gold', 5);   // 금실 번개 무늬
+  const fea = (x, y, w, h, lift, mat) => { K.shape(aaPoly([[x - w, y], [x + w, y], [x + w * .7, y + h * .75], [x, y + h], [x - w * .7, y + h * .75]]), mat, { n: (px) => [(px - x) * .2, -.25, .9], bevel: .6, lift }); K.line(x, y + .4, x, y + h - 1, 'slate', 5); K.px(x, y + h - .6, 'gold', 4); };
+  for (let i = 0; i < 8; i++) fea(4.6 + i * 3.25, 10.6, 1.9, 6.4, .1, i & 1 ? 'storm' : 'slate');   // 깃 덧옷 아래 줄
+  for (let i = 0; i < 7; i++) fea(6.2 + i * 3.25, 6.6, 2, 6, .2, i & 1 ? 'slate' : 'storm');   // 위 줄
+  K.shape(aaEll(16, 7, 3.4, 1.6), 'dark', { n: 'flat', bevel: 0, edge: false });
+  aaZig(K, 4, 17, 8, 15, 2, .8, 'sky', 5);
+};
+AA_DRAW.arm_gl_h06 = K => {   // 깃털 활 깍지: 먹빛 가죽 활 장갑, 손목에 두른 천둥새 솜깃 (끝 금빛), 손가락 끝에서 탁 튀는 파란 불꽃
+  K.shape(aaPoly([[8, 13.6], [21, 13], [21.8, 22.4], [16, 23.6], [8.6, 22.2]]), 'jet', { n: 'dome', bevel: 1.6, tex: aaFelt });
+  [[[10, 14], [9.6, 9.4], [9.8, 6.6]], [[13, 13.4], [12.8, 8], [13, 5]], [[16, 13.4], [16, 8], [16.2, 5.2]], [[19, 13.8], [19.4, 9.4], [19.6, 7]]].forEach((p, i) => K.tube(p, 1.4, 'jet', { lift: i === 3 ? -.1 : 0, ring: t => (t > .45 && t < .52 ? -.3 : 0) }));
+  K.tube([[8.6, 20], [5.6, 16.4], [4.6, 12.4]], [2, 1.6], 'jet', {});
+  for (let i = 0; i < 8; i++) { const x = 6.6 + i * 2.2, p = [[x, 22.4], [x + (i - 3.5) * .5, 26.6], [x + (i - 3.5) * .9, 30.4]]; aaQuill(K, p, 1.5, i & 1 ? 'storm' : 'slate', { lift: .1, band: 0, shaft: 'slate', shaftK: 5, tipMat: 'gold', tip: .2 }); }   // 손목 솜깃
+  aaZig(K, 13, 4.4, 9.4, 1, 3, .8, 'sky', 5); aaZig(K, 16.4, 4.4, 20.4, .8, 3, .8, 'sky', 5); K.px(9.8, 1, 'sky', 5).px(20.6, .8, 'sky', 5);   // 손끝 불꽃
+};
+AA_DRAW.arm_bt_h06 = K => {   // 천둥새깃 장화 (두 짝, 옆에서): 먹빛 가벼운 가죽 장화, 발목 바깥에 뒤로 뻗은 천둥새 날개깃 셋 (번개 띠·금빛 끝), 밑창의 번개 자국
+  const one = (dx, dy, lift, wing) => {
+    const X = x => x + dx, Y = y => y + dy;
+    K.shape(aaPoly([[X(7.4), Y(4.4)], [X(15.4), Y(4.4)], [X(15.8), Y(17)], [X(20.6), Y(18.6)], [X(25), Y(20.4)], [X(26), Y(23.4)], [X(6.4), Y(23.4)], [X(6.4), Y(17)]]), 'jet', { n: 'cylx', bevel: 1.4, lift: lift - .05, tex: aaFelt });
+    K.shape(aaRect(X(6.2), Y(4), X(16), Y(6)), 'storm', { n: 'cyly', bevel: 0, lift: lift + .1 });
+    aaZig(K, X(7), Y(23), X(25), Y(23), 6, .6, 'sky', 4);   // 밑창 번개 자국
+    if (wing) for (const [y, L, a] of [[12, 9, -.5], [14, 10, -.25], [16, 8.6, 0]]) aaTFeather(K, [[X(10), Y(y)], [X(10 - L * .55), Y(y - L * .4 + a * 4)], [X(10 - L), Y(y - L * .7 + a * 6)]], 1.6, lift + .3);   // 발목 날개깃
+  };
+  one(6.4, -1.4, -.25, false);
+  one(1, 4.6, 0, true);
+};
+AA_DRAW.arm_ck_n11 = K => {   // 폭풍깃 망토: 천둥새 깃을 겹겹이 엮은 먹구름 빛 망토 (깃대 하늘빛), 비스듬히 가로지르는 번개, 목둘레에 세운 끝이 금빛인 긴 깃
+  K.shape(aaPoly([[10.6, 7], [21.4, 7], [26.6, 13], [29, 27], [3, 27], [5.4, 13]]), 'storm', { n: 'cylx', bevel: 1, lift: -.2 });
+  const fea = (x, y, w, h, lift, i) => { K.shape(aaPoly([[x - w, y], [x + w, y], [x + w * .7, y + h * .75], [x, y + h], [x - w * .7, y + h * .75]]), i % 3 === 1 ? 'slate' : 'storm', { n: (px) => [(px - x) * .18, -.25, .9], bevel: .7, lift }); K.line(x, y + .6, x, y + h - 1.2, 'slate', 5); K.px(x, y + h - .8, 'gold', 4); };
+  [[21, 8, 1.9, 8.4, 3.4, 25.2], [16, 7, 2, 7.6, 4.8, 23.8], [11, 6, 2, 7, 6.4, 22.4]].forEach(([y, n, w, h, xa, xb], r) => { for (let i = 0; i < n; i++) fea(xa + (xb - xa) * i / (n - 1) + (r & 1) * .4, y, w, h, -.1 + r * .08, i + r); });
+  aaZig(K, 6, 13, 25, 23, 7, 1.6, 'sky', 3); aaZig(K, 6, 15, 25, 25, 7, 1.6, 'sky', 3); aaZig(K, 6, 14, 25, 24, 7, 1.6, 'sky', 5);   // 가로지르는 번개 (둘레 빛)
+  for (let i = 0; i < 9; i++) { const a = Math.PI * (1.06 - i / 8 * 1.12), x0 = 16 + Math.cos(a) * 5, y0 = 9 - Math.sin(a) * 1.4; aaQuill(K, [[x0, y0], [16 + Math.cos(a) * 8.6, 9 - Math.sin(a) * 4.4 - 1], [16 + Math.cos(a) * 10.6, 9 - Math.sin(a) * 6.6 - 2.2]], 1.3, i & 1 ? 'slate' : 'storm', { lift: .3, band: 0, shaft: 'slate', shaftK: 5, tipMat: 'gold', tip: .22 }); }   // 금빛 끝 긴 깃
+  K.shape(aaEll(16, 9, 3.6, 1.4), 'dark', { n: 'flat', bevel: 0, edge: false });
+};
+AA_DRAW.acc_rg_h06 = K => {   // 천둥새 깃 반지: 은가락지 위에 선 천둥새 깃 한 가닥 (번개 띠·금빛 끝), 깃 둘레를 맴도는 작은 번개
+  aaRing(K, 16, 23, 2.4, [9, 5], [7.2, 3.4], 'silver', { shine: 1, sharp: 9 });
+  K.shape(aaEll(16, 18.4, 2.6, 1.6), 'brass', { n: 'dome', bevel: 0, lift: .2, shine: 1 });
+  aaTFeather(K, [[16, 18], [17.4, 11], [19.2, 3.4]], 2.6, .2);
+  aaZig(K, 9.6, 14, 12.6, 6, 3, .9, 'sky', 5); aaZig(K, 22.6, 16, 24.2, 9, 3, .9, 'sky', 5); K.px(12.6, 5.6, 'mist', 5).px(24.4, 8.6, 'mist', 5);   // 맴도는 번개
+};
+AA_DRAW.acc_nk_h06 = K => {   // 천둥새 깃 목걸이: 놋쇠 줄, 번개를 새긴 놋쇠 원판, 그 밑에 매단 천둥새 깃 세 가닥 (번개 띠·금빛 끝)
+  const cord = t => { const a = Math.PI * (1 - t); return [16 + Math.cos(a) * 12, 1 + Math.sin(a) * 8.6]; };
+  const pts = []; for (let k = 0; k <= 12; k++) pts.push(cord(k / 12));
+  K.tube(pts, .6, 'brass', { lift: .1, ring: t => ((t * 34 | 0) % 2 ? -.35 : .2), shine: .6 });
+  for (const [p, w] of [[[[13.6, 13], [11.6, 20], [10, 26.4]], 2], [[[16, 14], [16.2, 21.6], [16.4, 29]], 2.3], [[[18.4, 13], [20.4, 20], [22, 26.4]], 2]]) aaTFeather(K, p, w, .05);
+  K.shape(aaEll(16, 11, 4.4, 4.2), 'brass', { n: 'dome', bevel: 1, lift: .3, shine: 1, sharp: 8 });   // 놋쇠 원판
+  K.shape(aaPoly([[16.6, 7.8], [14.4, 11.4], [16.2, 11.4], [15, 14.4], [17.8, 10.4], [16, 10.4], [17.4, 7.8]]), 'brass', { n: 'flat', bevel: 0, lift: -.6 });   // 새긴 번개
+  K.px(14, 9, 'brass', 5);
+};
+AA_DRAW.acc_rl_h06 = K => {   // 번개 맞은 화살촉: 번개에 녹아 유리처럼 굳은 하늘빛 화살촉 (금이 간 결, 그을린 화살대 토막), 안에 갇혀 튀는 번개
+  K.tube([[5, 29], [11, 21]], 1.2, 'dark', { lift: -.1, ring: t => (t > .7 ? -.4 : 0) });   // 그을린 화살대 토막
+  K.shape(aaPoly([[10, 22.6], [12.4, 15], [20.6, 4], [17, 17.6], [13.6, 23.4]]), 'ice', { n: (x, y) => (x + y > 30 ? [.4, -.3, .85] : [-.4, -.45, .8]), bevel: .8, lift: .2, shine: 1, sharp: 9 });   // 유리처럼 녹아 굳은 촉
+  K.shape(aaPoly([[11.6, 20.6], [13, 17], [8, 16.4], [9.4, 19.6]]), 'ice', { n: 'flat', tx: -.4, bevel: .5, lift: .1 }); K.shape(aaPoly([[14.6, 21.6], [15.6, 18], [19, 21.6], [16.4, 23]]), 'ice', { n: 'flat', ty: .3, bevel: .5, lift: .1 });   // 녹아 흘러내린 미늘
+  aaZig(K, 12.6, 20, 19, 7.4, 5, .9, 'sky', 5);   // 안에 갇힌 번개
+  aaZig(K, 20.6, 4, 26, 2, 3, .8, 'sky', 5); aaZig(K, 18.4, 12, 25.6, 14, 3, .8, 'sky', 4); aaZig(K, 9, 17, 4, 12, 3, .8, 'sky', 4);   // 튀는 번개
+  K.px(26.2, 2, 'mist', 5).px(4, 11.6, 'mist', 5);
 };
 function iconPixels(baseId) {
   { const aa = armorArt(baseId); if (aa) return aa; }   // 방어구·장신구 중 따로 그린 것 (12/10)

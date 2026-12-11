@@ -5382,18 +5382,18 @@ function drawHl() {
       const o = pix[i]; pix[i] = rgb((o & 255) * (1 - k2) + c2[0] * k2, (o >> 8 & 255) * (1 - k2) + c2[1] * k2, (o >> 16 & 255) * (1 - k2) + c2[2] * k2);
     } }
 }
-/* 폰 스킬 버튼 배치(12/4): 공격 둘레 네 칸 × 두 쪽 = 단축키 칸(2~9) 가운데 그 무기로 쓸 수 있는 것을 앞에서부터 차례로 (PC 단축키 칸과 같은 C.hotbar).
+/* 폰 스킬 버튼 배치(12/4): 공격 둘레 네 칸 × 두 쪽 = 단축키 칸(2~9) 가운데 그 무기로 쓸 수 있는 것을 앞에서부터 차례로 (PC 단축키 칸과 같은 그 무기 줄 C.hotbars[무기], 12/11부터 무기마다 따로).
    arcIdx(무기): 그 차례의 단축키 칸 번호들, arcPlace(스킬, 자리): 그 자리에 놓기(있던 스킬과 맞바꿈, 빈 자리면 맨 뒤), arcClear: 그 자리 비우기 */
 function arcOk(id, k) {
   const s = SKILLS[id]; if (!s || s.passive) return false;
   if (s.w === 'shield' || k === weaponKind()) return hotUsable(id);
   return s.w === k && (rankOf(id) > 0 || pickOf(s.w, s.tier) === id);
 }
-function arcIdx(k = weaponKind()) { const L = []; hotbar().forEach((id, i) => { if (id && arcOk(id, k)) L.push(i); }); return L; }
+function arcIdx(k = weaponKind()) { const L = []; hotbar(k).forEach((id, i) => { if (id && arcOk(id, k)) L.push(i); }); return L; }
 const arcName = pos => `${(pos >> 2) + 1}쪽 ${(pos & 3) + 1}번`;
 function arcPlace(id, pos, k = weaponKind()) {
-  const hb = hotbar(); let L = arcIdx(k);
-  if (pos < L.length) { hotPlace(id, L[pos]); return ''; }
+  const hb = hotbar(k); let L = arcIdx(k);
+  if (pos < L.length) { hotPlace(id, L[pos], k); return ''; }
   const from = hb.indexOf(id); if (from >= 0) hb[from] = null;   // 이미 놓인 스킬을 빈 자리로: 빼고 맨 뒤에
   L = arcIdx(k); const last = L.length ? L[L.length - 1] : -1;
   let i = hb.findIndex((v, j) => !v && j > last), note = '';
@@ -5404,8 +5404,8 @@ function arcPlace(id, pos, k = weaponKind()) {
   for (const t of arcIdx(k)) if (t > i) { hb[i] = hb[t]; hb[t] = id; i = t; }   // 앞쪽 빈 칸에 들어갔으면 뒤의 스킬과 차례로 바꿔 맨 뒤로 (누른 자리와 버튼 차례가 같게)
   saveDirty = true; skillBarKey = ''; return note;
 }
-function arcClear(pos, k = weaponKind()) { const L = arcIdx(k), hb = hotbar(); if (pos < L.length) { hb[L[pos]] = null; saveDirty = true; skillBarKey = ''; } }
-function arcPosOf(id, k = weaponKind()) { return arcIdx(k).indexOf(hotbar().indexOf(id)); }
+function arcClear(pos, k = weaponKind()) { const L = arcIdx(k), hb = hotbar(k); if (pos < L.length) { hb[L[pos]] = null; saveDirty = true; skillBarKey = ''; } }
+function arcPosOf(id, k = weaponKind()) { return arcIdx(k).indexOf(hotbar(k).indexOf(id)); }
 function touchFlip() {
   if ((touch.pages || 1) < 2) return;
   touch.page = (touch.page + 1) % touch.pages; touch.t = 0; sound('pick');
@@ -12450,12 +12450,29 @@ function skillIconURL(id) {
   const url = c.toDataURL(); skillIconCache.set(id, url); return url;
 }
 // 단축키 칸 2~9: skills dragged in from the U window. A skill only fires with its own weapon (or shield) in hand.
+/* 12/11 단축키 칸은 무기 종류마다 따로(C.hotbars[종류] = 8칸): 무기 세트 1에 둔기·2에 대검을 들고 둔기 칸을 채우면 대검 칸이 빠지던 것(한 줄을 같이 썼음).
+   무기를 바꿔 들면 그 무기의 칸이 나오고, 방패 스킬은 든 무기 쪽 칸에. 예전 저장의 한 줄(C.hotbar)은 처음 읽을 때 스킬 무기대로 같은 자리에 나눠 담아요 */
 const HOT_N = 8, HOT_KEYS = ['2', '3', '4', '5', '6', '7', '8', '9'];
-function hotbar() {
-  if (!C.hotbar || C.hotbar.length !== HOT_N) C.hotbar = Array(HOT_N).fill(null);
-  const hb = C.hotbar; for (let i = 0; i < HOT_N; i++) if (hb[i] && isUlt(hb[i])) hb[i] = null;   // 궁극기는 R 하나뿐: 예전 저장에서 단축키 칸에 올라간 궁극기는 내려요
+const kindOfMain = m => (m ? BASES[m.base] && BASES[m.base].kind : 'fist') || 'slash';   // weaponKind()와 같은 셈 (무기 세트 쪽에도)
+const hotKind = k => k && k !== 'shield' && MASTERY_KINDS.includes(k) ? k : weaponKind();   // 칸 줄 이름: 방패·모르는 값은 든 무기
+const hotKindOf = id => hotKind(SKILLS[id] && SKILLS[id].w);   // 그 스킬이 놓이는 칸 줄
+function hotbars() {
+  if (C.hotbars) return C.hotbars;
+  const H = C.hotbars = {}, old = Array.isArray(C.hotbar) ? C.hotbar : null; delete C.hotbar;
+  const bar = q => H[q] || (H[q] = Array(HOT_N).fill(null));
+  if (old) {   // 예전 한 줄: 자리 그대로 제 무기 줄에, 방패 스킬은 두 무기 세트의 무기 줄에
+    const sets = [...new Set([weaponKind(), kindOfMain(C.swapSet && C.swapSet.main)])];
+    old.forEach((id, i) => { const s = id && SKILLS[id]; if (!s || i >= HOT_N) return; for (const q of s.w === 'shield' ? sets : [s.w]) { const hb = bar(q); if (!hb[i]) hb[i] = id; } });
+  } else for (const k of MASTERY_KINDS) { const pk = (skillState().picks || {})[k] || {}; for (const t of SKILL_TIERS) if (pk[t] && t !== 15) hotPlace(pk[t]); }   // 단축키 칸이 생기기 전 저장: 고른 스킬을 앞에서부터
+  return H;
+}
+function hotbar(k) {
+  const H = hotbars(); k = hotKind(k);
+  if (!H[k] || H[k].length !== HOT_N) H[k] = Array(HOT_N).fill(null);
+  const hb = H[k]; for (let i = 0; i < HOT_N; i++) if (hb[i] && isUlt(hb[i])) hb[i] = null;   // 궁극기는 R 하나뿐: 예전 저장에서 단축키 칸에 올라간 궁극기는 내려요
   return hb;
 }
+function hotDrop(id) { const H = hotbars(); for (const q in H) { const hb = H[q], i = hb.indexOf(id); if (i >= 0) hb[i] = null; } }   // 모든 무기 줄에서 빼기
 /* 궁극기(무기 숙련도 20)는 무기마다 하나만 R에 놓여요. 다른 궁극기를 고르면 그것으로 바뀌고,
    쓰던 궁극기의 남은 재사용 대기는 새 궁극기가 이어받아요(싸우다 바꿔 두 번 쓰지 않게) */
 function isUlt(id) { const s = SKILLS[id]; return !!s && s.tier === 20 && s.w !== 'shield'; }
@@ -12466,19 +12483,14 @@ function ultEquip(id) {
   if (old && (G.cds[old] || 0) > (G.cds[id] || 0)) { G.cds[id] = G.cds[old]; (G.cdFull = G.cdFull || {})[id] = (G.cdFull[old] || G.cds[old]); }
   saveDirty = true; skillBarKey = ''; return true;
 }
-function placeMsg(id, key) { return isUlt(id) ? `${SKILLS[id].name} → R 궁극기` : `${SKILLS[id].name} → ${key}번`; }
+function placeMsg(id, key) { const q = hotKindOf(id); return isUlt(id) ? `${SKILLS[id].name} → R 궁극기` : `${SKILLS[id].name} → ${q !== weaponKind() ? MASTERY_NAME[q] + ' 칸 ' : ''}${key}번`; }
 function hotUsable(id) { const s = SKILLS[id]; if (!s) return false; if (s.w === 'shield') return hasShield() && (rankOf(id) > 0 || pickOf('shield', s.tier) === id); return s.w === weaponKind() && (rankOf(id) > 0 || pickOf(s.w, s.tier) === id); }
-function hotPlace(id, i) {
+function hotPlace(id, i, k = hotKindOf(id)) {   // k: 놓을 무기 줄 (기본은 그 스킬의 무기, 방패 스킬은 든 무기)
   if (isUlt(id)) { ultEquip(id); return; }   // 궁극기는 단축키 칸 대신 R
-  const hb = hotbar(), from = hb.indexOf(id);
+  const hb = hotbar(k), from = hb.indexOf(id);
   if (i == null) { if (from >= 0) return; i = hb.indexOf(null); if (i < 0) return; }
   if (from >= 0) hb[from] = hb[i];   // dragging onto a filled slot swaps the two
   hb[i] = id; saveDirty = true; skillBarKey = '';
-}
-function hotSeed() {   // first time: whatever the old keys held goes into 2, 3, 4, 5, 6
-  if (C.hotbar) return;
-  hotbar();
-  for (const k of MASTERY_KINDS) { const pk = (skillState().picks || {})[k] || {}; for (const t of SKILL_TIERS) if (pk[t] && t !== 15) hotPlace(pk[t]); }
 }
 function slotSkill(slot) {
   if (slot[0] === 'h') { const id = hotbar()[+slot.slice(1)]; return id && hotUsable(id) ? id : null; }
@@ -13425,7 +13437,6 @@ function evDeath(e) {
 }
 function updateSkillBar() {
   const bar = $('skillbar'); if (!bar) return;
-  hotSeed();
   const hb = hotbar();
   const html = hb.map((id, i) => {
     const s = id && SKILLS[id], ok = s && hotUsable(id), cd = ok ? Math.max(0, G.cds[id] || 0) : 0, cdf = s && cd > 0 ? Math.round(Math.min(1, cd / ((G.cdFull && G.cdFull[id]) || s.cd || 1)) * 20) * 5 : 0, mc = s ? manaCost(id) : 0, lowMp = ok && (G.player.mp ?? ST.maxMp) < mc;
@@ -13726,7 +13737,7 @@ function renderSkills(box) {
   if (!skSel || !SKILLS[skSel] || SKILLS[skSel].w !== k) skSel = (list.find(s => rankOf(s.id) > 0 && !s.passive) || list.find(s => masteryLv(k) >= s.tier) || list[0] || {}).id || null;
   const order = SKILL_TIERS.flatMap(t => list.filter(s => s.tier === t));   // 오른쪽 목록 차례 (←→↑↓·◂▸)
   box.dataset.sksel = skSel || '';
-  const M = masteryLv(k), pts = pointsLeft(k), hb = hotbar(), touchArc = touchy && !!touch.el;   // touchArc: 폰은 단축키 2~9 대신 공격 둘레 버튼 자리
+  const M = masteryLv(k), pts = pointsLeft(k), hb = hotbar(k), touchArc = touchy && !!touch.el;   // touchArc: 폰은 단축키 2~9 대신 공격 둘레 버튼 자리
   const rerender = () => renderSkills(box);
   const say = (t, d) => { setStatus(t, d); skNote = t; skNoteT = performance.now(); };   // 창이 화면을 다 덮어서 알림은 미리보기 아래 줄에도
   const pick = id => { if (!id || !SKILLS[id]) return; if (SKILLS[id].w !== skView) skView = SKILLS[id].w; if (skSel !== id) { skSel = id; sound('pick'); } rerender(); };
@@ -13926,7 +13937,7 @@ function renderSkills(box) {
   } else {
     const can = placeable(s), at = s ? hb.indexOf(s.id) : -1;
     const uh = s && isUlt(s.id) && rankOf(s.id) > 0 ? (s.w !== wk ? `${MASTERY_NAME[s.w]} 궁극기 · 그 무기를 들면 R` : ultId() === s.id ? `${s.name} · 지금 R 궁극기` : `R 칸을 누르면 ${s.name}(으)로 바뀌어요 · 궁극기는 하나만`) : '';
-    eq.innerHTML = `<h4>장착 칸 <small>${uh || (can ? (at >= 0 ? `${s.name} · 지금 ${HOT_KEYS[at]}번 · 같은 칸을 누르면 빼요` : `${s.name}을(를) 놓을 칸을 누르세요`) : '스킬을 끌어다 놓거나 고르고 칸을 누르세요 · 우클릭으로 비우기')}</small></h4>`;
+    eq.innerHTML = `<h4>장착 칸${k !== wk && k !== 'shield' ? ` · ${MASTERY_NAME[k]}` : ''} <small>${uh || (can ? (at >= 0 ? `${s.name} · 지금 ${HOT_KEYS[at]}번 · 같은 칸을 누르면 빼요` : `${s.name}을(를) 놓을 칸을 누르세요`) : '스킬을 끌어다 놓거나 고르고 칸을 누르세요 · 우클릭으로 비우기')}</small></h4>`;
     const g = document.createElement('div'); g.className = 'hk' + (can ? ' can' : '');
     hb.forEach((id, i) => {
       const x = id && SKILLS[id], c = document.createElement('div');
@@ -13944,7 +13955,7 @@ function renderSkills(box) {
       if (x) {
         c.draggable = true;
         c.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'hot:' + i); ev.dataTransfer.effectAllowed = 'move'; });
-        c.addEventListener('dragend', ev => { if (ev.dataTransfer.dropEffect === 'none' && hotbar()[i] === id) { hotbar()[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); say(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); updateSkillBar(); rerender(); } });
+        c.addEventListener('dragend', ev => { if (ev.dataTransfer.dropEffect === 'none' && hb[i] === id) { hb[i] = null; saveDirty = true; skillBarKey = ''; sound('pick'); say(`${HOT_KEYS[i]}번 칸을 비웠어요`, 1.2); updateSkillBar(); rerender(); } });
         c.addEventListener('pointerenter', () => { hoverSkill = id; });
         c.addEventListener('pointerleave', () => { if (hoverSkill === id) hoverSkill = null; });
       }
@@ -23559,7 +23570,7 @@ function resetSkills(k) {
   const st = skillState(), mine = SKILL_LIST.filter(s => s.w === k), spent = mine.reduce((a, s) => a + rankOf(s.id), 0);
   if (!spent) { townMsg('찍은 스킬이 없어요.'); return; }
   if (!pay(skillResetCost(k))) return;
-  for (const s of mine) { delete st.ranks[s.id]; G.cds[s.id] = 0; const hb = hotbar(), i = hb.indexOf(s.id); if (i >= 0) hb[i] = null; }
+  for (const s of mine) { delete st.ranks[s.id]; G.cds[s.id] = 0; hotDrop(s.id); }
   st.picks[k] = {}; if (k === 'shield') st.cTier = null;
   skillBarKey = ''; equipChanged(); saveDirty = true; sound('level');
   townMsg(`${MASTERY_NAME[k]} 스킬 포인트 ${spent}점을 돌려받았어요.`); renderTown();

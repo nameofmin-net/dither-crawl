@@ -418,3 +418,11 @@
 - 확인: 툴팁·가방·도감 오류 없음, 훈련장에서 canyon1·canyon2에 세워 찍음. 해적선(pirate1)엔 출구가 없어 나침반 바늘이 안 나옴(보스방도 없으면 그대로).
 - 사진: project-files/rogue-gear/rogue-canyon-before-after.png·rogue-canyon-equipped.png
 - 다음: 4 성채·서리 구간.
+
+## 12/11 도적 장비 4구간: 성채 (밀정 8개)
+- 새 장비 8개(무너진 성채 region 4, 전부 새로): arm_hd_r04 밀정 두건(두건 + mask 복면, monocle 오른눈 놋쇠 외알 안경: 굵은 테·푸른 알이 가끔 하얗게 번뜩·깃까지 늘어진 사슬), arm_ch_r04 밀정의 검은 가죽옷(collarUp 세운 깃, buckles 가슴을 가로지르는 가죽 띠 셋·네모 은 버클, vials 왼허리 약병 셋 초록·보라·호박), arm_gl_r04 밀정 장갑(hblade 오른 팔뚝 아래 쇠 칼집, 3.6초마다 칼날이 손 너머로 철컥 튀어나와 1.2초 머묾, 휘두를 때(pose.ikRW>.5)도 나옴), arm_bt_r04 소리 없는 장화(wraps + wrapTie 검은 매듭, steps 'hush'), arm_ck_r04 밀정의 검은 망토(CLOAK_STYLE.spy: collar 'stand' 세운 깃, linC 남색 안감, fade 단, stealth: 가만히 선 시간 S.still(속도·도는 빠르기·비틀림 속도 S.tlv로 판단)이 .8초를 넘으면 망토가 디더로 비어 그림자로 녹아듦, 최대 .7), acc_rg_r04 밀정의 독 반지(poison: 손 밑에 독방울이 맺혀 떨어지고 땅에서 튐·위로 독 거품), acc_nk_r04 밀정의 인식 목걸이(eye: 은 테 마름모 검은 쇠패 가운데 보랏빛 눈이 두리번·4초마다 깜빡), acc_rl_r04 훔친 성채 열쇠(bigKey: 왼허리에 매단 큰 금 열쇠·남색 끈 꼬리표, 흔들리고 가끔 번쩍).
+- 아이콘 32칸 8개(items.js AA_DRAW, 새 램프 jet·venom). 빛 GEAR_GLOW: 독 반지 초록·눈 목걸이 보라·열쇠 금 반짝. 발자국 GSTEP 'hush'(자국 없이 잠깐 그늘 → 검보랏빛 알갱이가 피어올라 흩어짐, 1초). 성채 셋이면 기존 금빛 먼지 기운.
+- heroLook: monocle·buckles·vials·hblade·wrapTie·neckEye·relicKey·poison. cloakCols lin은 st.linC가 있으면 그것.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 castle2에 세워 찍음(망토 숨기는 뒤에서 막 멈춤 / 2.5초 가만히 비교).
+- 사진: project-files/rogue-gear/rogue-castle-before-after.png·rogue-castle-equipped.png
+- 다음: 5 오우거·화산 구간.

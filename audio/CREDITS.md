@@ -84,3 +84,7 @@ pixel-plays의 mp3 음악은 쓰지 않았어요. 신스 효과음(SOUNDS2)은 �
   - Breaking Rock (themightyglider) · Various Sound Effects (0) break_stone: 늦춰서 아래쪽 무게·땅울림
   - 직접 합성(numpy): 아래로 떨어지는 낮은 '쿵', 처음 0.3초에 몰린 짧은 잔금(울리지 않아 유리처럼 남지 않음)
 - **정령 매 울음 (12/4, 직접 합성 · CC0)**: `tools/dnsfx.py`의 `hawk_cry`(키-이이야 매 울음: 높게 터졌다 쉰 소리로 내려앉는 FM 음 + 숨소리 잡음 + 짧은 메아리)를 numpy로 합성해 −20 LUFS mp3로
+- **일레븐랩스 스킬 효과음 (12/11, ElevenLabs Sound Effects v3 · CC0 아님)**: 일레븐랩스 커넥터(MCP)의 효과음 노드(`eleven_text_to_sound_v3`)로 소리마다 후보 넷을 만들어 저장소 주인이 미리듣기에서 고른 것. Starter 요금제를 구독하는 동안 만들어 일레븐랩스 약관상 상업 이용이 돼요(다른 곳에 가져다 쓰려면 저장소 주인에게 물어봐 주세요). `tools/elevensfx.py`가 앞뒤 무음을 자르고 끝 페이드, −16 LUFS·모노 96 kbps mp3로 바꿔요. 보낸 글(영어)은 그 파일의 LIST에
+  - `el_giant_rise`(거신 강림: 불기둥·땅울림·포효), `el_giant_slam`(달군 쇠메가 땅을 찍는 '쾅-치익'), `el_orb_gather`(쇳물 구슬로 바위가 빨려 드는 소용돌이), `el_orb_boom`(불붙은 바위가 떨어져 터짐)
+  - `el_whoosh`(묵직한 휘두르기: SFX sk_whoosh·sk_swing·sk_swing_h), `el_shadow_step`(그림자 순간이동: dg_shadow), `el_dagger_slice`(날 선 '쉭-챙': sk_stab), `el_bow_heavy`(굵은 시위·화살 바람: bw_heavy_shot·bw_kb_shot), `el_holy_pillar`(성가가 내리꽂혀 쿵·종: bw_judg)
+  - 2차: `el_boss_in`(보스 등장 짧은 곡)·`el_victory`(보스 처치 팡파르)는 일레븐랩스 **음악** 모델(`eleven_music_v2_5`, 연주곡)로, 운수 상자 미미 뽑기 `el_ga_open`(천막 들어감)·`el_ga_spin`(구슬 돌리기)·`el_ga_step`(등급 한 칸 오를 때, 칸마다 음을 높여 씀)·`el_ga_suck`(빛이 구슬로 빨려 듦)·`el_ga_epic`(에픽)·`el_ga_legend`(전설)·`el_ga_fail`(골드 모자람)·`el_ga_close`(천막 나감)는 효과음 v3로

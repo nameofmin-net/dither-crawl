@@ -435,4 +435,16 @@
 - 확인: 툴팁·가방·도감 오류 없음, 훈련장 castle2에 세워 찍음(망토 숨기는 뒤에서 막 멈춤 / 2.5초 가만히 비교).
 - 사진: project-files/rogue-gear/rogue-castle-before-after.png·rogue-castle-equipped.png
 - 다음: 5 오우거·화산 구간.
+
+## 12/11 일레븐랩스로 스킬 효과음 고도화
+- 사용자: "일레븐랩스 mcp로 스킬 사운드좀 고도화해보자". 일레븐랩스 커넥터(MCP, creative_* 도구)의 sfx 노드 `eleven_text_to_sound_v3`로 소리 9종 × 후보 4개(약 85크레딧, flow "Dither Crawl 스킬 효과음")를 만들고, 미리듣기 아티팩트(https://claude.ai/artifact/QqZxVo2VqKkA7fAgEbucuR, 지금 게임 소리와 같은 크기로 나란히)에서 사용자가 고름: giant_rise 2, giant_slam 3, orb_gather 2, orb_boom 1, whoosh 3, shadow_step 1, dagger_slice 4, bow_heavy 4, holy_pillar 3 → `audio/sfx/el_*.mp3`
+- 받는 주소 elevenlabsusercontent.com을 환경 네트워크 허용 목록에 더함(12/11). 원본·다듬은 후보·미리듣기는 프로젝트 파일 `sfx-eleven/`(raw·prev)
+- `tools/elevensfx.py`: prep(앞뒤 무음·페이드·−16 LUFS 모노 mp3) · now(지금 게임 소리를 SFX 겹대로 ffmpeg로 섞음) · page(미리듣기) · pick · `lufs 종류[:크기]…`(SFX 겹을 울린 크기 = SND_LUFS 값과 같은 방법) · gen(API 키로 직접 만들 때)
+- 게임에 잇기(크기는 예전 소리와 같게, SND_LUFS도 다시 잼): SFX sk_whoosh·sk_swing·sk_swing_h(스킬 휘두르기)는 el_whoosh, sk_stab(단검·창 찌르기)은 el_dagger_slice, bw_heavy_shot·bw_kb_shot은 el_bow_heavy(+쿵), bw_judg는 el_holy_pillar(+deep1). 새 SFX: giant_rise(smSumStart, 예전 rumble+fireball_boom), giant_slam(smGiantHit 예전 heavy, smSumHit 거신 강림 내리치기에도), orb_gather(smOrb 모을 때 한 번, 예전 .5초마다 rumble), orb_boom(운석 낙하 떨어질 때, 예전 fireball_boom+lava_hiss), dg_shadow(st_shadow·st_frenzy 시전 소리 + st_shadow 이어 건너가기 dgChain hopSnd)
+- 확인: 도감에서 sm_u_giant·sm_u_meteor·sm_leap·sm_quake·st_shadow·st_frenzy·st_vital·bw_kb·bw_heavy·bw_u_sky·sl_dash를 돌려 새 소리가 다 불리고 오류 0, el_* 9개 디코드 됨
+- 남은 것: 다른 무기(검·양손검·창·방패·격투·법사) 스킬, 피격음·처치음도 같은 방법으로 넓힐 수 있음
+- 2차(같은 날): "보스 시작 브금·미미 상점·보스 처치 브금" → 보스 등장·처치는 일레븐랩스 음악 모델(eleven_music_v2_5, 4.5·6초, 연주곡)로, 운수 상자 소리 9종과 레벨 업은 효과음 v3로 후보 넷씩. 안 고른 건 글을 바꿔 두 번 더 뽑음(tools/elevensfx.py LIST의 b=3·4, 후보 번호 i0부터). 고른 것: boss_in 3 · victory 3 · ga_open 4 · ga_step 4 · ga_epic 2 · ga_legend 3 · ga_close 1 · ga_spin 8 · ga_suck 5 · ga_fail 6. 레벨 업(levelup)·매직/레어(ga_r1·ga_r2)는 사용자가 지금 소리를 남기기로
+  - 잇기: game.js SFX boss_in·victory(el_*, duck 5·5.5), gacha.js SFX ga_open·ga_close·ga_spin·ga_step1~4(el_ga_step을 빠르기 1·1.12·1.26·1.41로, 3·4칸은 sparkle·shimmer 살짝)·ga_suck·ga_r3·ga_r4·ga_fail. 새 소리는 신스 겹 syn 0. 크기는 예전 겹과 같은 LUFS(±0.2)
+  - elevensfx.py: now가 신스 겹(SOUNDS2, gacha.js가 더한 것 포함)도 numpy로 흉내 내 섞음(syn_table·synth_wav), sfx_table이 gacha.js의 SFX 더하기도 읽음
+  - 확인: train.html에서 Gacha.open → 등급 1~4 강제로 뽑아 ga_spin·ga_step1~n·ga_suck(3·4)·ga_r{n} 순서대로, 골드 0이면 ga_fail, 닫으면 ga_close. el_* 19개 디코드, 페이지 오류 0 (헤드리스 rAF가 느려 등급 4는 실제 4초쯤 걸림)
 - 2026-12-11: 로딩 화면 불이 막 깜빡이던 것(사용자 제보) — loadfire.js 불 띠 키프레임(장 i를 i/N ~ (i+1)/N − 0.001%에 두고 넘김) 자리를 `toFixed(3)`로 반올림해서, 넘기는 틈(12.5µs)이 정확한 장 경계를 덮었음. 합성 스레드는 애니메이션 시작 + n·화면 간격에 값을 재는데 한 장(41.67ms)이 60Hz 2.5프레임·120Hz 5프레임·144Hz 6프레임이라 화면 프레임이 장 경계에 딱 걸리고, 그때 띠가 두 장 사이(위로 반올림된 경계는 67% 지점)에 서서 불이 상자 오른쪽으로 튄 잘린 장이 보였음(60Hz 초당 4번, 120Hz 8번). 헤드리스 녹화는 프레임 시각이 고르지 않아 안 보였음. 고침: 넘김을 장 경계보다 2ms 뒤로(FD, 흔한 화면 빈도 30~240Hz 프레임 시각에서 0.5ms 넘게 떨어짐), 틈은 4µs(FE, 크롬 합성은 µs로 반올림해서 1µs는 겹칠 수 있음), 자리는 소수 여섯째 자리. 첫 로딩의 % 숫자 띠·불 세기 묶음(holds)도 같은 자리 수·4µs 틈. 시험: 애니메이션을 멈추고 currentTime을 30·60·75·90·120·144·165·240Hz 프레임 시각(µs 반올림)에 세워 띠 transform이 256의 배수인지(전 60Hz 133/2000·144Hz 111/2000 → 후 모두 0), 첫 로딩 10초 60·144Hz(숫자 반 칸 전 2 → 0), 녹화로 첫 로딩·지역 이동 그대로. 사진: project-files/loadfire-flicker/60Hz-프레임-전후.png

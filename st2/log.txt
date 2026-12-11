@@ -1,0 +1,30 @@
+   0.41s navigated true about:blank
+   0.68s update up-to-date changed=0 err=""
+  11.39s navigated true https://nameofmin-net.github.io/dither-crawl/
+  23.66s shot shot1-title.png true
+  30.50s ChangeDisplaySettingsEx 800x600@64 → 0
+  30.54s display full 800x600
+  32.69s shot shot2-full.png true
+  32.72s display restored
+  32.80s display window 0x0
+  34.87s ChangeDisplaySettingsEx 800x600@64 → 0
+  34.92s display full 800x600
+  40.74s display restored
+  40.80s display window 0x0
+  40.81s fullscreen false
+  42.83s display window 0x0
+  45.16s display window 1024x576
+  46.68s display borderless 0x0
+  49.71s shot shot4-menu-borderless.png true
+  49.76s ChangeDisplaySettingsEx 800x600@64 → 0
+  49.78s display full 800x600
+  52.99s shot shot5-menu-full.png true
+  53.02s display restored
+  53.09s display window 0x0
+  55.51s display window 1280x720
+  57.31s shot shot6-menu-window.png true
+  57.38s open external https://example.com/popup
+  57.42s open external https://example.com/nav
+  57.47s navigated false https://nameofmin-net.github.io/dither-crawl/
+  59.44s login url http://localhost:51829/login#s=f9a7d71cdd75ee74540ceddfcc13b9a9
+  64.26s shot shot3-end.png true

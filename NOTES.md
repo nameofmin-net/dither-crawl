@@ -401,3 +401,11 @@
 - 어깨 갑옷(pauldron, 앞 겹이라 윗팔을 가림): 위에서 내려다본 동심원으로 판(lame)을 나눠 판마다 위 끝 빛·아래 끝 그늘 줄, 바깥 위로 솟은 테. 팔: 윗팔 맨살(limb), 팔꿈치 덮개 + 3px마다 틈 있는 강철 마디 팔뚝, 손은 손가락 없는 검은 장갑(sleeve·종 소매 없앰)
 - 의자 벨벳은 짙은 보라로(붉은 가시가 묻히지 않게). layer에 왼쪽·위 가장자리 옅은 찬 빛(검은 옷 윤곽). 유니크 대사 '제 모자 색' → '보랏빛이 잘 어울리네요'
 - 확인: 몸짓·뽑기 단계 전부, index·gallery·train 오류 0, 1080p 한 프레임 약 1.2ms. 사진 project-files/gacha/9-미미-마녀기사-비교.png
+
+## 12/11 일레븐랩스로 스킬 효과음 고도화
+- 사용자: "일레븐랩스 mcp로 스킬 사운드좀 고도화해보자". 일레븐랩스 커넥터(MCP, creative_* 도구)의 sfx 노드 `eleven_text_to_sound_v3`로 소리 9종 × 후보 4개(약 85크레딧, flow "Dither Crawl 스킬 효과음")를 만들고, 미리듣기 아티팩트(https://claude.ai/artifact/QqZxVo2VqKkA7fAgEbucuR, 지금 게임 소리와 같은 크기로 나란히)에서 사용자가 고름: giant_rise 2, giant_slam 3, orb_gather 2, orb_boom 1, whoosh 3, shadow_step 1, dagger_slice 4, bow_heavy 4, holy_pillar 3 → `audio/sfx/el_*.mp3`
+- 받는 주소 elevenlabsusercontent.com을 환경 네트워크 허용 목록에 더함(12/11). 원본·다듬은 후보·미리듣기는 프로젝트 파일 `sfx-eleven/`(raw·prev)
+- `tools/elevensfx.py`: prep(앞뒤 무음·페이드·−16 LUFS 모노 mp3) · now(지금 게임 소리를 SFX 겹대로 ffmpeg로 섞음) · page(미리듣기) · pick · `lufs 종류[:크기]…`(SFX 겹을 울린 크기 = SND_LUFS 값과 같은 방법) · gen(API 키로 직접 만들 때)
+- 게임에 잇기(크기는 예전 소리와 같게, SND_LUFS도 다시 잼): SFX sk_whoosh·sk_swing·sk_swing_h(스킬 휘두르기)는 el_whoosh, sk_stab(단검·창 찌르기)은 el_dagger_slice, bw_heavy_shot·bw_kb_shot은 el_bow_heavy(+쿵), bw_judg는 el_holy_pillar(+deep1). 새 SFX: giant_rise(smSumStart, 예전 rumble+fireball_boom), giant_slam(smGiantHit 예전 heavy, smSumHit 거신 강림 내리치기에도), orb_gather(smOrb 모을 때 한 번, 예전 .5초마다 rumble), orb_boom(운석 낙하 떨어질 때, 예전 fireball_boom+lava_hiss), dg_shadow(st_shadow·st_frenzy 시전 소리 + st_shadow 이어 건너가기 dgChain hopSnd)
+- 확인: 도감에서 sm_u_giant·sm_u_meteor·sm_leap·sm_quake·st_shadow·st_frenzy·st_vital·bw_kb·bw_heavy·bw_u_sky·sl_dash를 돌려 새 소리가 다 불리고 오류 0, el_* 9개 디코드 됨
+- 남은 것: 다른 무기(검·양손검·창·방패·격투·법사) 스킬, 피격음·처치음도 같은 방법으로 넓힐 수 있음

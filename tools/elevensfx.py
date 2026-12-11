@@ -9,6 +9,7 @@
   python3 tools/elevensfx.py page            PREV/index.html 미리듣기 (아티팩트로 올림)
   python3 tools/elevensfx.py pick 이름 번호   고른 후보를 audio/sfx/el_{이름}.mp3로
   python3 tools/elevensfx.py list            후보 표
+  python3 tools/elevensfx.py lufs 종류[:크기]… game.js SFX 겹을 한꺼번에 울린 크기(LUFS): SND_LUFS·크기 맞출 때
 
 RAW·PREV는 저장소 밖(프로젝트 파일 sfx-eleven/)이라 스레드가 바뀌어도 남아요. 바꿀 땐 ELSFX_DIR.
 """
@@ -118,31 +119,45 @@ def sfx_table():
     return json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
 
 
+def mix(items, T, dst=None):
+    """SFX 겹을 sound()처럼 ffmpeg로 겹쳐 LUFS를 잼 (겹마다 첫 샘플, 빠르기는 범위 가운데, 신스 겹은 뺌).
+    items = [(SFX 이름, 시작 초, 크기)]. dst를 주면 -16 LUFS mp3로도 씀"""
+    ins, fl = [], []
+    for kind, t0, vol in items:
+        S = T.get(kind)
+        if not S: print('없는 SFX', kind); continue
+        r0, r1 = S.get('rate') or [.94, 1.06]
+        for L in S['L']:
+            names, v = L[0], L[1]; delay = L[2] if len(L) > 2 else 0; rate = L[3] if len(L) > 3 and L[3] else (r0 + r1) / 2
+            p = os.path.join(SFXDIR, names[0] + '.mp3')
+            if not os.path.exists(p): continue
+            k = len(ins) // 2; ins += ['-i', p]
+            ms = int((t0 + delay) * 1000)
+            fl.append(f'[{k}]aformat=channel_layouts=mono,asetrate={44100 * rate:.0f},aresample=44100,adelay={ms}:all=1,volume={v * vol:.3f}[a{k}]')
+    n = len(ins) // 2
+    if not n: return None
+    fl.append(''.join(f'[a{k}]' for k in range(n)) + f'amix=inputs={n}:normalize=0:duration=longest[o]')
+    with tempfile.TemporaryDirectory() as d:
+        w = os.path.join(d, 'm.wav')
+        subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *ins, '-filter_complex', ';'.join(fl), '-map', '[o]', '-ar', '44100', w], check=True)
+        if dst: return norm(w, dst, 'areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.02,areverse')
+        return lufs(w)
+
+
 def now():
-    """지금 소리: 그 순간 sound()가 부르는 SFX 겹을 ffmpeg로 겹침 (겹마다 첫 샘플, 빠르기는 범위 가운데, 신스 겹은 뺌)"""
+    """지금 소리: 그 순간 sound()가 부르는 SFX 겹 → PREV/now_{이름}.mp3"""
     os.makedirs(PREV, exist_ok=True)
     T = sfx_table()
     for c in LIST:
-        ins, fl = [], []
-        for kind, t0, vol in c['now']:
-            S = T.get(kind)
-            if not S: print('없는 SFX', kind); continue
-            r0, r1 = S.get('rate') or [.94, 1.06]
-            for L in S['L']:
-                names, v = L[0], L[1]; delay = L[2] if len(L) > 2 else 0; rate = L[3] if len(L) > 3 and L[3] else (r0 + r1) / 2
-                p = os.path.join(SFXDIR, names[0] + '.mp3')
-                if not os.path.exists(p): continue
-                k = len(ins) // 2; ins += ['-i', p]
-                ms = int((t0 + delay) * 1000)
-                fl.append(f'[{k}]aformat=channel_layouts=mono,asetrate={44100 * rate:.0f},aresample=44100,adelay={ms}:all=1,volume={v * vol:.3f}[a{k}]')
-        n = len(ins) // 2
-        if not n: continue
-        fl.append(''.join(f'[a{k}]' for k in range(n)) + f'amix=inputs={n}:normalize=0:duration=longest[o]')
-        with tempfile.TemporaryDirectory() as d:
-            w = os.path.join(d, 'm.wav')
-            subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *ins, '-filter_complex', ';'.join(fl), '-map', '[o]', '-ar', '44100', w], check=True)
-            I = norm(w, os.path.join(PREV, f"now_{c['name']}.mp3"), 'areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.02,areverse')
-        print('now', c['name'], f'{I:.1f} LUFS -> -16')
+        I = mix(c['now'], T, os.path.join(PREV, f"now_{c['name']}.mp3"))
+        if I is not None: print('now', c['name'], f'{I:.1f} LUFS -> -16')
+
+
+def measure(args):
+    """python3 tools/elevensfx.py lufs 종류[:크기] … — 한꺼번에 울린 크기(LUFS). game.js SND_LUFS를 맞출 때"""
+    T = sfx_table()
+    items = [(a.split(':')[0], 0, float(a.split(':')[1]) if ':' in a else 1) for a in args]
+    print(' + '.join(args), f'{mix(items, T):.1f} LUFS')
 
 
 PAGE = """<!DOCTYPE html>
@@ -261,6 +276,7 @@ if __name__ == '__main__':
     if cmd == 'gen': gen(rest)
     elif cmd == 'prep': prep()
     elif cmd == 'now': now()
+    elif cmd == 'lufs': measure(rest)
     elif cmd == 'page': page()
     elif cmd == 'pick': pick(rest[0], int(rest[1]))
     else:

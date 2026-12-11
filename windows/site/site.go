@@ -121,7 +121,7 @@ func (s *Site) Dir() string { return s.dir }
 
 // Eager: 처음에 받아 둘 파일인가. 개발 도구·문서·앱 파일·도감 사진·스킬 GIF는 부를 때만 받음.
 func Eager(p string) bool {
-	for _, pre := range []string{"tools/", "android/", "windows/", "gallery-shots/", "gallery-skills/"} {
+	for _, pre := range []string{"tools/", "android/", "windows/", "mac/", "gallery-shots/", "gallery-skills/"} {
 		if strings.HasPrefix(p, pre) {
 			return false
 		}
@@ -132,7 +132,7 @@ func Eager(p string) bool {
 		}
 	}
 	switch Ext(p) {
-	case "md", "py", "sh", "txt", "java", "keystore", "jks", "go", "mod", "sum", "exe", "apk", "syso":
+	case "md", "py", "sh", "txt", "java", "keystore", "jks", "go", "mod", "sum", "exe", "apk", "syso", "dmg":
 		return false
 	}
 	return true

@@ -402,6 +402,39 @@
 - 의자 벨벳은 짙은 보라로(붉은 가시가 묻히지 않게). layer에 왼쪽·위 가장자리 옅은 찬 빛(검은 옷 윤곽). 유니크 대사 '제 모자 색' → '보랏빛이 잘 어울리네요'
 - 확인: 몸짓·뽑기 단계 전부, index·gallery·train 오류 0, 1080p 한 프레임 약 1.2ms. 사진 project-files/gacha/9-미미-마녀기사-비교.png
 
+## 12/11 맥 앱 DMG (mac/)
+- 요청: "dmg파일로 하나 만들어 줘, 맥에서 실행하게". 윈도우 앱과 같은 틀(앱엔 게임 없음, 켤 때 main의 바뀐 파일만 받음)로 Go + cgo Objective-C(WKWebView) 앱을 만들고 GitHub 맥 러너에서 구움
+- windows/site·windows/login 패키지를 그대로 씀(mac/go.mod replace). WKWebView는 https 주소를 못 가로채서 앱 안 서버 http://localhost:47615/dither-crawl/ 로 내줌(고정 포트: localStorage가 주소마다 따로) — cloud.js HOST_OK·Firebase 승인 도메인에 localhost가 있어 구글 저장 그대로, 로그인은 윈도우처럼 기본 브라우저 왕복
+- 게임 쪽: inject.js가 DCApp {pc, os:'mac', toggleFull, isFull}, menu.js appKind 'mac'(「맥 앱」·창 모드/전체화면만·'dcfullchange'로 메뉴 다시, 조작표 「맥 앱은 ⌃⌘F도」)
+- 빌드 mac/build.sh(arm64+amd64 lipo, ad-hoc 서명, DMG에 Applications 바로가기·「처음 켤 때 읽어 주세요.txt」), 시험 .github/workflows/mac-app.yml(--selftest: 받기 8초·293개 → 타이틀·전체화면 켜고 끄기·나중 파일·로그인 서버·Host 막기·훈련장, 오류 0, 두 번째는 up-to-date 0.7초). 결과·DMG는 숨은 ref refs/dc-mac/{run_id}
+- 공증이 없어 처음 켤 때 게이트키퍼가 막음: 시스템 설정 → 개인정보 보호 및 보안 → 「그래도 열기」 또는 xattr -dr com.apple.quarantine. 프로젝트 파일 mac/DitherCrawl-1.0.dmg
+- 이어서 사용자: "파일 깃 링크 올려 줘". 릴리스는 이 세션에서 막혀 있어 윈도우 exe처럼 저장소 mac/dither-crawl.dmg로(Pages 주소). windows/site Eager에 mac/·dmg를 빼서 맥 앱이 제 DMG를 받지 않게 하고 다시 구움(깔린 윈도우 1.1·안드로이드는 예전 목록이라 DMG를 한 번 받아 감 — 안드로이드는 원래 windows exe도 받음)
+- 남은 것: 앱 새 판 알림(version.json)·DMG 받는 주소 없음, 인텔 맥 조각은 빌드만(러너는 애플 실리콘)
+
+## 12/11 도적 장비 · 거미·늪·고블린 구간 10개 (32x32 아이콘·착용 모습)
+- 새 장비 4개: 거미 동굴(region 8) arm_hd_r02 거미줄 복면(mask 은빛 실·web), 고블린 소굴(region 9) arm_gl_r02 소매치기 장갑(purse·hook)·acc_rg_r02 녹인 금화 반지(coinGold)·acc_nk_r02 도둑 열쇠 목걸이(keys). 아이콘·설명·모습만 새로: 기름 먹인 외투 arm_ch_002(collarUp·toggles)·늪 사공 조끼 arm_ch_n04(scarf·rope)·늪 장화 arm_bt_002(waders·mud·steps wet)·늪 사공 비옷 arm_ck_n04(cloak 'rain')·안개 넝마 망토 arm_ck_n05(tattered에 smoke 안개)·젖은 지도 조각 acc_rl_n04(map).
+- 재질 더함: gold(녹인 금화, AA_METAL)·oil(기름 먹인 천)·mud·parch(젖은 양피지). AA_DRAW는 「도적 · 거미·늪·고블린 구간」 묶음(iconPixels 앞).
+- 착용(game.js): drawHelm helmWeb(두건 아래 거미줄 가닥·오른쪽 실에 매달려 흔들리는 거미), 왼손목 동전 주머니(purse)·집게손가락 갈고리 골무(glovHook), 엄지로 튕겨 올리는 금화(coinGold, 2.8초마다 빙글 돌며 오르내림), 세운 깃(collarUp, 앞은 트임)·나무 단추(toggles), 오른어깨~허리 밧줄과 오른허리 타래·쇠갈고리(rope), 열쇠 넷 꾸러미(neckKeys), 왼허리에 꽂은 만 지도·붉은 끈·물방울(relicMap), leg()의 허벅지까지 오는 장화 목·끈·쇠고리와 진흙(waders·mud).
+- 망토: CLOAK_STYLE.rain(종 모양·hoodUp·drip 빗물, 무늬 'wet' = gloss보다 차분한 성긴 빗물 광), tattered에 smoke 옅은 안개. hoodUp 망토의 머리 두건 끝은 이제 style.peak가 있을 때만(그림자 두건 망토 peak 1, 비옷은 둥근 두건).
+- GEAR_GLOW: 반지 coinGold 금빛 반짝임.
+- 뒷모습 엉덩이 쪽 흰 조각은 장비 없이도 나오는 도적 기본 차림(이번 일과 무관).
+- 사진: project-files/rogue-gear/rogue-marsh-before-after.png·rogue-marsh-equipped.png.
+- 다음: 3 협곡·모래·해적 구간.
+
+## 12/11 도적 장비 · 협곡·모래·해적 구간 9개 (32x32 아이콘·착용 꾸밈)
+- 새 장비 2개(검은 돛 바다 region 12): arm_hd_r03 해적 복면 두건(helm 'bandana': 딱 붙게 싸맨 두건·접은 단·뒤 매듭, spots 흰 물방울, mask 검은 복면, tails 매듭 자락, earring 두 귀 금 고리), arm_ch_r03 갑판 가죽 조끼(vest, sailor 흰·남색 줄무늬 셔츠 = 소매와 앞 틈, vbtn 놋쇠 단추 두 줄, sash 검붉은 허리 천).
+- 기존 7개 그림·꾸밈 새로(협곡 region 2 그대로, 도적 어두운 색으로): 약탈자 장갑(studs 주먹 마디 구리 징·rag 오른손목 붉은 천 두 자락, imp crit 2 더함), 모래 장화(wraps 감은 천·sandfall 걸을 때 장화 목에서 흘러내리는 모래·steps dust, imp move 3 더함), 약탈자 붉은 망토(CLOAK_STYLE.raider: collar 'wolf' 검은 늑대 털 깃·pat 'claws' 등을 가른 뼈빛 세 줄, crestC로 문장·무늬 색 따로), 모래바람 두건 망토(CLOAK_STYLE.sandhood: 쓴 두건·veil 얼굴 가리개(투구 없을 때 helmMask로)·붉은 줄 둘·술 단·smoke 모래빛 모래바람), 모래알 반지(sandGrain 오른손에서 흘러내리는 모래알, GEAR_GLOW), 모래시계 목걸이(hourglass 놋쇠 틀 모래시계: 5초마다 모래가 다 떨어지면 휙 뒤집힘, GEAR_GLOW), 녹슨 나침반(compass 왼허리 뚜껑 열린 나침반 + 내 캐릭터 발밑에 다음 길(MAP.exits 마지막 = 앞 출구, 없으면 bossGate 방) 쪽을 가리키는 붉은 바늘, 마을 제외).
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장에서 canyon1·canyon2에 세워 찍음. 해적선(pirate1)엔 출구가 없어 나침반 바늘이 안 나옴(보스방도 없으면 그대로).
+- 사진: project-files/rogue-gear/rogue-canyon-before-after.png·rogue-canyon-equipped.png
+- 다음: 4 성채·서리 구간.
+
+## 12/11 도적 장비 4구간: 성채 (밀정 8개)
+- 새 장비 8개(무너진 성채 region 4, 전부 새로): arm_hd_r04 밀정 두건(두건 + mask 복면, monocle 오른눈 놋쇠 외알 안경: 굵은 테·푸른 알이 가끔 하얗게 번뜩·깃까지 늘어진 사슬), arm_ch_r04 밀정의 검은 가죽옷(collarUp 세운 깃, buckles 가슴을 가로지르는 가죽 띠 셋·네모 은 버클, vials 왼허리 약병 셋 초록·보라·호박), arm_gl_r04 밀정 장갑(hblade 오른 팔뚝 아래 쇠 칼집, 3.6초마다 칼날이 손 너머로 철컥 튀어나와 1.2초 머묾, 휘두를 때(pose.ikRW>.5)도 나옴), arm_bt_r04 소리 없는 장화(wraps + wrapTie 검은 매듭, steps 'hush'), arm_ck_r04 밀정의 검은 망토(CLOAK_STYLE.spy: collar 'stand' 세운 깃, linC 남색 안감, fade 단, stealth: 가만히 선 시간 S.still(속도·도는 빠르기·비틀림 속도 S.tlv로 판단)이 .8초를 넘으면 망토가 디더로 비어 그림자로 녹아듦, 최대 .7), acc_rg_r04 밀정의 독 반지(poison: 손 밑에 독방울이 맺혀 떨어지고 땅에서 튐·위로 독 거품), acc_nk_r04 밀정의 인식 목걸이(eye: 은 테 마름모 검은 쇠패 가운데 보랏빛 눈이 두리번·4초마다 깜빡), acc_rl_r04 훔친 성채 열쇠(bigKey: 왼허리에 매단 큰 금 열쇠·남색 끈 꼬리표, 흔들리고 가끔 번쩍).
+- 아이콘 32칸 8개(items.js AA_DRAW, 새 램프 jet·venom). 빛 GEAR_GLOW: 독 반지 초록·눈 목걸이 보라·열쇠 금 반짝. 발자국 GSTEP 'hush'(자국 없이 잠깐 그늘 → 검보랏빛 알갱이가 피어올라 흩어짐, 1초). 성채 셋이면 기존 금빛 먼지 기운.
+- heroLook: monocle·buckles·vials·hblade·wrapTie·neckEye·relicKey·poison. cloakCols lin은 st.linC가 있으면 그것.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 castle2에 세워 찍음(망토 숨기는 뒤에서 막 멈춤 / 2.5초 가만히 비교).
+- 사진: project-files/rogue-gear/rogue-castle-before-after.png·rogue-castle-equipped.png
+- 다음: 5 오우거·화산 구간.
 ## 12/11 일레븐랩스로 스킬 효과음 고도화
 - 사용자: "일레븐랩스 mcp로 스킬 사운드좀 고도화해보자". 일레븐랩스 커넥터(MCP, creative_* 도구)의 sfx 노드 `eleven_text_to_sound_v3`로 소리 9종 × 후보 4개(약 85크레딧, flow "Dither Crawl 스킬 효과음")를 만들고, 미리듣기 아티팩트(https://claude.ai/artifact/QqZxVo2VqKkA7fAgEbucuR, 지금 게임 소리와 같은 크기로 나란히)에서 사용자가 고름: giant_rise 2, giant_slam 3, orb_gather 2, orb_boom 1, whoosh 3, shadow_step 1, dagger_slice 4, bow_heavy 4, holy_pillar 3 → `audio/sfx/el_*.mp3`
 - 받는 주소 elevenlabsusercontent.com을 환경 네트워크 허용 목록에 더함(12/11). 원본·다듬은 후보·미리듣기는 프로젝트 파일 `sfx-eleven/`(raw·prev)

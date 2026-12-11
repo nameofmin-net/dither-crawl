@@ -89,7 +89,7 @@
         for (const s of ss) h += btn(s.name, pickOf(k, tier) === s.id, F(() => {
           const st = skillState(); for (const o of ss) delete st.ranks[o.id];
           (st.picks[k] = st.picks[k] || {})[tier] = s.id; st.ranks[s.id] = 5; if (k === 'shield') st.cTier = tier;
-          const hb = hotbar(); for (const o of ss) { const j = hb.indexOf(o.id); if (j >= 0) hb[j] = null; } if (!s.passive) hotPlace(s.id);   // 핫바에 올려야 키로 써져요
+          for (const o of ss) hotDrop(o.id); if (!s.passive) hotPlace(s.id);   // 핫바에 올려야 키로 써져요
           ST = computeStats(); try { hud(); } catch (e) {}
         }));
         h += `</div>`;

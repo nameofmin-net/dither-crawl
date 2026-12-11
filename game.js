@@ -8291,7 +8291,8 @@ function holdTick(p, dt) {
     if (n > (h.n || 1)) { h.n = n; if (n < VOLLEY_MAX) { sound('sk_tick', .55); const [bx, by] = bowOrigin(p.yaw); burst(bx, by, AZ, 3 + n, [200, 232, 255]); } }
   }
   if (k >= 1 && !h.full) { h.full = true; sound('level', .35); burst(p.x, p.y, 1.1, 10, ST.mainBase.kind === 'staff' ? [255, 190, 110] : [220, 240, 255]); }
-  if (h.t > HOLD_MIN && Math.random() < dt * (10 + k * 30)) {   // motes gathering in to the hand
+  if (h.t > HOLD_MIN && ST.mainBase.kind === 'smash') smChargeTick(dt, k, p.tipW, { hold: true, big: 1.15, col: [255, 214, 120] });   // 둔기 (12/11): 머리로 힘이 모여요
+  else if (h.t > HOLD_MIN && Math.random() < dt * (10 + k * 30)) {   // motes gathering in to the hand
     const a = Math.random() * 6.283, d = 1.4 - k * .6, hx = p.x + Math.cos(p.yaw) * .5, hy = p.y + Math.sin(p.yaw) * .5;
     G.sparks.push({ x: hx + Math.cos(a) * d, y: hy + Math.sin(a) * d, z: 1 + Math.random() * .5, vx: -Math.cos(a) * d * 3, vy: -Math.sin(a) * d * 3, vz: 0, t: 0, life: .3, color: ST.mainBase.kind === 'staff' ? [255, 170 + k * 60, 80] : [200, 230, 255], small: true });
   }
@@ -10539,6 +10540,7 @@ function smArms(a, W, mv) {
 function smMove(keys, o = {}) {
   const mv = dgMove(keys, o);
   mv.arms = (a, u, W, m) => smArms(a, W, m); mv.sm = true; mv.wl = o.wl || SM_LEN; mv.trK = .5;
+  if (o.ch) { const [c0, c1, big] = o.ch, col = SM_GLOW[smTier()] || SM_GLOW[3], tk = mv.tick; mv.tick = (m, dt) => { if (tk) tk(m, dt); if (m.t >= c0 && m.t <= c1) smChargeTick(dt, clamp((m.t - c0) / (c1 - c0), 0, 1), smHead(m), { big: big || 1, col }); }; }   // 힘 모으기
   return mv;
 }
 // t 시각에 둔기 머리가 있는 곳 (몸짓 시간표로 셈: 맞는 자리·땅 충격 자리)
@@ -10694,6 +10696,69 @@ function drawEarthField(f, t) {
     sphere(x, y, s + j * j * .2, s, ROCK_TONE()[k % 3], 'rough');
   }
 }
+// 힘 모으기 (12/11, 사용자: "힘 모으는 이펙트 눈에띄게 화려하게"): 둔기를 들어 올리는 동안 둘레의 빛 알갱이·흙·돌이 소용돌이치며 머리로 빨려 들고,
+// 머리는 빛 덩이와 빛살로 달아오르고, 발밑 자갈이 떠오르고 흙먼지가 안으로 끌려와요. 모으기를 멈추면(놓거나 내려찍으면) 빛이 한 번 터져요.
+// 스킬은 smMove(…, { ch: [t0, t1, 크기] }), 평타 모아 치기는 holdTick이 불러요. 색은 단계마다(SM_GLOW), 모아 치기는 금빛
+const SM_GLOW = { 3: [255, 222, 150], 6: [255, 204, 110], 10: [255, 150, 64], 20: [255, 108, 48] };
+function smChargeTick(dt, k, head, o = {}) {
+  if (!head) return;
+  let f = G.smCh;
+  if (!f || f.dead || !(G.xfx && G.xfx.includes(f))) { f = G.smCh = xfx({ type: 'smCharge', P: [], L: [], keep: true, life: 99, k: 0, big: 1, head, col: SM_GLOW[3], full: false }); f.tick = smChTick; }
+  const fresh = !(G.time - (f.feed ?? -9) < .06);
+  f.feed = G.time; f.k = k; f.head = head; f.big = o.big || 1; f.col = o.col || SM_GLOW[smTier()] || SM_GLOW[3]; f.hold = !!o.hold; f.rel = false;
+  const P = G.player, B = f.big, rate = (90 + 200 * k) * B;
+  for (let n = Math.floor(rate * dt + Math.random()) + (fresh ? Math.round(18 * B) : 0); n > 0; n--) {   // 빛 알갱이·흙·돌이 둘레에서 생겨 소용돌이치며 머리로
+    const a = Math.random() * 6.283, r = (1 + Math.random() * 1.2) * (.8 + .25 * B), low = Math.random() < .45, z = low ? .05 : .3 + Math.random() * (head[2] + .8), rock = low && Math.random() < .35;
+    f.P.push({ x: head[0] + Math.cos(a) * r, y: head[1] + Math.sin(a) * r, z, vx: -Math.sin(a) * 2.2, vy: Math.cos(a) * 2.2, vz: low ? 1.5 : 0, px: null, rock, s: .025 + Math.random() * .03, c: rock ? ROCK_TONE()[n % 3] : Math.random() < .3 ? [255, 255, 236] : f.col, age: 0 });
+  }
+  if (Math.random() < dt * (16 + 24 * k) * B && G.dusts) { const a = Math.random() * 6.283, r = 1.8 + Math.random() * .8; G.dusts.push({ x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, z: .1, vx: -Math.cos(a) * 3, vy: -Math.sin(a) * 3, t: 0, life: .45, r0: .12, r1: .26, c: [168, 150, 124] }); }   // 흙먼지가 발밑으로 끌려와요
+  if (f.L.length < Math.round((6 + 10 * k) * B) && Math.random() < dt * 30) { const a = Math.random() * 6.283, r = .5 + Math.random() * 1.6; f.L.push({ x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, z: 0, top: .15 + Math.random() * .55, ph: Math.random() * 6, s: .03 + Math.random() * .035, c: ROCK_TONE()[f.L.length % 3], vz: 0 }); }   // 발밑 자갈이 떠올라요
+  if (k >= 1 && !f.full) { f.full = true; G.flash = Math.max(G.flash || 0, .08); sound('hum', .7); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; G.sparks.push({ x: head[0], y: head[1], z: head[2], vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, vz: (Math.random() - .5) * 3, t: 0, life: .3, color: i % 2 ? [255, 255, 240] : f.col, small: i % 3 === 0 }); }
+    if (f.hold) for (let i = 0; i < 5; i++) cleaveLine(P.x, P.y, i / 5 * 6.283 + Math.random() * .5, 1.1 + Math.random() * .6, .26, f.col, { quiet: true, noEnd: true, life: 1.2 }); }
+}
+function smChTick(f, dt) {
+  const live = G.time - f.feed < .06, H = f.head;
+  if (!live && !f.rel) {   // 모으기 끝: 머리에서 빛이 한 번 터져요
+    f.rel = true; f.relT = f.t;
+    if (f.k > .3) { G.flash = Math.max(G.flash || 0, .05 + .07 * f.k); for (let i = 0; i < 10 + 14 * f.k; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; G.sparks.push({ x: H[0], y: H[1], z: H[2], vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - .3) * 4, t: 0, life: .3 + Math.random() * .15, color: i % 3 ? f.col : [255, 255, 240], small: i % 2 === 0 }); } }
+  }
+  for (const q of f.P) {
+    q.px = [q.x, q.y, q.z]; q.age += dt;
+    if (!f.rel) { const dx = H[0] - q.x, dy = H[1] - q.y, dz = H[2] - q.z, d = Math.hypot(dx, dy, dz) || 1, acc = 40 + 40 * f.k; q.vx += dx / d * acc * dt; q.vy += dy / d * acc * dt; q.vz += dz / d * acc * dt; const drag = Math.pow(.25, dt); q.vx *= drag; q.vy *= drag; q.vz *= drag; if (d < .14) q.dead = true; }
+    else { q.vz -= 6 * dt; if (f.t - f.relT > .25) q.dead = true; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(.02, q.z + q.vz * dt); if (q.age > 1.4) q.dead = true;
+  }
+  f.P = f.P.filter(q => !q.dead);
+  for (const q of f.L) { if (!f.rel) q.z += (q.top + Math.sin(G.time * 5 + q.ph) * .05 - q.z) * Math.min(1, dt * 4); else { q.vz -= 14 * dt; q.z += q.vz * dt; if (q.z <= 0) q.dead = true; } }
+  f.L = f.L.filter(q => !q.dead);
+  if (f.rel && f.t - f.relT > .4) { f.life = 0; f.dead = true; if (G.smCh === f) G.smCh = null; }
+}
+XFX_DRAW.smCharge = f => {
+  const H = f.head, k = f.rel ? f.k * Math.max(0, 1 - (f.t - f.relT) / .12) : f.k, B = f.big, t = G.time, C = f.col;
+  for (const q of f.L) sphere(q.x, q.y, q.z + q.s, q.s, q.c, 'rough');
+  const hot = [], core = [], dim = [];
+  for (const q of f.P) {
+    if (q.rock) { sphere(q.x, q.y, q.z + q.s, q.s, q.c, 'rough'); continue; }
+    if (!q.px) continue; const pts = linePx(q.px, [q.x, q.y, q.z]);
+    for (let i = 0; i < pts.length; i++) (i === pts.length - 1 ? (q.c[1] > 250 ? core : hot) : dim).push(pts[i]);
+  }
+  drawDots(dim, rgb(C[0] * .75, C[1] * .6, C[2] * .5)); drawDots(hot, rgb(...C)); drawDots(core, rgb(255, 255, 240));
+  if (k <= .02) return;
+  const q0 = project(H[0], H[1], H[2]), q1 = project(H[0] + .5, H[1], H[2]), u = Math.hypot(q1.sx - q0.sx, q1.sy - q0.sy) * 2, R = (.3 + .42 * k) * B * u * (1 + .08 * Math.sin(t * 22)), cx = q0.sx, cy = q0.sy;
+  const g0 = [], g1 = [], g2 = [];   // 머리를 감싼 빛 덩이 (테두리 없는 디더 빛)
+  for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) {
+    const d = Math.hypot(x - cx, y - cy) / R; if (d > 1) continue; const v = (1 - d) * (1 - d), b = bayerAt(x, y);
+    if (v > b * .9 + .45) g2.push([x, y]); else if (v > b * .7 + .18) g1.push([x, y]); else if (v * 1.6 > b) g0.push([x, y]);
+  }
+  drawDots(g0, rgb(C[0] * .8, C[1] * .62, C[2] * .5)); drawDots(g1, rgb(...C)); drawDots(g2, rgb(255, 255, 236));
+  if (k > .2) {   // 빛살: 머리에서 뻗어 천천히 도는 가는 빛줄기, 다 모이면 길어지고 깜빡
+    const n = 6, L = (5 + 14 * k) * B * u / 16, rays = [], tips = [];
+    for (let i = 0; i < n; i++) { const a = t * 1.6 + i / n * 6.283, l = L * (i % 2 ? .6 : 1) * (.85 + .15 * Math.sin(t * 30 + i)); for (let s = R * .7; s < R * .7 + l; s += .7) (s > R * .7 + l * .6 ? tips : rays).push([Math.round(cx + Math.cos(a) * s), Math.round(cy + Math.sin(a) * s * .8)]); }
+    drawDots(tips, rgb(...C)); drawDots(rays, rgb(255, 250, 226));
+  }
+  if (k >= 1 && Math.floor(t * 14) % 2 === 0) { const L = Math.round((10 + 6 * B) * u / 16), st = []; for (let s = -L; s <= L; s++) { st.push([cx + s, cy], [cx, cy + Math.round(s * .7)]); if (Math.abs(s) < L * .4) st.push([cx + s, cy - 1], [cx + s, cy + 1]); } drawDots(st, rgb(255, 255, 255)); }   // 다 모이면 하얀 십자 반짝
+  sphere(H[0], H[1], H[2], (.07 + .08 * k) * B, C, 'glow');
+};
 const SKILL_LIST = [
   // 짧은검: 빠르고 치고 빠지기
   { id: 'st_shadow', w: 'stab', tier: 3, role: '딜', name: '그림자 걸음', cd: 6, d: R => `조준한 적 뒤로 순간이동해 찌르기 (${Math.round(250 * R)}%). 둘레에 적이 더 있으면 2명까지 번쩍 건너가 찌르고 (${Math.round(100 * R)}%) 첫 대상 뒤로 돌아옴`,
@@ -10775,7 +10840,7 @@ const SKILL_LIST = [
         { t: .64, e: 'h', z: 0, tk: 0, c: .58, l: .55, st: .62, tw: .08, R: [.74, .06, 1.24], Rd: [180, 216] },   // 내려찍기
         { t: .8, c: .5, l: .45, Rd: [180, 216] }, { t: .801, Rd: [0, -36] },   // (같은 방향을 앞 기준 각도로 바꿔 적어요: 쉬는 자세로 짧게 돌아오게)
         { t: 1.02, e: 'io', ...SM_REST, c: .1, l: .05, st: .25, tw: 0 },
-      ], { T: 1.02, glides: [{ t0: .1, t1: .56, x1: p.x + c * d, y1: p.y + s * d, e: 'io' }],
+      ], { T: 1.02, ch: [.3, .52, 1], glides: [{ t0: .1, t1: .56, x1: p.x + c * d, y1: p.y + s * d, e: 'io' }],
         ev: [...smScrapeEvs(.13, .36, 7), { t: .38, fn: () => sound('leap_up', .7) }, { t: .64, fn: mv => strike(smHead(mv)) }] }); } },
   { id: 'sm_iron', w: 'smash', tier: 3, role: '탱', name: '철갑 두르기', cd: 12, d: R => `둔기를 땅에 꽂고 버티면 돌 조각이 몸에 달라붙어, 5초 동안 방어도 +${Math.round(50 * R)}%`,
     go: R => { const p = G.player; p.armT = 5; p.armK = .5 * R; p.armSm = true;
@@ -10785,7 +10850,7 @@ const SKILL_LIST = [
         { t: .27, e: 'i', c: .3, l: .2, st: .5, R: [.6, .04, 1.55], Rd: [0, -88], gp: .12 },   // 발 앞에 쿵 꽂고 두 손을 자루 끝에 포개요
         { t: .72, c: .34, l: .24 },
         { t: .92, e: 'io', ...SM_REST, c: 0, l: 0, st: .2 },
-      ], { T: .92, ev: [{ t: .27, fn: mv => { const h = smHead(mv); smSlam(h[0], h[1], .6, { R: 1.8, cracks: 5 }); sound('sword_plant', .8); smGather(14, { r: 2.6, T: .5 }); } },
+      ], { T: .92, ch: [.02, .15, .9], ev: [{ t: .27, fn: mv => { const h = smHead(mv); smSlam(h[0], h[1], .6, { R: 1.8, cracks: 5 }); sound('sword_plant', .8); smGather(14, { r: 2.6, T: .5 }); } },
         { t: .8, fn: mv => { const h = smHead(mv); rocks(h[0], h[1], 3, { v: 1.2, vz: 3.5 }); sound('grind', .5); } }] }); } },
   { id: 'sm_bone', w: 'smash', tier: 3, role: '디버프', name: '뼈 울림', cd: 7, d: R => `자루 끝으로 찔러 멈칫하게 하고 그 반동으로 무릎을 내려쳐, 2명까지 3초 동안 이동 −${Math.round(Math.min(70, 40 * R))}% (120%)`,
     go: R => smMove([
@@ -10796,7 +10861,7 @@ const SKILL_LIST = [
         { t: .45, e: 'h', c: .42, l: .42, st: .62, tw: .12, R: [.7, .05, 1.36], Rd: [180, 200] },   // 무릎 높이로 내려쳐요
         { t: .6, c: .38, l: .36, Rd: [180, 200] }, { t: .601, Rd: [0, -20] },
         { t: .8, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 },
-      ], { T: .8, ev: [
+      ], { T: .8, ch: [.24, .36, .7], ev: [
         { t: .2, fn: () => { const p = G.player; sound('sk_bash', .6); pfx('hit-spark', p.x + Math.cos(p.yaw) * 1, p.y + Math.sin(p.yaw) * 1, { z: 1.1, r: .35 }); for (const e of foesCone(1.9, .7).slice(0, 2)) { wake(e); e.flash = .08; e.vx += Math.cos(p.yaw) * 1.5; e.vy += Math.sin(p.yaw) * 1.5; } } },
         { t: .45, fn: mv => { const h = smHead(mv); grit(h[0], h[1], 5, DIRT, 1); sound('hit_smash', .7);
           for (const e of foesCone(2.8, .8).slice(0, 2)) { e.slowT = 3; e.slowK = Math.min(.7, .4 * R); skillHit(e, 1.2); sound('groggy', .5);
@@ -10808,7 +10873,7 @@ const SKILL_LIST = [
         { t: .42, e: 'h', c: .6, l: .55, st: .66, tw: .05, R: [.76, .05, 1.2], Rd: [180, 216] },   // 쾅
         { t: .64, c: .52, l: .46, Rd: [180, 216] }, { t: .641, Rd: [0, -36] },
         { t: 1, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 },
-      ], { T: 1, ev: [{ t: .42, fn: mv => { const p = G.player, h = smHead(mv), seen = new Set(); smSlam(h[0], h[1], 1.2, { fan: 1.4, cracks: 4, R: 2.6 });
+      ], { T: 1, ch: [.04, .3, 1.15], ev: [{ t: .42, fn: mv => { const p = G.player, h = smHead(mv), seen = new Set(); smSlam(h[0], h[1], 1.2, { fan: 1.4, cracks: 4, R: 2.6 });
         for (let row = 0; row < 4; row++) later(.07 * (row + 1), () => {   // 땅 물결: 줄마다 더 멀리·더 넓게 바위가 솟아요
           const d = 2.2 + row * 1.15, n = 2 + row;
           for (let i = 0; i < n; i++) { const a = p.yaw + (i / (n - 1) - .5) * (.85 + row * .1), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; smSpike(x, y, .62 + row * .08, { n: 2 }); }
@@ -10930,7 +10995,7 @@ const SKILL_LIST = [
         { t: .34, e: 'h', c: .66, l: .36, st: .64, R: [.5, .06, .78], Rd: [0, 86] },   // 자루 끝으로 발밑을 쾅
         { t: .56, c: .6, l: .32 },
         { t: .85, e: 'io', ...SM_REST, c: 0, l: 0, st: .2 },
-      ], { T: .85, ev: [{ t: .34, fn: () => { const p = G.player, x = p.x + Math.cos(p.yaw) * .55, y = p.y + Math.sin(p.yaw) * .55;
+      ], { T: .85, ch: [.04, .22, 1], ev: [{ t: .34, fn: () => { const p = G.player, x = p.x + Math.cos(p.yaw) * .55, y = p.y + Math.sin(p.yaw) * .55;
         smSlam(x, y, 1.2, { cracks: 7, R: 3.6 }); sound('slam_big', .6);
         for (let k = 0; k < 14; k++) { const out = k >= 6, a = p.yaw + (out ? (k - 6) / 8 + .06 : k / 6) * 6.283, r = out ? 3.1 : 1.9; later(out ? .12 : .04, () => smSpike(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, out ? .8 : .7, { n: 2 })); }
         for (const e of foesNear(p.x, p.y, 3.6)) { wake(e); shove(e, 12); }
@@ -10942,7 +11007,7 @@ const SKILL_LIST = [
         { t: .31, e: 'h', c: .4, l: .42, st: .6, tw: .35, R: [.66, -.04, 1.5], Rd: [160, 200] },   // 왼쪽 아래로 대각선 내려치기
         { t: .5, c: .36, l: .36, Rd: [160, 200] }, { t: .501, Rd: [-20, -20] },
         { t: .75, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 },
-      ], { T: .75, ev: [{ t: .31, fn: () => { let n = 0;
+      ], { T: .75, ch: [.04, .2, .9], ev: [{ t: .31, fn: () => { let n = 0;
         for (const e of foesCone(2.8, .85).slice(0, 2)) { n++; e.dentN = Math.min(2, (e.breakT > 0 ? e.dentN || 0 : 0) + 1); armorDown(e, 8, .25 * R * e.dentN); skillHit(e, 1.1);
           for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3.5; G.sparks.push({ x: e.x, y: e.y, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 1.5 + Math.random() * 3.5, t: 0, life: .35, color: k % 3 ? [214, 220, 232] : [255, 226, 160], small: k % 2 === 0 }); }
           cutMarks(e, 2, [230, 234, 244]).pop = 0; }
@@ -10954,7 +11019,7 @@ const SKILL_LIST = [
         { t: .34, e: 'h', c: .02, l: -.1, st: .45, tw: .35, z: .18, R: [.5, .14, 2.32], Rd: [0, 72] },   // 아래에서 위로 퍼 올려요
         { t: .5, z: 0, c: .05, l: -.06 },
         { t: .8, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 },
-      ], { T: .8, ev: [...smScrapeEvs(.08, .22, 3), { t: .29, fn: () => { const t = e0 && alive(e0) ? e0 : foesCone(2.8, .8)[0]; sound('sk_bash', .7);
+      ], { T: .8, ch: [.04, .2, .9], ev: [...smScrapeEvs(.08, .22, 3), { t: .29, fn: () => { const t = e0 && alive(e0) ? e0 : foesCone(2.8, .8)[0]; sound('sk_bash', .7);
         if (t) { skillHit(t, 1.2, 30 * R); stunFoe(t, 1.5); fsLaunch(t, .9, .55); pfx('uppercut', t.x, t.y, { z: .6, r: .7 }); G.hitstop = Math.max(G.hitstop, .11); G.shake = Math.max(G.shake, .36); if (!COOP_GH) fsQuake('v', 3.4, .26, 15); rocks(t.x, t.y, 4, { v: 2, vz: 6 }); grit(t.x, t.y, 6, DIRT, 1.2); } } }] }); } },
   { id: 'sm_hammer', w: 'smash', tier: 10, role: '딜', name: '되돌아오는 망치', cd: 7, d: R => `두 손으로 자루 끝을 쥐고 몸째 한 바퀴 돌린 원심력으로 둔기를 던지고, 돌아올 때 한 번 더 (한 번 ${Math.round(150 * R)}%)`,
     go: R => { const p = G.player, T0 = 6.283;
@@ -10965,7 +11030,7 @@ const SKILL_LIST = [
         { t: .46, e: 'x', sp: -T0, c: .2, l: .25, st: .6, tw: .45, R: [.74, .1, 1.85], Rd: [0, 10], gp: .2 },   // 앞으로 놓아요
         { t: .52, g: 1 }, { t: .53, g: 0, L: [.35, -.45, 1.6] },
         { t: .72, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0, g: 1 },
-      ], { T: .72, ev: [{ t: .2, fn: () => sound('sk_whirl', .6) }, { t: .45, fn: mv => { const h = smHead(mv, .45);
+      ], { T: .72, ch: [.1, .38, 1], ev: [{ t: .2, fn: () => sound('sk_whirl', .6) }, { t: .45, fn: mv => { const h = smHead(mv, .45);
         G.hammers.push({ x: h[0], y: h[1], dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), d: 0, max: 7.5, back: false, hitA: new Set(), hitB: new Set(), mult: 1.5 * R, spin: 0, z: 1.2, sm: true });
         sound('sk_throw'); dustRing(p.x, p.y, 6, .8); } }] }); } },
   { id: 'sm_forge', w: 'smash', tier: 10, role: '탱', name: '대장장이의 인내', cd: 10, d: R => `낮게 버티고 앉아 둔기 머리를 모루처럼 땅에 대면 머리가 달아올라, 4초 동안 받은 피해의 ${Math.round(30 * R)}%를 다음 공격에 더함 · 그동안 피해 −15%`,
@@ -10976,7 +11041,7 @@ const SKILL_LIST = [
         { t: .26, e: 'h', c: .8, l: .3, st: .68, sh: .05, R: [.55, .1, 1.18], Rd: [180, 228] },   // 낮게 앉으며 머리를 앞 땅에 턱
         { t: .7, c: .82, l: .34, Rd: [180, 228] }, { t: .701, Rd: [0, -48] },
         { t: .95, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, sh: 0 },
-      ], { T: .95, ev: [{ t: .26, fn: mv => { const h = smHead(mv); smSlam(h[0], h[1], .4, { pfx: false, cracks: 3, len: .9 }); sound('shell', .5);
+      ], { T: .95, ch: [.02, .14, .9], ev: [{ t: .26, fn: mv => { const h = smHead(mv); smSlam(h[0], h[1], .4, { pfx: false, cracks: 3, len: .9 }); sound('shell', .5);
         pfx('spirit-flame', h[0], h[1], { z: .1, r: .55, life: .9, palette: palOf(FP) });
         const f = xfx({ type: 'none', life: .45 }); f.tick = (f, dt) => { if (Math.random() < dt * 40) G.sparks.push({ x: h[0] + (Math.random() - .5) * .3, y: h[1] + (Math.random() - .5) * .3, z: .15, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 2 + Math.random() * 3, t: 0, life: .45, color: Math.random() < .5 ? [255, 200, 90] : [255, 120, 50], small: true }); }; } }] }); } },
   { id: 'sm_quakezone', w: 'smash', tier: 10, role: '디버프', name: '진동 지대', cd: 9, d: R => `둔기 머리로 앞 땅을 쿵·쿵·쿵 세 번 두드려, 5초 동안 앞쪽 땅이 들썩이는 지대: 이동 −${Math.round(Math.min(70, 30 * R))}%, 공격 속도 −${Math.round(Math.min(50, 20 * R))}%`,
@@ -10992,7 +11057,7 @@ const SKILL_LIST = [
         { t: .76, e: 'h', c: .6, l: .54, st: .62, R: [.76, .05, 1.2], Rd: [180, 216] },   // 쾅
         { t: .9, c: .52, l: .46, Rd: [180, 216] }, { t: .901, Rd: [0, -36] },
         { t: 1.15, e: 'io', ...SM_REST, c: 0, l: 0, st: .2 },
-      ], { T: 1.15, ev: [{ t: .26, fn: tap(0) }, { t: .48, fn: tap(1) }, { t: .76, fn: mv => { tap(2)(mv);
+      ], { T: 1.15, ch: [.5, .64, 1.1], ev: [{ t: .26, fn: tap(0) }, { t: .48, fn: tap(1) }, { t: .76, fn: mv => { tap(2)(mv);
         addField(x, y, 3.2, 5, { slowK: Math.min(.7, .3 * R), atkSlowK: Math.min(.5, .2 * R), col: [240, 210, 150], earth: true });
         for (let k = 0; k < 7; k++) cleaveLine(x, y, k / 7 * 6.283 + Math.random() * .6, (2.3 + Math.random() * .8) * skAoe(), .32, SM_CRACK[10], { quiet: true, noEnd: true, life: 5 });
         G.shake = Math.max(G.shake, .55); if (!COOP_GH) fsQuake('v', 2.6, .7, 9); sound('rumble', .7); } }] }); } },
@@ -11008,7 +11073,7 @@ const SKILL_LIST = [
         { t: .56, e: 'io', c: 0, l: -.08, tw: -.25, R: [.22, .34, 2.02], Rd: [0, 150], gp: .3 },   // 머리 위로 넘겨 오른 어깨에 척
         { t: .8, l: -.04 },
         { t: 1.0, e: 'io', ...SM_REST, c: 0, l: 0, tw: 0 },
-      ], { T: 1.0, ev: [{ t: .2, fn: tap }, { t: .37, fn: tap }, { t: .56, fn: mv => { const h = smHead(mv); sound('shell', .45); pfx('charge-up', h[0], h[1], { z: h[2] - .3, r: .5, life: .8, palette: GOLD_PAL });
+      ], { T: 1.0, ch: [.37, .56, .9], ev: [{ t: .2, fn: tap }, { t: .37, fn: tap }, { t: .56, fn: mv => { const h = smHead(mv); sound('shell', .45); pfx('charge-up', h[0], h[1], { z: h[2] - .3, r: .5, life: .8, palette: GOLD_PAL });
         for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283; G.sparks.push({ x: h[0], y: h[1], z: h[2], vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, vz: 1 + Math.random() * 2, t: 0, life: .4, color: [255, 214, 110], small: true }); } } }] }); } },
   // 창
   { id: 'th_flurry', w: 'thrust', tier: 6, role: '딜', name: '연속 찌르기', cd: 5, d: R => `앞으로 4번 찌르기 (한 번 ${Math.round(70 * R)}%)`,
@@ -11153,7 +11218,7 @@ const SKILL_LIST = [
         { t: .76, e: 'h', c: .34, l: .2, tw: .75, R: [.55, -.12, 1.9], Rd: [-40, 6] },   // 가로로 후려쳐요
         { t: 1.0, c: .3, l: .16 },
         { t: 1.35, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 },
-      ], { T: 1.35, inv: true, ev: [...smScrapeEvs(.12, .3, 4),
+      ], { T: 1.35, ch: [.42, .64, 1.5], inv: true, ev: [...smScrapeEvs(.12, .3, 4),
         { t: .34, fn: () => { const bx = p.x + c * 1.45, by = p.y + s * 1.45; smSlam(bx, by, .8, { pfx: 'dirt-explosion', cracks: 4, len: 1.2 }); B = smBoulder(bx, by, 2.05, .4); } },
         { t: .73, fn: () => { if (!B) return; G.hitstop = Math.max(G.hitstop, .14); G.shake = Math.max(G.shake, .6); if (!COOP_GH) fsKick(G.player.yaw, 5); G.flash = Math.max(G.flash || 0, .15); sound('slam_big', .8); sound('hit_smash');
           for (let k = 0; k < 14; k++) { const a = p.yaw + (Math.random() - .5) * 1.6, v = 3 + Math.random() * 4; G.sparks.push({ x: B.x, y: B.y, z: B.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: Math.random() * 3, t: 0, life: .35, color: k % 2 ? [255, 210, 120] : [255, 140, 60], small: k % 3 === 0 }); }
@@ -11168,7 +11233,7 @@ const SKILL_LIST = [
         { t: .44, e: 'o', c: .25, l: -.18, st: .6, R: [.6, .22, 1.62], Rd: [180, 268], g: 0, L: [.3, -.6, 2.7] },   // 오른손으로 꽂힌 둔기를 짚고 왼 주먹을 치켜들어 포효
         { t: .9, c: .28, l: -.2, L: [.28, -.62, 2.78] },
         { t: 1.15, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, g: 1, L: SM_REST.R },
-      ], { T: 1.15, inv: true, ev: [{ t: .34, fn: mv => { const p = G.player, h = smHead(mv); smSlam(h[0], h[1], 1.4, { cracks: 8, R: 3.2 });
+      ], { T: 1.15, ch: [.03, .22, 1.6], inv: true, ev: [{ t: .34, fn: mv => { const p = G.player, h = smHead(mv); smSlam(h[0], h[1], 1.4, { cracks: 8, R: 3.2 });
           for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .3; later(.04 * k, () => smSpike(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3, .9, { n: 2 })); } } },
         { t: .44, fn: () => { const p = G.player; sound('growl'); sound('rumble', .8); G.shake = Math.max(G.shake, .8); if (!COOP_GH) fsQuake('v', 4, 1.1, 8); G.flash = Math.max(G.flash || 0, .12); smGather(16, { r: 2.6, T: .55 }); dustRing(p.x, p.y, 14, 1.6);
           p.giantT = 10 * R * skDur(); p.drT = 10 * R; p.drK = .3; } }] }) },
@@ -11181,7 +11246,7 @@ const SKILL_LIST = [
         { t: .48, e: 'h', z: 0, tk: 0, c: .66, l: .56, st: .66, R: [.76, .05, 1.2], Rd: [180, 216] },   // 내려찍어요
         { t: .78, c: .58, l: .48, Rd: [180, 216] }, { t: .781, Rd: [0, -36] },
         { t: 1.1, e: 'io', ...SM_REST, c: 0, l: 0, st: .2 },
-      ], { T: 1.1, inv: true, ev: [{ t: .12, fn: () => sound('leap_up', .7) }, { t: .48, fn: mv => { const h = smHead(mv), d = Math.hypot(x - h[0], y - h[1]), a = Math.atan2(y - h[1], x - h[0]);
+      ], { T: 1.1, ch: [.12, .34, 1.5], inv: true, ev: [{ t: .12, fn: () => sound('leap_up', .7) }, { t: .48, fn: mv => { const h = smHead(mv), d = Math.hypot(x - h[0], y - h[1]), a = Math.atan2(y - h[1], x - h[0]);
         smSlam(h[0], h[1], 1.3, { cracks: 6, R: 2.2 }); sound('leap_land', .8);
         if (d > .6) cleaveLine(h[0], h[1], a, d, .5, SM_CRACK[20], { noEnd: true, life: 2 });
         later(d / 12.7 + .05, () => { smSlam(x, y, 1.8, { pfx: 'dirt-explosion', r: 2.8, cracks: 0, R: 4.2 }); sound('rumble'); sound('rubble'); G.shake = Math.max(G.shake, .85); if (!COOP_GH) fsQuake('v', 5, 1.2, 8);
@@ -11207,7 +11272,7 @@ const SKILL_LIST = [
         { t: 1.0, e: 'h', z: 0, tk: 0, c: .66, l: .56, st: .66, R: [.76, .05, 1.2], Rd: [0, -38] },   // 내려찍어요
         { t: 1.28, c: .58, l: .48 },
         { t: 1.6, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 },
-      ], { T: 1.6, inv: true, glides: [{ t0: .12, t1: .32, x1: fw(.7)[0], y1: fw(.7)[1] }, { t0: .44, t1: .64, x1: fw(1.4)[0], y1: fw(1.4)[1] }, { t0: .7, t1: 1.0, x1: fw(2.8)[0], y1: fw(2.8)[1], e: 'io' }],
+      ], { T: 1.6, ch: [.68, .86, 1.4], inv: true, glides: [{ t0: .12, t1: .32, x1: fw(.7)[0], y1: fw(.7)[1] }, { t0: .44, t1: .64, x1: fw(1.4)[0], y1: fw(1.4)[1] }, { t0: .7, t1: 1.0, x1: fw(2.8)[0], y1: fw(2.8)[1], e: 'io' }],
         ev: [{ t: .3, fn: mv => slam(0, smHead(mv)) }, { t: .62, fn: mv => slam(1, smHead(mv)) }, { t: .7, fn: () => sound('leap_up', .6) }, { t: 1.0, fn: mv => slam(2, smHead(mv)) }] }); } },
   { id: 'th_u_dragon', w: 'thrust', tier: 20, role: '딜', name: '용 찌르기', cd: 45, d: R => `긴 일직선 거대 찌르기 (${Math.round(350 * R)}%)`,
     go: R => { const p = G.player; p.aimT = p.aimT0 = .35; sound('draw'); later(.35, () => { startSwing(null); G.fx.push({ type: 'streak', kind: 'thrust', x: p.x, y: p.y, yaw: p.yaw, dir: 1, reach: 9, t0: G.time, sweep: .12, W: .9, ramp: smearRamp() }); G.shake = Math.max(G.shake, .4); G.hitstop = Math.max(G.hitstop, .06); skSwing(1);
@@ -12494,7 +12559,7 @@ function drawSkillFx() {
   if ((p.storeT > 0 || p.stored > 0) && p.storeSm && p.tipW) { const h = p.tipW, k = .1 + Math.min(.08, (p.stored || 0) / Math.max(1, ST.maxHp) * .2) + Math.sin(t * 9) * .015; sphere(h[0], h[1], h[2], k, [255, 150 + 40 * Math.sin(t * 7), 60], 'glow'); if (Math.random() < .3) G.sparks.push({ x: h[0], y: h[1], z: h[2], vx: (Math.random() - .5) * .8, vy: (Math.random() - .5) * .8, vz: 1 + Math.random() * 1.5, t: 0, life: .4, color: Math.random() < .5 ? [255, 210, 110] : [255, 120, 44], small: true, float: true }); }   // 대장장이의 인내 (12/11): 고리 대신 달아오른 둔기 머리
   else if (p.storeT > 0 || p.stored > 0) ring(p.x, p.y, .5 + Math.min(.5, (p.stored || 0) / Math.max(1, ST.maxHp)), 14, [255, 150, 60], true);
   if (p.chan) drawChan(p);
-  if (p.hold && p.hold.t > HOLD_MIN * .5) { drawHoldBar(p); if (ST.mainBase.kind === 'shoot') drawChargeArrow(p); else if (ST.mainBase.kind === 'staff') drawChargeOrb(p); else drawChargeMelee(p); }
+  if (p.hold && p.hold.t > HOLD_MIN * .5) { drawHoldBar(p); if (ST.mainBase.kind === 'shoot') drawChargeArrow(p); else if (ST.mainBase.kind === 'staff') drawChargeOrb(p); else if (ST.mainBase.kind !== 'smash') drawChargeMelee(p); }
   if (p.aimT > 0 || p.charge) {   // 조준·모으기: a line that tightens
     const k = p.charge ? Math.min(1, p.charge.t / 1.2) : 1 - p.aimT, pts = [], len = p.charge ? 2.8 : 9;
     for (let d = .6; d < len; d += .22) { const q = project(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, .1); if (bayerAt(q.sx | 0, q.sy | 0) < .3 + k * .7) pts.push([q.sx | 0, q.sy | 0]); }

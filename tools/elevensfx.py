@@ -290,11 +290,172 @@ LIST = [
     dict(b=6, i0=6, name='leap_fall', ko='도약 뒤 떨어짐 (다시)', dur=0.8, n=4, pi=0.55,
          prompt='Diving down from a high leap, wind rush accelerating toward the ground, rising whoosh, no impact',
          now=[('leap_fall', 0, 1)], to='SFX leap_fall'),
+    # 7차 (12/11): 스킬 시전 공용 30개 (sk_whoosh·sk_swing·sk_swing_h·sk_stab은 이미 일레븐랩스)
+    dict(b=7, name='sk_heavy', ko='크게 젖혀 후웅-쿵', dur=1.0, n=4, pi=0.55,
+         prompt='Heavy two-handed weapon wound back and swung hard, deep powerful whoosh ending in a low thump, fantasy action game skill, dry',
+         now=[('sk_heavy', 0, 1)], to='SFX sk_heavy'),
+    dict(b=7, name='sk_sweep', ko='낮게 쓸기', dur=0.8, n=4, pi=0.55,
+         prompt='Low sweeping weapon swing close to the ground, wide airy whoosh with cloth flutter, fantasy action game skill, short',
+         now=[('sk_sweep', 0, 1)], to='SFX sk_sweep'),
+    dict(b=7, name='sk_whirl', ko='회오리 베기', dur=1.0, n=4, pi=0.55,
+         prompt='Spinning whirlwind blade attack, rapid circling whooshes of a sword spinning around the body, fantasy action game skill, short',
+         now=[('sk_whirl', 0, 1)], to='SFX sk_whirl'),
+    dict(b=7, name='sk_bash', ko='방패로 치기', dur=0.7, n=4, pi=0.6,
+         prompt='Shield bash, quick whoosh then a heavy metal shield slamming into an enemy, solid clang and thud, short',
+         now=[('sk_bash', 0, 1)], to='SFX sk_bash'),
+    dict(b=7, name='sk_throw', ko='던지기', dur=0.6, n=4, pi=0.55,
+         prompt='Throwing a small weapon hard, quick sharp spinning whoosh flying away, short, no impact',
+         now=[('sk_throw', 0, 1)], to='SFX sk_throw'),
+    dict(b=7, name='sk_earth', ko='땅 기술', dur=1.2, n=4, pi=0.55,
+         prompt='Earth magic, ground cracking open and rocks bursting up from the soil, deep rumble with stone crunch, short fantasy game skill',
+         now=[('sk_earth', 0, 1)], to='SFX sk_earth'),
+    dict(b=7, name='sk_fire', ko='불', dur=1.0, n=4, pi=0.55,
+         prompt='Fire spell cast, sudden whoosh of flames igniting with a crackling burst, fantasy RPG magic, short',
+         now=[('sk_fire', 0, 1)], to='SFX sk_fire'),
+    dict(b=7, name='sk_ice', ko='얼음', dur=1.0, n=4, pi=0.55,
+         prompt='Ice spell, thick ice crystals forming and cracking with a cold crunchy snap and a frosty shimmer, fantasy game magic, short',
+         now=[('sk_ice', 0, 1)], to='SFX sk_ice'),
+    dict(b=7, name='sk_thunder', ko='번개', dur=1.2, n=4, pi=0.55,
+         prompt='Lightning spell, sharp electric crack of a thunderbolt strike with a short rumbling tail, fantasy game magic',
+         now=[('sk_thunder', 0, 1)], to='SFX sk_thunder'),
+    dict(b=7, name='sk_zap', ko='전기 찌릿', dur=0.5, n=4, pi=0.6,
+         prompt='Quick electric zap, short crackling spark discharge, small lightning hit, game sound',
+         now=[('sk_zap', 0, 1)], to='SFX sk_zap'),
+    dict(b=7, name='sk_dark', ko='어둠', dur=1.0, n=4, pi=0.55,
+         prompt='Dark shadow magic, deep ominous whoosh with a hollow void pulse and an eerie low hum, fantasy game spell, short',
+         now=[('sk_dark', 0, 1)], to='SFX sk_dark'),
+    dict(b=7, name='sk_holy', ko='빛·신성', dur=1.2, n=4, pi=0.55,
+         prompt='Holy light spell, bright radiant shimmer with a soft angelic choir swell and a bell chime, fantasy game magic, short, no words',
+         now=[('sk_holy', 0, 1)], to='SFX sk_holy'),
+    dict(b=7, name='sk_charge', ko='기 모으기', dur=1.0, n=4, pi=0.55,
+         prompt='Charging up power, rising energy hum building quickly with a crackle, fantasy game skill charge, short',
+         now=[('sk_charge', 0, 1)], to='SFX sk_charge'),
+    dict(b=7, name='sk_beam', ko='빔 유지 (지팡이 채널, 0.42초마다)', dur=0.6, n=4, pi=0.5,
+         prompt='Continuous magic energy beam, steady buzzing arcane hum with a crackling edge, sustained, fantasy staff channel',
+         now=[('sk_beam', 0, 1)], to='SFX sk_beam'),
+    dict(b=7, name='sk_blink', ko='순간이동', dur=0.6, n=4, pi=0.55,
+         prompt='Teleport blink, quick magical swoosh with a pop and a sparkle, character vanishes and reappears, short game sound',
+         now=[('sk_blink', 0, 1)], to='SFX sk_blink'),
+    dict(b=7, name='sk_shield', ko='방패 올리기', dur=0.9, n=4, pi=0.55,
+         prompt='Raising a heavy metal shield into guard, armor clank with a firm metallic ring, short',
+         now=[('sk_shield', 0, 1)], to='SFX sk_shield'),
+    dict(b=7, name='sk_ward', ko='보호막', dur=1.0, n=4, pi=0.55,
+         prompt='Magic protective barrier forming, shimmering energy dome hum with a soft crystalline chime, fantasy game buff, short',
+         now=[('sk_ward', 0, 1)], to='SFX sk_ward'),
+    dict(b=7, name='sk_curse', ko='저주·표식', dur=1.0, n=4, pi=0.55,
+         prompt='Casting a curse, sinister dark swirl with an eerie hiss and a sharp cursed sting, fantasy magic, short, no voice',
+         now=[('sk_curse', 0, 1)], to='SFX sk_curse'),
+    dict(b=7, name='sk_cry', ko='함성·도발', dur=0.9, n=4, pi=0.55,
+         prompt='Battle shout skill, powerful shockwave of a war cry, deep booming horn-like blast with rattling armor, fantasy game, no voice',
+         now=[('sk_cry', 0, 1)], to='SFX sk_cry'),
+    dict(b=7, name='sk_smoke', ko='연막', dur=0.9, n=4, pi=0.55,
+         prompt='Smoke bomb, small pop followed by a thick puff of smoke hissing out, ninja escape, short',
+         now=[('sk_smoke', 0, 1)], to='SFX sk_smoke'),
+    dict(b=7, name='sk_volley', ko='연속 공격·폭풍', dur=1.0, n=4, pi=0.55,
+         prompt='Rapid volley of many arrows released at once, bowstrings snapping and a rush of arrows whistling through the air, short',
+         now=[('sk_volley', 0, 1)], to='SFX sk_volley'),
+    dict(b=7, name='sk_fall', ko='운석이 떨어짐 (시전)', dur=1.2, n=4, pi=0.5,
+         prompt='Meteor falling from the sky, fiery rock whistling down with a rising roar, no impact',
+         now=[('sk_fall', 0, 1)], to='SFX sk_fall'),
+    dict(b=7, name='sk_tick', ko='빠른 연타 틱', dur=0.5, n=4, pi=0.6,
+         prompt='Very short quick hit tick, tiny sharp blade nick, rapid multi-hit combo click, very short',
+         now=[('sk_tick', 0, 1)], to='SFX sk_tick'),
+    dict(b=7, name='sk_dodge', ko='짧은검 피하며 찌르기', dur=0.6, n=4, pi=0.55,
+         prompt='Quick evasive sidestep and dagger thrust, cloth rustle with a fast short whoosh, rogue game skill',
+         now=[('sk_dodge', 0, 1)], to='SFX sk_dodge'),
+    dict(b=7, name='sk_markshot', ko='표적 화살', dur=0.9, n=4, pi=0.55,
+         prompt='Bow shot with a magic marking arrow, bowstring twang and a mystical whistling arrow with a faint eerie sting, short',
+         now=[('sk_markshot', 0, 1)], to='SFX sk_markshot'),
+    dict(b=7, name='sk_boomshot', ko='폭발 화살 일제 사격', dur=0.9, n=4, pi=0.55,
+         prompt='Firing an explosive arrow, bowstring twang followed by a fiery fizzing arrow trail, short, no explosion',
+         now=[('sk_boomshot', 0, 1)], to='SFX sk_boomshot'),
+    dict(b=7, name='sk_hit2', ko='스킬 첫 타격 쿵 (2단계)', dur=0.6, n=4, pi=0.6,
+         prompt='Solid skill impact hit, punchy medium thump with a crunch, action game, very short',
+         now=[('sk_hit2', 0, 1)], to='SFX sk_hit2'),
+    dict(b=7, name='sk_hit3', ko='스킬 첫 타격 쿵 (3단계)', dur=0.8, n=4, pi=0.6,
+         prompt='Heavy skill impact, strong bass thump with a crunchy hit and a short low boom, action game, short',
+         now=[('sk_hit3', 0, 1)], to='SFX sk_hit3'),
+    dict(b=7, name='sk_hit4', ko='스킬 첫 타격 쿵 (4단계)', dur=1.0, n=4, pi=0.6,
+         prompt='Massive ultimate skill impact, huge deep boom with a crushing hit and a short rumbling tail, epic action game',
+         now=[('sk_hit4', 0, 1)], to='SFX sk_hit4'),
+    dict(b=7, name='sk_mastered', ko='최대 랭크 스킬 시전 반짝', dur=1.0, n=4, pi=0.55,
+         prompt='Small magical sparkle flourish, bright twinkling chime with a soft shimmer, fantasy game, short',
+         now=[('sk_mastered', 0, 1)], to='SFX sk_mastered'),
+    # 8차 (12/11): 2차에서 다시 뽑기로 고른 12개, 글 바꿔서
+    dict(b=8, i0=5, name='sk_whirl', ko='회오리 베기 (다시)', dur=0.9, n=4, pi=0.6,
+         prompt='Sword whirlwind spin attack, two fast circling blade whooshes swirling around the body with a thin metallic ring, airy whirring swish, action RPG skill, dry, short',
+         now=[('sk_whirl', 0, 1)], to='SFX sk_whirl'),
+    dict(b=8, i0=5, name='sk_earth', ko='땅 기술 (다시)', dur=1.0, n=4, pi=0.6,
+         prompt='Earth spike spell, heavy stone slabs bursting up out of the ground with a sharp rock crack and gravel crumble, punchy low thud, action game skill, short, no long rumble',
+         now=[('sk_earth', 0, 1)], to='SFX sk_earth'),
+    dict(b=8, i0=5, name='sk_ice', ko='얼음 (다시)', dur=0.8, n=4, pi=0.6,
+         prompt='Ice shard spell, crisp glassy crackle of ice freezing instantly with a bright crystalline tinkle, sharp and short, fantasy game magic',
+         now=[('sk_ice', 0, 1)], to='SFX sk_ice'),
+    dict(b=8, i0=5, name='sk_beam', ko='빔 유지 (다시, 0.42초마다)', dur=0.5, n=4, pi=0.6,
+         prompt='Arcane laser beam pulse, bright electric magical hum with a fizzing crackle, steady energy zap at constant volume, fantasy game staff beam, short',
+         now=[('sk_beam', 0, 1)], to='SFX sk_beam'),
+    dict(b=8, i0=5, name='sk_blink', ko='순간이동 (다시)', dur=0.5, n=4, pi=0.6,
+         prompt='Magic teleport, quick airy vwoop with a bright shimmering sparkle tail, fast and light, fantasy game blink, very short',
+         now=[('sk_blink', 0, 1)], to='SFX sk_blink'),
+    dict(b=8, i0=5, name='sk_shield', ko='방패 올리기 (다시)', dur=0.7, n=4, pi=0.6,
+         prompt='Knight snapping a steel shield up into a block stance, quick metal scrape and a solid armored clank, firm and short, no ringing tail',
+         now=[('sk_shield', 0, 1)], to='SFX sk_shield'),
+    dict(b=8, i0=5, name='sk_ward', ko='보호막 (다시)', dur=1.0, n=4, pi=0.6,
+         prompt='Magic barrier spell, glassy energy shell snapping into place around the hero with a warm resonant hum and a crystal shimmer, fantasy RPG buff, short',
+         now=[('sk_ward', 0, 1)], to='SFX sk_ward'),
+    dict(b=8, i0=5, name='sk_curse', ko='저주·표식 (다시)', dur=1.0, n=4, pi=0.6,
+         prompt='Dark hex spell, sinister reversed whoosh swirling inward with a ghostly low drone and a sharp dark sting at the end, fantasy RPG curse, short, no voice',
+         now=[('sk_curse', 0, 1)], to='SFX sk_curse'),
+    dict(b=8, i0=4, name='sk_volley', ko='연속 공격·폭풍 (다시)', dur=0.9, n=4, pi=0.6,
+         prompt='Archer volley skill, several bowstrings snapping in quick succession and a swarm of arrows whooshing away, fast and tight, game sound, no impact',
+         now=[('sk_volley', 0, 1)], to='SFX sk_volley'),
+    dict(b=8, i0=4, name='sk_hit3', ko='스킬 첫 타격 쿵 3단계 (다시)', dur=0.6, n=4, pi=0.65,
+         prompt='Heavy skill impact in an action game, deep punchy bass hit with a crunching thud, dry and tight, no reverb, very short',
+         now=[('sk_hit3', 0, 1)], to='SFX sk_hit3'),
+    dict(b=8, i0=4, name='sk_hit4', ko='스킬 첫 타격 쿵 4단계 (다시)', dur=0.9, n=4, pi=0.65,
+         prompt='Ultimate attack impact, enormous earth-shaking bass slam with a crunching hit and a brief deep explosion tail, cinematic action game, short',
+         now=[('sk_hit4', 0, 1)], to='SFX sk_hit4'),
+    dict(b=8, i0=4, name='sk_mastered', ko='최대 랭크 스킬 시전 반짝 (다시)', dur=0.6, n=4, pi=0.6,
+         prompt='Tiny magical glint, quick bright twinkle of two high chimes with a soft sparkle, subtle, fantasy game, very short',
+         now=[('sk_mastered', 0, 1)], to='SFX sk_mastered'),
+    # 9차 (12/11): 8차에서도 못 고른 8개, 글 두 갈래 (앞 4개 A, 뒤 4개 B)
+    dict(b=9, i0=9, name='sk_beam', ko='빔 유지 (세 번째, 0.42초마다)', dur=0.5, n=8, pi=0.6,
+         prompt='A: Magic staff beam, smooth glowing energy stream, warm buzzing hum with a soft sizzle, continuous and even, fantasy game, no crackle bursts / B: Retro game laser beam, pulsing bright electric tone, clean and steady, 16-bit RPG magic ray, short',
+         now=[('sk_beam', 0, 1)], to='SFX sk_beam'),
+    dict(b=9, i0=9, name='sk_blink', ko='순간이동 (세 번째)', dur=0.5, n=8, pi=0.6,
+         prompt='A: Quick teleport dash, sharp air displacement swoosh with a soft magical pop, fast, short game sound / B: Retro RPG teleport, quick rising magical chime arpeggio with a soft shimmer, bright and very short',
+         now=[('sk_blink', 0, 1)], to='SFX sk_blink'),
+    dict(b=9, i0=9, name='sk_shield', ko='방패 올리기 (세 번째)', dur=0.7, n=8, pi=0.6,
+         prompt='A: Raising a wooden shield with an iron rim, quick leather strap creak and a heavy wooden thunk, short, dry / B: Defensive guard skill, shield raised with a short metallic shing and a bright protective shimmer, fantasy game buff, short',
+         now=[('sk_shield', 0, 1)], to='SFX sk_shield'),
+    dict(b=9, i0=9, name='sk_ward', ko='보호막 (세 번째)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Protective rune shield activating, deep resonant gong-like hum with a soft magical whoosh circling around, fantasy RPG buff, short / B: Retro RPG buff spell, rising shimmering magical tone with sparkly chimes, clean and bright, short',
+         now=[('sk_ward', 0, 1)], to='SFX sk_ward'),
+    dict(b=9, i0=9, name='sk_curse', ko='저주·표식 (세 번째)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Evil curse mark, low distorted magical thud with a creepy dissonant chime and a dark hiss, dark fantasy game, short, no voice / B: Poison hex debuff, bubbling sinister magic swirl with a quick descending eerie tone, fantasy RPG, short, no voice',
+         now=[('sk_curse', 0, 1)], to='SFX sk_curse'),
+    dict(b=9, i0=8, name='sk_volley', ko='연속 공격·폭풍 (세 번째)', dur=0.9, n=8, pi=0.6,
+         prompt='A: Three arrows fired rapidly one after another, crisp bowstring twangs with quick arrow whooshes, tight rhythm, short / B: Storm of arrows launched into the sky, dense swarm of arrows whooshing away with a wind rush, short, no impact',
+         now=[('sk_volley', 0, 1)], to='SFX sk_volley'),
+    dict(b=9, i0=8, name='sk_hit3', ko='스킬 첫 타격 쿵 3단계 (세 번째)', dur=0.6, n=8, pi=0.65,
+         prompt='A: Strong blow on an armored enemy, heavy thump with a metallic crunch and a short bass drop, fighting game hit, very short / B: Heavy magical impact hit, deep boom with a bright crackle on top, punchy and short, action RPG skill hit',
+         now=[('sk_hit3', 0, 1)], to='SFX sk_hit3'),
+    dict(b=9, i0=8, name='sk_hit4', ko='스킬 첫 타격 쿵 4단계 (세 번째)', dur=0.9, n=8, pi=0.65,
+         prompt='A: Huge ground slam impact, massive bass boom with debris crash and a short shockwave whoosh, action game ultimate, short / B: Epic final blow, colossal cinematic hit with a deep sub boom, a metallic clang and a fading rumble, anime action game, short',
+         now=[('sk_hit4', 0, 1)], to='SFX sk_hit4'),
+    # 10차 (12/11): 화살비가 떨어질 때 나는 소리로 (앞 4개 A, 뒤 4개 B)
+    dict(b=10, i0=16, name='sk_volley', ko='연속 공격·폭풍 (네 번째, 화살비 떨어질 때)', dur=1.0, n=8, pi=0.6,
+         prompt='A: Rain of arrows falling from the sky, a dense whistling descent ending in a rapid patter of arrows thudding into the ground, short, game sound / B: Magical light arrows raining down, a shimmering whistling swarm and a sparkling cascade of quick soft impacts, fantasy RPG skill, short',
+         now=[('sk_volley', 0, 1)], to='SFX sk_volley'),
+    # 11차 (12/11): 구르기를 더 부드러운 재질로 (앞 4개 A, 뒤 4개 B)
+    dict(b=11, i0=10, name='roll', ko='구르기 (부드럽게)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Soft dodge roll on grass, gentle fabric and cloth tumble with a muffled soft thump, smooth and quiet, no metal, no leather creak, short / B: Quick roll over soft earth and leaves, light padded body tumble with a soft whoosh of a cloak, muted and smooth, no clanking, short game sound',
+         now=[('roll', 0, 1)], to='SFX roll'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)'}
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)'}
 
 
 def gen(names):
@@ -474,6 +635,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .copy:focus-visible,.cand:focus-visible,.pk:focus-visible{outline:2px solid var(--pick);outline-offset:2px}
 section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 14px}
 h2{font:700 24px/1.2 G11,sans-serif;margin:0}
+.hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .what{color:var(--dim);font-size:13px;margin:2px 0 12px}
 .row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 @media(max-width:720px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:30px}}
@@ -487,17 +649,20 @@ h2{font:700 24px/1.2 G11,sans-serif;margin:0}
 .cand.on{border-color:var(--hot)}.cand.on i{display:block}
 .pk{min-height:36px;border:1px solid var(--line);border-radius:6px;background:transparent;font-size:13px;color:var(--dim)}
 .pk[aria-pressed=true]{border-color:var(--pick);color:#1a1206;background:var(--pick);font-weight:700}
+.pk.re{padding:0 14px;min-height:40px}.pk.re[aria-pressed=true]{border-color:var(--hot);background:var(--hot)}
+section:has(.re[aria-pressed=true]) .row{opacity:.55}
 details{margin-top:10px;color:var(--dim);font-size:13px}details p{margin:6px 0 0}
 </style></head><body><main>
 <h1>@@TITLE@@</h1>
-<p class="sub">일레븐랩스 효과음 v3(짧은 곡은 음악 v2.5)로 만든 후보 서너 개(몇 개는 더)와 지금 게임 소리를 같은 크기(−16 LUFS)로 맞췄어요. 카드를 눌러 듣고, 마음에 드는 걸 「이걸로」 눌러 고른 뒤 「고른 것 복사」로 채팅에 붙여 주세요.</p>
+<p class="sub">일레븐랩스 효과음 v3(짧은 곡은 음악 v2.5)로 만든 후보 서너 개(몇 개는 더)와 지금 게임 소리를 같은 크기(−16 LUFS)로 맞췄어요. 카드를 눌러 듣고, 마음에 드는 걸 「이걸로」 눌러 고른 뒤 「고른 것 복사」로 채팅에 붙여 주세요. 다 별로면 그 소리 오른쪽 위 「다시 뽑기」를 눌러 두세요.</p>
 <p class="sub">「지금」은 게임에서 그 순간 겹쳐 나는 샘플과 신스 겹을 그대로 섞은 소리예요.</p>
 <div class="bar"><button class="copy" id="copy">고른 것 복사</button><output id="out">아직 고른 게 없어요</output></div>
 @@BODY@@
 </main><script>
 {
 const A=new Audio();let cur=null,raf=0;
-const picks={};try{Object.assign(picks,JSON.parse(localStorage.getItem('elsfx_picks')||'{}'))}catch(e){}
+const KEY='elsfx_picks_@@B@@',names=new Set([...document.querySelectorAll('.pk')].map(b=>b.dataset.n));
+const picks={};try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const n in o)if(names.has(n))picks[n]=o[n]}catch(e){}
 const out=document.getElementById('out');
 const show=()=>{const k=Object.keys(picks);out.textContent=k.length?k.map(n=>n+' '+picks[n]).join(', '):'아직 고른 게 없어요';
   document.querySelectorAll('.pk').forEach(b=>b.setAttribute('aria-pressed',String(picks[b.dataset.n]==b.dataset.i)))};
@@ -507,7 +672,7 @@ document.querySelectorAll('.cand').forEach(b=>b.addEventListener('click',()=>{st
   A.play().then(()=>{cur=b;b.classList.add('on');tick()}).catch(()=>{})}));
 A.addEventListener('ended',stop);
 document.querySelectorAll('.pk').forEach(b=>b.addEventListener('click',()=>{const n=b.dataset.n,i=b.dataset.i;
-  if(picks[n]==i)delete picks[n];else picks[n]=i;try{localStorage.setItem('elsfx_picks',JSON.stringify(picks))}catch(e){}show()}));
+  if(picks[n]==i)delete picks[n];else picks[n]=i;try{localStorage.setItem(KEY,JSON.stringify(picks))}catch(e){}show()}));
 document.getElementById('copy').addEventListener('click',()=>{const t=out.textContent;
   navigator.clipboard.writeText(t).then(()=>{out.textContent='복사했어요: '+t;setTimeout(show,1600)}).catch(()=>{out.textContent='복사가 막혔어요. 이 목록을 직접 적어 주세요: '+t})});
 show();
@@ -547,10 +712,10 @@ def page():
             if os.path.exists(os.path.join(PREV, f)):
                 cells.append(f'<div class="c">{card(f, f"후보 {i}")}'
                              f'<button class="pk" data-n="{c["name"]}" data-i="{i}" aria-pressed="false">이걸로</button></div>')
-        out.append(f'<section><h2>{html.escape(c["ko"])}</h2><p class="what">{html.escape(c["name"])} · 바꿀 곳 {html.escape(c["to"])}</p>\n'
+        out.append(f'<section><div class="hd"><h2>{html.escape(c["ko"])}</h2><button class="pk re" data-n="{c["name"]}" data-i="다시" aria-pressed="false">다시 뽑기</button></div><p class="what">{html.escape(c["name"])} · 바꿀 곳 {html.escape(c["to"])}</p>\n'
                    f'<div class="row">{"".join(cells)}</div>\n'
                    f'<details><summary>일레븐랩스에 보낸 글</summary><p>{html.escape(c["prompt"])} ({c["dur"]}초{", 음악 모델" if c.get("m") else ""})</p></details></section>')
-    with open(os.path.join(PREV, 'index.html'), 'w', encoding='utf-8') as f: f.write(PAGE.replace('@@BODY@@', '\n'.join(out)).replace('@@TITLE@@', TITLES.get(BATCH, '효과음 미리듣기')))
+    with open(os.path.join(PREV, 'index.html'), 'w', encoding='utf-8') as f: f.write(PAGE.replace('@@BODY@@', '\n'.join(out)).replace('@@TITLE@@', TITLES.get(BATCH, '효과음 미리듣기')).replace('@@B@@', str(BATCH)))
     for ff in ('Galmuri11.woff2', 'Galmuri11-Bold.woff2'):
         shutil.copy(os.path.join(ROOT, 'fonts', ff), os.path.join(PREV, ff))
     print(os.path.join(PREV, 'index.html'))

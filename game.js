@@ -12202,10 +12202,10 @@ function fxOf() { return G.curSk ? SKILL_FX[G.curSk] : null; }
 const SK_TW = { 3: 0, 6: 1, 10: 2, 15: 2, 20: 3 };
 const SK_CAST_DB = [-23, -22, -21, -20];
 const SND_LUFS = { block: -32.2, bow: -32.4, crit: -24.3, draw: -28.9, groggy: -26.6, heavy: -31.8, hit_fist: -26.3, hit_shoot: -28.7, hit_slash: -22.9, hit_smash: -28.9, hit_stab: -29.2,
-  jab: -28.9, kill_big: -22.8, roll: -28.4, salvage: -26, shell: -29.6, sk_beam_on: -25.8, sk_blink: -22.4, sk_charge: -21.9, sk_cry: -23.8, sk_curse: -26.7, sk_dark: -20.2, sk_earth: -24.6,
-  sk_fall: -16.7, sk_fire: -26.4, sk_holy: -26.2, sk_ice: -25.7, sk_shield: -28.2, sk_smoke: -25, sk_throw: -25.2, sk_thunder: -29.3, sk_tick: -31.4, sk_volley: -19.8, sk_ward: -24.1,
-  sk_whirl: -23.4, sk_whoosh: -21.5, sk_zap: -29.4, splat: -28.1, swish: -34, thud: -29.7,
-  sk_swing: -24.1, sk_swing_h: -22.7, sk_stab: -24.7, sk_sweep: -26.1, sk_heavy: -22.4, sk_bash: -28, sk_pierce: -22.8, sk_knock: -26.1, sk_markshot: -28.6,
+  jab: -28.9, kill_big: -22.8, roll: -28.4, salvage: -26, shell: -29.6, sk_beam_on: -25.8, sk_blink: -22.4, sk_charge: -21.9, sk_cry: -24.9, sk_curse: -26.7, sk_dark: -20.2, sk_earth: -24.6,
+  sk_fall: -16.8, sk_fire: -26.3, sk_holy: -26.2, sk_ice: -25.7, sk_shield: -28.4, sk_smoke: -25.5, sk_throw: -25.4, sk_thunder: -29.2, sk_tick: -31.5, sk_volley: -19.8, sk_ward: -24.4,
+  sk_whirl: -23.6, sk_whoosh: -21.5, sk_zap: -29.5, splat: -28.1, swish: -34, thud: -29.7,
+  sk_swing: -24.1, sk_swing_h: -22.7, sk_stab: -24.7, sk_sweep: -26.1, sk_heavy: -22.4, sk_bash: -27.8, sk_pierce: -22.8, sk_knock: -26.1, sk_markshot: -28.6,
   sk_heavyshot: -24.1, sk_boomshot: -32, sk_dodge: -23.7, dg_shadow: -22.6 };   // 12/11 일레븐랩스 소리로 바뀐 것은 tools/elevensfx.py lufs로 다시 잼
 const sndGain = (kind, db) => SND_LUFS[kind] == null ? .8 : clamp(Math.pow(10, (db - SND_LUFS[kind]) / 20), .4, 2.6);
 const SK_STOP = [.025, .04, .055, .075], SK_SHAKE = [0, .05, .1, .18];
@@ -24082,7 +24082,7 @@ const SFX = {
   kill: { L: [[['el_kill'], .231]], syn: 0 },
   kill_big: { L: [[['el_kill_big'], .447]], syn: 0 },
   hurt: { L: [[['el_hurt'], .332]], syn: 0 },
-  roll: { L: [[['el_roll'], .272]], syn: 0 },
+  roll: { L: [[['el_roll'], .437]], syn: 0, rate: [.96, 1.05] },
   swish: { L: [[['el_swish'], .2]], syn: 0 },
   jab: { L: [[['el_jab'], .334]], syn: 0 },
   punch: { L: [[['whoosh_s'], .3], [['cloth1', 'cloth2'], .22]], syn: .3, rate: [1.25, 1.45] },
@@ -24145,45 +24145,45 @@ const SFX = {
   fail: { L: [[['fail'], .5]], syn: 0, rate: [1, 1], duck: 2 },
   // 스킬 소리 (tools/sfxgen.py로 직접 합성): each skill family has its own voice
   sk_whoosh: { L: [[['el_whoosh'], .55]], syn: 0 },   // 12/11 일레븐랩스 '후웅' (tools/elevensfx.py whoosh 3, 예전 sk_whoosh 샘플+aswing)
-  sk_whirl: { L: [[['sk_whirl'], .5], [['whoosh_m'], .2]], syn: 0, rate: [.9, 1.12] },
-  sk_fire: { L: [[['sk_fire'], .5]], syn: 0 },
+  sk_whirl: { L: [[['el_sk_whirl'], .447]], syn: 0, rate: [.95, 1.06] },
+  sk_fire: { L: [[['el_sk_fire'], .302]], syn: 0, rate: [.96, 1.04] },
   sk_ice: { L: [[['ice_crack1', 'ice_crack2', 'ice_crack3'], .31]], syn: 0, rate: [.92, 1.06] },   // 12/3 두툼한 얼음 '콰직' (tools/icegen.py): 예전 sk_ice는 높은 울림만 남아 유리 같았음
-  sk_thunder: { L: [[['sk_thunder'], .6]], syn: 0, rate: [.92, 1.05] },
-  sk_zap: { L: [[['sk_zap'], .35]], syn: 0, rate: [.85, 1.2] },
-  sk_dark: { L: [[['sk_dark'], .55]], syn: 0 },
-  sk_holy: { L: [[['sk_holy'], .4], [['shimmer'], .2, .05]], syn: 0, rate: [.98, 1.02] },
+  sk_thunder: { L: [[['el_sk_thunder'], .202]], syn: 0, rate: [.95, 1.04] },
+  sk_zap: { L: [[['el_sk_zap'], .199]], syn: 0, rate: [.93, 1.1] },
+  sk_dark: { L: [[['el_sk_dark'], .661]], syn: 0, rate: [.96, 1.03] },
+  sk_holy: { L: [[['el_sk_holy'], .288]], syn: 0, rate: [.98, 1.02] },
   sk_earth: { L: [[['sk_earth'], .6], [['slam'], .3]], syn: 0 },
-  sk_charge: { L: [[['sk_charge'], .35]], syn: 0, rate: [.97, 1.03] },
-  sk_beam: { L: [[['sk_beam'], .25]], syn: 0, rate: [.98, 1.02] },
+  sk_charge: { L: [[['el_sk_charge'], .479]], syn: 0, rate: [.98, 1.02] },
+  sk_beam: { L: [[['el_sk_beam'], .324]], syn: 0, rate: [.98, 1.02] },
   sk_beam_on: { L: [[['sk_beam_on'], .4], [['riser'], .2]], syn: 0 },
-  sk_blink: { L: [[['sk_blink'], .4], [['poof'], .2]], syn: 0 },
-  sk_shield: { L: [[['sk_shield'], .4], [['clang_h'], .25]], syn: 0 },
+  sk_blink: { L: [[['el_sk_blink'], .496]], syn: 0, rate: [.96, 1.05] },
+  sk_shield: { L: [[['el_sk_shield'], .313]], syn: 0, rate: [.96, 1.04] },
   sk_volley: { L: [[['bow1', 'bow2'], .4], [['sk_volley'], .4, .03]], syn: 0 },
-  sk_fall: { L: [[['sk_fall'], .45]], syn: 0, rate: [1, 1] },
-  sk_ward: { L: [[['sk_ward'], .35], [['shim_soft'], .2]], syn: 0 },
-  sk_curse: { L: [[['sk_curse'], .4]], syn: 0 },
-  sk_throw: { L: [[['sk_throw'], .45]], syn: 0, rate: [.9, 1.15] },
-  sk_cry: { L: [[['sk_cry'], .5], [['growl'], .25]], syn: 0, rate: [.92, 1.05] },
-  sk_smoke: { L: [[['sk_smoke'], .45], [['poof'], .3]], syn: 0 },
-  sk_tick: { L: [[['sk_tick'], .3]], syn: 0, rate: [.85, 1.25] },
+  sk_fall: { L: [[['el_sk_fall'], .944]], syn: 0, rate: [1, 1] },
+  sk_ward: { L: [[['el_sk_ward'], .49]], syn: 0, rate: [.98, 1.02] },
+  sk_curse: { L: [[['el_sk_curse'], .292]], syn: 0, rate: [.96, 1.04] },
+  sk_throw: { L: [[['el_sk_throw'], .351]], syn: 0, rate: [.94, 1.08] },
+  sk_cry: { L: [[['el_sk_cry'], .335]], syn: 0, rate: [.95, 1.04] },
+  sk_smoke: { L: [[['el_sk_smoke'], .32]], syn: 0, rate: [.95, 1.05] },
+  sk_tick: { L: [[['el_sk_tick'], .389]], syn: 0, rate: [.9, 1.12] },
   // 기본 공격과 똑같이 들리던 스킬들의 목소리 (12/1): 있는 샘플을 겹쳐 만든 소리. 크기는 SND_LUFS(ffmpeg ebur128로 잼)
   sk_swing: { L: [[['el_whoosh'], .43], [['dswing1', 'dswing2', 'dswing3'], .3]], syn: 0, rate: [1.05, 1.15] },   // 스킬로 휘두를 때 (평타는 swish)
   sk_swing_h: { L: [[['el_whoosh'], .58], [['aswing1', 'aswing2'], .35]], syn: 0, rate: [.8, .9] },
   sk_stab: { L: [[['el_dagger_slice'], .37]], syn: 0, rate: [1, 1.08] },   // 날카롭게 '쉭-챙' (12/11 일레븐랩스 dagger_slice 4, 예전 swish_m+sk_whoosh+shimmer)
   sk_sweep: { L: [[['whoosh_m'], .4], [['cloth1', 'cloth2'], .3], [['sk_whoosh'], .2, .02]], syn: 0, rate: [.85, .95] },   // 낮게 쓸기
-  sk_heavy: { L: [[['whoosh_h'], .45], [['sk_whoosh'], .3], [['deep1'], .15, .04]], syn: 0, rate: [.8, .88] },   // 크게 젖혀 '후웅-쿵'
-  sk_bash: { L: [[['clang_h'], .35], [['whoosh_m'], .35], [['imp_df'], .2, .03]], syn: 0 },   // 방패 '웅-쾅'
+  sk_heavy: { L: [[['el_sk_heavy'], .531]], syn: 0, rate: [.96, 1.03] },   // 크게 젖혀 '후웅-쿵'
+  sk_bash: { L: [[['el_sk_bash'], .251]], syn: 0, rate: [.96, 1.04] },   // 방패 '웅-쾅'
   sk_pierce: { L: [[['bow1', 'bow2'], .45], [['sk_beam'], .3, .02], [['whoosh_s'], .3, .02]], syn: 0, rate: [1.15, 1.25] },   // '팅-피융'
   sk_knock: { L: [[['bow1', 'bow2'], .45], [['whoosh_h'], .35, .02], [['imp_df'], .2]], syn: 0, rate: [.82, .9] },   // 낮고 묵직한 시위
-  sk_markshot: { L: [[['bow1', 'bow2'], .4], [['sk_curse'], .3, .03]], syn: 0, rate: [1, 1.05] },
+  sk_markshot: { L: [[['el_sk_markshot'], .467]], syn: 0, rate: [.97, 1.04] },
   sk_heavyshot: { L: [[['bow1', 'bow2'], .5], [['whoosh_h'], .4, .02], [['deep1'], .22, .01]], syn: 0, rate: [.8, .86] },
   sk_boomshot: { L: [[['bow1', 'bow2'], .35], [['sk_fire'], .25, .02]], syn: 0, rate: [1, 1.1] },
   sk_dodge: { L: [[['sk_whoosh'], .35], [['cloth1', 'cloth2'], .3], [['whoosh_m'], .25, .03]], syn: 0 },
   // 스킬 첫 타격의 무게 (단계 6 · 10 · 궁극기): a body blow, then a deep one, then a deep one with a boom under it
-  sk_hit2: { L: [[['imp_mf', 'imp_ms'], .4]], syn: 0, rate: [.85, .95] },
+  sk_hit2: { L: [[['el_sk_hit2'], .269]], syn: 0, rate: [.95, 1.05] },
   sk_hit3: { L: [[['imp_hf'], .5], [['deep1'], .28, .01]], syn: 0, rate: [.85, .95] },
   sk_hit4: { L: [[['imp_hf'], .55], [['deep1'], .45], [['boom'], .3, .02]], syn: 0, rate: [.8, .9] },
-  sk_mastered: { L: [[['shim_soft'], .28], [['sparkle'], .12, .04]], syn: 0, rate: [1.05, 1.15] },
+  sk_mastered: { L: [[['el_sk_mastered'], .199]], syn: 0, rate: [.98, 1.04] },
   // 도약·대지 (12/1, OpenGameArt CC0 샘플): 차고 오름 · 떨어지는 바람 · 착지 · 큰 착지 · 돌 무너짐 · 땅울림 · 땅 갈라짐 · 칼 울림 · 갑옷 깨짐 · 칼 꽂기 · 큰 휘두르기
   leap_up: { L: [[['jump_whump'], .5], [['cloth1', 'cloth2'], .3, .02]], syn: 0, rate: [.92, 1.02] },
   leap_fall: { L: [[['whoosh_big', 'whoosh_big2'], .5]], syn: 0, rate: [.9, 1] },

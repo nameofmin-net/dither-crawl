@@ -54,8 +54,77 @@ LIST = [
     dict(name='holy_pillar', ko='활 심판의 빛기둥: 하늘에서 내리꽂히는 빛', dur=2.2, n=4, pi=.45,
          prompt='Angelic choir swell rushing downward into a deep magical boom, shimmering bell chimes fading out',
          now=[('bw_judg', 0, 1)], to='bw_judg'),
+    # 2차 (12/11): 보스 등장·처치 짧은 곡(eleven_music_v2_5, m=1)과 운수 상자 미미 뽑기 소리
+    dict(b=2, m=1, name='boss_in', ko='보스 등장 (소개 화면·보스 음악이 시작될 때)', dur=4.5, n=4,
+         prompt='Dark orchestral boss encounter stinger: a sudden low brass blast with heavy timpani and taiko hits, tense string tremolo and a gasping choir, ending on a menacing held minor chord. Aggressive and cinematic, instrumental.',
+         now=[('boss_in', 0, 1)], to='SFX boss_in'),
+    dict(b=2, m=1, name='victory', ko='보스 처치 (쓰러지고 1.9초 뒤·엔딩·보물 고블린)', dur=6, n=4,
+         prompt='Short triumphant orchestral victory fanfare: a bright heroic brass melody over rolling timpani and soaring strings with a cymbal swell, resolving on a warm sustained major chord. Celebratory and crisp, instrumental.',
+         now=[('victory', 0, 1)], to='SFX victory'),
+    dict(b=2, m=1, name='levelup', ko='레벨 업', dur=3.5, n=4,
+         prompt='Very short bright fantasy level-up jingle: a quick rising harp arpeggio and glockenspiel into a sparkling brass chord with a soft choir swell. Uplifting and magical, instrumental.',
+         now=[('levelup', 0, 1)], to='SFX levelup'),
+    dict(b=2, name='ga_open', ko='미미 천막에 들어감', dur=1.6, n=4, pi=.45,
+         prompt='Fortune teller tent curtain parting, soft wind chimes and a gentle magical shimmer',
+         now=[('ga_open', 0, 1)], to='ga_open'),
+    dict(b=2, name='ga_spin', ko='구슬 돌리기', dur=2.2, n=4, pi=.45,
+         prompt='Crystal ball spinning up, glassy humming whirl rising in pitch with twinkling magic sparkles',
+         now=[('ga_spin', 0, 1)], to='ga_spin'),
+    dict(b=2, name='ga_step', ko='등급이 한 칸씩 오를 때 (게임에선 칸마다 음을 올려 씀)', dur=1.2, n=4, pi=.5,
+         prompt='Single clear magical crystal chime, bright bell ding with a soft shimmering tail',
+         now=[('ga_step1', 0, 1)], to='ga_step1~4'),
+    dict(b=2, name='ga_suck', ko='에픽부터: 빛이 구슬로 빨려 듦', dur=1.0, n=4, pi=.45,
+         prompt='Magical energy imploding inward, reversed whoosh sucked into a crystal ball, ending in a tight pop',
+         now=[('ga_suck', 0, 1)], to='ga_suck'),
+    dict(b=2, name='ga_small', ko='매직·레어 나옴', dur=1.0, n=4, pi=.45,
+         prompt='Light magical item reveal, quick ascending sparkle chimes and a soft twinkle',
+         now=[('ga_r2', 0, 1)], to='ga_r1 · ga_r2'),
+    dict(b=2, name='ga_epic', ko='에픽 나옴', dur=2.0, n=4, pi=.45,
+         prompt='Powerful magical item reveal, deep whoosh burst into a shimmering harp glissando and sparkling chimes',
+         now=[('ga_r3', 0, 1)], to='ga_r3'),
+    dict(b=2, name='ga_legend', ko='전설 나옴', dur=3.0, n=4, pi=.4,
+         prompt='Legendary treasure reveal: a bright heavenly choir burst with golden bells, triumphant magical shimmer and a cascade of coins',
+         now=[('ga_r4', 0, 1)], to='ga_r4'),
+    dict(b=2, name='ga_fail', ko='골드 모자람·가방 꽉 참', dur=1.0, n=4, pi=.45,
+         prompt='Comical magic fizzle, a sad little puff of smoke with a deflating descending whistle',
+         now=[('ga_fail', 0, 1)], to='ga_fail'),
+    dict(b=2, name='ga_close', ko='천막에서 나감', dur=.8, n=4, pi=.45,
+         prompt='Heavy velvet curtain swishing closed with a soft fabric rustle',
+         now=[('ga_close', 0, 1)], to='ga_close'),
+    # 3차 (12/11): 2차에서 안 고른 다섯을 글 바꿔 다시 (후보 번호 5~8, i0)
+    dict(b=3, i0=5, name='levelup', ko='레벨 업 (다시: 효과음 모델로 짧고 바로 터지게)', dur=2.8, n=4, pi=.5,
+         prompt='Triumphant fantasy level up sound: a quick bright ascending harp and bell arpeggio bursting into a shimmering magical chord with sparkles, punchy start, game UI',
+         now=[('levelup', 0, 1)], to='SFX levelup'),
+    dict(b=3, i0=5, name='ga_spin', ko='구슬 돌리기 (다시)', dur=2.5, n=4, pi=.5,
+         prompt='Mystical crystal orb spinning faster and faster, resonant singing glass hum swelling upward with a shimmering magical whirl, building anticipation',
+         now=[('ga_spin', 0, 1)], to='ga_spin'),
+    dict(b=3, i0=5, name='ga_suck', ko='에픽부터: 빛이 구슬로 빨려 듦 (다시)', dur=1.2, n=4, pi=.5,
+         prompt='Reverse cymbal swell rushing inward into a deep magical thump, glittering energy pulled into a crystal',
+         now=[('ga_suck', 0, 1)], to='ga_suck'),
+    dict(b=3, i0=5, name='ga_small', ko='매직·레어 나옴 (다시)', dur=1.5, n=4, pi=.5,
+         prompt='Pleasant item reveal chime: a bright glockenspiel flourish with a soft magical sparkle tail, fantasy game reward',
+         now=[('ga_r2', 0, 1)], to='ga_r1 · ga_r2'),
+    dict(b=3, i0=5, name='ga_fail', ko='골드 모자람·가방 꽉 참 (다시)', dur=1.2, n=4, pi=.5,
+         prompt='Cute disappointed magic fail: a tiny sparkle sputters out into a soft puff of smoke with two short descending marimba notes',
+         now=[('ga_fail', 0, 1)], to='ga_fail'),
+    # 4차 (12/11): 레벨 업·매직/레어를 방향 둘씩 (후보 9~16)
+    dict(b=4, i0=9, name='levelup', ko='레벨 업 A: 웅장하게 (금빛 터짐·합창)', dur=2.5, n=4, pi=.5,
+         prompt='Epic RPG power up: a rising magical energy swell exploding into a bright golden burst with a short choir hit and sparkling bells',
+         now=[('levelup', 0, 1)], to='SFX levelup'),
+    dict(b=4, i0=13, name='levelup', ko='레벨 업 B: 레트로 (16비트 칩튠)', dur=2, n=4, pi=.5,
+         prompt='Retro 16-bit fantasy RPG level up jingle, quick bright chiptune arpeggio fanfare ending on a sparkling high note',
+         now=[('levelup', 0, 1)], to='SFX levelup'),
+    dict(b=4, i0=9, name='ga_small', ko='매직·레어 A: 가볍게 퐁', dur=1, n=4, pi=.5,
+         prompt='Soft magical pop reveal with a short twinkling chime and a gentle sparkle, cute and light',
+         now=[('ga_r2', 0, 1)], to='ga_r1 · ga_r2'),
+    dict(b=4, i0=13, name='ga_small', ko='매직·레어 B: 맑은 딩', dur=1.2, n=4, pi=.5,
+         prompt='Satisfying reward ding: a bright crystal bell hit with a quick ascending sparkle shimmer, game item get',
+         now=[('ga_r2', 0, 1)], to='ga_r1 · ga_r2'),
 ]
-BY = {c['name']: c for c in LIST}
+BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
+BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
+CUR = [c for c in LIST if c.get('b', 1) == BATCH]
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기'}
 
 
 def gen(names):
@@ -64,8 +133,9 @@ def gen(names):
     key = os.environ.get('ELEVENLABS_API_KEY') or os.environ.get('XI_API_KEY')
     hdr = {'Content-Type': 'application/json', 'Accept': 'audio/mpeg'}
     if key: hdr['xi-api-key'] = key
-    for c in [BY[n] for n in names] if names else LIST:
-        for i in range(1, c['n'] + 1):
+    for c in [BY[n] for n in names] if names else CUR:
+        if c.get('m'): print(c['name'], '음악 모델: 커넥터(music 노드)로'); continue
+        for i in range(c.get('i0', 1), c.get('i0', 1) + c['n']):
             out = os.path.join(RAW, f"{c['name']}_{i}.mp3")
             if os.path.exists(out): continue
             body = {'text': c['prompt'], 'duration_seconds': c['dur'], 'prompt_influence': c['pi']}
@@ -105,27 +175,74 @@ def prep():
     # 앞 무음(-50 dB 아래) 자르기 → 뒤집어 뒤 무음 자르기 → 끝 40 ms 페이드
     trim = ('silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.005,areverse,'
             'silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.02,afade=t=in:d=0.04,areverse')
+    names = {c['name'] for c in CUR}
     for f in sorted(os.listdir(RAW)):
-        if not f.endswith('.mp3'): continue
+        if not f.endswith('.mp3') or f.rsplit('_', 1)[0] not in names: continue
         I = norm(os.path.join(RAW, f), os.path.join(PREV, f), trim)
         print(f, f'{I:.1f} LUFS -> -16, {dur(os.path.join(PREV, f)):.2f}s')
+
+
+def syn_table():
+    """신스 겹 (SOUNDS2 + gacha.js가 더한 것, SOUNDS는 [하나]로): sound()가 S.syn 배로 같이 울림"""
+    src = open(os.path.join(ROOT, 'game.js'), encoding='utf-8').read()
+    a = src.index('const SOUNDS = {'); b = src.index('\n};', src.index('const SOUNDS2 = {')) + 3
+    ga = open(os.path.join(ROOT, 'gacha.js'), encoding='utf-8').read()
+    g0 = ga.index('Object.assign(SOUNDS2, {'); g1 = ga.index('\n  });', g0) + 6
+    js = (src[a:b] + '\n' + ga[g0:g1] + '\nconst o = {}; for (const k in SOUNDS) o[k] = [SOUNDS[k]]; Object.assign(o, SOUNDS2);'
+          '\nprocess.stdout.write(JSON.stringify(o));')
+    return json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
+
+
+def synth_wav(spec, k, path, sr=44100):
+    """game.js synthSound 흉내: 소리마다 f0→f1 지수 미끄럼, 크기 vol·k에서 .0005로 지수 감쇠, noise는 띠 거르기"""
+    import numpy as np, wave as wv
+    end = max(l[2] + (l[5] if len(l) > 5 else 0) for l in spec) + .05
+    out = np.zeros(int(end * sr) + 1)
+    rng = np.random.default_rng(1)
+    for l in spec:
+        f0, f1, d, vol, w = l[:5]; dl = l[5] if len(l) > 5 else 0
+        n = int(d * sr); t = np.arange(n) / sr
+        r = f1 / f0; a0 = max(vol * k, 1e-6)
+        env = a0 * (.0005 / a0) ** (t / d)
+        if w == 'noise':
+            x = rng.standard_normal(n); fc = (f0 * f1) ** .5
+            X = np.fft.rfft(x); fr = np.fft.rfftfreq(n, 1 / sr)
+            X *= 1 / (1 + (1.2 * (fr / fc - fc / np.maximum(fr, 1))) ** 2) ** .5   # Q 1.2 띠 (가운데 주파수로 어림)
+            y = np.fft.irfft(X, n); y /= max(np.abs(y).max(), 1e-9); y *= .5
+        else:
+            ph = 2 * np.pi * (f0 * t if abs(r - 1) < 1e-6 else f0 * d / np.log(r) * (r ** (t / d) - 1))
+            y = {'sine': np.sin(ph), 'square': np.sign(np.sin(ph)), 'sawtooth': 2 * ((ph / (2 * np.pi)) % 1) - 1,
+                 'triangle': 2 / np.pi * np.arcsin(np.sin(ph))}[w]
+        i0 = int(dl * sr); out[i0:i0 + n] += y * env
+    with wv.open(path, 'wb') as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr)
+        f.writeframes((np.clip(out, -1, 1) * 32767).astype('<i2').tobytes())
 
 
 def sfx_table():
     src = open(os.path.join(ROOT, 'game.js'), encoding='utf-8').read()
     a = src.index('const STEPS = ['); b = src.index('\n', a)
     s = src.index('const SFX = {'); e = src.index('\n};', s) + 3
-    js = 'const window = {}, BOSS_VOX_SFX = () => ({});\n' + src[a:b] + '\n' + src[s:e] + '\nprocess.stdout.write(JSON.stringify(SFX));'   # 보스 목소리·던전 표는 비교에 안 씀
+    ga = open(os.path.join(ROOT, 'gacha.js'), encoding='utf-8').read()   # 운수 상자(미미) 소리는 gacha.js가 SFX에 더함
+    g0 = ga.index('Object.assign(SFX, {'); g1 = ga.index('\n  });', g0) + 6
+    js = ('const window = {}, BOSS_VOX_SFX = () => ({});\n' + src[a:b] + '\n' + src[s:e] + '\n' + ga[g0:g1] +
+          '\nprocess.stdout.write(JSON.stringify(SFX));')   # 보스 목소리·던전 표는 비교에 안 씀
     return json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
 
 
-def mix(items, T, dst=None):
-    """SFX 겹을 sound()처럼 ffmpeg로 겹쳐 LUFS를 잼 (겹마다 첫 샘플, 빠르기는 범위 가운데, 신스 겹은 뺌).
+def mix(items, T, dst=None, Y=None):
+    """SFX 겹을 sound()처럼 ffmpeg로 겹쳐 LUFS를 잼 (겹마다 첫 샘플, 빠르기는 범위 가운데).
+    신스 겹은 Y(syn_table())를 줄 때만 S.syn 배로 더함 — SND_LUFS는 신스 없이 잰 값이라 lufs 명령은 안 줌.
     items = [(SFX 이름, 시작 초, 크기)]. dst를 주면 -16 LUFS mp3로도 씀"""
     ins, fl = [], []
+    tmp = tempfile.mkdtemp()
     for kind, t0, vol in items:
         S = T.get(kind)
-        if not S: print('없는 SFX', kind); continue
+        if Y and kind in Y and (S.get('syn', 1) if S else 1) > 0:
+            w = os.path.join(tmp, f'syn{len(ins)}.wav'); synth_wav(Y[kind], (S.get('syn', 1) if S else 1) * vol, w)
+            k = len(ins) // 2; ins += ['-i', w]
+            fl.append(f'[{k}]aformat=channel_layouts=mono,adelay={int(t0 * 1000)}:all=1[a{k}]')
+        if not S: print('없는 SFX', kind) if not (Y and kind in Y) else None; continue
         r0, r1 = S.get('rate') or [.94, 1.06]
         for L in S['L']:
             names, v = L[0], L[1]; delay = L[2] if len(L) > 2 else 0; rate = L[3] if len(L) > 3 and L[3] else (r0 + r1) / 2
@@ -140,16 +257,18 @@ def mix(items, T, dst=None):
     with tempfile.TemporaryDirectory() as d:
         w = os.path.join(d, 'm.wav')
         subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *ins, '-filter_complex', ';'.join(fl), '-map', '[o]', '-ar', '44100', w], check=True)
-        if dst: return norm(w, dst, 'areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.02,areverse')
-        return lufs(w)
+        try:
+            if dst: return norm(w, dst, 'areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.02,areverse')
+            return lufs(w)
+        finally: shutil.rmtree(tmp, ignore_errors=True)
 
 
 def now():
     """지금 소리: 그 순간 sound()가 부르는 SFX 겹 → PREV/now_{이름}.mp3"""
     os.makedirs(PREV, exist_ok=True)
-    T = sfx_table()
-    for c in LIST:
-        I = mix(c['now'], T, os.path.join(PREV, f"now_{c['name']}.mp3"))
+    T, Y = sfx_table(), syn_table()
+    for c in CUR:
+        I = mix(c['now'], T, os.path.join(PREV, f"now_{c['name']}.mp3"), Y)
         if I is not None: print('now', c['name'], f'{I:.1f} LUFS -> -16')
 
 
@@ -162,7 +281,7 @@ def measure(args):
 
 PAGE = """<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>스킬 효과음 미리듣기</title>
+<title>@@TITLE@@</title>
 <meta name="claude:search" content="도트 액션 RPG의 스킬 효과음 후보를 지금 게임 소리와 나란히 들어 보고 고르는 미리듣기 판. 소리마다 파형 그림이 있는 버튼을 눌러 재생하고, 마음에 드는 후보를 골라 고른 목록을 복사합니다. 어두운 대장간 색의 픽셀 글꼴 화면.">
 <style>
 /* VOICE 대장간 작업대: 짧고 또렷하게, 소리가 주인공
@@ -200,9 +319,9 @@ h2{font:700 24px/1.2 G11,sans-serif;margin:0}
 .pk[aria-pressed=true]{border-color:var(--pick);color:#1a1206;background:var(--pick);font-weight:700}
 details{margin-top:10px;color:var(--dim);font-size:13px}details p{margin:6px 0 0}
 </style></head><body><main>
-<h1>스킬 효과음 미리듣기</h1>
-<p class="sub">일레븐랩스 효과음 v3로 만든 후보 넷과 지금 게임 소리를 같은 크기(−16 LUFS)로 맞췄어요. 카드를 눌러 듣고, 마음에 드는 걸 「이걸로」 눌러 고른 뒤 「고른 것 복사」로 채팅에 붙여 주세요.</p>
-<p class="sub">「지금」은 게임에서 그 순간 겹쳐 나는 샘플을 그대로 섞은 소리예요(아주 얇은 신스 겹만 뺌).</p>
+<h1>@@TITLE@@</h1>
+<p class="sub">일레븐랩스 효과음 v3(짧은 곡은 음악 v2.5)로 만든 후보 넷과 지금 게임 소리를 같은 크기(−16 LUFS)로 맞췄어요. 카드를 눌러 듣고, 마음에 드는 걸 「이걸로」 눌러 고른 뒤 「고른 것 복사」로 채팅에 붙여 주세요.</p>
+<p class="sub">「지금」은 게임에서 그 순간 겹쳐 나는 샘플과 신스 겹을 그대로 섞은 소리예요.</p>
 <div class="bar"><button class="copy" id="copy">고른 것 복사</button><output id="out">아직 고른 게 없어요</output></div>
 @@BODY@@
 </main><script>
@@ -247,20 +366,20 @@ def card(f, label, now=False):
 
 def page():
     out = []
-    for c in LIST:
+    for c in CUR:
         cells = []
         nowf = f"now_{c['name']}.mp3"
         if os.path.exists(os.path.join(PREV, nowf)):
             cells.append(f'<div class="c">{card(nowf, "지금", True)}</div>')
-        for i in range(1, 10):
+        for i in range(c.get('i0', 1), c.get('i0', 1) + c['n']):
             f = f"{c['name']}_{i}.mp3"
             if os.path.exists(os.path.join(PREV, f)):
                 cells.append(f'<div class="c">{card(f, f"후보 {i}")}'
                              f'<button class="pk" data-n="{c["name"]}" data-i="{i}" aria-pressed="false">이걸로</button></div>')
         out.append(f'<section><h2>{html.escape(c["ko"])}</h2><p class="what">{html.escape(c["name"])} · 바꿀 곳 {html.escape(c["to"])}</p>\n'
                    f'<div class="row">{"".join(cells)}</div>\n'
-                   f'<details><summary>일레븐랩스에 보낸 글</summary><p>{html.escape(c["prompt"])} ({c["dur"]}초)</p></details></section>')
-    with open(os.path.join(PREV, 'index.html'), 'w', encoding='utf-8') as f: f.write(PAGE.replace('@@BODY@@', '\n'.join(out)))
+                   f'<details><summary>일레븐랩스에 보낸 글</summary><p>{html.escape(c["prompt"])} ({c["dur"]}초{", 음악 모델" if c.get("m") else ""})</p></details></section>')
+    with open(os.path.join(PREV, 'index.html'), 'w', encoding='utf-8') as f: f.write(PAGE.replace('@@BODY@@', '\n'.join(out)).replace('@@TITLE@@', TITLES.get(BATCH, '효과음 미리듣기')))
     for ff in ('Galmuri11.woff2', 'Galmuri11-Bold.woff2'):
         shutil.copy(os.path.join(ROOT, 'fonts', ff), os.path.join(PREV, ff))
     print(os.path.join(PREV, 'index.html'))

@@ -76,19 +76,19 @@
     ga_close: [[1200, 600, .2, .025, 'sine']],
   });
   Object.assign(SFX, {
-    ga_open: { L: [[['shim_soft'], .32], [['sparkle'], .22, .18]], syn: .6, rate: [1, 1] },
-    ga_close: { L: [[['cloth1', 'cloth2'], .3]], syn: .5 },
-    ga_spin: { L: [[['riser'], .34, 0, 1.05], [['shim_soft'], .22, .05], [['sk_whirl'], .16, .25]], syn: .7, rate: [1, 1] },
-    ga_step1: { L: [[['fbell_s'], .28, 0, 1]], syn: 1, rate: [1, 1] },
-    ga_step2: { L: [[['fbell_s'], .3, 0, 1.12], [['sparkle'], .18]], syn: 1, rate: [1, 1] },
-    ga_step3: { L: [[['fbell_s'], .32, 0, 1.26], [['sparkle'], .24], [['sk_zap'], .12]], syn: 1, rate: [1, 1] },
-    ga_step4: { L: [[['fbell_s'], .36, 0, 1.41], [['shimmer'], .3], [['sk_holy'], .22, .05]], syn: 1, rate: [1, 1], duck: .8 },
-    ga_suck: { L: [[['sk_dark'], .3], [['whoosh_m'], .22]], syn: .8, rate: [1, 1] },
+    ga_open: { L: [[['el_ga_open'], .22]], syn: 0, rate: [1, 1] },   // el_*: 12/11 일레븐랩스 효과음 v3 (audio/CREDITS.md)
+    ga_close: { L: [[['el_ga_close'], .14]], syn: 0, rate: [.97, 1.03] },
+    ga_spin: { L: [[['el_ga_spin'], .28]], syn: 0, rate: [1, 1] },
+    ga_step1: { L: [[['el_ga_step'], .28, 0, 1]], syn: 0, rate: [1, 1] },   // 한 칸 오를 때마다 같은 종을 높여 침
+    ga_step2: { L: [[['el_ga_step'], .3, 0, 1.12]], syn: 0, rate: [1, 1] },
+    ga_step3: { L: [[['el_ga_step'], .33, 0, 1.26], [['sparkle'], .14]], syn: 0, rate: [1, 1] },
+    ga_step4: { L: [[['el_ga_step'], .44, 0, 1.41], [['shimmer'], .2]], syn: 0, rate: [1, 1], duck: .8 },
+    ga_suck: { L: [[['el_ga_suck'], .32]], syn: 0, rate: [1, 1] },
     ga_r1: { L: [[['sparkle'], .42], [['coindrop'], .28]], syn: .8, rate: [1, 1] },
     ga_r2: { L: [[['shimmer'], .34], [['sparkle'], .45, .05]], syn: .8, rate: [1, 1] },
-    ga_r3: { L: [[['boom_dull'], .35], [['sk_zap'], .22], [['shimmer'], .4, .04], [['sparkle'], .5, .1], [['flourish'], .3, .2]], syn: .7, rate: [1, 1], duck: 1.4 },
-    ga_r4: { L: [[['boom'], .45], [['holy_descend'], .45, .05], [['treasure'], .5, .25], [['flourish'], .45, .4], [['sparkle'], .5, .55], [['coins1', 'coins2'], .35, .75]], syn: .6, rate: [1, 1], duck: 3.2 },
-    ga_fail: { L: [[['poof'], .25]], syn: .8 },
+    ga_r3: { L: [[['el_ga_epic'], .48]], syn: 0, rate: [1, 1], duck: 1.8 },
+    ga_r4: { L: [[['el_ga_legend'], .66]], syn: 0, rate: [1, 1], duck: 3.2 },
+    ga_fail: { L: [[['el_ga_fail'], .17]], syn: 0, rate: [.97, 1.03] },
   });
   for (const s of ['ga_open', 'ga_close', 'ga_spin', 'ga_step1', 'ga_step2', 'ga_step3', 'ga_step4', 'ga_suck', 'ga_r1', 'ga_r2', 'ga_r3', 'ga_r4', 'ga_fail'])
     for (const l of SFX[s].L) for (const n of l[0]) if (!SAMPLE_NAMES.includes(n)) SAMPLE_NAMES.push(n);

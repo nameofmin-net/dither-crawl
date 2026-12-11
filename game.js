@@ -23721,8 +23721,8 @@ const SFX = {
   step: { L: [[STEPS, .1]], syn: 0, lp: 1500, rate: [.85, 1.1] },
   step_wet: { L: [[STEPS, .08], [['slime'], .06]], syn: 0, lp: 1100, rate: [.8, 1] },
   gate: { L: [[['door'], .35]], syn: 0 },
-  boss_in: { L: [[['boss_in'], .55]], syn: 0, rate: [1, 1], duck: 4 },
-  victory: { L: [[['victory'], .55]], syn: 0, rate: [1, 1], duck: 5 },
+  boss_in: { L: [[['el_boss_in'], .47]], syn: 0, rate: [1, 1], duck: 5 },   // el_boss_in·el_victory: 12/11 일레븐랩스 음악 v2.5로 만든 짧은 곡
+  victory: { L: [[['el_victory'], .49]], syn: 0, rate: [1, 1], duck: 5.5 },
   fail: { L: [[['fail'], .5]], syn: 0, rate: [1, 1], duck: 2 },
   // 스킬 소리 (tools/sfxgen.py로 직접 합성): each skill family has its own voice
   sk_whoosh: { L: [[['el_whoosh'], .55]], syn: 0 },   // 12/11 일레븐랩스 '후웅' (tools/elevensfx.py whoosh 3, 예전 sk_whoosh 샘플+aswing)

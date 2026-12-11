@@ -24082,7 +24082,7 @@ const SFX = {
   kill: { L: [[['el_kill'], .231]], syn: 0 },
   kill_big: { L: [[['el_kill_big'], .447]], syn: 0 },
   hurt: { L: [[['el_hurt'], .332]], syn: 0 },
-  roll: { L: [[['el_roll'], .272]], syn: 0 },
+  roll: { L: [[['el_roll'], .437]], syn: 0, rate: [.96, 1.05] },
   swish: { L: [[['el_swish'], .2]], syn: 0 },
   jab: { L: [[['el_jab'], .334]], syn: 0 },
   punch: { L: [[['whoosh_s'], .3], [['cloth1', 'cloth2'], .22]], syn: .3, rate: [1.25, 1.45] },

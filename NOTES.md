@@ -505,3 +505,4 @@
 - 잇기: game.js SFX 22종을 `{ L: [[['el_종류'], 크기]], syn: 0, rate }`로(예전 겹·신스 없음), 크기는 `lufs 종류`가 예전 값 ±0.2 안이 되게. SND_LUFS 고침: sk_zap·bash·throw·fire·thunder·cry·smoke·fall·tick·whirl·shield·ward. 예전 샘플 sk_beam은 sk_pierce·bw_pierce가 아직 씀
 - 확인: train.html 헤드리스에서 22종 sound()가 샘플로 울림, el_* 72개 디코드, 오류 0
 - 지금 소리 유지에 sk_volley도(b10 화살비 떨어지는 소리 후보 16~23까지 들어 보고 유지). 다음: 소리 목록 문서의 다음 그룹(스킬 연출 효과)
+- 구르기(roll, 1차에서 바꾼 것)를 더 부드러운 재질로 다시(b11, 풀밭 천 굴러가는 쪽 A 10~13·흙 망토 쪽 B 14~17) → roll 13. 가죽·쇠 소리 뺌, rate [.96, 1.05], 음량은 예전과 같은 −28.4 LUFS

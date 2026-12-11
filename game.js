@@ -8790,7 +8790,7 @@ function fsInk(ix, iy, d, c) { if (ix < clipX0 || iy < clipY0 || ix > clipX1 || 
 let FS_HOLE = null, FS_HM = null;
 // 앞·옆 모습 불상은 나무 잎보다 나중에 그려요(잎에 얼룩지게 가리지 않게). 대신 주인공을 그릴 때 바뀐 깊이 칸을 기억해 두고 그 자리는 비워요
 function heroMaskOn() {
-  if (!G.smGiant && (!G.xfx || !G.xfx.some(f => f.type === 'buddha' && f.view !== 2))) return null;   // 둔기 거신도 주인공 자리를 비워요
+  if (!G.smGiant && !G.smSum && (!G.xfx || !G.xfx.some(f => f.type === 'buddha' && f.view !== 2))) return null;   // 둔기 거신도 주인공 자리를 비워요
   const p = G.player, q = project(p.x, p.y, 0), x0 = Math.max(clipX0, Math.round(q.sx - S * 2.6)), y0 = Math.max(clipY0, Math.round(q.sy - S * 7)), x1 = Math.min(clipX1, Math.round(q.sx + S * 2.6)), y1 = Math.min(clipY1, Math.round(q.sy + S * 1.2));   // 뛰어오른 몸·큰 무기까지
   if (x1 < x0 || y1 < y0) return null; const w = x1 - x0 + 1, h = y1 - y0 + 1, z = new Float32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) z[y * w + x] = zb[(y0 + y) * W + x0 + x];
@@ -10882,22 +10882,27 @@ function smGiantDraw(mask) {
   if (G.over) { G.smGiant = null; return; }
   if (g.die == null && p.mv !== g.mv) g.die = G.time;
   const vis = smGiantVis(g); if (g.die != null && vis <= 0) { G.smGiant = null; return; }
-  const k = g.k, z0 = p.liftZ || 0, [ax, ay] = smGiantAnchor(g), sc = (x, y, z) => [ax + (x - ax) * k, ay + (y - ay) * k, z0 + (z - z0) * k];
+  const [ax, ay] = smGiantAnchor(g); smGiantPaint(g, p, ax, ay, p.liftZ || 0, p.liftZ || 0, vis, mask);
+}
+// 거신 그리기: p(주인공, 또는 불러낸 거신의 가짜 주인공 smSumFake)를 (ax, ay) 둘레로 g.k배 키워 받아 붉은 영체로 칠해요.
+//   z0: 키울 때 높이 기준(z' = z0 + (z − z0)·k), lz: 그 몸의 발밑 높이(주인공이 떠 있는 만큼). g는 k·a·cut·noHot·tr·lt를 들고, 손·메 자리(tipG·handLG·fwd)를 받아 둬요
+function smGiantPaint(g, p, ax, ay, z0, lz, vis, mask) {
+  const k = g.k, sc = (x, y, z) => [ax + (x - ax) * k, ay + (y - ay) * k, z0 + (z - z0) * k];
   // 1) 크게 키운 주인공(+ 대장장이 꼴)을 칸 하나에 픽셀마다 가장 앞 것만 받기 (engine CAPZ: 겹친 공을 다 쌓지 않아 빨라요 · 흔적·발밑 그림자는 안 남겨요)
-  const fq = project(...sc(p.x, p.y, z0)), kS = k * S, x0 = Math.max(clipX0, Math.floor(fq.sx - 2.7 * kS)) - 2, x1 = Math.min(clipX1, Math.ceil(fq.sx + 2.7 * kS)) + 2;
+  const fq = project(...sc(p.x, p.y, lz)), kS = k * S, x0 = Math.max(clipX0, Math.floor(fq.sx - 2.7 * kS)) - 2, x1 = Math.min(clipX1, Math.ceil(fq.sx + 2.7 * kS)) + 2;
   const y0 = Math.max(clipY0, Math.floor(fq.sy - 3.3 * kS)) - 6, y1 = Math.min(clipY1, Math.ceil(fq.sy + 1.7 * kS)) + 2; if (x1 - x0 < 6 || y1 - y0 < 8) return;
   const w = x1 - x0 + 1, h = y1 - y0 + 1, N = w * h;
   if (!GI_D || GI_D.length < N) { GI_D = new Float32Array(N * 1.3 | 0); GI_C = new Uint32Array(N * 1.3 | 0); GI_M = new Uint8Array(N * 1.3 | 0); GI_B = new Uint8Array(N * 1.3 | 0); }
   const D = GI_D, Cc = GI_C, Mk = GI_M, Bm = GI_B; D.fill(-1e9, 0, N); Mk.fill(0, 0, N); Bm.fill(0, 0, N);
   const kCap = capture, kCz = CAPZ, kMs = MOBSCALE, kRc = RECOLOR, kHs = G._heroSh, kHsT = G._heroShT, kBh = G._bowHand, kTip = p.tipW, kFig = p.shadeFig, kPs = pendingShadows.length, kCs = castShadow;
   MOBSCALE = { x: ax, y: ay, k, z0 }; capture = []; CAPZ = { x0, y0, w, h, d: D, c: Cc }; RECOLOR = null; SM_GD = true; castShadow = () => {};
-  let tip = null, fig = null;
-  try { drawHero(); tip = p.tipW; fig = p.shadeFig; smGiantKit(p, fig); } catch (e) {} finally {
-    capture = kCap; CAPZ = kCz; MOBSCALE = kMs; RECOLOR = kRc; SM_GD = false; castShadow = kCs; pendingShadows.length = kPs;
+  let tip = null, fig = null; const P0 = G.player, ov = G.over; G.player = p;
+  try { drawHero(); tip = p.tipW; fig = p.shade ? p.shade.fig : p.shadeFig; smGiantKit(p, fig); } catch (e) {} finally {
+    G.player = P0; G.over = ov; capture = kCap; CAPZ = kCz; MOBSCALE = kMs; RECOLOR = kRc; SM_GD = false; castShadow = kCs; pendingShadows.length = kPs;
     G._heroSh = kHs; G._heroShT = kHsT; G._bowHand = kBh; p.tipW = kTip; p.shadeFig = kFig;
   }
   // 3) 칠하기: 속은 붉은 반투명(밝은 쪽이 조금 더 밝게, 위로 흐르는 불티), 가장자리는 밝은 테두리 + 바깥 빛무리, 윗가장자리는 날름거리는 불꽃
-  const feet = project(...sc(p.x, p.y, z0)), hpx = S * COS * k, cutY = g.cut > 0 ? feet.sy - g.cut * hpx : 1e9, fadeL = .32 * hpx, A = g.a, T = G.time;
+  const feet = project(...sc(p.x, p.y, lz)), hpx = S * COS * k, cutY = g.cut > 0 ? feet.sy - g.cut * hpx : 1e9, fadeL = .32 * hpx, A = g.a, T = G.time;
   let tS = null, rr = 0; if (tip) { const tw = sc(tip[0], tip[1], tip[2]); tS = project(...tw); rr = Math.max(2, .24 * k * S); g.tipG = tw; }
   if (fig && fig.handL) { g.handLG = sc(fig.handL[0], fig.handL[1], fig.handL[2]); g.fwd = [fig.fx, fig.fy]; }   // 운석 낙하: 쇳물 구슬을 이 손 앞에
   let sk = null; if (fig && fig.head) { const q = project(...sc(fig.head[0] - fig.fx * .02, fig.head[1] - fig.fy * .02, fig.head[2] + .02)), r = .27 * k * S; sk = { x: q.sx, y: q.sy, d: q.d, r2: r * r }; }   // 해골 머리 자리
@@ -11000,9 +11005,83 @@ function smGiantDraw(mask) {
   let ne = dt * 40 * vis; ne = Math.floor(ne) + (Math.random() < ne % 1 ? 1 : 0);
   for (let n = ne; n > 0; n--) {
     const an = Math.random() * 6.283, r = Math.random() * .42 * k;
-    G.sparks.push({ x: bx + Math.cos(an) * r, y: by + Math.sin(an) * r, z: z0 + (lo + Math.random() * (1.6 - lo)) * k, vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: .8 + Math.random() * 1.4, t: 0, life: .45 + Math.random() * .5, color: Math.random() < .3 ? [255, 170, 90] : [236, 58, 34], float: true, small: true });
+    G.sparks.push({ x: bx + Math.cos(an) * r, y: by + Math.sin(an) * r, z: z0 + (lz + lo + Math.random() * (1.6 - lo) - z0) * k, vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: .8 + Math.random() * 1.4, t: 0, life: .45 + Math.random() * .5, color: Math.random() < .3 ? [255, 170, 90] : [236, 58, 34], float: true, small: true });
   }
   if (g.tipG && !g.noHot && Math.random() < dt * 16 * vis) { const t3 = g.tipG; G.sparks.push({ x: t3[0], y: t3[1], z: t3[2], vx: (Math.random() - .5) * 1.4, vy: (Math.random() - .5) * 1.4, vz: Math.random() * 1.5, t: 0, life: .4 + Math.random() * .2, color: [255, 214, 140], small: true }); }
+}
+/* ==== 거신 강림 (12/11, 사용자: "얘 소환해서 같이싸우는 스킬도넣자" · "궁극기중 하나 빼도됨" → 거인의 분노 자리) ====
+   둔기를 내리꽂고 포효하면 붉은 해골 거신이 땅에서 솟아 R·10초 동안 곁에 떠서 같이 싸워요(G.smSum). 몸은 주인공 거신과 같은 그림(smGiantPaint)이지만
+   제 자리·제 몸짓(dgMvNew)으로 움직여요: 쉬는 동안엔 주인공 뒤 오른쪽에 떠 있다가, 8칸 안 적을 보면 다가가 메로 내려찍고(오른 어깨 대각선·머리 위 번갈아),
+   세 번째마다 앞으로 땅이 물결쳐요. 허리 아래는 불꽃으로 스러지고 허리가 땅 위 1칸쯤에 떠요. 끝나면 땅속으로 가라앉아요 */
+const SUM_K = 2.5, SUM_REACH = 3.1;
+const SUM_MOVES = {
+  slam: { T: 1, hit: .42, keys: [
+    { t: 0, ...SM_REST },
+    { t: .3, e: 'io', c: -.04, l: -.16, st: .42, tw: -.12, R: [.0, .12, 2.85], Rd: [180, 68], gp: .34 },
+    { t: .42, e: 'h', c: .6, l: .55, st: .66, tw: .05, R: [.76, .05, 1.2], Rd: [180, 216] },
+    { t: .64, c: .52, l: .46, Rd: [180, 216] }, { t: .641, Rd: [0, -36] },
+    { t: 1, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 }] },
+  diag: { T: .75, hit: .31, keys: [
+    { t: 0, ...SM_REST },
+    { t: .2, e: 'io', c: .05, l: -.08, st: .45, tw: -.45, R: [.12, .38, 2.35], Rd: [160, 62], gp: .35 },
+    { t: .31, e: 'h', c: .4, l: .42, st: .6, tw: .35, R: [.66, -.04, 1.5], Rd: [160, 200] },
+    { t: .5, c: .36, l: .36, Rd: [160, 200] }, { t: .501, Rd: [-20, -20] },
+    { t: .75, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, tw: 0 }] },
+};
+function smSumStart(x, y, R) {
+  if (COOP_GH) return; const p = G.player, dur = 10 * R * skDur();
+  G.smSum = { x, y, yaw: p.yaw, born: G.time, end: G.time + dur, die: null, mv: null, cd: .6, n: 0, R, k: SUM_K * (window.GALLERY ? .8 : 1), a: .86, cut: .95, tr: [], lt: G.time,
+    walk: 0, gaitK: 0, runK: 0, gaitS: 0, stepRel: 0, bob: 0, hurt: 0, poseS: null, clkS: null };
+  p.drT = Math.max(p.drT || 0, dur); p.drK = Math.max(p.drK || 0, .3);   // 거신이 곁에 있는 동안 받는 피해 −30%
+  pfx('flame-pillar', x, y, { z: 0, r: 1.6, life: 1, palette: ELEM_PAL.fire }); for (let k = 0; k < 6; k++) cleaveLine(x, y, k / 6 * 6.283 + Math.random() * .4, 1.4 + Math.random(), .3, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.6 });
+  rocks(x, y, 10, { v: 3, vz: 7 }); dustRing(x, y, 12, 1.4, [150, 110, 96]); sound('rumble', .9); sound('fireball_boom', .5);
+}
+function smSumFake(S0) { const f = shadeFake(S0); f.shade = S0; f.smC = null; f.smW = null; f.smSig = null; f.hold = null; f.chan = null; f.tipW = null; f.liftZ = 0; return f; }
+const smSumVis = S0 => Math.min(1, (G.time - S0.born) / .5) * (S0.die != null ? clamp(1 - (G.time - S0.die) / .6, 0, 1) : 1);
+// 거신이 휘두를 몸짓: 둔기 스킬과 같은 무게(smWarp)로 늘이고, 맞는 때(hit)에 메가 닿는 자리를 거신 크기로 셈
+function smSumAttack(S0, tg) {
+  const kind = S0.n % 3 === 2 ? 'quake' : S0.n % 2 ? 'diag' : 'slam'; S0.n++;
+  const M = SUM_MOVES[kind === 'quake' ? 'slam' : kind], W = smWarp(M.keys), keys = M.keys.map(q => ({ ...q, t: W(q.t) })), hitT = W(M.hit);
+  S0.yaw = Math.atan2(tg.y - S0.y, tg.x - S0.x);
+  const mv = dgMvNew(keys, { T: W(M.T), yaw: S0.yaw, ev: [{ t: hitT, fn: m => smSumHit(S0, m, kind) }] });
+  mv.arms = (a, u, W2, m) => smArms(a, W2, m); mv.sm = true; mv.wl = SM_LEN; mv.hitT = hitT; S0.mv = mv; S0.cd = 1.35;
+}
+function smSumHit(S0, mv, kind) {
+  const lo = smLocal(mv, mv.t), c = Math.cos(mv.yaw), s = Math.sin(mv.yaw), k = S0.k, x = S0.x + (c * lo[0] - s * lo[1]) * k, y = S0.y + (s * lo[0] + c * lo[1]) * k, R = S0.R;
+  const was = G.curSk, wk = G.kbFrom; G.curSk = 'sm_u_giant'; G.kbFrom = { x: S0.x, y: S0.y, kb: .45 };   // 거신 쪽에서 밀되 반쯤만: 멀리 날아가 버리면 다음 내리치기가 안 닿아요
+  try {
+    smSlam(x, y, kind === 'quake' ? 1.9 : 1.5, { R: kind === 'quake' ? 2.8 : 2.3, cracks: kind === 'quake' ? 9 : 6, yaw: mv.yaw, giant: false });
+    for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283, v = 1.5 + Math.random() * 4.5; G.sparks.push({ x, y, z: .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 6, t: 0, life: .45 + Math.random() * .4, color: i % 3 ? [255, 196, 110] : [255, 246, 214], small: i % 4 === 0 }); }   // 쇠 두드릴 때 튀는 불똥
+    pfx('hit-spark', x, y, { z: .3, r: 1.3, palette: ELEM_PAL.fire });
+    const seen = new Set(); for (const e of foesNear(x, y, kind === 'quake' ? 2.8 : 2.3)) { seen.add(e); skillHit(e, 1.8 * R, 12); fsLaunch(e, .3, .25); }
+    if (kind === 'quake') for (let row = 0; row < 3; row++) later(.08 * (row + 1), () => {   // 앞으로 땅이 물결쳐요
+      const was2 = G.curSk, wk2 = G.kbFrom; G.curSk = 'sm_u_giant'; G.kbFrom = { x: S0.x, y: S0.y, kb: .45 };
+      try { const d = 1.6 + row * 1.2, n = 2 + row; for (let i = 0; i < n; i++) { const a = mv.yaw + (i / (n - 1) - .5) * (.8 + row * .12), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; smSpike(px, py, .7 + row * .08, { n: 2 }); for (const e of foesNear(px, py, .9)) if (!seen.has(e)) { seen.add(e); skillHit(e, 1.2 * R, 15); fsLaunch(e, .35, .3); } }
+        sound('rubble', .45); } finally { G.curSk = was2; G.kbFrom = wk2; } });
+  } finally { G.curSk = was; G.kbFrom = wk; }
+}
+function smSumTick(dt) {
+  const S0 = G.smSum; if (!S0) return; const p = G.player;
+  if (S0.die == null && (G.over || MAP.town || G.time >= S0.end)) { S0.die = G.time; S0.mv = null; sound('rumble', .5); for (let k = 0; k < 4; k++) cleaveLine(S0.x, S0.y, Math.random() * 6.283, 1 + Math.random(), .26, SM_CRACK[20], { quiet: true, noEnd: true, life: 1.2 }); }
+  if (S0.die != null) { if (G.time - S0.die > .65) G.smSum = null; return; }
+  if (S0.mv) { const mv = S0.mv; mv.t += dt; dgTick(mv, dt, S0); if (mv.t >= mv.T) S0.mv = null; }
+  let tg = null, bd = 1e9; for (const e of foesNear(p.x, p.y, 8)) { const d = Math.hypot(e.x - S0.x, e.y - S0.y); if (d < bd) { bd = d; tg = e; } }
+  // 자리: 쉴 땐 주인공 뒤 오른쪽, 적이 있으면 메가 닿을 만큼 떨어진 곳(주인공에게서 4.5칸 안). 영체라 벽은 안 막아요
+  let tx, ty;
+  if (tg) { const a = Math.atan2(S0.y - tg.y, S0.x - tg.x); tx = tg.x + Math.cos(a) * SUM_REACH; ty = tg.y + Math.sin(a) * SUM_REACH; const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d > 4.5) { tx = p.x + dx / d * 4.5; ty = p.y + dy / d * 4.5; } }
+  else { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); tx = p.x - c * 1.3 - s * 1.5; ty = p.y - s * 1.3 + c * 1.5; }
+  const dx = tx - S0.x, dy = ty - S0.y, d = Math.hypot(dx, dy), sp = Math.min(d * 3, 7) * (S0.mv ? .35 : 1);
+  if (d > .05) { S0.x += dx / d * Math.min(d, sp * dt); S0.y += dy / d * Math.min(d, sp * dt); }
+  if (!S0.mv) { const want = tg ? Math.atan2(tg.y - S0.y, tg.x - S0.x) : p.yaw; S0.yaw += angDiff(want, S0.yaw) * Math.min(1, dt * 6); }
+  else S0.yaw = S0.mv.yaw;
+  S0.cd -= dt; if (!S0.mv && tg && S0.cd <= 0 && bd < SUM_REACH + 1.6) smSumAttack(S0, tg);
+}
+function smSumDraw(mask) {
+  const S0 = G.smSum; if (!S0) return; const vis = smSumVis(S0); if (vis <= 0) return;
+  // 허리(주인공 몸 기준 높이 .95)가 땅 위 1.1칸쯤에 떠서 천천히 오르내리고, 처음엔 땅속에서 솟아오르고 끝엔 가라앉아요
+  const up = EASE.outQuad(clamp((G.time - S0.born) / .7, 0, 1)) * (S0.die != null ? 1 - clamp((G.time - S0.die) / .6, 0, 1) : 1), k = S0.k;
+  const hipW = 1.1 + Math.sin(G.time * 1.7) * .08 - (1 - up) * 2.6, z0 = (hipW - .95 * k) / (1 - k);
+  smGiantPaint(S0, smSumFake(S0), S0.x, S0.y, z0, 0, vis, mask);
 }
 const SKILL_LIST = [
   // 짧은검: 빠르고 치고 빠지기
@@ -11473,7 +11552,8 @@ const SKILL_LIST = [
             for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; later(.04 * (k % 3), () => rocks(x + Math.cos(a) * 1.4, y + Math.sin(a) * 1.4, 2, { v: 3.5, vz: 8 })); }   // 뭉쳤던 바위가 흩어져요
             for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .2; later(.05 + .03 * (k % 2), () => smSpike(x + Math.cos(a) * 3.3, y + Math.sin(a) * 3.3, .95, { n: 2 })); }
             for (const t of foesNear(x, y, 4.2)) skillHit(t, 4 * R, 30); }); } }] }); } },
-  { id: 'sm_u_giant', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '탱', name: '거인의 분노', cd: 60, d: R => `둔기를 땅에 내리꽂고 포효하면 바위가 솟아 몸에 달라붙어, ${(10 * R).toFixed(1)}초 동안 바위 갑옷을 두르고 받는 피해 −30%, 스킬 범위 +50%`,
+  { id: 'sm_u_giant', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '탱', name: '거신 강림', cd: 60, d: R => `둔기를 땅에 내리꽂고 포효하면 붉은 해골 거신이 땅에서 솟아, ${(10 * R).toFixed(1)}초 동안 곁에서 같이 싸움: 가까운 적에게 다가가 메로 내려찍고(${Math.round(180 * R)}%, 세 번째마다 앞으로 땅이 물결침), 그동안 받는 피해 −30%`,
+    // 12/11 사용자: "얘 소환해서 같이싸우는 스킬도넣자" · "궁극기중 하나 빼도됨" — 예전 '거인의 분노'(바위 갑옷·스킬 범위 +50%) 자리. 몸짓은 그대로, 포효할 때 smSumStart
     go: R => smMove([
         { t: 0, ...SM_REST },
         { t: .22, e: 'io', c: -.04, l: -.14, st: .42, R: [.04, .14, 2.8], Rd: [180, 78], gp: .34 },
@@ -11481,10 +11561,9 @@ const SKILL_LIST = [
         { t: .44, e: 'o', c: .25, l: -.18, st: .6, R: [.6, .22, 1.62], Rd: [180, 268], g: 0, L: [.3, -.6, 2.7] },   // 오른손으로 꽂힌 둔기를 짚고 왼 주먹을 치켜들어 포효
         { t: .9, c: .28, l: -.2, L: [.28, -.62, 2.78] },
         { t: 1.15, e: 'io', ...SM_REST, c: 0, l: 0, st: .2, g: 1, L: SM_REST.R },
-      ], { T: 1.15, ch: [.03, .22, 1.6], inv: true, ev: [{ t: .34, fn: mv => { const p = G.player, h = smHead(mv); smSlam(h[0], h[1], 1.4, { cracks: 8, R: 3.2 });
-          for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .3; later(.04 * k, () => smSpike(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3, .9, { n: 2 })); } } },
-        { t: .44, fn: () => { const p = G.player; sound('growl'); sound('rumble', .8); G.shake = Math.max(G.shake, .8); if (!COOP_GH) fsQuake('v', 4, 1.1, 8); G.flash = Math.max(G.flash || 0, .12); smGather(16, { r: 2.6, T: .55 }); dustRing(p.x, p.y, 14, 1.6);
-          p.giantT = 10 * R * skDur(); p.drT = 10 * R; p.drK = .3; } }] }) },
+      ], { T: 1.15, ch: [.03, .22, 1.6], inv: true, giant: false, ev: [{ t: .34, fn: mv => { const h = smHead(mv); smSlam(h[0], h[1], 1.4, { cracks: 8, R: 3.2 }); } },
+        { t: .44, fn: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); sound('growl'); G.shake = Math.max(G.shake, .8); if (!COOP_GH) fsQuake('v', 4, 1.1, 8); G.flash = Math.max(G.flash || 0, .12); dustRing(p.x, p.y, 14, 1.6);
+          smSumStart(p.x - c * 1.3 - s * 1.5, p.y - s * 1.3 + c * 1.5, R); } }] }) },
   { id: 'sm_u_collapse', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '디버프', name: '대지 붕괴', cd: 50, d: R => `높이 뛰어 제자리를 내려찍으면 땅이 조준한 곳까지 갈라져 무너짐: 8초 동안 그 구덩이 안 이동 −${Math.round(Math.min(70, 50 * R))}%, 그 안의 적 방어도 −${Math.round(20 * R)}%`,
     go: R => { const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4;
       smMove([
@@ -12665,7 +12744,7 @@ function updateSkills(dt) {
   if (p.stormT > 0 && (p.stormTick -= dt) <= 0) { p.stormTick = .3; spinFx(2.7, e => skillHit(e, p.stormK), { T: .28, dir: 1, iframe: 0, soft: true, dust: false }); sound('swish'); }   // 칼날 폭풍: 2.3 → 2.7칸
   if (p.orbitT > 0 && (p.orbitTick -= dt) <= 0) { p.orbitTick = .4; const sp = spinAttack(2.5, e => skillHit(e, p.orbitK), { T: .36, dir: 1, soft: true, w: .3, z: .9, ramp: SMEAR_RAMPS.steel }), a = G.time * 9; for (let k = 0; k < 2; k++) burst(p.x + Math.cos(a + k * 3.14) * sp.R * .85, p.y + Math.sin(a + k * 3.14) * sp.R * .85, .9, 5, [220, 230, 245]); sound('hit_fist', .5); }   // 방패 폭풍: 2 → 2.5칸, 방패가 도는 자리도 그 반경
   if (p.hawkT > 0 && (p.hawkTick -= dt) <= 0) { p.hawkTick = 1; const e = foesNear(p.x, p.y, 7).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (e && !hawkDive(e, p.hawkK)) { burst(e.x, e.y, 1.4, 8, [150, 220, 255]); skillHit(e, p.hawkK); } }
-  shadeTick(dt); knifeTick(dt);   // 그림자 분신·날아가는 단검 (12/4)
+  shadeTick(dt); knifeTick(dt); smSumTick(dt);   // 그림자 분신·날아가는 단검 (12/4)
   if (p.decoyT > 0 && !(G.shades && G.shades.length) && Math.random() < dt * 14) { const a = G.time * 3 + (Math.random() < .5 ? 0 : 3.14); G.sparks.push({ x: p.x + Math.cos(a) * 1.3, y: p.y + Math.sin(a) * 1.3, z: .3 + Math.random() * 1.2, vx: 0, vy: 0, vz: .6, t: 0, life: .4, color: p.decoyCol || [120, 96, 170], small: true }); }
   if (p.giantT > 0 && Math.random() < dt * 8) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * .8, y: p.y + Math.sin(a) * .8, z: .4 + Math.random() * 1.6, vx: 0, vy: 0, vz: .8 + Math.random(), t: 0, life: .6, color: Math.random() < .5 ? [255, 190, 90] : [255, 110, 40], small: true, float: true }); }   // 거인의 분노 (12/11): 바위 갑옷(drawStoneArmor) 틈에서 불티
   if (p.armSm && !(p.armT > 0)) p.armSm = false;
@@ -14427,7 +14506,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   const tap = b.kind === 'smash' && G.basicHit && !(P0.act && P0.act.kbFull);
   const heavy = (b.kind === 'smash' ? (tap ? SMASH_TAP_KB : 2.2) : b.kind === 'cleave' ? 1.3 : fin ? 2 : hook ? 1.3 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
   const pair1 = G.basicHit && P0.dgPair && P0.act === P0.dgPair;   // 쌍단검 첫 찌르기(12/9): 조금만 밀어야 곧이어 나가는 왼손도 닿아요
-  const a = Math.atan2(e.y - G.player.y, e.x - G.player.x), kb = Math.min(tap ? 9 : 1e9, (6 + b.kb * 8) * heavy) * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1) * (pair1 ? .2 : 1);
+  const KO = G.kbFrom || G.player, a = Math.atan2(e.y - KO.y, e.x - KO.x), kb = Math.min(tap ? 9 : 1e9, (6 + b.kb * 8) * heavy) * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1) * (pair1 ? .2 : 1) * (KO.kb || 1);   // G.kbFrom: 주인공 말고 다른 데서 친 것(소환한 거신)은 그 자리에서 밀고, 세기 kb
   e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb;
   if (e.net && window.Coop) Coop.hitInfo(e, { a, kb, crit, burn: fire > 0 ? fire / 3 : 0, cold: cold > 0, lh: e.lastHit });   // 협동 친구 쪽: 방장에게 보낼 때 밀침·원소·마지막 일격도
   if (kb > 13) fling(e);
@@ -21341,6 +21420,7 @@ function draw() {
   if (xr) drawXray(xr);   // 열린 맵: 나무·바위 기둥 뒤로 들어가면 주인공 실루엣
   drawHl();   // 말을 걸 수 있는 사람 둘레 노란 테두리
   if (heroMask) { FS_HM = heroMask; try { drawBuddhas(true); } finally { FS_HM = null; } }
+  if (G.smSum) smSumDraw(heroMask);   // 불러낸 해골 거신 (거신 강림)
   if (G.smGiant) smGiantDraw(heroMask);   // 붉은 대장장이 거신: 잎·그림자 위에, 주인공 자리는 비우고   // 앞·옆 모습 불상: 잎·그림자 위에(얼룩지지 않게), 주인공 자리는 비우고
   drawGlow();
   if (MAP.region === 1) drawFog();

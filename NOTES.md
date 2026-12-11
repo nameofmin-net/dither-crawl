@@ -435,3 +435,10 @@
 - 확인: 툴팁·가방·도감 오류 없음, 훈련장 castle2에 세워 찍음(망토 숨기는 뒤에서 막 멈춤 / 2.5초 가만히 비교).
 - 사진: project-files/rogue-gear/rogue-castle-before-after.png·rogue-castle-equipped.png
 - 다음: 5 오우거·화산 구간.
+
+## 12/11 도적 장비 5구간: 오우거·화산 (숯검정 8개)
+- 문서 표대로 이 구간 도적 장비는 전부 화산(region 5) 새 장비 8개(오우거 것은 없음): arm_hd_r05 재 가림 복면(두건 + mask 잿빛 복면, goggles 두 눈 굵은 쇠 테 보안경·호박빛 알이 불빛처럼 일렁·하얀 반사·가죽 끈), arm_ch_r05 흑요석 비늘 가죽옷(style 'tunic' — 이름의 '비늘' 때문에 mail로 안 가게, scales 가슴 5줄·어깨 큰 비늘 gloss, seams 비늘 틈 용암 빛이 숨 쉬듯), arm_gl_r05 숯검정 장갑(cinderTip 두 손끝 불씨 glow·손끝에서 오르는 잿빛 연기), arm_bt_r05 숯검정 장화(bootCrack 장화 목의 갈라진 틈 두 줄이 붉게 숨 쉼, steps 'soot' 그을음 발자국: 검게 눌린 자국·갓 밟은 자리 불씨 깜빡·가는 연기, 3.2초), arm_ck_r05 재 넝마 망토(CLOAK_STYLE.ashrag: jag 'strip' 넝마·holes·새 무늬 'singe' 찢긴 끝과 구멍 둘레가 타오름·glow(불티·뒤 빛)·smoke 잿빛 연기), acc_rg_r05 그을린 해골 반지(skullRing 오른손 위 탄 해골·눈구멍 불씨 깜빡·번쩍·연기), acc_nk_r05 재 해골 목걸이(ashSkull 뼈 구슬·바랜 해골·금의 용암 빛·3.2초마다 턱이 벌어지며 불티), acc_rl_r05 흑요석 단검 조각(유물 shard → look.relicShard: 왼허리 곁에 떠서 도는 부러진 흑요석 날, 붉게 단 끝, 도는 파편 둘).
+- 아이콘 32칸 8개(items.js AA_DRAW, 기존 램프 obsidian·lava·basalt·ash·ember·bone). GEAR_GLOW 8줄(chest seams·hands cinderTip·feet bootCrack·head goggles·ring skullRing·neck ashSkull·relic shard). 화산 셋이면 기존 불티 기운.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 volcano1에 세워 찍음(volcano2 넓은 터는 둘레가 용암이라 사진엔 안 씀).
+- 사진: project-files/rogue-gear/rogue-volcano-before-after.png·rogue-volcano-equipped.png
+- 다음: 6 폭풍·틈 구간(마지막).

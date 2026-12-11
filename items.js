@@ -435,6 +435,23 @@ const BASES = {
     desc: '밀정끼리 알아보는 검은 쇠 인식표예요. 은으로 새긴 눈의 보랏빛 눈동자가 이리저리 굴러가며 둘레를 살펴요.' },
   acc_rl_r04: { name: '훔친 성채 열쇠', type: '유물', slot: 'relic', req: 1, region: 4, accent: [232, 192, 90], bigKey: [232, 192, 90], imp: { gold: 10, crit: 2 }, icon: 'acc_rl_001',
     desc: '성주의 보물 창고를 여는 커다란 금 열쇠예요. 탑 모양 머리에 남색 끈과 성채 문장 꼬리표가 달려 있어요. 허리에 차면 걸음마다 흔들려요.' },
+  // 도적 장비 · 화산 구간 (12/11): 잿불 땅을 누비는 숯검정 도적 차림 여덟 (모두 새로)
+  arm_hd_r05: { mat: 'cloth', name: '재 가림 복면', type: '투구', slot: 'head', req: 1, region: 5, armor: 11, hp: 21, color: [66, 62, 66], color2: [44, 40, 44], mask: [92, 88, 90], goggles: [255, 150, 60], imp: { crit: 3, res_fire: 8 }, icon: 'arm_hd_001',
+    desc: '날리는 재를 막는 잿빛 두건과 복면이에요. 눈엔 그을린 호박빛 유리를 낀 둥근 보안경을 써서, 불빛이 비칠 때마다 알이 붉게 번들거려요.' },
+  arm_ch_r05: { mat: 'leather', name: '흑요석 비늘 가죽옷', type: '상의', slot: 'chest', style: 'tunic', req: 1, region: 5, armor: 20, hp: 46, color: [46, 36, 40], color2: [30, 24, 28], stripe: [36, 28, 32], tabard: false, scales: [44, 32, 62], seams: [255, 120, 40], imp: { crit: 3, res_fire: 10 }, icon: 'arm_ch_001',
+    desc: '그을린 가죽 위에 흑요석 조각을 비늘처럼 겹쳐 꿰맨 가죽옷이에요. 비늘 틈마다 용암 빛이 숨 쉬듯 붉게 비쳐요.' },
+  arm_gl_r05: { mat: 'leather', name: '숯검정 장갑', type: '장갑', slot: 'hands', req: 1, region: 5, armor: 8, hp: 13, color: [38, 32, 32], color2: [24, 20, 20], cinderTip: [255, 140, 50], imp: { aspd: 5, fire: 8 }, icon: 'arm_gl_001',
+    desc: '숯을 쥐고 다녀 새까맣게 그을린 가죽 장갑이에요. 손끝엔 아직 불씨가 남아 붉게 타고, 손을 놀릴 때마다 가는 연기가 피어올라요.' },
+  arm_bt_r05: { mat: 'leather', name: '숯검정 장화', type: '장화', slot: 'feet', req: 1, region: 5, armor: 8, hp: 13, color: [36, 32, 32], color2: [24, 20, 22], bootCrack: [255, 120, 40], steps: 'soot', imp: { move: 6, res_fire: 6 }, icon: 'arm_bt_001',
+    desc: '잿불 땅을 건너다 숯처럼 그을린 장화예요. 갈라진 가죽 틈으로 열기가 붉게 비치고, 밟은 자리엔 검은 그을음 발자국과 꺼져 가는 불씨가 남아요.' },
+  arm_ck_r05: { mat: 'cloth', name: '재 넝마 망토', type: '망토', slot: 'cloak', cloak: 'ashrag', req: 1, region: 5, armor: 9, hp: 15, color: [74, 70, 72], color2: [255, 120, 40], imp: { crit: 3, res_fire: 6 }, icon: 'arm_ck_001',
+    desc: '불길을 뚫고 나온 잿빛 넝마 망토예요. 갈가리 찢긴 자락과 구멍 둘레가 아직 타고 있어, 걸으면 불티와 재가 흩날려요.' },
+  acc_rg_r05: { name: '그을린 해골 반지', type: '반지', slot: 'ring', req: 1, region: 5, accent: [255, 110, 40], skullRing: [64, 56, 58], imp: { crit: 3, fire: 10 }, icon: 'acc_rg_001',
+    desc: '불에 그을려 까맣게 탄 작은 해골을 얹은 반지예요. 빈 눈구멍 속에서 불씨가 깜빡이고 가는 연기가 새어 나와요.' },
+  acc_nk_r05: { name: '재 해골 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 5, accent: [222, 212, 196], chain: [44, 40, 42], ashSkull: [222, 212, 196], imp: { crit: 2, res_fire: 10 }, icon: 'acc_nk_001',
+    desc: '재로 하얗게 바랜 해골 목걸이예요. 갈라진 금 사이로 용암 빛이 비치고, 가끔 턱이 덜컥 벌어지며 불티를 뱉어요.' },
+  acc_rl_r05: { name: '흑요석 단검 조각', type: '유물', slot: 'relic', req: 1, region: 5, accent: [255, 120, 40], shard: [44, 32, 62], imp: { crit: 3, atk: 10 }, icon: 'acc_rl_001',
+    desc: '화산 제단에서 부러진 흑요석 단검의 날 조각이에요. 아직 열기가 남아 날 끝이 붉게 달아 있고, 차고 다니면 허리 곁에 떠서 천천히 돌아요.' },
   // 안개 늪에서만 나오는 것들 (region 1): a little stronger than the forest's, with their own look
   wpn_1h_002: { name: '안개 칼', type: '한손검', slot: 'main', hands: 1, req: 1, region: 1, min: 12, max: 17, interval: .30, range: 1.5, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
     blade: [168, 214, 204], grip: [52, 70, 74], guard: [120, 140, 136], desc: '늪 안개를 머금은 듯 푸르스름한 칼날이에요. 방패와 함께 들 수 있어요.' },
@@ -3915,6 +3932,117 @@ AA_DRAW.acc_rl_r04 = K => {   // 훔친 성채 열쇠: 비스듬히 놓인 커�
   K.tube([[11.2, 12.6], [13.4, 17.6], [11.6, 22.4]], .7, 'navy', { lift: .1 });   // 남색 끈
   K.shape(aaRRect(9.6, 25.2, 5.6, 4.4, .8, .35), 'parch', { n: 'flat', bevel: .3, lift: .1 });   // 꼬리표
   K.px(9, 24, 'navy', 4).px(10, 25, 'gold', 4).px(9, 26, 'navy', 4);   // 성채 문장 자국
+};
+// ── 도적 · 화산 구간 (숯검정 차림: 재 가림 보안경 복면·흑요석 비늘 가죽옷·불씨 손끝 장갑·갈라진 숯검정 장화·타는 재 넝마 망토·그을린 해골 반지·재 해골 목걸이·흑요석 단검 조각) ──
+AA_DRAW.arm_hd_r05 = K => {   // 재 가림 복면: 재 묻은 잿빛 두건, 코까지 감은 옅은 잿빛 복면(가로 주름), 그을린 호박빛 알을 낀 둥근 보안경과 가죽 끈, 둘레에 날리는 재와 불티
+  const soot = (x, y) => (aaHash(x, y) > .86 ? -.22 : 0) + (aaHash(x >> 1, y >> 1) > .8 ? .12 : 0);
+  K.shape(aaPoly([[6.4, 20], [25.6, 20], [28.8, 29.6], [3.2, 29.6]]), 'ash', { n: 'cylx', bevel: 1, lift: -.2, tex: (x, y) => aaFold(1.2)(x, y) + soot(x, y) });   // 어깨 자락
+  K.shape(aaOr(aaEll(16, 14, 10.6, 10.8), aaPoly([[8.6, 8], [16, 2.2], [23.4, 8]])), 'ash', { n: (x, y) => { const u = (x - 16) / 11, v = (y - 13) / 12; return [u, v, Math.sqrt(Math.max(.05, 1 - u * u - v * v))]; }, bevel: 1.6, tex: soot });   // 두건
+  K.shape(aaAnd(aaEll(16, 16.2, 8.2, 8.8), aaNot(aaEll(16, 16.6, 6.6, 7.4))), 'ash', { n: 'dome', bevel: .6, lift: .15, edge: false });   // 접힌 테
+  K.shape(aaEll(16, 16.6, 6.6, 7.4), 'dark', { n: 'flat', bevel: 0, lift: -.8, edge: false });   // 그늘진 얼굴
+  K.shape(aaAnd(aaEll(16, 16.8, 6.8, 7.6), aaRect(0, 16.6, 32, 32)), 'ash', { n: (x, y) => [(x - 16) / 9, (y - 20) / 9, .85], bevel: .8, lift: .45, tex: (x, y) => ((y | 0) % 2 ? -.14 : .1) });   // 감은 복면 (가로 주름)
+  K.shape(aaAnd(aaOr(aaEll(16, 14, 10.6, 10.8), aaRect(5.4, 12.8, 26.6, 15)), aaRect(5, 12.8, 27, 15)), 'dleather', { n: 'cyly', bevel: 0, lift: .1 });   // 보안경 끈
+  for (const cx of [12.2, 19.8]) {
+    aaRing(K, cx, 13.9, .9, [3.3, 3.3], [2.1, 2.1], 'basalt', { shine: 1, sharp: 7 });   // 쇠 테
+    K.shape(aaEll(cx, 13.9, 2.2, 2.2), 'ember', { n: (x, y) => [(x - cx) / 3, (y - 13.9) / 3 - .3, .8], bevel: 0, lift: -.15, shine: 1, sharp: 8 });   // 그을린 호박빛 알
+    K.px(cx - 1, 13, 'ember', 5).px(cx, 13, 'ember', 5).px(cx - 1, 12, 'ember', 4).px(cx + 1, 15, 'ember', 1);
+  }
+  K.line(15.2, 13.6, 16.8, 13.6, 'basalt', 3);   // 코 다리
+  for (const [x, y, m, k] of [[4, 6, 'ash', 5], [27, 4, 'ash', 4], [29, 11, 'ash', 5], [3, 12, 'ash', 3], [28, 7, 'lava', 4], [5, 9, 'lava', 3], [26, 1, 'lava', 3]]) K.px(x, y, m, k);   // 날리는 재·불티
+};
+AA_DRAW.arm_ch_r05 = K => {   // 흑요석 비늘 가죽옷: 그을린 검붉은 가죽옷, 가슴과 어깨에 겹쳐 꿰맨 흑요석 비늘(반들한 보랏빛 검은 유리), 비늘 틈마다 비치는 용암 빛, 구리 버클 허리띠
+  const body = aaPoly([[9, 4.4], [13.4, 3.6], [16, 6.6], [18.6, 3.6], [23, 4.4], [27.6, 8], [29.6, 21.6], [26, 22.2], [24.8, 13.6], [25, 30.4], [7, 30.4], [7.2, 13.6], [6, 22.2], [2.4, 21.6], [4.4, 8]]);
+  K.shape(body, 'basalt', { n: 'cylx', bevel: 1.2, lift: -.02, tex: (x, y) => (aaHash(x, y) > .88 ? -.2 : 0) });   // 몸·소매
+  K.shape(aaEll(16, 4.6, 3, 1.6), 'dark', { n: 'flat', bevel: 0, edge: false });   // 목
+  const plate = aaPoly([[8, 6.4], [13.4, 5], [16, 8], [18.6, 5], [24, 6.4], [24.4, 21], [7.6, 21]]);
+  K.shape(plate, 'lava', aaGlow);   // 비늘 밑 용암 빛
+  for (let r = 0; r < 6; r++) for (let c = -3; c <= 3; c++) {
+    const cx = 16 + c * 3.3 + (r % 2 ? 1.65 : 0), cy = 7.6 + r * 2.7;
+    if (!plate(cx, cy + .6)) continue;
+    K.shape(aaAnd(aaEll(cx, cy, 1.4, 1.5), plate), 'obsidian', Object.assign({ n: (x, y) => [(x - cx) / 3, (y - cy) / 3 - .1, .8], bevel: .3, lift: -.35 }, aaGlass));
+  }
+  for (const s of [-1, 1]) K.shape(aaPoly([[16 + s * 7.4, 6.2], [16 + s * 11.6, 7.6], [16 + s * 12.8, 12], [16 + s * 9.4, 12.6], [16 + s * 7, 9.6]]), 'obsidian', Object.assign({ n: 'flat', tx: s * .35, ty: -.45, bevel: .8, lift: -.15 }, aaGlass));   // 어깨 큰 비늘
+  K.shape(aaRect(7, 21.6, 25, 23.8), 'dleather', { n: 'cyly', bevel: 0, lift: .15 });   // 허리띠
+  aaRing(K, 16, 22.7, .5, [1.9, 1.5], [.9, .5], 'copper', { shine: 1, sharp: 7 });   // 구리 버클
+  aaCrack(K, [[10, 25], [11, 27.4], [10.4, 29.4]], 2); aaCrack(K, [[22, 25.4], [21.2, 28]], 2);   // 아랫단 그을린 틈
+};
+AA_DRAW.arm_gl_r05 = K => {   // 숯검정 장갑: 새까맣게 그을린 가죽 장갑, 손끝마다 남은 불씨, 손등의 그을린 금, 손끝에서 피어오르는 가는 연기
+  const fing = [[[9.4, 15], [8.8, 9.6], [8.6, 6.4]], [[12.6, 14], [12.4, 7.4], [12.4, 4.2]], [[15.8, 14], [16, 7.4], [16.2, 4.4]], [[18.8, 15], [19.4, 10], [19.8, 7.4]]];
+  fing.forEach((p, i) => K.tube(p, 1.4, 'basalt', { lift: i === 0 || i === 3 ? -.08 : .04, ring: t => (t > .5 && t < .58 ? -.3 : 0) }));   // 손가락
+  fing.forEach(p => { const [x, y] = p[2]; K.shape(aaEll(x, y - .2, 1.3, 1.2), 'lava', aaGlow); K.px(x, y - 1, 'lava', 5); });   // 손끝 불씨
+  K.tube([[8.4, 20], [5.6, 16.8], [4.4, 13.4]], [1.8, 1.4], 'basalt', { lift: -.1 });   // 엄지
+  K.shape(aaEll(4.3, 13.2, 1.2, 1.1), 'lava', aaGlow); K.px(4, 12, 'lava', 5);
+  K.shape(aaPoly([[7.6, 13.6], [20.6, 13.6], [20.4, 21], [15, 22], [8.2, 21]]), 'basalt', { n: 'dome', bevel: 1.4, lift: -.06, tex: (x, y) => (aaHash(x, y) > .84 ? -.25 : 0) });   // 손등
+  aaCrack(K, [[11, 15.6], [12.6, 17.4], [12, 19.2]], 2); aaCrack(K, [[17.6, 16], [16.4, 18]], 2);   // 그을린 금
+  K.shape(aaPoly([[8.6, 20.6], [20.4, 20.6], [21.8, 30.6], [7.4, 30.6]]), 'basalt', { n: 'cylx', bevel: .6, lift: -.12 });   // 팔뚝
+  K.shape(aaRect(8.2, 21.6, 21, 23.6), 'ash', { n: 'cyly', bevel: 0, lift: .1, tex: (x, y) => ((x + y) % 2 < 1 ? -.15 : .1) });   // 손목 감은 천
+  for (const [x, y, k] of [[12, 2, 4], [13, 1, 3], [12, 0, 2], [16.6, 2, 4], [17.4, 1, 3], [20.6, 5, 4], [21.4, 4, 3], [21, 3, 2]]) K.px(x, y, 'ash', k);   // 손끝 연기
+};
+AA_DRAW.arm_bt_r05 = K => {   // 숯검정 장화 (두 짝): 숯처럼 그을린 검은 가죽 장화, 갈라진 틈마다 비치는 열기, 앞코의 붉은 테, 발밑 그을음 자국과 꺼져 가는 불씨
+  const one = (dx, dy, lift) => {
+    const X = x => x + dx, Y = y => y + dy;
+    const shaft = aaPoly([[X(7.4), Y(1)], [X(15), Y(.6)], [X(15.2), Y(16.6)], [X(20), Y(18.4)], [X(24.6), Y(19.6)], [X(26.2), Y(21.6)], [X(25.4), Y(23.8)], [X(6.4), Y(23.8)], [X(6.8), Y(16)]]);
+    K.shape(shaft, 'basalt', { n: 'cylx', bevel: 1.4, lift, tex: (x, y) => (aaHash(x, y) > .85 ? -.22 : 0) + (aaHash(x >> 1, y >> 1) > .82 ? .14 : 0) });   // 그을린 가죽
+    aaCrack(K, [[X(9), Y(4)], [X(10.4), Y(7)], [X(9.4), Y(9.6)], [X(11), Y(12)]], 3); aaCrack(K, [[X(13), Y(10)], [X(12), Y(13.4)]], 2); aaCrack(K, [[X(18), Y(19.6)], [X(20.6), Y(21)]], 3);   // 갈라진 틈의 열기
+    K.shape(aaRRect(X(11.2), Y(1.6), 9.2, 2.4, 1), 'dleather', { n: 'cyly', bevel: .4, lift: lift + .2 });   // 목 단
+    K.shape(aaPoly([[X(5.8), Y(22.8)], [X(26), Y(22.8)], [X(25.4), Y(25)], [X(6.2), Y(25)]]), 'basalt', { n: 'flat', ty: .3, bevel: 0, lift: lift - .1 });   // 바닥
+    K.line(X(20), Y(22.6), X(25.6), Y(22.8), 'lava', 3);   // 앞코 붉은 테
+  };
+  one(4.6, -.6, -.25);
+  one(-.8, 5.6, 0);
+  for (const [x, y, m, k] of [[3, 29, 'basalt', 1], [4, 30, 'basalt', 1], [2, 30, 'lava', 3], [28, 30, 'basalt', 1], [29, 29, 'lava', 4], [27, 31, 'ember', 3], [30, 27, 'ash', 4], [31, 25, 'ash', 3]]) K.px(x, y, m, k);   // 그을음·불씨·연기
+};
+AA_DRAW.arm_ck_r05 = K => {   // 재 넝마 망토: 잿빛 넝마, 갈가리 찢긴 아랫자락 끝과 구멍 둘레가 아직 타고(용암 빛), 그을린 얼룩, 흩날리는 불티
+  const holes = [[11.2, 16.4, 1.7], [20.6, 20.4, 1.4], [14.6, 24.6, 1.2], [21.4, 12.6, 1]];
+  const rag = (x, y) => { const c = Math.floor(x / 2.6), L = 23.4 + aaHash(c, 7) * 7; return y < L - Math.abs((x / 2.6) % 1 - .5) * 3; };
+  const inHole = (x, y, g) => holes.some(([hx, hy, r]) => ((x - hx) / (r + g)) ** 2 + ((y - hy) / ((r + g) * 1.2)) ** 2 < 1);
+  const body = aaPoly([[10.4, 5], [21.6, 5], [26, 10], [29.6, 31], [2.4, 31], [6, 10]]);
+  const cloth = (x, y) => body(x, y) && rag(x, y) && !inHole(x, y, 0);
+  K.shape(cloth, 'ash', { n: (x, y) => [Math.sin((x - 2) * .7) * .5 + (x - 16) / 30, -.1, .8], bevel: 1, tex: (x, y) => (aaHash(x >> 1, y >> 1) > .74 ? -.25 : 0) + (y > 22 ? -.15 : 0) });   // 넝마 자락 (아래는 그을림)
+  K.shape((x, y) => cloth(x, y) && (inHole(x, y, .9) || !rag(x, y + 1.3)), 'lava', aaGlow);   // 타는 구멍 둘레·찢긴 끝
+  K.shape((x, y) => cloth(x, y) && (inHole(x, y, .45) || !rag(x, y + .6)), 'ember', aaGlow);
+  K.shape(aaPoly([[8.4, 1.6], [12.6, 2.2], [16, 7.4], [19.4, 2.2], [23.6, 1.6], [25.4, 8], [21, 10.6], [16, 11.4], [11, 10.6], [6.6, 8]]), 'ash', { n: 'cyly', bevel: .8, lift: .2, tex: (x, y) => (aaHash(x, y) > .8 ? -.2 : 0) });   // 둘러 감은 깃
+  K.shape(aaPoly([[12.4, 3.6], [16, 8.6], [19.6, 3.6], [19, 8], [16, 9.8], [13, 8]]), 'dark', { n: 'flat', bevel: 0, edge: false });
+  K.tube([[13, 10.6], [16, 11.6], [19, 10.6]], .7, 'dleather', { lift: .2 });   // 매듭 끈
+  for (const [x, y, m, k] of [[4, 4, 'lava', 4], [27, 3, 'ember', 4], [29, 8, 'lava', 3], [2, 14, 'ash', 5], [30, 17, 'ash', 4], [6, 1, 'ash', 4]]) K.px(x, y, m, k);   // 불티·재
+};
+AA_DRAW.acc_rg_r05 = K => {   // 그을린 해골 반지: 검은 쇠 가락지 위 까맣게 탄 작은 해골, 빈 눈구멍 속 깜빡이는 불씨, 눈에서 새어 나오는 가는 연기
+  aaRing(K, 16, 22.4, 3, [9.4, 5.6], [6.6, 3.6], 'basalt', { shine: 1, sharp: 7 });   // 가락지
+  K.shape(aaRRect(16, 16.8, 9.6, 3, 1), 'basalt', { n: 'cyly', bevel: .4, lift: .1 });   // 받침
+  K.shape(aaEll(16, 10.6, 7.4, 6.6), 'ash', { n: 'dome', bevel: 1.2, lift: .25, shine: 1, tex: (x, y) => (aaHash(x, y) > .82 ? -.3 : 0) + (y < 8 ? .2 : 0) });   // 탄 머리뼈
+  K.shape(aaRRect(16, 16.4, 7.6, 3.2, 1), 'ash', { n: 'cylx', bevel: .5, lift: .1 });   // 턱
+  for (const x of [13.6, 15.4, 17.2, 19]) K.line(x, 15.4, x, 17.6, 'basalt', 0);   // 이빨 틈
+  for (const cx of [12.8, 19.2]) { K.shape(aaEll(cx, 11.4, 2.2, 2), 'dark', { n: 'flat', bevel: 0, edge: false }); K.shape(aaEll(cx, 11.6, 1.1, 1), 'lava', aaGlow); K.px(cx, 11, 'lava', 5); }   // 눈구멍 불씨
+  K.shape(aaPoly([[16, 13.2], [17.2, 14.8], [14.8, 14.8]]), 'dark', { n: 'flat', bevel: 0, edge: false });   // 코
+  K.px(12, 6, 'bone', 4).px(13, 5, 'bone', 4).px(14, 5, 'bone', 3).px(20, 6, 'bone', 3);   // 덜 탄 자리
+  aaCrack(K, [[17, 4.6], [17.8, 6.6], [17, 8]], 2);   // 금
+  for (const [x, y, k] of [[11.6, 8.4, 4], [11, 6.4, 4], [11.4, 4.4, 3], [10.4, 2.6, 3], [11, 1, 2]]) K.px(x, y, 'ash', k);   // 새어 나오는 연기
+};
+AA_DRAW.acc_nk_r05 = K => {   // 재 해골 목걸이: 검은 끈에 꿴 잿빛 뼈 구슬, 가운데 재로 하얗게 바랜 해골, 갈라진 금마다 용암 빛, 살짝 벌린 턱에서 튀는 불티
+  const cord = t => { const a = Math.PI * (1 - t); return [16 + Math.cos(a) * 11.6, .4 + Math.sin(a) * 8.4]; };
+  const pts = []; for (let k = 0; k <= 12; k++) pts.push(cord(k / 12));
+  K.tube(pts, .65, 'basalt', { lift: .05 });   // 검은 끈
+  for (const t of [.2, .32, .68, .8]) { const [x, y] = cord(t); K.shape(aaEll(x, y, 1.5, 1.3), 'bone', { n: 'dome', bevel: .3, lift: .2 }); }   // 뼈 구슬
+  K.shape(aaEll(16, 16.4, 6.6, 6), 'bone', { n: 'dome', bevel: 1.2, lift: .1, shine: 1, tex: (x, y) => (aaHash(x, y) > .86 ? -.25 : 0) });   // 바랜 머리뼈
+  K.shape(aaRRect(16, 23, 7, 3.4, 1.2), 'bone', { n: 'cylx', bevel: .5, lift: -.05 });   // 턱 (살짝 벌어짐)
+  K.shape(aaRect(12.8, 21.2, 19.2, 22.2), 'dark', { n: 'flat', bevel: 0, edge: false });   // 벌린 입
+  for (const x of [14, 16, 18]) K.line(x, 22.4, x, 24, 'bone', 1);   // 이빨
+  for (const cx of [13.4, 18.6]) { K.shape(aaEll(cx, 17, 2, 1.8), 'dark', { n: 'flat', bevel: 0, edge: false }); K.px(cx, 17, 'lava', 5).px(cx + .8, 17, 'lava', 3); }   // 눈구멍 불빛
+  K.shape(aaPoly([[16, 18.6], [17.1, 20.2], [14.9, 20.2]]), 'dark', { n: 'flat', bevel: 0, edge: false });
+  aaCrack(K, [[16, 10.6], [15.2, 12.6], [16.4, 14.2]], 4); aaCrack(K, [[11, 14.6], [12.4, 15.4]], 3); aaCrack(K, [[21, 13.6], [19.8, 14.8]], 3);   // 갈라진 금의 용암 빛
+  for (const [x, y, m, k] of [[16, 27, 'lava', 5], [14, 28, 'ember', 4], [18, 29, 'lava', 3], [16, 30, 'ash', 4], [24, 24, 'ash', 3]]) K.px(x, y, m, k);   // 튀는 불티·재
+};
+AA_DRAW.acc_rl_r05 = K => {   // 흑요석 단검 조각: 비스듬히 뜬 부러진 흑요석 날 (반들한 보랏빛 검은 유리, 깨진 뒤끝), 붉게 단 날 끝, 둘레를 도는 작은 파편과 열기
+  const A = [6.4, 26.6], B = [26.6, 4.8], ux = (B[0] - A[0]) / 29.6, uy = (B[1] - A[1]) / 29.6, px = -uy, py = ux;
+  const P = (t, w) => [A[0] + (B[0] - A[0]) * t + px * w, A[1] + (B[1] - A[1]) * t + py * w];
+  const blade = aaPoly([P(0, -3), P(.07, -1.4), P(.02, .2), P(.09, 1.6), P(.05, 3.4), P(.6, 3.4), P(1, 0), P(.6, -3.4), P(.16, -3.6)]);
+  K.shape(blade, 'obsidian', Object.assign({ n: (x, y) => { const s = (x - A[0]) * px + (y - A[1]) * py; return [px * (s > 0 ? .5 : -.45), py * (s > 0 ? .5 : -.45) - .15, .8]; }, bevel: 1, lift: -.3 }, aaGlass));   // 날 (가운데 능선 양쪽 면, 깨진 뒤끝)
+  { const [a0, a1] = P(.1, 3), [b0, b1] = P(.58, 3); K.line(a0, a1, b0, b1, 'obsidian', 4); }   // 날 가장자리 빛
+  K.shape((x, y) => blade(x, y) && ((x - A[0]) * ux + (y - A[1]) * uy) / 29.6 > .7, 'lava', aaGlow);   // 붉게 단 날 끝
+  K.shape((x, y) => blade(x, y) && ((x - A[0]) * ux + (y - A[1]) * uy) / 29.6 > .86, 'ember', aaGlow);
+  { const [a0, a1] = P(.12, .1), [b0, b1] = P(.72, .1); K.line(a0, a1, b0, b1, 'obsidian', 5); }   // 능선 빛
+  for (const [x, y, r, a] of [[24.6, 20.6, 1.6, .6], [4.6, 12.4, 1.2, -.4], [12.8, 3.6, 1, .3]]) K.shape(aaRRect(x, y, r * 2, r * 1.2, .3, a), 'obsidian', Object.assign({ n: 'flat', tx: .3, ty: -.5, bevel: 0, lift: .2 }, aaGlass));   // 둘레를 도는 파편
+  for (const [x, y, m, k] of [[29, 3, 'lava', 4], [28, 8, 'ember', 3], [30, 6, 'lava', 3], [22, 2, 'ember', 3], [3, 30, 'ash', 3], [8, 30, 'ash', 2]]) K.px(x, y, m, k);   // 열기 불티
 };
 function iconPixels(baseId) {
   { const aa = armorArt(baseId); if (aa) return aa; }   // 방어구·장신구 중 따로 그린 것 (12/10)

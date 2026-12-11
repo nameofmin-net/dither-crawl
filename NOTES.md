@@ -447,4 +447,36 @@
   - 잇기: game.js SFX boss_in·victory(el_*, duck 5·5.5), gacha.js SFX ga_open·ga_close·ga_spin·ga_step1~4(el_ga_step을 빠르기 1·1.12·1.26·1.41로, 3·4칸은 sparkle·shimmer 살짝)·ga_suck·ga_r3·ga_r4·ga_fail. 새 소리는 신스 겹 syn 0. 크기는 예전 겹과 같은 LUFS(±0.2)
   - elevensfx.py: now가 신스 겹(SOUNDS2, gacha.js가 더한 것 포함)도 numpy로 흉내 내 섞음(syn_table·synth_wav), sfx_table이 gacha.js의 SFX 더하기도 읽음
   - 확인: train.html에서 Gacha.open → 등급 1~4 강제로 뽑아 ga_spin·ga_step1~n·ga_suck(3·4)·ga_r{n} 순서대로, 골드 0이면 ga_fail, 닫으면 ga_close. el_* 19개 디코드, 페이지 오류 0 (헤드리스 rAF가 느려 등급 4는 실제 4초쯤 걸림)
+
+## 12/11 도적 장비 5구간: 오우거·화산 (숯검정 8개)
+- 문서 표대로 이 구간 도적 장비는 전부 화산(region 5) 새 장비 8개(오우거 것은 없음): arm_hd_r05 재 가림 복면(두건 + mask 잿빛 복면, goggles 두 눈 굵은 쇠 테 보안경·호박빛 알이 불빛처럼 일렁·하얀 반사·가죽 끈), arm_ch_r05 흑요석 비늘 가죽옷(style 'tunic' — 이름의 '비늘' 때문에 mail로 안 가게, scales 가슴 5줄·어깨 큰 비늘 gloss, seams 비늘 틈 용암 빛이 숨 쉬듯), arm_gl_r05 숯검정 장갑(cinderTip 두 손끝 불씨 glow·손끝에서 오르는 잿빛 연기), arm_bt_r05 숯검정 장화(bootCrack 장화 목의 갈라진 틈 두 줄이 붉게 숨 쉼, steps 'soot' 그을음 발자국: 검게 눌린 자국·갓 밟은 자리 불씨 깜빡·가는 연기, 3.2초), arm_ck_r05 재 넝마 망토(CLOAK_STYLE.ashrag: jag 'strip' 넝마·holes·새 무늬 'singe' 찢긴 끝과 구멍 둘레가 타오름·glow(불티·뒤 빛)·smoke 잿빛 연기), acc_rg_r05 그을린 해골 반지(skullRing 오른손 위 탄 해골·눈구멍 불씨 깜빡·번쩍·연기), acc_nk_r05 재 해골 목걸이(ashSkull 뼈 구슬·바랜 해골·금의 용암 빛·3.2초마다 턱이 벌어지며 불티), acc_rl_r05 흑요석 단검 조각(유물 shard → look.relicShard: 왼허리 곁에 떠서 도는 부러진 흑요석 날, 붉게 단 끝, 도는 파편 둘).
+- 아이콘 32칸 8개(items.js AA_DRAW, 기존 램프 obsidian·lava·basalt·ash·ember·bone). GEAR_GLOW 8줄(chest seams·hands cinderTip·feet bootCrack·head goggles·ring skullRing·neck ashSkull·relic shard). 화산 셋이면 기존 불티 기운.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 volcano1에 세워 찍음(volcano2 넓은 터는 둘레가 용암이라 사진엔 안 씀).
+- 사진: project-files/rogue-gear/rogue-volcano-before-after.png·rogue-volcano-equipped.png
+- 다음: 6 폭풍·틈 구간(마지막).
+
+## 12/11 도적 장비 6구간: 폭풍·틈 (그믐밤 8개, 도적 끝)
+- 새 장비 8개(장화만 폭풍 region 6, 나머지 틈 region 7): arm_hd_r06 그믐 두건(두건 + mask, moonPin 이마 은빛 그믐달·가끔 반짝, glowEyes 그늘 속 두 눈이 보랏빛으로 숨 쉬듯·가끔 번뜩), arm_ch_r06 그림자 가죽 코트(style 'coat', collarUp, riftStitch 앞섶·옆 솔기의 보랏빛 틈 실(빛이 위에서 아래로 흐름), coatWisp 자락 끝에서 풀려 오르는 그림자 연기), arm_gl_r06 그림자 실 장갑(shadowThread 두 손끝을 잇는 처진 실 두 가닥 + 손끝마다 늘어져 날리는 실), arm_bt_r06 바람 발자국 장화(windTail 발목 흰 끈과 뒤로 펄럭이는 두 자락, steps 'gale' 흰 바람 줄 소용돌이 .9초), arm_ck_r06 그믐 두건 망토(CLOAK_STYLE.gloam: 두건 씀·glow, 새 무늬 'rift' 아랫자락이 찢겨 별빛 틈(VOID_TEX 밤하늘·별)·가장자리 보랏빛), acc_rg_r06 그믐달 반지(crescentRing 오른손 위에 떠서 도는 그믐달·맴도는 별), acc_nk_r06 그림자 사슬 목걸이(shadowChain 떠서 일렁이는 고리·검은 구슬과 보랏빛 테), acc_rl_r06 별을 훔친 주머니(starPouch 왼허리 벨벳 주머니·주둥이 별빛·별이 빠져나와 떠오름).
+- 아이콘 32칸 8개(items.js AA_DRAW, 별 그리는 aaStar 도우미). GEAR_GLOW 7줄. 틈 셋이면 기존 별빛 기운.
+- 필드 이름은 game.js에 이미 있는 낱말(wisp·crescent·gust)과 안 겹치게 coatWisp·crescentRing·gale.
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장 rift1·storm1에 세워 찍음(틈 바닥이 보라라 폭풍 구역 사진도 같이).
+- 사진: project-files/rogue-gear/rogue-rift-before-after.png·rogue-rift-equipped.png
+- 도적 6구간 전부 끝(숲 8 + 거미·늪·고블린 10 + 협곡·모래·해적 9 + 성채 8 + 화산 8 + 폭풍·틈 8 = 51개).
+
+## 12/11 사냥꾼 장비 1구간: 숲 (10개, 32x32 아이콘·착용 모습)
+- 순서: 도적 다음 사냥꾼(궁수), 기획 문서 표의 숲 칸. 있던 9개는 아이콘·설명·모습을 새로, 새것 깃털 망토 arm_ck_h01(어디서나, cloak 'kestrel').
+- items.js: 램프 fox·amber, 도우미 aaFelt·aaLeaf·aaLeafAt, AA_DRAW는 「사냥꾼 · 숲 구간」 묶음(iconPixels 앞). 사냥꾼 모자(capFeather 꿩 깃)·숲 두건(leafy)·나그네 웃옷(cowl·quiver·fletch, tabard 없음)·사냥꾼 손싸개(armGuard)·길잡이 장화(bootCuff·bootLace·steps 'sprig')·송진 반지(resin)·송곳니 목걸이(fangs)·여우 꼬리(foxTail).
+- game.js: drawHelm cap에 뾰족한 펠트 머리·앞챙·뒤챙과 아홉 마디 꿩 깃(검은 띠·흰 끝, 까딱), hood에 잎 15장(팔랑)과 잔가지. 상의 접은 두건 깃(cowl)·등에 비스듬히 멘 화살통(놋쇠 테, 붉은 깃 화살 다섯), 왼팔뚝 가죽 보호대(엇갈린 끈·잎)와 오른손 깍지, 장화 양털 접단·털끝·오른 장화 풀싹·앞 끈, 반지 송진 덩어리와 맺혀 떨어지는 방울, 목걸이 송곳니 다섯(가운데 큼)·나무 구슬, 왼허리 여우 꼬리(걸음마다 살랑, 흰 끝).
+- 망토: CLOAK_STYLE.kestrel(무늬 'hawk' = 띠무늬 매 깃 비늘, 흰 끝은 둘째 색, 어깨 깃 깃), leaf·kestrel에 shed(단에서 잎·깃 하나가 빙글 팔랑 떨어짐, 걸으면 셋).
+- 발자국 'sprig' 풀싹 발자국(밟은 자리에서 풀싹이 돋아 잎을 펴고 시듦), GEAR_GLOW 반지 resin 호박빛.
+- 사진: project-files/hunter-gear/hunter-forest-before-after.png·hunter-forest-equipped.png (forest3 돌바닥이 잘 보임, /tmp/rg/look.js CLS=5 WPN=wpn_bw_001).
+- 다음: 2 거미·늪·고블린 구간.
+
+## 12/11 사냥꾼 장비 2구간: 거미·늪·고블린 (9개, 새 장비 4개)
+- items.js: 램프 toad, 그리개 aaWart·aaStalk와 9개 그림(늪지 챙모자·독거미 가죽 외투·늪지 장갑·늪 걷개 장화·갈대 장화·갈대깃 망토·두꺼비 눈 반지·거미 송곳니 목걸이·두꺼비 가죽 미끼). 새 장비 arm_ch_h02(region 8)·arm_ck_h02(region 1, cloak 'reedcloak')·acc_nk_h02(region 8)·acc_rl_h02(region 1).
+- game.js 착용: 모자 wideBrim(넓게 처진 챙·청둥오리 깃)·gnatNet(옆·뒤로만 늘어진 모기 그물, 앞은 말아 올림)·dragonfly(챙에 앉았다가 7초마다 머리 둘레 한 바퀴), 상의 spiderLegs(어깨에서 굽어 솟은 거미 다리 셋씩, 붉은 마디, 가끔 꿈틀)·widowMark(등 붉은 모래시계, 몸 겉면이 shA-.29쯤이라 -.33에), 장갑 reedWrap·handLeech·gloveDrip, 장화 reedTips(무릎 둘레로 벌어진 갈대, 부들 이삭), 반지 toadEye(끔뻑), 목걸이 spiderFang(fangs 앞 분기, 독 방울), 유물 toadLure(foxTail 앞, 턱 주머니가 부풂).
+- 망토 CLOAK_STYLE.reedcloak: cloakPix 'reed'(v<.34는 왜가리 깃 두 줄, 아래는 갈대 줄기·노끈 두 줄), collar 'heron'(어깨 짧은 깃), shed 'feather' + st.shedC로 떨어지는 깃 색 따로.
+- 발자국 'wade' 둥글게 퍼지는 물결(물결 두 겹·튀는 방울), GEAR_GLOW 반지 toadEye·목걸이 spiderFang.
+- 사진: project-files/hunter-gear/hunter-marsh-before-after.png·hunter-marsh-equipped.png. 찍는 도구는 project-files/gear-tools/(README), 이 카메라는 앞 yaw .785·뒤 -2.356.
+- 다음: 사냥꾼 3 오우거·화산 구간 (새 스레드에서).
 - 2026-12-11: 무기마다 따로인 단축키 칸(사용자: 1번 무기칸 둔기·2번 대검, 대검으로 스킬 3개 넣고 둔기로 바꿔 넣으면 대검 칸이 다 빠짐) — 원인: 단축키 칸 2~9가 한 줄(C.hotbar)이라 두 무기가 같은 칸을 같이 써서, 둔기를 들고 2·3·4번에 넣으면 흐리게 보이던 대검 스킬을 덮어씀. game.js: C.hotbars[무기 종류] = 8칸, hotbar(k = 든 무기)(방패·모르는 값은 든 무기 줄), hotKindOf(id)(그 스킬의 무기, 방패 스킬은 든 무기), hotPlace(id, i, k = hotKindOf(id)), hotDrop(id)(모든 줄에서 빼기: 숙련 초기화·train.js). 무기를 바꿔 들면 그 무기 줄이 HUD·폰 공격 둘레·키 2~9에. 스킬 창은 보고 있는 무기 탭의 줄(머리 '장착 칸 · 양손검', 방패 탭은 든 무기 줄), 다른 무기 스킬을 놓으면 '… → 양손검 칸 4번'. 예전 저장: 처음 읽을 때 한 줄을 스킬 무기대로 같은 자리에 나눠 담고(방패 스킬은 두 무기 세트의 무기 줄 둘 다) C.hotbar 지움, 둘 다 없으면 예전 hotSeed처럼 고른 스킬로 채움(hotSeed 없앰). 이미 덮어써진 대검 칸은 되살릴 수 없어 다시 넣어야 함. 시험(헤드리스 train.html PC 1600×900·아이폰 13 가로, 스킬 창을 실제로 눌러): 고치기 전 판은 대검 칸이 둔기 스킬로 바뀜(FAIL) → 고친 판은 세트를 오가도 각자 그대로·키 2가 그 무기 스킬, 예전 한 줄 나눠 담기·고른 스킬로 채우기·숙련 초기화·저장 왕복, index·gallery 오류 0.

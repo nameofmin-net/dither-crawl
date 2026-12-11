@@ -391,3 +391,13 @@
 - 시험: 훈련장 헤드리스 1280x720·1366x768·1920x1080·1024x576(새 배치), 960x540(예전 배치), 폰(달라진 것 없음)
 - 이어서 사용자: "디자인도 개선". 스킬바 밑에 두 구슬 가운데를 잇는 청동 받침판(#skillbar::before, 예전 청동 못 자리, 스킬바 쌓임 맥락 z -1이라 칸·구슬 밑, 클릭은 통과)을 걸고 경험치 막대(#xpbig bottom 55px)를 그 안에 — 구슬·스킬바·경험치가 한 판. 구슬 숫자는 검은 테두리, 이름표(생명·마나)는 금빛
 - 이어서 사용자: "모바일에서 체력바 보통 어떻게? 잘 안 보임". 폰 왼쪽 위 막대(#mbars, game.js 터치 CSS): 비치던 바탕을 진하게 + 청동 테두리·검은 겉선, 체력 막대 15→17px·숫자 Galmuri14 15px(#top은 56px 밑으로). 그리고 주인공 발밑 작은 막대(drawHeroBar, 폰만·사냥터만): 적 막대(drawBar)와 같은 도트 20칸, 초록(30% 아래 빨강 깜빡)·흰 자국(orbLagH)·밑줄 마나
+
+## 12/11 도적 장비 · 거미·늪·고블린 구간 10개 (32x32 아이콘·착용 모습)
+- 새 장비 4개: 거미 동굴(region 8) arm_hd_r02 거미줄 복면(mask 은빛 실·web), 고블린 소굴(region 9) arm_gl_r02 소매치기 장갑(purse·hook)·acc_rg_r02 녹인 금화 반지(coinGold)·acc_nk_r02 도둑 열쇠 목걸이(keys). 아이콘·설명·모습만 새로: 기름 먹인 외투 arm_ch_002(collarUp·toggles)·늪 사공 조끼 arm_ch_n04(scarf·rope)·늪 장화 arm_bt_002(waders·mud·steps wet)·늪 사공 비옷 arm_ck_n04(cloak 'rain')·안개 넝마 망토 arm_ck_n05(tattered에 smoke 안개)·젖은 지도 조각 acc_rl_n04(map).
+- 재질 더함: gold(녹인 금화, AA_METAL)·oil(기름 먹인 천)·mud·parch(젖은 양피지). AA_DRAW는 「도적 · 거미·늪·고블린 구간」 묶음(iconPixels 앞).
+- 착용(game.js): drawHelm helmWeb(두건 아래 거미줄 가닥·오른쪽 실에 매달려 흔들리는 거미), 왼손목 동전 주머니(purse)·집게손가락 갈고리 골무(glovHook), 엄지로 튕겨 올리는 금화(coinGold, 2.8초마다 빙글 돌며 오르내림), 세운 깃(collarUp, 앞은 트임)·나무 단추(toggles), 오른어깨~허리 밧줄과 오른허리 타래·쇠갈고리(rope), 열쇠 넷 꾸러미(neckKeys), 왼허리에 꽂은 만 지도·붉은 끈·물방울(relicMap), leg()의 허벅지까지 오는 장화 목·끈·쇠고리와 진흙(waders·mud).
+- 망토: CLOAK_STYLE.rain(종 모양·hoodUp·drip 빗물, 무늬 'wet' = gloss보다 차분한 성긴 빗물 광), tattered에 smoke 옅은 안개. hoodUp 망토의 머리 두건 끝은 이제 style.peak가 있을 때만(그림자 두건 망토 peak 1, 비옷은 둥근 두건).
+- GEAR_GLOW: 반지 coinGold 금빛 반짝임.
+- 뒷모습 엉덩이 쪽 흰 조각은 장비 없이도 나오는 도적 기본 차림(이번 일과 무관).
+- 사진: project-files/rogue-gear/rogue-marsh-before-after.png·rogue-marsh-equipped.png.
+- 다음: 3 협곡·모래·해적 구간.

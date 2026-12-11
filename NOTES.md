@@ -513,3 +513,14 @@
 - 고친 것: TitleFx.veil을 걷히기 전에 또 부르면 앞 막의 걷기 차례가 새 막을 끊어 콜백이 안 불리던 것(고르기 화면에 들어오자마자 Esc → 숲으로 안 감). 이제 덮인 만큼에서 이어 덮고 앞 차례는 버림(leave도). 폰은 머리 스크립트가 짧은 변을 540px로 넓혀서 미디어 쿼리를 max-height 560px로.
 - 시험: 헤드리스로 캐릭터 3·2·0명, 고르기(←→), 들어가기(Enter → 마을), 뒤로(Esc·버튼), 빈 슬롯 → 프롤로그, 캐릭터 만들기 모닥불(8직업·미리보기) 그대로인지, 아이폰 13 가로. 오류 0. 사진: project-files/title-select/(before-*·after-*·title-leaves.gif)
 - 제목 새로(같은 날, 사용자 요청 "제목도 새로 디자인"): title.js buildTitle/drawTitle을 갈아 끼움. 'DITHER'/'CRAWL' 두 줄(잉크 너비를 같게: 글자 사이를 줄마다 나눔), DITHER의 I 자리에 등불(고리·지붕·유리·불꽃·받침), 등불에서 거리로 줄어드는 빛 LT로 가까운 글자는 금(불을 향한 모서리 RIM 더 밝게), 먼 글자는 식은 청동(BRONZE), 경계는 바이어 디더. 윗면 이끼(vnoise 군데군데, 아래 줄이 더)·T·E·L 위 떨어진 잎·C를 타고 오르고 아랫단을 기는 담쟁이. 테두리 두 겹(숲 배경에서 안 묻히게). 판 160x85, 배율은 화면 너비 40%·높이/(H·2.6)까지(1600x900·1080p 4배, 폰 2배). 오른쪽 줄(.orule)은 --tw로 제목 너비에 맞춤. 사진: project-files/title-select/title-logo.gif·after-title-*.png
+
+
+## 12/11 일레븐랩스 효과음 — 종소리 바꾸기 (불상 궁극기 빼고)
+- 사용자: "불상 빼고는 종소리 바꿨으면", 귀환 시작·출발·도착, 모아쏘기 꽉 참·최대 발사에도 종이 남. 대상: recall_on·recall_go·recall_land·snipe_full·snipe_shot_full, 격투가 장풍(꽉 참 fs_ki_full·쏨)·정권 돌진 끝·철벽 막기·호흡 가다듬기·금강신. 불상 쪽(fs_ding .5 눈 뜸 9234·불상 궁극기 둘레)과 활 bw_halo·bw_mark_hit·사제 descend의 holy_bell은 그대로
+- 12차(b12, 후보 1~8): fs_palm_boom 1·fs_dash_hit 7·fs_breath_on 5 → 새 SFX 셋(fsPalmShot 꽉 참은 fs_palm_boom 하나, 반쯤 모으면 .45로 얹음, fs_dash 끝은 fs_finger·fs_bell·slam_big 대신, fs_breath는 fs_bell만 뺌). fs_ki(장풍 모으기)는 싱잉볼 겹만 빼고 나머지를 올림
+- 13차(b13, 9~16): 글 앞에 "Video game sound effect for a 2D pixel art …"를 붙였더니 엉뚱한 소리 → 다 다시
+- 14차(b14, 17~28): 모델 안내(eleven_text_to_sound_v3)대로 한 줄에 소리 하나, 화면에서 일어나는 일 그대로, '종 없이' 같은 부정·시각 낱말 뺌, 글 세 갈래 × 넷 = 12개. CLAP(Xenova/clap-htsat-unfused q8, transformers.js, /tmp/clapjob/rank.mjs)으로 [목표 글·종·음악·목소리] 점수를 매겨 종 > .2·음악 > .25·목소리 > .25를 거르고 목표 점수 위 8개만 미리듣기에. 미리듣기에 「지금에서 종만 뺌」 카드(tools/elevensfx.py nobell: SFX 표에서 BELLS 겹만 지운 합성)
+- 고른 것: recall_go 25·recall_land 18·snipe_full 25·fs_guard_on 25·fs_iron_on 21 → `el_*` 하나짜리 SFX. recall_on·snipe_shot_full은 「종만 빼기」: recall_on은 fbell_s 겹을 빼고 남은 둘을 ×1.3(−23.0 그대로), snipe_shot_full은 holy_bell 겹만 뺌(−20.6 그대로). fs_ki_full(장풍 꽉 참 fs_ding .7)은 지금 그대로. fs_guard 9713은 fs_ding·thud·clang_big(없는 SFX) 대신 fs_guard_on, fs_iron 9779는 fs_ding 대신 fs_iron_on(0.22초 내려찍기 thud·slam_big은 그대로)
+- 크기: 예전 합성과 같은 LUFS ±0.2(recall_go −21.0·recall_land −26.3·snipe_full −24.8·fs_guard_on −26.2·fs_iron_on −26.5, b12 셋은 palm −25.6·dash −22.9·breath −24.1). SND_LUFS엔 이 이름들이 없어 그대로
+- 확인: train.html 헤드리스에서 바뀐 종류 sound()가 울림, el_* 80개 디코드, 오류 0, node --check
+

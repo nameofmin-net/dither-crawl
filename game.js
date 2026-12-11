@@ -4825,7 +4825,7 @@ html.touch #skillbar, html.touch #keybar, html.touch .potslot, html.touch #xpbig
 html.touch .orb { display: none !important; }
 /* 12/1 개편(요즘 모바일 RPG 배치): 왼쪽 위 얇은 막대·돈, 그 아래 구역 이름 띠+작은 지도, 맨 아래 한 줄 경험치, 오른쪽 아래 공격 둘레 스킬.
    --tk: 기기마다 버튼이 같은 실제 크기가 되게 곱하는 값(touchScale) */
-html.touch #top { top: calc(6px + 50px * var(--tk, 1)); left: 6px; transform: scale(var(--tk, 1)); transform-origin: 0 0; }
+html.touch #top { top: calc(6px + 56px * var(--tk, 1)); left: 6px; transform: scale(var(--tk, 1)); transform-origin: 0 0; }
 html.touch #top #right { align-items: flex-start; gap: 0; }
 html.touch #top #right > .money { display: none; }
 #mzone { display: none; }
@@ -4839,16 +4839,17 @@ html.touch #mbars { display: flex; }
   background: radial-gradient(circle at 50% 38%, rgba(56, 46, 38, .9), rgba(8, 6, 8, .9) 75%); border: 2px solid rgba(232, 200, 130, .85); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 2px 5px rgba(0, 0, 0, .4); }
 #mbars .lv small { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1; color: #c8a870; }
 #mbars .lv b { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; line-height: 1.1; }
-#mbars .bs { width: 224px; display: flex; flex-direction: column; gap: 2px; }
-#mbars .bar { position: relative; height: 15px; background: rgba(8, 6, 8, .68); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
-#mbars .bar.mp { height: 11px; width: 86%; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+#mbars .bs { width: 224px; display: flex; flex-direction: column; gap: 3px; }
+/* 12/11: 숲 그림에 묻혀 잘 안 보이던 것 — 비치던 바탕을 진하게, 청동 테두리 + 검은 겉선, 체력 막대 15→17px·숫자 15px */
+#mbars .bar { position: relative; height: 17px; background: #120c0a; border: 1px solid #9a6e36; box-shadow: 0 0 0 1px rgba(0, 0, 0, .85), inset 0 2px 0 rgba(0, 0, 0, .55), 0 2px 4px rgba(0, 0, 0, .5); overflow: hidden; }
+#mbars .bar.mp { height: 11px; width: 86%; }
 #mbars .bar i, #mbars .bar u { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; text-decoration: none; }
-#mbars .bar u { background: #f6e6b8; opacity: .5; }
+#mbars .bar u { background: #f6e6b8; opacity: .55; }
 #mbars .hp i { background: linear-gradient(#f07a5e 0% 28%, #cc3420 28% 70%, #8c1e12 70% 100%); }
 #mbars .hp.poison i { background: linear-gradient(#94d468 0% 28%, #5aa83a 28% 70%, #2e6a1e 70% 100%); }
 #mbars .hp.low i { animation: mblow .5s steps(2) infinite; } @keyframes mblow { 50% { filter: brightness(1.7); } }
 #mbars .mp i { background: linear-gradient(#86b0ff 0% 28%, #3a62ea 28% 70%, #1c3496 70% 100%); }
-#mbars .bar span { position: absolute; inset: 0; text-align: center; color: #fff6dc; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 15px; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; font-variant-numeric: tabular-nums; }
+#mbars .bar span { position: absolute; inset: 0; text-align: center; color: #fff6dc; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; line-height: 17px; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; font-variant-numeric: tabular-nums; }
 #mbars .mp span { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 11px; }
 #mbars .money { display: flex; align-items: center; gap: 3px; margin: 2px 0 0; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important; color: #f2e4c4 !important; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 16px; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
 #mbars .money span { color: #f2e4c4 !important; }
@@ -20825,6 +20826,24 @@ function drawBar(e) {
     }
   }
 }
+// 폰(12/11): 주인공 발밑 작은 체력·마나 막대 — 왼쪽 위 막대는 싸우는 자리에서 눈이 멀어서(폰 액션 게임들처럼 캐릭터 곁에).
+// 적 막대(drawBar)와 같은 도트, 적은 빨강이니 주인공은 초록(30% 아래는 빨강으로 깜빡), 막 깎인 몫은 흰 자국(orbLagH), 밑줄은 마나
+const HB_HP = rgb(110, 214, 84), HB_HPD = rgb(54, 140, 44), HB_LOW = rgb(240, 74, 54), HB_LOWD = rgb(150, 30, 22), HB_LAG = rgb(236, 222, 186), HB_MP = rgb(84, 136, 248), HB_BG = rgb(16, 12, 14);
+function drawHeroBar() {
+  const p = G.player;
+  if (!touch.on || !p || !ST.maxHp || G.over || MAP.town || MAP.cave || MAP.camp || window.creatorScene || window.titleOpen) return;
+  const w = 20, q = project(p.x, p.y, 0), x0 = Math.round(q.sx - w / 2), y0 = Math.round(q.sy) + 5;
+  const fh = clamp(p.hp / ST.maxHp, 0, 1), fm = clamp((p.mp ?? ST.maxMp) / ST.maxMp, 0, 1);
+  const hf = Math.ceil(w * fh), lf = Math.ceil(w * Math.max(fh, orbLagH)), mf = Math.round(w * fm), low = fh < .3, dim = low && Math.floor(G.time * 6) % 2;
+  const bg = [], hp = [], hpd = [], lag = [], mp = [];
+  for (let x = -1; x <= w; x++) for (let y = -1; y <= 3; y++) bg.push([x0 + x, y0 + y]);
+  for (let x = 0; x < w; x++) {
+    if (x < hf) { hp.push([x0 + x, y0]); hpd.push([x0 + x, y0 + 1]); } else if (x < lf) lag.push([x0 + x, y0], [x0 + x, y0 + 1]);
+    if (x < mf) mp.push([x0 + x, y0 + 2]);
+  }
+  drawDots(bg, HB_BG); drawDots(lag, HB_LAG); drawDots(mp, HB_MP);
+  drawDots(hp, low ? (dim ? HB_LOWD : HB_LOW) : HB_HP); drawDots(hpd, low ? HB_LOWD : HB_HPD);
+}
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
   '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
 function drawNumber(sx, sy, value, color, sc = 1) {
@@ -21484,6 +21503,7 @@ function draw() {
   MAP.lanterns.forEach(drawLanternGlow);
   if (MAP.way) drawWayGlow(MAP.way, wayAwake());
   for (const e of G.enemies) drawBar(e);
+  drawHeroBar();
   for (const f of G.floaters) { const q = project(f.x, f.y, f.z), pop = f.crit ? (f.t < .12 ? 3 : 2) : 1; if (f.t > (f.life || .8) - .2 && Math.floor(f.t * 30) % 2) continue; drawNumber(q.sx, q.sy, f.value, f.color, pop); }
   if (CP) Camp.night();   // 밤: 모닥불 빛 밖은 어둡게 (이펙트는 그 위에 밝게)
   drawPfx();

@@ -4,6 +4,7 @@
 켤 때 GitHub에서 `main`의 게임 파일을 받아(바뀐 것만) 맥에 두고 연다. macOS 11 이상.
 
 ## 받기·설치
+**https://nameofmin-net.github.io/dither-crawl/mac/dither-crawl.dmg** — 저장소의 `mac/dither-crawl.dmg`(윈도우 exe와 같은 식).
 DMG를 열어 「Dither Crawl」을 「Applications」로 끌어다 놓는다. 애플 개발자 서명·공증이 없는 앱(ad-hoc 서명)이라
 처음 켤 때 게이트키퍼가 막는다 → **시스템 설정 → 개인정보 보호 및 보안 → 「그래도 열기」**(macOS 14 이전은 Control+클릭 → 열기),
 또는 `xattr -dr com.apple.quarantine "/Applications/Dither Crawl.app"`. DMG 안 `처음 켤 때 읽어 주세요.txt`(= `first-run.txt`)에 같은 안내.
@@ -30,6 +31,8 @@ DMG를 열어 「Dither Crawl」을 「Applications」로 끌어다 놓는다. �
 리눅스에서는 못 굽는다: `.github/workflows/mac-app.yml`이 `mac/**`가 바뀌면 GitHub 맥 러너에서 굽고 `--selftest`로 혼자 돌려 봄
 (게임 파일 받기 → 타이틀 상태·화면 → 나중 파일 → 로그인 서버 → 전체화면 켜고 끄기 → 훈련장 화면, 두 번째는 다시 켜기).
 main이 아니면 DMG·결과를 숨은 ref `refs/dc-mac/{run_id}`에 올림 (`git fetch origin refs/dc-mac/ID && git show FETCH_HEAD:st1/result.json`).
+새 DMG를 내려면 그 ref의 `DitherCrawl-{판}.dmg`를 `mac/dither-crawl.dmg`로 커밋(워크플로는 `mac/*.dmg`만 바뀐 건 안 돎).
+게임 파일 받기(`windows/site` Eager)는 `mac/`·`.dmg`를 안 받음 — 다만 이미 깔린 윈도우 1.1·안드로이드 앱(예전 목록)은 DMG가 바뀔 때 한 번 받아 감.
 시험은 `DC_BRANCH`(그 가지)의 게임 파일을 받음.
 
-새 앱 판 알림(윈도우의 version.json)은 아직 없음: 게임 내용은 앱이 알아서 받고, 앱 자체가 바뀌면 DMG를 새로 받아 바꿔 끼운다.
+새 앱 판 알림(윈도우의 version.json)은 아직 없음: 게임 내용은 앱이 알아서 받고, 앱 자체가 바뀌면 위 주소에서 DMG를 새로 받아 바꿔 끼운다.

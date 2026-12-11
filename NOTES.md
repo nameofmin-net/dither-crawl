@@ -407,5 +407,6 @@
 - windows/site·windows/login 패키지를 그대로 씀(mac/go.mod replace). WKWebView는 https 주소를 못 가로채서 앱 안 서버 http://localhost:47615/dither-crawl/ 로 내줌(고정 포트: localStorage가 주소마다 따로) — cloud.js HOST_OK·Firebase 승인 도메인에 localhost가 있어 구글 저장 그대로, 로그인은 윈도우처럼 기본 브라우저 왕복
 - 게임 쪽: inject.js가 DCApp {pc, os:'mac', toggleFull, isFull}, menu.js appKind 'mac'(「맥 앱」·창 모드/전체화면만·'dcfullchange'로 메뉴 다시, 조작표 「맥 앱은 ⌃⌘F도」)
 - 빌드 mac/build.sh(arm64+amd64 lipo, ad-hoc 서명, DMG에 Applications 바로가기·「처음 켤 때 읽어 주세요.txt」), 시험 .github/workflows/mac-app.yml(--selftest: 받기 8초·293개 → 타이틀·전체화면 켜고 끄기·나중 파일·로그인 서버·Host 막기·훈련장, 오류 0, 두 번째는 up-to-date 0.7초). 결과·DMG는 숨은 ref refs/dc-mac/{run_id}
-- 공증이 없어 처음 켤 때 게이트키퍼가 막음: 시스템 설정 → 개인정보 보호 및 보안 → 「그래도 열기」 또는 xattr -dr com.apple.quarantine. DMG는 저장소에 안 올림(윈도우·안드로이드 앱이 mac/을 받아 감) → 프로젝트 파일 mac/DitherCrawl-1.0.dmg
+- 공증이 없어 처음 켤 때 게이트키퍼가 막음: 시스템 설정 → 개인정보 보호 및 보안 → 「그래도 열기」 또는 xattr -dr com.apple.quarantine. 프로젝트 파일 mac/DitherCrawl-1.0.dmg
+- 이어서 사용자: "파일 깃 링크 올려 줘". 릴리스는 이 세션에서 막혀 있어 윈도우 exe처럼 저장소 mac/dither-crawl.dmg로(Pages 주소). windows/site Eager에 mac/·dmg를 빼서 맥 앱이 제 DMG를 받지 않게 하고 다시 구움(깔린 윈도우 1.1·안드로이드는 예전 목록이라 DMG를 한 번 받아 감 — 안드로이드는 원래 windows exe도 받음)
 - 남은 것: 앱 새 판 알림(version.json)·DMG 받는 주소 없음, 인텔 맥 조각은 빌드만(러너는 애플 실리콘)

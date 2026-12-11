@@ -4,7 +4,7 @@
 name: mac-app
 on:
   push:
-    paths: ['mac/**', '!mac/*.dmg', 'windows/site/**', 'windows/login/**', '.github/workflows/mac-app.yml']
+    paths: ['mac/**', '!mac/*.dmg', '!mac/*.md', 'windows/site/**', 'windows/login/**', '.github/workflows/mac-app.yml']
   workflow_dispatch:
 permissions:
   contents: write

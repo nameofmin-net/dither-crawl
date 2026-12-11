@@ -3,7 +3,8 @@
    불꽃은 N장을 가로로 이은 띠(#loadfire 캔버스)에 미리 그려 두고, CSS 애니메이션이 띠를 한 장씩 옆으로 넘김(transform).
    transform 애니메이션은 브라우저 합성 스레드가 돌리니까 generateZone·bake가 메인 스레드를 몇 초씩 붙잡아도 불은 계속 일렁임
    (예전엔 rAF로 매 프레임 그려서 로딩이 멈추면 불도 같이 멈췄음). 띠는 불이 커질 때만 다시 그림.
-   steps()는 브라우저에 따라 합성 스레드에서 안 돌 수 있어서, 장마다 같은 값 두 키프레임(선형)으로 한 장씩 끊어 넘김.
+   steps()는 브라우저에 따라 합성 스레드에서 안 돌 수 있어서, 장마다 같은 값 두 키프레임(선형)으로 한 장씩 끊어 넘김
+   (넘기는 틈을 화면 프레임 시각에서 비껴 둠: css() 주석, 12/11 불 깜빡임).
    첫 로딩은 막대도 합성 스레드가 채움(.bootrun: scaleX 애니메이션), 스크립트 하나가 끝날 때마다 %·불 크기·배경을 막대에 맞춤,
    game.js가 다 되면 bootFinish가 지금 막대 자리에서 이어받아 100%까지 채우고 닫음 */
 (function () {
@@ -34,9 +35,11 @@
   const bootF = u => BOOT_A + (BOOT_B - BOOT_A) * (1 - Math.pow(1 - u, 2.2));
   const bootU = p => 1 - Math.pow(1 - (p - BOOT_A) / (BOOT_B - BOOT_A), 1 / 2.2);   // bootF의 역함수
   const FIRES = [[.1, BOOT_A], [.35, .3], [.6, .5], [.85, .72]];   // [불 세기 k, 이 % 부터 보임]
-  const pc = u => (Math.min(1, Math.max(0, u)) * 100).toFixed(3) + '%';
-  // 값이 뚝뚝 바뀌는 키프레임(steps 대신 같은 값 두 키프레임): vals = [[u, css], …], 첫 u는 0
-  const holds = (name, vals) => '@keyframes ' + name + '{' + vals.map(([u, v], i) => { const u2 = i + 1 < vals.length ? vals[i + 1][0] - 1e-5 : 1; return pc(u) + '{' + v + '}' + pc(u2) + '{' + v + '}'; }).join('') + '}';
+  // 키프레임 자리는 소수 여섯째 자리까지: 셋째 자리로 반올림하면 넘기는 틈(같은 값 두 키프레임 사이)이 정확한 자리에서 비껴서
+  // 화면 프레임이 그 틈에 걸리면 두 값의 중간(반쯤 넘어간 장·숫자)이 보였음(12/11 불 깜빡임)
+  const pc = u => (Math.min(1, Math.max(0, u)) * 100).toFixed(6) + '%';
+  // 값이 뚝뚝 바뀌는 키프레임(steps 대신 같은 값 두 키프레임): vals = [[u, css], …], 첫 u는 0. 넘기는 틈은 4µs(시간표 BOOT_D초 기준)
+  const holds = (name, vals) => '@keyframes ' + name + '{' + vals.map(([u, v], i) => { const u2 = i + 1 < vals.length ? vals[i + 1][0] - 4e-6 / BOOT_D : 1; return pc(u) + '{' + v + '}' + pc(u2) + '{' + v + '}'; }).join('') + '}';
   // 부드럽게 바뀌는 키프레임: 시간표를 40칸으로 찍음
   const smooth = (name, fn) => { let kf = ''; for (let i = 0; i <= 40; i++) kf += pc(i / 40) + '{' + fn(bootF(i / 40)) + '}'; return '@keyframes ' + name + '{' + kf + '}'; };
   const bg = k => `radial-gradient(ellipse at 50% 40%, rgb(${42 + k * 40 | 0},${30 + k * 20 | 0},${18 + k * 6 | 0}), #0e0a06)`;
@@ -72,9 +75,14 @@
     return out;
   }
   function css() {
-    let kf = '';
-    for (let i = 0; i < N; i++) { const x = -i * W * PX; kf += `${(i / N * 100).toFixed(3)}%{transform:translateX(${x}px)}${((i + 1) / N * 100 - .001).toFixed(3)}%{transform:translateX(${x}px)}`; }
-    kf += `100%{transform:translateX(${-(N - 1) * W * PX}px)}`;
+    // 띠 넘기기(12/11 고침): 예전엔 장 i를 i/N에서 (i+1)/N - 0.001%까지 두고 셋째 자리로 반올림해서, 넘기는 틈(12.5µs)이 장 경계를 덮었음.
+    // 합성 스레드는 애니메이션 시작 + n·화면 간격에 값을 재는데 한 장(T/N = 41.67ms)이 60Hz 2.5프레임·120Hz 5프레임·144Hz 6프레임이라
+    // 화면 프레임이 장 경계에 딱 맞아떨어지고, 그때 띠가 두 장 사이에 걸려 잘린 장(불이 오른쪽으로 튐)이 초당 4~8번 보였음.
+    // → 넘김을 장 경계보다 FD(2ms) 뒤로 옮기고(어느 화면 빈도든 프레임 시각에서 0.5ms 넘게 떨어짐) 틈은 FE(4µs: 크롬은 µs로 반올림)만
+    const FD = 2e-3 / T, FE = 4e-6 / T, at = u => (u * 100).toFixed(6) + '%', tx = i => `{transform:translateX(${-i * W * PX}px)}`;
+    let kf = '0%' + tx(N - 1);
+    for (let i = 0; i < N; i++) kf += at(i / N + FD - FE) + tx(i ? i - 1 : N - 1) + at(i / N + FD) + tx(i);
+    kf += '100%' + tx(N - 1);
     return `#loadfirebox{width:${W * PX}px;height:${H * PX}px;overflow:hidden;flex:none}` +
       `#loadfire{display:block;width:${W * N * PX}px;height:${H * PX}px;image-rendering:pixelated;will-change:transform;animation:loadfire ${T}s linear infinite}` +
       `@keyframes loadfire{${kf}}` +

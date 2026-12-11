@@ -1,0 +1,288 @@
+{
+  "altenter_on": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "cdp_full": "timeout",
+  "cdp_off": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "cdp_on": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "disp_altenter_back": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "disp_borderless": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "disp_errs": "timeout",
+  "disp_pick": [
+    0,
+    0,
+    0
+  ],
+  "disp_state": "timeout",
+  "disp_win1024": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "disp_win1024_page": "timeout",
+  "disp_win1280": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "f11_doc": "false",
+  "f11_off": {
+    "changed": false,
+    "client": [
+      1008,
+      681
+    ],
+    "disp": [
+      1024,
+      768,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": false,
+    "mode": "window",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 768
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 1024,
+      "Bottom": 720
+    }
+  },
+  "f11_on": {
+    "changed": true,
+    "client": [
+      800,
+      600
+    ],
+    "disp": [
+      800,
+      600,
+      64
+    ],
+    "dpi": 96,
+    "fg": true,
+    "full": true,
+    "mode": "full",
+    "monitor": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    },
+    "win": {
+      "Left": 0,
+      "Top": 0,
+      "Right": 800,
+      "Bottom": 600
+    }
+  },
+  "lazy": "\"200 image/gif 1063289\"",
+  "loadedSec": 9.7388878,
+  "log": [
+    "   0.31s update offline changed=0 err=\"Get \\\"http://127.0.0.1:9/commits/claude/project-thread-qzh1nx\\\": dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it.\"",
+    "   0.31s navigated false about:blank",
+    "   9.74s navigated true https://nameofmin-net.github.io/dither-crawl/",
+    "  22.02s shot shot1-title.png true",
+    "  28.85s ChangeDisplaySettingsEx 800x600@64 → 0",
+    "  28.87s display full 800x600",
+    "  31.01s shot shot2-full.png true",
+    "  31.04s display restored",
+    "  31.11s display window 0x0",
+    " 267.52s shot timeout shot4-menu-borderless.png",
+    " 311.53s shot timeout shot6-menu-window.png",
+    " 360.00s timeout"
+  ],
+  "opened": null,
+  "probe": "\"{\\\"href\\\":\\\"https://nameofmin-net.github.io/dither-crawl/\\\",\\\"title\\\":\\\"Dither Crawl\\\",\\\"dc\\\":true,\\\"pc\\\":true,\\\"info\\\":\\\"{\\\\\\\"app\\\\\\\":\\\\\\\"1.0\\\\\\\",\\\\\\\"os\\\\\\\":\\\\\\\"windows\\\\\\\"}\\\",\\\"saveNow\\\":\\\"function\\\",\\\"toast\\\":\\\"function\\\",\\\"auth\\\":\\\"function\\\",\\\"errs\\\":[],\\\"w\\\":1008,\\\"h\\\":681,\\\"dpr\\\":1,\\\"ua\\\":\\\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0 DitherCrawlApp/1.0 (Windows)\\\",\\\"fonts\\\":\\\"loaded\\\",\\\"titleOpen\\\":true,\\\"loading\\\":false}\"",
+  "update": {
+    "changed": 0,
+    "err": "Get \"http://127.0.0.1:9/commits/claude/project-thread-qzh1nx\": dial tcp 127.0.0.1:9: connectex: No connection could be made because the target machine actively refused it.",
+    "result": "offline",
+    "sec": 0.3084706
+  }
+}

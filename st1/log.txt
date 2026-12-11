@@ -1,0 +1,8 @@
+   1.93s navigated true about:blank
+   6.43s update updated changed=306 err=""
+  17.01s navigated true https://nameofmin-net.github.io/dither-crawl/
+  29.32s shot shot1-title.png true
+  78.15s shot timeout shot2-full.png
+ 314.66s shot timeout shot4-menu-borderless.png
+ 358.66s shot timeout shot6-menu-window.png
+ 360.00s timeout

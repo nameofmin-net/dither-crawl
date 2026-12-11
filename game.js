@@ -9710,7 +9710,7 @@ const FIST_SKILLS = [
   { id: 'fs_guard', w: 'fist', tier: 3, role: '탱', name: '철벽 막기', cd: 8, d: R => `발을 굴러 둘레를 밀쳐내고 ${(2 * R).toFixed(1)}초 동안 두 팔을 올려 앞에서 오는 피해 −60%, 막을 때마다 반격 주먹 (${Math.round(120 * R)}%)`,
     go: R => { const p = G.player; p.guardT = Math.max(p.guardT || 0, 2 * R); p.fsGuardT = 2 * R; p.fsGuardK = R; p.combatT = 0;
       shock(p.x, p.y, { r: 1.8, slam: true, crack: 4, col: [255, 214, 120], dust: 8 }); for (const e of foesNear(p.x, p.y, 2)) { shove(e, 7); wake(e); }
-      aura([255, 214, 120], { n: 14 }); fsGuardPalms(Math.min(2.4, 2 * R)); sound('fs_ding', .7); G.shake = Math.max(G.shake, .24); fsKick(Math.PI / 2, 5); sound('thud', .9); sound('clang_big', .35); padRumble(.5, .3, 90); } },
+      aura([255, 214, 120], { n: 14 }); fsGuardPalms(Math.min(2.4, 2 * R)); sound('fs_guard_on'); G.shake = Math.max(G.shake, .24); fsKick(Math.PI / 2, 5); padRumble(.5, .3, 90); } },
   { id: 'fs_point', w: 'fist', tier: 3, role: '디버프', name: '혈 찌르기', cd: 7, d: R => `파고들어 손끝으로 혈을 꿰뚫어 4초 동안 이동·공격 속도 −${Math.round(Math.min(60, 30 * R))}%, 받는 피해 +10% (130%)`,
     go: R => void fsGo(1.2, 3, () => { const tg = aimFoe(2.6);
       startMove({ T: .44, go: { t0: .04, t1: .16, d: .5 }, body: o => { o.stance = Math.max(o.stance, .66); o.lean += .12; }, beats: [{ t: 0, w: .09, d: .06, r: .24, hand: 1, form: 'poke', snd: 'punch_h', hit: () => {
@@ -9776,7 +9776,7 @@ const FIST_SKILLS = [
       hits: [{ t: .8, fn: () => { fsBlast(p.x, p.y, p.yaw, 1.2, [220, 230, 255]); sound('leap_land', .5); } }] });
       pfx('tornado', p.x, p.y, { r: 1.1, follow: p, life: .85, light: .4 }); for (let k = 1; k <= 3; k++) later(k * .16, () => heroGhost([255, 190, 120], .2, .5)); } },
   { id: 'fs_iron', w: 'fist', tier: 10, role: '탱', name: '금강신', cd: 15, d: R => `땅을 갈라 둘레 적을 밀쳐내고 5초 동안 받는 피해 −${Math.round(Math.min(60, 35 * R))}%, 밀려나지 않음 (커다란 금빛 손바닥 넷이 둘레 땅을 내리찍어요)`,
-    go: R => { const p = G.player; p.drT = Math.max(p.drT || 0, 5); p.drK = Math.max(p.drK || 0, Math.min(.6, .35 * R)); p.steadyT = Math.max(p.steadyT || 0, 5); p.fsIronT = 5; buffRing([255, 214, 110], 24); sound('fs_ding', .7);
+    go: R => { const p = G.player; p.drT = Math.max(p.drT || 0, 5); p.drK = Math.max(p.drK || 0, Math.min(.6, .35 * R)); p.steadyT = Math.max(p.steadyT || 0, 5); p.fsIronT = 5; buffRing([255, 214, 110], 24); sound('fs_iron_on');
       startMove({ T: .62, slow: .2, beats: [], body: (o, u) => { const b = Math.sin(Math.min(1, u * 1.3) * Math.PI / 2); o.crouch += .34 * b; o.stance = lerp(o.stance, .8, b); o.lean = lerp(o.lean, .02, b); },
         arms: (L, u, W) => { L.R = W([.05, .42, 1.45]); L.L = W([.05, -.42, 1.45]); },   // 두 주먹을 허리에 붙이고 버티기
         hits: [{ t: .12, fn: () => { const p = G.player; for (let k = 0; k < 4; k++) { const a = p.yaw + Math.PI / 4 + k * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), x = p.x + c * 1.45, y = p.y + s * 1.45;   // 둘레 네 곳에 커다란 손바닥이 내리꽂혀요
@@ -24077,6 +24077,8 @@ const SFX = {
   fs_palm_boom: { L: [[['el_fs_palm_boom'], .359]], syn: 0, rate: [.97, 1.03] },   // 장풍 꽉 채워 쏨 (12/11 일레븐랩스, 딩·범종 대신)
   fs_dash_hit: { L: [[['el_fs_dash_hit'], .432]], syn: 0, rate: [.97, 1.03] },   // 정권 돌진 끝 큰 주먹 (12/11 일레븐랩스, fs_finger·범종 대신)
   fs_breath_on: { L: [[['el_fs_breath_on'], .367]], syn: 0, rate: [.98, 1.02] },   // 호흡 가다듬기 (12/11 일레븐랩스, 딩 대신)
+  fs_guard_on: { L: [[['el_fs_guard_on'], .291]], syn: 0, rate: [.97, 1.03] },   // 철벽 막기: 묵직한 기막 '웅' (12/11 일레븐랩스, 딩·쿵 대신)
+  fs_iron_on: { L: [[['el_fs_iron_on'], .284]], syn: 0, rate: [.97, 1.03] },   // 금강신: 낮게 차오르는 묵직한 바람 (12/11 일레븐랩스, 딩 대신)
   sh_ghost: { L: [[['sk_ward'], .32], [['shimmer'], .24, .02], [['clang_h'], .2, .04, .78]], syn: 0, rate: [.96, 1.04] },   // 빛의 방패가 맺힘: 맑은 울림 + 낮은 쇳소리
   sh_ghost_hit: { L: [[['clang_big'], .42, 0, .82], [['imp_df', 'imp_ds'], .45], [['deep1'], .22, .01], [['shimmer'], .18, .03, 1.2]], syn: 0, rate: [.94, 1.04] },   // 빛의 방패가 부딪힘: '쾅-챙'
   crit: { L: [[['imp_hh'], .75], [['shimmer'], .3, .02]], syn: .5 },
@@ -24134,9 +24136,9 @@ const SFX = {
   squelch: { L: [[['el_squelch'], .051]], syn: 0, rate: [.9, 1.08] },   // 늪 진창을 밟음 (예전 신스와 같은 크기)
   // 귀환 (12/3, 있던 샘플 겹침): 시작 = 싱잉볼 '딩'+반짝+천천히 오르는 라이저(빛기둥이 솟는 RECALL_GO 즈음 꼭대기),
   // 떠남 = 종+순간이동+큰 바람+반짝이, 닿음 = 성가 빛+반짝+낮은 싱잉볼, 끊김 = 풀썩+낮은 반짝
-  recall_on: { L: [[['fbell_s'], .3], [['shim_soft'], .25, .04], [['riser'], .42, .08, .76]], syn: 0, rate: [1, 1] },
-  recall_go: { L: [[['holy_bell'], .42], [['sk_blink'], .34], [['whoosh_big'], .2, 0, 1.25], [['sparkle'], .5, .12]], syn: 0, rate: [1, 1], duck: .8 },
-  recall_land: { L: [[['sk_holy'], .36], [['shimmer'], .3, .06], [['poof'], .14, .02], [['fbell_s'], .2, .08, .84]], syn: 0, rate: [1, 1] },
+  recall_on: { L: [[['shim_soft'], .326, .04], [['riser'], .547, .08, .76]], syn: 0, rate: [1, 1] },   // 12/11 싱잉볼 겹 뺌
+  recall_go: { L: [[['el_recall_go'], .542]], syn: 0, rate: [.98, 1.02], duck: .8 },   // 빛기둥이 솟는 휙 (12/11 일레븐랩스, 빛의 종 대신)
+  recall_land: { L: [[['el_recall_land'], .291]], syn: 0, rate: [.98, 1.02] },   // 빛기둥이 내려앉는 휙·툭 (12/11 일레븐랩스, 싱잉볼 대신)
   recall_off: { L: [[['poof'], .22], [['shim_soft'], .16, 0, .7]], syn: 0, rate: [1, 1] },
   splat: { L: [[['el_splat'], .261]], syn: 0 },
   orb: { L: [[['shield'], .3]], syn: .5 },
@@ -24218,9 +24220,9 @@ const SFX = {
   // 모아쏘기 빛 날개 (12/4, 있던 샘플 겹침): 돋아남 = 옷깃·작은 바람·옅은 반짝, 다 모음 = 싱잉볼·반짝·성가 빛, 쏨 = 활·큰 바람(끝까지 모으면 빛줄기·종까지)
   hawk_cry: { L: [[['hawk_cry'], .5]], syn: 0, rate: [.94, 1.08] },
   snipe_wing: { L: [[['cloth1', 'cloth2'], .3], [['whoosh_m'], .25, .02, .8], [['shim_soft'], .22, .06]], syn: 0, rate: [.95, 1.05] },
-  snipe_full: { L: [[['fbell_s'], .3], [['sparkle'], .3, .02], [['sk_holy'], .2, .04]], syn: 0, rate: [1, 1] },
+  snipe_full: { L: [[['el_snipe_full'], .358]], syn: 0, rate: [.98, 1.02] },   // 금빛 날개 한 번 퍼덕 (12/11 일레븐랩스, 싱잉볼 대신)
   snipe_shot: { L: [[['bow1', 'bow2'], .55], [['wave_whoosh'], .45, .01], [['cloth1', 'cloth2'], .3, 0, .7]], syn: 0, rate: [.95, 1.05] },
-  snipe_shot_full: { L: [[['bow1', 'bow2'], .6], [['wave_whoosh'], .55, .01], [['whoosh_big'], .35, .02, 1.2], [['sk_beam_on'], .35, .03], [['holy_bell'], .2, .05]], syn: 0, rate: [1, 1], duck: .5 },
+  snipe_shot_full: { L: [[['bow1', 'bow2'], .6], [['wave_whoosh'], .55, .01], [['whoosh_big'], .35, .02, 1.2], [['sk_beam_on'], .35, .03]], syn: 0, rate: [1, 1], duck: .5 },   // 12/11 빛의 종 겹 뺌
   // 활 스킬 리마스터 (12/4, 있던 샘플 겹침): 3단계는 나무·쇠·흙·천 소리만, 단계가 오를수록 날갯짓·싱잉볼·종·성가 빛이 더해져요
   bw_fan: { L: [[['bow1', 'bow2'], .5], [['bow1', 'bow2'], .35, .012, 1.12], [['bow1', 'bow2'], .3, .026, .9], [['whoosh_m'], .32, .01], [['wood_creak'], .14]], syn: 0, rate: [.96, 1.04] },   // 다섯 시위가 한꺼번에 '파바박'
   bw_kick: { L: [[['fkick'], .5], [['imp_ms', 'imp_mf'], .42], [['cloth1', 'cloth2'], .22]], syn: 0, rate: [.92, 1.02] },

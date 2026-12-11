@@ -506,3 +506,13 @@
 - 확인: train.html 헤드리스에서 22종 sound()가 샘플로 울림, el_* 72개 디코드, 오류 0
 - 지금 소리 유지에 sk_volley도(b10 화살비 떨어지는 소리 후보 16~23까지 들어 보고 유지). 다음: 소리 목록 문서의 다음 그룹(스킬 연출 효과)
 - 구르기(roll, 1차에서 바꾼 것)를 더 부드러운 재질로 다시(b11, 풀밭 천 굴러가는 쪽 A 10~13·흙 망토 쪽 B 14~17) → roll 13. 가죽·쇠 소리 뺌, rate [.96, 1.05], 음량은 예전과 같은 −28.4 LUFS
+
+## 12/11 일레븐랩스 효과음 — 종소리 바꾸기 (불상 궁극기 빼고)
+- 사용자: "불상 빼고는 종소리 바꿨으면", 귀환 시작·출발·도착, 모아쏘기 꽉 참·최대 발사에도 종이 남. 대상: recall_on·recall_go·recall_land·snipe_full·snipe_shot_full, 격투가 장풍(꽉 참 fs_ki_full·쏨)·정권 돌진 끝·철벽 막기·호흡 가다듬기·금강신. 불상 쪽(fs_ding .5 눈 뜸 9234·불상 궁극기 둘레)과 활 bw_halo·bw_mark_hit·사제 descend의 holy_bell은 그대로
+- 12차(b12, 후보 1~8): fs_palm_boom 1·fs_dash_hit 7·fs_breath_on 5 → 새 SFX 셋(fsPalmShot 꽉 참은 fs_palm_boom 하나, 반쯤 모으면 .45로 얹음, fs_dash 끝은 fs_finger·fs_bell·slam_big 대신, fs_breath는 fs_bell만 뺌). fs_ki(장풍 모으기)는 싱잉볼 겹만 빼고 나머지를 올림
+- 13차(b13, 9~16): 글 앞에 "Video game sound effect for a 2D pixel art …"를 붙였더니 엉뚱한 소리 → 다 다시
+- 14차(b14, 17~28): 모델 안내(eleven_text_to_sound_v3)대로 한 줄에 소리 하나, 화면에서 일어나는 일 그대로, '종 없이' 같은 부정·시각 낱말 뺌, 글 세 갈래 × 넷 = 12개. CLAP(Xenova/clap-htsat-unfused q8, transformers.js, /tmp/clapjob/rank.mjs)으로 [목표 글·종·음악·목소리] 점수를 매겨 종 > .2·음악 > .25·목소리 > .25를 거르고 목표 점수 위 8개만 미리듣기에. 미리듣기에 「지금에서 종만 뺌」 카드(tools/elevensfx.py nobell: SFX 표에서 BELLS 겹만 지운 합성)
+- 고른 것: recall_go 25·recall_land 18·snipe_full 25·fs_guard_on 25·fs_iron_on 21 → `el_*` 하나짜리 SFX. recall_on·snipe_shot_full은 「종만 빼기」: recall_on은 fbell_s 겹을 빼고 남은 둘을 ×1.3(−23.0 그대로), snipe_shot_full은 holy_bell 겹만 뺌(−20.6 그대로). fs_ki_full(장풍 꽉 참 fs_ding .7)은 지금 그대로. fs_guard 9713은 fs_ding·thud·clang_big(없는 SFX) 대신 fs_guard_on, fs_iron 9779는 fs_ding 대신 fs_iron_on(0.22초 내려찍기 thud·slam_big은 그대로)
+- 크기: 예전 합성과 같은 LUFS ±0.2(recall_go −21.0·recall_land −26.3·snipe_full −24.8·fs_guard_on −26.2·fs_iron_on −26.5, b12 셋은 palm −25.6·dash −22.9·breath −24.1). SND_LUFS엔 이 이름들이 없어 그대로
+- 확인: train.html 헤드리스에서 바뀐 종류 sound()가 울림, el_* 80개 디코드, 오류 0, node --check
+

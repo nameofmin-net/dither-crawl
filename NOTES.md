@@ -411,3 +411,10 @@
 - 뒷모습 엉덩이 쪽 흰 조각은 장비 없이도 나오는 도적 기본 차림(이번 일과 무관).
 - 사진: project-files/rogue-gear/rogue-marsh-before-after.png·rogue-marsh-equipped.png.
 - 다음: 3 협곡·모래·해적 구간.
+
+## 12/11 도적 장비 · 협곡·모래·해적 구간 9개 (32x32 아이콘·착용 꾸밈)
+- 새 장비 2개(검은 돛 바다 region 12): arm_hd_r03 해적 복면 두건(helm 'bandana': 딱 붙게 싸맨 두건·접은 단·뒤 매듭, spots 흰 물방울, mask 검은 복면, tails 매듭 자락, earring 두 귀 금 고리), arm_ch_r03 갑판 가죽 조끼(vest, sailor 흰·남색 줄무늬 셔츠 = 소매와 앞 틈, vbtn 놋쇠 단추 두 줄, sash 검붉은 허리 천).
+- 기존 7개 그림·꾸밈 새로(협곡 region 2 그대로, 도적 어두운 색으로): 약탈자 장갑(studs 주먹 마디 구리 징·rag 오른손목 붉은 천 두 자락, imp crit 2 더함), 모래 장화(wraps 감은 천·sandfall 걸을 때 장화 목에서 흘러내리는 모래·steps dust, imp move 3 더함), 약탈자 붉은 망토(CLOAK_STYLE.raider: collar 'wolf' 검은 늑대 털 깃·pat 'claws' 등을 가른 뼈빛 세 줄, crestC로 문장·무늬 색 따로), 모래바람 두건 망토(CLOAK_STYLE.sandhood: 쓴 두건·veil 얼굴 가리개(투구 없을 때 helmMask로)·붉은 줄 둘·술 단·smoke 모래빛 모래바람), 모래알 반지(sandGrain 오른손에서 흘러내리는 모래알, GEAR_GLOW), 모래시계 목걸이(hourglass 놋쇠 틀 모래시계: 5초마다 모래가 다 떨어지면 휙 뒤집힘, GEAR_GLOW), 녹슨 나침반(compass 왼허리 뚜껑 열린 나침반 + 내 캐릭터 발밑에 다음 길(MAP.exits 마지막 = 앞 출구, 없으면 bossGate 방) 쪽을 가리키는 붉은 바늘, 마을 제외).
+- 확인: 툴팁·가방·도감 오류 없음, 훈련장에서 canyon1·canyon2에 세워 찍음. 해적선(pirate1)엔 출구가 없어 나침반 바늘이 안 나옴(보스방도 없으면 그대로).
+- 사진: project-files/rogue-gear/rogue-canyon-before-after.png·rogue-canyon-equipped.png
+- 다음: 4 성채·서리 구간.

@@ -10769,7 +10769,7 @@ XFX_DRAW.smCharge = f => {
    메 머리는 달군 쇠처럼 하얗게 빛나고 휘두르면 붉은 잔상이 남아요. 키우는 중심은 '내려찍는 자리'(첫 ev 때 둔기 머리)의 반쯤이라
    거신은 주인공 바로 뒤에 서서 주인공보다 조금 더 멀리 내려찍어요(smGiantHit: 그 자리에 불똥·달군 금). 단계가 오를수록 크고 짙고 아래까지 드러나요
    (3단계 허리 위 → 궁극기 온몸). 주인공이 그려진 픽셀은 건너뛰어(heroMask) 주인공은 늘 거신 앞에 보여요 */
-const SM_GIANT = { 3: { k: 2.2, a: .72, cut: .95 }, 6: { k: 2.4, a: .78, cut: .62 }, 10: { k: 2.6, a: .84, cut: .34 }, 20: { k: 2.9, a: .9, cut: 0 } };
+const SM_GIANT = { 3: { k: 2.2, a: .72, cut: .95 }, 6: { k: 2.4, a: .78, cut: .93 }, 10: { k: 2.6, a: .84, cut: .9 }, 20: { k: 2.9, a: .9, cut: .86 } };   // 12/11 사용자: "상체만 나오는게 멋진거같은데?" → 모든 단계 허리 위만 (단계는 크기·짙기로)
 const GI_RAMP = [[22, 2, 6], [58, 6, 12], [104, 12, 18], [160, 22, 24], [214, 40, 30], [252, 86, 48], [255, 170, 108], [255, 240, 206]].map(c => rgb(...c));
 let SM_GD = false, GI_D = null, GI_C = null, GI_M = null;
 function smLocal(mv, t) {   // t 시각 둔기 머리의 몸 기준 자리 [앞, 옆]
@@ -10796,11 +10796,12 @@ function smGiantHit(x, y, k) {
 }
 const giBlend = (i, c, a) => { if (a >= .98) { pix[i] = c; return; } const o = pix[i], b = 1 - a; pix[i] = rgb((c & 255) * a + (o & 255) * b, (c >>> 8 & 255) * a + (o >>> 8 & 255) * b, (c >>> 16 & 255) * a + (o >>> 16 & 255) * b); };
 const v3n = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-// 대장장이 꼴: 주인공 몸 기준 자리로 덧그려요(MOBSCALE가 같이 키움) — 넓은 어깨받이·수염·네모난 큰 메 머리
+// 대장장이 꼴: 주인공 몸 기준 자리로 덧그려요(MOBSCALE가 같이 키움) — 넓은 어깨받이·해골 머리(둥근 머리뼈·광대·턱)·네모난 큰 메 머리
 function smGiantKit(p, fig) {
   if (!fig || !fig.head) return; const h = fig.head, C = [120, 110, 100];
   for (const sd of [-1, 1]) sphere(h[0] + fig.sx * .3 * sd - fig.fx * .03, h[1] + fig.sy * .3 * sd - fig.fy * .03, h[2] - .36, .17, C, 'solid');
-  sphere(h[0] + fig.fx * .12, h[1] + fig.fy * .12, h[2] - .14, .11, [90, 80, 70], 'solid'); sphere(h[0] + fig.fx * .13, h[1] + fig.fy * .13, h[2] - .25, .08, [80, 70, 60], 'solid');
+  sphere(h[0] - fig.fx * .03, h[1] - fig.fy * .03, h[2] + .07, .25, [230, 220, 200], 'solid');   // 해골: 둥근 머리뼈
+  sphere(h[0] + fig.fx * .09, h[1] + fig.fy * .09, h[2] - .13, .15, [200, 190, 170], 'solid');   // 광대·턱
   const t = p.tipW, hd = fig.handR; if (!t || !hd) return;
   const u = v3n([t[0] - hd[0], t[1] - hd[1], t[2] - hd[2]]), sv = [fig.sx, fig.sy, 0], cr = v3n([u[1] * sv[2] - u[2] * sv[1], u[2] * sv[0] - u[0] * sv[2], u[0] * sv[1] - u[1] * sv[0]]), q = .2;
   obb([t[0] + u[0] * .04, t[1] + u[1] * .04, t[2] + u[2] * .04], cr.map(v => v * .3), u.map(v => v * q * .8), sv.map(v => v * q), [190, 180, 170], 'solid');
@@ -10827,6 +10828,7 @@ function smGiantDraw(mask) {
   // 3) 칠하기: 속은 붉은 반투명(밝은 쪽이 조금 더 밝게, 위로 흐르는 불티), 가장자리는 밝은 테두리 + 바깥 빛무리, 윗가장자리는 날름거리는 불꽃
   const feet = project(...sc(p.x, p.y, z0)), hpx = S * COS * k, cutY = g.cut > 0 ? feet.sy - g.cut * hpx : 1e9, fadeL = .32 * hpx, A = g.a, T = G.time;
   let tS = null, rr = 0; if (tip) { const tw = sc(tip[0], tip[1], tip[2]); tS = project(...tw); rr = Math.max(2, .24 * k * S); g.tipG = tw; }
+  let sk = null; if (fig && fig.head) { const q = project(...sc(fig.head[0] - fig.fx * .02, fig.head[1] - fig.fy * .02, fig.head[2] + .02)), r = .27 * k * S; sk = { x: q.sx, y: q.sy, d: q.d, r2: r * r }; }   // 해골 머리 자리
   const segs = [], ar = .15 * k * S;   // 팔·메는 허리 아래로 내려가도 다 보여요 (몸만 아래가 스러짐)
   if (fig && fig.head && g.cut > 0) {
     const hd = fig.head, P = v => { const q = project(...sc(v[0], v[1], v[2])); return [q.sx, q.sy]; };
@@ -10852,6 +10854,7 @@ function smGiantDraw(mask) {
       if (up) { ci = hash(ix, tf) > .65 ? 7 : 6; a = 1; }
       else if (lf || rt) { ci = 6; a = .95; }
       else if (dn) { ci = 4; a = .9; }
+      else if (sk && (ix - sk.x) * (ix - sk.x) + (iy - sk.y) * (iy - sk.y) * 1.1 < sk.r2) { const lum = lumOf(Cc[j]); ci = clamp(Math.round(2.6 + lum * 3.4 + (b - .5) * .8), 3, 6); a = .95; }   // 해골 머리뼈: 몸보다 밝은 뼛빛, 빛 받는 쪽이 밝게
       else { const lum = lumOf(Cc[j]), bg = lumOf(pix[i]); ci = clamp(Math.floor(1.2 + bg * 1.7 + lum * 2.4 + (b - .5) * .9), 1, 5) + (hash(ix, iy + tr) > .94 ? 2 : 0); a = A; }   // 붉은 유리: 뒤 땅 무늬가 붉게 비쳐요
       giBlend(i, GI_RAMP[Math.min(ci, 7)], a * fade);
       if (fade >= .7) {   // 바깥 빛무리 1픽셀
@@ -10874,13 +10877,31 @@ function smGiantDraw(mask) {
         for (let oy = -Math.ceil(rad); oy <= rad; oy++) for (let ox = -Math.ceil(rad); ox <= rad; ox++) { const r2 = Math.hypot(ox, oy) / Math.max(rad, .5); if (r2 > 1) continue; const ix = cx + ox | 0, iy = cy + oy | 0; if (!onClip(ix, iy) || inM(ix, iy)) continue; const ii = iy * W + ix; if (dd + .5 <= zb[ii]) continue; if (bayerAt(ix, iy) < age * .9) continue; giBlend(ii, GI_RAMP[r2 < .4 && age < .4 ? 7 : age < .5 ? 6 : 5], (1 - age) * .9 * vis); } }
     }
   }
-  // 5) 눈: 얼굴이 이쪽을 볼 때 노랗게 타는 두 점
-  if (fig && fig.head && vis > .5) {
-    const hd = fig.head, a1 = project(...sc(hd[0], hd[1], hd[2])), b1 = project(...sc(hd[0] + fig.fx, hd[1] + fig.fy, hd[2]));
-    if (b1.d > a1.d) for (const sd of [-1, 1]) {
-      const e = project(...sc(hd[0] + fig.fx * .24 + fig.sx * .1 * sd, hd[1] + fig.fy * .24 + fig.sy * .1 * sd, hd[2] + .02)), ix = e.sx | 0, iy = e.sy | 0, X = ix - x0, Y = iy - y0;
-      if (X < 2 || Y < 2 || X >= w - 2 || Y >= h - 2 || D[Y * w + X] === -1e9 || inM(ix, iy) || !onClip(ix, iy)) continue;
-      pix[iy * W + ix] = GI_RAMP[7]; if (onClip(ix + sd, iy) && !inM(ix + sd, iy)) pix[iy * W + ix + sd] = GI_RAMP[6];
+  // 5) 해골 얼굴 (12/11 사용자: "해골 얼굴처럼 보이게 해봐"): 이쪽을 보는 쪽만 — 검은 눈구멍 속 노랗게 타는 눈, 세모 콧구멍, 위아래 이빨
+  if (fig && fig.head && sk && vis > .35) {
+    const hd = fig.head, F = [fig.fx, fig.fy], Sd = [fig.sx, fig.sy];
+    const at = (f, s, z) => project(...sc(hd[0] + F[0] * f + Sd[0] * s, hd[1] + F[1] * f + Sd[1] * s, hd[2] + z));
+    const put = (ix, iy, c) => { const X = ix - x0, Y = iy - y0; if (X < 1 || Y < 1 || X >= w - 1 || Y >= h - 1 || D[Y * w + X] === -1e9 || inM(ix, iy) || !onClip(ix, iy)) return; const i = iy * W + ix; if (D[Y * w + X] <= zb[i]) return; pix[i] = c; };
+    const front = q => q.d > sk.d - .02 * k, kS2 = k * S, pul = .5 + .5 * Math.sin(T * 9);
+    const c0 = at(.2, 0, 0), sx1 = at(.2, .1, 0).sx - c0.sx, r = Math.sqrt(sk.r2);
+    if (front(c0)) {   // 턱: 머리 아래 양옆을 어둡게 깎아 광대 아래로 좁아지는 턱 (얼굴이 이쪽일 때)
+      const R0 = Math.ceil(r);
+      for (let oy = Math.ceil(r * .2); oy <= R0; oy++) for (let ox = -R0; ox <= R0; ox++) { const u = (sk.x + ox - c0.sx) / r, v = oy / r; if (Math.abs(u) > .66 - (v - .2) * .45 && ox * ox + oy * oy * 1.1 < sk.r2) put(sk.x + ox | 0, sk.y + oy | 0, GI_RAMP[2]); }
+    }
+    for (const sd of [-1, 1]) {   // 눈구멍: 가로로 넓고 안쪽 위가 내려앉은(성난) 검은 구멍, 위엔 밝은 눈두덩
+      const e = at(.19, .1 * sd, .03); if (!front(e)) continue;
+      const rx = Math.max(1.4, .1 * kS2), ry = Math.max(1.1, .08 * kS2), ex = e.sx, ey = e.sy, inn = sx1 * sd > 0 ? -1 : 1, R0 = Math.ceil(rx) + 1;
+      for (let ox = -R0; ox <= R0; ox++) { let top = null;
+        for (let oy = -R0; oy <= R0; oy++) { const u = ox / rx, v = oy / ry; if (u * u + v * v > 1 || v < -1 + .75 * Math.max(0, u * inn + .1)) continue; if (top == null) top = oy; put(ex + ox | 0, ey + oy | 0, GI_RAMP[0]); }
+        if (top != null) put(ex + ox | 0, (ey + top | 0) - 1, GI_RAMP[6]); }
+      const py = ey + ry * .2 | 0; put(ex | 0, py, GI_RAMP[7]); if (rx >= 2.2) put((ex | 0) + inn, py, GI_RAMP[pul > .5 ? 6 : 5]);
+    }
+    const n = at(.235, 0, -.075); if (front(n)) { const nx = n.sx | 0, ny = n.sy | 0; put(nx, ny, GI_RAMP[0]); put(nx, ny - 1, GI_RAMP[0]); if (kS2 > 22) { put(nx - 1, ny - 1, GI_RAMP[0]); put(nx + 1, ny - 1, GI_RAMP[1]); put(nx, ny - 2, GI_RAMP[1]); } }   // 콧구멍: 거꾸로 선 세모
+    const m0 = at(.2, -.09, -.16), m1 = at(.2, .09, -.16);   // 이빨: 가운데 검은 줄 위아래로 밝고 어두운 칸이 번갈아
+    if (front(at(.21, 0, -.16))) {
+      const L = Math.max(1, Math.round(Math.abs(m1.sx - m0.sx)));
+      for (let s2 = 0; s2 <= L; s2++) { const u = s2 / L, q = { d: lerp(m0.d, m1.d, u) }; if (!front(q)) continue; const ix = Math.round(lerp(m0.sx, m1.sx, u)), iy = Math.round(lerp(m0.sy, m1.sy, u)), tth = (s2 & 1) === 0;
+        put(ix, iy, GI_RAMP[0]); put(ix, iy - 1, tth ? GI_RAMP[7] : GI_RAMP[1]); if (kS2 > 20) put(ix, iy + 1, tth ? GI_RAMP[1] : GI_RAMP[6]); }
     }
   }
   // 6) 불티: 몸에서 붉은 불티가 위로, 달군 머리에선 쇳물 방울이 떨어져요
@@ -18492,7 +18513,8 @@ function heroFigure(px, py, yaw, pose, t) {
     const hx = head[0] - neck[0], hy = head[1] - neck[1], hz = head[2] - neck[2], hl = Math.hypot(hx, hy, hz) || 1, dx = hx / hl, dy = hy / hl, dz = hz / hl;
     add([head[0] - dx * .09, head[1] - dy * .09, head[2] - dz * .09], [head[0] + dx * .06, head[1] + dy * .06, head[2] + dz * .06], .17, .235, skin);
   }
-  if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
+  if (SM_GD) {}   // 둔기 거신: 투구·머리카락 없이 해골 머리
+  else if (t.helm) drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch);
   else add([head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], [head[0] - hfx * .05, head[1] - hfy * .05, head[2] + .1], .222, .222, () => t.hair);
   // the shoulders turn with the swing (twist) while the hips stay facing ahead
   const tw = pitch ? 0 : pose.twist || 0, tc = Math.cos(tw), ts = Math.sin(tw);
@@ -18637,8 +18659,8 @@ function heroFigure(px, py, yaw, pose, t) {
     if (!t.knives) add(P(shA + .14, .28, shZ - .04), P(hipA + .16, -.26, hipZ + .14), .04, .04, () => [96, 66, 40]);
     add(P(hipA + .05, -.3, hipZ + .05), P(hipA + .05, -.3, hipZ + .05), .1, .1, () => [120, 84, 50]);
     }
-    add([head[0] + hfx * .23, head[1] + hfy * .23, head[2] - .04], [head[0] + hfx * .25, head[1] + hfy * .25, head[2] - .06], .045, .04, skin);
-    if (!t.helm) {
+    if (!SM_GD) add([head[0] + hfx * .23, head[1] + hfy * .23, head[2] - .04], [head[0] + hfx * .25, head[1] + hfy * .25, head[2] - .06], .045, .04, skin);
+    if (!t.helm && !SM_GD) {
       const bk = Math.sin(G.time * 3 + g) * .04 + .1 * K, hs = t.hairStyle || 0;
       if (hs === 0) add([head[0] - hfx * .2, head[1] - hfy * .2, head[2] + .05], [head[0] - hfx * (.36 + bk), head[1] - hfy * (.36 + bk), head[2] - .3], .1, .06, () => t.hair);
       if (hs === 2) { add([head[0] - hfx * .14, head[1] - hfy * .14, head[2]], [head[0] - hfx * (.24 + bk), head[1] - hfy * (.24 + bk), head[2] - .55], .2, .14, () => t.hair);

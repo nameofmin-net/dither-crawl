@@ -402,6 +402,15 @@
 - 의자 벨벳은 짙은 보라로(붉은 가시가 묻히지 않게). layer에 왼쪽·위 가장자리 옅은 찬 빛(검은 옷 윤곽). 유니크 대사 '제 모자 색' → '보랏빛이 잘 어울리네요'
 - 확인: 몸짓·뽑기 단계 전부, index·gallery·train 오류 0, 1080p 한 프레임 약 1.2ms. 사진 project-files/gacha/9-미미-마녀기사-비교.png
 
+## 12/11 맥 앱 DMG (mac/)
+- 요청: "dmg파일로 하나 만들어 줘, 맥에서 실행하게". 윈도우 앱과 같은 틀(앱엔 게임 없음, 켤 때 main의 바뀐 파일만 받음)로 Go + cgo Objective-C(WKWebView) 앱을 만들고 GitHub 맥 러너에서 구움
+- windows/site·windows/login 패키지를 그대로 씀(mac/go.mod replace). WKWebView는 https 주소를 못 가로채서 앱 안 서버 http://localhost:47615/dither-crawl/ 로 내줌(고정 포트: localStorage가 주소마다 따로) — cloud.js HOST_OK·Firebase 승인 도메인에 localhost가 있어 구글 저장 그대로, 로그인은 윈도우처럼 기본 브라우저 왕복
+- 게임 쪽: inject.js가 DCApp {pc, os:'mac', toggleFull, isFull}, menu.js appKind 'mac'(「맥 앱」·창 모드/전체화면만·'dcfullchange'로 메뉴 다시, 조작표 「맥 앱은 ⌃⌘F도」)
+- 빌드 mac/build.sh(arm64+amd64 lipo, ad-hoc 서명, DMG에 Applications 바로가기·「처음 켤 때 읽어 주세요.txt」), 시험 .github/workflows/mac-app.yml(--selftest: 받기 8초·293개 → 타이틀·전체화면 켜고 끄기·나중 파일·로그인 서버·Host 막기·훈련장, 오류 0, 두 번째는 up-to-date 0.7초). 결과·DMG는 숨은 ref refs/dc-mac/{run_id}
+- 공증이 없어 처음 켤 때 게이트키퍼가 막음: 시스템 설정 → 개인정보 보호 및 보안 → 「그래도 열기」 또는 xattr -dr com.apple.quarantine. 프로젝트 파일 mac/DitherCrawl-1.0.dmg
+- 이어서 사용자: "파일 깃 링크 올려 줘". 릴리스는 이 세션에서 막혀 있어 윈도우 exe처럼 저장소 mac/dither-crawl.dmg로(Pages 주소). windows/site Eager에 mac/·dmg를 빼서 맥 앱이 제 DMG를 받지 않게 하고 다시 구움(깔린 윈도우 1.1·안드로이드는 예전 목록이라 DMG를 한 번 받아 감 — 안드로이드는 원래 windows exe도 받음)
+- 남은 것: 앱 새 판 알림(version.json)·DMG 받는 주소 없음, 인텔 맥 조각은 빌드만(러너는 애플 실리콘)
+
 ## 12/11 도적 장비 · 거미·늪·고블린 구간 10개 (32x32 아이콘·착용 모습)
 - 새 장비 4개: 거미 동굴(region 8) arm_hd_r02 거미줄 복면(mask 은빛 실·web), 고블린 소굴(region 9) arm_gl_r02 소매치기 장갑(purse·hook)·acc_rg_r02 녹인 금화 반지(coinGold)·acc_nk_r02 도둑 열쇠 목걸이(keys). 아이콘·설명·모습만 새로: 기름 먹인 외투 arm_ch_002(collarUp·toggles)·늪 사공 조끼 arm_ch_n04(scarf·rope)·늪 장화 arm_bt_002(waders·mud·steps wet)·늪 사공 비옷 arm_ck_n04(cloak 'rain')·안개 넝마 망토 arm_ck_n05(tattered에 smoke 안개)·젖은 지도 조각 acc_rl_n04(map).
 - 재질 더함: gold(녹인 금화, AA_METAL)·oil(기름 먹인 천)·mud·parch(젖은 양피지). AA_DRAW는 「도적 · 거미·늪·고블린 구간」 묶음(iconPixels 앞).

@@ -508,11 +508,37 @@ LIST = [
     dict(b=13, i0=9, name='fs_iron_on', ko='금강신 (새로, 지금: 싱잉볼 딩)', dur=0.8, n=8, pi=0.6,
          prompt='A: Video game sound effect for a 2D pixel art martial arts action RPG: diamond body buff activated, fighter hardens like stone, deep dense thump with a rising heavy energy hum and a short crackle, punchy, no bell, no chime / B: Game SFX, anime fighting game: iron body power-up, heavy low stomp with a crunchy rock crack and a short golden aura whoosh, punchy and short, no bell, no chime',
          now=[('fs_ding', 0, .7)], to='SFX fs_iron_on'),
+    # 14차 (12/11): 13차도 엉뚱한 소리가 나서 — 생성기 안내대로 한 문장에 소리 하나만 또렷하게, 부정어(no bell)·그림 말(pixel art) 빼고, 화면에서 그 순간 실제로 일어나는 일을 소리로.
+    #   글 셋 × 4개 = 12개 뽑아 CLAP(소리-글 맞춤)으로 종·음악·목소리 같은 걸 걸러 8개만 보여 줌. nb=True면 '지금 소리에서 종만 뺀 것'도 같이(nobell)
+    dict(b=14, i0=17, name='recall_on', ko='귀환 시작 (세 번째)', dur=1.4, n=12, pi=0.6, nb=True,
+         prompt='A: Soft airy riser swelling upward, smooth breathy whoosh building in pitch / B: Warm magical energy charging up, low hum slowly rising and swelling / C: Gentle reverse wind swell growing louder, soft and airy',
+         now=[('recall_on', 0, 1)], to='SFX recall_on'),
+    dict(b=14, i0=17, name='recall_go', ko='귀환 출발 (세 번째)', dur=1.0, n=12, pi=0.6, nb=True,
+         prompt='A: Fast upward whoosh, bright airy swoosh rising quickly into the distance / B: Teleport zap, quick energy burst with a rising swish / C: Magic portal vanish, short bright whoosh and a soft airy pop',
+         now=[('recall_go', 0, 1)], to='SFX recall_go'),
+    dict(b=14, i0=17, name='recall_land', ko='마을 도착 (세 번째)', dur=1.0, n=12, pi=0.6, nb=True,
+         prompt='A: Soft downward whoosh ending in a light airy thump / B: Teleport arrival, quick reverse swoosh and a soft magical poof / C: Gentle energy landing, short descending swish with a muffled soft impact',
+         now=[('recall_land', 0, 1)], to='SFX recall_land'),
+    dict(b=14, i0=17, name='snipe_full', ko='모아쏘기 꽉 참 (세 번째, 날개가 금빛으로 한 번 퍼덕)', dur=0.6, n=12, pi=0.6, nb=True,
+         prompt='A: Single strong bird wing flap with feathers fluttering, close-mic / B: Short bright energy charge-up zing ending in a soft wing flutter / C: Quick crisp power-up swish, bright and airy, short',
+         now=[('snipe_full', 0, 1)], to='SFX snipe_full'),
+    dict(b=14, i0=17, name='snipe_shot_full', ko='최대로 모은 모아쏘기 발사 (세 번째)', dur=1.0, n=12, pi=0.6, nb=True,
+         prompt='A: Powerful bow shot, heavy string thwack and a fast piercing arrow whoosh / B: Magic arrow launch, sharp bowstring snap followed by a booming energy blast whoosh / C: Heavy crossbow release, deep twang and a fast loud air whoosh',
+         now=[('snipe_shot_full', 0, 1)], to='SFX snipe_shot_full'),
+    dict(b=14, i0=17, name='fs_ki_full', ko='장풍 기가 꽉 찼을 때 (세 번째)', dur=0.6, n=12, pi=0.6, nb=False,
+         prompt='A: Short deep whoomp of air pressure, punchy sub-bass pulse / B: Quick burst of crackling energy with a low rumble, short / C: Sharp rush of air bursting outward, short and punchy',
+         now=[('fs_ding', 0, .7)], to='SFX fs_ki_full'),
+    dict(b=14, i0=17, name='fs_guard_on', ko='철벽 막기 (세 번째, 발 구르고 두 팔 올림)', dur=0.6, n=12, pi=0.6, nb=True,
+         prompt='A: Heavy foot stomp on a stone floor, deep thud with a dusty crack / B: Two forearms snapping up into a block, quick cloth whip and a firm leather slap / C: Short low energy shield pulse, dense whoomp',
+         now=[('fs_ding', 0, .7), ('thud', 0, .9)], to='SFX fs_guard_on'),
+    dict(b=14, i0=17, name='fs_iron_on', ko='금강신 (두 번째, 0.22초 뒤 큰 손바닥 넷이 땅을 내리찍음)', dur=0.8, n=12, pi=0.6, nb=False,
+         prompt='A: Deep heavy whoosh of a huge object swinging down fast / B: Low rushing air swell rising quickly, heavy and short / C: Stone body hardening, deep rocky crunch and a low rumble, short',
+         now=[('fs_ding', 0, .7)], to='SFX fs_iron_on'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)'}
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)'}
 
 
 def gen(names):
@@ -660,6 +686,20 @@ def now():
         if I is not None: print('now', c['name'], f'{I:.1f} LUFS -> -16')
 
 
+BELLS = {'fbell', 'fbell_s', 'holy_bell'}
+
+
+def nobell():
+    """nb=True인 것: 지금 소리에서 종 샘플(BELLS) 겹만 뺀 것 → PREV/nobell_{이름}.mp3 (게임에서 그 겹만 지우는 안)"""
+    import copy
+    T = copy.deepcopy(sfx_table())
+    for S in T.values(): S['L'] = [L for L in S['L'] if L[0][0] not in BELLS]
+    for c in CUR:
+        if not c.get('nb'): continue
+        I = mix(c['now'], T, os.path.join(PREV, f"nobell_{c['name']}.mp3"))
+        print('nobell', c['name'], f'{I:.1f} LUFS -> -16' if I is not None else '남는 소리 없음')
+
+
 def measure(args):
     """python3 tools/elevensfx.py lufs 종류[:크기] … — 한꺼번에 울린 크기(LUFS). game.js SND_LUFS를 맞출 때"""
     T = sfx_table()
@@ -764,6 +804,10 @@ def page():
         if os.path.exists(os.path.join(PREV, nowf)):
             cells.append(f'<div class="c">{card(nowf, "지금", True)}'
                          f'<button class="pk" data-n="{c["name"]}" data-i="지금" aria-pressed="false">지금 소리 유지</button></div>')
+        nbf = f"nobell_{c['name']}.mp3"
+        if c.get('nb') and os.path.exists(os.path.join(PREV, nbf)):
+            cells.append(f'<div class="c">{card(nbf, "지금에서 종만 뺌", True)}'
+                         f'<button class="pk" data-n="{c["name"]}" data-i="종만 빼기" aria-pressed="false">종만 빼기</button></div>')
         for i in range(c.get('i0', 1), c.get('i0', 1) + c['n'] + 8):   # 다시 뽑아 더 생긴 후보도 (없는 번호는 건너뜀)
             f = f"{c['name']}_{i}.mp3"
             if os.path.exists(os.path.join(PREV, f)):
@@ -788,6 +832,7 @@ if __name__ == '__main__':
     if cmd == 'gen': gen(rest)
     elif cmd == 'prep': prep()
     elif cmd == 'now': now()
+    elif cmd == 'nobell': nobell()
     elif cmd == 'lufs': measure(rest)
     elif cmd == 'page': page()
     elif cmd == 'pick': pick(rest[0], int(rest[1]))

@@ -447,11 +447,15 @@ LIST = [
     dict(b=10, i0=16, name='sk_volley', ko='연속 공격·폭풍 (네 번째, 화살비 떨어질 때)', dur=1.0, n=8, pi=0.6,
          prompt='A: Rain of arrows falling from the sky, a dense whistling descent ending in a rapid patter of arrows thudding into the ground, short, game sound / B: Magical light arrows raining down, a shimmering whistling swarm and a sparkling cascade of quick soft impacts, fantasy RPG skill, short',
          now=[('sk_volley', 0, 1)], to='SFX sk_volley'),
+    # 11차 (12/11): 구르기를 더 부드러운 재질로 (앞 4개 A, 뒤 4개 B)
+    dict(b=11, i0=10, name='roll', ko='구르기 (부드럽게)', dur=0.6, n=8, pi=0.6,
+         prompt='A: Soft dodge roll on grass, gentle fabric and cloth tumble with a muffled soft thump, smooth and quiet, no metal, no leather creak, short / B: Quick roll over soft earth and leaves, light padded body tumble with a soft whoosh of a cloak, muted and smooth, no clanking, short game sound',
+         now=[('roll', 0, 1)], to='SFX roll'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)'}
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)'}
 
 
 def gen(names):

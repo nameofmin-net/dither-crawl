@@ -558,6 +558,21 @@
 - 크기: 예전과 같은 LUFS ±0.2(tools/elevensfx.py lufs로 잼, 예: bw_chain −30.6·bw_pierce −22.3·fs_crush −21.0·sh_ghost_hit −26.7)
 - 확인: train.html 헤드리스에서 바뀐 22종 sound()가 울림, el_* 124개 디코드, 오류 0, node --check
 
+## 12/12 마법사 고유 장비 — 숲·늪·협곡 구간 (25개)
+- 새 아이디는 z(arm_*_z01~z03, acc_rg_z01·acc_rl_z01·acc_rl_z03). 기존 8개(나루 부적·물방울 반지·조개 목걸이·개구리 피리·등대 렌즈 조각·붉은 천 두루마기·불씨 반지·재 막이 목걸이)는 아이콘·설명·모습만 새로. 아이콘 램프 plum·conch, 아이콘 도우미 aaCone·aaMistPuff·aaRobeZ
+- 모자: drawHelm 'wizard'(원뿔이 뒤로 꺾여 늘어짐, 앞 챙은 좁고 들려 얼굴이 보임, hatH·hatBrim·hatDroop), hatPatch·hatStar·hatWisp·hatMist·hatCattail·astroRing·hatStars
+- 법의: chest robeTrim(단·앞섶 테)·bell(종 소매)·tassel·backSigil·wispJar·mistHem·scarf·scorchHem, beltC(허리띠 색)·legsC(법의 밑 다리 색) / 장갑 silkCuff·handRune·silkSpider·bangles·sandTrickle / 신 slipper(footKind 'slipper': 정강이는 바지, 발목 천)·curlToe·anklet, 발자국 twinkle·mist·swirl
+- 망토 CLOAK_STYLE apprentice('starsew' 금실 별, shed 'twinkle' 별 부스러기)·mistcloak('mistswirl')·astro('constellation', ASTRO_STARS 별자리)
+- 반지 manaMote·dropRing·emberRing, 목걸이 ferryCharm·shellNeck·ashCore, 유물 oldScroll·frogFlute·lensShard·astrolabe. GEAR_GLOW 빛 몇 개
+- 사진: project-files/mage-gear/mage-{forest,marsh,canyon}-before-after.png·-equipped.png. 남은 것: 서리·성채·화산·폭풍·틈 구간(4~6)
+
+## 12/12 마법사 고유 장비 — 성채·서리·오우거·화산·폭풍·틈 구간 (33개, 마법사 58개 끝)
+- 4 성채·서리(9): 새 z04(서리 뾰족 모자·서리 법의·서리 비단 장갑·서리 천 신·서리 법사 망토·성채 마법서 조각), 다시 얼음 눈 반지(iceEye 오른손)·서리 결정 반지(snowRing 왼손)·서리 이빨 목걸이(frostFang). 램프 frost, 아이콘 도우미 aaFlake·aaIcicle. hatFur·hatIcicles·hatCrystal, furCollar·frostHem, frostHand, slipFur, 발자국 rime, 망토 frostcloak('snowflake'), 유물 grimoire(왼어깨)
+- 5 오우거·화산(9): 새 z05(주술사 뾰족 모자 region 11·잿불 법의·잿불 비단 장갑·잿불 천 신·주술 뼈 목걸이), 다시 잿불 망토(ember에 smoke)·불씨 고리(fireHoop 오른손)·용암 방울 반지(lavaDrop 왼손)·식지 않는 숯(coalCage). 아이콘 도우미 aaFeather. hatHorns·hatSkull·hatFeathers, emberCrack, emberHand, boneNeck, 발자국 ember
+- 6 폭풍·틈(15, 모두 다시): 아이콘 도우미 aaStar4·aaBoltM(예전 aaBolt와 이름 겹침 피함). hoodStars(두건 별·끝 금별), robeStars, robeSky(은하수 띠)·starMantle(어깨 자락), starThread(왼손 별실), windCurl(발목 바람)·toeStar, 발자국 starstep(앞 별과 은실로 이음, drawGearSteps pst), 망토 starnight(새 스타일, 'star' 무늬는 uq_rift4와 같이 씀), 반지 boltRing(오른손)·starRing(왼손), 목걸이 rodNeck·boltStone·starCluster, 유물 boltBottle·starShards(왼어깨)·dotCrystal
+- 반지 둘을 같이 끼면 겹치지 않게 반지마다 손을 정해 둠(오른손: iceEye·fireHoop·boltRing, 왼손: snowRing·lavaDrop·starRing)
+- 사진: project-files/mage-gear/mage-{frost,volcano,rift}-before-after.png·-equipped.png
+
 ## 12/12 일레븐랩스 효과음 — 18차 (사용자 피드백: 화염구 모아쏘기·무기 타격·활)
 - 사용자 "화염구 모아쏘고 터지는 거 / 기본 지팡이·양손검·한손검 맞는 소리 / 활 소리 너무 두꺼움 / 활 기 모으는 소리 수정" + 17차 snipe_shot 다시. 8종 × 글 셋 × 넷(b18), CLAP·무음으로 7개 뺌(prev/drop18). 미리듣기 https://claude.ai/artifact/KiV9Cauzt4gZoUQQkvMYy9
 - 원인: 지팡이 마력탄도 맞으면 칼 소리 hit_slash(dealDamage 타격음이 무기 kind로 갈리는데 'staff' 갈래가 없었음), 한손검·양손검도 같은 hit_slash, 지팡이 모아쏘기는 orb+sk_whoosh·터짐은 kill_big/hit_smash. 활 연사의 sound('twang')은 SOUNDS2에 없어 무음(안 고침)

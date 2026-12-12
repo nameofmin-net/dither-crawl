@@ -113,7 +113,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612120418"></script>
+<script src="loadfire.js?v=202612120423"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,17 +140,17 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612120418"></script>
-<script src="engine.js?v=202612120418"></script>
-<script src="items.js?v=202612120418"></script>
-<script src="pfx.js?v=202612120418"></script>
-<script src="pfx-ui.js?v=202612120418"></script>
-<script src="dungeon.js?v=202612120418"></script>
-<script src="town.js?v=202612120418"></script>
-<script src="portal.js?v=202612120418"></script>
-<script src="riftcrack.js?v=202612120418"></script>
-<script src="game.js?v=202612120418"></script>
-<script src="dragon.js?v=202612120418"></script>
+<script src="map.js?v=202612120423"></script>
+<script src="engine.js?v=202612120423"></script>
+<script src="items.js?v=202612120423"></script>
+<script src="pfx.js?v=202612120423"></script>
+<script src="pfx-ui.js?v=202612120423"></script>
+<script src="dungeon.js?v=202612120423"></script>
+<script src="town.js?v=202612120423"></script>
+<script src="portal.js?v=202612120423"></script>
+<script src="riftcrack.js?v=202612120423"></script>
+<script src="game.js?v=202612120423"></script>
+<script src="dragon.js?v=202612120423"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -193,7 +193,7 @@ const MOTIONS = [
 ];
 // 무기 숙련도 3·6·10 스킬: each one plays on a loop against the dummy
 const SKILL_WEAPON = { stab: 'wpn_dg_001', slash: 'wpn_1h_001', cleave: 'wpn_2h_001', smash: 'wpn_mc_001', thrust: 'wpn_sp_001', shoot: 'wpn_bw_001', staff: 'wpn_st_001', fist: 'wpn_fs_001', shield: 'wpn_1h_001' };
-const GAL_SK_DIST = { bw_trap: 3.2, bw_back: 1.45, bw_heavy: 4, bw_mark: 4.5, bw_smoke: 4.5, bw_u_sky: 4.6, fs_u_seal: 3 };   // 활 (12/4): 덫은 미끄러져 가는 자리, 물러서며 쏘기는 걷어찰 거리
+const GAL_SK_DIST = { sf_fire: 4.2, sf_spike: 3.2, sf_flame: 2.6, sf_twister: 4.4, th_shaft: 2.4, th_leg: 3.4, cl_u_exec: 3.2, cl_stomp: 2.8, bw_trap: 3.2, bw_back: 1.45, bw_heavy: 4, bw_mark: 4.5, bw_smoke: 4.5, bw_u_sky: 4.6, fs_u_seal: 3 };   // 활 (12/4): 덫은 미끄러져 가는 자리, 물러서며 쏘기는 걷어찰 거리
 for (const s of SKILL_LIST) if (!s.passive) MOTIONS.push({ id: 'k_' + s.id, name: s.name, sub: `${MASTERY_NAME[s.w]} · ${s.role}`, equip: [SKILL_WEAPON[s.w], ...(s.w === 'shield' ? ['shd_001'] : [])], skill: s.id, ...(GAL_SK_DIST[s.id] ? { dist: GAL_SK_DIST[s.id] } : {}),
   far: s.w === 'shoot' || ['st_shadow', 'th_pull', 'sh_throw', 'sl_dash', 'th_leap', 'sm_leap', 'cl_shoulder', 'st_knives', 'sl_gale', 'cl_leap', 'sm_hammer', 'th_vault', 'th_javelin', 'sh_charge', 'sm_quakezone', 'sm_u_meteor', 'sm_u_collapse', 'sm_u_aval', 'th_u_rain', 'th_u_thunder', 'th_u_dragon', 'cl_u_rift', 'sl_u_storm', 'sh_u_giant', 'fs_dash', 'fs_tornado', 'fs_palm', 'fs_u_seal', 'st_u_mark'].includes(s.id),
   desc: `${MASTERY_NAME[s.w]} 숙련도 ${s.tier} · ${s.role} 스킬 (${s.w === 'shield' ? 'C 키' : { 3: '우클릭', 6: 'Q', 10: 'E', 20: 'R 궁극기' }[s.tier]}). ${s.d(1)}. 쿨타임 ${s.cd}초. 랭크마다 효과 +15%, 쿨타임 −4%.` });
@@ -477,7 +477,7 @@ function setupHero(equipIds, rarity) {
 }
 // 치고 빠지기 단검 스킬(12/5): 허수아비 여럿 [앞 거리, 옆] — 번쩍번쩍 옮겨 다니며 찌르고 처음 자리로 빠지는 모습
 const MULTI_4 = [[1.9, 0], [3.0, 1.8], [2.8, -1.9], [4.2, .3]];
-const MULTI_DUMMY = { st_frenzy: MULTI_4, st_expose: MULTI_4, st_u_para: MULTI_4, st_vital: MULTI_4.slice(0, 3), st_shadow: [[2.6, 0], [3.3, 1.8], [3.1, -1.8]] };
+const MULTI_DUMMY = { th_javelin: [[2.6, 0], [3.4, 1.5], [3.9, -1.3], [4.9, .3]], th_vault: [[1.8, .35], [3.1, -.35]], st_frenzy: MULTI_4, st_expose: MULTI_4, st_u_para: MULTI_4, st_vital: MULTI_4.slice(0, 3), st_shadow: [[2.6, 0], [3.3, 1.8], [3.1, -1.8]] };
 function placeDummy(far, multi) {
   const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   G.enemies = [];
@@ -522,7 +522,7 @@ function shardBackFrame(dt) {
   updatePoofs(dt); drawPoofs(); drawShard(); drawSparks();
 }
 function pick(id) {
-  V.sel = id; loopT = 0; nextAct = .4; PFX.length = 0;
+  V.sel = id; loopT = 0; nextAct = .4; PFX.length = 0; G.xfx = [];
   // town pieces stand on the town's ground; everything else on the forest's
   const town = (V.tab === 'map' && !!(MAPS.find(x => x.id === id) || {}).town) || (V.tab === 'story' && id === 'pro_wake'), cave = V.tab === 'story' && !town && id !== 'shard_back';
   const info = V.tab === 'map' ? MAPS.find(x => x.id === id) || {} : V.tab === 'enemy' ? ENEMIES[id] || {} : {};
@@ -886,7 +886,7 @@ function frame(now) {
       }
       else if (m.walk) nextAct = loopT + 1e9;
       else if (m.roll) { p.rollCd = 0; G.keys.clear(); roll(); nextAct = loopT + 1.3; }
-      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ sm_u_meteor: 3.8, sm_u_giant: 5.4, sm_u_collapse: 3.2, sm_u_aval: 3.5, sm_hammer: 2.3, sm_quake: 2.2, sm_leap: 2.2, sm_forge: 2.1, fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 3, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2, fs_palm: 3, fs_dash: 2.1, st_dance: 2.4, st_frenzy: 2.2, st_u_clones: 4.6, st_u_haste: 2.9, st_smoke: 2.1, bw_u_barrage: 4.2, bw_u_sky: 3.6, bw_trap: 2.6, bw_back: 2.2, bw_heavy: 2.4, bw_smoke: 2.6, bw_leap: 2.4, bw_seek: 2.4, bw_kb: 2.2, bw_mark: 2.2 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
+      else if (m.skill) { G.cds = {}; G.demoHold = true; G.player.yaw = FACE; G.player.mp = ST.maxMp; castSkill(m.skill); nextAct = loopT + ({ sf_fire: 2.6, sf_spike: 2.1, sf_flame: 3.2, sf_twister: 4.6, th_shaft: 1.9, th_leg: 2.8, th_vault: 2.1, th_javelin: 3.4, th_u_dragon: 2.6, cl_u_exec: 2.8, cl_stomp: 2.1, sl_u_flurry: 3.4, sl_u_storm: 2.8, sl_round: 2.1, sm_u_meteor: 3.8, sm_u_giant: 5.4, sm_u_collapse: 3.2, sm_u_aval: 3.5, sm_hammer: 2.3, sm_quake: 2.2, sm_leap: 2.2, sm_forge: 2.1, fs_u_hundred: 3.8, fs_u_dragon: 2.8, fs_u_seal: 3, fs_u_vajra: 4.6, fs_breath: 2.4, fs_iron: 2.4, fs_guard: 2.2, fs_palm: 3, fs_dash: 2.1, st_dance: 2.4, st_frenzy: 2.2, st_u_clones: 4.6, st_u_haste: 2.9, st_smoke: 2.1, bw_u_barrage: 4.2, bw_u_sky: 3.6, bw_trap: 2.6, bw_back: 2.2, bw_heavy: 2.4, bw_smoke: 2.6, bw_leap: 2.4, bw_seek: 2.4, bw_kb: 2.2, bw_mark: 2.2 }[m.skill] || (['st_dance', 'th_twirl', 'cl_charge', 'bw_snipe', 'bw_rain', 'sm_quakezone', 'sm_whirl', 'bw_u_cannon', 'st_whirl', 'th_javelin', 'sh_charge'].includes(m.skill) ? 3.2 : 1.9)); }
       else if (m.kick || m.hold) { p.atkCd = 0; p.volley = null; p.hold = { t: 0 }; galKickAt = loopT + (m.holdT ? m.holdT[(galHoldN++) % m.holdT.length] : 1.2) * (V.slow ? 4 : 1); nextAct = loopT + 2.6 * (V.slow ? 4 : 1); }
       else if (m.combo) { p.atkCd = 0; attack(); const sm = ST.mainBase.kind === 'smash', last = sm ? p.smN === m.combo - 1 || (p.queued && p.smN === m.combo - 2) : p.fistN === m.combo - 1;   // 둔기: 3타는 2타 끝에 줄 서 있다가 나가요
         nextAct = loopT + (last ? (sm ? 2.2 : ST.interval * 1.3 + .8) : sm && p.act ? p.act.wind + p.act.dur + .15 : ST.interval + .04) * (V.slow ? 4 : 1); }
@@ -904,6 +904,7 @@ function frame(now) {
     if (p.roll <= 0 && !(p.mv && p.mv.dg)) p.yaw = FACE;
     drawBuddhas(true); const gm = heroMaskOn(); (p.veilT > 0 ? drawVeiledHero : drawHero)(); const gmk = heroMaskOff(gm); drawShades(); drawKnives();
     for (const e of G.enemies) (mobDrawer(e) || drawHorn)(e);
+    drawSpikes();   // 솟는 바위 (바위 솟기 12/12)
     drawArrowBodies();   // 화살: 게임과 같은 그림 (스킬 화살 색·날개·쇠살까지)
     drawSparks();
     if (G.smSum) smSumDraw(gmk); if (G.smGiant) smGiantDraw(gmk);   // 둔기 스킬: 불러낸 해골 거신·붉은 대장장이 거신

@@ -75,6 +75,7 @@ MENU.querySelector('.box').innerHTML = `
     ${row('res', '해상도', '<span id="ressub"></span>', step('res'))}
     <div class="sapply" id="dispapply"><span>바꾼 화면 설정을 아직 적용하지 않았어요</span><button type="button" class="mgo" data-s="apply">적용</button><button type="button" data-s="cancel">취소</button></div>
     ${row('scale', '게임 해상도', '도트 하나의 크기 · 작을수록 도트가 크고 화면이 가까워져요 (게임 중에도 바로)', step('scale'))}
+    ${row('px', '픽셀 밀도 · 시험', '2배는 한 칸을 26픽셀로 두 배 촘촘히 그려요 · 더 무거워요 · 바꾸면 게임을 다시 읽어요(저장은 그대로)', seg('px'))}
     ${row('cap', '최대 프레임', '노트북 배터리·발열을 아끼려면 60이나 30', seg('cap'))}
     ${row('bright', '밝기', '게임 화면만 (창·글자는 그대로)', rng('bright', 70, 130, 5))}
     ${row('shake', '화면 흔들림', '타격·폭발 때 화면이 흔들리는 세기 · 어지러우면 줄이세요', rng('shake', 0, 100, 10))}
@@ -218,8 +219,8 @@ function scaleOpts() {
   out.push(['auto', `자동 · ${a.w} × ${a.h}`]);
   for (let k = 1; k <= 12; k++) {
     const w = Math.ceil(o.w / k), h = Math.ceil(o.h / k);
-    if (w > 960 || h > 600) continue;   // 넘치면 960x600로 잘려 늘려 보임: 그런 배율은 '자동'이 이미 고름
-    if (h < 200) break;
+    if (w > 960 * (window.PX || 1) || h > 600 * (window.PX || 1)) continue;   // 넘치면 960x600(픽셀 2배면 1920x1200)로 잘려 늘려 보임: 그런 배율은 '자동'이 이미 고름
+    if (h < 200 * (window.PX || 1)) break;
     out.push([k, `${w} × ${h}<small>도트 ${k}배</small>`]);
   }
   return out;
@@ -341,6 +342,7 @@ function refreshDisp() {
   // 게임 해상도
   const S = scaleOpts(), si = Math.max(0, S.findIndex(r => String(r[0]) === String(DISP.scale)));
   stepFill('scale', S[si][1], S.length > 1, { prev: si > 0, next: si < S.length - 1 });
+  segFill('px', [[1, '1배 · 13픽셀'], [2, '2배 · 26픽셀']], window.PX || 1);
   segFill('cap', [[0, '제한 없음'], [120, '120'], [60, '60'], [30, '30']], DISP.cap);
   const b = Q('input[data-s="bright"]'); if (document.activeElement !== b) b.value = DISP.bright; Q('[data-row="bright"] .rv').textContent = DISP.bright + '%';
   const k = Q('input[data-s="shake"]'); if (document.activeElement !== k) k.value = DISP.shake; Q('[data-row="shake"] .rv').textContent = DISP.shake ? DISP.shake + '%' : '끔';
@@ -402,6 +404,11 @@ MENU.addEventListener('click', ev => {
       const S = scaleOpts(); let i = Math.max(0, S.findIndex(r => String(r[0]) === String(DISP.scale)));
       i = Math.max(0, Math.min(S.length - 1, i + d)); DISP.scale = S[i][0]; saveDisp(); applyScale(); refresh(); snd(); break;
     }
+    case 'px':   // 픽셀 밀도(12/12 시험): 세상 버퍼 크기가 바뀌어서 다시 읽음
+      if (+v !== (window.PX || 1)) { try { localStorage.setItem('dc_px', String(+v)); } catch (e) {} try { if (autoSaveOk()) save(); } catch (e) {} snd();
+        try { const u = new URL(location.href); if (u.searchParams.has('px')) { u.searchParams.set('px', String(+v)); location.replace(u.href); break; } } catch (e) {}
+        location.reload(); }
+      break;
     case 'cap': DISP.cap = +v; saveDisp(); refresh(); snd(); break;
     case 'fps': DISP.fps = v === '1'; saveDisp(); applyLook(); refresh(); snd(); break;
     case 'reset': Object.assign(DISP, DISP_DEF); saveDisp(); applyScale(); applyLook(); refresh(); snd(); try { toast('화면 설정을 기본값으로 돌렸어요'); } catch (e) {} break;

@@ -12,6 +12,7 @@
 //   FRAMES=600 WARM=120 …                             잴 프레임 수·먼저 돌릴 프레임 수
 //   ROOT=/tmp/old …                                   다른 폴더(예: git worktree로 꺼낸 예전 판)로 같은 측정 → 지문 비교
 //   JSON=out.json …                                   결과를 파일로
+//   PX=2 …                                            픽셀 2배 시험(train.html?px=2, 한 칸 26픽셀). 같은 넓이를 보려면 VIEW=pc1080(1배 960x540 ↔ 2배 1920x1080)
 //   PROF=1 LINES=draw …                               그 함수 안 줄마다 자기 시간 몫 · PARENT=함수 부른 곳마다 · CHILD=함수 부른 것마다
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -82,8 +83,8 @@ const VIEWS = {
     const errs = [];
     page.on('pageerror', e => errs.push(e.message));
     await page.addInitScript(INIT);
-    await page.goto(`http://127.0.0.1:${srv.address().port}/train.html`);
-    await page.waitForFunction(() => typeof G !== 'undefined' && G.player && window.TRAINING, null, { polling: 100 });
+    await page.goto(`http://127.0.0.1:${srv.address().port}/train.html${process.env.PX ? '?px=' + process.env.PX : ''}`, { timeout: 240000 });
+    await page.waitForFunction(() => typeof G !== 'undefined' && G.player && window.TRAINING, null, { polling: 100, timeout: 240000 });
     const cdp = await ctx.newCDPSession(page);
     const setup = await page.evaluate(([sc, name]) => {
       __seed(12345);

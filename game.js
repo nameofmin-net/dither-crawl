@@ -12554,7 +12554,7 @@ const ROLE_C = { 딜: '#ff8a5a', 탱: '#8fc8ff', 디버프: '#c79bff', 그로기
    projected spot: colour pixels replace what is there, light adds. Effects keep their own palettes, so lightning,
    fire, frost, wind, shadow and earth each look like themselves. */
 const PFX = [];
-const PFX_K = 1;
+const PFX_K = PXD;   // 픽셀 2배 시험(12/12): 효과 그림도 장면 픽셀 두 배로 키워 예전 크기
 // 몬스터 죽음: the creature's own poof (deathPoof, in its colours) already does the work for flesh and fur, so beasts get no extra
 // burst. Only things that are not flesh break apart in their own way: shells crack, ghosts fade out, slimes splash, empty armour lets
 // its spirit go, star things scatter. The cursed ones leave a little violet curse.
@@ -12791,7 +12791,7 @@ function pfx(name, x, y, o = {}) {
   const w = rot ? side * 2 : w0, h = rot ? side * 2 : h0, ox = rot ? side : ox0, oy = rot ? side : oy0;
   // 크기: o.r is the radius in tiles the effect should cover; without it, o.k scales the art as drawn
   let k = (o.k || 1) * PFX_K;
-  if (o.r) k = clamp(o.r * 2 * S / (Math.max(w0, h0) * .6), .25, 3);   // the art fills about 60% of its canvas
+  if (o.r) k = clamp(o.r * 2 * S / (Math.max(w0, h0) * .6), .25 * PXD, 3 * PXD);   // the art fills about 60% of its canvas
   // 수명: looping art (auras, tornados) stops by itself after o.life or 1.2 s; nothing lives past its length + 1 s
   const life = o.life ?? (meta.loop ? 1.2 : null), hard = (o.life ?? meta.duration ?? 3) + 1;
   // only plain world effects share (not ones that ride on something, sit on the screen or take their own options)
@@ -22925,6 +22925,10 @@ function ring(x, y, r, n, color, gap) {
   drawDots(pts, color);
 }
 function drawBar(e) {
+  if (PXD > 1) { const q = project(e.x, e.y, e.labelZ ? e.labelZ - .35 : e.type === 'elite' ? 2.5 : 1.7); return dotsAt(Math.round(q.sx), Math.round(q.sy), () => drawBar1(e)); }   // 픽셀 2배: 막대는 예전 크기로
+  drawBar1(e);
+}
+function drawBar1(e) {
   if (e.type === 'boss' || e.yard) return;   // the boss has its own bar at the top of the screen
   const elite = e.type === 'elite';
   if ((e.hp >= e.maxHp && !elite) || e.state === 'dead' || e.state === 'spawn') return;
@@ -22940,8 +22944,8 @@ function drawBar(e) {
     drawDots(gp, e.lock > 0 ? rgb(120, 116, 110) : GROGGY_Y);
     if (e.state === 'groggy') {
       const st = [];
-      for (let k = 0; k < 3; k++) { const a = G.time * 4 + k * 2.1; const s = project(e.x + Math.cos(a) * .6, e.y + Math.sin(a) * .6, 2.1); st.push([s.sx, s.sy], [s.sx + 1, s.sy], [s.sx, s.sy - 1]); }
-      drawDots(st, GROGGY_Y);
+      for (let k = 0; k < 3; k++) { const a = G.time * 4 + k * 2.1; const s = project(e.x + Math.cos(a) * .6, e.y + Math.sin(a) * .6, 2.1); st.push([s.sx, s.sy], [s.sx + PXD, s.sy], [s.sx, s.sy - PXD]); }
+      const oa = DOT_A; DOT_A = null; drawDots(st, GROGGY_Y); DOT_A = oa;   // 별은 제자리(막대 둘레로 벌리지 않음)
     }
   }
 }
@@ -22949,6 +22953,10 @@ function drawBar(e) {
 // 적 막대(drawBar)와 같은 도트, 적은 빨강이니 주인공은 초록(30% 아래는 빨강으로 깜빡), 막 깎인 몫은 흰 자국(orbLagH), 밑줄은 마나
 const HB_HP = rgb(110, 214, 84), HB_HPD = rgb(54, 140, 44), HB_LOW = rgb(240, 74, 54), HB_LOWD = rgb(150, 30, 22), HB_LAG = rgb(236, 222, 186), HB_MP = rgb(84, 136, 248), HB_BG = rgb(16, 12, 14);
 function drawHeroBar() {
+  if (PXD > 1 && G.player) { const q = project(G.player.x, G.player.y, 0); return dotsAt(Math.round(q.sx), Math.round(q.sy), drawHeroBar1); }
+  drawHeroBar1();
+}
+function drawHeroBar1() {
   const p = G.player;
   if (!touch.on || !p || !ST.maxHp || G.over || MAP.town || MAP.cave || MAP.camp || window.creatorScene || window.titleOpen) return;
   const w = 20, q = project(p.x, p.y, 0), x0 = Math.round(q.sx - w / 2), y0 = Math.round(q.sy) + 5;
@@ -23065,20 +23073,20 @@ function ageFloaters(dt) {
 }
 // 칸 지도를 화면(장면 픽셀)에: 가운데 아래 (cx, cy)에, sc배(가장 가까운 칸), 색 pal, 사라짐 th(바이어 문턱), 그림자
 function dmgBlit(B, cx, cy, sc, pal, th) {
-  const w = Math.round(B.w * sc), h = Math.round(B.h * sc), left = Math.round(cx - w / 2), top = Math.round(cy - h), BW = B.w, c = B.c;
-  const col = DMG_COL.length > w + 1 ? DMG_COL : (DMG_COL = new Int32Array(w + 64)), row = DMG_ROW.length > h + 1 ? DMG_ROW : (DMG_ROW = new Int32Array(h + 64));
-  for (let dx = 0; dx <= w; dx++) col[dx] = dx < w ? Math.min(BW - 1, dx / sc | 0) : -1;
-  for (let dy = 0; dy <= h; dy++) row[dy] = dy < h ? Math.min(B.h - 1, dy / sc | 0) * BW : -1;
-  for (let dy = 0; dy <= h; dy++) {
+  const w = Math.round(B.w * sc), h = Math.round(B.h * sc), left = Math.round(cx - w / 2), top = Math.round(cy - h), BW = B.w, c = B.c, K = PXD;   // K: 그림자 거리·디더 칸(픽셀 2배면 2)
+  const col = DMG_COL.length > w + K ? DMG_COL : (DMG_COL = new Int32Array(w + 64)), row = DMG_ROW.length > h + K ? DMG_ROW : (DMG_ROW = new Int32Array(h + 64));
+  for (let dx = 0; dx < w + K; dx++) col[dx] = dx < w ? Math.min(BW - 1, dx / sc | 0) : -1;
+  for (let dy = 0; dy < h + K; dy++) row[dy] = dy < h ? Math.min(B.h - 1, dy / sc | 0) * BW : -1;
+  for (let dy = 0; dy < h + K; dy++) {
     const Y = top + dy; if (Y < clipY0 || Y > clipY1) continue;
-    const r0 = row[dy], r1 = dy ? row[dy - 1] : -1, by = (Y & 3) * 4;
-    for (let dx = 0; dx <= w; dx++) {
+    const r0 = row[dy], r1 = dy >= K ? row[dy - K] : -1, by = ((K === 1 ? Y : Y / K | 0) & 3) * 4;
+    for (let dx = 0; dx < w + K; dx++) {
       const X = left + dx; if (X < clipX0 || X > clipX1) continue;
-      if (th > 0 && BAYER[by + (X & 3)] < th) continue;
+      if (th > 0 && BAYER[by + ((K === 1 ? X : X / K | 0) & 3)] < th) continue;
       const cx0 = col[dx], k = r0 >= 0 && cx0 >= 0 ? c[r0 + cx0] : 0, i = Y * W + X;
       if (k) { pix[i] = pal[k]; continue; }
       if (r1 < 0) continue;
-      const cl = dx ? col[dx - 1] : -1;
+      const cl = dx >= K ? col[dx - K] : -1;
       if ((cl >= 0 && c[r1 + cl]) || (cx0 >= 0 && c[r1 + cx0])) { const p = pix[i]; pix[i] = (p >>> 1 & 0x7f7f7f | 0xff000000) >>> 0; }   // 그림자: 오른쪽 아래로 1px, 뒤를 반쯤 어둡게
     }
   }
@@ -23094,33 +23102,34 @@ function drawFloater(f) {
   const t = f.t, bt = f.bt == null ? t : f.bt, pal = dmgPal(f.color);
   const rise = DMG_RISE[sz] * easeOutBack(Math.min(1, t / .26)) + 9 * Math.max(0, t - .26) + (f.pv || 0) + (bt < .1 && f.n > 1 ? 2 * (1 - bt / .1) : 0);
   const th = t > life - .28 ? (t - (life - .28)) / .28 : 0;
-  let cx = q.sx + (f.ox || 0), cy = q.sy - rise, sc = 1;
+  let cx = q.sx + (f.ox || 0) * PXD, cy = q.sy - rise * PXD, sc = PXD;   // 픽셀 2배(12/12): 움직임·크기는 예전 픽셀 × PXD
   if (sz === 'l') {   // 치명타: 크게 튀어나왔다 흔들리며 자리 잡음
-    sc = bt < .06 ? 1.4 : bt < .13 ? 1.2 : 1;
-    if (t < .18) cx += ((f.seed + Math.floor(t * 40)) & 1 ? 1 : -1);
+    sc = (bt < .06 ? 1.4 : bt < .13 ? 1.2 : 1) * PXD;
+    if (t < .18) cx += ((f.seed + Math.floor(t * 40)) & 1 ? 1 : -1) * PXD;
   }
   const flash = bt < (sz === 'l' ? .06 : .045);
   const r = dmgBlit(B, cx, cy, sc, flash ? pal.fl : pal, th);
-  if (f._xm && !flash) dmgBlit(f._xm, r.left + r.w + f._xm.w / 2, r.top + r.h - 1, 1, pal.hiP, th);   // × 맞은 횟수: 밝게
+  if (f._xm && !flash) dmgBlit(f._xm, r.left + r.w + f._xm.w * PXD / 2, r.top + r.h - PXD, PXD, pal.hiP, th);   // × 맞은 횟수: 밝게
   if (sz === 'l') dmgCritFx(f, r, pal, th);
 }
 // 치명타 곁: 처음 .2초 짧은 빛살 여섯 줄(양옆·네 대각선, 숫자에서 밖으로 뻗으며 디더로 꺼짐), 그 뒤 모서리 반짝이 둘
 function dmgCritFx(f, r, pal, th) {
-  const t = f.bt, cx = r.left + r.w / 2, cy = r.top + r.h / 2, put = (x, y, col) => { x |= 0; y |= 0; if (x >= clipX0 && y >= clipY0 && x <= clipX1 && y <= clipY1 && !(th > 0 && BAYER[(y & 3) * 4 + (x & 3)] < th)) pix[y * W + x] = col; };
+  const K = PXD, t = f.bt, cx = r.left + r.w / 2, cy = r.top + r.h / 2, put = K === 1 ? (x, y, col) => { x |= 0; y |= 0; if (x >= clipX0 && y >= clipY0 && x <= clipX1 && y <= clipY1 && !(th > 0 && BAYER[(y & 3) * 4 + (x & 3)] < th)) pix[y * W + x] = col; }
+    : (x, y, col) => { x = Math.floor(x); y = Math.floor(y); if (th > 0 && BAYER[((y / K | 0) & 3) * 4 + ((x / K | 0) & 3)] < th) return; for (let yy = Math.max(clipY0, y); yy <= Math.min(clipY1, y + K - 1); yy++) for (let xx = Math.max(clipX0, x); xx <= Math.min(clipX1, x + K - 1); xx++) pix[yy * W + xx] = col; };   // 픽셀 2배: K×K 덩이
   if (t < .2) {
     const e = 1 - (1 - t / .2) ** 2, fade = t / .2;
     for (const [ax, ay] of [[1, 0], [-1, 0], [.8, -.6], [-.8, -.6], [.8, .6], [-.8, .6]]) {
-      const rx = r.w / 2 + 2, ry = r.h / 2 + 1, a = 2 + 12 * e, b = 6 + 16 * e;
+      const rx = r.w / 2 + 2 * K, ry = r.h / 2 + K, a = 2 + 12 * e, b = 6 + 16 * e;
       for (let d = a; d <= b; d += 1) {
         if (BAYER[((d | 0) & 3) * 4 + ((f.seed + (d | 0)) & 3)] < fade) continue;
-        put(cx + ax * (rx + d), cy + ay * (ry + d * .7), d < a + 2 ? pal[5] : pal[2]);
+        put(cx + ax * (rx + d * K), cy + ay * (ry + d * .7 * K), d < a + 2 ? pal[5] : pal[2]);
       }
     }
   }
-  if (f.t > .12 && f.t < f.life - .2) for (const [k, sx, sy] of [[0, r.left - 1, r.top + 2], [1, r.left + r.w, r.top + r.h * .45]]) {
+  if (f.t > .12 && f.t < f.life - .2) for (const [k, sx, sy] of [[0, r.left - K, r.top + 2 * K], [1, r.left + r.w, r.top + r.h * .45]]) {
     const ph = Math.floor(f.t * 12 + k * 3 + f.seed) % 4, s = ph === 0 ? 2 : ph === 2 ? 0 : 1;
     if (s === 0) { put(sx, sy, pal[5]); continue; }
-    for (let d = 1; d <= s; d++) { put(sx + d, sy, pal[2]); put(sx - d, sy, pal[2]); put(sx, sy + d, pal[2]); put(sx, sy - d, pal[2]); }
+    for (let d = K; d <= s * K; d += K) { put(sx + d, sy, pal[2]); put(sx - d, sy, pal[2]); put(sx, sy + d, pal[2]); put(sx, sy - d, pal[2]); }
     put(sx, sy, pal[5]);
   }
 }

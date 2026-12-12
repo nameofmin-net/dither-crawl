@@ -717,3 +717,12 @@
 - 자세 SB_REST(한손검+방패, 쉬는 중. 단검+방패는 단검 자세에 방패만 앞으로): 방패를 앞으로 내밀어 몸을 가리고(왼손 L, 걸을 땐 LW) 검은 오른쪽 옆에 세워 듦(R·날 방향 Rd), 무릎 굽힘 .22·앞 기울기 .12·발 벌림 .36·왼어깨 앞 twist .3. sbRestK = dgRestK처럼 서 있으면 차오르고 움직이거나 스킬·구르기 중이면 풀림. 평타 때는 방패가 그 자리에서 당김/벰/거둠에 맞춰 조금씩 밀림(drawHero 방패 가드 블록), weaponTip도 쉬는 칼 방향 따라감
 - 시험: `node tools/heroshot/turn.js sheet out.png`(8방향 줄: 서기·걷기·당김·벰), `… shields out.png`(방패 15종), `FRAMES=폴더 … gif x 0,1,2,3,4,5,6,7` + `python3 tools/heroshot/grid.py`로 전후 움짤(ROOT=예전 판 worktree). 한손검 스킬 32개 + 평타 페이지 오류 0, index·gallery 열기 오류 0. 사진은 프로젝트 파일 sword-shield/
 - 남은 것: 도감 스킬 GIF(gallery-skills)는 예전 방패 모습 그대로(필요하면 `node tools/skillgif/record.js sl_ sh_`)
+
+## 12/12 픽셀 2배 시험 (가지 claude/project-thread-btahi6, main엔 안 합침)
+- 사용자: "픽셀을 2배로 하면 다시 그려야 해? 한번 테스트 해볼래". 한 칸 13픽셀 → 26픽셀로 같은 넓이를 두 배 촘촘히 그리는 시험 스위치.
+- 켜는 법: 주소 `?px=2`(또는 `?px=1`, localStorage dc_px에 남음)·메뉴 「화면 → 픽셀 밀도 · 시험」(바꾸면 저장하고 다시 읽음). index·train 머리 스크립트가 window.PX를 정함: S = 13·PX, 자동 k는 예산(PC 500x400·폰 280/400)을 PX배로 잡아 반, 보이는 창 최대 960·PX × 600·PX, 둘레 여백도 PX배. 도감은 PX 없음(그대로).
+- engine.js PXD(= window.PX, 없으면 1): 공·관·바닥은 S로 저절로 촘촘. drawDots는 PXD×PXD 덩이(drawDotsK)로 찍어 화면 점 효과가 예전 굵기, DOT_A/dotsAt(x, y, fn)이면 그 자리에서 PXD배 벌려 찍음(화면 픽셀로 짠 도트 그림을 예전 크기로: drawArrow·drawBar·drawHeroBar). 풀잎은 1/PXD만 심고 한 마디 PXD픽셀(drawTufts).
+- game.js: PFX_K = PXD·o.r 효과의 배율 한계도 PXD배(pixelfx 그림 예전 크기), 데미지 숫자 drawFloater·dmgBlit·dmgCritFx는 크기·움직임·그림자·디더를 PXD배.
+- 1배 그림은 그대로(bench 지문 forest1·castle2·town 고치기 전후 같음). tools/perf/bench.js에 `PX=2`.
+- 잰 것(헤드리스): PC 1920x1080(1배 960x540 ↔ 2배 1920x1080) 한 프레임 평균 12~17ms → 28~35ms(약 2.5배), 폰 아이폰 13 가로 CPU 4배 느리게 34·70·26ms → 64·126·70ms(숲·성·마을), 구역 굽기 약 3배(숲 8.5초 → 23초), JS 힙 약 0.3~0.6GB → 1.0~1.3GB(세상 버퍼 6M → 24M픽셀 × 약 24바이트).
+- 안 고친 것(2배에서 예전보다 작게·가늘게 보임): 화면 픽셀로 직접 찍는 곳(pix[] 117군데: 용암·안개·분신 칠하기·치명타 별 모양 등)·drawDots로 짠 모양(덩이라 굵기는 같지만 크기는 반)·외곽선 shadeEdges 1픽셀·바이어 디더·재질 무늬(사슬·얼음 칸)는 촘촘해짐. 도트 아이콘·UI는 그대로.

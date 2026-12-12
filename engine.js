@@ -3,6 +3,9 @@
 // A game sets window.PP_SCENE before loading this file, then draws through these globals.
 const SCENE = window.PP_SCENE || {};
 const W = SCENE.width || 360, H = SCENE.height || 280, S = SCENE.scale || 10; // Dither Crawl: size and scale made configurable
+// Dither Crawl 12/12 픽셀 2배 시험: PXD = 장면 픽셀 밀도(머리 스크립트 window.PX, 한 칸 13 × PXD픽셀). 2면 공·관(3D)은 저절로 촘촘해지고,
+// 화면 픽셀로 찍는 점(drawDots)은 PXD×PXD 덩이로 찍어 예전과 같은 굵기. 도감(PX 없음, 제 scale 24)은 1
+const PXD = window.PX > 1 ? window.PX | 0 : 1;
 // Dither Crawl: W x H is the whole baked world; the canvas shows a VW x VH window of it (the camera)
 // 12/5: 화면 크기는 게임 중에도 바뀜(setViewSize: 창 크기·메뉴 「게임 해상도」) — 세상(W x H)은 그대로, 보이는 창만
 let VW = SCENE.viewWidth || W, VH = SCENE.viewHeight || H;
@@ -440,7 +443,7 @@ const tuftLit = GRASS.map(c => rgb(...c)), tuftDark = GRASS.map(c => rgb(c[0] * 
 function growGrass() {
   for (let iy = 3; iy < H; iy++) for (let ix = 0; ix < W; ix++) {
     const i = iy * W + ix;
-    if (kinds[i] !== KIND_GRASS || hash(ix * 3, iy * 5) > .17) continue;
+    if (kinds[i] !== KIND_GRASS || hash(ix * 3, iy * 5) > .17 / PXD) continue;   // 픽셀 2배: 풀잎은 반만, 대신 키가 두 배(drawTufts)
     const height = 1 + (hash(ix, iy * 2) * 3 | 0);
     tufts.push({
       ix, iy, i, height, base: Math.round(noise(ix * .09, iy * .18) * 2.2),
@@ -482,7 +485,7 @@ function tuftStep(k, t) {
 }
 function drawTufts(t) {
   if (!tuftKey || tuftKey[0] !== tufts.length || tuftKey[1] !== tufts[0] || tuftKey[2] !== tufts[tufts.length - 1]) indexTufts();
-  const r0 = Math.max(0, clipY0), r1 = Math.min(H, clipY1 + 4), cx0 = clipX0, cx1 = clipX1, cy0 = clipY0;
+  const r0 = Math.max(0, clipY0), r1 = Math.min(H, clipY1 + 4 * PXD), cx0 = clipX0, cx1 = clipX1, cy0 = clipY0;
   const L1 = tuftLit[1], L2 = tuftLit[2], L3 = tuftLit[3], L4 = tuftLit[4], D1 = tuftDark[1], D2 = tuftDark[2], D3 = tuftDark[3], D4 = tuftDark[4];
   const ixs = tIx, rows = tuftRows, gts = tGt, dxs = tDx, P = pix, Z = zb, GZ = groundZ, K = kinds, SS = staticShadow;
   for (let iy = r0; iy <= r1; iy++) {
@@ -494,12 +497,12 @@ function drawTufts(t) {
     // the wind moves in steps (WIND_FPS), so a tuft's gust is worked out once per step and reused until the next
     if (gts[n] !== t) tuftStep(n, t);
     const dark = SS[tI[n]] !== 0, h = tH[n], base = tBase[n] + tUp[n], bloom = tBloom[n], o = n * 4;
-    for (let k = 1; k <= h; k++) {
-      const jx = ix + dxs[o + k], jy = iy - k;
+    for (let kk = 1, hk = h * PXD; kk <= hk; kk++) {
+      const k = PXD === 1 ? kk : (kk + PXD - 1) / PXD | 0, jx = ix + dxs[o + k] * PXD, jy = iy - kk;   // 픽셀 2배: 한 마디 = PXD픽셀
       if (jx < cx0 || jx > cx1 || jy < cy0) continue;
       const j = jy * W + jx, kj = K[j];
       if ((kj !== KIND_GRASS && kj !== KIND_NONE) || Z[j] !== GZ[j]) continue;
-      if (bloom !== 0 && k === h) { P[j] = bloom; continue; }
+      if (bloom !== 0 && kk === hk) { P[j] = bloom; continue; }
       const c = base + k;   // colors[clamp(base + k + (gust > 1 ? 1 : 0), 1, 4)]
       P[j] = dark ? (c <= 1 ? D1 : c === 2 ? D2 : c === 3 ? D3 : D4) : (c <= 1 ? L1 : c === 2 ? L2 : c === 3 ? L3 : L4);
     }
@@ -704,12 +707,26 @@ function flushShadows() {
     if (a[2] < .25) castShadow(a[0], a[1], 0, .2, 2, 0); // contact under the feet
   }
 }
+// 12/12 픽셀 2배: DOT_A = {x, y}면 점을 그 자리에서 PXD배 벌려 찍음(체력 막대·화살표처럼 화면 픽셀로 짠 도트 그림을 예전 크기로)
+let DOT_A = null;
 function drawDots(points, color) {
+  if (PXD > 1) { drawDotsK(points, color); return; }
   for (const [sx, sy] of points) {
     const ix = sx | 0, iy = sy | 0;
     if (ix >= clipX0 && iy >= clipY0 && ix <= clipX1 && iy <= clipY1) pix[iy * W + ix] = color;
   }
 }
+function drawDotsK(points, color) {
+  const k = PXD, A = DOT_A, ax = A ? A.x : 0, ay = A ? A.y : 0;
+  for (const [sx, sy] of points) {
+    const ix = A ? Math.floor(ax + (sx - ax) * k) : sx | 0, iy = A ? Math.floor(ay + (sy - ay) * k) : sy | 0;
+    if (ix + k <= clipX0 || iy + k <= clipY0 || ix > clipX1 || iy > clipY1) continue;
+    const x0 = Math.max(clipX0, ix), x1 = Math.min(clipX1, ix + k - 1), y0 = Math.max(clipY0, iy), y1 = Math.min(clipY1, iy + k - 1);
+    for (let y = y0; y <= y1; y++) for (let x = x0, i = y * W + x0; x <= x1; x++, i++) pix[i] = color;
+  }
+}
+// 화면 픽셀로 짠 도트 그림을 (x, y) 둘레에 PXD배로: fn 안의 drawDots가 그 자리에서 벌려 찍음
+function dotsAt(x, y, fn) { if (PXD === 1) return fn(); const o = DOT_A; DOT_A = { x, y }; try { return fn(); } finally { DOT_A = o; } }
 const ARROW = [
   '....ooooo....',
   '....oXXXo....',
@@ -732,7 +749,8 @@ function haloDots(points) {
   drawDots(halo, PAPER);
 }
 // a bobbing arrow whose tip points at (sx, sy)
-function drawArrow(sx, sy, time) {
+function drawArrow(sx, sy, time) { dotsAt(Math.round(sx), Math.round(sy), () => drawArrow1(sx, sy, time)); }
+function drawArrow1(sx, sy, time) {
   const bob = STILL ? 0 : Math.floor(time * 3) % 2 * 2;
   const left = Math.round(sx) - 6, top = Math.round(sy) - ARROW.length - bob;
   const ink = [], fill = [];

@@ -516,8 +516,8 @@
   /* 도트 창: 철테·나무결은 정확히 2배, 안의 아이콘·그림도 도트 그대로 */
   .cbox, #menu .box, #inv .box, #stats .box, #town .box, #cprev, #tip, #tipc { image-rendering: pixelated; }
 </style>
-<link rel="stylesheet" href="ui.css?v=202612120746">
-<script src="loadfire.js?v=202612120746"></script>
+<link rel="stylesheet" href="ui.css?v=202612121006">
+<script src="loadfire.js?v=202612121006"></script>
 </head>
 <body>
 <div id="ultcut"><div class="vig"></div><div class="band"></div><div class="nm"></div></div>
@@ -585,7 +585,7 @@
 </div>
 <div id="town" role="dialog" aria-label="마을 상점"><div class="box" id="townbox"></div></div>
 <div id="tip"></div>
-<script src="map.js?v=202612120746"></script>
+<script src="map.js?v=202612121006"></script>
 <script>
 (() => {
   // 장면 크기(보이는 창, 장면 픽셀): 장면 1픽셀 = 기기 픽셀 k개(정수), 창을 덮게. 메뉴 「게임 해상도」(localStorage dc_disp.scale)가 k를 고르고,
@@ -594,42 +594,45 @@
   // 최대 960x600(넘치면 캔버스를 늘려 덮음). 게임 중에도 창 크기·설정이 바뀌면 menu.js가 ppView로 다시 재서 engine setViewSize
   const touchy = () => document.documentElement.classList.contains('touch');
   let pref = 'auto'; try { const d = JSON.parse(localStorage.getItem('dc_disp') || 'null'); if (d && d.scale >= 1 && d.scale <= 12) pref = d.scale | 0; } catch (e) {}
+  // 픽셀 2배 시험(12/12): PX=2면 한 칸 = 26픽셀(예전 13) — 같은 넓이를 장면 픽셀 두 배 촘촘히. 주소 ?px=2(또는 1)·메뉴 「화면 → 픽셀 밀도」가 dc_px에 적고 새로 읽음.
+  // 장면 1픽셀 = 기기 픽셀 k개는 그대로라 자동 k는 반, 보이는 창 최대도 두 배(1920x1200)
+  const PX = window.PX = (() => { try { const q = new URLSearchParams(location.search).get('px'); if (q === '1' || q === '2') localStorage.setItem('dc_px', q); return localStorage.getItem('dc_px') === '2' ? 2 : 1; } catch (e) { return 1; } })();
   window.ppOut = () => {   // 덮을 화면(기기 픽셀)과 자동 k
     const dpr = window.devicePixelRatio || 1;
-    if (touchy()) { const sl = Math.max(screen.width, screen.height), ss = Math.min(screen.width, screen.height); return { w: sl * dpr, h: ss * dpr, auto: Math.max(1, Math.round(ss * dpr / (ss < 600 ? 280 : 400))) }; }
-    return { w: innerWidth * dpr, h: innerHeight * dpr, auto: Math.max(1, Math.floor(Math.min(innerWidth * dpr / 500, innerHeight * dpr / 400))) };
+    if (touchy()) { const sl = Math.max(screen.width, screen.height), ss = Math.min(screen.width, screen.height); return { w: sl * dpr, h: ss * dpr, auto: Math.max(1, Math.round(ss * dpr / ((ss < 600 ? 280 : 400) * PX))) }; }
+    return { w: innerWidth * dpr, h: innerHeight * dpr, auto: Math.max(1, Math.floor(Math.min(innerWidth * dpr / (500 * PX), innerHeight * dpr / (400 * PX)))) };
   };
-  window.ppView = (p = pref) => { const o = ppOut(), k = p > 0 ? p : o.auto; return { k, w: Math.min(960, Math.ceil(o.w / k)), h: Math.min(600, Math.ceil(o.h / k)) }; };
-  const S = 13, SQ = Math.SQRT2, pv = ppView(), VW = pv.w, VH = pv.h;
+  window.ppView = (p = pref) => { const o = ppOut(), k = p > 0 ? p : o.auto; return { k, w: Math.min(960 * PX, Math.ceil(o.w / k)), h: Math.min(600 * PX, Math.ceil(o.h / k)) }; };
+  const S = 13 * PX, SQ = Math.SQRT2, pv = ppView(), VW = pv.w, VH = pv.h;
   // 둘레 여백은 PC면 가장 큰 화면(960x600)만큼: 게임 중 창을 키워도 카메라가 가장자리에서 주인공을 가운데에 둘 수 있게(폰은 지금 크기만큼, 굽기 시간 아끼기)
-  const PW = touchy() ? VW : 960, PH = touchy() ? VH : 600;
+  const PW = touchy() ? VW : 960 * PX, PH = touchy() ? VH : 600 * PX;
   // the baked world covers every walkable spot plus half a screen around it, and room above for treetops
   const b = MAP_BOUNDS, us = [], vs = [];
   for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) { us.push((x - y) / SQ); vs.push((x + y) / SQ); }
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
-  const padX = Math.ceil(PW / 2) + 8, padTop = Math.ceil(PH / 2) + 70, padBottom = Math.ceil(PH / 2) + 8;
+  const padX = Math.ceil(PW / 2) + 8 * PX, padTop = Math.ceil(PH / 2) + 70 * PX, padBottom = Math.ceil(PH / 2) + 8 * PX;
   window.PP_SCENE = { scale: S, shadowX: 1.3, shadowY: -.12, viewWidth: VW, viewHeight: VH,
     width: Math.ceil((u1 - u0) * S) + padX * 2, height: Math.ceil((v1 - v0) * S * .5) + padTop + padBottom,
     ox: padX - u0 * S, oy: padTop - v0 * S * .5 };
 })();
 </script>
-<script src="engine.js?v=202612120746"></script>
-<script src="items.js?v=202612120746"></script>
-<script src="pfx.js?v=202612120746"></script>
-<script src="pfx-ui.js?v=202612120746"></script>
+<script src="engine.js?v=202612121006"></script>
+<script src="items.js?v=202612121006"></script>
+<script src="pfx.js?v=202612121006"></script>
+<script src="pfx-ui.js?v=202612121006"></script>
 <script>window.TRAIN = true;</script>
-<script src="dungeon.js?v=202612120746"></script>
-<script src="town.js?v=202612120746"></script>
-<script src="portal.js?v=202612120746"></script>
-<script src="riftcrack.js?v=202612120746"></script>
-<script src="menu.js?v=202612120746"></script>
-<script src="game.js?v=202612120746"></script>
-<script src="dragon.js?v=202612120746"></script>
-<script src="doom.js?v=202612120746"></script>
-<script src="worldmap.js?v=202612120746"></script>
-<script src="gacha.js?v=202612120746"></script>
-<script src="coop.js?v=202612120746"></script>
-<script src="aim.js?v=202612120746"></script>
-<script src="train.js?v=202612120746"></script>
+<script src="dungeon.js?v=202612121006"></script>
+<script src="town.js?v=202612121006"></script>
+<script src="portal.js?v=202612121006"></script>
+<script src="riftcrack.js?v=202612121006"></script>
+<script src="menu.js?v=202612121006"></script>
+<script src="game.js?v=202612121006"></script>
+<script src="dragon.js?v=202612121006"></script>
+<script src="doom.js?v=202612121006"></script>
+<script src="worldmap.js?v=202612121006"></script>
+<script src="gacha.js?v=202612121006"></script>
+<script src="coop.js?v=202612121006"></script>
+<script src="aim.js?v=202612121006"></script>
+<script src="train.js?v=202612121006"></script>
 </body>
 </html>

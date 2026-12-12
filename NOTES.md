@@ -572,3 +572,14 @@
 - 6 폭풍·틈(15, 모두 다시): 아이콘 도우미 aaStar4·aaBoltM(예전 aaBolt와 이름 겹침 피함). hoodStars(두건 별·끝 금별), robeStars, robeSky(은하수 띠)·starMantle(어깨 자락), starThread(왼손 별실), windCurl(발목 바람)·toeStar, 발자국 starstep(앞 별과 은실로 이음, drawGearSteps pst), 망토 starnight(새 스타일, 'star' 무늬는 uq_rift4와 같이 씀), 반지 boltRing(오른손)·starRing(왼손), 목걸이 rodNeck·boltStone·starCluster, 유물 boltBottle·starShards(왼어깨)·dotCrystal
 - 반지 둘을 같이 끼면 겹치지 않게 반지마다 손을 정해 둠(오른손: iceEye·fireHoop·boltRing, 왼손: snowRing·lavaDrop·starRing)
 - 사진: project-files/mage-gear/mage-{frost,volcano,rift}-before-after.png·-equipped.png
+
+## 12/12 직업 장비 숫자 마무리 (방어도·체력·계열 능력치 줄·드롭 쏠림)
+- 기획: Claude Docs 「능력치 계열 장비 기획」·「표와 정할 것」. 「정해 주실 것」은 문서 추천안대로: 계열 줄은 옵션 한 칸을 씀, 드롭은 든 무기 계열 50%, 방어도 정리는 1단계 같이, 던전에서도 같은 구간 들판 장비가 나옴
+- 계열(items.js applyFamily): STYLE_IDS(전사 51·수도사 50·도적 51·사냥꾼 54·마법사 58) → b.style·b.fam(힘 str·민첩 dex·의지 wil). 고정 유니크·세트·방패(armK 없음)와 무기는 그대로
+- 방어도·체력(itemStats armK): 부위 몫 ARM_SHARE·HP_SHARE × 구간 선 ARM_LINE·HP_LINE(예전 장비 구간 평균, lineAt) × 계열 FAM_MUL(힘 1.3/1.2·민첩 .9/.9·의지 .65/.85) × 개성(같은 부위·직업·구간 안에서 예전 값 비율, .88~1.12) × ilvlScale. 같은 Lv이면 구간이 달라도 같은 부위·계열은 거의 같음
+- 기본 옵션(impOf): 계열 장비의 imp는 고향 구간 Lv 대비 아이템 Lv로 늘거나 줆(IMP_CURVE, 이동·막기는 그대로). 계열 고정 옵션 FAM_TRAIT: 민첩 손·발·망토 이동 +2→+4, 의지 머리·상의 최대 마나 +4→+12, 의지 장신구 모든 저항(res_all 새 옵션, where 없음) +3→+8% (traitAt, 원래 있으면 큰 값)
+- 계열 능력치 줄(famRoll): 희귀~에픽은 옵션 첫 칸에 제 계열 능력치(옵션 o.fam, 단계 Ⅰ~Ⅴ = 상의 6~12 기준·투구 등 4~8·장신구 3~7 FAM_LINE을 tierBand로). 이름 앞말엔 안 씀, 대장간에선 「다시 굴리기」(수치만), 툴팁에 「계열」 꼬리표. 예전 저장 장비는 uqEnsure → famEnsure가 같은 능력치 옵션을 계열 줄로 바꾸거나 앞에 붙임(it.fl)
+- 드롭(famPick): 같은 부위 묶음 안에서 든 무기 계열 2 : 나머지 1 : 1(힘+민첩 무기는 2:2:1). rollDrop·보스 3개·운수 상자·균열 상점 에픽·전설 상자. 던전 덤 DROP_ALSO(거미·고블린 → 늪, 해적 → 협곡)
+- 도감: 아이템 카드 「계열」 줄·고향 Lv로 보여 줌, 확률 탭 「직업 계열 장비」 표
+- 확인: node(빠진 계열 0, 부위·계열별 같은 Lv 방어도, 단계 범위, dropBases), train.html 헤드리스(툴팁·세트 합·예전 저장 이전·드롭 2만 번 비율 49/25/26·40/40/20·대장간), gallery.html·index.html 오류 0
+- 남은 것: 각인(이 일에서 뺌), 숫자 체감은 실제로 해 보고 FAM_MUL·FAM_LINE만 손보면 됨

@@ -11409,15 +11409,18 @@ function clScoop(R) {
 
 // ── 처형인의 일격: 칼을 하늘로 치켜들면 조준한 적 위 하늘에서 거대한 처형인의 검이 떨어져 꽂혀요 (주인공이 내려치는 순간 꽂힘)
 //   땅에 붉은 X 표식과 점점 짙어지는 그림자 → 속도선을 끌며 떨어짐 → 꽂히며 땅이 갈라지고 흙·돌이 튐 → 한동안 꽂혀 있다 붉은 빛 알갱이로 흩어져요
-const XS_L = 7.4, XS_SINK = 1.05, XS_H0 = 16;
+const XS_L = 7.4, XS_SINK = 1.05, XS_H0 = 10;
 const XS_STEEL = [[12, 14, 22], [32, 36, 50], [58, 66, 86], [96, 106, 128], [146, 156, 178], [204, 212, 228], [255, 255, 255]].map(c => rgb(...c));
 const XS_IRON = [[14, 10, 12], [34, 28, 32], [58, 50, 54], [92, 82, 84], [136, 124, 120]].map(c => rgb(...c));
 const XS_GOLD = [[86, 56, 22], [146, 104, 44], [212, 166, 86], [255, 228, 150]].map(c => rgb(...c));
 const XS_RED = [[60, 6, 12], [122, 16, 24], [196, 34, 40], [255, 84, 72], [255, 176, 156]].map(c => rgb(...c));
 function clExec(R) {
-  const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 3.5, y = e ? e.y : p.y + Math.sin(p.yaw) * 3.5;
-  if (e) p.yaw = Math.atan2(y - p.y, x - p.x);
-  const TF = .34, TL = .64;   // 떨어지기 시작 · 꽂힘
+  // 떨어질 자리 (12/12 조준 합친 뒤): 고른 땅 가까이(1.3칸) 적이 있으면 그 적, 없으면 고른 땅 그대로(8칸 안). 조준 없이 쓰면 앞쪽 적 → 없으면 3.5칸 앞
+  const p = G.player, ap = aimPoint(), e = ap ? aimSnap(8, ap) : aimFoe(8);
+  const [x, y] = e ? [e.x, e.y] : ap ? aimClamp(ap, 8) : [p.x + Math.cos(p.yaw) * 3.5, p.y + Math.sin(p.yaw) * 3.5];
+  if (Math.hypot(x - p.x, y - p.y) > .3) p.yaw = Math.atan2(y - p.y, x - p.x);
+  // 떨어지기 시작 · 꽂힘 (게임 시간). 12/12 "검 떨어지는거 왜 안됬지": 궁극기 띠(ultCut, 1.15초)·느린 화면 동안 떨어져 띠에 가려 꽂힌 뒤만 보였어요 → 띠가 걷힌 뒤 떨어지게
+  const TF = .82, TL = 1.28;
   const sw = xfx({ type: 'xsword', x, y, TF, TL, life: TL + 1.55, keep: true });
   sw.tick = f => {   // 끝: 위에서부터 붉은 빛 알갱이로 흩어져요
     const diss = clamp((f.t - (f.life - .5)) / .5, 0, 1); if (!(diss > 0 && diss < 1) || Math.random() > .7) return;
@@ -11427,12 +11430,13 @@ function clExec(R) {
   const mv = dgMove([
     { t: 0, ...CL_REST, RT: 0 },
     { t: .24, e: 'o', R: [.16, .06, 2.62], Rd: [0, 88], c: .12, l: -.12, st: .55, tw: 0 },   // 칼을 하늘로 치켜들어요
-    { t: .5, R: [.13, .06, 2.68], Rd: [0, 89], c: .16, l: -.15, st: .58, tw: 0, RT: 1 },
+    { t: .5, R: [.13, .06, 2.68], Rd: [0, 89], c: .16, l: -.15, st: .58, tw: 0 },
+    { t: TL - .12, R: [.11, .06, 2.72], Rd: [0, 90], c: .18, l: -.17, st: .6, tw: 0, RT: 1 },   // 검이 떨어지는 동안 버텨요
     { t: TL, e: 'x', R: [.74, .04, 1.2], Rd: [0, -28], c: .52, l: .46, st: .86, tw: -.06 },   // 떨어지는 검과 함께 내려쳐요
     { t: TL + .04, RT: 0 },
     { t: TL + .32, R: [.7, .06, 1.15], Rd: [0, -32], c: .5, l: .42, st: .86, tw: -.06 },
-    { t: 1.3, ...CL_REST },
-  ], { T: 1.3, cdK: .7, ev: [
+    { t: TL + .66, ...CL_REST },
+  ], { T: TL + .66, cdK: .7, ev: [
     { t: .22, fn: () => { const q = p.tipW; if (q) burst(q[0], q[1], q[2], 10, [255, 120, 110]); sound('draw'); } },
     { t: TL - .12, fn: () => sound('sk_whoosh', .8) },
     { t: TL, fn: () => {

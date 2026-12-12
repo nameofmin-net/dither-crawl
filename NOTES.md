@@ -524,3 +524,10 @@
 - 크기: 예전 합성과 같은 LUFS ±0.2(recall_go −21.0·recall_land −26.3·snipe_full −24.8·fs_guard_on −26.2·fs_iron_on −26.5, b12 셋은 palm −25.6·dash −22.9·breath −24.1). SND_LUFS엔 이 이름들이 없어 그대로
 - 확인: train.html 헤드리스에서 바뀐 종류 sound()가 울림, el_* 80개 디코드, 오류 0, node --check
 
+
+## 12/12 일레븐랩스 효과음 — 스킬 연출 효과 (15차)
+- 대상: 스킬 연출에 공용으로 쓰는 효과 23종(화염·바람·번개·검·땅·용·금화…) + 활 날개·후광 bw_halo·빛의 표식 맞음 bw_mark_hit = 25종. 글 세 갈래 × 넷 = 12개씩(b15, tools/elevensfx.py), CLAP으로 거르기(/tmp/clapjob/rank.mjs에 이름마다 거르지 않을 점수 skip: 칼날 울림·금화·칼집 넣기/빼기는 종, dragon_roar·growl은 목소리) → 8개씩 미리듣기
+- 고른 것: flame_roar 11·gust_blast 12·zap_crack 7·thunder_crack 9·thunder 9·cleave_big 3·blade_ring 10·sword_plant 11·katana_draw 7·katana_sheath 1·rubble 4·rumble 3·ground_crack 2·grind 5·dragon_roar 8·coin_ring 9·bw_halo 6 → SOUNDS2에서 `el_*` 하나짜리로. bw_mark_hit은 「종만 빼기」(holy_bell 겹 빼고 남은 둘 ×1.32, −26.7 그대로). frost_burst·holy_descend·holy_bell은 지금 그대로
+- 다시 뽑기: fireball_boom·wave_whoosh·flash_step·growl, 그리고 "날개 스킬은 실제 날개 소리" → 16차
+- 크기: 예전 합성과 같은 LUFS ±0.2(flame_roar −25.4·gust_blast −17.3·zap_crack −24.0·thunder_crack −22.6·thunder −23.8·cleave_big −31.9·blade_ring −25.1·sword_plant −24.1·katana_draw −24.2·katana_sheath −28.1·rubble −23.8·rumble −22.5·ground_crack −23.6·grind −24.6·dragon_roar −21.8·coin_ring −25.6·bw_halo −24.2)
+- 확인: train.html 헤드리스에서 바뀐 17종 sound()가 울림(빠진 샘플 0), el_* 97개 디코드, 오류 0, node --check

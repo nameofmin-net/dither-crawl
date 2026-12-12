@@ -9,8 +9,9 @@ window.ZONES = [
   { id: 'forest3', name: '무너진 사당', base: 5, spores: true, ruins: true, pois: ['stones', 'mushring', 'camp'] },
   // 거미 동굴 (12/2 새 던전): 사당 뒤 바위틈으로 내려가면 나오는 거미 굴. Lv 7~11, 속성 없음(독), 주제 '발이 묶이지 않기'.
   // 오르둔을 쓰러뜨리면 열리고, 거미 여왕 아르케나를 쓰러뜨려야 늪으로 나가요. den: 굴처럼 그리고 굴의 몹·빛을 써요 (dungeon.js)
-  { id: 'spider1', name: '거미줄 굴 어귀', base: 7, region: 8, kinds: ['spider', 'spitter'], pois: ['cocoons', 'bones', 'eggs'], den: 'spider' },
-  { id: 'spider2', name: '여왕의 고치 방', base: 9, region: 8, kinds: ['spider', 'spitter', 'spider'], pois: ['cocoons', 'eggs', 'bones'], den: 'spider', boss: 'brood' },
+  // maze (12/12): 열린 굴이 아니라 굽이진 굴길·갈림 굴·막다른 굴방으로 된 미로 (generateMaze), 빛이 없으면 캄캄해요 (cavedark.js)
+  { id: 'spider1', name: '거미줄 굴 어귀', base: 7, region: 8, kinds: ['spider', 'spitter'], pois: ['cocoons', 'bones', 'eggs'], den: 'spider', maze: true },
+  { id: 'spider2', name: '여왕의 고치 방', base: 9, region: 8, kinds: ['spider', 'spitter', 'spider'], pois: ['cocoons', 'eggs', 'bones'], den: 'spider', boss: 'brood', maze: true },
   // 안개 늪: behind the shrine the forest sinks into a fog-bound marsh
   // 기획: 안개 늪 Lv 8~16 (12/2 거미 동굴이 앞에 들어와 10~16), 냉기 지역, 주제 '끌려가지 않기'. 구역 1은 일반 적 2종, 구역 2부터 3종 + 정예
   { id: 'marsh1', name: '안개 늪 어귀', base: 10, region: 1, elem: 'cold', kinds: ['toad', 'lancer'], pois: ['wreck', 'stilts', 'camp'], ferry: true },
@@ -137,6 +138,7 @@ window.walkPrev = z => { for (let k = z - 1; k >= 0; k--) if (!ZONES[k].sea) ret
 window.walkNext = z => { for (let k = z + 1; k < ZONES.length; k++) if (!ZONES[k].sea) return k; return -1; };
 window.generateZone = function (z, seed) {
   if (ZONES[z] && ZONES[z].sea) return generateSea(z, seed);
+  if (ZONES[z] && ZONES[z].maze) return generateMaze(z, seed);
   const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
   const K = MAP_K;
   const clearings = [], paths = [], links = [];
@@ -358,6 +360,164 @@ window.generateZone = function (z, seed) {
   return { zone: z, seed, name: REGIONS[Z.region || 0].name, region: Z.region || 0, clearings, paths, pois, chests, lanterns, exits, ruins, pools, ferry, holes, hideout, way, bounds: B,
     gaps, bridges, bossGate, float: !!Z.float, den: Z.den || null, desert: !!Z.desert,
     open: !Z.float,   // 열린 맵 (12/4): 맵 가장자리·보스방 둘레 벽 안쪽은 어디든 걸어요, 길은 바닥 그림 (game.js wallDist). 하늘 섬은 섬 가장자리가 곧 맵 끝이라 그대로
+    elites: [last, ...(z > 0 && deadEnds.length ? [deadEnds[Math.floor(R() * deadEnds.length)]] : [])] };
+};
+
+// 미로 굴 (12/12, 거미 동굴 — 사용자: "동굴처럼, 미로처럼"): 열린 굴 대신 굽이진 굴길로 된 미로. 13.5칸 격자에 마디를 흩뿌리고,
+// 되돌아가며 파는 미로(긴 굴길·막다른 굴)를 판 뒤 몇 군데를 더 뚫어 고리를 내요. 입구는 맵 가장자리 마디, 끝(다음 구역 출구·보스방)은
+// 미로 길로 12~17마디 떨어진 가장자리 마디. 그 길(큰 길)을 따라 굴방 여덟(0 입구 … 7 끝), 막다른 굴 끝엔 작은 굴방(pocket)이나 상자.
+// 굴과 굴 사이엔 바위가 두껍게 남아서 빛이 벽 너머 굴로 새지 않아요 (cavedark.js). 길 토막마다 셋째 값이 반폭 (game.js trailDist).
+// 깊은 틈(지형 장치)은 큰 길을 한 번 가로지르는 짧은 틈이고 양 끝은 바위 속에서 끝나요. 돌려주는 모양은 generateZone과 같아요
+window.generateMaze = function (z, seed) {
+  const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
+  const CS = 13.5, M0 = 8, WM = 2.6, WS = 2.15, WW = 3.1;   // 격자 칸 · 가장자리 여백 · 반폭(큰 길 · 갈림 굴 · 출구·보스방 길)
+  const cols = Math.floor((B.x1 - B.x0 - 2 * M0) / CS) + 1, rows = Math.floor((B.y1 - B.y0 - 2 * M0) / CS) + 1, N = cols * rows;
+  const ox = B.x0 + (B.x1 - B.x0 - (cols - 1) * CS) / 2, oy = B.y0 + (B.y1 - B.y0 - (rows - 1) * CS) / 2;
+  const nodes = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) nodes.push({ i, j, k: j * cols + i, x: ox + i * CS + (R() - .5) * 3.2, y: oy + j * CS + (R() - .5) * 3.2, adj: [] });
+  const at = (i, j) => i >= 0 && j >= 0 && i < cols && j < rows ? nodes[j * cols + i] : null;
+  const nb = v => [at(v.i - 1, v.j), at(v.i + 1, v.j), at(v.i, v.j - 1), at(v.i, v.j + 1)].filter(Boolean);
+  const ek = (a, b) => a.k < b.k ? a.k * N + b.k : b.k * N + a.k, edges = new Set();
+  const join = (a, b) => { edges.add(ek(a, b)); a.adj.push(b); b.adj.push(a); };
+  const cutE = (a, b) => { edges.delete(ek(a, b)); a.adj = a.adj.filter(w => w !== b); b.adj = b.adj.filter(w => w !== a); };
+  { const seen = new Uint8Array(N), st = [nodes[Math.floor(R() * N)]]; seen[st[0].k] = 1;   // 되돌아가며 파기
+    while (st.length) { const v = st[st.length - 1], c = nb(v).filter(w => !seen[w.k]); if (!c.length) { st.pop(); continue; } const w = c[Math.floor(R() * c.length)]; seen[w.k] = 1; join(v, w); st.push(w); } }
+  for (const v of nodes) for (const w of nb(v)) if (v.k < w.k && !edges.has(ek(v, w)) && R() < .13) join(v, w);   // 고리
+  const rimO = v => [v.i === 0 && [-1, 0], v.i === cols - 1 && [1, 0], v.j === 0 && [0, -1], v.j === rows - 1 && [0, 1]].filter(Boolean);
+  const bfs = s => { const d = new Int32Array(N).fill(-1), pr = new Int32Array(N).fill(-1), q = [s]; d[s.k] = 0;
+    for (let h = 0; h < q.length; h++) for (const w of q[h].adj) if (d[w.k] < 0 && !w.dead) { d[w.k] = d[q[h].k] + 1; pr[w.k] = q[h].k; q.push(w); } return { d, pr }; };
+  const pathTo = (pr, v) => { const P = []; for (let k = v.k; k >= 0; k = pr[k]) P.unshift(nodes[k]); return P; };
+  const rim = nodes.filter(v => rimO(v).length);
+  let S = null, E = null, P = null;
+  for (let t = 0; t < 40 && !P; t++) {
+    S = rim[Math.floor(R() * rim.length)];
+    const { d, pr } = bfs(S), far = rim.filter(v => d[v.k] >= 12 && d[v.k] <= 17 && Math.hypot(v.x - S.x, v.y - S.y) > 55);
+    if (!far.length && t < 39) continue;
+    E = far.length ? far[Math.floor(R() * far.length)] : rim.reduce((a, v) => d[v.k] > d[a.k] ? v : a, S);
+    P = pathTo(pr, E);
+  }
+  const So = rimO(S)[Math.floor(R() * rimO(S).length)];
+  // 보스방: 끝 마디에서 맵 안쪽으로 들여 앉히고, 그 둘레 마디·굴은 지워요 (보스방으로 드는 길은 문 있는 길 하나)
+  const bossEnd = !!Z.boss, n = 8;
+  let room = null;
+  if (bossEnd) {
+    const BR = BOSS_ROOM_R, cx = Math.max(B.x0 + BR + 4, Math.min(B.x1 - BR - 4, E.x)), cy = Math.max(B.y0 + BR + 4, Math.min(B.y1 - BR - 4, E.y));
+    room = { x: cx, y: cy, r: BR };
+    for (const v of nodes) if (Math.hypot(v.x - cx, v.y - cy) < BR + 12) { v.dead = true; for (const w of [...v.adj]) cutE(v, w); }
+    for (const v of nodes) for (const w of [...v.adj]) if (v.k < w.k && GEO.segD(cx, cy, v, w) < BR + WS + 4) cutE(v, w);
+    // 지운 자리 때문에 떨어져 나간 굴은 이웃 마디끼리 다시 이어요 (보스방 둘레는 빼고)
+    const grp = new Int32Array(N).map((_, k) => k), root = k => { while (grp[k] !== k) k = grp[k] = grp[grp[k]]; return k; };
+    for (const v of nodes) for (const w of v.adj) grp[root(v.k)] = root(w.k);
+    const pairs = mapShuffle(nodes.flatMap(v => nb(v).filter(w => v.k < w.k && !v.dead && !w.dead && GEO.segD(cx, cy, v, w) >= BR + WS + 4).map(w => [v, w])), R);
+    for (const [v, w] of pairs) if (root(v.k) !== root(w.k)) { grp[root(v.k)] = root(w.k); join(v, w); }
+    let door = null;
+    for (let k = P.length - 1; k >= 0 && !door; k--) if (!P[k].dead) door = P[k];
+    const { d, pr } = bfs(S);
+    if (!door || d[door.k] < 0) door = nodes.filter(v => d[v.k] >= 0).reduce((a, v) => Math.hypot(v.x - cx, v.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? v : a, S);
+    P = pathTo(pr, door);
+  }
+  { const { d } = bfs(S); for (const v of nodes) if (d[v.k] < 0) { v.dead = true; for (const w of [...v.adj]) cutE(v, w); } }   // 닿지 않는 굴은 메워요
+  const onP = new Set(); for (let k = 1; k < P.length; k++) onP.add(ek(P[k - 1], P[k]));
+  // 굴방: 큰 길을 고르게 나눠 여덟 (보스면 일곱 + 보스방), 막다른 굴 끝·갈림목 몇 곳엔 작은 굴방
+  const clearings = [], mainOn = bossEnd ? n - 1 : n;
+  const kg = P.length >= 9 ? 3 + Math.floor(R() * (P.length - 8)) : -1;   // 깊은 틈이 지나갈 굴길(P[kg] → P[kg+1]): 그 두 마디엔 굴방을 두지 않아요
+  for (let m = 0; m < mainOn; m++) {
+    let at0 = Math.round(m * (P.length - 1) / (mainOn - 1));
+    if (m > 0 && m < mainOn - 1) for (let d = 0; d < P.length; d++) { const k1 = at0 + (d & 1 ? -1 : 1) * ((d + 1) >> 1); if (k1 > 0 && k1 < P.length - 1 && k1 !== kg && k1 !== kg + 1 && !P[k1].cl) { at0 = k1; break; } }
+    const v = P[at0];
+    if (v.cl) continue;
+    const r = m === 0 ? 6 : bossEnd && m === n - 2 ? 4.6 : m === n - 1 ? 6 : 5 + R() * 1.8;
+    v.cl = { x: v.x, y: v.y, r, main: clearings.length }; clearings.push(v.cl);
+  }
+  while (clearings.length < mainOn) { const c = clearings[clearings.length - 1]; clearings.push({ x: c.x, y: c.y, r: c.r, main: clearings.length }); }   // (마디가 모자라 겹치면, 쓰이진 않음)
+  if (bossEnd) clearings.push({ x: room.x, y: room.y, r: room.r, main: n - 1 });
+  const first = clearings[0], last = clearings[n - 1];
+  const deadEnds = [];
+  for (const v of nodes) {
+    if (v.dead || v.cl || v === S || v === E) continue;
+    if (v.adj.length === 1 && R() < .75) { v.cl = { x: v.x, y: v.y, r: 3.5 + R() * 1.3, pocket: true }; clearings.push(v.cl); deadEnds.push(v.cl); }
+    else if (v.adj.length >= 3 && R() < .18) { v.cl = { x: v.x, y: v.y, r: 4 + R() * 1.2, pocket: true }; clearings.push(v.cl); }
+  }
+  // 굴길: 마디 사이를 세 토막으로 살짝 굽혀요
+  const paths = [], edgeSegs = new Map();
+  for (const v of nodes) for (const w of v.adj) {
+    if (v.k > w.k) continue;
+    const wd = onP.has(ek(v, w)) ? WM : WS, dx = w.x - v.x, dy = w.y - v.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    const p1 = [v.x + dx / 3 + nx * (R() - .5) * 2.2, v.y + dy / 3 + ny * (R() - .5) * 2.2], p2 = [v.x + dx * 2 / 3 + nx * (R() - .5) * 2.2, v.y + dy * 2 / 3 + ny * (R() - .5) * 2.2];
+    edgeSegs.set(ek(v, w), [[[v.x, v.y], p1, wd], [p1, p2, wd], [p2, [w.x, w.y], wd]]);
+    paths.push(...edgeSegs.get(ek(v, w)));
+  }
+  const lastNode = P[P.length - 1];
+  let bossBend = null;
+  if (bossEnd) {   // 문 앞 굴방 → 보스방: 곧은 길 하나 (문은 아래 bossGate)
+    bossBend = [(lastNode.x + room.x) / 2 + (R() - .5) * 2, (lastNode.y + room.y) / 2 + (R() - .5) * 2];
+    paths.push([[lastNode.x, lastNode.y], bossBend, WW], [bossBend, [room.x, room.y], WW]);
+  }
+  const exits = [];
+  const exitTo = (c, o, to, label) => {
+    const d = o[0] < 0 ? c.x - B.x0 : o[0] > 0 ? B.x1 - c.x : o[1] < 0 ? c.y - B.y0 : B.y1 - c.y, j = (R() - .5) * 2;
+    const ex = { x: c.x + o[0] * (d - 1.5) - o[1] * j, y: c.y + o[1] * (d - 1.5) + o[0] * j, to, label, ox: o[0], oy: o[1] };
+    paths.push([[c.x, c.y], [ex.x, ex.y], WW]);
+    exits.push(ex);
+  };
+  const zp = walkPrev(z), zn = walkNext(z);
+  exitTo(first, So, zp < 0 ? 'town' : zp, zp < 0 ? '등불 나루 (마을)' : `구역 ${zp + 1} ${ZONES[zp].name}`);
+  if (zn >= 0) {
+    const Eo = bossEnd ? [[-1, 0, last.x - B.x0], [1, 0, B.x1 - last.x], [0, -1, last.y - B.y0], [0, 1, B.y1 - last.y]].reduce((a, o) => o[2] < a[2] ? o : a) : rimO(E)[Math.floor(R() * rimO(E).length)];
+    exitTo(last, [Eo[0], Eo[1]], zn, `구역 ${zn + 1} ${ZONES[zn].name}`);
+  }
+  // 깊은 틈: 큰 길 가운데쯤 한 굴길을 가로지르는 틈. 양쪽으로 다른 굴·굴방에 닿기 전까지 바위 속으로 뻗어요 (거미줄 다리 하나)
+  const gaps = [], bridges = [], G0 = GAP_OF[Z.region || 0];
+  const mid = clearings[n >> 1], lanternMid = { x: mid.x - 1.5, y: mid.y - mid.r * .5 };
+  if (G0) for (let t = 0; t < 120 && !gaps.length; t++) {
+    const k = t === 0 && kg > 0 ? kg : 2 + Math.floor(R() * Math.max(1, P.length - 5)), a = P[k], b = P[k + 1]; if (!a || !b || a.cl || b.cl) continue;
+    const mine = edgeSegs.get(ek(a, b)), sg = mine[1];   // 이 굴길의 세 토막, 가운데 토막을 건너요
+    const hw = G0.hw * (.9 + R() * .2), u = .3 + R() * .4, Pc = [sg[0][0] + (sg[1][0] - sg[0][0]) * u, sg[0][1] + (sg[1][1] - sg[0][1]) * u];
+    const th = Math.atan2(sg[1][1] - sg[0][1], sg[1][0] - sg[0][0]), dl = (R() - .5) * .5, h0 = th + Math.PI / 2 + dl;
+    const blocked = (x, y) => clearings.some(c => Math.hypot(c.x - x, c.y - y) < c.r + hw + 1.2) || paths.some(q => !mine.includes(q) && GEO.segD(x, y, q[0], q[1]) < q[2] + hw + 1)
+      || exits.some(e => Math.hypot(e.x - x, e.y - y) < hw + 5) || Math.hypot(lanternMid.x - x, lanternMid.y - y) < hw + 2.2 || x < B.x0 + 2 || x > B.x1 - 2 || y < B.y0 + 2 || y > B.y1 - 2;
+    const run = back => { const out = [], hb = h0 + (back ? Math.PI : 0); let x = Pc[0], y = Pc[1], h = hb;
+      for (let q = 0; q < 14; q++) { h = hb + Math.max(-.6, Math.min(.6, h - hb + (R() - .5) * .5)); const nx = x + Math.cos(h) * 1.25, ny = y + Math.sin(h) * 1.25; if (blocked(nx, ny)) break; x = nx; y = ny; out.push([x, y]); }
+      return out; };
+    const A1 = run(true), A2 = run(false), need = Math.ceil((WM + 2.4) / 1.25);
+    if (A1.length < need || A2.length < need) continue;
+    const pts = [...A1.reverse(), Pc, ...A2];
+    if (mine.reduce((s0, q) => s0 + GEO.hits(pts, q[0], q[1]), 0) !== 1) continue;
+    gaps.push({ kind: G0.kind, pts, hw });
+    bridges.push({ x: Pc[0], y: Pc[1], ang: th, hl: (hw + 1.7) / Math.cos(dl), bw: G0.bw, kind: G0.kind });
+    for (const q of clearings) if (GEO.pd(pts, q.x, q.y) < q.r + hw + 1) q.cut = true;
+  }
+  // 볼거리·상자·등불·이정표 돌 (generateZone과 같은 규칙)
+  const spots = [...deadEnds, ...clearings.filter(c => c.pocket && !deadEnds.includes(c)), ...clearings.filter(c => c.main > 0 && c.main < n - 1)];
+  const pois = [];
+  for (const type of Z.pois) {
+    const c = spots.find(s => !s.used && !s.cut && s.r >= (type === 'bones' ? 4 : 3.5));
+    if (!c) continue;
+    c.used = true;
+    pois.push({ type, x: c.x + (R() - .5), y: c.y + (R() - .5), r: c.r, seed: Math.floor(R() * 1e6) });
+  }
+  const chests = [];
+  const tier = () => { const t = R(); return t < .01 ? 4 : t < .04 ? 3 : t < .11 ? 2 : t < .27 ? 1 : 0; };
+  const putChest = c => { const a = R() * 6.283, d = c.r * .45; chests.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, tier: tier(), yaw: R() * 6.283 }); };
+  for (const c of deadEnds) if (R() < .3) putChest(c);
+  for (const c of clearings) if (c.main > 0 && c.main < n - 1 && !c.cut && R() < .06) putChest(c);
+  if (!chests.length && deadEnds.length) putChest(deadEnds[Math.floor(R() * deadEnds.length)]);
+  const lanterns = [{ x: first.x - 2, y: first.y - 2.4 }, lanternMid];
+  const way = { x: first.x + 1.2, y: first.y + 2.4 };
+  // 굴길에 숨은 거미 떼: 큰 길 밖 갈림목 몇 곳 (입구에서 멀리)
+  const lurks = [];
+  for (const v of nodes) if (!v.dead && !v.cl && v.adj.length >= 2 && Math.hypot(v.x - first.x, v.y - first.y) > 24 && R() < .3 && lurks.length < 5) lurks.push({ x: v.x, y: v.y });
+  let bossGate = null;
+  if (bossEnd) {
+    const route = [[last.x, last.y], bossBend, [clearings[n - 2].x, clearings[n - 2].y]], D = last.r + 1.3;
+    for (let k = 1; k < route.length && !bossGate; k++) {
+      const [ax, ay] = route[k - 1], [bx, by] = route[k], l = Math.hypot(bx - ax, by - ay) || 1;
+      for (let t = 0; t <= l; t += .05) { const x = ax + (bx - ax) * t / l, y = ay + (by - ay) * t / l;
+        if (Math.hypot(x - last.x, y - last.y) >= D) { bossGate = { x, y, ox: (bx - ax) / l, oy: (by - ay) / l, room: { x: last.x, y: last.y, r: last.r } }; break; } }
+    }
+  }
+  return { zone: z, seed, name: REGIONS[Z.region || 0].name, region: Z.region || 0, clearings, paths, pois, chests, lanterns, exits, ruins: null, pools: [], ferry: null, holes: null, hideout: null, way, bounds: B,
+    gaps, bridges, bossGate, float: false, den: Z.den || null, desert: false, open: false, maze: true, lurks,
     elites: [last, ...(z > 0 && deadEnds.length ? [deadEnds[Math.floor(R() * deadEnds.length)]] : [])] };
 };
 

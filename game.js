@@ -16490,10 +16490,10 @@ function identifyAllShop() {
   }, k * 140));
 }
 // 툴팁: 미확인 장비의 숨은 옵션 자리
+// 옵션 개수·'숨은 전설의 힘'도 등급을 드러내서(12/12) 늘 한 줄로만
 function unidLines(it) {
-  const n = unidCount(it);
-  return Array.from({ length: n }, () => '<div class="opt unk">? ? ?</div>').join('') + (it.rarity >= 4 ? '<div class="opt fx unk">숨은 전설의 힘</div>' : '') +
-    `<div class="unidnote">미확인 장비 · 식별 스크롤로 감정하면 수치와 옵션이 드러나요 (식별해야 낄 수 있어요)<br>식별 스크롤 ${C.idsc || 0}장${(C.idsc || 0) ? '' : ' · 잡화점에서 팔아요'}</div>`;
+  return '<div class="opt unk">? ? ? · 숨은 옵션</div>' +
+    `<div class="unidnote">미확인 장비 · 식별 스크롤로 감정하면 등급·수치·옵션이 드러나요 (식별해야 낄 수 있어요)<br>식별 스크롤 ${C.idsc || 0}장${(C.idsc || 0) ? '' : ' · 잡화점에서 팔아요'}</div>`;
 }
 const SHOP_CSS = `
 #town .sgrid .bitem .pt { position: absolute; right: 1px; bottom: 0; z-index: 3; font-style: normal; color: #ffd98a; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 11px; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; pointer-events: none; }
@@ -16540,7 +16540,7 @@ function dropAt(x, y, what) {
   if (!canStand(tx, ty, .3)) { tx = x; ty = y; }
   G.drops.push({ ...what, x: tx, y: ty, fx: x, fy: y, hop: 0, id: Math.random().toString(36).slice(2) });
   if (window.Coop && Coop.on) Coop.drop(G.drops[G.drops.length - 1]);   // 협동 방장: 친구에게도
-  if (what.item && what.item.rarity >= 1) sound('drop' + Math.min(5, what.item.rarity));
+  if (what.item && what.item.rarity >= 1) sound('drop' + Math.min(5, shownRar(what.item)));   // 미확인은 유니크 소리
 }
 /* 전설 레벨(12/1): 60레벨 뒤 경험치는 전설 레벨로 쌓인다. 오를 때마다 전설 포인트 1 → 네 갈래(갈래마다 최대 50)에 P 창에서 찍기 */
 const PARA_CAP = 50;
@@ -16750,7 +16750,7 @@ function pickUp(d) {
     if (i < 0) { setStatus('가방에 들어갈 자리가 없어요. I로 열어서 정리하거나 분해하세요.'); return false; }
     C.bag[i] = d.item; d.item.fresh = 1;
     const b = BASES[d.item.base], r = rarOf(d.item);
-    setStatus(`주웠다: ${d.item.unid ? '미확인 ' : ''}${r.name} ${b.name}`);
+    setStatus(`주웠다: ${r.name} ${b.name}`);   // 미확인은 r.name이 '미확인'
     sound(d.item.rarity >= 2 ? 'rare' : 'pick');
     if (d.item.unid && !C.idHint) idHintToast();
     if (d.item.rarity >= 3 || isSet(d.item)) cloudPoke('item');   // 에픽·레전더리·고유·세트
@@ -16783,8 +16783,8 @@ function tossItem(i) {
   G.drops.push(d);
   if (window.Coop && Coop.on && Coop.toss) Coop.toss(d);
   const party = window.Coop && Coop.on && Coop.synced;
-  setStatus(`바닥에 버렸어요: ${it.unid ? '미확인 ' : ''}${rarOf(it).name} ${itemName(it)} · ${party ? '파티원이 주울 수 있어요 · ' : ''}다시 주우려면 ${TOUCHY() ? '손 버튼' : 'F'} · 구역을 떠나면 사라져요`, 3.2);
-  sound(it.rarity >= 1 ? 'drop' + Math.min(5, it.rarity) : 'pick');
+  setStatus(`바닥에 버렸어요: ${rarOf(it).name} ${itemName(it)} · ${party ? '파티원이 주울 수 있어요 · ' : ''}다시 주우려면 ${TOUCHY() ? '손 버튼' : 'F'} · 구역을 떠나면 사라져요`, 3.2);
+  sound(it.rarity >= 1 ? 'drop' + Math.min(5, shownRar(it)) : 'pick');
   saveDirty = true; hideTip(); if (invOpen) renderInv(); hud();
   return true;
 }
@@ -22579,7 +22579,7 @@ function drawDrop(d) {
     else if ((b.imp || b.imp0 || {}).regen) { sphere(x, y, z + .12, .13, [154, 216, 255], 'gloss'); sphere(x, y, z + .27, .05, WOOD_DARK, 'solid'); }
     else capsule([x - ax * .25, y - ay * .25, z + .06], [x + ax * .25, y + ay * .25, z + .1], .09, .03, () => HORN, 'solid');
   } else if (b.slot === 'cloak') {   // 망토: 반으로 접어 둔 천 (단은 장식 색, 걸쇠 하나)
-    const cc = cloakCols(d.item.base, d.item.rarity | 0), bx = -ay, by = ax;
+    const cc = cloakCols(d.item.base, d.item.unid ? 0 : d.item.rarity | 0), bx = -ay, by = ax;   // 미확인: 단에 등급 색 없이
     obb([x, y, z + .04], [ax * .27, ay * .27, 0], [bx * .21, by * .21, 0], [0, 0, .04], b.color, 'solid');
     obb([x - bx * .04, y - by * .04, z + .1], [ax * .25, ay * .25, 0], [bx * .15, by * .15, 0], [0, 0, .03], b.color, 'solid');
     capsule([x - ax * .26 + bx * .2, y - ay * .26 + by * .2, z + .06], [x + ax * .26 + bx * .2, y + ay * .26 + by * .2, z + .06], .04, .04, () => cc.trim, 'solid');
@@ -22591,7 +22591,7 @@ function drawBeam(d) {
   if (d.idsc) return scrollBeam(d);
   if (d.gold || d.item.rarity < 1) return;
   const [x, y, z] = dropPos(d), q = project(x, y, z + .2), c = rgb(...itemRgb(d.item));
-  const pts = [], h = 10 + d.item.rarity * 5, off = Math.floor(G.time * 10);
+  const pts = [], h = 10 + shownRar(d.item) * 5, off = Math.floor(G.time * 10);   // 미확인: 회색, 유니크 높이
   for (let k = 0; k < h; k++) if ((k + off) % 4 !== 0) pts.push([q.sx, q.sy - k]);
   drawDots(pts, c);
 }
@@ -23971,7 +23971,7 @@ function tipCard(it, where, vs, role) {
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
   const chips = t => t.replace(/^(클릭|한 번 더 누르기|누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
-  const kind = (isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}${it.unid ? ' · <span class="unidnm">미확인</span>' : ''}`) + (b.fam ? ` · ${FAM_NAME[b.fam]} 계열 ${STYLE_NAME[b.style]}` : '');   // 직업 계열(12/12)
+  const kind = (isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : it.unid ? `<span class="unidnm">등급 ?</span> · ${b.type}` : `${r.name} ${b.type}`) + (b.fam ? ` · ${FAM_NAME[b.fam]} 계열 ${STYLE_NAME[b.style]}` : '');   // 직업 계열(12/12)
   const nm = `${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${it.unid ? '미확인 ' : ''}${itemName(it)}`;
   const fxl = fx ? `<div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : '';
   const desc = b.desc ? (b.fixed ? `<div class="desc fl">“${b.desc}”</div>` : `<div class="desc">${b.desc}</div>`) : '';
@@ -24308,7 +24308,7 @@ function undoSalvage() {
 /* 12/2 분해 모드(디아블로3 대장장이 분해처럼): 가방 머리의 「분해」 버튼(X)을 누르면 커서가 망치로 바뀌고, 누르는 장비마다 바로 가루로.
    에픽 이상·세트·고유는 한 번 더 눌러야(2.5초 안), 잠긴 장비·끼고 있는 장비는 안 됨. 끝내기: 버튼 다시·X·Esc·우클릭·창 밖 누르기·창 닫기.
    폰: 버튼을 누르고 장비를 누르면 바로(설명 먼저 띄우기를 건너뜀). 실수는 「되돌리기」로 */
-const SALV_ARM_T = 2.5, salvPrecious = it => it.rarity >= 3 || isSet(it);
+const SALV_ARM_T = 2.5, salvPrecious = it => it.rarity >= 3 || isSet(it) || !!it.unid;   // 미확인은 뭔지 모르니 늘 한 번 더 묻기
 let salvArm = null, salvArmAt = 0, salvOffAt = 0;
 const HAMMER_ROWS = [
   '................',
@@ -24404,7 +24404,7 @@ function salvClick(i, el) {
     for (const e of document.querySelectorAll('#bag .bitem.arm')) e.classList.remove('arm');
     salvArm = it; salvArmAt = now; el.classList.add('arm');
     setTimeout(() => { if (salvArm === it && performance.now() - salvArmAt >= SALV_ARM_T * 1000 - 20) { salvArm = null; el.classList.remove('arm'); } }, SALV_ARM_T * 1000);
-    setStatus(`${isSet(it) ? '세트' : RARITY[it.rarity].name} 장비예요. 한 번 더 누르면 분해해요.`, SALV_ARM_T);
+    setStatus(`${isSet(it) ? '세트' : rarOf(it).name} 장비예요. 한 번 더 누르면 분해해요.`, SALV_ARM_T);
     sound('salv_arm'); return;
   }
   salvArm = null;
@@ -24426,7 +24426,7 @@ function salvBurst(R, col, got, big) {
   setTimeout(() => fx.remove(), 950);
 }
 function sortGrid(list) {   // 정리: biggest first, then by slot and rarity, packed column by column
-  const items = list.filter(Boolean).sort((a, b) => itemArea(b) - itemArea(a) || String(BASES[a.base].slot).localeCompare(String(BASES[b.base].slot)) || b.rarity - a.rarity);
+  const items = list.filter(Boolean).sort((a, b) => itemArea(b) - itemArea(a) || String(BASES[a.base].slot).localeCompare(String(BASES[b.base].slot)) || shownRar(b) - shownRar(a));
   const keep = list.slice(); list.fill(null);
   for (const it of items) { const j = gFit(list, it); if (j < 0) { for (let i = 0; i < keep.length; i++) list[i] = keep[i]; return false; } list[j] = it; }
   saveDirty = true; sound('pick'); return true;
@@ -24442,7 +24442,7 @@ addEventListener('contextmenu', ev => { if (salvMode || performance.now() - salv
 /* ---------- 등불 나루: the shop, the smith, the lucky box stall, the storehouse ---------- */
 const rgbCss = c => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 const buyPrice = it => Math.round(RARITY[it.rarity].sell * 8 * ilvlScale(it.ilvl));
-const sellPrice = it => Math.max(1, Math.round(RARITY[it.rarity].sell * ilvlScale(it.ilvl)));
+const sellPrice = it => Math.max(1, Math.round(RARITY[shownRar(it)].sell * ilvlScale(it.ilvl)));   // 미확인은 유니크 값 (등급을 몰라서, 12/12)
 const potionPrice = () => 6 + 2 * C.level;
 // 강화: +1 to +15. dust and gold; the odds fall as it climbs, and from +7 a failure knocks it down a level
 const ENH_MAX = 15;

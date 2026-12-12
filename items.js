@@ -1173,8 +1173,12 @@ function maybeSet(it, force, want) {
 }
 const isSet = it => !!(it && it.set && SETS[it.set]);
 const unSet = it => { if (it) delete it.set; return it; };   // 등급을 낮출 때는 세트도 벗겨요
-const itemCss = it => isSet(it) ? SET_CSS : RARITY[it.rarity].css;
-const itemRgb = it => isSet(it) ? SET_RGB : RARITY[it.rarity].rgb;
+/* 미확인 장비는 등급도 몰라요(12/12, 사용자: "미확인템은 회색으로"): 칸 테두리·툴팁·바닥 이름표·빛줄기는 무채색 회색(UNID_COL),
+   등급이 새어 나가는 빛줄기 높이·떨어지는 소리·판매가·정리 순서는 숨을 수 있는 가장 낮은 등급(UNID_RAR 유니크)으로 (shownRar) */
+const UNID_COL = '#a6a29c', UNID_RGB = [166, 162, 156], UNID_RAR = 2;
+const shownRar = it => (it.unid ? UNID_RAR : it.rarity);
+const itemCss = it => it.unid ? UNID_COL : isSet(it) ? SET_CSS : RARITY[it.rarity].css;
+const itemRgb = it => it.unid ? UNID_RGB : isSet(it) ? SET_RGB : RARITY[it.rarity].rgb;
 // 끼고 있는 세트 개수 → 보너스 옵션(가짜 아이템)과 효과
 function setBonuses(items) {
   const n = {}, seen = new Set();   // 부위마다 한 번만: 같은 세트 반지 두 개는 1개로 셈
@@ -5808,4 +5812,4 @@ function iconURL(baseId) {
   iconCache.set(baseId, url);
   return url;
 }
-const rarOf = it => isSet(it) ? { ...RARITY[it.rarity], css: SET_CSS, rgb: SET_RGB, name: SETS[it.set].name + ' 세트' } : RARITY[it.rarity];
+const rarOf = it => it.unid ? { ...RARITY[UNID_RAR], css: UNID_COL, rgb: UNID_RGB, name: '미확인' } : isSet(it) ? { ...RARITY[it.rarity], css: SET_CSS, rgb: SET_RGB, name: SETS[it.set].name + ' 세트' } : RARITY[it.rarity];

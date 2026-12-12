@@ -591,3 +591,14 @@
 - 금강신(fs_iron) "사람보다 크게": 둘레 네 손바닥(fs 1.05) → 화면 양옆 손바닥 둘(fs 3.5, 주인공의 1.5배쯤), 9칸 위에서 내리꽂히고 그림자(fsPalmShade)가 먼저 드리움, 손자국 3.2칸. 밀쳐내기 2.6 → 3.2칸, shock의 고리 대신 금·흙·돌.
 - 도감: GAL_SK_DIST cl_u_exec 3.2·cl_stomp 2.8, 다시 돌리는 간격 cl_u_exec 2.8·cl_stomp 2.1. GIF 셋 다시 찍음.
 - 시험: /tmp 하네스(train.html forest1 wpn_2h_n01·spider1 wpn_fs_n01, 몹 체력 ×40)로 다 써짐·오류 없음.
+
+## 12/12 스킬 모션 피드백 3묶음: 창 (창대 내려찍기·발 묶는 창·창 돌격·번개 줄기·용 찌르기)
+- 창 몸짓은 thMove = dgMove + mv.two .55(왼손은 자루 아래) + 강철 칼자국. TH_REST = 창 쉬는 자세 값.
+- 자루 휘두르기(th_shaft) → **창대 내려찍기**(thSlam): 창을 머리 위로 치켜 뒤로 넘겼다(Rd [40,118], 화면 쪽으로 조금 비켜 보이게) 머리 위로 돌려 앞으로 길게 내려찍음. 앞 줄 3.6칸·반폭 .9 안 적 130%·그로기 +20R·.3초 기절, cleaveLine(quiet)·흙·끝에 dirt-explosion. id·역할·수치 그대로.
+- 다리 찌르기(th_leg) → **발 묶는 창**(thPin): 창을 어깨 위로 당겼다 던지는 몸짓에 빛의 창(xfx 'pinsp')이 24칸/초로 날아가 대상 발치에 비스듬히 꽂힘(떨림), 꽂힌 창 자루 밑~대상 발 사이 빛 사슬(4초, 대상이 죽거나 3.5칸 넘게 벗어나거나 느려짐이 끝나면 끊김). 100%·이동 −40R%(최대 70) 4초 그대로.
+- 장대 뛰기(th_vault) → **창 돌격**(thCharge): 웅크려 겨눴다 4칸을 .3초에 내달림(dgMove glides pass·ghost, 속도선 fsSpeed, 발밑 먼지, .3초 무적), 지나는 길의 적 120%·그로기 +30R, 양옆(+조금 앞)으로 튕겨 냄. 멈출 때 버티는 자세·먼지.
+- 번개 줄기(th_javelin): thChain = 몸짓(창을 하늘로 치켜들고 창끝 둘레 잔번개 .4초 → 내질러 겨눈 채 유지, 놓으면 .22초에 거둠) + startChan('chain', R, 3.4). chanTick 'chain'은 TH_CHAIN_T0(.4초)까지 안 쏘고, 그 뒤 .25초마다 thChainPulse: 창끝 → 앞쪽 적 하나 → .09초마다 3.4칸 안 다음 적(최대 넷) 차례로, 한 마디 50%·옮겨 붙으면 ×.8(예전 .22초마다 45%와 초당 피해 비슷). 번개 그림은 새 xfx 'tbolt'(tBolt: .04초에 뻗음, 꺾인 마디 두 프레임마다 새로, 흰 심·푸른 테·잔가지). 감전된 적은 밀려나지 않음(속도 되돌림·hitFrz). 짧게 눌러도 한 번은 쏨(끝 조건 TH_CHAIN_T0+.1).
+- 용 찌르기(th_u_dragon): thDragon = 창을 당겨 웅크렸다(.3) 크게 내지르며(.4, .8칸 앞으로) dragonThrust(…, K=2). dragonThrust·dragonPt·XFX_DRAW.dragon에 크기 배율 K(마디 간격·반지름·물결·높이 1.5+.7(K−1)·머리 부위·맞는 폭 ×.8K), 큰 용은 마디 40개로 촘촘히·등에 금빛 지느러미 가시. noPillar·noRing, 길이 9 → 10.
+- SKILL_LOOK: th_shaft a(spear-sweep) 뺌, th_leg c·p 뺌, th_vault a 'heavy-landing' → h 'blunt-hit', th_javelin c·p 뺌, th_u_dragon p 뺌.
+- 도감: GAL_SK_DIST th_shaft 2.4·th_leg 3.4, MULTI_DUMMY th_javelin(넷, 번개가 옮겨 다님)·th_vault(둘, 길 위), 간격 표, 스킬을 바꾸면 G.xfx도 비움(꽂힌 창이 다음 스킬 GIF에 남던 것).
+- 시험: /tmp 하네스(train.html forest1 wpn_sp_n01, 다섯 스킬 차례로 17번) 오류 없음.

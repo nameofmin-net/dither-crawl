@@ -639,3 +639,10 @@
 - 도감: 아이템 카드 「계열」 줄·고향 Lv로 보여 줌, 확률 탭 「직업 계열 장비」 표
 - 확인: node(빠진 계열 0, 부위·계열별 같은 Lv 방어도, 단계 범위, dropBases), train.html 헤드리스(툴팁·세트 합·예전 저장 이전·드롭 2만 번 비율 49/25/26·40/40/20·대장간), gallery.html·index.html 오류 0
 - 남은 것: 각인(이 일에서 뺌), 숫자 체감은 실제로 해 보고 FAM_MUL·FAM_LINE만 손보면 됨
+
+## 12/12 일레븐랩스 효과음 — 19·20차 (칼 타격·활 다시)
+- 19차: 18차 「다시」 다섯을 짧고 마른 글로(칼은 살 대신 쇳소리·찰싹, 활은 얇은 시위, 모으기는 커지는 기운). 활 평타엔 지금 소리 저음 깎은 안(tools/elevensfx.py `alt`: hp300·hp600)도 냄. 미리듣기 https://claude.ai/artifact/Mz9Ti7ozcWg2bPXtfeLX1u
+- 고른 것: hit_slash 25(el_hit_slash 바꿈)·hit_cleave 16(새 SOUNDS2, dealDamage 타격음에 b.kind==='cleave' 갈래)·bow 24(el_bow 바꿈)·bw_hold 14(holdTick 모으기 시작: 활이면 bw_hold, 다른 무기는 draw 그대로)
+- 크기: 예전과 같은 LUFS ±0.2(hit_slash·hit_cleave −22.9, bow −32.4, bw_hold −28.9 = 예전 draw)
+- 확인: train.html 헤드리스에서 7종(위 넷 + hit_staff·st_cshot·st_cboom) sound()가 울림, el_* 129개 디코드, 오류 0
+- 20차: snipe_shot은 사용자 "그냥 화살이 아니라 마법 화살 느낌" → 빛 화살·마력 글 넷 × 넷(16개, CLAP 모두 통과). 미리듣기 https://claude.ai/artifact/QyR6MRRkRPBHfgcsMLUUMy

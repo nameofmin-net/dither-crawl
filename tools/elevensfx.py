@@ -756,11 +756,15 @@ LIST = [
     dict(b=19, i0=25, name='snipe_shot', ko='활 저격 발사 (덜 모음, 세 번째)', dur=0.9, n=12, pi=0.6, nb=False,
          prompt='A: Powerful arrow shot with a sharp crack and a long piercing whistle / B: Heavy longbow release, deep thrum of the string and a fast rushing arrow / C: Charged bow shot, punchy snap and a supersonic arrow whoosh, dry',
          now=[('snipe_shot', 0, 1)], to='SFX snipe_shot (덜 모은 저격)'),
+    # 20차 (12/12): 사용자 "저격 발사는 마법 화살 느낌, 그냥 화살이 아님" → 빛 화살·마력 쪽 글, 글 넷 × 넷
+    dict(b=20, i0=37, name='snipe_shot', ko='활 저격 발사 (마법 화살)', dur=0.9, n=16, pi=0.6, nb=False,
+         prompt='A: Magic arrow fired from a bow, glowing energy bolt launched with a bright shimmering whoosh / B: Enchanted arrow shot, arcane zap and a humming energy streak flying away fast / C: Charged magical bow shot, crackling light energy release and a sparkling sci-fi whoosh / D: Fantasy magic missile shot from a bow, swirling arcane whoosh with a sharp energy crack',
+         now=[('snipe_shot', 0, 1)], to='SFX snipe_shot (덜 모은 저격)'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {19: '칼 타격·활 소리 다시 (18차 「다시」 다섯)', 18: '화염구·무기 타격·활 소리 다시 (사용자 피드백)', 1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리', 16: '스킬 연출 다시 뽑기 · 진짜 날갯짓', 17: '활·격투·방패 스킬 전용 효과음 (5번째 묶음)'}
+TITLES = {20: '저격 발사 다시 (마법 화살 느낌)', 19: '칼 타격·활 소리 다시 (18차 「다시」 다섯)', 18: '화염구·무기 타격·활 소리 다시 (사용자 피드백)', 1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리', 16: '스킬 연출 다시 뽑기 · 진짜 날갯짓', 17: '활·격투·방패 스킬 전용 효과음 (5번째 묶음)'}
 
 
 def gen(names):

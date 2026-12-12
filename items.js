@@ -1801,7 +1801,7 @@ function waBladeDecor(K, reg, t, s0, s1, c, hw, o = {}) {
     for (let s = Math.ceil(at(.15)); s < at(.7); s += 4) { K.px(s, c + o.teeth * (hw + 1), o.teeth < 0 ? 'E' : 'd'); K.px(s + 1, c + o.teeth * (hw + 2), o.teeth < 0 ? 'E' : 'd'); }
   }
   if (reg === 3 || o.ice) {   // 얼음 가시: 날 가장자리에서 비스듬히 자란 결정
-    for (const [u, sd] of [[.2, -1], [.38, 1], [.56, -1], [.72, 1]]) { const s = at(u), r = c + sd * hw; K.px(s, r + sd, 'O'); K.px(s + 1, r + sd * 2, 'o'); K.px(s + 2, r + sd * 3, t >= 4 ? 'x' : 'o'); }
+    for (const [u, sd] of [[.24, -1], [.5, 1], [.72, -1]]) { const s = at(u), r = c + sd * hw; K.stroke([[s - 1, r - sd * .6], [s + 2.4, r + sd * 2.8]], [1.1, .3], (q, p, top) => (top ? 'O' : 'o')); }
   }
   if (reg === 5) {   // 용암 금: 가운데로 갈라진 빛
     let r = c; for (let s = Math.round(at(.06)); s <= at(.8); s++) { if (s % 3 === 0) r = c + ((s * 7) % 3) - 1; K.px(s, Math.max(c - hw + 1, Math.min(c + hw - 1, r)), s % 5 ? 'o' : 'O'); }
@@ -1821,9 +1821,57 @@ function waShaftDecor(K, reg, t, s0, s1, c) {
   const at = u => s0 + (s1 - s0) * u;
   if (reg === 0) { for (let k = 0; k < 9; k++) K.px(at(.35 + k * .05), c + Math.sin(k * 1.5) * 1.6, k % 3 ? 'a' : 'A'); K.px(at(.55), c - 2.6, 'a'); K.px(at(.57), c - 3.6, 'A'); }
   if (reg === 1) for (const u of [.42, .5]) K.band(at(u), at(u) + 1, c - 1.5, c + 1.5, (s, r, top, bot) => (bot ? 'A' : 'a'));
-  if (reg === 2) { K.stroke([[at(.82), c + 1], [at(.72), c + 6], [at(.7), c + 8]], [1, .8, .6], (s, r, top, bot) => (bot ? 'A' : 'a')); K.px(at(.68), c + 9.5, 'h'); }   // 붉은 천 술
+  if (reg === 2) for (const u of [.42, .5]) K.band(at(u), at(u) + 1, c - 1.5, c + 1.5, (s, r, top, bot) => (bot ? 'H' : 'h'));   // 뼈 고리 (붉은 천은 지역 표식에)
   if (reg === 4) for (const u of [.4, .7]) K.band(at(u), at(u) + 1, c - 1.5, c + 1.5, (s, r, top, bot) => (bot ? 'B' : 'b'));
   if (reg === 5) for (let s = Math.round(at(.2)); s < at(.9); s += 4) K.px(s, c + (s % 8 ? 0 : 1), 'o');
+}
+/* 지역 표식 (12/12): 같은 모양의 무기라도 지역마다 실루엣이 달라 보이게, 날밑·목·손잡이에 붙는 큰 장식.
+   숲 잎 · 늪 매단 술 · 협곡 뼈 갈고리와 붉은 천 · 서리 얼음 결정 · 성채 금 날개와 보석 · 화산 흑요석 가시와 불씨 · 폭풍 번개 날개 · 별빛 초승달.
+   (s0, r0) = 축 위 한 점, w = 그 자리 반폭, o.dir = 앞(+1, 칼끝 쪽)·뒤(-1), o.k = 크기, o.sides = 붙는 쪽 */
+function waSig(K, reg, t, s0, r0, w, o = {}) {
+  const k = o.k || 1, dir = o.dir || 1, sides = o.sides || [-1, 1];
+  const L = (sd, pts) => pts.map(([u, v]) => [s0 + dir * u * k, r0 + sd * (w + v * k)]);
+  const H = a => a.map(v => Math.max(.25, v * Math.min(1.15, k)));
+  const AA = (s, r, top, bot) => (bot ? 'A' : 'a');
+  if (reg === 0) for (const [i, sd] of sides.entries()) {   // 잎: 앞으로 큰 잎, 한쪽은 뒤로 작은 잎
+    K.stroke(L(sd, [[-.6, -.4], [1.8, 1.7], [4.4, 2.5], [6.8, 1.8]]), H([.5, 1.5, 1.25, .3]), AA);
+    if (i === 0) K.stroke(L(sd, [[-.4, -.2], [-2.4, 1.6], [-4.2, 1.4]]), H([.5, 1.05, .3]), AA);
+    const [vs, vr] = L(sd, [[3, 2]])[0]; K.px(vs, vr, 'A');
+  }
+  if (reg === 1) {   // 감은 띠, 끈이 아래로 늘어지고 구슬과 술
+    const sd = o.hang || 1, [a0, b0] = L(sd, [[-.6, -.6]])[0], q = o.len || 5;
+    K.band(s0 - 1.2, s0 + 1.2, r0 - w - .4, r0 + w + .4, AA);
+    K.stroke([[a0, b0], [a0 - q * .6, b0 + q * .6]], .55, () => 'q');
+    const bs = a0 - q * .6 - 1, br = b0 + q * .6 + 1;
+    K.stroke([[bs - .4, br + .4], [bs - 3.4, br + 3.4]], [1.5, .8], (s, r, top, bot) => (bot ? 'A' : 'a'));   // 술
+    K.disc(bs, br, 1.7, (s, r, top, bot) => (top && !bot ? 'x' : bot ? 'G' : 'g'));   // 구슬
+  }
+  if (reg === 2) {   // 뼈 갈고리와 붉은 천
+    K.band(s0 - 1.2, s0 + 1.2, r0 - w - .4, r0 + w + .4, AA);
+    for (const sd of sides) K.stroke(L(sd, [[-.6, -.4], [1.3, 2], [3.8, 3], [6, 2]]), H([1.3, 1.05, .7, .25]), (s, r, top, bot) => (bot ? 'H' : 'h'));
+    if (o.cloth !== false) K.stroke(L(1, [[-.8, .2], [-2.8, 2.4], [-3.8, 5], [-5.8, 6.2]]), H([1, 1, .9, .5]), AA);   // 늘어진 천
+  }
+  if (reg === 3) for (const sd of sides) {   // 얼음 결정: 큰 것 하나 작은 것 하나
+    K.stroke(L(sd, [[-.4, -.4], [4.6, 3.8]]), H([1.8, .35]), (s, r, top, bot) => (top && !bot ? 'O' : bot ? 'A' : 'a'));
+    K.stroke(L(sd, [[0, 0], [6.6, 1.2]]), H([1.25, .3]), (s, r, top, bot) => (top && !bot ? 'O' : bot ? 'A' : 'a'));
+  }
+  if (reg === 4) {   // 금 날개 셋 깃과 가운데 보석
+    for (const sd of sides) for (const [u, v, h] of [[6.6, 2.4, 1.25], [5.2, 4.6, 1.15], [2.6, 6.2, 1.05]]) K.stroke(L(sd, [[-.6, -.2], [u, v]]), H([h, .35]), (s, r, top, bot) => (bot ? 'B' : 'b'));
+    K.disc(s0, r0, 1.7 * Math.min(1, k + .2), (s, r, top, bot) => (top && !bot ? 'x' : bot ? 'G' : 'g'));
+  }
+  if (reg === 5) for (const sd of sides) {   // 흑요석 불꽃 가시: 검은 몸, 붉게 단 가장자리
+    K.stroke(L(sd, [[-.4, -.4], [2, 2.2], [3, 4.6]]), H([1.4, 1, .3]), (s, r, top, bot) => (top ? 'a' : bot ? 'k' : 'A'));
+    K.stroke(L(sd, [[0, 0], [5.6, 2.4]]), H([1.1, .3]), (s, r, top, bot) => (top ? 'a' : bot ? 'k' : 'A'));
+    const [es, er] = L(sd, [[.8, .6]])[0]; K.px(es, er, 'O');
+  }
+  if (reg === 6) for (const sd of sides) {   // 번개 날개: 꺾인 굵은 줄기
+    K.stroke(L(sd, [[-.4, -.4], [3, 2.4], [1.6, 3.8], [5.8, 6.6]]), H([1.45, 1.25, 1.15, .35]), (s, r, top, bot) => (top && !bot ? 'O' : bot ? 'A' : 'a'));
+  }
+  if (reg === 7) {   // 초승달과 별
+    const R = 4.8 * k, cs = s0 + dir * (o.moon != null ? o.moon : .6) * k, cr = r0;
+    K.part((s, r) => { const d = Math.hypot(s - cs, r - cr); return d <= R && d >= w * .6 && Math.hypot(s - cs - dir * R * .7, r - cr) > R * .78; }, (s, r, top, bot) => (top ? 'O' : bot ? 'A' : 'a'));
+    const [ss, sr] = L(sides[0], [[4, 3.4]])[0]; K.star(ss, sr, t >= 7);
+  }
 }
 
 /* ── 단검: 짧은 날, 굵은 손잡이 ── */
@@ -1857,7 +1905,7 @@ function waDagger(K, b, id, reg, t) {
     waGrip(K, 12, 21, -1, 1);
     waPommel(K, 10, 0, 2.6, t >= 3);
     K.ring(23, 0, 1.8, 4, (s, r, top, bot) => (bot ? 'B' : 'b'));
-    waBlade(K, 25, 53, u => (u < .3 ? 2.2 : 2.2 * (1 - u) / .7 + .3), 0, { fuller: [.03, .55], fullerC: t >= 4 ? 'o' : 'f', fw: .5 });
+    waBlade(K, 25, 53, u => (u < .3 ? 2.7 : 2.7 * (1 - u) / .7 + .3), 0, { fuller: [.03, .55], fullerC: t >= 4 ? 'o' : 'f', fw: .5 });
     s1 = 53; hw = 1.5;
   } else if (F === 'kris') {   // 물결 단검: 굽이치는 넓은 날, 한쪽이 넓은 날밑, 휜 손잡이
     K.stroke([[10, -2.5], [15, -.5], [21, 0]], [1.4, 1.3, 1.2], (s, r, top, bot) => (((s - r + 64) & 3) === 0 || bot ? 'W' : 'w'));
@@ -1889,6 +1937,7 @@ function waDagger(K, b, id, reg, t) {
     waBlade(K, 24, 48, u => 2.6 * Math.sin(Math.min(1, u * .95 + .18) * Math.PI) + .3, 0, { fuller: [.05, .45], fw: .5 });
     s0 = 24; hw = 2.4;
   }
+  if (!b.fixed) waSig(K, reg, t, 22, 0, 2.6, { k: 1 });
   waBladeDecor(K, reg, t, s0, s1, 0, hw, { teeth: 1, noVine: !!b.form && reg === 0 && F !== 'kukri' });
   if (t >= 6) K.star(s1 - 6, -7, t >= 7);
 }
@@ -1910,7 +1959,7 @@ function waSword(K, b, id, reg, t) {
     waPommel(K, 3, 0, 2);
     K.stroke([[13, 1], [12.5, 4.6], [8, 5.2], [4, 3.6], [3, 1.5]], .8, (s, r, top, bot) => (bot ? 'B' : 'b'));   // D자 고리
     waGuard(K, 12, 4, 2, { lo: -4, hi: 3, curl: -1.2, knob: .9 });
-    waBlade(K, 15, 54, waTaper(2, .82, .2), u => -Math.sin(u * Math.PI * .72) * 3.6, { fuller: [.04, .6], fc: .9, fw: .5 });
+    waBlade(K, 15, 54, waTaper(2.5, .82, .2), u => -Math.sin(u * Math.PI * .72) * 3.6, { fuller: [.04, .6], fc: .9, fw: .5 });
     s1 = 54; c = -2.4;
   } else if (F === 'broad') {   // 넓은검: 넓고 곧은 날, 굵은 십자 날밑
     waGrip(K, 4, 12, -1, 1);
@@ -1924,28 +1973,30 @@ function waSword(K, b, id, reg, t) {
     K.ring(13, 0, 2.6, 3.8, (s, r, top, bot) => (bot ? 'B' : 'b'));   // 잔 모양 손보호
     waGuard(K, 13, 6, 1, { curl: -1.6, knob: .8 });
     K.stroke([[13, 3.8], [9, 4.4], [5, 2.6]], .7, (s, r, top, bot) => (bot ? 'B' : 'b'));
-    waBlade(K, 15, 57, u => .9 * (1 - u) + .5, 0, {});
+    K.stroke([[13, -3.8], [10, -5.6], [6.5, -4.4], [5, -2]], .7, (s, r, top, bot) => (bot ? 'B' : 'b'));   // 휘감은 두 번째 고리
+    waBlade(K, 15, 57, u => 1.5 * (1 - u) + .55, 0, { fuller: [.02, .5], fw: .5 });
     s1 = 57; hw = 1;
   } else if (id === 'wpn_1h_002' || b.fixed === 'queen') {   // 안개 칼·늪쇠 칼: 물결 무늬 날, 뒤로 휜 날밑
     waGrip(K, 4, 12, -1, 1);
     waPommel(K, 2.6, 0, 2.2, !!b.fixed);
     waGuard(K, 12, 5, 2, { curl: -2, knob: 1 });
-    waBlade(K, 15, 53, waTaper(2.2, .8, .2), 0, { fuller: [.04, .75], fullerC: b.fixed ? 'o' : 'f', fw: .5 });
+    waBlade(K, 15, 53, waTaper(2.5, .8, .2), 0, { fuller: [.04, .75], fullerC: b.fixed ? 'o' : 'f', fw: .5 });
     for (let s = 18; s < 46; s += 4) K.px(s, s % 8 ? -1 : 1, 'a');
     if (b.fixed) { K.star(31, -6, false); K.px(40, 5, 'o'); for (const [s, r] of [[10, 3], [9, -3]]) K.px(s, r, 'a'); }
   } else if (id === 'wpn_1h_003') {   // 성채 기사검: 곧은 날, 금 날밑 끝이 칼날 쪽으로, 보석
     waGrip(K, 4, 12, -1, 1);
     waPommel(K, 2.4, 0, 2.6, true);
     waGuard(K, 12, 6.5, 2, { curl: 2, knob: 1, gem: true });
-    waBlade(K, 15, 54, waTaper(2.2, .82, .2), 0, { fuller: [.02, .7], fw: .5 });
+    waBlade(K, 15, 54, waTaper(2.6, .82, .2), 0, { fuller: [.02, .7], fw: .6 });
     s1 = 54;
   } else {   // 나루 순찰검: 수수한 곧은 칼
     waGrip(K, 4, 12, -1, 1);
     waPommel(K, 2.6, 0, 2.2);
     waGuard(K, 12, 4.5, 2);
-    waBlade(K, 15, 52, waTaper(1.9, .82, .2), 0, { fuller: [.04, .62], fw: .5 });
+    waBlade(K, 15, 52, waTaper(2.4, .82, .2), 0, { fuller: [.04, .62], fw: .6 });
     s1 = 52;
   }
+  if (!b.fixed) waSig(K, reg, t, 13, 0, F === 'broad' ? 5 : F === 'rapier' ? 4.6 : 3.8, { k: 1.35 });
   waBladeDecor(K, reg, t, s0, s1, c, hw, { teeth: b.fixed === 'corsair' ? 0 : 1, noVine: !F });
   if (t >= 6 && b.fixed !== 'corsair') K.star(s1 - 8, -8, t >= 7);
 }
@@ -1992,6 +2043,7 @@ function waGreat(K, b, id, reg, t) {
     waBlade(K, 14, 56, waTaper(3.2, .86, .5), .5, { fuller: [0, .6], fc: .5, fw: .9 });
     for (const [s, r] of [[30, -3], [38, 3]]) K.px(s, r, 'd');   // 이 빠진 자국
   }
+  if (!b.fixed) waSig(K, reg, t, 12.5, .5, F === 'zwei' ? 5.2 : 4.8, { k: 1.45 });
   if (t >= 6) K.star(48, -10, t >= 7);
 }
 /* ── 지팡이: 가는 자루와 큰 머리, 빛나는 돌 ── */
@@ -2058,8 +2110,7 @@ function waStaff(K, b, id, reg, t) {
     orb(46.5, .5, 2.8);
   }
   if (!b.fixed) waShaftDecor(K, reg, t, 2, 36, .5);
-  if (reg === 3 && !b.fixed) for (const [s, r] of [[46, -8], [52, 6], [40, -6]]) { K.px(s, r, 'O'); K.px(s + 1, r + (r < 0 ? -1 : 1), 'o'); }
-  if (reg === 6 && !b.fixed) { K.line(50, -10, 53, -7, 'x'); K.line(53, -7, 51, -6, 'O'); K.line(51, -6, 55, -3, 'o'); }
+  if (!b.fixed) waSig(K, reg, t, F === 'crystal' ? 35 : F === 'crook' ? 38 : 37, .5, 1.4, { k: 1.3, dir: -1 });
   if (reg === 7 || t >= 8) { K.star(53, -10, true); K.star(39, 10, false); }
   else if (t >= 4) K.star(54, -9, false);
 }
@@ -2113,7 +2164,7 @@ function waBow(K, b, id, reg, t) {
     if (reg === 2) { K.stroke([[mid + 1, rAt(0) + 2], [mid + 3, rAt(0) + 7], [mid + 2, rAt(0) + 10]], [1, .8, .5], (s, r, top, bot) => (bot ? 'A' : 'a')); K.px(mid + 1, rAt(0) + 11.5, 'h'); }   // 붉은 술
     if (reg === 4) { for (const sd of [-1, 1]) K.band(mid + sd * half * .78 - .5, mid + sd * half * .78 + .5, -6, 1, (s, r) => (Math.abs(r - rAt(.78)) <= h0 + .6 ? 'b' : null)); K.disc(mid, rAt(0), 1.5, (s, r, top) => (top ? 'x' : 'g')); }
     if (reg === 5) { for (let k = -20; k <= 20; k += 3) { const u = Math.abs(k) / 24; K.px(mid + Math.sign(k) * u * half, rAt(u), 'o'); } K.line(s0 + 2, rt, s1 - 2, rt, 'o'); }   // 용암 금과 불 시위
-    if (reg === 6) { K.line(s0 + 2, rt, s1 - 2, rt, 'o'); for (const s of [mid - 6, mid + 4]) { K.line(s, rt, s + 2, rt + 2.5, 'O'); K.line(s + 2, rt + 2.5, s + 1, rt + 4, 'x'); } }   // 번개 시위
+    if (reg === 6) K.line(s0 + 2, rt, s1 - 2, rt, 'o');   // 번개 시위
   }
   if (reg === 7 || id === 'wpn_bw_005') {   // 별자리: 활대를 따라 별, 빛 시위
     for (const u of [.2, .5, .8]) for (const sd of [-1, 1]) K.px(mid + sd * u * half, rAt(u) - h0 - 1.6, 'x');
@@ -2121,6 +2172,10 @@ function waBow(K, b, id, reg, t) {
     K.line(s0 + 2, rt, s1 - 2, rt, 'o');
   }
   if (t >= 4 && reg !== 4 && reg !== 7 && !b.fixed) K.disc(mid, rAt(0), 1.2, (s, r, top) => (top ? 'x' : 'g'));
+  if (!b.fixed) {
+    for (const d of reg === 1 || reg === 7 ? [1] : [-1, 1]) waSig(K, reg, t, mid, rAt(0), h0 + .4, { k: 1.25, dir: d, sides: [-1], hang: 1, moon: 0 });
+    if (reg !== 1 && reg !== 7) for (const sd of [-1, 1]) waSig(K, reg, t, mid + sd * (half - 2.5), rAt(1 - 2.5 / half), h1 + .2, { k: .75, dir: -sd, sides: [-1], cloth: false });   // 활 끝에도 작게
+  }
 }
 /* ── 둔기·도끼 ── */
 function waMace(K, b, id, reg, t) {
@@ -2160,33 +2215,42 @@ function waMace(K, b, id, reg, t) {
     K.band(36, 39, -2, 2, (s, r, top, bot) => (bot ? 'B' : 'b'));
     if (t >= 3) K.disc(cs, 0, 1.4, (s, r, top) => (top ? 'x' : 'g'));
   } else if (F === 'hammer' || id === 'wpn_mc_004') {   // 망치: 네모난 머리, 뒤 송곳
-    shaft(47);
-    K.band(42, 51, -5, 4, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : r < -1 ? 's' : 'S'));   // 망치 머리: 자루를 가로지르는 네모
-    K.band(41, 52, -8, -5.5, (s, r, top, bot) => (top ? 'E' : bot ? 'S' : 's'));   // 넓은 때리는 면
-    K.part((s, r) => r >= 4 && r <= 9.5 && Math.abs(s - 46.5) <= 3.2 - (r - 4) * .55, (s, r, top, bot) => (top ? 'E' : 'd'));   // 뒤 송곳
-    for (const r of [-2, 1.5]) K.band(42, 51, r, r, () => 'd');
-    K.band(52, 54, -1, 1, (s, r, top) => (top ? 'E' : 'S'));
-    if (id === 'wpn_mc_004') { K.line(54, 0, 57, -2, 'O'); for (const s of [20, 26, 32]) K.band(s, s + 1, -2, 2, (q, r, top, bot) => (bot ? 'B' : 'b')); K.star(44, -12, false); K.px(52, -4, 'o'); }
-    if (t >= 3) K.disc(46.5, -.5, 1.3, (s, r, top) => (top ? 'x' : 'g'));
+    shaft(46);
+    K.band(39, 50, -5.6, 4.4, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : r < -1 ? 's' : 'S'));   // 망치 머리: 자루를 가로지르는 네모
+    K.band(38, 51, -8.8, -5.8, (s, r, top, bot) => (top ? 'E' : bot ? 'S' : 's'));   // 넓은 때리는 면
+    K.part((s, r) => r >= 4.4 && r <= 11 && Math.abs(s - 44.5) <= 3.8 - (r - 4.4) * .55, (s, r, top, bot) => (top ? 'E' : 'd'));   // 뒤 송곳
+    for (const r of [-2.2, 1.6]) K.band(39, 50, r, r, () => 'd');
+    K.band(50, 53, -1.2, 1.2, (s, r, top) => (top ? 'E' : 'S'));
+    if (id === 'wpn_mc_004') { K.line(53, 0, 57, -2, 'O'); for (const s of [20, 26, 32]) K.band(s, s + 1, -2, 2, (q, r, top, bot) => (bot ? 'B' : 'b')); K.star(41, -13, false); K.px(50, -4, 'o'); }
+    if (t >= 3) K.disc(44.5, -.6, 1.4, (s, r, top) => (top ? 'x' : 'g'));
   } else if (id === 'wpn_mc_002') {   // 닻 망치: 닻 모양 머리와 감은 밧줄
     shaft(52);
     K.disc(50.5, 0, 3, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));   // 닻 머리
     for (const sd of [-1, 1]) {   // 닻 팔: 머리에서 손잡이 쪽으로 휘어 내려오고 끝은 미늘
-      K.stroke([[50, 0], [48, sd * 4.5], [44, sd * 7.5], [40, sd * 7.8]], [2, 1.8, 1.6, 1.2], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
-      K.stroke([[40, sd * 7.8], [43.5, sd * 10.6]], [1.6, .3], (s, r, top) => (top ? 'E' : 'S'));
+      K.stroke([[50, 0], [48, sd * 4.5], [44, sd * 7.5], [40, sd * 7.8]], [2.5, 2.3, 2.1, 1.7], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
+      K.part((s, r) => { const a = s - 39, b = (r - sd * 7.8) * sd; return a >= -1.5 && b >= -1 && a + b * .2 <= 5.5 && b <= 4.6 - a * .3; }, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));   // 미늘(삽날)
     }
-    K.band(35, 37, -6, 6, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));   // 가로대
+    K.band(35, 37.6, -6.6, 6.6, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));   // 가로대
+    for (const sd of [-1, 1]) K.disc(36.3, sd * 7, 1.3, (s, r, top, bot) => (top ? 'E' : 'd'));
     K.ring(34, 0, .8, 2.1, (s, r, top, bot) => (bot ? 'd' : 's'));
     for (let s = 18; s <= 30; s += 2) K.px(s, s % 4 ? -2 : 2, 'q');
-  } else if (F === 'double' || b.axe) {   // 도끼: 반달 날(양날이면 양쪽), 끝이 밝은 날
-    shaft(53);
-    const two = F === 'double', R = two ? 8.6 : 10;
-    for (const sd of two ? [-1, 1] : [-1]) K.part((s, r) => r * sd > 1 && Math.hypot(s - 46, r - sd) <= R && Math.abs(s - 46) <= 2.6 + (Math.abs(r) - 1) * .7,
-      (s, r, top, bot) => (Math.hypot(s - 46, r - sd) > R - 1.6 ? 'E' : top ? 's' : bot ? 'd' : 'S'));
-    if (!two) K.part((s, r) => r >= 1 && r <= 5 && Math.abs(s - 46) <= 1.8 - (r - 1) * .35, () => 'd');   // 뒤 혹
-    K.band(53, 55, -1, 1, (s, r, top) => (top ? 'E' : 'S'));
-    if (id === 'wpn_ax_002' || id === 'uq_ash') for (const [s, r] of [[44, -5], [47, -7], [49, -4], [43, -8]]) K.px(s, r, 'o');
-    if (id === 'uq_ash') { K.star(53, -12, true); K.px(39, -9, 'o'); K.px(41, -12, 'O'); }
+  } else if (F === 'double') {   // 양날도끼: 자루 양쪽으로 큰 반달 날, 끝이 밝은 날, 위로 창끝
+    shaft(50);
+    const C = 41, R = 10.2;
+    for (const sd of [-1, 1]) K.part((s, r) => r * sd > .8 && Math.hypot(s - C, r - sd) <= R && Math.abs(s - C) <= 2.2 + (Math.abs(r) - 1) * .66,
+      (s, r, top, bot) => (Math.hypot(s - C, r - sd) > R - 1.8 ? 'E' : top ? 's' : bot ? 'd' : Math.abs(r) < 2.4 ? 'd' : 'S'));
+    K.band(C - 2.6, C + 2.6, -1.6, 1.6, (s, r, top, bot) => (top ? 's' : bot ? 'd' : 'S'));   // 가운데 쇠
+    K.stroke([[50, 0], [55, 0]], [1.3, .25], (s, r, top) => (top ? 'E' : 'S'));
+  } else if (b.axe) {   // 큰도끼: 손잡이 쪽으로 늘어진 수염 도끼날, 뒤에 망치 머리, 위로 창끝
+    shaft(50);
+    const C = 42, R = 12;
+    K.part((s, r) => r <= -.8 && r >= -12.6 && Math.hypot(s - C + 1.5, r + 1) <= R && s <= C + 2.6 + (-r - 1) * .32 && s >= C - 2.2 - (-r - 1) * 1.05,
+      (s, r, top, bot) => (Math.hypot(s - C + 1.5, r + 1) > R - 2 ? 'E' : top ? 's' : bot ? 'd' : r > -3 ? 'd' : 'S'));
+    K.band(C - 2.4, C + 2.4, -1.4, 4.4, (s, r, top, bot) => (top ? 's' : bot ? 'd' : 'S'));   // 뒤 망치 머리
+    K.band(C - 2.8, C + 2.8, 4.4, 5.6, (s, r, top, bot) => (top ? 'E' : 'd'));
+    K.stroke([[50, 0], [55, 0]], [1.3, .25], (s, r, top) => (top ? 'E' : 'S'));
+    if (id === 'wpn_ax_002' || id === 'uq_ash') for (const [s, r] of [[40, -5], [43, -7], [45, -4], [38, -9], [35, -7]]) K.px(s, r, 'o');
+    if (id === 'uq_ash') { K.star(52, -11, true); K.px(34, -12, 'o'); K.px(37, -13, 'O'); }
   } else if (id === 'wpn_mc_003' || b.fixed === 'ashlord') {   // 등딱지 망치 / 재의 군주의 홀: 둥근 갑각 머리
     shaft(38);
     K.disc(45.5, 0, 7.4, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : Math.abs(r) < .6 || Math.abs(Math.hypot(s - 45.5, r) - 4.4) < .5 ? 'd' : 's'));   // 갑각: 가운데 줄과 둥근 마디
@@ -2194,8 +2258,7 @@ function waMace(K, b, id, reg, t) {
     if (b.fixed) { for (const [s, r] of [[53.5, -2], [52, 3], [54, 1], [51, -5]]) K.px(s, r, 'O'); K.disc(45.5, 0, 2, (s, r, top) => (top ? 'O' : 'o')); K.star(50, -11, true); }
   } else shaft(40);
   if (!b.fixed) waShaftDecor(K, reg, t, 2, 38, 0);
-  if (reg === 3 && !b.fixed) for (const [s, r] of [[42, -9], [52, 7], [49, -10]]) K.px(s, r, 'O');
-  if (reg === 6 && !b.fixed) { K.line(52, -11, 55, -8, 'x'); K.line(55, -8, 53, -7, 'o'); }
+  if (!b.fixed) waSig(K, reg, t, F === 'morning' ? 36 : id === 'wpn_mc_001' ? 25 : id === 'wpn_mc_002' ? 32 : id === 'wpn_mc_003' ? 37 : 36.5, 0, 1.4, { k: 1.25, dir: -1 });
   if (reg === 7 && !b.fixed) { K.star(54, -10, true); K.star(40, 10, false); }
 }
 /* ── 창 ── */
@@ -2205,19 +2268,21 @@ function waSpear(K, b, id, reg, t) {
   K.disc(-.5, .5, 1.6, (s, r, top, bot) => (bot ? 'B' : 'b'));
   K.band(37, 40, -1, 2, (s, r, top, bot) => (bot ? 'B' : 'b'));   // 물림쇠
   if (F === 'glaive') {   // 언월도: 길게 휜 외날, 등에 가시
-    K.profile(39, 57, s => { const u = (s - 39) / 18; return -1 - Math.sin(u * Math.PI * .85) * 4.6 + u * u * 2.4; }, s => 1.6 - (s - 39) / 18 * 2.2, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : r < -1 ? 's' : 'S'));
-    K.part((s, r) => r >= 2 && r <= 5 && Math.abs(s - 42) <= 1.4 - (r - 2) * .4, () => 'd');
+    K.profile(38, 58, s => { const u = (s - 38) / 20; return -1 - Math.sin(u * Math.PI * .85) * 6 + u * u * 3.4; }, s => 2 - (s - 38) / 20 * 2.6, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : r < -1.5 ? 's' : 'S'));
+    K.stroke([[41, 2], [43, 4.5], [46, 5.6]], [1.2, .8, .25], (s, r, top, bot) => (top ? 's' : 'd'));   // 등 가시
   } else if (F === 'trident') {   // 삼지창: 가로대와 세 갈래
-    K.band(41, 43, -6, 7, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
-    for (const r0 of [-5.5, .5, 6.5]) K.stroke([[42, r0], [r0 === .5 ? 57 : 52, r0]], [1, .2], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
-    for (const r0 of [-5.5, 6.5]) K.px(50, r0 + (r0 < 0 ? 1.6 : -1.6), 'd');
+    K.stroke([[42.5, -6.6], [40.6, .5], [42.5, 7.6]], 1.25, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));   // 휜 가로대
+    for (const r0 of [-6, .5, 7]) K.stroke([[42, r0], [r0 === .5 ? 58 : 53, r0 === .5 ? r0 : r0 + (r0 < 0 ? -.6 : .6)]], [1.35, .25], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
+    for (const r0 of [-6, 7]) { const sd = r0 < 0 ? 1 : -1; K.stroke([[51, r0], [48.6, r0 + sd * 2.2]], [.7, .25], (s, r, top) => (top ? 'E' : 'd')); }   // 미늘
+    K.stroke([[54, .5], [51.4, -1.6]], [.7, .25], (s, r, top) => (top ? 'E' : 'd')); K.stroke([[54, .5], [51.4, 2.6]], [.7, .25], (s, r, top) => (top ? 'E' : 'd'));
   } else if (F === 'halberd') {   // 미늘창: 창끝 + 도끼날 + 뒤 갈고리
-    K.stroke([[40, .5], [57, .5]], [1.4, .2], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
-    K.profile(40, 48, s => -8.5 + (s > 46 ? (s - 46) * 1.5 : 0), () => -.5, (s, r, top, bot) => (r <= -7.5 ? 'E' : top ? 's' : bot ? 'd' : 'S'));
-    K.stroke([[42, 2], [44, 5], [47, 6.5]], [1.1, .8, .3], () => 'd');
+    K.stroke([[39, .5], [58, .5]], [1.7, .25], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
+    K.profile(38.5, 50, s => -9.4 - Math.sin((s - 38.5) / 11.5 * Math.PI) * 1.4 + (s > 48 ? (s - 48) * 3 : 0), () => -.5, (s, r, top, bot) => (r <= -8.6 - Math.sin((s - 38.5) / 11.5 * Math.PI) * 1.4 ? 'E' : top ? 's' : bot ? 'd' : r > -3 ? 'd' : 'S'));   // 도끼날
+    K.ring(43.6, -4.6, 0, 1, () => '.');   // 날의 구멍
+    K.stroke([[41, 2], [44, 5.4], [48.4, 7.4]], [1.4, 1, .3], (s, r, top, bot) => (top ? 's' : 'd'));   // 뒤 갈고리
   } else if (id === 'wpn_sp_002' || id === 'wpn_sp_004') {   // 작살: 미늘 둘, 감은 밧줄
-    K.stroke([[40, .5], [56, .5]], [1.6, .2], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
-    for (const sd of [-1, 1]) K.stroke([[47, .5 + sd], [43, .5 + sd * 4.5]], [.8, .3], () => (id === 'wpn_sp_004' ? 'O' : 'S'));
+    K.stroke([[39, .5], [57, .5]], [2.2, .3], (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));
+    for (const sd of [-1, 1]) for (const [a, c] of [[48, 42.5], [53, 49.5]]) K.stroke([[a, .5 + sd * 1.4], [c, .5 + sd * (a > 50 ? 3.8 : 5.4)]], [1.1, .3], (s, r, top, bot) => (id === 'wpn_sp_004' ? (top ? 'O' : 'o') : top ? 'E' : 'S'));
     for (let s = 22; s <= 34; s += 2) K.px(s, s % 4 ? -1.5 : 2.5, 'q');
     if (id === 'wpn_sp_004') { K.line(30, -7, 34, -4, 'x'); K.line(34, -4, 33, -2, 'O'); K.line(33, -2, 37, 1, 'o'); }
   } else if (id === 'wpn_sp_003' || b.fixed === 'stormward') {   // 고드름 창·천둥 창: 길게 빛나는 결정 끝
@@ -2233,20 +2298,65 @@ function waSpear(K, b, id, reg, t) {
     K.part((s, r) => s >= 35 && s <= 58 && Math.abs(r - .5 - Math.sin(s * .7) * .5) <= (58 - s) * .16 + .4, (s, r, top, bot) => ((s + r) % 4 === 0 ? 'H' : top ? 'h' : bot ? 'H' : 'h'));
     for (const [s, r] of [[36, -3], [38, 4], [34, 5], [40, -3], [33, -2]]) K.px(s, r, 'a');
   } else {   // 갈대밭 창: 잎 모양 창끝
-    K.part((s, r) => s >= 40 && s <= 57 && Math.abs(r - .5) <= Math.sin(Math.min(1, (s - 39) / 18) * Math.PI) * 3.2 * (s > 51 ? (57 - s) / 6 : 1) + .3, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : r < .5 ? 's' : 'S'));
+    K.part((s, r) => s >= 39 && s <= 58 && Math.abs(r - .5) <= Math.sin(Math.min(1, (s - 38) / 20) * Math.PI) * 4.2 * (s > 51 ? (58 - s) / 7 : 1) + .3, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : Math.abs(r - .5) < .6 && s < 54 ? 'd' : r < .5 ? 's' : 'S'));
   }
   if (!b.fixed) waShaftDecor(K, reg, t, 0, 36, .5);
-  if (reg === 3 && !b.fixed) for (const [s, r] of [[44, -7], [50, 6], [53, -5]]) K.px(s, r, 'O');
-  if (reg === 6 && !b.fixed) { K.line(48, -10, 51, -7, 'x'); K.line(51, -7, 49, -6, 'o'); }
+  if (!b.fixed) waSig(K, reg, t, 37.5, .5, 1.6, { k: 1.25, dir: -1 });
   if (reg === 7 && !b.fixed) { K.star(52, -10, true); K.star(42, 9, false); }
+}
+/* ── 권갑 (12/12): 16x16을 키워 쓰던 것을 32x32로. 비스듬히 기운 주먹 무기, 손목 쪽에 지역 표식 ──
+   u·v = 기운 판 좌표(u 오른쪽 위로, v 아래로), 가운데 (16, 16.5) */
+function waFist(K, b, id, reg, t) {
+  const F = b.form, A = F === 'knuckle' ? -.5 : -.12, ca = Math.cos(A), sa = Math.sin(A), CX = 16, CY = 16;
+  const UV = (s, r) => { const x = (s + r) / 2 + 2 - CX, y = (r - s) / 2 + 29 - CY; return [x * ca + y * sa, -x * sa + y * ca]; };
+  const SR = (u, v) => { const x = u * ca - v * sa + CX, y = u * sa + v * ca + CY; return [x - y + 27, x + y - 31]; };
+  const P = (inside, shade) => K.part((s, r) => inside(...UV(s, r)), typeof shade === 'string' ? shade : (s, r, top, bot) => shade(...UV(s, r), top, bot));
+  const metal = (u, v, top, bot) => (top ? 'E' : bot ? 'd' : 's');
+  const stud = (u0, v0, R, c) => P((u, v) => Math.hypot(u - u0, v - v0) <= R, (u, v, top, bot) => (c === 'g' ? (top && !bot ? 'x' : bot ? 'G' : 'g') : top ? 'E' : bot ? 'd' : 'S'));
+  const spike = (u0, v0, du, dv, h) => { const [a0, b0] = SR(u0, v0), [a1, b1] = SR(u0 + du, v0 + dv); K.stroke([[a0, b0], [a1, b1]], [h, .3], (s, r, top) => (top ? 'E' : 'S')); };
+  if (F === 'knuckle') {   // 너클: 손가락 고리 넷, 아래로 손바닥 받침
+    P((u, v) => { const e = Math.hypot(u / 10.6, (v - 3) / 6.4); return v >= 2.6 && e <= 1 && e >= .5; }, (u, v, top, bot) => (top ? 's' : bot ? 'd' : 'S'));   // 손바닥 받침
+    P((u, v) => v >= -.4 && v <= 3.2 && Math.abs(u) <= 12.2, metal);   // 고리를 잇는 판
+    for (let i = 0; i < 4; i++) { const u0 = -9 + i * 6; P((u, v) => { const d = Math.hypot(u - u0, v + .6); return d <= 3.6 && d >= 1.7; }, metal); }
+    if (t >= 2) for (let i = 0; i < 4; i++) spike(-9 + i * 6, -3.6, 0, -2.8, 1.3);   // 고리 위 가시
+    if (t >= 3) stud(0, 6.2, 1.6, 'g');
+    if (!b.fixed) waSig(K, reg, t, ...SR(12.6, 1.4), 0, { k: .9, dir: -1, sides: [1], hang: 1, moon: 0 });
+    return;
+  }
+  if (F === 'claw') {   // 갈퀴손: 팔목 덮개에서 세 갈래 휜 날이 뻗음 (칼처럼 왼쪽 아래 → 오른쪽 위)
+    K.band(3, 17, -4.4, 4.4, (s, r, top, bot) => (bot ? 'W' : 'w'));   // 가죽 팔목
+    for (const s0 of [5, 12]) K.band(s0, s0 + 1.4, -4.8, 4.8, (s, r, top, bot) => (bot ? 'B' : 'b'));   // 쇠 띠
+    K.part((s, r) => s >= 16.5 && s <= 23 && Math.abs(r) <= 5.4 - Math.max(0, s - 21) * .8, (s, r, top, bot) => (top ? 'E' : bot ? 'd' : 's'));   // 손등 판
+    for (const r0 of [-3.6, 0, 3.6]) waBlade(K, 22, r0 === 0 ? 55 : 51, u => 1.35 * (1 - u * .78) + .2, u => r0 - Math.sin(u * Math.PI * .7) * 2.6 - u * 1.2, {});
+    K.disc(19.6, 0, 1.4, (s, r, top, bot) => (top && !bot ? 'x' : bot ? 'G' : 'g'));
+    if (!b.fixed) waSig(K, reg, t, 9, 0, 4, { k: .9, dir: -1 });
+    return;
+  }
+  if (F === 'cestus') {   // 손싸개: 가죽 끈을 감은 주먹(손등이 보임), 마디에 쇠 징, 손목엔 지역 빛 천 띠
+    P((u, v) => v >= 4.6 && v <= 13.4 && Math.abs(u - .4) <= 6.2 + (v - 4.6) * .12, (u, v, top, bot) => (Math.abs(v - 7) < 1.1 ? (bot ? 'A' : 'a') : bot ? 'W' : Math.round(v) % 3 === 0 ? 'W' : 'w'));   // 손목: 가죽과 천 띠
+    P((u, v) => (v >= -6.4 && v <= 5 && Math.abs(u) <= 8.4) || (v < -5 && [-6.3, -2.1, 2.1, 6.3].some(c => Math.hypot(u - c, v + 6.4) <= 2.2)) || Math.hypot((u + 9) / 2.5, (v - .6) / 4) <= 1,
+      (u, v, top, bot) => (bot ? 'W' : Math.abs(((u * .7 + v + 60) % 4.6) - 2.3) < .5 ? 'W' : 'w'));   // 감은 끈
+    for (const c of [-4.2, 0, 4.2]) P((u, v) => v >= -8 && v <= -5 && Math.abs(u - c) <= .45, () => 'W');   // 손가락 사이
+    for (const [u0, v0] of [[-6.3, -6.6], [-2.1, -6.8], [2.1, -6.8], [6.3, -6.6]]) stud(u0, v0, 1.55);
+    if (t >= 3) stud(0, -.4, 1.7, 'g');
+  } else {   // 철권: 접은 손가락 판, 큰 마디 판, 손등 판, 벌어진 손목 덮개
+    P((u, v) => v >= 5 && v <= 13.4 && Math.abs(u - .3) <= 6.4 + (v - 5) * .36, (u, v, top, bot) => (Math.abs(v - 6.6) < .9 ? (bot ? 'A' : 'a') : v >= 12.2 ? (bot ? 'B' : 'b') : top ? 's' : bot ? 'd' : 'S'));   // 손목 덮개: 지역 빛 띠, 끝은 날밑 빛
+    P((u, v) => v >= -2.6 && v <= 5.2 && Math.abs(u) <= 8.4 - Math.max(0, v - 2) * .45, (u, v, top, bot) => (top ? 's' : bot ? 'd' : Math.abs(u) < .6 ? 's' : 'S'));   // 손등
+    P((u, v) => v >= -12 && v <= -4 && Math.abs(u) <= 8.4 && Math.hypot(Math.max(0, Math.abs(u) - 6.3), Math.max(0, -9.8 - v)) <= 2.1,
+      (u, v, top, bot) => (top ? 's' : bot ? 'd' : [-4.2, 0, 4.2].some(c => Math.abs(u - c) < .5) || Math.abs(v + 8) < .5 ? 'd' : 'S'));   // 접은 손가락 판
+    P((u, v) => Math.hypot(u / 9.6, (v + 3.6) / 2.2) <= 1, metal);   // 마디 판
+    P((u, v) => Math.hypot((u + 9.4) / 2.2, (v - .6) / 3.8) <= 1, (u, v, top, bot) => (top ? 's' : bot ? 'd' : 'S'));   // 엄지
+    if (t >= 2) for (const u0 of [-5, 0, 5]) spike(u0, -5.4, 0, -2.6, 1.2);
+    stud(0, 1.6, t >= 3 ? 2 : 1.4, t >= 3 ? 'g' : 'S');
+  }
 }
 const WA_CACHE = new Map();
 function weaponArt(baseId) {
   if (WA_CACHE.has(baseId)) return WA_CACHE.get(baseId);
   const b = typeof BASES !== 'undefined' && BASES[baseId];
   let out = null;
-  const draw = b && b.kind && b.slot === 'main' && ({ stab: waDagger, slash: waSword, cleave: waGreat, staff: waStaff, shoot: waBow, smash: waMace, thrust: waSpear })[b.kind];
-  if (draw) {   // 권갑(fist)은 아직 32x32 그림이 없어 16x16 아이콘을 키워 써요
+  const draw = b && b.kind && b.slot === 'main' && ({ stab: waDagger, slash: waSword, cleave: waGreat, staff: waStaff, shoot: waBow, smash: waMace, thrust: waSpear, fist: waFist })[b.kind];
+  if (draw) {
     const K = waCanvas(), reg = waRegion(b, baseId), t = waTier(b);
     draw(K, b, baseId, reg, t);
     out = { grid: K.g, pal: waPal(b, baseId) };

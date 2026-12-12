@@ -923,7 +923,7 @@
     G.player = M; G.over = false; C = P.C; if (P.ST) ST = P.ST;
     G.enemies = o.noFoes ? [] : E0.map(e => Object.create(e));
     const ks = new Set(M.kh || []); if (GH.key && G.time < GH.keyT) ks.add(GH.key); G.keys = ks; G.mouse = null;
-    COOP_GH = { yaw: M._tyaw != null ? M._tyaw : M.yaw, vol: ghVol(M) };
+    COOP_GH = { yaw: M._tyaw != null ? M._tyaw : M.yaw, vol: ghVol(M), at: M._aim && G.time < M._aim.t ? M._aim : null };   // at: 친구가 LoL식 조준으로 고른 땅 (aim.js, 쏜 뒤 .8초)
     try { fn(M); }
     catch (err) { GH.err++; if (GH.err <= 3) console.warn('coop ghost', err); if (GH.err > 60) { GH.off = true; console.warn('coop ghost off'); } for (const k of GH_MOTION) M[k] = k === 'atkCd' || k === 'lockT' ? 0 : null; }
     finally {
@@ -946,6 +946,7 @@
   // 친구 쪽 신호를 그림자 세계에서 다시 돌림 (매 프레임 ghostTick 안에서)
   function ghAct(M, a) {
     COOP_GH.yaw = a.y != null ? a.y : COOP_GH.yaw; M.yaw = COOP_GH.yaw;
+    if (a.k === 'a' || a.k === 'r') { M._aim = null; COOP_GH.at = null; }   // 평타·모아 치기는 조준한 땅을 버려요
     if (a.k === 'a') {   // 평타: 친구 쪽에서 이미 막는 조건을 지나왔으니 그대로 시작
       M.roll = 0; M.chan = null; M.lockT = 0; M.mv = null; M.leap = null; M.atk = 0; M.atkCd = 0; M.at = null; M.hold = null; M.queued = false;
       attack();
@@ -953,6 +954,7 @@
       M.roll = 0; M.chan = null; M.lockT = 0; M.mv = null; M.leap = null; M.atk = 0; M.atkCd = 0; M.at = null; M.volley = null;
       M.hold = { t: a.t2 || 0 }; holdRelease();
     } else if (a.k === 's' && a.id && typeof SKILLS !== 'undefined' && SKILLS[a.id]) {   // 스킬
+      M._aim = a.ax != null ? { x: a.ax, y: a.ay, t: G.time + .8 } : null; COOP_GH.at = M._aim;   // 조준한 땅 (aim.js): 그 점으로 다시 돌려요
       const ck = G.castKey; G.castKey = a.k2 || ''; if (a.k2) { GH.key = a.k2; GH.keyT = G.time + .4; G.keys.add(a.k2); }
       M.hold = null; M.volley = null;
       try { castSkill(a.id, true); } finally { G.castKey = ck; }

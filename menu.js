@@ -93,12 +93,13 @@ MENU.querySelector('.box').innerHTML = `
     ${row('pet', '펫', '데리고 다닐 펫 · 누를 때마다 다음 펫', '<button type="button" class="sbtn" id="petbtn" data-s="pet">펫</button>')}
     ${row('loot', '아이템 필터 <kbd>G</kbd>', '고른 등급 이하 장비는 떨어지는 자리에서 가루가 돼요 · 더 좋은 장비(▲)·세트는 그대로', seg('loot'))}
     ${row('labels', '몬스터 이름표', '정예·보스 이름은 늘 보여요', seg('labels'))}
+    ${row('aim', '스킬 조준', '멀리 쏘거나 땅을 고르는 스킬: 누르면 땅에 사거리·범위가 보여요 · 클릭해서 쏘기(우클릭·Esc 취소) · 키를 떼면 쏘기 · 바로 쏘기(누르는 순간 커서 자리로)', seg('aim'))}
     <div id="menujoy"></div>
   </section>
   <section class="mtab" data-tab="keys">
     <h3>조작</h3>
     <table class="keys">
-      <tr><td>WASD</td><td>이동</td></tr><tr><td>클릭 · J</td><td>공격 (꾹 눌렀다 떼면 모아 치기)</td></tr><tr><td>우클릭 · 2~9</td><td>스킬 (U 창에서 단축키 칸으로 끌어 놓기)</td></tr>
+      <tr><td>WASD</td><td>이동</td></tr><tr><td>클릭 · J</td><td>공격 (꾹 눌렀다 떼면 모아 치기)</td></tr><tr><td>우클릭 · 2~9</td><td>스킬 (U 창에서 단축키 칸으로 끌어 놓기) · 멀리 쏘는 스킬은 땅에 범위가 보이면 클릭으로 쏘기, 우클릭·Esc 취소, 같은 키를 한 번 더 누르면 커서 자리로 (게임 설정 「스킬 조준」)</td></tr>
       <tr><td>Space · Shift · K</td><td>구르기</td></tr><tr><td>R · C · T · Z</td><td>궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체</td></tr><tr><td>1 / Q</td><td>물약 / 마나 물약</td></tr>
       <tr><td>I · Tab</td><td>가방 (끌어서 장착·정리 · 가방에서 X: 분해 모드)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr><tr><td>U</td><td>숙련도·스킬</td></tr>
       <tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>한 번 누르면 2초 안에 마을로 귀환 (공격·구르기·스킬·맞거나 다시 누르면 취소)</td></tr>
@@ -360,6 +361,8 @@ function refreshSet() {
     const p = el('petbtn'); if (p && typeof petLabel === 'function' && typeof C !== 'undefined' && C) p.textContent = petLabel();
     segFill('loot', [[0, '모두 줍기'], [1, '흔함'], [2, '레어 이하'], [3, '유니크 이하']], lootF);
     segFill('labels', [[1, '켜짐'], [0, '꺼짐']], mobLabels ? 1 : 0);
+    segFill('aim', [['click', '클릭해서'], ['release', '떼면'], ['quick', '바로']], window.Aim ? Aim.mode : 'click');   // 스킬 조준 (aim.js) · 폰은 늘 버튼 끌기라 줄을 숨겨요
+    { const r = Q('.srow[data-row="aim"]'); if (r) r.style.display = touchy() || !window.Aim ? 'none' : ''; }
   } catch (e) {}
 }
 function refreshWho() {
@@ -407,6 +410,7 @@ MENU.addEventListener('click', ev => {
     case 'pet': try { cyclePet(); } catch (e) {} refresh(); break;
     case 'loot': try { setLootF(+v); } catch (e) {} refresh(); break;
     case 'labels': try { if ((v === '1') !== mobLabels) setMobLabels(v === '1'); } catch (e) {} refresh(); break;
+    case 'aim': if (window.Aim) Aim.setMode(v); refresh(); snd(); break;
   }
 });
 MENU.addEventListener('input', ev => {

@@ -713,11 +713,36 @@ LIST = [
     dict(b=17, i0=1, name='sh_ghost_hit', ko='방패: 빛의 방패가 부딪힘', dur=0.7, n=12, pi=0.6, nb=False,
          prompt='A: Magic shield bashing into an enemy, heavy metal clang and energy burst / B: Glowing shield slam, loud metallic impact with a shimmering crackle / C: Shield of light striking hard, deep clang and thud',
          now=[('sh_ghost_hit', 0, 1)], to='SFX sh_ghost_hit'),
+    # 18차 (12/12): 사용자 피드백 — 화염구 모아쏘기·터짐, 지팡이·양손검·한손검 맞는 소리, 활 평타(덜 두껍게)·활 모으기, snipe_shot 다시
+    dict(b=18, i0=13, name='hit_slash', ko='한손검 평타 맞음', dur=0.5, n=12, pi=0.6, nb=False,
+         prompt='A: Sword blade slicing into a monster, quick sharp slash impact with a meaty cut / B: One-handed sword strike hitting an enemy, crisp blade swipe and short fleshy thwack / C: Steel sword cutting through leather and flesh, fast swish ending in a solid hit',
+         now=[('hit_slash', 0, 1)], to='SFX hit_slash (한손검·창 등 베기 평타가 맞을 때)'),
+    dict(b=18, i0=1, name='hit_cleave', ko='양손검 평타 맞음', dur=0.7, n=11, pi=0.6, nb=False,
+         prompt='A: Heavy greatsword cleaving into a monster, deep chopping impact with a meaty crunch / B: Two-handed great sword hitting a body hard, weighty whoosh into a thick cut and thud / C: Massive blade hacking through armor and flesh, powerful low chop impact',
+         now=[('hit_slash', 0, 1)], to='새 SFX hit_cleave (양손검이 맞을 때, 지금은 hit_slash)'),
+    dict(b=18, i0=1, name='hit_staff', ko='지팡이 평타 마력탄 맞음', dur=0.6, n=12, pi=0.6, nb=False,
+         prompt='A: Small fire magic bolt hitting an enemy, short fiery pop and sizzle / B: Magic energy orb impact, soft punchy burst with crackling sparks / C: Little fireball projectile striking a target, quick whump of flame and ember crackle',
+         now=[('hit_slash', 0, 1)], to='새 SFX hit_staff (지팡이 마력탄이 맞을 때, 지금은 칼 소리 hit_slash)'),
+    dict(b=18, i0=1, name='st_cshot', ko='지팡이 모아쏘기 화염구 발사', dur=0.9, n=12, pi=0.6, nb=False,
+         prompt='A: Large fireball launched from a magic staff, roaring whoosh of flame rushing away / B: Charged magic fire orb released, deep fiery burst and swirling flame whoosh / C: Wizard hurling a big fireball, blast of fire thrown forward with a rumbling roar',
+         now=[('orb', 0, 1), ('sk_whoosh', 0, .5)], to='새 SFX st_cshot (지팡이 모아쏘기 발사, 지금은 orb+sk_whoosh)'),
+    dict(b=18, i0=1, name='st_cboom', ko='지팡이 모아쏘기 화염구 터짐', dur=1.6, n=12, pi=0.6, nb=False,
+         prompt='A: Big fireball explosion on impact, fiery boom with roaring flames and crackling embers / B: Magic fire orb bursting wide, punchy explosion and whoosh of flames spreading out / C: Fire spell blast hitting the ground, deep thump explosion with flame burst and debris',
+         now=[('kill_big', 0, .7)], to='새 SFX st_cboom (지팡이 모아쏘기 터짐, 지금은 kill_big/hit_smash)'),
+    dict(b=18, i0=5, name='bow', ko='활 평타 쏘기 (가볍게)', dur=0.5, n=12, pi=0.6, nb=False,
+         prompt='A: Light bow shot, thin crisp bowstring twang and a small arrow swish / B: Short recurve bow releasing an arrow, quick tight string snap, light and airy / C: Arrow loosed from a light hunting bow, clean high twang with a fast whizz',
+         now=[('bow', 0, 1)], to='SFX bow (활 평타)'),
+    dict(b=18, i0=1, name='bw_hold', ko='활 모으기 (시위 당김)', dur=1.0, n=12, pi=0.6, nb=False,
+         prompt='A: Bowstring slowly pulled back, wooden bow creaking under rising tension / B: Archer drawing a longbow to full draw, taut string stretching with soft creak and faint rising hum / C: Bow being drawn and held, tight string tension creaking, energy building up',
+         now=[('draw', 0, 1)], to='새 SFX bw_hold (활 모으기, 지금은 draw)'),
+    dict(b=18, i0=13, name='snipe_shot', ko='활 저격 발사 (덜 모음, 다시)', dur=0.8, n=12, pi=0.6, nb=False,
+         prompt='A: Powerful longbow arrow released, crisp heavy string snap followed by the arrow zipping away fast / B: Strong bow shot, tight bowstring crack and sharp whistling arrow flight / C: Archer loosing a charged arrow, punchy twang and piercing air rush, dry and close',
+         now=[('snipe_shot', 0, 1)], to='SFX snipe_shot (덜 모은 저격)'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리', 16: '스킬 연출 다시 뽑기 · 진짜 날갯짓', 17: '활·격투·방패 스킬 전용 효과음 (5번째 묶음)'}
+TITLES = {18: '화염구·무기 타격·활 소리 다시 (사용자 피드백)', 1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리', 16: '스킬 연출 다시 뽑기 · 진짜 날갯짓', 17: '활·격투·방패 스킬 전용 효과음 (5번째 묶음)'}
 
 
 def gen(names):

@@ -72,7 +72,7 @@
     },
     // 3 창잡이: 창을 세워 쥐고 왼손은 허리에, 어둠 쪽을 천천히 살펴요
     (s, t, L) => {
-      const hand = L(.2, .44, 1.4), tip = L(.25, .48, 3.3);
+      const hand = L(.2, .44, 1.4), tip = L(.26, .49, 3.9);   // 긴 창(12/12): 손에서 창끝까지 SP_LEN
       return { pose: { stance: .3, crouch: .03, look: Math.sin(t * .42) * .8, ikR: hand, ikRW: 1, ikL: L(-.06, -.42, 1.34), ikLW: .85 }, hold: { ref: hand, tip, ground: true } };
     },
     // 4 도적: 상자 위에 걸터앉아 단검을 던져 올렸다 받아요
@@ -206,7 +206,7 @@
     const tip = H.handle && !H.away ? lerp3(tip0, rest, e) : r > 0 && !H.handle ? lerp3(tip0, rest, e) : tip0;
     drawHeld(item, h0, tip, fig.fx, fig.fy);
     if (H.ground && r < .5) {   // 땅에 짚은 자루: 손 아래 자루를 땅까지 늘여요 (창·지팡이)
-      const d = sub3(tip, h0), n = Math.hypot(...d) || 1, back = kind === 'staff' ? .75 : .7, b = [h0[0] - d[0] / n * back, h0[1] - d[1] / n * back, h0[2] - d[2] / n * back];
+      const d = sub3(tip, h0), n = Math.hypot(...d) || 1, back = kind === 'staff' ? .75 : kind === 'thrust' ? SP_BACK : .7, b = [h0[0] - d[0] / n * back, h0[1] - d[1] / n * back, h0[2] - d[2] / n * back];
       if (b[2] > .05) capsule(b, [b[0] - d[0] / n * (b[2] / Math.max(.2, d[2] / n)), b[1] - d[1] / n * (b[2] / Math.max(.2, d[2] / n)), 0], .045, .045, () => BASES[item.base].shaft || WOOD, 'wood');
     }
     if (Q.extra && r < .3) Q.extra(fig);
@@ -466,7 +466,7 @@
   }
   const toClient = (M, sx, sy) => [M.ox + (sx - viewX) * M.c, M.oy + (sy - viewY) * M.c];
   const toScene = (M, cx, cy) => [(cx - M.ox) / M.c + viewX, (cy - M.oy) / M.c + viewY];
-  const topZ = s => s.actor ? 2.75 : s.tz || [1.95, 2.7, 1.55, 3.45, 2.6, 2.05, 2.6, 2.55][s.i];   // 머리나 세운 무기 끝
+  const topZ = s => s.actor ? 2.75 : s.tz || [1.95, 2.7, 1.55, 4.05, 2.6, 2.05, 2.6, 2.55][s.i];   // 머리나 세운 무기 끝
   function pickAt(cx, cy) {
     const M = mapper(), [sx, sy] = toScene(M, cx, cy);
     let best = -1, bd = 1e9;
@@ -693,7 +693,7 @@
       return { pose: { ...SEAT, shift: -.04, lean: .22 + br * .02, look: Math.sin(t * .35) * .4, ikR: grip, ikRW: 1, ikL: L(.54, -.02, 1.22 + br * .01), ikLW: 1 }, hold: { ref: grip, tip } }; },
     smash: POSES[2],
     // 창: 앉아서 창을 세워 쥐고, 왼손은 무릎에
-    thrust: (s, t, L) => { const hand = L(.26, .4, 1.06), tip = L(.32, .46, 2.95);
+    thrust: (s, t, L) => { const hand = L(.26, .4, 1.06), tip = L(.33, .47, 3.56);
       return { pose: { ...SEAT, lean: .14, look: Math.sin(t * .42) * .6, ikR: hand, ikRW: 1, ikL: L(.54, -.24, .84), ikLW: .8 }, hold: { ref: hand, tip, ground: true } }; },
     stab: POSES[4],
     shoot: POSES[5],
@@ -705,7 +705,7 @@
     fist: (s, t, L) => { const c = (t / 3.4) % 1, hit = c > .7 && c < .84 ? Math.sin((c - .7) / .14 * Math.PI) : 0, palm = L(.52, -.06, 1.02), fR = lerp3(L(.48, .2, .98), L(.56, -.01, 1.06), hit);
       return { pose: { ...SEAT, lean: .3, look: -.1, ikR: fR, ikRW: 1, ikL: palm, ikLW: 1 }, hold: { fist: true } }; },
   };
-  const SEL_TZ = { slash: 1.95, cleave: 1.95, smash: 1.55, thrust: 2.95, stab: 2.6, shoot: 2.05, staff: 2.3, fist: 1.95 };
+  const SEL_TZ = { slash: 1.95, cleave: 1.95, smash: 1.55, thrust: 3.6, stab: 2.6, shoot: 2.05, staff: 2.3, fist: 1.95 };
   // 자리 (불 기준 U 오른쪽, V 화면 아래): 사람 수마다
   const SEL_SEATS = [[[-1.6, -2.4]], [[-1.75, -2.5], [1.75, -2.5]], [[-1.75, -2.55], [1.8, -2.5], [-3.35, .15]]];   // 불 뒤 양옆 둘(불꽃에 안 가리게) + 왼쪽 앞 하나
   let SEL = null;

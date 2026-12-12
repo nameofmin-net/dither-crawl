@@ -24370,18 +24370,18 @@ const SFX = {
   fs_dash: { L: [[['fdash'], .42], [['cloth1', 'cloth2'], .22]], syn: .2, rate: [.95, 1.12] },
   fs_bell: { L: [[['fbell'], .62]], syn: 0, rate: [.98, 1.02] },   // 천수: 큰 범종 '데엥—' (tools/bellgen.py)
   fs_ding: { L: [[['fbell_s'], .4]], syn: 0, rate: [.97, 1.04] },   // 작은 싱잉볼 '딩'
-  fs_rush: { L: [[['fdash'], .5], [['whoosh_big', 'whoosh_big2'], .34, 0, .92], [['cloth1', 'cloth2'], .2], [['deep1'], .16, .03]], syn: 0, rate: [.94, 1.02] },   // 정권 돌진: 낮게 파고드는 '후웅'
+  fs_rush: { L: [[['el_fs_rush'], .414]], syn: 0, rate: [.97, 1.03] },   // 격투: 정권 돌진 (12/12 일레븐랩스 17차)
   fs_finger: { L: [[['wave_whoosh'], .42, 0, .78], [['whoosh_big', 'whoosh_big2'], .34, 0, 1.12], [['fbell_s'], .3, .02, .62], [['boom_dull'], .32, .04]], syn: 0, rate: [.96, 1.02] },   // 불상의 검결: 큰 바람·낮은 싱잉볼·둔한 쿵
   fs_heaven: { L: [[['wave_whoosh'], .4, 0, .62], [['riser'], .16, 0, .72], [['fbell_s'], .24, .02, .5], [['whoosh_big', 'whoosh_big2'], .4, .42, .74]], syn: 0, rate: [.96, 1.02] },   // 여래신장(12/5): 불상이 손바닥을 하늘 높이 들어 올리는 낮게 차오르는 바람 → 떨어지는 큰 바람
-  fs_crush: { L: [[['boom'], .55], [['land_heavy'], .55, 0, .8], [['deep1'], .5, .01], [['fsmash'], .38, 0, .7], [['crush'], .34, .02], [['rubble'], .42, .06], [['rumble'], .32, .1]], syn: 0, rate: [.84, .9], duck: .6 },   // 거대한 손바닥이 땅을 짓누름: '쾅—' 땅 울림
-  fs_ki: { L: [[['shim_soft'], .58, .02], [['riser'], .31, .05, .8]], syn: 0, rate: [.98, 1.02] },   // 장풍 모으기: 차오르는 기 (12/11 싱잉볼 '딩' 뺌)
+  fs_crush: { L: [[['el_fs_crush'], .54]], syn: 0, rate: [.97, 1.03], duck: .6 },   // 격투: 거대한 손바닥이 짓누름 (여래신장) (12/12 일레븐랩스 17차)
+  fs_ki: { L: [[['el_fs_ki'], .303]], syn: 0, rate: [.97, 1.03] },   // 격투: 장풍 모으기 (12/12 일레븐랩스 17차)
   fs_palm_boom: { L: [[['el_fs_palm_boom'], .359]], syn: 0, rate: [.97, 1.03] },   // 장풍 꽉 채워 쏨 (12/11 일레븐랩스, 딩·범종 대신)
   fs_dash_hit: { L: [[['el_fs_dash_hit'], .432]], syn: 0, rate: [.97, 1.03] },   // 정권 돌진 끝 큰 주먹 (12/11 일레븐랩스, fs_finger·범종 대신)
   fs_breath_on: { L: [[['el_fs_breath_on'], .367]], syn: 0, rate: [.98, 1.02] },   // 호흡 가다듬기 (12/11 일레븐랩스, 딩 대신)
   fs_guard_on: { L: [[['el_fs_guard_on'], .291]], syn: 0, rate: [.97, 1.03] },   // 철벽 막기: 묵직한 기막 '웅' (12/11 일레븐랩스, 딩·쿵 대신)
   fs_iron_on: { L: [[['el_fs_iron_on'], .284]], syn: 0, rate: [.97, 1.03] },   // 금강신: 낮게 차오르는 묵직한 바람 (12/11 일레븐랩스, 딩 대신)
-  sh_ghost: { L: [[['sk_ward'], .32], [['shimmer'], .24, .02], [['clang_h'], .2, .04, .78]], syn: 0, rate: [.96, 1.04] },   // 빛의 방패가 맺힘: 맑은 울림 + 낮은 쇳소리
-  sh_ghost_hit: { L: [[['clang_big'], .42, 0, .82], [['imp_df', 'imp_ds'], .45], [['deep1'], .22, .01], [['shimmer'], .18, .03, 1.2]], syn: 0, rate: [.94, 1.04] },   // 빛의 방패가 부딪힘: '쾅-챙'
+  sh_ghost: { L: [[['el_sh_ghost'], .4]], syn: 0, rate: [.97, 1.03] },   // 방패: 빛의 방패가 맺힘 (12/12 일레븐랩스 17차)
+  sh_ghost_hit: { L: [[['el_sh_ghost_hit'], .274]], syn: 0, rate: [.97, 1.03] },   // 방패: 빛의 방패가 부딪힘 (12/12 일레븐랩스 17차)
   crit: { L: [[['imp_hh'], .75], [['shimmer'], .3, .02]], syn: .5 },
   shell: { L: [[['el_shell'], .224]], syn: 0 },
   block: { L: [[['el_block'], .184]], syn: 0 },
@@ -24519,8 +24519,8 @@ const SFX = {
   dragon_roar: { L: [[['el_dragon_roar'], .481]], syn: 0, rate: [.97, 1.03] },   // 용의 포효 (12/12 일레븐랩스 15차)
   wave_whoosh: { L: [[['el_wave_whoosh'], .383]], syn: 0, rate: [.95, 1.02] },   // 큰 바람 덩이가 밀려감 (12/12 일레븐랩스 16차)
   // 모아쏘기 빛 날개 (12/4, 있던 샘플 겹침): 돋아남 = 옷깃·작은 바람·옅은 반짝, 다 모음 = 싱잉볼·반짝·성가 빛, 쏨 = 활·큰 바람(끝까지 모으면 빛줄기·종까지)
-  hawk_cry: { L: [[['hawk_cry'], .5]], syn: 0, rate: [.94, 1.08] },
-  snipe_wing: { L: [[['cloth1', 'cloth2'], .3], [['whoosh_m'], .25, .02, .8], [['shim_soft'], .22, .06]], syn: 0, rate: [.95, 1.05] },
+  hawk_cry: { L: [[['el_hawk_cry'], .318]], syn: 0, rate: [.97, 1.03] },   // 활: 매 울음 (매 소환) (12/12 일레븐랩스 17차)
+  snipe_wing: { L: [[['el_snipe_wing'], .28]], syn: 0, rate: [.97, 1.03] },   // 활: 저격 날개 펼침 (12/12 일레븐랩스 17차)
   snipe_full: { L: [[['el_snipe_full'], .358]], syn: 0, rate: [.98, 1.02] },   // 금빛 날개 한 번 퍼덕 (12/11 일레븐랩스, 싱잉볼 대신)
   snipe_shot: { L: [[['bow1', 'bow2'], .55], [['wave_whoosh'], .45, .01], [['cloth1', 'cloth2'], .3, 0, .7]], syn: 0, rate: [.95, 1.05] },
   snipe_shot_full: { L: [[['bow1', 'bow2'], .6], [['wave_whoosh'], .55, .01], [['whoosh_big'], .35, .02, 1.2], [['sk_beam_on'], .35, .03]], syn: 0, rate: [1, 1], duck: .5 },   // 12/11 빛의 종 겹 뺌
@@ -24529,25 +24529,25 @@ const SFX = {
   bw_kick: { L: [[['fkick'], .5], [['imp_ms', 'imp_mf'], .42], [['cloth1', 'cloth2'], .22]], syn: 0, rate: [.92, 1.02] },
   bw_slide: { L: [[['sand_slide'], .42], [['cloth1', 'cloth2'], .3], [['whoosh_m'], .25]], syn: 0, rate: [1.05, 1.15] },
   bw_cloth: { L: [[['cloth1', 'cloth2'], .32]], syn: 0, rate: [.95, 1.1] },
-  bw_chain: { L: [[['chain_rattle'], .28]], syn: 0, rate: [1.1, 1.25] },
-  bw_trap_slide: { L: [[['grind_metal'], .28], [['sand_slide'], .32], [['chain_rattle'], .2, .05]], syn: 0, rate: [1.1, 1.2] },
-  bw_trap_set: { L: [[['latch'], .5], [['metal_step'], .42], [['clang1', 'clang2'], .22, .02, 1.3]], syn: 0, rate: [.95, 1.05] },
-  bw_trap_snap: { L: [[['clang_big'], .45], [['latch'], .4], [['imp_hf'], .42], [['metal_thud'], .3, .01]], syn: 0, rate: [.95, 1.05] },
-  bw_creak: { L: [[['wood_creak'], .45], [['draw'], .32]], syn: 0, rate: [.82, .92] },   // 활이 휘는 삐걱
+  bw_chain: { L: [[['el_bw_chain'], .189]], syn: 0, rate: [.97, 1.03] },   // 활: 덫 사슬 (12/12 일레븐랩스 17차)
+  bw_trap_slide: { L: [[['el_bw_trap_slide'], .307]], syn: 0, rate: [.97, 1.03] },   // 활: 덫이 미끄러져 감 (12/12 일레븐랩스 17차)
+  bw_trap_set: { L: [[['el_bw_trap_set'], .297]], syn: 0, rate: [.97, 1.03] },   // 활: 덫 설치 (12/12 일레븐랩스 17차)
+  bw_trap_snap: { L: [[['el_bw_trap_snap'], .357]], syn: 0, rate: [.97, 1.03] },   // 활: 덫이 물음 (12/12 일레븐랩스 17차)
+  bw_creak: { L: [[['el_bw_creak'], .419]], syn: 0, rate: [.97, 1.03] },   // 활: 활이 휘는 삐걱 (12/12 일레븐랩스 17차)
   bw_kb_shot: { L: [[['el_bow_heavy'], .95], [['boom_dull'], .35, .01], [['imp_df'], .25]], syn: 0, rate: [.86, .93] },   // 12/11 일레븐랩스 굵은 시위를 낮게
-  bw_kb_hit: { L: [[['imp_hf', 'imp_hh'], .55], [['boom_dull'], .42], [['deep1'], .22, .01]], syn: 0, rate: [.9, 1] },
-  bw_bowl: { L: [[['imp_hf', 'imp_hh'], .5], [['boom_dull'], .32], [['cloth1', 'cloth2'], .2]], syn: 0, rate: [.95, 1.1] },
-  bw_pierce: { L: [[['bow1', 'bow2'], .5], [['sk_beam'], .3, .01], [['whoosh_s'], .35, .01], [['shim_soft'], .25, .03]], syn: 0, rate: [1.12, 1.2] },
-  bw_shim: { L: [[['shim_soft'], .32]], syn: 0, rate: [1, 1.12] },
-  bw_lob: { L: [[['bow1', 'bow2'], .45], [['whoosh_s'], .3, .05, .8]], syn: 0, rate: [.95, 1.05] },
-  bw_smoke_pop: { L: [[['poof'], .5], [['sk_smoke'], .42], [['boom_dull'], .2]], syn: 0 },
+  bw_kb_hit: { L: [[['el_bw_kb_hit'], .515]], syn: 0, rate: [.97, 1.03] },   // 활: 넉백 화살 맞음 (12/12 일레븐랩스 17차)
+  bw_bowl: { L: [[['el_bw_bowl'], .365]], syn: 0, rate: [.97, 1.03] },   // 활: 날아간 몹끼리 부딪힘 (12/12 일레븐랩스 17차)
+  bw_pierce: { L: [[['el_bw_pierce'], .687]], syn: 0, rate: [.97, 1.03] },   // 활: 관통 화살 (12/12 일레븐랩스 17차)
+  bw_shim: { L: [[['el_bw_shim'], .208]], syn: 0, rate: [.97, 1.03] },   // 활: 관통 화살 반짝 (12/12 일레븐랩스 17차)
+  bw_lob: { L: [[['el_bw_lob'], .361]], syn: 0, rate: [.97, 1.03] },   // 활: 연막 화살 곡사 (12/12 일레븐랩스 17차)
+  bw_smoke_pop: { L: [[['el_bw_smoke_pop'], .28]], syn: 0, rate: [.97, 1.03] },   // 활: 연막 터짐 (12/12 일레븐랩스 17차)
   bw_mark_hit: { L: [[['sk_curse'], .396], [['imp_lh'], .33]], syn: 0 },   // 12/12 빛의 종 겹 뺌
   bw_heavy_shot: { L: [[['el_bow_heavy'], .72], [['boom'], .25, .01], [['deep1'], .25, .01]], syn: 0, rate: [.95, 1.02], duck: .4 },   // 12/11 일레븐랩스 bow_heavy 4 (굵은 시위·삐걱·화살 바람) + 쿵
-  bw_pin: { L: [[['metal_thud'], .45], [['imp_hf'], .4], [['rubble'], .2, .03]], syn: 0 },
+  bw_pin: { L: [[['el_bw_pin'], .348]], syn: 0, rate: [.97, 1.03] },   // 활: 무거운 화살이 땅에 박힘 (12/12 일레븐랩스 17차)
   bw_wing: { L: [[['el_bw_wing'], .219]], syn: 0, rate: [.94, 1.04] },   // 날갯짓 한 번 '푸웅' (12/12 일레븐랩스 16차, 천 펄럭+바람 합성 대신)
-  bw_sky_up: { L: [[['bow1', 'bow2'], .45], [['wave_whoosh'], .35, .01, 1.3], [['sk_beam_on'], .3, .03], [['sparkle'], .2, .08]], syn: 0, rate: [1, 1.05] },
-  bw_seek_launch: { L: [[['bow1', 'bow2'], .4], [['whoosh_s'], .25, .02, 1.2], [['shim_soft'], .15, .04]], syn: 0, rate: [1.05, 1.15] },
-  bw_holy_boom: { L: [[['imp_lf'], .4], [['sparkle'], .3], [['boom_dull'], .2]], syn: 0, rate: [1, 1.15] },
+  bw_sky_up: { L: [[['el_bw_sky_up'], .481]], syn: 0, rate: [.97, 1.03] },   // 활: 하늘로 쏘아 올림 (화살비) (12/12 일레븐랩스 17차)
+  bw_seek_launch: { L: [[['el_bw_seek_launch'], .4]], syn: 0, rate: [.97, 1.03] },   // 활: 유도 화살 발사 (12/12 일레븐랩스 17차)
+  bw_holy_boom: { L: [[['el_bw_holy_boom'], .22]], syn: 0, rate: [.97, 1.03] },   // 활: 빛 화살 터짐 (12/12 일레븐랩스 17차)
   bw_judg: { L: [[['el_holy_pillar'], .5], [['deep1'], .3, .02]], syn: 0, rate: [.98, 1.02], duck: .5 },   // 심판의 빛기둥 (12/11 일레븐랩스 holy_pillar 3: 성가가 내리꽂혀 쿵·종)
   bw_halo: { L: [[['el_bw_halo'], .309], [['el_bw_halo_wing'], .309]], syn: 0, rate: [.97, 1.03] },   // 활 날개·후광이 펼쳐질 때: 15차 6번(빛이 펼쳐짐)에 16차 21번(날개 퍼덕)을 겹침 (12/12 일레븐랩스)
   coin_ring: { L: [[['el_coin_ring'], .348]], syn: 0, rate: [.97, 1.03] },   // 금화 울림 (12/12 일레븐랩스 15차)

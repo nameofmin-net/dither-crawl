@@ -549,3 +549,11 @@
 - 고른 것: fireball_boom 16·wave_whoosh 17·growl 14·bw_wing 1 → `el_*` 하나짜리. flash_step은 지금 그대로. bw_halo는 "지금 것과 섞기": 15차 6번(el_bw_halo)과 16차 21번(el_bw_halo_wing)을 같은 크기로 겹침
 - 크기: 예전과 같은 LUFS ±0.2(fireball_boom −20.2·wave_whoosh −23.7·growl −25.4·bw_wing −29.3·bw_halo −24.1). growl·fireball_boom의 신스 겹(syn .3)은 뺌
 - 확인: train.html 헤드리스에서 바뀐 5종 sound()가 울림, el_* 102개 디코드, 오류 0, node --check
+
+## 12/12 일레븐랩스 효과음 — 17차 (활·격투·방패 스킬 전용 28개)
+- 소리 목록 5번째 묶음: 활 bw_* 19개·snipe_wing·snipe_shot·hawk_cry, 격투 fs_dash·fs_rush·fs_ki·fs_crush, 방패 sh_ghost·sh_ghost_hit. 글 셋(A/B/C)×3개(마지막 넷은 ×4), CLAP으로 종소리·음악·목소리 섞인 것과 무음(덫 물음 둘·연막 셋 등) 32개를 prev/drop17로 뺌. 미리듣기 https://claude.ai/artifact/DxRmFcLewoh25jLesBE9YA
+- 사용자 "실제로 안 쓰는 소리도 있는 것 같은데": 28개 모두 지금 스킬에서 불림(bw_bowl은 넉백 몹끼리 부딪힐 때, bw_trap_snap은 덫에 걸릴 때, bw_holy_boom은 폭발 연사 빛 화살, snipe_shot은 덜 모은 모아쏘기, hawk_cry는 정령 매 궁극기로 작게)
+- 고른 것 22개 → `el_*` 하나짜리: bw_chain 2·bw_trap_slide 1·bw_trap_set 4·bw_trap_snap 9·bw_creak 2·bw_kb_hit 4·bw_bowl 2·bw_pierce 2·bw_shim 8·bw_lob 1·bw_smoke_pop 2·bw_pin 3·bw_sky_up 7·bw_seek_launch 3·bw_holy_boom 8·snipe_wing 9·hawk_cry 5·fs_rush 6·fs_ki 11·fs_crush 11(duck .6 그대로)·sh_ghost 12·sh_ghost_hit 3
+- 그대로: fs_dash(지금), bw_fan·bw_kick·bw_slide·bw_cloth(고르지 않음). 다시: snipe_shot → 다음 묶음에
+- 크기: 예전과 같은 LUFS ±0.2(tools/elevensfx.py lufs로 잼, 예: bw_chain −30.6·bw_pierce −22.3·fs_crush −21.0·sh_ghost_hit −26.7)
+- 확인: train.html 헤드리스에서 바뀐 22종 sound()가 울림, el_* 124개 디코드, 오류 0, node --check

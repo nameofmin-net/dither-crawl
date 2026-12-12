@@ -710,3 +710,10 @@
 - 도감: GAL_SK_DIST sl_judge 4, 간격 2.5, GIF sl_judge·cl_u_exec 다시
 - 시험: /tmp 하네스(train.html에서 castSkill, 보는 방향 넷)로 5자루가 등 뒤에 줄지어 뜨고 날아가 허수아비를 맞힘(×5)·페이지 오류 없음, tools/aim/pc.js 22·phone.js 8 통과
 - 고침(사용자 "좀 별론데... 형체없이 반투명하고 얇아야함", "푸른 불꽃으로만 이루어진 느낌으로"): 단단한 날·테두리·보석·자루 그림을 빼고 xsShape(가는 칼 모양까지 거리: 날 반폭 .3·가로막이 1.2·자루·자루 끝) + 자루 쪽으로 흐르는 noise 두 겹으로 불꽃 세기를 내어 XS_BF(짙은 푸른 끝 → 하얀 심) 여섯 단을 fsInkA로(뒤가 비쳐요). 바깥 불꽃 혀는 자루 쪽으로 기울고(떨어질 땐 위, 날아갈 땐 뒤), 자루 끝 너머 XS_FL 1.15까지 타올라요. 두 스킬 모두 푸른 불티가 피어올라요. XS_TEAL·XS_HILT 없앰, 심판의 검 작은 칼 wk 1.5·g 1.7
+
+## 12/12 한손검·방패 든 모습 (사용자: "방패랑 한손검 든 모습 고도화")
+- 방패 그림 새로(game.js drawShield 블록, 예전 obb 셋+공 하나): 평면 방패 한 장을 픽셀마다 칠하는 sbPaint(앞면·뒷면·테두리 옆벽, 보이는 면만, 1/(S·1.8) 간격, 한 번 약 0.1ms). 모양 SB_FORM(round 원·kite 연 모양·tower 큰 네모, 볼록 dome), 방패마다 SHIELD_LOOK(무늬 planks 판자·chevron·bend·cross+보석·turtle 거북 등·reeds 갈대 엮음·ice 얼음 띠·obsidian 흑요석 빛줄·bolt 번개·stars·shell 껍데기·bricks 돌벽, 테두리 쇠/금/뼈/가죽·가운데 혹 boss·가시·징·빛 glow). 뒷면은 가죽 손잡이 끈 둘·판자 결. 바닥에 세운 방패(camp.js 모닥불가)는 mount 없이 똑바로 세워 바닥에 닿게
+- 팔에 거는 법: drawShield(hand, look, item, {elbow, chest})면 팔뚝(팔꿈치→손 .64 자리)에 걸고 면은 몸 바깥+앞(look.f ·.7), 옆·뒤를 볼 때 화면 쪽으로 조금 돌려(SB_CAM, 최대 .8) 면이 보이게. 던진 방패(G.discs)는 drawShieldDisc(눕혀 돌림, 낀 방패 그림 그대로)
+- 자세 SB_REST(한손검+방패, 쉬는 중. 단검+방패는 단검 자세에 방패만 앞으로): 방패를 앞으로 내밀어 몸을 가리고(왼손 L, 걸을 땐 LW) 검은 오른쪽 옆에 세워 듦(R·날 방향 Rd), 무릎 굽힘 .22·앞 기울기 .12·발 벌림 .36·왼어깨 앞 twist .3. sbRestK = dgRestK처럼 서 있으면 차오르고 움직이거나 스킬·구르기 중이면 풀림. 평타 때는 방패가 그 자리에서 당김/벰/거둠에 맞춰 조금씩 밀림(drawHero 방패 가드 블록), weaponTip도 쉬는 칼 방향 따라감
+- 시험: `node tools/heroshot/turn.js sheet out.png`(8방향 줄: 서기·걷기·당김·벰), `… shields out.png`(방패 15종), `FRAMES=폴더 … gif x 0,1,2,3,4,5,6,7` + `python3 tools/heroshot/grid.py`로 전후 움짤(ROOT=예전 판 worktree). 한손검 스킬 32개 + 평타 페이지 오류 0, index·gallery 열기 오류 0. 사진은 프로젝트 파일 sword-shield/
+- 남은 것: 도감 스킬 GIF(gallery-skills)는 예전 방패 모습 그대로(필요하면 `node tools/skillgif/record.js sl_ sh_`)

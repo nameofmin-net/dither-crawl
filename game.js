@@ -13789,7 +13789,7 @@ function drawSkillFx() {
   if (p.steadyT > 0) ring(p.x, p.y, .6, 12, [230, 210, 160], true);
   for (const tr of G.traps) { const op = tr.arm ? EASE.outQuad(clamp((G.time - tr.arm + .16) / .16, 0, 1)) : 1; drawTrapJaws(tr.x, tr.y, tr.yaw || 0, 1 - op, op >= 1 && (G.time - (tr.set || 0)) % 1.4 < .12); }   // 덫: 미끄러져 와 '철컥' 벌어지고, 1.4초마다 반짝
   for (const tr of G.trapsShut || []) { const u = (G.time - tr.snap) / .08, e = tr.e, x = e && alive(e) ? e.x : tr.x, y = e && alive(e) ? e.y : tr.y; drawTrapJaws(x, y, tr.yaw || 0, Math.min(1, u), u < 1.5); }
-  for (const d of G.discs) { sphere(d.x, d.y, d.z, .22, BASES[C.equip.off ? C.equip.off.base : 'shd_001'].color || [150, 120, 90], 'solid'); sphere(d.x + Math.cos(d.spin) * .12, d.y + Math.sin(d.spin) * .12, d.z + .05, .07, [220, 220, 230], 'gloss'); }
+  for (const d of G.discs) drawShieldDisc(d.x, d.y, d.z, d.spin, C.equip.off && BASES[C.equip.off.base].slot === 'off' ? C.equip.off : { base: 'shd_001' });   // 던진 방패: 든 방패 그대로 누워서 돌며 날아가요
   if (p.barrier > 0) drawShieldDome(p, t);
   if (p.veilT > 0) { const pts = []; for (let k = 0; k < 40; k++) { const a = k * 2.4 + t * 2, r = .3 + (k % 5) * .1, q = project(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, .2 + (k % 9) * .17); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, rgb(70, 60, 110)); }
   if (p.ripT > 0 || p.reflectT > 0) ring(p.x + Math.cos(p.yaw) * .7, p.y + Math.sin(p.yaw) * .7, .35 + Math.sin(t * 20) * .05, 10, p.reflectT > 0 ? [220, 240, 255] : [255, 200, 120], true);
@@ -19220,6 +19220,10 @@ function heroPoseBase(p) {
     const D = DG_REST, w = p.dgW = EASE.inOutQuad(dgRestK(p)) * (1 - K);
     idle.crouch += D.crouch * w; idle.lean += D.lean * w; idle.stance = lerp(idle.stance, D.stance, w); idle.twist += D.twist * w; idle.look -= D.twist * w * .6; idle.shift += D.shift * w;
   } else p.dgW = 0;
+  if (shield && !bow && (kind === 'slash' || kind === 'stab')) {   // 방패 자세: 왼발·왼어깨를 앞으로, 무릎을 굽혀 방패 뒤로 몸을 낮춰요 (손은 drawHero가 SB_REST로)
+    p.sbW = EASE.inOutQuad(sbRestK(p));
+    if (kind === 'slash') { const D = SB_REST, w = p.sbW * (1 - K); idle.crouch += D.crouch * w; idle.lean += D.lean * w; idle.stance = lerp(idle.stance, D.stance, w); idle.twist += D.twist * w; idle.look -= D.twist * w * .6; idle.shift += D.shift * w; }
+  } else p.sbW = 0;
   if (p.atk > 0 && p.act) {
     const P = ACT_POSES[p.act.kind === 'fist' && fistForm(p.act) !== 'jab' ? 'fist_' + fistForm(p.act) : p.act.form === 'sweep' ? 'cleave' : p.act.kind] || ACT_POSES.slash, ph = swingPhase(p);
     let wind = { ...P.WIND }, cut = { ...P.CUT };
@@ -20753,6 +20757,16 @@ function dgRestK(p) {   // 다른 몸짓(격투 몸짓·돌진·도약·구르�
   const busy = p.mv || p.dash || p.charge || p.leap || p.roll > 0 || p.heldZ > 0 || on(p.sPose) || on(p.skAnim) || p.chan || G.pro;
   return p.dgK = clamp((p.dgK ?? 1) + (busy ? -dt * 8 : dt * 3), 0, 1);
 }
+/* 방패 자세 (12/12 사용자: 방패랑 한손검 든 모습 고도화): 한손검과 방패를 들고 서 있으면 무릎을 굽혀 왼발·왼어깨를 앞으로 내밀고 방패를 가슴 앞에 세워 몸을 가려요.
+   칼은 오른쪽 어깨 옆에서 칼끝을 앞·위로 치켜들어 방패 너머로 겨눠요. 걸으면 방패는 앞에 든 채 조금 내리고(걸음마다 들썩) 칼 팔은 예전처럼 흔들어요.
+   단검 + 방패도 방패 팔은 이 자세(몸·오른손은 단검 암습 자세). crouch·lean·stance·twist·shift: 몸(쉬는 자세에 더함),
+   L·R: 손 자리(앞·오른쪽·높이, drawHero W0), LW: 걸을 때 방패 손, Rd: 칼끝 방향(앞·오른쪽·위) */
+const SB_REST = { crouch: .22, lean: .12, stance: .36, twist: .3, shift: .03, L: [.56, -.02, 1.92], LW: [.46, -.14, 1.6], R: [.2, .66, 1.66], Rd: [.25, .42, .88] };
+function sbRestK(p) {   // 다른 몸짓(돌진·도약·구르기·스킬 자세·채널링·프롤로그) 동안엔 빨리 풀고, 끝나면 .3초쯤에 다시 잡아요 (dgRestK와 같음)
+  const now = G.time, dt = clamp(now - (p.sbT ?? now), 0, .1), on = a => a && now - a.t0 < a.T; p.sbT = now;
+  const busy = p.mv || p.dash || p.charge || p.leap || p.roll > 0 || p.heldZ > 0 || on(p.sPose) || on(p.skAnim) || p.chan || G.pro;
+  return p.sbK = clamp((p.sbK ?? 1) + (busy ? -dt * 8 : dt * 3), 0, 1);
+}
 function hold2h(p, fx, fy, kind) {
   const H = HOLD2H, K = p.gaitK || 0, g = p.walk || 0, sx = -fy, sy = fx;
   const bob = Math.abs(Math.cos(g)) * .05 * K, sw = Math.cos(g) * .1 * K;   // 걸으면 걸음마다 살짝 들썩이고 칼끝이 좌우로 흔들려요
@@ -20784,6 +20798,10 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
     if (kindName === 'stab' && p.dgW > 0) {   // 단검 암습 자세: 앞손 칼끝은 적 쪽으로, 뒷손 칼끝은 뒤로 (DG_REST)
       const t = out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * .15 - bob * .5, K)), D = sd > 0 ? DG_REST.Rd : DG_REST.Ld, l = len / Math.hypot(D[0], D[1], D[2]);
       return lerp3(t, [hand[0] + (fx * D[0] - fy * D[1]) * l, hand[1] + (fy * D[0] + fx * D[1]) * l, hand[2] + D[2] * l], p.dgW);
+    }
+    if (kindName === 'slash' && sd > 0 && p.sbW > 0) {   // 방패 자세: 칼끝을 앞·위로 치켜들어요 (SB_REST.Rd, 걸으면 예전처럼)
+      const t = out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * .15 - bob * .5, K)), D = SB_REST.Rd, l = len / Math.hypot(D[0], D[1], D[2]);
+      return lerp3(t, [hand[0] + (fx * D[0] - fy * D[1]) * l, hand[1] + (fy * D[0] + fx * D[1]) * l, hand[2] + D[2] * l], p.sbW * (1 - K));
     }
     return out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * (kindName === 'staff' ? .35 : .15) - bob * .5, K));
   }
@@ -21246,24 +21264,189 @@ function drawBow(p, hand, handR, look, k, ori) {
     }
   }
 }
-function drawShield(hand, look, item) {
-  const b = BASES[item.base], fx = look.fx, fy = look.fy, sx = look.sx, sy = look.sy;
-  const c = [hand[0] + fx * .16, hand[1] + fy * .16, hand[2] + .05];
-  // 둥근 방패: a flat disc facing out, a rim ring a touch wider behind it, a boss in the middle
-  if (b.form === 'kite' || b.form === 'tower') {   // 연 방패 (pointed foot) · 큰방패 (a tall slab)
-    const tall = b.form === 'tower' ? .62 : .5, w = b.form === 'tower' ? .38 : .34;
-    obb(c, [fx * .05, fy * .05, 0], [sx * w, sy * w, 0], [0, 0, tall], b.color2, 'plate');
-    obb([c[0] + fx * .02, c[1] + fy * .02, c[2] + .02], [fx * .05, fy * .05, 0], [sx * (w - .05), sy * (w - .05), 0], [0, 0, tall - .06], b.color, b.mat || 'plate');
-    if (b.form === 'kite') capsule([c[0] + fx * .03, c[1] + fy * .03, c[2] - tall], [c[0] + fx * .03, c[1] + fy * .03, c[2] - tall - .22], .2, .02, () => b.color2, 'plate');
-    capsule([c[0] + fx * .08, c[1] + fy * .08, c[2] - tall * .7], [c[0] + fx * .08, c[1] + fy * .08, c[2] + tall * .7], .03, .03, () => b.color2, 'plate');   // a centre rib
-    capsule([c[0] + fx * .08 - sx * w * .7, c[1] + fy * .08 - sy * w * .7, c[2] + tall * .3], [c[0] + fx * .08 + sx * w * .7, c[1] + fy * .08 + sy * w * .7, c[2] + tall * .3], .03, .03, () => b.color2, 'plate');
-    castShadow(c[0], c[1], c[2], .4, 1, 0);
-    return;
+/* ---------- 방패 (12/12 사용자: 방패랑 한손검 든 모습 고도화) ----------
+   방패는 왼팔뚝에 차요: 팔뚝이 방패 뒤를 가로질러 끈 둘에 끼고, 손은 가운데 손잡이를 쥐어요. 앞면은 팔뚝에 수직이면서 몸 바깥(가슴 → 팔뚝)을 봐요.
+   카메라와 거의 나란해 앞면이 선으로만 보일 땐 카메라 쪽으로 조금 돌려요(무기 넓은 면처럼, 12/12 손에 든 무기).
+   그림은 판 위 자리(u 가로·v 세로, 칸)를 픽셀마다 풀어 칠해요(빛의 방패 gshield·마을 pane처럼): 둥근 방패는 가운데가 볼록한 돔, 연 방패·큰방패는 가로로 휜 판.
+   앞면 무늬(SHIELD_LOOK: 판자·칠한 고리·쐐기·띠·십자·거북 등·갈대·얼음·흑요석·등딱지·번개·별자리·성벽 돌)·쇠 테두리·징·가운데 쇠 혹,
+   뒷면은 판자와 팔뚝 끈 둘, 둘레는 두께만큼 테두리 옆면. 깊이를 보며 찍어서 앞면이 보이면 팔을 가리고, 등 뒤에서 보면 팔이 방패 앞에 와요 */
+const SB_IRON = [122, 124, 136], SB_GOLD = [226, 178, 74], SB_BONE = [232, 220, 190], SB_SILV = [200, 208, 226], SB_LEATH = [112, 74, 44], SB_WOOD = [118, 86, 56];
+const SHIELD_LOOK = {
+  shd_001: { pat: 'planks', field: [176, 134, 84], rim: SB_IRON, boss: SB_IRON, studs: 1 },   // 나무 방패: 판자·쇠테·쇠 혹 (판자는 흙바닥보다 밝은 참나무빛)
+  shd_n01: { pat: 'planks', field: [168, 128, 82], ring: [196, 72, 56], rim: SB_LEATH, boss: SB_IRON, studs: 1 },   // 둥근 판자 방패: 칠한 고리
+  shd_n02: { pat: 'chevron', acc: SB_BONE, rim: SB_IRON, studs: 1 },   // 연 방패: 붉은 바탕에 흰 쐐기
+  shd_n03: { pat: 'turtle', rim: 'c2' },   // 늪 거북 방패: 등껍질 비늘판
+  shd_n04: { pat: 'reeds', rim: 'c2', cords: 1 },   // 갈대 엮은 방패: 엮은 갈대·묶은 끈
+  shd_n05: { pat: 'bend', acc: SB_BONE, rim: SB_BONE, studs: 1 },   // 협곡 연 방패: 뼈빛 빗띠
+  shd_n06: { pat: 'ice', rim: SB_SILV, bands: [.36, -.36] },   // 빙판 큰방패: 얼음판·은 띠
+  shd_n07: { pat: 'cross', acc: SB_GOLD, rim: SB_GOLD, gem: [230, 64, 76], studs: 1 },   // 성채 문장 방패: 금 십자·붉은 보석
+  shd_n08: { pat: 'obsidian', glow: [255, 132, 48], rim: [46, 36, 58], spike: 1 },   // 흑요석 방패: 깎은 면·용암 금
+  shd_n09: { pat: 'bolt', acc: [255, 232, 128], rim: SB_SILV, bands: [.48, -.48], studs: 1 },   // 폭풍 큰방패: 번개
+  shd_n10: { pat: 'stars', acc: [246, 242, 255], rim: SB_SILV },   // 별자리 방패: 별·초승달
+  shd_002: { pat: 'shell', rim: 'c2' },   // 등딱지 방패: 갑충 등딱지
+  shd_003: { pat: 'ice', rim: SB_SILV, cross: SB_SILV },   // 얼음 성벽 방패: 얼음·은 십자 띠
+  shd_004: { pat: 'bricks', rim: SB_IRON, studs: 1, form: 'tower' },   // 성벽 큰방패: 성벽 돌
+  uq_redback: { pat: 'shell', rim: 'c2', spots: 1, glow: [255, 150, 60] },   // 붉은등 껍질 방패: 검은 점·불씨 솔기
+};
+const SB_FORM = {   // 모양(칸): 둥근 R, 연 방패 너비 hw·위 vt·뾰족한 끝 vb, 큰방패 hw·hh. dz: 팔뚝보다 아래로 내림(연 방패는 팔뚝이 위쪽을 가로질러요)
+  round: { hw: .5, vt: .5, vb: -.5, dz: 0, dome: .11 },
+  kite: { hw: .38, vt: .42, vb: -.8, dz: -.12, dome: .08 },
+  tower: { hw: .41, vt: .7, vb: -.66, dz: -.04, dome: .1 },
+};
+const SB_CAM = [Math.SQRT1_2, Math.SQRT1_2, 0];   // 카메라 쪽(땅 위)
+// 주인공에 붙은 그림을 픽셀마다: 엔진 공·상자와 같은 규칙(잔상 capture·벽 뒤 XRAY·깊이)
+function sbInk(ix, iy, d, c) {
+  if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) return;
+  const k = iy * W + ix;
+  if (capture) {
+    const CZ = CAPZ;
+    if (CZ) { const qx = ix - CZ.x0, qy = iy - CZ.y0; if (qx < 0 || qy < 0 || qx >= CZ.w || qy >= CZ.h || d <= zb[k]) return; const j = qy * CZ.w + qx; if (d > CZ.d[j]) { CZ.d[j] = d; CZ.c[j] = c; } return; }
+    if (d > zb[k]) capture.push(ix, iy, d, c); return;
   }
-  obb(c, [fx * .045, fy * .045, 0], [sx * .44, sy * .44, 0], [0, 0, .44], b.color2, 'plate', true);
-  obb([c[0] + fx * .02, c[1] + fy * .02, c[2]], [fx * .045, fy * .045, 0], [sx * .36, sy * .36, 0], [0, 0, .36], b.color, b.mat || 'wood', true);
-  sphere(c[0] + fx * .09, c[1] + fy * .09, c[2], .09, b.color2, 'gloss');
-  castShadow(c[0], c[1], c[2], .4, 1, 0);
+  if (XRAY) { const X = XRAY, qx = ix - X.x0, qy = iy - X.y0; if (qx >= 0 && qy >= 0 && qx < X.w && qy < X.h && d > X.z[qy * X.w + qx]) X.z[qy * X.w + qx] = d; }
+  if (d <= zb[k]) return;
+  zb[k] = d; pix[k] = c;
+}
+const sbFrac = x => x - Math.floor(x);
+function sbSeg(u, v, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, t = clamp(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(u - ax - dx * t, v - ay - dy * t); }
+const SB_ICE = [[-.3, .3, -.05, .08], [-.05, .08, .22, .2], [-.05, .08, .05, -.3], [.05, -.3, -.18, -.45], [.05, -.3, .26, -.36]];   // 얼음 금 (선분)
+const SB_BOLT = [[-.16, .56, .1, .14], [.1, .14, -.08, .1], [-.08, .1, .16, -.46]];
+// 판 모양: 안쪽으로 들어온 거리 e(칸, 밖이면 음수)와 볼록함 h·기울기 hu·hv
+function sbShape(F, form, u, v, o) {
+  if (form === 'round') { const r2 = u * u + v * v, R = F.hw; o.e = R - Math.sqrt(r2); const q = F.dome / (R * R); o.h = F.dome - q * r2; o.hu = -2 * q * u; o.hv = -2 * q * v; return; }
+  const a = Math.abs(u), q = F.dome / (F.hw * F.hw);
+  o.h = F.dome - q * u * u; o.hu = -2 * q * u; o.hv = 0;
+  if (form === 'tower') { const top = F.vt - .06 * (a / F.hw) * (a / F.hw); o.e = Math.min(F.hw - a, top - v, v - F.vb); return; }
+  const v1 = .04, top = F.vt + .03 * (1 - (a / F.hw) * (a / F.hw));   // 연 방패: 위는 살짝 둥글고, v1 아래로 갈수록 안쪽으로 휘어 끝이 뾰족해요
+  if (v >= v1) { o.e = Math.min(F.hw - a, top - v); return; }
+  const t = (v1 - v) / (v1 - F.vb);
+  if (t >= 1) { o.e = -1; return; }
+  const w = F.hw * (1 - t * t), dw = F.hw * 2 * t / (v1 - F.vb);
+  o.e = Math.min((w - a) / Math.sqrt(1 + dw * dw), top - v);
+}
+// 앞면 한 점: 어떤 색 띠(o.R)를 얼마나 밝게(o.k), 스스로 빛나면 o.g
+function sbFront(L, F, form, u, v, e, o) {
+  const P = L.P, r = Math.hypot(u, v);
+  o.R = P.field; o.k = 0; o.g = 0;
+  if (e < .1) { o.R = P.rim; o.k = e < .035 ? -.9 : .45;   // 테두리: 바깥 한 줄은 짙게(윤곽), 안쪽은 밝은 쇠, 테두리 위 징
+    if (L.studs && e > .035) { const q = form === 'round' ? Math.atan2(v, u) / 6.2832 * 10 : (u + v * .7) / (form === 'tower' ? .26 : .24) + .5; if (sbFrac(q) < .2) o.k = 1.6; }
+    return; }
+  if (L.boss && form === 'round') {   // 가운데 쇠 혹과 그 둘레 그늘
+    if (r < .14) { o.R = P.boss; o.k = .5 + (r < .06 ? .8 : 0); return; }
+    if (r < .18) { o.k = -1; }
+  }
+  if (L.spike && r < .13) { o.R = P.rim; o.k = r < .05 ? 1.6 : .2; return; }
+  const g = (hash(Math.floor((u + 2) * 26), Math.floor((v + 2) * 9)) - .5) * .3;
+  switch (L.pat) {
+    case 'planks': { const pl = Math.floor((u + .6) / .3); o.k += (pl & 1 ? .55 : 1.05) + g * .5; if (sbFrac((u + .6) / .3) < .1) o.k -= 1.2; if (L.ring && Math.abs(r - .31) < .055) { o.R = P.acc0; o.k = .3; } break; }   // 판자마다 조금씩 다른 빛, 이음매는 짙게
+    case 'chevron': { const y = .14 - Math.abs(u) * 1.05; if (Math.abs(v - y) < .085) { o.R = P.acc; o.k += .2; } else o.k += g * .6; break; }
+    case 'bend': { if (Math.abs(u * .78 - v * .62 - .02) < .075) { o.R = P.acc; o.k += .15; } else o.k += g * .6; break; }
+    case 'cross': { const cy = .1; if (L.gem && Math.hypot(u, v - cy) < .075) { o.R = P.gem; o.k = u + v - cy < -.02 ? 1.6 : .4; return; }
+      if (Math.abs(u) < .065 || Math.abs(v - cy) < .065) { o.R = P.acc; o.k += .25; } else o.k += (u > 0) === (v > cy) ? -.35 : .05; break; }
+    case 'turtle': { const R1 = .19; if (Math.abs(r - R1) < .032) { o.R = P.trim; o.k = -.6; break; }
+      if (r > R1) { const a = Math.atan2(v, u) / 6.2832 * 6 + .5, fa = sbFrac(a); if (Math.min(fa, 1 - fa) * 6.2832 / 6 * r < .03) { o.R = P.trim; o.k = -.6; break; } o.k += .5 - Math.abs(fa - .5) * 1.4 + g; }
+      else o.k += .4 - r * 2 + g; break; }
+    case 'reeds': { if (L.cords && (Math.abs(v - .34) < .05 || Math.abs(v + .34) < .05)) { o.R = P.trim; o.k = sbFrac((u + v) * 9) < .5 ? .5 : -.2; break; }
+      const row = Math.floor((v + 2) / .085), fr = sbFrac((v + 2) / .085); o.k += ((row + Math.floor((u + 2) / .15)) & 1 ? -.4 : .25) + (fr < .18 ? -.7 : 0); break; }
+    case 'ice': { if (L.cross && (Math.abs(u) < .055 || Math.abs(v) < .055)) { o.R = P.acc; o.k = .4; break; }
+      if (L.bands && (Math.abs(v - L.bands[0]) < .05 || Math.abs(v - L.bands[1]) < .05)) { o.R = P.rim; o.k = .3; break; }
+      let m = 1; for (const s of SB_ICE) m = Math.min(m, sbSeg(u, v, s[0], s[1], s[2], s[3])); if (m < .026) { o.k = 1.6; break; }
+      o.k += .3 + (Math.abs(u + v - .2) < .07 ? .9 : 0) + g * .4; break; }
+    case 'obsidian': { const a = Math.atan2(v, u) / 6.2832 * 7 + 3.5, s = Math.floor(a), fa = sbFrac(a), ring = r > .3 ? 1 : 0;
+      o.k += (hash(s, ring) - .5) * 1.6 + .1;
+      if (Math.min(fa, 1 - fa) * r < .022 && r > .14 && hash(s, 7) > .35) { o.R = P.glow; o.g = 1; o.k = r < .3 ? 3 : 2; }
+      else if (Math.abs(r - .3) < .018 && hash(s, 3) > .5) { o.R = P.glow; o.g = 1; o.k = 2; }
+      break; }
+    case 'bolt': { if (L.bands && (Math.abs(v - L.bands[0]) < .05 || Math.abs(v - L.bands[1]) < .05)) { o.R = P.rim; o.k = .3; break; }
+      let m = 1; for (const s of SB_BOLT) m = Math.min(m, sbSeg(u, v, s[0], s[1], s[2], s[3])); if (m < .062) { o.R = P.acc; o.k = m < .025 ? 1.2 : .4; } else o.k += g * .5; break; }
+    case 'stars': { const mc = Math.hypot(u + .12, v - .16), mo = Math.hypot(u + .05, v - .2);
+      if (mc < .13 && mo > .1) { o.R = P.acc; o.k = .8; break; }
+      const sx = Math.floor((u + 2) * 12), sy = Math.floor((v + 2) * 12), h = hash(sx * 3 + 1, sy * 5 + 2);
+      if (h > .9) { o.R = P.acc; o.k = h > .96 ? 1.4 : .3; break; }
+      o.k += -.2 + (noise((u + 2) * 3, (v + 2) * 3) - .5) * .8; break; }
+    case 'shell': { if (Math.abs(u) < .03) { if (L.glow) { o.R = P.glow; o.g = 1; o.k = 2.4; } else { o.R = P.trim; o.k = -.4; } break; }
+      if (L.spots) for (const [sx, sy, sr] of [[-.24, .14, .07], [.2, .22, .06], [-.14, -.22, .065], [.26, -.12, .055], [.08, -.34, .05]]) if (Math.hypot(u - sx, v - sy) < sr) { o.R = P.trim; o.k = -1.2; return; }
+      if (Math.abs(r - .36) < .025) o.k -= .7;
+      if (Math.abs(u) > .08 && Math.abs(u) < .17 && v > .02 && v < .32) o.k += .9;   // 반들반들한 윤
+      o.k += g * .4; break; }
+    case 'bricks': { const row = Math.floor((v + 2) / .15), fv = sbFrac((v + 2) / .15), fu = sbFrac((u + 2 + (row & 1) * .12) / .24);
+      if (fv < .2 || fu < .14) o.k -= 1; else o.k += (hash(row, Math.floor((u + 2 + (row & 1) * .12) / .24)) - .5) * .9 + g * .5; break; }
+    case 'bands': { if (L.bands && (Math.abs(v - L.bands[0]) < .05 || Math.abs(v - L.bands[1]) < .05)) { o.R = P.rim; o.k = .3; } else o.k += g * .6; break; }
+    default: o.k += g * .6;
+  }
+}
+// 뒷면: 판자(가로)와 팔뚝 끈 둘. 나무가 아닌 방패는 제 재질을 어둡게
+function sbBack(L, F, u, v, e, o) {
+  const P = L.P; o.g = 0;
+  if (e < .085) { o.R = P.rim; o.k = -.3; return; }
+  if (Math.abs(v) < .15 && (Math.abs(u + .2) < .05 || Math.abs(u - .15) < .05)) { o.R = P.strap; o.k = Math.abs(v) < .03 ? -.6 : .2; return; }   // 팔뚝 끈 (팔꿈치 쪽·손 쪽)
+  o.R = P.back; o.k = -.3 + (hash(Math.floor((u + 2) * 9), Math.floor((v + 2) * 26)) - .5) * .4;
+  if (L.wood && sbFrac((v + 2) / .19) < .2) o.k -= .9;
+}
+const SB_WOODEN = new Set(['planks', 'chevron', 'bend', 'cross', 'bolt', 'stars', 'bricks']);
+function sbLook(item) {
+  const b = BASES[item.base], L = { ...(SHIELD_LOOK[item.base] || (b.form === 'kite' ? { pat: 'chevron', acc: SB_BONE, rim: SB_IRON } : b.form === 'tower' ? { pat: 'bands', rim: SB_IRON, bands: [.4, -.4] } : { pat: 'planks', rim: SB_IRON, boss: SB_IRON, studs: 1 })) };
+  L.form = L.form || b.form || 'round'; L.wood = SB_WOODEN.has(L.pat);
+  const rc = c => rampOf(RECOLOR ? RECOLOR(c) : c), c2 = b.color2 || SB_IRON;
+  L.P = { field: rc(L.field || b.color), rim: rc(L.rim === 'c2' ? c2 : L.rim || SB_IRON), boss: rc(L.boss || SB_IRON), acc: rc(L.acc || L.cross || SB_BONE), acc0: rc((L.ring || SB_BONE).map(x => Math.round(x * .86))),
+    trim: rc(c2), gem: rc(L.gem || [230, 60, 70]), glow: rc(L.glow || [255, 150, 60]), strap: rc(SB_LEATH), back: rc(L.wood ? SB_WOOD : b.color.map(x => Math.round(x * .8))) };
+  return L;
+}
+// c: 판 가운데, N: 앞면 방향, U: 가로(팔꿈치 → 손 쪽), V: 위
+function sbPaint(L, c, N, U, V) {
+  const F = SB_FORM[L.form] || SB_FORM.round, form = L.form, th = .075, step = 1 / (S * 1.8), o = { e: 0, h: 0, hu: 0, hv: 0 }, t = { R: null, k: 0, g: 0 };
+  const lightOf = (nx, ny, nz) => { const ssx = (nx - ny) / R2, vv = (nx + ny) / R2, ssy = vv * SIN - nz * COS, ssz = vv * COS + nz * SIN; return clamp(-.55 * ssx - .6 * ssy + .58 * ssz + .15, 0, 1); };
+  const lb = lightOf(-N[0], -N[1], -N[2]), fz = (N[0] + N[1]) / R2 * COS + N[2] * SIN, back = fz < .3, front = fz > -.3;   // 카메라를 똑바로 보는 쪽 면만 (반대쪽 면은 어차피 가려져요)
+  const put = (x, y, z, R, k) => {
+    const pu = (x - y) / R2, pv = (x + y) / R2, ix = (OX + pu * S) | 0, iy = (OY + (pv * SIN - z * COS) * S) | 0;
+    sbInk(ix, iy, pv * COS + z * SIN + .02, R[clamp(Math.floor(k + (BAYER[(iy & 3) * 4 + (ix & 3)] - .5) * .35), 0, 4)]);   // 디더는 얕게 (작은 판이 지저분해지지 않게)
+  };
+  for (let v = F.vb; v <= F.vt + .06; v += step) for (let u = -F.hw; u <= F.hw; u += step) {
+    sbShape(F, form, u, v, o); const e = o.e; if (e < 0) continue;
+    const bx = c[0] + U[0] * u + V[0] * v, by = c[1] + U[1] * u + V[1] * v, bz = c[2] + U[2] * u + V[2] * v;
+    // 뒷면 (판판함)
+    if (back) { sbBack(L, F, u, v, e, t); put(bx - N[0] * th * .5, by - N[1] * th * .5, bz - N[2] * th * .5, t.R, 1.3 + lb * 2.4 + t.k); }
+    // 앞면 (볼록함: 빛은 그 자리 기울기로)
+    const h = th * .5 + o.h;
+    let nx = N[0] - U[0] * o.hu - V[0] * o.hv, ny = N[1] - U[1] * o.hu - V[1] * o.hv, nz = N[2] - U[2] * o.hu - V[2] * o.hv; const nl = Math.hypot(nx, ny, nz) || 1;
+    const lt = lightOf(nx / nl, ny / nl, nz / nl);
+    if (front) { sbFront(L, F, form, u, v, e, t); put(bx + N[0] * h, by + N[1] * h, bz + N[2] * h, t.R, t.g ? t.k + 1 : 2.05 + lt * 1.8 + t.k); }   // 서 있는 판은 빛을 덜 받아요: 바닥을 조금 올려 색이 탁해지지 않게
+    if (e < .05) for (const f of [.25, .5, .75]) { const q = -th * .5 + (h + th * .5) * f; put(bx + N[0] * q, by + N[1] * q, bz + N[2] * q, L.P.rim, .6 + lt * 1.6); }   // 테두리 옆면 (두께)
+  }
+}
+// hand: 손(방패 손잡이), look: 몸 방향(fx·fy·sx·sy), item: 방패. m: 팔에 찼으면 { elbow, chest } — 없으면 손 앞에 세워 둬요(야영지 통나무 옆)
+function drawShield(hand, look, item, m) {
+  const L = sbLook(item), F = SB_FORM[L.form] || SB_FORM.round;
+  let N, c;
+  if (m && m.elbow) {
+    const E = m.elbow, a0 = [hand[0] - E[0], hand[1] - E[1], hand[2] - E[2]], al = Math.hypot(...a0) || 1, a = a0.map(x => x / al);
+    const mid = lerp3(E, hand, .64), ch = m.chest || [mid[0] - look.sx * .3, mid[1] - look.sy * .3, mid[2]];
+    let o = [mid[0] - ch[0] + look.fx * .35, mid[1] - ch[1] + look.fy * .35, (mid[2] - ch[2]) * .3];   // 가슴 → 팔뚝 (조금 앞으로)
+    const da = o[0] * a[0] + o[1] * a[1] + o[2] * a[2]; o = [o[0] - a[0] * da, o[1] - a[1] * da, o[2] - a[2] * da];
+    let ol = Math.hypot(...o); if (ol < 1e-3) { o = [look.fx, look.fy, 0]; ol = 1; }
+    N = [o[0] / ol + look.fx * .7, o[1] / ol + look.fy * .7, o[2] / ol]; ol = Math.hypot(...N); N = N.map(x => x / ol);   // 팔뚝이 비스듬해도 앞면은 몸 앞쪽으로 (손목을 돌려 세워요)
+    const cd = N[0] * SB_CAM[0] + N[1] * SB_CAM[1], tw = cd > -.65 && cd < .7 ? Math.min(.8, (.7 - cd) * .75) : 0;   // 카메라와 나란하면(옆모습) 앞면이 보이게 카메라 쪽으로 돌려요 (등 돌린 땐 그대로)
+    N = [N[0] + SB_CAM[0] * tw, N[1] + SB_CAM[1] * tw, N[2]]; const nl = Math.hypot(...N); N = N.map(x => x / nl);
+    const off = .11 + .04;   // 팔뚝 굵기 + 판 두께 반
+    c = [mid[0] + N[0] * off, mid[1] + N[1] * off, mid[2] + N[2] * off];
+  } else { N = [look.fx, look.fy, 0]; c = [hand[0] + look.fx * .16, hand[1] + look.fy * .16, hand[2] + .05]; }
+  // 위(V): 세상 위를 앞면에 수직으로, 가로(U) = V × N (팔꿈치 → 손 쪽이 +)
+  let V = [-N[0] * N[2], -N[1] * N[2], 1 - N[2] * N[2]]; let vl = Math.hypot(...V); if (vl < .2) { V = [look.fx, look.fy, 0]; vl = 1; } V = V.map(x => x / vl);
+  let U = [V[1] * N[2] - V[2] * N[1], V[2] * N[0] - V[0] * N[2], V[0] * N[1] - V[1] * N[0]];
+  if (m && m.elbow && U[0] * (hand[0] - m.elbow[0]) + U[1] * (hand[1] - m.elbow[1]) + U[2] * (hand[2] - m.elbow[2]) < 0) U = U.map(x => -x);
+  c = [c[0] + V[0] * F.dz, c[1] + V[1] * F.dz, c[2] + V[2] * F.dz];
+  if (!(m && m.elbow)) { const bot = c[2] + V[2] * F.vb; if (bot < .03) c[2] += .03 - bot; }   // 세워 둔 방패: 아래 끝이 땅에 닿게
+  sbPaint(L, c, N, U, V);
+  castShadow(c[0], c[1], c[2], .45, 1, 0);
+}
+// 던진 방패 (방패 던지기): 앞면을 위로 살짝 기울여 누운 채 빙글빙글 돌아요
+function drawShieldDisc(x, y, z, spin, item) {
+  const L = sbLook(item), k = .85, tl = .5;
+  const N = [Math.sin(tl) * Math.SQRT1_2, Math.sin(tl) * Math.SQRT1_2, Math.cos(tl)];   // 위로, 카메라 쪽으로 조금
+  let U = [Math.cos(spin), Math.sin(spin), 0]; const du = U[0] * N[0] + U[1] * N[1] + U[2] * N[2]; U = [U[0] - N[0] * du, U[1] - N[1] * du, U[2] - N[2] * du]; const ul = Math.hypot(...U) || 1; U = U.map(v => v / ul);
+  const V = [N[1] * U[2] - N[2] * U[1], N[2] * U[0] - N[0] * U[2], N[0] * U[1] - N[1] * U[0]];
+  sbPaint(L, [x, y, z], N, U.map(v => v * k), V.map(v => v * k));
+  castShadow(x, y, 0, .4, 1, .3);
 }
 /* 둔기 연타 잇기 (12/9 사용자: 3타가 따로 노는 느낌, 한 연속 동작처럼): 1·2타·3타(웅크림·공중·착지)·쉬는 자세 사이를 넘어가는 순간
    손과 둔기 머리가 튀지 않게, 직전 프레임에 그린 자리와 새 자세의 차이를 몸 둘레 각도·거리·높이로 기억했다가 시간에 걸쳐 줄여요.
@@ -21505,6 +21688,18 @@ function drawHero() {
       pose['ik' + k] = wa > 0 ? lerp3(at, pose['ik' + k], wa / Wt) : at; pose['ik' + k + 'W'] = Wt; };
     put(D.R, 'R'); if (!shielded) put(D.L, 'L');
   }
+  if (shielded && p.sbW > 0 && p.roll <= 0 && !p.mv && (kindName === 'slash' || kindName === 'stab') && !(ta >= 0 && p.throwAnim.hide === 'shield')) {
+    // 방패 자세 (SB_REST): 방패는 가슴 앞에 세우고(걸으면 조금 내려 걸음마다 들썩), 한손검은 오른쪽 어깨 옆에서 칼끝을 앞·위로.
+    // 평타: 당길 때 방패를 앞으로 내밀어 가리고, 벨 때 왼쪽으로 젖혀 몸을 열었다가 돌아와요. 공격이 손을 잡은 만큼은 공격 자리를 따라요
+    const D = SB_REST, K = p.gaitK || 0, w0 = p.sbW * (1 - .7 * (pose.flinch || 0)), br = (p.brV || 0) * BREATH_Z * .6, bob = Math.abs(Math.cos(p.walk || 0)) * .05 * K;
+    let lf = 0, ls = 0, lz = 0;
+    if (ph && !p.offTurn) { const k = ph.phase === 'wind' ? EASE.outQuad(ph.w) : ph.phase === 'cut' ? 1 + EASE.outQuart(ph.k) : 2 + EASE.inOutQuad(ph.r);
+      const A = [0, 0, 0], B = [.1, .04, .06], Cc = [-.14, -.12, -.12], tw = k < 1 ? lerp3(A, B, k) : k < 2 ? lerp3(B, Cc, k - 1) : lerp3(Cc, A, k - 2); lf = tw[0]; ls = tw[1]; lz = tw[2]; }
+    const put = (T, k, wt) => { const at = W0(T[0], T[1], T[2]), wa = pose['ik' + k] ? pose['ik' + k + 'W'] || 0 : 0, Wt = wa + (1 - wa) * wt;
+      if (Wt <= 0) return; pose['ik' + k] = wa > 0 ? lerp3(at, pose['ik' + k], wa / Wt) : at; pose['ik' + k + 'W'] = Wt; };
+    put([lerp(D.L[0], D.LW[0], K) + lf, lerp(D.L[1], D.LW[1], K) + ls, lerp(D.L[2], D.LW[2], K) - bob + br + lz], 'L', w0);
+    if (kindName === 'slash') put([D.R[0], D.R[1], D.R[2] + br], 'R', w0 * (1 - K));
+  }
   const ikR0 = pose.ikR;
   let smK = null;   // 둔기 연타 잇기 (smCyl 위 설명): 넘어가는 순간의 차이를 줄여 가는 중이면 그 몫
   if (kindName === 'smash' && main && !shielded) {
@@ -21571,7 +21766,7 @@ function drawHero() {
   enhAura(p);
   if (off) {
     const ob = BASES[off.base];
-    if (ob.slot === 'off') { if (!thrownShield) drawShield(fig.handL, fig, off); }
+    if (ob.slot === 'off') { if (!thrownShield) drawShield(fig.handL, fig, off, { elbow: fig.elbowL, chest: fig.chest }); }
     else { let to = tipOf('stab', fig.handL, reachOf(off), p.offTurn, -1);
       if (mvL && mvL.Ld) { const h = fig.handL, d = mvL.Ld, g = GRIP_LEN.stab || .5; to = lerp3(to, [h[0] + d[0] * g, h[1] + d[1] * g, h[2] + d[2] * g], clamp(mvL.Lw, 0, 1)); }
       if (p.mv && p.mv.dg) dgTrailAdd(p.mv, -1, fig.handL, to);

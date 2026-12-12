@@ -139,7 +139,7 @@ function tick() {
 /* ---------- 땅에 칠하기 (warnArea처럼: 땅 픽셀만, 테두리는 진하게) ---------- */
 const COL = [170, 222, 255], EDGE = [236, 248, 255], GOLD = [255, 222, 120], NO = [255, 120, 110];
 const SQ = Math.SQRT1_2;
-let MASK = new Uint8Array(0);
+let MASK = new Uint8Array(0), SPL = new Int32Array(0), SPH = new Int32Array(0);
 // g.shape: line(끝이 뾰족하면 tip) · circle(r0~r1) · cone · fn(m(dx, dy)로 고른 모양, R 반경 안)
 // o.sh(dx, dy, a, b): 안쪽 픽셀의 진하기(1 넘으면 테두리 색으로 -1만큼), o.soft: 테두리 안쪽 한 겹 더 옅게(빛 번짐), o.dash: 끊긴 고리
 function paint(g, col, fa, ea, o) {
@@ -166,9 +166,23 @@ function paint(g, col, fa, ea, o) {
   if (bw <= 0 || bh <= 0 || bw * bh > 6e5) return;
   if (MASK.length < bw * bh) MASK = new Uint8Array(bw * bh * 1.5 | 0);
   const M = MASK, r02 = r0 * r0, r12 = r1 * r1, len = g.len, w = g.w;
+  if (SPL.length < bh) { SPL = new Int32Array(bh * 2); SPH = new Int32Array(bh * 2); }
+  let ul = 0, uh = 0;
+  const lin = (p, q, a, b) => {   // a < p·u + q < b 인 u 구간으로 좁힘
+    if (p > -1e-9 && p < 1e-9) { if (q <= a || q >= b) { ul = 1; uh = 0; } return; }
+    let u1 = (a - q) / p, u2 = (b - q) / p; if (u1 > u2) { const k = u1; u1 = u2; u2 = k; }
+    if (u1 > ul) ul = u1; if (u2 < uh) uh = u2;
+  };
   for (let iy = sy0; iy <= sy1; iy++) {
-    const v = (iy + .5 - OY) / (S * SIN), row = (iy - sy0) * bw;
-    for (let ix = sx0; ix <= sx1; ix++) {
+    const v = (iy + .5 - OY) / (S * SIN), cy = iy - sy0, row = cy * bw, A = v / R2 - gx, B = v / R2 - gy;
+    M.fill(0, row, row + bw);
+    // 이 줄에서 모양이 걸치는 가로 구간만(화면 u에 대해 선은 일차식, 원은 이차식)
+    ul = -1e9; uh = 1e9;
+    if (sh === 'line') { lin((ca - sa) / R2, A * ca + B * sa, 0, len); lin((-ca - sa) / R2, B * ca - A * sa, -w, w); }
+    else { const p = R2 * (A - B), q = A * A + B * B - r12, dc = p * p - 4 * q; if (dc < 0) { ul = 1; uh = 0; } else { const sq = Math.sqrt(dc); ul = (-p - sq) / 2; uh = (-p + sq) / 2; } }
+    const lo = ul > uh ? 1 : Math.max(sx0, Math.floor(ul * S + OX - .5) - 1), hi = ul > uh ? 0 : Math.min(sx1, Math.ceil(uh * S + OX - .5) + 1);
+    SPL[cy] = lo; SPH[cy] = hi;
+    for (let ix = lo; ix <= hi; ix++) {
       const u = (ix + .5 - OX) / S, dx = (u + v) / R2 - gx, dy = (v - u) / R2 - gy;
       let m = 0;
       if (sh === 'line') { const a = dx * ca + dy * sa, b = dy * ca - dx * sa; if (a > 0 && b < w && b > -w && a + k * (b < 0 ? -b : b) < len) m = 1; }
@@ -181,8 +195,8 @@ function paint(g, col, fa, ea, o) {
   const t = STILL ? 0 : G.time, dash = o && o.dash, shd = o && o.sh, soft = o && o.soft;
   const eL = sx0 > clipX0, eR = sx1 < clipX1, eT = sy0 > clipY0, eB = sy1 < clipY1;
   for (let iy = sy0; iy <= sy1; iy++) {
-    const row = (iy - sy0) * bw, wrow = iy * W, v = (iy + .5 - OY) / (S * SIN), cy = iy - sy0;
-    for (let ix = sx0; ix <= sx1; ix++) {
+    const row = (iy - sy0) * bw, wrow = iy * W, v = (iy + .5 - OY) / (S * SIN), cy = iy - sy0, hi = SPH[cy];
+    for (let ix = SPL[cy]; ix <= hi; ix++) {
       const cx = ix - sx0, m = row + cx; if (!M[m]) continue;
       const i = wrow + ix; if (!ground[i] || zb[i] !== groundZ[i]) continue;
       const edge = (ix === sx0 ? eL : !M[m - 1]) || (ix === sx1 ? eR : !M[m + 1]) || (iy === sy0 ? eT : !M[m - bw]) || (iy === sy1 ? eB : !M[m + bw]);
@@ -207,68 +221,137 @@ const disc = (x, y, r, col, fa, ea, o) => paint({ shape: 'circle', x, y, r1: r }
 const ring = (x, y, r, th, col, a, o) => paint({ shape: 'circle', x, y, r1: r, r0: Math.max(0, r - th) }, col, a, a, o);
 const now = () => STILL ? 0 : G.time;
 
-/* ---------- 조준 그림 (LoL 느낌: 뾰족한 화살·꺾쇠 고리·금빛 별) ---------- */
-// 화살: 가는 테두리 두 줄이 끝에서 뾰족하게 만나고, 가운데 밝은 심지·앞으로 흐르는 꺾쇠·끝에 몸통보다 넓은 꺾쇠 셋(앞이 가장 밝음)
-// 꺾쇠의 두께·사이는 꺾쇠 변에 수직으로 잰 값(땅 칸): 픽셀로 2~4px
+/* ---------- 조준 그림 (LoL 느낌 + 옛 문양: 뾰족한 화살·구슬 사슬·눈금·팔각 별·나침반 별) ---------- */
+// 선 문양은 화면 픽셀 거리로 재서 어느 방향이든 1px로(등각 투영이라 땅 칸 그대로 재면 위아래가 끊겨요)
+const scrX = (dx, dy) => (dx - dy) / R2 * S, scrY = (dx, dy) => (dx + dy) / R2 * S * SIN;
+const dirK = (c, s) => Math.sqrt(((c - s) * (c - s) + (c + s) * (c + s) * SIN * SIN) / 2);   // 땅 방향 (c, s)로 1칸 = 화면 S·dirK px
+function segD(X, Y, g) {   // 화면 점에서 선분 g = [x0, y0, x1, y1]까지
+  const vx = g[2] - g[0], vy = g[3] - g[1], l2 = vx * vx + vy * vy || 1;
+  let k = ((X - g[0]) * vx + (Y - g[1]) * vy) / l2; k = k < 0 ? 0 : k > 1 ? 1 : k;
+  const ex = X - g[0] - vx * k, ey = Y - g[1] - vy * k; return Math.sqrt(ex * ex + ey * ey);
+}
+const TAU = Math.PI * 2;
+// 둘레 문양(고리·부채꼴 공통): 반경 rA~rB 띠의 두 줄 + 그 사이 구슬 사슬(마름모가 번갈아 밝고 옅음, rot만큼 돎). 픽셀이 띠에 있으면 값, 아니면 -1
+function beadBand(d, th, kR, rA, rB, n, rot, inner) {   // inner: 안쪽 줄만(바깥은 테두리가 대신)
+  if ((!inner && Math.abs(d - rA) * kR < .6) || Math.abs(d - rB) * kR < .6) return 1.62;
+  if (d >= rA || d <= rB) return -1;
+  const rM = (rA + rB) / 2, u = ((th - rot) / TAU) * n, k = Math.floor(u), fu = u - k - .5;
+  const au = Math.abs(fu) * TAU / n * rM, av = Math.abs(d - rM), hw = (rA - rB) * .38;
+  if (au / Math.min(.22, TAU / n * rM * .3) + av / hw < 1) return k & 1 ? .6 : 1.78;
+  if (av * kR < .55) return .42;   // 구슬을 꿴 실
+  return .1;
+}
+// 눈금: 둘레를 n칸(4의 배수)으로, 4칸마다 길게. 바깥 r에서 안쪽으로
+function ticks(d, th, kT, r, n, s1, s2, rot) {
+  if (d > r || d < r - s2) return -1;
+  const u = ((th - (rot || 0)) / TAU) * n, k = Math.round(u);
+  if (Math.abs(u - k) * TAU / n * d * kT >= .6) return -1;
+  return (((k % 4) + 4) % 4 === 0 || d > r - s1) ? (((k % 4) + 4) % 4 === 0 ? 1.72 : 1.5) : -1;
+}
+
+// 화살: 가는 테두리 두 줄이 끝에서 뾰족하게 만나고, 안쪽 둘째 테두리·가운데 심지 위로 앞으로 흐르는 구슬 사슬, 손 쪽에 깃 꺾쇠 둘,
+// 끝에 몸통보다 넓은 꺾쇠 셋(앞이 가장 밝음)과 그 앞 작은 보석. 꺾쇠의 두께·사이는 꺾쇠 변에 수직으로 잰 값(땅 칸)
 const KC = 1.15, PK = Math.sqrt(1 + KC * KC);
+function chevron(x, y, ca, sa, hw, th, col, fa, ea, E) {   // 꼭지 (x, y), 두 팔이 뒤로
+  const m = (dx, dy) => { const a = dx * ca + dy * sa, b = dy * ca - dx * sa, ab = b < 0 ? -b : b, q = a + KC * ab; return ab < hw && q < 0 && q > -th; };
+  paint({ shape: 'fn', x, y, R: hw * PK + th, m }, col, fa, ea, { edge: E });
+}
+function gem(x, y, ca, sa, hl, hw, col, fa, ea, E) {   // 마름모 보석: 길이 방향 반 hl, 폭 반 hw
+  const m = (dx, dy) => { const a = dx * ca + dy * sa, b = dy * ca - dx * sa; return Math.abs(a) / hl + Math.abs(b) / hw < 1; };
+  paint({ shape: 'fn', x, y, R: Math.max(hl, hw) + .05, m }, col, fa, ea, { edge: E });
+}
 function arrow(x, y, yaw, len, w, col, no, thin) {
   if (!(len > .1)) return;
   const t = now(), cw = Math.max(.07, w * .24), E = no ? NO : EDGE, ca = Math.cos(yaw), sa = Math.sin(yaw);
+  const Kb = S * SIN / dirK(ca, sa);   // 가로지르는 1칸 = 화면 Kb px
   const th = (thin ? .15 : .17) * PK, gap = .34 * PK, hw = thin ? w * 2.4 : Math.max(w * 1.5, w + .28);
   const head = thin ? 1 : Math.max(1, Math.min(3, Math.floor((len - .4) / gap)));
-  const tail = len - (head - 1) * gap - kcBack(hw);   // 흐르는 꺾쇠는 끝 꺾쇠 뒤에서 멈춤
+  const tail = len - (head - 1) * gap - KC * hw - .2;   // 흐르는 무늬는 끝 꺾쇠 뒤에서 멈춤
+  const bi = w * .64, cell = 1.05, gl = .4, gw = Math.max(cw * 1.2, 1.3 / Kb);
   const sh = (dx, dy, a, b) => {
-    const ab = b < 0 ? -b : b, q = a + KC * ab, f = a / len, fin = a < .7 ? a / .7 : 1;
-    if (a < tail && (((q - t * 5) % 1.5) + 1.5) % 1.5 < .19 * PK) return 1 + (thin ? .6 : .42) * fin;   // 앞으로 흐르는 꺾쇠
-    if (thin) return 0;
-    if (ab < cw) return (.78 - .3 * f) * fin;   // 가운데 심지: 손 쪽이 밝음
-    const e = ab / w; return (.05 + e * e * .12) * fin;   // 몸통: 테두리 쪽으로 옅게
+    const ab = b < 0 ? -b : b, f = a / len, fin = a < .7 ? a / .7 : 1;
+    if (thin) return a < tail && ((((a + KC * ab) - t * 5) % 1.5) + 1.5) % 1.5 < .19 * PK ? 1 + .6 * fin : 0;   // 가는 선: 앞으로 흐르는 꺾쇠
+    if (a > .3 && a + KC * ab < len - .15 && Math.abs(ab - bi) * Kb < .55) return 1 + .36 * fin;   // 안쪽 둘째 테두리
+    if (a < tail && a > .9) { const u = a - t * 1.6, fu = u - Math.floor(u / cell) * cell - cell / 2; if (Math.abs(fu) / gl + ab / gw < 1) return 1 + .9 * fin; }   // 구슬 사슬
+    if (ab < cw * .55 || ab * Kb < .7) return (.74 - .28 * f) * fin;   // 가운데 심지
+    const e = ab / w; return (.05 + e * e * .1) * fin;   // 몸통
   };
   paint({ shape: 'line', x, y, a: yaw, len, w, tip: KC }, col, 0, thin ? .7 : .8, { sh, edge: E });
-  for (let n = 0; n < head; n++) {   // 끝 꺾쇠: 꼭지가 len - n·gap, 두 팔이 뒤로
-    const ap = len - n * gap;
-    const m = (dx, dy) => { const a = dx * ca + dy * sa, b = dy * ca - dx * sa, ab = b < 0 ? -b : b, q = a + KC * ab; return ab < hw && q < 0 && q > -th; };
-    paint({ shape: 'fn', x: x + ca * ap, y: y + sa * ap, R: hw * PK + th, m }, n ? col : E, .9 - n * .22, .98 - n * .24, { edge: E });
-  }
+  for (let n = 0; n < head; n++) chevron(x + ca * (len - n * gap), y + sa * (len - n * gap), ca, sa, hw, th, n ? col : E, .9 - n * .22, .98 - n * .24, E);
+  if (thin) return;
+  gem(x + ca * (len + .36), y + sa * (len + .36), ca, sa, .3, Math.max(.16, 2.4 / Kb), E, .9, .95, E);   // 끝 보석
+  for (let n = 0; n < 2; n++) chevron(x + ca * (.62 + n * .3), y + sa * (.62 + n * .3), ca, sa, w * .95, .13 * PK, col, .5, .6 - n * .14, E);   // 깃
 }
-function kcBack(hw) { return KC * hw + .2; }
-// 네 방향 꺾쇠(가운데를 가리키는 세모): 화면 위·아래·왼·오른쪽(땅에선 45° 돌린 축), rot만큼 돎
+// 네 방향 장식(화면 위·아래·왼·오른쪽, 땅에선 45° 돌린 축): 가운데를 가리키는 세모 + 고리 밖 작은 보석. rot만큼 돎
 function notches(x, y, r, h, col, ea, no, rot, E) {
-  const hw = h * .75, out = Math.max(.14, h * .3), base = r - h, L = h + out, a0 = Math.PI / 4 + (rot || 0);
+  const hw = h * .75, out = Math.max(.14, h * .3), base = r - h, L = h + out, a0 = Math.PI / 4 + (rot || 0), dl = h * .32, dw = h * .26, pc = r + out + .06 + dl;
   for (let j = 0; j < 4; j++) {   // 하나씩 제 둘레만 칠함(큰 고리 전체를 훑지 않게)
-    const nx = Math.cos(a0 + j * Math.PI / 2), ny = Math.sin(a0 + j * Math.PI / 2), mid = base + L / 2;
-    const m = (dx, dy) => { const p = dx * nx + dy * ny + mid; if (p <= base || p >= r + out) return false; const q = dy * nx - dx * ny; return (q < 0 ? -q : q) < (p - base) / L * hw; };
-    paint({ shape: 'fn', x: x + nx * mid, y: y + ny * mid, R: L / 2 + hw + .1, m }, col, .62, ea, { edge: no ? NO : E || EDGE });
+    const nx = Math.cos(a0 + j * Math.PI / 2), ny = Math.sin(a0 + j * Math.PI / 2), mid = base + (L + dl * 2 + .06) / 2;
+    const m = (dx, dy) => {
+      const p = dx * nx + dy * ny + mid, q = dy * nx - dx * ny, aq = q < 0 ? -q : q;
+      if (p > base && p < r + out) return aq < (p - base) / L * hw;
+      return Math.abs(p - pc) / dl + aq / dw < 1;
+    };
+    paint({ shape: 'fn', x: x + nx * mid, y: y + ny * mid, R: (L + dl * 2) / 2 + hw + .15, m }, col, .62, ea, { edge: no ? NO : E || EDGE });
   }
 }
-// 가운데 별: 네 꼭지 별(오목한 변) 금빛 테두리 + 작은 마름모, 화면 축에 맞춤
+// 가운데 나침반 별: 화면 축 네 꼭지(크게) + 땅 축 네 꼭지(작게, 옅게), 금빛 테두리 + 가운데 마름모
 function star(x, y, R, no) {
-  const c = no ? NO : GOLD, o = { edge: c };
+  const c = no ? NO : GOLD, o = { edge: c }, r2 = R * .58;
+  paint({ shape: 'fn', x, y, R: r2 * 1.05, m: (dx, dy) => Math.sqrt(Math.abs(dx) / r2) + Math.sqrt(Math.abs(dy) / r2) < 1 }, c, .16, .62, o);
   const m = (dx, dy) => { const u = Math.abs(dx - dy) * SQ / R, v = Math.abs(dx + dy) * SQ / R; return Math.sqrt(u) + Math.sqrt(v) < 1; };
-  paint({ shape: 'fn', x, y, R: R * 1.05, m }, c, .28, .95, { ...o, sh: (dx, dy) => { const u = Math.abs(dx - dy) * SQ / R, v = Math.abs(dx + dy) * SQ / R; return u + v < .3 ? 1.9 : .28; } });
+  paint({ shape: 'fn', x, y, R: R * 1.05, m }, c, .28, .95, { ...o, sh: (dx, dy) => { const u = Math.abs(dx - dy) * SQ / R, v = Math.abs(dx + dy) * SQ / R; return u + v < .3 ? 1.9 : u + v < .44 ? .1 : .28; } });
 }
-// 범위 고리: 테두리 쪽으로 차오르는 빛 + 안쪽 가는 둘째 줄 + 네 꺾쇠 (+ 가운데 별)
+// 땅 범위: 테두리 쪽으로 차오르는 빛 + 눈금 + 구슬 사슬 띠(천천히 돎) + 거꾸로 도는 팔각 별(두 네모) + 안쪽 작은 고리 + 네 방향 장식 + 나침반 별
 function zone(x, y, r, col, no, mark) {
-  const t = now(), in2 = r > 1.3 ? r - Math.min(.42, r * .1) : 0;
-  paint({ shape: 'circle', x, y, r1: r }, col, 0, .95, { soft: true, edge: no ? NO : EDGE, sh: (dx, dy) => {
-    const d = Math.sqrt(dx * dx + dy * dy), f = d / r;
-    if (in2 && d < in2 && d > in2 - .14) return .42;
-    return .045 + (f > .62 ? ((f - .62) / .38) ** 2 * .36 : 0);
-  } });
-  notches(x, y, r, Math.min(.9, Math.max(.3, r * .2)), no ? NO : EDGE, .95, no, 0);
-  if (mark) star(x, y, Math.min(1.5, Math.max(.45, r * .34)) * (1 + Math.sin(t * 4) * .05), no);
+  const t = now(), E = no ? NO : EDGE, full = r >= 1.9, mid = r >= 1.05, big = r >= 3.2;
+  const rA = r - .2, rB = rA - Math.min(.52, r * .2), nB = Math.max(8, Math.round(TAU * (rA + rB) / 2 / .8));   // 구슬 띠: 바깥 테두리 바로 안
+  const nT = big ? Math.max(16, Math.round(TAU * rB / .5 / 4) * 4) : 0;   // 큰 범위만 띠 안쪽에 눈금
+  const rS = full ? rB - (big ? .4 : .12) : r * .66, rot1 = t * .12, rot2 = -t * .09, segs = [];
+  if (mid) for (let k = 0; k < 8; k++) {
+    const a0 = rot2 + (k >> 2) * Math.PI / 4 + (k & 3) * Math.PI / 2, a1 = a0 + Math.PI / 2, x0 = Math.cos(a0) * rS, y0 = Math.sin(a0) * rS, x1 = Math.cos(a1) * rS, y1 = Math.sin(a1) * rS;
+    segs.push([scrX(x0, y0), scrY(x0, y0), scrX(x1, y1), scrY(x1, y1)]);
+  }
+  const sh = (dx, dy) => {
+    const d = Math.sqrt(dx * dx + dy * dy) || 1e-6, c = dx / d, s = dy / d, dk = dirK(-s, c), kR = S * SIN / dk, f = d / r;
+    if (full && d > rB - .1) { const v = beadBand(d, Math.atan2(dy, dx), kR, rA, rB, nB, rot1, true); if (v >= 0) return v; }
+    if (nT) { const v = ticks(d, Math.atan2(dy, dx), S * dk, rB - .06, nT, .14, .28); if (v >= 0) return 1 + (v - 1) * .7; }
+    if (mid && d < rS + .4) { const X = scrX(dx, dy), Y = scrY(dx, dy); for (const g of segs) if (segD(X, Y, g) < .6) return .48; }   // 거꾸로 도는 팔각 별
+    return .04 + (f > .62 ? ((f - .62) / .38) ** 2 * .3 : 0);
+  };
+  paint({ shape: 'circle', x, y, r1: r }, col, 0, .95, { soft: true, edge: E, sh });
+  notches(x, y, r, Math.min(.9, Math.max(.3, r * .2)), E, .95, no, 0);
+  if (mark) star(x, y, Math.min(1.5, Math.max(.45, full ? rS * .62 : r * .34)) * (1 + Math.sin(t * 4) * .05), no);
 }
-// 사거리(내 둘레): 가는 실선 + 안쪽으로 옅게 번지는 띠
+// 사거리(내 둘레): 가는 실선 + 안쪽 눈금(4칸마다 길게) + 옅은 번짐
 function range(x, y, r, no) {
-  const g = Math.min(.55, r * .1);
-  paint({ shape: 'circle', x, y, r1: r, r0: r - g }, COL, 0, .55, { edge: no ? NO : EDGE, sh: (dx, dy) => { const f = (r - Math.sqrt(dx * dx + dy * dy)) / g; return f < .5 ? (.5 - f) * .2 : 0; } });
+  const g = Math.min(.55, r * .1), n = Math.max(16, Math.round(TAU * r / .7 / 4) * 4);
+  paint({ shape: 'circle', x, y, r1: r, r0: r - g }, COL, 0, .55, { edge: no ? NO : EDGE, sh: (dx, dy) => {
+    const d = Math.sqrt(dx * dx + dy * dy) || 1e-6, dk = dirK(-dy / d, dx / d), v = ticks(d, Math.atan2(dy, dx), S * dk, r, n, g * .4, g * .85);
+    if (v >= 0) return 1 + (v - 1) * .62;
+    const f = (r - d) / g; return f < .5 ? (.5 - f) * .2 : 0;
+  } });
 }
-// 고른 적: 금빛 고리 + 천천히 도는 네 꺾쇠(조준이 걸림)
+// 고른 적: 금빛 고리 두 줄 + 천천히 도는 금빛 장식
 function lockOn(e, soft, no) {
   const c = no ? NO : GOLD, r = (e.r || .5) + .5, o = { edge: c };
   if (soft) { ring(e.x, e.y, r, 1.8 / S, c, .5, { dash: true, edge: c }); return; }
   ring(e.x, e.y, r, 2.2 / S, c, .92, o);
+  ring(e.x, e.y, r - .24, 1.4 / S, c, .5, { dash: true, edge: c });
   notches(e.x, e.y, r + .5, .36, c, .95, no, now() * .9, c);
+}
+// 부채꼴: 바깥 호에 눈금·구슬 사슬 띠, 가운데·양 갈래 살(가는 선), 밖으로 번지는 물결
+function cone(px, py, yaw, arc, R, col, no) {
+  const t = now(), E = no ? NO : EDGE, full = R >= 2.1, rA = R - .3, rB = rA - Math.min(.5, R * .2), nB = Math.max(6, Math.round(TAU * (rA + rB) / 2 / .72));
+  const ribs = full ? [0, -arc * .55, arc * .55].map(o => { const c = Math.cos(yaw + o), s = Math.sin(yaw + o), x0 = c * .7, y0 = s * .7, x1 = c * (rB - .08), y1 = s * (rB - .08); return [scrX(x0, y0), scrY(x0, y0), scrX(x1, y1), scrY(x1, y1)]; }) : [];
+  const nT = Math.max(8, Math.round(TAU * R / .42 / 4) * 4);
+  paint({ shape: 'cone', x: px, y: py, a: yaw, arc, len: R, r0: .3 }, col, 0, .9, { soft: true, edge: E, sh: (dx, dy) => {
+    const d = Math.sqrt(dx * dx + dy * dy) || 1e-6, c = dx / d, s = dy / d, dk = dirK(-s, c), th = Math.atan2(dy, dx);
+    let v = ticks(d, th, S * dk, R - .04, nT, .16, .16, yaw); if (v >= 0) return v;
+    if (full) { v = beadBand(d, th, S * SIN / dk, rA - .16, rB, nB, yaw); if (v >= 0) return v; const X = scrX(dx, dy), Y = scrY(dx, dy); for (const g of ribs) if (segD(X, Y, g) < .6) return .5; }
+    if (d > .7 && d < (full ? rB : R - .4) && (((d - t * 3.2) % 1.05) + 1.05) % 1.05 < .1) return 1.3;   // 밖으로 번지는 물결
+    return .05 + (d / R) ** 2 * .28;
+  } });
 }
 function render(s, no) {
   const p = G.player, g = s.g, c = no ? NO : COL, px = p.x, py = p.y, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
@@ -284,13 +367,7 @@ function render(s, no) {
     const d0 = .35;
     arrow(px + cy * d0, py + sy * d0, s.yaw, Math.max(.3, g.r - d0), Math.max(.42, g.w), c, no);   // 가는 화살도 눈에 띄게 반폭 .42까지
   } else if (g.k === 'C') {
-    const t = now(), R = g.r;
-    paint({ shape: 'cone', x: px, y: py, a: s.yaw, arc: g.a, len: R, r0: .3 }, c, 0, .9, { soft: true, edge: no ? NO : EDGE, sh: (dx, dy) => {
-      const d = Math.sqrt(dx * dx + dy * dy), f = d / R;
-      if (d > R - .36 && d < R - .28) return .4;   // 바깥 둘째 줄
-      if (d > .7 && d < R - .5 && (((d - t * 3.2) % 1.05) + 1.05) % 1.05 < .1) return 1.3;   // 밖으로 번지는 물결
-      return .05 + f * f * .3;
-    } });
+    cone(px, py, s.yaw, g.a, g.r, c, no);
   } else if (g.k === 'P') {
     range(px, py, g.r, no);
     zone(s.pt.x, s.pt.y, g.rr, c, no, true);

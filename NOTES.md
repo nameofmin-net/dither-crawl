@@ -549,3 +549,11 @@
 - 고른 것: fireball_boom 16·wave_whoosh 17·growl 14·bw_wing 1 → `el_*` 하나짜리. flash_step은 지금 그대로. bw_halo는 "지금 것과 섞기": 15차 6번(el_bw_halo)과 16차 21번(el_bw_halo_wing)을 같은 크기로 겹침
 - 크기: 예전과 같은 LUFS ±0.2(fireball_boom −20.2·wave_whoosh −23.7·growl −25.4·bw_wing −29.3·bw_halo −24.1). growl·fireball_boom의 신스 겹(syn .3)은 뺌
 - 확인: train.html 헤드리스에서 바뀐 5종 sound()가 울림, el_* 102개 디코드, 오류 0, node --check
+
+## 12/12 마법사 고유 장비 — 숲·늪·협곡 구간 (25개)
+- 새 아이디는 z(arm_*_z01~z03, acc_rg_z01·acc_rl_z01·acc_rl_z03). 기존 8개(나루 부적·물방울 반지·조개 목걸이·개구리 피리·등대 렌즈 조각·붉은 천 두루마기·불씨 반지·재 막이 목걸이)는 아이콘·설명·모습만 새로. 아이콘 램프 plum·conch, 아이콘 도우미 aaCone·aaMistPuff·aaRobeZ
+- 모자: drawHelm 'wizard'(원뿔이 뒤로 꺾여 늘어짐, 앞 챙은 좁고 들려 얼굴이 보임, hatH·hatBrim·hatDroop), hatPatch·hatStar·hatWisp·hatMist·hatCattail·astroRing·hatStars
+- 법의: chest robeTrim(단·앞섶 테)·bell(종 소매)·tassel·backSigil·wispJar·mistHem·scarf·scorchHem, beltC(허리띠 색)·legsC(법의 밑 다리 색) / 장갑 silkCuff·handRune·silkSpider·bangles·sandTrickle / 신 slipper(footKind 'slipper': 정강이는 바지, 발목 천)·curlToe·anklet, 발자국 twinkle·mist·swirl
+- 망토 CLOAK_STYLE apprentice('starsew' 금실 별, shed 'twinkle' 별 부스러기)·mistcloak('mistswirl')·astro('constellation', ASTRO_STARS 별자리)
+- 반지 manaMote·dropRing·emberRing, 목걸이 ferryCharm·shellNeck·ashCore, 유물 oldScroll·frogFlute·lensShard·astrolabe. GEAR_GLOW 빛 몇 개
+- 사진: project-files/mage-gear/mage-{forest,marsh,canyon}-before-after.png·-equipped.png. 남은 것: 서리·성채·화산·폭풍·틈 구간(4~6)

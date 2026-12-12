@@ -610,11 +610,30 @@ LIST = [
     dict(b=15, i0=1, name='bw_mark_hit', ko='활: 빛의 표식이 박힘 (지금 빛의 종이 섞임)', dur=0.6, n=12, pi=0.6, nb=True,
          prompt='A: Magic arrow mark hitting a target, bright zap and soft thud / B: Glowing rune stamped onto an enemy, punchy magical impact / C: Short sparkling magic hit, crisp and bright',
          now=[('bw_mark_hit', 0, 1)], to='SFX bw_mark_hit'),
+    # 16차: 15차에서 「다시」 넷(글 바꿈) + 사용자 "날개 스킬은 진짜 날개 소리" → bw_halo·bw_wing을 실제 날갯짓으로. 노드마다 넷 중 셋만 돎(동시 생성 한도) → 9개씩
+    dict(b=16, i0=13, name='fireball_boom', ko='화염구 폭발 (다시: 불덩이가 터지는 쪽으로)', dur=1.2, n=9, pi=0.6, nb=False,
+         prompt='A: Fireball slams into the ground and bursts into flames, deep whoomp and roaring fire / B: Magic fireball explodes on impact, heavy fiery boom and crackling embers / C: Flaming meteor crashes down, thunderous boom followed by a rush of fire',
+         now=[('fireball_boom', 0, 1)], to='SFX fireball_boom'),
+    dict(b=16, i0=13, name='wave_whoosh', ko='검기·장풍 큰 바람 (다시: 큰 바람 덩이가 밀려감)', dur=1.0, n=9, pi=0.6, nb=False,
+         prompt='A: Massive shockwave of air rushing forward, deep roaring whoosh / B: Huge blast of wind sweeping across the ground, heavy rushing swoosh that fades away / C: Martial artist\'s palm strike pushes out a huge wave of air, deep whoomp and rushing wind',
+         now=[('wave_whoosh', 0, 1)], to='SFX wave_whoosh'),
+    dict(b=16, i0=13, name='flash_step', ko='섬광 걸음 (다시)', dur=0.5, n=9, pi=0.6, nb=False,
+         prompt='A: Super fast dash, sharp whip of air with a crisp metallic shing / B: Ninja vanishing in an instant, quick swish and a tiny poof of air / C: Blink teleport, short bright zip and a whoosh snapping shut',
+         now=[('flash_step', 0, 1)], to='SFX flash_step'),
+    dict(b=16, i0=13, name='growl', ko='으르렁 (다시: 큰 용이 목으로 낮게)', dur=1.1, n=9, pi=0.6, nb=False,
+         prompt='A: Huge dragon growling low in its throat, deep rumbling snarl / B: Giant reptile beast hissing and growling, menacing and throaty / C: Massive monster exhaling a slow guttural growl, deep bass rumble',
+         now=[('growl', 0, 1)], to='SFX growl'),
+    dict(b=16, i0=13, name='bw_halo', ko='활 궁극기: 금빛 날개를 펴고 떠오름 (진짜 날갯짓으로, 지금은 15차 6번)', dur=1.2, n=9, pi=0.6, nb=False,
+         prompt='A: Large feathered wings spreading open and beating twice, heavy whoosh of feathers / B: Big swan taking off, powerful wingbeats and rustling feathers / C: Angel wings unfurling with one strong flap, feathery rustle and a soft rising gust',
+         now=[('bw_halo', 0, 1)], to='SFX bw_halo'),
+    dict(b=16, i0=1, name='bw_wing', ko='활: 날개 한 번 크게 내려침 (후퇴 도약·궁극기 날갯짓, 지금은 천 펄럭+바람 합성)', dur=0.7, n=9, pi=0.6, nb=False,
+         prompt='A: Single powerful flap of large feathered wings, heavy whoomp of air / B: Big eagle wingbeat, one strong downstroke with rustling feathers / C: Large bird flapping its wings once close up, thick feathery whoosh',
+         now=[('bw_wing', 0, 1)], to='SFX bw_wing'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리'}
+TITLES = {1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리', 16: '스킬 연출 다시 뽑기 · 진짜 날갯짓'}
 
 
 def gen(names):

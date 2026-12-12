@@ -18,7 +18,7 @@ const SHAPE = {
   st_shadow: ['T', 7], st_expose: ['T', 4], st_bleed: ['C', 2.1, .95], st_vital: ['T', 2.8], st_frenzy: ['T', 5], st_u_mark: ['T', 8], st_u_para: ['T', 4.5],
   // 한손검
   sl_dash: ['L', 3.6, .7, 'dash'], sl_disarm: ['C', 2.2, .9], sl_upper: ['C', 2.2, .9], sl_gale: ['L', 7.2, .8, 'dash'], sl_gap: ['T', 2.8], sl_pommel: ['C', 2.2, .9],
-  sl_cross: ['C', 3.1, .9], sl_judge: ['T', 4], sl_u_storm: ['C', 10, .35, 'proj'], sl_u_flurry: ['C', 5.5, .75],
+  sl_cross: ['C', 3.1, .9], sl_judge: ['P', 9, .9], sl_u_storm: ['C', 10, .35, 'proj'], sl_u_flurry: ['C', 5.5, .75],
   // 양손검
   cl_break: ['C', 2.4, .8], cl_shoulder: ['L', 2.6, .8, 'dash'], cl_leap: ['D', 5, 2.4], cl_giant: ['L', 7.5, 1.15, 'proj'], cl_u_exec: ['P', 8, 2.4],
   cl_u_rift: ['L', 7.5, 1, 'line'], cl_u_titan: ['D', 5, 3.2],

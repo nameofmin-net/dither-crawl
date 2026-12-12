@@ -138,16 +138,22 @@ function tick() {
 
 /* ---------- 땅에 칠하기 (warnArea처럼: 땅 픽셀만, 테두리는 진하게) ---------- */
 const COL = [170, 222, 255], EDGE = [236, 248, 255], GOLD = [255, 222, 120], NO = [255, 120, 110];
+const SQ = Math.SQRT1_2;
 let MASK = new Uint8Array(0);
+// g.shape: line(끝이 뾰족하면 tip) · circle(r0~r1) · cone · fn(m(dx, dy)로 고른 모양, R 반경 안)
+// o.sh(dx, dy, a, b): 안쪽 픽셀의 진하기(1 넘으면 테두리 색으로 -1만큼), o.soft: 테두리 안쪽 한 겹 더 옅게(빛 번짐), o.dash: 끊긴 고리
 function paint(g, col, fa, ea, o) {
   const sh = g.shape, gx = g.x, gy = g.y;
   if (!(gx === gx && gy === gy)) return;
-  let bx0, by0, bx1, by1, ca = 0, sa = 0, cosH = -2, r0 = g.r0 || 0, r1 = g.r1 || 0;
+  let bx0, by0, bx1, by1, ca = 0, sa = 0, cosH = -2, r0 = g.r0 || 0, r1 = g.r1 || 0, k = 0, fn = null;
   if (sh === 'line') {
     if (!(g.len > 0 && g.w > 0)) return;
-    ca = Math.cos(g.a); sa = Math.sin(g.a);
+    ca = Math.cos(g.a); sa = Math.sin(g.a); k = g.tip || 0;
     const ex = gx + ca * g.len, ey = gy + sa * g.len;
     bx0 = Math.min(gx, ex) - g.w; bx1 = Math.max(gx, ex) + g.w; by0 = Math.min(gy, ey) - g.w; by1 = Math.max(gy, ey) + g.w;
+  } else if (sh === 'fn') {
+    fn = g.m; r1 = g.R; if (!(r1 > 0)) return;
+    bx0 = gx - r1; bx1 = gx + r1; by0 = gy - r1; by1 = gy + r1;
   } else {
     if (sh === 'cone') { r1 = g.len; r0 = g.r0 == null ? .3 : g.r0; ca = Math.cos(g.a); sa = Math.sin(g.a); cosH = Math.cos(g.arc); }
     if (!(r1 > 0)) return;
@@ -165,27 +171,32 @@ function paint(g, col, fa, ea, o) {
     for (let ix = sx0; ix <= sx1; ix++) {
       const u = (ix + .5 - OX) / S, dx = (u + v) / R2 - gx, dy = (v - u) / R2 - gy;
       let m = 0;
-      if (sh === 'line') { const a = dx * ca + dy * sa, b = dy * ca - dx * sa; if (a > 0 && a < len && b < w && b > -w) m = 1; }
+      if (sh === 'line') { const a = dx * ca + dy * sa, b = dy * ca - dx * sa; if (a > 0 && b < w && b > -w && a + k * (b < 0 ? -b : b) < len) m = 1; }
+      else if (fn) m = fn(dx, dy) ? 1 : 0;
       else { const d2 = dx * dx + dy * dy; if (d2 < r12 && d2 >= r02 && (cosH < -1 || dx * ca + dy * sa >= cosH * Math.sqrt(d2))) m = 1; }
       M[row + ix - sx0] = m;
     }
   }
-  const cr = col[0], cg = col[1], cb = col[2], er = (o && o.edge || EDGE)[0], eg = (o && o.edge || EDGE)[1], eb = (o && o.edge || EDGE)[2];
-  const t = STILL ? 0 : G.time, flow = o && o.flow, dash = o && o.dash;
+  const E = o && o.edge || EDGE, cr = col[0], cg = col[1], cb = col[2], er = E[0], eg = E[1], eb = E[2];
+  const t = STILL ? 0 : G.time, dash = o && o.dash, shd = o && o.sh, soft = o && o.soft;
   const eL = sx0 > clipX0, eR = sx1 < clipX1, eT = sy0 > clipY0, eB = sy1 < clipY1;
   for (let iy = sy0; iy <= sy1; iy++) {
-    const row = (iy - sy0) * bw, wrow = iy * W, v = (iy + .5 - OY) / (S * SIN);
+    const row = (iy - sy0) * bw, wrow = iy * W, v = (iy + .5 - OY) / (S * SIN), cy = iy - sy0;
     for (let ix = sx0; ix <= sx1; ix++) {
-      const m = row + ix - sx0; if (!M[m]) continue;
+      const cx = ix - sx0, m = row + cx; if (!M[m]) continue;
       const i = wrow + ix; if (!ground[i] || zb[i] !== groundZ[i]) continue;
       const edge = (ix === sx0 ? eL : !M[m - 1]) || (ix === sx1 ? eR : !M[m + 1]) || (iy === sy0 ? eT : !M[m - bw]) || (iy === sy1 ? eB : !M[m + bw]);
-      let a, r = cr, gg = cg, b = cb;
-      if (edge) { a = ea; r = er; gg = eg; b = eb; }
-      else { if (!fa) continue; a = fa + (BAYER[(iy & 3) * 4 + (ix & 3)] - .5) * .08; }
-      if (flow || dash) {
+      let a = 0, r = cr, gg = cg, b = cb;
+      if (dash || (shd && !edge)) {
         const u = (ix + .5 - OX) / S, dx = (u + v) / R2 - gx, dy = (v - u) / R2 - gy;
-        if (flow && !edge) { const al = dx * ca + dy * sa, bl = Math.abs(dy * ca - dx * sa); if (bl < Math.max(.12, w * .3) && (((al - t * 4.5) % 1.1) + 1.1) % 1.1 < .38) { a += .24; r = er; gg = eg; b = eb; } }   // 가운데로 흐르는 빛: 쏘는 쪽
-        if (dash) { const ang = Math.atan2(dy, dx) * r1; if ((((ang - t * 1.6) % .9) + .9) % .9 > .55) continue; }   // 사거리 고리: 천천히 도는 끊긴 선
+        if (dash) { const ang = Math.atan2(dy, dx) * r1; if ((((ang - t * 1.6) % .9) + .9) % .9 > .55) continue; }   // 끊긴 고리: 천천히 돎
+        if (shd && !edge) { const s = shd(dx, dy, dx * ca + dy * sa, dy * ca - dx * sa); if (s > 1) { a = s - 1; r = er; gg = eg; b = eb; } else a = s; }
+      } else if (!edge) a = fa;
+      if (edge) { a = ea; r = er; gg = eg; b = eb; }
+      else {
+        if (soft && (cx < 2 ? eL : !M[m - 2]) | (cx > bw - 3 ? eR : !M[m + 2]) | (cy < 2 ? eT : !M[m - 2 * bw]) | (cy > bh - 3 ? eB : !M[m + 2 * bw]) && a < ea * .42) { a = ea * .42; r = er; gg = eg; b = eb; }   // 테두리 안쪽 한 겹: 빛 번짐
+        if (a <= 0) continue;
+        a += (BAYER[(iy & 3) * 4 + (ix & 3)] - .5) * .08;
       }
       const px = pix[i];
       pix[i] = rgb((px & 255) + (r - (px & 255)) * a, (px >> 8 & 255) + (gg - (px >> 8 & 255)) * a, (px >> 16 & 255) + (b - (px >> 16 & 255)) * a);
@@ -194,35 +205,104 @@ function paint(g, col, fa, ea, o) {
 }
 const disc = (x, y, r, col, fa, ea, o) => paint({ shape: 'circle', x, y, r1: r }, col, fa, ea, o);
 const ring = (x, y, r, th, col, a, o) => paint({ shape: 'circle', x, y, r1: r, r0: Math.max(0, r - th) }, col, a, a, o);
+const now = () => STILL ? 0 : G.time;
+
+/* ---------- 조준 그림 (LoL 느낌: 뾰족한 화살·꺾쇠 고리·금빛 별) ---------- */
+// 화살: 가는 테두리 두 줄이 끝에서 뾰족하게 만나고, 가운데 밝은 심지·앞으로 흐르는 꺾쇠·끝에 몸통보다 넓은 꺾쇠 셋(앞이 가장 밝음)
+// 꺾쇠의 두께·사이는 꺾쇠 변에 수직으로 잰 값(땅 칸): 픽셀로 2~4px
+const KC = 1.15, PK = Math.sqrt(1 + KC * KC);
+function arrow(x, y, yaw, len, w, col, no, thin) {
+  if (!(len > .1)) return;
+  const t = now(), cw = Math.max(.07, w * .24), E = no ? NO : EDGE, ca = Math.cos(yaw), sa = Math.sin(yaw);
+  const th = (thin ? .15 : .17) * PK, gap = .34 * PK, hw = thin ? w * 2.4 : Math.max(w * 1.5, w + .28);
+  const head = thin ? 1 : Math.max(1, Math.min(3, Math.floor((len - .4) / gap)));
+  const tail = len - (head - 1) * gap - kcBack(hw);   // 흐르는 꺾쇠는 끝 꺾쇠 뒤에서 멈춤
+  const sh = (dx, dy, a, b) => {
+    const ab = b < 0 ? -b : b, q = a + KC * ab, f = a / len, fin = a < .7 ? a / .7 : 1;
+    if (a < tail && (((q - t * 5) % 1.5) + 1.5) % 1.5 < .19 * PK) return 1 + (thin ? .6 : .42) * fin;   // 앞으로 흐르는 꺾쇠
+    if (thin) return 0;
+    if (ab < cw) return (.78 - .3 * f) * fin;   // 가운데 심지: 손 쪽이 밝음
+    const e = ab / w; return (.05 + e * e * .12) * fin;   // 몸통: 테두리 쪽으로 옅게
+  };
+  paint({ shape: 'line', x, y, a: yaw, len, w, tip: KC }, col, 0, thin ? .7 : .8, { sh, edge: E });
+  for (let n = 0; n < head; n++) {   // 끝 꺾쇠: 꼭지가 len - n·gap, 두 팔이 뒤로
+    const ap = len - n * gap;
+    const m = (dx, dy) => { const a = dx * ca + dy * sa, b = dy * ca - dx * sa, ab = b < 0 ? -b : b, q = a + KC * ab; return ab < hw && q < 0 && q > -th; };
+    paint({ shape: 'fn', x: x + ca * ap, y: y + sa * ap, R: hw * PK + th, m }, n ? col : E, .9 - n * .22, .98 - n * .24, { edge: E });
+  }
+}
+function kcBack(hw) { return KC * hw + .2; }
+// 네 방향 꺾쇠(가운데를 가리키는 세모): 화면 위·아래·왼·오른쪽(땅에선 45° 돌린 축), rot만큼 돎
+function notches(x, y, r, h, col, ea, no, rot, E) {
+  const hw = h * .75, out = Math.max(.14, h * .3), base = r - h, L = h + out, a0 = Math.PI / 4 + (rot || 0);
+  for (let j = 0; j < 4; j++) {   // 하나씩 제 둘레만 칠함(큰 고리 전체를 훑지 않게)
+    const nx = Math.cos(a0 + j * Math.PI / 2), ny = Math.sin(a0 + j * Math.PI / 2), mid = base + L / 2;
+    const m = (dx, dy) => { const p = dx * nx + dy * ny + mid; if (p <= base || p >= r + out) return false; const q = dy * nx - dx * ny; return (q < 0 ? -q : q) < (p - base) / L * hw; };
+    paint({ shape: 'fn', x: x + nx * mid, y: y + ny * mid, R: L / 2 + hw + .1, m }, col, .62, ea, { edge: no ? NO : E || EDGE });
+  }
+}
+// 가운데 별: 네 꼭지 별(오목한 변) 금빛 테두리 + 작은 마름모, 화면 축에 맞춤
+function star(x, y, R, no) {
+  const c = no ? NO : GOLD, o = { edge: c };
+  const m = (dx, dy) => { const u = Math.abs(dx - dy) * SQ / R, v = Math.abs(dx + dy) * SQ / R; return Math.sqrt(u) + Math.sqrt(v) < 1; };
+  paint({ shape: 'fn', x, y, R: R * 1.05, m }, c, .28, .95, { ...o, sh: (dx, dy) => { const u = Math.abs(dx - dy) * SQ / R, v = Math.abs(dx + dy) * SQ / R; return u + v < .3 ? 1.9 : .28; } });
+}
+// 범위 고리: 테두리 쪽으로 차오르는 빛 + 안쪽 가는 둘째 줄 + 네 꺾쇠 (+ 가운데 별)
+function zone(x, y, r, col, no, mark) {
+  const t = now(), in2 = r > 1.3 ? r - Math.min(.42, r * .1) : 0;
+  paint({ shape: 'circle', x, y, r1: r }, col, 0, .95, { soft: true, edge: no ? NO : EDGE, sh: (dx, dy) => {
+    const d = Math.sqrt(dx * dx + dy * dy), f = d / r;
+    if (in2 && d < in2 && d > in2 - .14) return .42;
+    return .045 + (f > .62 ? ((f - .62) / .38) ** 2 * .36 : 0);
+  } });
+  notches(x, y, r, Math.min(.9, Math.max(.3, r * .2)), no ? NO : EDGE, .95, no, 0);
+  if (mark) star(x, y, Math.min(1.5, Math.max(.45, r * .34)) * (1 + Math.sin(t * 4) * .05), no);
+}
+// 사거리(내 둘레): 가는 실선 + 안쪽으로 옅게 번지는 띠
+function range(x, y, r, no) {
+  const g = Math.min(.55, r * .1);
+  paint({ shape: 'circle', x, y, r1: r, r0: r - g }, COL, 0, .55, { edge: no ? NO : EDGE, sh: (dx, dy) => { const f = (r - Math.sqrt(dx * dx + dy * dy)) / g; return f < .5 ? (.5 - f) * .2 : 0; } });
+}
+// 고른 적: 금빛 고리 + 천천히 도는 네 꺾쇠(조준이 걸림)
+function lockOn(e, soft, no) {
+  const c = no ? NO : GOLD, r = (e.r || .5) + .5, o = { edge: c };
+  if (soft) { ring(e.x, e.y, r, 1.8 / S, c, .5, { dash: true, edge: c }); return; }
+  ring(e.x, e.y, r, 2.2 / S, c, .92, o);
+  notches(e.x, e.y, r + .5, .36, c, .95, no, now() * .9, c);
+}
 function render(s, no) {
-  const p = G.player, g = s.g, c = no ? NO : COL, eo = no ? { edge: NO } : null, px = p.x, py = p.y;
-  const range = r => ring(px, py, r, 1.6 / S, EDGE, .62, { dash: true, edge: no ? NO : EDGE });
+  const p = G.player, g = s.g, c = no ? NO : COL, px = p.x, py = p.y, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
   if (g.k === 'T') {
-    range(g.r);
+    range(px, py, g.r, no);
     if (s.tgt) {
       const e = s.tgt;
-      if (g.rr && !s.soft) disc(e.x, e.y, g.rr, c, .14, .55, eo);
-      ring(e.x, e.y, e.r + .5, 2.2 / S, no ? NO : GOLD, s.soft ? .5 : .9, { dash: !s.soft ? false : true, edge: no ? NO : GOLD });   // 고른 적: 금빛 고리 (커서 근처가 아니라 그 방향의 적이면 옅게 끊긴 고리)
-      paint({ shape: 'line', x: px + Math.cos(s.yaw) * .4, y: py + Math.sin(s.yaw) * .4, a: s.yaw, len: Math.max(.1, Math.hypot(e.x - px, e.y - py) - e.r - .9), w: .07 }, c, .5, .5, eo);
-    } else ring(s.pt.x, s.pt.y, .55, 1.6 / S, no ? NO : EDGE, .55, { edge: no ? NO : EDGE });   // 대상 없음: 빈 고리
+      if (g.rr && !s.soft) zone(e.x, e.y, g.rr, c, no, false);
+      lockOn(e, s.soft, no);
+      arrow(px + cy * .4, py + sy * .4, s.yaw, Math.max(.2, Math.hypot(e.x - px, e.y - py) - e.r - 1.05), .16, c, no, true);
+    } else ring(s.pt.x, s.pt.y, .55, 1.6 / S, no ? NO : EDGE, .55, { dash: true, edge: no ? NO : EDGE });   // 대상 없음: 빈 고리
   } else if (g.k === 'L') {
     const d0 = .35;
-    paint({ shape: 'line', x: px + Math.cos(s.yaw) * d0, y: py + Math.sin(s.yaw) * d0, a: s.yaw, len: Math.max(.2, g.r - d0), w: Math.max(.42, g.w) }, c, .24, .9, { flow: true, ...(eo || {}) });   // 가는 화살도 눈에 띄게 반폭 .42까지
-    if (g.dash) disc(px + Math.cos(s.yaw) * g.r, py + Math.sin(s.yaw) * g.r, .45, c, .3, .85, eo);   // 돌진: 끝 자리
+    arrow(px + cy * d0, py + sy * d0, s.yaw, Math.max(.3, g.r - d0), Math.max(.42, g.w), c, no);   // 가는 화살도 눈에 띄게 반폭 .42까지
   } else if (g.k === 'C') {
-    paint({ shape: 'cone', x: px, y: py, a: s.yaw, arc: g.a, len: g.r, r0: .3 }, c, .24, .9, eo);
+    const t = now(), R = g.r;
+    paint({ shape: 'cone', x: px, y: py, a: s.yaw, arc: g.a, len: R, r0: .3 }, c, 0, .9, { soft: true, edge: no ? NO : EDGE, sh: (dx, dy) => {
+      const d = Math.sqrt(dx * dx + dy * dy), f = d / R;
+      if (d > R - .36 && d < R - .28) return .4;   // 바깥 둘째 줄
+      if (d > .7 && d < R - .5 && (((d - t * 3.2) % 1.05) + 1.05) % 1.05 < .1) return 1.3;   // 밖으로 번지는 물결
+      return .05 + f * f * .3;
+    } });
   } else if (g.k === 'P') {
-    range(g.r);
-    disc(s.pt.x, s.pt.y, g.rr, c, .26, .9, eo); disc(s.pt.x, s.pt.y, .14, EDGE, .8, .8, eo);
+    range(px, py, g.r, no);
+    zone(s.pt.x, s.pt.y, g.rr, c, no, true);
   } else if (g.k === 'D') {
-    range(g.r);
+    range(px, py, g.r, no);
     const d = Math.hypot(s.land.x - px, s.land.y - py);
-    if (d > .5) paint({ shape: 'line', x: px + Math.cos(s.yaw) * .35, y: py + Math.sin(s.yaw) * .35, a: s.yaw, len: d - .35, w: .1 }, c, .45, .45, { flow: true, ...(eo || {}) });
-    disc(s.land.x, s.land.y, g.rr, c, .26, .9, eo);
-    if (s.tgt) ring(s.pt.x, s.pt.y, (s.tgt.r || .5) + .5, 2.2 / S, GOLD, .9, { edge: no ? NO : GOLD });
+    if (d > g.rr + .6) arrow(px + cy * .35, py + sy * .35, s.yaw, d - g.rr - .35, .2, c, no, true);
+    zone(s.land.x, s.land.y, g.rr, c, no, g.rr > .8);
+    if (s.tgt) lockOn(s.tgt, false, no);
   } else {   // S: 정해진 거리 앞
-    paint({ shape: 'line', x: px + Math.cos(s.yaw) * .35, y: py + Math.sin(s.yaw) * .35, a: s.yaw, len: Math.max(.1, g.d - .35), w: .1 }, c, .45, .45, eo);
-    disc(s.pt.x, s.pt.y, g.rr, c, .26, .9, eo);
+    if (g.d - g.rr > .6) arrow(px + cy * .35, py + sy * .35, s.yaw, g.d - g.rr - .35, .2, c, no, true);
+    zone(s.pt.x, s.pt.y, g.rr, c, no, true);
   }
 }
 

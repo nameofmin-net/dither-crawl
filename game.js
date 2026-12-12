@@ -2505,8 +2505,8 @@ function renderRift(box) {
     b.className = 'rcard' + (poor ? ' poor' : ''); b.title = `${name} · 조각 ${cost}개`; shop.appendChild(b);
   };
   const pool = () => Object.keys(BASES).filter(id => !BASES[id].fixed && BASES[id].slot);
-  buy(12, '에픽 장비 상자', `무작위 부위 · Lv ${Lc}`, riftIcon('chest', '#f286bb'), () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 3, Lc)); });
-  buy(30, '레전더리 장비 상자', `무작위 부위 · Lv ${Lc}`, riftIcon('chest', '#ffa040'), () => { const p = pool(); return maybeSet(makeItem(p[Math.random() * p.length | 0], 4, Lc)); });
+  buy(12, '에픽 장비 상자', `무작위 부위 · Lv ${Lc}`, riftIcon('chest', '#f286bb'), () => maybeSet(makeItem(famPick(pool()), 3, Lc)));
+  buy(30, '레전더리 장비 상자', `무작위 부위 · Lv ${Lc}`, riftIcon('chest', '#ffa040'), () => maybeSet(makeItem(famPick(pool()), 4, Lc)));
   buy(80, '고유 장비', `계획된 6종 중 하나`, riftIcon('chest', '#e8504a'), () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, Lc));
   buy(5, '강화 가루 30개', '대장간 강화에', iconURL('dust'), () => { C.dust = (C.dust || 0) + 30; return null; });
   if (window.Coop) Coop.panel(() => { const c = document.createElement('div'); L3.appendChild(c); return c; }, (c, t) => h3(c, t), hint, (c, html, fn) => { const b = btn(html, fn); b.className = 'waybtn'; c.appendChild(b); return b; });   // 협동(coop.js): 「친구와 같이」
@@ -3456,7 +3456,7 @@ function computeStats() {
   const SB = setBonuses(items), oitems = items.concat(SB.pseudo, paraPseudo());   // 전설 레벨 포인트도 옵션처럼   // 세트 보너스는 옵션처럼 더해요
   const P = { str: 0, dex: 0, vit: 0, wil: 0, ...(C.stats || {}) }, wb = eq.main ? BASES[eq.main.base] : FIST;
   for (const k of ['str', 'dex', 'vit', 'wil']) P[k] += optSum(oitems, k);   // 능력치 옵션(12/10)은 찍은 능력치처럼
-  const sb = statBonus(P, wb.stat || '힘');
+  const sb = statBonus(P, wb.stat || '힘'), resAll = optSum(oitems, 'res_all');   // 모든 저항: 의지 계열 장신구 고정 옵션(12/12)
   const st = {
     armor: Math.round(armorSum * (1 + optSum(oitems, 'armor') / 100)) + P.str,
     maxMp: Math.round(40 + C.level * 2 + (P.dex || 0) * 1.5 + P.wil * 2 + optSum(oitems, 'mp')), mregen: optSum(oitems, 'mregen'),
@@ -3465,7 +3465,7 @@ function computeStats() {
     atk: optSum(oitems, 'atk') + sb.atk, critAdd: optSum(oitems, 'crit'), aspd: optSum(oitems, 'aspd') + sb.aspd,
     fire: optSum(oitems, 'fire'), cold: optSum(oitems, 'cold'), light: optSum(oitems, 'light'),
     onkill: optSum(oitems, 'onkill'), regen: optSum(oitems, 'regen'), move: optSum(oitems, 'move'), gold: optSum(oitems, 'gold'),
-    resFire: Math.round(optSum(oitems, 'res_fire') + P.wil * .25), resCold: Math.round(optSum(oitems, 'res_cold') + P.wil * .25), resLight: Math.round(optSum(oitems, 'res_light') + P.wil * .25),
+    resFire: Math.round(optSum(oitems, 'res_fire') + resAll + P.wil * .25), resCold: Math.round(optSum(oitems, 'res_cold') + resAll + P.wil * .25), resLight: Math.round(optSum(oitems, 'res_light') + resAll + P.wil * .25),
     kbBonus: (C.equip.off && BASES[C.equip.off.base] && BASES[C.equip.off.base].slot === 'off' && !BASES[C.equip.off.base].kind) ? .35 : 0,
     cdr: Math.min(40, Math.round(P.wil * .3 * 10) / 10),
     sarea: optSum(oitems, 'sarea'), sdur: optSum(oitems, 'sdur'), prange: optSum(oitems, 'prange'), proj: optSum(oitems, 'proj'), pierce: optSum(oitems, 'pierce'),   // 스킬 변화 옵션(12/4, 무기)
@@ -8436,8 +8436,8 @@ function holdRelease() {
     const col = staffOrb(b), R = 1.2 + 1.4 * k;
     G.arrows.push({ x: p.x + Math.cos(p.yaw) * .7, y: p.y + Math.sin(p.yaw) * .7, dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), sx: p.x, sy: p.y, item: hand, t: 0,
       bolt: true, col, speed: 13, range: ((b && b.range) || 7) + 2, noFall: true, r: .2 + .16 * k, mult: 1.2 + 1.3 * k,
-      burst: (x, y) => { splash(x, y, R, .6 + .6 * k, hand, col); shock(x, y, { r: R, col }); G.shake = Math.max(G.shake, .1 + k * .2); sound(k >= 1 ? 'kill_big' : 'hit_smash', .7); } });
-    sound('orb'); sound('sk_whoosh', .5);
+      burst: (x, y) => { splash(x, y, R, .6 + .6 * k, hand, col); shock(x, y, { r: R, col }); G.shake = Math.max(G.shake, .1 + k * .2); sound('st_cboom', .55 + .45 * k); } });   // 12/12 일레븐랩스 18차: 덜 모으면 작게
+    sound('st_cshot', .75 + .25 * k);
   }
   p.atkCd = atkIvl() * 1.2;
 }
@@ -13376,7 +13376,7 @@ const RELIC_T = {
 };
 function relicPower(it) {
   if (!it) return null;
-  const b = BASES[it.base], imp = { ...(b.imp || {}) }; for (const o of it.opts || []) imp[o.k || o.id] = (imp[o.k || o.id] || 0) + (o.v || 0);
+  const imp = { ...impOf(it) }; for (const o of it.opts || []) imp[o.k || o.id] = (imp[o.k || o.id] || 0) + (o.v || 0);
   const score = { fire: imp.fire || 0, cold: imp.cold || 0, light: imp.light || 0, heal: (imp.hp || 0) / 4 + (imp.regen || 0) * 4 + (imp.armor || 0) / 2, move: (imp.move || 0) * 1.5, crit: (imp.crit || 0) * 2 };
   let best = 'heal', v = -1; for (const k in score) if (score[k] > v) { v = score[k]; best = k; }
   return best;
@@ -15334,7 +15334,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   }
   const fsnd = G.hitSnd || (fin ? 'hit_fist_fin' : hook || G.curSk ? 'hit_fist_h' : 'hit_fist');   // G.hitSnd: 발차기 등은 제 소리
   if (b.kind === 'fist' && crit) sound(fsnd, .75);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
-  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind ? 'hit_slash' : 'hit_fist');
+  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind === 'staff' ? 'hit_staff' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
   if (e.hp <= 0) killEnemy(e);
 }
@@ -16179,7 +16179,7 @@ function bossDown(e) {
   C.scrolls = (C.scrolls || 0) + 1; later(1.2, () => setStatus('📜 강화 보호 주문서 1장을 얻었어요', 2.4));
   const g = Math.round(3 * Math.pow(1.07, e.lvl - 1) * 25 * (.8 + Math.random() * .4) * (1 + ST.gold / 100));
   for (let k = 0; k < 4; k++) dropAt(e.x, e.y, { gold: Math.ceil(g / 4) });
-  for (let k = 0; k < 3; k++) { const b = dropBases(MAP.region || 0), it = maybeSet(makeItem(b[Math.floor(Math.random() * b.length)], pickWeighted(dropWeights('boss', e.lvl)), e.lvl + 1)); dropAt(e.x, e.y, { item: it }); }
+  for (let k = 0; k < 3; k++) { const b = dropBases(MAP.region || 0), it = maybeSet(makeItem(famPick(b), pickWeighted(dropWeights('boss', e.lvl)), e.lvl + 1)); dropAt(e.x, e.y, { item: it }); }
   dropScrolls(e.x, e.y, 3);   // 식별 스크롤 3장
   toast(`${B.name} 쓰러뜨림!${nth === 1 ? ' (처음)' : ` (${nth}번째)`}<small>${uqId && BASES[uqId] ? `고유 「${BASES[uqId].name}」 · ` : ''}유니크 이상 3개 · 골드 ${g} · 등불에서 F로 다시 깨울 수 있어요</small>`, 4.5);
   saveDirty = true; hud();
@@ -23815,7 +23815,7 @@ function statLines(it) {
   return L;
 }
 // 기본 옵션(고정): 무기 모양마다 한 줄 (고유는 12/10부터 정해진 옵션 줄이 it.opts에 있어서 기본 옵션이 없어요)
-function implicitLines(it) { const b = BASES[it.base]; return Object.entries(b.imp || {}).filter(([id]) => OPTIONS[id]).map(([id, v]) => ({ id, v, txt: fmtOption({ id, v }) })); }
+function implicitLines(it) { return Object.entries(impOf(it)).filter(([id]) => OPTIONS[id]).map(([id, v]) => ({ id, v, txt: fmtOption({ id, v }) })); }   // 방어구·장신구는 아이템 레벨에 맞춘 값(12/12)
 // what equipping this would change, as the few numbers that matter
 function ifEquipped(it, want) {
   const b = BASES[it.base], eq = C.equip;
@@ -23927,7 +23927,8 @@ function optLineHTML(o, it, tag, cls0) {
   const def = OPTIONS[o.id]; if (!def) return '';
   const cls = 'opt' + (def.sk ? ' sk' : '') + (def.loc ? ' loc' : '') + (cls0 ? ' ' + cls0 : ''), tr = o.t ? `<i class="tr t${o.t}" title="옵션 단계 ${o.t}/5 · 이 단계 범위 ${optRange(o).map(v => fmtNum(def, v)).join('~')}">${TIER_NUM[o.t]}</i>` : '';
   const d = def.d && def.d !== '이 무기' && cls0 !== 'lost' && cls0 !== 'imp' ? `<div class="skd">${def.d}</div>` : '';   // 기본 옵션은 설명 없이 한 줄(마우스를 올리면 title)
-  return `<div class="${cls}"${def.d && def.d !== '이 무기' ? ` title="${def.d}"` : ''}>${tr}${fmtOption(o, it)}${uqRg(it, o)}${tag || ''}</div>${d}`;
+  const fm = o.fam ? `<span class="rg" title="계열 능력치 · 이 장비에 늘 붙는 줄 (대장간에선 수치만 다시)">계열</span>` : '';   // 직업 계열 장비(12/12)
+  return `<div class="${cls}"${def.d && def.d !== '이 무기' ? ` title="${def.d}"` : ''}>${tr}${fmtOption(o, it)}${uqRg(it, o)}${fm}${tag || ''}</div>${d}`;
 }
 function tipCard(it, where, vs, role) {
   uqEnsure(it); if (vs) uqEnsure(vs);   // 옛 고유(고정 수치)는 처음 볼 때 정해진 줄로
@@ -23966,7 +23967,7 @@ function tipCard(it, where, vs, role) {
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
   const chips = t => t.replace(/^(클릭|한 번 더 누르기|누르기): /, '<kbd>$1</kbd> ').replace(/(^|· )L:? (잠그기|풀기)/, '$1<kbd>L</kbd> $2');
   const head = role === 'cur' ? '<div class="tag">착용 중</div>' : '';
-  const kind = isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}${it.unid ? ' · <span class="unidnm">미확인</span>' : ''}`;
+  const kind = (isSet(it) ? `${SETS[it.set].name} 세트 ${b.type}` : `${r.name} ${b.type}${it.unid ? ' · <span class="unidnm">미확인</span>' : ''}`) + (b.fam ? ` · ${FAM_NAME[b.fam]} 계열 ${STYLE_NAME[b.style]}` : '');   // 직업 계열(12/12)
   const nm = `${it.enh ? `<span style="color:${ENH_CSS(it.enh)}">+${it.enh}</span> ` : ''}${it.unid ? '미확인 ' : ''}${itemName(it)}`;
   const fxl = fx ? `<div class="opt fx" style="color:#ff8a5a">${UQ_FX[fx.id].name}: ${UQ_FX[fx.id].text(fx.k)}${fx.k < 1 ? ' (절반 세기)' : ''}</div>` : '';
   const desc = b.desc ? (b.fixed ? `<div class="desc fl">“${b.desc}”</div>` : `<div class="desc">${b.desc}</div>`) : '';
@@ -24798,6 +24799,10 @@ function changeOption(it, k) {
     const [, hi] = uqRange(it, o);
     sound('rare'); townMsg(`${old} → ${fmtOption(o, it)}${o.v >= hi ? ' (최대치!)' : ''}`); smithChanged(it); hud(); renderTown(); return;
   }
+  if (it.opts[k] && it.opts[k].fam && BASES[it.base].fam) {   // 계열 능력치 줄(12/12): 능력치는 바탕에 묶여 있어요. 수치(와 단계)만 다시
+    const old = fmtOption(it.opts[k], it); it.opts[k] = famRoll(BASES[it.base], it.ilvl);
+    sound('rare'); townMsg(`${old} → ${fmtOption(it.opts[k], it)}${it.opts[k].t ? ` (${TIER_NUM[it.opts[k].t]}단계)` : ''}`); smithChanged(it); hud(); renderTown(); return;
+  }
   const have = new Set(it.opts.map((o, i) => i === k ? null : o.id));
   const pool = optionPool(BASES[it.base], it.rarity, have);   // 스킬 변화 옵션도 무기 종류·등급·무게대로
   const old = fmtOption(it.opts[k], it);
@@ -24845,7 +24850,7 @@ function luckDraw(kind) {
   if (C.gold < LUCK_PRICE) return { why: 'gold', short: LUCK_PRICE - C.gold };
   pay(LUCK_PRICE);
   const ids = dropBases(C.ferry ? 1 : 0).concat(C.ferry ? dropBases(0) : []).filter((id, i, a) => a.indexOf(id) === i).filter(id => { const b = BASES[id]; return kind === 'any' || (kind === 'weapon' ? isWeapon(b) : kind === 'acc' ? isAcc(b) : !isWeapon(b) && !isAcc(b)); });
-  const it = maybeSet(makeItem(ids[Math.floor(Math.random() * ids.length)], pickWeighted(LUCK_WEIGHTS), Math.max(1, C.level + 1)));
+  const it = maybeSet(makeItem(famPick(ids), pickWeighted(LUCK_WEIGHTS), Math.max(1, C.level + 1)));   // 든 무기 계열이 절반(12/12)
   bagPut(it); luckResult = it; saveDirty = true;
   return { it };
 }
@@ -25105,7 +25110,7 @@ function renderTown() {
         const price = optChangePrice(it), canPay = C.gold >= price && (C.dust || 0) >= 2;
         const uq = isUq(it);   // 고유(12/10): 줄은 그대로, 수치만 다시 굴려요
         orows.push(`<div class="hint" style="margin:0 0 6px">${uq ? '고유 옵션은 줄이 정해져 있어요. 한 줄의 수치만 범위 안에서 다시 굴려요' : '옵션 하나만 골라 새로 뽑아요'} · <img class="mi" src="${iconURL('gold')}" alt="">${price.toLocaleString()} · 가루 2</div>`);
-        it.opts.forEach((o, k) => { const d = document.createElement('div'); d.className = 'orow'; d.innerHTML = `<span>${o.t ? `<i class="tr t${o.t}">${TIER_NUM[o.t]}</i>` : ''}${fmtOption(o, it)}${uqRg(it, o)}</span>`; const b2 = btn(uq ? '다시 굴리기' : '바꾸기', () => changeOption(it, k), !canPay); b2.title = `${price}G · 가루 2`; d.appendChild(b2); orows.push(d); });
+        it.opts.forEach((o, k) => { const d = document.createElement('div'); d.className = 'orow'; d.innerHTML = `<span>${o.t ? `<i class="tr t${o.t}">${TIER_NUM[o.t]}</i>` : ''}${fmtOption(o, it)}${uqRg(it, o)}</span>`; const b2 = btn(uq || o.fam ? '다시 굴리기' : '바꾸기', () => changeOption(it, k), !canPay); b2.title = `${price}G · 가루 2`; d.appendChild(b2); orows.push(d); });
         const rb = btn(`${uq ? '수치 모두 다시 굴리기' : '모두 다시 뽑기'} · ${rerollPrice(it).toLocaleString()}G`, () => {
           if (!pay(rerollPrice(it))) return;
           if (uq) uqReroll(it); else it.opts = rollOptions(BASES[it.base], it.rarity, it.ilvl);
@@ -25472,6 +25477,9 @@ const SFX = {
   hit_slash: { L: [[['el_hit_slash'], .457]], syn: 0 },   // el_*: 12/11 일레븐랩스 효과음 v3로 다시 뽑은 소리 (tools/elevensfx.py 5차, 크기는 예전 겹과 같은 LUFS)
   hit_smash: { L: [[['el_hit_smash'], .23]], syn: 0 },
   hit_stab: { L: [[['el_hit_stab'], .209]], syn: 0 },
+  hit_staff: { L: [[['el_hit_staff'], .481]], syn: 0, rate: [.95, 1.05] },   // 지팡이 마력탄이 맞음 (12/12 일레븐랩스 18차: 예전엔 칼 소리 hit_slash가 났음)
+  st_cshot: { L: [[['el_st_cshot'], .29]], syn: 0, rate: [.97, 1.03] },   // 지팡이 모아쏘기: 큰 불덩이가 날아감 (18차, 예전 orb+sk_whoosh)
+  st_cboom: { L: [[['el_st_cboom'], .344]], syn: 0, rate: [.97, 1.03] },   // 지팡이 모아쏘기: 불덩이가 터짐 (18차, 예전 kill_big/hit_smash)
   hit_shoot: { L: [[['el_hit_shoot'], .359]], syn: 0 },
   hit_fist: { L: [[['el_hit_fist'], .483]], syn: 0, rate: [.96, 1.06] },
   hit_fist_h: { L: [[['el_hit_fist_h'], .582]], syn: 0, rate: [.96, 1.04] },

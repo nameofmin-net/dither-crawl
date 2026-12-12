@@ -621,3 +621,21 @@
   - 그리기 약 0.1~0.3ms(조준하는 동안만). 시험: `node tools/aim/pc.js`(22개)·`node tools/aim/phone.js`(8개), SHOTS=폴더면 사진. 사진 project-files/skill-aim/.
 - 12/12 조준 표시 다시 그림(사용자가 LoL 사진 두 장: "이런 느낌, 색은 기존거 유지"): 직선은 arrow(가는 테두리가 끝에서 뾰족하게 만나는 몸통·밝은 심지·앞으로 흐르는 꺾쇠·몸통보다 넓은 끝 꺾쇠 셋), 땅 범위는 zone(테두리 쪽으로 차오르는 빛·안쪽 둘째 줄·화면 위아래좌우 꺾쇠 notches·가운데 금빛 네 꼭지 별 star), 대상은 lockOn(금빛 고리 + 도는 금빛 꺾쇠), 사거리 range는 실선 + 안쪽 번짐. paint에 shape 'fn'(모양 함수)·o.sh(픽셀 진하기)·o.soft·line tip 추가. 조준 중 Aim.draw 약 0.15~0.5ms
 - 12/12 조준 표시에 옛 문양(사용자: "좀 더 문양을 넣어줘 앤틱한"): 땅 범위 zone = 바깥 테두리 안 구슬 사슬 띠(beadBand, 마름모 밝고 옅게 번갈아·천천히 돎) + 거꾸로 도는 팔각 별(두 네모, segD) + 큰 범위(3.2칸~)만 눈금(ticks) + 가운데 나침반 별(화면 축 큰 네 꼭지·땅 축 작은 네 꼭지) + 네 방향 장식에 고리 밖 보석. 화살 = 안쪽 둘째 테두리·앞으로 흐르는 구슬 사슬 심지·손 쪽 깃 꺾쇠 둘·끝 보석(gem). 부채꼴 cone = 바깥 호 눈금·구슬 띠·살 셋. 사거리 range = 안쪽 눈금, 대상 lockOn = 금빛 두 줄. 선 문양은 화면 픽셀 거리(scrX·scrY·dirK)로 재서 위아래도 1px로 이어짐. paint는 줄마다 모양이 걸치는 가로 구간만 훑음(SPL·SPH: 선은 일차식·원은 이차식) → 조준 중 Aim.draw 약 0.1~0.4ms
+
+## 12/12 일레븐랩스 효과음 — 18차 (사용자 피드백: 화염구 모아쏘기·무기 타격·활)
+- 사용자 "화염구 모아쏘고 터지는 거 / 기본 지팡이·양손검·한손검 맞는 소리 / 활 소리 너무 두꺼움 / 활 기 모으는 소리 수정" + 17차 snipe_shot 다시. 8종 × 글 셋 × 넷(b18), CLAP·무음으로 7개 뺌(prev/drop18). 미리듣기 https://claude.ai/artifact/KiV9Cauzt4gZoUQQkvMYy9
+- 원인: 지팡이 마력탄도 맞으면 칼 소리 hit_slash(dealDamage 타격음이 무기 kind로 갈리는데 'staff' 갈래가 없었음), 한손검·양손검도 같은 hit_slash, 지팡이 모아쏘기는 orb+sk_whoosh·터짐은 kill_big/hit_smash. 활 연사의 sound('twang')은 SOUNDS2에 없어 무음(안 고침)
+- 고른 것: hit_staff 1(새 kind 갈래 b.kind==='staff'), st_cshot 2(모아쏘기 쏠 때 .75+.25k), st_cboom 7(터질 때 .55+.45k: 덜 모으면 작게) → `el_*` 하나짜리. 크기는 예전 소리와 같은 LUFS ±0.2(hit_staff −22.9·st_cshot −26.4·st_cboom −25.9)
+- 다시(19차): hit_slash·hit_cleave(양손검 'cleave' 갈래는 고르면 넣음)·bow·bw_hold·snipe_shot
+- 확인: train.html 헤드리스에서 3종 sound()가 울림, el_* 127개 디코드, 오류 0, node --check
+
+## 12/12 직업 장비 숫자 마무리 (방어도·체력·계열 능력치 줄·드롭 쏠림)
+- 기획: Claude Docs 「능력치 계열 장비 기획」·「표와 정할 것」. 「정해 주실 것」은 문서 추천안대로: 계열 줄은 옵션 한 칸을 씀, 드롭은 든 무기 계열 50%, 방어도 정리는 1단계 같이, 던전에서도 같은 구간 들판 장비가 나옴
+- 계열(items.js applyFamily): STYLE_IDS(전사 51·수도사 50·도적 51·사냥꾼 54·마법사 58) → b.style·b.fam(힘 str·민첩 dex·의지 wil). 고정 유니크·세트·방패(armK 없음)와 무기는 그대로
+- 방어도·체력(itemStats armK): 부위 몫 ARM_SHARE·HP_SHARE × 구간 선 ARM_LINE·HP_LINE(예전 장비 구간 평균, lineAt) × 계열 FAM_MUL(힘 1.3/1.2·민첩 .9/.9·의지 .65/.85) × 개성(같은 부위·직업·구간 안에서 예전 값 비율, .88~1.12) × ilvlScale. 같은 Lv이면 구간이 달라도 같은 부위·계열은 거의 같음
+- 기본 옵션(impOf): 계열 장비의 imp는 고향 구간 Lv 대비 아이템 Lv로 늘거나 줆(IMP_CURVE, 이동·막기는 그대로). 계열 고정 옵션 FAM_TRAIT: 민첩 손·발·망토 이동 +2→+4, 의지 머리·상의 최대 마나 +4→+12, 의지 장신구 모든 저항(res_all 새 옵션, where 없음) +3→+8% (traitAt, 원래 있으면 큰 값)
+- 계열 능력치 줄(famRoll): 희귀~에픽은 옵션 첫 칸에 제 계열 능력치(옵션 o.fam, 단계 Ⅰ~Ⅴ = 상의 6~12 기준·투구 등 4~8·장신구 3~7 FAM_LINE을 tierBand로). 이름 앞말엔 안 씀, 대장간에선 「다시 굴리기」(수치만), 툴팁에 「계열」 꼬리표. 예전 저장 장비는 uqEnsure → famEnsure가 같은 능력치 옵션을 계열 줄로 바꾸거나 앞에 붙임(it.fl)
+- 드롭(famPick): 같은 부위 묶음 안에서 든 무기 계열 2 : 나머지 1 : 1(힘+민첩 무기는 2:2:1). rollDrop·보스 3개·운수 상자·균열 상점 에픽·전설 상자. 던전 덤 DROP_ALSO(거미·고블린 → 늪, 해적 → 협곡)
+- 도감: 아이템 카드 「계열」 줄·고향 Lv로 보여 줌, 확률 탭 「직업 계열 장비」 표
+- 확인: node(빠진 계열 0, 부위·계열별 같은 Lv 방어도, 단계 범위, dropBases), train.html 헤드리스(툴팁·세트 합·예전 저장 이전·드롭 2만 번 비율 49/25/26·40/40/20·대장간), gallery.html·index.html 오류 0
+- 남은 것: 각인(이 일에서 뺌), 숫자 체감은 실제로 해 보고 FAM_MUL·FAM_LINE만 손보면 됨

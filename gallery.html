@@ -113,7 +113,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612120417"></script>
+<script src="loadfire.js?v=202612120423"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,17 +140,17 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612120417"></script>
-<script src="engine.js?v=202612120417"></script>
-<script src="items.js?v=202612120417"></script>
-<script src="pfx.js?v=202612120417"></script>
-<script src="pfx-ui.js?v=202612120417"></script>
-<script src="dungeon.js?v=202612120417"></script>
-<script src="town.js?v=202612120417"></script>
-<script src="portal.js?v=202612120417"></script>
-<script src="riftcrack.js?v=202612120417"></script>
-<script src="game.js?v=202612120417"></script>
-<script src="dragon.js?v=202612120417"></script>
+<script src="map.js?v=202612120423"></script>
+<script src="engine.js?v=202612120423"></script>
+<script src="items.js?v=202612120423"></script>
+<script src="pfx.js?v=202612120423"></script>
+<script src="pfx-ui.js?v=202612120423"></script>
+<script src="dungeon.js?v=202612120423"></script>
+<script src="town.js?v=202612120423"></script>
+<script src="portal.js?v=202612120423"></script>
+<script src="riftcrack.js?v=202612120423"></script>
+<script src="game.js?v=202612120423"></script>
+<script src="dragon.js?v=202612120423"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -462,7 +462,7 @@ function setupHero(equipIds, rarity) {
   C = newCharacter(); G.ashes = []; G.clones = []; G.traps = []; G.discs = []; G.fields = []; G.hammers = []; G.bits = []; G.dusts = []; G.cracks = []; G.skillQ = []; G.cds = {}; PFX.length = 0; G.sigs = []; if (G.player) G.player.dash = null;
   for (const s of SLOTS) C.equip[s.id] = null;
   for (const id of equipIds) {
-    const b = BASES[id], it = makeItem(id, rarity, b.fixed ? uqHomeLvl(b) || 30 : 1);   // 고유는 떨구는 보스 레벨로(옵션 범위가 레벨 따라 달라서), 계획 고유는 30
+    const b = BASES[id], it = makeItem(id, rarity, b.fixed ? uqHomeLvl(b) || 30 : !b.kind ? Math.round(regionLv(b.region)) : 1);   // 고유는 떨구는 보스 레벨로(옵션 범위가 레벨 따라 달라서), 계획 고유는 30, 방어구·장신구는 나오는 지역 레벨로(12/12: 방어도가 아이템 레벨로만 정해져서)
     if (b.kind) { if (!C.equip.main) C.equip.main = it; else C.equip.off = it; }
     else if (b.slot === 'off') C.equip.off = it;
     else C.equip[b.slot === 'ring' ? 'ring1' : b.slot] = it;
@@ -786,7 +786,8 @@ function renderSide() {
     const s = itemStats(it), r = b.fixed ? RARITY[5] : rarOf(it), L = [];
     L.push(...statLines(it).map(([k, v]) => [k, v]));   // 12/10 게임 툴팁과 같은 줄(물리 피해·원소 피해·치명타 확률·초당 공격 횟수…)
     if (b.kind) L.push(['손', b.hands === 2 ? '양손' : '한손'], ['주 능력치', b.stat]);
-    for (const [id, v] of Object.entries(b.imp || {})) if (OPTIONS[id]) L.push(['기본 옵션', fmtOption({ id, v }) + ' (고정)']);
+    if (b.fam) L.push(['계열', `${FAM_NAME[b.fam]} · ${STYLE_NAME[b.style]} 장비`]);   // 직업 계열(12/12)
+    for (const [id, v] of Object.entries(impOf(it))) if (OPTIONS[id]) L.push(['기본 옵션', fmtOption({ id, v }) + ' (고정)']);
     if (b.fx) L.push(['고유 효과', UQ_FX[b.fx].text(1)]);
     else if (rarN() === 4 && it.fx) L.push(['레전더리 효과', UQ_FX[it.fx.id].text(.5) + ' (절반 세기)']);
     L.push(['나오는 곳', b.fixed === 'plan' ? `보스만 · 보스가 떨구는 장비가 고유 등급일 때 (${(DROP_WEIGHTS.boss[5])}%~)` : b.fixed && BOSSES[b.fixed] ? `${b.fixed === 'ordun' ? '뿌리 거인 오르둔' : BOSSES[b.fixed].name} (처치당 ${Math.round(BOSSES[b.fixed].uqChance * 100)}%)` : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
@@ -1261,8 +1262,12 @@ function renderOdds() {
   <p>무기 종류마다 기본 치명타 확률이 달라요. 무기 모양마다 기본 옵션 한 줄이 늘 붙어 있어요(예전에 주운 무기도). 기본 피해·치명타·공격 속도에 붙는 '이 무기' 옵션은 툴팁 숫자에 바로 녹아 파랗게 보여요.</p>
   ${table(['무기', '기본 치명타', '기본 옵션 (모양: 옵션)'], Object.entries(KIND_CRIT).map(([k, c]) => [({ stab: '짧은검', slash: '한손검', cleave: '양손검', smash: '둔기·도끼', thrust: '창', shoot: '활', staff: '지팡이', fist: '권갑' })[k], c + '%', Object.entries(IMPLICIT[k] || {}).map(([f, o]) => `${f === '_' ? '그 밖' : ({ stiletto: '송곳', kris: '물결날', kukri: '굽은날', saber: '곡도', broad: '넓은검', rapier: '세검', falchion: '큰칼', zwei: '장검', morning: '가시 철퇴', hammer: '망치', double: '양날 도끼', glaive: '언월도', trident: '삼지창', halberd: '미늘창', crystal: '수정 홀', crook: '굽은 지팡이', ring: '고리 지팡이', recurve: '굽은활', long: '장궁', knuckle: '너클', cestus: '가죽 권갑', claw: '갈퀴', gauntlet: '건틀릿' })[f] || f}: ${Object.entries(o).map(([id, v]) => fmtOption({ id, v })).join(', ')}`).join(' · ')]))}
   <h4>옵션 표 (단계별 범위)</h4>
-  ${table(['옵션', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', '붙는 곳', '이름 앞말'], Object.entries(OPTIONS).map(([id, d]) => { const f = v => fmtNum(d, v), rg = t => { const [a, b] = tierBand(d, t); return a === b ? f(a) : `${f(a)}~${f(b)}`; };
+  ${table(['옵션', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', '붙는 곳', '이름 앞말'], Object.entries(OPTIONS).filter(([, d]) => d.where.length).map(([id, d]) => { const f = v => fmtNum(d, v), rg = t => { const [a, b] = tierBand(d, t); return a === b ? f(a) : `${f(a)}~${f(b)}`; };
     return [`<span style="color:${d.sk ? '#6fe3cf' : '#8cc4ff'}">${d.name}${d.d === '이 무기' ? ' (이 무기)' : d.flat ? ' 추가' : ''}</span>${d.flat ? '<br><small>무기 기본 피해의 %</small>' : ''}`, ...(d.notier ? [`늘 ${f(d.min)}${d.min === d.max ? '' : '~' + f(d.max)}`, '', '', '', ''] : [1, 2, 3, 4, 5].map(rg)), d.where.map(w => ({ weapon: '무기', shield: '방패', head: '투구', chest: '상의', hands: '장갑', feet: '장화', cloak: '망토', ring: '반지', neck: '목걸이', relic: '유물' })[w]).join('·') + (d.minR ? ` (${RARITY[d.minR].name}부터)` : ''), d.pre || '']; }))}
+  <h4>직업 계열 장비 (12/12)</h4>
+  <p>방어구·장신구는 모두 다섯 직업 스타일 중 하나예요: 전사·수도사는 <b>힘</b>, 도적·사냥꾼은 <b>민첩</b>, 마법사는 <b>의지</b> 계열. 방어도·체력은 무기처럼 아이템 레벨 하나로 정해져서(부위 몫 × 레벨 기준선 × 계열 배율 × 바탕 개성 ±12%) 숲 바탕도 뒤 지역에서 같은 힘을 내요. 기본 옵션(고정)은 바탕이 나오는 지역 레벨의 값에서 아이템 레벨을 따라 옵션 단계 평균처럼 커져요(이동 속도는 그대로). 레어부터 옵션 한 칸은 늘 그 계열 능력치 줄이에요(대장간에선 수치만 다시). 드롭은 든 무기의 주 능력치 계열이 절반, 나머지 둘이 4분의 1씩(힘+민첩 무기는 힘·민첩 40%씩, 의지 20%)이고 같은 부위 안에서만 바꿔 뽑아요.</p>
+  ${table(['계열', '스타일', '방어도', '체력', '고정 옵션 (Lv1 → Lv48부터)'], [['힘', '전사 · 수도사', '×' + FAM_MUL.str[0], '×' + FAM_MUL.str[1], '없음 (숫자가 곧 성향)'], ['민첩', '도적 · 사냥꾼', '×' + FAM_MUL.dex[0], '×' + FAM_MUL.dex[1], '장갑·장화·망토 이동 속도 +2 → +4%'], ['의지', '마법사', '×' + FAM_MUL.wil[0], '×' + FAM_MUL.wil[1], '투구·상의 최대 마나 +4 → +12 · 장신구 모든 저항 +3 → +8%']])}
+  ${table(['계열 능력치 줄', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'], [['상의', 'chest'], ['투구·장갑·장화·망토', 'armor'], ['반지·목걸이·유물', 'acc']].map(([n, g]) => [n, ...[1, 2, 3, 4, 5].map(t => tierBand(FAM_LINE[g], t).join('~'))]))}
   <h4 style="color:${RARITY[5].css}">고유 옵션 (12/10)</h4>
   <p>고유 장비마다 늘 같은 옵션 줄이 붙고(보스 고유 5~6줄, 계획 고유 4줄 + 고유 효과), 수치만 주울 때 범위 안에서 굴려요. 범위는 그 아이템 레벨에서 보통 장비가 뽑을 수 있는 가장 높은 단계보다 <b>한 단계 위</b>(Ⅴ 너머는 같은 폭으로 늘림)에 줄마다 세기를 곱한 것이에요(그 보스다운 대표 줄은 1.2~2.2배라 같은 레벨 보통 옵션의 최고치보다 높고, 피해 줄이 여럿 붙은 무기는 몇 줄을 낮춰 레전더리 평균의 1.2~1.8배쯤). 툴팁에서 수치 옆 옅은 괄호가 그 줄의 범위이고, 최대치면 금빛이에요. 대장간에선 줄은 그대로 두고 수치만 다시 굴려요. 예전에 주운 고유는 불러올 때 새 줄로 바뀌고, 예전 고정 수치가 있던 줄은 그 값 아래로 내려가지 않아요. 아래는 떨구는 보스 레벨 기준 범위(계획 고유는 아이템 레벨 30 예시).</p>
   ${table(['고유', '아이템 레벨', '옵션 줄 (범위)'], Object.keys(BASES).filter(id => BASES[id].fixed).map(id => { const b = BASES[id], L = uqHomeLvl(b) || 30, it = { base: id, ilvl: L };

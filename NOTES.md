@@ -557,3 +557,10 @@
 - 그대로: fs_dash(지금), bw_fan·bw_kick·bw_slide·bw_cloth(고르지 않음). 다시: snipe_shot → 다음 묶음에
 - 크기: 예전과 같은 LUFS ±0.2(tools/elevensfx.py lufs로 잼, 예: bw_chain −30.6·bw_pierce −22.3·fs_crush −21.0·sh_ghost_hit −26.7)
 - 확인: train.html 헤드리스에서 바뀐 22종 sound()가 울림, el_* 124개 디코드, 오류 0, node --check
+
+## 12/12 일레븐랩스 효과음 — 18차 (사용자 피드백: 화염구 모아쏘기·무기 타격·활)
+- 사용자 "화염구 모아쏘고 터지는 거 / 기본 지팡이·양손검·한손검 맞는 소리 / 활 소리 너무 두꺼움 / 활 기 모으는 소리 수정" + 17차 snipe_shot 다시. 8종 × 글 셋 × 넷(b18), CLAP·무음으로 7개 뺌(prev/drop18). 미리듣기 https://claude.ai/artifact/KiV9Cauzt4gZoUQQkvMYy9
+- 원인: 지팡이 마력탄도 맞으면 칼 소리 hit_slash(dealDamage 타격음이 무기 kind로 갈리는데 'staff' 갈래가 없었음), 한손검·양손검도 같은 hit_slash, 지팡이 모아쏘기는 orb+sk_whoosh·터짐은 kill_big/hit_smash. 활 연사의 sound('twang')은 SOUNDS2에 없어 무음(안 고침)
+- 고른 것: hit_staff 1(새 kind 갈래 b.kind==='staff'), st_cshot 2(모아쏘기 쏠 때 .75+.25k), st_cboom 7(터질 때 .55+.45k: 덜 모으면 작게) → `el_*` 하나짜리. 크기는 예전 소리와 같은 LUFS ±0.2(hit_staff −22.9·st_cshot −26.4·st_cboom −25.9)
+- 다시(19차): hit_slash·hit_cleave(양손검 'cleave' 갈래는 고르면 넣음)·bow·bw_hold·snipe_shot
+- 확인: train.html 헤드리스에서 3종 sound()가 울림, el_* 127개 디코드, 오류 0, node --check

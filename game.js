@@ -11408,11 +11408,9 @@ function clScoop(R) {
 
 // ── 처형인의 일격: 칼을 하늘로 치켜들면 조준한 곳 위 하늘에서 거대한 유령검이 떨어져 꽂혀요 (주인공이 내려치는 순간 꽂힘)
 //   땅에 푸른 X 표식과 점점 짙어지는 그림자 → 위로 끌리는 영기를 달고 떨어짐 → 꽂히며 땅이 갈라지고 흙·돌이 튐 → 한동안 꽂혀 일렁이다 푸른 빛 알갱이로 흩어져요
-//   12/12 유령검(사용자 그림 왼쪽 맨 아래): 하얀 심이 빛나는 반투명 하늘색 날, 날 가장자리에서 들쭉날쭉 피어오르는 영기, 큰 청록 보석이 박힌 얼음 가로막이, 어두운 청록 자루
+//   12/12 유령검: 사용자 그림(왼쪽 맨 아래) → "형체없이 반투명하고 얇게 · 푸른 불꽃으로만": 가는 칼 모양(날·가로막이·자루)을 따라 타오르는 푸른 불꽃, 위로 날리는 불꽃 혀·푸른 불티
 const XS_L = 7.4, XS_SINK = 1.05, XS_H0 = 10;
 const XS_GH = [[16, 44, 96], [36, 100, 196], [70, 162, 242], [132, 208, 255], [190, 234, 255], [232, 248, 255], [255, 255, 255]].map(c => rgb(...c));
-const XS_TEAL = [[6, 46, 48], [14, 104, 96], [30, 176, 152], [92, 234, 204], [214, 255, 244]].map(c => rgb(...c));
-const XS_HILT = [[8, 20, 24], [18, 44, 44], [32, 72, 68], [54, 108, 98]].map(c => rgb(...c));
 const XS_CY = [120, 214, 255], XS_WH = [236, 250, 255];
 function clExec(R) {
   // 떨어질 자리 (12/12 조준 합친 뒤): 고른 땅 가까이(1.3칸) 적이 있으면 그 적, 없으면 고른 땅 그대로(8칸 안). 조준 없이 쓰면 앞쪽 적 → 없으면 3.5칸 앞
@@ -11422,8 +11420,13 @@ function clExec(R) {
   // 떨어지기 시작 · 꽂힘 (게임 시간). 12/12 "검 떨어지는거 왜 안됬지": 궁극기 띠(ultCut, 1.15초)·느린 화면 동안 떨어져 띠에 가려 꽂힌 뒤만 보였어요 → 띠가 걷힌 뒤 떨어지게
   const TF = .82, TL = 1.28;
   const sw = xfx({ type: 'xsword', x, y, TF, TL, life: TL + 1.55, keep: true });
-  sw.tick = f => {   // 끝: 위에서부터 푸른 빛 알갱이로 흩어져요
-    const diss = clamp((f.t - (f.life - .5)) / .5, 0, 1); if (!(diss > 0 && diss < 1) || Math.random() > .7) return;
+  sw.tick = (f, dt) => {
+    const diss = clamp((f.t - (f.life - .5)) / .5, 0, 1);
+    if (f.t >= TF && diss < 1 && Math.random() < dt * 16) {   // 불꽃 칼에서 푸른 불티가 피어올라요
+      const zt = f.t < TL ? lerp(XS_H0, -XS_SINK, EASE.inQuad(clamp((f.t - TF) / (TL - TF), 0, 1))) : -XS_SINK, h = Math.random() * XS_L * (1 - diss);
+      G.sparks.push({ x: f.x + (Math.random() - .5) * .5, y: f.y + (Math.random() - .5) * .5, z: Math.max(.1, zt + h), vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: 1.2 + Math.random() * 1.8, t: 0, life: .4 + Math.random() * .4, color: Math.random() < .3 ? XS_WH : XS_CY, small: true });
+    }
+    if (!(diss > 0 && diss < 1) || Math.random() > .7) return;   // 끝: 위에서부터 푸른 빛 알갱이로 흩어져요
     const z = (1 - diss) * XS_L - XS_SINK;
     for (let n = 0; n < 3; n++) G.sparks.push({ x: f.x + (Math.random() - .5) * .9, y: f.y + (Math.random() - .5) * .9, z: Math.max(.1, z + (Math.random() - .5) * .6), vx: (Math.random() - .5) * .8, vy: (Math.random() - .5) * .8, vz: 1.5 + Math.random() * 2, t: 0, life: .4 + Math.random() * .3, color: n ? XS_CY : XS_WH, small: true });
   };
@@ -11460,44 +11463,43 @@ const xsGroundD = iy => { const g = unproject(OX, iy + .5); return project(g.x, 
 // 유령검 한 픽셀 (처형인의 일격·심판의 검이 같이 써요): X 가로(날 가운데 0), H 칼끝(0)에서 자루 끝(XS_L)까지, 둘 다 큰 검의 칸 단위.
 //   색을 돌려주고(없으면 0) 불투명도·빛 더하기는 XS_A·XS_LT에. px·pz: 그 단위 하나가 화면 몇 픽셀(가로·세로), fly: 날아가는 중(영기가 자루 쪽으로 길고 가파르게 끌려요), hot: 꽂힌 날끝 번쩍,
 //   g: 영기 가시 굵기·간격 배율(작은 검은 가시를 성기고 굵게: 촘촘하면 줄무늬로 보여요), sk: 가시 길이 배율
-//   날·영기는 반투명(fsInkA, 빛처럼 더해 밝게), 심·보석·자루는 또렷하게
+//   12/12 "형체없이 반투명하고 얇아야함 · 푸른 불꽃으로만 이루어진 느낌으로": 단단한 날·테두리·보석 없이, 가는 칼 모양(날·가로막이·자루·자루 끝)을 따라 푸른 불꽃이 타올라요.
+//   칼 모양에서 잰 거리 + 자루 쪽으로 흐르는 일렁임(noise) → 불꽃 세기 → 하얀 심·하늘빛·푸른빛·짙은 푸른 끝(디더로 들쭉날쭉). 바깥 불꽃 혀는 자루 쪽(떨어질 땐 위, 날아갈 땐 뒤)으로 기울어 날려요. 모두 fsInkA로 비쳐요
+const XS_FL = 1.15;   // 자루 끝 너머로 타오르는 불꽃 몫 (그리는 범위에 더해요)
+const XS_BF = [[18, 34, 120], [28, 76, 214], [46, 128, 255], [92, 182, 255], [172, 226, 255], [236, 250, 255]].map(c => rgb(...c));   // 푸른 불꽃: 짙은 끝 → 하얀 심
 let XS_A = 1, XS_LT = 0;
+function xsShape(X, H) {   // 가는 칼 모양까지 거리(안쪽은 음수)와 심 몫
+  const aX = Math.abs(X); let d = 9, core = 0;
+  if (H > 0 && H < 5.15) { const w = H < 1.3 ? .3 * Math.pow(H / 1.3, .75) : .3 + .05 * (H - 1.3) / 3.85; d = aX - w; core = clamp(-d / (w * .75), 0, 1); }
+  const hc = 5.25 - .2 * (Math.min(aX, 1.25) / 1.25) ** 2, dg = Math.hypot(Math.max(aX - 1.2, 0), H - hc) - .075 * (1 - Math.min(aX, 1.2) / 1.5);   // 가로막이
+  if (dg < d) { d = dg; core = clamp(-dg / .06, 0, 1) * .7; }
+  const dr = Math.hypot(Math.max(aX - .07, 0), Math.max(5.25 - H, H - 6.75, 0)) - .02;   // 자루
+  if (dr < d) { d = dr; core = clamp(-dr / .06, 0, 1) * .5; }
+  const dp = Math.hypot(X, H - 6.95) - .14;   // 자루 끝
+  if (dp < d) { d = dp; core = clamp(-dp / .1, 0, 1) * .8; }
+  XS_SC = core; return d;
+}
+let XS_SC = 0;
 function xsPix(X, H, t, b, px, pz, fly, hot, g = 1, sk = 1) {
-  const Gh = XS_GH, Te = XS_TEAL, Hl = XS_HILT, aX = Math.abs(X), q1 = 1 / px; XS_A = 1; XS_LT = 0;
-  const gr = Math.hypot(X, (H - 5.3) * 1.05);
-  if (gr < .5) return gr > .5 - 1.3 * q1 ? Te[0] : Math.hypot(X + .15, H - 5.45) < .1 + .03 * (Math.sin(t * 7) * .5 + .5) ? Te[4] : Math.hypot(X + .07, H - 5.37) < .26 ? Te[3] : X - (H - 5.3) > .2 ? Te[1] : Te[2];   // 가로막이 가운데 큰 청록 보석: 어두운 테, 왼쪽 위 빛, 오른쪽 아래 그늘
-  if (H < 5.08) {   // 날: 칼끝은 뾰족, 가로막이 쪽이 조금 넓어요
-    const hw = H < 1.15 ? .66 * Math.pow(H / 1.15, .7) : .66 + .08 * (H - 1.15) / 3.93;
-    if (aX >= hw) {   // 날 밖: 영기 가시(날 가장자리에서 바깥·자루 쪽으로 비스듬히 들쭉날쭉) + 날을 두른 옅은 빛
-      const ex = aX - hw; if (ex > 1.5 || H < .25) return 0;
-      const SL = fly ? 2.1 : 1, SP = .5 * g, sd = X < 0 ? 0 : 1, of = sd * SP * .5, k = Math.round((H - ex * SL - of) / SP), Hk = k * SP + of;
-      if (Hk > .4 && Hk < 4.9) {
-        const hh = hash(k * 7 + sd * 31, 3), Lk = (.34 + 1.25 * hh * hh) * (fly ? 1.35 : 1) * sk * (.72 + .28 * Math.sin(t * (6 + 6 * hh) + hh * 40));
-        if (ex < Lk) {
-          const w = ex / Lk, th = (.26 * (1 - w) + .05) * g, dd = Math.abs(H - Hk - ex * SL - Math.sin(ex * 11 + hh * 9 + t * 6) * .05);
-          if (dd < th) { const core = dd < th * .4 && w < .7; XS_A = (core ? 1 : .92) * (1 - w * w * .6); XS_LT = .2; return core ? Gh[w < .35 ? 6 : 5] : Gh[w < .5 ? 3 : 2]; }
-        }
-      }
-      if (ex * px < 1.6 * g) { XS_A = .35; XS_LT = .3; return Gh[2]; }
-      return 0;
-    }
-    const uu = X / hw, e = (hw - aX) * px, au = Math.abs(uu);
-    if (hot > 0 && e >= 1 && H < 2.4 && b < hot * (1 - H / 2.4)) return Gh[6];   // 꽂힌 날끝이 하얗게 번쩍여요
-    if (e < 1) { XS_A = .92; XS_LT = .1; return Gh[1]; }   // 테: 푸른 선
-    if (e < 2.4) { XS_A = .9; XS_LT = .15; return Gh[2]; }   // 가장자리 하늘빛
-    if (au < .17 && H > .45) return Gh[6];   // 가운데 하얀 심
-    if (au < .36) { XS_A = .94; XS_LT = .1; return Gh[5]; }
-    const sh = ((H * .5 - X * 1.2 - t * 1.6) % 2.6 + 2.6) % 2.6; XS_A = .8; XS_LT = .15; return sh < .22 && g === 1 ? Gh[5] : Gh[uu < 0 ? 4 : 3];   // 비치는 평평한 면 + 비스듬히 흐르는 반짝 띠
-  }
-  const hc = 5.3 - .34 * (Math.min(aX, 1.85) / 1.85) ** 2, th = aX < 1.55 ? .23 - .07 * aX / 1.85 : .171 * Math.max(0, (2.12 - aX) / .57);   // 가로막이: 끝이 칼 쪽으로 처지고 얼음처럼 뾰족해요
-  if (aX + Math.abs(H - 7.08) * .85 < .34) { const m = aX + Math.abs(H - 7.08) * .85; return m > .34 - q1 ? Hl[0] : m < .14 ? Te[3] : Te[X < 0 ? 2 : 1]; }   // 자루 끝 작은 청록 보석
-  if (aX < 2.12 && Math.abs(H - hc) < th) { const dv = (H - hc) / th; if (aX > 1.55) { XS_A = .9; XS_LT = .3; } return (th - Math.abs(H - hc)) * pz < 1 ? Gh[1] : dv > .35 ? Gh[5] : dv > -.2 ? Gh[4] : Gh[2]; }
-  if (H >= 5.7 && H < 6.86 && aX < .17 + .03 * Math.abs(H - 6.3)) { const e = (.17 + .03 * Math.abs(H - 6.3) - aX) * px; return e < 1 ? Hl[0] : ((H * 7 + X * 5) & 1) ? Hl[1] : X < 0 ? Hl[3] : Hl[2]; }   // 비스듬히 감은 어두운 청록 가죽
-  if (aX < 2.6 && H < 6.4 && aX > 1.6) {   // 가로막이 끝에서 피어오르는 영기 한 줄기
-    const ex = aX - 1.6, dd = Math.abs(H - 5.08 - ex * 1.5 - Math.sin(ex * 9 + t * 6) * .05), th2 = .09 * (1 - ex) + .02;
-    if (ex < .75 + .25 * Math.sin(t * 8 + (X < 0 ? 0 : 2)) && dd < th2) { XS_A = .75 * (1 - ex); XS_LT = .5; return dd < th2 * .45 ? Gh[5] : Gh[3]; }
-  }
-  return 0;
+  const Bf = XS_BF; XS_A = 1; XS_LT = .3;
+  const reach = (fly ? 1.4 : 1) * sk * .95;
+  let d = xsShape(X, H); if (d > reach * 1.4) return 0;
+  let core = XS_SC;
+  if (d > 0) { d = Math.min(d, xsShape(X, H - d * (fly ? 2.2 : 1.4))); core = 0; }   // 바깥 불꽃은 자루 쪽으로 기울어요: 조금 아래(칼끝 쪽) 칼 모양에서 피어오른 불꽃
+  const f = 2.4 / g, sp = fly ? 7.5 : 4.6;
+  const n = noise(X * f * 1.35 + 17, (H - t * sp) * f * .6) * .62 + noise(X * f * 2.7 + 3, (H - t * sp * 1.45) * f * 1.2 + 40) * .38;
+  let I;
+  if (d <= 0) I = (.45 + .52 * core) * (.74 + .4 * n);   // 칼 모양 안: 가운데일수록 뜨겁게, 일렁이며
+  else { const L = (.08 + 1.05 * n * n) * reach; if (d > L) return 0; I = .56 * (1 - d / L) * (.7 + .5 * n); }   // 바깥: 일렁임이 큰 곳만 길게 혀를 내밀어요
+  if (hot > 0 && H < 2.4) I += hot * .5 * (1 - H / 2.4);   // 꽂힌 날끝이 하얗게 확 타올라요
+  const v = I + (b - .5) * .2;
+  if (v < .2) return 0;
+  if (v > .92) { XS_A = .85; return Bf[5]; }
+  if (v > .78) { XS_A = .72; return Bf[4]; }
+  if (v > .6) { XS_A = .6; return Bf[3]; }
+  if (v > .44) { XS_A = .5; return Bf[2]; }
+  if (v > .3) { XS_A = .42; return Bf[1]; }
+  XS_A = .3; return Bf[0];
 }
 // 하늘에서 떨어지는 유령검: 세로로 선 검이라 화면에서도 똑바로 서요. 가로 한 칸이 화면 몇 픽셀인지만 재서 줄마다 칠해요
 XFX_DRAW.xsword = f => {
@@ -11523,9 +11525,9 @@ XFX_DRAW.xsword = f => {
   }
   // 꽂힌 뒤: 조금 기울어 박히며 몇 번 떨려요 (세로 기울기 = 높이마다 가로로 밀기)
   const tl = t < f.TL ? 0 : .05 + .07 * Math.sin((t - f.TL) * 34) * Math.exp(-(t - f.TL) * 7);
-  const y0 = Math.max(clipY0, Math.ceil(T2.sy - 2)), y1 = Math.min(clipY1, Math.floor(Math.min(B.sy, gy))), x0 = Math.max(clipX0, Math.floor(cx - 2.6 * ppx)), x1 = Math.min(clipX1, Math.ceil(cx + 2.6 * ppx));
+  const y0 = Math.max(clipY0, Math.ceil(T2.sy - XS_FL * ppz - 2)), y1 = Math.min(clipY1, Math.floor(Math.min(B.sy, gy))), x0 = Math.max(clipX0, Math.floor(cx - 2.6 * ppx)), x1 = Math.min(clipX1, Math.ceil(cx + 2.6 * ppx));
   for (let iy = y0; iy <= y1; iy++) {
-    const H = (B.sy - iy - .5) / ppz; if (H < 0 || H > XS_L) continue;
+    const H = (B.sy - iy - .5) / ppz; if (H < 0 || H > XS_L + XS_FL) continue;
     const v = H / XS_L, d = lerp(B.d, T2.d, v) + .35;
     for (let ix = x0; ix <= x1; ix++) {
       const b = bayerAt(ix, iy); if (diss > 0 && b * .45 + (1 - v) * .55 < diss) continue;   // 위에서부터 흩어져요
@@ -11548,10 +11550,10 @@ function xsDrawAt(tp, dr, L, t, ap, ds, fly, wk = 1, g = 1, sk = 1) {
   const sc = L / XS_L, A = project(tp[0], tp[1], tp[2]), Bq = project(tp[0] - dr[0] * L, tp[1] - dr[1] * L, tp[2] - dr[2] * L);
   let ax = Bq.sx - A.sx, ay = Bq.sy - A.sy; const len = Math.hypot(ax, ay); if (len < 3) return;
   ax /= len; ay /= len;
-  const px = Math.max(1, Math.abs(project(tp[0] + .7071, tp[1] - .7071, tp[2]).sx - A.sx) * sc * wk), pz = len / XS_L, W = 2.7 * px + 2;
+  const px = Math.max(1, Math.abs(project(tp[0] + .7071, tp[1] - .7071, tp[2]).sx - A.sx) * sc * wk), pz = len / XS_L, W = Math.max(2.7 * px, XS_FL * pz) + 2;
   const x0 = Math.max(clipX0, Math.floor(Math.min(A.sx, Bq.sx) - W)), x1 = Math.min(clipX1, Math.ceil(Math.max(A.sx, Bq.sx) + W)), y0 = Math.max(clipY0, Math.floor(Math.min(A.sy, Bq.sy) - W)), y1 = Math.min(clipY1, Math.ceil(Math.max(A.sy, Bq.sy) + W));
   for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) {
-    const rx = ix + .5 - A.sx, ry = iy + .5 - A.sy, H = (rx * ax + ry * ay) / pz; if (H < 0 || H > XS_L) continue;
+    const rx = ix + .5 - A.sx, ry = iy + .5 - A.sy, H = (rx * ax + ry * ay) / pz; if (H < 0 || H > XS_L + XS_FL) continue;
     const v = H / XS_L, b = bayerAt(ix, iy), m = b * .45 + (1 - v) * .55; if (m > ap || m < ds) continue;
     const col = xsPix((ry * ax - rx * ay) / px, H, t, b, px, pz, fly, 0, g, sk); if (!col) continue;
     const d = lerp(A.d, Bq.d, v) + .05; if (XS_A < 1) fsInkA(ix, iy, d, col, XS_A, XS_LT); else fsInk(ix, iy, d, col);
@@ -11575,6 +11577,8 @@ function slJudge(R) {
     const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), tg = tgt(), P0 = project(p.x, p.y, 0), P1 = project(p.x + cy, p.y + sy, 0), kk = (P1.sy - P0.sy) / (Math.hypot(P1.sx - P0.sx, P1.sy - P0.sy) || 1);
     for (const q of sw) {
       if (f.t < q.t0 || q.gone) continue;
+      if (q.stop == null && Math.random() < dt * 7) { const h = (Math.random() - .5) * JG_L;   // 불꽃 칼에서 푸른 불티
+        G.sparks.push({ x: q.c[0] + q.dr[0] * h, y: q.c[1] + q.dr[1] * h, z: q.c[2] + q.dr[2] * h, vx: (Math.random() - .5) * .5, vy: (Math.random() - .5) * .5, vz: .8 + Math.random() * 1.2, t: 0, life: .3 + Math.random() * .3, color: Math.random() < .3 ? XS_WH : XS_CY, small: true }); }
       if (!q.fly) {   // 등 뒤에 떠 있어요: 주인공을 따라 다니며 살짝 출렁, 칼끝은 처음엔 앞, 점점 겨눈 쪽으로
         if (!q.on) { q.on = true; sound('blade_ring', .22); for (let n = 0; n < 6; n++) G.sparks.push({ x: p.x - cy * q.back - sy * q.side, y: p.y - sy * q.back + cy * q.side, z: q.up, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: Math.random() * 2, t: 0, life: .3, color: n % 2 ? XS_CY : XS_WH, small: true }); }
         q.c = [p.x - cy * q.back - sy * q.side, p.y - sy * q.back + cy * q.side, q.up + .07 * Math.sin(f.t * 5 + q.k * 1.3)];
@@ -11621,7 +11625,7 @@ XFX_DRAW.jswords = f => {
       linePx(bk, [bk[0] - q.dr[0] * 1.8, bk[1] - q.dr[1] * 1.8, bk[2] - q.dr[2] * 1.8]).forEach(([ix, iy], i, L) => { if (bayerAt(ix, iy) < 1 - i / L.length) tl.push([ix, iy]); });
       drawDots(tl, XS_GH[4]);
     }
-    xsDrawAt(tp, q.dr, JG_L, f.t + q.k * 1.7, ap, ds, q.fly && q.stop == null, 1.15, 1.9, q.fly ? q.stop == null ? .8 : .45 : .4);
+    xsDrawAt(tp, q.dr, JG_L, f.t + q.k * 1.7, ap, ds, q.fly && q.stop == null, 1.5, 1.7, q.fly ? q.stop == null ? 1 : .6 : .7);
   }
 };
 

@@ -588,3 +588,10 @@
 - 고른 것: hit_staff 1(새 kind 갈래 b.kind==='staff'), st_cshot 2(모아쏘기 쏠 때 .75+.25k), st_cboom 7(터질 때 .55+.45k: 덜 모으면 작게) → `el_*` 하나짜리. 크기는 예전 소리와 같은 LUFS ±0.2(hit_staff −22.9·st_cshot −26.4·st_cboom −25.9)
 - 다시(19차): hit_slash·hit_cleave(양손검 'cleave' 갈래는 고르면 넣음)·bow·bw_hold·snipe_shot
 - 확인: train.html 헤드리스에서 3종 sound()가 울림, el_* 127개 디코드, 오류 0, node --check
+
+## 12/12 일레븐랩스 효과음 — 19·20차 (칼 타격·활 다시)
+- 19차: 18차 「다시」 다섯을 짧고 마른 글로(칼은 살 대신 쇳소리·찰싹, 활은 얇은 시위, 모으기는 커지는 기운). 활 평타엔 지금 소리 저음 깎은 안(tools/elevensfx.py `alt`: hp300·hp600)도 냄. 미리듣기 https://claude.ai/artifact/Mz9Ti7ozcWg2bPXtfeLX1u
+- 고른 것: hit_slash 25(el_hit_slash 바꿈)·hit_cleave 16(새 SOUNDS2, dealDamage 타격음에 b.kind==='cleave' 갈래)·bow 24(el_bow 바꿈)·bw_hold 14(holdTick 모으기 시작: 활이면 bw_hold, 다른 무기는 draw 그대로)
+- 크기: 예전과 같은 LUFS ±0.2(hit_slash·hit_cleave −22.9, bow −32.4, bw_hold −28.9 = 예전 draw)
+- 확인: train.html 헤드리스에서 7종(위 넷 + hit_staff·st_cshot·st_cboom) sound()가 울림, el_* 129개 디코드, 오류 0
+- 20차: snipe_shot은 사용자 "그냥 화살이 아니라 마법 화살 느낌" → 빛 화살·마력 글 넷 × 넷(16개, CLAP 모두 통과). 미리듣기 https://claude.ai/artifact/QyR6MRRkRPBHfgcsMLUUMy

@@ -8314,7 +8314,7 @@ function holdTick(p, dt) {
   if (p.volley) { h.t = 0; return; }   // 연사가 끝나야 다시 모아요
   h.t += dt; p.yaw = aimYaw(); p.combatT = 0;
   const k = Math.min(1, Math.max(0, (h.t - HOLD_MIN) / (HOLD_FULL - HOLD_MIN)));
-  if (h.t > HOLD_MIN && !h.snd) { h.snd = true; sound('draw'); }
+  if (h.t > HOLD_MIN && !h.snd) { h.snd = true; sound(ST.mainBase.kind === 'shoot' ? 'bw_hold' : 'draw'); }   // 활은 일레븐랩스 시위 당김(19차)
   if (h.t > HOLD_MIN && ST.mainBase.kind === 'shoot') {   // 연사: 한 발 늘 때마다 '틱'과 활 끝 반짝 (5발째는 아래 다 모음 소리)
     const n = volleyN(k);
     if (n > (h.n || 1)) { h.n = n; if (n < VOLLEY_MAX) { sound('sk_tick', .55); const [bx, by] = bowOrigin(p.yaw); burst(bx, by, AZ, 3 + n, [200, 232, 255]); } }
@@ -14618,7 +14618,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   }
   const fsnd = G.hitSnd || (fin ? 'hit_fist_fin' : hook || G.curSk ? 'hit_fist_h' : 'hit_fist');   // G.hitSnd: 발차기 등은 제 소리
   if (b.kind === 'fist' && crit) sound(fsnd, .75);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
-  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind === 'staff' ? 'hit_staff' : b.kind ? 'hit_slash' : 'hit_fist');
+  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind === 'staff' ? 'hit_staff' : b.kind === 'cleave' ? 'hit_cleave' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
   if (e.hp <= 0) killEnemy(e);
 }
@@ -24748,7 +24748,8 @@ function BOSS_VOX_SFX() {
   return o;
 }
 const SFX = {
-  hit_slash: { L: [[['el_hit_slash'], .457]], syn: 0 },   // el_*: 12/11 일레븐랩스 효과음 v3로 다시 뽑은 소리 (tools/elevensfx.py 5차, 크기는 예전 겹과 같은 LUFS)
+  hit_slash: { L: [[['el_hit_slash'], .441]], syn: 0 },   // 12/12 19차에 다시 뽑음(짧고 마른 칼 소리)   // el_*: 12/11 일레븐랩스 효과음 v3로 다시 뽑은 소리 (tools/elevensfx.py 5차, 크기는 예전 겹과 같은 LUFS)
+  hit_cleave: { L: [[['el_hit_cleave'], .417]], syn: 0, rate: [.95, 1.05] },   // 양손검 평타가 맞음 (12/12 일레븐랩스 19차: 예전엔 한손검과 같은 hit_slash)
   hit_smash: { L: [[['el_hit_smash'], .23]], syn: 0 },
   hit_stab: { L: [[['el_hit_stab'], .209]], syn: 0 },
   hit_staff: { L: [[['el_hit_staff'], .481]], syn: 0, rate: [.95, 1.05] },   // 지팡이 마력탄이 맞음 (12/12 일레븐랩스 18차: 예전엔 칼 소리 hit_slash가 났음)
@@ -24789,7 +24790,8 @@ const SFX = {
   kick_h: { L: [[['aswing1', 'aswing2'], .4], [['whoosh_m'], .3], [['cloth1', 'cloth2'], .3, .02]], syn: .25, rate: [.85, .95] },
   kick_spin: { L: [[['el_kick_spin'], .248]], syn: 0, rate: [.95, 1.05] },
   heavy: { L: [[['el_heavy'], .211]], syn: 0 },
-  bow: { L: [[['el_bow'], .301]], syn: 0 },
+  bow: { L: [[['el_bow'], .247]], syn: 0 },   // 12/12 19차에 다시 뽑음(얇은 시위 소리, 예전 것이 너무 두꺼워서)
+  bw_hold: { L: [[['el_bw_hold'], .256]], syn: 0 },   // 활 모으기 시작 (19차, 예전엔 draw)
   draw: { L: [[['draw'], .35]], syn: .1 },
   coin: { L: [[['coins1', 'coins2'], .45]], syn: .4 },
   pick: { L: [[['cloth2'], .4], [['bubble'], .3]], syn: .3 },

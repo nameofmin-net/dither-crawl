@@ -646,6 +646,7 @@
 - 크기: 예전과 같은 LUFS ±0.2(hit_slash·hit_cleave −22.9, bow −32.4, bw_hold −28.9 = 예전 draw)
 - 확인: train.html 헤드리스에서 7종(위 넷 + hit_staff·st_cshot·st_cboom) sound()가 울림, el_* 129개 디코드, 오류 0
 - 20차: snipe_shot은 사용자 "그냥 화살이 아니라 마법 화살 느낌" → 빛 화살·마력 글 넷 × 넷(16개, CLAP 모두 통과). 미리듣기 https://claude.ai/artifact/QyR6MRRkRPBHfgcsMLUUMy
+- 21차: 20차도 사용자 "촉! 말고 솨아아아" → 앞의 탁 없이 길게 뻗는 마력 바람 글 넷 × 넷, 1.4초(미리듣기 https://claude.ai/artifact/JSeZFghasaRaQuK3oU3sRP). 고른 것 snipe_shot 68 → `el_snipe_shot` 하나짜리(예전 bow+wave_whoosh+cloth 겹), −23.3 LUFS 그대로. 다 모은 저격 snipe_shot_full은 그대로
 
 ## 12/12 처형인의 일격: 떨어지는 검이 보이게 + 조준 모양 맞춤
 - 사용자: "검 떨어지는거 왜 안됬지" — 검은 늘 떨어졌지만(.34~.64초) 궁극기 띠 ultCut(화면 가운데 이름 띠·가장자리 어둠, 1.15초)·느린 화면 동안이라 띠에 가려 꽂힌 뒤만 보였음. clExec TF .82·TL 1.28(띠가 걷힐 때 떨어지기 시작), XS_H0 16 → 10(떨어지는 모습이 화면 안에서 더 오래), 칼을 치켜든 채 TL−.12까지 버팀, 몸짓 T = TL+.66. 도감 간격 cl_u_exec 3.4, GIF 다시

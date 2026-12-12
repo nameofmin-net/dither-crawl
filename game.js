@@ -25646,7 +25646,7 @@ const SFX = {
   hawk_cry: { L: [[['el_hawk_cry'], .318]], syn: 0, rate: [.97, 1.03] },   // 활: 매 울음 (매 소환) (12/12 일레븐랩스 17차)
   snipe_wing: { L: [[['el_snipe_wing'], .28]], syn: 0, rate: [.97, 1.03] },   // 활: 저격 날개 펼침 (12/12 일레븐랩스 17차)
   snipe_full: { L: [[['el_snipe_full'], .358]], syn: 0, rate: [.98, 1.02] },   // 금빛 날개 한 번 퍼덕 (12/11 일레븐랩스, 싱잉볼 대신)
-  snipe_shot: { L: [[['bow1', 'bow2'], .55], [['wave_whoosh'], .45, .01], [['cloth1', 'cloth2'], .3, 0, .7]], syn: 0, rate: [.95, 1.05] },
+  snipe_shot: { L: [[['el_snipe_shot'], .401]], syn: 0, rate: [.97, 1.03] },   // 덜 모은 저격: 길게 뻗는 마법 화살 (12/12 일레븐랩스 21차, 예전 bow+wave_whoosh+cloth)
   snipe_shot_full: { L: [[['bow1', 'bow2'], .6], [['wave_whoosh'], .55, .01], [['whoosh_big'], .35, .02, 1.2], [['sk_beam_on'], .35, .03]], syn: 0, rate: [1, 1], duck: .5 },   // 12/11 빛의 종 겹 뺌
   // 활 스킬 리마스터 (12/4, 있던 샘플 겹침): 3단계는 나무·쇠·흙·천 소리만, 단계가 오를수록 날갯짓·싱잉볼·종·성가 빛이 더해져요
   bw_fan: { L: [[['bow1', 'bow2'], .5], [['bow1', 'bow2'], .35, .012, 1.12], [['bow1', 'bow2'], .3, .026, .9], [['whoosh_m'], .32, .01], [['wood_creak'], .14]], syn: 0, rate: [.96, 1.04] },   // 다섯 시위가 한꺼번에 '파바박'

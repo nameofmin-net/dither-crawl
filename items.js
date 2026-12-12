@@ -845,7 +845,9 @@ const UQ_FX = {
 const PLAN_UQ = ['uq_horn', 'uq_ash', 'uq_twin', 'uq_wind', 'uq_thorn', 'uq_sixth', 'uq_split', 'uq_echo', 'uq_sky', 'uq_gale', 'uq_spring'];
 const itemFx = it => (BASES[it.base].fx ? { id: BASES[it.base].fx, k: 1 } : it.fx || null);
 // which bases can drop where: 고유 never drops at random; marsh bases only in the marsh
-const dropBases = region => Object.keys(BASES).filter(id => !BASES[id].fixed && (!BASES[id].region || BASES[id].region === region));
+// 던전은 같은 구간 들판 지역 장비도 같이 떨어져요(12/12, 거미 동굴·고블린 소굴 → 안개 늪, 검은 돛 바다 → 붉은 협곡: 제 장비가 적어서)
+const DROP_ALSO = { 8: [1], 9: [1], 12: [2] };
+const dropBases = region => Object.keys(BASES).filter(id => !BASES[id].fixed && (!BASES[id].region || BASES[id].region === region || (DROP_ALSO[region] || []).includes(BASES[id].region)));
 const WEAPON_KINDS = ['wpn_dg_001', 'wpn_1h_001', 'wpn_2h_001', 'wpn_mc_001', 'wpn_sp_001', 'wpn_bw_001', 'wpn_st_001', 'wpn_fs_001'];
 const isWeapon = b => !!b.kind;
 
@@ -871,6 +873,7 @@ const OPTIONS = {
   res_fire:  { name: '불 저항',         min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'], pre: '불막이' },
   res_cold:  { name: '냉기 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'], pre: '눈막이' },
   res_light: { name: '번개 저항',       min: 5,  max: 12,  unit: '%',  where: ['chest', 'head', 'feet', 'cloak', 'shield', 'ring', 'neck'], pre: '벼락막이' },
+  res_all:   { name: '모든 저항',       min: 4,  max: 8,   unit: '%',  where: [], d: '불·냉기·번개 저항 모두' },   // 의지 계열 장신구의 고정 옵션(12/12)으로만
   gold:      { name: '골드 획득',       min: 5,  max: 15,  unit: '%',  where: ['head', 'hands', 'feet', 'cloak', 'ring', 'neck', 'relic'], pre: '황금빛' },
   /* 이 무기 옵션(12/10): 그 무기의 피해·치명타·공격 속도 숫자에 바로 녹아요(쌍단검은 그 손만). 추가 피해 v는 '그 무기 기본 피해의 v%'로 두고 범위로 보여 줘요 */
   wphys:     { name: '물리 피해',       min: 6,  max: 14,  unit: '%',  where: ['weapon'], loc: true, pre: '날 선', d: '이 무기' },
@@ -911,7 +914,7 @@ function tierBand(def, t) {   // 단계 t(1~5)의 [아래, 위]
   const lo = def.min * .55, hi = def.max * 1.5, w = (hi - lo) / 5, q = x => (def.step ? +(Math.round(x / def.step) * def.step).toFixed(2) : Math.round(x));
   return [Math.max(def.step || 1, q(lo + w * (t - 1))), q(lo + w * t)];
 }
-const optRange = o => tierBand(OPTIONS[o.id], o.t);
+const optRange = o => tierBand(o.fam && typeof FAM_LINE !== 'undefined' && FAM_LINE[o.fam] ? FAM_LINE[o.fam] : OPTIONS[o.id], o.t);   // 계열 능력치 줄(o.fam)은 그 부위 묶음 범위로
 // 이 장비에 붙을 수 있는 옵션들 (skip: 이미 붙은 것)
 function optionPool(base, rarity, skip) {
   const place = optionPlace(base);
@@ -1081,6 +1084,7 @@ function rollUq(baseId, ilvl, old) {
 const isUq = it => !!(it && BASES[it.base] && BASES[it.base].fixed);
 // 예전에 주운 고유(옵션 없이 바탕 고정 수치만)를 새 줄로. 불러올 때 한 번(game.js loadCharacter), 혹시 빠진 것은 계산·툴팁에서
 function uqEnsure(it) {
+  famEnsure(it);   // 직업 계열 장비(12/12): 예전 장비에 계열 능력치 줄 한 번
   if (!isUq(it) || it.uq) return it;
   it.opts = rollUq(it.base, it.ilvl || 1, BASES[it.base].imp0); it.uq = UQ_V;
   return it;
@@ -1102,7 +1106,7 @@ function uqHomeLvl(b) {
 function itemName(it) {
   const b = it && BASES[it.base]; if (!b) return '';
   if (b.fixed || it.unid || isSet(it) || !it.opts || !it.opts.length || it.rarity < 1) return b.name;
-  let best = null; for (const o of it.opts) { const d = OPTIONS[o.id]; if (d && d.pre && (!best || (o.t || 0) > (best.t || 0))) best = o; }
+  let best = null; for (const o of it.opts) { const d = OPTIONS[o.id]; if (d && d.pre && !o.fam && (!best || (o.t || 0) > (best.t || 0))) best = o; }   // 계열 능력치 줄은 이름에 안 씀
   return best ? `${OPTIONS[best.id].pre} ${b.name}` : b.name;
 }
 
@@ -1117,10 +1121,11 @@ const pickWeighted = w => {
 function rollOptions(base, rarity, ilvl) {
   const [lo, hi] = RARITY[rarity].opts;
   if (!hi) return [];
-  const pool = optionPool(base, rarity);
-  const n = Math.min(pool.length, lo + Math.floor(Math.random() * (hi - lo + 1)));
-  const out = [];
-  for (let k = 0; k < n; k++) out.push(optRoll(optPick(pool), ilvl || 1));
+  const fam = base.fam && rarity >= 1 && rarity <= 4;   // 직업 계열 장비(12/12): 첫 칸은 늘 그 계열 능력치 줄
+  const pool = optionPool(base, rarity, fam ? new Set([base.fam]) : null);
+  const n = Math.min(pool.length + (fam ? 1 : 0), lo + Math.floor(Math.random() * (hi - lo + 1)));
+  const out = fam ? [famRoll(base, ilvl || 1)] : [];
+  while (out.length < n) out.push(optRoll(optPick(pool), ilvl || 1));
   return out;
 }
 // 밸런스 점검(11/28): 양손 베기는 여러 마리를 한 번에 베니 한 대 피해를 15% 낮춤
@@ -1140,7 +1145,7 @@ function makeItem(baseId, rarity, ilvl) {
 }
 function rollDrop(source, monsterLevel) {
   const ids = dropBases((window.MAP && MAP.region) || 0);
-  const baseId = ids[Math.floor(Math.random() * ids.length)];
+  const baseId = famPick(ids);   // 든 무기 계열이 절반(12/12)
   return maybeSet(makeItem(baseId, pickWeighted(dropWeights(source, monsterLevel)), monsterLevel));
 }
 
@@ -1241,6 +1246,134 @@ function wpnScale(b) {
 const ILVL_OVER = 3;
 let itemLvCap = () => Infinity;
 const effIlvl = it => Math.max(1, Math.min(it.ilvl, itemLvCap()));
+/* ---------- 직업 계열 장비 (12/12, 기획 문서 「능력치 계열 장비 기획」 1·3·4단계, 각인은 아직) ----------
+   방어구·장신구 264종은 모두 다섯 직업 스타일 중 하나예요: 전사·수도사 = 힘, 도적·사냥꾼 = 민첩, 마법사 = 의지 (「표와 정할 것」의 스타일별 칸 표 그대로).
+   ① 방어도·체력: 무기(12/2)처럼 아이템 레벨 하나로 정해요. 부위 몫(ARM_SHARE·HP_SHARE) × 레벨 기준선(ARM_LINE·HP_LINE) × 계열 배율(FAM_MUL)
+      × 바탕 개성(같은 스타일·부위·구간 바탕끼리 견준 ±12%) × 아이템 레벨 곡선. 기준선은 12/12 지역 바탕 평균(다섯 부위 합)을 그 구간 레벨에 이은 선이라
+      제 지역에서 주운 바탕은 예전 수치 언저리고, 숲 바탕도 뒤 지역에서 같은 힘을 내요(예전엔 같은 레벨에서 3~4배 차이). 방패는 계열 배율 없이 기준선만.
+   ② 기본 옵션(고정, b.imp): 바탕이 나오는 지역 레벨에서의 값이 기준이고, 아이템 레벨을 따라 옵션 단계 평균처럼 커져요(IMP_CURVE, 이동 속도는 그대로).
+      계열 성향(FAM_TRAIT, 아이템 레벨로): 민첩 장갑·장화·망토 이동 속도 +2~4% · 의지 투구·상의 최대 마나 +4~12 · 의지 장신구 모든 저항 +3~8% (이미 그만큼 있으면 그대로)
+   ③ 계열 능력치 줄: 레어부터 옵션 한 칸이 그 계열 능력치(o.fam = 부위 묶음). 상의 6~12 · 투구·장갑·장화·망토 4~8 · 반지·목걸이·유물 3~7을 다른 옵션처럼
+      단계 Ⅰ~Ⅴ로(Lv1 평균은 그 절반쯤, Lv48부터 1.35배). 칸 수는 등급표 그대로라 흔함엔 없고, 예전 장비는 불러올 때 한 줄 덤(famEnsure)
+   ④ 드롭: 든 무기의 주 능력치 계열이 절반, 나머지 두 계열이 4분의 1씩(힘+민첩 무기는 힘·민첩 40%씩, 의지 20%). 같은 부위 안에서만 바꿔 뽑아(famPick)
+      부위·무기·방패 비율은 그대로. 던전은 같은 구간 들판 지역 장비도 같이(거미·고블린 → 늪, 해적 → 협곡, DROP_ALSO) */
+const STYLE_IDS = {
+  warrior: 'arm_hd_n04 arm_hd_n05 arm_hd_n07 arm_hd_n08 arm_hd_n09 arm_ch_n05 arm_ch_n07 arm_ch_n08 arm_ch_n09 arm_gl_n04 arm_gl_n07 arm_gl_n08 arm_gl_n09 arm_bt_n07 arm_bt_n08 arm_bt_n09 arm_ck_n09 acc_rg_n01 acc_rg_n07 acc_nk_n07 acc_nk_n08 acc_rl_n07 acc_rl_002 arm_hd_w01 arm_ch_w01 arm_gl_w01 arm_bt_w01 arm_ck_w01 acc_nk_w01 arm_ch_w02 arm_bt_w02 acc_rg_w02 arm_ck_w02 acc_nk_w02 acc_rl_w02 arm_gl_w03 arm_bt_w03 acc_rg_w03 acc_rl_w03 arm_ck_w03 acc_nk_w03 arm_ck_w05 acc_rg_w05 acc_rl_w05 arm_ck_w06 acc_rg_w06 acc_nk_w06 acc_rl_w06 arm_hd_003 arm_ch_005 arm_hd_005',
+  monk: 'arm_ch_n03 arm_gl_n02 arm_bt_n02 arm_ck_n01 arm_ck_n02 acc_rg_n04 acc_nk_n01 acc_nk_n04 acc_rl_n01 arm_ch_001 acc_rg_001 acc_rl_001 arm_hd_m01 arm_gl_m02 arm_bt_m02 arm_ck_m02 acc_rl_m02 arm_hd_m03 arm_ch_m03 arm_gl_m03 arm_bt_m03 arm_ck_m03 acc_rg_m03 acc_nk_m03 acc_rl_m03 arm_hd_m04 arm_ch_m04 arm_gl_m04 arm_bt_m04 arm_ck_m04 acc_rg_m04 acc_nk_m04 acc_rl_m04 arm_hd_m05 arm_ch_m05 arm_gl_m05 arm_bt_m05 arm_ck_m05 acc_rg_m05 acc_nk_m05 acc_rl_m05 arm_hd_m06 arm_ch_m06 arm_gl_m06 arm_bt_m06 arm_ck_m06 acc_rg_m06 acc_nk_m06 acc_rl_m06 arm_hd_002',
+  rogue: 'arm_ch_n02 arm_ch_n04 arm_gl_n05 arm_bt_n05 arm_ck_n04 arm_ck_n05 arm_ck_n06 arm_ck_n07 acc_rg_n05 acc_nk_n05 acc_rl_n04 acc_rl_n05 arm_hd_001 arm_gl_001 arm_bt_001 acc_rg_002 arm_ck_r01 acc_nk_r01 acc_rl_r01 arm_hd_r02 arm_gl_r02 acc_rg_r02 acc_nk_r02 arm_hd_r03 arm_ch_r03 arm_hd_r04 arm_ch_r04 arm_gl_r04 arm_bt_r04 arm_ck_r04 acc_rg_r04 acc_nk_r04 acc_rl_r04 arm_hd_r05 arm_ch_r05 arm_gl_r05 arm_bt_r05 arm_ck_r05 acc_rg_r05 acc_nk_r05 acc_rl_r05 arm_hd_r06 arm_ch_r06 arm_gl_r06 arm_bt_r06 arm_ck_r06 acc_rg_r06 acc_nk_r06 acc_rl_r06 arm_ch_002 arm_bt_002',
+  hunter: 'arm_hd_n01 arm_hd_n02 arm_hd_n03 arm_hd_n06 arm_ch_n01 arm_ch_n06 arm_gl_n01 arm_gl_n03 arm_gl_n06 arm_bt_n01 arm_bt_n03 arm_bt_n04 arm_bt_n06 arm_ck_n03 arm_ck_n08 arm_ck_n11 acc_rg_n02 acc_nk_n02 acc_rl_n02 acc_rl_n06 arm_ck_h01 arm_ch_h02 arm_ck_h02 acc_nk_h02 acc_rl_h02 arm_hd_h03 arm_ch_h03 arm_gl_h03 arm_bt_h03 arm_ck_h03 acc_rg_h03 acc_nk_h03 acc_rl_h03 acc_rg_h04 acc_nk_h04 arm_hd_h05 arm_ch_h05 arm_gl_h05 arm_bt_h05 arm_ck_h05 acc_rg_h05 acc_nk_h05 acc_rl_h05 arm_hd_h06 arm_ch_h06 arm_gl_h06 arm_bt_h06 acc_rg_h06 acc_nk_h06 acc_rl_h06 acc_rg_003 arm_hd_004 arm_ch_004 arm_bt_003',
+  mage: 'arm_hd_n10 arm_ch_n10 arm_gl_n10 arm_bt_n10 arm_ck_n10 arm_ck_n12 acc_rg_n03 acc_rg_n06 acc_rg_n08 acc_rg_n09 acc_rg_n10 acc_nk_n03 acc_nk_n06 acc_nk_n09 acc_nk_n10 acc_rl_n03 acc_rl_n08 acc_rl_n09 acc_rl_n10 acc_nk_001 arm_hd_z01 arm_ch_z01 arm_gl_z01 arm_bt_z01 arm_ck_z01 acc_rg_z01 acc_rl_z01 arm_hd_z02 arm_ch_z02 arm_gl_z02 arm_bt_z02 arm_ck_z02 arm_hd_z03 arm_gl_z03 arm_bt_z03 arm_ck_z03 acc_rl_z03 arm_hd_z04 arm_ch_z04 arm_gl_z04 arm_bt_z04 arm_ck_z04 acc_rl_z04 arm_hd_z05 arm_ch_z05 arm_gl_z05 arm_bt_z05 acc_nk_z05 acc_rl_003 arm_ch_003 acc_rg_004 acc_nk_002 acc_rg_005 acc_rg_006 arm_bt_004 acc_nk_003 arm_ch_006 acc_rl_004',
+};
+const STYLE_FAM = { warrior: 'str', monk: 'str', rogue: 'dex', hunter: 'dex', mage: 'wil' };
+const STYLE_NAME = { warrior: '전사', monk: '수도사', rogue: '도적', hunter: '사냥꾼', mage: '마법사' };
+const FAM_NAME = { str: '힘', dex: '민첩', wil: '의지' };
+const FAM_MUL = { str: [1.3, 1.2], dex: [.9, .9], wil: [.65, .85] };   // [방어도, 체력] 배율: 힘은 단단하고, 민첩은 가볍고, 의지는 얇은 대신 마나·저항
+// 지역 → 구간(1 숲 … 6 폭풍·틈)과 그 지역 구역 레벨(map.js ZONES 기본 레벨 평균, 없으면 아래 표)
+const REGION_BAND = { 0: 1, 8: 2, 1: 2, 9: 2, 2: 3, 10: 3, 12: 3, 4: 4, 3: 4, 11: 5, 5: 5, 6: 6, 7: 6 };
+const REGION_LV0 = { 0: 3, 8: 8, 1: 12, 9: 16, 2: 20, 10: 25, 12: 27, 4: 30, 3: 35, 11: 40, 5: 45, 6: 51, 7: 56 };
+let REGION_LV = null;
+function regionLv(r) {
+  if (!REGION_LV) {
+    REGION_LV = { ...REGION_LV0 };
+    const Z = typeof window !== 'undefined' && window.ZONES, acc = {};
+    if (Z) for (const z of Z) { const k = z.region || 0; (acc[k] = acc[k] || []).push(z.base); }
+    for (const k in acc) REGION_LV[k] = acc[k].reduce((a, v) => a + v, 0) / acc[k].length;
+  }
+  return REGION_LV[r || 0] || REGION_LV0[0];
+}
+// 레벨 기준선: 다섯 부위(투구·상의·장갑·장화·망토) 바탕 수치 합의 구간 평균 [구간 레벨, 합] (12/12 BASES에서 잼). 사이는 곧게 잇고 양끝은 끝 기울기로 늘려요
+const ARM_LINE = [[3, 22.6], [12, 28.6], [23, 34.7], [33, 47.2], [43.5, 59.6], [53, 76.1]];
+const HP_LINE = [[3, 43.5], [12, 57.3], [23, 69], [33, 94], [43.5, 116.4], [53, 148.8]];
+const ARM_SHARE = { head: .211, chest: .37, hands: .133, feet: .136, cloak: .151, off: .254 };
+const HP_SHARE = { head: .21, chest: .434, hands: .113, feet: .114, cloak: .129 };
+function lineAt(P, L) { let i = 1; while (i < P.length - 1 && L > P[i][0]) i++; const [a, x] = P[i - 1], [b, y] = P[i]; return x + (y - x) * (L - a) / (b - a); }
+const ARM_VAR = [.88, 1.12];
+const famOf = b => (b && b.fam) || null;
+// 바탕마다 [방어도 배율, 체력 배율] = 계열 배율 × 개성(같은 스타일·부위·구간 바탕 평균에 견줘 ±12%). 고유는 예전대로(null)
+const ARM_K = new Map();
+function armK(b) {
+  if (ARM_K.has(b)) return ARM_K.get(b);
+  let k = null;
+  if (b && !b.kind && !b.fixed && ARM_SHARE[b.slot]) {
+    const band = REGION_BAND[b.region || 0] || 1, peers = Object.values(BASES).filter(q => !q.kind && !q.fixed && q.slot === b.slot && (q.style || '') === (b.style || '') && (REGION_BAND[q.region || 0] || 1) === band);
+    const mean = key => peers.reduce((a, q) => a + (q[key] || 0), 0) / Math.max(1, peers.length);
+    const ind = key => (b[key] && mean(key) ? Math.max(ARM_VAR[0], Math.min(ARM_VAR[1], b[key] / mean(key))) : 1);
+    const M = FAM_MUL[b.fam] || [1, 1];
+    k = [M[0] * ind('armor'), M[1] * ind('hp')];
+  }
+  ARM_K.set(b, k); return k;
+}
+// 기본 옵션이 레벨 따라 커지는 곡선: 옵션 단계 평균(예전 범위 가운데 대비 Lv1 ×.5 · Lv12 ×.63 · Lv24 ×.83 · Lv36 ×1.08 · Lv48부터 ×1.35)
+const IMP_CURVE = [[1, .5], [12, .63], [24, .83], [36, 1.08], [48, 1.35]];
+const impCurve = L => (L >= 48 ? 1.35 : L <= 1 ? .5 : lineAt(IMP_CURVE, L));
+const IMP_FLAT = new Set(['move', 'block']);   // 레벨 따라 커지지 않는 줄
+// 이 장비의 기본 옵션 {id: 값} (아이템 레벨에 맞춘 것). 무기·고유는 바탕 그대로
+function impOf(it) {
+  const b = it && BASES[it.base]; if (!b || (!b.imp && !b.fam)) return {};
+  if (b.kind || b.fixed) return b.imp || {};
+  const L = effIlvl(it), k = impCurve(L) / impCurve(regionLv(b.region)), out = {};
+  for (const id in b.imp) {
+    const v = b.imp[id], d = OPTIONS[id];
+    if (IMP_FLAT.has(id) || !d) { out[id] = v; continue; }
+    const x = v * k; out[id] = d.step ? Math.max(d.step, +(Math.round(x / d.step) * d.step).toFixed(2)) : Math.max(1, Math.round(x));
+  }
+  const T = b.fam && (FAM_TRAIT[b.fam] || {})[b.slot];   // 계열 성향: 아이템 레벨만 보고 정해요. 바탕에 이미 그 이상 있으면 그대로
+  if (T) for (const id in T) out[id] = Math.max(out[id] || 0, traitAt(id, T[id], L));
+  return out;
+}
+// 계열 성향(고정 옵션): 부위마다 Lv48부터의 값. 그 아래는 이동 속도는 절반부터 곧게, 나머지는 기본 옵션 곡선대로(Lv1 약 37%)
+//   이동 속도 +2 → +4% · 최대 마나 +4 → +12 · 모든 저항 +3 → +8%
+const FAM_TRAIT = {
+  dex: { hands: { move: 4 }, feet: { move: 4 }, cloak: { move: 4 } },
+  wil: { head: { mp: 12 }, chest: { mp: 12 }, ring: { res_all: 8 }, neck: { res_all: 8 }, relic: { res_all: 8 } },
+};
+const traitAt = (id, top, L) => Math.round(id === 'move' ? top / 2 + top / 2 * Math.min(1, (L - 1) / 47) : top * impCurve(L) / 1.35);
+// 계열 능력치 줄 크기: 부위 묶음마다 [아래, 위] (단계 Ⅰ~Ⅴ는 다른 옵션처럼 tierBand로)
+const FAM_LINE = { chest: { min: 6, max: 12 }, armor: { min: 4, max: 8 }, acc: { min: 3, max: 7 } };
+const famGroup = b => (b.slot === 'chest' ? 'chest' : ['ring', 'neck', 'relic'].includes(b.slot) ? 'acc' : 'armor');
+function famRoll(b, ilvl) {   // 그 바탕의 계열 능력치 줄 하나 { id, v, t, fam }
+  const g = famGroup(b), def = FAM_LINE[g], M = tierMax(ilvl || 1), t = M - pickWeighted(TIER_W.slice(0, M));
+  const [lo, hi] = tierBand(def, t);
+  return { id: b.fam, v: Math.round(lo + Math.random() * (hi - lo)), t, fam: g };
+}
+// 예전 장비(레어 이상)에 계열 능력치 줄을 한 번 덤으로. 같은 능력치 옵션이 이미 있으면 그 줄을 계열 줄로 삼아요
+function famEnsure(it) {
+  const b = it && BASES[it.base];
+  if (!b || !b.fam || it.fl || !(it.rarity >= 1 && it.rarity <= 4)) return it;
+  const list = it.unid ? (it.unid.opts = it.unid.opts || []) : (it.opts = it.opts || []);
+  if (!list.some(o => o.fam)) {
+    const same = list.find(o => o.id === b.fam);
+    if (same) same.fam = famGroup(b); else list.unshift(famRoll(b, it.ilvl));
+  }
+  it.fl = 1;
+  return it;
+}
+// 든 무기의 주 능력치 → 계열별 드롭 무게
+const FAM_DROP = { '힘': { str: 2, dex: 1, wil: 1 }, '민첩': { str: 1, dex: 2, wil: 1 }, '의지': { str: 1, dex: 1, wil: 2 }, '힘+민첩': { str: 2, dex: 2, wil: 1 } };
+function famWeights() {
+  try {
+    if (typeof C === 'undefined' || !C || !C.equip) return null;
+    const m = C.equip.main && BASES[C.equip.main.base];
+    return FAM_DROP[(m && m.stat) || '힘'] || null;
+  } catch (e) { return null; }
+}
+// 바탕 목록에서 하나: 고르게 뽑고, 계열 장비면 같은 부위 안에서 계열을 무게대로 다시 골라요
+function famPick(ids) {
+  const id = ids[Math.floor(Math.random() * ids.length)], b = BASES[id], W = famWeights();
+  if (!b || !b.fam || !W) return id;
+  const sk = slotKind(b), by = {};
+  for (const q of ids) { const c = BASES[q]; if (c.fam && slotKind(c) === sk) (by[c.fam] = by[c.fam] || []).push(q); }
+  const fams = Object.keys(by), f = fams[pickWeighted(fams.map(k => W[k] || 1))], list = by[f];
+  return list[Math.floor(Math.random() * list.length)];
+}
+function applyFamily() {
+  for (const st in STYLE_IDS) for (const id of STYLE_IDS[st].split(' ')) {
+    const b = BASES[id]; if (!b) continue;
+    b.style = st; b.fam = STYLE_FAM[st];
+  }
+}
+applyFamily();
+
 function itemStats(it) {
   const b = BASES[it.base], r = RARITY[it.rarity], L = effIlvl(it), s = ilvlScale(L);
   const out = { armor: 0, hp: 0, block: 0 };
@@ -1262,8 +1395,9 @@ function itemStats(it) {
     out.interval = b.interval / (1 + (loc.waspd || 0) / 100); if (loc.waspd) mod.aps = 1;
     out.flat = flat; out.mod = mod;
   }
-  if (b.armor) out.armor = Math.round(b.armor * s);
-  if (b.hp) out.hp = Math.round(b.hp * hpScale(L));
+  const ak = armK(b);   // 직업 계열 장비·방패(12/12): 부위 몫 × 레벨 기준선 × 계열 배율 × 개성. 고유는 예전대로 바탕 수치 × 레벨
+  if (b.armor) out.armor = Math.round(ak ? ARM_SHARE[b.slot] * lineAt(ARM_LINE, L) * ak[0] * s : b.armor * s);
+  if (b.hp) out.hp = Math.round(ak && HP_SHARE[b.slot] ? HP_SHARE[b.slot] * lineAt(HP_LINE, L) * ak[1] * hpScale(L) : b.hp * hpScale(L));
   if (en) { out.armor = Math.round(out.armor * (1 + en * .06)); out.hp = Math.round(out.hp * (1 + en * .06)); }
   if (b.block) out.block = b.block;
   return out;
@@ -1271,7 +1405,7 @@ function itemStats(it) {
 // 무기 하나의 평균 피해(물리 + 원소 추가)와 초당 피해 (치명·옵션 빼고, 툴팁 비교용)
 const elemAvg = s => ['fire', 'cold', 'light'].reduce((a, el) => a + (s[el] ? (s[el][0] + s[el][1]) / 2 : 0), 0);
 const wpnDps = s => ((s.min + s.max) / 2 + elemAvg(s)) / s.interval;
-const optSum = (items, id) => items.reduce((a, it) => a + it.opts.reduce((s, o) => s + (o.id === id ? o.v : 0), 0) + (((BASES[it.base] || {}).imp || {})[id] || 0), 0);
+const optSum = (items, id) => items.reduce((a, it) => a + it.opts.reduce((s, o) => s + (o.id === id ? o.v : 0), 0) + (it.base ? impOf(it)[id] || 0 : 0), 0);   // 기본 옵션은 아이템 레벨에 맞춘 값(impOf, 12/12)
 
 /* ---------- pixel icons (16x16, drawn by code so every base has one) ---------- */
 const ICON_COLORS = {

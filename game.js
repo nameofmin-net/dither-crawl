@@ -24427,7 +24427,7 @@ const SFX = {
   salv_hit: { L: [[['anvil_tink1', 'anvil_tink2', 'anvil_tink3'], .3], [['latch'], .32, .01], [['poof'], .22, .04]], syn: 0, rate: [.94, 1.08] },
   salv_hit_big: { L: [[['anvil_ting1', 'anvil_ting2'], .3], [['smith_hammer'], .34], [['latch'], .3, .01], [['poof'], .3, .04], [['shim_soft'], .18, .08]], syn: 0, rate: [.96, 1.03] },
   potion: { L: [[['cure'], .55]], syn: .2 },
-  growl: { L: [[['growl'], .4]], syn: .3, rate: [.75, 1.25] },
+  growl: { L: [[['el_growl'], .318]], syn: 0, rate: [.95, 1.05] },   // 큰 용이 목으로 낮게 으르렁 (12/12 일레븐랩스 16차)
   puff: { L: [[['el_puff'], .266]], syn: 0 },
   thud: { L: [[['el_thud'], .26]], syn: 0 },
   groggy: { L: [[['el_groggy'], .305]], syn: 0 },
@@ -24495,29 +24495,29 @@ const SFX = {
   leap_fall: { L: [[['whoosh_big', 'whoosh_big2'], .5]], syn: 0, rate: [.9, 1] },
   leap_land: { L: [[['el_leap_land'], 1.27]], syn: 0, rate: [.96, 1.03] },
   slam_big: { L: [[['el_slam_big'], .617]], syn: 0, rate: [.95, 1.02] },
-  rubble: { L: [[['rubble'], .45]], syn: 0, rate: [.9, 1.1] },
-  rumble: { L: [[['rumble'], .55]], syn: 0, rate: [.9, 1] },
-  ground_crack: { L: [[['crush'], .5], [['grind_stone'], .4, .03]], syn: 0, rate: [.88, 1] },
-  blade_ring: { L: [[['blade_ring'], .45]], syn: 0, rate: [.96, 1.04] },
+  rubble: { L: [[['el_rubble'], .4]], syn: 0, rate: [.97, 1.03] },   // 돌 부스러기 (12/12 일레븐랩스 15차)
+  rumble: { L: [[['el_rumble'], .454]], syn: 0, rate: [.97, 1.03] },   // 땅 울림 (12/12 일레븐랩스 15차)
+  ground_crack: { L: [[['el_ground_crack'], .444]], syn: 0, rate: [.97, 1.03] },   // 땅 갈라짐 (12/12 일레븐랩스 15차)
+  blade_ring: { L: [[['el_blade_ring'], .337]], syn: 0, rate: [.97, 1.03] },   // 칼날 울림 (12/12 일레븐랩스 15차)
   armor_crack: { L: [[['clang_big'], .5], [['crush'], .35, .01]], syn: 0, rate: [.9, 1] },
-  sword_plant: { L: [[['metal_step'], .45], [['crush'], .35], [['land_thud'], .35]], syn: 0, rate: [.9, 1] },
-  cleave_big: { L: [[['whoosh_big', 'whoosh_big2'], .5], [['aswing1', 'aswing2'], .25]], syn: 0, rate: [.85, .95] },
-  grind: { L: [[['grind_metal'], .4]], syn: 0, rate: [.9, 1.05] },
+  sword_plant: { L: [[['el_sword_plant'], .365]], syn: 0, rate: [.97, 1.03] },   // 검을 땅에 꽂음 (12/12 일레븐랩스 15차)
+  cleave_big: { L: [[['el_cleave_big'], .152]], syn: 0, rate: [.97, 1.03] },   // 검기 큰 베기 (12/12 일레븐랩스 15차)
+  grind: { L: [[['el_grind'], .357]], syn: 0, rate: [.97, 1.03] },   // 돌 갈리는 소리 (12/12 일레븐랩스 15차)
   // 번개 낙하 · 신내림 · 발도 · 순간이동 · 용 · 검기 · 동전 (12/1: 샘플을 자르고 겹쳐 만듦, 신내림 합창은 직접 합성)
-  thunder: { L: [[['thunder_crack'], .5]], syn: .25 },
-  fireball_boom: { L: [[['boom'], .75], [['boom_dull'], .55, .02], [['crush'], .3, .04]], syn: .3, duck: .3 },
+  thunder: { L: [[['el_thunder'], .382]], syn: 0, rate: [.97, 1.03] },   // 천둥 우르릉 (12/12 일레븐랩스 15차)
+  fireball_boom: { L: [[['el_fireball_boom'], .748]], syn: 0, duck: .3, rate: [.97, 1.03] },   // 불덩이가 터지며 불길 (12/12 일레븐랩스 16차)
   frost_burst: { L: [[['ice_shatter'], .55], [['crush'], .3]], syn: 0, rate: [.94, 1.04] },   // 큰 얼음덩이가 터짐: 쩍 두 번·와작·깊은 쿵·무너지는 조각 (예전 칼 울림 1.5배·반짝임 겹은 유리잔 같아서 뺌)
-  gust_blast: { L: [[['wave_whoosh'], .8], [['whoosh_big'], .55, .03], [['sk_whoosh'], .4]], syn: .2 },
-  flame_roar: { L: [[['sk_fire'], .55], [['whoosh_big2'], .45, 0, .55], [['rumble'], .2, 0, 1.6]], syn: .15 },
-  zap_crack: { L: [[['thunder_crack'], .45], [['sk_zap'], .6]], syn: .2 },
-  thunder_crack: { L: [[['thunder_crack'], .6]], syn: 0, rate: [.9, 1.08] },
+  gust_blast: { L: [[['el_gust_blast'], .836]], syn: 0, rate: [.97, 1.03] },   // 돌풍 (12/12 일레븐랩스 15차)
+  flame_roar: { L: [[['el_flame_roar'], .318]], syn: 0, rate: [.97, 1.03] },   // 화염 방사 (12/12 일레븐랩스 15차)
+  zap_crack: { L: [[['el_zap_crack'], .47]], syn: 0, rate: [.97, 1.03] },   // 연쇄 번개 첫 줄기 (12/12 일레븐랩스 15차)
+  thunder_crack: { L: [[['el_thunder_crack'], .434]], syn: 0, rate: [.97, 1.03] },   // 벼락 (12/12 일레븐랩스 15차)
   holy_descend: { L: [[['holy_descend'], .5]], syn: 0, rate: [.98, 1.02], duck: 1.2 },
   holy_bell: { L: [[['holy_bell'], .45]], syn: 0, rate: [.97, 1.04] },
   flash_step: { L: [[['flash_step'], .4], [['swish_s'], .25]], syn: 0, rate: [1, 1.2] },
-  katana_draw: { L: [[['katana_draw'], .55], [['sk_whoosh'], .3, .02]], syn: 0, rate: [.98, 1.04] },
-  katana_sheath: { L: [[['katana_sheath'], .6]], syn: 0, rate: [.98, 1.02] },
-  dragon_roar: { L: [[['dragon_roar'], .55], [['sk_fire'], .2, .05]], syn: 0, rate: [.95, 1.02] },
-  wave_whoosh: { L: [[['wave_whoosh'], .45]], syn: 0, rate: [.9, 1] },
+  katana_draw: { L: [[['el_katana_draw'], .365]], syn: 0, rate: [.97, 1.03] },   // 발도 (12/12 일레븐랩스 15차)
+  katana_sheath: { L: [[['el_katana_sheath'], .236]], syn: 0, rate: [.97, 1.03] },   // 납도 (12/12 일레븐랩스 15차)
+  dragon_roar: { L: [[['el_dragon_roar'], .481]], syn: 0, rate: [.97, 1.03] },   // 용의 포효 (12/12 일레븐랩스 15차)
+  wave_whoosh: { L: [[['el_wave_whoosh'], .383]], syn: 0, rate: [.95, 1.02] },   // 큰 바람 덩이가 밀려감 (12/12 일레븐랩스 16차)
   // 모아쏘기 빛 날개 (12/4, 있던 샘플 겹침): 돋아남 = 옷깃·작은 바람·옅은 반짝, 다 모음 = 싱잉볼·반짝·성가 빛, 쏨 = 활·큰 바람(끝까지 모으면 빛줄기·종까지)
   hawk_cry: { L: [[['hawk_cry'], .5]], syn: 0, rate: [.94, 1.08] },
   snipe_wing: { L: [[['cloth1', 'cloth2'], .3], [['whoosh_m'], .25, .02, .8], [['shim_soft'], .22, .06]], syn: 0, rate: [.95, 1.05] },
@@ -24541,16 +24541,16 @@ const SFX = {
   bw_shim: { L: [[['shim_soft'], .32]], syn: 0, rate: [1, 1.12] },
   bw_lob: { L: [[['bow1', 'bow2'], .45], [['whoosh_s'], .3, .05, .8]], syn: 0, rate: [.95, 1.05] },
   bw_smoke_pop: { L: [[['poof'], .5], [['sk_smoke'], .42], [['boom_dull'], .2]], syn: 0 },
-  bw_mark_hit: { L: [[['sk_curse'], .3], [['holy_bell'], .2, .02, 1.3], [['imp_lh'], .25]], syn: 0 },
+  bw_mark_hit: { L: [[['sk_curse'], .396], [['imp_lh'], .33]], syn: 0 },   // 12/12 빛의 종 겹 뺌
   bw_heavy_shot: { L: [[['el_bow_heavy'], .72], [['boom'], .25, .01], [['deep1'], .25, .01]], syn: 0, rate: [.95, 1.02], duck: .4 },   // 12/11 일레븐랩스 bow_heavy 4 (굵은 시위·삐걱·화살 바람) + 쿵
   bw_pin: { L: [[['metal_thud'], .45], [['imp_hf'], .4], [['rubble'], .2, .03]], syn: 0 },
-  bw_wing: { L: [[['cloth1', 'cloth2'], .35, 0, .7], [['whoosh_m'], .35, .01, .75], [['shim_soft'], .15, .05]], syn: 0, rate: [.9, 1] },   // 날갯짓 '푸웅'
+  bw_wing: { L: [[['el_bw_wing'], .219]], syn: 0, rate: [.94, 1.04] },   // 날갯짓 한 번 '푸웅' (12/12 일레븐랩스 16차, 천 펄럭+바람 합성 대신)
   bw_sky_up: { L: [[['bow1', 'bow2'], .45], [['wave_whoosh'], .35, .01, 1.3], [['sk_beam_on'], .3, .03], [['sparkle'], .2, .08]], syn: 0, rate: [1, 1.05] },
   bw_seek_launch: { L: [[['bow1', 'bow2'], .4], [['whoosh_s'], .25, .02, 1.2], [['shim_soft'], .15, .04]], syn: 0, rate: [1.05, 1.15] },
   bw_holy_boom: { L: [[['imp_lf'], .4], [['sparkle'], .3], [['boom_dull'], .2]], syn: 0, rate: [1, 1.15] },
   bw_judg: { L: [[['el_holy_pillar'], .5], [['deep1'], .3, .02]], syn: 0, rate: [.98, 1.02], duck: .5 },   // 심판의 빛기둥 (12/11 일레븐랩스 holy_pillar 3: 성가가 내리꽂혀 쿵·종)
-  bw_halo: { L: [[['fbell_s'], .3], [['holy_bell'], .2, .03], [['sparkle'], .25, .05], [['sk_holy'], .2, .02]], syn: 0, rate: [1, 1] },   // 날개·후광이 펼쳐질 때
-  coin_ring: { L: [[['coin_ring'], .35]], syn: 0, rate: [.96, 1.1] },
+  bw_halo: { L: [[['el_bw_halo'], .309], [['el_bw_halo_wing'], .309]], syn: 0, rate: [.97, 1.03] },   // 활 날개·후광이 펼쳐질 때: 15차 6번(빛이 펼쳐짐)에 16차 21번(날개 퍼덕)을 겹침 (12/12 일레븐랩스)
+  coin_ring: { L: [[['el_coin_ring'], .348]], syn: 0, rate: [.97, 1.03] },   // 금화 울림 (12/12 일레븐랩스 15차)
   // 일레븐랩스 효과음 v3로 만든 스킬 소리 (12/11, tools/elevensfx.py · audio/sfx/el_*): 소리마다 후보 넷을 만들어 사용자가 고름
   giant_rise: { L: [[['el_giant_rise'], .55], [['rumble'], .22, .1]], syn: 0, rate: [.97, 1.02], duck: .8 },   // 거신 강림: 불기둥과 함께 땅에서 솟는 해골 거신의 포효
   giant_slam: { L: [[['el_giant_slam'], .57]], syn: 0, rate: [.93, 1.05] },   // 거신 메가 땅을 찍음: 달군 쇠 '쾅-치익'

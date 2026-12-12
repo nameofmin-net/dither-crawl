@@ -536,3 +536,16 @@
 - GEAR_GLOW: 얼어붙은 깃털·까마귀 발톱 반지·재 까마귀 깃·천둥새 깃 반지·번개 맞은 화살촉. 얼음 깃 반지는 빛을 빼서(바닥에 하늘빛 점이 너무 많아서) 눈송이만.
 - 사진: project-files/hunter-gear/hunter-{canyon,frost,ogre-volcano,storm}-{before-after,equipped}.png. 도구는 project-files/gear-tools/(look.js는 id를 쉼표로).
 - 다음: 사냥꾼은 다 함. 다음 직업은 기획 문서 표 순서대로.
+
+## 12/12 일레븐랩스 효과음 — 스킬 연출 효과 (15차)
+- 대상: 스킬 연출에 공용으로 쓰는 효과 23종(화염·바람·번개·검·땅·용·금화…) + 활 날개·후광 bw_halo·빛의 표식 맞음 bw_mark_hit = 25종. 글 세 갈래 × 넷 = 12개씩(b15, tools/elevensfx.py), CLAP으로 거르기(/tmp/clapjob/rank.mjs에 이름마다 거르지 않을 점수 skip: 칼날 울림·금화·칼집 넣기/빼기는 종, dragon_roar·growl은 목소리) → 8개씩 미리듣기
+- 고른 것: flame_roar 11·gust_blast 12·zap_crack 7·thunder_crack 9·thunder 9·cleave_big 3·blade_ring 10·sword_plant 11·katana_draw 7·katana_sheath 1·rubble 4·rumble 3·ground_crack 2·grind 5·dragon_roar 8·coin_ring 9·bw_halo 6 → SOUNDS2에서 `el_*` 하나짜리로. bw_mark_hit은 「종만 빼기」(holy_bell 겹 빼고 남은 둘 ×1.32, −26.7 그대로). frost_burst·holy_descend·holy_bell은 지금 그대로
+- 다시 뽑기: fireball_boom·wave_whoosh·flash_step·growl, 그리고 "날개 스킬은 실제 날개 소리" → 16차
+- 크기: 예전 합성과 같은 LUFS ±0.2(flame_roar −25.4·gust_blast −17.3·zap_crack −24.0·thunder_crack −22.6·thunder −23.8·cleave_big −31.9·blade_ring −25.1·sword_plant −24.1·katana_draw −24.2·katana_sheath −28.1·rubble −23.8·rumble −22.5·ground_crack −23.6·grind −24.6·dragon_roar −21.8·coin_ring −25.6·bw_halo −24.2)
+- 확인: train.html 헤드리스에서 바뀐 17종 sound()가 울림(빠진 샘플 0), el_* 97개 디코드, 오류 0, node --check
+
+## 12/12 일레븐랩스 효과음 — 16차 (다시 넷 + 진짜 날갯짓)
+- 15차의 「다시」 넷(fireball_boom·wave_whoosh·flash_step·growl)은 글을 바꿔(불덩이가 터지며 불길·큰 바람 덩이·큰 용이 목으로 낮게 …), 사용자 "날개 스킬은 실제 날개 소리"로 bw_halo(궁극기 날개 펴고 떠오름)·bw_wing(angelWings 내려칠 때·후퇴 도약)을 실제 새 날갯짓 글로. 노드마다 넷 중 셋만 돎(동시 생성 한도 429) → 9개씩, CLAP으로 wave_whoosh 14만 거름(목소리)
+- 고른 것: fireball_boom 16·wave_whoosh 17·growl 14·bw_wing 1 → `el_*` 하나짜리. flash_step은 지금 그대로. bw_halo는 "지금 것과 섞기": 15차 6번(el_bw_halo)과 16차 21번(el_bw_halo_wing)을 같은 크기로 겹침
+- 크기: 예전과 같은 LUFS ±0.2(fireball_boom −20.2·wave_whoosh −23.7·growl −25.4·bw_wing −29.3·bw_halo −24.1). growl·fireball_boom의 신스 겹(syn .3)은 뺌
+- 확인: train.html 헤드리스에서 바뀐 5종 sound()가 울림, el_* 102개 디코드, 오류 0, node --check

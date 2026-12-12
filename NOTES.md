@@ -557,3 +557,10 @@
 - 망토 CLOAK_STYLE apprentice('starsew' 금실 별, shed 'twinkle' 별 부스러기)·mistcloak('mistswirl')·astro('constellation', ASTRO_STARS 별자리)
 - 반지 manaMote·dropRing·emberRing, 목걸이 ferryCharm·shellNeck·ashCore, 유물 oldScroll·frogFlute·lensShard·astrolabe. GEAR_GLOW 빛 몇 개
 - 사진: project-files/mage-gear/mage-{forest,marsh,canyon}-before-after.png·-equipped.png. 남은 것: 서리·성채·화산·폭풍·틈 구간(4~6)
+
+## 12/12 마법사 고유 장비 — 성채·서리·오우거·화산·폭풍·틈 구간 (33개, 마법사 58개 끝)
+- 4 성채·서리(9): 새 z04(서리 뾰족 모자·서리 법의·서리 비단 장갑·서리 천 신·서리 법사 망토·성채 마법서 조각), 다시 얼음 눈 반지(iceEye 오른손)·서리 결정 반지(snowRing 왼손)·서리 이빨 목걸이(frostFang). 램프 frost, 아이콘 도우미 aaFlake·aaIcicle. hatFur·hatIcicles·hatCrystal, furCollar·frostHem, frostHand, slipFur, 발자국 rime, 망토 frostcloak('snowflake'), 유물 grimoire(왼어깨)
+- 5 오우거·화산(9): 새 z05(주술사 뾰족 모자 region 11·잿불 법의·잿불 비단 장갑·잿불 천 신·주술 뼈 목걸이), 다시 잿불 망토(ember에 smoke)·불씨 고리(fireHoop 오른손)·용암 방울 반지(lavaDrop 왼손)·식지 않는 숯(coalCage). 아이콘 도우미 aaFeather. hatHorns·hatSkull·hatFeathers, emberCrack, emberHand, boneNeck, 발자국 ember
+- 6 폭풍·틈(15, 모두 다시): 아이콘 도우미 aaStar4·aaBoltM(예전 aaBolt와 이름 겹침 피함). hoodStars(두건 별·끝 금별), robeStars, robeSky(은하수 띠)·starMantle(어깨 자락), starThread(왼손 별실), windCurl(발목 바람)·toeStar, 발자국 starstep(앞 별과 은실로 이음, drawGearSteps pst), 망토 starnight(새 스타일, 'star' 무늬는 uq_rift4와 같이 씀), 반지 boltRing(오른손)·starRing(왼손), 목걸이 rodNeck·boltStone·starCluster, 유물 boltBottle·starShards(왼어깨)·dotCrystal
+- 반지 둘을 같이 끼면 겹치지 않게 반지마다 손을 정해 둠(오른손: iceEye·fireHoop·boltRing, 왼손: snowRing·lavaDrop·starRing)
+- 사진: project-files/mage-gear/mage-{frost,volcano,rift}-before-after.png·-equipped.png

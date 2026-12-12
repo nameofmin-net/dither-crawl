@@ -8441,8 +8441,8 @@ function holdRelease() {
     const col = staffOrb(b), R = 1.2 + 1.4 * k;
     G.arrows.push({ x: p.x + Math.cos(p.yaw) * .7, y: p.y + Math.sin(p.yaw) * .7, dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), sx: p.x, sy: p.y, item: hand, t: 0,
       bolt: true, col, speed: 13, range: ((b && b.range) || 7) + 2, noFall: true, r: .2 + .16 * k, mult: 1.2 + 1.3 * k,
-      burst: (x, y) => { splash(x, y, R, .6 + .6 * k, hand, col); shock(x, y, { r: R, col }); G.shake = Math.max(G.shake, .1 + k * .2); sound(k >= 1 ? 'kill_big' : 'hit_smash', .7); } });
-    sound('orb'); sound('sk_whoosh', .5);
+      burst: (x, y) => { splash(x, y, R, .6 + .6 * k, hand, col); shock(x, y, { r: R, col }); G.shake = Math.max(G.shake, .1 + k * .2); sound('st_cboom', .55 + .45 * k); } });   // 12/12 일레븐랩스 18차: 덜 모으면 작게
+    sound('st_cshot', .75 + .25 * k);
   }
   p.atkCd = atkIvl() * 1.2;
 }
@@ -14618,7 +14618,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   }
   const fsnd = G.hitSnd || (fin ? 'hit_fist_fin' : hook || G.curSk ? 'hit_fist_h' : 'hit_fist');   // G.hitSnd: 발차기 등은 제 소리
   if (b.kind === 'fist' && crit) sound(fsnd, .75);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
-  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind ? 'hit_slash' : 'hit_fist');
+  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind === 'staff' ? 'hit_staff' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
   if (e.hp <= 0) killEnemy(e);
 }
@@ -24751,6 +24751,9 @@ const SFX = {
   hit_slash: { L: [[['el_hit_slash'], .457]], syn: 0 },   // el_*: 12/11 일레븐랩스 효과음 v3로 다시 뽑은 소리 (tools/elevensfx.py 5차, 크기는 예전 겹과 같은 LUFS)
   hit_smash: { L: [[['el_hit_smash'], .23]], syn: 0 },
   hit_stab: { L: [[['el_hit_stab'], .209]], syn: 0 },
+  hit_staff: { L: [[['el_hit_staff'], .481]], syn: 0, rate: [.95, 1.05] },   // 지팡이 마력탄이 맞음 (12/12 일레븐랩스 18차: 예전엔 칼 소리 hit_slash가 났음)
+  st_cshot: { L: [[['el_st_cshot'], .29]], syn: 0, rate: [.97, 1.03] },   // 지팡이 모아쏘기: 큰 불덩이가 날아감 (18차, 예전 orb+sk_whoosh)
+  st_cboom: { L: [[['el_st_cboom'], .344]], syn: 0, rate: [.97, 1.03] },   // 지팡이 모아쏘기: 불덩이가 터짐 (18차, 예전 kill_big/hit_smash)
   hit_shoot: { L: [[['el_hit_shoot'], .359]], syn: 0 },
   hit_fist: { L: [[['el_hit_fist'], .483]], syn: 0, rate: [.96, 1.06] },
   hit_fist_h: { L: [[['el_hit_fist_h'], .582]], syn: 0, rate: [.96, 1.04] },

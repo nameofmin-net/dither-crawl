@@ -581,3 +581,10 @@
   - 그리기 약 0.1~0.3ms(조준하는 동안만). 시험: `node tools/aim/pc.js`(22개)·`node tools/aim/phone.js`(8개), SHOTS=폴더면 사진. 사진 project-files/skill-aim/.
 - 12/12 조준 표시 다시 그림(사용자가 LoL 사진 두 장: "이런 느낌, 색은 기존거 유지"): 직선은 arrow(가는 테두리가 끝에서 뾰족하게 만나는 몸통·밝은 심지·앞으로 흐르는 꺾쇠·몸통보다 넓은 끝 꺾쇠 셋), 땅 범위는 zone(테두리 쪽으로 차오르는 빛·안쪽 둘째 줄·화면 위아래좌우 꺾쇠 notches·가운데 금빛 네 꼭지 별 star), 대상은 lockOn(금빛 고리 + 도는 금빛 꺾쇠), 사거리 range는 실선 + 안쪽 번짐. paint에 shape 'fn'(모양 함수)·o.sh(픽셀 진하기)·o.soft·line tip 추가. 조준 중 Aim.draw 약 0.15~0.5ms
 - 12/12 조준 표시에 옛 문양(사용자: "좀 더 문양을 넣어줘 앤틱한"): 땅 범위 zone = 바깥 테두리 안 구슬 사슬 띠(beadBand, 마름모 밝고 옅게 번갈아·천천히 돎) + 거꾸로 도는 팔각 별(두 네모, segD) + 큰 범위(3.2칸~)만 눈금(ticks) + 가운데 나침반 별(화면 축 큰 네 꼭지·땅 축 작은 네 꼭지) + 네 방향 장식에 고리 밖 보석. 화살 = 안쪽 둘째 테두리·앞으로 흐르는 구슬 사슬 심지·손 쪽 깃 꺾쇠 둘·끝 보석(gem). 부채꼴 cone = 바깥 호 눈금·구슬 띠·살 셋. 사거리 range = 안쪽 눈금, 대상 lockOn = 금빛 두 줄. 선 문양은 화면 픽셀 거리(scrX·scrY·dirK)로 재서 위아래도 1px로 이어짐. paint는 줄마다 모양이 걸치는 가로 구간만 훑음(SPL·SPH: 선은 일차식·원은 이차식) → 조준 중 Aim.draw 약 0.1~0.4ms
+
+## 12/12 일레븐랩스 효과음 — 18차 (사용자 피드백: 화염구 모아쏘기·무기 타격·활)
+- 사용자 "화염구 모아쏘고 터지는 거 / 기본 지팡이·양손검·한손검 맞는 소리 / 활 소리 너무 두꺼움 / 활 기 모으는 소리 수정" + 17차 snipe_shot 다시. 8종 × 글 셋 × 넷(b18), CLAP·무음으로 7개 뺌(prev/drop18). 미리듣기 https://claude.ai/artifact/KiV9Cauzt4gZoUQQkvMYy9
+- 원인: 지팡이 마력탄도 맞으면 칼 소리 hit_slash(dealDamage 타격음이 무기 kind로 갈리는데 'staff' 갈래가 없었음), 한손검·양손검도 같은 hit_slash, 지팡이 모아쏘기는 orb+sk_whoosh·터짐은 kill_big/hit_smash. 활 연사의 sound('twang')은 SOUNDS2에 없어 무음(안 고침)
+- 고른 것: hit_staff 1(새 kind 갈래 b.kind==='staff'), st_cshot 2(모아쏘기 쏠 때 .75+.25k), st_cboom 7(터질 때 .55+.45k: 덜 모으면 작게) → `el_*` 하나짜리. 크기는 예전 소리와 같은 LUFS ±0.2(hit_staff −22.9·st_cshot −26.4·st_cboom −25.9)
+- 다시(19차): hit_slash·hit_cleave(양손검 'cleave' 갈래는 고르면 넣음)·bow·bw_hold·snipe_shot
+- 확인: train.html 헤드리스에서 3종 sound()가 울림, el_* 127개 디코드, 오류 0, node --check

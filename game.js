@@ -2388,6 +2388,11 @@ function riftIcon(kind, tint) {
     R(1, 6, 10, 6, T); P(1, 4, T); P(10, 4, T); R(5, 5, 6, 7, T); P(5, 6, '#ffe8a0'); P(6, 6, '#ffe8a0'); R(1, 8, 1, 10, Wd); R(10, 8, 10, 10, Wd); P(3, 3, Wl); P(4, 3, Wl);
   } else if (kind === 'lv') {   // 작은 검
     R(5, 1, 6, 7, '#d8e0f0'); P(5, 1, '#ffffff'); R(3, 8, 8, 8, '#b08040'); R(5, 9, 6, 10, '#6a4a28'); P(5, 11, '#ffd24a'); P(6, 11, '#ffd24a');
+  } else if (kind === 'cp') {   // 전투력: 엇갈린 두 칼(금 코등이)
+    const S = '#e8eef8', Sd = '#9aa6bc', Gd = '#ffd24a', Gk = '#a8862a', H = '#6a4a28';
+    for (let k = 0; k < 7; k++) { P(1 + k, 1 + k, k < 2 ? '#ffffff' : S); P(10 - k, 1 + k, k < 2 ? '#ffffff' : S); if (k > 0 && k < 6) { P(1 + k, k, Sd); P(10 - k, k, Sd); } }
+    P(6, 8, Gd); P(8, 6, Gd); P(7, 7, Gk); P(5, 8, Gd); P(3, 6, Gd); P(4, 7, Gk);
+    P(8, 8, H); P(9, 9, H); P(10, 10, Gd); P(3, 8, H); P(2, 9, H); P(1, 10, Gd);
   } else if (kind === 'bad') { R(2, 3, 9, 3, '#ff8a7a'); R(3, 5, 8, 5, '#ff8a7a'); R(4, 7, 7, 7, '#ff8a7a'); P(5, 9, '#ff8a7a'); P(6, 9, '#ff8a7a'); }
   else if (kind === 'good') { P(5, 2, '#9be27a'); P(6, 2, '#9be27a'); R(4, 4, 7, 4, '#9be27a'); R(3, 6, 8, 6, '#9be27a'); R(2, 8, 9, 8, '#9be27a'); }
   return RF_ICON[key] = c.toDataURL();
@@ -2440,6 +2445,13 @@ const RIFT_CSS = `
 #town .rrow.lock { border-style: dashed; opacity: .62; cursor: default; } #town .rrow.lock .fl { color: #9a8462; } #town .rrow.lock:hover { border-color: #4a3620; }
 #town .rrow .bd { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #ffd24a; border: 1px solid #a8862a; padding: 0 3px; margin-left: 4px; vertical-align: 2px; }
 #town .rrow .bd.me { color: #9be27a; border-color: #4a8a3a; }
+#town .rrow .cpn { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; color: #9be27a; } #town .rrow .cpn img { width: 12px; height: 12px; image-rendering: pixelated; } #town .rrow .cpn.low { color: #ff7a6a; } #town .rrow.lock .cpn { display: none; }
+#town .rcp { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 1px 8px; align-items: baseline; padding: 5px 8px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); font-size: 12px; font-family: Galmuri11, sans-serif; color: #b8d8a0; }
+#town .rcp b { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; color: #c8f0a8; font-weight: normal; font-variant-numeric: tabular-nums; } #town .rcp b.me { color: #fff6dc; }
+#town .rcp .bar { grid-column: 1 / -1; height: 5px; margin-top: 3px; background: #1e2418; border: 1px solid #3a5a2a; } #town .rcp .bar u { display: block; height: 100%; background: linear-gradient(90deg, #4a9a3a, #9be27a); }
+#town .rcp small { grid-column: 1 / -1; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #8fc070; }
+#town .rcp.low { border-color: #a04a3a; background: rgba(140, 40, 30, .18); color: #e8b0a0; } #town .rcp.low b { color: #ff8a7a; } #town .rcp.low b.me { color: #ffd0c4; }
+#town .rcp.low .bar { background: #2a1814; border-color: #6a3a2a; } #town .rcp.low .bar u { background: linear-gradient(90deg, #a03a2a, #ff7a6a); } #town .rcp.low small { color: #ff9a88; }
 #town .rgo { margin-top: auto; }
 #town button.waybtn.rgo { min-height: 46px; text-align: center; border-color: #a076e0 !important; background: linear-gradient(#6a44a8 0% 20%, #5c3a96 20% 50%, #4a2e7a 50% 80%, #3c2466 80% 100%) !important; }
 #town button.waybtn.rgo b { color: #f4ecff; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; } #town button.waybtn.rgo small { color: #c9b8ea; }
@@ -2467,6 +2479,7 @@ const RIFT_CSS = `
 #town .thead .money.rf { margin-left: auto; } #town .thead .money.rf + .money { margin-left: 8px; }
 html.touch #town .tbody.riftb { grid-template-columns: 220px minmax(0, 1fr) 236px; gap: 10px; }
 html.touch #town .rrows { max-height: none; flex: 1; }
+html.touch #town .rrow { grid-template-columns: 40px 1fr; } html.touch #town .rrow .sh { display: none; }   /* 폰: 층 줄에 권장 전투력이 들어가 자리가 모자라 조각 수는 뺌(가운데 카드에 보임) */
 html.touch #town .riftb > div { overflow: hidden; } html.touch #town .riftb > div.rscroll { overflow-y: auto; }
 html.touch #town .rcardbox { grid-template-columns: 56px 1fr; padding: 8px 10px; } html.touch #town .rcardbox canvas { width: 56px; height: 75px; }
 html.touch #town .rtitle { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
@@ -2477,7 +2490,7 @@ function renderRift(box) {
   if (!$('riftcss')) { const st = document.createElement('style'); st.id = 'riftcss'; st.textContent = RIFT_CSS; document.head.appendChild(st); }
   box.innerHTML = '';
   const co = window.Coop && Coop.on, guest = co && Coop.guest, best = co ? Coop.riftBestNow() : (C.riftBest || 0), mine = C.riftBest || 0;
-  const starts = riftStarts(best), next = Math.floor(best / 5) * 5 + 5;
+  const starts = riftStarts(best), next = Math.floor(best / 5) * 5 + 5, cpNow = combatPower().cp;   // 전투력: 층마다 권장 전투력과 견줘요 (riftNeed)
   if (!starts.includes(riftSel) || riftSelBest !== best) riftSel = starts[starts.length - 1]; riftSelBest = best;
   const head = document.createElement('div');
   head.className = 'thead';
@@ -2495,7 +2508,8 @@ function renderRift(box) {
   const rowOf = (d, lock) => {
     const f = riftFloorInfo(d), r = el(rows, 'rrow' + (f.lord ? ' lord' : f.ward ? ' ward' : '') + (lock ? ' lock' : d === riftSel ? ' sel' : ''));
     const badge = !lock && d === Math.floor(mine / 5) * 5 && d >= 5 ? '<i class="bd me">최고</i>' : !lock && co && d === Math.floor(best / 5) * 5 && d >= 5 && best > mine ? '<i class="bd">친구</i>' : '';
-    r.innerHTML = `<span class="fl">${d}<small>층</small></span><span class="mid"><span class="lv">${lock ? `${d}층을 깨면 열려요` : `몬스터 Lv ${f.L}`}${badge}</span><span class="tg">${f.lord ? `<img src="${riftIcon('skull')}" alt="">${f.lordName}` : f.ward ? `<img src="${riftIcon('skull', '#c9a8ff')}" alt="">${f.lordName} · ▼${f.nBad}${f.nGood ? ` ▲${f.nGood}` : ''}` : `<img src="${riftIcon('bad')}" alt="">${f.nBad}${f.nGood ? ` <img src="${riftIcon('good')}" alt="">${f.nGood}` : ''} · 장비 ${f.items}개`}</span></span><span class="sh"><img src="${riftIcon('shard')}" alt="">+${f.shards}</span>`;
+    const need = riftNeed(d), low = cpNow < need;
+    r.innerHTML = `<span class="fl">${d}<small>층</small></span><span class="mid"><span class="lv">${lock ? `${d}층을 깨면 열려요` : `Lv ${f.L} <span class="cpn${low ? ' low' : ''}" title="권장 전투력 ${cpFmt(need)} · 내 전투력 ${cpFmt(cpNow)}"><img src="${riftIcon('cp')}" alt="">${cpFmt(need)}</span>`}${badge}</span><span class="tg">${f.lord ? `<img src="${riftIcon('skull')}" alt="">${f.lordName}` : f.ward ? `<img src="${riftIcon('skull', '#c9a8ff')}" alt="">${f.lordName} · ▼${f.nBad}${f.nGood ? ` ▲${f.nGood}` : ''}` : `<img src="${riftIcon('bad')}" alt="">${f.nBad}${f.nGood ? ` <img src="${riftIcon('good')}" alt="">${f.nGood}` : ''} · 장비 ${f.items}개`}</span></span><span class="sh"><img src="${riftIcon('shard')}" alt="">+${f.shards}</span>`;
     if (!lock) { r.addEventListener('click', () => { if (riftSel === d) return; riftSel = d; sound('pick'); renderRift(box); }); r.setAttribute('role', 'button'); r.tabIndex = 0; }
     return r;
   };
@@ -2504,7 +2518,7 @@ function renderRift(box) {
   requestAnimationFrame(() => { const s = rows.querySelector('.rrow.sel'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' }); });
   const F = riftFloorInfo(riftSel);
   const noRec = riftSel > mine + 1;   // 12/12: 협동에서 친구 기록으로 고른 층 — 같이 깨도 내 최고 층은 안 올라요(riftCleared)
-  const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L}${co ? ' · 둘이 같이' : ''}${noRec ? ' · 기록 안 남음' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
+  const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L} · 권장 전투력 ${cpFmt(riftNeed(riftSel))}${co ? ' · 둘이 같이' : ''}${noRec ? ' · 기록 안 남음' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
   go.className = 'waybtn rgo'; L1.appendChild(go);
   // ---- 가운데: 고른 층 카드 ----
   const L2 = col('rscroll');
@@ -2513,6 +2527,10 @@ function renderRift(box) {
   el(card, 'rtitle', `균열 ${F.d}층<small>${F.lord ? '균열의 군주가 기다리는 층' : F.ward ? '균열의 문지기가 지키는 층' : F.d === 1 ? '틈의 첫 층 · 수호자가 지켜요' : '수호자를 쓰러뜨리면 다음 층'}</small>`);
   if (noRec && !guest) el(card, 'rnote', `내 최고는 <b>${mine}층</b> · 이 층부터는 같이 깨도 내 기록엔 안 남아요 <small>층은 바로 앞 층을 제가 깨야 열려요</small>`);
   el(card, 'rstat', `<span><img src="${riftIcon('lv')}" alt="">몬스터 <b>Lv ${F.L}</b></span><span><img src="${riftIcon('bad')}" alt="">변형 <b>▼${F.nBad}${F.nGood ? ` ▲${F.nGood}` : ''}</b></span><span><img src="${riftIcon('shard')}" alt="">조각 <b>+${F.shards}</b></span><span title="층이 깊을수록(변형은 따로)">적 체력 <b>×${F.hpK.toFixed(1)}</b> · 피해 <b>×${F.dmgK.toFixed(2)}</b></span>`);
+  { const need = riftNeed(F.d), r = cpNow / Math.max(1, need), low = r < 1;
+    el(card, 'rcp' + (low ? ' low' : ''), `<span class="k">권장 전투력</span><b>${cpFmt(need)}</b><span class="k">내 전투력</span><b class="me">${cpFmt(cpNow)}</b>`
+      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · 정예가 오래 버티고 보스 몇 대에 쓰러질 수 있어요` : r >= 1.5 ? '넉넉해요' : '알맞아요'}</small>`)
+      .title = `이 층 정예를 ${CP_KILL}초 안에 잡고, 보스에게 ${CP_HITS}대 맞아도 버티는 만큼 (변형은 붙을 기대치로${window.Coop && Coop.on ? ' · 둘이면 몹 체력 3배를 나눠 1.5배' : ''})`; }
   const nextB = Math.ceil((F.d + 1) / 5) * 5, nextLord = nextB % 10 === 0, lordK = RIFT_LORDS[(nextB / 10 - 1) % 3];
   el(card, 'rlord' + (F.ward ? ' ward' : ''), F.lord ? `<img src="${riftIcon('skull')}" alt=""><span><b>${F.lordName}</b>가 틈을 넘어왔어요 · 조각 +25</span>` : F.ward ? `<img src="${riftIcon('skull', '#c9a8ff')}" alt=""><span><b>균열의 문지기</b> · 들어간 구역의 주인이 틈을 넘어와요 · 조각 +10<br><small style="color:#b8a0d8">10층마다는 균열의 군주</small></span>` : `<img src="${riftIcon('skull', nextLord ? null : '#c9a8ff')}" alt=""><span>${nextB}층의 ${nextLord ? '군주' : '문지기'} · <b>${nextLord ? BOSSES[lordK].name : '그 구역의 주인'}</b><br><small style="color:#c99a8a">${nextB - F.d}층 더 내려가면</small></span>`);
   { const s = el(L2, 'rsec'); el(s, 't', '보상 · 층을 정복하면'); el(s, 'rrew', `<span><img src="${riftIcon('shard')}" alt="">균열 조각 <b>+${F.shards}</b></span><span><img src="${riftIcon('chest', '#c9a8ff')}" alt="">장비 <b>${F.items}개</b> (Lv ${F.ilvl})</span><span><img src="${iconURL('gold')}" alt="">골드 약 <b>${F.gold.toLocaleString()}</b></span><span><img src="${iconURL('idscroll')}" alt="">식별 스크롤 <b>2장</b></span>`); hint(s, '수호자가 떨어뜨려요 · 떼거리·풍요 변형이면 더'); }
@@ -3475,7 +3493,8 @@ const xpNeedV1 = l => Math.round(80 * Math.pow(l, 2.25) + 120);   // 12/2까지�
 const XP_LATE = .012;
 const xpNeed = l => Math.round(Math.min(xpNeedV1(l), 540 * Math.pow(l, 1.3) + 200) * (1 + XP_LATE * Math.max(0, l - 10)));
 const mobXp = l => Math.round(6 * Math.pow(l, 1.4) + 6);
-const hitDamage = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012) * riftMul('dmg') * riftDmgK(G.rift ? G.rift.depth : 0);   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
+const hitBase = l => 10.5 * Math.pow(1.07, l - 1) * (1 + Math.max(0, l - 24) * .012);   // one ordinary enemy hit at that level; past the canyon each level hits a little harder
+const hitDamage = l => hitBase(l) * riftMul('dmg') * riftDmgK(G.rift ? G.rift.depth : 0);   // (균열이면 사나운 적·층 깊이만큼)
 
 function computeStats() {
   const eq = C.equip, items = SLOTS.map(s => eq[s.id]).filter(Boolean);
@@ -3537,6 +3556,40 @@ function statBonus(P, main) {
 }
 function damageReduction(armor, attackerLevel) {
   return Math.min(.75, armor / (armor + 40 * Math.pow(1.075, attackerLevel - 1)));
+}
+/* ==== 전투력 (12/12, 사용자: "스탯창에 전투력 넣고싶은데 … 균열에 권장 전투력 같은거") ====
+   전투력 = CP_K × √(공격 × 생존). 곱한 뒤 제곱근이라 한쪽만 올리면 덜 오르고, 둘 다 챙겨야 올라요.
+   공격 = 평타 초당 피해(computeStats st.dps: 무기·공격력·공속·치명타·원소) × 숙련도(+1%/레벨) × 정예·보스 피해 옵션 × 저격 패시브 — dealDamage가 곱하는 것 그대로.
+     스킬도 같은 한 방(무기 굴림 × 공격력 × 치명)에 제 배율을 곱하니 무기·옵션끼리 견주는 데는 평타로 충분해요.
+   생존 = 실질 체력: 최대 체력 ÷ 한 방에서 실제로 받는 몫(hurtPlayer 그대로) — 물리 몫(1 − 원소 몫 ELEM_SHARE.normal)은 그 레벨 적에 대한 방어도 감소,
+     원소 몫은 세 저항 평균(30·50레벨 넘으면 −15·−30), 막기(보통 한 방은 다 막고 센 한 방은 반: 3/4로 셈), 늘 켜진 패시브(판금·갑옷 지식·짝 방패·단련된 몸).
+   L: 때리는 적 레벨 — 능력치 창은 내 레벨, 균열 권장은 그 층 보스 레벨. CP_K: 갓 만든 Lv1 캐릭터가 약 100 (tools/balance/cp.js) */
+const CP_K = 2;
+function cpAtk(st = ST) {
+  const kind = (st.mainBase && st.mainBase.kind) || 'slash';
+  return st.dps * (1 + masteryLv(kind) / 100) * (1 + (st.elite || 0) / 100) * (1 + .1 * pasOn('bw_p_sniper'));
+}
+function cpEhp(st = ST, L = C.level) {
+  const pen = C.level > 50 ? 30 : C.level > 30 ? 15 : 0, share = ELEM_SHARE.normal;
+  const res = ['resFire', 'resCold', 'resLight'].reduce((a, k) => a + Math.max(-50, Math.min(75, (st[k] || 0) - pen)), 0) / 300;
+  const dr = damageReduction(st.armor * (1 + .3 * pasOn('sm_p_plate')), L);
+  let take = (1 - share) * (1 - dr) + share * (1 - res);
+  const blk = st.block ? st.block + 5 * pasOn('sl_p_mate') + 10 * pasOn('sh_p_wall') : 0;
+  take *= 1 - Math.min(90, blk) / 100 * .75;
+  take *= (1 - .1 * pasOn('th_p_arm')) * (hasShield() ? 1 - .1 * pasOn('sl_p_mate') : 1) * (1 - Math.min(.4, .08 * pasOn('fs_p_body')));
+  return st.maxHp / Math.max(.03, take);
+}
+function combatPower(st = ST, L = C.level) { const a = cpAtk(st), h = cpEhp(st, L); return { atk: a, ehp: h, cp: Math.round(CP_K * Math.sqrt(a * h)) }; }
+const cpFmt = v => Math.round(v).toLocaleString('ko-KR');
+// 균열 권장 전투력: 그 층 정예를 CP_KILL초 안에 잡고, 그 층 보스(Lv+2, 한 방 BOSS_DMG_ELSE배)에게 CP_HITS대 맞아도 버티는 만큼.
+// 변형은 들어갈 때 무작위(나쁜 넷 중 nBad개)라 단단한(+60%)·사나운(+40%)은 붙을 기대치로. 협동은 몹 체력 3배(coop.js COOP_HP_RIFT)를 둘이 나눠 1.5배.
+// 생존은 적 레벨마다 방어도 몫이 달라서, 능력치 창 숫자(내 레벨 기준)와 그대로 견줄 수 있게 내 생존의 (내 레벨 ÷ 보스 레벨) 비를 곱해 옮겨요 → 권장보다 낮으면 실제로도 모자람
+const CP_KILL = 4, CP_HITS = 4;
+function riftNeed(d, st = ST) {
+  const L = riftLevel(d), pm = Math.min(4, 1 + Math.floor(d / 3)) / 4, Lb = L + 2;
+  const hp = mobHpAt(L, 5, false) * riftHpK(d) * (1 + .6 * pm) * (window.Coop && Coop.on ? 1.5 : 1);
+  const hit = hitBase(Lb) * BOSS_DMG_ELSE * gearDmgK(Lb) * riftDmgK(d) * (1 + .4 * pm);
+  return Math.round(CP_K * Math.sqrt(hp / CP_KILL * hit * CP_HITS) * Math.sqrt(cpEhp(st, C.level) / cpEhp(st, Lb)));
 }
 
 /* ---------- state ---------- */
@@ -3678,6 +3731,8 @@ const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, corsair: 48, frost: 46,
 // 12/12 직업 장비(계열 능력치 줄)로 같은 레벨 표준 캐릭터 평타 피해가 평균 ×1.13 (tools/balance/family.js, 보스 13마리 × 다섯 직업) → 사용자: 보스 체력 좀 더, 몹·보스 다 장비만큼 상향.
 // 보스 1.3 → 1.5(12/4에 한 번 해 본 값), 잔몹·정예는 MOB_HP_X 1.13
 const BOSS_HP_X = 1.5, MOB_HP_X = 1.13;
+// 그 레벨 몹 체력(바탕 30 × 레벨 곡선 × 종류 배율 mult): spawnEnemy와 균열 권장 전투력(riftNeed)이 같이 써요
+const mobHpAt = (L, mult, boss) => 30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * mult * (boss ? bossHpGrow(L) * BOSS_HP_X : 1.6 * mobHpGrow(L) * MOB_HP_X);
 // 몹·보스가 주는 피해: 같은 직업 장비로 버티는 시간이 앞(Lv20 아래) ×1.01 · Lv20~35 ×1.04 · Lv35~50 ×1.14 · Lv50~ ×1.10 늘어서, Lv15부터 Lv45까지 0 → +12% (hurtPlayer)
 const gearDmgK = L => 1 + .12 * Math.max(0, Math.min(1, ((L || 1) - 15) / 30));
 function spawnEnemy(type, x, y, L) {
@@ -3687,7 +3742,7 @@ function spawnEnemy(type, x, y, L) {
   const pal = A ? A.pal : (REGION_MOB_PAL[reg] || null);
   const hpMult = type === 'boss' ? 30 : type === 'beetle' ? 1.4 : type === 'bat' ? .5 : type === 'fox' ? .6 : type === 'raider' ? .85 : type === 'lancer' ? .9 : type === 'elite' ? 5 : type === 'spore' ? .8 : type === 'wisp' ? .7 : type === 'toad' ? 1.15 : 1;
   // 밸런스 점검(11/28): gear outgrows ×1.09 per level, so past Lv24 enemies grow a little faster, and the old ×1.6→×1.25 cliff at Lv24 is gone
-  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) * BOSS_HP_X : 1.6 * mobHpGrow(L) * MOB_HP_X));
+  const hp = Math.round(mobHpAt(L, hpMult, type === 'boss'));
   G.enemies.push({ type, lvl: L, x, y, hx: x, hy: y, vx: 0, vy: 0, yaw: Math.random() * 6.28, hp, maxHp: hp,
     r: type === 'boss' ? 1.6 : type === 'elite' ? .82 : type === 'spore' ? .5 : type === 'wisp' ? .45 : type === 'toad' ? .6 : type === 'lancer' || type === 'raider' ? .45 : type === 'beetle' ? .6 : type === 'bat' ? .4 : type === 'fox' ? .42 : .55, noclip: type === 'bat', awake: false, phase: 0,
     state: restState(type), t: 0, cd: (type === 'spore' || type === 'wisp' ? 1.8 : 1) + Math.random(), flash: 0, dx: 0, dy: 0, hitPlayer: false, bob: Math.random() * 6,
@@ -24373,7 +24428,9 @@ function renderSheet() {
     return `<b style="color:${col}" title="${ELEM_NAME[e]} 저항 ${v}%: 받는 ${ELEM_NAME[e]} 피해 −${Math.max(0, v)}% (최대 75%)${pen ? ` · 레벨 ${C.level > 50 ? 51 : 31}부터 −${pen}%` : ''}">${v}%<u style="--f:${Math.max(0, v) / 75 * 100}%;--c:rgb(${ELEM_C[e].join(',')})"></u></b>`;
   };
   // 12/2 PC UI: 디아블로4 능력치 창처럼 맨 위에 큰 수치 셋(초당 피해·최대 체력·방어도), 그 밑에 나머지를 두 줄 칸으로
+  const cp = combatPower();
   $('sheet').innerHTML = `<h3>${C.name || '모험가'} <span class="lvl">Lv ${C.level}</span></h3>
+    <div class="cpw" title="전투력 = √(공격 × 생존) × ${CP_K}&#10;공격: 1초에 주는 평타 피해(숙련도·정예 피해까지)&#10;생존: 같은 레벨 적에게 쓰러지기까지 받는 피해(방어도·저항·막기까지)"><span><img src="${riftIcon('cp')}" alt="">전투력</span><b>${cpFmt(cp.cp)}</b><small>공격 <i>${cpFmt(cp.atk)}</i> · 생존 <i>${cpFmt(cp.ehp)}</i></small></div>
     <div class="tiles"><div class="tl atk"><span>초당 피해</span><b>${ST.dps.toFixed(1)}</b></div><div class="tl hp"><span>최대 체력</span><b>${ST.maxHp}</b></div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>방어도</span><b>${ST.armor}</b><small>피해 −${dr}%</small></div></div>
     <div class="sec">공격 · 방어</div>
     <div class="r2">
@@ -24452,7 +24509,7 @@ function ifEquipped(it, want) {
   const saved = eq[slot], savedOff = eq.off;
   eq[slot] = it;
   if (slot === 'main' && savedOff && (b.hands === 2 || (BASES[savedOff.base].kind === 'stab' && b.kind !== 'stab'))) eq.off = null;
-  let after; try { after = computeStats(); } finally { eq[slot] = saved; eq.off = savedOff; }
+  let after; try { after = computeStats(); after.cp = combatPower(after).cp; } finally { eq[slot] = saved; eq.off = savedOff; }   // 전투력도 끼운 채로 (패시브는 든 무기를 따라요)
   return { slot, cur, after };
 }
 // ▲ 더 좋은 장비: more damage without giving up much life, or more defence/life without giving up damage. -1: can't wear it yet
@@ -24507,6 +24564,7 @@ function cmpRows(it, slot, head0) {
     if (Math.abs(d) < .05) return;
     rows.push(`<div class="r"><span>${name}</span><b class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</b></div>`);
   };
+  { const a = combatPower(before).cp, b2 = after.cp; if (b2 != null && Math.round(b2) !== Math.round(a)) diff('전투력', a, b2, v => cpFmt(v) + ` (${v > 0 ? '+' : ''}${(v / Math.max(1, a) * 100).toFixed(1)}%)`); }
   diff('초당 피해', before.dps, after.dps, v => v.toFixed(1));
   diff('방어도', before.armor, after.armor, v => Math.round(v));
   diff('최대 체력', before.maxHp, after.maxHp, v => Math.round(v));

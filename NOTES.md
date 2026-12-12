@@ -524,6 +524,18 @@
 - 크기: 예전 합성과 같은 LUFS ±0.2(recall_go −21.0·recall_land −26.3·snipe_full −24.8·fs_guard_on −26.2·fs_iron_on −26.5, b12 셋은 palm −25.6·dash −22.9·breath −24.1). SND_LUFS엔 이 이름들이 없어 그대로
 - 확인: train.html 헤드리스에서 바뀐 종류 sound()가 울림, el_* 80개 디코드, 오류 0, node --check
 
+- 2026-12-11: 활을 장궁 크기로(사용자: 활 렌더가 너무 작다, 장궁 스타일로) — game.js drawBow: 모든 활이 사람 키만 하게, 반 길이 bowShape().H 장궁 1.42·버들 활(모양 없음) 1.34·굽은활 1.28·각궁 1.24칸(예전 1.1·.84·.8·.76, 사람 키 약 2.9칸), 굵기 TH .084~.086(손잡이 ×1.2·끝 ×.7로 가늘어짐, 예전 .042~.056)·14마디, 활등에 밝은 결 한 줄(LIMB_HI, 어두운 땅에서도 보이게), 손잡이 감개를 위아래로 길게·끝은 뿔 고자 캡슐. 손잡이는 쥔 주먹 앞 .12(예전 .25 앞에서 끝이 손 쪽으로), 두 끝은 쏘는 사람 쪽으로 휘고(bend .2) 당길수록 더 휘며(+.16·길이 −5%). 버들 활도 긴 D자(굽은활·각궁은 끝 모양만 남김). 땅에 닿지 않게: 아래 끝이 BOW_ZMIN .1보다 내려가면 활을 화살 줄(F)을 축으로 옆으로 눕힘(무릎 꿇기·덫·야영지 사냥꾼). drawHero 활 갈래: 겨누지 않을 땐 서 있어도 윗끝을 앞으로 .42rad 눕혀 쥠(relax = 1 − up, 옆모습에서 몸 뒤에 숨던 것), 걸을 땐 .36 + 팔 흔들기, 손이 내려가면 아래 끝이 땅에 안 닿을 만큼 더 눕힘(bmin, bowHalf()). 화살 건 길이 .3 → .34(다중 사격 .5). 활 스킬 GIF 16개 다시 찍음(폭발 연사·관통 광선 CROP=56,24,240,180, 하늘 화살 76,20, 후퇴 도약 6,16). 사진 도구 tools/heroshot/shot.js(훈련장에서 무기마다 서기·걷기·평타·모아쏘기, ROOT로 예전 판). 마을 수련생 궁수(town.js drawArcher)의 활은 그대로. 전후 project-files/longbow/.
+
+## 12/11 사냥꾼 장비 3~6구간: 협곡·모래·해적 / 성채·서리 / 오우거·화산 / 폭풍 (35개, 새 장비 25개)
+- 사용자 요청 "남은 거 다 해 줘"(자는 동안). 구간마다 커밋 하나, PR 하나. 착용 모습은 "과감하게, 티는 나게".
+- items.js 새 그리개: aaQuill(긴 깃: 깃판·띠·끝 색·깃대)·aaWingM·aaFluffM(재질 고르는 날개·털 뭉치)·aaKnit(털실 결)·aaZig(번개 지그재그)·aaTFeather(천둥새 깃). 새 장비 id는 h03~h06, 줄은 「안개 늪에서만」 앞, 그림은 iconPixels 앞 구간 묶음.
+- 3 협곡·모래(region 2·10): 독수리깃 챙모자(eagleFeather)·낙타털 사냥 외투(fringe·shemagh)·협곡 활 깍지(fingerTab·redBracer)·낙타털 장화(camelFur·thong, 발자국 'dune')·독수리깃 망토(cloak 'eagle', 금빛 목깃·어깨 접은 날개)·화살촉 반지(arrowRing)·전갈 꼬리 목걸이(scorpTail)·독수리 깃털(eagleRelic).
+- 4 성채·서리(region 3): 있던 9개를 다시 — 곰털 모자(bearHead: 곰 귀·주둥이), 털가죽 두건(wolfHead: 늑대 주둥이·뾰족 귀·얼음빛 눈·등으로 늘어진 털가죽·어깨 앞발), 설원 털조끼(갈색 가죽에 양털 테 furTrim·사슴뿔 단추 antler·쪽빛 털실 소매 knitSleeve: 조끼면 팔 색이 소매로), 눈보라 털외투(snowRuff 흰 털깃·어깨 눈덩이가 굴러떨어짐·icicles 단 고드름), 털 벙어리장갑(mittFlap 오른손 덮개 젖힘·furCuff), 눈길 장화(mukluk·beadBand·털방울, 발자국 'deep'), 얼음 발톱 장화(crampon·frostCrust, 'claw'), 설원 털망토(cloak 'snowpelt': 무늬 'wolfpelt' 등줄기 잿빛·collar 'wolfhead'·shed 'snow' 흩날리는 눈), 얼어붙은 깃털(frozenFeather). 새것 얼음 깃 반지(iceFeather)·설원 늑대 이빨 목걸이(wolfTooth).
+- 5 오우거·화산(region 11·5, 모두 새것): 뼈깃 사냥 모자(boneSkull·darkFeather)·오우거 가죽 외투(ogreTusk 어깨 엄니·hideStitch 엇갈린 바늘땀·hidePatch)·뼈 활 깍지(boneRing·boneBracer)·털가죽 사냥 장화(shaggy·shagTie, 발자국 'paw' 짐승 발자국)·까마귀깃 망토(cloak 'raven': 깃 가운데 보랏빛 윤은 linC, 단 끝 불씨는 glow 둘째 색, tie로 가슴 끈 색)·까마귀 발톱 반지(ravenClaw)·큰 짐승 이빨 줄(bigTeeth)·재 까마귀 깃(ashFeather).
+- 6 폭풍(region 6): 천둥새깃 모자(thunderCrest·boltPin, 가끔 깃 끝 사이 번개)·천둥새깃 외투(featherCape 걸으면 일어서는 깃 덧옷·boltTrim)·깃털 활 깍지(cuffFeather·fingerSpark)·천둥새깃 장화(ankleWing, 발자국 'bolt')·천둥새 깃 반지(thunderRing)·천둥새 깃 목걸이(thunderNeck)·번개 맞은 화살촉(boltHead). 있던 폭풍깃 망토 arm_ck_n11은 cloak 'stormfeather'로(무늬: 깃 끝 금빛, 2.6초마다 번개가 가로질러 번쩍, collar 'thunder'), 능력치 그대로.
+- GEAR_GLOW: 얼어붙은 깃털·까마귀 발톱 반지·재 까마귀 깃·천둥새 깃 반지·번개 맞은 화살촉. 얼음 깃 반지는 빛을 빼서(바닥에 하늘빛 점이 너무 많아서) 눈송이만.
+- 사진: project-files/hunter-gear/hunter-{canyon,frost,ogre-volcano,storm}-{before-after,equipped}.png. 도구는 project-files/gear-tools/(look.js는 id를 쉼표로).
+- 다음: 사냥꾼은 다 함. 다음 직업은 기획 문서 표 순서대로.
 
 ## 12/12 일레븐랩스 효과음 — 스킬 연출 효과 (15차)
 - 대상: 스킬 연출에 공용으로 쓰는 효과 23종(화염·바람·번개·검·땅·용·금화…) + 활 날개·후광 bw_halo·빛의 표식 맞음 bw_mark_hit = 25종. 글 세 갈래 × 넷 = 12개씩(b15, tools/elevensfx.py), CLAP으로 거르기(/tmp/clapjob/rank.mjs에 이름마다 거르지 않을 점수 skip: 칼날 울림·금화·칼집 넣기/빼기는 종, dragon_roar·growl은 목소리) → 8개씩 미리듣기

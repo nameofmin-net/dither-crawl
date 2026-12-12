@@ -550,6 +550,14 @@
 - 크기: 예전과 같은 LUFS ±0.2(fireball_boom −20.2·wave_whoosh −23.7·growl −25.4·bw_wing −29.3·bw_halo −24.1). growl·fireball_boom의 신스 겹(syn .3)은 뺌
 - 확인: train.html 헤드리스에서 바뀐 5종 sound()가 울림, el_* 102개 디코드, 오류 0, node --check
 
+## 12/12 일레븐랩스 효과음 — 17차 (활·격투·방패 스킬 전용 28개)
+- 소리 목록 5번째 묶음: 활 bw_* 19개·snipe_wing·snipe_shot·hawk_cry, 격투 fs_dash·fs_rush·fs_ki·fs_crush, 방패 sh_ghost·sh_ghost_hit. 글 셋(A/B/C)×3개(마지막 넷은 ×4), CLAP으로 종소리·음악·목소리 섞인 것과 무음(덫 물음 둘·연막 셋 등) 32개를 prev/drop17로 뺌. 미리듣기 https://claude.ai/artifact/DxRmFcLewoh25jLesBE9YA
+- 사용자 "실제로 안 쓰는 소리도 있는 것 같은데": 28개 모두 지금 스킬에서 불림(bw_bowl은 넉백 몹끼리 부딪힐 때, bw_trap_snap은 덫에 걸릴 때, bw_holy_boom은 폭발 연사 빛 화살, snipe_shot은 덜 모은 모아쏘기, hawk_cry는 정령 매 궁극기로 작게)
+- 고른 것 22개 → `el_*` 하나짜리: bw_chain 2·bw_trap_slide 1·bw_trap_set 4·bw_trap_snap 9·bw_creak 2·bw_kb_hit 4·bw_bowl 2·bw_pierce 2·bw_shim 8·bw_lob 1·bw_smoke_pop 2·bw_pin 3·bw_sky_up 7·bw_seek_launch 3·bw_holy_boom 8·snipe_wing 9·hawk_cry 5·fs_rush 6·fs_ki 11·fs_crush 11(duck .6 그대로)·sh_ghost 12·sh_ghost_hit 3
+- 그대로: fs_dash(지금), bw_fan·bw_kick·bw_slide·bw_cloth(고르지 않음). 다시: snipe_shot → 다음 묶음에
+- 크기: 예전과 같은 LUFS ±0.2(tools/elevensfx.py lufs로 잼, 예: bw_chain −30.6·bw_pierce −22.3·fs_crush −21.0·sh_ghost_hit −26.7)
+- 확인: train.html 헤드리스에서 바뀐 22종 sound()가 울림, el_* 124개 디코드, 오류 0, node --check
+
 ## 12/12 마법사 고유 장비 — 숲·늪·협곡 구간 (25개)
 - 새 아이디는 z(arm_*_z01~z03, acc_rg_z01·acc_rl_z01·acc_rl_z03). 기존 8개(나루 부적·물방울 반지·조개 목걸이·개구리 피리·등대 렌즈 조각·붉은 천 두루마기·불씨 반지·재 막이 목걸이)는 아이콘·설명·모습만 새로. 아이콘 램프 plum·conch, 아이콘 도우미 aaCone·aaMistPuff·aaRobeZ
 - 모자: drawHelm 'wizard'(원뿔이 뒤로 꺾여 늘어짐, 앞 챙은 좁고 들려 얼굴이 보임, hatH·hatBrim·hatDroop), hatPatch·hatStar·hatWisp·hatMist·hatCattail·astroRing·hatStars

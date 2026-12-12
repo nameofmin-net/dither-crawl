@@ -2451,6 +2451,7 @@ const RIFT_CSS = `
 #town .rtitle { font-size: 24px; font-family: Galmuri11, sans-serif; color: #efe2ff; line-height: 1; } #town .rtitle small { display: block; font-size: 12px; color: #b09a74; margin-top: 4px; }
 #town .rstat { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-family: Galmuri11, sans-serif; color: #e6d2a8; } #town .rstat span { display: inline-flex; align-items: center; gap: 4px; } #town .rstat b { color: #fff6dc; font-weight: normal; }
 #town .rlord { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid #7a3a3a; background: rgba(120, 30, 30, .18); color: #ffb8a8; font-size: 12px; font-family: Galmuri11, sans-serif; } #town .rlord img { width: 24px; height: 24px; image-rendering: pixelated; }
+#town .rnote { padding: 4px 7px; border: 1px solid #a8862a; background: rgba(120, 90, 20, .16); color: #ffd98a; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 1.35; } #town .rnote b { color: #fff0b8; font-weight: normal; } #town .rnote small { display: block; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #c9a86a; }
 #town .rsec { border: 1px solid #4a3620; background: rgba(0,0,0,.18); padding: 6px 8px; }
 #town .rsec .t { font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #9a8462; letter-spacing: 1px; margin-bottom: 4px; }
 #town .rmods { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; color: #b09a74; } #town .rmods span { display: flex; gap: 4px; align-items: center; white-space: nowrap; } #town .rmods img { width: 12px; height: 12px; image-rendering: pixelated; }
@@ -2504,7 +2505,8 @@ function renderRift(box) {
   rowOf(next, true);
   requestAnimationFrame(() => { const s = rows.querySelector('.rrow.sel'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' }); });
   const F = riftFloorInfo(riftSel);
-  const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L}${co ? ' · 둘이 같이' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
+  const noRec = riftSel > mine + 1;   // 12/12: 협동에서 친구 기록으로 고른 층 — 같이 깨도 내 최고 층은 안 올라요(riftCleared)
+  const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L}${co ? ' · 둘이 같이' : ''}${noRec ? ' · 기록 안 남음' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
   go.className = 'waybtn rgo'; L1.appendChild(go);
   if (window.Nightmare) Nightmare.panel(L1, { btn, el, h3, hint, guest: !!guest, co: !!co });   // 악몽의 둥지 (nightmare.js)
   // ---- 가운데: 고른 층 카드 ----
@@ -2512,12 +2514,13 @@ function renderRift(box) {
   const card = el(L2, 'rcardbox');
   const cv = document.createElement('canvas'); cv.width = 72; cv.height = 96; card.appendChild(cv); riftPortalStart(cv);
   el(card, 'rtitle', `균열 ${F.d}층<small>${F.lord ? '균열의 군주가 기다리는 층' : F.ward ? '균열의 문지기가 지키는 층' : F.d === 1 ? '틈의 첫 층 · 수호자가 지켜요' : '수호자를 쓰러뜨리면 다음 층'}</small>`);
+  if (noRec && !guest) el(card, 'rnote', `내 최고는 <b>${mine}층</b> · 이 층부터는 같이 깨도 내 기록엔 안 남아요 <small>층은 바로 앞 층을 제가 깨야 열려요</small>`);
   el(card, 'rstat', `<span><img src="${riftIcon('lv')}" alt="">몬스터 <b>Lv ${F.L}</b></span><span><img src="${riftIcon('bad')}" alt="">변형 <b>▼${F.nBad}${F.nGood ? ` ▲${F.nGood}` : ''}</b></span><span><img src="${riftIcon('shard')}" alt="">조각 <b>+${F.shards}</b></span><span title="층이 깊을수록(변형은 따로)">적 체력 <b>×${F.hpK.toFixed(1)}</b> · 피해 <b>×${F.dmgK.toFixed(2)}</b></span>`);
   const nextB = Math.ceil((F.d + 1) / 5) * 5, nextLord = nextB % 10 === 0, lordK = RIFT_LORDS[(nextB / 10 - 1) % 3];
   el(card, 'rlord' + (F.ward ? ' ward' : ''), F.lord ? `<img src="${riftIcon('skull')}" alt=""><span><b>${F.lordName}</b>가 틈을 넘어왔어요 · 조각 +25</span>` : F.ward ? `<img src="${riftIcon('skull', '#c9a8ff')}" alt=""><span><b>균열의 문지기</b> · 들어간 구역의 주인이 틈을 넘어와요 · 조각 +10<br><small style="color:#b8a0d8">10층마다는 균열의 군주</small></span>` : `<img src="${riftIcon('skull', nextLord ? null : '#c9a8ff')}" alt=""><span>${nextB}층의 ${nextLord ? '군주' : '문지기'} · <b>${nextLord ? BOSSES[lordK].name : '그 구역의 주인'}</b><br><small style="color:#c99a8a">${nextB - F.d}층 더 내려가면</small></span>`);
   { const s = el(L2, 'rsec'); el(s, 't', '보상 · 층을 정복하면'); el(s, 'rrew', `<span><img src="${riftIcon('shard')}" alt="">균열 조각 <b>+${F.shards}</b></span><span><img src="${riftIcon('chest', '#c9a8ff')}" alt="">장비 <b>${F.items}개</b> (Lv ${F.ilvl})</span><span><img src="${iconURL('gold')}" alt="">골드 약 <b>${F.gold.toLocaleString()}</b></span><span><img src="${iconURL('idscroll')}" alt="">식별 스크롤 <b>2장</b></span>`); hint(s, '수호자가 떨어뜨려요 · 떼거리·풍요 변형이면 더'); }
   { const s = el(L2, 'rsec rmodsec'); el(s, 't', `변형 · 들어갈 때 ▼${F.nBad}개${F.nGood ? ` ▲${F.nGood}개` : ''}가 정해져요`); el(s, 'rmods', RIFT_MODS.map(m => `<span class="${m.bad ? 'b' : 'g'}"><img src="${riftIcon(m.bad ? 'bad' : 'good')}" alt="">${m.n} <small style="color:#9a8462">${m.d}</small></span>`).join('')); }
-  { const s = el(L2, 'rsec'); el(s, 't', '다음 목표'); const goal = next, pct = Math.min(1, best / goal); el(s, 'rrew', `<span>최고 <b>${best}층</b></span><span>${goal}층을 깨면 <b>${goal}층부터</b></span>`); el(s, 'rbar', `<i style="width:${(pct * 100).toFixed(0)}%"></i>`); hint(s, `마을로는 귀환(${TOUCHY() ? '집 버튼' : 'B'})으로 · 죽으면 그 층의 보상은 없어요`); }
+  { const s = el(L2, 'rsec'); el(s, 't', co ? '다음 목표 · 내 기록' : '다음 목표'); const goal = Math.floor(mine / 5) * 5 + 5, pct = Math.min(1, mine / goal); el(s, 'rrew', `<span>최고 <b>${mine}층</b></span><span>${goal}층을 깨면 <b>${goal}층부터</b></span>`); el(s, 'rbar', `<i style="width:${(pct * 100).toFixed(0)}%"></i>`); hint(s, `마을로는 귀환(${TOUCHY() ? '집 버튼' : 'B'})으로 · 죽으면 그 층의 보상은 없어요`); }
   // ---- 오른쪽: 균열 상점 + 친구와 같이 ----
   const L3 = col('rscroll');
   h3(L3, '균열 상점', `조각 ${C.riftShards || 0}개`);
@@ -3905,13 +3908,15 @@ function riftPopulate() {
 }
 function riftCleared(e) {
   const R = G.rift; if (!R || R.cleared) return;
-  R.cleared = true; C.riftBest = Math.max(C.riftBest || 0, R.depth); saveDirty = true;
+  const mine0 = C.riftBest || 0, own = R.depth <= mine0 + 1;   // 12/12(사용자: "파티원이 45층 깨주면 나도 45 열리는디, 어떤 조건이든 이전층 깨야만 다음층"): 바로 앞 층을 제가 깨 둔 사람만 기록이 올라요 — 협동에서 친구 기록으로 건너뛴 층은 같이 깨도 안 열림
+  R.cleared = true; if (own) C.riftBest = Math.max(mine0, R.depth); saveDirty = true;
   const sh = 2 + Math.floor(R.depth / 2) + (e.riftWard ? 10 : e.type === 'boss' ? 25 : 0); C.riftShards = (C.riftShards || 0) + sh;
   for (let k = 0; k < 2 + Math.floor(R.depth / 4); k++) dropAt(e.x + (Math.random() - .5) * 1.5, e.y + (Math.random() - .5) * 1.5, { item: rollDrop('elite', R.L + 1 + Math.floor(R.depth / 3)) });
   dropAt(e.x, e.y, { gold: Math.round(40 * Math.pow(1.08, R.L) * (1 + R.depth * .15)) });
   dropScrolls(e.x, e.y, 2);
   G.shake = .6; sound('level'); burst(e.x, e.y, 1, 30, [200, 150, 255]);
-  toast(`균열 ${R.depth}층 정복 · 균열 조각 +${sh}<small>아무 출구로나 나가면 ${R.depth + 1}층 · 마을 길로 나가면 귀환 · 최고 ${C.riftBest}층</small>`, 4);
+  toast(own ? `균열 ${R.depth}층 정복 · 균열 조각 +${sh}<small>아무 출구로나 나가면 ${R.depth + 1}층 · 마을 길로 나가면 귀환 · 최고 ${C.riftBest}층</small>`
+    : `균열 ${R.depth}층 정복 · 균열 조각 +${sh}<small>내 최고는 ${mine0}층이라 이 층은 기록에 안 남아요 · ${mine0 + 1}층부터 차례로 깨야 열려요</small>`, own ? 4 : 5);
 }
 /* ---------- 프롤로그: 어두운 동굴, 횃불 하나, 잠든 거대한 용 — 그리고 마을에서 깨어나기 ---------- */
 function startPrologue() {

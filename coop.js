@@ -1148,7 +1148,7 @@ html.touch #coopinv{top:50px}`;
       const where = S.synced ? '같이 있어요' : S.host ? (P.apart ? `${zoneName(P.zone == null ? -1 : P.zone)}에 따로 있어요` : '오는 중') : S.follow ? '가는 중' : `방장은 ${zoneName(S.hz == null ? -1 : S.hz)}에 · 나는 따로`;
       const d = document.createElement('div'); d.className = 'ok'; d.innerHTML = `<b>${esc(P.name)}</b> Lv ${P.lvl} · 최고 ${P.best | 0}층 · ${where} (${S.host ? '내가 방장' : '방장이 이끌어요'})`; L.appendChild(d);
       if (P.verBad) { const v = document.createElement('div'); v.className = 'note'; v.textContent = verNote(); L.appendChild(v); }
-      hint(L, rift ? (S.host ? '왼쪽에서 층을 고르면 둘 다 들어가요 · 시작할 수 있는 층은 둘 중 더 깊이 간 쪽 기준' : '방장이 층을 고르면 같이 들어가요 · 창을 닫고 기다려도 돼요')
+      hint(L, rift ? (S.host ? '왼쪽에서 층을 고르면 둘 다 들어가요 · 시작할 수 있는 층은 둘 중 더 깊이 간 쪽 기준 · 최고 층 기록은 저마다 바로 앞 층을 깨야 올라요' : '방장이 층을 고르면 같이 들어가요 · 최고 층 기록은 저마다 바로 앞 층을 깨야 올라요 · 창을 닫고 기다려도 돼요')
         : (S.host ? '내가 구역·마을·균열 층을 옮기면 친구가 따라와요 · 친구가 출구에 닿으면 나도 같이 가요' : '방장이 구역을 옮기면 따라가요 · 출구에 닿으면 방장에게 같이 가자고 해요 · 귀환·이정표 돌로 가면 파티와 떨어져요'));
       if (S.guest && !S.synced && !S.follow && S.hinfo) sbtn(L, `<b>방장에게 가기</b><small>${zoneName(S.hinfo.z)}</small>`, goHost);
       sbtn(L, '<b>파티 나가기</b>', leave);

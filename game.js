@@ -17966,6 +17966,8 @@ function drawHelm(add, t, head, neck, hfx, hfy, hsx, hsy, fx, fy, pitch) {
       add(b0, b1, .2, .17, wc, 'fur'); add(b1, b2, .17, .1, wc, 'fur'); add(b2, [b2[0] - hfx * .06, b2[1] - hfy * .06, b2[2] - .16], .1, .03, wd, 'fur');   // 등으로 늘어진 털가죽과 꼬리 끝
       for (const sd of [1, -1]) { const a = H(-.04, sd * .27, -.06), e = [neck[0] + hsx * sd * .3 + hfx * .14, neck[1] + hsy * sd * .3 + hfy * .14, neck[2] - .38];   // 어깨로 내려온 앞발 (발톱)
         add(a, e, .075, .06, wc, 'fur'); add(e, e, .07, .07, wd, 'fur'); for (const o of [-.04, 0, .04]) { const c = [e[0] + hfx * .05 + hsx * o, e[1] + hfy * .05 + hsy * o, e[2] - .06]; add(c, c, .018, .018, fw, 'solid'); } } }
+    if (t.hoodStars) { for (const [az, el, ph] of [[2.4, .5, 0], [-2.2, .7, 1.3], [3, .2, 2.6], [1.7, 1, 3.7], [-1.6, .3, 4.6], [-2.9, .9, 5.4], [0, 1.25, 2], [1.2, .45, .8], [-1.1, .55, 3.2]]) { const r = .3, q = H(Math.cos(az) * Math.cos(el) * r - .02, Math.sin(az) * Math.cos(el) * r, .07 + Math.sin(el) * r), on = Math.sin(G.time * 2 + ph) > .55; add(q, q, on ? .045 : .03, on ? .045 : .03, on ? () => [255, 250, 225] : () => t.hoodStars, on ? 'glow' : 'solid'); }   // 은실 별 (별빛 두건 hoodStars, 12/12): 두건 곳곳에 수놓은 별이 하나씩 반짝, 뾰족한 끝엔 작은 금별
+      if (t.helmPeak) { const sw2 = Math.sin(G.time * 3.6 - .9) * .08, q4 = H(-.58, sw2 * 1.4, -.3), st2 = [q4[0], q4[1], q4[2] - .12], gl = ((G.time * .5) % 1) < .1; add(q4, st2, .012, .012, () => [200, 204, 226], 'cloth'); add(st2, st2, .055, .055, gl ? () => [255, 255, 240] : () => [255, 220, 110], 'glow'); add([st2[0] - hsx * .1, st2[1] - hsy * .1, st2[2]], [st2[0] + hsx * .1, st2[1] + hsy * .1, st2[2]], .016, .016, () => [255, 230, 140], 'glow'); add([st2[0], st2[1], st2[2] - .1], [st2[0], st2[1], st2[2] + .1], .016, .016, () => [255, 230, 140], 'glow'); } }
     if (t.helmPeak) { const sw = Math.sin(G.time * 3.6) * .05, sw2 = Math.sin(G.time * 3.6 - .9) * .08, hd = () => t.helm.map(v => Math.round(v * .82));   // 뾰족한 두건 끝 (투구 peak, 12/10): 정수리 뒤로 솟았다가 등으로 늘어져 흔들림
       const q0 = H(-.1, 0, .24), q1 = H(-.27, 0, .31), q2 = H(-.43, sw, .22), q3 = H(-.54, sw2, -.02), q4 = H(-.58, sw2 * 1.4, -.3);
       add(q0, q1, .17, .13, hc, m); add(q1, q2, .13, .09, hc, m); add(q2, q3, .09, .065, hd, m); add(q3, q4, .065, .03, hd, m); }
@@ -18138,6 +18140,8 @@ function heroLook(p) {
   { const nB = eq.neck && BASES[eq.neck.base], lB = eq.relic && BASES[eq.relic.base], rs = [eq.ring1, eq.ring2].map(r => r && BASES[r.base]), eB = rs.find(r => r && r.iceEye), sB = rs.find(r => r && r.snowRing); look.frostFang = nB && nB.frostFang || null; look.grimoire = lB && lB.grimoire || null; look.iceEye = eB ? eB.iceEye : null; look.snowRing = sB ? sB.snowRing : null; }   // 서리 이빨 목걸이·성채 마법서 조각·얼음 눈 반지·서리 결정 반지
   look.hatHorns = head && head.hatHorns || null; look.hatSkull = head && head.hatSkull || null; look.hatFeathers = head && head.hatFeathers || null; look.emberCrack = chest && chest.emberCrack || null; look.emberHand = hands && hands.emberHand || null;   // 마법사 오우거·화산 (12/12): 주술사 모자 뿔·머리뼈·깃, 잿불 법의의 용암 빛 금, 달아오른 손끝
   { const nB = eq.neck && BASES[eq.neck.base], lB = eq.relic && BASES[eq.relic.base], rs = [eq.ring1, eq.ring2].map(r => r && BASES[r.base]), hB = rs.find(r => r && r.fireHoop), dB = rs.find(r => r && r.lavaDrop); look.boneNeck = nB && nB.boneNeck || null; look.coalCage = lB && lB.coalCage || null; look.fireHoop = hB ? hB.fireHoop : null; look.lavaDrop = dB ? dB.lavaDrop : null; }   // 주술 뼈 목걸이·식지 않는 숯·불씨 고리·용암 방울 반지
+  look.hoodStars = head && head.hoodStars || null; look.robeStars = chest && chest.robeStars || null; look.robeSky = chest && chest.robeSky || null; look.starMantle = chest && chest.starMantle || null; look.starThread = hands && hands.starThread || null; look.windCurl = feet && feet.windCurl || null; look.toeStar = feet && feet.toeStar || null;   // 마법사 폭풍·틈 (12/12): 별빛 두건의 은실 별, 별무늬 법복 별·밤하늘 망토 은하수·어깨 자락, 별실, 발목 바람 자락, 코끝 금별
+  { const nB = eq.neck && BASES[eq.neck.base], lB = eq.relic && BASES[eq.relic.base], rs = [eq.ring1, eq.ring2].map(r => r && BASES[r.base]), bR = rs.find(r => r && r.boltRing), sR = rs.find(r => r && r.starRing); look.rodNeck = nB && nB.rodNeck || null; look.boltStone = nB && nB.boltStone || null; look.starCluster = nB && nB.starCluster || null; look.boltBottle = lB && lB.boltBottle || null; look.starShards = lB && lB.starShards || null; look.dotCrystal = lB && lB.dotCrystal || null; look.boltRing = bR ? bR.boltRing : null; look.starRing = sR ? sR.starRing : null; }   // 피뢰 목걸이 둘·별무리 목걸이·병 속의 번개·별 부스러기·점 결정·천둥 고리·별 고리
   look.robeTrim = chest && chest.robeTrim || null; look.tassel = chest && chest.tassel || null; look.backSigil = chest && chest.backSigil || null; look.bell = chest && chest.bell || null; look.silkCuff = hands && hands.silkCuff || null; look.handRune = hands && hands.handRune || null; look.curlToe = feet && feet.curlToe || null;   // 수습생 법의 금 테·술·등 마법진·종 소매, 비단 장갑 주름·손등 룬, 끝이 말린 천 신
   { const nB = eq.neck && BASES[eq.neck.base], lB = eq.relic && BASES[eq.relic.base], gB = [eq.ring1, eq.ring2].map(r => r && BASES[r.base]).find(r => r && r.manaMote); look.ferryCharm = nB && nB.ferryCharm || null; look.oldScroll = lB && lB.oldScroll || null; look.manaMote = gB ? gB.manaMote : null; }   // 나루 부적·낡은 주문서·수습생 반지의 마나 불티
   look.chestKind = chest ? chestStyle(eq.chest.base) : null; look.handKind = hands ? handStyle(eq.hands.base) : null; look.footKind = feet ? footStyle(eq.feet.base) : null;
@@ -18454,6 +18458,7 @@ const CLOAK_STYLE = {
   ashrag:   { len: 1.45, w0: .44, w1: .62, flut: 1.15, hem: .28, jag: 'strip', holes: .3, pat: 'singe', glow: 1, smoke: [96, 92, 96] },   // 재 넝마 망토 (12/11): 갈가리 찢긴 잿빛 넝마, 찢긴 끝과 구멍 둘레가 아직 타고, 걸으면 단에서 재 연기·불티
   astro:    { len: 1.55, w0: .43, w1: .64, flut: 1, hem: .05, pat: 'constellation', collar: 'stand', side: 1, trim: 1, shed: 'twinkle' },   // 별점술사 망토 (12/12 마법사): 밤하늘 빛, 금실로 수놓아 이은 별자리 (별이 하나씩 반짝), 세운 깃, 금 테, 별 부스러기
   mistcloak: { len: 1.5, w0: .42, w1: .64, flut: 1.15, hem: .16, jag: 'tip', fade: 1, hood: 1, side: 1, pat: 'mistswirl', smoke: [206, 222, 214] },   // 안개 법사 망토 (12/12 마법사): 잿빛 풀색, 굽이치며 흐르는 옅은 안개 무늬, 아랫자락이 안개로 풀려 흩어지고 걸으면 단에서 안개가 끌려요
+  starnight: { len: 1.65, w0: .42, w1: .64, flut: 1.1, hem: .08, jag: 'burn', pat: 'star', glow: 1, collar: 'stand', shed: 'twinkle' },   // 별밤 망토 (12/12 마법사): 천 속으로 밤하늘이 비치고 별이 반짝, 보랏빛으로 타는 가장자리, 세운 깃, 걸으면 별가루
   frostcloak: { len: 1.5, w0: .44, w1: .64, flut: .95, hem: .14, jag: 'tip', pat: 'snowflake', collar: 'fur', side: 1, shed: 'snow' },   // 서리 법사 망토 (12/12 마법사): 서릿빛 푸른 천, 흰 실로 수놓은 여섯 갈래 눈송이 (가끔 반짝), 두툼한 흰 털깃, 고드름처럼 뾰족한 단, 털깃에서 눈송이가 흩날려요
   apprentice: { len: 1.28, w0: .43, w1: .6, flut: 1.05, hem: .04, pat: 'starsew', hood: 1, side: 1, trim: 1, crest: 'moon', shed: 'twinkle' },   // 수습생 망토 (12/12 마법사): 자줏빛, 금실로 수놓은 작은 별, 금 테, 내린 두건, 등에 초승달, 걸으면 단에서 별 부스러기가 떨어져요
   spy:      { len: 1.52, w0: .42, w1: .6,  flut: .95, hem: .1, jag: 'burn', fade: 1, side: 1, collar: 'stand', stealth: 1, linC: [44, 58, 112] },   // 밀정의 검은 망토 (12/11): 높이 세운 깃, 남색 안감, 흩어지는 단, 가만히 서 있으면 망토가 그림자 속으로 디더로 녹아들어요 (움직이면 돌아옴)
@@ -19055,10 +19060,12 @@ function heroFigure(px, py, yaw, pose, t) {
     else if (still && kk.toe) toe = P(fa + kk.toe[0], fb + side * kk.toe[1], footZ + kk.toe[2]);   // 꿇은 발: 발끝을 세워 땅에 대요
     add(foot, toe, t.boot ? .12 : .1, t.boot ? .11 : .09, t.boot ? boot : t.bare ? skin : () => SHOE, t.boot ? t.bootMat : 'solid');
     if (t.anklet && t.boot) { add(lerp3(knee, foot, .72), lerp3(knee, foot, .75), .14, .14, () => t.anklet, 'plate'); const bq = lerp3(knee, foot, .76), bob = Math.sin(G.time * 6 + side) * .015, b2 = [bq[0] + fx * .14, bq[1] + fy * .14, bq[2] - .04 + bob]; add(b2, b2, .04, .04, () => t.anklet, 'plate'); }   // 금 발찌와 방울 (모래 천 신 anklet, 12/12)
-    if (t.slipFur && t.boot) add(lerp3(knee, foot, .73), lerp3(knee, foot, .79), .15, .15, () => t.slipFur, 'fur');   // 흰 털 발목 (서리 천 신 slipFur, 12/12)
+    if (t.slipFur && t.boot) add(lerp3(knee, foot, .73), lerp3(knee, foot, .79), .15, .15, () => t.slipFur, 'fur');    if (t.windCurl && t.boot && !sandal) { const an = lerp3(knee, foot, .72); let p0 = null; for (let i = 0; i < 8; i++) { const a = G.time * 4.4 + side * 1.9 - i * .42, r = .2 + i * .006, p1 = [an[0] + Math.cos(a) * r, an[1] + Math.sin(a) * r, an[2] - .1 + i * .035]; if (p0) add(p0, p1, .03 - i * .002, .03 - i * .002, i < 4 ? () => t.windCurl : () => t.windCurl.map(v => Math.round(v * .8)), 'glow'); p0 = p1; } }   // 발목을 감아 도는 바람 자락 (구름 걷는 장화 windCurl, 12/12)
+   // 흰 털 발목 (서리 천 신 slipFur, 12/12)
     if (t.curlToe && t.boot) { const d = [toe[0] - foot[0], toe[1] - foot[1]], dl = Math.hypot(d[0], d[1]) || 1, ux = d[0] / dl, uy = d[1] / dl, bob = Math.sin(G.time * 4 + side) * .01;   // 끝이 말린 천 신 (curlToe, 12/12): 발끝이 위로 둥글게 말려 올라가고 끝에 금빛 방울
       const c1 = [toe[0] + ux * .1, toe[1] + uy * .1, toe[2] + .02], c2 = [toe[0] + ux * .16, toe[1] + uy * .16, toe[2] + .12], c3 = [toe[0] + ux * .1, toe[1] + uy * .1, toe[2] + .2 + bob];
-      add(toe, c1, .1, .07, boot, t.bootMat); add(c1, c2, .07, .045, boot, t.bootMat); add(c2, c3, .045, .03, boot, t.bootMat); add(c3, c3, .045, .045, () => t.curlToe, 'plate'); }
+      add(toe, c1, .1, .07, boot, t.bootMat); add(c1, c2, .07, .045, boot, t.bootMat); add(c2, c3, .045, .03, boot, t.bootMat); add(c3, c3, .045, .045, () => t.curlToe, 'plate');
+      if (t.toeStar) { const on = Math.sin(G.time * 3 + side * 2) > .3, r = on ? .11 : .075, sc = () => t.toeStar; add([c3[0] - ux * r, c3[1] - uy * r, c3[2]], [c3[0] + ux * r, c3[1] + uy * r, c3[2]], .018, .018, sc, 'glow'); add([c3[0], c3[1], c3[2] - r], [c3[0], c3[1], c3[2] + r], .018, .018, sc, 'glow'); add(c3, c3, .04, .04, on ? () => [255, 252, 230] : sc, 'glow'); } }   // 코끝 금별 (별걸음 신 toeStar, 12/12)
     if (t.crampon && t.boot && !sandal) { const cc = () => t.crampon, lc = () => [84, 58, 40];   // 쇠 발톱 (장화 crampon, 12/11): 발밑에 가죽끈으로 동여맨 쇠 테와 아래로 박히는 발톱, 발끝 앞으로 삐죽한 앞발톱 둘
       const sole = k => { const q = lerp3(foot, toe, k); return [q[0], q[1], q[2] - .1]; };
       add(sole(-.15), sole(1.05), .03, .03, cc, 'plate'); for (const k of [.05, .65]) add(lerp3(foot, toe, k), lerp3(foot, toe, k + .1), .14, .13, lc, 'leather');
@@ -19212,6 +19219,9 @@ function heroFigure(px, py, yaw, pose, t) {
     const pl = .55 + .45 * Math.sin(G.time * 2.4 + ph), rc = () => t.handRune.map(v => Math.min(255, Math.round(v * (.7 + .5 * pl) + 30 * pl))), d = [h[0] - e[0], h[1] - e[1], h[2] - e[2]], dl = Math.hypot(d[0], d[1], d[2]) || 1, q = [h[0] - d[0] / dl * .02, h[1] - d[1] / dl * .02, h[2] + .06];
     add(q, q, .028 + .012 * pl, .028 + .012 * pl, rc, 'glow');
     const sp = (G.time * .8 + ph * .3) % 1; if (sp < .6) { const u = sp / .6, z = h[2] + .1 + u * .34, r = .026 * (1 - u) + .008; add([h[0] + d[0] / dl * .1 + Math.sin(u * 9 + ph) * .03, h[1] + d[1] / dl * .1, z], [h[0] + d[0] / dl * .1, h[1] + d[1] / dl * .1, z], r, r, () => [200, 236, 255], 'glow'); } }
+  if (t.starThread) { const d = [handL[0] - elbowL[0], handL[1] - elbowL[1], handL[2] - elbowL[2]], dl = Math.hypot(d[0], d[1], d[2]) || 1, tq = [handL[0] + d[0] / dl * .07, handL[1] + d[1] / dl * .07, handL[2] + d[2] / dl * .07], sw = Math.sin(G.time * 1.7) * .14;   // 별실 (별실 장갑 starThread, 12/12): 왼손 검지 끝에서 풀려나온 은실이 바람에 나부끼고, 끝에 작은 금별이 반짝여요
+    let p0 = tq; for (let i = 1; i <= 7; i++) { const u = i / 7, w = Math.sin(u * 3 + G.time * 2.2) * .05, p1 = [tq[0] - fx * u * .34 + sx * (sw * u * u + w), tq[1] - fy * u * .34 + sy * (sw * u * u + w), tq[2] - u * .5 + Math.sin(u * 2.4) * .12]; add(p0, p1, .013, .013, () => t.starThread, 'glow'); p0 = p1; }
+    const on = ((G.time * .6) % 1) < .15, sc = () => [255, 232, 140]; add(p0, p0, on ? .055 : .04, on ? .055 : .04, on ? () => [255, 255, 236] : sc, 'glow'); add([p0[0] - sx * .08, p0[1] - sy * .08, p0[2]], [p0[0] + sx * .08, p0[1] + sy * .08, p0[2]], .015, .015, sc, 'glow'); add([p0[0], p0[1], p0[2] - .08], [p0[0], p0[1], p0[2] + .08], .015, .015, sc, 'glow'); }
   if (t.emberHand) for (const [e, h, ph] of [[elbowR, handR, 0], [elbowL, handL, 2.1]]) {   // 달아오른 손끝·잿빛 연기 (잿불 비단 장갑 emberHand, 12/12): 손끝이 잿불처럼 숨 쉬고, 가늘게 연기가 피어올라요 (가끔 불티)
     const pl = .6 + .4 * Math.sin(G.time * 3.1 + ph), d = [h[0] - e[0], h[1] - e[1], h[2] - e[2]], dl = Math.hypot(d[0], d[1], d[2]) || 1, tq = [h[0] + d[0] / dl * .07, h[1] + d[1] / dl * .07, h[2] + d[2] / dl * .07];
     add(tq, tq, .055, .055, () => [255, Math.round(80 + 90 * pl), 30], 'glow'); add(tq, tq, .025, .025, () => [255, 230, 150], 'glow');
@@ -19336,6 +19346,9 @@ function heroFigure(px, py, yaw, pose, t) {
     const X = (q, w) => { add([q[0] + sx * w, q[1] + sy * w, q[2] + w], [q[0] - sx * w, q[1] - sy * w, q[2] - w], .013, .013, sc, 'solid'); add([q[0] - sx * w, q[1] - sy * w, q[2] + w], [q[0] + sx * w, q[1] + sy * w, q[2] - w], .013, .013, sc, 'solid'); };
     for (let i = 0; i < 6; i++) { X(lerp3(P(shA + .26, -.04, shZ - .08), P(hipA + .29, -.04, hipZ + .05), i / 5), .03); X(lerp3(P(shA - .27, 0, shZ - .08), P(hipA - .28, 0, hipZ + .05), i / 5), .03); }
     for (const k of [.14, .42, .7]) { const q = lerp3(P(shA + .27, .04, shZ - .12), P(hipA + .3, .04, hipZ + .12), k); add([q[0] + sx * .08, q[1] + sy * .08, q[2]], [q[0] - sx * .02, q[1] - sy * .02, q[2]], .03, .03, () => t.ogreTusk || [236, 226, 196], 'gloss'); } }
+  if (t.starMantle && !pitch) { const mc = () => t.starMantle, md = () => t.starMantle.map(v => Math.round(v * .8)), ec = () => t.robeSky || [150, 120, 230];   // 별밤 어깨 자락 (밤하늘 망토 starMantle, 12/12): 어깨를 덮는 짧은 망토 자락, 보랏빛 단 테와 반짝이는 별
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; if (Math.cos(a) > .75) continue; const q = P(shA - .02 + Math.cos(a) * .2, Math.sin(a) * .28, shZ + .08), e = P(shA - .02 + Math.cos(a) * .3, Math.sin(a) * .44, shZ - .38); add(q, lerp3(q, e, .8), .11, .11, i & 1 ? md : mc, 'cloth'); add(lerp3(q, e, .8), e, .11, .1, ec, 'cloth'); }
+    for (const [a, ph] of [[2.4, 0], [-2.2, 1.6], [1.4, 3.1], [-1.2, 4.4], [3.1, 2.2], [-2.9, .8]]) { const q = P(shA - .02 + Math.cos(a) * .36, Math.sin(a) * .5, shZ - .14), on = Math.sin(G.time * 2.1 + ph) > .55; add(q, q, on ? .038 : .024, on ? .038 : .024, on ? () => [255, 250, 230] : () => [190, 184, 230], on ? 'glow' : 'solid'); } }
   if (t.featherCape && !pitch) { const fc = () => t.featherCape, fl = () => t.featherCape.map(v => Math.min(255, Math.round(v * 1.3 + 18))), gc = () => [240, 206, 92], up = K * .5 + Math.sin(G.time * 2.2) * .05;   // 천둥새 깃 덧옷 (외투 featherCape, 12/11): 어깨를 두른 짧은 깃 덧옷 — 깃 두 줄이 겹치고 끝은 금빛, 달리거나 바람이 불면 깃이 일제히 일어서요
     for (const [r0, r1, z0, z1, n, off] of [[.24, .36, .08, -.26, 14, 0], [.2, .3, .12, -.1, 12, .26]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283 + off; if (Math.cos(a) > .72) continue;
       const q = P(shA - .02 + Math.cos(a) * r0 * .82, Math.sin(a) * r0 * 1.2, shZ + z0), e = P(shA - .02 + Math.cos(a) * (r1 + up * .12) * .82, Math.sin(a) * (r1 + up * .12) * 1.2, shZ + z1 + up * .14);
@@ -19481,6 +19494,22 @@ function heroFigure(px, py, yaw, pose, t) {
     const sw = Math.sin(G.time * 3.1) * .015, top = P(shA + .34 + sw, 0, shZ - .4), c = P(shA + .36 + sw, 0, shZ - .51), bot = P(shA + .36 + sw, 0, shZ - .61);
     add(P(shA + .3, 0, shZ - .25), top, .02, .02, bd, 'plate'); add(top, top, .075, .045, bd, 'plate'); add(c, [c[0], c[1], c[2] - .03], .075, .075, lc, 'glow'); add([c[0] + fx * .05, c[1] + fy * .05, c[2] - .01], [c[0] + fx * .05, c[1] + fy * .05, c[2] - .01], .035, .035, () => [255, 248, 210], 'glow'); add(bot, bot, .07, .04, bd, 'plate');
     for (const s2 of [1, -1]) add(P(shA + .39 + sw, s2 * .06, shZ - .43), P(shA + .39 + sw, s2 * .06, shZ - .59), .018, .018, bc, 'plate');
+  } else if (t.rodNeck) { const cc = () => t.neckChain || [176, 104, 56], rc = () => t.rodNeck, rl = () => t.rodNeck.map(v => Math.min(255, Math.round(v * 1.3 + 20))), at = u => P(shA + .13 + .14 * (1 - u * u), u * .26, shZ + .02 - .27 * (1 - u * u)), sw = Math.sin(g) * .02 * K, T = G.time % 2.6;   // 피뢰 목걸이 (구리 막대 rodNeck, 12/12): 구리 사슬에 매단 끝이 뾰족한 피뢰침 (구리 줄을 감음), 가끔 번개가 끝에 내려앉아 번쩍
+    for (let i = 0; i < 8; i++) add(at(i / 4 - 1), at((i + 1) / 4 - 1), .018, .018, cc, 'plate');
+    const b = P(shA + .33 + sw, 0, shZ - .3), e = P(shA + .36 + sw, 0, shZ - .7); add(at(0), b, .016, .016, cc, 'plate'); add(b, lerp3(b, e, .75), .05, .042, rc, 'plate'); add(lerp3(b, e, .75), e, .042, .006, rl, 'plate');
+    for (const k2 of [.15, .3, .45]) add(lerp3(b, e, k2), lerp3(b, e, k2 + .05), .058, .058, () => [214, 176, 92], 'plate');   // 감은 구리 줄
+    if (T < .14) { let p0 = [e[0] + fx * .3 + sx * .22, e[1] + fy * .3 + sy * .22, e[2] + .55]; for (let i = 1; i <= 4; i++) { const p1 = lerp3(p0, e, 1 / (5 - i)), o = (i & 1 ? .05 : -.05); if (i < 4) { p1[0] += o * sx; p1[1] += o * sy; } add(p0, p1, .022, .022, () => [206, 236, 255], 'glow'); p0 = p1; } add(e, e, .06, .06, () => [236, 248, 255], 'glow'); }
+  } else if (t.boltStone) { const cc = () => t.neckChain || [30, 28, 36], at = u => P(shA + .13 + .14 * (1 - u * u), u * .26, shZ + .02 - .27 * (1 - u * u)), c = P(shA + .35, 0, shZ - .46), fl = Math.sin(G.time * 17) * Math.sin(G.time * 5.3) > .1, bc = () => t.boltStone;   // 피뢰 목걸이 (검은 돌 boltStone, 12/12): 검은 끈에 꿴 매끈한 검은 돌, 돌 속을 기어다니는 푸른 번개 결이 깜빡이고 둘레로 정전기가 튀어요
+    for (let i = 0; i < 8; i++) add(at(i / 4 - 1), at((i + 1) / 4 - 1), .016, .016, cc, 'cloth');
+    for (const u of [-.5, .5]) { const q = at(u); add(q, q, .03, .03, () => [56, 58, 74], 'gloss'); }
+    add(at(0), [c[0], c[1], c[2] + .12], .014, .014, cc, 'cloth'); add([c[0], c[1], c[2] + .1], [c[0], c[1], c[2] + .14], .05, .04, () => [196, 200, 220], 'plate'); add(c, [c[0], c[1], c[2] - .05], .13, .12, () => [50, 48, 64], 'gloss');
+    const o = [fx * .12 + Math.SQRT1_2 * .03, fy * .12 + Math.SQRT1_2 * .03]; if (fl) { const v0 = [c[0] + o[0] - sx * .05, c[1] + o[1] - sy * .05, c[2] + .07], v1 = [c[0] + o[0] + sx * .03, c[1] + o[1] + sy * .03, c[2] + .01], v2 = [c[0] + o[0] - sx * .03, c[1] + o[1] - sy * .03, c[2] - .07]; add(v0, v1, .018, .018, bc, 'glow'); add(v1, v2, .018, .018, bc, 'glow'); add(v1, [v1[0] + sx * .05, v1[1] + sy * .05, v1[2] - .03], .014, .014, bc, 'glow'); }
+    const ph = (G.time * 1.3) % 1; if (ph < .2) { const a = Math.floor(G.time * 1.3) * 2.3, q0 = [c[0] + Math.cos(a) * .14, c[1] + Math.sin(a) * .14, c[2]], q1 = [c[0] + Math.cos(a + .3) * .26, c[1] + Math.sin(a + .3) * .26, c[2] + .08]; add(q0, q1, .014, .014, () => [206, 236, 255], 'glow'); }
+  } else if (t.starCluster) { const cc = () => t.neckChain || [200, 204, 222], at = u => P(shA + .13 + .14 * (1 - u * u), u * .26, shZ + .02 - .27 * (1 - u * u));   // 별무리 목걸이 (starCluster, 12/12): 가는 은사슬에 매단 별 보석 다섯이 차례로 반짝, 가운데 금별이 가장 커요
+    for (let i = 0; i < 8; i++) add(at(i / 4 - 1), at((i + 1) / 4 - 1), .012, .012, cc, 'plate');
+    for (const [u, i] of [[-.6, 0], [-.32, 1], [0, 2], [.32, 3], [.6, 4]]) { const q0 = at(u), L = i === 2 ? .16 : .08, q = [q0[0], q0[1], q0[2] - L], on = (((G.time * .9 - i * .2) % 1) + 1) % 1 < .18, big = i === 2 ? .075 : .048, c = i === 2 ? () => t.starCluster : i & 1 ? () => [150, 206, 255] : () => [200, 170, 255];
+      add(q0, q, .01, .01, cc, 'plate'); add(q, q, big, big, on ? () => [255, 255, 240] : c, on ? 'glow' : 'gloss');
+      if (on) { add([q[0] - sx * big * 2.2, q[1] - sy * big * 2.2, q[2]], [q[0] + sx * big * 2.2, q[1] + sy * big * 2.2, q[2]], .014, .014, () => [255, 255, 240], 'glow'); add([q[0], q[1], q[2] - big * 2.2], [q[0], q[1], q[2] + big * 2.2], .014, .014, () => [255, 255, 240], 'glow'); } }
   } else if (t.boneNeck) { const cc = () => t.neckChain || [78, 56, 42], bc = () => t.boneNeck, bd = () => t.boneNeck.map(v => Math.round(v * .8)), at = u => P(shA + .13 + .14 * (1 - u * u), u * .26, shZ + .02 - .27 * (1 - u * u)), sw = Math.sin(g) * .02 * K, T = G.time % 3.4, gl = T > 2.9 ? Math.sin((T - 2.9) / .5 * Math.PI) : 0;   // 주술 뼈 목걸이 (boneNeck, 12/12): 가죽끈에 뼈 구슬·작은 이빨, 가운데 이마에 붉은 칠을 한 작은 머리뼈 (가끔 눈구멍에 불빛), 아래로 늘어진 깃 둘
     for (let i = 0; i < 8; i++) add(at(i / 4 - 1), at((i + 1) / 4 - 1), .018, .018, cc, 'leather');
     for (const u of [-.66, -.4, .4, .66]) { const q = at(u); add(q, q, .042, .038, bc, 'rough'); }
@@ -19507,6 +19536,14 @@ function heroFigure(px, py, yaw, pose, t) {
   if (t.manaMote) for (let i = 0; i < 4; i++) {   // 수습생 반지 (manaMote, 12/12): 오른손 둘레를 천천히 맴도는 마나 불티 하나와 꼬리
     const a = G.time * 2 - i * .28, r = .22 + .03 * Math.sin(G.time * 1.3), q = [handR[0] + Math.cos(a) * r, handR[1] + Math.sin(a) * r, handR[2] + .1 + Math.sin(a * 2 + 1) * .07], k = i ? .03 - i * .007 : .042;
     add(q, q, k, k, i ? () => t.manaMote.map(v => Math.round(v * (1 - i * .15))) : () => [226, 244, 255], 'glow'); }
+  if (t.boltRing) { const T = G.time % 1.4, c = [handR[0], handR[1], handR[2] + .06], bc = () => t.boltRing, wc = () => [236, 248, 255], sd = Math.floor(G.time / 1.4);   // 천둥 고리 (boltRing, 12/12): 오른손에 푸른 불꽃이 튀고, 가끔 손 위로 갈래 번개가 번쩍 솟아요
+    add(c, c, .06 + .02 * Math.sin(G.time * 23), .06, bc, 'glow'); add(c, c, .03, .03, wc, 'glow');
+    if (T < .16) { let p0 = c; for (let i = 1; i <= 6; i++) { const p1 = [c[0] + (hash(sd, i) - .5) * .24, c[1] + (hash(sd, i + 9) - .5) * .24, c[2] + i * .11]; add(p0, p1, .024, .02, i & 1 ? wc : bc, 'glow'); if (i === 3) { const b2 = [p1[0] + (hash(sd, 31) - .5) * .3, p1[1] + (hash(sd, 33) - .5) * .3, p1[2] + .1]; add(p1, b2, .018, .014, bc, 'glow'); } p0 = p1; } }
+    for (let i = 0; i < 2; i++) { if (Math.sin(G.time * 13 + i * 2) < 0) continue; const a = G.time * 7 + i * 3.1, r = .13, q0 = [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2] + .02], q1 = [c[0] + Math.cos(a + .7) * r, c[1] + Math.sin(a + .7) * r, c[2] + .08]; add(q0, q1, .016, .016, bc, 'glow'); } }
+  if (t.starRing) { const c = [handL[0], handL[1], handL[2] + .34 + Math.sin(G.time * 1.6) * .03], rot = G.time * 1.2, sc = () => t.starRing, gl = ((G.time * .45) % 1) < .08;   // 별 고리 (starRing, 12/12): 왼손 위에 뜬 다섯 갈래 금빛 별이 천천히 돌고, 작은 별 둘이 둘레를 맴돌아요 (천둥 고리와 같이 껴도 안 겹치게 왼손)
+    for (let i = 0; i < 5; i++) { const a = rot + i * 1.2566, ux = Math.cos(a), uz = Math.sin(a); add(c, [c[0] + sx * ux * .15, c[1] + sy * ux * .15, c[2] + uz * .15], .045, .01, sc, 'glow'); }
+    add(c, c, .05, .05, gl ? () => [255, 255, 240] : () => [255, 240, 190], 'glow');
+    for (let i = 0; i < 2; i++) { const a = G.time * 2.4 + i * 3.14, q = [c[0] + Math.cos(a) * .25, c[1] + Math.sin(a) * .25, c[2] + Math.sin(a * 2) * .05]; add(q, q, .024, .024, () => [206, 190, 255], 'glow'); } }
   if (t.fireHoop) { const c = [handR[0], handR[1], handR[2] + .38 + Math.sin(G.time * 2) * .03], R = .2, rot = G.time * 2.2;   // 불씨 고리 (fireHoop, 12/12): 오른손 위에 뜬 불꽃 고리가 맴돌고 불씨 셋이 고리를 타고 돌아요
     for (let i = 0; i < 12; i++) { const a0 = i / 12 * 6.283 + rot * .3, a1 = a0 + .55, fl = .5 + .5 * Math.sin(G.time * 9 + i * 2.1), p0 = [c[0] + Math.cos(a0) * R, c[1] + Math.sin(a0) * R, c[2]], p1 = [c[0] + Math.cos(a1) * R, c[1] + Math.sin(a1) * R, c[2]];
       add(p0, p1, .032, .032, () => [255, Math.round(80 + 60 * fl), 30], 'glow'); if (i % 2 === 0) add(p0, [p0[0], p0[1], p0[2] + .07 + .07 * fl], .032, .006, () => [255, 200, 90], 'glow'); }
@@ -19589,6 +19626,11 @@ function heroFigure(px, py, yaw, pose, t) {
       for (const sd of [-1, 0, 1]) { const a = P(hipA + sd * .02, sd * .2, hipZ + .05), e = P(hipA - .04 * K + (sd ? 0 : .06) + seat * sl * .75, sd * (.28 + (t.robe ? .06 : 0)) + sw, Math.max(.07, hipZ - sl * (1 - seat * .7))); add(lerp3(a, e, .92), e, .18, .184, () => [50, 36, 32], 'cloth'); }
       for (let i = 0; i < 7; i++) { const fl = Math.sin(G.time * 6.3 + i * 2.3) * Math.sin(G.time * 2.9 + i * 1.1); if (fl < .05) continue; const an = (i / 6 - .5) * 2.6 + Math.sin(i * 5.1) * .2, q = P(hipA + .02 + Math.cos(an) * .26, Math.sin(an) * .46, .1 + (i % 3) * .035); add(q, q, .03, .03, () => [255, Math.round(110 + 110 * fl), 40], 'glow'); }
       const ph = (G.time * .8) % 1; if (ph < .55) { const an = Math.floor(G.time * .8) * 2.4, q = P(hipA + .06 + Math.cos(an) * .26, Math.sin(an) * .42 + Math.sin(ph * 9) * .04, .14 + ph * .7); add(q, q, .022 * (1 - ph), .022 * (1 - ph), () => [255, 200, 90], 'glow'); } }
+    if ((t.robeStars || t.robeSky) && t.hem !== false && !pitch && !seat) { const at = (an, z) => { const rf = .21 + .08 * (1 - z / 1.3), rs = .36 + .2 * (1 - z / 1.3); return P(hipA + .04 + Math.cos(an) * rf, Math.sin(an) * rs, z); };   // 법복 별 (별무늬 법복 robeStars·밤하늘 망토 robeSky, 12/12): 수놓은 은실 별이 하나씩 반짝 / 은하수가 옷자락을 휘감아 흐르고 디더 점 같은 별이 깜빡여요
+      if (t.robeStars) for (const [an, z, ph] of [[.3, .3, 0], [-.9, .5, 1.1], [1.2, .75, 2.2], [-.2, .95, 3.1], [.8, .45, 4.2], [-1.3, .25, 5], [2.4, .6, .7], [-2.6, .85, 1.8], [3.1, .35, 2.9], [1.9, 1, 3.6], [-2, .4, 4.4], [.1, .62, 5.6]]) { const q = at(an, z), on = Math.sin(G.time * 1.8 + ph) > .5;
+        if (on) { add([q[0] - sx * .06, q[1] - sy * .06, q[2]], [q[0] + sx * .06, q[1] + sy * .06, q[2]], .016, .016, () => [255, 250, 230], 'glow'); add([q[0], q[1], q[2] - .06], [q[0], q[1], q[2] + .06], .016, .016, () => [255, 250, 230], 'glow'); } add(q, q, on ? .034 : .026, on ? .034 : .026, on ? () => [255, 255, 245] : () => t.robeStars, on ? 'glow' : 'solid'); }
+      if (t.robeSky) { for (let k2 = 0; k2 < 16; k2++) { const an = -2 + k2 * .27, z = .18 + k2 * .055 + Math.sin(k2 * 1.3) * .03, q = at(an, z), q2 = at(an + .12, z + .07), b = .5 + .5 * Math.sin(G.time * 1.6 - k2 * .55), r = .05 + .022 * b; add(q, q2, r, r * .8, () => t.robeSky.map(v => Math.min(255, Math.round(v * (.55 + .5 * b)))), 'glow'); if (k2 % 3 === 1) add(q2, q2, .03, .03, () => [255, 236, 250], 'glow'); }
+        for (let k2 = 0; k2 < 14; k2++) { const q = at(hash(k2, 3) * 6.283, .15 + hash(k2, 7) * .95), on = Math.sin(G.time * 2.5 + k2 * 2.3) > .7; add(q, q, on ? .03 : .02, on ? .03 : .02, on ? () => [255, 255, 240] : () => [200, 196, 230], on ? 'glow' : 'solid'); } } }
     if (t.emberCrack && t.hem !== false && !pitch) for (let i = 0; i < 6; i++) { const an = (i / 5 - .5) * 2.6 + Math.sin(i * 3.7) * .12, pl = .55 + .45 * Math.sin(G.time * 2.3 + i * 1.7), cc = () => t.emberCrack.map((v, j) => Math.min(255, Math.round(v * (.55 + .5 * pl) + (j ? 0 : 30)))), L = 3 + (i % 2);   // 용암 빛 금 (잿불 법의 emberCrack, 12/12): 단에서 위로 번진 금이 하나씩 숨 쉬듯 달아올라요
       let q0 = P(hipA + .04 + Math.cos(an) * .27, Math.sin(an) * .54, .1); for (let k = 1; k <= L; k++) { const z = .1 + k * .12, j = (k & 1 ? .12 : -.12) * (i & 1 ? 1 : -1), q1 = P(hipA + .04 + Math.cos(an + j) * (.27 - k * .01), Math.sin(an + j) * (.54 - k * .025), z); add(q0, q1, .018, .014, cc, 'glow'); q0 = q1; } }
     if (t.frostHem && t.hem !== false) {   // 서리 앉은 단 (서리 법의 frostHem, 12/12): 단 끝에 하얗게 맺힌 서리와 삐죽 솟은 얼음 결정 (가끔 반짝), 둘레로 눈송이가 천천히 흩날려요
@@ -19761,6 +19803,20 @@ function heroFigure(px, py, yaw, pose, t) {
     const mid = lerp3(top, bot, .48); add(mid, lerp3(top, bot, .56), .092, .092, rc, 'cloth'); add([mid[0] + fx * .085, mid[1] + fy * .085, mid[2] - .03], [mid[0] + fx * .085, mid[1] + fy * .085, mid[2] - .03], .045, .045, () => [150, 30, 30], 'gloss');
     const ph = (G.time % 3.4) / 3.4; if (ph < .7) { const u = ph / .7, al = u < .15 ? u / .15 : 1 - (u - .15) / .85, q = [mid[0] + fx * .08 + Math.sin(u * 7) * .05, mid[1] + fy * .08, mid[2] + .1 + u * .75], r = .05 * al + .01, gc = () => [150, 214, 255];
       add([q[0] - sx * r, q[1] - sy * r, q[2] - r * .4], [q[0] + sx * r, q[1] + sy * r, q[2] + r * .4], .013, .013, gc, 'glow'); add([q[0], q[1], q[2] - r], [q[0], q[1], q[2] + r], .013, .013, gc, 'glow'); add(q, q, .02 * al + .006, .02 * al + .006, () => [236, 248, 255], 'glow'); } }
+  else if (t.boltBottle) { const sw = Math.sin(G.time * 2.4) * .025, c = P(hipA + .26 + sw, -.36, hipZ - .32), sd = Math.floor(G.time * 9), cm = [Math.SQRT1_2 * .1, Math.SQRT1_2 * .1, .03];   // 병 속의 번개 (유물 boltBottle, 12/12): 왼허리에 매단 둥근 유리병 속에서 갈래 번개가 쉴 새 없이 번쩍여요 (가끔 병 가득 크게)
+    add(P(hipA + .14, -.28, hipZ + .06), [c[0], c[1], c[2] + .22], .014, .014, () => [176, 104, 56], 'plate');   // 구리 줄
+    add([c[0], c[1], c[2] + .12], [c[0], c[1], c[2] + .17], .05, .05, () => [170, 210, 230], 'gloss'); add([c[0], c[1], c[2] + .18], [c[0], c[1], c[2] + .23], .055, .055, () => [150, 110, 70], 'cloth');   // 병목·코르크
+    add(c, c, .13, .13, () => [84, 116, 156], 'gloss');   // 유리병 (속에 먹구름 빛)
+    let p0 = [c[0] + cm[0], c[1] + cm[1], c[2] + .1]; for (let i = 1; i <= 4; i++) { const p1 = [c[0] + cm[0] + (hash(sd, i) - .5) * .14, c[1] + cm[1] + (hash(sd, i + 5) - .5) * .14, c[2] + .1 - i * .05]; add(p0, p1, .018, .018, i & 1 ? () => [236, 248, 255] : () => t.boltBottle, 'glow'); p0 = p1; }
+    if (sd % 7 === 0) add([c[0] + cm[0] * .5, c[1] + cm[1] * .5, c[2]], [c[0] + cm[0] * .5, c[1] + cm[1] * .5, c[2]], .1, .1, () => [170, 220, 255], 'glow');
+    add([c[0] + cm[0] - sx * .06, c[1] + cm[1] - sy * .06, c[2] + .06], [c[0] + cm[0] - sx * .06, c[1] + cm[1] - sy * .06, c[2] + .06], .022, .022, () => [236, 248, 255], 'solid'); }   // 유리 빛
+  else if (t.starShards) { const c = P(shA - .04, -.52, shZ + .12), sc = () => t.starShards, sd = () => t.starShards.map(v => Math.round(v * .72));   // 떨어진 별 부스러기 (유물 starShards, 12/12): 왼어깨 곁에 떠서 천천히 맴도는 금빛 별 조각 셋, 저마다 빙글 돌며 반짝이고 별가루를 흘려요
+    for (let i = 0; i < 3; i++) { const a = G.time * .9 + i * 2.094, q = [c[0] + Math.cos(a) * .22, c[1] + Math.sin(a) * .22, c[2] + Math.sin(a * 2 + i) * .08], sp = G.time * (2 + i * .7) + i, L = .09 - i * .014, d = [Math.cos(sp) * L, Math.sin(sp) * L * .5, Math.sin(sp) * L], on = Math.sin(G.time * 2.6 + i * 2) > .6;
+      add([q[0] - d[0], q[1] - d[1], q[2] - d[2] - .05], [q[0] + d[0], q[1] + d[1], q[2] + d[2] + .05], .06 - i * .01, .012, on ? () => [255, 250, 220] : sc, on ? 'glow' : 'gloss');
+      const ph = (G.time * 1.2 + i * .33) % 1; if (ph < .5) { const z = q[2] - .06 - ph * .45; add([q[0], q[1], z], [q[0], q[1], z], .016, .016, sd, 'glow'); } } }
+  else if (t.dotCrystal) { const T = G.time % 5, bob = Math.sin(G.time * 1.4) * .04, c = P(hipA + .2, -.64, hipZ + .5 + bob), cc = () => t.dotCrystal, cd = () => t.dotCrystal.map(v => Math.round(v * .6)), sp = T < 3.6 ? 0 : T < 4.3 ? (T - 3.6) / .7 : 1 - (T - 4.3) / .7, rot = G.time * .8;   // 떠도는 점 결정 (유물 dotCrystal, 12/12): 허리 곁에 뜬 보랏빛 팔면체 결정이 돌다가, 가끔 점으로 흩어졌다 다시 모여요
+    if (sp < .4) { const k2 = 1 - sp / .4, h = .26 * k2, w = .15 * k2; add([c[0], c[1], c[2] + h], c, .006, w, cc, 'gloss'); add(c, [c[0], c[1], c[2] - h], w, .006, cd, 'gloss'); add([c[0] + Math.SQRT1_2 * .04, c[1] + Math.SQRT1_2 * .04, c[2] + h * .4], [c[0] + Math.SQRT1_2 * .04, c[1] + Math.SQRT1_2 * .04, c[2] + h * .4], .022, .022, () => [236, 226, 255], 'glow'); }
+    for (let i = 0; i < 12; i++) { const a = i * 2.4 + rot, b = hash(i, 4) - .5, r = i < 3 ? .26 : sp * (.15 + hash(i, 6) * .3), q = [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2] + b * .3 * (i < 3 ? .5 : 1 + sp)]; if (sp > .05 || i < 3) add(q, q, .024, .024, i & 1 ? cc : () => [236, 226, 255], 'glow'); } }
   else if (t.coalCage) { const sw = Math.sin(G.time * 2.4) * .025, c = P(hipA + .26 + sw, -.36, hipZ - .32), pl = .6 + .4 * Math.sin(G.time * 1.8) * Math.sin(G.time * 3.1 + 1), ic = () => [62, 60, 66], cc = () => [255, Math.round(80 + 80 * pl), 30];   // 식지 않는 숯 (유물 coalCage, 12/12): 왼허리 쇠사슬에 매단 검은 쇠 우리 속 숯이 숨 쉬듯 달아오르고, 틈으로 불티가 튀어요
     add(P(hipA + .14, -.28, hipZ + .06), [c[0], c[1], c[2] + .17], .014, .014, ic, 'plate');   // 사슬
     add(c, c, .075, .075, cc, 'glow'); add([c[0], c[1], c[2] - .02], [c[0], c[1], c[2] - .02], .035, .035, () => [255, 236, 150], 'glow');   // 달아오른 숯
@@ -21949,6 +22005,17 @@ function drawGlow() {
 const GEAR_SLOTS = ['head', 'chest', 'hands', 'feet', 'cloak', 'neck', 'ring1', 'ring2', 'relic'];
 // [부위, 아이템 칸, 빛] — c가 없으면 칸 값([r,g,b])이 빛 색. r 반경(칸)·k 세기·fl 흔들림·at [앞, 옆](주인공 기준, 옆 + = 오른쪽 허리)
 const GEAR_GLOW = [
+  ['chest', 'robeSky', { r: 1.6, k: .26, fl: 'soft' }],                              // 밤하늘 망토 은하수 (12/12 마법사)
+  ['hands', 'starThread', { c: [255, 236, 150], r: 1.2, k: .24, fl: 'twinkle' }],   // 별실 끝 금별
+  ['ring1', 'boltRing', { c: [150, 210, 255], r: 1.6, k: .4, fl: 'spark' }],        // 천둥 고리
+  ['ring2', 'boltRing', { c: [150, 210, 255], r: 1.6, k: .4, fl: 'spark' }],
+  ['ring1', 'starRing', { c: [255, 236, 170], r: 1.4, k: .3, fl: 'twinkle' }],      // 별 고리
+  ['ring2', 'starRing', { c: [255, 236, 170], r: 1.4, k: .3, fl: 'twinkle' }],
+  ['neck', 'boltStone', { r: 1.2, k: .24, fl: 'spark' }],                             // 검은 피뢰 돌의 번개 결
+  ['neck', 'starCluster', { c: [230, 220, 255], r: 1.2, k: .24, fl: 'twinkle' }],   // 별무리 목걸이
+  ['relic', 'boltBottle', { r: 1.8, k: .45, fl: 'spark', at: [.26, -.36] }],        // 병 속의 번개
+  ['relic', 'starShards', { r: 1.5, k: .32, fl: 'twinkle', at: [-.04, -.52] }],     // 떨어진 별 부스러기
+  ['relic', 'dotCrystal', { r: 1.4, k: .28, fl: 'soft', at: [.2, -.64] }],          // 떠도는 점 결정
   ['chest', 'emberCrack', { r: 1.5, k: .3, fl: 'pulse' }],                          // 잿불 법의 용암 빛 금 (12/12 마법사)
   ['hands', 'emberHand', { r: 1.3, k: .26, fl: 'fire' }],                            // 잿불 비단 장갑 달아오른 손끝
   ['ring1', 'fireHoop', { r: 1.8, k: .45, fl: 'fire' }],                             // 불씨 고리
@@ -22046,7 +22113,7 @@ const GEAR_AURA = {
   12: { kind: 'spray', n: 10, c: [[190, 230, 240], [244, 252, 255], [110, 170, 190]] },
 };
 // 툴팁 한 줄 (꾸밈): 이 장비가 주는 빛·발자국, 같은 지역 셋이면 무슨 기운인지
-const GSTEP_NAME = { rime: '서리꽃 발자국', swirl: '모래 회오리 발자국', mist: '안개 발자국', twinkle: '별빛 발자국', ember: '불씨 발자국', snow: '설피 자국', cloud: '걸음마다 작은 구름', spark: '정전기 발걸음', wet: '젖은 발자국', dust: '흙먼지 발걸음', hush: '소리 없는 그림자 발걸음', soot: '그을음 발자국', gale: '바람 회오리 발걸음', sprig: '풀싹 발자국', wade: '둥글게 퍼지는 물결', dune: '모래 물결 발자국', deep: '깊은 눈 발자국', claw: '얼음 발톱 자국', paw: '짐승 발자국', bolt: '번개 발자국' };
+const GSTEP_NAME = { starstep: '별자리 발자국', rime: '서리꽃 발자국', swirl: '모래 회오리 발자국', mist: '안개 발자국', twinkle: '별빛 발자국', ember: '불씨 발자국', snow: '설피 자국', cloud: '걸음마다 작은 구름', spark: '정전기 발걸음', wet: '젖은 발자국', dust: '흙먼지 발걸음', hush: '소리 없는 그림자 발걸음', soot: '그을음 발자국', gale: '바람 회오리 발걸음', sprig: '풀싹 발자국', wade: '둥글게 퍼지는 물결', dune: '모래 물결 발자국', deep: '깊은 눈 발자국', claw: '얼음 발톱 자국', paw: '짐승 발자국', bolt: '번개 발자국' };
 const GAURA_NAME = ['떨어지는 잎', '반딧불', '붉은 흙먼지', '눈송이', '금빛 먼지', '불티', '번개', '별빛', '알 빛', '금빛 불티', '모래 회오리', '김', '물보라'];
 const GEAR_TIP_SLOTS = new Set(['head', 'chest', 'hands', 'feet', 'cloak', 'neck', 'ring', 'relic']);
 function gearFxNote(b) {
@@ -22131,7 +22198,7 @@ function gearLightPass(p, L, t) {
   }
 }
 /* 발자국: 걸은 거리 .55칸마다 왼발·오른발 번갈아 (G.gsteps, 지역을 옮기거나 다시 서면 비움) */
-const GSTEP_LIFE = { rime: 2.6, swirl: 1.5, mist: 2.4, twinkle: 1.3, ember: 3.4, snow: 5, cloud: .85, spark: 1.4, wet: 4, dust: 2.4, hush: 1, soot: 3.2, gale: .9, sprig: 3.6, wade: 1.5, dune: 2.6, deep: 5, claw: 3.2, paw: 3.6, bolt: 1.8 };
+const GSTEP_LIFE = { starstep: 2.4, rime: 2.6, swirl: 1.5, mist: 2.4, twinkle: 1.3, ember: 3.4, snow: 5, cloud: .85, spark: 1.4, wet: 4, dust: 2.4, hush: 1, soot: 3.2, gale: .9, sprig: 3.6, wade: 1.5, dune: 2.6, deep: 5, claw: 3.2, paw: 3.6, bolt: 1.8 };
 const GSTEP_RGB = {
   ember: [rgb(255, 240, 170), rgb(255, 160, 56), rgb(206, 76, 32), rgb(112, 44, 34), rgb(150, 56, 30)],
   snow: [rgb(240, 248, 255), rgb(200, 220, 240), rgb(170, 196, 226)],
@@ -22164,6 +22231,7 @@ const gfade = (x, y, k, from) => k > from && bayerAt(Math.round(x), Math.round(y
 function drawGearSteps(t) {
   const L = G.gsteps; if (!L || !L.length) return;
   let w = 0; for (const s of L) if (t - s.t0 < GSTEP_LIFE[s.k]) L[w++] = s; L.length = w;
+  let pst = null;   // 별자리 발자국: 앞 발자국 별 (은실로 이음)
   for (const s of L) {
     const u = t - s.t0, k = u / GSTEP_LIFE[s.k], q = project(s.x, s.y, 0), cx = q.sx, cy = q.sy;
     if (cx < clipX0 - 12 || cx > clipX1 + 12 || cy < clipY0 - 16 || cy > clipY1 + 12) continue;
@@ -22217,6 +22285,11 @@ function drawGearSteps(t) {
       const c0 = rgb(220, 232, 226), c1 = rgb(178, 198, 192);
       for (let j = 0; j < 3; j++) { const r = 1.4 + u * 1.6 + j * .4, ox = (hash(s.h * 31 + j, 7) - .5) * 5 + u * (j - 1) * 2.4, oy = (hash(s.h * 17 + j, 9) - .5) * 2 - u * 2;
         for (let yy = -3; yy <= 3; yy++) for (let xx = -5; xx <= 5; xx++) { const d = Math.hypot(xx / r, yy / (r * .55)); if (d > 1) continue; const x = Math.round(cx + ox + xx), y = Math.round(cy + oy + yy); if (bayerAt(x, y) > (1.15 - d) * (1 - k) * 1.3) continue; gpx(x, y, q.d + .2, d < .5 ? c0 : c1); } }
+    } else if (s.k === 'starstep') {   // 별자리 발자국 (별걸음 신, 12/12): 디딘 자리마다 네 갈래 별이 반짝 뜨고, 앞 발자국 별과 가는 은실로 이어졌다가 하나씩 꺼져요
+      const c0 = rgb(255, 246, 206), c1 = rgb(196, 176, 255), c2 = rgb(150, 136, 220), on = u < .3 || ((u * 4 + s.h * 3) | 0) % 3 !== 0;
+      if (pst && s.t0 - pst.t0 < .9) { const n = Math.max(2, Math.round(Math.hypot(pst.x - cx, pst.y - cy))); for (let j = 1; j < n; j += 2) { const x = pst.x + (cx - pst.x) * j / n, y = pst.y + (cy - pst.y) * j / n; if (!gfade(x, y, k, .25)) gpx(x, y, q.d, c2); } }
+      if (!gfade(cx, cy, k, .5)) { gpx(cx, cy, q.d + .3, on ? c0 : c1); if (on && k < .8) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) gpx(cx + ox, cy + oy, q.d + .3, c1); }
+      pst = { x: cx, y: cy, t0: s.t0 };
     } else if (s.k === 'rime') {   // 서리꽃 발자국 (서리 천 신, 12/12): 디딘 자리에서 여섯 갈래 서리꽃이 번졌다가 녹아 사라져요
       const c0 = rgb(236, 248, 255), c1 = rgb(160, 210, 240), gr = Math.min(1, u * 3);
       for (const [x, y] of [foot[0], foot[2]]) if (!gfade(x, y, k, .5)) gpx(x, y, q.d, c1);

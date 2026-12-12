@@ -128,7 +128,8 @@ const BASES = {
   arm_hd_n07: {"mat": "plate", "name": "성채 기사 투구", "type": "투구", "slot": "head", "req": 1, "region": 4, "armor": 13, "hp": 26, "color": [180, 186, 200], "color2": [214, 176, 92], "horns": [214, 186, 132], "icon": "arm_hd_001", "desc": "금 테를 두른 성채 기사의 통투구예요. 양옆으로 큰 뿔이 휘어 있어요."},
   arm_hd_n08: {"mat": "plate", "name": "흑요석 가면투구", "type": "투구", "slot": "head", "req": 1, "region": 5, "armor": 16, "hp": 33, "color": [60, 50, 70], "color2": [20, 10, 30], "shards": [84, 64, 112], "icon": "arm_hd_001", "desc": "흑요석을 깎아 얼굴까지 덮은 투구예요. 눈 틈과 금 간 자리로 용암 빛이 새고, 머리 위엔 검은 유리 조각이 왕관처럼 솟았어요."},
   arm_hd_n09: {"mat": "mail", "name": "폭풍 사슬관", "type": "투구", "slot": "head", "req": 1, "region": 6, "armor": 18, "hp": 36, "color": [120, 140, 180], "color2": [80, 100, 140], "wings": [226, 232, 244], "icon": "arm_hd_001", "desc": "사슬 두건 위에 번개 끝 테를 얹고 양옆에 폭풍새 날개를 단 투구예요. 바람이 불면 날개깃이 떨려요."},
-  arm_hd_n10: {"mat": "cloth", "name": "별빛 두건", "type": "투구", "slot": "head", "req": 1, "region": 7, "armor": 22, "hp": 44, "color": [90, 70, 150], "color2": [50, 30, 110], "imp": {"crit": 3}, "icon": "arm_hd_001", "desc": "별빛 틈에서 쓰던 투구이에요."},
+  arm_hd_n10: { mat: 'cloth', name: '별빛 두건', type: '투구', slot: 'head', req: 1, region: 7, armor: 22, hp: 44, color: [56, 44, 108], color2: [200, 204, 226], peak: 1, hoodStars: [214, 220, 246], imp: { crit: 3 }, icon: 'arm_hd_001',
+    desc: '밤하늘 빛 두건에 은실로 별을 수놓았어요. 별이 하나씩 반짝이고, 뒤로 뾰족하게 늘어진 끝엔 작은 금별이 달랑거려요. 그늘진 얼굴 속에서 눈빛만 푸르게 비쳐요.' },   // 마법사 틈 (12/12)
   arm_ch_n01: { mat: 'cloth', name: '나그네 웃옷', type: '상의', slot: 'chest', req: 1, armor: 9, hp: 20, color: [86, 110, 56], color2: [62, 80, 42], stripe: [76, 98, 50], tabard: false, cowl: [72, 86, 48], quiver: [156, 104, 62], fletch: [206, 60, 48], icon: 'arm_ch_001',
     desc: '먼 길을 걷는 사냥꾼의 이끼빛 웃옷이에요. 어깨엔 접어 내린 두건, 등엔 붉은 깃 화살이 가득 꽂힌 가죽 화살통을 비스듬히 멨어요.' },
   arm_ch_n02: {"mat": "leather", "name": "덧댄 가죽옷", "type": "상의", "slot": "chest", "req": 1, "armor": 9, "hp": 21, "color": [96, 66, 48], "color2": [58, 40, 32], "stripe": [78, 54, 40], "tabard": false, "knives": [206, 212, 224], "icon": "arm_ch_001", "desc": "몸에 꼭 맞게 지은 짙은 가죽옷이에요. 해진 자리마다 가죽을 덧대 꿰맸고, 가슴을 비스듬히 가로지른 띠에 던지는 칼 넷을 꽂았어요."},
@@ -141,7 +142,8 @@ const BASES = {
   arm_ch_n07: {"mat": "plate", "name": "성채 판금 흉갑", "type": "상의", "slot": "chest", "req": 1, "region": 4, "armor": 23, "hp": 52, "color": [190, 196, 210], "color2": [150, 156, 170], "stripe": [158, 164, 178], "tabard": false, "emblem": [240, 200, 92], "spikes": [206, 212, 226], "icon": "arm_ch_001", "desc": "가운데 능선이 선 은빛 판금 흉갑이에요. 가슴엔 금 왕관 문장, 어깨받이엔 뿔 가시가 솟아 있어요."},
   arm_ch_n08: {"mat": "plate", "name": "용암 판금갑", "type": "상의", "slot": "chest", "req": 1, "region": 5, "armor": 29, "hp": 65, "color": [80, 56, 56], "color2": [46, 30, 34], "stripe": [64, 44, 46], "tabard": false, "lava": [255, 124, 40], "spikes": [84, 64, 112], "imp": {"regen": 2}, "icon": "arm_ch_001", "desc": "용암에 담금질한 검붉은 판금갑이에요. 갈라진 틈으로 아직 용암 빛이 일렁이고, 어깨엔 흑요석 가시가 박혀 있어요."},
   arm_ch_n09: {"mat": "mail", "name": "피뢰 사슬옷", "type": "상의", "slot": "chest", "req": 1, "region": 6, "armor": 32, "hp": 72, "color": [110, 130, 170], "color2": [70, 90, 130], "stripe": [96, 114, 150], "tabard": false, "emblem": [240, 200, 92], "spire": [176, 186, 206], "icon": "arm_ch_001", "desc": "등에 높은 피뢰침을 세운 사슬옷이에요. 첨탑에 떨어지던 번개가 피뢰침 끝에서 늘 탁탁 튀어요."},
-  arm_ch_n10: {"mat": "cloth", "name": "별무늬 법복", "type": "상의", "slot": "chest", "req": 1, "region": 7, "armor": 40, "hp": 88, "color": [70, 50, 130], "color2": [30, 10, 90], "icon": "arm_ch_001", "desc": "별빛 틈에서 쓰던 상의이에요."},
+  arm_ch_n10: { mat: 'cloth', name: '별무늬 법복', type: '상의', slot: 'chest', req: 1, region: 7, armor: 40, hp: 88, color: [58, 44, 110], color2: [36, 28, 74], stripe: [50, 38, 96], tabard: false, robeTrim: [196, 200, 222], bell: 1, beltC: [180, 184, 206], legsC: [40, 32, 72], robeStars: [214, 220, 246], icon: 'arm_ch_001',
+    desc: '깊은 보랏빛 법복에 은실로 네 갈래 별을 수놓았어요. 앞섶과 단엔 은 테를 둘렀고, 수놓은 별이 하나씩 차례로 반짝여요.' },   // 마법사 틈 (12/12)
   arm_gl_n01: { mat: 'leather', name: '사냥꾼 손싸개', type: '장갑', slot: 'hands', req: 1, armor: 3, hp: 5, color: [116, 80, 52], color2: [70, 46, 32], armGuard: [164, 120, 74], icon: 'arm_gl_001',
     desc: '시위 당기는 손가락엔 세 손가락 깍지를 덧대고, 활 쥐는 왼팔엔 끈으로 엇갈려 엮은 두꺼운 가죽 팔보호대를 찼어요. 보호대엔 잎 무늬를 새겼어요.' },
   arm_gl_n02: {"mat": "cloth", "name": "천 손목띠", "type": "장갑", "slot": "hands", "req": 1, "armor": 3, "hp": 5, "color": [204, 190, 156], "color2": [120, 100, 66], "icon": "arm_gl_001", "desc": "손바닥과 손목에 무명천을 친친 감은 손목띠예요. 주먹을 쥐어도 손가락이 자유로워요."},
@@ -155,7 +157,8 @@ const BASES = {
   arm_gl_n07: {"mat": "plate", "name": "기사 건틀릿", "type": "장갑", "slot": "hands", "req": 1, "region": 4, "armor": 8, "hp": 13, "color": [190, 196, 210], "color2": [150, 156, 170], "icon": "arm_gl_001", "desc": "마디마다 가시가 솟은 기사 건틀릿이에요. 손목 덮개에 금 왕관을 새겼어요."},
   arm_gl_n08: {"mat": "plate", "name": "흑요석 건틀릿", "type": "장갑", "slot": "hands", "req": 1, "region": 5, "armor": 10, "hp": 16, "color": [60, 50, 70], "color2": [20, 10, 30], "icon": "arm_gl_001", "desc": "흑요석 판을 마디마다 댄 건틀릿이에요. 주먹엔 깨진 유리 가시가 서 있고, 판 사이로 용암 빛이 비쳐요."},
   arm_gl_n09: {"mat": "mail", "name": "폭풍 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 6, "armor": 11, "hp": 18, "color": [120, 140, 180], "color2": [80, 100, 140], "sparks": [200, 236, 255], "imp": {"atk": 8}, "icon": "arm_gl_001", "desc": "사슬 손등에 쇠 손목을 댄 장갑이에요. 주먹을 쥐면 손가락 사이로 번개가 튀어요."},
-  arm_gl_n10: {"mat": "cloth", "name": "별실 장갑", "type": "장갑", "slot": "hands", "req": 1, "region": 7, "armor": 13, "hp": 22, "color": [120, 100, 200], "color2": [80, 60, 160], "icon": "arm_gl_001", "desc": "별빛 틈에서 쓰던 장갑이에요."},
+  arm_gl_n10: { mat: 'cloth', name: '별실 장갑', type: '장갑', slot: 'hands', req: 1, region: 7, armor: 13, hp: 22, color: [140, 110, 200], color2: [44, 36, 90], silkCuff: [200, 204, 226], starThread: [214, 220, 246], icon: 'arm_gl_001',
+    desc: '보랏빛 비단 장갑의 손등에 은실로 별자리를 놓았어요. 왼손 검지 끝에서 별실이 길게 풀려나와 바람에 나부끼고, 실 끝엔 작은 금별이 반짝여요.' },   // 마법사 틈 (12/12)
   arm_bt_n01: { mat: 'leather', name: '길잡이 장화', type: '장화', slot: 'feet', req: 1, armor: 3, hp: 5, color: [124, 86, 54], color2: [80, 56, 36], bootCuff: [168, 140, 100], bootLace: [214, 198, 156], steps: 'sprig', imp: { move: 2 }, icon: 'arm_bt_001',
     desc: '무릎까지 오는 부드러운 사슴 가죽 장화예요. 양털 접단에 풀싹을 꽂았고, 이 장화로 걸은 자리마다 풀싹이 돋아나 돌아오는 길을 알려 줘요.' },
   arm_bt_n02: {"mat": "cloth", "name": "짚신", "type": "장화", "slot": "feet", "req": 1, "armor": 3, "hp": 5, "color": [180, 160, 110], "color2": [140, 120, 70], "icon": "arm_bt_001", "desc": "볏짚을 꼬아 삼은 짚신이에요. 발목에 끈을 감아 매요."},
@@ -170,7 +173,8 @@ const BASES = {
   arm_bt_n07: {"mat": "plate", "name": "기사 철장화", "type": "장화", "slot": "feet", "req": 1, "region": 4, "armor": 8, "hp": 13, "color": [180, 186, 200], "color2": [140, 146, 160], "imp": {"move": 4}, "icon": "arm_bt_001", "desc": "골 진 날개를 단 무릎 덮개와 바깥으로 뾰족한 발끝의 기사 철장화예요."},
   arm_bt_n08: {"mat": "plate", "name": "재 밟는 장화", "type": "장화", "slot": "feet", "steps": "ember", "light": {"c": [255, 120, 40], "r": 1.8, "k": 0.45}, "req": 1, "region": 5, "armor": 10, "hp": 16, "color": [70, 56, 56], "color2": [255, 120, 40], "icon": "arm_bt_001", "desc": "뜨거운 재를 밟아도 끄떡없는 두꺼운 현무암 장화예요. 밑창 틈마다 불씨가 남아 걸을 때마다 빛나요."},
   arm_bt_n09: {"mat": "mail", "name": "폭풍 장화", "type": "장화", "slot": "feet", "steps": "spark", "req": 1, "region": 6, "armor": 11, "hp": 18, "color": [110, 130, 170], "color2": [70, 90, 130], "wings": [226, 232, 244], "icon": "arm_bt_001", "desc": "정강이를 쇠로 덮고 발목에 작은 폭풍새 날개를 단 장화예요. 발걸음이 바람처럼 가벼워요."},
-  arm_bt_n10: {"mat": "cloth", "name": "별걸음 신", "type": "장화", "slot": "feet", "req": 1, "region": 7, "armor": 13, "hp": 22, "color": [110, 90, 180], "color2": [70, 50, 140], "imp": {"move": 5}, "icon": "arm_bt_001", "desc": "별빛 틈에서 쓰던 장화이에요."},
+  arm_bt_n10: { mat: 'cloth', name: '별걸음 신', type: '장화', slot: 'feet', req: 1, region: 7, armor: 13, hp: 22, color: [56, 44, 108], color2: [200, 204, 226], slipper: 1, curlToe: [255, 214, 110], toeStar: [255, 226, 130], steps: 'starstep', imp: { move: 5 }, icon: 'arm_bt_001',
+    desc: '깊은 보랏빛 천 신이에요. 말려 올라간 코끝엔 금빛 별이 반짝이고, 디딘 자리마다 별이 떠서 앞 발자국 별과 은실로 이어져 별자리가 돼요.' },   // 마법사 틈 (12/12)
   // ── 망토 (12/4): 장비 칸 '망토'. 갑옷과 달리 끼면 등 뒤에 그대로 보여요 (cloak: 모양·무늬, game.js CLOAK_STYLE). 등급이 오르면 테두리·수·문장·빛이 붙어요 ──
   arm_ck_n01: {"mat": "cloth", "name": "나그네 망토", "type": "망토", "slot": "cloak", "cloak": "cape", "req": 1, "armor": 3, "hp": 6, "color": [128, 92, 60], "color2": [86, 58, 36], "imp": {"move": 2}, "icon": "arm_ck_001", "desc": "먼 길을 걷던 나그네의 갈색 망토예요. 비바람을 막아 주고 걸음이 조금 가벼워져요."},
   arm_ck_n02: {"mat": "cloth", "name": "어깨 망토", "type": "망토", "slot": "cloak", "cloak": "mantle", "req": 1, "armor": 3, "hp": 5, "color": [150, 64, 52], "color2": [196, 160, 96], "imp": {"gold": 6}, "icon": "arm_ck_001", "desc": "어깨만 덮는 짧은 망토예요. 등불 나루 상인들이 즐겨 걸쳐요."},
@@ -189,7 +193,8 @@ const BASES = {
   arm_ck_n10: { mat: 'cloth', name: '잿불 망토', type: '망토', slot: 'cloak', cloak: 'ember', req: 1, region: 5, armor: 10, hp: 16, color: [58, 48, 50], color2: [255, 120, 40], imp: { res_fire: 18 }, icon: 'arm_ck_001',
     desc: '화산재에 그을린 검은 망토에 검붉은 깃을 달았어요. 타다 만 들쭉날쭉한 단을 따라 잿불이 꺼지지 않고, 걸으면 단에서 불티가 튀어 올라요.' },   // 마법사 화산 (12/12)
   arm_ck_n11: {"mat": "cloth", "name": "폭풍깃 망토", "type": "망토", "slot": "cloak", "cloak": "stormfeather", "req": 1, "region": 6, "armor": 11, "hp": 18, "color": [66, 82, 118], "color2": [206, 236, 255], "imp": {"move": 6}, "icon": "arm_ck_001", "desc": "폭풍 첨탑 천둥새들의 깃을 겹겹이 엮은 망토예요. 목둘레엔 끝이 금빛인 긴 깃을 세웠고, 바람을 받으면 깃이 일어서며 깃 사이로 번개가 번쩍 지나가요."},
-  arm_ck_n12: {"mat": "cloth", "name": "별밤 망토", "type": "망토", "slot": "cloak", "cloak": "star", "req": 1, "region": 7, "armor": 13, "hp": 22, "color": [40, 30, 76], "color2": [170, 128, 250], "imp": {"res_fire": 8, "res_cold": 8, "res_light": 8}, "icon": "arm_ck_001", "desc": "밤하늘을 오려 낸 듯한 망토예요. 안에서 별이 천천히 흘러가요."},
+  arm_ck_n12: { mat: 'cloth', name: '별밤 망토', type: '망토', slot: 'cloak', cloak: 'starnight', req: 1, region: 7, armor: 13, hp: 22, color: [40, 30, 76], color2: [170, 128, 250], imp: { res_fire: 8, res_cold: 8, res_light: 8 }, icon: 'arm_ck_001',
+    desc: '밤하늘을 오려 낸 듯한 망토예요. 천 속으로 은하수와 별이 천천히 흘러가고, 가장자리는 보랏빛으로 타요. 걸으면 단에서 별가루가 떨어져요.' },   // 마법사 틈 (12/12)
   shd_n01: {"name": "둥근 판자 방패", "type": "방패", "slot": "off", "req": 1, "armor": 5, "block": 15, "color": [140, 108, 70], "color2": [90, 58, 20], "form": "round", "icon": "shd_001", "desc": "둥근 판자 방패. 가볍고 빨리 들어요."},
   shd_n02: {"name": "연 방패", "type": "방패", "slot": "off", "req": 1, "armor": 5, "block": 15, "color": [150, 60, 50], "color2": [100, 10, 0], "form": "kite", "icon": "shd_001", "desc": "연 방패. 아래가 뾰족해 다리까지 가려요."},
   shd_n03: {"name": "늪 거북 방패", "type": "방패", "slot": "off", "req": 1, "region": 1, "armor": 6, "block": 17, "color": [80, 100, 70], "color2": [30, 50, 20], "form": "round", "icon": "shd_001", "desc": "늪 거북 방패. 가볍고 빨리 들어요."},
@@ -213,8 +218,10 @@ const BASES = {
   acc_rg_n07: {"name": "기사의 인장", "type": "반지", "slot": "ring", "req": 1, "region": 4, "imp": {"atk": 14}, "accent": [222, 180, 84], "icon": "acc_rg_001", "desc": "남색 칠보 방패에 금 왕관을 얹은 성채 기사의 인장 반지예요."},
   acc_rg_n08: { name: '불씨 고리', type: '반지', slot: 'ring', req: 1, region: 5, accent: [255, 120, 40], fireHoop: [255, 120, 40], imp: { fire: 20 }, icon: 'acc_rg_001',
     desc: '검게 그을린 쇠 가락지예요. 끼고 있으면 손 위에 불꽃 고리가 떠서 맴돌고, 고리를 타고 불씨 셋이 빙글빙글 돌아요.' },   // 마법사 화산 (12/12)
-  acc_rg_n09: {"name": "천둥 고리", "type": "반지", "slot": "ring", "req": 1, "region": 6, "imp": {"light": 22}, "icon": "acc_rg_001", "desc": "폭풍 첨탑에서 주운 반지이에요."},
-  acc_rg_n10: {"name": "별 고리", "type": "반지", "slot": "ring", "req": 1, "region": 7, "imp": {"crit": 10, "hp": 50}, "icon": "acc_rg_001", "desc": "별빛 틈에서 주운 반지이에요."},
+  acc_rg_n09: { name: '천둥 고리', type: '반지', slot: 'ring', req: 1, region: 6, accent: [130, 200, 255], boltRing: [130, 200, 255], imp: { light: 22 }, icon: 'acc_rg_001',
+    desc: '번개 무늬를 새긴 구리 가락지에 푸른 번개 돌을 박았어요. 끼고 있으면 손에서 푸른 불꽃이 튀고, 가끔 손 위로 갈래 번개가 번쩍 솟아요.' },   // 마법사 폭풍 (12/12)
+  acc_rg_n10: { name: '별 고리', type: '반지', slot: 'ring', req: 1, region: 7, accent: [255, 220, 120], starRing: [255, 220, 120], imp: { crit: 10, hp: 50 }, icon: 'acc_rg_001',
+    desc: '은 가락지 위에 별 모양으로 깎은 금빛 보석을 세웠어요. 왼손 위에 다섯 갈래 별이 떠서 천천히 돌고, 작은 별 둘이 둘레를 맴돌아요.' },   // 마법사 틈 (12/12)
   acc_nk_n01: {"name": "도토리 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "imp": {"hp": 12}, "accent": [150, 100, 54], "beads": [[150, 100, 54], [96, 70, 44]], "icon": "acc_nk_001", "desc": "굵은 도토리를 삼끈에 꿰어 염주처럼 두른 목걸이예요. 가운데엔 가장 큰 도토리를 달았어요."},
   acc_nk_n02: { name: '송곳니 목걸이', type: '목걸이', slot: 'neck', req: 1, accent: [232, 222, 192], chain: [104, 70, 44], fangs: [236, 228, 200], imp: { atk: 5 }, icon: 'acc_nk_001',
     desc: '가죽끈에 늑대 송곳니 다섯을 크기대로 꿰어 가슴에 늘어뜨렸어요. 사이사이 나무 구슬, 가운데는 무리 우두머리의 가장 큰 송곳니예요.' },
@@ -227,8 +234,10 @@ const BASES = {
     desc: '가죽끈에 서리 늑대의 송곳니를 꿰고, 가운데 얼음처럼 비치는 큰 송곳니를 매달았어요. 송곳니 끝에 서리가 반짝여요.' },   // 마법사 서리 (12/12)
   acc_nk_n07: {"name": "성채 훈장", "type": "목걸이", "slot": "neck", "req": 1, "region": 4, "imp": {"res_light": 22}, "accent": [200, 206, 220], "chain": [44, 62, 134], "icon": "acc_nk_001", "desc": "은 십자 가운데 금 번개를 새긴 성채 훈장이에요. 번개 맞은 탑을 지킨 기사에게 줬어요."},
   acc_nk_n08: {"name": "흑요석 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 5, "imp": {"res_fire": 32}, "accent": [255, 128, 48], "chain": [56, 46, 64], "icon": "acc_nk_001", "desc": "쇠줄로 감은 뾰족한 흑요석 조각이에요. 가운데 금 간 자리에서 용암 빛이 새어 나와요."},
-  acc_nk_n09: {"name": "피뢰 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 6, "imp": {"res_light": 35}, "icon": "acc_nk_001", "desc": "폭풍 첨탑에서 주운 목걸이이에요."},
-  acc_nk_n10: {"name": "별무리 목걸이", "type": "목걸이", "slot": "neck", "req": 1, "region": 7, "imp": {"res_fire": 20, "res_cold": 20, "res_light": 20}, "icon": "acc_nk_001", "desc": "별빛 틈에서 주운 목걸이이에요."},
+  acc_nk_n09: { name: '피뢰 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 6, accent: [204, 116, 56], chain: [176, 104, 56], rodNeck: [204, 116, 56], imp: { res_light: 35 }, icon: 'acc_nk_001',
+    desc: '구리 사슬에 끝이 뾰족한 구리 피뢰침을 매달고 몸통엔 구리 줄을 감았어요. 폭풍 속에선 번개가 끝에 내려앉아 번쩍여요.' },   // 마법사 폭풍 (12/12)
+  acc_nk_n10: { name: '별무리 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 7, accent: [255, 220, 120], chain: [200, 204, 222], starCluster: [255, 220, 120], imp: { res_fire: 20, res_cold: 20, res_light: 20 }, icon: 'acc_nk_001',
+    desc: '가는 은사슬에 별 보석 다섯을 줄지어 매달았어요. 가운데 금별이 가장 크고, 별들이 하나씩 차례로 반짝여요.' },   // 마법사 틈 (12/12)
   acc_rl_n01: {"name": "이끼 낀 조약돌", "type": "유물", "slot": "relic", "req": 1, "imp": {"regen": 1}, "accent": [110, 140, 70], "pebble": [132, 136, 128], "icon": "acc_rl_001", "desc": "물가에서 주운 둥근 조약돌이에요. 반쯤 이끼에 덮였고, 쥐고 있으면 마음이 가라앉아요."},
   acc_rl_n02: { name: '여우 꼬리', type: '유물', slot: 'relic', req: 1, accent: [224, 120, 48], foxTail: [214, 108, 44], imp: { move: 3 }, icon: 'acc_rl_001',
     desc: '붉은 여우의 탐스러운 꼬리예요. 왼허리에 매달면 끝의 흰 털이 걸음마다 살랑살랑 흔들려요.' },
@@ -243,8 +252,10 @@ const BASES = {
   acc_rl_n07: {"name": "깨진 왕관 조각", "type": "유물", "slot": "relic", "req": 1, "region": 4, "imp": {"atk": 18}, "accent": [230, 190, 90], "icon": "acc_rl_001", "desc": "빈 왕좌의 방에서 나온 금 왕관의 깨진 테예요. 보석 셋이 아직 박혀 있어요."},
   acc_rl_n08: { name: '식지 않는 숯', type: '유물', slot: 'relic', req: 1, region: 5, accent: [255, 110, 36], coalCage: [255, 110, 36], imp: { fire: 24 }, icon: 'acc_rl_001',
     desc: '검은 쇠 우리 속에 가둔 숯덩이예요. 몇 해가 지나도 식지 않고 숨 쉬듯 빨갛게 달아올라요. 허리에 매달면 우리 틈으로 불빛이 새고 불티가 튀어요.' },   // 마법사 화산 (12/12)
-  acc_rl_n09: {"name": "병 속의 번개", "type": "유물", "slot": "relic", "req": 1, "region": 6, "imp": {"light": 26}, "icon": "acc_rl_001", "desc": "폭풍 첨탑에서 주운 유물이에요."},
-  acc_rl_n10: {"name": "떨어진 별 부스러기", "type": "유물", "slot": "relic", "req": 1, "region": 7, "imp": {"atk": 20, "crit": 8}, "icon": "acc_rl_001", "desc": "별빛 틈에서 주운 유물이에요."},
+  acc_rl_n09: { name: '병 속의 번개', type: '유물', slot: 'relic', req: 1, region: 6, accent: [130, 200, 255], boltBottle: [130, 200, 255], imp: { light: 26 }, icon: 'acc_rl_001',
+    desc: '폭풍 첨탑 꼭대기에서 번개를 붙잡아 코르크로 막은 둥근 유리병이에요. 왼허리에 매달면 병 속에서 갈래 번개가 쉴 새 없이 번쩍여요.' },   // 마법사 폭풍 (12/12)
+  acc_rl_n10: { name: '떨어진 별 부스러기', type: '유물', slot: 'relic', req: 1, region: 7, accent: [255, 220, 120], starShards: [255, 214, 110], imp: { atk: 20, crit: 8 }, icon: 'acc_rl_001',
+    desc: '하늘에서 떨어져 부서진 별의 금빛 조각 셋이에요. 왼어깨 곁에 떠서 천천히 맴돌며 저마다 빙글 돌고, 별가루를 흘려요.' },   // 마법사 틈 (12/12)
   wpn_dg_001: { name: '갈대 단검', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, min: 5, max: 8, interval: .20, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 2, kind: 'stab',
     desc: '갈대 끈을 감은 사냥꾼의 단검이에요. 보조 손에 하나 더 들면 한 번에 두 손으로 찔러요.' },
   wpn_1h_001: { name: '나루 순찰검', type: '한손검', slot: 'main', hands: 1, req: 1, min: 10, max: 14, interval: .30, range: 1.4, stat: '힘+민첩', kb: .4, hs: .06, groggy: 4, kind: 'slash',
@@ -695,19 +706,19 @@ const BASES = {
     blade: [255, 240, 160], shaft: [80, 90, 130], desc: '찌를 때마다 끝에서 번개가 튀는 창이에요.' },
   wpn_dg_002: { name: '깃털 단검', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, region: 6, min: 13, max: 18, interval: .2, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 2, kind: 'stab', icon: 'wpn_dg_001',
     desc: '천둥 깃털 새의 깃처럼 가벼운 단검이에요.' },
-  arm_bt_004: { mat: 'cloth', name: '구름 걷는 장화', type: '장화', slot: 'feet', req: 1, region: 6, armor: 12, hp: 18, imp: { move: 8 }, color: [180, 190, 220], icon: 'arm_bt_001',
-    desc: '바람을 밟고 걷는 듯 가벼운 장화예요.' },
-  acc_nk_003: { name: '피뢰 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 6, imp: { res_light: 15 }, icon: 'acc_nk_002',
-    desc: '번개를 삼키는 검은 돌을 꿰었어요.' },
+  arm_bt_004: { mat: 'cloth', name: '구름 걷는 장화', type: '장화', slot: 'feet', req: 1, region: 6, armor: 12, hp: 18, imp: { move: 8 }, color: [206, 214, 232], color2: [124, 170, 214], bootTrim: [124, 170, 214], clouds: [236, 240, 250], windCurl: [220, 236, 248], steps: 'gale', icon: 'arm_bt_001',
+    desc: '하늘빛 테를 두른 흰 가죽 장화예요. 발목엔 바람 자락이 감아 돌고, 발밑엔 뭉게구름이 받쳐 줘요. 걸음마다 작은 바람 회오리가 일어요.' },   // 마법사 폭풍 (12/12)
+  acc_nk_003: { name: '피뢰 목걸이', type: '목걸이', slot: 'neck', req: 1, region: 6, accent: [130, 200, 255], chain: [30, 28, 36], boltStone: [130, 200, 255], imp: { res_light: 15 }, icon: 'acc_nk_002',
+    desc: '번개를 삼키는 매끈한 검은 돌을 검은 끈에 꿰었어요. 돌 속에서 푸른 번개 결이 기어다니고, 둘레로 정전기가 탁탁 튀어요.' },   // 마법사 폭풍 (12/12)
   // 별빛 틈 (region 7)
   wpn_2h_003: { name: '별빛 대검', type: '양손검', slot: 'main', hands: 2, req: 1, region: 7, min: 43, max: 60, interval: .52, range: 1.9, stat: '힘', kb: 1, hs: .1, groggy: 12, kind: 'cleave', imp: { fire: 5, cold: 5, light: 5 }, icon: 'wpn_2h_002',
     blade: [230, 210, 255], desc: '깨진 밤하늘 조각을 벼린 대검이에요. 세 속성이 고루 실려요.' },
   wpn_bw_005: { name: '별자리 활', type: '활', slot: 'main', hands: 2, req: 1, region: 7, min: 27, max: 37, interval: .42, range: 11, stat: '민첩', kb: .25, hs: .03, groggy: 4, kind: 'shoot', icon: 'wpn_bw_003',
     desc: '활대에 별자리가 새겨져 있어요. 가장 멀리 날아가는 활이에요.' },
-  arm_ch_006: { mat: 'cloth', name: '밤하늘 망토', type: '상의', slot: 'chest', req: 1, region: 7, armor: 30, hp: 70, imp: { res_fire: 8, res_cold: 8, res_light: 8 }, color: [40, 30, 80], color2: [150, 120, 230], icon: 'arm_ch_002',
-    desc: '디더 점이 별처럼 박힌 망토예요. 세 속성을 고루 막아요.' },
-  acc_rl_004: { name: '떠도는 점 결정', type: '유물', slot: 'relic', req: 1, region: 7, imp: { crit: 5, light: 6 }, icon: 'acc_rl_003',
-    desc: '떠도는 점이 흩어지며 남긴 작은 결정이에요.' },
+  arm_ch_006: { mat: 'cloth', name: '밤하늘 망토', type: '상의', slot: 'chest', req: 1, region: 7, armor: 30, hp: 70, imp: { res_fire: 8, res_cold: 8, res_light: 8 }, color: [38, 32, 66], color2: [28, 24, 50], stripe: [34, 28, 58], tabard: false, robeTrim: [150, 120, 230], bell: 1, beltC: [150, 120, 230], legsC: [30, 26, 50], robeSky: [170, 140, 240], starMantle: [80, 64, 146], icon: 'arm_ch_002',
+    desc: '밤하늘을 그대로 지어 입은 듯한 겉옷이에요. 디더 점 같은 별이 박혀 반짝이고, 은하수가 옷자락을 휘감아 천천히 흘러요. 어깨엔 짧은 별밤 자락을 덮었어요. 세 속성을 고루 막아요.' },   // 마법사 틈 (12/12)
+  acc_rl_004: { name: '떠도는 점 결정', type: '유물', slot: 'relic', req: 1, region: 7, accent: [190, 160, 255], dotCrystal: [176, 146, 240], imp: { crit: 5, light: 6 }, icon: 'acc_rl_003',
+    desc: '떠도는 점이 흩어지며 남긴 보랏빛 팔면체 결정이에요. 허리 곁에 떠서 돌다가, 가끔 점으로 흩어졌다 다시 모여요.' },   // 마법사 틈 (12/12)
   // 고유: only bosses drop these, always with the same powers
   uq_ordun: { name: '오르둔의 심장돌', type: '유물', slot: 'relic', req: 1, fixed: 'ordun', imp: { hp: 30, armor: 12, regen: 1.5 },
     desc: '뿌리 거인의 가슴에서 빛나던 돌이에요. 쥐고 있으면 몸이 바위처럼 단단해져요. 뿌리 거인 오르둔에게서만 나와요.' },
@@ -5429,6 +5440,152 @@ AA_DRAW.acc_rl_n08 = K => {   // 식지 않는 숯: 검은 쇠 우리 (위 고�
   for (const x of [12.4, 19.6]) K.tube([[x, 9.6], [x + (x - 16) * .25, 18], [x, 27.4]], .6, 'iron', { lift: .3 });   // 앞 살
   K.shape(aaEll(16, 27.6, 6.6, 2), 'iron', { n: 'dome', bevel: .6, lift: .2, shine: .6, sharp: 6 });   // 바닥
   for (const [x, y, k] of [[24.4, 12, 4], [8, 14, 3], [25.6, 6.6, 3], [6.6, 8, 2]]) K.px(x, y, 'lava', k);
+};
+// ── 마법사 · 폭풍·틈 구간 (별빛 두건·별무늬 법복·밤하늘 망토·별실 장갑·구름 걷는 장화·별걸음 신·별밤 망토·천둥 고리·별 고리·피뢰 목걸이 둘·별무리 목걸이·병 속의 번개·떨어진 별 부스러기·떠도는 점 결정) ──
+const aaStar4 = (K, x, y, r, m, k = 5) => { K.line(x - r, y, x + r, y, m, k - 1).line(x, y - r, x, y + r, m, k - 1); K.px(x, y, m, k); };   // 네 갈래 별 (가는 빛살)
+const aaBoltM = (K, pts, m = 'sky', k = 5) => { for (let i = 1; i < pts.length; i++) K.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], m, k); };   // 번개 줄기
+AA_DRAW.arm_hd_n10 = K => {   // 별빛 두건: 깊은 밤빛 두건 (뒤로 뾰족하게 늘어진 끝에 매단 작은 별), 은실로 수놓은 별, 얼굴 둘레 은 테, 초승달 걸쇠
+  K.tube([[22, 8], [26.4, 11], [28.4, 16], [28, 21]], t => 3.4 - t * 2.6, 'night', { lift: -.1, tex: aaFelt });   // 늘어진 두건 끝
+  K.line(28, 21, 28.2, 23.6, 'silver', 3); aaStar(K, 28.2, 25.4, 'gold', false);
+  K.shape(aaPoly([[7, 20], [25, 20], [28, 25], [29, 29], [24, 30.6], [16, 31], [8, 30.6], [3, 29], [4, 25]]), 'night', { n: 'cylx', bevel: 1, tex: aaFelt, lift: -.06 });   // 어깨 자락
+  K.shape(aaOr(aaAnd(aaEll(16, 13.6, 10, 11.4), aaRect(0, 0, 32, 14)), aaPoly([[6, 13.4], [26, 13.4], [25.4, 22], [6.6, 22]])), 'night', { n: (x, y) => { const u = (x - 16) / 10.8, v = Math.min(0, (y - 14) / 11.8); return [u, v, Math.sqrt(Math.max(.05, 1 - u * u - v * v))]; }, bevel: 1.2, tex: aaFelt });   // 머리
+  K.shape(aaAnd(aaEll(16, 16, 6.8, 7.6), aaNot(aaEll(16, 16.2, 5, 5.8))), 'silver', { n: 'dome', bevel: 0, lift: .12, shine: .6 });   // 얼굴 둘레 은 테
+  K.shape(aaEll(16, 16.2, 5, 5.8), 'shadow', { n: 'flat', bevel: 0, edge: false, tex: (x, y) => (y > 19 ? -.2 : 0) });   // 그늘진 얼굴
+  for (const x of [13.8, 18.2]) K.px(x, 16.4, 'sky', 5);   // 그늘 속 눈빛
+  for (const [x, y, r] of [[9, 9, 1.6], [21.6, 6.6, 2], [24.4, 14.6, 1.4], [7.6, 17.4, 1.2], [12.4, 4.4, 1.2], [22.6, 26, 1.4], [9.6, 27, 1.2]]) aaStar4(K, x, y, r, 'silver', 5);   // 은실 별
+  K.shape(aaAnd(aaEll(16, 24.4, 2.4, 2.4), aaNot(aaEll(17.2, 23.6, 2, 2))), 'gold', { n: 'flat', bevel: 0, lift: .3 });   // 초승달 걸쇠
+};
+AA_DRAW.arm_ch_n10 = K => {   // 별무늬 법복: 깊은 보랏빛 법복 (은빛 앞섶·단 테), 은실로 수놓은 네 갈래 별 여럿, 허리의 은 끈
+  aaRobeZ(K, 'night', 'silver', { belt: 'silver', under: 'night2' });
+  for (const [x, y, r] of [[8, 14.6, 1.4], [22.6, 13.4, 1.6], [10.4, 22.6, 1.6], [21, 25.4, 1.4], [6.6, 27.4, 1.2], [25.6, 20, 1.2], [13, 28.4, 1], [18.6, 18.4, 1]]) aaStar4(K, x, y, r, 'silver', 5);
+  for (const [x, y] of [[5, 19], [27, 27.4], [11.6, 17.4], [24, 29.4]]) K.px(x, y, 'lilac', 4);
+};
+AA_DRAW.arm_ch_006 = K => {   // 밤하늘 망토: 밤하늘을 그대로 지은 듯한 검푸른 겉옷 (디더 점처럼 박힌 별), 가로지르는 은하수 띠, 어깨를 덮은 짧은 망토 자락과 보랏빛 테
+  const body = aaRobeZ(K, 'night2', 'lilac', { belt: 'lilac', under: 'night2' });
+  K.shape(aaAnd(body, (x, y) => Math.abs(y - 21 + (x - 16) * .55) < 2.6 + Math.sin(x * .9) * .8), 'lilac', { n: 'flat', bevel: 0, lift: .02, edge: false, tex: (x, y) => (aaHash(x | 0, y | 0) > .5 ? -.25 : -.45) });   // 은하수 띠
+  K.shape(aaAnd(body, (x, y) => aaHash(x | 0, y | 0) > .9), 'snow', { n: 'flat', bevel: 0, lift: .05, edge: false, tex: (x, y) => (aaHash(y | 0, x | 0) > .5 ? .2 : -.2) });   // 디더 별
+  K.shape(aaPoly([[7, 6.4], [25, 6.4], [28.4, 13.4], [24.4, 15.4], [16, 16], [7.6, 15.4], [3.6, 13.4]]), 'night2', { n: 'cylx', bevel: 1, lift: .2, tex: aaFelt });   // 어깨 망토 자락
+  K.line(3.8, 13.6, 7.6, 15.6, 'lilac', 4).line(7.6, 15.6, 16, 16.2, 'lilac', 4).line(16, 16.2, 24.4, 15.6, 'lilac', 4).line(24.4, 15.6, 28.2, 13.6, 'lilac', 4);
+  for (const [x, y, r] of [[9.4, 10.4, 1.4], [21.4, 11.6, 1.2]]) aaStar4(K, x, y, r, 'snow', 5);
+  K.shape(aaEll(16, 7.6, 1.8, 1.8), 'lilac', { n: 'dome', bevel: .3, lift: .45, shine: 1, sharp: 8 });   // 별 구슬 걸쇠
+};
+AA_DRAW.arm_gl_n10 = K => {   // 별실 장갑: 보랏빛 비단 장갑 (손등에 은실 별자리), 은 테 소맷부리, 검지 끝에서 길게 풀려나온 별실과 그 끝의 작은 별
+  const fing = [[[9.8, 14], [9.2, 9], [9.2, 5.4]], [[12.6, 12.8], [12.4, 6.6], [12.4, 2.6]], [[15.6, 12.8], [15.8, 6.6], [16, 2.8]], [[18.4, 13.6], [19.2, 9], [19.8, 5.6]]];
+  fing.forEach((p, i) => K.tube(p, 1.25, 'lilac', { lift: i === 0 || i === 3 ? -.1 : 0, ring: t => (t > .5 && t < .56 ? -.3 : 0) }));
+  K.tube([[8.8, 19], [6, 16.4], [4.8, 13]], [1.6, 1.2], 'lilac', { lift: -.08 });
+  K.shape(aaPoly([[8.2, 12.4], [20, 12.4], [19.8, 19.8], [14.6, 21], [8.8, 19.8]]), 'lilac', { n: 'dome', bevel: 1.4, lift: -.02 });
+  K.shape(aaPoly([[9.4, 20.4], [19.6, 20], [21, 27.4], [8, 27.6]]), 'lilac', { n: 'cylx', bevel: 1, lift: -.08, tex: (x, y) => (y % 3 === 0 ? -.12 : 0) });
+  K.shape(aaPoly([[6.6, 26.4], [22.2, 26.2], [23.4, 30.6], [5.4, 30.8]]), 'night', { n: 'cylx', bevel: .8, lift: .02 }); K.line(6.6, 26.6, 22.2, 26.4, 'silver', 4).line(5.6, 30.6, 23.2, 30.4, 'silver', 3);   // 은 테 소맷부리
+  const C = [[11.4, 14.6], [14, 16.4], [16.6, 14.4], [17.6, 18.4]]; aaBoltM(K, C, 'silver', 3); for (const [x, y] of C) K.px(x, y, 'snow', 5);   // 손등 별자리
+  for (let i = 0; i < 9; i++) { const t = i / 8; K.px(12.4 + t * 13 + Math.sin(t * 6) * 1.4, 2.2 - t * .6 + t * t * 8, 'silver', i % 2 ? 3 : 4); }   // 풀려나온 별실
+  aaStar(K, 26.4, 9.6, 'gold', true);
+};
+AA_DRAW.arm_bt_004 = K => {   // 구름 걷는 장화 (두 짝): 하늘빛 도는 흰 가죽 장화, 발목을 감아 도는 바람 자락, 발밑을 받친 뭉게구름
+  const one = (dx, dy, lift) => { const X = x => x + dx, Y = y => y + dy;
+    K.shape(aaPoly([[X(4), Y(2.6)], [X(11.4), Y(2.6)], [X(11.8), Y(11.4)], [X(17.4), Y(13.4)], [X(21.4), Y(14.6)], [X(21.6), Y(17.4)], [X(3.6), Y(17.4)], [X(3.4), Y(9)]]), 'snow', { n: 'cylx', bevel: 1.4, lift: lift - .02, tex: (x, y) => (y % 4 === 0 ? -.08 : 0) });
+    K.shape(aaPoly([[X(3.2), Y(1.4)], [X(12), Y(1.4)], [X(12.2), Y(4.2)], [X(3), Y(4.2)]]), 'sky', { n: 'cylx', bevel: .6, lift: lift + .1 });   // 하늘빛 목 테
+    K.tube([[X(2.6), Y(8.6)], [X(7.6), Y(6.6)], [X(12.6), Y(8)], [X(15.4), Y(6.2)]], .55, 'ice', { lift: lift + .3 });   // 감아 도는 바람 자락
+    aaMistPuff(K, [[X(5.4), Y(18), 3.4, 2], [X(11), Y(18.6), 3.6, 1.8], [X(17), Y(18.2), 3.4, 2], [X(21.4), Y(17.4), 2.4, 1.6]], { mat: 'snow', lift: lift + .2 });   // 발밑 구름
+  };
+  one(8, -.4, -.22); one(1.4, 10.4, 0);
+  for (const [x0, y0, x1, y1] of [[24, 4, 29.6, 2.6], [25.6, 7.2, 30.4, 6.6]]) K.line(x0, y0, x1, y1, 'ice', 4);   // 바람 줄
+};
+AA_DRAW.arm_bt_n10 = K => {   // 별걸음 신 (두 짝): 깊은 보랏빛 천 신, 말려 올라간 코끝에 매단 금빛 별, 발등에 은실 별, 밑창 둘레에 떨어지는 별가루
+  const one = (dx, dy, lift) => { const X = x => x + dx, Y = y => y + dy;
+    K.shape(aaPoly([[X(3.6), Y(10.6)], [X(10.6), Y(10.2)], [X(12), Y(13.2)], [X(16.6), Y(14.8)], [X(20.6), Y(15)], [X(22.8), Y(13.6)], [X(23.4), Y(16.2)], [X(21.4), Y(18.6)], [X(4), Y(18.6)], [X(3), Y(15)]]), 'night', { n: 'cylx', bevel: 1.4, lift: lift - .02, tex: aaFelt });
+    K.tube([[X(22), Y(14.6)], [X(24.4), Y(12.4)], [X(24.4), Y(10)], [X(22.6), Y(9.2)]], t => 1.4 - t * .7, 'night', { lift: lift + .1 });   // 말린 코
+    aaStar(K, X(22.2), Y(8.6), 'gold', true);   // 코끝의 금빛 별
+    K.shape(aaPoly([[X(3.4), Y(17.6)], [X(22), Y(17.6)], [X(21.2), Y(19.6)], [X(3.8), Y(19.6)]]), 'silver', { n: 'flat', ty: .3, bevel: 0, lift });
+    K.shape(aaPoly([[X(2.8), Y(8)], [X(11.2), Y(7.6)], [X(11), Y(11.2)], [X(3.2), Y(11.6)]]), 'night', { n: 'cylx', bevel: 1, lift: lift + .2, tex: aaFold(1.6) }); K.line(X(2.8), Y(8.2), X(11.2), Y(7.8), 'silver', 4);
+    aaStar4(K, X(15.4), Y(16.4), 1.4, 'silver', 5);
+  };
+  one(6.4, -2.6, -.22); one(-.6, 9.6, 0);
+  for (const [x, y, k] of [[26.6, 27.4, 5], [28.6, 24.6, 4], [25.2, 23, 3], [29.4, 29.4, 3]]) K.px(x, y, k > 4 ? 'gold' : 'lilac', k);   // 별가루
+};
+AA_DRAW.arm_ck_n12 = K => {   // 별밤 망토: 밤하늘을 오려 낸 망토 (등 뒤에서), 천 속에 흐르는 은하수와 반짝이는 별, 보랏빛으로 타는 가장자리, 세운 깃과 별 구슬 걸쇠
+  const cape = aaPoly([[10.4, 7.4], [21.6, 7.4], [25.8, 12], [28, 27], [28.6, 30.4], [3.4, 30.4], [4, 27], [6.2, 12]]);
+  K.shape(cape, 'night2', { n: 'cylx', bevel: 1.2, tex: (x, y) => aaFold(1.1)(x, y) * (y > 14 ? 1.2 : .4) });
+  K.shape(aaAnd(cape, (x, y) => Math.abs(y - 19 - (x - 16) * .7) < 2.4 + Math.sin(y * .8) * .9), 'lilac', { n: 'flat', bevel: 0, lift: .02, edge: false, tex: (x, y) => (aaHash(x | 0, y | 0) > .55 ? -.2 : -.45) });   // 은하수
+  K.shape(aaAnd(cape, (x, y) => aaHash(x | 0, y | 0) > .92 && y > 11), 'snow', { n: 'flat', bevel: 0, lift: .05, edge: false });   // 별
+  for (const [x, y, r] of [[9, 16, 1.6], [21.4, 23.6, 1.8], [13.6, 26, 1.2], [23.4, 14, 1.2]]) aaStar4(K, x, y, r, 'snow', 5);
+  K.shape(aaAnd(cape, (x, y) => y > 28.6 || x < 4.8 + (y - 12) * .02 || x > 27.2 - (12 - y) * .02 + (y > 12 ? (y - 12) * .07 : 0)), 'lilac', { n: 'flat', bevel: 0, lift: .08, edge: false, tex: (x, y) => (aaHash(x | 0, y | 0) > .5 ? .2 : -.1) });   // 보랏빛 가장자리
+  K.shape(aaPoly([[9.6, 4.4], [22.4, 4.4], [23.4, 9.4], [16, 10.4], [8.6, 9.4]]), 'night', { n: 'cylx', bevel: .8, lift: .2 });   // 세운 깃
+  K.shape(aaEll(16, 9.4, 2, 2), 'lilac', { n: 'dome', bevel: .4, lift: .45, shine: 1, sharp: 8 });
+};
+AA_DRAW.acc_rg_n09 = K => {   // 천둥 고리: 번개 무늬를 새긴 구리 가락지, 가운데 박힌 푸른 번개 돌, 돌에서 튀는 갈래 번개
+  aaRing(K, 16, 21, 2.4, [9, 5.2], [7.2, 3.6], 'copper', { shine: 1, sharp: 7 });
+  aaBoltM(K, [[9.4, 19.4], [11, 21.4], [12.4, 19.8], [14, 22.2]], 'sky', 4); aaBoltM(K, [[18, 22.2], [19.6, 19.8], [21, 21.4], [22.6, 19.4]], 'sky', 4);   // 새긴 번개 무늬
+  K.shape(aaRRect(16, 15.6, 7.4, 3, 1, 0), 'copper', { n: 'cyly', bevel: .5, lift: .1 });
+  K.shape(aaPoly([[16, 6.6], [20.4, 11.4], [16, 16.2], [11.6, 11.4]]), 'sky', { n: 'dome', bevel: .8, lift: .2, shine: 1, sharp: 9 });   // 번개 돌
+  aaBoltM(K, [[15, 9.4], [17, 11], [15.4, 12], [17, 14]], 'snow', 5);
+  aaBoltM(K, [[20.4, 9], [23, 6.4], [22, 5], [25.4, 2]], 'sky', 5); aaBoltM(K, [[11.6, 9], [9.4, 7], [10.2, 5.4], [6.6, 3.2]], 'sky', 4); aaBoltM(K, [[22, 12.6], [25.6, 13], [27.4, 11]], 'sky', 4);   // 튀는 번개
+  K.px(25.4, 2, 'snow', 5).px(6.6, 3.2, 'snow', 4);
+};
+AA_DRAW.acc_rg_n10 = K => {   // 별 고리: 은 가락지 위에 별 모양으로 깎은 별빛 보석, 보석 둘레를 도는 작은 별 둘
+  aaRing(K, 16, 22, 2.4, [9, 5.2], [7.2, 3.6], 'silver', { shine: 1, sharp: 7 });
+  K.shape(aaRRect(16, 16.8, 7, 2.8, 1, 0), 'silver', { n: 'cyly', bevel: .5, lift: .1 });
+  const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6.2; pts.push([16 + Math.cos(a) * r, 10.4 + Math.sin(a) * r]); }
+  K.shape(aaPoly(pts), 'gold', { n: 'dome', bevel: 1, lift: .25, shine: 1, sharp: 9, tex: (x, y) => .25 - Math.hypot(x - 15, y - 9) * .06 });   // 별 보석
+  K.px(14.6, 8.6, 'snow', 5);
+  for (const [x, y] of [[25.4, 6.4], [6.2, 14.6]]) aaStar4(K, x, y, 1.4, 'lilac', 5);
+  for (let i = 0; i < 7; i++) { const a = -.6 + i * .32; K.px(16 + Math.cos(a) * 10.6, 10.4 + Math.sin(a) * 4.6 - 1, 'lilac', 2); }   // 도는 자취
+};
+AA_DRAW.acc_nk_n09 = K => {   // 피뢰 목걸이 (구리 막대): 구리 사슬에 매단 끝이 뾰족한 구리 피뢰침, 몸통을 감은 구리 줄, 끝에 내려앉은 작은 번개
+  const cord = t => { const a = Math.PI * (1 - t); return [16 + Math.cos(a) * 12.4, 1 + Math.sin(a) * 11]; };
+  for (let k = 0; k < 18; k++) { const [x, y] = cord(k / 17); K.shape(aaEll(x, y, .9, .9), 'copper', { n: 'dome', bevel: .3, lift: .05, shine: .6 }); }   // 구리 사슬
+  K.shape(aaEll(16, 13.6, 2.2, 1.6), 'copper', { n: 'dome', bevel: .5, lift: .2, shine: 1, sharp: 7 });   // 고리
+  K.shape(aaPoly([[14.6, 15], [17.4, 15], [17, 26], [16, 30.4], [15, 26]]), 'copper', { n: 'cylx', bevel: .6, lift: .2, shine: 1, sharp: 8 });   // 피뢰침
+  for (let y = 16.4; y < 25; y += 1.6) K.line(14.6, y, 17.4, y + .8, 'brass', 4);   // 감은 구리 줄
+  K.shape(aaEll(16, 15.6, 2.4, 1.2), 'brass', { n: 'cyly', bevel: .3, lift: .3, shine: 1 });
+  aaBoltM(K, [[22.4, 22], [20, 25.4], [21.4, 26.4], [17.2, 30]], 'sky', 5); aaBoltM(K, [[10, 24], [12.6, 26.6], [11.2, 27.6], [15, 30]], 'sky', 4);   // 내려앉은 번개
+  K.px(16, 30.6, 'snow', 5);
+};
+AA_DRAW.acc_nk_003 = K => {   // 피뢰 목걸이 (검은 돌): 검은 끈에 꿴 매끈한 검은 돌, 돌 속을 기어다니는 푸른 번개 결, 둘레에 이는 작은 정전기
+  const cord = t => { const a = Math.PI * (1 - t); return [16 + Math.cos(a) * 12.4, 1 + Math.sin(a) * 11]; };
+  const pts = []; for (let k = 0; k <= 12; k++) pts.push(cord(k / 12));
+  K.tube(pts, .55, 'jet', { lift: .05 });
+  for (const t of [.3, .7]) { const [x, y] = cord(t); K.shape(aaEll(x, y + .3, 1.3, 1.3), 'sky', { n: 'dome', bevel: .4, lift: .15, shine: 1 }); }
+  K.line(16, 12, 16, 14.6, 'jet', 4);
+  K.shape(aaEll(16, 21, 6.4, 7), 'obsidian', { n: 'dome', bevel: 1.4, lift: .1, shine: 1, sharp: 7 });   // 검은 돌
+  aaBoltM(K, [[13, 17], [15.6, 19.6], [14.4, 21.4], [17.4, 23.4], [16.4, 25.6]], 'sky', 5); aaBoltM(K, [[15.6, 19.6], [19, 18.4]], 'sky', 4); aaBoltM(K, [[17.4, 23.4], [19.6, 24.4]], 'sky', 3);   // 기어다니는 번개 결
+  for (const [x, y, k] of [[8.4, 18, 4], [23.6, 16.4, 4], [9.4, 26, 3], [22.6, 27.4, 3]]) K.px(x, y, 'sky', k);   // 정전기
+  K.px(13.6, 17.6, 'snow', 5);
+};
+AA_DRAW.acc_nk_n10 = K => {   // 별무리 목걸이: 가는 은사슬에 줄지어 매단 별 보석 다섯 (가운데가 가장 크고, 하나씩 반짝)
+  const cord = t => { const a = Math.PI * (1 - t); return [16 + Math.cos(a) * 12.4, 1 + Math.sin(a) * 12]; };
+  const pts = []; for (let k = 0; k <= 14; k++) pts.push(cord(k / 14));
+  K.tube(pts, .45, 'silver', { lift: .05, shine: 1 });
+  const star = (x, y, R, m) => { const P = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * .44 : R; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } K.shape(aaPoly(P), m, { n: 'dome', bevel: .6, lift: .3, shine: 1, sharp: 9 }); };
+  for (const [t, R, m] of [[.3, 2.6, 'lilac'], [.4, 3, 'sky'], [.6, 3, 'sky'], [.7, 2.6, 'lilac']]) { const [x, y] = cord(t); K.line(x, y, x, y + 2, 'silver', 3); star(x, y + 3.6, R, m); }
+  K.line(16, 13, 16, 15.4, 'silver', 4); star(16, 20.4, 5.4, 'gold'); K.px(14.8, 19, 'snow', 5);
+  aaStar4(K, 25.6, 24.6, 1.4, 'snow', 5); aaStar4(K, 6.4, 22.4, 1.2, 'snow', 4);
+};
+AA_DRAW.acc_rl_n09 = K => {   // 병 속의 번개: 코르크로 막은 둥근 유리병 속에 갇혀 갈래갈래 번쩍이는 번개, 병목에 감은 구리 줄, 병 밖으로 새는 작은 불꽃
+  K.shape(aaRRect(16, 5.2, 5.4, 3.6, 1, 0), 'wool', { n: 'cyly', bevel: .6, lift: .2 });   // 코르크
+  K.shape(aaRRect(16, 8.6, 4.4, 3.6, .6, 0), 'ice', { n: 'cyly', bevel: .4, lift: .1, shine: 1 });   // 병목
+  K.line(13.6, 8, 18.4, 8.8, 'copper', 4).line(13.6, 9.6, 18.4, 10.4, 'copper', 4);   // 구리 줄
+  K.shape(aaEll(16, 19.6, 9.4, 9.4), 'storm', { n: 'dome', bevel: 1.2, lift: 0, tex: (x, y) => .1 - Math.hypot(x - 16, y - 19.6) * .04 });   // 병 속 먹구름
+  aaBoltM(K, [[15, 11.6], [17.6, 15.4], [14.6, 18], [18.4, 21.6], [15.6, 25], [17.6, 28]], 'snow', 5); aaBoltM(K, [[17.6, 15.4], [21.6, 16.6], [23.4, 20]], 'sky', 5); aaBoltM(K, [[14.6, 18], [10.6, 20.4], [9.6, 24]], 'sky', 4); aaBoltM(K, [[18.4, 21.6], [21, 25.6]], 'sky', 4);   // 번개
+  K.shape(aaAnd(aaEll(16, 19.6, 9.4, 9.4), aaNot(aaEll(16.6, 20.2, 8.4, 8.4))), 'ice', { n: 'flat', bevel: 0, lift: .2, edge: false, tex: (x, y) => (x < 16 ? .2 : -.2) });   // 유리 테
+  K.px(11, 14, 'snow', 5).px(10.2, 15.4, 'snow', 4).px(12, 13, 'snow', 4);   // 유리 빛
+  aaBoltM(K, [[24.6, 12], [27, 9.6], [26.4, 8], [28.6, 5.6]], 'sky', 4);   // 새는 불꽃
+};
+AA_DRAW.acc_rl_n10 = K => {   // 떨어진 별 부스러기: 하늘에서 떨어져 부서진 별 조각 셋 (금빛으로 빛나는 날카로운 결정), 조각 둘레의 반짝이는 별가루
+  for (const [cx, cy, s, a] of [[13, 19, 7.4, -.3], [22.4, 12.4, 5, .5], [21.6, 25, 4.4, -.9]]) {
+    const pts = [[0, -1], [.5, -.2], [.32, .8], [-.36, .7], [-.5, -.1]].map(([x, y]) => [cx + (x * Math.cos(a) - y * Math.sin(a)) * s, cy + (x * Math.sin(a) + y * Math.cos(a)) * s]);
+    K.shape(aaPoly(pts), 'gold', { n: 'dome', bevel: .8, lift: .2, shine: 1, sharp: 9, tex: (x, y) => (Math.hypot(x - cx, y - cy) < s * .3 ? .3 : 0) });   // 별 조각
+    K.line(pts[0][0], pts[0][1], (pts[2][0] + pts[3][0]) / 2, (pts[2][1] + pts[3][1]) / 2, 'gold', 5);
+  }
+  for (const [x, y, k] of [[6, 9, 5], [27.4, 21, 4], [8.6, 28.4, 4], [27, 5, 3], [17, 7, 3], [4.6, 20.4, 3]]) K.px(x, y, k > 4 ? 'snow' : 'gold', k);
+  aaStar4(K, 6, 9, 1.4, 'gold', 5); aaStar4(K, 27.4, 21, 1.2, 'gold', 4);
+};
+AA_DRAW.acc_rl_004 = K => {   // 떠도는 점 결정: 공중에 뜬 보랏빛 팔면체 결정 (면마다 디더 무늬), 아래 끝이 점으로 흩어지며 떨어지고 다시 모여드는 빛 알갱이
+  const top = [[16, 2.6], [24.4, 13.6], [16, 16.4], [7.6, 13.6]], bot = [[7.6, 13.6], [16, 16.4], [24.4, 13.6], [16, 25]];
+  K.shape(aaPoly(top), 'lilac', { n: (x, y) => [x < 16 ? -.5 : .4, -.6, .7], bevel: .6, lift: .1, shine: 1, sharp: 8, tex: (x, y) => ((x + y) % 2 && x > 16 ? -.25 : 0) });   // 위 면
+  K.shape(aaPoly(bot), 'night', { n: (x, y) => [x < 16 ? -.5 : .4, .5, .7], bevel: .6, lift: .1, tex: (x, y) => ((x + y) % 2 ? .3 : 0) - (aaHash(x | 0, y | 0) < (y - 16) / 12 ? .4 : 0) });   // 아래 면 (디더로 흩어짐)
+  K.line(16, 2.6, 16, 16.4, 'lilac', 5);
+  for (const [x, y, k] of [[14.4, 26.6, 4], [17.6, 27.4, 3], [15.4, 28.8, 4], [12.6, 28, 2], [19.4, 29.6, 3], [16.6, 30.6, 2], [11.4, 30.4, 2]]) K.px(x, y, 'lilac', k);   // 흩어지는 점
+  for (const [x, y, k] of [[5, 6, 4], [27, 5.4, 3], [26.6, 22, 3], [5.6, 21, 3]]) K.px(x, y, 'lilac', k);   // 모여드는 점
 };
 function iconPixels(baseId) {
   { const aa = armorArt(baseId); if (aa) return aa; }   // 방어구·장신구 중 따로 그린 것 (12/10)

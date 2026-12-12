@@ -602,3 +602,13 @@
 - SKILL_LOOK: th_shaft a(spear-sweep) 뺌, th_leg c·p 뺌, th_vault a 'heavy-landing' → h 'blunt-hit', th_javelin c·p 뺌, th_u_dragon p 뺌.
 - 도감: GAL_SK_DIST th_shaft 2.4·th_leg 3.4, MULTI_DUMMY th_javelin(넷, 번개가 옮겨 다님)·th_vault(둘, 길 위), 간격 표, 스킬을 바꾸면 G.xfx도 비움(꽂힌 창이 다음 스킬 GIF에 남던 것).
 - 시험: /tmp 하네스(train.html forest1 wpn_sp_n01, 다섯 스킬 차례로 17번) 오류 없음.
+
+## 12/12 스킬 모션 피드백 4묶음: 지팡이 (화염구·바위 솟기·화염 방사·회오리)
+- 지팡이 몸짓: sfMove = dgMove + mv.two .4(두 손으로 쥠). SF_REST(쉬는 자세)·SF_AIM(두 손으로 앞으로 겨눠 버티기), sfTip = p.tipW(머리 돌 자리)
+- 픽셀 불꽃 덩이(새 공용): stepFirePuffs·drawFirePuffs(덩이 {x,y,z,v*,t,life,r0,r1,dr 끌림,dz,up 부력,sm 연기 시간,hot}: 흰 심 → 노랑 → 주황 → 붉게 식으며 부풀다 잿빛 연기(FLM_SMOKE), 늙은 덩이부터 깊이 비교로 칠함). firePool() = 화염구가 쓰는 xfx 'fpool'(꼬리·모으던 불·폭발 덩이가 식는 웅덩이, 비면 사라짐)
+- 화염구(sf_fire) "모아쏘고 터지는거": sfFireball — 지팡이를 앞으로 내밀어 SF_FB_T(.46초) 동안 머리 돌 앞에 불을 모음(xfx 'fbcharge': 커지는 불 덩이·빨려 드는 불티, 모으는 동안 조준 따라 돎) → 내질러 쏨(불티·흔들림). 불덩이 drawFireball도 덩이(흰 심 + 식는 꼬리), 크기 .32 → .42. fireballBoom: big-explosion·fire-ring·shock(고리) 대신 덩이 폭발(섬광 + 사방 15 + 솟는 기둥 6 → 연기) + xfx 'fbblast'(그을린 땅 SCORCH_C·식어 가는 불씨·잔불) + 맞은 적 burning. 피해·반경 그대로
+- 바위 솟기(sf_spike) "극혐": sfSpike/sfQuake — 두 손으로 머리 위로 들었다 밑동으로 쿵(.34), 땅이 앞으로 갈라지고(xfx 'fissure', 땅 깊이로 칠함) 굵은 바위 기둥 6개가 .065초씩 차례로 솟음(G.spikes rock 판 rockPillar: th 2.6 두께·위 두 단 좁아지는 머리, 뒤로 갈수록 크고 마지막은 양옆까지). 벽 앞에서 멈춤. 걸린 적 100%·그로기 +25R 그대로 + fsLaunch(.8). earth-spike·shock 고리 뺌. 도감에도 drawSpikes 부름
+- 화염 방사(sf_flame) "모션 고도화": sfFlame — 두 손으로 앞으로 겨눠 버팀(.07초마다 반동 떨림), 놓으면 .25초에 거두며 머리 돌에서 김. 불길은 fire-breath pfx 대신 xfx 'flamer'(초당 120 덩이, 조준을 돌리면 휨, 벽에 닿으면 옆으로 퍼짐, 머리 돌이 하얗게 달아오름). chanTick 'flame'은 조준·피해·불티만, 불길은 밀어내지 않음(맞은 적 vx·vy 되돌림)
+- 회오리(sf_twister) "몹 따라가게": 가장 가까운 적을 쫓아감(초당 최대 3칸, 8칸 넘게 멀어지거나 죽으면 다음 적). 땅을 골라 쏘면(aim.js aimPoint) 그 자리에서, 적을 겨눈 채면 지팡이 앞 1.6칸에서 일어나 그 적에게 달려감. 지대(G.fields)·tornado·leaf-storm pfx(follow)·흙먼지가 같이 움직임, 지대 고리 점선은 f.tw면 안 그림. SKILL_LOOK sf_twister f 뺌(직접 띄움)
+- SKILL_LOOK: sf_fire·sf_flame p 뺌, sf_spike a·p 뺌. 도감 GAL_SK_DIST sf_fire 4.2·sf_spike 3.2·sf_flame 2.6·sf_twister 4.4, 간격 sf_fire 2.6·sf_spike 2.1·sf_flame 3.2·sf_twister 4.6. GIF 넷 다시 찍음, 앞뒤 비교 project-files/skill-feedback/4/
+- 시험: /tmp 하네스(train.html forest1 wpn_st_n01, 네 스킬 차례로 19번) 오류 없음

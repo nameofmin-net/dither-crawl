@@ -6685,29 +6685,26 @@ XFX_DRAW.dizzy = f => {
 // ── 법사 (12/1): 화염구·서리 고리·돌풍·연쇄 번개를 평타와 다르게. 맞는 순간 흔들림·소리를 크게
 const staffTip = () => { const p = G.player; return [p.x + Math.cos(p.yaw) * .7, p.y + Math.sin(p.yaw) * .7, 1.5]; };
 // 화염구: 지팡이 끝에 불이 확 모였다가 큰 불덩이(꼬리 불꽃·불티)가 날아가 터져요. 폭발·불고리·숯 조각·흔들림
-function fireballBoom(x, y, mult) {
-  pfx('big-explosion', x, y, { r: 1.5, life: 1.3, palette: ELEM_PAL.fire });
-  pfx('fire-ring', x, y, { z: 0, r: 1.7, life: .8, palette: ELEM_PAL.fire });
-  shock(x, y, { r: 1.8, col: [255, 150, 70] });
-  for (let n = 0; n < 18; n++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; G.sparks.push({ x, y, z: .5 + Math.random() * .6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 5, t: 0, life: .5 + Math.random() * .5, color: n % 3 ? [255, 170, 60] : [255, 235, 150], small: n % 2 === 0 }); }
+function fireballBoom(x, y, mult) {   // 12/12: 고리(fire-ring·shock) 대신 픽셀 불꽃 덩이 폭발(사방·위로 터져 식으며 연기 기둥)·불타는 파편·그을린 땅(xfx 'fbblast': 잔불)
+  const P = firePool().puffs, sd = () => Math.random() * 99;
+  P.push({ x, y, z: .7, vx: 0, vy: 0, vz: 0, t: 0, life: .2, r0: .5, r1: 1.15, sd: sd(), sm: 0 });   // 흰 섬광 덩이
+  for (let n = 0; n < 15; n++) { const a = n / 15 * 6.283 + Math.random() * .4, el = Math.random() * 1.1, v = 5 + Math.random() * 4;   // 사방으로 터지는 덩이
+    P.push({ x, y, z: .5, vx: Math.cos(a) * Math.cos(el) * v, vy: Math.sin(a) * Math.cos(el) * v, vz: Math.sin(el) * v + 1, t: -Math.random() * .04, life: .38 + Math.random() * .3, r0: .2, r1: .35 + Math.random() * .4, sd: sd(), dr: 6, dz: 1, up: 2.6, sm: .45 }); }
+  for (let n = 0; n < 6; n++) { const a = Math.random() * 6.283, v = Math.random() * .8;   // 솟는 불기둥 → 연기 버섯
+    P.push({ x: x + Math.cos(a) * .2, y: y + Math.sin(a) * .2, z: .6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 3, t: -.03 - n * .02, life: .5 + Math.random() * .3, r0: .3, r1: .6, sd: sd(), dr: 3, dz: 1, up: 1.8, sm: .6 }); }
+  xfx({ type: 'fbblast', x, y, life: 2.8, seed: Math.random() * 100 }).tick = fbBlastTick;
+  for (let n = 0; n < 26; n++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 5; G.sparks.push({ x, y, z: .4 + Math.random() * .8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 6, t: 0, life: .6 + Math.random() * .6, color: n % 3 ? [255, 160, 50] : [255, 236, 150], small: n % 2 === 0 }); }
   grit(x, y, 8, [70, 46, 34], 2.6);
-  G.shake = Math.max(G.shake, .3); G.flash = Math.max(G.flash || 0, .1);
+  G.shake = Math.max(G.shake, .36); G.flash = Math.max(G.flash || 0, .12); padRumble(.45, .2, 120);
   sound('fireball_boom');
-  for (const e of foesNear(x, y, 1.8)) { skillHit(e, mult); shove(e, 4); }
+  for (const e of foesNear(x, y, 1.8)) { skillHit(e, mult); shove(e, 4); if (!(e.burnFx > G.time)) { e.burnFx = G.time + 1; pfx('burning', e.x, e.y, { z: 0, r: .6, follow: e, life: 1.1 }); } }
 }
-function castFireball(R) {
-  const p = G.player, sp = ST.fx && ST.fx.split, [tx, ty, tz] = staffTip();
-  startSwing(null);
-  pfx('spell-charge', tx, ty, { z: tz, r: .5, life: .28, palette: ELEM_PAL.fire });
-  burst(tx, ty, tz, 10, [255, 170, 70]); glint(tx, ty, tz, [255, 190, 90], true);
-  for (const da of sp ? [0, -.32, .32] : [0]) { const m = da ? .7 * sp : 1; spellBolt(p.yaw + da, { col: [255, 140, 50], r: da ? .24 : .32, fireball: true, speed: 11, burst: (x, y) => fireballBoom(x, y, 1.7 * R * m) }); }
-}
-function drawFireball(a) {
-  const r = a.r || .32, z = 1.15, fl = Math.sin(G.time * 40 + a.t * 13) * .03;
-  for (const [b, k, c] of [[.9, .75, [255, 120, 40]], [1.6, .55, [230, 78, 30]], [2.3, .38, [180, 48, 26]]]) { const j = (Math.random() - .5) * .08; sphere(a.x - a.dx * b * r - a.dy * j, a.y - a.dy * b * r + a.dx * j, z + .04 * b, r * k + fl, c, 'solid'); }   // 꼬리 불꽃
-  sphere(a.x, a.y, z, r + .06 + fl, [255, 110, 40], 'solid'); sphere(a.x, a.y, z + .02, r * .82, [255, 196, 80], 'gloss'); sphere(a.x - .03, a.y - .03, z + .06, r * .42, [255, 250, 215], 'gloss');
-  for (let n = 0; n < 2; n++) G.sparks.push({ x: a.x - a.dx * r, y: a.y - a.dy * r, z: z + (Math.random() - .3) * r, vx: -a.dx * 2 + (Math.random() - .5) * 1.5, vy: -a.dy * 2 + (Math.random() - .5) * 1.5, vz: 1 + Math.random() * 1.5, t: 0, life: .3 + Math.random() * .2, color: Math.random() < .5 ? [255, 200, 90] : [255, 120, 40], small: true, float: true });
-  if (Math.random() < .25) G.sparks.push({ x: a.x - a.dx * r * 2, y: a.y - a.dy * r * 2, z: z + .2, vx: 0, vy: 0, vz: .8, t: 0, life: .5, color: [90, 80, 80], small: true, float: true });   // 연기
+function drawFireball(a) {   // 12/12: 픽셀 불꽃 덩이 — 흰 심 + 뒤로 흘러 식는 꼬리(웅덩이) + 불티
+  const r = a.r || .32, z = a.fz || 1.15, fl = Math.sin(G.time * 40 + a.t * 13) * .03, P = firePool().puffs;
+  if (a.lastPuff !== G.time) { a.lastPuff = G.time; for (let n = 0; n < 1; n++) { const j = (Math.random() - .5) * r;
+    P.push({ x: a.x - a.dx * r * (.6 + n * .5) - a.dy * j, y: a.y - a.dy * r * (.6 + n * .5) + a.dx * j, z: z + (Math.random() - .5) * r * .5, vx: -a.dx * 1.5 + (Math.random() - .5), vy: -a.dy * 1.5 + (Math.random() - .5), vz: .6, t: 0, life: .13 + Math.random() * .07, r0: r * .8, r1: r * .95, sd: Math.random() * 99, up: 2.4, sm: .12 }); } }
+  drawFirePuffs([{ x: a.x, y: a.y, z, t: .06, life: 1, r0: r * 1.2 + fl, r1: r * 1.2 + fl, sd: a.t * 3, hot: .85 }, { x: a.x + a.dx * .05, y: a.y + a.dy * .05, z: z + .02, t: .01, life: 1, r0: r * .75, r1: r * .75, sd: 5 }], true);
+  if (Math.random() < .6) G.sparks.push({ x: a.x - a.dx * r, y: a.y - a.dy * r, z: z + (Math.random() - .3) * r, vx: -a.dx * 2 + (Math.random() - .5) * 1.5, vy: -a.dy * 2 + (Math.random() - .5) * 1.5, vz: 1 + Math.random() * 1.5, t: 0, life: .3 + Math.random() * .2, color: Math.random() < .5 ? [255, 200, 90] : [255, 120, 40], small: true });
 }
 // 서리 고리: 지팡이를 내리찍는 순간 발밑에서 얼음 고리가 퍼지고, 고리 가장자리를 따라 얼음 가시가 솟아요. 맞은 적은 얼어붙는 빛
 function frostRing(R) {
@@ -6820,17 +6817,6 @@ XFX_DRAW.firelob = f => { const k = f.t / f.life, x = lerp(f.x0, f.x1, k), y = l
   sphere(x, y, z, .2, [255, 120, 40], 'glow'); sphere(x, y, z, .11, [255, 236, 160], 'glow');
   if (Math.random() < .7) G.sparks.push({ x, y, z, vx: 0, vy: 0, vz: .5, t: 0, life: .25, color: [255, 160, 60], small: true, float: true }); };
 // 바위 솟기: 앞으로 바위 다섯이 차례로 땅을 뚫고 솟아요 (뒤로 갈수록 크게). 맞는 건 바위가 솟는 그 순간
-function rockSpikes(R) {
-  const p = G.player, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), hit = new Set(); startSwing(null);
-  sound('sk_earth', .6);
-  for (let k = 1; k <= 5; k++) later(.05 + k * .07, () => {
-    const x = p.x + c * k * 1.2, y = p.y + sn * k * 1.2, big = k === 5;
-    pfx('earth-spike', x, y, { z: 0, r: 1 + k * .1, life: 1.1 });
-    shock(x, y, { r: .9, slam: true, n: 4, dust: 2, crack: 2 }); rocks(x, y, big ? 7 : 3, { v: 2.4, vz: big ? 6 : 4.5 }); grit(x, y, 4, DIRT, 1.1);
-    sound(big ? 'rubble' : 'crush', big ? .7 : .35); G.shake = Math.max(G.shake, .1 + k * .03);
-    for (const e of foesNear(x, y, 1)) if (!hit.has(e)) { hit.add(e); skillHit(e, 1 * R, 25 * R); e.z = Math.max(e.z || 0, .25); }
-  });
-}
 // 얼음 갑옷: 몸에서 얼음 결정이 솟았다 부서지며 입혀지고, 6초 동안 얼음 조각 여섯이 몸 둘레를 돌아요
 function iceArmor(R) {
   const p = G.player; p.drT = 6; p.drK = Math.min(.5, .3 * R); p.iceArmorT = 6; buffRing([170, 225, 255], 26);
@@ -6848,16 +6834,28 @@ function drawIceArmor(p) {
   }
   if (Math.random() < .25) { const a = Math.random() * 6.283; G.sparks.push({ x: p.x + Math.cos(a) * .6, y: p.y + Math.sin(a) * .6, z: .3 + Math.random() * 1.4, vx: 0, vy: 0, vz: -.4, t: 0, life: .5, color: [210, 240, 255], small: true, float: true }); }
 }
-// 회오리: 조준한 곳에 소용돌이가 일어 둘레의 흙먼지·잎이 빨려 들어가고, 바람 소리가 이어져요
+// 회오리: 소용돌이가 일어 둘레의 흙먼지·잎이 빨려 들어가고, 바람 소리가 이어져요.
+// 12/12 "몹 따라가게": 회오리가 가까운 적을 쫓아가요(초당 최대 3칸, 대상이 죽거나 멀어지면 다음 적). 땅을 골라 쏘면(aim.js) 그 자리에서,
+//   아니면 적을 겨눈 채 쓰면 지팡이 앞 1.6칸에서 일어나 그 적에게 달려가요. 지대(G.fields)·회오리 그림·잎은 회오리와 같이 움직여요
 function twister(R) {
-  const [x, y] = aimSpot(6); startSwing(null);
-  addField(x, y, 2.4, 4, { slowK: Math.min(.7, .35 * R), pull: 2.6, dps: avgHit() * .2 * R, col: [210, 235, 220] });
-  pfx('leaf-storm', x, y, { r: 1.5, life: 4 }); dustRing(x, y, 10, 1.2);
+  const p = G.player, ap = typeof aimPoint === 'function' ? aimPoint() : null, e0 = ap ? null : aimFoe(6);
+  let [x, y] = aimSpot(6);
+  if (e0) { let d = 1.6; while (d > .6 && blockedBy(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d) > .4) d -= .3; x = p.x + Math.cos(p.yaw) * d; y = p.y + Math.sin(p.yaw) * d; }
+  startSwing(null);
+  addField(x, y, 2.4, 4, { slowK: Math.min(.7, .35 * R), pull: 2.6, dps: avgHit() * .2 * R, col: [210, 235, 220], tw: true });
+  const fld = G.fields[G.fields.length - 1], anc = { x, y };
+  pfx('tornado', x, y, { life: Math.min(fld.T, 4.5), light: .7, r: Math.min(3, fld.r * .85), follow: anc }); pfx('leaf-storm', x, y, { r: 1.5, life: fld.T, follow: anc }); dustRing(x, y, 10, 1.2);
   sound('gust_blast', .7); G.shake = Math.max(G.shake, .1);
-  xfx({ type: 'twist', x, y, life: 4, snd: 0 }).tick = twistTick;
+  xfx({ type: 'twist', x, y, life: fld.T, snd: 0, fld, anc, tg: e0, v: 0 }).tick = twistTick;
 }
 XFX_DRAW.twist = () => {};
 function twistTick(f, dt) {
+  if (!(f.tg && alive(f.tg) && Math.hypot(f.tg.x - f.x, f.tg.y - f.y) < 8)) { f.tg = null; let bd = 7; for (const e of G.enemies) { if (!alive(e)) continue; const d = Math.hypot(e.x - f.x, e.y - f.y); if (d < bd) { bd = d; f.tg = e; } } }   // 쫓을 적: 가장 가까운 적
+  if (f.tg) { const dx = f.tg.x - f.x, dy = f.tg.y - f.y, d = Math.hypot(dx, dy); f.v = Math.min(3, f.v + dt * 6); const st = Math.min(d - .15, f.v * dt);
+    if (st > 0) { const nx = f.x + dx / d * st, ny = f.y + dy / d * st; if (canStand(nx, ny, .3)) { f.x = nx; f.y = ny; } else f.v *= .5;
+      if (Math.random() < dt * 14 * f.v / 3) G.dusts && G.dusts.push({ x: f.x - dx / d * .6 + (Math.random() - .5) * .6, y: f.y - dy / d * .6 + (Math.random() - .5) * .6, z: .05, vx: -dx / d, vy: -dy / d, t: 0, life: .5, r0: .1, r1: .26, c: [176, 162, 136] }); } }   // 지나간 자리에 흙먼지
+  else f.v = Math.max(0, f.v - dt * 5);
+  f.fld.x = f.anc.x = f.x; f.fld.y = f.anc.y = f.y;
   if ((f.snd -= dt) <= 0) { f.snd = .8; sound('sk_whirl', .35); }
   if (Math.random() < dt * 30) { const a = Math.random() * 6.283, r = 2 + Math.random() * .8, t = a + 1.3;   // 바깥에서 안으로 비스듬히 빨려 드는 흙먼지
     G.dusts && G.dusts.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r, z: .1, vx: Math.cos(t) * 3.2, vy: Math.sin(t) * 3.2, t: 0, life: .55, r0: .1, r1: .22, c: [190, 176, 150] }); }
@@ -7900,13 +7898,11 @@ function chanTick(p, dt) {
       if (ch.fx <= 0) { ch.fx = .2; pfx('zap-hit', p.x + Math.cos(p.yaw) * ch.len, p.y + Math.sin(p.yaw) * ch.len, { z: 1, r: .45, palette: ch.holy ? GOLD_PAL : ELEM_PAL.light, angle: p.yaw }); }
       G.shake = Math.max(G.shake, .05);
       p.mp = Math.max(0, (p.mp ?? ST.maxMp) - dt * 8);
-    } else if (ch.kind === 'flame') {   // 화염 방사 (12/1): 지팡이 끝에서 굵은 불길 원뿔(pixelfx fire-breath)이 조준을 따라 돌고, 맞은 적은 불이 붙어요
+    } else if (ch.kind === 'flame') {   // 화염 방사: 불길 그림은 sfFlame의 xfx 'flamer'(12/12, 불꽃 덩이), 여기선 조준·피해·불티·그을음
       p.yaw = aimYaw();
-      const [tx, ty] = staffTip(), c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
-      ch.anchor = ch.anchor || { x: tx, y: ty }; ch.anchor.x = tx; ch.anchor.y = ty;
-      if (!ch.pf || !PFX.includes(ch.pf)) ch.pf = pfx('fire-breath', tx, ty, { z: 1.25, r: 1.5, angle: .001, follow: ch.anchor, life: ch.max + .5, light: 1 });
-      aimPfx(ch.pf, p.yaw, 3.6, 105);
-      if (ch.tick <= 0) { ch.tick = .15; for (const e of foesCone(3.4, .5)) { skillHit(e, .35 * ch.R); if (!(e.burnFx > G.time)) { e.burnFx = G.time + .9; pfx('burning', e.x, e.y, { z: 0, r: .6, follow: e, life: 1 }); } } }
+      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
+      if (ch.tick <= 0) { ch.tick = .15; for (const e of foesCone(3.4, .5)) { const vx = e.vx, vy = e.vy; skillHit(e, .35 * ch.R); e.vx = vx; e.vy = vy;   // 12/12: 불길은 밀어내지 않아요(불길 안에 남게)
+        if (!(e.burnFx > G.time)) { e.burnFx = G.time + .9; pfx('burning', e.x, e.y, { z: 0, r: .6, follow: e, life: 1 }); } } }
       if (Math.random() < dt * 22) { const d = .8 + Math.random() * 2.6, a = p.yaw + (Math.random() - .5) * .8 * Math.min(1, d / 2);   // 불길에서 떨어져 나오는 불티: 떠올랐다 꺼짐
         G.sparks.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, z: .9 + Math.random() * .5, vx: c * 2 + (Math.random() - .5), vy: sn * 2 + (Math.random() - .5), vz: 1.2 + Math.random() * 1.5, t: 0, life: .5 + Math.random() * .4, color: Math.random() < .4 ? [255, 226, 120] : [255, 130, 40], small: true, float: true }); }
       if (Math.random() < dt * 6) { const d = 1.2 + Math.random() * 2; G.dusts && G.dusts.push({ x: p.x + c * d, y: p.y + sn * d, z: .05, vx: c * .6, vy: sn * .6, t: 0, life: .7, r0: .12, r1: .3, c: [70, 54, 46] }); }   // 그을린 땅에서 오르는 검은 김
@@ -8431,8 +8427,8 @@ function aimSpot(max) {
 }
 const STAFF_SKILLS = [
   // 숙련도 3
-  { id: 'sf_fire', w: 'staff', tier: 3, role: '딜', name: '화염구', cd: 4, d: R => `터지는 불덩이를 날림, 맞은 자리 주변 ${Math.round(170 * R)}%`,
-    go: R => castFireball(R) },
+  { id: 'sf_fire', w: 'staff', tier: 3, role: '딜', name: '화염구', cd: 4, d: R => `지팡이 끝에 불을 모았다가 터지는 불덩이를 날림, 맞은 자리 주변 ${Math.round(170 * R)}%`,
+    go: R => sfFireball(R) },
   { id: 'sf_ward', w: 'staff', tier: 3, role: '탱', name: '마력 보호막', cd: 10, d: R => `5초 동안 최대 체력 ${Math.round(18 * R)}% 보호막`,
     go: R => manaWard(R) },
   { id: 'sf_frost', w: 'staff', tier: 3, role: '디버프', name: '서리 고리', cd: 7, d: R => `주변 적 3초 동안 이동 −${Math.round(Math.min(70, 40 * R))}% (${Math.round(80 * R)}%)`,
@@ -8447,13 +8443,13 @@ const STAFF_SKILLS = [
   { id: 'sf_burn', w: 'staff', tier: 6, role: '디버프', name: '불길 지대', cd: 8, d: R => `조준한 곳에 4초 동안 불길, 안의 적 초당 무기 피해의 ${Math.round(60 * R)}%·공격 속도 −20%`,
     go: R => burnZone(R) },
   { id: 'sf_spike', w: 'staff', tier: 6, role: '그로기', name: '바위 솟기', cd: 7, d: R => `앞으로 땅에서 바위가 솟아 줄 위 그로기 +${Math.round(25 * R)} (100%)`,
-    go: R => rockSpikes(R) },
+    go: R => sfSpike(R) },
   // 숙련도 10
   { id: 'sf_flame', w: 'staff', tier: 10, role: '딜', name: '화염 방사', cd: 7, d: R => `누르고 있는 동안 앞으로 불길을 뿜음 (0.15초마다 ${Math.round(35 * R)}%, 최대 3초)`,
-    go: R => { startChan('flame', R, 3); } },
+    go: R => sfFlame(R) },
   { id: 'sf_ice', w: 'staff', tier: 10, role: '탱', name: '얼음 갑옷', cd: 14, d: R => `6초 동안 받는 피해 −${Math.round(Math.min(50, 30 * R))}%, 때린 적 1초 둔화`,
     go: R => iceArmor(R) },
-  { id: 'sf_twister', w: 'staff', tier: 10, role: '디버프', name: '회오리', cd: 10, d: R => `조준한 곳에 4초 회오리, 주변 적을 끌어당기고 이동 −${Math.round(Math.min(70, 35 * R))}%`,
+  { id: 'sf_twister', w: 'staff', tier: 10, role: '디버프', name: '회오리', cd: 10, d: R => `4초 회오리가 가까운 적을 쫓아가며 끌어당기고 이동 −${Math.round(Math.min(70, 35 * R))}%`,
     go: R => twister(R) },
   { id: 'sf_bolt', w: 'staff', tier: 10, role: '그로기', name: '낙뢰', cd: 8, d: R => `조준한 곳에 0.4초 뒤 번개, 그로기 +${Math.round(40 * R)} (220%)`,
     go: R => thunderBolt(R) },
@@ -11676,6 +11672,171 @@ function thDragon(R) {
     } }] });
 }
 
+/* ==== 스킬 피드백 4묶음 (12/12): 지팡이 ==== */
+// 지팡이 몸짓: 오른손 자리·지팡이 방향(손 → 머리 돌, GRIP_LEN.staff) 시간표. 두 손으로 쥐면 왼손은 자루 아래(mv.two)
+const SF_REST = { R: [.26, .3, 1.12], Rd: [6, 74], c: .06, l: .02, st: .3, tw: .06 };
+const SF_AIM = { R: [.62, .12, 1.32], Rd: [0, 4], c: .3, l: .28, st: .9, tw: -.12 };   // 두 손으로 앞으로 겨눠 버티기 (화염 방사)
+const sfMove = (keys, o) => { const mv = dgMove(keys, o); mv.two = .4; return mv; };
+const sfTip = () => G.player.tipW || staffTip();
+
+// ── 화염구 (12/12 "모아쏘고 터지는거"): 지팡이를 앞으로 내밀어 머리 돌 앞에 불을 모으고(SF_FB_T초: 둘레 불티가 빨려 들며 불덩이가 커져요)
+//   내질러 쏘아요. 날아가는 불덩이도 크고, 터지면 큰 폭발·불타는 파편·그을린 땅·잔불·연기 (둥근 고리 없음). 피해는 그대로
+const SF_FB_T = .46;
+function sfFireball(R) {
+  const p = G.player, orb = xfx({ type: 'fbcharge', life: SF_FB_T + .03, k: 0 }); orb.tick = fbChargeTick;
+  const mv = sfMove([
+    { t: 0, ...SF_REST },
+    { t: .14, e: 'o', R: [.46, .16, 1.46], Rd: [0, 30], c: .14, l: -.06, st: .6, tw: .16 },   // 지팡이를 앞으로 내밀어 머리 돌을 겨눠요
+    { t: SF_FB_T - .04, R: [.36, .18, 1.5], Rd: [0, 36], c: .2, l: -.14, st: .64, tw: .2 },   // 모을수록 당겨 버텨요
+    { t: SF_FB_T + .06, e: 'x', R: [.8, .1, 1.3], Rd: [0, 4], c: .3, l: .34, st: .86, tw: -.12 },   // 내질러 쏘기
+    { t: .8, R: [.72, .1, 1.3], Rd: [0, 4], c: .26, l: .26, st: .84, tw: -.1 },
+    { t: 1, ...SF_REST },
+  ], { T: 1, cdK: .6, ev: [{ t: SF_FB_T, fn: m => {
+    const sp = ST.fx && ST.fx.split, q = sfTip();
+    for (const da of sp ? [0, -.32, .32] : [0]) { const k = da ? .7 * sp : 1; spellBolt(m.yaw + da, { col: [255, 140, 50], r: da ? .3 : .42, fz: 1.3, fireball: true, speed: 12, x: q[0], y: q[1], burst: (x, y) => fireballBoom(x, y, 1.7 * R * k) }); }
+    for (let n = 0; n < 16; n++) { const a = m.yaw + (Math.random() - .5) * 1.5, v = 2 + Math.random() * 4.5;   // 머리 돌에서 터져 나가는 불티
+      G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - .3) * 3, t: 0, life: .22 + Math.random() * .2, color: n % 3 ? [255, 170, 60] : [255, 240, 180], small: n % 2 === 0, float: true }); }
+    G.flash = Math.max(G.flash || 0, .05); G.shake = Math.max(G.shake, .12); padRumble(.3, .15, 80);
+  } }] });
+  const tk = mv.tick; mv.tick = (m, dt) => { tk(m, dt); if (m.t < SF_FB_T) m.wantYaw = aimYaw(); };   // 모으는 동안은 조준을 따라 돌아요
+}
+function fbChargeTick(f, dt) {
+  const q = sfTip(), k = clamp(f.t / SF_FB_T, 0, 1); f.x = q[0]; f.y = q[1]; f.z = q[2]; f.k = k;
+  if (Math.random() < dt * (24 + 50 * k)) {   // 둘레에서 머리 돌로 빨려 드는 불티
+    const a = Math.random() * 6.283, b = (Math.random() - .4) * 1.4, r = .75 + Math.random() * .55, L = .16 + Math.random() * .1, sx = q[0] + Math.cos(a) * Math.cos(b) * r, sy = q[1] + Math.sin(a) * Math.cos(b) * r, sz = Math.max(.2, q[2] + Math.sin(b) * r);
+    G.sparks.push({ x: sx, y: sy, z: sz, vx: (q[0] - sx) / L, vy: (q[1] - sy) / L, vz: (q[2] - sz) / L, t: 0, life: L, color: Math.random() < .4 ? [255, 226, 130] : [255, 128, 40], small: Math.random() < .6, float: true });
+  }
+  if (k > .1) { const P = firePool().puffs, n = Math.random() < dt * 60 ? 1 : 0, r = .07 + .2 * k;   // 머리 돌에서 날름거리며 오르는 불
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; P.push({ x: q[0] + Math.cos(a) * r * .5, y: q[1] + Math.sin(a) * r * .5, z: q[2] + r * .3, vx: Math.cos(a) * .4, vy: Math.sin(a) * .4, vz: 1.6 + Math.random(), t: 0, life: .16 + Math.random() * .08, r0: r * .7, r1: r * .9, sd: Math.random() * 99, up: 2, sm: .15 }); } }
+}
+XFX_DRAW.fbcharge = f => {   // 모으는 불: 머리 돌 앞 흰 심 + 날름거리며 위로 오르는 불꽃 덩이(웅덩이)
+  if (f.x == null) return; const r = .07 + .25 * EASE.outQuad(f.k) + Math.sin(G.time * 47) * .012;
+  drawFirePuffs([{ x: f.x, y: f.y, z: f.z, t: .03, life: 1, r0: r * 1.25, r1: r * 1.25, sd: 3, hot: .8 }, { x: f.x, y: f.y, z: f.z, t: .01, life: 1, r0: r * .8, r1: r * .8, sd: 7 }], true);
+};
+// 터진 자리: 그을린 땅(땅 깊이로 칠해 그 위에 선 적은 안 가려요)·식어 가는 불씨·잔불·연기
+const SCORCH_C = [rgb(22, 16, 14), rgb(38, 27, 21), rgb(60, 40, 29)];
+function fbBlastTick(f, dt) {
+  if (f.t < 1.5 && Math.random() < dt * 30) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * .9;   // 잔불: 그을린 땅에서 날름거려요
+    G.sparks.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r, z: .05, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, vz: 1.2 + Math.random() * 1.8, t: 0, life: .3 + Math.random() * .3, color: Math.random() < .5 ? [255, 150, 40] : [255, 214, 96], small: true, float: true }); }
+}
+XFX_DRAW.fbblast = f => {
+  const fade = clamp((f.life - f.t) / .9, 0, 1) * clamp(f.t / .06, 0, 1), G0 = project(f.x, f.y, 0), rx = 1.3 * S, ry = rx * SIN, hot = clamp(1 - f.t / 1.7, 0, 1), fl = (G.time * 14) | 0;
+  for (let iy = Math.floor(G0.sy - ry); iy <= G0.sy + ry; iy++) { const gd = xsGroundD(iy);
+    for (let ix = Math.floor(G0.sx - rx); ix <= G0.sx + rx; ix++) {
+      const dx = (ix - G0.sx) / rx, dy = (iy - G0.sy) / ry, a = Math.atan2(dy, dx), r = Math.hypot(dx, dy) / (.8 + .12 * Math.sin(a * 5 + f.seed) + .08 * Math.sin(a * 11 + f.seed * 2));
+      if (r >= 1 || bayerAt(ix, iy) > (1 - r * r) * 1.7 * fade) continue;
+      let c = SCORCH_C[r < .45 ? 0 : r < .75 ? 1 : 2];
+      if (hot > 0 && r < .85) { const h = hash(ix, iy); if (h < .09 * hot) c = hash(ix + fl * 31, iy) < .5 ? rgb(255, 206, 90) : rgb(226, 86, 30); }   // 식어 가는 불씨 (깜빡여요)
+      fsInk(ix, iy, gd, c);
+    }
+  }
+};
+
+// ── 바위 솟기 (12/12 "극혐"): 지팡이를 두 손으로 머리 위로 들었다가 밑동으로 땅을 쿵 찧으면, 땅이 앞으로 갈라지며(xfx 'fissure')
+//   굵은 바위 기둥이 차례로 솟아요(뒤로 갈수록 크게, 옆으로 작은 기둥). 기둥에 걸린 적은 100%·그로기 +25R에 살짝 떠올라요. 고리 없음
+const SPK_C = [[124, 108, 88], [148, 132, 106], [178, 162, 128]];
+const rockPillar = (x, y, a, sc, lean) => G.spikes.push({ x, y, a, t: 0, rock: true, sc, lean, side: Math.random() < .5 ? -1 : 1, roll: (Math.random() - .5) * .5, w: .85 + Math.random() * .3, th: 2.6, pal: SPK_C });
+function sfSpike(R) {
+  const p = G.player, e = aimFoe(7); if (e) p.yaw = Math.atan2(e.y - p.y, e.x - p.x);
+  sfMove([
+    { t: 0, ...SF_REST },
+    { t: .2, e: 'o', R: [.3, .14, 2.3], Rd: [0, 86], c: -.02, l: -.14, st: .5, tw: .12 },   // 두 손으로 머리 위로
+    { t: .27, R: [.3, .14, 2.38], Rd: [0, 87], c: -.04, l: -.16, st: .52, tw: .12 },
+    { t: .34, e: 'x', R: [.56, .12, 1.02], Rd: [0, 86], c: .46, l: .32, st: .8, tw: -.05 },   // 밑동으로 땅을 쿵
+    { t: .74, R: [.54, .12, 1.04], Rd: [0, 86], c: .42, l: .28, st: .8, tw: -.05 },
+    { t: .98, ...SF_REST },
+  ], { T: .98, cdK: .6, ev: [{ t: .34, fn: m => sfQuake(m.yaw, R) }] });
+}
+function sfQuake(yaw, R) {
+  const p = G.player, c = Math.cos(yaw), s = Math.sin(yaw), A = G.curSk ? skAoe() : 1, hit = new Set(), N = 6, gap = 1.02 * A, x0 = p.x + c * .6, y0 = p.y + s * .6;
+  sound('sk_earth', .6); sound('thud', .7); G.shake = Math.max(G.shake, .2); G.hitstop = Math.max(G.hitstop, .04); padRumble(.5, .3, 140);
+  grit(x0, y0, 6, DIRT, 1.3); dustRing(x0, y0, 6, .35); rocks(x0, y0, 3, { v: 1.4, vz: 3 });
+  let n = N; for (let k = 1; k <= N; k++) if (airBlocked(x0 + c * k * gap, y0 + s * k * gap) > 1.2) { n = k - 1; break; }   // 벽 앞에서 멈춰요
+  const pts = [[x0, y0]], L = n * gap + .3;   // 갈라진 금: 지그재그로 앞으로
+  for (let d = .3; d < L; d += .32) { const j = (Math.random() - .5) * .26; pts.push([x0 + c * d - s * j, y0 + s * d + c * j]); }
+  xfx({ type: 'fissure', pts, grow: n * .065 + .02, life: 1.7, br: pts.map((q, i) => i > 1 && Math.random() < .35 ? [Math.random() < .5 ? -1 : 1, .25 + Math.random() * .3] : null) });
+  for (let k = 1; k <= n; k++) later(k * .065, () => {
+    const big = k === N, d = k * gap, x = x0 + c * d, y = y0 + s * d, sc = (.9 + k * .1) * (big ? 1.25 : 1) * Math.min(1.3, A);
+    rockPillar(x, y, yaw + (Math.random() - .5) * .6, sc, .1 + Math.random() * .16);   // 가운데 큰 기둥 (조금 앞으로 기울어요)
+    for (const sd of big ? [-1, 1] : [Math.random() < .5 ? -1 : 1]) rockPillar(x - s * sd * .5 * sc, y + c * sd * .5 * sc, yaw + sd * (1.1 + Math.random() * .4), sc * .62, .35 + Math.random() * .2);   // 옆으로 벌어지는 작은 기둥
+    rocks(x, y, big ? 7 : 3, { v: 2.4, vz: big ? 6 : 4.5 }); grit(x, y, 4, DIRT, 1.1); dustRing(x, y, big ? 7 : 4, .5);
+    sound(big ? 'rubble' : 'crush', big ? .7 : .35); G.shake = Math.max(G.shake, .1 + k * .03);
+    for (const e of foesNear(x, y, 1.05 * Math.min(1.3, A))) if (!hit.has(e)) { hit.add(e); skillHit(e, 1 * R, 25 * R); fsLaunch(e, .8, .55); }
+  });
+}
+const FIS_C = [rgb(24, 18, 14), rgb(54, 40, 30), rgb(150, 128, 98)];
+XFX_DRAW.fissure = f => {
+  const P = f.pts, n = P.length, g = clamp(f.t / f.grow, 0, 1) * (n - 1), fade = clamp((f.life - f.t) / .6, 0, 1);
+  const seg = (a, b, w) => { for (const [ix, iy] of linePx([a[0], a[1], .02], [b[0], b[1], .02])) { if (fade < 1 && bayerAt(ix, iy) > fade) continue; const gd = xsGroundD(iy); fsInk(ix, iy, gd, FIS_C[0]); if (w) { fsInk(ix + 1, iy, gd, FIS_C[0]); fsInk(ix, iy + 1, gd, FIS_C[1]); } fsInk(ix, iy - 1, gd, FIS_C[2]); } };
+  for (let i = 1; i < n && i <= g + 1; i++) {
+    const a = P[i - 1], k = Math.min(1, g - (i - 1)); if (k <= 0) break;
+    const b = [lerp(a[0], P[i][0], k), lerp(a[1], P[i][1], k)]; seg(a, b, i > 1 && i < n - 1);
+    const br = f.br[i]; if (br && k >= 1) { const dx = P[i][0] - a[0], dy = P[i][1] - a[1], m = Math.hypot(dx, dy) || 1; seg(P[i], [P[i][0] + (dx / m * .5 - dy / m * br[0]) * br[1], P[i][1] + (dy / m * .5 + dx / m * br[0]) * br[1]], false); }   // 잔금
+  }
+};
+
+// ── 화염 방사 (12/12 "모션 고도화"): 지팡이를 두 손으로 앞으로 겨눠 버티고(불길에 밀려 몸이 떨려요), 머리 돌에서 불꽃 덩이가 쏟아져 나와요.
+//   덩이는 흰 심 → 노랑 → 주황 → 붉게 식으며 부풀고 느려지다 연기로 떠올라요(조준을 돌리면 불길이 휘어요, 벽에 닿으면 퍼져요).
+//   피해 판정·불티·그을음은 chanTick 'flame' 그대로
+const FLM_SMOKE = [rgb(58, 55, 58), rgb(92, 87, 88)], FLM_C = [rgb(48, 40, 42), rgb(92, 42, 34), rgb(164, 40, 22), rgb(224, 80, 26), rgb(255, 136, 38), rgb(255, 196, 72), rgb(255, 238, 164), rgb(255, 253, 232)];
+function sfFlame(R) {
+  const p = G.player, MAX = 3, keys = [{ t: 0, ...SF_REST }, { t: .12, e: 'o', ...SF_AIM }];
+  for (let t = .2, j = 1; t < MAX; t += .07, j = -j) keys.push({ t, R: [SF_AIM.R[0] + .035 * j, SF_AIM.R[1], SF_AIM.R[2] + .02 * j], Rd: [j * 1.2, SF_AIM.Rd[1] + j], c: SF_AIM.c, l: SF_AIM.l + .025 * j, st: SF_AIM.st, tw: SF_AIM.tw });   // 반동에 떨려요
+  keys.push({ t: MAX + .3, ...SF_AIM });
+  const mv = sfMove(keys, { T: MAX + .3, cdK: .3 });
+  startChan('flame', R, MAX); const ch = p.chan; ch.mv = mv;
+  const tk = mv.tick;
+  mv.tick = (m, dt) => {
+    tk(m, dt); m.wantYaw = p.yaw;
+    if (p.chan !== ch && !m.ending) { m.ending = true; m.T = Math.min(m.T, m.t + .25); const q = sfTip(); for (let i = 0; i < 4; i++) G.dusts && G.dusts.push({ x: q[0], y: q[1], z: q[2], vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, t: -i * .05, life: .6, r0: .08, r1: .2, c: [80, 72, 70] }); }   // 놓으면 지팡이를 거두고 머리 돌에서 김
+  };
+  xfx({ type: 'flamer', puffs: [], ch, acc: 0, life: MAX + 1.6, keep: true }).tick = flamerTick;
+}
+// 픽셀 불꽃 덩이 (12/12): 화염 방사·화염구(모으기·날기·터지기)가 같이 써요. u = { x, y, z, vx, vy, vz, t, life, r0, r1, sd, dr(끌림), up(부력), sm(연기 시간) }
+//   흰 심 → 노랑 → 주황 → 붉게 식으며 부풀고 느려지다 연기로 떠올라요. 깊이 비교로 칠해 앞에 선 것에 가려요
+function stepFirePuffs(P, dt) {
+  for (const u of P) {
+    u.t += dt; const dr = Math.exp(-(u.dr ?? 2.7) * dt); u.vx *= dr; u.vy *= dr; if (u.dz) u.vz *= dr; u.vz += (u.t > u.life * .5 ? u.up ?? 3.2 : .3) * dt;
+    const nx = u.x + u.vx * dt, ny = u.y + u.vy * dt;
+    if (airBlocked(nx, ny) > u.z) { const sp = Math.hypot(u.vx, u.vy) * .35, b = Math.atan2(u.vy, u.vx) + (Math.random() < .5 ? 1.57 : -1.57); u.vx = Math.cos(b) * sp; u.vy = Math.sin(b) * sp; }   // 벽에 닿으면 옆으로 퍼져요
+    else { u.x = nx; u.y = ny; }
+    u.z = Math.max(.12, u.z + u.vz * dt);
+  }
+  return P.filter(u => u.t < u.life + (u.sm ?? .35));
+}
+function drawFirePuffs(P, sorted) {
+  const T = G.time, L = sorted ? P : P.slice().sort((a, b) => b.t / b.life - a.t / a.life);   // 늙은(크고 어두운) 덩이부터, 젊은 흰 심이 맨 위
+  for (const u of L) {
+    if (u.t < 0) continue;
+    const k = u.t / u.life, q = project(u.x, u.y, u.z), rr = lerp(u.r0, u.r1, EASE.outQuad(Math.min(1, k))) * S, R2q = rr * rr, smoke = k > 1 ? (k - 1) * u.life / (u.sm ?? .35) : 0;
+    if (rr < .6) continue;
+    const heat = Math.max(0, 1 - k), d0 = q.d + .02, hk = u.hot ?? 1;
+    for (let iy = Math.floor(q.sy - rr); iy <= q.sy + rr; iy++) for (let ix = Math.floor(q.sx - rr); ix <= q.sx + rr; ix++) {
+      const dx = ix - q.sx, dy = iy - q.sy, r = (dx * dx + dy * dy) / R2q; if (r >= 1) continue;
+      const nz = Math.sin(ix * .9 + u.sd + T * 21) * Math.sin(iy * 1.13 - T * 26 + u.sd * 1.7) * .3;
+      const den = (1 - r) * (1 - smoke) * (smoke > 0 ? .75 : 1) + nz; if (den < bayerAt(ix, iy) * (.45 + .5 * Math.min(1, k))) continue;
+      fsInk(ix, iy, d0 + (1 - r) * .05, smoke > 0 ? FLM_SMOKE[smoke < .45 && r < .5 ? 1 : 0] : FLM_C[Math.round(clamp(heat * 7.6 * hk * (.42 + .58 * (1 - r)) + nz * 3, 1, 7))]);
+    }
+  }
+}
+// 화염구가 쓰는 불꽃 덩이 웅덩이: 날아가는 불덩이의 꼬리·모으던 불·폭발 덩이가 다 여기서 식어 가요
+function firePool() { let f = G.xfx && G.xfx.find(x => x.type === 'fpool'); if (!f) { f = xfx({ type: 'fpool', puffs: [], life: 1e9, keep: true }); f.tick = (f, dt) => { f.puffs = stepFirePuffs(f.puffs, dt); if (!f.puffs.length) f.life = 0; }; } f.life = 1e9; return f; }
+XFX_DRAW.fpool = f => drawFirePuffs(f.puffs);
+function flamerTick(f, dt) {
+  const p = G.player, on = p.chan === f.ch && !p.dead;
+  if (!on && !f.off) { f.off = true; f.life = f.t + .9; }
+  if (on && f.ch.t > .1) {
+    const q = sfTip(); f.q = q; f.acc += dt * 120;
+    for (; f.acc >= 1; f.acc--) { const a = p.yaw + (Math.random() - .5) * .2, v = 11 + Math.random() * 3.5, j = Math.random() * dt;
+      f.puffs.push({ x: q[0] + Math.cos(a) * v * j, y: q[1] + Math.sin(a) * v * j, z: q[2] - .04, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: -.5 + (Math.random() - .5) * .8, t: j, life: .4 + Math.random() * .16, r0: .15, r1: .4 + Math.random() * .16, sd: Math.random() * 99 }); }
+  } else f.q = null;
+  f.puffs = stepFirePuffs(f.puffs, dt);
+}
+XFX_DRAW.flamer = f => {
+  drawFirePuffs(f.puffs);
+  if (f.q) { const fl = Math.sin(G.time * 40) * .02; sphere(f.q[0], f.q[1], f.q[2], .13 + fl, [255, 190, 80], 'gloss'); sphere(f.q[0], f.q[1], f.q[2] + .01, .08 + fl, [255, 252, 225], 'gloss'); }   // 머리 돌이 하얗게 달아올라요
+};
+
 const SKILL_LIST = [
   // 짧은검: 빠르고 치고 빠지기
   { id: 'st_shadow', w: 'stab', tier: 3, role: '딜', name: '그림자 걸음', cd: 6, d: R => `조준한 적 뒤로 순간이동해 찌르기 (${Math.round(250 * R)}%). 둘레에 적이 더 있으면 2명까지 번쩍 건너가 찌르고 (${Math.round(100 * R)}%) 첫 대상 뒤로 돌아옴`,
@@ -12686,17 +12847,17 @@ const SKILL_LOOK = {
   bw_u_sky:   {},
   bw_u_cannon:{ h: 'zap-hit', hr: .45, pal: 'gold', hs: 'hit_shoot' },
   // 지팡이 — 원소를 부리는 법사
-  sf_fire:    { h: 'hit-spark', hr: .45, pal: FP, s: 'sk_fire', p: 'lunge' },
+  sf_fire:    { h: 'hit-spark', hr: .45, pal: FP, s: 'sk_fire' },
   sf_ward:    { c: 'divine-shield', cr: .8, pal: CP, s: 'sk_ward', p: 'raise' },
   sf_frost:   { h: 'ice-shatter', hr: .45, s: 'sk_ice', p: 'slam' },
   sf_gust:    { h: 'hit-spark', hr: .4, s: 'sk_whoosh', hs: 'thud', p: 'lunge' },
   sf_chain:   { h: 'zap-hit', hr: .55, s: 'sk_zap', hs: 'sk_zap', p: 'lunge' },
   sf_blink:   { s: 'sk_blink' },
   sf_burn:    { f: 'fire-ring', s: 'sk_fire', p: 'raise' },
-  sf_spike:   { a: 'earth-spike', h: 'blunt-hit', hr: .45, s: 'sk_earth', p: 'slam' },
-  sf_flame:   { h: 'hit-spark', hr: .3, pal: FP, s: 'sk_fire', p: 'lunge' },
+  sf_spike:   { h: 'blunt-hit', hr: .45, s: 'sk_earth' },
+  sf_flame:   { h: 'hit-spark', hr: .3, pal: FP, s: 'sk_fire' },
   sf_ice:     { c: 'freeze', cr: .8, s: 'sk_ice', p: 'raise' },
-  sf_twister: { f: 'tornado', s: 'sk_whirl', p: 'raise' },
+  sf_twister: { s: 'sk_whirl', p: 'raise' },
   sf_bolt:    { h: 'zap-hit', hr: .6, s: 'sk_charge', hs: 'crit', p: 'raise' },
   sf_u_meteor:{ c: 'charge-up', cr: .9, pal: FP, h: 'hit-spark', hr: .5, s: 'sk_fall', p: 'raise' },
   sf_u_aegis: { c: 'rune-circle', cr: 1.2, fol: 1, life: 6, pal: VP, s: 'sk_ward', p: 'raise' },
@@ -13486,6 +13647,7 @@ function drawSkillFx() {
     drawDots(pts, k >= 1 ? rgb(255, 240, 150) : rgb(255, 170, 90));
   }
   for (const f of G.fields) {   // 지대: ground rings, smoke, falling arrows
+    if (f.tw) continue;   // 회오리 (12/12): 쫓아가는 회오리는 고리 없이 회오리 그림만
     if (f.bwRain) { drawBwRain(f, t); continue; }
     if (f.earth) { drawEarthField(f, t); continue; }   // 둔기 (12/11): 고리 대신 들썩이는 땅·꺼진 구덩이   // 화살비 (12/4): 빛 고리·빛 꼬리 화살·꽂힌 화살
     const fade = Math.min(1, f.t / .4), pts = [], hi = [];
@@ -21930,13 +22092,18 @@ function drawRockSlab(s) {
   // 솟는 바위판: a broken plate of swamp-bed rock punches up leaning away from the blow, holds, then sinks back into the mud
   const up = s.t < .1 ? 1 - Math.pow(1 - s.t / .1, 3) : s.t < .55 ? 1 : 1 - (s.t - .55) / .35, sc = s.sc || 1;
   if (up <= .02) return;
-  const ca = Math.cos(s.a), sa = Math.sin(s.a), L = s.lean, h = 1.15 * sc, w = .42 * sc * s.w, th = .13 * sc;
+  const ca = Math.cos(s.a), sa = Math.sin(s.a), L = s.lean, h = 1.15 * sc, w = .42 * sc * s.w, th = .13 * sc * (s.th || 1);
   const V = [ca * Math.sin(L) * h * .5, sa * Math.sin(L) * h * .5, Math.cos(L) * h * .5];   // up the slab, tipped forward
   const U = [-sa * Math.cos(s.roll) * w, ca * Math.cos(s.roll) * w, Math.sin(s.roll) * w];   // across the crack
   const N = [ca * Math.cos(L) * th, sa * Math.cos(L) * th, -Math.sin(L) * th];
   const sink = (1 - up) * h + .12, c = [s.x + V[0], s.y + V[1], V[2] - sink];
   const PAL = s.pal || SLAB_C, col = PAL[Math.floor(hash(s.x * 7 | 0, s.y * 7 | 0) * 3)];
   obb(c, N, U, V, col, 'rough');
+  if (s.th && up > .3) {   // 굵은 바위 기둥 (바위 솟기 12/12): 위로 갈수록 좁아지는 두 단 머리(조금씩 비껴 깨진 봉우리), 위 단은 밝은 돌
+    const sd = s.side * .22, q = (k, u) => [c[0] + V[0] * k + U[0] * u, c[1] + V[1] * k + U[1] * u, c[2] + V[2] * k + U[2] * u];
+    obb(q(1.12, sd), N.map(v => v * .72), U.map(v => v * .66), V.map(v => v * .36), PAL[1], 'rough');
+    obb(q(1.58, sd * 2.2), N.map(v => v * .44), U.map(v => v * .34), V.map(v => v * .24), PAL[2], 'rough');
+  }
   if (up > .5) obb([c[0] + V[0] * .9 + U[0] * .3 * s.side, c[1] + V[1] * .9 + U[1] * .3 * s.side, c[2] + V[2] * .9], N.map(v => v * .9), U.map(v => v * .45), V.map(v => v * .22), PAL[2], 'rough');   // 깨진 모서리
   // 흙덩이: muck and grit thrown off as it breaks the surface
   if (s.t < .25) { const pts = [], k = s.t / .25; for (let i = 0; i < 14; i++) { const a = i * 2.4 + s.a, r = .2 + k * (.5 + (i % 3) * .2), q = project(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, Math.sin(k * Math.PI) * (.4 + (i % 4) * .15)); pts.push([q.sx | 0, q.sy | 0]); } drawDots(pts, s.pal ? rgb(90, 72, 140) : rgb(78, 70, 50)); }

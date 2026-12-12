@@ -18,23 +18,23 @@ const SHAPE = {
   st_shadow: ['T', 7], st_expose: ['T', 4], st_bleed: ['C', 2.1, .95], st_vital: ['T', 2.8], st_frenzy: ['T', 5], st_u_mark: ['T', 8], st_u_para: ['T', 4.5],
   // 한손검
   sl_dash: ['L', 3.6, .7, 'dash'], sl_disarm: ['C', 2.2, .9], sl_upper: ['C', 2.2, .9], sl_gale: ['L', 7.2, .8, 'dash'], sl_gap: ['T', 2.8], sl_pommel: ['C', 2.2, .9],
-  sl_cross: ['C', 2.6, .9], sl_judge: ['T', 4], sl_u_storm: ['C', 9, .4, 'proj'], sl_u_flurry: ['C', 5.5, .75],
+  sl_cross: ['C', 3.1, .9], sl_judge: ['T', 4], sl_u_storm: ['C', 10, .35, 'proj'], sl_u_flurry: ['C', 5.5, .75],
   // 양손검
-  cl_break: ['C', 2.4, .8], cl_shoulder: ['L', 2.6, .8, 'dash'], cl_leap: ['D', 5, 2.4], cl_giant: ['L', 7.5, 1.15, 'proj'], cl_u_exec: ['C', 2.8, .8],
+  cl_break: ['C', 2.4, .8], cl_shoulder: ['L', 2.6, .8, 'dash'], cl_leap: ['D', 5, 2.4], cl_giant: ['L', 7.5, 1.15, 'proj'], cl_u_exec: ['P', 8, 2.4],
   cl_u_rift: ['L', 7.5, 1, 'line'], cl_u_titan: ['D', 5, 3.2],
   // 둔기
   sm_leap: ['T', 6, 2.8], sm_bone: ['C', 2.8, .8], sm_quake: ['C', 6.4, .8], sm_dent: ['C', 2.8, .85], sm_stun: ['T', 3.2], sm_hammer: ['L', 7.5, .85],
   sm_quakezone: ['S', 3, 3.2], sm_u_meteor: ['P', 9, 4.2], sm_u_collapse: ['P', 8, 4.2], sm_u_aval: ['L', 6, 1.5],
   // 창
-  th_leap: ['L', 4.2, .7, 'dash'], th_pull: ['T', 5.5], th_shaft: ['L', 4.3, .9], th_flurry: ['L', 3.9, .7, 'line'], th_leg: ['T', 3.2], th_vault: ['D', 5, 2],
-  th_skewer: ['L', 5.3, .7, 'line'], th_stake: ['T', 3.7], th_u_dragon: ['L', 9, .9], th_u_rain: ['P', 8, 3], th_u_thunder: ['D', 7, 2.6],
+  th_leap: ['L', 4.2, .7, 'dash'], th_pull: ['T', 5.5], th_shaft: ['L', 4.3, .9], th_flurry: ['L', 3.9, .7, 'line'], th_leg: ['T', 7], th_vault: ['L', 4, .85, 'dash'],
+  th_skewer: ['L', 5.3, .7, 'line'], th_stake: ['T', 3.7], th_u_dragon: ['L', 10, 1.4], th_u_rain: ['P', 8, 3], th_u_thunder: ['D', 7, 2.6],
   // 활
   bw_multi: ['C', 9, .4, 'proj'], bw_back: ['L', 9, .35, 'proj'], bw_trap: ['P', 3.2, .9], bw_kb: ['L', 11, .45, 'proj'], bw_pierce: ['L', 12, .4, 'proj'],
   bw_smoke: ['P', 7.5, 2.4], bw_mark: ['T', 10], bw_heavy: ['L', 11, .45, 'proj'], bw_rain: ['P', 8, 2.4], bw_seek: ['T', 9], bw_u_sky: ['P', 9, 4],
   // 방패
   sh_throw: ['T', 7], sh_bash: ['L', 4, 1.5, 'dash'], sh_blind: ['C', 3.8, 1], sh_smite: ['T', 3.2], sh_u_giant: ['P', 7, 3],
   // 지팡이
-  sf_fire: ['L', 9, .35, 'proj'], sf_gust: ['C', 3.8, .55], sf_chain: ['T', 7], sf_blink: ['D', 5, .45, 'blink'], sf_burn: ['P', 6, 2], sf_spike: ['L', 6, 1],
+  sf_fire: ['L', 9, .35, 'proj'], sf_gust: ['C', 3.8, .55], sf_chain: ['T', 7], sf_blink: ['D', 5, .45, 'blink'], sf_burn: ['P', 6, 2], sf_spike: ['L', 6.7, 1.05],
   sf_twister: ['P', 6, 2.4], sf_bolt: ['P', 8, 1.5], sf_u_meteor: ['P', 8, 4], sf_u_blizzard: ['P', 8, 4],
   // 격투
   fs_flurry: ['T', 5.5], fs_point: ['T', 5.2], fs_upper: ['T', 5.2], fs_dash: ['L', 9.5, .55], fs_head: ['T', 5], fs_tornado: ['L', 3.2, 1, 'dash'], fs_axe: ['T', 5.3],

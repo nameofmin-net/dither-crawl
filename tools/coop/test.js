@@ -374,6 +374,15 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await until(H, () => G.rift && G.rift.depth === 2 && !G.changing && Coop.synced, '방장 2층', 40000);
   await until(Gp, () => G.rift && G.rift.depth === 2 && !G.changing && Coop.synced, '친구 2층', 40000);
   ok(await H.evaluate(() => G.enemies.length) === await Gp.evaluate(() => G.enemies.length), '2층도 같이');
+  // 7-4. 층 기록(12/12): 같이 깨도 바로 앞 층을 제가 깨 둔 사람만 최고 층이 올라요 (방장 1층까지 → 2, 친구 0층 → 그대로)
+  await H.evaluate(() => { C.riftBest = 1; }); await Gp.evaluate(() => { C.riftBest = 0; });
+  const gu = await H.evaluate(() => { const e = G.enemies.find(e => e.riftBoss && e.state !== 'dead'); if (!e) return null; e.hp = 0; killEnemy(e); return e.uid; });
+  if (gu != null) {
+    await until(Gp, u => G.rift && G.rift.cleared && G.enemies.some(e => e.uid === u && e.state === 'dead'), '친구 쪽 수호자 쓰러짐', 4000, gu).catch(e => ok(false, e.message));
+    const rb = [await H.evaluate(() => C.riftBest), await Gp.evaluate(() => C.riftBest)];
+    ok(rb[0] === 2 && rb[1] === 0, `같이 깬 층은 바로 앞 층을 깬 사람만 기록 (방장 1→${rb[0]}, 친구 0→${rb[1]})`);
+  } else ok(false, '2층 수호자');
+  await H.evaluate(() => { C.riftBest = 7; }); await Gp.evaluate(() => { C.riftBest = 2; if (G.over) { G.over = false; G.player.hp = ST.maxHp; } });
   await H.evaluate(() => { G.rift = null; changeZone(-1, 'rift'); });
   await until(Gp, () => !G.changing && MAP.town && !G.rift && Coop.on && Coop.synced, '친구도 마을', 40000).then(() => ok(true, '방장이 균열에서 나가면 친구도 마을로(파티 그대로)')).catch(e => ok(false, e.message));
 

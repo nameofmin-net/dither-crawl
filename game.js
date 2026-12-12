@@ -62,9 +62,33 @@ function mapDist(x, y) {
 }
 function trailDist(x, y) {
   let d = 1e9;
-  for (const c of MAP.clearings) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
-  for (const [a, b] of MAP.paths) d = Math.min(d, segDist(x, y, a, b) - 3.1);
+  if (MAP.maze) {   // 미로 굴: 가까운 굴방·토막만 (TB_CUT칸 안이면 값이 같아요), 토막마다 반폭 s[2]
+    const k = trailBucket(x, y);
+    if (k >= 0) { for (const c of TB.cl[k]) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r); for (const s of TB.sg[k]) d = Math.min(d, segDist(x, y, s[0], s[1]) - s[2]); }
+    d = Math.min(d, 40);
+  } else {
+    for (const c of MAP.clearings) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);
+    for (const s of MAP.paths) d = Math.min(d, segDist(x, y, s[0], s[1]) - (s[2] || 3.1));
+  }
   return d + (noise(x * .35 + 9, y * .35) - .5) * 1.6;
+}
+// 미로 굴 (12/12, map.js generateMaze): 길 토막이 200개쯤이라 칸마다 모두 재면 굽기가 몇 배 느려요 — 4칸 통마다 TB_CUT칸 안에 드는
+// 굴방·토막만 모아 두고 봐요. 통은 지도(MAP)가 바뀌면 처음 물을 때 새로
+let TB = null;
+const TB_CELL = 4, TB_CUT = 16;
+function trailBucket(x, y) {
+  if (!TB || TB.of !== MAP) {
+    const B = MAP_BOUNDS, x0 = B.x0 - 12, y0 = B.y0 - 12, w = Math.ceil((B.x1 - B.x0 + 24) / TB_CELL), h = Math.ceil((B.y1 - B.y0 + 24) / TB_CELL), R = TB_CUT + TB_CELL * .71;
+    const cl = [], sg = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const cx = x0 + (i + .5) * TB_CELL, cy = y0 + (j + .5) * TB_CELL;
+      cl.push(MAP.clearings.filter(c => Math.hypot(cx - c.x, cy - c.y) - c.r < R));
+      sg.push(MAP.paths.filter(s => segDist(cx, cy, s[0], s[1]) - (s[2] || 3.1) < R));
+    }
+    TB = { of: MAP, x0, y0, w, h, cl, sg };
+  }
+  const i = Math.floor((x - TB.x0) / TB_CELL), j = Math.floor((y - TB.y0) / TB_CELL);
+  return i < 0 || j < 0 || i >= TB.w || j >= TB.h ? -1 : j * TB.w + i;
 }
 // water cuts into the ground: marsh pools, the town's river (its pier stays dry)
 function wetCut(x, y, d) {
@@ -145,7 +169,8 @@ function buildWalkGrid() {
     if (GAPS.length && gapGrid[k] > -.6) { const g = gapGrid[k] + .45; t = Math.max(t, g); d = Math.max(d, g); wk = Math.max(wk, g); }   // 지형 장치: the band is not ground you can stand on…
     if (BRIDGES.length) { const b = deckWalk(x, y); t = Math.min(t, b); d = Math.min(d, b); wk = Math.min(wk, b); }   // …except on its bridge
     if (marsh) air = d;
-    for (const [a, b] of MAP.paths) pd = Math.min(pd, segDist(x, y, a, b));
+    if (MAP.maze) { const q = trailBucket(x, y); if (q >= 0) for (const s of TB.sg[q]) pd = Math.min(pd, segDist(x, y, s[0], s[1])); pd = Math.min(pd, 40); }   // 미로 굴: 가까운 토막만
+    else for (const [a, b] of MAP.paths) pd = Math.min(pd, segDist(x, y, a, b));
     distGrid[k] = d; trailGrid[k] = t; pathGrid[k] = pd;
     for (const o of OBSTACLES) if (!o.pass) { const v = o.hx ? obRect(o, x, y) : o.r - Math.hypot(x - o.x, y - o.y); wk = Math.max(wk, v); if (marsh) air = Math.max(air, v); }   // small props (chests, stones, logs…) you walk through; only walls and trees stop you
     walkGrid[k] = wk; if (marsh) airGrid[k] = air;
@@ -3235,6 +3260,7 @@ function bake() {
   bakedZ.set(zb);
   LAVA = new Float32Array(lavaPx); lavaPx = null;
   prepPhase();
+  if (window.CaveDark) CaveDark.build();   // 미로 굴의 어둠: 빛 격자·굽기 때의 빛 (cavedark.js)
 }
 // 용암 디테일: the seams are repainted every frame: slow churning flow, drifting black crust plates with hot cracks,
 // bubbles that swell and pop, a crusted lip with embers, and a flickering warm glow thrown on the ground round them
@@ -3713,6 +3739,14 @@ function populate() {
       for (let k = 0; k < wisps; k++) put('wisp');
       for (let k = 0; k < lancers; k++) put('lancer');
       for (const t of extra) put(t);
+    }
+  }
+  // 미로 굴 (12/12): 굴길 갈림목에 숨어 있는 거미 둘셋 (map.js generateMaze lurks) — 어둠 속에서 덮쳐요
+  if (MAP.lurks && Z.kinds) for (const q of MAP.lurks) {
+    const L = Math.min(LV_CAP, areaLevel(z) + (Math.random() < .4 ? 1 : 0)), m = 2 + (Math.random() < .4 ? 1 : 0);
+    for (let k = 0; k < m; k++) for (let t = 0; t < 20; t++) {
+      const ex = q.x + (Math.random() - .5) * 3, ey = q.y + (Math.random() - .5) * 3;
+      if (canStand(ex, ey, .7)) { spawnEnemy(k === 0 ? Z.kinds[0] : Z.kinds[Math.floor(Math.random() * Z.kinds.length)], ex, ey, L); break; }
     }
   }
   // elites guard the end of the trail, and deeper in, one hidden pocket
@@ -17097,7 +17131,7 @@ function update(dt) {
   if (G.paused) return;
   if (G.slowT > 0) { G.slowT -= dt; dt *= G.slowT > .4 ? .22 : .22 + (1 - G.slowT / .4) * .78; if (G.slowT <= 0) G.killCam = null; }
   updateShard(dt);
-  C.playT = (C.playT || 0) + dt; updateEnding(dt); if (window.RiftCrack) RiftCrack.tick(dt);   // 마지막 보스 뒤 마을: 땅이 갈라지며 균열 입구가 열리는 장면 (riftcrack.js)
+  C.playT = (C.playT || 0) + dt; updateEnding(dt); if (window.RiftCrack) RiftCrack.tick(dt); if (window.CaveDark) CaveDark.tick(dt);   // 마지막 보스 뒤 마을: 땅이 갈라지며 균열 입구가 열리는 장면 (riftcrack.js)
   G.shake = Math.max(0, G.shake - dt);
   // 타격 멈춤 없음: a stop on every blow read as lag, so the world never freezes; what used to stop it shakes the
   // screen for as long instead (hits and crits set their own, bigger shake where they land)
@@ -22928,6 +22962,7 @@ function drawBar(e) {
   if (e.type === 'boss' || e.yard) return;   // the boss has its own bar at the top of the screen
   const elite = e.type === 'elite';
   if ((e.hp >= e.maxHp && !elite) || e.state === 'dead' || e.state === 'spawn') return;
+  if (window.CaveDark && CaveDark.on && CaveDark.lit(e.x, e.y) < .2) return;   // 미로 굴: 어둠 속 몹은 막대도 안 보여요
   const q = project(e.x, e.y, e.labelZ ? e.labelZ - .35 : elite ? 2.5 : 1.7), w = elite ? 24 : 12, x0 = Math.round(q.sx - w / 2), y0 = Math.round(q.sy);
   const fill = Math.ceil(w * Math.max(0, e.hp) / e.maxHp), bg = [], fg = [];
   for (let x = -1; x <= w; x++) for (let y = -1; y <= (elite ? 4 : 2); y++) bg.push([x0 + x, y0 + y]);
@@ -23875,6 +23910,7 @@ function draw() {
   if (heroMask) { FS_HM = heroMask; try { drawBuddhas(true); } finally { FS_HM = null; } }
   if (G.smSum) smSumDraw(heroMask);   // 불러낸 해골 거신 (거신 강림)
   if (G.smGiant) smGiantDraw(heroMask);   // 붉은 대장장이 거신: 잎·그림자 위에, 주인공 자리는 비우고   // 앞·옆 모습 불상: 잎·그림자 위에(얼룩지지 않게), 주인공 자리는 비우고
+  if (window.CaveDark && CaveDark.on) { CaveDark.draw(); CaveDark.after(); }   // 미로 굴: 빛 밖은 검게 (그 위에 빛나는 것·이펙트·글), 내 등불·어둠 속 거미 눈 (cavedark.js)
   drawGlow();
   if (MAP.region === 1) drawFog();
   if (MAP.cave || MAP.den) drawCaveDrips(G.paused ? 0 : G.dtLast || 1 / 60); else if (MAP.region === 2) drawEmbers(); else if (MAP.region >= 3) drawSky();
@@ -23973,7 +24009,7 @@ function drawLabelsIn() {
     want.set(d.id, { x, y, d, text: d.gold ? `골드 ${d.gold}` : d.idsc ? `식별 스크롤${d.idsc > 1 ? ` ×${d.idsc}` : ''}` : (d.item.unid ? '미확인 ' : '') + itemName(d.item), color: d.gold ? '#ffd24a' : d.idsc ? SCROLL_CSS : itemCss(d.item) });
   }
   for (const e of G.enemies) {
-    if (e.type !== 'elite' || !alive(e)) continue;
+    if (e.type !== 'elite' || !alive(e) || (window.CaveDark && CaveDark.on && CaveDark.lit(e.x, e.y) < .2)) continue;
     const q = project(e.x, e.y, 2.9);
     if (!onView(q)) continue;
     const [x, y] = toScreen(q.sx, q.sy);

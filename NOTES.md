@@ -717,3 +717,14 @@
 - 자세 SB_REST(한손검+방패, 쉬는 중. 단검+방패는 단검 자세에 방패만 앞으로): 방패를 앞으로 내밀어 몸을 가리고(왼손 L, 걸을 땐 LW) 검은 오른쪽 옆에 세워 듦(R·날 방향 Rd), 무릎 굽힘 .22·앞 기울기 .12·발 벌림 .36·왼어깨 앞 twist .3. sbRestK = dgRestK처럼 서 있으면 차오르고 움직이거나 스킬·구르기 중이면 풀림. 평타 때는 방패가 그 자리에서 당김/벰/거둠에 맞춰 조금씩 밀림(drawHero 방패 가드 블록), weaponTip도 쉬는 칼 방향 따라감
 - 시험: `node tools/heroshot/turn.js sheet out.png`(8방향 줄: 서기·걷기·당김·벰), `… shields out.png`(방패 15종), `FRAMES=폴더 … gif x 0,1,2,3,4,5,6,7` + `python3 tools/heroshot/grid.py`로 전후 움짤(ROOT=예전 판 worktree). 한손검 스킬 32개 + 평타 페이지 오류 0, index·gallery 열기 오류 0. 사진은 프로젝트 파일 sword-shield/
 - 남은 것: 도감 스킬 GIF(gallery-skills)는 예전 방패 모습 그대로(필요하면 `node tools/skillgif/record.js sl_ sh_`)
+
+## 12/12 거미 동굴 미로·어둠·빛 소환 (map.js generateMaze · cavedark.js 새 파일 · dungeon.js · game.js)
+- 사용자 요청: 거미 동굴을 굽이진 미로 굴로, 안 보이는 곳은 검정 그라디언트로, 처음 들어가면 "많이 어둡다, 불을 켜야 해" 독백 뒤 등불 조각의 힘으로 빛을 불러 둘레만 밝게.
+- 미로(map.js generateMaze, spider1·spider2 ZONES에 maze: true → generateZone이 넘김): 13.5칸 격자(약 11×5) 마디를 흔들어 되돌이 파기+고리 13%. 들어온 곳(가장자리)→출구(BFS 12~17칸, 55칸 넘게)까지 큰 길 P에 굴방 8개, 막다른 굴(75%)·갈림 굴(18%)에 작은 굴방. 굴길은 마디 사이를 세 토막으로 흔든 [a, b, 반너비](큰 길 2.6·곁 2.15·출구·보스 3.1). spider2는 보스방 둘레 마디를 지우고 union-find로 끊긴 데를 다시 이음. 큰 길 가운데 토막에 틈 다리(굴방·다른 길·출구·등불을 피해 늘이며 잘 놓이면, 씨앗 20개 중 약 17개), 갈림 굴 마디에 매복(lurks, game.js populate가 2~3마리). 굽기 약 2.4ms, 지도 틀 JSON 그대로(협동).
+- game.js trailDist·pathGrid: MAP.maze면 4칸 묶음(TB)에 가까운 굴방·굴길만(굴길이 많아 다 돌면 느림).
+- 굽기 빛(dungeon.js DN.LIGHT.spiderMaze): 바닥을 조금 밝게(빛 안에서 보이게), 빛줄기 30%.
+- 어둠(cavedark.js, `window.CaveDark`): 벽을 비용으로 번지는 거리로 빛을 굴 따라 퍼뜨림(벽 너머로 안 샘). 놓인 빛은 굽기 때 한 번, 내 등불(15칸)·협동 친구 등불은 움직일 때만 둘레만. 화면 4px 칸 모서리에서 깊이로 세상 자리를 되짚어 빛을 읽고 바이어 디더 10단 색표(캄캄→푸르게 식음→그대로→따뜻하게). 어둠 속 거미는 붉은 눈만, 빛이 거의 없는 몹은 체력 막대·정예 이름표 안 그림.
+- 장면: 처음(C.caveLit 없음)이면 놓인 빛도 .22로 낮춘 캄캄한 데서 finCut 띠 + finSay 독백 셋 → 조각(beaconLevel 개수, 최대 6)이 몸 둘레로 떠올라 머리 위로 모여 부풀고(spell-charge·charge-up) → halo·blessing·beacon_flare로 빛이 퍼짐 → 마지막 한 마디, 약 10초(잠김·무적). 다음부턴 들어오자마자 1.9초 짧게. 장면 도중 떠나면 띠를 걷음.
+- 속도(tools/perf/bench.js spider1, 960x600): CD.draw 약 1.5ms(처음 3.7ms: 캄캄한 4px 칸마다 fill 부르던 것 → 이어진 칸을 한 번에), 프레임 전체는 예전 판과 같은 범위(12.7 vs 13.2ms), 폰 CPU=4도 같음(45.5 vs 46.6ms).
+- 시험: 임시 스크립트(/tmp)로 train.html에서 generateZone('spider1', 씨앗) → bake → CaveDark.state().pending='full'로 장면을 순간마다 찍음. index·gallery 읽기 오류 없음.
+- 남은 것: 협동에서 둘이 같이 처음 들어오면 저마다 장면을 봄(방장 장면을 따라가진 않음). 도감엔 어둠 없음(미로 지도는 같이 씀).

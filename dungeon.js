@@ -251,6 +251,8 @@ DN.buildBridge = (b, at, L, W2) => {
 // 던전마다의 빛: D·DA 어둠 속 색 배율·더하기, L·LA 빛 속, amb 바탕 빛, live 매 프레임 몸이 받는 빛, clear 빈터 빛, shafts 천장 틈 빛줄기, shade 그림자 색
 DN.LIGHT = {
   spider: { D: [.36, .35, .5], DA: [5, 4, 14], L: [1.02, 1.13, .96], LA: [8, 16, 6], amb: .22, live: .68, clear: .42, shafts: true, shade: [[.55, .52, .74], [.42, .4, .62]] },
+  // 미로 굴 (12/12): 어둠은 매 프레임 cavedark.js가 칠하니 굽기는 '등불에 비친 모습'으로 밝게, 빛줄기는 굴방 셋에 하나꼴
+  spiderMaze: { D: [.36, .35, .5], DA: [5, 4, 14], L: [1.3, 1.32, 1.22], LA: [16, 18, 14], amb: .8, live: .9, clear: .22, shafts: true, shaftP: .3, shade: [[.55, .52, .74], [.42, .4, .62]] },
 };
 let LC = DN.LIGHT.spider;
 function caveRgb(r, g, b, s) {
@@ -263,7 +265,7 @@ DN.LIVE = .68;   // 매 프레임 그리는 몸이 받는 빛 (굽기 때 그 �
 let LV = null;  // 픽셀마다 빛 단계 (0..3), 2페이즈 바닥 같은 나중 픽셀도 같은 단계로 칠해요
 DN.gradePx = (c, i) => LV ? caveOf(c, LV[i] / 3) : c;
 DN.lightBake = () => {
-  LC = DN.LIGHT[MAP.den]; if (!LC) return;
+  LC = DN.LIGHT[MAP.maze && DN.LIGHT[MAP.den + 'Maze'] ? MAP.den + 'Maze' : MAP.den]; if (!LC) return;
   DN.LIVE = LC.live;
   const lights = DN.lights.slice();
   for (const c of MAP.clearings) lights.push({ x: c.x, y: c.y, z: 0, r: c.r * 1.25, k: LC.clear });   // 싸우는 빈터는 희미하게 보이게
@@ -273,7 +275,7 @@ DN.lightBake = () => {
   // 천장 틈 빛줄기: 빈터 몇 곳에 위에서 흰 빛이 떨어져요
   DN.shafts = [];
   const R = mapRng(MAP.seed * 13 + 7);
-  if (LC.shafts) for (const c of MAP.clearings) if (!c.pocket && R() < .55) { const a = R() * TAU, d = R() * c.r * .4, s = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, r: 1.3 + R() * .8 }; DN.shafts.push(s); lights.push({ x: s.x, y: s.y, z: 0, r: s.r * 2.6, k: 1 }); }
+  if (LC.shafts) for (const c of MAP.clearings) if (!c.pocket && R() < (LC.shaftP || .55)) { const a = R() * TAU, d = R() * c.r * .4, s = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, r: 1.3 + R() * .8 }; DN.shafts.push(s); lights.push({ x: s.x, y: s.y, z: 0, r: s.r * 2.6, k: 1 }); }
   const CELL = 4, LW = Math.ceil(W / CELL) + 2, LH = Math.ceil(H / CELL) + 2, Lm = new Float32Array(LW * LH);
   for (const l of lights) {
     const q = project(l.x, l.y, 0), rx = l.r * S / CELL, ry = l.r * S * .72 / CELL, cx = q.sx / CELL, cy = (q.sy - l.r * S * .12) / CELL;   // 벽도 조금 비추게 위로 살짝

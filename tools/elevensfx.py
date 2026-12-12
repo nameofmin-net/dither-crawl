@@ -738,11 +738,29 @@ LIST = [
     dict(b=18, i0=13, name='snipe_shot', ko='활 저격 발사 (덜 모음, 다시)', dur=0.8, n=12, pi=0.6, nb=False,
          prompt='A: Powerful longbow arrow released, crisp heavy string snap followed by the arrow zipping away fast / B: Strong bow shot, tight bowstring crack and sharp whistling arrow flight / C: Archer loosing a charged arrow, punchy twang and piercing air rush, dry and close',
          now=[('snipe_shot', 0, 1)], to='SFX snipe_shot (덜 모은 저격)'),
+    # 19차 (12/12): 18차에서 「다시」 다섯 — 글을 짧고 마른 소리 쪽으로(살·피 대신 쇳소리·찰싹), 활은 얇은 시위 소리, 모으기는 커지는 기운
+    dict(b=19, i0=25, name='hit_slash', ko='한손검 평타 맞음 (다시)', dur=0.5, n=12, pi=0.6, nb=False,
+         prompt='A: Quick sword slash hit, sharp swish and a crisp snappy impact, short / B: Light blade strike on an enemy, fast metallic swipe with a tight punchy thud / C: Sword hit, swift cutting whoosh ending in a clean slap, dry, no reverb',
+         now=[('hit_slash', 0, 1)], to='SFX hit_slash (한손검·창 등 베기 평타가 맞을 때)'),
+    dict(b=19, i0=13, name='hit_cleave', ko='양손검 평타 맞음 (다시)', dur=0.6, n=12, pi=0.6, nb=False,
+         prompt='A: Heavy sword strike, deep swoosh into a hard punchy chop, short and dry / B: Greatsword hitting an armored enemy, thick metal clank with a heavy thud / C: Big blade impact, powerful low whoosh and a crunching hit',
+         now=[('hit_slash', 0, 1)], to='새 SFX hit_cleave (양손검이 맞을 때, 지금은 hit_slash)'),
+    dict(b=19, i0=17, name='bow', ko='활 평타 쏘기 (얇게, 다시)', dur=0.5, n=12, pi=0.6, nb=False,
+         prompt='A: Bowstring twang, short bright pluck of a thin taut string / B: Small bow release, quick high thwip and a soft arrow whoosh / C: Arrow fired, crisp light snap of a bowstring, very short',
+         now=[('bow', 0, 1)], to='SFX bow (활 평타)',
+         alt=[('hp300', '지금 소리 저음 깎음 (300Hz)', 'highpass=f=300,highpass=f=300'),
+              ('hp600', '지금 소리 저음 더 깎음 (600Hz)', 'highpass=f=600,highpass=f=600')]),
+    dict(b=19, i0=13, name='bw_hold', ko='활 모으기 (다시)', dur=1.0, n=12, pi=0.6, nb=False,
+         prompt='A: Bow drawn back slowly, rising tension with a swelling magical whoosh / B: Bowstring stretching tight with creaks, then a soft rising energy hum / C: Charging up a magic arrow, string tension and a building airy whoosh',
+         now=[('draw', 0, 1)], to='새 SFX bw_hold (활 모으기, 지금은 draw)'),
+    dict(b=19, i0=25, name='snipe_shot', ko='활 저격 발사 (덜 모음, 세 번째)', dur=0.9, n=12, pi=0.6, nb=False,
+         prompt='A: Powerful arrow shot with a sharp crack and a long piercing whistle / B: Heavy longbow release, deep thrum of the string and a fast rushing arrow / C: Charged bow shot, punchy snap and a supersonic arrow whoosh, dry',
+         now=[('snipe_shot', 0, 1)], to='SFX snipe_shot (덜 모은 저격)'),
 ]
 BY = {c['name']: c for c in LIST}   # 이름이 겹치면 마지막 차례 것
 BATCH = int(os.environ.get('ELSFX_B') or max(c.get('b', 1) for c in LIST))   # prep·now·page가 다루는 차례 (기본: 마지막)
 CUR = [c for c in LIST if c.get('b', 1) == BATCH]
-TITLES = {18: '화염구·무기 타격·활 소리 다시 (사용자 피드백)', 1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리', 16: '스킬 연출 다시 뽑기 · 진짜 날갯짓', 17: '활·격투·방패 스킬 전용 효과음 (5번째 묶음)'}
+TITLES = {19: '칼 타격·활 소리 다시 (18차 「다시」 다섯)', 18: '화염구·무기 타격·활 소리 다시 (사용자 피드백)', 1: '스킬 효과음 미리듣기', 2: '보스·뽑기 효과음 미리듣기', 3: '보스·뽑기 효과음 다시 뽑기', 4: '레벨 업·매직/레어 다시 뽑기', 5: '전투 기본·평타 효과음 다시 뽑기 (1차)', 6: '전투 기본·평타 효과음 다시 뽑기 (1차 못 고른 14개)', 7: '스킬 시전 공용 효과음 다시 뽑기 (2차)', 8: '스킬 시전 공용 효과음 다시 뽑기 (2차 못 고른 12개)', 9: '스킬 시전 공용 효과음 다시 뽑기 (2차 세 번째, 8개)', 10: '화살비 효과음 다시 뽑기 (sk_volley 네 번째)', 11: '구르기 효과음 다시 뽑기 (부드럽게)', 12: '종소리 바꾸기 (불상 궁극기 빼고)', 13: '종소리 바꾸기 다시 뽑기 (게임 효과음으로)', 14: '종소리 바꾸기 세 번째 (소리 하나씩 또렷하게)', 15: '스킬 연출 효과 다시 뽑기 (4차) + 활 종소리', 16: '스킬 연출 다시 뽑기 · 진짜 날갯짓', 17: '활·격투·방패 스킬 전용 효과음 (5번째 묶음)'}
 
 
 def gen(names):
@@ -890,6 +908,15 @@ def now():
         if I is not None: print('now', c['name'], f'{I:.1f} LUFS -> -16')
 
 
+def alt():
+    """alt가 있는 것: 지금 소리(now_{이름})에 필터를 건 안 → PREV/{tag}_{이름}.mp3 (예: 활 평타 저음 깎기)"""
+    for c in CUR:
+        for tag, label, af in c.get('alt', []):
+            src = os.path.join(PREV, f"now_{c['name']}.mp3")
+            I = norm(src, os.path.join(PREV, f"{tag}_{c['name']}.mp3"), af)
+            print('alt', c['name'], tag, f'{I:.1f} LUFS -> -16')
+
+
 BELLS = {'fbell', 'fbell_s', 'holy_bell'}
 
 
@@ -1012,6 +1039,11 @@ def page():
         if c.get('nb') and os.path.exists(os.path.join(PREV, nbf)):
             cells.append(f'<div class="c">{card(nbf, "지금에서 종만 뺌", True)}'
                          f'<button class="pk" data-n="{c["name"]}" data-i="종만 빼기" aria-pressed="false">종만 빼기</button></div>')
+        for tag, label, _ in c.get('alt', []):   # 지금 소리를 다듬은 안 (alt 명령으로 만듦)
+            af = f"{tag}_{c['name']}.mp3"
+            if os.path.exists(os.path.join(PREV, af)):
+                cells.append(f'<div class="c">{card(af, label, True)}'
+                             f'<button class="pk" data-n="{c["name"]}" data-i="{tag}" aria-pressed="false">이걸로</button></div>')
         for i in range(c.get('i0', 1), c.get('i0', 1) + c['n'] + 8):   # 다시 뽑아 더 생긴 후보도 (없는 번호는 건너뜀)
             f = f"{c['name']}_{i}.mp3"
             if os.path.exists(os.path.join(PREV, f)):
@@ -1037,6 +1069,7 @@ if __name__ == '__main__':
     elif cmd == 'prep': prep()
     elif cmd == 'now': now()
     elif cmd == 'nobell': nobell()
+    elif cmd == 'alt': alt()
     elif cmd == 'lufs': measure(rest)
     elif cmd == 'page': page()
     elif cmd == 'pick': pick(rest[0], int(rest[1]))

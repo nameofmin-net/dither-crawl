@@ -26,8 +26,8 @@ const SHAPE = {
   sm_leap: ['T', 6, 2.8], sm_bone: ['C', 2.8, .8], sm_quake: ['C', 6.4, .8], sm_dent: ['C', 2.8, .85], sm_stun: ['T', 3.2], sm_hammer: ['L', 7.5, .85],
   sm_quakezone: ['S', 3, 3.2], sm_u_meteor: ['P', 9, 4.2], sm_u_collapse: ['P', 8, 4.2], sm_u_aval: ['L', 6, 1.5],
   // 창
-  th_leap: ['L', 4.2, .7, 'dash'], th_pull: ['T', 5.5], th_shaft: ['L', 3.6, .9], th_flurry: ['L', 3.2, .7, 'line'], th_leg: ['T', 7], th_vault: ['L', 4, .85, 'dash'],
-  th_skewer: ['L', 4.6, .7, 'line'], th_stake: ['T', 3], th_u_dragon: ['L', 10, 1.4], th_u_rain: ['P', 8, 3], th_u_thunder: ['D', 7, 2.6],
+  th_leap: ['L', 4.2, .7, 'dash'], th_pull: ['T', 5.5], th_shaft: ['L', 4.3, .9], th_flurry: ['L', 3.9, .7, 'line'], th_leg: ['T', 7], th_vault: ['L', 4, .85, 'dash'],
+  th_skewer: ['L', 5.3, .7, 'line'], th_stake: ['T', 3.7], th_u_dragon: ['L', 10, 1.4], th_u_rain: ['P', 8, 3], th_u_thunder: ['D', 7, 2.6],
   // 활
   bw_multi: ['C', 9, .4, 'proj'], bw_back: ['L', 9, .35, 'proj'], bw_trap: ['P', 3.2, .9], bw_kb: ['L', 11, .45, 'proj'], bw_pierce: ['L', 12, .4, 'proj'],
   bw_smoke: ['P', 7.5, 2.4], bw_mark: ['T', 10], bw_heavy: ['L', 11, .45, 'proj'], bw_rain: ['P', 8, 2.4], bw_seek: ['T', 9], bw_u_sky: ['P', 9, 4],

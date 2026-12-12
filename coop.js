@@ -393,7 +393,7 @@
       case 'gone': if (S.guest) { const U = new Set(m.U); G.enemies = G.enemies.filter(e => !e.net || !U.has(e.uid)); } return;
       case 'die': if (S.guest) { const e = byUid(m.u); if (e) { e.netDie = true; e.lastHit = m.lh ? { ...m.lh, t: G.time } : e.lastHit; e.hp = 0; e.x = e._tx ?? e.x; e.y = e._ty ?? e.y; killEnemy(e); } } return;
       case 'hit': if (S.host) for (const h of m.H) applyHit(h); return;
-      case 'fx': if (S.guest) for (const [u, d, crit, h] of m.H) { const e = byUid(u); if (!e || !alive(e)) continue; { const pend = Math.max(0, (e._hpL ?? e.hp) - e.hp), base = h != null ? h : (e._hpL ?? e.hp) - d; e._hpL = base; e.hp = base - pend; } e.flash = .1; e.squash = .14; addFloater(e.x, e.y, 1.5 + (e.type === 'boss' ? 1.6 : e.type === 'elite' ? .5 : 0), d, crit ? SIGNAL : WHITE, crit); try { hitPfx(e, crit, null); } catch (err) {} } return;
+      case 'fx': if (S.guest) for (const [u, d, crit, h] of m.H) { const e = byUid(u); if (!e || !alive(e)) continue; { const pend = Math.max(0, (e._hpL ?? e.hp) - e.hp), base = h != null ? h : (e._hpL ?? e.hp) - d; e._hpL = base; e.hp = base - pend; } e.flash = .1; e.squash = .14; addFloater(e.x, e.y, 1.5 + (e.type === 'boss' ? 1.6 : e.type === 'elite' ? .5 : 0), d, crit ? SIGNAL : WHITE, crit, e); try { hitPfx(e, crit, null); } catch (err) {} } return;
       case 'hurt': if (S.guest) { const A = m.u != null ? byUid(m.u) : null; G.atkE = A && alive(A) ? A : null; try { hurtPlayer(m.raw, m.fx, m.fy, m.lvl, m.strong, m.src); } finally { G.atkE = null; } } return;
       case 'proj': if (S.guest) { for (const l of m.L || []) G.lobs.push(l); for (const o of m.O || []) G.orbs.push(o); for (const a of m.A || []) G.foeArrows.push(a); } return;
       case 'sig': if (S.guest) { G.sigs = G.sigs || []; for (const g of m.S) G.sigs.push(upk(g, 0)); } return;
@@ -831,7 +831,7 @@
   function applyHit([u, d, g, a, kb, crit, burn, cold, lh]) {   // 방장: 친구가 때린 피해
     const e = byUid(u); if (!e || !alive(e)) return;
     e.hp -= d; e.flash = .1; e.squash = .14;
-    addFloater(e.x, e.y, 1.5 + (e.type === 'boss' ? 1.6 : e.type === 'elite' ? .5 : 0), d, crit ? SIGNAL : WHITE, crit);
+    addFloater(e.x, e.y, 1.5 + (e.type === 'boss' ? 1.6 : e.type === 'elite' ? .5 : 0), d, crit ? SIGNAL : WHITE, crit, e);
     try { hitPfx(e, crit, null); } catch (err) {}
     if (kb) { e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb; if (kb > 13) try { fling(e); } catch (err) {} }
     if (burn) { e.burn = 3; e.burnDps = Math.max(e.burnDps || 0, burn); e.burnTick = e.burnTick || 0; }

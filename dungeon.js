@@ -526,7 +526,7 @@ DN.tick = dt => {
   if (p.poisonT > 0 && !G.over) {
     p.poisonT -= dt; p.combatT = 0;
     p.hp = Math.max(1, p.hp - p.poisonDps * dt);   // 독으로는 죽지 않아요 (1에서 멈춤)
-    if ((p.poisonFx = (p.poisonFx || 0) - dt) <= 0) { p.poisonFx = .5; addFloater(p.x, p.y, 1.6, Math.round(p.poisonDps * .5), rgb(140, 220, 80)); sound('poison_tick', .35); }
+    if ((p.poisonFx = (p.poisonFx || 0) - dt) <= 0) { p.poisonFx = .5; addFloater(p.x, p.y, 1.6, Math.round(p.poisonDps * .5), rgb(140, 220, 80), false, p, 's'); sound('poison_tick', .35); }
     if (Math.random() < dt * 14) G.sparks.push({ x: p.x + (Math.random() - .5) * .5, y: p.y + (Math.random() - .5) * .5, z: .4 + Math.random(), vx: 0, vy: 0, vz: .8, t: 0, life: .5, color: [150, 230, 90], small: true });
   }
   shotsTick(dt);
@@ -4792,7 +4792,7 @@ function aiTotem(e, dt) {
   e.cd -= dt; e.yaw += dt * .3;
   if (e.cd <= 0) { e.cd = 3.2; e.pulseAt = G.time; say(e, 'totem_pulse', .55);
     const p = G.player; if (Math.hypot(p.x - e.x, p.y - e.y) < 5 && !G.over) { p.totemSlowT = 1.8; if (!(p._totMsg > G.time)) { p._totMsg = G.time + 6; setStatus('주술 토템의 맥박에 느려졌어요 · 토템을 부숴요', 1.6); } }
-    for (const o of G.enemies) if (o !== e && alive(o) && isOgre(o) && o.dn !== 'ogretotem' && Math.hypot(o.x - e.x, o.y - e.y) < 6 && o.hp < o.maxHp) { const h = Math.round(o.maxHp * .035); o.hp = Math.min(o.maxHp, o.hp + h); addFloater(o.x, o.y, 2.6, '+' + h, rgb(120, 240, 160)); pfx('life-steal', o.x, o.y, { r: .7, palette: SPIRIT_PAL, life: .5 }); }
+    for (const o of G.enemies) if (o !== e && alive(o) && isOgre(o) && o.dn !== 'ogretotem' && Math.hypot(o.x - e.x, o.y - e.y) < 6 && o.hp < o.maxHp) { const h = Math.round(o.maxHp * .035); o.hp = Math.min(o.maxHp, o.hp + h); addFloater(o.x, o.y, 2.6, '+' + h, rgb(120, 240, 160), false, o); pfx('life-steal', o.x, o.y, { r: .7, palette: SPIRIT_PAL, life: .5 }); }
   }
 }
 // 두머리 오우거 (정예): 몽둥이꾼의 기술에 땅 울림(세 번 내리쳐 퍼지는 고리 셋), 주술사 머리가 따로 속박 고리·해골 불꽃을 걸어요. 두 머리가 가끔 서로 다퉈요(빈틈)
@@ -5056,7 +5056,7 @@ DN.aiChief = (e, dt, dx, dy, dist, spd) => {
   } else if (st === 'feast') {
     if (e.spot) e.yaw = e.spot.face;
     if ((e.chompT -= dt) <= 0) { e.chompT = .55; sound('feast_chomp', .85); const m = fw(e, 1.4); for (let k = 0; k < 4; k++) G.sparks.push({ x: m[0], y: m[1], z: 3.6, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: 1 + Math.random() * 2, t: 0, life: .5, color: k & 1 ? [150, 60, 44] : [210, 170, 120], small: true }); }
-    if ((e.healT -= dt) <= 0) { e.healT = .5; const h = Math.round(e.maxHp * .011); e.hp = Math.min(e.maxHp, e.hp + h); addFloater(e.x, e.y, 4.4, '+' + h, rgb(255, 170, 90)); }
+    if ((e.healT -= dt) <= 0) { e.healT = .5; const h = Math.round(e.maxHp * .011); e.hp = Math.min(e.maxHp, e.hp + h); addFloater(e.x, e.y, 4.4, '+' + h, rgb(255, 170, 90), false, e); }
     if ((e.chanDmg || 0) > e.maxHp * .07) {
       e.state = 'choke'; e.t = BA.choke; e.chanHp = null; sound('feast_choke', 1.1); bossVoice(e, 'grunt', 1); setStatus('바르곤이 고기에 목이 메었어요! 지금이에요', 2.2);
       fsFocus(e.x, e.y, 1.4, { life: .3, n: 22, al: .45 }); e.flash = .2; return;

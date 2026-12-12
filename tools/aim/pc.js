@@ -64,7 +64,7 @@ srv.listen(0, '127.0.0.1', async () => {
   // line: fireball toward cursor
   [mx, my] = await at(0, 5); await page.mouse.move(mx, my); await tick(1);
   await page.keyboard.press('4'); await tick(1); await shot('3-fire-aim');
-  await page.mouse.click(mx, my); await tick(1);
+  await page.mouse.click(mx, my); await tick(16);   // 화염구는 .46초 불을 모았다가 쏴요 (12/12 스킬 피드백 4묶음)
   let ar = await page.evaluate(() => { const a = G.arrows[G.arrows.length - 1]; return a && Math.atan2(a.dy, a.dx); });
   await ok(ar != null && Math.abs(ar - Math.PI / 2) < .1, 'fireball flies toward the clicked direction (' + (ar && ar.toFixed(2)) + ')');
   await tick(20);

@@ -572,6 +572,46 @@
 - 6 폭풍·틈(15, 모두 다시): 아이콘 도우미 aaStar4·aaBoltM(예전 aaBolt와 이름 겹침 피함). hoodStars(두건 별·끝 금별), robeStars, robeSky(은하수 띠)·starMantle(어깨 자락), starThread(왼손 별실), windCurl(발목 바람)·toeStar, 발자국 starstep(앞 별과 은실로 이음, drawGearSteps pst), 망토 starnight(새 스타일, 'star' 무늬는 uq_rift4와 같이 씀), 반지 boltRing(오른손)·starRing(왼손), 목걸이 rodNeck·boltStone·starCluster, 유물 boltBottle·starShards(왼어깨)·dotCrystal
 - 반지 둘을 같이 끼면 겹치지 않게 반지마다 손을 정해 둠(오른손: iceEye·fireHoop·boltRing, 왼손: snowRing·lavaDrop·starRing)
 - 사진: project-files/mage-gear/mage-{frost,volcano,rift}-before-after.png·-equipped.png
+
+## 12/12 스킬 모션 피드백 1묶음: 한손검·단검 (출혈 베기·십자 베기·회전 베기·검기 폭풍·천 번 베기)
+- 사용자 피드백(소리 항목은 일레븐랩스 스레드): "출혈베기 이상함. 모션" · "십자베기 두번 크게 베기" · "회전베기 기모았다가 크게 베는" · "검기 폭풍은 화살처럼 보이는데, 검기가 길게 나가기" · "천번베기, 베는횟수는 유지하되, 좀더 느리게 베지게"
+- 공통(game.js SKILL_LIST 바로 위 '스킬 피드백 1묶음' 블록): 허공 칼자국 bladeArc(xfx 'barc': 가운데·반지름·평면(yaw·roll 또는 F·D)·각도 a0→a1을 sweep초에 그려 나가고 hold 뒤 꼬리부터 디더로 걷힘, 깊이 비교 arcBand, lag면 그려 나가는 동안 보이는 길이 제한), 화면을 마주 보는 큰 칼획 screenStroke(어느 쪽을 보고 베어도 X자가 또렷하게, scrSide로 오른 어깨 쪽 위에서 시작), 날아가는 검기 bladeWave(xfx 'bwave': 누운 긴 초승달 + 바깥 테가 지나온 자리를 한 장으로 칠한 꼬리(양 끝은 굵은 빛줄기), 맞히기는 waveTick 그대로), X자 상처 xWound(xfx 'xw', 맞은 적 몸 위 두 줄), 칼끝 모으기 bladeGather(고리 없이 알갱이·흙먼지) + 칼날 빛 xfx 'bglow'(drawHero가 p.handW도 기록). 몸짓은 전부 dgMove 시간표(한손검도 R·Rd·RT), 칼자국 띠 색은 mv.ramp
+- 출혈 베기 stBleed: 낮게 파고들며(두 번 미끄러짐) 오른 어깨 위→왼쪽 아래, 왼 어깨 위→오른쪽 아래로 두 번(쌍단검이면 둘째는 왼손), 붉은 칼획 X·몸 위 붉은 X자 상처·칼이 빠진 쪽으로 피. 한 번 50%(예전 100% 한 번), 둘째에 출혈 그대로. 맞힘 그림 claw-swipe → hit-spark(피 색)
+- 십자 베기 slCross: 오른 어깨 위로 크게 들어 왼쪽 아래로, 왼 어깨 위로 다시 들어 오른쪽 아래로, 한 걸음씩 파고듦. 앞 1.9칸에 길이 3.6칸 강철빛 칼획 둘이 X(첫 획이 남아 있다가 둘째와 같이 걷힘), 맞은 적 몸 위 흰 X. 판정 foesCone 2.6 → 3.1, 160% 두 번 그대로. sl_cross 'lunge' 자세 뺌
+- 회전 베기 slRound: 칼을 오른쪽 뒤로 낮게 빼고 웅크려 0.45초 칼날에 흰 빛이 차오르고(bglow·알갱이·다 차면 칼끝 별) 한 바퀴 크게(반지름 2.4 → 3칸, 강철빛 초승달 lag .62), 밀침 6. 100%·그로기 +15 그대로. spin 자세·spin-slash 넓이 그림·고리 뺌
+- 검기 폭풍 slStorm: 좌우로 다섯 번 휘두를 때마다 bladeWave(누운 초승달 반폭 1.6, 마지막은 2.2·더 굵게, 10칸, 속도 18~20, 살짝 부채꼴 ±.1·.2). 화살 5발(180%)이 넓은 검기로 바뀌어 한 적에 여러 줄이 맞으니 한 줄 120%로. noPillar·noRing(빛기둥이 몸짓을 가림·고리 없음)
+- 천 번 베기 iaido: 칼집에 넣는 순간 0.25초 안에 10번 → 칼선이 하나씩 IAI_GAP .11초마다 벌어지며 한 번씩(약 1.1초), 칼선마다 불똥, 마지막은 크게. cutMarks에 줄마다 따로 벌어지는 f.pops. noPillar·noRing
+- 도감 다시 시전 시간: sl_u_flurry 3.4·sl_u_storm 2.8·sl_round 2.1. GIF 5개 다시 찍음, 앞뒤 비교 project-files/skill-feedback/1/
+- 확인: 훈련장 구역(숲·거미굴)에서 몹 14마리 곁에 5개 스킬을 차례로 써 오류 0
+
+## 12/12 스킬 모션 피드백 2묶음: 양손검·격투 (땅 긁어 올려베기·처형인의 일격·금강신)
+- 대지 찍기(cl_stomp, "극혐 모션")를 **땅 긁어 올려베기**로 바꿈. id는 그대로(저장·숙련 호환), 역할·수치도 그대로(그로기 +25R, 110%, cd 8). game.js clScoop: 칼을 오른쪽 뒤로 낮게 내려 칼끝을 땅에 끌며 1.5칸 달려 들고(칼끝이 z<.24인 동안 고랑 xfx 'scrape'·불똥·흙), 땅을 긁으며 앞으로 휘둘러 크게 올려벰(.5초): 앞 부채꼴 3.2칸 적을 fsLaunch(1.8, .95)로 띄우고(보스는 안 뜸, 밀려 날아가지 않게 vx를 작게 덮어씀) 앞으로 세 군데 흙덩이가 차례로 솟음(rocks·grit·dirt-explosion). 둥근 고리 없음. SKILL_LOOK cl_stomp는 h 'blunt-hit'만.
+- 양손 무기 몸짓: dgMove 시간표에 왼손(L)이 없고 mv.two(칸)가 있으면 왼손을 오른손에서 칼 반대쪽으로 two칸 아래 자루에 둠(dgArms). CL_REST = 양손검 어깨 얹은 쉬는 자세를 시간표 값으로.
+- 처형인의 일격(cl_u_exec): 칼을 하늘로 치켜들면(칼에 붉은 bglow) 조준한 적(aimFoe 8) 위 하늘에서 거대한 처형인의 검(xfx 'xsword', 길이 7.4칸·가로막이 3.7칸)이 .34초에 떨어지기 시작해 .64초에 꽂히고, 주인공은 그 순간 내려침. 땅엔 미리 붉은 X 표식과 짙어지는 그림자(땅 깊이 xsGroundD로 칠해 그 자리 적은 안 가림), 떨어질 땐 양옆 속도선, 꽂히면 조금 기울어 떨림·날끝이 달아오름, 1.5초 뒤 위에서부터 붉은 빛 알갱이로 흩어짐. 피해는 꽂힌 자리 2.4칸 안 가까운 적 셋까지 예전 식 그대로(250%~750%, 잃은 체력 비례). 금·흙·돌·불똥(고리 없음), noPillar·noRing. 검 그림은 줄·픽셀마다 높이 H·가로 X(월드)로 부위를 가름: 날(벼린 면 좌우 명암·비스듬히 흐르는 반짝 띠·붉게 일렁이는 피 홈)·끝이 처진 금테 가로막이·붉은 보석·비스듬히 감은 가죽 자루·자루 끝. SKILL_LOOK h 'critical-hit'.
+- 금강신(fs_iron) "사람보다 크게": 둘레 네 손바닥(fs 1.05) → 화면 양옆 손바닥 둘(fs 3.5, 주인공의 1.5배쯤), 9칸 위에서 내리꽂히고 그림자(fsPalmShade)가 먼저 드리움, 손자국 3.2칸. 밀쳐내기 2.6 → 3.2칸, shock의 고리 대신 금·흙·돌.
+- 도감: GAL_SK_DIST cl_u_exec 3.2·cl_stomp 2.8, 다시 돌리는 간격 cl_u_exec 2.8·cl_stomp 2.1. GIF 셋 다시 찍음.
+- 시험: /tmp 하네스(train.html forest1 wpn_2h_n01·spider1 wpn_fs_n01, 몹 체력 ×40)로 다 써짐·오류 없음.
+
+## 12/12 스킬 모션 피드백 3묶음: 창 (창대 내려찍기·발 묶는 창·창 돌격·번개 줄기·용 찌르기)
+- 창 몸짓은 thMove = dgMove + mv.two .55(왼손은 자루 아래) + 강철 칼자국. TH_REST = 창 쉬는 자세 값.
+- 자루 휘두르기(th_shaft) → **창대 내려찍기**(thSlam): 창을 머리 위로 치켜 뒤로 넘겼다(Rd [40,118], 화면 쪽으로 조금 비켜 보이게) 머리 위로 돌려 앞으로 길게 내려찍음. 앞 줄 3.6칸·반폭 .9 안 적 130%·그로기 +20R·.3초 기절, cleaveLine(quiet)·흙·끝에 dirt-explosion. id·역할·수치 그대로.
+- 다리 찌르기(th_leg) → **발 묶는 창**(thPin): 창을 어깨 위로 당겼다 던지는 몸짓에 빛의 창(xfx 'pinsp')이 24칸/초로 날아가 대상 발치에 비스듬히 꽂힘(떨림), 꽂힌 창 자루 밑~대상 발 사이 빛 사슬(4초, 대상이 죽거나 3.5칸 넘게 벗어나거나 느려짐이 끝나면 끊김). 100%·이동 −40R%(최대 70) 4초 그대로.
+- 장대 뛰기(th_vault) → **창 돌격**(thCharge): 웅크려 겨눴다 4칸을 .3초에 내달림(dgMove glides pass·ghost, 속도선 fsSpeed, 발밑 먼지, .3초 무적), 지나는 길의 적 120%·그로기 +30R, 양옆(+조금 앞)으로 튕겨 냄. 멈출 때 버티는 자세·먼지.
+- 번개 줄기(th_javelin): thChain = 몸짓(창을 하늘로 치켜들고 창끝 둘레 잔번개 .4초 → 내질러 겨눈 채 유지, 놓으면 .22초에 거둠) + startChan('chain', R, 3.4). chanTick 'chain'은 TH_CHAIN_T0(.4초)까지 안 쏘고, 그 뒤 .25초마다 thChainPulse: 창끝 → 앞쪽 적 하나 → .09초마다 3.4칸 안 다음 적(최대 넷) 차례로, 한 마디 50%·옮겨 붙으면 ×.8(예전 .22초마다 45%와 초당 피해 비슷). 번개 그림은 새 xfx 'tbolt'(tBolt: .04초에 뻗음, 꺾인 마디 두 프레임마다 새로, 흰 심·푸른 테·잔가지). 감전된 적은 밀려나지 않음(속도 되돌림·hitFrz). 짧게 눌러도 한 번은 쏨(끝 조건 TH_CHAIN_T0+.1).
+- 용 찌르기(th_u_dragon): thDragon = 창을 당겨 웅크렸다(.3) 크게 내지르며(.4, .8칸 앞으로) dragonThrust(…, K=2). dragonThrust·dragonPt·XFX_DRAW.dragon에 크기 배율 K(마디 간격·반지름·물결·높이 1.5+.7(K−1)·머리 부위·맞는 폭 ×.8K), 큰 용은 마디 40개로 촘촘히·등에 금빛 지느러미 가시. noPillar·noRing, 길이 9 → 10.
+- SKILL_LOOK: th_shaft a(spear-sweep) 뺌, th_leg c·p 뺌, th_vault a 'heavy-landing' → h 'blunt-hit', th_javelin c·p 뺌, th_u_dragon p 뺌.
+- 도감: GAL_SK_DIST th_shaft 2.4·th_leg 3.4, MULTI_DUMMY th_javelin(넷, 번개가 옮겨 다님)·th_vault(둘, 길 위), 간격 표, 스킬을 바꾸면 G.xfx도 비움(꽂힌 창이 다음 스킬 GIF에 남던 것).
+- 시험: /tmp 하네스(train.html forest1 wpn_sp_n01, 다섯 스킬 차례로 17번) 오류 없음.
+
+## 12/12 스킬 모션 피드백 4묶음: 지팡이 (화염구·바위 솟기·화염 방사·회오리)
+- 지팡이 몸짓: sfMove = dgMove + mv.two .4(두 손으로 쥠). SF_REST(쉬는 자세)·SF_AIM(두 손으로 앞으로 겨눠 버티기), sfTip = p.tipW(머리 돌 자리)
+- 픽셀 불꽃 덩이(새 공용): stepFirePuffs·drawFirePuffs(덩이 {x,y,z,v*,t,life,r0,r1,dr 끌림,dz,up 부력,sm 연기 시간,hot}: 흰 심 → 노랑 → 주황 → 붉게 식으며 부풀다 잿빛 연기(FLM_SMOKE), 늙은 덩이부터 깊이 비교로 칠함). firePool() = 화염구가 쓰는 xfx 'fpool'(꼬리·모으던 불·폭발 덩이가 식는 웅덩이, 비면 사라짐)
+- 화염구(sf_fire) "모아쏘고 터지는거": sfFireball — 지팡이를 앞으로 내밀어 SF_FB_T(.46초) 동안 머리 돌 앞에 불을 모음(xfx 'fbcharge': 커지는 불 덩이·빨려 드는 불티, 모으는 동안 조준 따라 돎) → 내질러 쏨(불티·흔들림). 불덩이 drawFireball도 덩이(흰 심 + 식는 꼬리), 크기 .32 → .42. fireballBoom: big-explosion·fire-ring·shock(고리) 대신 덩이 폭발(섬광 + 사방 15 + 솟는 기둥 6 → 연기) + xfx 'fbblast'(그을린 땅 SCORCH_C·식어 가는 불씨·잔불) + 맞은 적 burning. 피해·반경 그대로
+- 바위 솟기(sf_spike) "극혐": sfSpike/sfQuake — 두 손으로 머리 위로 들었다 밑동으로 쿵(.34), 땅이 앞으로 갈라지고(xfx 'fissure', 땅 깊이로 칠함) 굵은 바위 기둥 6개가 .065초씩 차례로 솟음(G.spikes rock 판 rockPillar: th 2.6 두께·위 두 단 좁아지는 머리, 뒤로 갈수록 크고 마지막은 양옆까지). 벽 앞에서 멈춤. 걸린 적 100%·그로기 +25R 그대로 + fsLaunch(.8). earth-spike·shock 고리 뺌. 도감에도 drawSpikes 부름
+- 화염 방사(sf_flame) "모션 고도화": sfFlame — 두 손으로 앞으로 겨눠 버팀(.07초마다 반동 떨림), 놓으면 .25초에 거두며 머리 돌에서 김. 불길은 fire-breath pfx 대신 xfx 'flamer'(초당 120 덩이, 조준을 돌리면 휨, 벽에 닿으면 옆으로 퍼짐, 머리 돌이 하얗게 달아오름). chanTick 'flame'은 조준·피해·불티만, 불길은 밀어내지 않음(맞은 적 vx·vy 되돌림)
+- 회오리(sf_twister) "몹 따라가게": 가장 가까운 적을 쫓아감(초당 최대 3칸, 8칸 넘게 멀어지거나 죽으면 다음 적). 땅을 골라 쏘면(aim.js aimPoint) 그 자리에서, 적을 겨눈 채면 지팡이 앞 1.6칸에서 일어나 그 적에게 달려감. 지대(G.fields)·tornado·leaf-storm pfx(follow)·흙먼지가 같이 움직임, 지대 고리 점선은 f.tw면 안 그림. SKILL_LOOK sf_twister f 뺌(직접 띄움)
+- SKILL_LOOK: sf_fire·sf_flame p 뺌, sf_spike a·p 뺌. 도감 GAL_SK_DIST sf_fire 4.2·sf_spike 3.2·sf_flame 2.6·sf_twister 4.4, 간격 sf_fire 2.6·sf_spike 2.1·sf_flame 3.2·sf_twister 4.6. GIF 넷 다시 찍음, 앞뒤 비교 project-files/skill-feedback/4/
+- 시험: /tmp 하네스(train.html forest1 wpn_st_n01, 네 스킬 차례로 19번) 오류 없음
 - 2026-12-12: LoL식 스킬 조준(사용자: "멀리 쏘거나 하는 것들, 롤처럼 스킬 쏠 곳 지정할 수 있는 논타겟 시스템. 피씨는 스킬 누르고 마우스로 범위 클릭하면 쏴지고, 모바일은 스킬을 드래그하는 방식으로") — 새 파일 aim.js(index·train, coop.js 뒤, `window.Aim`, 도감엔 없음). 다른 스레드가 스킬 모션을 고치는 중이라 입력·조준 층만 건드림.
   - 조준 모양 표 SHAPE(스킬 id → T 대상·L 직선·C 부채꼴·P 땅·D 도약·S 앞 땅, 값은 그 스킬 코드가 쓰는 사거리·반경을 헤드리스로 aimFoe·aimSpot·leapAim·fireArrow·foesCone·foesLine·addField를 엿들어 잰 것). 표에 없는 스킬(제 몸·둘레·버프·채널·모으기)은 예전처럼 바로. 길이·반경에 무기 옵션 '스킬 효과 범위'·'투사체 사거리'·확산 룬까지(scaled).
   - PC: 스킬 키 → 땅에 사거리 고리(천천히 도는 끊긴 선)·범위(흰 하늘빛, 테두리 진하게, 직선은 가운데로 흐르는 빛) → 왼쪽 클릭으로 쏨. 우클릭·Esc 취소, 같은 키 한 번 더 = 커서 자리로, 우클릭 스킬(2번 칸)은 누르는 동안 보이고 떼면 쏨, 구르기·다른 동작 중 클릭은 0.5초까지 기다렸다 쏨. 대상 스킬은 몸(가슴 높이)을 가리켜도 그 적(금빛 고리), 커서 근처에 적이 없으면 게임이 고를 그 방향의 적을 옅은 끊긴 고리로. 메뉴 「게임 설정 → 스킬 조준」(dc_aim): 클릭해서(기본)·떼면·바로. 조작표에 한 줄.

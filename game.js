@@ -5178,6 +5178,9 @@ function buildTouch() {
       if (el.classList.contains('off')) return;
       if (B.id === 'atk' && touch.ia) { const it = atkInteract(); if (it) {   // 상호작용 버튼이 된 공격 버튼: 누르는 순간 F와 같은 일 (창이 열리면 버튼이 숨으니 붙잡지 않아요)
         ensureAudio(); el.classList.add('down'); setTimeout(() => el.classList.remove('down'), 140); touch.t = 0; it.go(); return; } }
+      if (B.aim && B.id !== 'atk' && window.Aim) { const k0 = B.slot != null ? HOT_KEYS[touch.slots[B.slot]] : B.k;   // LoL식 조준(12/12, aim.js): 스킬 버튼을 끌어서 조준하고 떼면 쏨 · 톡 누르면 예전처럼 가까운 적에게
+        if (k0 && Aim.touchDown(ev, k0)) { pid = ev.pointerId; try { el.setPointerCapture(pid); } catch (e) {} ensureAudio(); el.classList.add('down'); el.dataset.aim = '1'; return; } }
+      if (B.id === 'atk' && window.Aim) Aim.clear();   // 평타는 스킬로 고른 땅을 버려요
       pid = ev.pointerId; try { el.setPointerCapture(pid); } catch (e) {}
       ensureAudio(); el.classList.add('down'); if (B.aim) { touch.held.add(B.id); touchAim(); }
       const key = B.slot != null ? HOT_KEYS[touch.slots[B.slot]] : B.k; el.dataset.key = key || '';
@@ -5187,10 +5190,12 @@ function buildTouch() {
     });
     const up = ev => {
       if (ev.pointerId !== pid) return; ev.stopPropagation(); pid = null; el.classList.remove('down'); touch.held.delete(B.id);
+      if (el.dataset.aim) { delete el.dataset.aim; if (window.Aim) Aim.touchUp(ev); return; }   // 끌어서 조준하던 스킬: 떼면 쏨(✕ 위면 취소)
       if (B.id === 'pg') { if (touch.pgT) { clearTimeout(touch.pgT); touch.pgT = 0; if (ev.type === 'pointerup') touchFlip(); } return; }
       if (B.id === 'atk') { if (G.player && G.player.hold) holdRelease(); } else padKey('keyup', el.dataset.key || B.k);
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('pointermove', ev => { if (ev.pointerId === pid && el.dataset.aim && window.Aim) { ev.preventDefault(); ev.stopPropagation(); Aim.touchMove(ev); } });
     el.addEventListener('contextmenu', ev => ev.preventDefault());
   }
   for (const b of ui.querySelectorAll('.top button')) b.addEventListener('click', ev => { ev.stopPropagation(); ensureAudio(); if (b.dataset.full) goFullLand(); else { padKey('keydown', b.dataset.k); padKey('keyup', b.dataset.k); } });
@@ -5201,7 +5206,7 @@ function buildTouch() {
     else { const t = g.querySelector('[data-act=title]'); if (t) t.before(b); else g.appendChild(b); } } }
   { const k = document.querySelector('#menu table.keys'); if (k) { const t = document.createElement('table'); t.className = 'keys tkeys';
     t.innerHTML = [['왼쪽 아래 조이스틱', '이동 · 메뉴 「조이스틱 조정」에서 자리·크기, 고정/누른 자리'], ['공격 버튼', '공격 · 누르고 있으면 모으기 · 가까운 적을 알아서 겨눠요'], ['↻ 구르기', '구르기 (구르는 동안 무적)'],
-      ['공격 둘레 네 칸', '스킬 · 「1/2」로 쪽을 넘겨 여덟 개까지 · 빈 칸(+)을 누르거나 「1/2」를 꾹 누르면 버튼 배치 창'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
+      ['공격 둘레 네 칸', '스킬 · 「1/2」로 쪽을 넘겨 여덟 개까지 · 빈 칸(+)을 누르거나 「1/2」를 꾹 누르면 버튼 배치 창'], ['스킬 버튼 끌기', '멀리 쏘는 스킬·땅을 고르는 스킬은 버튼을 누른 채 끌면 땅에 범위가 보이고, 떼면 그쪽으로 쏴요 · 위에 뜨는 ✕에서 떼면 취소 · 끌지 않고 톡 누르면 가까운 적에게'], ['바깥 칸 · 아래 줄', '궁극기 · 방패 스킬 · 무기 세트 교체(⇄) · 유물 능력(보석)'], ['빨간 · 파란 물병', '생명 물약 · 마나 물약 (숫자는 남은 개수)'],
       ['공격 버튼 → 대화', '사람·상인·상자·이정표 돌·균열 입구(마을에선 배·등불 문도) 가까이, 둘레에 적이 없으면 노란 「대화·거래·열기」 버튼으로 바뀌어요'], ['손 버튼', '줍기 · 사냥터의 등불 문 · 보스 문 · 쉼터 등불 (가까이 있으면 밝아져요)'], ['오른쪽 위', '가방 · 스킬 · 능력치 · 귀환 · 메뉴 · 전체화면'], ['창 안 장비', '한 번 누르면 설명과 버튼(장착·팔기·사기·맡기기·잠그기) · 한 번 더 누르면 바로 · 분해는 가방의 「분해」를 누르고 장비를 눌러요'], ['✕ 닫기', '열린 창 닫기 (오른쪽 위)']]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join(''); k.after(t); } }
   // 체력·마나 막대(구슬 대신, 왼쪽 위): 레벨 칸 + 체력(따라 줄어드는 흰 자국) + 마나 + 경험치 줄
@@ -5488,6 +5493,7 @@ function moveInput() {
 function aimYaw() {
   const p = G.player;
   if (COOP_GH) return COOP_GH.yaw;
+  { const ap = aimPoint(); if (ap && Math.hypot(ap.x - p.x, ap.y - p.y) > .25) return Math.atan2(ap.y - p.y, ap.x - p.x); }   // LoL식 조준으로 고른 곳 (aim.js)
   if (stickAim() != null) return stickAim();
   if (!G.mouse) return p.yaw;
   const g = unproject(G.mouse.x + viewX, G.mouse.y + viewY + 1.2 * COS * S); // aim at chest height
@@ -6104,8 +6110,27 @@ const runePal = id => { const r = RUNES[runeOf(id)]; return r && r.pal ? r.pal :
 /* --- helpers the skills share --- */
 function foesNear(x, y, r) { if (G.curSk) r *= skAoe(); return G.enemies.filter(e => alive(e) && Math.hypot(e.x - x, e.y - y) < r + e.r); }
 function foesCone(r, arc) { const p = G.player; if (p.giantT > 0) r *= 1.5; if (G.curSk) { r *= AOE * gearAoe(); arc = Math.min(1.6, arc * 1.2); } return foesNear(p.x, p.y, r).filter(e => Math.abs(angDiff(Math.atan2(e.y - p.y, e.x - p.x), p.yaw)) < arc || Math.hypot(e.x - p.x, e.y - p.y) < e.r + .4); }
+/* LoL식 조준 (12/12, aim.js): 스킬 키를 누르면 땅에 사거리·방향·범위가 보이고 클릭한 곳으로(폰은 스킬 버튼을 끌어서) 쏴요.
+   쏘는 순간과 그 뒤 잠깐은 고른 점이 조준 — aimYaw는 그쪽, aimFoe는 그 점에 가까운 적, aimSpot·aimPt·aimReach·leapAim은 그 점(사거리 안).
+   조준점이 없으면(게임패드·폰 톡·조준 없는 스킬·협동 친구의 예전 판) 모두 예전 그대로 */
+function aimPoint() { if (COOP_GH) return COOP_GH.at || null; return window.Aim ? Aim.point() : null; }
+function aimSnap(range, ap) {   // 그 점에서 1.3칸 안(몸 둘레 밖으로)의 적 가운데 가장 가까운 것, 사거리 안만
+  const p = G.player; let best = null, bs = 1.3;
+  for (const e of G.enemies) { if (!alive(e) || Math.hypot(e.x - p.x, e.y - p.y) > range + e.r) continue; const m = Math.hypot(e.x - ap.x, e.y - ap.y) - e.r; if (m < bs) { bs = m; best = e; } }
+  return best;
+}
+function aimClamp(ap, max, min = 0) {   // 그 점을 사거리(min~max) 안으로, 벽 속이면 앞으로 당겨요
+  const p = G.player, dx = ap.x - p.x, dy = ap.y - p.y, L = Math.hypot(dx, dy), a = L > .25 ? Math.atan2(dy, dx) : p.yaw, c = Math.cos(a), s = Math.sin(a);
+  let d = clamp(L, min, max); while (d > 1 && blockedBy(p.x + c * d, p.y + s * d) > .4) d -= .5;
+  return [p.x + c * d, p.y + s * d];
+}
+// 땅을 고르는 스킬: 조준점(사거리 안) → 없으면 조준 방향의 적 → 없으면 def칸 앞
+function aimPt(max, def) { const p = G.player, ap = aimPoint(); if (ap) return aimClamp(ap, max); const e = aimFoe(max); return e ? [e.x, e.y] : [p.x + Math.cos(p.yaw) * def, p.y + Math.sin(p.yaw) * def]; }
+// 앞으로 보낼 거리: 조준점까지(min~max) → 없으면 def
+function aimReach(max, def, min = .5) { const p = G.player, ap = aimPoint(); return ap ? clamp(Math.hypot(ap.x - p.x, ap.y - p.y), min, max) : def; }
 function aimFoe(range) {
   const p = G.player; let best = null, bs = 1e9;
+  { const ap = aimPoint(), e = ap && aimSnap(range, ap); if (e) return e; }   // 조준점 가까이 적이 있으면 그것 (없으면 아래: 그 방향의 적)
   for (const e of G.enemies) {
     if (!alive(e)) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > range + e.r) continue;
@@ -6234,7 +6259,11 @@ const LEAP_STYLE = {
   back:    { H: 1.6, pre: .05, air: .44, land: .24, peak: .5, grip: 'bow', flip: -1 },
 };
 // 뛰어갈 거리: 조준한 적 바로 앞까지 (없으면 기본 거리)
-function leapAim(max, def, gap = .7) { const p = G.player, e = aimFoe(max); return e ? clamp(Math.hypot(e.x - p.x, e.y - p.y) - e.r - gap, 0, max) : def; }
+function leapAim(max, def, gap = .7) {
+  const p = G.player, ap = aimPoint(), e = ap ? aimSnap(max, ap) : aimFoe(max);
+  if (e) return clamp(Math.hypot(e.x - p.x, e.y - p.y) - e.r - gap, 0, max);
+  return ap ? clamp(Math.hypot(ap.x - p.x, ap.y - p.y), 0, max) : def;   // LoL식 조준: 고른 땅까지
+}
 function startLeap(style, len, o = {}) {
   const p = G.player, S = { ...LEAP_STYLE[style], ...(o.S || {}) }, a = p.yaw + (o.back ? Math.PI : 0), c = Math.cos(a), s = Math.sin(a);
   if (G.echoing || (p.leap && p.leap.phase !== 'land')) {   // 메아리(같은 스킬 한 번 더)·공중: 몸은 그대로, 내려치는 충격만 앞쪽에
@@ -6793,7 +6822,7 @@ function wardTick() {   // 보호막이 맞아서 깨진 순간: 유리처럼 �
 }
 // 점멸: 제자리에 잔상, 지나간 길에 빛줄기와 반짝이, 내려선 곳에 고리
 function blinkStep(R) {
-  const p = G.player, L = 4 + R; let d = L; while (d > .5 && !canStand(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, .4)) d -= .25;
+  const p = G.player, L = 4 + R; let d = aimReach(L, L, 1); while (d > .5 && !canStand(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d, .4)) d -= .25;
   const ox = p.x, oy = p.y; heroGhost([150, 190, 255], .4, .8);
   pfx('blink-out', p.x, p.y, { z: 1, r: .7, life: .5 });
   p.x += Math.cos(p.yaw) * d; p.y += Math.sin(p.yaw) * d; p.iframe = Math.max(p.iframe, .5);
@@ -7219,7 +7248,7 @@ function bwBack(R) {
 function bwTrap(R) {
   const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw), sx = -s, sy = c;
   bowAct('trap', .62); p.lockT = Math.max(p.lockT || 0, .42); p.vx = p.vy = 0;
-  let d = 3.2; if (!window.GALLERY) while (d > .6 && !(canStand(p.x + c * d, p.y + s * d, .3) && airBlocked(p.x + c * d * .5, p.y + s * d * .5) <= .4)) d -= .2;
+  let d = aimReach(3.2, 3.2, .9); if (!window.GALLERY) while (d > .6 && !(canStand(p.x + c * d, p.y + s * d, .3) && airBlocked(p.x + c * d * .5, p.y + s * d * .5) <= .4)) d -= .2;
   const x0 = p.x + c * .9 + sx * .15, y0 = p.y + s * .9 + sy * .15, x1 = p.x + c * d, y1 = p.y + s * d, yaw = p.yaw;
   sound('bw_cloth', .5); later(.12, () => sound('bw_chain', .6));
   later(.27, () => {
@@ -7314,8 +7343,8 @@ XFX_DRAW.pline = f => {   // 꿰뚫은 길에 오래 남는 빛줄: 화살을 �
 };
 // 연막 화살: 높이 쏘아 올린 화살이 떨어진 자리에 연기. 안의 적은 50% 빗나가고, 연기 안에 선 나는 받는 피해 −25%
 function bwSmoke(R) {
-  const p = G.player, e = aimFoe(7.5), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  let d = e ? clamp(Math.hypot(e.x - p.x, e.y - p.y), 2, 7.5) : 5.5;
+  const p = G.player, ap = aimPoint(), e = ap ? null : aimFoe(7.5), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  let d = ap ? aimReach(7.5, 5.5, 2) : e ? clamp(Math.hypot(e.x - p.x, e.y - p.y), 2, 7.5) : 5.5;   // LoL식 조준: 고른 땅까지
   const x = p.x + c * d, y = p.y + s * d; bowAct('smoke', .46);
   sound('draw', .4);
   later(.18, () => {
@@ -7466,7 +7495,7 @@ function drawFeatherBed(f, t) {
 }
 // 화살비: 하늘 높이 쏘아 올린 빛 화살이 조준한 곳 위에서 갈라져 5초 동안 쏟아져요 (바닥에 빛 고리)
 function bwRain(R) {
-  const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 4.5, y = e ? e.y : p.y + Math.sin(p.yaw) * 4.5;
+  const p = G.player, [x, y] = aimPt(8, 4.5);
   bowAct('rain', .72);
   angelWings({ life: .78, L: 1.05, gold: false, open: .72, beats: [.3], grow: .14, fade: .3 });   // 10단계: 하늘빛 날개가 반쯤
   const g = xfx({ type: 'none', life: .3 }); g.tick = (f, dt) => { const h = G._bowHand; if (h) gatherTick(dt, f.t / f.life, [210, 240, 255], [h[0], h[1], h[2] + .3]); };
@@ -7537,7 +7566,7 @@ function bwBarrage(R) {
 }
 // 하늘 화살: 날개를 펴고 떠올라 활을 하늘로 곧게 — 빛을 모아 쏘아 올리면, 조준한 넓은 곳에 심판의 빛기둥이 떨어지고 5초 금빛 화살비
 function bwSky(R) {
-  const p = G.player, e = aimFoe(9), x = e ? e.x : p.x + Math.cos(p.yaw) * 5, y = e ? e.y : p.y + Math.sin(p.yaw) * 5;
+  const p = G.player, [x, y] = aimPt(9, 5);
   bowAct('sky', 1.5);
   angelWings({ life: 1.55, L: 2.3, gold: true, beats: [.08, .64], grow: .2, fade: .45 });
   angelHalo({ life: 1.55, k: 1.15 });
@@ -8412,8 +8441,8 @@ function holdRelease() {
     const col = staffOrb(b), R = 1.2 + 1.4 * k;
     G.arrows.push({ x: p.x + Math.cos(p.yaw) * .7, y: p.y + Math.sin(p.yaw) * .7, dx: Math.cos(p.yaw), dy: Math.sin(p.yaw), sx: p.x, sy: p.y, item: hand, t: 0,
       bolt: true, col, speed: 13, range: ((b && b.range) || 7) + 2, noFall: true, r: .2 + .16 * k, mult: 1.2 + 1.3 * k,
-      burst: (x, y) => { splash(x, y, R, .6 + .6 * k, hand, col); shock(x, y, { r: R, col }); G.shake = Math.max(G.shake, .1 + k * .2); sound(k >= 1 ? 'kill_big' : 'hit_smash', .7); } });
-    sound('orb'); sound('sk_whoosh', .5);
+      burst: (x, y) => { splash(x, y, R, .6 + .6 * k, hand, col); shock(x, y, { r: R, col }); G.shake = Math.max(G.shake, .1 + k * .2); sound('st_cboom', .55 + .45 * k); } });   // 12/12 일레븐랩스 18차: 덜 모으면 작게
+    sound('st_cshot', .75 + .25 * k);
   }
   p.atkCd = atkIvl() * 1.2;
 }
@@ -8426,6 +8455,7 @@ function skyStrike(x, y, R, mult, groggy = 0, r = 1.2) {
 }
 // where the cursor points, at most `max` tiles away and never inside a wall
 function aimSpot(max) {
+  { const ap = aimPoint(); if (ap) return aimClamp(ap, max); }   // LoL식 조준: 고른 땅 (aim.js)
   const p = G.player, e = aimFoe(max); if (e) return [e.x, e.y];
   let d = max; while (d > 1 && blockedBy(p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d) > .4) d -= .5;
   return [p.x + Math.cos(p.yaw) * d, p.y + Math.sin(p.yaw) * d];
@@ -11560,7 +11590,7 @@ const SKILL_LIST = [
       for (const e of foesNear(x, y, 3.2)) skillHit(e, 3.5 * R, 100 * R); } }); }); } },
   { id: 'sm_u_meteor', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '딜', name: '운석 낙하', cd: 55, d: R => `해골 거신이 왼손 앞에 달군 심을 만들어 둘레 땅의 바위를 끌어모아 큰 쇳물 바위 구슬로 뭉치고, 조준한 곳에 던짐: 불붙은 바위가 떨어지며 넓은 범위 (${Math.round(400 * R)}%)`,
     // 12/11 사용자: "메테오는 해골이 손으로 지폭천성같은걸 모아서 던지게해봐" — 둔기는 오른손에 늘어뜨리고 왼손을 앞으로 내밀어 모으다가(smOrb), 몸을 뒤로 감아 던져요(smOrbFly)
-    go: R => { const p = G.player, e = aimFoe(9), x = e ? e.x : p.x + Math.cos(p.yaw) * 5, y = e ? e.y : p.y + Math.sin(p.yaw) * 5;
+    go: R => { const p = G.player, [x, y] = aimPt(9, 5);
       let B = null;
       smMove([
         { t: 0, ...SM_REST },
@@ -11592,7 +11622,7 @@ const SKILL_LIST = [
         { t: .44, fn: () => { const p = G.player, c = Math.cos(p.yaw), s = Math.sin(p.yaw); sound('growl'); G.shake = Math.max(G.shake, .8); if (!COOP_GH) fsQuake('v', 4, 1.1, 8); G.flash = Math.max(G.flash || 0, .12); dustRing(p.x, p.y, 14, 1.6);
           smSumStart(p.x, p.y, R); } }] }) },
   { id: 'sm_u_collapse', w: 'smash', tier: 20, noPillar: true, noRing: true, role: '디버프', name: '대지 붕괴', cd: 50, d: R => `높이 뛰어 제자리를 내려찍으면 땅이 조준한 곳까지 갈라져 무너짐: 8초 동안 그 구덩이 안 이동 −${Math.round(Math.min(70, 50 * R))}%, 그 안의 적 방어도 −${Math.round(20 * R)}%`,
-    go: R => { const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4;
+    go: R => { const p = G.player, [x, y] = aimPt(8, 4);
       smMove([
         { t: 0, ...SM_REST },
         { t: .12, e: 'o', c: .45, l: .1, R: [.3, .2, 1.6], Rd: [180, 60], gp: .38 },
@@ -11635,7 +11665,7 @@ const SKILL_LIST = [
   { id: 'th_u_phalanx', w: 'thrust', tier: 20, role: '탱', name: '철벽 창진', cd: 50, d: R => `${(6 * R).toFixed(1)}초 동안 날아오는 공격을 모두 막고, 앞쪽 피해 −60%`,
     go: R => { const p = G.player; p.phalanxT = 6 * R; p.guardT = Math.max(p.guardT || 0, 6 * R); buffRing([200, 214, 236], 28); sound('block'); } },
   { id: 'th_u_rain', w: 'thrust', tier: 20, role: '디버프', name: '천 개의 창', cd: 50, d: R => `조준한 곳에 4초 창비, 그 안의 적 방어도 −${Math.round(30 * R)}%, 6초`,
-    go: R => { const p = G.player, e = aimFoe(8), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4; startSwing(null); addField(x, y, 3, 4, { rain: true, dps: avgHit() * .6 * R, col: [210, 214, 226] }); sound('bow'); for (const t of foesNear(x, y, 3)) { wake(t); armorDown(t, 6, .3 * R); } } },
+    go: R => { const p = G.player, [x, y] = aimPt(8, 4); startSwing(null); addField(x, y, 3, 4, { rain: true, dps: avgHit() * .6 * R, col: [210, 214, 226] }); sound('bow'); for (const t of foesNear(x, y, 3)) { wake(t); armorDown(t, 6, .3 * R); } } },
   { id: 'th_u_thunder', w: 'thrust', tier: 20, role: '그로기', name: '천둥 낙하', cd: 50, d: R => `높이 뛰어 내리꽂기, 그로기 +${Math.round(80 * R)} (${Math.round(250 * R)}%)`,
     go: R => { const p = G.player; startLeap('thunder', leapAim(7, 4, .2), { onLand: (x0, y0) => { const x = x0 + Math.cos(p.yaw) * .5, y = y0 + Math.sin(p.yaw) * .5;
       boltDown(x, y, 1.3); shock(x, y, { r: 2.6, slam: true, col: [255, 240, 160], crack: 12 }); rocks(x, y, 12, { v: 3, vz: 6 }); G.flash = Math.max(G.flash || 0, .35);
@@ -11659,7 +11689,7 @@ const SKILL_LIST = [
   { id: 'sh_u_subdue', w: 'shield', tier: 20, role: '디버프', name: '굴복의 진', cd: 45, d: R => `주변 적 6초 동안 받는 피해 +${Math.round(25 * R)}%`,
     go: R => { const p = G.player; G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 4.5, col: [199, 155, 255], T: .5, slam: true }); sound('growl'); for (const e of foesNear(p.x, p.y, 4.5)) { wake(e); e.vulnT = 6; e.vulnK = Math.max(e.vulnK || 0, .25 * R); G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1.6, t0: G.time }); } } },
   { id: 'sh_u_giant', w: 'shield', tier: 20, role: '그로기', name: '거인 방패 낙하', cd: 50, d: R => `조준한 곳에 거대한 빛의 방패를 떨어뜨려 둘레 3칸 그로기 +${Math.round(80 * R)}, 일반 적 1초 기절 (${Math.round(220 * R)}%)`,
-    go: R => { const p = G.player, e = aimFoe(7), x = e ? e.x : p.x + Math.cos(p.yaw) * 4, y = e ? e.y : p.y + Math.sin(p.yaw) * 4; addField(x, y, 3, .5, { col: [150, 210, 255] }); sound('draw'); sound('sh_ghost');
+    go: R => { const p = G.player, [x, y] = aimPt(7, 4); addField(x, y, 3, .5, { col: [150, 210, 255] }); sound('draw'); sound('sh_ghost');
       shGhost({ mode: 'slam', x, y, yaw: p.yaw, k: 1.9, h: 8, T: .5, life: 1.7, onLand: () => { shLand(x, y, 3, 2.2); G.shake = Math.max(G.shake, .6); sound('hit_smash'); for (const t of foesNear(x, y, 3)) { skillHit(t, 2.2 * R, 80 * R); stunFoe(t, 1); } } }); } },
 ];
 SKILL_LIST.push(...STAFF_SKILLS);
@@ -12515,6 +12545,7 @@ function useSlot(slot) {
     return;
   }
   if ((G.cds[id] || 0) > 0) { setStatus(`${SKILLS[id].name} · ${G.cds[id].toFixed(1)}초 뒤에 다시`, .8); return; }
+  if (window.Aim && Aim.want(id, slot)) return;   // LoL식 조준: 먼저 땅에 범위를 보이고 클릭으로 (aim.js)
   castSkill(id);
 }
 // 빌드 핵심 장비: what the worn 고유 effects add to every cast
@@ -12569,7 +12600,7 @@ function castSkill(id, gh) {   // gh: 협동 친구가 쓴 스킬을 그림자 �
   if (G.shades && G.shades.length && id !== 'st_u_clones') shadeEcho(.8);   // 스킬을 쓰면 분신이 적에게 번쩍 날아가 찔러요
   G.cds[id] = s.cd * (1 - .04 * (Math.max(1, rankOf(id)) - 1)) * (1 - (ST.cdr || 0) / 100) * (runeOf(id) === 'swift' ? .7 : 1);
   (G.cdFull = G.cdFull || {})[id] = G.cds[id];   // 단축키 칸의 대기 막대가 실제 대기 시간으로 차오르게
-  if (!gh && window.Coop && Coop.on) Coop.act('s', { id, y: yaw0, k2: G.castKey || '' });   // 협동: 친구 화면에서도 이 스킬을 그려요
+  if (!gh && window.Coop && Coop.on) { const ap = aimPoint(); Coop.act('s', { id, y: yaw0, k2: G.castKey || '', ...(ap ? { ax: Math.round(ap.x * 100) / 100, ay: Math.round(ap.y * 100) / 100 } : {}) }); }   // 협동: 친구 화면에서도 이 스킬을 그려요 (조준한 땅도)
   return true;
 }
 
@@ -12608,6 +12639,7 @@ function useUlt() {
   if (G.over || G.paused || MAP.town) return;
   const id = ultId(); if (!id) return setStatus('궁극기가 없어요 · 숙련도 20(또는 10)에서 U 창으로 골라요', 2);
   if (G.cds[id] > 0) return setStatus(`${SKILLS[id].name} 재사용 대기 ${G.cds[id].toFixed(1)}초`, 1);
+  if (window.Aim && Aim.want(id, 'ult')) return;
   castSkill(id);
 }
 function useShieldSkill() {
@@ -12615,6 +12647,7 @@ function useShieldSkill() {
   if (!hasShield()) return setStatus('방패를 들어야 써요', 1.5);
   const id = shieldId(); if (!id) return setStatus('방패 스킬이 없어요 · U 창 방패 탭에서 골라요', 2);
   if (G.cds[id] > 0) return setStatus(`${SKILLS[id].name} 재사용 대기 ${G.cds[id].toFixed(1)}초`, 1);
+  if (window.Aim && Aim.want(id, 'c')) return;
   castSkill(id);
 }
 // 유물 T 능력: each relic's strongest option decides what it does when you press T
@@ -14585,7 +14618,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   }
   const fsnd = G.hitSnd || (fin ? 'hit_fist_fin' : hook || G.curSk ? 'hit_fist_h' : 'hit_fist');   // G.hitSnd: 발차기 등은 제 소리
   if (b.kind === 'fist' && crit) sound(fsnd, .75);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
-  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind ? 'hit_slash' : 'hit_fist');
+  sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind === 'staff' ? 'hit_staff' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
   if (e.hp <= 0) killEnemy(e);
 }
@@ -22557,6 +22590,7 @@ function draw() {
     else if (isToad(e)) drawToadMark(e);
     else if (e.type === 'wisp' && e.state === 'cast') drawWispCast(e);
   }
+  if (window.Aim) Aim.draw();   // 스킬 조준 표시: 사거리 고리·직선·부채꼴·지점 (땅 픽셀만, aim.js)
   for (const z of G.zaps) {
     const pts = [];
     for (let k = 0; k <= 10; k++) { const q = project(lerp(z.a[0], z.b[0], k / 10) + (Math.random() - .5) * .2, lerp(z.a[1], z.b[1], k / 10) + (Math.random() - .5) * .2, 1); pts.push([q.sx, q.sy], [q.sx + 1, q.sy]); }
@@ -24416,11 +24450,12 @@ function mousePress(e, btn = e.button) {
   ensureAudio(); canvas.focus({ preventScroll: true });
   G.mouse = toCanvas(e);
   if (G.over) return;   // the death screen's buttons decide
+  if (window.Aim && Aim.press(btn)) return;   // 스킬 조준 중: 왼쪽 = 쏘기, 오른쪽 = 취소 (aim.js)
   if (btn === 2) { G.keys.add('rmb'); G.castKey = 'rmb'; useSlot('h0'); }
   else if (holdable() && !G.paused && G.player && !(G.player.roll > 0) && !G.player.chan) G.player.hold = { t: 0 };
   else attack();
 }
-function mouseRelease(btn) { if (btn === 2) G.keys.delete('rmb'); else if (btn === 0 && G.player && G.player.hold) holdRelease(); }
+function mouseRelease(btn) { if (btn === 2) G.keys.delete('rmb'); if (window.Aim && Aim.release(btn)) return; if (btn === 0 && G.player && G.player.hold) holdRelease(); }   // 우클릭 스킬은 떼는 순간 쏴요 (aim.js)
 addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') mouseBtns = e.buttons; }, true);
 addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') return;   // 터치는 조준점이 아니다
@@ -24575,6 +24610,7 @@ addEventListener('keydown', e => {
   if (k === 'escape' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); return; }
   if (k === 'u' && (invOpen || statsOpen)) { toggleInv(false); toggleStats(false); }   // 가방·능력치를 열어 둔 채 U: 그 창을 닫고 스킬 창
   if (invOpen || statsOpen) return;
+  if (k === 'escape' && window.Aim && Aim.esc()) return;   // 스킬 조준 취소 (aim.js)
   if (k === 'escape') { if (!G.changing && $('menu') && !($('joyedit') && $('joyedit').classList.contains('on'))) toggleMenu(true); return; }   // 열린 창이 없으면 Esc = 메뉴 (PC 게임처럼: 창이 있으면 그 창부터 닫힘)
   if (k === 'r' && G.over) return;
   if (k === 'u') return openTown({ type: 'skills' });
@@ -24720,6 +24756,9 @@ const SFX = {
   hit_slash: { L: [[['el_hit_slash'], .457]], syn: 0 },   // el_*: 12/11 일레븐랩스 효과음 v3로 다시 뽑은 소리 (tools/elevensfx.py 5차, 크기는 예전 겹과 같은 LUFS)
   hit_smash: { L: [[['el_hit_smash'], .23]], syn: 0 },
   hit_stab: { L: [[['el_hit_stab'], .209]], syn: 0 },
+  hit_staff: { L: [[['el_hit_staff'], .481]], syn: 0, rate: [.95, 1.05] },   // 지팡이 마력탄이 맞음 (12/12 일레븐랩스 18차: 예전엔 칼 소리 hit_slash가 났음)
+  st_cshot: { L: [[['el_st_cshot'], .29]], syn: 0, rate: [.97, 1.03] },   // 지팡이 모아쏘기: 큰 불덩이가 날아감 (18차, 예전 orb+sk_whoosh)
+  st_cboom: { L: [[['el_st_cboom'], .344]], syn: 0, rate: [.97, 1.03] },   // 지팡이 모아쏘기: 불덩이가 터짐 (18차, 예전 kill_big/hit_smash)
   hit_shoot: { L: [[['el_hit_shoot'], .359]], syn: 0 },
   hit_fist: { L: [[['el_hit_fist'], .483]], syn: 0, rate: [.96, 1.06] },
   hit_fist_h: { L: [[['el_hit_fist_h'], .582]], syn: 0, rate: [.96, 1.04] },

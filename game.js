@@ -3646,7 +3646,11 @@ const mobHpGrow = L => 1 + .045 * Math.max(0, L - 5), eliteHpGrow = mobHpGrow;
 // 마지막 보스 첫 모습은 뒤에 용(34)·참모습(36)이 이어져서 36 (dragon.js)
 const BOSS_HPK = { redback: 30, lord: 28, sandwhale: 36, corsair: 48, frost: 46, rift: 36 };
 // 보스 체력 한 번 더 ×1.3 (12/4, 사용자: 패턴을 더 즐기게. 1.5로 올렸다가 1.3으로). 모든 보스(지역·던전·숨은 보스·균열의 군주·용·참모습)가 spawnEnemy('boss')를 지나서 여기서 한 번에. 잡는 시간도 약 1.3배
-const BOSS_HP_X = 1.3;
+// 12/12 직업 장비(계열 능력치 줄)로 같은 레벨 표준 캐릭터 평타 피해가 평균 ×1.13 (tools/balance/family.js, 보스 13마리 × 다섯 직업) → 사용자: 보스 체력 좀 더, 몹·보스 다 장비만큼 상향.
+// 보스 1.3 → 1.5(12/4에 한 번 해 본 값), 잔몹·정예는 MOB_HP_X 1.13
+const BOSS_HP_X = 1.5, MOB_HP_X = 1.13;
+// 몹·보스가 주는 피해: 같은 직업 장비로 버티는 시간이 앞(Lv20 아래) ×1.01 · Lv20~35 ×1.04 · Lv35~50 ×1.14 · Lv50~ ×1.10 늘어서, Lv15부터 Lv45까지 0 → +12% (hurtPlayer)
+const gearDmgK = L => 1 + .12 * Math.max(0, Math.min(1, ((L || 1) - 15) / 30));
 function spawnEnemy(type, x, y, L) {
   const type0 = type, reg = typeof MAP !== 'undefined' && MAP ? MAP.region || 0 : 0, frost = reg === 3;
   const A = MOB_ALIAS[type] || null;
@@ -3654,7 +3658,7 @@ function spawnEnemy(type, x, y, L) {
   const pal = A ? A.pal : (REGION_MOB_PAL[reg] || null);
   const hpMult = type === 'boss' ? 30 : type === 'beetle' ? 1.4 : type === 'bat' ? .5 : type === 'fox' ? .6 : type === 'raider' ? .85 : type === 'lancer' ? .9 : type === 'elite' ? 5 : type === 'spore' ? .8 : type === 'wisp' ? .7 : type === 'toad' ? 1.15 : 1;
   // 밸런스 점검(11/28): gear outgrows ×1.09 per level, so past Lv24 enemies grow a little faster, and the old ×1.6→×1.25 cliff at Lv24 is gone
-  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) * BOSS_HP_X : 1.6 * mobHpGrow(L)));
+  const hp = Math.round(30 * Math.pow(1.09, L - 1) * Math.pow(1.1 / 1.09, Math.max(0, L - 24)) * hpMult * (type === 'boss' ? bossHpGrow(L) * BOSS_HP_X : 1.6 * mobHpGrow(L) * MOB_HP_X));
   G.enemies.push({ type, lvl: L, x, y, hx: x, hy: y, vx: 0, vy: 0, yaw: Math.random() * 6.28, hp, maxHp: hp,
     r: type === 'boss' ? 1.6 : type === 'elite' ? .82 : type === 'spore' ? .5 : type === 'wisp' ? .45 : type === 'toad' ? .6 : type === 'lancer' || type === 'raider' ? .45 : type === 'beetle' ? .6 : type === 'bat' ? .4 : type === 'fox' ? .42 : .55, noclip: type === 'bat', awake: false, phase: 0,
     state: restState(type), t: 0, cd: (type === 'spore' || type === 'wisp' ? 1.8 : 1) + Math.random(), flash: 0, dx: 0, dy: 0, hitPlayer: false, bob: Math.random() * 6,
@@ -15087,6 +15091,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (p.decoyT > 0 && Math.random() < .5) { burst(p.x + (Math.random() - .5) * 1.6, p.y + (Math.random() - .5) * 1.6, 1, 8, p.decoyCol || [120, 96, 170]); if (p.hawkT > 0) hawkGuard(p); if (G.shades && G.shades.length) shadeGuard(fromX ?? p.x, fromY ?? p.y); p.iframe = .2; return; }   // 분신·정령 매가 대신 맞음
   if (p.recallOn) cancelRecall('맞아서 귀환이 끊겼어요');   // 빛기둥이 솟은 뒤(RECALL_GO)엔 무적이라 안 끊겨요
   p.combatT = 0;
+  raw *= gearDmgK(attackerLevel || C.level);   // 장비가 좋아진 만큼 (12/12)
   const A = G.atkE;
   if (src === 'boss' || (A && A.type === 'boss')) raw *= bossDmgK(A && A.type === 'boss' ? A : null);   // 보스 패턴 피해 (BOSS_DMG)
   if (A && alive(A)) {   // the enemy swinging right now (not its projectiles)

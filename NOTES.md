@@ -737,3 +737,4 @@
 - game.js: 어둠 속(CD.lit < .2) 몹 이름표도 안 그림(거미 굴에도 같이 적용).
 - 속도(tools/perf/bench.js에 goblin1·ogre1 장면 추가): PC goblin1 평균 13.8 vs 예전 12.5ms(중간 12.2 vs 11.6), ogre1 19.4 vs 18.8ms. 폰 CPU=4 goblin1 중간 34.8 vs 35.6ms(95%는 84 vs 62, 미로라 몹이 좁은 굴에 몰려 싸움 장면이 달라짐), CD.draw는 폰 CPU=4에서 약 3ms.
 - 시험: /tmp 스크립트로 train.html에서 goblin1·ogre1·goblin2·ogre2를 굽고 굴방·보스 문 둘레를 찍음, ZONE=goblin1 장면(독백) 찍음.
+- (같은 날, 사용자: 보스방에서는 확 밝아져도 될 듯) cavedark.js room 층: 굽기 때 보스방 중심에서 굴 따라 잰 거리로 방 안 1·문 밖 3.2칸에 걸쳐 어두워지는 빛을 재 두고, 내가(협동이면 친구도) 방 안(반경-.6)에 들어서면 .45초 만에 확(소리 flame_roar, 거미는 beacon_flare, 화면 번쩍 .18). 다 밝으면 stat에 넣어 매 프레임 따로 안 겹침. 세 굴(spider2·goblin2·ogre2) 보스방 사진으로 확인.

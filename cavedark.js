@@ -10,7 +10,8 @@
       사이를 이어 바이어 디더로 단계(0 검정 … 7 그대로 … 9 따뜻하게)를 골라 색표로 칠해요. 다 어두운 칸은 통째로 검게.
    3. 처음 들어올 때 장면: 캄캄 → 독백 → 등불 조각이 손 위로 모여 → 빛이 퍼져요(C.caveLit). 다음부터는 들어오자마자 짧게 불러내요.
    4. 고블린·오우거 굴 (12/12 사용자: 같은 동굴 느낌, 그들이 세운 횃불이 있어 중간중간 밝은 곳): 굽기 때 장식이 세운 불(fires: 횃불·화로·
-      솥 불·모닥불)마다 따뜻한 빛 웅덩이를 따로 굽고(fire·fireId), 매 프레임 불마다 따로 일렁여요(FL). 횃불 굴방은 map.js c.camp. */
+      솥 불·모닥불)마다 따뜻한 빛 웅덩이를 따로 굽고(fire·fireId), 매 프레임 불마다 따로 일렁여요(FL). 횃불 굴방은 map.js c.camp.
+   5. 보스방 (사용자: 보스방에서는 확 밝아져도): 들어서면 방 전체가 .45초 만에 밝아져요(room·roomTick). */
 (() => {
 'use strict';
 const CD = window.CaveDark = { on: false };
@@ -19,6 +20,7 @@ const HERO_R = 15;   // 내 등불 빛이 닿는 거리 (칸)
 let LX0 = 0, LY0 = 0, LW = 0, LH = 0;
 let pass = null, cost = null, stat = null, comb = null;
 let lights = [];   // 굽기 때 칠하는 빛 { x, y, r, k }
+let room = null, roomOn = false;   // 보스방 빛 (들어서면 확 밝아져요): 굽기 때 따로 재 두고, 밝아지는 동안만 따로 겹치다가 다 밝으면 stat에 넣어요
 let fire = null, fireId = null, fireN = 0;   // 고블린·오우거가 세운 횃불·화로·모닥불 빛 (fireId: 가장 밝게 비추는 불 번호+1, 매 프레임 불마다 깜빡여요)
 const FL = new Float32Array(256).fill(1);
 let litKey = '';   // 쉼터 등불 켠 상태 (바뀌면 stat을 다시)
@@ -76,7 +78,29 @@ function bakeStat() {
     const L = spread(l.x, l.y, l.r, tmp);
     for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const v = Math.min(1, fall(L.d[j * L.w + i], l.r) * l.k), k = (L.j0 + j) * LW + L.i0 + i; if (v > stat[k]) stat[k] = v; }
   }
+  if (roomOn) for (let k = 0; k < stat.length; k++) if (room[k] > stat[k]) stat[k] = room[k];
   comb.set(stat); dirty = null; LS.SKon = 1;
+}
+// 보스방: 방 안은 고르게 1(그대로 보임), 문 밖으로 3칸에 걸쳐 어두워져요 (굴 따라 잰 거리라 벽 너머로는 안 새요)
+function bakeRoom() {
+  room = null; roomOn = false; LS.roomK = 0;
+  if (!MAP.bossGate) return;
+  const R0 = MAP.bossGate.room, R = R0.r + 3.2, tmp = { i0: 0, j0: 0, w: 0, h: 0, d: new Float32Array(0) };
+  room = new Float32Array(LW * LH);
+  const L = spread(R0.x, R0.y, R, tmp);
+  for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const d = L.d[j * L.w + i]; if (d < R) room[(L.j0 + j) * LW + L.i0 + i] = Math.min(1, (R - d) / 3.2); }
+}
+function roomTick(dt) {   // 내가(협동이면 친구도) 보스방 안에 들어서면 .45초 만에 확
+  if (!room || roomOn) return;
+  const R0 = MAP.bossGate.room, p = G.player, P = window.Coop && Coop.on && Coop.synced && Coop.peer && Coop.peer.M;
+  const inside = q => q && Math.hypot(q.x - R0.x, q.y - R0.y) < R0.r - .6;
+  if (!LS.roomK && !inside(p) && !inside(P)) return;
+  if (!LS.roomK) {   // 켜지는 순간: 둘레 불이 한꺼번에 확 일어나요
+    if (typeof sound === 'function') sound(MAP.den === 'spider' ? 'beacon_flare' : 'flame_roar', .55);
+    G.flash = Math.max(G.flash || 0, .18);
+  }
+  LS.roomK = Math.min(1, LS.roomK + dt / .45);
+  if (LS.roomK >= 1) { roomOn = true; for (let k = 0; k < stat.length; k++) if (room[k] > stat[k]) { stat[k] = room[k]; if (room[k] > comb[k]) comb[k] = room[k]; } }   // 다 밝았으면 놓인 빛에 넣어요 (매 프레임 따로 안 겹침)
 }
 // 불 (fires: 굽기 때 장식이 세운 횃불·화로·솥 불·모닥불): 가까운 불은 하나로, 벽에 붙은 횃불은 바닥 쪽으로 조금 당겨서
 function fireLights() {
@@ -115,7 +139,7 @@ function staticLights(fl) {
 
 /* ---------- 상태: 내 등불 ---------- */
 // LS — R: 지금 빛 거리, K: 세기 (장면 동안 움직임). orb: 어깨 위에 떠 있는 등불 조각
-const LS = { R: 0, K: 0, SK: 1, SKon: 1, scene: null, wait: 0, orb: null, prevX: NaN, prevY: NaN, prevR: -1, peerX: NaN, peerY: NaN };   // SK: 굽기 때 빛 세기(처음 장면의 캄캄한 동안 낮춤)
+const LS = { R: 0, K: 0, SK: 1, SKon: 1, roomK: 0, scene: null, wait: 0, orb: null, prevX: NaN, prevY: NaN, prevR: -1, peerX: NaN, peerY: NaN };   // SK: 굽기 때 빛 세기(처음 장면의 캄캄한 동안 낮춤)
 let dirty = null;   // 지난 프레임에 comb을 덮어쓴 창 (다음 프레임에 stat으로 되돌림)
 const HW = { i0: 0, j0: 0, w: 0, h: 0, d: new Float32Array(0) }, PW = { i0: 0, j0: 0, w: 0, h: 0, d: new Float32Array(0) };
 
@@ -125,7 +149,7 @@ CD.build = () => {
   CD.on = !!(MAP.maze && !window.GALLERY);
   if (!CD.on) { pass = cost = stat = comb = null; return; }
   grid();
-  const fl = fireLights(); bakeFire(fl);
+  const fl = fireLights(); bakeFire(fl); bakeRoom();
   lights = staticLights(fl); litKey = String(G.lit || '');
   bakeStat();
   LS.prevX = NaN; LS.prevR = -1; LS.orb = null; LS.wait = 0;
@@ -192,6 +216,7 @@ CD.draw = () => {
   if (!CD.on || !comb) return;
   dynLight();
   if (fireN) { const t = G.time; for (let n = 1; n <= Math.min(255, fireN); n++) FL[n] = 1 + .07 * Math.sin(t * 7.7 + n * 2.3) * Math.sin(t * 3.1 + n) + .035 * Math.sin(t * 17 + n * 5.1); }   // 불마다 따로 일렁여요
+  const rk = room && !roomOn && LS.roomK > 0 ? LS.roomK * LS.roomK * (3 - 2 * LS.roomK) : 0;   // 보스방이 밝아지는 동안
   const gw = Math.ceil(VW / CS) + 1, gh = Math.ceil(VH / CS) + 1;
   if (cv.length < gw * gh) cv = new Float32Array(gw * gh);
   // 칸 모서리마다: 그 픽셀의 깊이로 세상 자리를 되짚어 빛 (×7: 단계 눈금)
@@ -204,7 +229,8 @@ CD.draw = () => {
       const fx = (x - LX0) / CELL, fy = (y - LY0) / CELL, i = Math.floor(fx), j = Math.floor(fy);
       let L = 0;
       if (i >= 0 && j >= 0 && i < LW - 1 && j < LH - 1) { const uu = fx - i, vv = fy - j, k = j * LW + i; L = (comb[k] * (1 - uu) + comb[k + 1] * uu) * (1 - vv) + (comb[k + LW] * (1 - uu) + comb[k + LW + 1] * uu) * vv;
-        if (fireN) { const f = (fire[k] * (1 - uu) + fire[k + 1] * uu) * (1 - vv) + (fire[k + LW] * (1 - uu) + fire[k + LW + 1] * uu) * vv; if (f > .01) { const g = f * FL[fireId[k]]; if (g > L) L = g; } } }
+        if (fireN) { const f = (fire[k] * (1 - uu) + fire[k + 1] * uu) * (1 - vv) + (fire[k + LW] * (1 - uu) + fire[k + LW + 1] * uu) * vv; if (f > .01) { const g = f * FL[fireId[k]]; if (g > L) L = g; } }
+        if (rk) { const g = ((room[k] * (1 - uu) + room[k + 1] * uu) * (1 - vv) + (room[k + LW] * (1 - uu) + room[k + LW + 1] * uu) * vv) * rk; if (g > L) L = g; } }
       cv[gy * gw + gx] = L * 7;
     }
   }
@@ -347,6 +373,7 @@ CD.tick = dt => {
     if ((LS.wait += dt) > (LS.pending === 'full' ? .5 : .3)) { startScene(LS.pending); LS.pending = null; LS.wait = 0; }
   }
   if (LS.scene) sceneStep(dt);
+  roomTick(dt);
   if (LS.K > .05) orbTick(dt);
 };
 // 장면 동안 떠오른 조각 그리기 (어둠 위)

@@ -534,6 +534,7 @@ function groundColor(x, y, ix, iy, i) {
   if (PITS) { const c = pitPixel(x, y, ix, iy, i, d, fine); if (c) return c; }
   if (d < 0 && MAP.hazards && MAP.hazards.length) { const z = hazardAt(x, y); if (z && z.w > 0) { kinds[i] = KIND_FLOOR; return hazardColor(z, ix, iy, fine); } }
   if (MAP.sea && window.DN) return DN.deckPx(x, y, ix, iy, i, d, fine);   // 갑판 널·건널판 (dungeon.js)
+  if (MAP.nm && window.Nightmare) { const c = Nightmare.ground(x, y, ix, iy, i, d, fine); if (c) return c; }   // 악몽의 둥지: 살덩이 바닥 (nightmare.js)
   if (MAP.region >= 2) return canyonGround(x, y, ix, iy, i, d, fine);
   if (MAP.region === 1) {
     const w = Math.max(inPool(x, y, -.55), swampWater(x, y, MAP.open ? trailDistFast(x, y) : d) * 6);   // 열린 맵: 검은 물은 길에서 잰 거리로 (걷기 격자와 같게)
@@ -1331,7 +1332,7 @@ function decorateField() {
   const lo = Math.floor(Math.min(...corners.map(c => Math.min(c.x, c.y)))) - 6;
   const hi = Math.ceil(Math.max(...corners.map(c => Math.max(c.x, c.y)))) + 6;
   const inView = (x, y) => { const sp = project(x, y, 0); return !(sp.sx < -40 || sp.sx > W + 40 || sp.sy < -10 || sp.sy > H + 90) && (!PITS || offPit(x, y, .5)) && !(PORTAL_ON && PORTAL.owns(x, y)) && !(MAP.rift && window.RiftCrack && RiftCrack.owns(x, y)); };   // nothing grows in the river or out over the drop (출구 입구 꾸밈 자리·균열 입구 둘레 갈라진 땅도 비워 둬요, portal.js·riftcrack.js)
-  if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.sea && window.DN) DN.decorateSea(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
+  if (MAP.nm && window.Nightmare) Nightmare.decorate(lo, hi, inView); else if (MAP.cave || MAP.den) { decorateCave(lo, hi, inView); if (MAP.den && window.DN) DN.decorate(lo, hi, inView); } else if (MAP.desert && window.DN && DN.decorateDesert) DN.decorateDesert(lo, hi, inView); else if (MAP.sea && window.DN) DN.decorateSea(lo, hi, inView); else if (MAP.region >= 2) decorateCanyon(lo, hi, inView); else if (MAP.region === 1) decorateMarsh(lo, hi, inView); else {
   // 1. towering trees on the far side of the open ground, where they never hide the player
   for (let gx = lo; gx <= hi; gx += 5.2) for (let gy = lo; gy <= hi; gy += 5.2) {
     const x = gx + (hash(gx, gy + 1) - .5) * 3, y = gy + (hash(gy + 1, gx) - .5) * 3;
@@ -1462,6 +1463,7 @@ function placeObstacles() {
   // a few boulders out in the open, away from the trail and the places worth finding
   if (MAP.way) OBSTACLES.push({ kind: 'none', x: MAP.way.x, y: MAP.way.y, r: .55 });   // 이정표 돌(12/3 키움): 몸통은 못 지나가요
   if (MAP.town) { townObstacles(); return; }
+  if (MAP.nm) { MAP.hazards = []; if (window.Nightmare) Nightmare.obstacles(); return; }   // 악몽의 둥지 (nightmare.js): 투기장 안은 비워 둬요
   if (MAP.arena) {   // 훈련장: a ring of stone posts at the edge, two weapon racks, a few archery butts
     for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; OBSTACLES.push({ kind: 'pillar', x: MAP.plaza.x + Math.cos(a) * 12.6, y: MAP.plaza.y + Math.sin(a) * 12.6, r: .6, h: .7 + (k % 2) * .5 }); }
     for (const [dx, dy] of [[-8, -6], [-8.6, 5.4], [8.4, 6.2]]) OBSTACLES.push({ kind: 'rock', x: MAP.plaza.x + dx, y: MAP.plaza.y + dy, r: .6, pass: true });
@@ -2504,6 +2506,7 @@ function renderRift(box) {
   const F = riftFloorInfo(riftSel);
   const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L}${co ? ' · 둘이 같이' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
   go.className = 'waybtn rgo'; L1.appendChild(go);
+  if (window.Nightmare) Nightmare.panel(L1, { btn, el, h3, hint, guest: !!guest, co: !!co });   // 악몽의 둥지 (nightmare.js)
   // ---- 가운데: 고른 층 카드 ----
   const L2 = col('rscroll');
   const card = el(L2, 'rcardbox');
@@ -2569,7 +2572,7 @@ function renderWays(box) {
   if (side.childNodes.length) body.appendChild(side);
   const map = document.createElement('div'); map.className = 'waymap'; body.appendChild(map);
   REGIONS.map((R, r) => [R, r]).sort((a, b) => ZONES.findIndex(Z => (Z.region || 0) === a[1]) - ZONES.findIndex(Z => (Z.region || 0) === b[1])).forEach(([R, r]) => {   // 지역은 길 순서대로 (거미 동굴은 숲 다음)
-    const zs = ZONES.map((Z, z) => z).filter(z => (ZONES[z].region || 0) === r);
+    const zs = ZONES.map((Z, z) => z).filter(z => (ZONES[z].region || 0) === r && !ZONES[z].nm);   // 악몽의 둥지는 길 위의 구역이 아니에요
     const row = document.createElement('div'); row.className = 'wayrow';
     row.innerHTML = `<span class="rn">${R.name}</span>`;
     for (const z of zs) {
@@ -3700,6 +3703,7 @@ function spawnEnemy(type, x, y, L) {
 function populate() {
   G.enemies = [];
   if (MAP.town) { G.cleared = true; spawnYard(); return; }   // no fighting in town (수련장 허수아비만)
+  if (MAP.nm) { if (window.Nightmare) Nightmare.populate(); G.cleared = false; return; }   // 악몽의 둥지: 보스 하나 (nightmare.js)
   const z = MAP.zone, Z = ZONES[z], spots = [];
   const farFromLanterns = (x, y) => MAP.lanterns.every(l => Math.hypot(x - l.x, y - l.y) > 5.5) && MAP.exits.every(e => Math.hypot(x - e.x, y - e.y) > 5);
   for (const c of MAP.clearings) {
@@ -3815,6 +3819,7 @@ function respawn(fresh, at) {
     // the forest settles while you are away: woken packs go home and heal
     e.awake = false; e.x = e.hx; e.y = e.hy; e.hp = e.maxHp; e.state = restState(e.type); e.gauge = 0; e.burn = 0; e.doom = null; e.doomN = 0; e.doomCd = 0;   // 즉사기도 처음부터 (doom.js)
     if (e.dn && window.DN && DN.restState) { const s = DN.restState(e); if (s) e.state = s; }   // 땅속 몹은 다시 모래 속으로 (dungeon.js)
+    if (e.nm && window.Nightmare) Nightmare.resetBoss(e);   // 악몽 보스: 다시 잠들어요
   }
   if (fresh) G.pitSaid = false;
   if (PHASE && PHASE.st !== 'idle' && PHASE.boss && alive(PHASE.boss)) phaseReset();   // 보스가 살아 있으면 2페이즈 지형도 원래대로
@@ -4075,6 +4080,7 @@ function changeZone(z, side, msg) {
       const ex = MAP.exits.find(e => e.to === from) || MAP.exits[MAP.exits.length - 1], [ox, oy] = exitOut(ex, ex.x < MAP.clearings[0].x ? -1 : 1);
       for (let k = 0; k < 40 && !at; k++) { const s = 3 + k * .2, j = (Math.random() - .5) * k * .1, x = ex.x - ox * s - oy * j, y = ex.y - oy * s + ox * j; if (canStand(x, y, .5)) at = [x, y]; }
     }
+    if (!at && MAP.nm && window.Nightmare) at = Nightmare.entry();   // 악몽의 둥지: 서쪽 발판
     respawn(true, at);
     if (G.rift && G.rift.z === z && !(window.Coop && Coop.guest)) riftPopulate();   // 협동 친구 쪽: 몹은 방장이 보내 줘요
     });
@@ -4578,7 +4584,7 @@ function heroAura(dt) {
 /* 보스 공간 연출: in a boss fight the arena itself joins in — the roof sheds stone, the ground cracks with lava, ice falls,
    lightning finds marked ground — faster as the boss weakens */
 function arenaHazard(dt) {
-  if (MAP.town) return;
+  if (MAP.town || MAP.nm) return;   // 악몽의 둥지: 패턴이 전부 (nightmare.js)
   const p = G.player, b = G.enemies.find(e => e.type === 'boss' && e.awake && e.state !== 'dead');
   if (!b || Math.hypot(b.x - p.x, b.y - p.y) > 15) { G.arenaT = 3; return; }
   if ((G.arenaT = (G.arenaT ?? 3) - dt) > 0) return;
@@ -4598,7 +4604,7 @@ const MOB_SCALE = { raider: 1.6, lancer: 1.55, beetle: 1.65, bat: 1.35, horn: 1.
 const BOSS_SCALE = { rift: 1.75, ashlord: 1.6, keeper: 1.6, frost: 1.5, redback: 1.55 };
 function mobScaleOf(e) {
   if (e.type === 'boss') {   // 보스: much bigger; on waking it rears up from a crouch to full height
-    if (e.kind === 'dragon') return 1;   // 용은 제 크기로 그려요 (dragon.js DRB_K)
+    if (e.kind === 'dragon' || e.kind === 'nightmare') return 1;   // 용은 제 크기로 그려요 (dragon.js DRB_K) · 악몽 보스도 (nightmare.js)
     const k = (BOSS_SCALE[e.bossId] || BOSS_SCALE[e.kind] || 1.45) * (e.trueForm ? 1.12 : 1);   // 참모습은 조금 더 크게
     if (e.wokeAt == null) return k * .9;
     const t = clamp((G.time - e.wokeAt) / 1.3, 0, 1);
@@ -4742,6 +4748,7 @@ function hud() {
   const z = MAP.zone, opened = G.chests.filter(c => c.open).length, found = MAP.pois.filter(p => p.found).length;
   // 12/2 PC UI: 지도 밑 구역 띠 — 이름 한 줄(굵게) + 레벨·남은 적·발견·상자 한 줄 (폰은 #mzone이 따로)
   const inf = MAP.town ? `<b>${TOWN_NAME}</b><small>마을 · 상인 앞에서 F · 길 끝으로 숲</small>`
+    : MAP.nm ? `<b>${ZONES[z].name}</b><small>종결 보스 · 모든 패턴이 즉사 · 서쪽 틈으로 마을</small>`
     : `<b>${G.rift ? `균열 ${G.rift.depth}층 · ` : ''}구역 ${z + 1} ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}${G.rift && G.rift.cleared ? ' · 수호자 처치' : ''} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}</small>`;
   if (inf !== hudInfoS) { hudInfoS = inf; $('info').innerHTML = inf; }
   setT($('gold'), String(C.gold));
@@ -4755,6 +4762,7 @@ function zoneTitle(z) {
   const el = $('zonetitle'); if (!el) return;
   const reg = z < 0 ? null : REGIONS[ZONES[z].region || 0];
   el.innerHTML = z < 0 ? `<small>마을</small><b>${TOWN_NAME}</b><em>상인 앞에서 F</em>`
+    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>${ZONES[z].name}</b><em>잠들지 않는 눈이 기다려요 · 모든 패턴이 즉사</em>`
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
@@ -15437,6 +15445,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   if (P0.stored > 0 && !(P0.storeT > 0)) { dmg += Math.round(P0.stored); P0.stored = 0; G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1, t0: G.time }); }
   if (e.riftShield > 0) { dmg = Math.max(1, Math.round(dmg * .15)); glint(e.x, e.y, 3, '#ffe08a', false); }
   if (window.DN && DN.dmgOut) dmg = DN.dmgOut(e, dmg);   // 약화 저주·피의 의식 (dungeon.js)
+  if (e.nm && window.Nightmare) dmg = Nightmare.dmgOut(e, dmg);   // 악몽 보스: 봉인 동안은 0
   e.hp -= dmg; e.flash = .1;
   if (window.Coop && Coop.on) Coop.onHit(e, dmg, crit);   // 협동: 방장이 때린 건 친구 화면에도
   { const skp = (SKILL_FX[rsk] || {}).pal, skEl = (rn && RUNES[rn].pal) || (['fire', 'cold', 'light'].includes(skp) ? skp : null), share = (fire + cold + light) / Math.max(1, roll);
@@ -16328,6 +16337,7 @@ function bossDown(e) {
   C.potions = 3; C.mpots = 3; C.bossKills = (C.bossKills || 0) + 1;
   C.bossKillsBy = C.bossKillsBy || {}; const bk = e.riftWard ? 'riftward' : e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
   const nth = C.bossKillsBy[bk];
+  if (e.nm && window.Nightmare) { Nightmare.down(e, nth); return; }   // 악몽 보스: 제 보상 (nightmare.js)
   // 고유: 처치마다 같은 확률(B.uqChance), 보장 드랍은 없음
   C.uqGot = C.uqGot || {};
   // each boss has its own set: a roll picks one, preferring ones you have not found
@@ -17332,7 +17342,8 @@ function update(dt) {
     if (e.state === 'spawn') { if (e.t <= 0) e.state = restState(e.type); continue; }
     if (e.state === 'dead') continue;
     G.atkE = e;
-    if (e.type === 'boss' && window.Doom && (HZW ? Coop.hzHold(() => Doom.tick(e, dt, dx, dy, dist, p, coOver)) : Doom.tick(e, dt, dx, dy, dist, p, CO ? coOver : G.over))) {}   // 협동: 즉사기는 따로 맞춰요('doom')   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
+    if (e.kind === 'nightmare' && window.Nightmare) { if (HZW) Coop.hzHold(() => Nightmare.ai(e, edt, dx, dy, dist, p, coOver)); else Nightmare.ai(e, edt, dx, dy, dist, p, CO ? coOver : G.over); }   // 악몽 보스 (nightmare.js): 즉사 패턴은 제 것만
+    else if (e.type === 'boss' && window.Doom && (HZW ? Coop.hzHold(() => Doom.tick(e, dt, dx, dy, dist, p, coOver)) : Doom.tick(e, dt, dx, dy, dist, p, CO ? coOver : G.over))) {}   // 협동: 즉사기는 따로 맞춰요('doom')   // 즉사기 (doom.js): 기를 모으는 동안 그 보스 AI는 쉬어요 (시간은 보스 템포와 상관없이 dt)
     else if (e.ev === 'goblin') goblinAI(e, edt, dx, dy, dist, spd);
     else if (e.stun > 0 && e.state !== 'groggy') { e.stun -= dt; }
     else if (e.fearT > 0 && e.state !== 'groggy') { const a = Math.atan2(-dy, -dx); e.vx = Math.cos(a) * 3.2 * spd; e.vy = Math.sin(a) * 3.2 * spd; e.yaw = a; }   // 공포: it runs
@@ -17370,6 +17381,7 @@ function update(dt) {
   if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }
   if (HZW) Coop.hzClose();
   G.atkE = null;
+  if (window.Nightmare) Nightmare.tick(dt);   // 악몽 보스: 패턴 진행·판정·30분·전멸 (nightmare.js)
   ageSpikes(dt);   // 이번 프레임에 바위를 흘린 보스가 없으면(쓰러짐·없음) 세상 시간으로
   // keep enemies from stacking on each other or the player
   const live = G.enemies.filter(e => alive(e) && e.awake && !e.yard);
@@ -22008,7 +22020,7 @@ const fxLive = f => G.time - f.t0 < (f.life || (f.type === 'pillar' ? 1.2 : f.ty
 function drawAttackFx() {
   drawLeapFx(); drawXfx(); drawKickFx(); drawDgTrails();
   drawFxList();
-  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); if (window.Doom) Doom.draw(); drawShard();   // Doom.draw: 즉사기 바닥 (doom.js)
+  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); if (window.Doom) Doom.draw(); if (MAP.nm && window.Nightmare) Nightmare.paint(); drawShard();   // Doom.draw: 즉사기 바닥 (doom.js)
   drawPxs();
 }
 function drawFxList() {
@@ -22624,7 +22636,7 @@ function drawSpikes() {
   G.spikes = G.spikes.filter(s => s.t < .9);
 }
 function drawBossTelegraph(e) {
-  if (e.kind === 'dragon' || e.offstage || e.dn) return;   // 용의 예고는 dragon.js drawDragonFx, 던전 보스는 dungeon.js DN.drawWorld
+  if (e.kind === 'dragon' || e.nm || e.offstage || e.dn) return;   // 악몽 보스는 nightmare.js · 용의 예고는 dragon.js drawDragonFx, 던전 보스는 dungeon.js DN.drawWorld
   // fat 2x2 dots: the boss's blows hurt, so their warning has to read at a glance
   const fat = pts => { const out = []; for (const [x, y] of pts) out.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]); return out; };
   const tick = Math.floor(G.time * 12);
@@ -23892,6 +23904,7 @@ function draw() {
   if (window.DN) DN.drawWorld();   // 새 던전: 실 뭉치·끈끈이 그물·독 웅덩이·예고 (dungeon.js)
   for (const o of G.orbs) { const z = 1 + Math.sin(o.t * 9) * .06; sphere(o.x, o.y, z, .14, o.fire ? [255, 170, 80] : [170, 220, 255], 'gloss'); castShadow(o.x, o.y, z, .12, 1, .4); }
   drawSpikes();
+  if (MAP.nm && window.Nightmare) Nightmare.drawWorld();   // 악몽 보스: 솟는 촉수·광선·사슬·봉인 (nightmare.js)
   if (window.Doom) Doom.drawProps();   // 즉사기: 선돌·금화 더미·운석·고치 (doom.js)
   drawArrowBodies();
   for (const l of G.lobs) {
@@ -23994,7 +24007,7 @@ function drawBossBar() {
   el.querySelector('.gg i').style.background = b.lock > 0 ? '#78746e' : '#ffd23c';
 }
 function drawLabels() {
-  drawBossBar(); if (window.Doom) Doom.hud();   // 즉사기 시전 막대·가장자리 맥박 (doom.js)
+  drawBossBar(); if (window.Doom) Doom.hud(); if (window.Nightmare) Nightmare.hud();   // 즉사기 시전 막대·가장자리 맥박 (doom.js)
   toScreenOn = true; toScreenR = null;
   try { drawLabelsIn(); } finally { toScreenOn = false; toScreenR = null; }
 }
@@ -27006,6 +27019,7 @@ function deathUI() {
 #deathui button:hover{background:#4a2a20;border-color:#e0904a}
 @keyframes dIn{from{opacity:0}to{opacity:1}}`; document.head.appendChild(st); }
   d = document.createElement('div'); d.id = 'deathui';
+  if (MAP.nm && window.Nightmare) { d.innerHTML = Nightmare.deathHtml(); Nightmare.deathBind(d); document.body.appendChild(d); return; }   // 악몽의 둥지: 둘 다 쓰러지면 입구에서 저절로 다시 (nightmare.js)
   const rift = !!G.rift || !!(window.Coop && Coop.guest && Coop.synced), z = C.zone;   // 협동 친구 쪽(같이 있을 때): 구역을 새로 열면 파티와 떨어지니 방장 옆 부활·방장의 선택을 기다려요
   d.innerHTML = `<h1>죽었습니다</h1><p>${C.level < 50 ? '잃은 것은 없어요' : '경험치 일부를 잃었어요'}</p>${window.Coop ? Coop.deathNote() : ''}<div class="row">${rift ? '' : '<button data-k="dun">던전 초입부터</button>'}<button data-k="town">마을부터</button></div>`;
   if (!rift) d.querySelector('[data-k=dun]').onclick = () => { if (G.changing) return; d.remove(); changeZone(z, 'start'); };
@@ -29349,7 +29363,7 @@ function mobDrawer(e) {
     thunderbird: drawThunderbird, stoneguard: drawRuneStone, windsprite: drawWindSprite, mote: drawMote, mirror: drawMirrorShade, shard: drawStarShard };
   if (e.ev === 'goblin') return drawGoblin;
   if (e.alias && A[e.alias]) return A[e.alias];
-  const B = { lord: drawThroneLord, ashlord: drawAshLord, stormward: drawStormGuardian, rift: drawRiftWarden, dragon: window.drawDragonBoss };
+  const B = { lord: drawThroneLord, ashlord: drawAshLord, stormward: drawStormGuardian, rift: drawRiftWarden, dragon: window.drawDragonBoss, nightmare: window.Nightmare && Nightmare.draw };   // nightmare: 악몽 보스 (nightmare.js)
   if (e.bossId && B[e.bossId]) return B[e.bossId];
   if (e.kind === 'frost' && e.type === 'boss') return drawFrostGiant;
   if (e.kind === 'brute') return drawBrute;

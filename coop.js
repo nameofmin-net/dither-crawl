@@ -398,6 +398,7 @@
       case 'proj': if (S.guest) { for (const l of m.L || []) G.lobs.push(l); for (const o of m.O || []) G.orbs.push(o); for (const a of m.A || []) G.foeArrows.push(a); } return;
       case 'sig': if (S.guest) { G.sigs = G.sigs || []; for (const g of m.S) G.sigs.push(upk(g, 0)); } return;
       case 'doom': if (S.guest && window.Doom) Doom.netStart(byUid(m.u), m); return;   // 즉사기: 같은 바닥을 그리고 나만 판정
+      case 'nmp': case 'nms': case 'nmc': case 'nmk': case 'nmw': case 'nmt': if (S.guest && window.Nightmare) Nightmare.net(m); return;   // 악몽 보스: 패턴·봉인·사슬·전멸·남은 시간 (nightmare.js)
       case 'doomx': if (S.guest && window.Doom) Doom.netEnd(byUid(m.u), m.why); return;
       // ---- 드롭·상자·출구 ----
       case 'drop': if (S.guest) G.drops.push({ ...m.d, net: true }); return;
@@ -675,7 +676,7 @@
     if (S.guest) send({ t: 'mst', L: stockPkt(G.merch.stock) });
   }
   const coopK = () => G.rift ? COOP_HP_RIFT : COOP_HP;
-  const coopHp = e => { if (e._coHp || e.yard) return; const K = coopK(); e._coHp = K; const k = e.hp / e.maxHp; e.maxHp = Math.round(e.maxHp * K); e.hp = Math.round(e.maxHp * k); };   // 둘일 때 몹 체력(보스·수호자도)
+  const coopHp = e => { if (e._coHp || e.yard || e.nm) return; const K = coopK(); e._coHp = K; const k = e.hp / e.maxHp; e.maxHp = Math.round(e.maxHp * K); e.hp = Math.round(e.maxHp * k); };   // 둘일 때 몹 체력(보스·수호자도)
   const coopHpOff = e => { if (!e._coHp) return; const k = e.hp / e.maxHp; e.maxHp = Math.max(1, Math.round(e.maxHp / e._coHp)); e.hp = Math.max(e.state === 'dead' ? 0 : 1, Math.round(e.maxHp * k)); e._coHp = 0; e._sent = 0; };   // 친구가 떨어지면 원래 체력으로
   const coopHpOffAll = () => { try { for (const e of G.enemies) coopHpOff(e); } catch (e) {} };
   const dropPkt = d => ({ id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, hop: d.hop, gold: d.gold, idsc: d.idsc, item: d.item || null });
@@ -1033,7 +1034,7 @@
     // 죽음·부활
     if (G.over && !deadSent) { deadSent = true; deadAt = G.time; send({ t: 'dead' }); }
     if (!G.over && deadSent) { deadSent = false; if (p) send({ t: 'alive', x: r2(p.x), y: r2(p.y) }); }   // 어떻게 일어났든(던전 초입부터·마을부터·방장을 따라가며) 친구에게 알려요 — 친구 옆 부활(revive)만 알리던 때는 둘 다 쓰러진 뒤 다시 시작하면 상대 화면에 '쓰러짐'이 남았어요
-    if (G.over && shared && P && !P.dead && G.time - deadAt > REVIVE_T) revive();
+    if (G.over && shared && P && !P.dead && G.time - deadAt > REVIVE_T * (window.Nightmare ? Nightmare.reviveK() : 1)) revive();   // 악몽의 둥지는 30초
     // 방장: 몹 스냅샷·새 몹·사라진 몹·투사체·대표기·보스 문, 친구: 때린 것
     if (S.host && shared && (snapT += dt) > SNAP_MS / 1000) {
       snapT = 0;
@@ -1223,6 +1224,7 @@ html.touch #coopinv{top:50px}`;
   const api = window.Coop = {
     get on() { return S.on; }, get host() { return S.host; }, get guest() { return S.guest; }, get synced() { return S.synced; }, get state() { return S.state; }, get peer() { return P; },
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
+    nmSend: m => { if (S.on && S.host && S.synced) send(m); },   // 악몽 보스 (nightmare.js): 방장 → 친구
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, toss, pick, chest, chestOpened, exit, curse, rest,
     zoneChange, zoneReady, seedOf, layoutOf, wayGo: wayReq, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
     rec: null, hzOpen, hzClose, hzKill, hzHold, noRec, inWin, winRun, lit, way, merchSync, evArrive: e => evShow(e),

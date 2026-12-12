@@ -58,6 +58,8 @@ window.ZONES = [
   { id: 'rift1', name: '깨진 밤하늘', base: 55, region: 7, elem: 'all', kinds: ['mote', 'mirror'], pois: ['stones', 'cairn', 'icefall'] },
   { id: 'rift2', name: '별 부스러기 길', base: 56, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'mammoth', 'cairn'], float: true },
   { id: 'rift3', name: '틈의 중심', base: 58, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'icefall'], boss: 'rift', float: true },
+  // 악몽의 둥지 (12/12, 종결 보스 — nightmare.js): 길 위의 구역이 아니라 마을 균열 입구에서 눈알 열쇠로만 가요. 별빛 틈 아래 떠 있는 둥근 살덩이 투기장 하나
+  { id: 'nightmare', name: '악몽의 둥지', base: 60, region: 7, elem: 'all', kinds: [], pois: [], float: true, nm: true },
 ];
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' },
   { name: '거미 동굴', verb: '거미줄을 치는 중…', den: 'spider' }, { name: '고블린 소굴', verb: '땅굴을 파는 중…', den: 'goblin' },
@@ -135,8 +137,9 @@ function mapRng(seed) {
 
 // 걸어서 잇는 구역 줄: 앞·뒤 구역 (바다 구역은 빼고, 없으면 -1)
 window.walkPrev = z => { for (let k = z - 1; k >= 0; k--) if (!ZONES[k].sea) return k; return -1; };
-window.walkNext = z => { for (let k = z + 1; k < ZONES.length; k++) if (!ZONES[k].sea) return k; return -1; };
+window.walkNext = z => { for (let k = z + 1; k < ZONES.length; k++) if (!ZONES[k].sea && !ZONES[k].nm) return k; return -1; };
 window.generateZone = function (z, seed) {
+  if (ZONES[z] && ZONES[z].nm) return generateNightmare(z, seed);
   if (ZONES[z] && ZONES[z].sea) return generateSea(z, seed);
   if (ZONES[z] && ZONES[z].maze) return generateMaze(z, seed);
   const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
@@ -739,6 +742,15 @@ window.generateArena = function () {
   return { zone: 0, arena: true, seed: 11, name: '훈련장', region: 0, clearings: [{ x: C0.x, y: C0.y, r: 13.5, main: 0 }], paths: [], pois: [], chests: [],
     lanterns: [], exits: [{ x: -400, y: 0, to: 'town', label: '' }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null,
     plaza: { x: C0.x, y: C0.y, r: 12.5 }, bounds: MAP_BOUNDS, elites: [] };
+};
+// 악몽의 둥지 (12/12, nightmare.js): 별빛 틈 아래 떠 있는 둥근 투기장 하나(반지름 NM_ARENA_R) — 보스는 한가운데(elites[0]),
+// 서쪽 작은 발판(들어온 곳·마을로 나가는 틈)과 좁은 살 다리로 이어져요. 잡몹·상자·등불·이정표 없음
+window.NM_ARENA_R = 16.5;
+window.generateNightmare = function (z, seed) {
+  const A = { x: 58, y: 0, r: NM_ARENA_R, main: 1, arena: true }, P = { x: 30.5, y: 0, r: 4.2, main: 0 };
+  return { zone: z, seed, name: '악몽의 둥지', region: 7, nm: { x: A.x, y: A.y, r: A.r }, clearings: [P, A], paths: [[[P.x, P.y], [A.x - A.r + 2, A.y], 1.9]], pois: [], chests: [], lanterns: [],
+    exits: [{ x: P.x - 3.2, y: P.y, to: 'town', label: '등불 나루 (마을)', ox: -1, oy: 0 }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null, bounds: MAP_BOUNDS,
+    gaps: [], bridges: [], bossGate: null, float: true, den: null, desert: false, open: false, elites: [{ x: A.x, y: A.y, r: 5 }] };
 };
 // 프롤로그 동굴: a narrow dark passage that opens into one vast hall, where something huge sleeps
 window.generateCave = function () {

@@ -803,6 +803,31 @@ const BASES = {
     desc: '수호자의 빛 날개에서 떨어진 깃을 엮은 망토예요. 깃 사이로 번개가 흘러요. 번개빛 수호자에게서만 나와요.' },
   uq_rift4: { mat: 'cloth', name: '틈지기의 별밤 넝마', type: '망토', slot: 'cloak', cloak: 'star', req: 1, fixed: 'rift', armor: 18, hp: 36, imp: { crit: 6, res_fire: 12, res_cold: 12, res_light: 12 }, color: [26, 18, 50], color2: [196, 146, 255], crest: 'eclipse', tatter: .5, icon: 'arm_ck_001',
     desc: '틈을 지키는 것이 끌던 넝마 치마 한 자락이에요. 찢긴 천 안으로 별이 흐르고, 등에 검은 해가 떠 있어요. 틈을 지키는 것에게서만 나와요.' },
+  // 악몽의 둥지 (12/13, 사용자: "직업별 고유 무기포함 고유장비, 확률은 1%대로"): 잠들지 않는 눈 눅타르 — 직업(지금 든 무기)마다 고유 무기 하나 + 고유 장비 넷, 처치마다 1.5% (nightmare.js)
+  uq_nm_1h: { name: '눈꺼풀 가르는 칼', type: '한손검', slot: 'main', hands: 1, req: 1, fixed: 'nightmare', form: 'saber', min: 34, max: 46, interval: .29, range: 1.5, stat: '힘+민첩', kb: .5, hs: .06, groggy: 5, kind: 'slash', icon: 'wpn_1h_002',
+    blade: [236, 206, 214], guard: [226, 96, 255], grip: [90, 30, 60], desc: '눅타르의 감기지 않는 눈꺼풀을 벼려 낸 굽은 칼이에요. 날 위에 가는 핏줄이 흘러서, 베면 상처가 잠들지 못해요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_2h: { name: '눅타르의 갈비 대검', type: '양손검', slot: 'main', hands: 2, req: 1, fixed: 'nightmare', form: 'zwei', min: 66, max: 92, interval: .58, range: 2.0, stat: '힘', kb: 1.2, hs: .11, groggy: 13, kind: 'cleave', icon: 'wpn_2h_002',
+    blade: [226, 214, 196], desc: '눅타르의 등에서 솟은 뼈 가시 하나를 통째로 뽑아 만든 대검이에요. 휘두를 때마다 어디선가 숨소리가 들려요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_mc: { name: '잠든 심장 망치', type: '둔기', slot: 'main', hands: 2, req: 1, fixed: 'nightmare', form: 'morning', min: 65, max: 92, interval: .56, range: 2.6, stat: '힘', kb: 1.3, hs: .12, groggy: 18, kind: 'smash', icon: 'wpn_mc_003',
+    head: [150, 70, 96], shaft: [70, 30, 56], orb: [226, 96, 255], desc: '눅타르 몸속에서 아직 뛰던 혹 하나를 쇠테로 묶은 망치예요. 내리칠 때마다 쿵, 하고 한 번 더 뛰어요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_sp: { name: '눈알 꿴 촉수 창', type: '창', slot: 'main', hands: 2, req: 1, fixed: 'nightmare', form: 'glaive', min: 40, max: 56, interval: .37, range: 3.3, stat: '힘+민첩', kb: .6, hs: .07, groggy: 6, kind: 'thrust', icon: 'wpn_sp_003',
+    blade: [236, 206, 214], shaft: [110, 54, 78], desc: '굳은 촉수를 자루로, 뼈 갈고리를 날로 쓴 창이에요. 날 밑에 박힌 작은 눈이 찌를 곳을 먼저 봐요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_dg: { name: '꿈 먹는 이빨', type: '짧은검', slot: 'main', hands: 1, offOk: true, req: 1, fixed: 'nightmare', form: 'kris', min: 16, max: 26, interval: .19, range: 1.1, stat: '민첩', kb: .2, hs: .04, groggy: 2, kind: 'stab', icon: 'wpn_dg_001',
+    blade: [240, 230, 208], grip: [90, 30, 60], guard: [226, 96, 255], desc: '눅타르의 아가리에서 빠진 송곳니예요. 찌르면 상대의 꿈을 한 입씩 갉아 먹어요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_bw: { name: '핏줄 시위 장궁', type: '활', slot: 'main', hands: 2, req: 1, fixed: 'nightmare', form: 'long', min: 36, max: 52, interval: .42, range: 10, stat: '민첩', kb: .3, hs: .03, groggy: 4, kind: 'shoot', icon: 'wpn_bw_003',
+    limb: [204, 132, 136], string: [226, 96, 255], desc: '촉수 두 가닥을 휘어 묶고 보랏빛 핏줄을 시위로 건 장궁이에요. 당기면 시위가 맥박처럼 뛰어요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_st: { name: '감기지 않는 눈 지팡이', type: '지팡이', slot: 'main', hands: 2, req: 1, fixed: 'nightmare', form: 'crystal', min: 34, max: 50, interval: .45, range: 8.5, stat: '의지', kb: .4, hs: .05, groggy: 6, kind: 'staff', icon: 'wpn_st_004',
+    orb: [255, 186, 66], shaft: [70, 30, 56], desc: '끝에 눅타르의 작은 눈 하나가 박힌 지팡이예요. 호박빛 눈동자가 늘 다음 적을 보고 있어요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_fs: { name: '악몽 손아귀', type: '권갑', slot: 'main', hands: 2, req: 1, fixed: 'nightmare', form: 'gauntlet', min: 31, max: 44, interval: .28, range: .9, stat: '힘+민첩', kb: .55, hs: .07, groggy: 6, kind: 'fist', icon: 'wpn_1h_001',
+    blade: [158, 86, 102], grip: [66, 28, 52], desc: '빨판이 줄지어 난 촉수 끝을 주먹에 감은 권갑이에요. 한 번 움켜쥔 것은 놓아주지 않아요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_eye: { name: '눅타르의 눈', type: '유물', slot: 'relic', req: 1, fixed: 'nightmare', icon: 'acc_rl_003',
+    desc: '꿈이 고여 썩은 곳에서 자란 눈알이에요. 손바닥 위에서도 눈을 감지 않고, 들고 있으면 적의 빈틈이 보여요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_ring: { name: '이빨 고리 반지', type: '반지', slot: 'ring', req: 1, fixed: 'nightmare', icon: 'acc_rg_003',
+    desc: '눅타르의 작은 입 하나에서 뽑은 이빨을 고리로 둥글게 이은 반지예요. 끼면 손끝이 배고파져요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_neck: { name: '악몽 핏줄 목걸이', type: '목걸이', slot: 'neck', req: 1, fixed: 'nightmare', icon: 'acc_nk_002',
+    desc: '보랏빛으로 깜빡이는 핏줄 한 가닥을 말려 목걸이로 엮었어요. 차면 내 심장도 같은 박자로 뛰어요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
+  uq_nm_cloak: { mat: 'cloth', name: '눈꺼풀 살 망토', type: '망토', slot: 'cloak', cloak: 'royal', req: 1, fixed: 'nightmare', armor: 20, hp: 40, color: [96, 30, 62], color2: [226, 96, 255], crest: 'eclipse', icon: 'arm_ck_001',
+    desc: '눅타르의 혹을 덮던 살가죽을 벗겨 두른 망토예요. 등에 감긴 눈 하나가 그려져 있는데, 가끔 뜨는 것 같아요. 잠들지 않는 눈 눅타르에게서만 나와요.' },
   // 고유 6종 from the plan: each changes how you play. They drop anywhere when a roll lands on 고유.
   uq_horn: { name: '이끼여왕의 뿔', type: '창', slot: 'main', hands: 2, req: 1, fixed: 'plan', fx: 'dash', min: 15, max: 22, interval: .40, range: 3.1, stat: '힘+민첩', kb: .6, hs: .07, groggy: 6, kind: 'thrust',
     blade: [214, 226, 196], shaft: [96, 120, 70], desc: '이끼 덮인 숲 여왕의 뿔을 깎은 창이에요. 찌르면 몸이 창과 함께 일직선으로 내달려요.' },
@@ -1030,6 +1055,19 @@ const UQ_MODS = {
   uq_rift2: 'res_fire*1.2 res_cold*1.2 res_light*1.2 crit*1.4 mp*1.3 cdmg',
   uq_rift3: 'wfire*.55 wcold*.55 wlight*.55 wil*1.3 sarea skrank',
   uq_rift4: 'crit*1.4 res_fire*1.1 res_cold*1.1 res_light*1.1 hp*1.3 move',
+  // 잠들지 않는 눈 눅타르 (악몽의 둥지, 종결 보스): 여섯 줄, 대표 줄이 더 높게
+  uq_nm_1h: 'wphys*1.2 wcrit*1.2 cdmg*1.3 str dex leech',
+  uq_nm_2h: 'wphys*1.3 cdmg*1.2 str*1.2 elite grog skrank',
+  uq_nm_mc: 'wphys*1.3 grog*1.4 str*1.2 hp*1.3 elite armor',
+  uq_nm_sp: 'wphys*1.2 waspd dex*1.2 elite*1.3 mkill pierce',
+  uq_nm_dg: 'wcrit*1.3 waspd*1.2 cdmg*1.3 dex*1.2 bleedc leech',
+  uq_nm_bw: 'wphys*1.2 wcrit dex*1.2 prange proj elite',
+  uq_nm_st: 'wfire*.6 wcold*.6 wlight*.6 wil*1.4 sarea*1.2 skrank',
+  uq_nm_fs: 'wphys*1.2 waspd*1.2 cdmg*1.2 str dex grog',
+  uq_nm_eye: 'crit*1.5 cdmg*1.4 elite*1.3 hp*1.5 res_all',
+  uq_nm_ring: 'atk*1.4 leech*1.5 crit*1.2 aspd mkill',
+  uq_nm_neck: 'hp*1.8 regen*1.5 mp*1.3 res_all cdmg',
+  uq_nm_cloak: 'armor*1.4 hp*1.6 move*1.3 res_all vit',
   // 계획 고유 (어디서나, 고유 효과가 온전한 세기라 네 줄)
   uq_horn: 'wphys dex elite waspd',
   uq_ash: 'wfire wphys str burnc',
@@ -1099,6 +1137,7 @@ function uqReroll(it, k) {
 function uqHomeLvl(b) {
   if (!b || !b.fixed || b.fixed === 'plan' || typeof ZONES === 'undefined') return null;
   if (b.fixed === 'ordun') return 8;   // 무너진 사당(구역 기본 5)의 오르둔은 Lv 7
+  if (b.fixed === 'nightmare') return typeof LV_CAP !== 'undefined' ? LV_CAP + 1 : 61;   // 악몽의 둥지: 만렙 보스
   const z = ZONES.find(q => (b.fixed === 'keeper' ? q.lighthouse : q.boss === b.fixed));
   return z ? Math.min(61, z.base + (b.fixed === 'keeper' ? 4 : 3)) : null;
 }
@@ -1694,7 +1733,7 @@ const WA_THEME = {
   6: { acc: [255, 232, 120], acc2: [80, 110, 200], glow: [204, 230, 255], metal: [170, 200, 250], wood: [68, 74, 100], grip: [60, 66, 90], guard: [226, 204, 120] },   // 폭풍 첨탑: 번개 무늬
   7: { acc: [218, 168, 255], acc2: [100, 64, 168], glow: [248, 216, 255], metal: [200, 170, 255], wood: [70, 52, 100], grip: [60, 46, 90], guard: [214, 184, 255] },   // 별빛 틈: 별·떠 있는 조각
 };
-const WA_FIXED = { brood: 1, gobking: 1, sandwhale: 2, corsair: 2, ogrechief: 3, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, ordun: 0 };
+const WA_FIXED = { brood: 1, gobking: 1, sandwhale: 2, corsair: 2, ogrechief: 3, queen: 1, keeper: 1, redback: 2, lord: 4, frost: 3, ashlord: 5, stormward: 6, rift: 7, nightmare: 7, ordun: 0 };
 const WA_PLAN = { uq_horn: 0, uq_ash: 5, uq_twin: 7, uq_split: 5 };
 const waRegion = (b, id) => (b.fixed ? (WA_PLAN[id] != null ? WA_PLAN[id] : WA_FIXED[b.fixed] || 0) : b.region || 0);
 const waTier = b => (b.fixed ? 8 : WA_TIER[b.region || 0]);

@@ -572,3 +572,14 @@
 - 6 폭풍·틈(15, 모두 다시): 아이콘 도우미 aaStar4·aaBoltM(예전 aaBolt와 이름 겹침 피함). hoodStars(두건 별·끝 금별), robeStars, robeSky(은하수 띠)·starMantle(어깨 자락), starThread(왼손 별실), windCurl(발목 바람)·toeStar, 발자국 starstep(앞 별과 은실로 이음, drawGearSteps pst), 망토 starnight(새 스타일, 'star' 무늬는 uq_rift4와 같이 씀), 반지 boltRing(오른손)·starRing(왼손), 목걸이 rodNeck·boltStone·starCluster, 유물 boltBottle·starShards(왼어깨)·dotCrystal
 - 반지 둘을 같이 끼면 겹치지 않게 반지마다 손을 정해 둠(오른손: iceEye·fireHoop·boltRing, 왼손: snowRing·lavaDrop·starRing)
 - 사진: project-files/mage-gear/mage-{frost,volcano,rift}-before-after.png·-equipped.png
+
+## 12/12 스킬 모션 피드백 1묶음: 한손검·단검 (출혈 베기·십자 베기·회전 베기·검기 폭풍·천 번 베기)
+- 사용자 피드백(소리 항목은 일레븐랩스 스레드): "출혈베기 이상함. 모션" · "십자베기 두번 크게 베기" · "회전베기 기모았다가 크게 베는" · "검기 폭풍은 화살처럼 보이는데, 검기가 길게 나가기" · "천번베기, 베는횟수는 유지하되, 좀더 느리게 베지게"
+- 공통(game.js SKILL_LIST 바로 위 '스킬 피드백 1묶음' 블록): 허공 칼자국 bladeArc(xfx 'barc': 가운데·반지름·평면(yaw·roll 또는 F·D)·각도 a0→a1을 sweep초에 그려 나가고 hold 뒤 꼬리부터 디더로 걷힘, 깊이 비교 arcBand, lag면 그려 나가는 동안 보이는 길이 제한), 화면을 마주 보는 큰 칼획 screenStroke(어느 쪽을 보고 베어도 X자가 또렷하게, scrSide로 오른 어깨 쪽 위에서 시작), 날아가는 검기 bladeWave(xfx 'bwave': 누운 긴 초승달 + 바깥 테가 지나온 자리를 한 장으로 칠한 꼬리(양 끝은 굵은 빛줄기), 맞히기는 waveTick 그대로), X자 상처 xWound(xfx 'xw', 맞은 적 몸 위 두 줄), 칼끝 모으기 bladeGather(고리 없이 알갱이·흙먼지) + 칼날 빛 xfx 'bglow'(drawHero가 p.handW도 기록). 몸짓은 전부 dgMove 시간표(한손검도 R·Rd·RT), 칼자국 띠 색은 mv.ramp
+- 출혈 베기 stBleed: 낮게 파고들며(두 번 미끄러짐) 오른 어깨 위→왼쪽 아래, 왼 어깨 위→오른쪽 아래로 두 번(쌍단검이면 둘째는 왼손), 붉은 칼획 X·몸 위 붉은 X자 상처·칼이 빠진 쪽으로 피. 한 번 50%(예전 100% 한 번), 둘째에 출혈 그대로. 맞힘 그림 claw-swipe → hit-spark(피 색)
+- 십자 베기 slCross: 오른 어깨 위로 크게 들어 왼쪽 아래로, 왼 어깨 위로 다시 들어 오른쪽 아래로, 한 걸음씩 파고듦. 앞 1.9칸에 길이 3.6칸 강철빛 칼획 둘이 X(첫 획이 남아 있다가 둘째와 같이 걷힘), 맞은 적 몸 위 흰 X. 판정 foesCone 2.6 → 3.1, 160% 두 번 그대로. sl_cross 'lunge' 자세 뺌
+- 회전 베기 slRound: 칼을 오른쪽 뒤로 낮게 빼고 웅크려 0.45초 칼날에 흰 빛이 차오르고(bglow·알갱이·다 차면 칼끝 별) 한 바퀴 크게(반지름 2.4 → 3칸, 강철빛 초승달 lag .62), 밀침 6. 100%·그로기 +15 그대로. spin 자세·spin-slash 넓이 그림·고리 뺌
+- 검기 폭풍 slStorm: 좌우로 다섯 번 휘두를 때마다 bladeWave(누운 초승달 반폭 1.6, 마지막은 2.2·더 굵게, 10칸, 속도 18~20, 살짝 부채꼴 ±.1·.2). 화살 5발(180%)이 넓은 검기로 바뀌어 한 적에 여러 줄이 맞으니 한 줄 120%로. noPillar·noRing(빛기둥이 몸짓을 가림·고리 없음)
+- 천 번 베기 iaido: 칼집에 넣는 순간 0.25초 안에 10번 → 칼선이 하나씩 IAI_GAP .11초마다 벌어지며 한 번씩(약 1.1초), 칼선마다 불똥, 마지막은 크게. cutMarks에 줄마다 따로 벌어지는 f.pops. noPillar·noRing
+- 도감 다시 시전 시간: sl_u_flurry 3.4·sl_u_storm 2.8·sl_round 2.1. GIF 5개 다시 찍음, 앞뒤 비교 project-files/skill-feedback/1/
+- 확인: 훈련장 구역(숲·거미굴)에서 몹 14마리 곁에 5개 스킬을 차례로 써 오류 0

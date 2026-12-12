@@ -646,3 +646,4 @@
 - 크기: 예전과 같은 LUFS ±0.2(hit_slash·hit_cleave −22.9, bow −32.4, bw_hold −28.9 = 예전 draw)
 - 확인: train.html 헤드리스에서 7종(위 넷 + hit_staff·st_cshot·st_cboom) sound()가 울림, el_* 129개 디코드, 오류 0
 - 20차: snipe_shot은 사용자 "그냥 화살이 아니라 마법 화살 느낌" → 빛 화살·마력 글 넷 × 넷(16개, CLAP 모두 통과). 미리듣기 https://claude.ai/artifact/QyR6MRRkRPBHfgcsMLUUMy
+- 21차: 20차도 사용자 "촉! 말고 솨아아아" → 앞의 탁 없이 길게 뻗는 마력 바람 글 넷 × 넷, 1.4초(미리듣기 https://claude.ai/artifact/JSeZFghasaRaQuK3oU3sRP). 고른 것 snipe_shot 68 → `el_snipe_shot` 하나짜리(예전 bow+wave_whoosh+cloth 겹), −23.3 LUFS 그대로. 다 모은 저격 snipe_shot_full은 그대로

@@ -9,7 +9,7 @@ window.ZONES = [
   { id: 'forest3', name: '무너진 사당', base: 5, spores: true, ruins: true, pois: ['stones', 'mushring', 'camp'] },
   // 거미 동굴 (12/2 새 던전): 사당 뒤 바위틈으로 내려가면 나오는 거미 굴. Lv 7~11, 속성 없음(독), 주제 '발이 묶이지 않기'.
   // 오르둔을 쓰러뜨리면 열리고, 거미 여왕 아르케나를 쓰러뜨려야 늪으로 나가요. den: 굴처럼 그리고 굴의 몹·빛을 써요 (dungeon.js)
-  // maze (12/12): 열린 굴이 아니라 굽이진 굴길·갈림 굴·막다른 굴방으로 된 미로 (generateMaze), 빛이 없으면 캄캄해요 (cavedark.js)
+  // maze (12/12): 열린 굴이 아니라 굽이진 굴길·갈림 굴·막다른 굴방으로 된 미로 (generateMaze), 빛이 없으면 캄캄해요 (cavedark.js). 고블린·오우거 굴은 그들이 세운 횃불 굴방(camp)만 밝아요
   { id: 'spider1', name: '거미줄 굴 어귀', base: 7, region: 8, kinds: ['spider', 'spitter'], pois: ['cocoons', 'bones', 'eggs'], den: 'spider', maze: true },
   { id: 'spider2', name: '여왕의 고치 방', base: 9, region: 8, kinds: ['spider', 'spitter', 'spider'], pois: ['cocoons', 'eggs', 'bones'], den: 'spider', boss: 'brood', maze: true },
   // 안개 늪: behind the shrine the forest sinks into a fog-bound marsh
@@ -19,8 +19,8 @@ window.ZONES = [
   { id: 'marsh3', name: '검은물 웅덩이', base: 14, region: 1, elem: 'cold', kinds: ['toad', 'lancer', 'wisp'], pois: ['wreck', 'stilts'], lighthouse: true, boss: 'queen' },
   // 고블린 소굴 (12/2 새 던전 둘째): 늪 둑 너머 바위산 속 땅굴. Lv 15~19, 주제 '떼로 몰려오는 졸개'. 두르감을 쓰러뜨리면 열리고,
   // 고블린 왕 짤그락을 쓰러뜨려야 협곡으로 나가요. 왕은 금화 더미 속에 숨어 부하들만 내보내다 가끔 튀어나와요 (dungeon.js)
-  { id: 'goblin1', name: '고블린 굴 어귀', base: 15, region: 9, kinds: ['gobgrunt', 'gobbomber', 'gobgrunt', 'gobshield'], pois: ['junk', 'stew', 'bones'], den: 'goblin' },
-  { id: 'goblin2', name: '짤그락의 보물굴', base: 17, region: 9, kinds: ['gobgrunt', 'gobbomber', 'gobshield', 'gobdrum'], pois: ['junk', 'hoard', 'stew'], den: 'goblin', boss: 'gobking' },
+  { id: 'goblin1', name: '고블린 굴 어귀', base: 15, region: 9, kinds: ['gobgrunt', 'gobbomber', 'gobgrunt', 'gobshield'], pois: ['junk', 'stew', 'bones'], den: 'goblin', maze: true },
+  { id: 'goblin2', name: '짤그락의 보물굴', base: 17, region: 9, kinds: ['gobgrunt', 'gobbomber', 'gobshield', 'gobdrum'], pois: ['junk', 'hoard', 'stew'], den: 'goblin', boss: 'gobking', maze: true },
   // 붉은 협곡: past the queen's pools the ground dries out into orange cliffs and an old riverbed
   // 기획: Lv 16~24 (12/2 고블린 소굴이 앞에 들어와 18~24), 불 지역, 주제 '단단한 적'. 고블린 왕을 쓰러뜨리면 열림
   { id: 'canyon1', name: '협곡 어귀', base: 18, region: 2, elem: 'fire', kinds: ['beetle', 'raider'], pois: ['bones', 'cart', 'tower'] },
@@ -44,8 +44,8 @@ window.ZONES = [
   { id: 'frost3', name: '거인의 옥좌', base: 37, region: 3, elem: 'cold', kinds: ['wolf', 'golem', 'wisp'], pois: ['mammoth', 'icefall'], boss: 'frost' },
   // 오우거 동굴 (12/2 새 던전 넷째): 고원 아래 산속을 뚫고 화산 쪽으로 이어지는 따뜻한 큰 굴. Lv 39~42, 속성 없음, 주제 '묶이고 약해지기'.
   // 이스베른을 쓰러뜨리면 열리고, 대족장 바르곤을 쓰러뜨려야 화산으로 나가요. 몽둥이꾼·투석꾼·주술사(속박·저주)·토템, 정예 두머리 오우거 (dungeon.js)
-  { id: 'ogre1', name: '뼈 무덤 굴', base: 39, region: 11, kinds: ['ogre', 'ogreshaman', 'ogre'], pois: ['firepit', 'bonepile', 'hides'], den: 'ogre' },
-  { id: 'ogre2', name: '대족장의 연회 동굴', base: 41, region: 11, kinds: ['ogre', 'ogrethrow', 'ogreshaman', 'ogre'], pois: ['firepit', 'altar', 'bonepile', 'hides'], den: 'ogre', boss: 'ogrechief' },
+  { id: 'ogre1', name: '뼈 무덤 굴', base: 39, region: 11, kinds: ['ogre', 'ogreshaman', 'ogre'], pois: ['firepit', 'bonepile', 'hides'], den: 'ogre', maze: true },
+  { id: 'ogre2', name: '대족장의 연회 동굴', base: 41, region: 11, kinds: ['ogre', 'ogrethrow', 'ogreshaman', 'ogre'], pois: ['firepit', 'altar', 'bonepile', 'hides'], den: 'ogre', boss: 'ogrechief', maze: true },
   // 잿빛 화산 (기획 6): Lv 40~48 (12/2 오우거 동굴이 앞에 들어와 43~47), 불, 주제 '바닥 피하기'. 바르곤을 쓰러뜨리면 열림
   { id: 'volcano1', name: '재 내리는 비탈', base: 43, region: 5, elem: 'fire', kinds: ['slime', 'crow'], pois: ['bones', 'cairn', 'camp'] },
   { id: 'volcano2', name: '용암 갈라진 틈', base: 45, region: 5, elem: 'fire', kinds: ['slime', 'crow', 'obsidian'], pois: ['bones', 'stones', 'cart'], lavaField: true },   // lavaField: 공터 하나가 용암 지대
@@ -514,6 +514,15 @@ window.generateMaze = function (z, seed) {
       const [ax, ay] = route[k - 1], [bx, by] = route[k], l = Math.hypot(bx - ax, by - ay) || 1;
       for (let t = 0; t <= l; t += .05) { const x = ax + (bx - ax) * t / l, y = ay + (by - ay) * t / l;
         if (Math.hypot(x - last.x, y - last.y) >= D) { bossGate = { x, y, ox: (bx - ax) / l, oy: (by - ay) / l, room: { x: last.x, y: last.y, r: last.r } }; break; } }
+    }
+  }
+  // 고블린·오우거 굴 (12/12): 그들이 횃불·화로를 세워 둔 굴방(camp) — 굴 군데군데 밝은 곳. 따로 굴린 씨앗이라 다른 자리는 그대로
+  if (Z.den === 'goblin' || Z.den === 'ogre') {
+    const RC = mapRng(seed * 31 + 5), FIRE = { stew: 1, firepit: 1, hoard: 1 };
+    for (const c of clearings) {
+      if (c.main === 0 || c.main === n - 1 && bossEnd) continue;
+      const hasFire = pois.some(p => FIRE[p.type] && Math.hypot(p.x - c.x, p.y - c.y) < 1.2);
+      if (hasFire || RC() < (c.main > 0 ? .5 : .22)) c.camp = 1;
     }
   }
   return { zone: z, seed, name: REGIONS[Z.region || 0].name, region: Z.region || 0, clearings, paths, pois, chests, lanterns, exits, ruins: null, pools: [], ferry: null, holes: null, hideout: null, way, bounds: B,

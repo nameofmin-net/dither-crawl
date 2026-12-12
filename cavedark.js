@@ -8,7 +8,9 @@
       보스방을 한 번 칠해 두고(stat), 매 프레임은 주인공(협동이면 친구도) 둘레 창만 다시 재서 겹쳐요(comb).
    2. 어둠 칠하기 (draw): 보이는 창을 CS픽셀 격자로 나눠 칸 모서리마다 그 픽셀의 깊이(zb)로 세상 자리를 되짚어 빛을 읽고, 칸 안 픽셀은
       사이를 이어 바이어 디더로 단계(0 검정 … 7 그대로 … 9 따뜻하게)를 골라 색표로 칠해요. 다 어두운 칸은 통째로 검게.
-   3. 처음 들어올 때 장면: 캄캄 → 독백 → 등불 조각이 손 위로 모여 → 빛이 퍼져요(C.caveLit). 다음부터는 들어오자마자 짧게 불러내요. */
+   3. 처음 들어올 때 장면: 캄캄 → 독백 → 등불 조각이 손 위로 모여 → 빛이 퍼져요(C.caveLit). 다음부터는 들어오자마자 짧게 불러내요.
+   4. 고블린·오우거 굴 (12/12 사용자: 같은 동굴 느낌, 그들이 세운 횃불이 있어 중간중간 밝은 곳): 굽기 때 장식이 세운 불(fires: 횃불·화로·
+      솥 불·모닥불)마다 따뜻한 빛 웅덩이를 따로 굽고(fire·fireId), 매 프레임 불마다 따로 일렁여요(FL). 횃불 굴방은 map.js c.camp. */
 (() => {
 'use strict';
 const CD = window.CaveDark = { on: false };
@@ -17,6 +19,8 @@ const HERO_R = 15;   // 내 등불 빛이 닿는 거리 (칸)
 let LX0 = 0, LY0 = 0, LW = 0, LH = 0;
 let pass = null, cost = null, stat = null, comb = null;
 let lights = [];   // 굽기 때 칠하는 빛 { x, y, r, k }
+let fire = null, fireId = null, fireN = 0;   // 고블린·오우거가 세운 횃불·화로·모닥불 빛 (fireId: 가장 밝게 비추는 불 번호+1, 매 프레임 불마다 깜빡여요)
+const FL = new Float32Array(256).fill(1);
 let litKey = '';   // 쉼터 등불 켠 상태 (바뀌면 stat을 다시)
 
 /* ---------- 1. 빛 격자 ---------- */
@@ -24,7 +28,7 @@ function grid() {
   const B = MAP_BOUNDS;
   LX0 = B.x0; LY0 = B.y0; LW = Math.ceil((B.x1 - B.x0) / CELL) + 1; LH = Math.ceil((B.y1 - B.y0) / CELL) + 1;
   const N = LW * LH;
-  pass = new Uint8Array(N); cost = new Float32Array(N); stat = new Float32Array(N); comb = new Float32Array(N);
+  pass = new Uint8Array(N); cost = new Float32Array(N); stat = new Float32Array(N); comb = new Float32Array(N); fire = new Float32Array(N); fireId = new Uint8Array(N);
   for (let j = 0; j < LH; j++) for (let i = 0; i < LW; i++) {
     const x = LX0 + i * CELL, y = LY0 + j * CELL, k = j * LW + i, d = mapDistFast(x, y), gp = typeof gapDistFast === 'function' && GAPS.length ? gapDistFast(x, y) : -9;
     if (d < .2 || gp > -.4) { pass[k] = 1; cost[k] = CELL; }   // 바닥·다리, 깊은 틈 위(빛은 건너가요)
@@ -74,14 +78,38 @@ function bakeStat() {
   }
   comb.set(stat); dirty = null; LS.SKon = 1;
 }
-function staticLights() {
+// 불 (fires: 굽기 때 장식이 세운 횃불·화로·솥 불·모닥불): 가까운 불은 하나로, 벽에 붙은 횃불은 바닥 쪽으로 조금 당겨서
+function fireLights() {
   const out = [];
-  if (window.DN) for (const l of DN.lights || []) out.push({ x: l.x, y: l.y, r: Math.min(3.2, l.r * .5 + .6), k: Math.min(.6, l.k * .5 + .1) });   // 알 무더기·고치
+  if (typeof fires === 'undefined') return out;
+  for (const f of fires) {
+    const r = f.big ? 11 : f.small ? 6.8 : 8.6;
+    let x = f.x, y = f.y;
+    if (mapDistFast(x, y) > -.4) { let best = mapDistFast(x, y); for (let a = 0; a < 8; a++) { const tx = f.x + Math.cos(a * .785) * .9, ty = f.y + Math.sin(a * .785) * .9, d = mapDistFast(tx, ty); if (d < best) { best = d; x = tx; y = ty; } } }
+    const o = out.find(q => Math.hypot(q.x - x, q.y - y) < 1.3);
+    if (o) o.r = Math.max(o.r, r + 1); else out.push({ x, y, r, k: 1.05 });
+  }
+  return out;
+}
+function bakeFire(list) {
+  fire.fill(0); fireId.fill(0); fireN = list.length;
+  const tmp = { i0: 0, j0: 0, w: 0, h: 0, d: new Float32Array(0) };
+  list.forEach((l, n) => {
+    const L = spread(l.x, l.y, l.r, tmp), id = n % 255 + 1;
+    for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const v = Math.min(1.16, fall(L.d[j * L.w + i], l.r) * l.k), k = (L.j0 + j) * LW + L.i0 + i; if (v > fire[k]) { fire[k] = v; fireId[k] = id; } }
+  });
+}
+function staticLights(fl) {
+  const out = [];
+  const near = l => fl && fl.some(f => Math.hypot(f.x - l.x, f.y - l.y) < 2.4);   // 불 곁의 빛은 불이 맡아요
+  if (window.DN) for (const l of DN.lights || []) if (!near(l)) out.push(MAP.den === 'spider' ? { x: l.x, y: l.y, r: Math.min(3.2, l.r * .5 + .6), k: Math.min(.6, l.k * .5 + .1) }   // 알 무더기·고치
+    : { x: l.x, y: l.y, r: Math.min(5, l.r * .7 + .5), k: Math.min(.75, l.k * .8) });   // 금화 더미·혼불 토템·제단
+
   if (window.DN) for (const s of DN.shafts || []) out.push({ x: s.x, y: s.y, r: s.r * 2.3, k: .7 });   // 천장 틈 빛줄기
   MAP.lanterns.forEach((l, k) => out.push(G.lit && G.lit[k] ? { x: l.x, y: l.y, r: 8.5, k: 1.05 } : { x: l.x, y: l.y, r: 2.6, k: .45 }));   // 쉼터 등불: 켜면 그 굴방이 밝아져요
   for (const e of MAP.exits) out.push({ x: e.x, y: e.y, r: 5, k: .8 });
   if (MAP.way) out.push({ x: MAP.way.x, y: MAP.way.y, r: 4, k: .7 });
-  if (MAP.bossGate) { const r = MAP.bossGate.room; out.push({ x: r.x, y: r.y, r: r.r * 1.15, k: .8 }); }   // 여왕의 고치 방: 빛나는 고치로 은은히
+  if (MAP.bossGate && MAP.den === 'spider') { const r = MAP.bossGate.room; out.push({ x: r.x, y: r.y, r: r.r * 1.15, k: .8 }); }   // 여왕의 고치 방: 빛나는 고치로 은은히 (고블린·오우거 보스방은 제 불로)
   return out;
 }
 
@@ -97,7 +125,8 @@ CD.build = () => {
   CD.on = !!(MAP.maze && !window.GALLERY);
   if (!CD.on) { pass = cost = stat = comb = null; return; }
   grid();
-  lights = staticLights(); litKey = String(G.lit || '');
+  const fl = fireLights(); bakeFire(fl);
+  lights = staticLights(fl); litKey = String(G.lit || '');
   bakeStat();
   LS.prevX = NaN; LS.prevR = -1; LS.orb = null; LS.wait = 0;
   // 장면: 처음이면 캄캄하게 시작해서 독백, 다음부턴 들어오자마자 짧게. 훈련장은 바로 빛
@@ -110,7 +139,8 @@ CD.lit = (x, y) => {
   const fx = (x - LX0) / CELL, fy = (y - LY0) / CELL, i = Math.floor(fx), j = Math.floor(fy);
   if (i < 0 || j < 0 || i >= LW - 1 || j >= LH - 1) return 0;
   const u = fx - i, v = fy - j, k = j * LW + i;
-  return (comb[k] * (1 - u) + comb[k + 1] * u) * (1 - v) + (comb[k + LW] * (1 - u) + comb[k + LW + 1] * u) * v;
+  const a = (comb[k] * (1 - u) + comb[k + 1] * u) * (1 - v) + (comb[k + LW] * (1 - u) + comb[k + LW + 1] * u) * v;
+  return fireN ? Math.max(a, (fire[k] * (1 - u) + fire[k + 1] * u) * (1 - v) + (fire[k + LW] * (1 - u) + fire[k + LW + 1] * u) * v) : a;
 };
 // 매 프레임: 주인공(과 친구) 둘레 창의 빛을 comb에 겹쳐요
 function dynLight() {
@@ -161,6 +191,7 @@ const BAY = BAYER.map(b => b);   // (engine.js 바이어 4x4, 0..1)
 CD.draw = () => {
   if (!CD.on || !comb) return;
   dynLight();
+  if (fireN) { const t = G.time; for (let n = 1; n <= Math.min(255, fireN); n++) FL[n] = 1 + .07 * Math.sin(t * 7.7 + n * 2.3) * Math.sin(t * 3.1 + n) + .035 * Math.sin(t * 17 + n * 5.1); }   // 불마다 따로 일렁여요
   const gw = Math.ceil(VW / CS) + 1, gh = Math.ceil(VH / CS) + 1;
   if (cv.length < gw * gh) cv = new Float32Array(gw * gh);
   // 칸 모서리마다: 그 픽셀의 깊이로 세상 자리를 되짚어 빛 (×7: 단계 눈금)
@@ -172,7 +203,8 @@ CD.draw = () => {
       const u = (px + .5 - OX) / S, v = a * SIN + d * COS, x = (u + v) / R2, y = (v - u) / R2;
       const fx = (x - LX0) / CELL, fy = (y - LY0) / CELL, i = Math.floor(fx), j = Math.floor(fy);
       let L = 0;
-      if (i >= 0 && j >= 0 && i < LW - 1 && j < LH - 1) { const uu = fx - i, vv = fy - j, k = j * LW + i; L = (comb[k] * (1 - uu) + comb[k + 1] * uu) * (1 - vv) + (comb[k + LW] * (1 - uu) + comb[k + LW + 1] * uu) * vv; }
+      if (i >= 0 && j >= 0 && i < LW - 1 && j < LH - 1) { const uu = fx - i, vv = fy - j, k = j * LW + i; L = (comb[k] * (1 - uu) + comb[k + 1] * uu) * (1 - vv) + (comb[k + LW] * (1 - uu) + comb[k + LW + 1] * uu) * vv;
+        if (fireN) { const f = (fire[k] * (1 - uu) + fire[k + 1] * uu) * (1 - vv) + (fire[k + LW] * (1 - uu) + fire[k + LW + 1] * uu) * vv; if (f > .01) { const g = f * FL[fireId[k]]; if (g > L) L = g; } } }
       cv[gy * gw + gx] = L * 7;
     }
   }
@@ -207,24 +239,34 @@ CD.draw = () => {
 };
 
 /* ---------- 3. 내 등불 · 거미 눈 (어둠 위에) ---------- */
-const SPIDERS = new Set(['spider', 'spitter', 'spiderling', 'hairy', 'brood']);
+// 어둠 속 눈: h 눈 높이·f 앞으로·sp 두 눈 사이(픽셀)·c 색 묶음 (0 거미 붉은 눈, 1 고블린 노란 눈, 2 오우거 주황 눈)·m 눈 더 (거미 넷)
+const EYE = {
+  spider: { h: .5, f: .42, sp: 2, c: 0 }, spitter: { h: .5, f: .42, sp: 2, c: 0 }, spiderling: { h: .25, f: .21, sp: 1, c: 0 },
+  hairy: { h: .5, f: .42, sp: 2, c: 0, m: 1 }, brood: { h: 2.2 * 1.6, f: .42 * 1.6, sp: 3, c: 0, m: 1 },
+  gobgrunt: { h: 1, f: .22, sp: 1, c: 1 },   // (gobBody 머리 hip .43 + .56)
+  gobbomber: { h: 1, f: .22, sp: 1, c: 1 }, gobshield: { h: 1, f: .22, sp: 1, c: 1 }, gobdrum: { h: 1, f: .22, sp: 1, c: 1 },
+  gobboar: { h: 1.75, f: .4, sp: 1, c: 1 }, gobking: { h: 1.6, f: .25, sp: 2, c: 1 },
+  ogre: { h: 2.32, f: .62, sp: 1, c: 2 }, ogrethrow: { h: 2.32, f: .62, sp: 1, c: 2 }, ogreshaman: { h: 2.2, f: .66, sp: 1, c: 2 }, ogretwin: { h: 2.36, f: .62, sp: 2, c: 2 }, ogrechief: { h: 2.32, f: .62, sp: 1, c: 2 },   // (dungeon.js ogreRig 눈 H(.68, ±.085, 2.32))
+};
+const EYE_C = [[[200, 30, 44], [255, 120, 110]], [[214, 186, 40], [255, 240, 140]], [[206, 96, 30], [255, 176, 96]]];
 CD.after = () => {
   if (!CD.on) return;
   const p = G.player, t = G.time;
-  // 어둠 속 거미 눈: 빛이 거의 없는 곳의 거미는 붉은 눈만 (가끔 깜빡)
-  const eyes = [], hot = [];
+  // 빛이 거의 없는 곳의 몹은 눈만 (가끔 깜빡)
+  const eyes = [[], [], []], hot = [[], [], []];
   for (const e of G.enemies) {
-    if (!SPIDERS.has(e.dn) || !alive(e) || e.state === 'spawn' || e.state === 'under') continue;
+    const E = EYE[e.dn];
+    if (!E || !alive(e) || e.state === 'spawn' || e.state === 'under') continue;
     const L = CD.lit(e.x, e.y); if (L > .3) continue;
     if (hash((e.uid || 1) * 1.7, Math.floor(t * 1.3 + (e.uid || 0) * .37)) < .08) continue;   // 깜빡
-    const k = typeof mobScaleOf === 'function' ? mobScaleOf(e) : 1, s = e.dn === 'spiderling' ? .5 : e.dn === 'brood' ? 1.6 : 1, yaw = e.yaw || 0;
-    const q = project(e.x + Math.cos(yaw) * .42 * s * k, e.y + Math.sin(yaw) * .42 * s * k, (e.dn === 'brood' ? 2.2 : .5) * s * k), sx = q.sx | 0, sy = q.sy | 0;
-    const sp = e.dn === 'brood' ? 3 : 2, side = Math.abs(Math.sin(yaw + .785)) > .5 ? 1 : 0;
-    eyes.push([sx - sp + side, sy], [sx + sp - side, sy]);
-    if (e.dn === 'brood' || e.dn === 'hairy') eyes.push([sx - sp * 2 + side, sy - 1], [sx + sp * 2 - side, sy - 1], [sx, sy - 1]);
-    if (L < .12) hot.push([sx - sp + side, sy], [sx + sp - side, sy]);
+    const k = typeof mobScaleOf === 'function' ? mobScaleOf(e) : 1, yaw = e.yaw || 0;
+    const q = project(e.x + Math.cos(yaw) * E.f * k, e.y + Math.sin(yaw) * E.f * k, E.h * k + (e.dropZ || 0)), sx = q.sx | 0, sy = q.sy | 0;
+    const sp = E.sp, side = Math.abs(Math.sin(yaw + .785)) > .5 ? 1 : 0, ey = eyes[E.c];
+    ey.push([sx - sp + side, sy], [sx + sp - side, sy]);
+    if (E.m) ey.push([sx - sp * 2 + side, sy - 1], [sx + sp * 2 - side, sy - 1], [sx, sy - 1]);
+    if (L < .12) hot[E.c].push([sx - sp + side, sy], [sx + sp - side, sy]);
   }
-  if (eyes.length) { drawDots(eyes, rgb(200, 30, 44)); drawDots(hot, rgb(255, 120, 110)); }
+  for (let c = 0; c < 3; c++) if (eyes[c].length) { drawDots(eyes[c], rgb(...EYE_C[c][0])); drawDots(hot[c], rgb(...EYE_C[c][1])); }
   // 내 등불: 어깨 위에 떠서 따라오는 등불 조각 (모은 조각만큼 작은 불씨가 돌아요)
   if (!p || LS.K < .05 || !LS.orb) return;
   const o = LS.orb, n = Math.min(6, Math.max(1, typeof beaconLevel === 'function' ? beaconLevel() : 1));
@@ -245,6 +287,12 @@ function orbTick(dt) {
 /* ---------- 4. 빛 불러내기 장면 ---------- */
 const say = (text, hold) => { if (typeof finSay === 'function') finSay(text, hold, (C && C.name) || '모험가'); };
 const ease = u => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
+// 처음 빛을 부르는 굴마다의 독백 (첫 마디·둘째 마디·끝 마디). 보통은 거미 굴에서 한 번 보고, 고블린·오우거 굴은 짧게 지나가요
+const LINES = {
+  spider: ['…아무것도 안 보여. 거미줄 냄새만 코를 찔러.', '이대로 들어가면 거미 밥이야. 불을 밝혀야 해.', '…됐다. 이 빛을 잃지 말고 더 깊이 들어가 보자.'],
+  goblin: ['…캄캄해. 저 멀리 고블린 횃불만 가물거려.', '이대로 들어가면 녀석들 덫에 걸려. 불을 밝혀야 해.', '…됐다. 녀석들 횃불보다 이쪽이 더 밝아.'],
+  ogre: ['…어두워. 어디선가 고기 타는 냄새가 나.', '덩치들 굴에서 눈 감고 다닐 순 없지. 불을 밝혀야 해.', '…됐다. 이 빛을 잃지 말고 더 깊이 들어가 보자.'],
+};
 const FULL = { s1: .6, s2: 2.9, s3: 5.1, bloom: 6.9, s4: 8.5, end: 10.3 };
 const QUICK = { gather: .1, bloom: .75, end: 1.9 };
 function startScene(kind) {
@@ -272,13 +320,14 @@ function sceneStep(dt) {
     p.lockT = Math.max(p.lockT || 0, .3); p.vx = p.vy = 0; p.iframe = Math.max(p.iframe || 0, .3);
     // 캄캄한 가운데 발밑만 겨우
     if (t < F.bloom) { LS.R = 3.6 * ease(t / 1.2); LS.K = .62; LS.SK = .22; }
-    if (t >= F.s1 && once('s1')) say('…아무것도 안 보여. 거미줄 냄새만 코를 찔러.', 2.1);
-    if (t >= F.s2 && once('s2')) say('이대로 들어가면 거미 밥이야. 불을 밝혀야 해.', 2.1);
+    const LN = LINES[MAP.den] || LINES.spider;
+    if (t >= F.s1 && once('s1')) say(LN[0], 2.1);
+    if (t >= F.s2 && once('s2')) say(LN[1], 2.1);
     if (t >= F.s3 && once('s3')) { say('조각을 모으며 손에 밴 등불의 힘… 이거라면 불러낼 수 있어.', 2.2); shardsOut(sc, n, F.bloom - F.s3); }
     if (t >= F.bloom - .8 && once('charge') && typeof pfx === 'function') pfx('charge-up', p.x, p.y, { z: 2.2, k: .8, palette: ELEM_PAL.light });
     if (t >= F.bloom && once('bloom')) { LS.orb = { x: p.x, y: p.y, z: 2.2 }; bloom(true); sc.shards.length = 0; }
     if (t >= F.bloom) { const u = (t - F.bloom) / 1.5; LS.R = lerp(3.6, HERO_R, ease(u)); LS.K = lerp(.62, 1, ease(u)); LS.SK = Math.round(lerp(.22, 1, ease(u)) * 20) / 20; }
-    if (t >= F.s4 && once('s4')) say('…됐다. 이 빛을 잃지 말고 더 깊이 들어가 보자.', 2);
+    if (t >= F.s4 && once('s4')) say(LN[2], 2);
     if (t >= F.end) { if (typeof finCut === 'function') finCut(false); LS.R = HERO_R; LS.K = 1; LS.SK = 1; LS.scene = null; if (C) { C.caveLit = 1; saveDirty = true; } return; }
   } else {
     const Q = QUICK;
@@ -293,7 +342,7 @@ function sceneStep(dt) {
 CD.tick = dt => {
   if (!CD.on || !comb) return;
   const key = String(G.lit || '');
-  if (key !== litKey) { litKey = key; lights = staticLights(); bakeStat(); }   // 쉼터 등불을 켰어요
+  if (key !== litKey) { litKey = key; lights = staticLights(fireLights()); bakeStat(); }   // 쉼터 등불을 켰어요
   if (LS.pending && !G.changing && !(window.titleOpen) && !G.over) {
     if ((LS.wait += dt) > (LS.pending === 'full' ? .5 : .3)) { startScene(LS.pending); LS.pending = null; LS.wait = 0; }
   }

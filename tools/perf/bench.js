@@ -53,7 +53,9 @@ const SCENES = {
   forest1:  { zone: 'forest1', wpn: 'wpn_1h_n01', wake: 14 },          // 해질녘 조명·나무 많음
   forest2:  { zone: 'forest2', wpn: 'wpn_bw_n01', wake: 14 },          // 잎 그림자를 프레임마다
   forest3b: { zone: 'forest3', wpn: 'wpn_2h_n01', boss: true },
-  spider1:  { zone: 'spider1', wpn: 'wpn_dg_n01', wake: 14 },
+  spider1:  { zone: 'spider1', wpn: 'wpn_dg_n01', wake: 14 },          // 미로 굴·어둠 (cavedark.js)
+  goblin1:  { zone: 'goblin1', wpn: 'wpn_1h_n01', wake: 14 },          // 미로 굴·어둠 + 횃불 굴방
+  ogre1:    { zone: 'ogre1', wpn: 'wpn_2h_n01', wake: 14 },
   marsh2:   { zone: 'marsh2', wpn: 'wpn_st_n01', wake: 14 },            // 안개
   canyon1:  { zone: 'canyon1', wpn: 'wpn_bw_n01', wake: 14 },
   desert1:  { zone: 'desert1', wpn: 'wpn_fs_n01', wake: 14 },

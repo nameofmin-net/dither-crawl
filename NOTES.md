@@ -728,3 +728,12 @@
 - 속도(tools/perf/bench.js spider1, 960x600): CD.draw 약 1.5ms(처음 3.7ms: 캄캄한 4px 칸마다 fill 부르던 것 → 이어진 칸을 한 번에), 프레임 전체는 예전 판과 같은 범위(12.7 vs 13.2ms), 폰 CPU=4도 같음(45.5 vs 46.6ms).
 - 시험: 임시 스크립트(/tmp)로 train.html에서 generateZone('spider1', 씨앗) → bake → CaveDark.state().pending='full'로 장면을 순간마다 찍음. index·gallery 읽기 오류 없음.
 - 남은 것: 협동에서 둘이 같이 처음 들어오면 저마다 장면을 봄(방장 장면을 따라가진 않음). 도감엔 어둠 없음(미로 지도는 같이 씀).
+
+## 12/12 고블린·오우거 굴도 미로·어둠 + 그들이 세운 횃불 (map.js · dungeon.js · cavedark.js · game.js)
+- 사용자 요청: 거미 동굴처럼 고블린·오우거 굴도 어두운 미로로, 대신 그들이 세운 횃불이 있어 중간중간 밝은 곳.
+- map.js: goblin1·2, ogre1·2에 maze: true. generateMaze 끝에서 고블린·오우거 굴만 횃불 굴방 c.camp를 고름(입구·보스방 빼고 큰 굴방 50%·작은 굴방 22%, 솥·모닥불·보물 더미가 있는 굴방은 꼭). 따로 굴린 씨앗(mapRng(seed*31+5))이라 거미 굴·다른 자리는 그대로.
+- dungeon.js: DN.campAt(x, y, m). 미로 굴에선 고블린 버팀목 횃불·오우거 벽 화로를 camp 안에만(밖은 횃불 없는 버팀목·다른 장식), camp마다 가장자리에 횃불 장대(torchPole, 새 그림)·화로 둘셋. DN.LIGHT.goblinMaze·ogreMaze(굽기는 밝게, 어둠은 cavedark).
+- cavedark.js: 불(fires)마다 따뜻한 빛 웅덩이를 따로 굽고(fire·fireId 층, 반경 횃불 6.8·화로 8.6·큰 모닥불 11, 1.16까지 → 따뜻한 8단), 칠할 때 불마다 따로 일렁임(FL). 다른 DN.lights(금화 더미·혼불)는 은은하게, 불 곁 빛은 불이 맡음. 보스방 은은한 빛은 거미만. 어둠 속 눈을 몹마다(EYE: 고블린 노란 눈 gobBody 머리 높이 1, 오우거 주황 눈 ogreRig 2.32). 독백은 굴마다(LINES, 보통은 거미 굴에서 한 번 보고 고블린·오우거는 짧게).
+- game.js: 어둠 속(CD.lit < .2) 몹 이름표도 안 그림(거미 굴에도 같이 적용).
+- 속도(tools/perf/bench.js에 goblin1·ogre1 장면 추가): PC goblin1 평균 13.8 vs 예전 12.5ms(중간 12.2 vs 11.6), ogre1 19.4 vs 18.8ms. 폰 CPU=4 goblin1 중간 34.8 vs 35.6ms(95%는 84 vs 62, 미로라 몹이 좁은 굴에 몰려 싸움 장면이 달라짐), CD.draw는 폰 CPU=4에서 약 3ms.
+- 시험: /tmp 스크립트로 train.html에서 goblin1·ogre1·goblin2·ogre2를 굽고 굴방·보스 문 둘레를 찍음, ZONE=goblin1 장면(독백) 찍음.

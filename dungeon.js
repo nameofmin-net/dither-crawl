@@ -81,6 +81,8 @@ DN.floor = (x, y, ix, iy, d, fine) => MAP.den === 'spider' ? floorWeb(x, y, ix, 
 
 /* ---------- 3. 장식: 벽의 그물·매달린 고치·빛나는 알·머리 위로 지나가는 실 (decorateCave 뒤에) ---------- */
 DN.lights = [];
+// 미로 굴(12/12)에서 그들이 횃불·화로를 세운 굴방(map.js generateMaze의 c.camp) 안인지
+DN.campAt = (x, y, m = 0) => !!(MAP.maze && MAP.clearings.some(c => c.camp && Math.hypot(x - c.x, y - c.y) < c.r + m));
 const EGG_C = [[150, 220, 110], [196, 250, 150], [236, 255, 200]];
 const COCOON = [[178, 176, 186], [212, 210, 220], [238, 236, 244]];
 function silkLine(a, b, col, sag = 0, n = 0) {   // 깊이 보는 1px 실 (늘어지면 가운데가 처져요)
@@ -1129,6 +1131,8 @@ Object.assign(DN.SFX, {   // 사막 (12/2): 재료 sand_shh·sand_slide·snake_h
   whale_wave: { L: [[['sand_slide'], .42, 0, 1.1], [['wave_whoosh'], .32], [['rumble'], .22]], syn: 0, rate: [.9, 1.08] },
 });
 DN.LIGHT.goblin = { D: [.34, .29, .29], DA: [7, 4, 4], L: [1.1, 1, .84], LA: [20, 10, 0], amb: .18, live: .72, clear: .3, shafts: false, shade: [[.62, .52, .5], [.46, .4, .4]] };
+// 미로 굴 (12/12): 어둠은 cavedark.js가 칠하니 굽기는 '불빛에 비친 모습'으로 밝게
+DN.LIGHT.goblinMaze = { D: [.34, .29, .29], DA: [7, 4, 4], L: [1.24, 1.2, 1.1], LA: [16, 12, 8], amb: .8, live: .9, clear: .22, shafts: false, shade: [[.62, .52, .5], [.46, .4, .4]] };
 
 const GOLD = [[150, 100, 30], [206, 150, 44], [244, 200, 80], [255, 236, 160]];
 const WOOD1 = [96, 68, 44], WOOD2 = [128, 92, 58], WOOD3 = [70, 50, 34], IRON = [86, 82, 84], RUST = [140, 78, 46];
@@ -1204,6 +1208,14 @@ function timber(x, y, g, seed, torch) {
     DN.lights.push({ x: x + gx * 1.2, y: y + gy * 1.2, z: 0, r: 4.2, k: .95 });
   }
 }
+function torchPole(x, y, seed) {   // 횃불 장대: 땅에 박은 막대 끝에 기름 먹인 누더기 뭉치, 발치에 괸 돌 셋
+  const lean = (hash(seed, 1) - .5) * .16, top = [x + lean, y - lean * .5, 1.85];
+  capsule([x, y, 0], top, .055, .045, () => WOOD3, 'wood');
+  capsule([top[0], top[1], top[2] - .14], [top[0], top[1], top[2] + .08], .075, .085, () => [90, 50, 30], 'rough');
+  for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + seed; sphere(x + Math.cos(a) * .17, y + Math.sin(a) * .17, .06, .09, [96, 88, 80], 'rough'); }
+  fires.push({ x: top[0], y: top[1], z: top[2] + .12, small: true, ph: hash(seed, 9) * 7 });
+  DN.lights.push({ x, y, z: 0, r: 4, k: .9 });
+}
 function barrel(x, y, r, h, seed, tip) {   // 통: 나무 결 + 쇠테 둘 (눕혀 놓기도)
   if (tip) { const a = hash(seed, 3) * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
     capsule([x - ca * h / 2, y - sa * h / 2, r], [x + ca * h / 2, y + sa * h / 2, r], r, r, () => WOOD2, 'wood');
@@ -1269,8 +1281,18 @@ function decorateGob(lo, hi, inView) {
     if (d < -.15 || d > .55 || hash(seed, 3) > .5) continue;
     const g = wallDir(x, y); if (Math.cos(g) + Math.sin(g) < .35) continue;
     if (hidesWalkable(x, y, 2.9, .6) || OBSTACLES.some(o => Math.hypot(o.x - x, o.y - y) < o.r + .5) || nearRoomStuff(x, y, 1)) continue;
-    timber(x, y, g, seed, hash(seed, 4) < .55);
+    timber(x, y, g, seed, hash(seed, 4) < .55 && (!MAP.maze || DN.campAt(x, y, 1.5)));   // 미로 굴: 횃불은 그들이 머무는 굴방에만
     OBSTACLES.push({ kind: 'none', x, y, r: .35 });
+  }
+  // 1-2. 미로 굴의 횃불 굴방: 가장자리에 횃불 장대 둘셋 (굴 군데군데 밝은 곳)
+  if (MAP.maze) for (const c of MAP.clearings) {
+    if (!c.camp) continue;
+    const n = c.r > 5.5 ? 3 : 2, a0 = hash(c.x + 11, c.y) * TAU;
+    for (let q = 0; q < n; q++) {
+      const a = a0 + q / n * TAU, x = c.x + Math.cos(a) * (c.r - 1), y = c.y + Math.sin(a) * (c.r - 1), seed = (x * 17 + y * 7) | 0;
+      if (!inView(x, y) || mapDistFast(x, y) > -.6 || OBSTACLES.some(o => Math.hypot(o.x - x, o.y - y) < o.r + .5) || nearRoomStuff(x, y, 1)) continue;
+      torchPole(x, y, seed); OBSTACLES.push({ kind: 'none', x, y, r: .25 });
+    }
   }
   // 2. 벽 밑의 고물: 통·상자·자루·말뚝 울타리 (낮게만)
   for (let gx = lo; gx <= hi; gx += 1.7) for (let gy = lo; gy <= hi; gy += 1.7) {
@@ -3962,6 +3984,7 @@ Object.assign(DN.POI_NAMES, { firepit: '오우거 모닥불', bonepile: '거수�
 Object.assign(DN.MOB_NAMES, { ogre: '오우거 몽둥이꾼', ogrethrow: '오우거 투석꾼', ogreshaman: '오우거 주술사', ogretotem: '주술 토템', ogretwin: '두머리 오우거' });
 DN.BOSS_SCALE.ogrechief = 1;
 DN.LIGHT.ogre = { D: [.36, .31, .29], DA: [6, 4, 3], L: [1.12, 1.0, .84], LA: [22, 10, 0], amb: .19, live: .74, clear: .32, shafts: false, shade: [[.6, .52, .48], [.45, .4, .38]] };
+DN.LIGHT.ogreMaze = { D: [.36, .31, .29], DA: [6, 4, 3], L: [1.24, 1.18, 1.1], LA: [16, 12, 8], amb: .8, live: .9, clear: .22, shafts: false, shade: [[.6, .52, .48], [.45, .4, .38]] };
 const SPIRIT_PAL = DN.SPIRIT_PAL = ['#06140c', '#0e3020', '#1c5a38', '#2e9a5a', '#6ee69a', '#c8ffdc', '#ffffff'];
 const HEX_PAL = DN.HEX_PAL = ['#12081a', '#2c1240', '#4c2272', '#7c3caa', '#b474e2', '#e8ccff', '#ffffff'];
 const BLOOD_PAL = DN.BLOOD_PAL = ['#1a0606', '#420c0c', '#741616', '#b02a20', '#e65a3a', '#ffb090', '#ffffff'];
@@ -4151,11 +4174,21 @@ function decorateOgre(lo, hi, inView) {
     if (d < -.2 || d > .5 || roll > .62) continue;
     const g = wallDir(x, y), back = Math.cos(g) + Math.sin(g) > .35;
     if (clash(x, y, .9)) continue;
-    if (roll < .2) { if (hidesWalkable(x, y, 2, .5)) continue; brazier(x, y, seed); OBSTACLES.push({ kind: 'none', x, y, r: .45 }); }
+    if (roll < .2 && (!MAP.maze || DN.campAt(x, y, 1.5))) { if (hidesWalkable(x, y, 2, .5)) continue; brazier(x, y, seed); OBSTACLES.push({ kind: 'none', x, y, r: .45 }); }   // 미로 굴: 화로는 그들이 머무는 굴방에만
     else if (!back || hidesWalkable(x, y, 2.6, .6)) { if (roll < .45) { skullPile(x, y, seed, 4 + (seed & 3)); OBSTACLES.push({ kind: 'none', x, y, r: .4, pass: true }); } }
     else if (roll < .33) { meatRack(x, y, g, seed); OBSTACLES.push({ kind: 'none', x, y, r: .7 }); }
     else if (roll < .46) { hideFrame(x, y, g, seed); OBSTACLES.push({ kind: 'none', x, y, r: .6 }); }
     else { tusks(x, y, g, seed, .8 + hash(seed, 9) * .3); OBSTACLES.push({ kind: 'none', x, y, r: .6, pass: true }); }
+  }
+  // 1-2. 미로 굴의 화로 굴방: 가장자리에 화로 둘셋 (굴 군데군데 밝은 곳)
+  if (MAP.maze) for (const c of MAP.clearings) {
+    if (!c.camp) continue;
+    const n = c.r > 5.5 ? 3 : 2, a0 = hash(c.x + 13, c.y) * TAU;
+    for (let q = 0; q < n; q++) {
+      const a = a0 + q / n * TAU, x = c.x + Math.cos(a) * (c.r - 1.2), y = c.y + Math.sin(a) * (c.r - 1.2), seed = (x * 11 + y * 31) | 0;
+      if (!inView(x, y) || mapDistFast(x, y) > -.7 || clash(x, y, .6)) continue;
+      brazier(x, y, seed); OBSTACLES.push({ kind: 'none', x, y, r: .45 });
+    }
   }
   // 2. 주술 토템: 빈터 가장자리 몇 곳 (초록 혼불)
   for (const c of MAP.clearings) {

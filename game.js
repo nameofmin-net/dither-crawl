@@ -24070,7 +24070,7 @@ function drawLabelsIn() {
         const [x, y] = toScreen(q.sx, q.sy); want.set('yard', { x, y, d2: d, elite: true, text: '수련용 허수아비' }); continue;
       }
       if (!alive(e) || e.type === 'boss' || e.type === 'elite' || (e.ename && !e.labelZ) || e.dn === 'spiderling' || e.dn === 'gobkeg') continue;   // elites and named foes already carry their own label (새끼 거미는 떼라서 이름 없이)
-      const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > (e.awake ? 9 : 5.5)) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > (e.awake ? 9 : 5.5) || (window.CaveDark && CaveDark.on && CaveDark.lit(e.x, e.y) < .2)) continue;   // 미로 굴: 어둠 속 몹은 이름표도 없이 (눈만)
       const q = project(e.x, e.y, e.labelZ || (e.type === 'elite' || e.ename ? 2.6 : 1.9) * (e.r > .8 ? 1.2 : 1)); if (!onView(q)) continue;   // labelZ: 키 큰 몹(낙타 도적)은 머리 위로
       const [x, y] = toScreen(q.sx, q.sy), dl = (e.lvl || 1) - (C.level || 1);
       const color = lvColor(e);

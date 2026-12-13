@@ -606,7 +606,7 @@ function paint() {
     const name = +r === TOWN ? (window.TOWN_NAME || '등불 나루') : (RG[r] || {}).name; if (!name) continue;
     plaque(PB, textMask(name), LBL[r][0], LBL[r][1], s === 'next'); }
   // 두루마리: 제목과 깨운 돌 수
-  const T1 = textMask('등불 나루 너머', FONT_M), n = Zs().filter((z, i) => ST.ways.has(i)).length, T2 = textMask(`깨운 이정표 돌 ${n} / ${Zs().length}`);
+  const T1 = textMask('등불 나루 너머', FONT_M), n = Zs().filter((z, i) => ST.ways.has(i)).length, T2 = textMask(`깨운 이정표 돌 ${n} / ${Zs().filter(z => !z.nm).length}`);
   drawText(PB, T1, SCROLL.x + (SCROLL.w - T1.w >> 1), SCROLL.y + 7, P(70, 40, 20));
   drawText(PB, T2, SCROLL.x + (SCROLL.w - T2.w >> 1), SCROLL.y + 22, P(124, 84, 46));
   FB = new Uint32Array(MW * MH); IMG = new ImageData(new Uint8ClampedArray(FB.buffer), MW, MH);

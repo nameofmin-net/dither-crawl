@@ -2366,7 +2366,7 @@ const RIFT_LORDS = ['redback', 'ashlord', 'frost'];   // 10층마다 차례로 (
 function riftFloorInfo(d) {
   const L = riftLevel(d), nBad = Math.min(4, 1 + Math.floor(d / 3)), nGood = d % 2 ? 1 : 0;
   const lord = d % 10 === 0 ? RIFT_LORDS[(d / 10 - 1) % 3] : null, ward = riftWardOf(d);
-  return { d, L, nBad, nGood, lord, ward, hpK: riftHpK(d), dmgK: riftDmgK(d), lordName: lord ? BOSSES[lord].name : ward ? '균열의 문지기' : '', shards: 2 + Math.floor(d / 2) + (lord ? 25 : ward ? 10 : 0), items: 2 + Math.floor(d / 4), ilvl: Math.min(LV_CAP, L + 1 + Math.floor(d / 3)), gold: Math.round(40 * Math.pow(1.08, L) * (1 + d * .15)) };
+  return { d, L, nBad, nGood, lord, ward, hpK: riftHpK(d), dmgK: riftDmgK(d), lordName: lord ? BOSSES[lord].name : ward ? '균열의 문지기' : '', shards: 2 + Math.floor(d / 2) + (lord ? 25 : ward ? 10 : 0), items: 2 + Math.floor(d / 4), ilvl: Math.min(ILVL_TOP, L + 1 + Math.floor(d / 3)), gold: Math.round(40 * Math.pow(1.08, L) * (1 + d * .15)) };
 }
 const riftStarts = best => { const a = [1]; for (let d = 5; d <= best; d += 5) a.push(d); return a; };   // 고를 수 있는 시작 층: 1층과 5의 배수층(최고 층까지)
 let riftSel = 0, riftSelBest = -1, riftAnim = 0;   // riftSel: 고른 시작 층(최고 층이 바뀌면 가장 깊은 층으로)
@@ -3439,7 +3439,8 @@ let musVol = 1, sfxVol = 1; try { musVol = +(localStorage.getItem('dc_musvol') ?
 let C = null;      // level, xp, gold, dust, equip, bag
 let ST = null;     // numbers worked out from the equipment
 // 캐릭터 레벨 + ILVL_OVER보다 높은 장비는 그 레벨만큼만 힘을 내요 (items.js effIlvl, 12/2). 도감은 새 캐릭터(레벨 1)를 쓰니 상한 없음
-itemLvCap = () => (C && !window.GALLERY ? (C.level || 1) + ILVL_OVER : Infinity);
+// 12/13 착용 레벨(itemReq)이 생기고는 착용 레벨이 안 되는데 예전에 끼어 둔 것만 걸려요. 만렙은 상한 없이 아이템 레벨 그대로(악몽 고유 80)
+itemLvCap = () => (C && !window.GALLERY && (C.level || 1) < LV_MAX ? (C.level || 1) + ILVL_OVER : Infinity);
 const newSeeds = () => ZONES.map(() => 1 + Math.floor(Math.random() * 1e6));
 function newCharacter() {
   const c = { ep: SAVE_EPOCH, level: 1, xp: 0, xpV: 2, gold: 0, dust: 0, statPoints: 0, stats: { str: 0, dex: 0, vit: 0, wil: 0 }, potions: 3, clears: 0, cp: 0, zone: 0, ways: [0], portal: null, mastery: {}, skills: { picks: {}, ranks: {} }, seeds: newSeeds(), mapV: MAP_V, opened: [], found: [], stash: Array(40).fill(null), equip: {}, bag: Array(BAG_W * BAG_H).fill(null) };
@@ -3990,7 +3991,7 @@ function riftCleared(e) {
   const mine0 = C.riftBest || 0, own = R.depth <= mine0 + 1;   // 12/12(사용자: "파티원이 45층 깨주면 나도 45 열리는디, 어떤 조건이든 이전층 깨야만 다음층"): 바로 앞 층을 제가 깨 둔 사람만 기록이 올라요 — 협동에서 친구 기록으로 건너뛴 층은 같이 깨도 안 열림
   R.cleared = true; if (own) C.riftBest = Math.max(mine0, R.depth); saveDirty = true;
   const sh = 2 + Math.floor(R.depth / 2) + (e.riftWard ? 10 : e.type === 'boss' ? 25 : 0); C.riftShards = (C.riftShards || 0) + sh;
-  for (let k = 0; k < 2 + Math.floor(R.depth / 4); k++) dropAt(e.x + (Math.random() - .5) * 1.5, e.y + (Math.random() - .5) * 1.5, { item: rollDrop('elite', R.L + 1 + Math.floor(R.depth / 3)) });
+  for (let k = 0; k < 2 + Math.floor(R.depth / 4); k++) dropAt(e.x + (Math.random() - .5) * 1.5, e.y + (Math.random() - .5) * 1.5, { item: rollDrop('elite', Math.min(ILVL_TOP, R.L + 1 + Math.floor(R.depth / 3))) });   // 12/13: 깊은 층도 63에서 멈춤(그 위는 악몽 고유만)
   dropAt(e.x, e.y, { gold: Math.round(40 * Math.pow(1.08, R.L) * (1 + R.depth * .15)) });
   dropScrolls(e.x, e.y, 2);
   G.shake = .6; sound('level'); burst(e.x, e.y, 1, 30, [200, 150, 255]);
@@ -24595,7 +24596,7 @@ function ifEquipped(it, want) {
 // ▲ 더 좋은 장비: more damage without giving up much life, or more defence/life without giving up damage. -1: can't wear it yet
 function upgradeOf(it) {
   const b = BASES[it.base]; if (!b || !b.slot) return 0;
-  if (b.req > C.level) return -1;
+  if (itemReq(it) > C.level) return -1;   // 착용 레벨(12/13)
   let r; try { r = ifEquipped(it); } catch (e) { return 0; }
   const A = r.after, d = (A.dps - ST.dps) / Math.max(1, ST.dps), h = (A.maxHp - ST.maxHp) / Math.max(1, ST.maxHp), a = (A.armor - ST.armor) / Math.max(20, ST.armor);
   if (!r.cur) return 1;
@@ -24707,9 +24708,10 @@ function tipCard(it, where, vs, role) {
   if (b.kind) lines += `<div class="r ms"><span>주 능력치</span><b>${b.stat || '힘'}</b></div>`;
   const big = bigK ? `<div class="bigv"><b${hid ? ' class="unk"' : ''}>${hid ? '? ? ?' : mine[bigK][2](mine[bigK][0])}</b><span>${bigK}${hid ? '' : tagOf(bigK)}</span></div>` : `<div class="bigv"><span>${b.type}</span></div>`;
   const hero = `<div class="hero"><span class="ti" style="border-color:${rc}"><img src="${iconURL(it.base)}" alt=""></span>${big}</div>`;
-  // 아이템 레벨·권장 레벨: 캐릭터 레벨 + ILVL_OVER보다 높으면 그만큼만 힘을 내요(effIlvl)
-  const eff = effIlvl(it), rec = Math.max(b.req || 1, it.ilvl - ILVL_OVER), low = eff < it.ilvl;
-  const lv = `<div class="lv"><span>아이템 레벨 <b>${it.ilvl}</b></span><span${low ? ' class="low"' : ''}>권장 레벨 <b>${rec}</b>${low ? ` · 지금은 ${eff}만큼` : ''}</span></div>`;
+  // 아이템 레벨(얼마나 센가)·착용 레벨(언제 낄 수 있나, 12/13 사용자: "표기까지만"): 착용 레벨이 안 되면 빨갛게.
+  // '지금은 N만큼'은 착용 레벨이 안 되는데 예전에 끼어 둔 것만(effIlvl)
+  const req = itemReq(it), no = !window.GALLERY && C && req > (C.level || 1), eff = effIlvl(it), low = eff < it.ilvl && C && Object.values(C.equip).includes(it);
+  const lv = `<div class="lv"><span>아이템 레벨 <b>${it.ilvl}</b></span><span${no ? ' class="no"' : ''}>착용 레벨 <b>${req}</b>${low ? ` · 지금은 ${eff}만큼` : ''}</span></div>`;
   const imps = implicitLines(it).map(o => optLineHTML(o, it, '', 'imp')).join('');
   const om = vs && !vs.unid ? optMap(vs) : null, mo = optMap(it);   // 미확인 장비와는 옵션을 견주지 않아요(모르니까)
   let opts = it.opts.map(o => {
@@ -24900,7 +24902,7 @@ function equipFromBag(i, want) {
   const it = C.bag[i], b = BASES[it.base], eq = C.equip;
   if (it.box) { if (want) { setStatus('상자는 낄 수 없어요 · 가방에서 누르면 열려요', 2); sound('fail'); return false; } return !!(window.NmBox && NmBox.open(i)); }   // 악몽 보상 상자: 누르면 열기
   if (it.unid) { if (want) { setStatus('미확인 장비예요 · 식별 스크롤로 감정해야 낄 수 있어요 (가방에서 누르기)', 2.4); sound('fail'); return false; } return identifyBag(i); }   // 누르면 감정
-  if (b.req > C.level) { setStatus(`레벨 ${b.req}부터 쓸 수 있어요.`); return false; }
+  { const rq = itemReq(it); if (rq > C.level) { setStatus(`착용 레벨 ${rq}부터 낄 수 있어요.`, 2); sound('fail'); return false; } }   // 착용 레벨(12/13): 아이템 레벨 − 3, 만렙 60에서 멈춤
   let slot = slotFor(b);
   // a second short blade goes to the off hand when the main hand already holds one and it is free
   if (b.kind === 'stab' && eq.main && BASES[eq.main.base].kind === 'stab' && !eq.off) slot = 'off';

@@ -37,7 +37,7 @@ const SETUP = `(() => {
   const st = document.createElement('style'); st.textContent = '#train,#bottom,#skillbar,#keybar,#potH,#potM,#orbL,#orbR,#toast{display:none!important}';
   document.head.appendChild(st);
   window.__kill = { left: 0 };
-  Nightmare._god = (n, k) => { d.textContent = k ? `강타 −${Math.round(k * 100)}% — ${n}` : '즉사 — ' + n; d.style.background = k ? 'rgba(130,60,0,.88)' : 'rgba(120,0,24,.88)'; d.style.borderColor = k ? '#ffa040' : '#ff5a6a'; d.style.display = 'block'; window.__kill.left = 36; };
+  Nightmare._god = (n, k) => { d.textContent = k ? '강타 −' + Math.round(k * 100) + '% — ' + n : '즉사 — ' + n; d.style.background = k ? 'rgba(130,60,0,.88)' : 'rgba(120,0,24,.88)'; d.style.borderColor = k ? '#ffa040' : '#ff5a6a'; d.style.display = 'block'; window.__kill.left = 36; };
   window.__killTick = () => { if (__kill.left > 0 && --__kill.left === 0) d.style.display = 'none'; };
   const base = window.updateCamera;
   window.updateCamera = () => {

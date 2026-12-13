@@ -365,7 +365,9 @@ function obstacles() {
   // 투기장 안은 비워 둬요(즉사 패턴을 피해 달릴 자리). 가장자리 장식은 낭떠러지 쪽이라 막을 것도 없어요
 }
 // 보스 하나: 투기장 한가운데
-const NM_HPK = 2000;   // 지역 보스(30) 기준 배율 — 혼자든 둘이든 같은 체력(협동 체력 배율을 안 받아요). 만렙 레전더리 한 벌이 초당 12~15만(tools/nmshot/dps.js) → 약 9,800만: 둘이 패턴 피하며 9분 남짓, 혼자 19분 남짓
+// 12/13: 처음엔 능력치 점수·강화 없이 재서(초당 12~15만) 9,800만으로 잡았는데, tools/balance/cp.js '최고'(다 레전더리·무기 +30·방어구 +15·주 능력치 295)로
+// 다시 재니 실제 초당 피해가 41만~76만(가운데 63만, tools/nmshot/dps.js BEST=1) → 약 5억 4천만: 최고 장비 둘이 패턴 피하며(절반만 때림) 14분 남짓, 혼자면 28분 남짓(30분 빠듯)
+const NM_HPK = 11000;   // 지역 보스(30) 기준 배율 — 혼자든 둘이든 같은 체력(협동 체력 배율을 안 받아요)
 function populate() {
   const A = MAP.nm; if (!A) return;
   spawnEnemy('boss', A.x, A.y, LV_CAP);
@@ -373,6 +375,15 @@ function populate() {
   e.hp = e.maxHp = Math.round(e.maxHp * NM_HPK / 30);
   Object.assign(e, { kind: 'nightmare', bossId: 'nightmare', nm: true, r: 3.1, noclip: true, state: 'sleep', hx: A.x, hy: A.y, yaw: CAM_A, noKb: true });
   return e;
+}
+// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 NM_CLEAR초 안에(30분 중 5분 여유), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
+// 실제 초당 피해 ≈ 공격(평타 기준 cpAtk) × NM_AR(스킬까지, dps.js로 1.0~2.8). 강타가 최대 체력 비율이라 방어도는 안 먹혀서,
+// 생존은 내 것 그대로 넣어요 → 내 전투력이 권장보다 낮으면 공격이 모자란 것과 같아요
+const NM_CLEAR = 1500, NM_UP = .5, NM_AR = 1.9;
+const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true);
+function nmNeed(n, st = ST) {
+  if (typeof cpEhp !== 'function' || typeof CP_K === 'undefined') return 0;
+  return cpRound(CP_K * Math.sqrt(nmHp() / (n * NM_CLEAR * NM_UP * NM_AR) * cpEhp(st, C.level)));
 }
 
 // uq·uqChance는 도감 표시용(무엇이 몇 %로) — 실제 굴림은 down()이 해요(bossDown이 고유 굴림 앞에서 넘겨줘요)
@@ -761,8 +772,9 @@ function runTick(dt) {
       changeZone(-1, 'start', '꿈에서 깼어요<small>악몽의 둥지는 마을 균열 입구에서 다시 들어가요</small>');
       return;
     }
-    const paid = G.nmGo ? true : spend();
+    const host = G.nmGo, before = leftNow(), paid = host ? true : spend();
     RUN = { end: Date.now() + RUN_MS, paid, won: false };
+    if (!host && paid) later(.5, () => gems(before, null));   // 친구: 둥지에 닿아 도전을 쓸 때 보석이 깨져요
     G.nmGo = false; wipeT = 0; timeSent = 0; lateT = 0;
     if (!paid) later(1.5, () => toast('이번 주 도전을 다 써서 보상 없이 함께해요<small>보상은 남은 도전이 있을 때만 · 월요일 0시에 다시 3번</small>', 4));
     return;
@@ -1021,17 +1033,193 @@ function deathHtml() {
   return `<h1>죽었습니다</h1><p>${alone ? '곧 둥지 입구에서 다시 시작해요' : `${c.peer.name}이(가) 버티면 ${10 * REVIVE_K}초 뒤 그 옆에서 일어나요 · 둘 다 쓰러지면 입구에서 다시`} · 남은 시간 ${fmt(leftMs())}</p><div class="row"><button data-k="town">포기하고 마을로</button></div>`;
 }
 function deathBind(d) { d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); }; }
+/* ---------- 입장 연출: 이번 주 보석 셋 중 하나가 「챙!」 깨져요 (12/13) ----------
+   작은 판(GW×GH, 판 1픽셀 = 화면 K픽셀)에 손으로 찍는 보석 셋: 깎은 면(왼쪽 위에서 빛)·가운데 세로 동공(악몽의 눈)·양옆 쇠 고리와 잇는 핏줄.
+   이미 쓴 자리는 빈 테, 이번에 쓸 보석은 맥박 → 금이 번지며 떨림 → 깨지며 조각이 튀고(pixelfx Ice shatter·Hit flash) 남은 수가 줄어요.
+   방장·혼자는 start에서 연출이 끝나면 둥지로, 친구는 둥지에 닿아 도전을 쓸 때 보여 줘요. 누르면 건너뜀 */
+const GW = 132, GH = 64, GEM_X = [36, 66, 96], GEM_Y = 30;
+const U32 = (r, g, b, a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+const hexU = h => U32(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16));
+const GR = ['#22041c', '#5a0e3a', '#9c1c60', '#dc3c8c', '#ff94cc', '#ffe0f2'].map(hexU);
+const G_DARK = U32(12, 0, 10), G_CRACK = U32(255, 236, 248), G_HALO = U32(104, 26, 80), G_HALO2 = U32(150, 44, 112);
+const G_MET = [U32(40, 34, 46), U32(74, 64, 82), U32(128, 116, 136)], G_VEIN = [U32(70, 16, 50), U32(126, 34, 88)];
+const G_EMPTY = [U32(18, 8, 18, 220), U32(64, 44, 62)];
+const H1 = 8, GD = -2, H2 = 13, WT = 4.5, HW = 8.5;
+const gemHalf = y => (y < -H1 || y > H2 ? -1 : y <= GD ? WT + (HW - WT) * (y + H1) / (GD + H1) : HW * (H2 - y) / (H2 - GD));
+// 깎은 면 하나하나의 밝기(0~5), 밖이면 -1
+function gemShade(dx, dy) {
+  const hw = gemHalf(dy); if (hw < 0 || Math.abs(dx) > hw) return -1;
+  const u = dx / Math.max(1, hw);
+  let s;
+  if (dy <= GD) s = dy < -H1 + 3 && Math.abs(dx) < WT - .5 ? 4 : u < -.45 ? 4 : u < 0 ? 3 : u < .45 ? 2 : 1;
+  else s = Math.abs(dy - GD) < .6 ? (u < 0 ? 5 : 2) : u < -.5 ? 3 : u < 0 ? 2 : u < .5 ? 1 : 0;
+  if (Math.abs(dx) > hw - 1 || dy < -H1 + 1) s = dx < 0 && dy < GD ? Math.min(5, s + 1) : Math.max(0, s - 1);   // 테두리: 빛 쪽은 밝게, 반대쪽은 어둡게
+  return s;
+}
+const GEM = { on: false };
+function gemCss() {
+  if ($('nmgemcss')) return;
+  const st = document.createElement('style'); st.id = 'nmgemcss'; st.textContent = `
+#nmgem { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  background: radial-gradient(ellipse at center, rgba(40, 4, 30, .93), rgba(0, 0, 0, .98) 70%); opacity: 0; transition: opacity .24s steps(4); }
+#nmgem.on { opacity: 1; }
+#nmgem canvas { image-rendering: pixelated; }
+#nmgem .gt { font-size: 15px; font-family: Galmuri14, sans-serif; color: #ff8ac4; letter-spacing: 8px; margin-bottom: 4px; }
+#nmgem .gl { font-size: 12px; font-family: Galmuri11, sans-serif; color: #d8b0c8; margin-top: 6px; }
+#nmgem .gn { font-size: 30px; font-family: Galmuri14, sans-serif; color: #fff0f8; text-shadow: 2px 2px 0 #4a0638, -2px 0 0 #4a0638; }
+#nmgem .gn.pop { animation: nmgpop .4s steps(6); }
+@keyframes nmgpop { 0% { transform: scale(1.7); color: #ff5a9a; } 100% { transform: scale(1); } }
+#nmgem .gs { font-size: 10px; font-family: Galmuri9, sans-serif; color: #8a6a80; margin-top: 10px; }`;
+  document.head.appendChild(st);
+}
+// 금: 동공 둘레에서 바깥으로 뻗는 갈래 다섯(점 차례대로 그어요)
+function gemCracks(rnd) {
+  const segs = [];
+  for (let b = 0; b < 5; b++) {
+    let x = (rnd() - .5) * 2, y = (rnd() - .5) * 4, a = b / 5 * TAU + rnd() * .9;
+    for (let k = 0; k < 4; k++) { const L = 2 + rnd() * 3, nx = x + Math.cos(a) * L, ny = y + Math.sin(a) * L * 1.3; segs.push([x, y, nx, ny, b]); x = nx; y = ny; a += (rnd() - .5) * 1.3; if (gemHalf(Math.round(y)) < Math.abs(x)) break; }
+  }
+  segs.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+  return segs;
+}
+function gemFx(name, x, y, o = {}) {
+  const L = window.PFXLIB && PFXLIB.fx[name] ? PFXLIB : window.PFXUI && PFXUI.fx[name] ? PFXUI : null; if (!L) return;
+  const mod = L.fx[name], [w, h] = mod.meta.size, [ox, oy] = mod.meta.origin || [w / 2, h / 2];
+  try {
+    const inst = L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, light: o.light ?? .85, actor: { x: 0, y: 0, mask: { w: 1, h: 1, data: [0] } }, ...(o.palette ? { palette: o.palette } : {}) });
+    GEM.fx.push({ L, inst, f: L.createFrame(w, h, 0, 0), w, h, ox, oy, x, y, k: o.k || 1, t: 0, hard: (mod.meta.duration || 2) + 1 });
+  } catch (e) { /* 효과가 없어도 연출은 계속 */ }
+}
+function gemDrawFx(B) {
+  const cap = v => (v > 255 ? 255 : v);
+  for (const e of GEM.fx) {
+    e.L.clearFrame(e.f); e.inst.draw(e.f);
+    const Cc = e.f.color, Lt = e.f.light, inv = 1 / e.k, x0 = Math.round(e.x - e.ox * e.k), y0 = Math.round(e.y - e.oy * e.k);
+    for (let y = Math.max(0, y0); y <= Math.min(GH - 1, y0 + Math.ceil(e.h * e.k) - 1); y++) {
+      const row = Math.min(e.h - 1, ((y - y0) * inv) | 0) * e.w;
+      for (let x = Math.max(0, x0); x <= Math.min(GW - 1, x0 + Math.ceil(e.w * e.k) - 1); x++) {
+        const n = row + Math.min(e.w - 1, ((x - x0) * inv) | 0), c = Cc[n], l = Lt[n] & 0xfcfcfc; if (!c && !l) continue;
+        const i = y * GW + x; let d = B[i]; const ca = c >>> 24;
+        if (ca) { if (!(d >>> 24)) d = c; else { const a = ca / 255, b1 = 1 - a; d = U32((c & 255) * a + (d & 255) * b1, ((c >>> 8) & 255) * a + ((d >>> 8) & 255) * b1, ((c >>> 16) & 255) * a + ((d >>> 16) & 255) * b1); } }   // 빈 칸(투명)엔 효과 색을 그 알파 그대로
+        if (l) d = U32(cap((d & 255) + (l & 255)), cap(((d >>> 8) & 255) + ((l >>> 8) & 255)), cap(((d >>> 16) & 255) + ((l >>> 16) & 255)), Math.max(d >>> 24, 200));
+        B[i] = d;
+      }
+    }
+  }
+}
+// 판 한 장: 핏줄·고리·보석(살아 있는 것·이미 쓴 빈 테·이번에 깨지는 것)·조각·효과
+function gemPaint(t) {
+  const B = GEM.B, used = GEM.used, tgt = GEM.tgt; B.fill(0);
+  const crackK = clamp((t - .55) / .6, 0, 1), broke = t >= 1.2, shake = !broke && crackK > 0 ? (Math.random() < .5 ? -1 : 1) * (crackK > .5 ? 1 : 0) : 0;
+  // 핏줄: 고리끼리 출렁이며 이어져요
+  for (let x = GEM_X[0] + 10; x <= GEM_X[2] - 10; x++) {
+    const near = GEM_X.some(cx => Math.abs(x - cx) < 12); if (near) continue;
+    const y = GEM_Y + GD + Math.round(Math.sin(x * .35 + t * 3) * 1.2); B[y * GW + x] = G_VEIN[0]; if ((x + Math.floor(t * 8)) % 6 < 2) B[(y - 1) * GW + x] = G_VEIN[1];
+  }
+  for (let g = 0; g < 3; g++) {
+    const cx = GEM_X[g] + (g === tgt ? shake : 0), cy = GEM_Y, gy = cy + GD;
+    // 쇠 고리 둘(보석 허리 양옆)
+    for (const sd of [-1, 1]) for (let k = 1; k <= 3; k++) { const x = cx + sd * (Math.ceil(HW) + k); B[(gy - 1) * GW + x] = G_MET[2]; B[gy * GW + x] = G_MET[1]; B[(gy + 1) * GW + x] = G_MET[0]; }
+    const dead = g < used || (g === tgt && broke), alive = !dead, glow = g === tgt ? .55 + .45 * Math.sin(t * 9) : .25 + .15 * Math.sin(t * 2.4 + g);
+    for (let y = cy - H1 - 6; y <= cy + H2 + 5; y++) for (let x = cx - 16; x <= cx + 16; x++) {
+      if (x < 0 || y < 0 || x >= GW || y >= GH) continue;
+      const dx = x - cx + .5, dy = y - cy + .5, s = gemShade(dx, dy), i = y * GW + x, bay = BAYER[(y & 3) * 4 + (x & 3)];
+      if (s < 0) {   // 둘레 빛(살아 있는 보석만, 디더)
+        if (!alive) continue;
+        const d = Math.hypot(dx, dy * .75), v = (1 - (d - 7) / 9) * glow; if (v > bay) B[i] = v > .7 + bay * .3 ? G_HALO2 : G_HALO;
+        continue;
+      }
+      if (dead) { const hw = gemHalf(dy); B[i] = Math.abs(dx) > hw - 1 || dy < -H1 + 1 || dy > H2 - 1 ? G_EMPTY[1] : G_EMPTY[0]; continue; }
+      let c = s;
+      // 동공: 세로로 찢어진 틈, 둘레는 밝게
+      const pr = 1 - ((dy - 1) / 6.5) ** 2, pw = 1.2 * pr;
+      if (pr > 0 && Math.abs(dx) < pw) { B[i] = G_DARK; continue; }
+      if (pr > 0 && Math.abs(dx) < pw + 1.4) c = Math.min(5, c + 1 + (glow > .8 ? 1 : 0));
+      if (g === tgt && crackK > 0) c = Math.min(5, c + (Math.random() < crackK * .25 ? 1 : 0));
+      B[i] = GR[c];
+    }
+    // 반짝: 왼쪽 위 면에 십자
+    if (alive && ((t * 1.3 + g * .37) % 1.6) < .22) { const x = cx - 4, y = cy - 5; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) B[(y + b) * GW + x + a] = GR[5]; }
+    // 금
+    if (g === tgt && crackK > 0 && !broke) {
+      const n = Math.ceil(GEM.cracks.length * crackK);
+      for (let k = 0; k < n; k++) { const [x0, y0, x1, y1] = GEM.cracks[k], m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5)); for (let q = 0; q <= m; q++) { const x = Math.round(cx + x0 + (x1 - x0) * q / m), y = Math.round(cy + y0 + (y1 - y0) * q / m); if (gemShade(x - cx + .5, y - cy + .5) >= 0) B[y * GW + x] = G_CRACK; } }
+    }
+  }
+  // 조각
+  for (const p of GEM.shards) { if (p.t >= p.life) continue; const x = Math.round(p.x), y = Math.round(p.y); for (let a = 0; a < p.s; a++) for (let b = 0; b < p.s; b++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < GW && Y < GH) B[Y * GW + X] = (p.t / p.life > .7 && (X + Y) & 1) ? GR[1] : p.c; } }
+  gemDrawFx(B);
+  // 깨지는 순간 하얗게 번쩍
+  if (broke && t < 1.32) { const v = 1 - (t - 1.2) / .12, cx = GEM_X[tgt]; for (let y = 0; y < GH; y++) for (let x = Math.max(0, cx - 16); x <= Math.min(GW - 1, cx + 16); x++) { const i = y * GW + x; if (B[i] >>> 24 && Math.random() < v * .8) B[i] = GR[5]; } }
+  GEM.ctx.putImageData(GEM.img, 0, 0);
+}
+function gemShatter() {
+  const cx = GEM_X[GEM.tgt], cy = GEM_Y;
+  for (let k = 0; k < 34; k++) {
+    let dx, dy; do { dx = (Math.random() - .5) * 2 * HW; dy = -H1 + Math.random() * (H1 + H2); } while (gemShade(dx, dy) < 0);
+    const a = Math.atan2(dy, dx), v = 30 + Math.random() * 70;
+    GEM.shards.push({ x: cx + dx, y: cy + dy, vx: Math.cos(a) * v + (Math.random() - .5) * 20, vy: Math.sin(a) * v * .7 - 40 - Math.random() * 30, t: 0, life: .7 + Math.random() * .7, s: Math.random() < .35 ? 2 : 1, c: GR[2 + Math.floor(Math.random() * 4)] });
+  }
+  gemFx('hit-spark', cx, cy, { palette: PAL, k: .7, light: 1 });
+  sound('frost_burst', 1); sound('doom_blast', .6);
+  const cv = GEM.cv; let n = 0; const sh = () => { if (!GEM.on || n++ > 7) { cv.style.transform = ''; return; } cv.style.transform = `translate(${(Math.random() - .5) * 2 * GEM.K}px, ${(Math.random() - .5) * 2 * GEM.K}px)`; setTimeout(sh, 35); }; sh();
+  const gn = GEM.el.querySelector('.gn'); gn.textContent = `${GEM.after}/${WEEK_N}`; gn.className = 'gn'; void gn.offsetWidth; gn.className = 'gn pop';
+}
+// before: 쓰기 전 남은 수(1~3). done: 끝나면(건너뛰어도) 부름
+function gems(before, done) {
+  if (GEM.on) gemEnd(true);
+  gemCss();
+  const K = Math.max(2, Math.min(7, Math.round(innerHeight / 160)));
+  const el = document.createElement('div'); el.id = 'nmgem';
+  el.innerHTML = `<div class="gt">악 몽 의 둥 지</div><canvas width="${GW}" height="${GH}" style="width:${GW * K}px;height:${GH * K}px"></canvas><div class="gl">이번 주 남은 도전</div><div class="gn">${before}/${WEEK_N}</div><div class="gs">누르면 건너뛰어요</div>`;
+  document.body.appendChild(el);
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), img = ctx.createImageData(GW, GH);
+  Object.assign(GEM, { on: true, el, cv, ctx, img, K, B: new Uint32Array(img.data.buffer), used: WEEK_N - before, tgt: WEEK_N - before, after: before - 1, t0: performance.now(), last: performance.now(), shards: [], fx: [], cracks: gemCracks(rngOf((Math.random() * 1e9) | 0)), ev: 0, done });
+  el.onclick = () => gemEnd(false);
+  requestAnimationFrame(() => el.classList.add('on'));
+  sound('doom_toll', .8);
+  const step = () => {
+    if (!GEM.on || GEM.el !== el) return;
+    const now = performance.now(), t = (now - GEM.t0) / 1000, dt = Math.min(.05, (now - GEM.last) / 1000); GEM.last = now;
+    if (GEM.ev === 0 && t >= .55) { GEM.ev = 1; sound('sk_ice', .7); }
+    if (GEM.ev === 1 && t >= .9) { GEM.ev = 2; sound('sk_ice', .9); }
+    if (GEM.ev === 2 && t >= 1.2) { GEM.ev = 3; gemShatter(); }
+    for (const p of GEM.shards) { p.t += dt; p.vy += 170 * dt; p.vx *= Math.pow(.4, dt); p.x += p.vx * dt; p.y += p.vy * dt; }
+    for (const e of GEM.fx) { e.t += dt; e.inst.update(dt); }
+    GEM.fx = GEM.fx.filter(e => !e.inst.done() && e.t < e.hard);
+    gemPaint(t);
+    if (t >= 2.4) { gemEnd(false); return; }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function gemEnd(quiet) {
+  if (!GEM.on) return;
+  const el = GEM.el, done = GEM.done; GEM.on = false; GEM.done = null;
+  el.classList.remove('on'); setTimeout(() => el.remove(), 260);
+  if (!quiet && done) done();
+}
 function start() {
   if (leftNow() <= 0) { setStatus('이번 주 도전을 다 썼어요 · 월요일 0시에 다시 3번', 2.4); sound('fail'); return; }
   const z = ZONES.findIndex(q => q.nm); if (z < 0) return;
-  spend(); G.nmGo = true; G.rift = null; RUN = null;
+  if (GEM.on || G.changing) return;
+  const before = leftNow(); spend(); G.nmGo = true; G.rift = null; RUN = null;
   if (typeof closeTown === 'function') closeTown();
-  changeZone(z, 'start', `악몽의 둥지<small>30분 안에 잠들지 않는 눈을 쓰러뜨려요 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`);
+  // 보석 하나가 깨진 뒤 둥지로 (건너뛰어도 같이)
+  gems(before, () => { if (!G.changing) changeZone(z, 'start', `악몽의 둥지<small>30분 안에 잠들지 않는 눈을 쓰러뜨려요 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); });
 }
 function panel(L, { btn, el, h3, hint, guest, co }) {
   const left = leftNow();
   h3(L, '악몽의 둥지', `이번 주 ${left}/${WEEK_N}`);
-  el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>즉사 패턴 넷 · 30분 안에 · 둘이 권장${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
+  const card = el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>즉사 패턴 넷 · 30분 안에${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
+  if (typeof combatPower === 'function') {   // 권장 전투력: 둘이(이 보스의 기준)·혼자, 내 전투력과 견줘요
+    const me = combatPower().cp, duo = nmNeed(2), solo = nmNeed(1), r = me / Math.max(1, duo), low = r < 1;
+    const d = document.createElement('div'); d.className = 'nmcp' + (low ? ' low' : '');
+    d.innerHTML = `<span class="k">권장 전투력 · 둘이</span><b>${cpFmt(duo)}</b><span class="k">혼자면</span><b class="so">${cpFmt(solo)}</b><span class="k">내 전투력</span><b class="me">${cpFmt(me)}</b>`
+      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · 30분 안에 쓰러뜨리기 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
+    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${NM_CLEAR / 60}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 보스 체력 ${cpFmt(nmHp())}`;
+    card.appendChild(d);
+  }
   const b = btn(guest ? `<b>방장이 열어요</b><small>들어가면 내 도전도 1번 써요 (없으면 보상 없이)</small>`
     : left > 0 ? `<b>▶ 악몽의 둥지 입장</b><small>이번 주 도전 1번을 써요${co ? ' · 둘이 같이' : ''}</small>` : '<b>이번 주 도전을 다 썼어요</b><small>월요일 0시에 다시 3번</small>', start, !!guest || left <= 0);
   b.className = 'waybtn rgo nmgo'; L.appendChild(b);
@@ -1039,6 +1227,15 @@ function panel(L, { btn, el, h3, hint, guest, co }) {
 .nmcard { margin: 2px 0 6px; padding: 6px 8px; background: rgba(40, 6, 30, .7); border: 1px solid #6a2456; }
 .nmcard b { display: block; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #ff9ad0; }
 .nmcard small { display: block; font-size: 10px; font-family: Galmuri9, sans-serif; color: #d8b8cc; margin-top: 2px; }
+.nmcard .nmcp { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; margin-top: 5px; padding: 4px 6px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); }
+.nmcard .nmcp .k { font-size: 10px; font-family: Galmuri9, sans-serif; color: #b8d8a8; }
+.nmcard .nmcp b { display: block; margin: 0; text-align: right; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #c8f0a8; font-variant-numeric: tabular-nums; }
+.nmcard .nmcp b.so { font-size: 12px; font-family: Galmuri11, sans-serif; color: #8fb87a; }
+.nmcard .nmcp b.me { color: #fff6dc; }
+.nmcard .nmcp .bar { grid-column: 1 / -1; height: 5px; margin-top: 2px; background: #1e2418; border: 1px solid #3a5a2a; } .nmcard .nmcp .bar u { display: block; height: 100%; background: linear-gradient(90deg, #4a9a3a, #9be27a); }
+.nmcard .nmcp small { grid-column: 1 / -1; color: #8fc070; }
+.nmcard .nmcp.low { border-color: #a04a3a; background: rgba(140, 40, 30, .18); } .nmcard .nmcp.low b { color: #ff8a7a; } .nmcard .nmcp.low b.so { color: #c07a70; } .nmcard .nmcp.low b.me { color: #ffd0c4; } .nmcard .nmcp.low small, .nmcard .nmcp.low .k { color: #e8b0a0; }
+.nmcard .nmcp.low .bar u { background: linear-gradient(90deg, #9a3a2a, #e27a6a); }
 #town button.waybtn.rgo.nmgo { margin-top: 0; border-color: #c04a8a !important; background: linear-gradient(#7a1e4e 0% 20%, #661a42 20% 50%, #521434 50% 80%, #3e0e28 80% 100%) !important; }
 #town button.waybtn.rgo.nmgo small { color: #f0c0dc; }
 #town button.waybtn.rgo.nmgo:hover:not(:disabled) { border-color: #ffb0dc !important; }`; document.head.appendChild(st); }
@@ -1083,7 +1280,7 @@ const dmgOut = (e, d) => e.nmF && e.nmF.seal ? 0 : d;
 
 if (typeof BOSS_LINE !== 'undefined') BOSS_LINE.nightmare = '눈을… 감지… 않았구나. 그럼 꿈속에 같이 있자.';
 Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, panel, start, down, dmgOut, entry, resetBoss, left: leftNow,
-  reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible } });
+  gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible } });
 
 NM.draw = drawNightmare;
 NM.ground = groundAt; NM.decorate = decorate; NM.obstacles = obstacles; NM.populate = populate;

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 악몽 보스 체력 맞추기 (헤드리스): 만렙·레전더리 장비·숙련 20·정수 200으로 직업마다 보스를 40초 때려 초당 피해(패턴 없이)를 재요
-//   node tools/nmshot/dps.js [무기 id…]   (기본: 직업 8개의 별빛 무기) · SECS=40
+//   node tools/nmshot/dps.js [무기 id…]   (기본: 직업 8개의 별빛 무기) · SECS=40 · RAR=4 등급(2 레어·3 에픽·4 레전더리) · IL=61 장비 레벨 · LV=60 · MAS=20 숙련 · PARA=200 정수 · BEST=1 이면 tools/balance/cp.js '최고'처럼 능력치·강화까지
+//   찍는 것: 실제 초당 피해(패턴 없이)·능력치 창 초당 피해·최대 체력·방어도·전투력(combatPower)
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -36,18 +37,22 @@ const CLOCK = `(() => {
     await page.addInitScript(CLOCK);
     await page.goto(`http://127.0.0.1:${srv.address().port}/train.html`);
     await page.waitForFunction(() => typeof G !== 'undefined' && G.player && window.TRAINING && window.Nightmare);
-    const r = await page.evaluate(([wid, SECS]) => {
+    const r = await page.evaluate(([wid, SECS, RAR, IL, LV, MAS, PARA, BEST]) => {
       window.__noInt = true; TRAINING.n = 0; TRAINING.god = true;
-      C.level = 60; const L = 61;
+      C.level = LV; const L = IL;
       // 장비: 레전더리(Lv 61) 한 벌 — 무기·부위마다 별빛 지역(7) 바탕
       const bases = dropBases(7), pick = slot => bases.filter(id => BASES[id].slot === slot && !BASES[id].kind)[0];
-      C.equip = {}; C.equip.main = makeItem(wid, 4, L);
+      C.equip = {}; C.equip.main = makeItem(wid, RAR, L);
       const b = BASES[wid];
-      if (b.hands !== 2) C.equip.off = b.offOk ? makeItem(wid, 4, L) : (pick('off') ? makeItem(pick('off'), 4, L) : null);
-      for (const s of ['head', 'chest', 'hands', 'feet', 'cloak', 'neck', 'relic']) { const id = pick(s); if (id) C.equip[s] = makeItem(id, 4, L); }
-      { const id = pick('ring'); if (id) { C.equip.ring1 = makeItem(id, 4, L); C.equip.ring2 = makeItem(id, 4, L); } }
-      C.mastery = C.mastery || {}; C.mastery[b.kind] = { xp: 1e9, lv: 20 }; C.mastery.shield = { xp: 1e9, lv: 20 };
-      C.para = { lv: 200, xp: 0, pts: { might: 50, grit: 50, craft: 50, luck: 50 } };
+      if (b.hands !== 2) C.equip.off = b.offOk ? makeItem(wid, RAR, L) : (pick('off') ? makeItem(pick('off'), RAR, L) : null);
+      for (const s of ['head', 'chest', 'hands', 'feet', 'cloak', 'neck', 'relic']) { const id = pick(s); if (id) C.equip[s] = makeItem(id, RAR, L); }
+      { const id = pick('ring'); if (id) { C.equip.ring1 = makeItem(id, RAR, L); C.equip.ring2 = makeItem(id, RAR, L); } }
+      if (BEST) {   // tools/balance/cp.js '최고': 주 능력치에 (레벨−1)×5, 무기 +레벨/2·방어구 +레벨/4
+        const stn = b.stat || '힘'; C.stats = { str: 0, dex: 0, vit: 0, wil: 0 }; C.stats[stn.includes('민첩') ? 'dex' : stn.includes('의지') ? 'wil' : 'str'] = (LV - 1) * 5;
+        for (const k in C.equip) { const it = C.equip[k]; if (it) it.enh = Math.floor(LV / (k === 'main' || (k === 'off' && BASES[it.base].kind) ? 2 : 4)); }
+      }
+      C.mastery = C.mastery || {}; C.mastery[b.kind] = { xp: 1e9, lv: MAS }; C.mastery.shield = { xp: 1e9, lv: MAS };
+      C.para = { lv: PARA, xp: 0, pts: { might: PARA / 4, grit: PARA / 4, craft: PARA / 4, luck: PARA / 4 } };
       const st = skillState(), sks = SKILL_LIST.filter(s => s.w === b.kind && !s.passive);
       for (const s of SKILL_LIST.filter(s => s.w === b.kind)) st.ranks[s.id] = 5;
       ST = computeStats();
@@ -71,10 +76,10 @@ const CLOCK = `(() => {
         F.cd = 1e9; e.state = 'idle';
         __tick(1000 / 60);
       }
-      return { kind: b.kind, dmg: e.maxHp - e.hp, maxHp: e.maxHp, dps: (e.maxHp - e.hp) / SECS, atk: ST.atk, crit: ST.crit, aspd: ST.aspd, skills: sks.length };
-    }, [wid, SECS]);
+      return { kind: b.kind, dmg: e.maxHp - e.hp, maxHp: e.maxHp, dps: (e.maxHp - e.hp) / SECS, atk: ST.atk, crit: ST.crit, aspd: ST.aspd, skills: sks.length, sheet: Math.round(ST.dps), hp: ST.maxHp, armor: ST.armor, cp: window.combatPower ? combatPower().cp : null, cpAtk: window.cpAtk ? Math.round(cpAtk()) : null, cpEhp: window.cpEhp ? Math.round(cpEhp()) : null };
+    }, [wid, SECS, +(process.env.RAR || 4), +(process.env.IL || 61), +(process.env.LV || 60), +(process.env.MAS ?? 20), +(process.env.PARA ?? 200), process.env.BEST === '1']);
     out[wid] = r;
-    console.log(wid, r.kind, 'DPS', Math.round(r.dps), 'maxHp', r.maxHp, '→ 혼자', (r.maxHp / r.dps / 60).toFixed(1), '분(쉼 없이)', JSON.stringify({ atk: r.atk, crit: r.crit, aspd: r.aspd }));
+    console.log(wid, r.kind, 'DPS', Math.round(r.dps), 'maxHp', r.maxHp, '→ 혼자', (r.maxHp / r.dps / 60).toFixed(1), '분(쉼 없이)', JSON.stringify({ sheet: r.sheet, hp: r.hp, armor: r.armor, cp: r.cp, cpAtk: r.cpAtk, cpEhp: r.cpEhp, ratio: +(r.dps / r.sheet).toFixed(2), aRatio: +(r.dps / r.cpAtk).toFixed(2) }));
     await page.context().close();
   }
   const ds = Object.values(out).map(r => r.dps).sort((a, b) => a - b), med = ds[ds.length >> 1];

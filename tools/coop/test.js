@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 2인 협동 파티 시험(헤드리스): 훈련장(train.html) 두 창을 따로 띄워 접속 목록(가짜 Firestore presence)에서 「초대」 → 거절 → 다시 초대 → 수락(진짜 WebRTC) → 친구가 방장의 구역으로 따라옴(같은 씨앗·몹 거울·체력 ×2)
 // → 친구가 때린 피해가 방장에 반영 → 몹이 가까운 친구를 때림 → 처치·경험치 → 드롭 줍기 → 아이템 버리기(서로 넘겨주기) → 보스 문(친구가 열어 달라고·방장 들어가면 닫힘·보스 소개)·2페이즈 → 친구가 출구에 닿으면 같이 다음 구역
-// → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 둘 다 쓰러진 뒤 「던전 초입부터」 → 마지막 보스 장면(용) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
+// → 친구가 제 발로 마을로(떨어짐, 방장 몹 체력 원래대로) → 방장이 옮겨도 안 따라감 → 「방장에게 가기」 → 균열(체력 ×3)·아래층 → 방장이 마을로 → 죽음·부활 → 둘 다 쓰러진 뒤 「던전 초입부터」 → 마지막 보스 장면(친구만 이야기 마지막 장: 용 → 참모습 → 친구만 엔딩, 방장은 연출 띠 없이 보상만) → 파티 나가기 → 코드로 참가(보조)·접속 목록 끄기.
 // 균열에서는 친구의 평타·스킬이 방장 화면에(그림자 세계)·즉사기 바닥이 두 화면에 같음·투사체 복사(#94 단계)
 // 두 화면 똑같이(12/6): 상인 물건 하나·쉼터 등불·이정표 돌·위험 지대와 그림(5-2·5-3), 떨어진 친구가 방장 구역에 와도 방장 지도·지도 틀이 어긋난 기기도 한 번만 굽기(6-1·6-2)
 // 사용 (저장소 맨 위에서): node tools/coop/test.js        필요한 것: Playwright(크로미움), 약 4분
@@ -409,13 +409,28 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   const ga = await Gp.evaluate(() => [G.player.x, G.player.y]), hm = await H.evaluate(() => [Coop.peer.M.x, Coop.peer.M.y]);
   ok(Math.hypot(ga[0] - hm[0], ga[1] - hm[1]) < .8 && await H.evaluate(() => VIS.n > 3), `그 뒤 방장 화면에 친구 모습(${Math.hypot(ga[0] - hm[0], ga[1] - hm[1]).toFixed(2)}칸 차이)·평타가 보임`);
 
-  // 9. 마지막 보스 장면: 방장이 틈을 지키는 것을 쓰러뜨리면 용 → 친구 쪽도 용 거울, 오류 없이
+  // 9. 마지막 보스 장면(12/13: 이야기 마지막 장을 맡은 사람이 있을 때만): 친구만 마지막 장 → 방장이 쓰러뜨리면 용(방장 화면엔 연출 띠 없음) → 친구 쪽도 용 거울
+  //    → 참모습 → 쓰러지면 친구만 엔딩(마을로·이야기 끝), 방장은 퀘스트가 없어서 그 자리에서 보상만
+  for (const pg of [H, Gp]) await pg.evaluate(() => { TRAINING.god = true; C.story = { ch: 0, on: false }; C.cleared = 0; });
+  await Gp.evaluate(() => { C.story = { ch: STORY.length - 1, on: true }; });
   await H.evaluate(z => changeZone(z, 'start'), Z.last); await settled(H, '방장 틈의 중심'); await settled(Gp, '친구 틈의 중심');
+  await until(H, () => Coop.peerFinal(), '방장이 친구의 마지막 장을 앎', 5000).then(() => ok(true, '친구가 마지막 장 중이라는 걸 방장이 앎(hi fq)')).catch(e => ok(false, e.message));
   await H.evaluate(() => { const w = G.enemies.find(e => e.type === 'boss'); w.awake = true; w.hp = 1; G.player.x = w.x + 2; G.player.y = w.y; killEnemy(w); });
+  ok(await H.evaluate(() => !!(G.fin && G.fin.ph === 'fold' && !G.fin.see) && !(document.getElementById('fincut') || { classList: { contains: () => false } }).classList.contains('open')), '방장(퀘스트 없음): 흐름은 돌되 연출 띠·대사 없음');
   await until(H, () => G.enemies.some(e => e.kind === 'dragon'), '방장 용', 30000).then(() => ok(true, '방장: 용이 내려옴')).catch(e => ok(false, e.message));
   await until(Gp, () => G.enemies.some(e => e.kind === 'dragon' && e.net), '친구 용', 15000).then(() => ok(true, '친구 쪽에도 용 거울')).catch(e => ok(false, e.message));
   await sleep(3000);
   ok(errs.g.length === 0, `용 장면 동안 친구 오류 없음 (${errs.g.length})`);
+  await H.evaluate(() => { if (G.bossIntro) bossIntroEnd(); const d = G.enemies.find(e => e.kind === 'dragon' && e.state !== 'dead'); d.hp = 0; killEnemy(d); });
+  await until(H, () => { if (G.bossIntro) bossIntroEnd(); G.player.iframe = 3; const w = G.enemies.find(e => e.bossId === 'rift'); return w && w.trueForm && !G.fin; }, '방장 참모습', 15000).then(() => ok(true, '용 → 참모습')).catch(e => ok(false, e.message));
+  await H.evaluate(() => { const w = G.enemies.find(e => e.bossId === 'rift'); w.hp = 0; killEnemy(w); });
+  await until(Gp, () => { G.player.iframe = 3; return !!document.getElementById('ending'); }, '친구 엔딩', 30000).then(() => ok(true, '친구(마지막 장 중): 엔딩')).catch(e => ok(false, e.message));
+  const eg = await Gp.evaluate(() => ({ town: !!MAP.town, ch: C.story.ch, last: STORY.length, cl: C.cleared }));
+  ok(eg.town && eg.ch === eg.last && eg.cl === 1, `친구: 마을로 · 이야기 끝 (${eg.ch}/${eg.last}) · 틈 닫은 횟수 ${eg.cl}`);
+  const eh = await H.evaluate(() => ({ town: !!MAP.town, end: !!(G.ending || G.endingAt || document.getElementById('ending')), ch: C.story.ch, cl: C.cleared | 0, k: (C.bossKillsBy || {}).rift | 0 }));
+  ok(!eh.town && !eh.end && eh.ch === 0 && eh.cl === 0 && eh.k >= 1, `방장(퀘스트 없음): 엔딩 없이 그 자리 · 처치 보상만 (${JSON.stringify(eh)})`);
+  await Gp.evaluate(() => { const b = document.getElementById('endok'); if (b) b.click(); });
+  for (const pg of [H, Gp]) await pg.evaluate(() => { TRAINING.god = false; });
 
   // 10. 파티 나가기 (친구) → 방장은 혼자 이어 감
   await Gp.evaluate(() => { Coop.open(); [...document.querySelectorAll('#party .waybtn')].find(b => b.textContent.includes('파티 나가기')).click(); Coop.close(); });

@@ -2484,6 +2484,7 @@ html.touch #town .tbody.riftb { grid-template-columns: 220px minmax(0, 1fr) 236p
 html.touch #town .rrows { max-height: none; flex: 1; }
 html.touch #town .rrow { grid-template-columns: 40px 1fr; } html.touch #town .rrow .sh { display: none; }   /* 폰: 층 줄에 권장 전투력이 들어가 자리가 모자라 조각 수는 뺌(가운데 카드에 보임) */
 html.touch #town .riftb > div { overflow: hidden; } html.touch #town .riftb > div.rscroll { overflow-y: auto; }
+html.touch #town .riftb > div.rcol1 { overflow-y: auto; overscroll-behavior: contain; } html.touch #town .rcol1 .rrows { flex: none; max-height: 132px; }   /* 12/13 폰: 왼쪽 칸 아래 악몽의 성(던전 넷)까지 내려 보게 — 층 줄은 세 줄 남짓 */
 html.touch #town .rcardbox { grid-template-columns: 56px 1fr; padding: 8px 10px; } html.touch #town .rcardbox canvas { width: 56px; height: 75px; }
 html.touch #town .rtitle { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
 html.touch #town .rshop { grid-template-columns: 1fr 1fr; } html.touch #town button.rcard { min-height: 72px; padding: 5px 4px 4px !important; } html.touch #town .rcard img.ic { width: 28px; height: 28px; }
@@ -2505,7 +2506,7 @@ function renderRift(box) {
   const hint = (c, t) => { const h = document.createElement('div'); h.className = 'hint'; h.innerHTML = t; c.appendChild(h); return h; };
   const el = (c, cls, html) => { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; c.appendChild(d); return d; };
   // ---- 왼쪽: 층 사다리 ----
-  const L1 = col();
+  const L1 = col('rcol1');
   h3(L1, '층 고르기', co ? `둘 중 더 깊이 간 쪽 기준 · 최고 ${best}층` : '5층마다 보스');
   const rows = el(L1, 'rrows');
   const rowOf = (d, lock) => {
@@ -2523,7 +2524,7 @@ function renderRift(box) {
   const noRec = riftSel > mine + 1;   // 12/12: 협동에서 친구 기록으로 고른 층 — 같이 깨도 내 최고 층은 안 올라요(riftCleared)
   const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L} · 권장 전투력 ${cpFmt(riftNeed(riftSel))}${co ? ' · 둘이 같이' : ''}${noRec ? ' · 기록 안 남음' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
   go.className = 'waybtn rgo'; L1.appendChild(go);
-  if (window.Nightmare) Nightmare.panel(L1, { btn, el, h3, hint, guest: !!guest, co: !!co });   // 악몽의 둥지 (nightmare.js)
+  if (window.Nightmare) Nightmare.panel(L1, { btn, el, h3, hint, guest: !!guest, co: !!co, redraw: () => renderRift(box) });   // 악몽의 성 날개 셋·둥지 (nightmare.js)
   // ---- 가운데: 고른 층 카드 ----
   const L2 = col('rscroll');
   const card = el(L2, 'rcardbox');
@@ -4811,7 +4812,7 @@ function hud() {
   const z = MAP.zone, opened = G.chests.filter(c => c.open).length, found = MAP.pois.filter(p => p.found).length;
   // 12/2 PC UI: 지도 밑 구역 띠 — 이름 한 줄(굵게) + 레벨·남은 적·발견·상자 한 줄 (폰은 #mzone이 따로)
   const inf = MAP.town ? `<b>${TOWN_NAME}</b><small>마을 · 상인 앞에서 F · 길 끝으로 숲</small>`
-    : MAP.nm ? (MAP.keep ? `<b>악몽의 성</b><small>${window.NmKeep && NmKeep.gateOpen() ? '봉인문 열림 · 동쪽 둥지에 잠들지 않는 눈' : `중간보스 ${3 - ((MAP.keep._left != null ? MAP.keep._left : 3))}/3 · 셋을 쓰러뜨리면 봉인문이 열려요`} · 서쪽 도개교로 마을</small>` : `<b>${ZONES[z].name}</b><small>종결 보스 · 즉사 패턴 넷 · 서쪽 틈으로 마을</small>`)
+    : MAP.nm ? (window.Nightmare && Nightmare.hudInfo ? Nightmare.hudInfo() : `<b>${ZONES[z].name}</b><small>종결 보스 · 서쪽 도개교로 마을</small>`)   // 악몽의 성 날개·둥지 (nightmare.js)
     : `<b>${G.rift ? `균열 ${G.rift.depth}층 · ` : ''}구역 ${z + 1} ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}${G.rift && G.rift.cleared ? ' · 수호자 처치' : ''} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}</small>`;
   if (inf !== hudInfoS) { hudInfoS = inf; $('info').innerHTML = inf; }
   setT($('gold'), String(C.gold));
@@ -4825,7 +4826,7 @@ function zoneTitle(z) {
   const el = $('zonetitle'); if (!el) return;
   const reg = z < 0 ? null : REGIONS[ZONES[z].region || 0];
   el.innerHTML = z < 0 ? `<small>마을</small><b>${TOWN_NAME}</b><em>상인 앞에서 F</em>`
-    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>악몽의 성</b><em>중간보스 셋 · 봉인문 너머 둥지에 잠들지 않는 눈</em>`
+    : ZONES[z].nm ? (window.Nightmare && Nightmare.zoneTitle ? Nightmare.zoneTitle(ZONES[z].nmd) : `<small>별빛 틈 아래</small><b>${ZONES[z].name}</b>`)
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }

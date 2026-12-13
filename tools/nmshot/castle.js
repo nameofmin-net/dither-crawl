@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 악몽의 성 (nmkeep.js) 사진·시험 (헤드리스 훈련장)
 //   node tools/nmshot/castle.js poses out.png [id…]     적마다 한 줄: 상태(자세)마다 한 칸을 잘라 K배로 (기본: 중간보스 셋 + 잔몹 넷)
-//   node tools/nmshot/castle.js view 폴더 [x,y;x,y…]       성 곳곳 게임 화면 (1920×1080, 장면 배율 2) · AWAKE=1 몹을 깨워 둠
-//   node tools/nmshot/castle.js fight 폴더 id [초]          그 보스 방에서 실제 AI대로 싸움: 0.5초마다 화면 한 장, 맞은 피해 기록 (무적)
-//   node tools/nmshot/castle.js gate 폴더                   봉인문: 닫힘 → 보스 하나씩 쓰러뜨림 → 열림 (막힘 판정도)
+//   node tools/nmshot/castle.js view 폴더 [x,y;x,y…]       성 곳곳 게임 화면 (1920×1080, 장면 배율 2) · AWAKE=1 몹을 깨워 둠 · Z=nmPit|nmBattery|nmGallery|nightmare 던전 (기본 nmPit)
+//   node tools/nmshot/castle.js fight 폴더 id [초]          그 보스 던전·방에서 실제 AI대로 싸움: 0.5초마다 화면 한 장, 맞은 피해 기록 (무적)
+//   node tools/nmshot/castle.js gate 폴더                   둥지 던전: 날개 셋에서 깬 봉인문(구슬 셋 꺼짐·살막 없음)과 지나가는지
+// 12/13 던전 넷으로 나눔(사용자: "중간보스를 각각 던전 하나씩으로"): 중간보스는 제 날개 던전에(nkBrute nmPit · nkGunner nmBattery · nkKnight nmGallery)
 // 바꿀 수 있는 값: K=4 · RAD=2.6 (잘라 낼 반경, 칸) · ZT=6 (위로 잘라 낼 높이, 칸) · BEST=1 최고 장비(피해 기록용)
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
@@ -38,8 +39,9 @@ const POSES = {
   nkImp: [['chase', 0], ['castW', .2]], nkGuard: [['chase', 0], ['thrustW', .2], ['thrust', .1], ['sweepW', .2], ['sweep', .1]],
   nkEye: [['chase', 0], ['gazeW', .3]], nkRat: [['chase', 0], ['biteW', .1], ['bite', .1]],
 };
-const SETUP = (BEST) => {
-  window.__noInt = true; TRAINING.n = 0; TRAINING.god = true; G.nmGo = true;
+const BOSS_Z = { nkBrute: 'nmPit', nkGunner: 'nmBattery', nkKnight: 'nmGallery' };
+const SETUP = ([BEST, ZID]) => {
+  window.__noInt = true; TRAINING.n = 0; TRAINING.god = true; G.nmGo = true; if (!Nightmare.run()) Nightmare._t.newRun(null, true);
   const tr = document.getElementById('train'); if (tr) tr.style.display = 'none';
   C.level = 60;
   if (BEST) {
@@ -50,9 +52,10 @@ const SETUP = (BEST) => {
     C.stats = { str: 295, dex: 0, vit: 0, wil: 0 }; for (const k in C.equip) { const it = C.equip[k]; if (it) it.enh = k === 'main' ? 30 : 15; }
   }
   ST = computeStats();
-  const z = ZONES.findIndex(Z => Z.nm); C.zone = z; C.ways = [0, z];
-  window.MAP = generateZone(z, 7); bake(); respawn(true, Nightmare.entry()); try { buildMinimap(); } catch (e) {}
-  return { n: G.enemies.length, rooms: MAP.keep.rooms.map(r => r.id) };
+  window.__go = id => { const z = ZONES.findIndex(Z => Z.id === id); C.zone = z; C.ways = [0, z]; G.nmGo = true; if (!Nightmare.run()) Nightmare._t.newRun(null, true); Nightmare._t.noRun();
+    window.MAP = generateZone(z, 7); bake(); respawn(true, Nightmare.entry()); try { buildMinimap(); } catch (e) {}
+    return { id, n: G.enemies.length, rooms: MAP.keep.rooms.map(r => r.id) }; };
+  return __go(ZID || 'nmPit');
 };
 (async () => {
   const [mode, out, ...rest] = process.argv.slice(2);
@@ -65,7 +68,8 @@ const SETUP = (BEST) => {
   if (big) await page.addInitScript(() => { try { localStorage.setItem('dc_disp', JSON.stringify({ scale: 2 })); } catch (e) {} });
   await page.goto(`http://127.0.0.1:${srv.address().port}/train.html`);
   await page.waitForFunction(() => typeof G !== 'undefined' && G.player && window.TRAINING && window.NmKeep);
-  console.log(JSON.stringify(await page.evaluate(SETUP, !!process.env.BEST)));
+  const Z0 = process.env.Z || (mode === 'gate' ? 'nightmare' : mode === 'fight' ? BOSS_Z[rest[0] || 'nkBrute'] : 'nmPit');
+  console.log(JSON.stringify(await page.evaluate(SETUP, [!!process.env.BEST, Z0])));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nkshot-'));
   const crop = async (id, RAD, ZT) => page.evaluate(([RAD, ZT]) => {
     const e = window.__e; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -79,6 +83,7 @@ const SETUP = (BEST) => {
   if (mode === 'poses') {
     const ids = rest.length ? rest : ['nkBrute', 'nkGunner', 'nkKnight', 'nkGuard', 'nkImp', 'nkEye', 'nkRat'], rows = [];
     for (const id of ids) {
+      if (BOSS_Z[id]) await page.evaluate(z => { __go(z); window.__all = null; }, BOSS_Z[id]);   // 중간보스는 제 날개 던전에만 있어요
       const boss = id === 'nkBrute' || id === 'nkGunner' || id === 'nkKnight', RAD = +(process.env.RAD || (boss ? 2.6 : 1.3)), ZT = +(process.env.ZT || (boss ? 6.4 : 3));
       const files = [];
       for (const [st, tt] of POSES[id]) {
@@ -114,6 +119,7 @@ sheet.save(out)`;
   } else if (mode === 'boss') {   // 중간보스마다 제 방째로 (예고 없이 서 있는 모습): out 폴더에 boss-{id}.png (화면 2배)
     fs.mkdirSync(out, { recursive: true });
     for (const id of rest.length ? rest : ['nkBrute', 'nkGunner', 'nkKnight']) {
+      await page.evaluate(z => __go(z), BOSS_Z[id]);
       await page.evaluate(([id]) => { const e = G.enemies.find(q => q.dn === id), p = G.player, a = Math.atan2(p.y - e.y, p.x - e.x) || 0; window.__e = e;
         const R = NmKeep.roomById(e.room), d = 12.6, ax = R.id === 'gallery' ? Math.PI : R.id === 'pit' ? Math.PI / 2 : -Math.PI / 2;
         p.x = e.x + Math.cos(ax) * d; p.y = e.y + Math.sin(ax) * d; G.cam = null;
@@ -157,18 +163,14 @@ sheet.save(out)`;
       if (process.env.LOG) console.log(s.toFixed(1), st);
     }
     console.log('hits', JSON.stringify(await page.evaluate(() => __hits)));
-  } else if (mode === 'gate') {
+  } else if (mode === 'gate') {   // 둥지 던전: 날개 셋에서 이미 깬 봉인문 — 처음부터 열려 있고 지나가져요
     fs.mkdirSync(out, { recursive: true });
-    const g = await page.evaluate(() => MAP.keep.gate);
-    const shot = async name => { await page.evaluate(([gx, gy]) => { const p = G.player; p.x = gx - 5; p.y = gy + .5; G.cam = null; for (let k = 0; k < 40; k++) { p.hp = ST.maxHp; for (const e of G.enemies) if (!e.nkb && !e.nm) e.awake = false; __tick(1000 / 60); } }, [g.x, g.y]); await page.screenshot({ path: path.join(out, name) }); };
-    await shot('gate-0.png');
-    const r = [];
-    for (const id of ['nkBrute', 'nkGunner', 'nkKnight']) {
-      r.push(await page.evaluate(([id, gx, gy]) => { const e = G.enemies.find(q => q.dn === id); e.hp = 1; dealDamage ? killEnemy(e) : 0; for (let k = 0; k < 120; k++) __tick(1000 / 60);
-        const p = G.player; p.x = gx - 1; p.y = gy; const pass = canStand(gx + 1, gy, .4) && blockedBy(gx, gy) < 0; const arr = {}; for (const k in G) if (Array.isArray(G[k]) && G[k].length && k !== 'enemies') arr[k] = G[k].length + ':' + JSON.stringify(G[k][0]).slice(0, 90); return { id, shut: DOOR_SHUT, left: MAP.keep.left, pass, arr: window.__DUMP ? arr : undefined }; }, [id, g.x, g.y]));
-      await shot(`gate-${r.length}.png`);
-    }
+    const r = await page.evaluate(() => { const g = MAP.keep.gate, p = G.player; p.x = g.x - 5; p.y = g.y + .5; G.cam = null;
+      for (let k = 0; k < 40; k++) { p.hp = ST.maxHp; for (const e of G.enemies) if (!e.nm) e.awake = false; __tick(1000 / 60); }
+      return { gate: g, open: NmKeep.gateOpen(), shut: DOOR_SHUT, pass: canStand(g.x + 1, g.y, .4) && blockedBy(g.x, g.y) < 0, seal: MAP.keep.seal }; });
+    await page.screenshot({ path: path.join(out, 'gate-nest.png') });
     console.log(JSON.stringify(r));
+    if (!(r.open && !r.shut && r.pass)) { console.log('✗ 둥지 봉인문이 안 열려 있어요'); process.exitCode = 1; } else console.log('✓ 둥지 봉인문 열림·지나감');
   }
   if (errs.length) console.log('ERRORS', errs.length);
   await browser.close(); srv.close();

@@ -56,7 +56,7 @@ const CLOCK = `(() => {
       const st = skillState(), sks = SKILL_LIST.filter(s => s.w === b.kind && !s.passive);
       for (const s of SKILL_LIST.filter(s => s.w === b.kind)) st.ranks[s.id] = 5;
       ST = computeStats();
-      const z = ZONES.findIndex(Z => Z.nm); C.zone = z; window.MAP = generateZone(z, 7); bake(); G.nmGo = true; respawn(true, Nightmare.entry());
+      const z = ZONES.findIndex(Z => Z.nm); C.zone = z; window.MAP = generateZone(z, 7); bake(); G.nmGo = true; if (!Nightmare.run()) Nightmare._t.newRun(null, true); respawn(true, Nightmare.entry());
       const e = G.enemies.find(q => q.nm), A = MAP.nm;
       e.awake = true; e.state = 'idle'; e.wokeAt = -9; const F = Nightmare._t.fight(e); F.cd = 1e9; F.gate = 9;
       G.player.x = A.x - 5; G.player.y = A.y + .5;

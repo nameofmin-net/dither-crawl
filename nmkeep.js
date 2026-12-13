@@ -17,7 +17,11 @@ const on = () => typeof MAP !== 'undefined' && MAP && MAP.keep;
 const boxD = (x, y, r) => { const qx = Math.abs(x - r.x) - r.hx, qy = Math.abs(y - r.y) - r.hy; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0); };
 const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
 // 성(네모)은 반듯하게, 발판·살 다리·둥지는 예전처럼 울퉁불퉁하게
-function castleD(x, y) { let d = 1e9; for (const r of MAP.keep.rooms) d = Math.min(d, boxD(x, y, r)); return d; }
+// 다리·통로(kind bridge)는 걷기 거리에서만 양끝을 이웃 방 안으로 EXT칸 늘려요: 방끼리 겹친 폭이 .2~.4칸뿐이라 이음매의 거리가 -.1~-.2로
+// 주인공(반경 .4, canStand는 -.24 아래)이 문턱마다 걸렸어요(12/13 사용자: "길이 안뚫려서 걸린다"). 늘린 끝은 이웃 방 안이라 열린 땅 모양은 그대로
+const EXT = 1.2, EXT_OF = new WeakMap();
+const extOf = r => { let q = EXT_OF.get(r); if (!q) { const ax = (r.along || (r.hx > r.hy ? 'x' : 'y')) === 'x'; q = { x: r.x, y: r.y, hx: r.hx + (ax ? EXT : 0), hy: r.hy + (ax ? 0 : EXT) }; EXT_OF.set(r, q); } return q; };
+function castleD(x, y) { let d = 1e9; for (const r of MAP.keep.rooms) d = Math.min(d, boxD(x, y, r.kind === 'bridge' ? extOf(r) : r)); return d; }
 function organicD(x, y) {
   let d = 1e9;
   for (const c of MAP.clearings) d = Math.min(d, Math.hypot(x - c.x, y - c.y) - c.r);

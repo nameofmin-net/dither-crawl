@@ -757,7 +757,11 @@ function sealBreak(e, F) {
 
 /* ---------- 전멸 · 30분 · 이번 주 3번 ---------- */
 const weekNo = () => { const d = new Date(), days = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); return Math.floor((days + 3) / 7); };   // 월요일 0시(이 기기 시각)부터 한 주
-const usedNow = () => C.nmWk && C.nmWk.w === weekNo() ? C.nmWk.n : 0;
+const NM_RESET = 1;   // 12/13 사용자: "횟수 초기화해줘" — 이 값이 캐릭터의 C.nmRst와 다르면 이번 주 쓴 횟수를 한 번 지워요(다시 초기화하려면 1 올리기)
+const usedNow = () => {
+  if (C && C.nmRst !== NM_RESET) { C.nmRst = NM_RESET; delete C.nmWk; saveDirty = true; }
+  return C.nmWk && C.nmWk.w === weekNo() ? C.nmWk.n : 0;
+};
 const leftNow = () => Math.max(0, WEEK_N - usedNow());
 function spend() { if (leftNow() <= 0) return false; C.nmWk = { w: weekNo(), n: usedNow() + 1 }; saveDirty = true; return true; }
 let RUN = null, wipeT = 0, timeSent = 0, lateT = 0;

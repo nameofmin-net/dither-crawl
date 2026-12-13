@@ -1356,22 +1356,14 @@ NM.drawWorld = () => { w0(); NK.drawWorld(); };
 const p0 = NM.populate, t0 = NM.tick;
 NM.populate = () => { const e = p0(); if (MAP.keep && NK.populate) NK.populate(e); return e; };   // 둥지 보스 + 성의 잔몹·중간보스
 NM.tick = dt => { t0(dt); if (MAP.nm && MAP.keep) NK.gateTick(dt); };
-// 중간보스 보상 (game.js bossDown 갈고리): 다음 주에도 다시 있게 bossGone에서 빼고, 이번 주 도전이 있으면 레전더리·에픽·균열 조각
+// 중간보스 보상 (game.js bossDown 갈고리): 다음 주에도 다시 있게 bossGone에서 빼고, 이번 주 도전이 있으면 악몽의 작은 상자 하나만(12/13 사용자: "중간 보스는 상자만 드롭됨", nmbox.js)
 NK.down = (e, nth) => {
   try { const k = bossKey(e); C.bossGone = (C.bossGone || []).filter(q => q !== k); } catch (err) {}
   const R = NM._t && NM._t.RUN ? NM._t.RUN() : null, pay = !R || R.paid !== false;
   gainXp(mobXp(e.lvl) * 25);
-  let g = 0;
-  if (pay) {
-    g = Math.round(3 * Math.pow(1.07, e.lvl - 1) * 30 * (.8 + Math.random() * .4) * (1 + ST.gold / 100));
-    for (let k = 0; k < 4; k++) dropAt(e.x, e.y, { gold: Math.ceil(g / 4) });
-    const all = dropBases(7);
-    dropAt(e.x, e.y, { item: maybeSet(makeItem(famPick(all), 4, e.lvl + 1)) });
-    dropAt(e.x, e.y, { item: maybeSet(makeItem(famPick(all), 3, e.lvl + 1)) });
-    C.riftShards = (C.riftShards || 0) + 15;
-  }
+  const box = pay && window.NmBox ? NmBox.give('s', e.lvl + 1) : null;
   const name = (NK.NAMES && NK.NAMES[e.dn]) || '중간보스';
-  toast(`${name} 쓰러뜨림!<small>${pay ? `레전더리 1 · 에픽 1 · 균열 조각 +15 · 골드 ${g}` : '이번 주 도전이 없어 보상은 없어요'}</small>`, 5);
+  toast(`${name} 쓰러뜨림!<small>${!pay ? '이번 주 도전이 없어 보상은 없어요' : box === false ? '악몽의 작은 상자 · 가방이 꽉 차서 맡아 뒀어요 (자리가 나면 들어와요)' : '악몽의 작은 상자가 가방에 들어왔어요 · 가방(I)에서 눌러 열어요'}</small>`, 5);
   G.slowT = 1.2; G.killCam = { x: e.x, y: e.y };
   saveDirty = true; hud();
 };

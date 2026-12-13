@@ -147,13 +147,13 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   const kb = await Gp.evaluate(() => G.enemies.filter(e => e.nkb).map(e => [e.nkb, e.maxHp, !!e.net]));
   ok(ka.length === 3 && kb.length === 3 && ka.every((q, i) => !q[2] && kb.find(r => r[0] === q[0] && r[1] === q[1] && r[2])), `성 중간보스 셋 거울 · 체력 같음·협동 배율 없음 (${ka.map(q => q[0]).join(', ')})`);
   ok(await H.evaluate(() => DOOR_SHUT && !NmKeep.gateOpen()) && await Gp.evaluate(() => DOOR_SHUT && !NmKeep.gateOpen()), '봉인문: 둘 다 닫힘');
-  const sh0 = await Gp.evaluate(() => C.riftShards || 0);
+  const sh0 = await Gp.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length), hb0 = await H.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length);
   await H.evaluate(() => { for (const e of G.enemies.filter(e => e.nkb)) { e.hp = 1; killEnemy(e); } });
   await until(Gp, () => NmKeep.gateOpen() && !DOOR_SHUT, '친구 쪽 봉인문 열림', 15000);
   await sleep(2000);
   ok(await H.evaluate(() => NmKeep.gateOpen() && !DOOR_SHUT) && await Gp.evaluate(() => NmKeep.gateOpen() && !DOOR_SHUT && !G.enemies.some(e => e.nkb && e.state !== 'dead')), '셋을 쓰러뜨리면 둘 다 봉인문 열림');
-  const sh1 = await Gp.evaluate(() => C.riftShards || 0);
-  ok(sh1 - sh0 === 45, `친구도 중간보스마다 제 보상 (균열 조각 +${sh1 - sh0})`);
+  const sh1 = await Gp.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length), hb1 = await H.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length);
+  ok(sh1 - sh0 === 3 && hb1 - hb0 === 3, `중간보스마다 둘 다 제 가방에 작은 상자 하나씩 (방장 +${hb1 - hb0} · 친구 +${sh1 - sh0})`);
   // 3. 깨우기 · 패턴: 방장이 건 내려찍기가 친구 화면에도, 친구는 제 자리만 판정
   await H.evaluate(() => { const A = MAP.nm; G.player.x = A.x - 9; G.player.y = A.y - 2; window.__d = []; Nightmare._god = n => __d.push(n); });
   await Gp.evaluate(() => { const A = MAP.nm; G.player.x = A.x - 9; G.player.y = A.y + 3; window.__d = []; Nightmare._god = n => __d.push(n); });
@@ -202,6 +202,16 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   ok(!wa.over && wa.at && !wb.over && wb.at && wa.hp === 1 && wa.st === 'sleep', `전멸 → 둘 다 봉인문 안쪽에서 다시·보스 처음부터 (${JSON.stringify(wa)} ${JSON.stringify(wb)})`);
   const ea = await H.evaluate(() => Nightmare._t.RUN().end - Date.now()), eb = await Gp.evaluate(() => Nightmare._t.RUN().end - Date.now());
   ok(Math.abs(ea - eb) < 3000, `남은 시간 맞춤 (방장 ${Math.round(ea / 1000)}초 · 친구 ${Math.round(eb / 1000)}초)`);
+  // 7. 눅타르를 쓰러뜨리면 둘 다 제 가방에 큰 상자 하나씩 (nmbox.js)
+  const bb0 = await H.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_b').length), gb0 = await Gp.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_b').length);
+  await H.evaluate(() => { const e = G.enemies.find(e => e.nm); e.hp = 1; killEnemy(e); });
+  await until(Gp, () => C.bag.some(it => it && it.base === 'nmbox_b'), '친구 가방에 큰 상자', 15000).catch(() => {});
+  await sleep(1000);
+  const bb1 = await H.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_b').length), gb1 = await Gp.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_b').length);
+  ok(bb1 - bb0 === 1 && gb1 - gb0 === 1, `눅타르: 둘 다 큰 상자 하나씩 (방장 +${bb1 - bb0} · 친구 +${gb1 - gb0})`);
+  // 친구가 제 가방에서 상자를 열면 보상 8개가 친구 가방에
+  const op = await Gp.evaluate(() => { const i = C.bag.findIndex(it => it && it.base === 'nmbox_b'), n0 = C.bag.filter(Boolean).length; const r = equipFromBag(i); NmBox._t.skip(); const n1 = C.bag.filter(Boolean).length; NmBox.close(); return { r, d: n1 - n0 }; });
+  ok(op.r && op.d === 7, `친구 쪽에서 큰 상자 열기: 상자 1 → 보상 8 (${JSON.stringify(op)})`);
   ok(errs.h.length === 0 && errs.g.length === 0, `페이지 오류 0 (방장 ${errs.h.length}, 친구 ${errs.g.length})`);
   await browser.close(); srv.close();
   console.log(fails ? `실패 ${fails}` : '모두 통과');

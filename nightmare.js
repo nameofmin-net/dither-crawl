@@ -376,11 +376,12 @@ function populate() {
   Object.assign(e, { kind: 'nightmare', bossId: 'nightmare', nm: true, r: 3.1, noclip: true, state: 'sleep', hx: A.x, hy: A.y, yaw: CAM_A, noKb: true });
   return e;
 }
-// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 NM_CLEAR초 안에(30분 중 5분 여유), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
+// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 NM_CLEAR초 안에(50분 중 5분 여유, 성 몫은 nmHp가 NmKeep.hpK로 더함), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
 // 실제 초당 피해 ≈ 공격(평타 기준 cpAtk) × NM_AR(스킬까지, dps.js로 1.0~2.8). 강타가 최대 체력 비율이라 방어도는 안 먹혀서,
 // 생존은 내 것 그대로 넣어요 → 내 전투력이 권장보다 낮으면 공격이 모자란 것과 같아요
-const NM_CLEAR = 1500, NM_UP = .5, NM_AR = 1.9;
-const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true);
+// 12/13 악몽의 성: 둥지 앞에 성(중간보스 셋·잔몹)이 생겨 50분 중 45분 안에 성 + 둥지를 다 (NmKeep.hpK: 눅타르 체력에 견준 성 전체 체력 몫)
+const NM_CLEAR = 2700, NM_UP = .5, NM_AR = 1.9;
+const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true) * ((window.NmKeep && NmKeep.hpK) || 1);
 function nmNeed(n, st = ST) {
   if (typeof cpEhp !== 'function' || typeof CP_K === 'undefined') return 0;
   return cpRound(CP_K * Math.sqrt(nmHp() / (n * NM_CLEAR * NM_UP * NM_AR) * cpEhp(st, C.level)));
@@ -394,7 +395,8 @@ if (typeof BOSSES !== 'undefined') BOSSES.nightmare = { name: '잠들지 않는 
    판정은 저마다 제 캐릭터만(doom.js와 같은 방식). 봉인·핏줄 사슬처럼 둘이 같이 하는 건 방장이 판정해 알려요('nms'·'nmc'·'nmk').
    둘 다(혼자면 나) 쓰러지면 3초 뒤 둥지 입구에서 다시(보스도 처음부터), 30분 시계는 그동안에도 계속 흘러요.
    ====================================================================== */
-const WEEK_N = 3, RUN_MS = 30 * 60 * 1000, CHAIN_D = 12, SEAL_T = 30, SEAL_R = 1.7, SOLO_LIT = 3, CO_LIT = .5, GATES = [.66, .33];
+const RUN_MIN = 50;   // 12/13: 성이 생겨서 30분 → 50분
+const WEEK_N = 3, RUN_MS = RUN_MIN * 60 * 1000, CHAIN_D = 12, SEAL_T = 30, SEAL_R = 1.7, SOLO_LIT = 3, CO_LIT = .5, GATES = [.66, .33];
 const REVIVE_K = 3;   // 협동: 쓰러진 사람이 친구 옆에서 일어나기까지 coop.js REVIVE_T(10초) × 3
 const UQ_P = .015;    // 고유 장비: 처치마다 1.5% (사용자 12/13: "확률은 1%대로") — 도감 표시용 BOSSES.nightmare.uqChance도 같은 값
 const PAL = ['#12020a', '#3a0618', '#7a1030', '#c81e4a', '#ff5a8a', '#ffc0e0', '#ffffff'];
@@ -759,7 +761,10 @@ const usedNow = () => C.nmWk && C.nmWk.w === weekNo() ? C.nmWk.n : 0;
 const leftNow = () => Math.max(0, WEEK_N - usedNow());
 function spend() { if (leftNow() <= 0) return false; C.nmWk = { w: weekNo(), n: usedNow() + 1 }; saveDirty = true; return true; }
 let RUN = null, wipeT = 0, timeSent = 0, lateT = 0;
-const entry = () => { const P = MAP.clearings[0]; return [P.x + 1.6, P.y + .4]; };
+const entry = () => {   // 다시 서는 곳: 성 입구 (악몽의 성 봉인문이 열렸으면 문 바로 안쪽, nmkeep.js)
+  const K = MAP.keep; if (K && window.NmKeep && NmKeep.gateOpen && NmKeep.gateOpen()) return [K.gate.x + 2.4, K.gate.y];
+  const P = MAP.clearings[0]; return [P.x + 1.6, P.y + .4];
+};
 const fmt = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const leftMs = () => RUN ? RUN.end - Date.now() : 0;
 function runTick(dt) {
@@ -1206,18 +1211,18 @@ function start() {
   const before = leftNow(); spend(); G.nmGo = true; G.rift = null; RUN = null;
   if (typeof closeTown === 'function') closeTown();
   // 보석 하나가 깨진 뒤 둥지로 (건너뛰어도 같이)
-  gems(before, () => { if (!G.changing) changeZone(z, 'start', `악몽의 둥지<small>30분 안에 잠들지 않는 눈을 쓰러뜨려요 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); });
+  gems(before, () => { if (!G.changing) changeZone(z, 'start', `악몽의 성<small>${RUN_MIN}분 안에 성의 중간보스 셋을 쓰러뜨려 봉인문을 열고, 둥지의 잠들지 않는 눈까지 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); });
 }
 function panel(L, { btn, el, h3, hint, guest, co }) {
   const left = leftNow();
   h3(L, '악몽의 둥지', `이번 주 ${left}/${WEEK_N}`);
-  const card = el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>즉사 패턴 넷 · 30분 안에${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
+  const card = el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>악몽의 성 중간보스 셋 → 즉사 패턴 넷 · ${RUN_MIN}분 안에${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
   if (typeof combatPower === 'function') {   // 권장 전투력: 둘이(이 보스의 기준)·혼자, 내 전투력과 견줘요
     const me = combatPower().cp, duo = nmNeed(2), solo = nmNeed(1), r = me / Math.max(1, duo), low = r < 1;
     const d = document.createElement('div'); d.className = 'nmcp' + (low ? ' low' : '');
     d.innerHTML = `<span class="k">권장 전투력 · 둘이</span><b>${cpFmt(duo)}</b><span class="k">혼자면</span><b class="so">${cpFmt(solo)}</b><span class="k">내 전투력</span><b class="me">${cpFmt(me)}</b>`
-      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · 30분 안에 쓰러뜨리기 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
-    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${NM_CLEAR / 60}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 보스 체력 ${cpFmt(nmHp())}`;
+      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · ${RUN_MIN}분 안에 쓰러뜨리기 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
+    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${NM_CLEAR / 60}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 성(중간보스 셋·잔몹)과 보스 체력 합 ${cpFmt(nmHp())}`;
     card.appendChild(d);
   }
   const b = btn(guest ? `<b>방장이 열어요</b><small>들어가면 내 도전도 1번 써요 (없으면 보상 없이)</small>`

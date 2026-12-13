@@ -58,7 +58,8 @@ window.ZONES = [
   { id: 'rift1', name: '깨진 밤하늘', base: 55, region: 7, elem: 'all', kinds: ['mote', 'mirror'], pois: ['stones', 'cairn', 'icefall'] },
   { id: 'rift2', name: '별 부스러기 길', base: 56, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'mammoth', 'cairn'], float: true },
   { id: 'rift3', name: '틈의 중심', base: 58, region: 7, elem: 'all', kinds: ['mote', 'mirror', 'shard'], pois: ['stones', 'icefall'], boss: 'rift', float: true },
-  // 악몽의 둥지 (12/12, 종결 보스 — nightmare.js): 길 위의 구역이 아니라 마을 균열 입구에서 눈알 열쇠로만 가요. 별빛 틈 아래 떠 있는 둥근 살덩이 투기장 하나
+  // 악몽의 둥지 (12/12, 종결 보스 — nightmare.js): 길 위의 구역이 아니라 마을 균열 입구에서만 가요. 별빛 틈 아래 떠 있는 둥근 살덩이 투기장 하나
+  // 12/13: 그 앞에 악마의 성(nmkeep.js) — 중간보스 셋을 쓰러뜨려야 둥지로 가는 봉인문이 열려요
   { id: 'nightmare', name: '악몽의 둥지', base: 60, region: 7, elem: 'all', kinds: [], pois: [], float: true, nm: true },
 ];
 window.REGIONS = [{ name: '이끼 숲', verb: '숲을 그리는 중…' }, { name: '안개 늪', verb: '늪을 그리는 중…' }, { name: '붉은 협곡', verb: '협곡을 깎는 중…' }, { name: '서리 고원', verb: '눈을 뿌리는 중…' }, { name: '무너진 성채', verb: '성벽을 쌓는 중…' }, { name: '잿빛 화산', verb: '용암을 붓는 중…' }, { name: '폭풍 첨탑', verb: '구름을 모으는 중…' }, { name: '별빛 틈', verb: '별을 흩뿌리는 중…' },
@@ -743,12 +744,35 @@ window.generateArena = function () {
     lanterns: [], exits: [{ x: -400, y: 0, to: 'town', label: '' }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null,
     plaza: { x: C0.x, y: C0.y, r: 12.5 }, bounds: MAP_BOUNDS, elites: [] };
 };
-// 악몽의 둥지 (12/12, nightmare.js): 별빛 틈 아래 떠 있는 둥근 투기장 하나(반지름 NM_ARENA_R) — 보스는 한가운데(elites[0]),
-// 서쪽 작은 발판(들어온 곳·마을로 나가는 틈)과 좁은 살 다리로 이어져요. 잡몹·상자·등불·이정표 없음
+// 악몽의 둥지 (12/12, nightmare.js): 별빛 틈 아래 떠 있는 둥근 투기장 하나(반지름 NM_ARENA_R) — 보스는 한가운데(elites[0])
+// 12/13 악몽의 성 (nmkeep.js): 둥지 앞에 별빛 허공에 뜬 악마의 성을 세워요. 서쪽 발판 → 도개교 → 안뜰(잔몹) → 성문 통로 → 대전(잔몹, 가운데 길목) →
+// 북쪽 날개 불구덩이(우그라스) · 남쪽 날개 포대(볼그) · 동쪽 기사의 회랑(그노릭) → 회랑 동쪽 끝 봉인문(셋을 다 쓰러뜨리면 열림) → 살 다리 → 둥지(눅타르).
+// 방·통로는 모두 네모(keep.rooms: 가운데 x, y · 반너비 hx, hy), 걸을 수 있는 땅 = 네모들 ∪ 발판 ∪ 다리 ∪ 둥지 (nmkeep.js NmKeep.dist).
+// 배치는 늘 같고 씨앗은 잔몹 무리·장식만 바꿔요 (협동 두 화면이 같은 틀)
 window.NM_ARENA_R = 16.5;
 window.generateNightmare = function (z, seed) {
-  const A = { x: 58, y: 0, r: NM_ARENA_R, main: 1, arena: true }, P = { x: 30.5, y: 0, r: 4.2, main: 0 };
-  return { zone: z, seed, name: '악몽의 둥지', region: 7, nm: { x: A.x, y: A.y, r: A.r }, clearings: [P, A], paths: [[[P.x, P.y], [A.x - A.r + 2, A.y], 1.9]], pois: [], chests: [], lanterns: [],
+  const A = { x: 117, y: 0, r: NM_ARENA_R, main: 1, arena: true }, P = { x: 4.5, y: 0, r: 3.8, main: 0 };
+  const rm = (id, x, y, hx, hy, kind, o) => Object.assign({ id, x, y, hx, hy, kind }, o || {});
+  const rooms = [
+    rm('drawbridge', 12, 0, 4, 1.7, 'bridge'),
+    rm('yard', 25, 0, 9, 8, 'yard', { name: '무너진 안뜰' }),
+    rm('gatehouse', 37, 0, 3.6, 2.4, 'bridge'),
+    rm('hall', 52, 0, 12, 9, 'hall', { name: '핏빛 대전' }),
+    rm('nhall', 52, -13.2, 2.3, 4.6, 'bridge'),
+    rm('pit', 52, -28.4, 10.6, 10.6, 'pit', { name: '불구덩이', boss: 'nkBrute' }),
+    rm('shall', 52, 13.2, 2.3, 4.6, 'bridge'),
+    rm('battery', 52, 28.4, 10.6, 10.6, 'battery', { name: '포대', boss: 'nkGunner' }),
+    rm('ehall', 68.2, 0, 4.6, 2.3, 'bridge'),
+    rm('gallery', 81.5, 0, 9, 8.5, 'gallery', { name: '기사의 회랑', boss: 'nkKnight' }),
+  ];
+  // 봉인문: 회랑 동쪽 벽 가운데 (x는 벽 바로 안쪽) · 문 너머 살 다리가 둥지까지
+  const gate = { x: 90.5, y: 0, hw: 2.1 };
+  // 잔몹 무리: 안뜰 둘 · 대전 셋 · 날개 통로 앞 하나씩 (씨앗으로 섞음)
+  const R = mapRng(seed * 7919 + 4243), pick = a => a[Math.floor(R() * a.length)];
+  const packs = [[21, -3.5], [28, 4], [45, -4.5], [52, 5], [59, -3], [52, -8.5 + 2.6], [52, 8.5 - 2.6], [66, 0]].map(([x, y], i) => ({ x: x + (R() - .5) * 2, y: y + (R() - .5) * 1.6, mix: pick(['imp', 'guard', 'eye', 'mix']), n: i < 5 ? 3 + (R() < .5 ? 1 : 0) : 2 }));
+  return { zone: z, seed, name: '악몽의 성', region: 7, nm: { x: A.x, y: A.y, r: A.r },
+    keep: { rooms, gate, packs, deco: Math.floor(R() * 1e6) },
+    clearings: [P, A], paths: [[[gate.x - .5, gate.y], [A.x - A.r + 2, A.y], 1.9]], pois: [], chests: [], lanterns: [],
     exits: [{ x: P.x - 3.2, y: P.y, to: 'town', label: '등불 나루 (마을)', ox: -1, oy: 0 }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null, bounds: MAP_BOUNDS,
     gaps: [], bridges: [], bossGate: null, float: true, den: null, desert: false, open: false, elites: [{ x: A.x, y: A.y, r: 5 }] };
 };

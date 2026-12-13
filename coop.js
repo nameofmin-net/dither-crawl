@@ -573,7 +573,7 @@
   // 내 둘레에 떨어지는 지형 낙하물(보스방 낙하물·협곡 낙석·첨탑 낙뢰)을 상대 화면에도 같은 자리·같은 시각으로 보내요('haz'). 상대 쪽에서도 그대로 돌고, 맞는 건 저마다 제 캐릭터만
   // (몹 거울은 환경 피해를 안 받아요: game.js envHit·dungeon.js 폭발·광차). 방장 몹 루프(창 B)에서는 그림(pixelfx·소리·불티·흙먼지·돌·금·숫자)도 같이 적어 보내요('fxr').
   // 안 보내는 것: 죽을 때 생기는 것(상대도 그 죽음을 다시 돌려요), 다른 위험에서 생기는 것(낙하물 → 불길처럼 상대 쪽에서도 생겨요), 내 스킬이 만든 것(상대 그림자 세계가 다시 만들어요), 즉사기(따로 'doom')
-  const HAZ = ['flames', 'bombs', 'icicles', 'spikes', 'mists', 'clouds', 'fx', 'dnBombs', 'dnBooms', 'dnCarts', 'dnLines', 'dnPools', 'dnShots', 'dnWebs', 'drOrbs', 'drVoids', 'ogBinds', 'ogWaves'];
+  const HAZ = ['flames', 'bombs', 'icicles', 'spikes', 'mists', 'clouds', 'fx', 'dnBombs', 'dnBooms', 'dnCarts', 'dnLines', 'dnPools', 'dnShots', 'dnWebs', 'drOrbs', 'drVoids', 'ogBinds', 'ogWaves', 'nkHz'];   // nkHz: 악몽의 성 위험 지대 (nmkeep.js)
   const HZ = { d: 0, fx: false, hold: 0, mute: 0, q: [], f: [] };
   function hzMark() { for (const k of HAZ) { const L = G[k]; if (Array.isArray(L)) for (const o of L) if (o && typeof o === 'object' && !o._hz) o._hz = 1; } }   // 지금 있는 건 다 '본 것'
   function hzTake() {
@@ -676,7 +676,7 @@
     if (S.guest) send({ t: 'mst', L: stockPkt(G.merch.stock) });
   }
   const coopK = () => G.rift ? COOP_HP_RIFT : COOP_HP;
-  const coopHp = e => { if (e._coHp || e.yard || e.nm) return; const K = coopK(); e._coHp = K; const k = e.hp / e.maxHp; e.maxHp = Math.round(e.maxHp * K); e.hp = Math.round(e.maxHp * k); };   // 둘일 때 몹 체력(보스·수호자도)
+  const coopHp = e => { if (e._coHp || e.yard || e.nm || e.nmk) return; const K = coopK(); e._coHp = K; const k = e.hp / e.maxHp; e.maxHp = Math.round(e.maxHp * K); e.hp = Math.round(e.maxHp * k); };   // 둘일 때 몹 체력(보스·수호자도)
   const coopHpOff = e => { if (!e._coHp) return; const k = e.hp / e.maxHp; e.maxHp = Math.max(1, Math.round(e.maxHp / e._coHp)); e.hp = Math.max(e.state === 'dead' ? 0 : 1, Math.round(e.maxHp * k)); e._coHp = 0; e._sent = 0; };   // 친구가 떨어지면 원래 체력으로
   const coopHpOffAll = () => { try { for (const e of G.enemies) coopHpOff(e); } catch (e) {} };
   const dropPkt = d => ({ id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, hop: d.hop, gold: d.gold, idsc: d.idsc, item: d.item || null });

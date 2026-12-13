@@ -58,6 +58,7 @@ const OBSTACLES = [];   // pillars and boulders inside the open ground: { x, y, 
 // signed distance to the edge of the trails and clearings: negative inside, positive in the forest
 function mapDist(x, y) {
   if (MAP.sea && window.DN) return DN.seaDist(x, y);   // 검은 돛 해적선: 땅은 배 모양, 그 밖은 모두 바다 (dungeon.js)
+  if (MAP.keep && window.NmKeep) return NmKeep.dist(x, y);   // 악몽의 성: 네모 방·통로 + 둥지 (nmkeep.js)
   return wetCut(x, y, trailDist(x, y));
 }
 function trailDist(x, y) {
@@ -4810,7 +4811,7 @@ function hud() {
   const z = MAP.zone, opened = G.chests.filter(c => c.open).length, found = MAP.pois.filter(p => p.found).length;
   // 12/2 PC UI: 지도 밑 구역 띠 — 이름 한 줄(굵게) + 레벨·남은 적·발견·상자 한 줄 (폰은 #mzone이 따로)
   const inf = MAP.town ? `<b>${TOWN_NAME}</b><small>마을 · 상인 앞에서 F · 길 끝으로 숲</small>`
-    : MAP.nm ? `<b>${ZONES[z].name}</b><small>종결 보스 · 즉사 패턴 넷 · 서쪽 틈으로 마을</small>`
+    : MAP.nm ? (MAP.keep ? `<b>악몽의 성</b><small>${window.NmKeep && NmKeep.gateOpen() ? '봉인문 열림 · 동쪽 둥지에 잠들지 않는 눈' : `중간보스 ${3 - ((MAP.keep._left != null ? MAP.keep._left : 3))}/3 · 셋을 쓰러뜨리면 봉인문이 열려요`} · 서쪽 도개교로 마을</small>` : `<b>${ZONES[z].name}</b><small>종결 보스 · 즉사 패턴 넷 · 서쪽 틈으로 마을</small>`)
     : `<b>${G.rift ? `균열 ${G.rift.depth}층 · ` : ''}구역 ${z + 1} ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}${G.rift && G.rift.cleared ? ' · 수호자 처치' : ''} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}</small>`;
   if (inf !== hudInfoS) { hudInfoS = inf; $('info').innerHTML = inf; }
   setT($('gold'), String(C.gold));
@@ -4824,7 +4825,7 @@ function zoneTitle(z) {
   const el = $('zonetitle'); if (!el) return;
   const reg = z < 0 ? null : REGIONS[ZONES[z].region || 0];
   el.innerHTML = z < 0 ? `<small>마을</small><b>${TOWN_NAME}</b><em>상인 앞에서 F</em>`
-    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>${ZONES[z].name}</b><em>잠들지 않는 눈이 기다려요 · 즉사 패턴 넷</em>`
+    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>악몽의 성</b><em>중간보스 셋 · 봉인문 너머 둥지에 잠들지 않는 눈</em>`
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
@@ -13975,7 +13976,7 @@ const VOID_PAL = ['#1a0d33', '#3d1f73', '#6a3bc4', '#9b6bff', '#c9a8ff', '#efe2f
 const pickLine = a => a[Math.floor(Math.random() * a.length)];
 const goblinNote = () => { toast('<b>보물 고블린</b>이 어딘가에 나타났어요<small>도망치기 전에 잡으면 보물이 쏟아져요</small>', 3); sound('drop4'); };   // 협동 친구 화면에도 (coop.js evShow)
 function evRoll() {
-  if (MAP.town || MAP.cave) { G.curse = null; G.merch = null; return; }   // 마을·프롤로그 동굴: 이벤트 없음
+  if (MAP.town || MAP.cave || MAP.nm) { G.curse = null; G.merch = null; return; }   // 마을·프롤로그 동굴·악몽의 성: 이벤트 없음 (보물 고블린·상인·저주 상자)
   const z = MAP.zone, far = MAP.clearings.filter(c => !c.pocket && Math.hypot(c.x - G.player.x, c.y - G.player.y) > 14);
   if (Math.random() < .15 && far.length) {   // 보물 고블린: 지역에 들어올 때 15%
     const c = far[Math.floor(Math.random() * far.length)];
@@ -16400,6 +16401,7 @@ function bossDown(e) {
   C.bossKillsBy = C.bossKillsBy || {}; const bk = e.riftWard ? 'riftward' : e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
   const nth = C.bossKillsBy[bk];
   if (e.nm && window.Nightmare) { Nightmare.down(e, nth); return; }   // 악몽 보스: 제 보상 (nightmare.js)
+  if (e.nkb && window.NmKeep && NmKeep.down) { NmKeep.down(e, nth); return; }   // 악몽의 성 중간보스: 제 보상 (nmkeep.js)
   // 고유: 처치마다 같은 확률(B.uqChance), 보장 드랍은 없음
   C.uqGot = C.uqGot || {};
   // each boss has its own set: a roll picks one, preferring ones you have not found

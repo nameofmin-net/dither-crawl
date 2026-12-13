@@ -134,6 +134,18 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   const b = await Gp.evaluate(() => { const e = G.enemies.find(e => e.nm); return { left: Nightmare.left(), paid: Nightmare._t.RUN().paid, hp: e && e.maxHp, net: e && e.net, kind: e && e.kind, end: Nightmare._t.RUN().end }; });
   ok(a.left === 2 && b.left === 2 && b.paid, `둘 다 이번 주 도전 1번씩 (방장 ${a.left}/3, 친구 ${b.left}/3)`);
   ok(b.net && b.kind === 'nightmare' && b.hp === a.hp && !a.co, `친구 쪽 보스는 거울 · 체력 같음·협동 배율 없음 (${a.hp})`);
+  // 2-1. 악몽의 성 (nmkeep.js): 중간보스 셋은 친구 쪽에 거울 · 협동 배율 없음 · 봉인문은 둘 다 닫혔다가 셋을 쓰러뜨리면 둘 다 열림
+  const ka = await H.evaluate(() => G.enemies.filter(e => e.nkb).map(e => [e.nkb, e.maxHp, !!e._coHp]));
+  const kb = await Gp.evaluate(() => G.enemies.filter(e => e.nkb).map(e => [e.nkb, e.maxHp, !!e.net]));
+  ok(ka.length === 3 && kb.length === 3 && ka.every((q, i) => !q[2] && kb.find(r => r[0] === q[0] && r[1] === q[1] && r[2])), `성 중간보스 셋 거울 · 체력 같음·협동 배율 없음 (${ka.map(q => q[0]).join(', ')})`);
+  ok(await H.evaluate(() => DOOR_SHUT && !NmKeep.gateOpen()) && await Gp.evaluate(() => DOOR_SHUT && !NmKeep.gateOpen()), '봉인문: 둘 다 닫힘');
+  const sh0 = await Gp.evaluate(() => C.riftShards || 0);
+  await H.evaluate(() => { for (const e of G.enemies.filter(e => e.nkb)) { e.hp = 1; killEnemy(e); } });
+  await until(Gp, () => NmKeep.gateOpen() && !DOOR_SHUT, '친구 쪽 봉인문 열림', 15000);
+  await sleep(2000);
+  ok(await H.evaluate(() => NmKeep.gateOpen() && !DOOR_SHUT) && await Gp.evaluate(() => NmKeep.gateOpen() && !DOOR_SHUT && !G.enemies.some(e => e.nkb && e.state !== 'dead')), '셋을 쓰러뜨리면 둘 다 봉인문 열림');
+  const sh1 = await Gp.evaluate(() => C.riftShards || 0);
+  ok(sh1 - sh0 === 45, `친구도 중간보스마다 제 보상 (균열 조각 +${sh1 - sh0})`);
   // 3. 깨우기 · 패턴: 방장이 건 내려찍기가 친구 화면에도, 친구는 제 자리만 판정
   await H.evaluate(() => { const A = MAP.nm; G.player.x = A.x - 9; G.player.y = A.y - 2; window.__d = []; Nightmare._god = n => __d.push(n); });
   await Gp.evaluate(() => { const A = MAP.nm; G.player.x = A.x - 9; G.player.y = A.y + 3; window.__d = []; Nightmare._god = n => __d.push(n); });
@@ -177,9 +189,9 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await H.evaluate(() => { Nightmare._god = null; const e = G.enemies.find(e => e.nm); e.nmF.cd = 1e9; G.player.hp = 0; G.over = true; });
   await Gp.evaluate(() => { Nightmare._god = null; G.player.hp = 0; G.over = true; });
   await sleep(5500);
-  const wa = await H.evaluate(() => { const P = MAP.clearings[0], e = G.enemies.find(e => e.nm); return { over: G.over, at: Math.hypot(G.player.x - P.x, G.player.y - P.y) < 5, hp: e.hp / e.maxHp, st: e.state }; });
-  const wb = await Gp.evaluate(() => { const P = MAP.clearings[0]; return { over: G.over, at: Math.hypot(G.player.x - P.x, G.player.y - P.y) < 5 }; });
-  ok(!wa.over && wa.at && !wb.over && wb.at && wa.hp === 1 && wa.st === 'sleep', `전멸 → 둘 다 입구에서 다시·보스 처음부터 (${JSON.stringify(wa)} ${JSON.stringify(wb)})`);
+  const wa = await H.evaluate(() => { const P = Nightmare.entry(), g = MAP.keep.gate, e = G.enemies.find(e => e.nm); return { over: G.over, at: Math.hypot(G.player.x - P[0], G.player.y - P[1]) < 5 && Math.abs(G.player.x - g.x) < 5, hp: e.hp / e.maxHp, st: e.state }; });
+  const wb = await Gp.evaluate(() => { const P = Nightmare.entry(), g = MAP.keep.gate; return { over: G.over, at: Math.hypot(G.player.x - P[0], G.player.y - P[1]) < 5 && Math.abs(G.player.x - g.x) < 5 }; });
+  ok(!wa.over && wa.at && !wb.over && wb.at && wa.hp === 1 && wa.st === 'sleep', `전멸 → 둘 다 봉인문 안쪽에서 다시·보스 처음부터 (${JSON.stringify(wa)} ${JSON.stringify(wb)})`);
   const ea = await H.evaluate(() => Nightmare._t.RUN().end - Date.now()), eb = await Gp.evaluate(() => Nightmare._t.RUN().end - Date.now());
   ok(Math.abs(ea - eb) < 3000, `남은 시간 맞춤 (방장 ${Math.round(ea / 1000)}초 · 친구 ${Math.round(eb / 1000)}초)`);
   ok(errs.h.length === 0 && errs.g.length === 0, `페이지 오류 0 (방장 ${errs.h.length}, 친구 ${errs.g.length})`);

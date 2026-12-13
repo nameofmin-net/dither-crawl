@@ -752,7 +752,7 @@ window.generateArena = function () {
 window.NM_ARENA_R = 16.5;
 window.generateNightmare = function (z, seed) {
   // 12/13 파티로 도니 넓게: 방은 예전의 1.25~1.4배, 통로는 폭 5~6칸 (판 MAP_BOUNDS x −6~153 · y ±45 안에)
-  const A = { x: 134.5, y: 0, r: NM_ARENA_R, main: 1, arena: true }, P = { x: 11, y: 0, r: 4, main: 0 };
+  const A = { x: 134.5, y: 0, r: NM_ARENA_R, main: 1, arena: true }, P = { x: 12, y: 0, r: 4, main: 0 };   // 12/13: 빈터가 도개교(14.8~)와 1칸 넘게 겹쳐야 길이 뚫려요(빈터 가장자리는 노이즈로 ±.8 흔들림)
   const rm = (id, x, y, hx, hy, kind, o) => Object.assign({ id, x, y, hx, hy, kind }, o || {});
   const rooms = [
     rm('drawbridge', 19, 0, 4.2, 2.6, 'bridge', { along: 'x' }),

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 악몽 보상 상자 (nmbox.js) 시험·사진 (헤드리스 훈련장, 둥지·성 맵)
+//   node tools/nmshot/box.js walk              입구에서 걸어서 방마다·둥지까지 닿는지 (봉인문 닫힘·열림)
 //   node tools/nmshot/box.js test              중간보스 → 작은 상자만 · 눅타르 → 큰 상자 · 열기(보상 8개) · 가방 꽉 참 · 팔기·버리기 막기 · 굴림 분포(고유 0.375%)
 //   node tools/nmshot/box.js shot 폴더         가방에 든 상자 + 설명 카드, 여는 순간 몇 장(작은·큰·고유)
 //   node tools/nmshot/box.js gif 폴더 [s|b|u]  여는 연출 움짤(25fps, 가운데 600×540): s 작은 상자 · b 큰 상자 · u 큰 상자에 고유
@@ -53,6 +54,44 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
   await page.waitForFunction(() => typeof G !== 'undefined' && G.player && window.TRAINING && window.NmKeep && window.NmBox);
   console.log(JSON.stringify(await page.evaluate(SETUP)));
   const cnt = k => page.evaluate(k => C.bag.filter(it => it && it.base === k).length, k);
+  if (mode === 'walk') {   // 걸어서 닿는지: 입구에서 .25칸 격자로 퍼져 방마다·둥지까지
+    const r = await page.evaluate(() => {
+      const reach = () => {
+        const S = .25, X0 = -6, X1 = 154, Y0 = -46, Y1 = 46, NX = Math.round((X1 - X0) / S), NY = Math.round((Y1 - Y0) / S), seen = new Uint8Array(NX * NY), q = [];
+        const C0 = MAP.clearings[0], P = [C0.x, C0.y], id = (x, y) => Math.round((y - Y0) / S) * NX + Math.round((x - X0) / S);
+        const i0 = id(P[0], P[1]); seen[i0] = 1; q.push(i0);
+        while (q.length) { const i = q.pop(), ix = i % NX, iy = (i / NX) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const jx = ix + dx, jy = iy + dy; if (jx < 0 || jy < 0 || jx >= NX || jy >= NY) continue; const j = jy * NX + jx; if (seen[j]) continue; if (!canStand(X0 + jx * S, Y0 + jy * S, .3)) continue; seen[j] = 1; q.push(j); } }
+        const ok = (x, y) => { for (let dx = -1; dx <= 1; dx += .25) for (let dy = -1; dy <= 1; dy += .25) if (seen[id(x + dx, y + dy)]) return true; return false; };
+        const out = {}; for (const rm of MAP.keep.rooms) out[rm.id] = ok(rm.x, rm.y); out.nest = ok(MAP.nm.x - 6, MAP.nm.y); return out;
+      };
+      NmKeep.gateTick && NmKeep.gateTick(.1);
+      const shut = reach();
+      for (const e of G.enemies.filter(e => e.nkb)) { e.hp = 1; killEnemy(e); }
+      for (let k = 0; k < 30; k++) NmKeep.gateTick(.1);   // 살막이 찢어지며 열리는 1.6초
+      const open = reach();
+      return { shut, open, gate: NmKeep.gateOpen(), DOOR_SHUT };
+    });
+    console.log(JSON.stringify(r));
+    const want = Object.keys(r.open).every(k => r.open[k]) && Object.keys(r.shut).every(k => k === 'nest' ? !r.shut[k] : r.shut[k]);
+    ok(want, '빈터(입구)에서 걸어서: 봉인문이 닫혀 있으면 방은 다 닿고 둥지는 못 감, 열리면 둥지까지');
+    // 진짜로 걸어 보기(손가락 조이스틱 방향): 입구 → 안뜰 → 성문 → 대전 → 불구덩이 → 대전 → 포대 → 대전 → 회랑 → 봉인문 → 둥지
+    const legs = await page.evaluate(() => {
+      for (const e of G.enemies) if (!e.nm) { e.hp = 1; e.state = 'dead'; }
+      const C0 = MAP.clearings[0], g = MAP.keep.gate, A = MAP.nm, p = G.player; p.x = C0.x + 1.6; p.y = C0.y + .4; G.paused = false;
+      const R = id => MAP.keep.rooms.find(r => r.id === id);
+      const way = [['안뜰', 34, 0], ['성문', R('gatehouse').x, 0], ['대전', 66, 0], ['북 통로', 66, -13.5], ['불구덩이', 66, -27], ['대전', 66, 0], ['남 통로', 66, 13.5], ['포대', 66, 27], ['대전', 66, 0], ['동 통로', R('ehall').x, 0], ['회랑', 98.5, 0], ['봉인문 안', g.x + 3, g.y], ['둥지', A.x - A.r + 3, A.y]];
+      const out = [];
+      for (const [nm, tx, ty] of way) {
+        let k = 0;
+        for (; k < 60 * 20; k++) { const dx = tx - p.x, dy = ty - p.y, l = Math.hypot(dx, dy); if (l < .8) break; const wx = dx / l, wy = dy / l; touch.move = [(wx - wy) / 2, (wx + wy) / 2]; __tick(1000 / 60); }
+        out.push([nm, k < 60 * 20, +(k / 60).toFixed(1), +p.x.toFixed(1), +p.y.toFixed(1)]);
+        if (k >= 60 * 20) break;
+      }
+      touch.move = [0, 0];
+      return out;
+    });
+    for (const l of legs) ok(l[1], `걸어서 ${l[0]}까지 ${l[2]}초 (${l[3]}, ${l[4]})`);
+  }
   if (mode === 'test') {
     // 1. 중간보스: 작은 상자 하나만 (골드·장비·균열 조각 없음)
     const a = await page.evaluate(() => {

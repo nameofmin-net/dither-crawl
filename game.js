@@ -3579,8 +3579,8 @@ function cpEhp(st = ST, L = C.level) {
   take *= (1 - .1 * pasOn('th_p_arm')) * (hasShield() ? 1 - .1 * pasOn('sl_p_mate') : 1) * (1 - Math.min(.4, .08 * pasOn('fs_p_body')));
   return st.maxHp / Math.max(.03, take);
 }
-// 보이는 숫자는 자릿수를 잘라 반올림(12/13 사용자: "단위를 100의 자리로 자르고 반올림"): 1000부터 백 단위, 그 아래(Lv35쯤까지)는 십 단위(가장 작아도 10)
-const cpRound = v => v < 1000 ? Math.max(10, Math.round(v / 10) * 10) : Math.round(v / 100) * 100;
+// 보이는 숫자(12/13 사용자: "모두 1/10"): 예전(CP_K 2) 숫자의 1/10을 정수로 반올림만 — 자릿수 자르기 없음
+const cpRound = v => Math.max(1, Math.round(v));
 function combatPower(st = ST, L = C.level) { const a = cpAtk(st), h = cpEhp(st, L), raw = CP_K * Math.sqrt(a * h); return { atk: a, ehp: h, raw, cp: cpRound(raw) }; }
 const cpFmt = v => Math.round(v).toLocaleString('ko-KR');
 // 균열 권장 전투력: 그 층 정예를 CP_KILL초 안에 잡고, 그 층 보스(Lv+2, 한 방 BOSS_DMG_ELSE배)에게 CP_HITS대 맞아도 버티는 만큼.

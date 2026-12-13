@@ -2487,13 +2487,13 @@ html.touch #town .rrow { grid-template-columns: 40px 1fr; } html.touch #town .rr
 html.touch #town .riftb > div { overflow: hidden; } html.touch #town .riftb > div.rscroll { overflow-y: auto; }
 html.touch #town .riftb > div.rcol1 { overflow-y: auto; overscroll-behavior: contain; }   /* 12/13 폰: 왼쪽 칸이 넘치면 내려 보게(악몽의 성 탭의 차례 넷·버튼) */
 #town .thead .rtabs { display: flex; gap: 4px; align-self: center; margin-left: 6px; }   /* 12/13 탭: 균열 | 악몽의 성 */
-#town .thead .rtabs button { height: 26px; min-width: 0; padding: 0 12px !important; font-size: 12px; font-family: Galmuri11, sans-serif; color: #9a8462 !important; background: #1a1208 !important; border: 1px solid #3a2c18 !important; box-shadow: none !important; cursor: pointer; opacity: .85; }
+#town .thead .rtabs button { height: 34px; min-width: 0; padding: 0 18px !important; font-size: 15px; font-family: Galmuri14, sans-serif; color: #9a8462 !important; background: #1a1208 !important; border: 1px solid #3a2c18 !important; box-shadow: none !important; cursor: pointer; opacity: .85; }
 #town .thead .rtabs button:hover { color: #ffe6b0 !important; border-color: #8a6a3a !important; opacity: 1; }
 #town .thead .rtabs button.on { color: #fff0c8 !important; background: #5a3e18 !important; border-color: #e8c870 !important; box-shadow: inset 0 -3px 0 #e8c870 !important; opacity: 1; }
 #town .thead .rtabs button.nm:hover { color: #ffd0ea !important; border-color: #8a3a6e !important; }
 #town .thead .rtabs button.nm.on { color: #ffe0f0 !important; background: #5a1640 !important; border-color: #ff7ac0 !important; box-shadow: inset 0 -3px 0 #ff7ac0 !important; }
-#town .thead .money.nmw { color: #ffb0dc; }
-html.touch #town .thead .rdesc { display: none; }
+#town .thead .money.nmw { color: #ffb0dc; font-size: 15px; font-family: Galmuri14, sans-serif; }
+html.touch #town .thead .rdesc { display: none; } html.touch #town .thead .rtabs button { height: 30px; padding: 0 12px !important; }
 html.touch #town .rcardbox { grid-template-columns: 56px 1fr; padding: 8px 10px; } html.touch #town .rcardbox canvas { width: 56px; height: 75px; }
 html.touch #town .rtitle { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
 html.touch #town .rshop { grid-template-columns: 1fr 1fr; } html.touch #town button.rcard { min-height: 72px; padding: 5px 4px 4px !important; } html.touch #town .rcard img.ic { width: 28px; height: 28px; }

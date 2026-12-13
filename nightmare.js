@@ -1356,33 +1356,39 @@ function tab({ col, btn, el, h3, hint, guest, co }) {
 function tabCss() {
   if ($('nmpcss')) return;
   const st = document.createElement('style'); st.id = 'nmpcss'; st.textContent = `
-.nmrows { display: flex; flex-direction: column; gap: 0; margin: 2px 0 6px; }
-.nmrow { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 36px; box-sizing: border-box; border: 1px solid #4a1e3e; background: rgba(30, 4, 22, .55); }
+.nmrows { display: flex; flex-direction: column; gap: 0; margin: 2px 0 8px; }
+.nmrow { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 50px; box-sizing: border-box; border: 1px solid #4a1e3e; background: rgba(30, 4, 22, .55); }
 .nmrow.first { border-color: #c04a8a; background: rgba(90, 14, 58, .6); }
-.nmrow .no { flex: none; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; border: 1px solid #8a3a6e; color: #ffb0dc; font-size: 12px; font-family: Galmuri11, sans-serif; }
-.nmrow .nn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.nmrow .nn b { font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #f6c8e2; white-space: nowrap; }
-.nmrow .nn small { font-size: 10px; font-family: Galmuri9, sans-serif; color: #b892aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nmrow .no { flex: none; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid #8a3a6e; color: #ffb0dc; font-size: 15px; font-family: Galmuri14, sans-serif; }
+.nmrow .nn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nmrow .nn b { font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #f6c8e2; white-space: nowrap; }
+.nmrow .nn small { font-size: 12px; font-family: Galmuri11, sans-serif; color: #b892aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nmrow.nest { border-color: #8a2a4a; } .nmrow.nest .nn b { color: #ff9ad0; }
 .nmrow .nr { display: flex; align-items: center; gap: 5px; flex: none; }
-.nmrow .nr em { font-style: normal; padding: 0 4px; border: 1px solid #6a4a5a; color: #a88898; font-size: 10px; font-family: Galmuri9, sans-serif; } .nmrow .nr em.go { border-color: #c04a8a; color: #ffb0dc; }
-.nmarrow { text-align: center; color: #8a3a6e; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 12px; }
-.nmcard { margin: 0 0 6px; padding: 7px 9px; background: rgba(40, 6, 30, .7); border: 1px solid #6a2456; }
-.nmcard > b { display: block; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #ff9ad0; }
-.nmcard ul { margin: 4px 0 0; padding: 0 0 0 14px; } .nmcard li { font-size: 12px; font-family: Galmuri11, sans-serif; color: #d8b8cc; margin: 2px 0; } .nmcard li em { font-style: normal; color: #ffd0ea; }
-.nmcard .nmcp { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; margin-top: 7px; padding: 4px 6px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); }
-.nmcard .nmcp .k { font-size: 10px; font-family: Galmuri9, sans-serif; color: #b8d8a8; }
-.nmcard .nmcp b { display: block; margin: 0; text-align: right; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #c8f0a8; font-variant-numeric: tabular-nums; }
-.nmcard .nmcp b.so { font-size: 12px; font-family: Galmuri11, sans-serif; color: #8fb87a; }
+.nmrow .nr em { font-style: normal; padding: 1px 5px; border: 1px solid #6a4a5a; color: #a88898; font-size: 12px; font-family: Galmuri11, sans-serif; } .nmrow .nr em.go { border-color: #c04a8a; color: #ffb0dc; }
+.nmarrow { text-align: center; color: #8a3a6e; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 14px; }
+.nmcard { margin: 0 0 8px; padding: 10px 12px; background: rgba(40, 6, 30, .7); border: 1px solid #6a2456; }
+.nmcard > b { display: block; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #ff9ad0; }
+.nmcard ul { margin: 6px 0 0; padding: 0 0 0 16px; } .nmcard li { font-size: 15px; font-family: Galmuri14, sans-serif; line-height: 1.35; color: #d8b8cc; margin: 4px 0; } .nmcard li em { font-style: normal; color: #ffd0ea; }
+.nmcard .nmcp { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; margin-top: 10px; padding: 6px 8px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); }
+.nmcard .nmcp .k { font-size: 12px; font-family: Galmuri11, sans-serif; color: #b8d8a8; }
+.nmcard .nmcp b { display: block; margin: 0; text-align: right; font-size: 24px; font-family: Galmuri11, sans-serif; font-weight: normal; color: #c8f0a8; font-variant-numeric: tabular-nums; }
+.nmcard .nmcp b.so { font-size: 15px; font-family: Galmuri14, sans-serif; color: #8fb87a; }
 .nmcard .nmcp b.me { color: #fff6dc; }
-.nmcard .nmcp .bar { grid-column: 1 / -1; height: 5px; margin-top: 2px; background: #1e2418; border: 1px solid #3a5a2a; } .nmcard .nmcp .bar u { display: block; height: 100%; background: linear-gradient(90deg, #4a9a3a, #9be27a); }
-.nmcard .nmcp small { grid-column: 1 / -1; font-size: 10px; font-family: Galmuri9, sans-serif; color: #8fc070; }
+.nmcard .nmcp .bar { grid-column: 1 / -1; height: 7px; margin-top: 3px; background: #1e2418; border: 1px solid #3a5a2a; } .nmcard .nmcp .bar u { display: block; height: 100%; background: linear-gradient(90deg, #4a9a3a, #9be27a); }
+.nmcard .nmcp small { grid-column: 1 / -1; font-size: 12px; font-family: Galmuri11, sans-serif; color: #8fc070; }
 .nmcard .nmcp.low { border-color: #a04a3a; background: rgba(140, 40, 30, .18); } .nmcard .nmcp.low b { color: #ff8a7a; } .nmcard .nmcp.low b.so { color: #c07a70; } .nmcard .nmcp.low b.me { color: #ffd0c4; } .nmcard .nmcp.low small, .nmcard .nmcp.low .k { color: #e8b0a0; }
 .nmcard .nmcp.low .bar u { background: linear-gradient(90deg, #9a3a2a, #e27a6a); }
-#town button.waybtn.rgo.nmgo { margin-top: 0; border-color: #c04a8a !important; background: linear-gradient(#7a1e4e 0% 20%, #661a42 20% 50%, #521434 50% 80%, #3e0e28 80% 100%) !important; }
-#town button.waybtn.rgo.nmgo small { color: #f0c0dc; }
+#town button.waybtn.rgo.nmgo { margin-top: 0; min-height: 64px; border-color: #c04a8a !important; background: linear-gradient(#7a1e4e 0% 20%, #661a42 20% 50%, #521434 50% 80%, #3e0e28 80% 100%) !important; }
+#town button.waybtn.rgo.nmgo b { font-size: 24px; font-family: Galmuri11, sans-serif; font-weight: normal; }
+#town button.waybtn.rgo.nmgo small { font-size: 12px; font-family: Galmuri11, sans-serif; color: #f0c0dc; }
 #town button.waybtn.rgo.nmgo:hover:not(:disabled) { border-color: #ffb0dc !important; }
-html.touch .nmcard li { font-size: 10px; font-family: Galmuri9, sans-serif; } html.touch .nmrow { min-height: 30px; padding: 2px 6px; }`; document.head.appendChild(st);
+html:not(.touch) #town .tbody.riftb.t-nm { grid-template-columns: 320px minmax(0, 1fr) 288px; }
+html.touch .nmcard li { font-size: 12px; font-family: Galmuri11, sans-serif; margin: 2px 0; } html.touch .nmcard > b { font-size: 15px; font-family: Galmuri14, sans-serif; }
+html.touch .nmrow { min-height: 38px; padding: 3px 8px; } html.touch .nmrow .nn b { font-size: 15px; font-family: Galmuri14, sans-serif; } html.touch .nmrow .nn small { font-size: 10px; font-family: Galmuri9, sans-serif; }
+html.touch .nmrow .no { width: 20px; height: 20px; font-size: 12px; font-family: Galmuri11, sans-serif; } html.touch .nmrow .nr em { font-size: 10px; font-family: Galmuri9, sans-serif; } html.touch .nmarrow { font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 10px; }
+html.touch #town button.waybtn.rgo.nmgo { min-height: 0; } html.touch #town button.waybtn.rgo.nmgo b { font-size: 15px; font-family: Galmuri14, sans-serif; } html.touch #town button.waybtn.rgo.nmgo small { font-size: 10px; font-family: Galmuri9, sans-serif; }
+html.touch .nmcard .nmcp b { font-size: 15px; font-family: Galmuri14, sans-serif; } html.touch .nmcard .nmcp b.so { font-size: 12px; font-family: Galmuri11, sans-serif; } html.touch .nmcard .nmcp .k, html.touch .nmcard .nmcp small { font-size: 10px; font-family: Galmuri9, sans-serif; }`; document.head.appendChild(st);
 }
 
 /* ---------- 나가기 확인 (12/13 사용자: "나갈때 정말 나갈거냐고 물어보기") ----------
@@ -1419,17 +1425,17 @@ addEventListener('keydown', ev => { leaveKey(ev); }, true);
 function leaveCss() {
   if ($('nmleavecss')) return;
   const st = document.createElement('style'); st.id = 'nmleavecss'; st.textContent = `
-#nmleave { position: fixed; inset: 0; z-index: 97; display: flex; align-items: center; justify-content: center; background: rgba(10, 0, 8, .55); opacity: 0; transition: opacity .15s; }
+#nmleave { position: fixed; inset: 0; z-index: 97; display: flex; align-items: center; justify-content: center; background: rgba(10, 0, 8, .6); opacity: 0; transition: opacity .15s; }
 #nmleave.on { opacity: 1; }
-#nmleave .bx { max-width: min(440px, 92vw); padding: 16px 20px 14px; text-align: center; border: 2px solid #c04a8a; background: #24081a; box-shadow: 0 0 0 1px #000, 0 8px 0 6px rgba(0,0,0,.5); }
-#nmleave b { display: block; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #ffb0dc; }
-#nmleave p { margin: 8px 0 0; font-size: 12px; font-family: Galmuri11, sans-serif; color: #f0d8e6; } #nmleave p em { font-style: normal; color: #ff7a7a; }
-#nmleave small { display: block; margin-top: 6px; font-size: 10px; font-family: Galmuri9, sans-serif; color: #b892aa; }
-#nmleave .row { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
-#nmleave button { min-width: 112px; height: 34px; padding: 0 12px; cursor: pointer; font-size: 12px; font-family: Galmuri11, sans-serif; color: #f6e6ee; background: #3a1430; border: 1px solid #8a3a6e; }
+#nmleave .bx { max-width: min(640px, 94vw); padding: 24px 30px 20px; text-align: center; border: 3px solid #c04a8a; background: #24081a; box-shadow: 0 0 0 1px #000, 0 10px 0 8px rgba(0,0,0,.5); }
+#nmleave b { display: block; font-size: 30px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #ffb0dc; }
+#nmleave p { margin: 14px 0 0; font-size: 15px; font-family: Galmuri14, sans-serif; color: #f0d8e6; } #nmleave p em { font-style: normal; color: #ff7a7a; }
+#nmleave small { display: block; margin-top: 8px; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 1.4; color: #b892aa; }
+#nmleave .row { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+#nmleave button { min-width: 160px; height: 48px; padding: 0 16px; cursor: pointer; font-size: 15px; font-family: Galmuri14, sans-serif; color: #f6e6ee; background: #3a1430; border: 2px solid #8a3a6e; }
 #nmleave button.go { background: #5a1420; border-color: #e0504a; color: #ffd8d0; } #nmleave button:hover { filter: brightness(1.2); }
-#nmleave kbd { font-size: 10px; font-family: Galmuri9, sans-serif; opacity: .7; }
-html.touch #nmleave button { height: 44px; }`; document.head.appendChild(st);
+#nmleave kbd { font-size: 12px; font-family: Galmuri11, sans-serif; opacity: .7; }
+html.touch #nmleave b { font-size: 24px; font-family: Galmuri11, sans-serif; } html.touch #nmleave button { height: 52px; min-width: 140px; }`; document.head.appendChild(st);
 }
 
 // 지도 밑 구역 띠·도착 글 (game.js updateHud·zoneTitle)

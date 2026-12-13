@@ -43,7 +43,7 @@ const CLOCK = `(() => {
   const info = await page.evaluate(() => {
     window.__noInt = true; TRAINING.n = 0;
     const z = ZONES.findIndex(Z => Z.nm); C.zone = z; window.MAP = generateZone(z, 7);
-    bake(); G.nmGo = true; respawn(true, Nightmare.entry()); G.drops = []; G.curse = null; G.merch = null; G.gob = null;
+    bake(); G.nmGo = true; if (!Nightmare.run()) Nightmare._t.newRun(null, true); respawn(true, Nightmare.entry()); G.drops = []; G.curse = null; G.merch = null; G.gob = null;
     const e = G.enemies.find(q => q.nm);
     return { z, n: G.enemies.length, boss: !!e, hp: e && e.maxHp, VW, VH };
   });
@@ -126,14 +126,14 @@ const CLOCK = `(() => {
     const e = G.enemies.find(q => q.nm), before = Nightmare._t.RUN().end;
     e.hp = e.maxHp * .4; G.player.hp = 0; G.over = true;
     for (let k = 0; k < 60 * 3.5; k++) __tick(1000 / 60);
-    const A = MAP.clearings[0];
-    return { over: G.over, atEntry: Math.hypot(G.player.x - A.x, G.player.y - A.y) < 4.5, bossHp: e.hp / e.maxHp, state: e.state, sameEnd: Nightmare._t.RUN().end === before };
+    const A = Nightmare.entry();   // 둥지 던전: 깨진 봉인문 바로 안쪽 (12/13)
+    return { over: G.over, atEntry: Math.hypot(G.player.x - A[0], G.player.y - A[1]) < 4.5, bossHp: e.hp / e.maxHp, state: e.state, sameEnd: Nightmare._t.RUN().end === before };
   });
   console.log('wipe', JSON.stringify(wipe));
   // 이번 주 3번
   const week = await page.evaluate(() => { C.nmWk = null; const a = Nightmare.left(); Nightmare._t.spend(); Nightmare._t.spend(); const b = Nightmare.left(); Nightmare._t.spend(); const c = Nightmare.left(), d = Nightmare._t.spend(); return { a, b, c, d }; });
   console.log('week', JSON.stringify(week));
-  // 30분 지나면 마을로
+  // 판 시간(60분)이 다 되면 마을로
   const tu = await page.evaluate(() => { Nightmare._t.RUN().end = Date.now() - 1; for (let k = 0; k < 120; k++) __tick(1000 / 60); return { changing: !!G.changing, zone: C.zone }; });
   console.log('time up', JSON.stringify(tu));
   if (SHOT) await page.screenshot({ path: path.join(out, 'timeup.png') });

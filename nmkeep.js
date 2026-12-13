@@ -2,6 +2,10 @@
 /* nmkeep.js — 악몽의 성 (12/13): 악몽의 둥지 앞, 별빛 허공에 떠 있는 악마의 성 · 잔몹 · 중간보스 셋 · 봉인문
    사용자: "악몽 중간보스 3마리 만들어서, 얘네 세마리 잡으면 최종 보스 열리게. 악마의 성같은 맵을 구성해봐. 잔몹들도 같이 있으면 재밌을듯"
    (보여 준 그림 셋 — 붉은 뿔 악마·외눈 포수·불꽃검 쥐 기사 — 의 분위기만 참고한 새 디자인)
+   12/13 사용자: "중간보스를 각각 던전 하나씩으로 하자 한던전에 3마리랑 최종보스있는게아니라" — 던전 넷(map.js ZONES nmd):
+   날개 던전 셋(불구덩이·포대·기사의 회랑: 안뜰·대전 + 그 날개 하나, 봉인문 없음 K.gate null)과 둥지 던전(봉인의 회랑 → 이미 깬 봉인문 gate.broken → 둥지).
+   "매번 시도(입장)할때마다 최종보스가 열리게. 인던 같은느낌" — 입장 한 번(이번 주 도전 1번)이 한 판: 날개 중간보스를 쓰러뜨리면 그 판에 깬 날개로 적고
+   보스방 가운데에 다음 던전으로 가는 틈(nightmare.js wingDown·openPortal), 셋 다면 둥지가 열려요(nestOpen) — 다음 판은 다시 날개부터
    배치는 map.js generateNightmare(MAP.keep: 네모 방·통로, 봉인문, 잔몹 무리). 여기서 하는 것:
    ① 땅 모양(NmKeep.dist → game.js mapDist) · 바닥(ground, nightmare.js groundAt이 먼저 물어요) · 벽·탑·기둥·화로·소품(decorate) · 막힘(obstacles)
    ② 매 프레임: 화로 불·봉인문(drawWorld) · 봉인문 막힘(DOOR_SHUT)
@@ -48,7 +52,7 @@ function plan() {
     for (const q of rooms) { if (q === r) continue;
       if (side === 'n' || side === 's') { const ey = side === 'n' ? r.y - r.hy : r.y + r.hy; if (Math.abs((side === 'n' ? q.y + q.hy : q.y - q.hy) - ey) < 1.2 || (q.y - q.hy < ey && q.y + q.hy > ey)) { const a = Math.max(r.x - r.hx, q.x - q.hx), b = Math.min(r.x + r.hx, q.x + q.hx); if (b > a && (q.hx < r.hx || q.kind === 'bridge')) out.push([a, b]); } }
       else { const ex = side === 'w' ? r.x - r.hx : r.x + r.hx; if (Math.abs((side === 'w' ? q.x + q.hx : q.x - q.hx) - ex) < 1.2 || (q.x - q.hx < ex && q.x + q.hx > ex)) { const a = Math.max(r.y - r.hy, q.y - q.hy), b = Math.min(r.y + r.hy, q.y + q.hy); if (b > a && (q.hy < r.hy || q.kind === 'bridge')) out.push([a, b]); } } }
-    if (side === 'e' && r.id === 'gallery') out.push([K.gate.y - K.gate.hw - .6, K.gate.y + K.gate.hw + .6]);   // 봉인문 자리
+    if (side === 'e' && r.id === 'gallery' && K.gate) out.push([K.gate.y - K.gate.hw - .6, K.gate.y + K.gate.hw + .6]);   // 봉인문 자리 (둥지 던전만, 12/13)
     return out;
   };
   const runs = (a0, a1, gaps) => { const L = []; let a = a0; for (const [g0, g1] of gaps.slice().sort((p, q) => p[0] - q[0])) { if (g0 - a > .3) L.push([a, g0]); a = Math.max(a, g1); } if (a1 - a > .3) L.push([a, a1]); return L; };
@@ -80,26 +84,27 @@ function plan() {
     if (r.kind !== 'yard') for (let x = x0 + 2.5; x < x1 - 1.5; x += 4.2) { const w = P.walls.find(w => w.side === 'n' && w.room === r && x >= w.x0 && x < w.x1); if (w && w.h > 2.2) P.banners.push({ x, y: y0, h: w.h, room: r.kind }); }
   }
   // 대전: 두 줄 기둥 (가운데 붉은 길은 비워요)
-  { const r = roomById('hall'); for (let x = r.x - r.hx + 4; x <= r.x + r.hx - 3.5; x += 4) for (const sd of [-1, 1]) P.pillars.push({ x, y: r.y + sd * r.hy * .58, r: .62, h: 3.4 }); }
+  // 12/13 던전 넷으로 나눠서 방마다 있을 때만 (날개 던전은 안뜰·대전·그 날개 하나, 둥지 던전은 봉인의 회랑 하나)
+  { const r = roomById('hall'); if (r) for (let x = r.x - r.hx + 4; x <= r.x + r.hx - 3.5; x += 4) for (const sd of [-1, 1]) P.pillars.push({ x, y: r.y + sd * r.hy * .58, r: .62, h: 3.4 }); }
   // 회랑: 양옆 기사 조각상 줄 (가운데 길로 봉인문까지)
-  { const r = roomById('gallery'); for (let x = r.x - r.hx + 3; x <= r.x + r.hx - 3; x += 3.6) for (const sd of [-1, 1]) P.props.push({ kind: 'statue', x, y: r.y + sd * r.hy * .7, yaw: -sd * Math.PI / 2, solid: .55 }); }
+  { const r = roomById('gallery'); if (r) for (let x = r.x - r.hx + 3; x <= r.x + r.hx - 3; x += 3.6) for (const sd of [-1, 1]) P.props.push({ kind: 'statue', x, y: r.y + sd * r.hy * .7, yaw: -sd * Math.PI / 2, solid: .55 }); }
   // 포대: 가장자리 대포·화약통·포탄 더미 · 가운데 쇠 엄폐 기둥 넷
-  { const r = roomById('battery'), sx = r.hx / 10.6, sy = r.hy / 10.6;   // 12/13 넓힌 방: 자리는 방 크기에 맞춰 늘려요 (예전 10.6칸 기준)
+  { const r = roomById('battery'); if (r) { const sx = r.hx / 10.6, sy = r.hy / 10.6;   // 12/13 넓힌 방: 자리는 방 크기에 맞춰 늘려요 (예전 10.6칸 기준)
     for (const [dx, dy] of [[-4.2, -3.8], [4.2, -3.8], [-4.2, 3.6], [4.2, 3.6], [-8, -.4], [8, .4]]) P.pillars.push({ x: r.x + dx * sx, y: r.y + dy * sy, r: .75, h: 2.3, iron: true });
     for (let x = r.x - r.hx + 2.5; x < r.x + r.hx - 1.5; x += 5.2) P.props.push({ kind: 'cannon', x, y: r.y + r.hy - 1.3, yaw: Math.PI / 2, solid: .7 });
-    for (const [dx, dy] of [[-8.6, -6], [8.6, -6.8], [-8.4, 1], [8.8, 2.6]]) P.props.push({ kind: R() < .5 ? 'kegs' : 'balls', x: r.x + dx * sx, y: r.y + dy * sy, solid: .7 }); }
+    for (const [dx, dy] of [[-8.6, -6], [8.6, -6.8], [-8.4, 1], [8.8, 2.6]]) P.props.push({ kind: R() < .5 ? 'kegs' : 'balls', x: r.x + dx * sx, y: r.y + dy * sy, solid: .7 }); } }
   // 불구덩이: 가운데 쇠창살 구덩이(밟을 수 있음)·벽 쪽 사슬 기둥·뼈 무더기
-  { const r = roomById('pit'); for (const [dx, dy] of [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]]) P.props.push({ kind: 'chainpost', x: r.x + dx * r.hx / 10.6, y: r.y + dy * r.hy / 10.6, solid: .5 });
-    for (let k = 0; k < 4; k++) P.props.push({ kind: 'bones', x: r.x + (R() - .5) * r.hx * 1.5, y: r.y + (R() - .5) * r.hy * 1.5, seed: R() * 99 }); }
+  { const r = roomById('pit'); if (r) { for (const [dx, dy] of [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]]) P.props.push({ kind: 'chainpost', x: r.x + dx * r.hx / 10.6, y: r.y + dy * r.hy / 10.6, solid: .5 });
+    for (let k = 0; k < 4; k++) P.props.push({ kind: 'bones', x: r.x + (R() - .5) * r.hx * 1.5, y: r.y + (R() - .5) * r.hy * 1.5, seed: R() * 99 }); } }
   // 안뜰: 부서진 석상·가시 울타리·매달린 새장 나무·피 웅덩이
-  { const r = roomById('yard'), sx = r.hx / 9, sy = r.hy / 8; P.props.push({ kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y - 3.4 * sy, yaw: 0, solid: .6 }, { kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y + 3.4 * sy, yaw: 0, solid: .6 },
+  { const r = roomById('yard'); if (r) { const sx = r.hx / 9, sy = r.hy / 8; P.props.push({ kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y - 3.4 * sy, yaw: 0, solid: .6 }, { kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y + 3.4 * sy, yaw: 0, solid: .6 },
       { kind: 'deadtree', x: r.x - 4.5 * sx, y: r.y - 5.2 * sy, solid: .45 }, { kind: 'deadtree', x: r.x + 1.5 * sx, y: r.y + 5.8 * sy, solid: .45 }, { kind: 'spikes', x: r.x - 6.8 * sx, y: r.y + 4.2 * sy }, { kind: 'spikes', x: r.x - 1 * sx, y: r.y - 6.4 * sy });
-    for (let k = 0; k < 5; k++) P.props.push({ kind: 'bones', x: r.x + (R() - .5) * r.hx * 1.6, y: r.y + (R() - .5) * r.hy * 1.6, seed: R() * 99 }); }
+    for (let k = 0; k < 5; k++) P.props.push({ kind: 'bones', x: r.x + (R() - .5) * r.hx * 1.6, y: r.y + (R() - .5) * r.hy * 1.6, seed: R() * 99 }); } }
   // 화로 빛 (바닥에 굽는 따뜻한 웅덩이) · 봉인문 빛
   for (const b of P.braziers) P.lights.push({ x: b.x, y: b.y, r: b.big ? 4.2 : 3.4, c: [255, 96, 150], k: b.big ? .55 : .45 });
-  P.lights.push({ x: K.gate.x - .6, y: K.gate.y, r: 5, c: [200, 120, 255], k: .6 });
-  // 둥지 쪽 살이 성을 먹어 들어와요: 회랑 동쪽 끝·봉인문 둘레
-  P.flesh = [{ x: K.gate.x + .5, y: K.gate.y, r: 6.5 }];
+  if (K.gate) P.lights.push({ x: K.gate.x - .6, y: K.gate.y, r: 5, c: [200, 120, 255], k: .6 });
+  // 둥지 쪽 살이 성을 먹어 들어와요: 회랑 동쪽 끝·봉인문 둘레 (봉인문이 있는 둥지 던전만)
+  P.flesh = K.gate ? [{ x: K.gate.x + .5, y: K.gate.y, r: 6.5 }] : [];
   PLAN = P; return P;
 }
 NK.plan = plan;
@@ -155,7 +160,7 @@ function ground(x, y, ix, iy, i, d, fine) {
     else { const [v, g] = flag(x + n * .4, y, 1.7, .35); c = g ? C.mortar : pick(C.st, 1.2 + (v - .5) * 1.2 + by + (n - .5) * .6 - (crack < .1 ? .5 : 0)); lv = crack < .12 ? (.12 - crack) * 6 : 0; }
   } else if (k === 'gallery') {   // 회랑: 판석 + 봉인문까지 가는 융단
     const rug = Math.abs(y - r.y), rw = 2.2;
-    if (rug < rw && x < MAP.keep.gate.x + .2) { if (rug > rw - .2) c = pick(C.gold, 1 + by); else c = pick(C.rug, 1.5 + (noise(x * 2, y * 2) - .5) * 1.2 + by - (hash(Math.floor(x * 3), Math.floor(y * 3)) < .05 ? 1.2 : 0)); }
+    if (rug < rw && x < (MAP.keep.gate ? MAP.keep.gate.x + .2 : r.x + r.hx - 1.5)) { if (rug > rw - .2) c = pick(C.gold, 1 + by); else c = pick(C.rug, 1.5 + (noise(x * 2, y * 2) - .5) * 1.2 + by - (hash(Math.floor(x * 3), Math.floor(y * 3)) < .05 ? 1.2 : 0)); }
     else { const [v, g] = flag(x, y, 1.3); c = g ? C.mortar : pick(C.st, 1.5 + (v - .5) * 1.1 + by); }
   } else {   // 안뜰: 거친 돌 + 검은 고름 웅덩이
     const pud = noise(x * .4 + 50, y * .4);
@@ -322,7 +327,8 @@ function drawProp(p) {
 }
 // 봉인문 (굽는 몸): 큰 기둥 둘 · 위를 잇는 상인방 · 가시 · 봉인 셋 자리 (빛·막은 매 프레임)
 function drawGateFrame() {
-  const g = MAP.keep.gate, x = g.x, w = g.hw + .7, H = 3.9;
+  const g = MAP.keep.gate; if (!g) return;
+  const x = g.x, w = g.hw + .7, H = 3.9;
   for (const sd of [-1, 1]) { const y = g.y + sd * w; block(x - .55, y - .55, 0, x + .55, y + .55, H); block(x - .68, y - .68, H, x + .68, y + .68, H + .3, { top: [120, 104, 136] }); taper([x, y, H + .3], [x, y, H + 1.4], .32, .02, ROOF_C, 'lacq'); }
   block(x - .45, g.y - w - .55, H - .7, x + .45, g.y + w + .55, H, { top: [120, 104, 136] });
   for (let k = -2; k <= 2; k++) taper([x, g.y + k * .9, H], [x + .05, g.y + k * .9, H + .5 + (k === 0 ? .4 : 0)], .1, .01, [180, 160, 150], 'lacq');
@@ -348,7 +354,7 @@ function obstacles() {
   for (const p of P.pillars) OBSTACLES.push({ kind: 'none', x: p.x, y: p.y, r: p.r + .1 });
   for (const b of P.braziers) OBSTACLES.push({ kind: 'none', x: b.x, y: b.y, r: b.big ? .45 : .38 });
   for (const p of P.props) if (p.solid) OBSTACLES.push({ kind: 'none', x: p.x, y: p.y, r: p.solid });
-  for (const sd of [-1, 1]) OBSTACLES.push({ kind: 'none', x: MAP.keep.gate.x, y: MAP.keep.gate.y + sd * (MAP.keep.gate.hw + .7), r: .7 });
+  if (MAP.keep.gate) for (const sd of [-1, 1]) OBSTACLES.push({ kind: 'none', x: MAP.keep.gate.x, y: MAP.keep.gate.y + sd * (MAP.keep.gate.hw + .7), r: .7 });
 }
 
 /* ---------- 매 프레임: 화로 불 ---------- */
@@ -372,10 +378,12 @@ function drawFlames() {
     if (!STILL) for (let k = 0; k < 2; k++) { const e = (t * .8 + k / 2 + b.x * .1) % 1; dot3(b.x, b.y, b.fz, FIRE_NM[2], Math.round(Math.sin(t * 2 + k * 2) * 3 * sm), -9 * sm - Math.round(e * 16 * sm)); }
   }
 }
-/* ---------- 봉인문: 중간보스 셋이 다 쓰러지면 열려요 (두 화면이 저마다 G.enemies로 셈해요) ---------- */
+/* ---------- 봉인문: 12/13부터 둥지 던전에만, 날개 셋에서 이미 깬 문(gate.broken — 늘 열림·구슬 셋 꺼짐). 아래 닫힘·하나씩 깨짐은 예전 한 던전 판(gate.broken 없음) 그대로 ---------- */
 const SEAL_C = [[40, 6, 22], [92, 16, 46], [150, 30, 76], [214, 60, 120], [255, 130, 190]];
 function gateTick(dt) {
   const K = MAP.keep, g = K.gate, p = G.player;
+  if (!g) { DOOR_SHUT = false; return; }   // 날개 던전: 봉인문 없음
+  if (g.broken) { K._shut = false; K._left = 0; K.openK = 1; K.seal = [false, false, false]; DOOR_SHUT = false; return; }   // 둥지 던전: 날개 셋에서 이미 깬 봉인문
   const bosses = G.enemies.filter(e => e.nkb && e.state !== 'dead'), ready = G.enemies.some(e => e.nm);
   const left = ready ? bosses.length : 3, shut = left > 0;
   K.seal = [0, 1, 2].map(i => !!bosses.find(e => e.nkb === NK.BOSS_IDS[i]) || !ready);
@@ -397,7 +405,8 @@ function gateTick(dt) {
   }
 }
 function drawSeal() {
-  const K = MAP.keep, g = K.gate, ok = K.openK || 0, p = G.player, t = STILL ? 0 : G.time;
+  const K = MAP.keep, g = K.gate; if (!g) return;
+  const ok = K.openK || 0, p = G.player, t = STILL ? 0 : G.time;
   if (!p || Math.abs(p.x - g.x) > 34) return;
   // 구슬 셋: 그 보스가 살아 있으면 붉게 맥박, 쓰러지면 깨진 잿빛
   for (let k = -1; k <= 1; k++) { const on = K.seal ? K.seal[k + 1] : true, c = [g.x + .58, g.y + k * 1.15, 3.55];
@@ -432,7 +441,7 @@ Object.assign(NK, { dist, ground, decorate, obstacles, roomAt, roomById, boxD })
 /* ======================================================================
    3. 성의 적 (12/13): 잔몹 넷 · 중간보스 셋 — dungeon.js DN 갈고리(ai·drawer·death·drawWorld·shot*)에 이어 붙여요
    잔몹: 불씨 임프(날며 불덩이) · 지옥 수문병(미늘창 찌르기·휩쓸기) · 떠도는 눈(보라 구슬 셋) · 성 시궁쥐(떼로 물기)
-   중간보스(방마다 하나, 셋 다 쓰러지면 봉인문이 열려요):
+   중간보스(12/13부터 날개 던전마다 하나, 한 판에서 셋 다 쓰러뜨리면 둥지가 열려요):
      불구덩이 마수 우그라스(북쪽 불구덩이) · 외눈 포병 볼그(남쪽 포대) · 갉는 기사 그노릭(동쪽 기사의 회랑)
    공격은 거의 다 '위험 지대' G.nkHz로 만들어요: 예고(땅에 붉은 모양) → 때(t)가 되면 저마다 제 캐릭터만 판정.
    협동: 방장 몹 루프에서 만든 G.nkHz·G.dnShots는 coop.js HAZ로 친구 화면에 한 번 가고, 두 화면이 따로 셈해요(판정은 제 캐릭터).
@@ -1325,7 +1334,7 @@ function spawnFoe(type, x, y, L, frac) {
 const MIX = { imp: ['nkImp', 'nkImp', 'nkEye'], guard: ['nkGuard', 'nkRat', 'nkRat'], eye: ['nkEye', 'nkImp', 'nkGuard'], mix: ['nkGuard', 'nkImp', 'nkEye', 'nkRat'] };
 function populate(nk) {
   const K = MAP.keep; if (!K) return;
-  HP0 = nk ? nk.maxHp : mobHpAt(LV_CAP, 11000, true);
+  HP0 = nk ? nk.maxHp : mobHpAt(LV_CAP, 11000, true);   // 날개 던전(눅타르 없음)은 눅타르가 있었으면 가졌을 체력으로
   const L = LV_CAP;
   for (const pk of K.packs) {
     const kinds = MIX[pk.mix] || MIX.mix;
@@ -1344,7 +1353,6 @@ function populate(nk) {
   }
 }
 NK.populate = populate;
-NK.hpK = 1 + 3 * NK_HP.boss + .04;   // 눅타르 체력에 견준 성+둥지 전체 (잔몹 약 25마리 ≈ 0.04) — nightmare.js 권장 전투력
 NK.hz = hz; NK.isNK = isNK; NK.BOSS_IDS = BOSS_IDS; NK.NAMES = NAMES; NK.spawnFoe = spawnFoe;
 NK._t = { BT, GT, KT, DRAW, AI, hzTick, hzDraw, NK_HP };
 })();
@@ -1363,11 +1371,13 @@ NM.tick = dt => { t0(dt); if (MAP.nm && MAP.keep) NK.gateTick(dt); };
 // 중간보스 보상 (game.js bossDown 갈고리): 다음 주에도 다시 있게 bossGone에서 빼고, 이번 주 도전이 있으면 악몽의 작은 상자 하나만(12/13 사용자: "중간 보스는 상자만 드롭됨", nmbox.js)
 NK.down = (e, nth) => {
   try { const k = bossKey(e); C.bossGone = (C.bossGone || []).filter(q => q !== k); } catch (err) {}
-  const R = NM._t && NM._t.RUN ? NM._t.RUN() : null, pay = !R || R.paid !== false;
+  // 12/13 던전 넷(한 판 = 날개 셋 → 둥지): 날개 던전의 중간보스 — 이 판에 깬 날개로 적고 보스방에 다음 던전으로 가는 틈(NM.wingDown). 셋 다면 둥지가 열려요
+  const W = NM.wingDown ? NM.wingDown(e) : { n: 0, pay: true }, pay = W.pay;
   gainXp(mobXp(e.lvl) * 25);
   const box = pay && window.NmBox ? NmBox.give('s', e.lvl + 1) : null;
   const name = (NK.NAMES && NK.NAMES[e.dn]) || '중간보스';
-  toast(`${name} 쓰러뜨림!<small>${!pay ? '이번 주 도전이 없어 보상은 없어요' : box === false ? '악몽의 작은 상자 · 가방이 꽉 차서 맡아 뒀어요 (자리가 나면 들어와요)' : '악몽의 작은 상자가 가방에 들어왔어요 · 가방(I)에서 눌러 열어요'}</small>`, 5);
+  const nest = W.opened ? ' · 날개 셋을 다 깨서 악몽의 둥지가 열렸어요!' : ` · 이번 도전 깬 날개 ${W.n}/3`;
+  toast(`${name} 쓰러뜨림!<small>${!pay ? '이번 주 도전이 없어 보상은 없어요' : box === false ? '악몽의 작은 상자 · 가방이 꽉 차서 맡아 뒀어요 (자리가 나면 들어와요)' : '악몽의 작은 상자가 가방에 들어왔어요 · 가방(I)에서 눌러 열어요'}${nest}</small>`, 6);
   G.slowT = 1.2; G.killCam = { x: e.x, y: e.y };
   saveDirty = true; hud();
 };

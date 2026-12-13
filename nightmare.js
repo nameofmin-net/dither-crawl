@@ -369,22 +369,22 @@ function obstacles() {
 // 다시 재니 실제 초당 피해가 41만~76만(가운데 63만, tools/nmshot/dps.js BEST=1) → 약 5억 4천만: 최고 장비 둘이 패턴 피하며(절반만 때림) 14분 남짓, 혼자면 28분 남짓(30분 빠듯)
 const NM_HPK = 11000;   // 지역 보스(30) 기준 배율 — 혼자든 둘이든 같은 체력(협동 체력 배율을 안 받아요)
 function populate() {
-  const A = MAP.nm; if (!A) return;
+  const A = MAP.nm; if (!A || A.none) return null;   // 12/13 날개 던전(불구덩이·포대·회랑)엔 눅타르가 없어요 — 중간보스·잔몹은 nmkeep.js
   spawnEnemy('boss', A.x, A.y, LV_CAP);
   const e = G.enemies[G.enemies.length - 1];
   e.hp = e.maxHp = Math.round(e.maxHp * NM_HPK / 30);
   Object.assign(e, { kind: 'nightmare', bossId: 'nightmare', nm: true, r: 3.1, noclip: true, state: 'sleep', hx: A.x, hy: A.y, yaw: CAM_A, noKb: true });
   return e;
 }
-// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 NM_CLEAR초 안에(50분 중 5분 여유, 성 몫은 nmHp가 NmKeep.hpK로 더함), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
+// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 한 판 시간 − 5분 안에(체력은 nmHp: 던전 넷의 합), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
 // 실제 초당 피해 ≈ 공격(평타 기준 cpAtk) × NM_AR(스킬까지, dps.js로 1.0~2.8). 강타가 최대 체력 비율이라 방어도는 안 먹혀서,
 // 생존은 내 것 그대로 넣어요 → 내 전투력이 권장보다 낮으면 공격이 모자란 것과 같아요
-// 12/13 악몽의 성: 둥지 앞에 성(중간보스 셋·잔몹)이 생겨 50분 중 45분 안에 성 + 둥지를 다 (NmKeep.hpK: 눅타르 체력에 견준 성 전체 체력 몫)
-const NM_CLEAR = 2700, NM_UP = .5, NM_AR = 1.9;
-const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true) * ((window.NmKeep && NmKeep.hpK) || 1);
+// 12/13 던전 넷 한 판: RUN_MIN분 중 5분 여유, 체력은 넷의 합(D.hpK: 눅타르 체력에 견준 — 날개는 중간보스 1/8 + 잔몹 약 20마리, 둥지는 눅타르 + 잔몹 조금)
+const NM_UP = .5, NM_AR = 1.9;
+const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true) * DUNS.reduce((a, D) => a + D.hpK, 0);   // 한 판 전체 (날개 셋 + 둥지)
 function nmNeed(n, st = ST) {
   if (typeof cpEhp !== 'function' || typeof CP_K === 'undefined') return 0;
-  return cpRound(CP_K * Math.sqrt(nmHp() / (n * NM_CLEAR * NM_UP * NM_AR) * cpEhp(st, C.level)));
+  return cpRound(CP_K * Math.sqrt(nmHp() / (n * (RUN_MIN - 5) * 60 * NM_UP * NM_AR) * cpEhp(st, C.level)));
 }
 
 // uq·uqChance는 도감 표시용(무엇이 몇 %로) — 실제 굴림은 down()이 해요(bossDown이 고유 굴림 앞에서 넘겨줘요)
@@ -395,8 +395,24 @@ if (typeof BOSSES !== 'undefined') BOSSES.nightmare = { name: '잠들지 않는 
    판정은 저마다 제 캐릭터만(doom.js와 같은 방식). 봉인·핏줄 사슬처럼 둘이 같이 하는 건 방장이 판정해 알려요('nms'·'nmc'·'nmk').
    둘 다(혼자면 나) 쓰러지면 3초 뒤 둥지 입구에서 다시(보스도 처음부터), 30분 시계는 그동안에도 계속 흘러요.
    ====================================================================== */
-const RUN_MIN = 50;   // 12/13: 성이 생겨서 30분 → 50분
-const WEEK_N = 3, RUN_MS = RUN_MIN * 60 * 1000, CHAIN_D = 12, SEAL_T = 30, SEAL_R = 1.7, SOLO_LIT = 3, CO_LIT = .5, GATES = [.66, .33];
+// 12/13 (사용자: "중간보스를 각각 던전 하나씩으로 하자 한던전에 3마리랑 최종보스있는게아니라", "매번 시도(입장)할때마다 최종보스가 열리게. 인던 같은느낌")
+// 던전 넷: 성의 날개 셋(중간보스 하나씩)과 둥지. 입장 한 번 = 한 판(인던): 이번 주 도전 1번을 쓰고 판(C.nmRun)을 새로 열어요.
+// 그 판에서 날개 셋을 정해진 차례로 깨면 둥지가 열려요(깬 날개 보스방 가운데에 다음 던전으로 가는 틈) · 둥지의 눅타르까지 RUN_MIN분(실제 시각).
+// 12/13 (사용자: "중간보스는 순서대로 쥐,총쏘는애,뿔달린애 순으로 깨야 , 최종보스 나오는거임. 이전에깻다해서 이어하기럾음", "나갈때 정말 나갈거냐고 물어보기")
+// 차례: 기사의 회랑(쥐 기사 그노릭) → 포대(외눈 포병 볼그) → 불구덩이(뿔 마수 우그라스) → 둥지. 판은 둥지를 깨거나, 시간이 다 되거나, 성에서 나가면(도개교·귀환·포기·메인 메뉴·다시 켬) 끝
+// — 쓴 도전은 돌아오지 않고 이어 하기도 없어요(나가기 전에 askLeave로 물어봐요). 다음 판은 다시 첫 날개부터
+// zone은 map.js ZONES id(nmd가 같은 id) · hpK는 권장 전투력용(눅타르 체력 = 1)
+const DUNS = [   // 이 차례대로 깨요 (WINGS 순서 = 판의 차례)
+  { id: 'gallery', zone: 'nmGallery', name: '기사의 회랑', boss: 'nkKnight', bn: '갉는 기사 그노릭', where: '동쪽 날개', hpK: 1 / 8 + .03 },
+  { id: 'battery', zone: 'nmBattery', name: '포대', boss: 'nkGunner', bn: '외눈 포병 볼그', where: '남쪽 날개', hpK: 1 / 8 + .03 },
+  { id: 'pit', zone: 'nmPit', name: '불구덩이', boss: 'nkBrute', bn: '불구덩이 마수 우그라스', where: '북쪽 날개', hpK: 1 / 8 + .03 },
+  { id: 'nest', zone: 'nightmare', name: '악몽의 둥지', boss: 'nightmare', bn: '잠들지 않는 눈 눅타르', where: '깨진 봉인문 너머', hpK: 1.01 },
+];
+const WINGS = DUNS.slice(0, 3);
+const RUN_MIN = 60, RUN_MS = RUN_MIN * 60000;   // 한 판: 날개 셋 + 둥지 (예전 한 던전 성 50분 + 던전 넷 오가는 시간)
+function dunOf(d) { return DUNS.find(q => q.id === d) || DUNS[3]; }
+const dunHere = () => dunOf(MAP && MAP.nmd);
+const WEEK_N = 3, CHAIN_D = 12, SEAL_T = 30, SEAL_R = 1.7, SOLO_LIT = 3, CO_LIT = .5, GATES = [.66, .33];
 const REVIVE_K = 3;   // 협동: 쓰러진 사람이 친구 옆에서 일어나기까지 coop.js REVIVE_T(10초) × 3
 const UQ_P = .015;    // 고유 장비: 예전 처치당 1.5% (사용자 12/13: "확률은 1%대로"). 12/13부터 상자 안에서 그 1/4(nmbox.js UQ_K) — 도감 BOSSES.nightmare.uqChance는 상자당
 const PAL = ['#12020a', '#3a0618', '#7a1030', '#c81e4a', '#ff5a8a', '#ffc0e0', '#ffffff'];
@@ -757,14 +773,55 @@ function sealBreak(e, F) {
 
 /* ---------- 전멸 · 30분 · 이번 주 3번 ---------- */
 const weekNo = () => { const d = new Date(), days = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); return Math.floor((days + 3) / 7); };   // 월요일 0시(이 기기 시각)부터 한 주
-const NM_RESET = 1;   // 12/13 사용자: "횟수 초기화해줘" — 이 값이 캐릭터의 C.nmRst와 다르면 이번 주 쓴 횟수를 한 번 지워요(다시 초기화하려면 1 올리기)
-const usedNow = () => {
-  if (C && C.nmRst !== NM_RESET) { C.nmRst = NM_RESET; delete C.nmWk; saveDirty = true; }
-  return C.nmWk && C.nmWk.w === weekNo() ? C.nmWk.n : 0;
-};
+// 12/13 사용자: "횟수 초기화해줘" — 이 값이 캐릭터의 C.nmRst와 다르면 이번 주 쓴 횟수를 한 번 지워요(다시 초기화하려면 1 올리기)
+// 2: 던전이 넷(한 판 = 날개 셋 → 둥지)으로 바뀌어(같은 날) 이번 주를 새로 3/3
+const NM_RESET = 2;
+// 이번 주: C.nmWk = { w: 주 번호, n: 쓴 도전 수 } · 지금 판: C.nmRun = { id, t0, end, paid, k: { 깬 날개 id: 1 }, done }
+function week() {
+  if (C && C.nmRst !== NM_RESET) { C.nmRst = NM_RESET; delete C.nmWk; delete C.nmRun; saveDirty = true; }
+  let W = C.nmWk;
+  if (!W || W.w !== weekNo()) W = C.nmWk = { w: weekNo(), n: 0 };
+  if (typeof W.n !== 'number') W.n = 0;
+  return W;
+}
+const usedNow = () => week().n;
 const leftNow = () => Math.max(0, WEEK_N - usedNow());
-function spend() { if (leftNow() <= 0) return false; C.nmWk = { w: weekNo(), n: usedNow() + 1 }; saveDirty = true; return true; }
-let RUN = null, wipeT = 0, timeSent = 0, lateT = 0;
+function spend() { if (leftNow() <= 0) return false; week().n++; saveDirty = true; return true; }
+const runNow = () => { week(); const R = C.nmRun; return R && !R.done && Date.now() < R.end ? R : null; };
+function newRun(id, paid, end) { C.nmRun = { id: id || (Date.now().toString(36) + ((Math.random() * 1e6) | 0).toString(36)), t0: Date.now(), end: end || Date.now() + RUN_MS, paid: !!paid, k: {}, done: false }; saveDirty = true; return C.nmRun; }
+const wingDone = d => { const R = runNow(); return !!(R && R.k && R.k[d]); };
+const wingsDone = () => WINGS.filter(D => wingDone(D.id)).length;
+const nestOpen = () => !!runNow() && wingsDone() >= WINGS.length;
+const nextDun = () => WINGS.find(D => !wingDone(D.id)) || DUNS[3];
+const runTitle = D => `${D.id === 'nest' ? '악몽의 둥지' : `악몽의 성 · ${D.name}`}`;
+// 날개 중간보스를 쓰러뜨림 (nmkeep.js NK.down): 이 판에 깬 날개로 적고, 보스방 가운데에 다음 던전(남은 날개 · 셋 다면 둥지)으로 가는 틈을 열어요
+function wingDown(e) {
+  const D = dunHere(), R = runNow(), before = nestOpen();
+  if (R) { R.k[D.id] = 1; saveDirty = true; }
+  const pay = R ? R.paid !== false : !RUN || RUN.paid !== false;
+  if (RUN) RUN.wing = true;
+  const room = e.room && window.NmKeep && NmKeep.roomById ? NmKeep.roomById(e.room) : null, M = MAP;
+  if (R) later(2.4, () => { if (MAP === M) openPortal(room ? room.x : e.hx ?? e.x, room ? room.y : e.hy ?? e.y); });
+  return { n: wingsDone(), opened: !before && nestOpen(), pay, next: R ? nextDun() : null };
+}
+// 다음 던전으로 가는 틈: 그 판이 남아 있는 동안, 방장(혼자면 나)이 밟으면 둘 다 넘어가요(친구는 방장을 따라)
+function openPortal(x, y) {
+  MAP.nmPortal = { x, y, t0: G.time };
+  const D = nextDun();
+  sound('rift_warp', .9); sound('gate', .6); G.shake = Math.max(G.shake, .3);
+  pfx('implosion', x, y, { z: 1, r: 2.4, palette: VPAL, light: 1 }); later(.4, () => pfx('halo', x, y, { z: 1.4, r: 2.2, palette: VPAL, light: 1 }));
+  toast(`${D.id === 'nest' ? '둥지로 가는 틈이 열렸어요' : `다음 날개 「${D.name}」로 가는 틈이 열렸어요`}<small>보스방 가운데 · 밟으면 넘어가요${CO() ? ' (방장이 밟으면 같이)' : ''} · 성에서 나가면 이번 도전은 끝나요</small>`, 5);
+}
+function portalTick() {
+  const PT = MAP.nmPortal; if (!PT) return;
+  if (typeof PFX !== 'undefined' && (!PT.fx || !PFX.includes(PT.fx))) PT.fx = pfx('portal', PT.x, PT.y, { z: .05, k: .8, palette: VPAL, life: 1e6, light: .7 });
+  const p = G.player; if (!p || G.over || G.changing || GEM.on) return;
+  if (Math.hypot(p.x - PT.x, p.y - PT.y) > 1.5) return;
+  if (!leads()) { if (!(PT.msgT > G.time)) { PT.msgT = G.time + 3; setStatus('방장이 틈을 밟으면 같이 넘어가요', 2.5); } return; }
+  if (!(PT.msgT > G.time)) { PT.msgT = G.time + 3; go(nextDun().id); }
+}
+let RUN = null, wipeT = 0, timeSent = 0, lateT = 0, waitT = 0;
+const HOST = { run: null, left: 0, at: 0 };   // 친구 쪽: 방장 판 번호·남은 시간('nmg'·'nmt')
 const entry = () => {   // 다시 서는 곳: 성 입구 (악몽의 성 봉인문이 열렸으면 문 바로 안쪽, nmkeep.js)
   const K = MAP.keep; if (K && window.NmKeep && NmKeep.gateOpen && NmKeep.gateOpen()) return [K.gate.x + 2.4, K.gate.y];
   const P = MAP.clearings[0]; return [P.x + 1.6, P.y + .4];
@@ -772,25 +829,39 @@ const entry = () => {   // 다시 서는 곳: 성 입구 (악몽의 성 봉인�
 const fmt = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const leftMs = () => RUN ? RUN.end - Date.now() : 0;
 function runTick(dt) {
+  if (RUN && !RUN.out && RUN.d && MAP.nmd && RUN.d !== MAP.nmd) RUN = null;   // 12/13 다른 악몽 던전으로 옮겨 왔어요(틈·방장을 따라): 같은 판의 다음 던전
   if (!RUN) {
-    if (G.changing) return;
+    if (G.changing || GEM.on) return;   // 입장 보석 연출 중엔 아직 옛 자리(G.nmGo는 새 던전 몫)
     const guest = window.Coop && Coop.on && Coop.guest;
     if (guest && !Coop.synced) return;   // 친구: 방장을 따라 막 닿았으면 명단을 받을 때까지
-    if (!G.nmGo && !guest) {   // 저장된 자리가 둥지였거나(다시 켬) 길을 잃고 들어왔으면 마을로
-      RUN = { end: Infinity, out: true };
-      changeZone(-1, 'start', '꿈에서 깼어요<small>악몽의 둥지는 마을 균열 입구에서 다시 들어가요</small>');
-      return;
+    const D = dunHere();
+    let R = null, paid;
+    if (guest) {   // 친구: 방장 판 번호로 — 같은 판이면 이어서(도전 안 씀), 새 판이면 제 도전 1번 (없으면 보상 없이)
+      if (!HOST.run && (waitT += dt) < 4) return;
+      R = C.nmRun;
+      if (!R || R.done || !HOST.run || R.id !== HOST.run) {
+        const before = leftNow(); paid = spend(); R = newRun(HOST.run, paid, HOST.run ? Date.now() + HOST.left - (Date.now() - HOST.at) : 0);
+        if (Date.now() - GEM.guestAt > 60000) later(.5, () => gems(paid ? before : 0, null, '악몽의 성'));   // 방장 입장 때 못 봤으면(늦게 붙음 등)
+        if (!paid) later(1.5, () => toast('이번 주 도전을 다 써서 보상 없이 함께해요<small>보상은 남은 도전이 있을 때만 · 월요일 0시에 다시 3번</small>', 4));
+      }
+      paid = R.paid;
+    } else {
+      R = G.nmGo ? runNow() : null;
+      if (!R) {   // 저장된 자리가 악몽 던전이었거나(다시 켬) 판이 끝났는데 들어왔으면 마을로
+        RUN = { end: Infinity, out: true };
+        changeZone(-1, 'start', `꿈에서 깼어요<small>성에서 나와서 이번 도전은 끝났어요 · 악몽의 성은 마을 균열 입구에서 다시 들어가요</small>`);
+        return;
+      }
+      paid = R.paid;
     }
-    const host = G.nmGo, before = leftNow(), paid = host ? true : spend();
-    RUN = { end: Date.now() + RUN_MS, paid, won: false };
-    if (!host && Date.now() - GEM.guestAt > 60000) later(.5, () => gems(paid ? before : 0, null));   // 친구: 방장 입장 때 못 봤으면(늦게 붙음 등) 둥지에 닿아 도전을 쓸 때
-    G.nmGo = false; wipeT = 0; timeSent = 0; lateT = 0;
-    if (!paid) later(1.5, () => toast('이번 주 도전을 다 써서 보상 없이 함께해요<small>보상은 남은 도전이 있을 때만 · 월요일 0시에 다시 3번</small>', 4));
+    RUN = { d: D.id, end: R.end, paid, won: false };
+    G.nmGo = false; wipeT = 0; timeSent = 0; lateT = 0; waitT = 0;
     return;
   }
   if (RUN.out) return;
-  // 방장: 친구에게 남은 시간
-  if (CO() && Coop.host && Date.now() - timeSent > 2000) { timeSent = Date.now(); send({ t: 'nmt', left: Math.round(leftMs()) }); }
+  portalTick(); if (!RUN) return;   // 틈을 밟아 다음 던전으로(go가 RUN을 비움)
+  // 방장: 친구에게 판 번호·남은 시간
+  if (CO() && Coop.host && Date.now() - timeSent > 2000) { timeSent = Date.now(); send({ t: 'nmt', left: Math.round(leftMs()), run: C.nmRun && C.nmRun.id }); }
   if (!RUN.won && leftMs() <= 0 && !G.changing) {
     if (leads()) { RUN.won = true; RUN.fail = true; timeUp(); }
     else if ((lateT += dt) > 6) { RUN.won = true; timeUp(); }   // 친구 쪽: 방장이 데려가지 않으면 혼자라도
@@ -801,14 +872,15 @@ function runTick(dt) {
 }
 function timeUp() {
   sound('fail'); G.rift = null;
-  changeZone(-1, 'start', '시간이 다 됐어요<small>악몽에서 깨어났어요 · 이번 주 남은 도전 ' + leftNow() + '/' + WEEK_N + '</small>');
+  if (C.nmRun) { C.nmRun.done = true; saveDirty = true; }
+  changeZone(-1, 'start', `시간이 다 됐어요<small>악몽에서 깨어났어요 · 이번 도전은 끝 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`);
 }
 function wipe() {
   const e = bossE(); if (e) resetBoss(e);
   G.over = false;
   respawn(false, entry());
   const d = document.getElementById('deathui'); if (d) d.remove();
-  toast(`둥지 입구에서 다시 시작해요<small>남은 시간 ${fmt(leftMs())} · 보스도 처음부터</small>`, 3.5);
+  toast(`${MAP.nmd === 'nest' ? '둥지' : '성'} 입구에서 다시 시작해요<small>남은 시간 ${fmt(leftMs())} · 보스도 처음부터</small>`, 3.5);
   sound('rift_warp', .8);
 }
 function resetBoss(e) {
@@ -817,8 +889,16 @@ function resetBoss(e) {
 }
 
 /* ---------- 매 프레임 진입점 (game.js update 끝) ---------- */
+let wasNm = false;
+function endRun() { const R = C.nmRun; if (R && !R.done) { R.done = true; R.left = true; saveDirty = true; } }
 function tick(dt) {
-  if (!MAP.nm) { if (RUN) { RUN = null; hudOff(); } return; }
+  if (!MAP.nm) {   // 성에서 나왔어요(마을로): 이번 판은 끝 — 이어 하기 없음 (12/13)
+    if (wasNm) { wasNm = false; endRun(); }
+    if (RUN) { RUN = null; hudOff(); }
+    if (LEAVE.on && !G.over) leaveClose();
+    return;
+  }
+  wasNm = true;
   runTick(dt);
   const e = bossE(); if (!e) return;
   const F = fight(e);
@@ -832,14 +912,14 @@ function tick(dt) {
 function net(m) {
   const e = bossE();
   switch (m.t) {
-    case 'nmg': if (!MAP.nm) { GEM.guestAt = Date.now(); gems(leftNow(), null); } return;   // 방장이 둥지 입장을 눌렀어요: 친구도 제 남은 횟수로(쓰는 건 둥지에 닿을 때)
+    case 'nmg': HOST.run = m.run || null; HOST.left = m.left || RUN_MS; HOST.at = Date.now(); if (!MAP.nm) { GEM.guestAt = Date.now(); gems(leftNow(), null, '악몽의 성'); } return;   // 방장이 새 판을 열었어요: 친구도 제 남은 횟수로(쓰는 건 던전에 닿을 때)
     case 'nmp': if (!e || !alive(e)) return; if (m.id === 'seal') { const F = fight(e); for (const c of F.casts.slice()) endCast(c); F.gate = m.gate; F.seal = sealOf(m.seed, GATES[m.gate - 1]); sealFx(e); return; }
       announce(e, [PAT[m.id]]); cast(e, m.id, m.seed, m.T || {}, m.ph | 0, true); return;
     case 'nms': if (!e) return; { const F = fight(e); if (!F.seal) return; if (m.b) { sealBreak(e, F); return; } if (m.l) m.l.forEach((v, i) => { if (v && !F.seal.lit[i]) { sound('fs_bell', .8); pfx('holy-pillar', F.seal.pts[i][0], F.seal.pts[i][1], { r: 1.2, palette: VPAL, light: .9 }); } F.seal.lit[i] = v ? 1 : 0; }); } return;
     case 'nmc': if (!e) return; { const c = fight(e).casts.find(q => q.chain); if (c) { c.chain.done = true; snap(c, !!m.ok); } else if (!m.ok) die(PAT.chain.n); } return;
     case 'nmk': if (e) fight(e).seal = null; die(PAT.seal.n); setStatus('봉인을 못 깨서 악몽이 깨어났어요', 1e9); return;
     case 'nmw': wipe(); return;
-    case 'nmt': if (RUN && !RUN.out && !RUN.won) RUN.end = Date.now() + m.left; return;
+    case 'nmt': if (m.run) { HOST.run = m.run; HOST.left = m.left; HOST.at = Date.now(); } if (RUN && !RUN.out && !RUN.won) { RUN.end = Date.now() + m.left; if (C.nmRun && C.nmRun.id === m.run) C.nmRun.end = RUN.end; } return;
   }
 }
 
@@ -1028,7 +1108,7 @@ function hudTick() {
   if (F && F.seal) st = `봉인 ${F.seal.lit.map(v => v > 0 ? '◆' : '◇').join(' ')} · ${Math.max(0, Math.ceil(SEAL_T - F.seal.t))}초`;
   else if (F) { const c = F.casts.find(q => q.chain && !q.chain.done); if (c) { const H2 = c.chain, pa = posOf(H2.a), pb = H2.anchor ? { x: H2.anchor[0], y: H2.anchor[1] } : posOf(H2.b); if (pa && pb) st = `사슬 ${Math.hypot(pa.x - pb.x, pa.y - pb.y).toFixed(1)} / ${CHAIN_D}칸 · ${Math.max(0, c.chain.at - c.t).toFixed(1)}초`; } }
   const tm = RUN.won && !RUN.fail ? `처치! ${fmt(RUN.clear || 0)}` : fmt(ms), cls = 'tm' + (RUN.won && !RUN.fail ? ' won' : ms < 5 * 60000 ? ' low' : '');
-  const sb = `악몽의 둥지 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}${RUN.paid ? '' : ' · 보상 없음'}`;
+  const D = dunOf(RUN.d), sb = `${D.name}${D.id === 'nest' ? '' : ` · 깬 날개 ${wingsDone()}/3`} · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}${RUN.paid ? '' : ' · 보상 없음'}`;
   const key = tm + cls + sb + st;
   if (key !== hudKey) { hudKey = key; const [a, b, c] = H.children; a.textContent = tm; a.className = cls; b.textContent = sb; c.textContent = st; }
   // 시선: 가장자리가 보랏빛으로 맥박
@@ -1040,9 +1120,9 @@ const lookAt = e => { const F = e.nmF; if (F) for (const c of F.casts) { if (c.t
 /* ---------- 죽음 화면 · 균열 입구 칸 ---------- */
 function deathHtml() {
   const c = CO(), alone = !c || c.peer.dead;
-  return `<h1>죽었습니다</h1><p>${alone ? '곧 둥지 입구에서 다시 시작해요' : `${c.peer.name}이(가) 버티면 ${10 * REVIVE_K}초 뒤 그 옆에서 일어나요 · 둘 다 쓰러지면 입구에서 다시`} · 남은 시간 ${fmt(leftMs())}</p><div class="row"><button data-k="town">포기하고 마을로</button></div>`;
+  return `<h1>죽었습니다</h1><p>${alone ? `곧 ${MAP.nmd === 'nest' ? '둥지' : '성'} 입구에서 다시 시작해요` : `${c.peer.name}이(가) 버티면 ${10 * REVIVE_K}초 뒤 그 옆에서 일어나요 · 둘 다 쓰러지면 입구에서 다시`} · 남은 시간 ${fmt(leftMs())}</p><div class="row"><button data-k="town">포기하고 마을로 (이번 도전 끝)</button></div>`;
 }
-function deathBind(d) { d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); }; }
+function deathBind(d) { d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; const out = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); }; if (!askLeave('town', out)) out(); }; }
 /* ---------- 입장 연출: 이번 주 보석 셋 중 하나가 「챙!」 깨져요 (12/13) ----------
    작은 판(GW×GH, 판 1픽셀 = 화면 K픽셀)에 손으로 찍는 보석 셋: 깎은 면(왼쪽 위에서 빛)·가운데 세로 동공(악몽의 눈)·양옆 쇠 고리와 잇는 핏줄.
    이미 쓴 자리는 빈 테, 이번에 쓸 보석은 맥박 → 금이 번지며 떨림 → 깨지며 조각이 튀고(pixelfx Ice shatter·Hit flash) 남은 수가 줄어요.
@@ -1177,13 +1257,13 @@ function gemShatter() {
 }
 // before: 쓰기 전 남은 수(1~3). done: 끝나면(건너뛰어도) 부름
 // before가 0이면(친구가 이번 주 도전을 다 씀) 빈 테 셋만 보이고 「보상 없이 함께해요」
-function gems(before, done) {
+function gems(before, done, title = '악몽의 둥지') {
   if (GEM.on) gemEnd(true);
   gemCss(); GEM.n++;
   const none = before <= 0, T_END = none ? 2 : 2.4;
   const K = Math.max(2, Math.min(7, Math.round(innerHeight / 160)));
   const el = document.createElement('div'); el.id = 'nmgem';
-  el.innerHTML = `<div class="gt">악 몽 의 둥 지</div><canvas width="${GW}" height="${GH}" style="width:${GW * K}px;height:${GH * K}px"></canvas><div class="gl">${none ? '이번 주 도전을 다 썼어요' : '이번 주 남은 도전'}</div><div class="gn">${Math.max(0, before)}/${WEEK_N}</div><div class="gs">${none ? '보상 없이 함께해요 · ' : ''}누르면 건너뛰어요</div>`;
+  el.innerHTML = `<div class="gt">${title.replace(/ /g, '').split('').join(' ')}</div><canvas width="${GW}" height="${GH}" style="width:${GW * K}px;height:${GH * K}px"></canvas><div class="gl">${none ? '이번 주 도전을 다 썼어요' : '이번 주 남은 도전'}</div><div class="gn">${Math.max(0, before)}/${WEEK_N}</div><div class="gs">${none ? '보상 없이 함께해요 · ' : ''}누르면 건너뛰어요</div>`;
   document.body.appendChild(el);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), img = ctx.createImageData(GW, GH);
   Object.assign(GEM, { on: true, el, cv, ctx, img, K, B: new Uint32Array(img.data.buffer), used: WEEK_N - Math.max(0, before), tgt: none ? -1 : WEEK_N - before, after: Math.max(0, before - 1), t0: performance.now(), last: performance.now(), shards: [], fx: [], cracks: gemCracks(rngOf((Math.random() * 1e9) | 0)), ev: 0, done });
@@ -1212,47 +1292,162 @@ function gemEnd(quiet) {
   el.classList.remove('on'); setTimeout(() => el.remove(), 260);
   if (!quiet && done) done();
 }
-function start() {
-  if (leftNow() <= 0) { setStatus('이번 주 도전을 다 썼어요 · 월요일 0시에 다시 3번', 2.4); sound('fail'); return; }
-  const z = ZONES.findIndex(q => q.nm); if (z < 0) return;
-  if (GEM.on || G.changing) return;
-  const before = leftNow(); spend(); G.nmGo = true; G.rift = null; RUN = null;
+// 12/13 한 판(인던): start가 이번 주 도전 1번을 쓰고 새 판을 열어 첫 날개로, 판 안에서는 go가 다음 던전으로(틈 · 도전 안 씀)
+function go(d) {
+  const R = runNow(); if (!R) { setStatus('이번 도전 시간이 끝났어요 · 균열 입구에서 새로 시작해요', 2.6); sound('fail'); return false; }
+  const D = dunOf(d), N = nextDun();
+  if (D.id !== N.id) { setStatus(D.id === 'nest' ? `악몽의 둥지는 날개 셋을 차례로 다 깨야 열려요 (${wingsDone()}/3)` : wingDone(D.id) ? `이번 도전에서 ${D.name}은(는) 이미 깼어요` : `차례대로 깨요 · 지금은 ${N.name}`, 2.6); sound('fail'); return false; }
+  const z = ZONES.findIndex(q => q.id === D.zone); if (z < 0 || G.changing || GEM.on) return false;
+  G.nmGo = true; G.rift = null; RUN = null;
   if (typeof closeTown === 'function') closeTown();
-  send({ t: 'nmg' });   // 같이 있는 친구도 지금 제 남은 횟수로 보석 연출
-  // 보석 하나가 깨진 뒤 둥지로 (건너뛰어도 같이)
-  gems(before, () => { if (!G.changing) changeZone(z, 'start', `악몽의 성<small>${RUN_MIN}분 안에 성의 중간보스 셋을 쓰러뜨려 봉인문을 열고, 둥지의 잠들지 않는 눈까지 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); });
+  changeZone(z, 'start', `${runTitle(D)}<small>${D.bn} · 깬 날개 ${wingsDone()}/3 · 남은 시간 ${fmt(R.end - Date.now())}</small>`);
+  return true;
 }
-function panel(L, { btn, el, h3, hint, guest, co }) {
+function start() {
+  if (leftNow() <= 0) { setStatus('이번 주 도전을 다 썼어요 · 월요일 0시에 다시 3번', 2.4); sound('fail'); return false; }
+  const D = WINGS[0], z = ZONES.findIndex(q => q.id === D.zone); if (z < 0) return false;   // 새 판은 늘 첫 날개부터
+  if (GEM.on || G.changing) return false;
+  endRun();   // 남아 있던 판(꺼졌다 켬 등)은 끝
+  const before = leftNow(); spend(); const R = newRun(null, true); G.nmGo = true; G.rift = null; RUN = null;
+  if (typeof closeTown === 'function') closeTown();
+  send({ t: 'nmg', d: D.id, run: R.id, left: RUN_MS });   // 같이 있는 친구도 지금 제 남은 횟수로 보석 연출 · 판 번호
+  // 보석 하나가 깨진 뒤 첫 날개로 (건너뛰어도 같이)
+  gems(before, () => { if (!G.changing) changeZone(z, 'start', `${runTitle(D)}<small>${RUN_MIN}분 안에 날개 셋을 차례로 → 둥지의 ${DUNS[3].bn} · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); }, '악몽의 성');
+  return true;
+}
+
+/* ---------- 균열 입구 창 「악몽의 성」 탭 (game.js renderRift: col로 칸 셋 중 왼쪽·가운데, 오른쪽은 친구와 같이) ---------- */
+// 12/13 (사용자: "균열과 악몽은 탭으로 분리해줘") — 왼쪽: 차례(날개 셋 → 둥지)·들어가기, 가운데: 한 판 규칙·권장 전투력·보상
+function tab({ col, btn, el, h3, hint, guest, co }) {
+  if (runNow() && !MAP.nm && !GEM.on) endRun();   // 마을에 있는데 판이 남았으면(꺼졌다 켬) 끝 — 이어 하기 없음
   const left = leftNow();
-  h3(L, '악몽의 둥지', `이번 주 ${left}/${WEEK_N}`);
-  const card = el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>악몽의 성 중간보스 셋 → 즉사 패턴 넷 · ${RUN_MIN}분 안에${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
-  if (typeof combatPower === 'function') {   // 권장 전투력: 둘이(이 보스의 기준)·혼자, 내 전투력과 견줘요
+  const L = col('rcol1');
+  h3(L, '차례대로 깨요', `이번 주 ${left}/${WEEK_N}`);
+  const rows = el(L, 'nmrows');
+  DUNS.forEach((D, i) => {
+    el(rows, 'nmrow' + (D.id === 'nest' ? ' nest' : '') + (i === 0 ? ' first' : ''),
+      `<span class="no">${i + 1}</span><span class="nn"><b>${D.name}</b><small>${D.bn}</small></span><span class="nr">${D.id === 'nest' ? '<em class="lk">마지막</em>' : i === 0 ? '<em class="go">첫 관문</em>' : ''}</span>`);
+    if (i < DUNS.length - 1) el(rows, 'nmarrow', '▼');
+  });
+  const b = guest ? btn(`<b>방장이 열어요</b><small>방장이 도전을 시작하면 내 도전도 1번 써요 (없으면 보상 없이)</small>`, () => {}, true)
+    : left > 0 ? btn(`<b>▶ 악몽의 성 도전 시작</b><small>이번 주 도전 1번을 써요 (${left}/${WEEK_N}) · ${WINGS[0].name}부터${co ? ' · 둘이 같이' : ''}</small>`, () => start(), false)
+    : btn('<b>이번 주 도전을 다 썼어요</b><small>월요일 0시에 다시 3번</small>', () => {}, true);
+  b.className = 'waybtn rgo nmgo'; L.appendChild(b);
+  const M = col('rscroll');
+  const card = el(M, 'nmcard', `<b>한 번 입장 = 한 판</b><ul>
+<li>날개 셋의 중간보스를 <em>${WINGS.map(D => D.name).join(' → ')}</em> 차례로 깨면 둥지가 열려요</li>
+<li>중간보스를 쓰러뜨리면 보스방 가운데에 다음 던전으로 가는 틈이 열려요${co ? ' (방장이 밟으면 같이)' : ''}</li>
+<li>한 판은 <em>${RUN_MIN}분</em> · 죽어도 메뉴를 열어도 시간이 흘러요 · 둘 다 쓰러지면 그 던전 입구에서 다시</li>
+<li><em>성에서 나가면 이번 도전은 끝</em> · 쓴 도전은 돌아오지 않고 이어 하기도 없어요</li></ul>`);
+  if (typeof combatPower === 'function') {   // 권장 전투력: 둘이(이 판의 기준)·혼자, 내 전투력과 견줘요
     const me = combatPower().cp, duo = nmNeed(2), solo = nmNeed(1), r = me / Math.max(1, duo), low = r < 1;
     const d = document.createElement('div'); d.className = 'nmcp' + (low ? ' low' : '');
     d.innerHTML = `<span class="k">권장 전투력 · 둘이</span><b>${cpFmt(duo)}</b><span class="k">혼자면</span><b class="so">${cpFmt(solo)}</b><span class="k">내 전투력</span><b class="me">${cpFmt(me)}</b>`
-      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · ${RUN_MIN}분 안에 쓰러뜨리기 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
-    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${NM_CLEAR / 60}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 성(중간보스 셋·잔몹)과 보스 체력 합 ${cpFmt(nmHp())}`;
+      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · ${RUN_MIN}분 안에 둥지까지 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
+    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${RUN_MIN - 5}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 한 판(날개 셋 + 둥지) 체력 합 ${cpFmt(nmHp())}`;
     card.appendChild(d);
   }
-  const b = btn(guest ? `<b>방장이 열어요</b><small>들어가면 내 도전도 1번 써요 (없으면 보상 없이)</small>`
-    : left > 0 ? `<b>▶ 악몽의 둥지 입장</b><small>이번 주 도전 1번을 써요${co ? ' · 둘이 같이' : ''}</small>` : '<b>이번 주 도전을 다 썼어요</b><small>월요일 0시에 다시 3번</small>', start, !!guest || left <= 0);
-  b.className = 'waybtn rgo nmgo'; L.appendChild(b);
-  if (!$('nmpcss')) { const st = document.createElement('style'); st.id = 'nmpcss'; st.textContent = `
-.nmcard { margin: 2px 0 6px; padding: 6px 8px; background: rgba(40, 6, 30, .7); border: 1px solid #6a2456; }
-.nmcard b { display: block; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #ff9ad0; }
-.nmcard small { display: block; font-size: 10px; font-family: Galmuri9, sans-serif; color: #d8b8cc; margin-top: 2px; }
-.nmcard .nmcp { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; margin-top: 5px; padding: 4px 6px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); }
-.nmcard .nmcp .k { font-size: 10px; font-family: Galmuri9, sans-serif; color: #b8d8a8; }
-.nmcard .nmcp b { display: block; margin: 0; text-align: right; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #c8f0a8; font-variant-numeric: tabular-nums; }
-.nmcard .nmcp b.so { font-size: 12px; font-family: Galmuri11, sans-serif; color: #8fb87a; }
+  el(M, 'nmcard nmrew', `<b>보상 · 이번 주 도전을 썼을 때</b><ul>
+<li>중간보스마다 <em>악몽의 작은 상자</em> 하나 (보상 8개 · 고유 0.375%)</li>
+<li>${DUNS[3].bn} · <em>악몽의 큰 상자</em> 하나 (세트 둘 포함 8개) · 균열 조각 60 · 골드</li>
+<li>${co ? '둘 다 제 가방에 하나씩 · ' : ''}도전을 다 썼으면 보상 없이 함께해요</li></ul>`);
+  tabCss();
+}
+function tabCss() {
+  if ($('nmpcss')) return;
+  const st = document.createElement('style'); st.id = 'nmpcss'; st.textContent = `
+.nmrows { display: flex; flex-direction: column; gap: 0; margin: 2px 0 8px; }
+.nmrow { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 50px; box-sizing: border-box; border: 1px solid #4a1e3e; background: rgba(30, 4, 22, .55); }
+.nmrow.first { border-color: #c04a8a; background: rgba(90, 14, 58, .6); }
+.nmrow .no { flex: none; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid #8a3a6e; color: #ffb0dc; font-size: 15px; font-family: Galmuri14, sans-serif; }
+.nmrow .nn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nmrow .nn b { font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #f6c8e2; white-space: nowrap; }
+.nmrow .nn small { font-size: 12px; font-family: Galmuri11, sans-serif; color: #b892aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nmrow.nest { border-color: #8a2a4a; } .nmrow.nest .nn b { color: #ff9ad0; }
+.nmrow .nr { display: flex; align-items: center; gap: 5px; flex: none; }
+.nmrow .nr em { font-style: normal; padding: 1px 5px; border: 1px solid #6a4a5a; color: #a88898; font-size: 12px; font-family: Galmuri11, sans-serif; } .nmrow .nr em.go { border-color: #c04a8a; color: #ffb0dc; }
+.nmarrow { text-align: center; color: #8a3a6e; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 14px; }
+.nmcard { margin: 0 0 8px; padding: 10px 12px; background: rgba(40, 6, 30, .7); border: 1px solid #6a2456; }
+.nmcard > b { display: block; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #ff9ad0; }
+.nmcard ul { margin: 6px 0 0; padding: 0 0 0 16px; } .nmcard li { font-size: 15px; font-family: Galmuri14, sans-serif; line-height: 1.35; color: #d8b8cc; margin: 4px 0; } .nmcard li em { font-style: normal; color: #ffd0ea; }
+.nmcard .nmcp { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; margin-top: 10px; padding: 6px 8px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); }
+.nmcard .nmcp .k { font-size: 12px; font-family: Galmuri11, sans-serif; color: #b8d8a8; }
+.nmcard .nmcp b { display: block; margin: 0; text-align: right; font-size: 24px; font-family: Galmuri11, sans-serif; font-weight: normal; color: #c8f0a8; font-variant-numeric: tabular-nums; }
+.nmcard .nmcp b.so { font-size: 15px; font-family: Galmuri14, sans-serif; color: #8fb87a; }
 .nmcard .nmcp b.me { color: #fff6dc; }
-.nmcard .nmcp .bar { grid-column: 1 / -1; height: 5px; margin-top: 2px; background: #1e2418; border: 1px solid #3a5a2a; } .nmcard .nmcp .bar u { display: block; height: 100%; background: linear-gradient(90deg, #4a9a3a, #9be27a); }
-.nmcard .nmcp small { grid-column: 1 / -1; color: #8fc070; }
+.nmcard .nmcp .bar { grid-column: 1 / -1; height: 7px; margin-top: 3px; background: #1e2418; border: 1px solid #3a5a2a; } .nmcard .nmcp .bar u { display: block; height: 100%; background: linear-gradient(90deg, #4a9a3a, #9be27a); }
+.nmcard .nmcp small { grid-column: 1 / -1; font-size: 12px; font-family: Galmuri11, sans-serif; color: #8fc070; }
 .nmcard .nmcp.low { border-color: #a04a3a; background: rgba(140, 40, 30, .18); } .nmcard .nmcp.low b { color: #ff8a7a; } .nmcard .nmcp.low b.so { color: #c07a70; } .nmcard .nmcp.low b.me { color: #ffd0c4; } .nmcard .nmcp.low small, .nmcard .nmcp.low .k { color: #e8b0a0; }
 .nmcard .nmcp.low .bar u { background: linear-gradient(90deg, #9a3a2a, #e27a6a); }
-#town button.waybtn.rgo.nmgo { margin-top: 0; border-color: #c04a8a !important; background: linear-gradient(#7a1e4e 0% 20%, #661a42 20% 50%, #521434 50% 80%, #3e0e28 80% 100%) !important; }
-#town button.waybtn.rgo.nmgo small { color: #f0c0dc; }
-#town button.waybtn.rgo.nmgo:hover:not(:disabled) { border-color: #ffb0dc !important; }`; document.head.appendChild(st); }
+#town button.waybtn.rgo.nmgo { margin-top: 0; min-height: 64px; border-color: #c04a8a !important; background: linear-gradient(#7a1e4e 0% 20%, #661a42 20% 50%, #521434 50% 80%, #3e0e28 80% 100%) !important; }
+#town button.waybtn.rgo.nmgo b { font-size: 24px; font-family: Galmuri11, sans-serif; font-weight: normal; }
+#town button.waybtn.rgo.nmgo small { font-size: 12px; font-family: Galmuri11, sans-serif; color: #f0c0dc; }
+#town button.waybtn.rgo.nmgo:hover:not(:disabled) { border-color: #ffb0dc !important; }
+html:not(.touch) #town .tbody.riftb.t-nm { grid-template-columns: 320px minmax(0, 1fr) 288px; }
+html.touch .nmcard li { font-size: 12px; font-family: Galmuri11, sans-serif; margin: 2px 0; } html.touch .nmcard > b { font-size: 15px; font-family: Galmuri14, sans-serif; }
+html.touch .nmrow { min-height: 38px; padding: 3px 8px; } html.touch .nmrow .nn b { font-size: 15px; font-family: Galmuri14, sans-serif; } html.touch .nmrow .nn small { font-size: 10px; font-family: Galmuri9, sans-serif; }
+html.touch .nmrow .no { width: 20px; height: 20px; font-size: 12px; font-family: Galmuri11, sans-serif; } html.touch .nmrow .nr em { font-size: 10px; font-family: Galmuri9, sans-serif; } html.touch .nmarrow { font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 10px; }
+html.touch #town button.waybtn.rgo.nmgo { min-height: 0; } html.touch #town button.waybtn.rgo.nmgo b { font-size: 15px; font-family: Galmuri14, sans-serif; } html.touch #town button.waybtn.rgo.nmgo small { font-size: 10px; font-family: Galmuri9, sans-serif; }
+html.touch .nmcard .nmcp b { font-size: 15px; font-family: Galmuri14, sans-serif; } html.touch .nmcard .nmcp b.so { font-size: 12px; font-family: Galmuri11, sans-serif; } html.touch .nmcard .nmcp .k, html.touch .nmcard .nmcp small { font-size: 10px; font-family: Galmuri9, sans-serif; }`; document.head.appendChild(st);
+}
+
+/* ---------- 나가기 확인 (12/13 사용자: "나갈때 정말 나갈거냐고 물어보기") ----------
+   악몽의 성(날개·둥지)에서 마을로 가는 길(서쪽 도개교·귀환·죽음 화면 「포기하고 마을로」·메뉴 「메인 메뉴로」) 앞에서 물어요.
+   askLeave(how, yes): 창을 띄웠으면 참(부르는 쪽은 그 길을 멈춰요), 「나가기」면 yes(). 판이 끝난 뒤(RUN 없음)나 악몽 밖이면 거짓 */
+const LEAVE = { on: false, el: null, yes: null };
+const LEAVE_WHY = { exit: '서쪽 도개교로', recall: '귀환해서', town: '포기하고', title: '메인 메뉴로 나가면' };
+function askLeave(how, yes) {
+  if (!MAP.nm || !RUN || RUN.out || RUN.won) return false;
+  if (LEAVE.on) return true;
+  leaveCss();
+  const c = CO(), guest = c && Coop.guest, left = leftNow();
+  const el = document.createElement('div'); el.id = 'nmleave';
+  el.innerHTML = `<div class="bx"><b>악몽의 성에서 나갈까요?</b><p>${how === 'title' ? '메인 메뉴로 나가면' : `${LEAVE_WHY[how] || ''} 마을로 나가면`} <em>이번 도전은 끝</em>나요</p>`
+    + `<small>쓴 도전은 돌아오지 않아요 · 다시 들어가면 새 도전(첫 날개부터) · 이번 주 남은 도전 ${left}/${WEEK_N}${c ? guest ? ` · 나 혼자 나가요(${c.peer.name}은(는) 계속)` : ` · ${c.peer.name}도 같이 나가요` : ''}</small>`
+    + `<div class="row"><button type="button" data-k="stay" class="stay">계속 싸우기 <kbd>Esc</kbd></button><button type="button" data-k="go" class="go">나가기</button></div></div>`;
+  document.body.appendChild(el);
+  Object.assign(LEAVE, { on: true, el, yes });
+  el.querySelector('[data-k=stay]').onclick = () => leaveClose();
+  el.querySelector('[data-k=go]').onclick = () => { const f = LEAVE.yes; leaveClose(); if (f) f(); };
+  el.addEventListener('pointerdown', ev => { if (ev.target === el) leaveClose(); });
+  requestAnimationFrame(() => el.classList.add('on'));
+  sound('pick');
+  return true;
+}
+function leaveClose() { if (!LEAVE.on) return; const el = LEAVE.el; Object.assign(LEAVE, { on: false, el: null, yes: null }); if (el) el.remove(); }
+function leaveKey(ev) {   // 창이 열린 동안 키는 여기서 끝: Esc는 「계속 싸우기」 (game.js keydown 맨 앞 · 창 쪽 capture 둘 다)
+  if (!LEAVE.on) return false;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  if (ev.key === 'Escape' && !ev.repeat) leaveClose();
+  return true;
+}
+addEventListener('keydown', ev => { leaveKey(ev); }, true);
+function leaveCss() {
+  if ($('nmleavecss')) return;
+  const st = document.createElement('style'); st.id = 'nmleavecss'; st.textContent = `
+#nmleave { position: fixed; inset: 0; z-index: 97; display: flex; align-items: center; justify-content: center; background: rgba(10, 0, 8, .6); opacity: 0; transition: opacity .15s; }
+#nmleave.on { opacity: 1; }
+#nmleave .bx { max-width: min(640px, 94vw); padding: 24px 30px 20px; text-align: center; border: 3px solid #c04a8a; background: #24081a; box-shadow: 0 0 0 1px #000, 0 10px 0 8px rgba(0,0,0,.5); }
+#nmleave b { display: block; font-size: 30px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #ffb0dc; }
+#nmleave p { margin: 14px 0 0; font-size: 15px; font-family: Galmuri14, sans-serif; color: #f0d8e6; } #nmleave p em { font-style: normal; color: #ff7a7a; }
+#nmleave small { display: block; margin-top: 8px; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 1.4; color: #b892aa; }
+#nmleave .row { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+#nmleave button { min-width: 160px; height: 48px; padding: 0 16px; cursor: pointer; font-size: 15px; font-family: Galmuri14, sans-serif; color: #f6e6ee; background: #3a1430; border: 2px solid #8a3a6e; }
+#nmleave button.go { background: #5a1420; border-color: #e0504a; color: #ffd8d0; } #nmleave button:hover { filter: brightness(1.2); }
+#nmleave kbd { font-size: 12px; font-family: Galmuri11, sans-serif; opacity: .7; }
+html.touch #nmleave b { font-size: 24px; font-family: Galmuri11, sans-serif; } html.touch #nmleave button { height: 52px; min-width: 140px; }`; document.head.appendChild(st);
+}
+
+// 지도 밑 구역 띠·도착 글 (game.js updateHud·zoneTitle)
+function hudInfo() {
+  const D = dunHere();
+  if (D.id === 'nest') return `<b>악몽의 둥지</b><small>종결 보스 · 즉사 패턴 넷 · 나가면 이번 도전 끝</small>`;
+  return `<b>악몽의 성 · ${D.name}</b><small>${D.bn} · 깬 날개 ${wingsDone()}/3 · 나가면 이번 도전 끝</small>`;
+}
+function zoneTitle(d) {
+  const D = d ? dunOf(d) : dunHere();
+  return D.id === 'nest' ? `<small>별빛 틈 아래 · 깨진 봉인문 너머</small><b>악몽의 둥지</b><em>${D.bn} · 즉사 패턴 넷</em>`
+    : `<small>별빛 틈 아래 · 악몽의 성 ${D.where}</small><b>${D.name}</b><em>잔몹 무리 너머 ${D.bn}</em>`;
 }
 
 /* ---------- 쓰러뜨림: 보상 (game.js bossDown이 효과·소리 뒤에 불러요) ---------- */
@@ -1267,8 +1462,9 @@ function uqPick() {
   const pool = fresh.length ? fresh : gear; return pool[Math.floor(Math.random() * pool.length)];
 }
 function down(e, nth) {
-  const pay = !RUN || RUN.paid !== false;
-  if (RUN && !RUN.won) { RUN.won = true; RUN.clear = RUN_MS - leftMs(); if (pay && (!C.nmBest || RUN.clear < C.nmBest)) C.nmBest = RUN.clear; }
+  const R = runNow(), pay = R ? R.paid !== false : !RUN || RUN.paid !== false;
+  if (RUN && !RUN.won) { RUN.won = true; RUN.clear = R ? Date.now() - R.t0 : RUN_MS - leftMs(); if (pay && (!C.nmBest || RUN.clear < C.nmBest)) C.nmBest = RUN.clear; }   // 한 판 전체 걸린 시간(날개 셋 + 둥지)
+  if (R) { R.done = true; R.clear = RUN ? RUN.clear : 0; }   // 이 판은 끝 — 다음 판은 다시 날개부터
   C.nmKills = (C.nmKills || 0) + 1;
   try { const k = bossKey(e); C.bossGone = (C.bossGone || []).filter(q => q !== k); } catch (err) {}   // 다음 주에 다시 들어와도 보스가 있게(보통 보스는 쓰러지면 등불에서 깨울 때까지 없음)
   resetFight(e); e.nmF = null;
@@ -1291,8 +1487,9 @@ function down(e, nth) {
 const dmgOut = (e, d) => e.nmF && e.nmF.seal ? 0 : d;
 
 if (typeof BOSS_LINE !== 'undefined') BOSS_LINE.nightmare = '눈을… 감지… 않았구나. 그럼 꿈속에 같이 있자.';
-Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, panel, start, down, dmgOut, entry, resetBoss, left: leftNow, uqPick, UQ_P,
-  gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible, gemN: () => GEM.n } });
+Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, tab, askLeave, leaveKey, leaving: () => LEAVE.on, start, down, dmgOut, entry, resetBoss, left: leftNow, uqPick, UQ_P,
+  DUNS, dun: dunHere, dunOf, wingDown, wingDone, wingsDone, nestOpen, hudInfo, zoneTitle, go, run: runNow, nextDun,
+  gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, noRun: () => { RUN = null; }, newRun, week, endRun, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible, gemN: () => GEM.n } });
 
 NM.draw = drawNightmare;
 NM.ground = groundAt; NM.decorate = decorate; NM.obstacles = obstacles; NM.populate = populate;

@@ -65,7 +65,7 @@ const SETUP = `(() => {
   await page.evaluate(() => {
     window.__noInt = true; TRAINING.n = 0;
     const z = ZONES.findIndex(Z => Z.nm); C.zone = z; window.MAP = generateZone(z, 7);
-    bake(); G.nmGo = true; respawn(true, Nightmare.entry()); G.drops = []; G.curse = null; G.merch = null; G.gob = null;
+    bake(); G.nmGo = true; if (!Nightmare.run()) Nightmare._t.newRun(null, true); respawn(true, Nightmare.entry()); G.drops = []; G.curse = null; G.merch = null; G.gob = null;
   });
   await page.evaluate(SETUP);
   await T(30);

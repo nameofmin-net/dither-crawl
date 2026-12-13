@@ -3569,16 +3569,18 @@ function computeStats() {
 // 치명타 확률: 그 손 무기(itemStats 결과 s, 바탕 b)의 치명타 + 전체 옵션 %p, 최대 60%
 function critFor(s, b, st = ST) { return Math.min(60, +((s && s.crit != null ? s.crit : baseCrit(b)) + (st.critAdd || 0)).toFixed(1)); }
 // 힘·민첩 add damage, more when they are the weapon's main stat; 민첩 also speeds attacks; 활력 adds health
+// 12/14 민첩 1점 공격 속도 .3 → .15%(사용자: "민첩 스텟에 공격속도 문제지않을까"): Lv60 민첩 295점이면 능력치만으로 공속 +88%라 힘+민첩 무기는 다 민첩, 힘만 쓰는 대검·둔기와 딜이 1.7배 벌어졌어요. 힘의 방어도 +1은 끝 장비면 방어 상한(75%)을 넘어 헛돌아요
+const DEX_ASPD = .15;
 const STAT_INFO = [
   ['str', '힘', '공격력 +0.5% (주 능력치면 +1%) · 방어도 +1'],
-  ['dex', '민첩', '공격력 +0.5% (주 능력치면 +1%) · 공격 속도 +0.3%'],
+  ['dex', '민첩', `공격력 +0.5% (주 능력치면 +1%) · 공격 속도 +${DEX_ASPD}%`],
   ['vit', '활력', '최대 체력 +4'],
   ['wil', '의지', '스킬 재사용 대기 −0.3% (최대 40%) · 모든 저항 +0.25% · 최대 마나 +2'],
 ];
 function statBonus(P, main) {
   const both = main.includes('+'), per = name => (main.includes(name) ? (both ? .75 : 1) : .5);
   const wil = main.includes('의지') ? (P.wil || 0) * 1.1 : 0;   // 지팡이: 의지 drives the magic
-  return { atk: Math.round((P.str * per('힘') + P.dex * per('민첩') + wil) * 10) / 10, aspd: Math.round(P.dex * .3 * 10) / 10 };
+  return { atk: Math.round((P.str * per('힘') + P.dex * per('민첩') + wil) * 10) / 10, aspd: Math.round(P.dex * DEX_ASPD * 10) / 10 };
 }
 function damageReduction(armor, attackerLevel) {
   return Math.min(.75, armor / (armor + 40 * Math.pow(1.075, attackerLevel - 1)));
@@ -24464,7 +24466,7 @@ const STAT_KEY_OF = { 힘: 'str', 민첩: 'dex', 의지: 'wil', 활력: 'vit' };
 function statDesc(k, main) {
   const both = main.includes('+'), per = n => main.includes(n) ? (both ? .75 : 1) : .5;
   if (k === 'str') return `공격력 +${per('힘')}% · 방어도 +1`;
-  if (k === 'dex') return `공격력 +${per('민첩')}% · 공격 속도 +0.3%`;
+  if (k === 'dex') return `공격력 +${per('민첩')}% · 공격 속도 +${DEX_ASPD}%`;
   if (k === 'vit') return '최대 체력 +4';
   return `${main.includes('의지') ? '공격력 +1.1% · ' : ''}스킬 재사용 대기 −0.3% (최대 40%) · 모든 저항 +0.25% · 최대 마나 +2`;
 }

@@ -58,6 +58,7 @@ const OBSTACLES = [];   // pillars and boulders inside the open ground: { x, y, 
 // signed distance to the edge of the trails and clearings: negative inside, positive in the forest
 function mapDist(x, y) {
   if (MAP.sea && window.DN) return DN.seaDist(x, y);   // 검은 돛 해적선: 땅은 배 모양, 그 밖은 모두 바다 (dungeon.js)
+  if (MAP.keep && window.NmKeep) return NmKeep.dist(x, y);   // 악몽의 성: 네모 방·통로 + 둥지 (nmkeep.js)
   return wetCut(x, y, trailDist(x, y));
 }
 function trailDist(x, y) {
@@ -4810,7 +4811,7 @@ function hud() {
   const z = MAP.zone, opened = G.chests.filter(c => c.open).length, found = MAP.pois.filter(p => p.found).length;
   // 12/2 PC UI: 지도 밑 구역 띠 — 이름 한 줄(굵게) + 레벨·남은 적·발견·상자 한 줄 (폰은 #mzone이 따로)
   const inf = MAP.town ? `<b>${TOWN_NAME}</b><small>마을 · 상인 앞에서 F · 길 끝으로 숲</small>`
-    : MAP.nm ? `<b>${ZONES[z].name}</b><small>종결 보스 · 즉사 패턴 넷 · 서쪽 틈으로 마을</small>`
+    : MAP.nm ? (MAP.keep ? `<b>악몽의 성</b><small>${window.NmKeep && NmKeep.gateOpen() ? '봉인문 열림 · 동쪽 둥지에 잠들지 않는 눈' : `중간보스 ${3 - ((MAP.keep._left != null ? MAP.keep._left : 3))}/3 · 셋을 쓰러뜨리면 봉인문이 열려요`} · 서쪽 도개교로 마을</small>` : `<b>${ZONES[z].name}</b><small>종결 보스 · 즉사 패턴 넷 · 서쪽 틈으로 마을</small>`)
     : `<b>${G.rift ? `균열 ${G.rift.depth}층 · ` : ''}구역 ${z + 1} ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}${G.rift && G.rift.cleared ? ' · 수호자 처치' : ''} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}</small>`;
   if (inf !== hudInfoS) { hudInfoS = inf; $('info').innerHTML = inf; }
   setT($('gold'), String(C.gold));
@@ -4824,7 +4825,7 @@ function zoneTitle(z) {
   const el = $('zonetitle'); if (!el) return;
   const reg = z < 0 ? null : REGIONS[ZONES[z].region || 0];
   el.innerHTML = z < 0 ? `<small>마을</small><b>${TOWN_NAME}</b><em>상인 앞에서 F</em>`
-    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>${ZONES[z].name}</b><em>잠들지 않는 눈이 기다려요 · 즉사 패턴 넷</em>`
+    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>악몽의 성</b><em>중간보스 셋 · 봉인문 너머 둥지에 잠들지 않는 눈</em>`
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
@@ -13975,7 +13976,7 @@ const VOID_PAL = ['#1a0d33', '#3d1f73', '#6a3bc4', '#9b6bff', '#c9a8ff', '#efe2f
 const pickLine = a => a[Math.floor(Math.random() * a.length)];
 const goblinNote = () => { toast('<b>보물 고블린</b>이 어딘가에 나타났어요<small>도망치기 전에 잡으면 보물이 쏟아져요</small>', 3); sound('drop4'); };   // 협동 친구 화면에도 (coop.js evShow)
 function evRoll() {
-  if (MAP.town || MAP.cave) { G.curse = null; G.merch = null; return; }   // 마을·프롤로그 동굴: 이벤트 없음
+  if (MAP.town || MAP.cave || MAP.nm) { G.curse = null; G.merch = null; return; }   // 마을·프롤로그 동굴·악몽의 성: 이벤트 없음 (보물 고블린·상인·저주 상자)
   const z = MAP.zone, far = MAP.clearings.filter(c => !c.pocket && Math.hypot(c.x - G.player.x, c.y - G.player.y) > 14);
   if (Math.random() < .15 && far.length) {   // 보물 고블린: 지역에 들어올 때 15%
     const c = far[Math.floor(Math.random() * far.length)];
@@ -16400,6 +16401,7 @@ function bossDown(e) {
   C.bossKillsBy = C.bossKillsBy || {}; const bk = e.riftWard ? 'riftward' : e.bossId || e.kind || 'ordun'; C.bossKillsBy[bk] = (C.bossKillsBy[bk] || 0) + 1;
   const nth = C.bossKillsBy[bk];
   if (e.nm && window.Nightmare) { Nightmare.down(e, nth); return; }   // 악몽 보스: 제 보상 (nightmare.js)
+  if (e.nkb && window.NmKeep && NmKeep.down) { NmKeep.down(e, nth); return; }   // 악몽의 성 중간보스: 제 보상 (nmkeep.js)
   // 고유: 처치마다 같은 확률(B.uqChance), 보장 드랍은 없음
   C.uqGot = C.uqGot || {};
   // each boss has its own set: a roll picks one, preferring ones you have not found
@@ -16898,6 +16900,7 @@ function celebrateQuest(say) {   // 띠는 머리 위에 (화면 위쪽은 알�
 const BAG_W = 12, BAG_H = 8;
 function itemSize(it) {
   const b = BASES[it.base] || {};
+  if (b.box) return [2, 2];   // 악몽 보상 상자 (nmbox.js)
   if (b.kind) return b.hands === 2 ? [2, 3] : b.kind === 'stab' ? [1, 2] : [1, 3];
   return ({ off: [2, 2], head: [2, 2], chest: [2, 3], hands: [2, 2], feet: [2, 2], cloak: [2, 2], ring: [1, 1], neck: [1, 1], relic: [1, 2] })[b.slot] || [1, 1];
 }
@@ -17001,7 +17004,7 @@ function pickNearest() {
 function tossItem(i) {
   const it = C.bag[i]; if (!it || COOP_GH) return false;
   const why = G.over ? '쓰러져 있을 땐 버릴 수 없어요' : G.changing || G.scene || G.pro || window.titleOpen || window.GALLERY ? '지금은 버릴 수 없어요'
-    : it.lock ? `잠긴 장비예요 · ${TOUCHY() ? '「잠금 풀기」를 누르면' : 'L로 잠금을 풀면'} 버릴 수 있어요` : '';
+    : it.lock ? `잠긴 장비예요 · ${TOUCHY() ? '「잠금 풀기」를 누르면' : 'L로 잠금을 풀면'} 버릴 수 있어요` : it.box ? '상자는 버릴 수 없어요 · 가방에서 누르면 열려요' : '';
   if (why) { setStatus(why, 2); sound('fail'); return false; }
   const p = G.player, a = p.yaw || 0;
   let x = p.x + Math.cos(a) * .9, y = p.y + Math.sin(a) * .9;   // 발 앞, 막혀 있으면 발밑
@@ -24540,7 +24543,7 @@ function upgradeOf(it) {
 }
 // the little marks on an item in any grid: ▲ upgrade, ✦ newly picked up, lock, red when the level is too high
 function itemMarks(el, it, where) {
-  const up = !it.unid && (where === 'bag' || where === 'buy' || where === 'stash' || where === 'stashbag' || where === 'sell') ? upgradeOf(it) : 0;   // 미확인은 더 좋은지도 몰라요
+  const up = !it.unid && !it.box && (where === 'bag' || where === 'buy' || where === 'stash' || where === 'stashbag' || where === 'sell') ? upgradeOf(it) : 0;   // 미확인은 더 좋은지도 몰라요
   if (up > 0) el.insertAdjacentHTML('beforeend', '<i class="ib up" title="지금 낀 것보다 좋아요"></i>');
   if (up < 0) el.classList.add('req');
   if (it.fresh) el.insertAdjacentHTML('beforeend', '<i class="ib nw"></i>');
@@ -24551,7 +24554,7 @@ function itemMarks(el, it, where) {
 // drag: 끄는 중이면 놓을 수 있는 칸을 모두(가방에서 -1, 장비 칸에서면 그 칸 이름: 반지 반대쪽·단검 반대 손)
 function wantSlot(it, on, drag) {
   for (const e of document.querySelectorAll('#equip .slot.want, #equip .slot.over, #equip .slot.nope')) e.classList.remove('want', 'over', 'nope');
-  if (!on || !it) return;
+  if (!on || !it || it.box) return;
   let slots;
   if (drag !== undefined) slots = SLOTS.map(s => s.id).filter(id => drag === -1 ? slotOk(it, id) : id !== drag && !moveCheck(drag, id));
   else { try { slots = [ifEquipped(it).slot]; } catch (e) { return; } }
@@ -24591,7 +24594,7 @@ function cmpRows(it, slot, head0) {
 }
 // 비교창: 가방·상점·창고·바닥의 장비에 마우스를 올리면, 그 자리에 낀 장비 설명을 옆에 같이 띄운다.
 // 올린 장비 쪽에는 수치마다 ▲(좋아짐)·▼(나빠짐), 새로 생기는 옵션과 없어지는 옵션을 표시한다
-const CMP_WHERE = new Set(['bag', 'buy', 'stash', 'stashbag', 'ground', 'sell']);
+const CMP_WHERE = new Set(['bag', 'buy', 'stash', 'stashbag', 'ground', 'sell', 'nmbox']);   // nmbox: 상자에서 나온 보상 카드(nmbox.js)
 const NUM_FMT = { '물리 피해': v => String(+v.toFixed(1)), '불 피해': v => String(+v.toFixed(1)), '냉기 피해': v => String(+v.toFixed(1)), '번개 피해': v => String(+v.toFixed(1)),
   '치명타 확률': v => v.toFixed(2) + '%', '초당 공격 횟수': v => v.toFixed(2), '초당 피해': v => v.toFixed(1), '사거리': v => +v.toFixed(1) + '칸', '막기': v => Math.round(v) + '%' };
 function statNums(it) {   // the same rows as statLines, as numbers: [value, 1 if more is better / -1 if less is, format]
@@ -24630,6 +24633,7 @@ function optLineHTML(o, it, tag, cls0) {
   return `<div class="${cls}"${def.d && def.d !== '이 무기' ? ` title="${def.d}"` : ''}>${tr}${fmtOption(o, it)}${uqRg(it, o)}${fm}${tag || ''}</div>${d}`;
 }
 function tipCard(it, where, vs, role) {
+  if (it.box && window.NmBox) return NmBox.tip(it, where);   // 악몽 보상 상자
   uqEnsure(it); if (vs) uqEnsure(vs);   // 옛 고유(고정 수치)는 처음 볼 때 정해진 줄로
   const b = BASES[it.base], r = rarOf(it), rc = itemCss(it);
   const mine = statNums(it), theirs = vs && role === 'main' ? statNums(vs) : null;
@@ -24660,7 +24664,7 @@ function tipCard(it, where, vs, role) {
   const fx = itemFx(it);
   const lk = it.lock ? '잠김 · L 풀기' : 'L 잠그기';
   const FOOT = { bag: `클릭: 장착 · ${lk}`, equipped: '클릭: 벗어서 가방으로', buy: it.buyback ? `클릭: 되사기 · ${it.buyback}G` : `클릭: 사기 · ${shopPrice(it)}G`, sell: it.lock ? `잠김 · L: 풀기` : `클릭: 팔기 · ${sellPrice(it)}G · ${lk}`,
-    smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기' };
+    smith: '클릭: 강화·옵션 변경할 장비로 고르기', stash: '클릭: 가방으로 꺼내기', stashbag: '클릭: 창고에 맡기기', smitheq: '클릭: 강화·옵션 변경할 장비로 고르기', nmbox: '가방에 들어갔어요 · 가방에서 끼면 돼요' };
   if (it.unid) { FOOT.bag = (C.idsc || 0) > 0 ? `클릭: 식별 · 스크롤 ${C.idsc}장 · ${lk}` : `식별 스크롤이 없어요 · 잡화점에서 팔아요 · ${lk}`; FOOT.smith = FOOT.smitheq = '미확인 장비는 식별한 뒤에 다룰 수 있어요'; }
   if (!TOUCHY() && !it.lock) FOOT.bag += ' · 창 밖에 끌어 놓기: 버리기';   // 아이템 버리기(tossItem)
   if (TOUCHY()) for (const k in FOOT) FOOT[k] = FOOT[k].replace(/클릭: /g, '한 번 더 누르기: ').replace(/ ?· ?L:? (풀기|잠그기)/g, '');
@@ -24832,6 +24836,7 @@ function slotFor(b) {
 }
 function equipFromBag(i, want) {
   const it = C.bag[i], b = BASES[it.base], eq = C.equip;
+  if (it.box) { if (want) { setStatus('상자는 낄 수 없어요 · 가방에서 누르면 열려요', 2); sound('fail'); return false; } return !!(window.NmBox && NmBox.open(i)); }   // 악몽 보상 상자: 누르면 열기
   if (it.unid) { if (want) { setStatus('미확인 장비예요 · 식별 스크롤로 감정해야 낄 수 있어요 (가방에서 누르기)', 2.4); sound('fail'); return false; } return identifyBag(i); }   // 누르면 감정
   if (b.req > C.level) { setStatus(`레벨 ${b.req}부터 쓸 수 있어요.`); return false; }
   let slot = slotFor(b);
@@ -25093,6 +25098,7 @@ function salvUI() {
 // 장비 하나를 망치로: 귀한 건 먼저 표시만, 다시 누르면 분해 + 망치·가루 튀는 연출
 function salvClick(i, el) {
   const it = C.bag[i]; if (!it) return;
+  if (it.box) { setStatus('상자는 분해할 수 없어요 · 분해 모드를 끄고 누르면 열려요', 2); sound('fail'); return; }
   if (it.lock) { setStatus(touchText('잠긴 장비는 분해 안 돼요. 마우스를 올리고 L을 누르면 풀려요.'), 2); sound('fail'); return; }
   const now = performance.now();
   if (salvPrecious(it) && (salvArm !== it || now - salvArmAt > SALV_ARM_T * 1000)) {
@@ -25742,6 +25748,7 @@ function renderTown() {
     };
     const sell = (i, at = -1) => {
       const it = C.bag[i]; if (!it) return;
+      if (it.box) { townMsg('상자는 팔 수 없어요 · 가방에서 누르면 열려요'); sound('fail'); return; }
       if (it.lock) { townMsg(touchText('잠긴 장비는 팔 수 없어요 · L로 풀기')); sound('fail'); return; }
       const got = sellPrice(it); C.gold += got; C.bag[i] = null; saveDirty = true; sound('coin');
       const kept = shopTake(S, it, got, at);
@@ -25749,7 +25756,7 @@ function renderTown() {
     };
     const sellAllR = maxR => () => {
       let got = 0, n = 0;
-      C.bag.forEach((it, i) => { if (it && it.rarity <= maxR && !it.lock && !it.unid) { const g = sellPrice(it); got += g; n++; C.bag[i] = null; shopTake(S, it, g); } });
+      C.bag.forEach((it, i) => { if (it && it.rarity <= maxR && !it.lock && !it.unid && !it.box) { const g = sellPrice(it); got += g; n++; C.bag[i] = null; shopTake(S, it, g); } });
       if (!n) { townMsg('팔 장비가 없어요.'); return; }
       C.gold += got; saveDirty = true; sound('coin'); townMsg(`${n}개를 팔아서 ${got}G를 받았어요.`); renderTown(); merchSync();
     };
@@ -25769,7 +25776,7 @@ function renderTown() {
   } else if (b.type === 'smith') {
     // 12/2 PC UI: 세 칸 — 왼쪽 장비 고르기(끼고 있는 것 + 진짜 가방 격자), 가운데 강화, 오른쪽 옵션 변경. 900px 높이 화면에 다 들어가게
     const eqList = SLOTS.map(sl => C.equip[sl.id]).filter(Boolean);
-    const pick = it => { if (it.unid) { townMsg('미확인 장비는 식별 스크롤로 감정한 뒤에 강화·옵션 변경할 수 있어요.'); sound('fail'); return; } smithSel = it; renderTown(); };
+    const pick = it => { if (it.box) { townMsg('상자는 강화할 수 없어요 · 가방에서 누르면 열려요'); sound('fail'); return; } if (it.unid) { townMsg('미확인 장비는 식별 스크롤로 감정한 뒤에 강화·옵션 변경할 수 있어요.'); sound('fail'); return; } smithSel = it; renderTown(); };
     body.classList.add('smithb');
     body.appendChild(col('끼고 있는 장비', eqList.length ? itemGrid(eqList, 'smitheq', pick, 5) : '<div class="hint">끼고 있는 장비가 없어요.</div>',
       '<h3 style="margin-top:12px">가방</h3>', spaceGrid(C.bag, 'smith', pick)));

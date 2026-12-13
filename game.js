@@ -15967,8 +15967,13 @@ function storyState() {
   if (!C.story) C.story = { ch: 0, on: false };
   const S = C.story, ch = STORY[S.ch];
   if (!ch) return { S, ch: null, ready: false };
+  // 마지막 장은 하엘에게 건네지 않고 엔딩이 끝내요: 엔딩이 오는 동안만 'ready' — 퀘스트 없이 먼저 잡아 둔 처치로 맡자마자 건네 엔딩을 건너뛰지 않게 (12/13)
+  if (S.ch === STORY.length - 1) return { S, ch, ready: S.on && !!(G.ending || G.endingAt) };
   return { S, ch, ready: S.on && !!(C.bossKillsBy && C.bossKillsBy[ch.boss]) };
 }
+// 이야기 마지막 장(틈을 지키는 것)을 맡아 하는 중: 마지막 보스의 연출 띠·대사·카메라(dragon.js G.fin.see)와 엔딩은 이때만 (12/13 사용자: "스토리 마지막 보스 엔딩연출은 퀘스트가 있을때만")
+// 다시 잡기·아직 안 맡았을 때·협동에서 이 장을 안 하는 사람은 용·참모습 싸움은 그대로, 연출 없이 보상만 (bossDown)
+function finalQuestOn() { const S = C && C.story; return !!(S && S.on && S.ch === STORY.length - 1); }
 // where the main quest wants you now, on this map: the board in town, the boss here, or the exit towards it
 /* ---------- 보스 등장: the world stops, the camera swings to the boss, bars close in and its name lands with one line ---------- */
 const BOSS_LINE = {
@@ -16440,9 +16445,10 @@ function bossDown(e) {
   saveDirty = true; hud();
   // 처치 연출: time slows, the camera holds on the body, and if it carried a lantern shard the shard rises out of it
   G.slowT = 1.8; G.killCam = { x: e.x, y: e.y }; G.flash = Math.max(G.flash || 0, .6);
-  if (STORY.some(c => c.boss === bk)) { const hz = 2.3, from = e.shardAt ? e.shardAt.slice() : [e.x, e.y, 1.6];
+  const fin = e.bossId === 'rift' && !G.rift && finalQuestOn();   // 엔딩: 마지막 장을 맡아 하는 중일 때만, 균열 층에선 절대 (협동은 저마다 제 퀘스트로)
+  if (STORY.some(c => c.boss === bk) && (bk !== 'rift' || fin)) { const hz = 2.3, from = e.shardAt ? e.shardAt.slice() : [e.x, e.y, 1.6];
     G.shardFx = { x: e.x, y: e.y, t: 0, from, hz, zone: MAP.zone, auto: bk === 'rift' }; }
-  if (e.bossId === 'rift') G.endingAt = G.time + 2.2;
+  if (fin) G.endingAt = G.time + 2.2;
 }
 /* 아이템 필터 (G·메뉴·가방): 고른 등급 이하 장비는 바닥에 떨어지는 대신 그 자리에서 가루로 분해된다.
    더 좋은 장비(▲)·세트·고유는 늘 떨어진다. 설정은 이 브라우저에 저장 */

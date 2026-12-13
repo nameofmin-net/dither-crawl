@@ -305,7 +305,7 @@
     if (S.host) { roomDel(S.code); S.hostReady = !G.changing; S.hz = zoneNow(); }   // 이미 어떤 구역에 있는 채로 이어졌어요
     clearInterval(invT); if (S.inv) { clearInv(S.inv.uid); S.inv = null; } else if (S.guest && AUTH) clearInv(AUTH.uid);   // 초대로 이어졌으면 상대 문서의 초대는 지워요
     PR.hbT = -1e9; hideInv();
-    send({ t: 'hi', ...hello() });
+    send({ t: 'hi', ...hello() }); sigC = mySig();   // 보낸 것 그대로가 기준: 이은 뒤 1초 안에 바뀐 것(마지막 장 맡기 등)도 다시 보내요
     close();   // 파티 창은 닫고(게임이 멈춰 있지 않게) 알림으로
     render(); hud(); try { sound('level'); } catch (e) {}
     try { toast(S.host ? `친구가 파티에 들어왔어요<small>내가 있는 곳으로 와요 · 구역을 옮기면 따라와요</small>` : `파티에 들어왔어요<small>방장이 있는 곳으로 가요</small>`, 3); } catch (e) {}
@@ -317,6 +317,7 @@
     try { toast(`${msg}<small>${guest && shared ? '마을로 돌아가요' : '혼자서 이어 가요'}</small>`, 3); } catch (e) {}
     if (guest && shared && !G.changing) { G.rift = null; G.over = false; changeZone(-1, 'start'); }
   }
+  const mySig = () => JSON.stringify([C.level, C.equip, C.skills, C.para]);   // 이게 바뀌면 'hi'를 다시 보내요 (tick)
   // 친구에게 보내는 나: 이름·레벨·최고층·그리는 데 필요한 캐릭터(가방·창고·기록은 뺌)·지금 있는 곳
   function hello(re) {
     const c = {}; for (const k in C) if (!['bag', 'stash', 'stashTabs', 'opened', 'found', 'bagLost', 'quests', 'ach', 'seeds', 'met', 'tut', 'story'].includes(k)) c[k] = C[k];
@@ -1021,7 +1022,7 @@
     // 내 모으기 시작·그만 (모아 치기는 holdRelease가 'r'로)
     if (!!(p && p.hold) !== heldOn) { heldOn = !heldOn; act('h', { on: heldOn ? 1 : 0 }); }
     // 장비·스킬이 바뀌면 캐릭터를 다시 보내요 (친구 화면의 무기·스킬 그림이 맞게)
-    if ((sigT += dt) > 1) { sigT = 0; const sg = JSON.stringify([C.level, C.equip, C.skills, C.para]); if (sg !== sigC) { if (sigC) send({ t: 'hi', ...hello(1), re: 1 }); sigC = sg; } }
+    if ((sigT += dt) > 1) { sigT = 0; const sg = mySig(); if (sg !== sigC) { if (sigC) send({ t: 'hi', ...hello(1), re: 1 }); sigC = sg; } }
     // 내 자세 보내기 (바뀐 값만)
     if (p && (poseT += dt) > POSE_MS / 1000) {
       poseT = 0;

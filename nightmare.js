@@ -779,7 +779,7 @@ function runTick(dt) {
     }
     const host = G.nmGo, before = leftNow(), paid = host ? true : spend();
     RUN = { end: Date.now() + RUN_MS, paid, won: false };
-    if (!host && paid) later(.5, () => gems(before, null));   // 친구: 둥지에 닿아 도전을 쓸 때 보석이 깨져요
+    if (!host && Date.now() - GEM.guestAt > 60000) later(.5, () => gems(paid ? before : 0, null));   // 친구: 방장 입장 때 못 봤으면(늦게 붙음 등) 둥지에 닿아 도전을 쓸 때
     G.nmGo = false; wipeT = 0; timeSent = 0; lateT = 0;
     if (!paid) later(1.5, () => toast('이번 주 도전을 다 써서 보상 없이 함께해요<small>보상은 남은 도전이 있을 때만 · 월요일 0시에 다시 3번</small>', 4));
     return;
@@ -828,6 +828,7 @@ function tick(dt) {
 function net(m) {
   const e = bossE();
   switch (m.t) {
+    case 'nmg': if (!MAP.nm) { GEM.guestAt = Date.now(); gems(leftNow(), null); } return;   // 방장이 둥지 입장을 눌렀어요: 친구도 제 남은 횟수로(쓰는 건 둥지에 닿을 때)
     case 'nmp': if (!e || !alive(e)) return; if (m.id === 'seal') { const F = fight(e); for (const c of F.casts.slice()) endCast(c); F.gate = m.gate; F.seal = sealOf(m.seed, GATES[m.gate - 1]); sealFx(e); return; }
       announce(e, [PAT[m.id]]); cast(e, m.id, m.seed, m.T || {}, m.ph | 0, true); return;
     case 'nms': if (!e) return; { const F = fight(e); if (!F.seal) return; if (m.b) { sealBreak(e, F); return; } if (m.l) m.l.forEach((v, i) => { if (v && !F.seal.lit[i]) { sound('fs_bell', .8); pfx('holy-pillar', F.seal.pts[i][0], F.seal.pts[i][1], { r: 1.2, palette: VPAL, light: .9 }); } F.seal.lit[i] = v ? 1 : 0; }); } return;
@@ -1061,7 +1062,7 @@ function gemShade(dx, dy) {
   if (Math.abs(dx) > hw - 1 || dy < -H1 + 1) s = dx < 0 && dy < GD ? Math.min(5, s + 1) : Math.max(0, s - 1);   // 테두리: 빛 쪽은 밝게, 반대쪽은 어둡게
   return s;
 }
-const GEM = { on: false };
+const GEM = { on: false, n: 0, guestAt: -1e9 };   // n: 띄운 횟수(시험), guestAt: 친구가 방장 입장 알림('nmg')으로 띄운 시각
 function gemCss() {
   if ($('nmgemcss')) return;
   const st = document.createElement('style'); st.id = 'nmgemcss'; st.textContent = `
@@ -1115,7 +1116,7 @@ function gemDrawFx(B) {
 // 판 한 장: 핏줄·고리·보석(살아 있는 것·이미 쓴 빈 테·이번에 깨지는 것)·조각·효과
 function gemPaint(t) {
   const B = GEM.B, used = GEM.used, tgt = GEM.tgt; B.fill(0);
-  const crackK = clamp((t - .55) / .6, 0, 1), broke = t >= 1.2, shake = !broke && crackK > 0 ? (Math.random() < .5 ? -1 : 1) * (crackK > .5 ? 1 : 0) : 0;
+  const crackK = clamp((t - .55) / .6, 0, 1), broke = tgt >= 0 && t >= 1.2, shake = !broke && crackK > 0 ? (Math.random() < .5 ? -1 : 1) * (crackK > .5 ? 1 : 0) : 0;
   // 핏줄: 고리끼리 출렁이며 이어져요
   for (let x = GEM_X[0] + 10; x <= GEM_X[2] - 10; x++) {
     const near = GEM_X.some(cx => Math.abs(x - cx) < 12); if (near) continue;
@@ -1171,21 +1172,24 @@ function gemShatter() {
   const gn = GEM.el.querySelector('.gn'); gn.textContent = `${GEM.after}/${WEEK_N}`; gn.className = 'gn'; void gn.offsetWidth; gn.className = 'gn pop';
 }
 // before: 쓰기 전 남은 수(1~3). done: 끝나면(건너뛰어도) 부름
+// before가 0이면(친구가 이번 주 도전을 다 씀) 빈 테 셋만 보이고 「보상 없이 함께해요」
 function gems(before, done) {
   if (GEM.on) gemEnd(true);
-  gemCss();
+  gemCss(); GEM.n++;
+  const none = before <= 0, T_END = none ? 2 : 2.4;
   const K = Math.max(2, Math.min(7, Math.round(innerHeight / 160)));
   const el = document.createElement('div'); el.id = 'nmgem';
-  el.innerHTML = `<div class="gt">악 몽 의 둥 지</div><canvas width="${GW}" height="${GH}" style="width:${GW * K}px;height:${GH * K}px"></canvas><div class="gl">이번 주 남은 도전</div><div class="gn">${before}/${WEEK_N}</div><div class="gs">누르면 건너뛰어요</div>`;
+  el.innerHTML = `<div class="gt">악 몽 의 둥 지</div><canvas width="${GW}" height="${GH}" style="width:${GW * K}px;height:${GH * K}px"></canvas><div class="gl">${none ? '이번 주 도전을 다 썼어요' : '이번 주 남은 도전'}</div><div class="gn">${Math.max(0, before)}/${WEEK_N}</div><div class="gs">${none ? '보상 없이 함께해요 · ' : ''}누르면 건너뛰어요</div>`;
   document.body.appendChild(el);
   const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), img = ctx.createImageData(GW, GH);
-  Object.assign(GEM, { on: true, el, cv, ctx, img, K, B: new Uint32Array(img.data.buffer), used: WEEK_N - before, tgt: WEEK_N - before, after: before - 1, t0: performance.now(), last: performance.now(), shards: [], fx: [], cracks: gemCracks(rngOf((Math.random() * 1e9) | 0)), ev: 0, done });
+  Object.assign(GEM, { on: true, el, cv, ctx, img, K, B: new Uint32Array(img.data.buffer), used: WEEK_N - Math.max(0, before), tgt: none ? -1 : WEEK_N - before, after: Math.max(0, before - 1), t0: performance.now(), last: performance.now(), shards: [], fx: [], cracks: gemCracks(rngOf((Math.random() * 1e9) | 0)), ev: 0, done });
   el.onclick = () => gemEnd(false);
   requestAnimationFrame(() => el.classList.add('on'));
-  sound('doom_toll', .8);
+  sound('doom_toll', .8); if (none) later(.6, () => sound('fail', .6));
   const step = () => {
     if (!GEM.on || GEM.el !== el) return;
     const now = performance.now(), t = (now - GEM.t0) / 1000, dt = Math.min(.05, (now - GEM.last) / 1000); GEM.last = now;
+    if (none) GEM.ev = 9;
     if (GEM.ev === 0 && t >= .55) { GEM.ev = 1; sound('sk_ice', .7); }
     if (GEM.ev === 1 && t >= .9) { GEM.ev = 2; sound('sk_ice', .9); }
     if (GEM.ev === 2 && t >= 1.2) { GEM.ev = 3; gemShatter(); }
@@ -1193,7 +1197,7 @@ function gems(before, done) {
     for (const e of GEM.fx) { e.t += dt; e.inst.update(dt); }
     GEM.fx = GEM.fx.filter(e => !e.inst.done() && e.t < e.hard);
     gemPaint(t);
-    if (t >= 2.4) { gemEnd(false); return; }
+    if (t >= T_END) { gemEnd(false); return; }
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -1210,6 +1214,7 @@ function start() {
   if (GEM.on || G.changing) return;
   const before = leftNow(); spend(); G.nmGo = true; G.rift = null; RUN = null;
   if (typeof closeTown === 'function') closeTown();
+  send({ t: 'nmg' });   // 같이 있는 친구도 지금 제 남은 횟수로 보석 연출
   // 보석 하나가 깨진 뒤 둥지로 (건너뛰어도 같이)
   gems(before, () => { if (!G.changing) changeZone(z, 'start', `악몽의 성<small>${RUN_MIN}분 안에 성의 중간보스 셋을 쓰러뜨려 봉인문을 열고, 둥지의 잠들지 않는 눈까지 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); });
 }
@@ -1285,7 +1290,7 @@ const dmgOut = (e, d) => e.nmF && e.nmF.seal ? 0 : d;
 
 if (typeof BOSS_LINE !== 'undefined') BOSS_LINE.nightmare = '눈을… 감지… 않았구나. 그럼 꿈속에 같이 있자.';
 Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, panel, start, down, dmgOut, entry, resetBoss, left: leftNow,
-  gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible } });
+  gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible, gemN: () => GEM.n } });
 
 NM.draw = drawNightmare;
 NM.ground = groundAt; NM.decorate = decorate; NM.obstacles = obstacles; NM.populate = populate;

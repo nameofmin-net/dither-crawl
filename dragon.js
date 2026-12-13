@@ -524,19 +524,23 @@ function finSay(text, hold = 2.4, who = '틈을 지키는 것') {
   const el = finEl(), c = el.querySelector('.cap'); c.innerHTML = `<small>${who}</small>“${text}”`; c.classList.add('on');
   clearTimeout(c._t); c._t = setTimeout(() => c.classList.remove('on'), hold * 1000);
 }
+// 이 흐름(쓰러지는 척 → 용 → 참모습)을 돌릴까: 균열 층·도감 말고는 늘 (12/13 사용자: "스토리 마지막 보스 엔딩연출은 퀘스트가 있을때만", "균열던전에서 연출 안뜨게",
+//   퀘스트 없이 잡을 때 용·참모습 싸움은 남기기). 연출 띠·대사·카메라·멈춤은 이야기 마지막 장을 맡아 하는 중일 때만(F.see = game.js finalQuestOn), 아니면 짧게 세상 안에서만.
+//   끝의 엔딩(마을로·엔딩 창·이야기 끝)도 저마다 제 퀘스트로(game.js bossDown) — 협동이면 방장이 흐름을 돌리고 친구는 거울로 보다가 참모습이 쓰러지면 제 퀘스트로
+function finaleOn() { return !G.rift && !window.GALLERY; }
 // killEnemy 맨 앞에서 불려요: true면 여기서 다 처리했으니 보통 죽음은 건너뛰어요
 function finaleKill(e) {
   if (window.GALLERY) return false;
   if (e.offstage) { e.hp = Math.max(1, e.hp); return true; }
   if (e.kind === 'dragon') { dragonDown(e); return true; }
-  if (e.bossId === 'rift' && !e.trueForm && !G.rift) { finaleFold(e); return true; }
+  if (e.bossId === 'rift' && !e.trueForm && !e.net && finaleOn()) { finaleFold(e); return true; }   // 협동 친구 쪽 거울(e.net)은 방장이 돌려요
   if (e.bossId === 'rift' && e.trueForm) G.finCk = null;   // 끝: 다음에 다시 깨우면 처음부터
   return false;
 }
 window.finaleKill = finaleKill;
 // bossIntro 맨 앞: 용을 부르던 중에 죽고 다시 들어왔으면 소개 없이 곧바로 용을 불러요
 function finaleIntro(e) {
-  if (e.bossId !== 'rift' || e.trueForm || e.offstage || G.rift || window.GALLERY) return false;
+  if (e.bossId !== 'rift' || e.trueForm || e.offstage || !finaleOn()) return false;
   const ck = e.finCk || G.finCk;
   if (ck === 'dragon') { finaleFold(e, true); return true; }
   if (ck === 'true') { e.hp1 = e.hp1 || e.maxHp; trueSet(e); }   // 참모습 소개로 이어져요
@@ -546,14 +550,15 @@ window.finaleIntro = finaleIntro;
 const FIN_SLUMP = { L: [.32, -.55, .5], R: [.38, .5, .55], lean: .32, head: .5, open: .65, slump: 1, snap: 6 };
 const FIN_CALL = { L: [-.05, -1.42, 1.9], R: [-.05, 1.42, 1.9], lean: -.15, head: -.45, open: 1.9, slump: 0 };
 function finaleFold(e, short) {
-  short = !!(short || (C.bossSeen && C.bossSeen.dragon));
+  const see = finalQuestOn();   // 마지막 장을 맡은 사람만 연출(띠·대사·카메라·멈춤): 아니면 흐름은 돌리되 짧게, 세상 안에서만 (협동 친구 화면처럼)
+  short = !!(short || !see || (C.bossSeen && C.bossSeen.dragon));
   e.hp1 = e.hp1 || e.maxHp;
   Object.assign(e, { hp: Math.max(1, e.hp), offstage: true, state: 'fold', rs: null, riftShield: 0, burn: 0, slowT: 0, stun: 0, gauge: 0, jz: 0, fade: 1, finCk: 'dragon', beam: null, bState: null, finPose: FIN_SLUMP }); G.finCk = 'dragon';
   G.sigs = []; G.icicles = []; G.bombs = (G.bombs || []).filter(b => b.src !== 'boss'); G.drOrbs = [];
   for (const m of G.enemies) if (m !== e && m.type !== 'boss' && alive(m) && Math.hypot(m.x - e.x, m.y - e.y) < 24) killEnemy(m);   // 부른 것들도 함께 스러져요
   const rm = drRoom(e);
-  G.fin = { ph: 'fold', t: 0, w: e, short, rm, did: {}, crack: { x: rm.x + .5, y: rm.y - 1, z: 12, o: 0 } };
-  finCut(true);
+  G.fin = { ph: 'fold', t: 0, w: e, short, see, rm, did: {}, crack: { x: rm.x + .5, y: rm.y - 1, z: 12, o: 0 } };
+  if (see) finCut(true);
   if (!short) {   // 마지막 한 방: 멈칫·느려짐·번쩍, 쓰러지는 줄 알았던 비명
     G.hitstop = .3; G.slowT = 1.1; G.flash = Math.max(G.flash || 0, .5); e.flash = .3; e._voxR = -9; bossVoice(e, 'die', .9);
     fsQuake('v', 6, .8, 9); padRumble(1, .7, 500); fsFocus(e.x, e.y, 2, { life: .5, n: 30, al: .5 }); bossImpact(e.x, e.y, 1.4, { pal: VOID_PAL, rocks: false });
@@ -571,8 +576,9 @@ function dragonDown(d) {
   toast(`${bossOf(d).name} 쓰러뜨림!<small>…틈은 아직 닫히지 않았어요</small>`, 3.2); saveDirty = true; hud();
   G.slowT = 1.4; G.killCam = { x: d.x, y: d.y };
   if (!w) return;
-  G.fin = { ph: 'merge', t: 0, w, d, rm: F ? F.rm : drRoom(w), did: {}, crack: F && F.crack ? F.crack : { x: w.x, y: w.y, z: 12, o: 1 } };
-  finCut(true);
+  const see = finalQuestOn();
+  G.fin = { ph: 'merge', t: 0, w, d, see, rm: F ? F.rm : drRoom(w), did: {}, crack: F && F.crack ? F.crack : { x: w.x, y: w.y, z: 12, o: 1 } };
+  if (see) finCut(true);
 }
 // 참모습으로: 체력 새로, 4단계, 소개
 function trueSet(w) {
@@ -593,16 +599,16 @@ function finaleTick(dt) {
   const F = G.fin, p = G.player; if (!F || !p || G.over) return;
   F.t += dt; const T = F.t, w = F.w, c = F.crack;
   const once = (k, at, fn) => { if (T >= at && !F.did[k]) { F.did[k] = 1; fn(); } };
-  const cut = F.ph === 'fold' || F.ph === 'merge';
+  const cut = F.see && (F.ph === 'fold' || F.ph === 'merge'), say = F.see ? finSay : () => {};   // 퀘스트가 없는 쪽: 띠·대사·멈춤·카메라 없이
   if (cut) { p.lockT = Math.max(p.lockT || 0, .15); p.iframe = Math.max(p.iframe || 0, .3); if (p.chan) p.chan = null; }
   if (F.ph === 'fold') {
     const S = F.short ? .5 : 1, t0 = F.short ? .2 : 1.4;   // 다시 부를 때는 비틀거림·첫 대사 없이 짧게
-    once('say1', .7, () => { if (!F.short) finSay('…이 몸은 껍데기에 불과하다.', 2.1); });
+    once('say1', .7, () => { if (!F.short) say('…이 몸은 껍데기에 불과하다.', 2.1); });
     if (T < t0) { w.finPose = { ...FIN_SLUMP, open: .65 + Math.abs(Math.sin(T * 14)) * .5 }; if (Math.random() < .5) bodySpark(w.heartW || [w.x, w.y, 3], [200, 160, 255], 2.4, .6); }
     else w.finPose = FIN_CALL;
     once('rise', t0, () => { w.stageAt = G.time; w._voxR = -9; bossVoice(w, 'roar', 1.1); fsQuake('v', 3, .5, 10); sound('boss_lift', .7); });
     const tc = t0 + .5 * S;
-    once('call', tc, () => { finSay('오너라, 아그나르. 하늘을 가른 나의 짐승아.', 2.6); sound('rift_warp', 1); sound('thunder', .7); fsQuake('v', 4, .6, 9); padRumble(.7, .6, 500);
+    once('call', tc, () => { say('오너라, 아그나르. 하늘을 가른 나의 짐승아.', 2.6); sound('rift_warp', 1); sound('thunder', .7); fsQuake('v', 4, .6, 9); padRumble(.7, .6, 500);
       pfx('implosion', c.x, c.y, { z: c.z, r: 2.4, palette: VOID_PAL }); G.flash = Math.max(G.flash || 0, .25); });
     c.o = clamp((T - tc) / .8, 0, 1);
     const tw = t0 + 1.4 * S;   // 물러남: 심장 속으로 오그라들며 틈으로 떠올라요
@@ -630,7 +636,7 @@ function finaleTick(dt) {
       once('roar', F.landT + .35, () => { sound('dragon_roar', 1); d._voxR = -9; bossVoice(d, 'roar', 1.2); fsQuake('v', 6, 1, 9); G.shake = Math.max(G.shake, .5); for (let k = 0; k < 3; k++) later(k * .12, () => G.fx.push({ type: 'ring', x: d.x, y: d.y, t0: G.time, r: 2.5 + k * 1.8, col: DR_COL, T: .5 })); });
       once('intro', F.landT + 1.2, () => { w.state = 'away'; w.fade = 0; d.state = 'rec'; d.t = .5; d.cd = 1.2; finEnd(); c.o = .55; bossIntro(d); });
     }
-    G.finCam = d ? { x: lerp(d.x, p.x, .15), y: lerp(d.y, p.y, .15), camZ: 2.5 + (d.jz || 0) * .55 } : { x: lerp(w.x, c.x, clamp((T - tw) / 1.3, 0, 1) * .5), y: lerp(w.y, c.y, clamp((T - tw) / 1.3, 0, 1) * .5), camZ: 2 + (w.jz || 0) * .55 };
+    if (F.see) G.finCam = d ? { x: lerp(d.x, p.x, .15), y: lerp(d.y, p.y, .15), camZ: 2.5 + (d.jz || 0) * .55 } : { x: lerp(w.x, c.x, clamp((T - tw) / 1.3, 0, 1) * .5), y: lerp(w.y, c.y, clamp((T - tw) / 1.3, 0, 1) * .5), camZ: 2 + (w.jz || 0) * .55 };
   } else if (F.ph === 'merge') {
     const d = F.d, h = w.heartW || [w.x, w.y, 4];
     if (d && d.dr && d.dr.out && T > .4 && T < 4.4) {   // 용의 몸이 보라 불티로 풀려요: 처음엔 위로, 틈을 지키는 것이 돌아오면 그 심장으로
@@ -639,16 +645,16 @@ function finaleTick(dt) {
         if (T < 2.8) G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: 1.5 + Math.random() * 2, t: 0, life: .8 + Math.random() * .5, color: Math.random() < .3 ? DR_C.vioH : DR_C.vio, small: true, float: true });
         else { const L = .55 + Math.random() * .25; G.sparks.push({ x: q[0], y: q[1], z: q[2], vx: (h[0] - q[0]) / L, vy: (h[1] - q[1]) / L, vz: (h[2] - q[2]) / L, t: 0, life: L, color: Math.random() < .4 ? DR_C.vioH : DR_C.vio, small: Math.random() < .7, float: true }); } }
     }
-    once('say1', 1.1, () => finSay('…아그나르.', 1.8));
+    once('say1', 1.1, () => say('…아그나르.', 1.8));
     const tr = 1.4;   // 틈에서 다시 내려와요
     if (T >= tr && T < 4.6) { const u = clamp((T - tr) / 1.5, 0, 1), e2 = 1 - (1 - u) ** 2; w.fade = Math.max(.05, e2); w.jz = (1 - e2) * (c.z - 3); w.x = lerp(c.x, F.rm.x, e2); w.y = lerp(c.y, F.rm.y, e2); w.yaw = Math.atan2(p.y - w.y, p.x - w.x); w.finPose = FIN_CALL; }
     once('back', tr, () => { sound('rift_warp', .9); pfx('blink-in', c.x, c.y, { z: c.z - 2, r: 2.2, palette: VOID_PAL }); c.o = 1; });
-    once('say2', 2.9, () => finSay('네 남은 불을… 나에게.', 2.1));
+    once('say2', 2.9, () => say('네 남은 불을… 나에게.', 2.1));
     once('suck', 2.9, () => { sound('sk_dark', .9); sound('rumble', .6); fsQuake('v', 2.5, 1.2, 14); });
     if (T > 2.9 && T < 4.5) G.shake = Math.max(G.shake, .12);
     once('merge', 4.5, () => { finaleTrue(w); c.o = .35; });
     once('intro', 5.2, () => { finEnd(); bossIntro(w); });
-    G.finCam = { x: lerp(d ? d.x : w.x, w.x, clamp((T - 1.6) / 1.8, 0, 1)), y: lerp(d ? d.y : w.y, w.y, clamp((T - 1.6) / 1.8, 0, 1)), camZ: 2.4 + (w.jz || 0) * .4 };
+    if (F.see) G.finCam = { x: lerp(d ? d.x : w.x, w.x, clamp((T - 1.6) / 1.8, 0, 1)), y: lerp(d ? d.y : w.y, w.y, clamp((T - 1.6) / 1.8, 0, 1)), camZ: 2.4 + (w.jz || 0) * .4 };
   }
 }
 // 죽고 돌아올 때(respawn): 장면·웅덩이를 치우고, 용은 없애고, 틈을 지키는 것은 제자리로 (어디까지 왔는지는 e.finCk에 남아요)

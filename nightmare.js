@@ -378,7 +378,7 @@ function populate() {
 // uq·uqChance는 도감 표시용(무엇이 몇 %로) — 실제 굴림은 down()이 해요(bossDown이 고유 굴림 앞에서 넘겨줘요)
 if (typeof BOSSES !== 'undefined') BOSSES.nightmare = { name: '잠들지 않는 눈 눅타르', home: '악몽의 둥지 · 종결 보스', uq: ['uq_nm_1h', 'uq_nm_2h', 'uq_nm_mc', 'uq_nm_sp', 'uq_nm_dg', 'uq_nm_bw', 'uq_nm_st', 'uq_nm_fs', 'uq_nm_eye', 'uq_nm_ring', 'uq_nm_neck', 'uq_nm_cloak'], uqChance: .015 };
 /* ======================================================================
-   싸움 (12/12): 모든 패턴이 즉사 · 이번 주 3번 · 30분 안에
+   싸움 (12/12, 12/13 즉사는 넷만): 즉사 넷(삼키기·시선·사슬·봉인 실패), 나머지는 최대 체력 비율 강타 · 이번 주 3번 · 30분 안에
    방장(혼자면 나)이 패턴·씨앗·노릴 자리를 정해 친구에게 보내요('nmp'). 두 화면이 같은 씨앗으로 같은 바닥을 짜고,
    판정은 저마다 제 캐릭터만(doom.js와 같은 방식). 봉인·핏줄 사슬처럼 둘이 같이 하는 건 방장이 판정해 알려요('nms'·'nmc'·'nmk').
    둘 다(혼자면 나) 쓰러지면 3초 뒤 둥지 입구에서 다시(보스도 처음부터), 30분 시계는 그동안에도 계속 흘러요.
@@ -408,18 +408,20 @@ const K = {
 };
 
 /* ---------- 패턴 ---------- */
+// 즉사(kill)는 넷만: 오래 보이는 삼키기·규칙이 분명한 시선·둘이 푸는 사슬·봉인 실패. 나머지는 최대 체력 비율 피해(k, 방어도 무시, 구르기 무적이면 피함)
 const PAT = {
-  slam:   { n: '촉수 내려찍기', h: '붉은 줄 밖으로 비켜요' },
-  whip:   { n: '기습 채찍', h: '0.5초! 바로 옆으로 비켜요' },
-  sweep:  { n: '휩쓸기', h: '몸에 바짝 붙거나 반대쪽으로' },
-  devour: { n: '삼키기', h: '끌려가지 말고 옆·뒤로 멀리' },
-  erupt:  { n: '땅 뚫는 촉수', h: '멈추지 말고 계속 움직여요' },
-  beam:   { n: '눈빛 광선', h: '조준이 멈추면 바로 옆으로' },
-  gaze:   { n: '악몽의 시선', h: '눈을 보지 말고 등을 돌려요' },
-  rings:  { n: '고리 터뜨리기', h: '먼저 터지는 고리 반대쪽에 섰다가 바로 건너요' },
-  chain:  { n: '핏줄 사슬', h: `묶인 둘이 ${CHAIN_D}칸 넘게 떨어져요` },
-  seal:   { n: '꿈의 봉인', h: '두 봉인 위에 동시에 서요 · 30초 안에' },
+  slam:   { n: '촉수 내려찍기', h: '붉은 줄 밖으로 비켜요', k: .55 },
+  whip:   { n: '기습 채찍', h: '0.5초! 바로 옆으로 비켜요', k: .35 },
+  sweep:  { n: '휩쓸기', h: '몸에 바짝 붙거나 반대쪽으로', k: .7 },
+  devour: { n: '삼키기', h: '끌려가지 말고 옆·뒤로 멀리', kill: true },
+  erupt:  { n: '땅 뚫는 촉수', h: '멈추지 말고 계속 움직여요', k: .3 },
+  beam:   { n: '눈빛 광선', h: '조준이 멈추면 바로 옆으로', k: .75 },
+  gaze:   { n: '악몽의 시선', h: '눈을 보지 말고 등을 돌려요', kill: true },
+  rings:  { n: '고리 터뜨리기', h: '먼저 터지는 고리 반대쪽에 섰다가 바로 건너요', k: .6 },
+  chain:  { n: '핏줄 사슬', h: `묶인 둘이 ${CHAIN_D}칸 넘게 떨어져요`, kill: true },
+  seal:   { n: '꿈의 봉인', h: '두 봉인 위에 동시에 서요 · 30초 안에', kill: true },
 };
+const LAST_K = 1.2;   // 33% 아래(마지막 단계)는 강타 피해 ×1.2
 const POOL = [
   ['slam', 'whip', 'sweep', 'devour', 'erupt', 'beam'],
   ['slam', 'whip', 'sweep', 'devour', 'erupt', 'beam', 'gaze', 'rings', 'chain', 'gaze', 'rings'],
@@ -566,7 +568,7 @@ function begin(e, ids, ph) {   // 방장·혼자: 한 번에 하나(마지막 �
   announce(e, cs.map(c => c.P));
 }
 function announce(e, Ps) {
-  banner(Ps.map(P => P.n).join(' · '), Ps.map(P => P.h).join(' / '));
+  banner(Ps.map(P => P.n).join(' · '), Ps.map(P => P.h).join(' / '), Ps.map(P => P.kill ? '즉사' : `체력 ${Math.round(P.k * (e.nmF && Math.min(2, e.nmF.gate) >= 2 ? LAST_K : 1) * 100)}%`).join(' · '), Ps.some(P => P.kill));
   sound('doom_toll', .85); if (window.bossVoice) bossVoice(e, 'roar', 1.2);
   G.shake = Math.max(G.shake, .4); fsQuake('v', 5, .6, 9);
   pfx('charge-up', e.x, e.y, { z: 4, r: 2.6, life: 1.2, palette: VPAL });
@@ -634,7 +636,7 @@ function fire(c, w) {
   boom(c, w);
   const p = G.player;
   if (G.over || c.dead) return;
-  if (w.killP ? w.killP(p) : w.kill && Math.hypot(p.x - c.A.x, p.y - c.A.y) < c.A.r + 2.5 && w.kill(p.x, p.y)) die(c.P.n);
+  if (w.killP ? w.killP(p) : w.kill && Math.hypot(p.x - c.A.x, p.y - c.A.y) < c.A.r + 2.5 && w.kill(p.x, p.y)) { if (c.P.kill) die(c.P.n); else hit(c, w); }
 }
 function boom(c, w) {
   const A = c.A, e = c.e, F = fight(e), p = G.player;
@@ -651,6 +653,25 @@ function boom(c, w) {
     case 'gaze': F.fx.push({ k: 'gaze', t0: G.time, T: .5 }); sound('sk_curse', 1); sound('doom_blast', .7); G.flash = Math.max(G.flash || 0, .5); pfx('hex-sigil', A.x, A.y, { z: 4.2, r: 2.4, palette: VPAL, light: 1 }); break;
     case 'ring': for (const [x, y] of pts(w.kill, 7)) pfx('dark-explosion', x, y, { r: 1.5, palette: w.outer ? PAL : VPAL, light: .6 }); sound('doom_blast', .9); G.shake = Math.max(G.shake, .6); fsQuake('v', 7, .5, 9); break;
   }
+}
+// 강타: 최대 체력 비율(방어도 무시). 구르기·무적이면 피하고, 막 세운 방패·피해 감소·보호막은 깎아요
+function hit(c, w) {
+  const p = G.player, P = c.P; if (G.over) return;
+  const k = P.k * (c.ph >= 2 ? LAST_K : 1);
+  if (NM._god) { NM._god(P.n, k); return; }   // 시험: 맞은 것만 기록
+  if (p.iframe > 0 || p.veilT > 0) { burst(p.x, p.y, 1.1, 6, [230, 220, 255]); return; }
+  let dmg = ST.maxHp * k;
+  if (p.guardT > 0) dmg *= .7;
+  if (p.drT > 0) dmg *= 1 - (p.drK || 0);
+  if (p.barrier > 0) { const ab = Math.min(p.barrier, dmg); p.barrier -= ab; dmg -= ab; burst(p.x, p.y, 1.1, 8, [170, 220, 255]); }
+  dmg = Math.round(dmg);
+  if (dmg > 0) { p.hp -= dmg; addFloater(p.x, p.y, 2.2, dmg, HURT, false, p); }
+  p.iframe = .6; p.hurt = .25; p.combatT = 0;
+  sound('hurt_boss', .9); G.shake = Math.max(G.shake, .45); G.hitstop = .06; padRumble(.8, .6, 220);
+  const a = Math.atan2(p.y - c.A.y, p.x - c.A.x); fsKick(a, 6); fsQuake(a, 4, .3, 20);
+  pfx('blunt-hit', p.x, p.y, { z: 1, k: 1.2, light: .5, angle: a, palette: PAL });
+  if (p.hp <= 0) { p.hp = 0; p.heal = 0; G.over = true; sound('fail'); setStatus(`「${P.n}」에 쓰러졌어요`, 1e9); }
+  hud();
 }
 function die(name) {
   const p = G.player; if (G.over) return;
@@ -801,10 +822,11 @@ function net(m) {
 }
 
 /* ---------- 바닥 칠하기 (doom.js paint를 여러 차례가 겹치게) ---------- */
-const FILL = [178, 8, 40], STRIPE = [24, 0, 14], EDGE = [255, 64, 110], WHITE = [255, 255, 255], GOLD = [255, 214, 110], GOLD_E = [255, 248, 214], NEXT_E = [255, 120, 170];
+const FILL = [178, 8, 40], STRIPE = [24, 0, 14], EDGE = [255, 64, 110], FILL_H = [214, 84, 18], EDGE_H = [255, 168, 64],   // 즉사는 붉은 빛, 강타는 주황
+      WHITE = [255, 255, 255], GOLD = [255, 214, 110], GOLD_E = [255, 248, 214], NEXT_E = [255, 120, 170];
 const blendTo = (i, c, ai) => { const px = pix[i], r = px & 255, g = px >> 8 & 255, b = px >> 16 & 255; pix[i] = (4278190080 | (b + ((c[2] - b) * ai >> 8)) << 16 | (g + ((c[1] - g) * ai >> 8)) << 8 | (r + ((c[0] - r) * ai >> 8))) >>> 0; };
 let MK = null;
-const AF = new Int16Array(32 * 16), AG = new Int16Array(16), LATE = new Uint8Array(32);
+const AF = new Int16Array(32 * 16), AG = new Int16Array(16), LATE = new Uint8Array(32), SF = new Array(32).fill(FILL), SE = new Array(32).fill(EDGE);
 function visible(F) {   // [w, c, 'a'(지금 차례)|'n'(다음 차례 옅게)], 터지는 순서대로
   const L = [];
   for (const c of F.casts) for (const w of c.W) {
@@ -860,7 +882,7 @@ function paint() {
   const scroll = Math.floor(G.time * 12), flick = Math.floor(G.time * 12) % 2;
   L.forEach(([w, c], i) => {
     const k = clamp((c.t - w.t0) / Math.max(.01, w.at - w.t0), 0, 1), pb = Math.exp(-(c.t - c.beatAt) * 5), aF = .26 + .2 * pb + (k > .72 ? .16 : 0);
-    LATE[i + 1] = k > .72 ? 1 : 0;
+    LATE[i + 1] = k > .72 ? 1 : 0; SF[i + 1] = c.P.kill ? FILL : FILL_H; SE[i + 1] = c.P.kill ? EDGE : EDGE_H;
     for (let q = 0; q < 16; q++) AF[(i + 1) * 16 + q] = (aF + (BAYER[q] - .5) * .1) * 256 | 0;
   });
   for (let q = 0; q < 16; q++) AG[q] = (.24 + (BAYER[q] - .5) * .08) * 256 | 0;
@@ -874,7 +896,7 @@ function paint() {
       if (!m) { if (!((ix - bx0) & 1)) ix++; continue; }
       const i = wrow + ix; if (!ground[i] || zb[i] !== groundZ[i]) continue;
       const sl = m & 31, edge = m & 128, mode = m & 96;
-      if (mode === 0) { if (edge) blendTo(i, LATE[sl] && flick ? WHITE : EDGE, a92); else if (((ix + sc) & 15) < 5) blendTo(i, STRIPE, aS); else blendTo(i, FILL, AF[sl * 16 + by + (ix & 3)]); }
+      if (mode === 0) { if (edge) blendTo(i, LATE[sl] && flick ? WHITE : SE[sl], a92); else if (((ix + sc) & 15) < 5) blendTo(i, STRIPE, aS); else blendTo(i, SF[sl], AF[sl * 16 + by + (ix & 3)]); }
       else if (mode === 64) { if (edge) blendTo(i, GOLD_E, a95); else blendTo(i, GOLD, AG[by + (ix & 3)]); }
       else { if (edge) { if (!((ix + iy) & 2)) blendTo(i, NEXT_E, a70); } else if (((ix + sc) & 15) < 3) blendTo(i, STRIPE, a32); }
     }
@@ -943,7 +965,8 @@ const HUDCSS = `
 #nmban { position: fixed; left: 50%; top: 23%; transform: translateX(-50%); z-index: 44; pointer-events: none; display: none; text-align: center; padding: 8px 46px 10px;
   background: linear-gradient(90deg, rgba(26, 2, 22, 0) 0%, rgba(26, 2, 22, .9) 14% 86%, rgba(26, 2, 22, 0) 100%); border-top: 2px solid #b02a8a; border-bottom: 2px solid #b02a8a; white-space: nowrap; }
 #nmban.on { display: block; animation: nmIn .42s steps(5) both; }
-#nmban .dl { font-size: 12px; font-family: Galmuri11, sans-serif; color: #ff7ac8; letter-spacing: 6px; }
+#nmban .dl { font-size: 12px; font-family: Galmuri11, sans-serif; color: #ffb060; letter-spacing: 4px; }
+#nmban .dl.kill { color: #ff5a7a; }
 #nmban .dn { font-size: 30px; font-family: Galmuri14, sans-serif; color: #fff0f6; text-shadow: 2px 2px 0 #4a0638, -2px 0 0 #4a0638, 0 -2px 0 #4a0638; margin: 2px 0; }
 #nmban .dh { font-size: 15px; font-family: Galmuri14, sans-serif; color: #ffd86a; }
 @keyframes nmIn { 0% { transform: translateX(-50%) scale(1.8); opacity: 0; } 60% { transform: translateX(-50%) scale(.94); opacity: 1; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
@@ -965,10 +988,10 @@ function build() {
   $('nmhud').innerHTML = '<div class="tm"></div><div class="sb"></div><div class="st"></div>';
   return true;
 }
-function banner(n, h) {
+function banner(n, h, tag, kill) {
   if (!build()) return;
   const b = $('nmban');
-  b.innerHTML = `<div class="dl">악 몽 · 즉 사</div><div class="dn">「${n}」</div><div class="dh">${h}</div>`;
+  b.innerHTML = `<div class="dl${kill ? ' kill' : ''}">악몽 · ${tag || '즉사'}</div><div class="dn">「${n}」</div><div class="dh">${h}</div>`;
   b.className = ''; void b.offsetWidth; b.className = 'on';
   banUntil = G.time + 2.6;
 }
@@ -1008,7 +1031,7 @@ function start() {
 function panel(L, { btn, el, h3, hint, guest, co }) {
   const left = leftNow();
   h3(L, '악몽의 둥지', `이번 주 ${left}/${WEEK_N}`);
-  el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>모든 패턴이 즉사 · 30분 안에 · 둘이 권장${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
+  el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>즉사 패턴 넷 · 30분 안에 · 둘이 권장${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
   const b = btn(guest ? `<b>방장이 열어요</b><small>들어가면 내 도전도 1번 써요 (없으면 보상 없이)</small>`
     : left > 0 ? `<b>▶ 악몽의 둥지 입장</b><small>이번 주 도전 1번을 써요${co ? ' · 둘이 같이' : ''}</small>` : '<b>이번 주 도전을 다 썼어요</b><small>월요일 0시에 다시 3번</small>', start, !!guest || left <= 0);
   b.className = 'waybtn rgo nmgo'; L.appendChild(b);

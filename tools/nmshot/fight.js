@@ -64,7 +64,7 @@ const CLOCK = `(() => {
       for (const c of F.casts.slice()) c.dead = true; F.casts = []; F.seal = null; e.nmPose = null; e.nmTent = {}; e.nmBusy = {};
       F.cd = 999; e.state = 'idle'; e.hp = e.maxHp * .5; F.gate = 1; G.over = false; G.player.hp = ST.maxHp;
       G.player.x = A.x - 8.5; G.player.y = A.y + 2.5; G.player.yaw = Math.atan2(A.y - G.player.y, A.x - G.player.x);
-      window.__deaths = []; Nightmare._god = n => window.__deaths.push(n);
+      window.__deaths = []; Nightmare._god = (n, k) => window.__deaths.push(k ? `${n} ${Math.round(k * 100)}%` : n);
       if (id === 'seal') { Nightmare._t.startSeal(e, F, 12345); return { end: 6 }; }
       Nightmare._t.begin(e, [id], 1);
       const c = F.casts[F.casts.length - 1];
@@ -87,9 +87,13 @@ const CLOCK = `(() => {
   const chainOk = await page.evaluate(() => {
     const e = G.enemies.find(q => q.nm), F = Nightmare._t.fight(e), A = MAP.nm;
     for (const c of F.casts.slice()) c.dead = true; F.casts = []; F.seal = null; window.__deaths = [];
+    G.player.x = A.x - 2.5; G.player.y = A.y + 10;
     Nightmare._t.begin(e, ['chain'], 1); const c = F.casts[0], an = c.chain.anchor;
-    const a = Math.atan2(G.player.y - an[1], G.player.x - an[0]);
-    for (let t = 0; t < 4.4; t += 1 / 60) { const tx = A.x + Math.cos(a) * 12, ty = A.y + Math.sin(a) * 12; const dx = an[0] + Math.cos(a) * 13 - G.player.x, dy = an[1] + Math.sin(a) * 13 - G.player.y, m = Math.hypot(dx, dy); if (m > .2) { const v = Math.min(m, 6 / 60); moveBy(G.player, dx / m * v, dy / m * v, .4); } __tick(1000 / 60); }
+    // 닻에서 멀어지게 투기장 둘레(반지름 12.5)를 따라 달려요
+    for (let t = 0; t < 4.4; t += 1 / 60) {
+      if (Math.hypot(G.player.x - an[0], G.player.y - an[1]) < 13.6) { const a = Math.atan2(G.player.y - A.y, G.player.x - A.x) - .35, dx = A.x + Math.cos(a) * 12.5 - G.player.x, dy = A.y + Math.sin(a) * 12.5 - G.player.y, m = Math.hypot(dx, dy); if (m > .15) { const v = Math.min(m, 6 / 60); moveBy(G.player, dx / m * v, dy / m * v, .4); } }
+      __tick(1000 / 60);
+    }
     for (let k = 0; k < 60; k++) __tick(1000 / 60);
     return { deaths: window.__deaths.slice(), d: Math.hypot(G.player.x - an[0], G.player.y - an[1]) };
   });
@@ -104,6 +108,18 @@ const CLOCK = `(() => {
     return { broke: !F.seal, state: e.state, vuln: e.vulnK, hp: e.hp / e.maxHp };
   });
   console.log('seal break', JSON.stringify(sealOk));
+  // 강타는 진짜로 맞으면 최대 체력 비율만큼 깎이고(안 죽음), 구르기 무적이면 피해요
+  const hitOk = await page.evaluate(() => {
+    const e = G.enemies.find(q => q.nm), F = Nightmare._t.fight(e), A = MAP.nm, P = G.player; Nightmare._god = null;
+    const one = (id, roll) => {
+      for (const c of F.casts.slice()) c.dead = true; F.casts = []; F.seal = null; F.gate = 1; G.over = false; P.hp = ST.maxHp; P.iframe = 0;
+      P.x = A.x - 8.5; P.y = A.y + 2.5; Nightmare._t.begin(e, [id], 0); const c = F.casts[F.casts.length - 1], at = Math.min(...c.W.map(w => w.at));
+      let fr = 0; while (c.t < at + .05 && fr++ < 600) { if (roll && at - c.t < .2) P.iframe = Math.max(P.iframe, .42); __tick(1000 / 60); }
+      const r = { id, hp: +(P.hp / ST.maxHp).toFixed(2), over: G.over }; G.over = false; P.hp = ST.maxHp; return r;
+    };
+    return [one('slam'), one('slam', true), one('whip')];
+  });
+  console.log('hits', JSON.stringify(hitOk));
   // 전멸 → 입구에서 다시 (보스도 처음부터), 시계는 계속
   const wipe = await page.evaluate(() => {
     Nightmare._god = null;

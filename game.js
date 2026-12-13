@@ -4753,7 +4753,7 @@ function hud() {
   const z = MAP.zone, opened = G.chests.filter(c => c.open).length, found = MAP.pois.filter(p => p.found).length;
   // 12/2 PC UI: 지도 밑 구역 띠 — 이름 한 줄(굵게) + 레벨·남은 적·발견·상자 한 줄 (폰은 #mzone이 따로)
   const inf = MAP.town ? `<b>${TOWN_NAME}</b><small>마을 · 상인 앞에서 F · 길 끝으로 숲</small>`
-    : MAP.nm ? `<b>${ZONES[z].name}</b><small>종결 보스 · 모든 패턴이 즉사 · 서쪽 틈으로 마을</small>`
+    : MAP.nm ? `<b>${ZONES[z].name}</b><small>종결 보스 · 즉사 패턴 넷 · 서쪽 틈으로 마을</small>`
     : `<b>${G.rift ? `균열 ${G.rift.depth}층 · ` : ''}구역 ${z + 1} ${ZONES[z].name}</b><small>Lv ${areaLevel(z)}${G.rift && G.rift.cleared ? ' · 수호자 처치' : ''} · 남은 적 ${left} · 발견 ${found}/${MAP.pois.length} · 상자 ${opened}/${G.chests.length}</small>`;
   if (inf !== hudInfoS) { hudInfoS = inf; $('info').innerHTML = inf; }
   setT($('gold'), String(C.gold));
@@ -4767,7 +4767,7 @@ function zoneTitle(z) {
   const el = $('zonetitle'); if (!el) return;
   const reg = z < 0 ? null : REGIONS[ZONES[z].region || 0];
   el.innerHTML = z < 0 ? `<small>마을</small><b>${TOWN_NAME}</b><em>상인 앞에서 F</em>`
-    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>${ZONES[z].name}</b><em>잠들지 않는 눈이 기다려요 · 모든 패턴이 즉사</em>`
+    : ZONES[z].nm ? `<small>별빛 틈 아래</small><b>${ZONES[z].name}</b><em>잠들지 않는 눈이 기다려요 · 즉사 패턴 넷</em>`
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }

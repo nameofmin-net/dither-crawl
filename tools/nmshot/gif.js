@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 악몽 보스 패턴 움짤 (헤드리스 훈련장, 가짜 시계): 둥지에서 패턴을 하나씩 걸고 예고부터 터질 때까지 게임 화면을 찍어 GIF로.
-// 주인공은 맞아도 안 죽게(Nightmare._god) 두고, 맞은 순간 화면 위에 「즉사」를 띄워요. 사슬·봉인은 푸는 법(멀리 달아나기·둘 다 밟기)을 보여 줘요.
+// 주인공은 맞아도 안 죽게(Nightmare._god) 두고, 맞은 순간 화면 아래에 「즉사」 또는 「강타 −55%」를 띄워요. 사슬·봉인은 푸는 법(멀리 달아나기·둘 다 밟기)을 보여 줘요.
 //   node tools/nmshot/gif.js out-dir [패턴…]   (기본: slam whip sweep devour erupt beam gaze rings chain seal combo)
 //   FPS=15 · COLORS=128 · W=960 H=540 창 크기 · K=2 장면 배율(dc_disp.scale) · KEEP=1 이면 칸 PNG를 남김
 // 필요한 것: Playwright(크로미움), ffmpeg
@@ -37,7 +37,7 @@ const SETUP = `(() => {
   const st = document.createElement('style'); st.textContent = '#train,#bottom,#skillbar,#keybar,#potH,#potM,#orbL,#orbR,#toast{display:none!important}';
   document.head.appendChild(st);
   window.__kill = { left: 0 };
-  Nightmare._god = n => { d.textContent = '즉사 — ' + n; d.style.display = 'block'; window.__kill.left = 36; };
+  Nightmare._god = (n, k) => { d.textContent = k ? `강타 −${Math.round(k * 100)}% — ${n}` : '즉사 — ' + n; d.style.background = k ? 'rgba(130,60,0,.88)' : 'rgba(120,0,24,.88)'; d.style.borderColor = k ? '#ffa040' : '#ff5a6a'; d.style.display = 'block'; window.__kill.left = 36; };
   window.__killTick = () => { if (__kill.left > 0 && --__kill.left === 0) d.style.display = 'none'; };
   const base = window.updateCamera;
   window.updateCamera = () => {

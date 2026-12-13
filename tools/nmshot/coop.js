@@ -127,9 +127,17 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   await settled(Gp, '친구가 방장 구역에 닿음'); await settled(H, '방장 쪽 명단');
   await H.evaluate(() => { C.nmWk = null; }); await Gp.evaluate(() => { C.nmWk = null; });
   await H.evaluate(() => Nightmare.start());
+  // 방장이 누르는 순간 친구 화면에도 보석 연출(친구 제 남은 횟수 3 → 2)
+  await until(Gp, () => !!document.getElementById('nmgem'), '친구 화면에 보석 연출', 4000).catch(() => {});
+  const g0 = await Gp.evaluate(() => { const d = document.getElementById('nmgem'); return d ? d.querySelector('.gn').textContent : null; });
+  await sleep(1700);
+  const g1 = await Gp.evaluate(() => { const d = document.getElementById('nmgem'); return d ? d.querySelector('.gn').textContent : null; });
+  ok(g0 === '3/3' && g1 === '2/3', `방장이 들어가면 친구도 보석 연출 (${g0} → ${g1})`);
   await until(H, () => !G.changing && MAP.nm && Nightmare._t.RUN(), '방장 둥지 도착', 40000);
   await until(Gp, () => !G.changing && MAP.nm && Nightmare._t.RUN() && Coop.synced, '친구 둥지 도착', 40000);
-  await sleep(800);
+  await sleep(1500);
+  const gn = await Gp.evaluate(() => Nightmare._t.gemN());
+  ok(gn === 1, `친구는 둥지에 닿아서 또 띄우지 않음 (띄운 횟수 ${gn})`);
   const a = await H.evaluate(() => ({ left: Nightmare.left(), hp: G.enemies.find(e => e.nm).maxHp, co: G.enemies.find(e => e.nm)._coHp || 0, end: Nightmare._t.RUN().end }));
   const b = await Gp.evaluate(() => { const e = G.enemies.find(e => e.nm); return { left: Nightmare.left(), paid: Nightmare._t.RUN().paid, hp: e && e.maxHp, net: e && e.net, kind: e && e.kind, end: Nightmare._t.RUN().end }; });
   ok(a.left === 2 && b.left === 2 && b.paid, `둘 다 이번 주 도전 1번씩 (방장 ${a.left}/3, 친구 ${b.left}/3)`);

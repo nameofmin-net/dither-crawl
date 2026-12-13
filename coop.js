@@ -398,7 +398,7 @@
       case 'proj': if (S.guest) { for (const l of m.L || []) G.lobs.push(l); for (const o of m.O || []) G.orbs.push(o); for (const a of m.A || []) G.foeArrows.push(a); } return;
       case 'sig': if (S.guest) { G.sigs = G.sigs || []; for (const g of m.S) G.sigs.push(upk(g, 0)); } return;
       case 'doom': if (S.guest && window.Doom) Doom.netStart(byUid(m.u), m); return;   // 즉사기: 같은 바닥을 그리고 나만 판정
-      case 'nmp': case 'nms': case 'nmc': case 'nmk': case 'nmw': case 'nmt': if (S.guest && window.Nightmare) Nightmare.net(m); return;   // 악몽 보스: 패턴·봉인·사슬·전멸·남은 시간 (nightmare.js)
+      case 'nmp': case 'nms': case 'nmc': case 'nmk': case 'nmw': case 'nmt': case 'nmg': if (S.guest && window.Nightmare) Nightmare.net(m); return;   // 악몽 보스: 패턴·봉인·사슬·전멸·남은 시간 (nightmare.js)
       case 'doomx': if (S.guest && window.Doom) Doom.netEnd(byUid(m.u), m.why); return;
       // ---- 드롭·상자·출구 ----
       case 'drop': if (S.guest) G.drops.push({ ...m.d, net: true }); return;

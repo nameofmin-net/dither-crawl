@@ -409,12 +409,11 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   const ga = await Gp.evaluate(() => [G.player.x, G.player.y]), hm = await H.evaluate(() => [Coop.peer.M.x, Coop.peer.M.y]);
   ok(Math.hypot(ga[0] - hm[0], ga[1] - hm[1]) < .8 && await H.evaluate(() => VIS.n > 3), `그 뒤 방장 화면에 친구 모습(${Math.hypot(ga[0] - hm[0], ga[1] - hm[1]).toFixed(2)}칸 차이)·평타가 보임`);
 
-  // 9. 마지막 보스 장면(12/13: 이야기 마지막 장을 맡은 사람이 있을 때만): 친구만 마지막 장 → 방장이 쓰러뜨리면 용(방장 화면엔 연출 띠 없음) → 친구 쪽도 용 거울
+  // 9. 마지막 보스 장면(12/13: 연출 띠·엔딩은 이야기 마지막 장을 맡은 사람만): 친구만 마지막 장 → 방장이 쓰러뜨리면 용(방장 화면엔 연출 띠 없음) → 친구 쪽도 용 거울
   //    → 참모습 → 쓰러지면 친구만 엔딩(마을로·이야기 끝), 방장은 퀘스트가 없어서 그 자리에서 보상만
   for (const pg of [H, Gp]) await pg.evaluate(() => { TRAINING.god = true; C.story = { ch: 0, on: false }; C.cleared = 0; });
   await Gp.evaluate(() => { C.story = { ch: STORY.length - 1, on: true }; });
   await H.evaluate(z => changeZone(z, 'start'), Z.last); await settled(H, '방장 틈의 중심'); await settled(Gp, '친구 틈의 중심');
-  await until(H, () => Coop.peerFinal(), '방장이 친구의 마지막 장을 앎', 5000).then(() => ok(true, '친구가 마지막 장 중이라는 걸 방장이 앎(hi fq)')).catch(e => ok(false, e.message));
   await H.evaluate(() => { const w = G.enemies.find(e => e.type === 'boss'); w.awake = true; w.hp = 1; G.player.x = w.x + 2; G.player.y = w.y; killEnemy(w); });
   ok(await H.evaluate(() => !!(G.fin && G.fin.ph === 'fold' && !G.fin.see) && !(document.getElementById('fincut') || { classList: { contains: () => false } }).classList.contains('open')), '방장(퀘스트 없음): 흐름은 돌되 연출 띠·대사 없음');
   await until(H, () => G.enemies.some(e => e.kind === 'dragon'), '방장 용', 30000).then(() => ok(true, '방장: 용이 내려옴')).catch(e => ok(false, e.message));

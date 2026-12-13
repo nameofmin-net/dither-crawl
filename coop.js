@@ -317,13 +317,11 @@
     try { toast(`${msg}<small>${guest && shared ? '마을로 돌아가요' : '혼자서 이어 가요'}</small>`, 3); } catch (e) {}
     if (guest && shared && !G.changing) { G.rift = null; G.over = false; changeZone(-1, 'start'); }
   }
-  // 이야기 마지막 장을 맡아 하는 중인가(game.js finalQuestOn): 방장은 같이 있는 친구가 이 장이면 마지막 보스 흐름(용·참모습)을 돌려요 (dragon.js finaleOn, 12/13)
-  const finQ = () => typeof finalQuestOn === 'function' && finalQuestOn() ? 1 : 0;
-  const mySig = () => JSON.stringify([C.level, C.equip, C.skills, C.para, finQ()]);   // 이게 바뀌면 'hi'를 다시 보내요 (tick)
+  const mySig = () => JSON.stringify([C.level, C.equip, C.skills, C.para]);   // 이게 바뀌면 'hi'를 다시 보내요 (tick)
   // 친구에게 보내는 나: 이름·레벨·최고층·그리는 데 필요한 캐릭터(가방·창고·기록은 뺌)·지금 있는 곳
   function hello(re) {
     const c = {}; for (const k in C) if (!['bag', 'stash', 'stashTabs', 'opened', 'found', 'bagLost', 'quests', 'ach', 'seeds', 'met', 'tut', 'story'].includes(k)) c[k] = C[k];
-    return { name: C.name || '모험가', lvl: C.level | 0, best: C.riftBest | 0, fq: finQ(), C: c, Z: zoneInfo(null, null, re), v: VER };
+    return { name: C.name || '모험가', lvl: C.level | 0, best: C.riftBest | 0, C: c, Z: zoneInfo(null, null, re), v: VER };
   }
   // 지금 있는 곳(방장 → 친구): 구역·씨앗·균열이면 층 정보. z·side를 주면 그리로 가는 길(changeZone 맨 앞)
   // 씨앗: 가는 길이면 changeZone이 실제로 굽는 씨앗(균열이면 층 씨앗, 아니면 C.seeds[z]) — 예전엔 같은 구역으로 가는 길(쉼터 등불로 길 바꾸기 restartRun)에
@@ -351,7 +349,7 @@
       case 'ping': return;
       case 'act': if (GH.q.length < 40) GH.q.push({ ...m, _at: performance.now() }); return;   // 친구가 쓴 평타·스킬: 다음 프레임에 그림자 세계에서
       case 'hi': {   // 상대 캐릭터: 능력치는 그 캐릭터로 바꿔 끼워 계산 (camp.js swap처럼)
-        P.name = m.name; P.lvl = m.lvl; P.best = m.best; P.fq = !!m.fq; P.C = m.C; if (m.Z) P.zone = m.Z.z;
+        P.name = m.name; P.lvl = m.lvl; P.best = m.best; P.C = m.C; if (m.Z) P.zone = m.Z.z;
         const C0 = C, ST0 = ST; C = P.C; try { P.ST = computeStats(); } catch (e) { P.ST = ST0; } finally { C = C0; ST = ST0; }
         P.M.maxHp = P.ST ? P.ST.maxHp : 1; P.M.hp = P.M.maxHp;
         if (!m.re) verCheck(m.v);
@@ -892,7 +890,6 @@
   function doomEnd(e, why) { if (S.on && S.host && S.synced && !e.net) send({ t: 'doomx', u: e.uid, why }); }
   const riftBestNow = () => S.on && P ? Math.max(C.riftBest || 0, P.best || 0) : (C.riftBest || 0);
   const peerLevel = () => S.on && P ? P.lvl || 1 : 0;
-  const peerFinal = () => !!(S.on && S.host && S.synced && P && P.fq);   // 방장: 같이 있는 친구가 이야기 마지막 장 중 (dragon.js finaleOn)
 
   // ---- 그림자 세계: 친구가 쓴 평타·모아 치기·스킬을 내 화면에서 다시 돌려요 (그림만) ----
   // 친구 거울(P.M)을 주인공으로, 친구 캐릭터(P.C·P.ST)로 바꿔 끼우고, 주인공 몫 목록(화살·칼자국 fx·지대·XFX·분신·매…)은 따로 둔 것(GH.pv)으로
@@ -1230,7 +1227,7 @@ html.touch #coopinv{top:50px}`;
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
     nmSend: m => { if (S.on && S.host && S.synced) send(m); },   // 악몽 보스 (nightmare.js): 방장 → 친구
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, toss, pick, chest, chestOpened, exit, curse, rest,
-    zoneChange, zoneReady, seedOf, layoutOf, wayGo: wayReq, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel, peerFinal,
+    zoneChange, zoneReady, seedOf, layoutOf, wayGo: wayReq, door, openDoor: openDoorReq, phaseOn, riftBestNow, peerLevel,
     rec: null, hzOpen, hzClose, hzKill, hzHold, noRec, inWin, winRun, lit, way, merchSync, evArrive: e => evShow(e),
     _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };

@@ -524,19 +524,16 @@ function finSay(text, hold = 2.4, who = '틈을 지키는 것') {
   const el = finEl(), c = el.querySelector('.cap'); c.innerHTML = `<small>${who}</small>“${text}”`; c.classList.add('on');
   clearTimeout(c._t); c._t = setTimeout(() => c.classList.remove('on'), hold * 1000);
 }
-// 이 흐름(쓰러지는 척 → 용 → 참모습 → 엔딩)을 돌릴까 (12/13 사용자: "스토리 마지막 보스 엔딩연출은 퀘스트가 있을때만", "균열던전에서 연출 안뜨게"):
-//   이야기 마지막 장을 맡아 하는 사람이 있을 때만 — 나(game.js finalQuestOn), 협동 방장이면 같이 있는 친구도(Coop.peerFinal). 아니면 첫 모습이 보통 보스처럼 쓰러지고 보상만
-//   균열 층·도감에선 늘 꺼짐. 끝의 엔딩(마을로·엔딩 창)은 저마다 제 퀘스트로(game.js bossDown), 연출 띠·대사·카메라도 제 퀘스트가 있을 때만(F.see)
-function finaleOn() {
-  if (G.rift || window.GALLERY) return false;
-  return finalQuestOn() || !!(window.Coop && Coop.on && Coop.peerFinal && Coop.peerFinal());
-}
+// 이 흐름(쓰러지는 척 → 용 → 참모습)을 돌릴까: 균열 층·도감 말고는 늘 (12/13 사용자: "스토리 마지막 보스 엔딩연출은 퀘스트가 있을때만", "균열던전에서 연출 안뜨게",
+//   퀘스트 없이 잡을 때 용·참모습 싸움은 남기기). 연출 띠·대사·카메라·멈춤은 이야기 마지막 장을 맡아 하는 중일 때만(F.see = game.js finalQuestOn), 아니면 짧게 세상 안에서만.
+//   끝의 엔딩(마을로·엔딩 창·이야기 끝)도 저마다 제 퀘스트로(game.js bossDown) — 협동이면 방장이 흐름을 돌리고 친구는 거울로 보다가 참모습이 쓰러지면 제 퀘스트로
+function finaleOn() { return !G.rift && !window.GALLERY; }
 // killEnemy 맨 앞에서 불려요: true면 여기서 다 처리했으니 보통 죽음은 건너뛰어요
 function finaleKill(e) {
   if (window.GALLERY) return false;
   if (e.offstage) { e.hp = Math.max(1, e.hp); return true; }
   if (e.kind === 'dragon') { dragonDown(e); return true; }
-  if (e.bossId === 'rift' && !e.trueForm && !e.net && finaleOn()) { finaleFold(e); return true; }   // 협동 친구 쪽 거울(e.net)은 방장이 고른 대로: 'die'가 왔으면 보통 죽음
+  if (e.bossId === 'rift' && !e.trueForm && !e.net && finaleOn()) { finaleFold(e); return true; }   // 협동 친구 쪽 거울(e.net)은 방장이 돌려요
   if (e.bossId === 'rift' && e.trueForm) G.finCk = null;   // 끝: 다음에 다시 깨우면 처음부터
   return false;
 }
@@ -553,7 +550,7 @@ window.finaleIntro = finaleIntro;
 const FIN_SLUMP = { L: [.32, -.55, .5], R: [.38, .5, .55], lean: .32, head: .5, open: .65, slump: 1, snap: 6 };
 const FIN_CALL = { L: [-.05, -1.42, 1.9], R: [-.05, 1.42, 1.9], lean: -.15, head: -.45, open: 1.9, slump: 0 };
 function finaleFold(e, short) {
-  const see = finalQuestOn();   // 협동 방장인데 이 장은 친구만 하고 있으면: 흐름은 돌리되 띠·대사·카메라 없이 짧게 (친구 화면처럼 세상 안에서만)
+  const see = finalQuestOn();   // 마지막 장을 맡은 사람만 연출(띠·대사·카메라·멈춤): 아니면 흐름은 돌리되 짧게, 세상 안에서만 (협동 친구 화면처럼)
   short = !!(short || !see || (C.bossSeen && C.bossSeen.dragon));
   e.hp1 = e.hp1 || e.maxHp;
   Object.assign(e, { hp: Math.max(1, e.hp), offstage: true, state: 'fold', rs: null, riftShield: 0, burn: 0, slowT: 0, stun: 0, gauge: 0, jz: 0, fade: 1, finCk: 'dragon', beam: null, bState: null, finPose: FIN_SLUMP }); G.finCk = 'dragon';

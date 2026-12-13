@@ -15950,8 +15950,8 @@ function storyState() {
   if (S.ch === STORY.length - 1) return { S, ch, ready: S.on && !!(G.ending || G.endingAt) };
   return { S, ch, ready: S.on && !!(C.bossKillsBy && C.bossKillsBy[ch.boss]) };
 }
-// 이야기 마지막 장(틈을 지키는 것)을 맡아 하는 중: 마지막 보스의 연출(쓰러지는 척 → 용 → 참모습)과 엔딩은 이때만 (12/13 사용자: "스토리 마지막 보스 엔딩연출은 퀘스트가 있을때만")
-// 다시 잡기·아직 안 맡았을 때·협동에서 이 장을 안 하는 사람은 보통 보스처럼 쓰러지고 보상만 (dragon.js finaleOn, bossDown)
+// 이야기 마지막 장(틈을 지키는 것)을 맡아 하는 중: 마지막 보스의 연출 띠·대사·카메라(dragon.js G.fin.see)와 엔딩은 이때만 (12/13 사용자: "스토리 마지막 보스 엔딩연출은 퀘스트가 있을때만")
+// 다시 잡기·아직 안 맡았을 때·협동에서 이 장을 안 하는 사람은 용·참모습 싸움은 그대로, 연출 없이 보상만 (bossDown)
 function finalQuestOn() { const S = C && C.story; return !!(S && S.on && S.ch === STORY.length - 1); }
 // where the main quest wants you now, on this map: the board in town, the boss here, or the exit towards it
 /* ---------- 보스 등장: the world stops, the camera swings to the boss, bars close in and its name lands with one line ---------- */

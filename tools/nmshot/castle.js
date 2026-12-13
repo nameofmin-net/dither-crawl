@@ -87,7 +87,7 @@ const SETUP = (BEST) => {
           for (const k in A) A[k] = e => { e.t = e._hold; e.vx = e.vy = 0; };
           window.__all = window.__all || G.enemies.slice();
           let e = __all.find(q => q.dn === id && q.state !== 'dead');
-          const p = G.player, sx = 24, sy = 3; p.x = sx; p.y = sy; p.yaw = .785; G.cam = null;
+          const p = G.player, sx = 30, sy = 3; p.x = sx; p.y = sy; p.yaw = .785; G.cam = null;
           if (!e) { e = NmKeep.spawnFoe(id, sx + 3.4, sy + 3.4, 60, 1 / 500); __all.push(e); }
           G.enemies = [e];
           e.x = sx + 1; e.y = sy - 5; e.hx = e.x; e.hy = e.y; e.awake = true; e.wokeAt = -9; e.room = null; e.yaw = YAW; e.jz = st === 'leap' ? 2.2 : 0;
@@ -123,7 +123,7 @@ sheet.save(out)`;
     }
   } else if (mode === 'view') {
     fs.mkdirSync(out, { recursive: true });
-    const spots = (rest[0] || '25,0;52,0;52,-22;52,22;76,0;88,0').split(';').filter(Boolean).map(s => s.split(',').map(Number));
+    const spots = (rest[0] || '30,0;66,0;66,-26;66,26;96,0;112,0').split(';').filter(Boolean).map(s => s.split(',').map(Number));
     let i = 0;
     for (const [x, y] of spots) {
       await page.evaluate(([x, y, aw]) => { const p = G.player; p.x = x; p.y = y; G.cam = null; for (let k = 0; k < 40; k++) { p.hp = ST.maxHp; if (!aw) for (const e of G.enemies) if (!e.nm) { e.awake = false; } if (G.bossIntro && !aw) { bossIntroEnd(); G.cam = null; } __tick(1000 / 60); } }, [x, y, !!process.env.AWAKE]);

@@ -751,28 +751,29 @@ window.generateArena = function () {
 // 배치는 늘 같고 씨앗은 잔몹 무리·장식만 바꿔요 (협동 두 화면이 같은 틀)
 window.NM_ARENA_R = 16.5;
 window.generateNightmare = function (z, seed) {
-  const A = { x: 117, y: 0, r: NM_ARENA_R, main: 1, arena: true }, P = { x: 4.5, y: 0, r: 3.8, main: 0 };
+  // 12/13 파티로 도니 넓게: 방은 예전의 1.25~1.4배, 통로는 폭 5~6칸 (판 MAP_BOUNDS x −6~153 · y ±45 안에)
+  const A = { x: 134.5, y: 0, r: NM_ARENA_R, main: 1, arena: true }, P = { x: 11, y: 0, r: 4, main: 0 };
   const rm = (id, x, y, hx, hy, kind, o) => Object.assign({ id, x, y, hx, hy, kind }, o || {});
   const rooms = [
-    rm('drawbridge', 12, 0, 4, 1.7, 'bridge'),
-    rm('yard', 25, 0, 9, 8, 'yard', { name: '무너진 안뜰' }),
-    rm('gatehouse', 37, 0, 3.6, 2.4, 'bridge'),
-    rm('hall', 52, 0, 12, 9, 'hall', { name: '핏빛 대전' }),
-    rm('nhall', 52, -13.2, 2.3, 4.6, 'bridge'),
-    rm('pit', 52, -28.4, 10.6, 10.6, 'pit', { name: '불구덩이', boss: 'nkBrute' }),
-    rm('shall', 52, 13.2, 2.3, 4.6, 'bridge'),
-    rm('battery', 52, 28.4, 10.6, 10.6, 'battery', { name: '포대', boss: 'nkGunner' }),
-    rm('ehall', 68.2, 0, 4.6, 2.3, 'bridge'),
-    rm('gallery', 81.5, 0, 9, 8.5, 'gallery', { name: '기사의 회랑', boss: 'nkKnight' }),
+    rm('drawbridge', 19, 0, 4.2, 2.6, 'bridge', { along: 'x' }),
+    rm('yard', 34, 0, 11, 9.5, 'yard', { name: '무너진 안뜰' }),
+    rm('gatehouse', 48, 0, 3.4, 3.2, 'bridge', { along: 'x' }),
+    rm('hall', 66, 0, 15, 10.5, 'hall', { name: '핏빛 대전' }),
+    rm('nhall', 66, -13.5, 3.2, 3.2, 'bridge', { along: 'y' }),
+    rm('pit', 66, -29, 14.5, 12.5, 'pit', { name: '불구덩이', boss: 'nkBrute' }),
+    rm('shall', 66, 13.5, 3.2, 3.2, 'bridge', { along: 'y' }),
+    rm('battery', 66, 29, 14.5, 12.5, 'battery', { name: '포대', boss: 'nkGunner' }),
+    rm('ehall', 83.6, 0, 2.9, 3.2, 'bridge', { along: 'x' }),
+    rm('gallery', 98.5, 0, 12.2, 10, 'gallery', { name: '기사의 회랑', boss: 'nkKnight' }),
   ];
   // 봉인문: 회랑 동쪽 벽 가운데 (x는 벽 바로 안쪽) · 문 너머 살 다리가 둥지까지
-  const gate = { x: 90.5, y: 0, hw: 2.1 };
-  // 잔몹 무리: 안뜰 둘 · 대전 셋 · 날개 통로 앞 하나씩 (씨앗으로 섞음)
+  const gate = { x: 110.7, y: 0, hw: 3 };
+  // 잔몹 무리: 안뜰 셋 · 대전 셋 · 날개 통로 앞 하나씩 · 회랑 앞 통로 (씨앗으로 섞음)
   const R = mapRng(seed * 7919 + 4243), pick = a => a[Math.floor(R() * a.length)];
-  const packs = [[21, -3.5], [28, 4], [45, -4.5], [52, 5], [59, -3], [52, -8.5 + 2.6], [52, 8.5 - 2.6], [66, 0]].map(([x, y], i) => ({ x: x + (R() - .5) * 2, y: y + (R() - .5) * 1.6, mix: pick(['imp', 'guard', 'eye', 'mix']), n: i < 5 ? 3 + (R() < .5 ? 1 : 0) : 2 }));
+  const packs = [[28, -4.5], [39, 4], [31, 5.5], [57, -4.6], [64, 5], [74, -4], [66, -8], [66, 8], [82, 0]].map(([x, y], i) => ({ x: x + (R() - .5) * 2, y: y + (R() - .5) * 1.6, mix: pick(['imp', 'guard', 'eye', 'mix']), n: i < 6 ? 3 + (R() < .5 ? 1 : 0) : 2 + (R() < .5 ? 1 : 0) }));
   return { zone: z, seed, name: '악몽의 성', region: 7, nm: { x: A.x, y: A.y, r: A.r },
     keep: { rooms, gate, packs, deco: Math.floor(R() * 1e6) },
-    clearings: [P, A], paths: [[[gate.x - .5, gate.y], [A.x - A.r + 2, A.y], 1.9]], pois: [], chests: [], lanterns: [],
+    clearings: [P, A], paths: [[[gate.x - .5, gate.y], [A.x - A.r + 2, A.y], 2.8]], pois: [], chests: [], lanterns: [],
     exits: [{ x: P.x - 3.2, y: P.y, to: 'town', label: '등불 나루 (마을)', ox: -1, oy: 0 }], ruins: null, pools: [], ferry: null, holes: null, hideout: null, way: null, bounds: MAP_BOUNDS,
     gaps: [], bridges: [], bossGate: null, float: true, den: null, desert: false, open: false, elites: [{ x: A.x, y: A.y, r: 5 }] };
 };

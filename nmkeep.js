@@ -51,7 +51,7 @@ function plan() {
   for (const r of rooms) {
     const x0 = r.x - r.hx, x1 = r.x + r.hx, y0 = r.y - r.hy, y1 = r.y + r.hy;
     if (r.kind === 'bridge') {   // 허공을 건너는 다리·통로: 양옆 난간만
-      const along = r.hx > r.hy ? 'x' : 'y';
+      const along = r.along || (r.hx > r.hy ? 'x' : 'y');
       if (along === 'x') { P.rails.push({ x0, x1, y0: y0 - PARA_T, y1: y0, h: .62, far: true }, { x0, x1, y0: y1, y1: y1 + PARA_T, h: .62 }); }
       else { P.rails.push({ x0: x0 - PARA_T, x1: x0, y0, y1, h: .62, far: true }, { x0: x1, x1: x1 + PARA_T, y0, y1, h: .62 }); }
       continue;
@@ -76,19 +76,20 @@ function plan() {
     if (r.kind !== 'yard') for (let x = x0 + 2.5; x < x1 - 1.5; x += 4.2) { const w = P.walls.find(w => w.side === 'n' && w.room === r && x >= w.x0 && x < w.x1); if (w && w.h > 2.2) P.banners.push({ x, y: y0, h: w.h, room: r.kind }); }
   }
   // 대전: 두 줄 기둥 (가운데 붉은 길은 비워요)
-  { const r = roomById('hall'); for (let x = r.x - r.hx + 4; x <= r.x + r.hx - 3.5; x += 4) for (const sd of [-1, 1]) P.pillars.push({ x, y: r.y + sd * 5.2, r: .62, h: 3.4 }); }
+  { const r = roomById('hall'); for (let x = r.x - r.hx + 4; x <= r.x + r.hx - 3.5; x += 4) for (const sd of [-1, 1]) P.pillars.push({ x, y: r.y + sd * r.hy * .58, r: .62, h: 3.4 }); }
   // 회랑: 양옆 기사 조각상 줄 (가운데 길로 봉인문까지)
-  { const r = roomById('gallery'); for (let x = r.x - r.hx + 3; x <= r.x + r.hx - 3; x += 3.6) for (const sd of [-1, 1]) P.props.push({ kind: 'statue', x, y: r.y + sd * 6, yaw: -sd * Math.PI / 2, solid: .55 }); }
+  { const r = roomById('gallery'); for (let x = r.x - r.hx + 3; x <= r.x + r.hx - 3; x += 3.6) for (const sd of [-1, 1]) P.props.push({ kind: 'statue', x, y: r.y + sd * r.hy * .7, yaw: -sd * Math.PI / 2, solid: .55 }); }
   // 포대: 가장자리 대포·화약통·포탄 더미 · 가운데 쇠 엄폐 기둥 넷
-  { const r = roomById('battery'); for (const [dx, dy] of [[-4.2, -3.8], [4.2, -3.8], [-4.2, 3.6], [4.2, 3.6]]) P.pillars.push({ x: r.x + dx, y: r.y + dy, r: .75, h: 2.3, iron: true });
-    for (let k = 0; k < 4; k++) P.props.push({ kind: 'cannon', x: r.x - r.hx + 2.5 + k * 5.2, y: r.y + r.hy - 1.3, yaw: Math.PI / 2, solid: .7 });
-    for (const [dx, dy] of [[-8.6, -6], [8.6, -6.8], [-8.4, 1], [8.8, 2.6]]) P.props.push({ kind: R() < .5 ? 'kegs' : 'balls', x: r.x + dx, y: r.y + dy, solid: .7 }); }
+  { const r = roomById('battery'), sx = r.hx / 10.6, sy = r.hy / 10.6;   // 12/13 넓힌 방: 자리는 방 크기에 맞춰 늘려요 (예전 10.6칸 기준)
+    for (const [dx, dy] of [[-4.2, -3.8], [4.2, -3.8], [-4.2, 3.6], [4.2, 3.6], [-8, -.4], [8, .4]]) P.pillars.push({ x: r.x + dx * sx, y: r.y + dy * sy, r: .75, h: 2.3, iron: true });
+    for (let x = r.x - r.hx + 2.5; x < r.x + r.hx - 1.5; x += 5.2) P.props.push({ kind: 'cannon', x, y: r.y + r.hy - 1.3, yaw: Math.PI / 2, solid: .7 });
+    for (const [dx, dy] of [[-8.6, -6], [8.6, -6.8], [-8.4, 1], [8.8, 2.6]]) P.props.push({ kind: R() < .5 ? 'kegs' : 'balls', x: r.x + dx * sx, y: r.y + dy * sy, solid: .7 }); }
   // 불구덩이: 가운데 쇠창살 구덩이(밟을 수 있음)·벽 쪽 사슬 기둥·뼈 무더기
-  { const r = roomById('pit'); for (const [dx, dy] of [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]]) P.props.push({ kind: 'chainpost', x: r.x + dx, y: r.y + dy, solid: .5 });
+  { const r = roomById('pit'); for (const [dx, dy] of [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]]) P.props.push({ kind: 'chainpost', x: r.x + dx * r.hx / 10.6, y: r.y + dy * r.hy / 10.6, solid: .5 });
     for (let k = 0; k < 4; k++) P.props.push({ kind: 'bones', x: r.x + (R() - .5) * r.hx * 1.5, y: r.y + (R() - .5) * r.hy * 1.5, seed: R() * 99 }); }
   // 안뜰: 부서진 석상·가시 울타리·매달린 새장 나무·피 웅덩이
-  { const r = roomById('yard'); P.props.push({ kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y - 3.4, yaw: 0, solid: .6 }, { kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y + 3.4, yaw: 0, solid: .6 },
-      { kind: 'deadtree', x: r.x - 4.5, y: r.y - 5.2, solid: .45 }, { kind: 'deadtree', x: r.x + 1.5, y: r.y + 5.8, solid: .45 }, { kind: 'spikes', x: r.x - 6.8, y: r.y + 4.2 }, { kind: 'spikes', x: r.x - 1, y: r.y - 6.4 });
+  { const r = roomById('yard'), sx = r.hx / 9, sy = r.hy / 8; P.props.push({ kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y - 3.4 * sy, yaw: 0, solid: .6 }, { kind: 'gargoyle', x: r.x + r.hx - 1.4, y: r.y + 3.4 * sy, yaw: 0, solid: .6 },
+      { kind: 'deadtree', x: r.x - 4.5 * sx, y: r.y - 5.2 * sy, solid: .45 }, { kind: 'deadtree', x: r.x + 1.5 * sx, y: r.y + 5.8 * sy, solid: .45 }, { kind: 'spikes', x: r.x - 6.8 * sx, y: r.y + 4.2 * sy }, { kind: 'spikes', x: r.x - 1 * sx, y: r.y - 6.4 * sy });
     for (let k = 0; k < 5; k++) P.props.push({ kind: 'bones', x: r.x + (R() - .5) * r.hx * 1.6, y: r.y + (R() - .5) * r.hy * 1.6, seed: R() * 99 }); }
   // 화로 빛 (바닥에 굽는 따뜻한 웅덩이) · 봉인문 빛
   for (const b of P.braziers) P.lights.push({ x: b.x, y: b.y, r: b.big ? 4.2 : 3.4, c: [255, 96, 150], k: b.big ? .55 : .45 });
@@ -126,10 +127,10 @@ function ground(x, y, ix, iy, i, d, fine) {
   const k = r.kind, edge = -boxD(x, y, r);   // 가장자리까지 (안쪽 +)
   if (cd > -.05) { c = pick(C.st, 1 + by + (fine - .5) * .6); }   // 벼랑 위 테두리 돌
   else if (k === 'bridge') {   // 다리·통로: 길쭉한 판석
-    const along = r.hx > r.hy, [v, g] = along ? flag(x, y * 1.6, 1.1) : flag(y, x * 1.6, 1.1);
+    const along = (r.along || (r.hx > r.hy ? 'x' : 'y')) === 'x', [v, g] = along ? flag(x, y * 1.6, 1.1) : flag(y, x * 1.6, 1.1);
     c = g ? C.mortar : pick(C.st, 1.6 + (v - .5) * 1.2 + by + (edge < .5 ? -.6 : 0));
   } else if (k === 'hall') {   // 대전: 붉고 검은 바둑판 + 가운데 융단(금 테)
-    const rug = Math.abs(y - r.y), rw = 2.1;
+    const rug = Math.abs(y - r.y), rw = 2.6;
     if (rug < rw) {
       if (rug > rw - .22) c = pick(C.gold, 1 + by + (fine > .7 ? .8 : 0));
       else if (rug > rw - .38) c = C.rug[0];
@@ -142,14 +143,14 @@ function ground(x, y, ix, iy, i, d, fine) {
   } else if (k === 'pit') {   // 불구덩이: 깨진 현무암, 용암이 비치는 금
     const n = noise(x * .9 + 31, y * .9), crack = Math.abs(noise(x * .55 - 7, y * .55 + 3) - .5);
     const dc = Math.hypot(x - r.x, y - r.y);
-    if (dc < 3.6) {   // 가운데 쇠창살
+    if (dc < 4.2) {   // 가운데 쇠창살
       const gx = ((x - r.x) / .6 % 1 + 1) % 1, gy = ((y - r.y) / .6 % 1 + 1) % 1;
-      if (dc > 3.35) c = C.iron[3]; else if (gx < .28 || gy < .28) c = pick(C.iron, 1.5 + by); else c = pick(C.lava, .6 + (1 - dc / 3.6) * 1.8 + by + (noise(x * 4 + G.time, y * 4) - .5));
+      if (dc > 3.95) c = C.iron[3]; else if (gx < .28 || gy < .28) c = pick(C.iron, 1.5 + by); else c = pick(C.lava, .6 + (1 - dc / 4.2) * 1.8 + by + (noise(x * 4 + G.time, y * 4) - .5));
     } else if (crack < .035) c = pick(C.lava, 1.6 + (.035 - crack) * 40 + by);
     else if (crack < .06) c = pick(C.lava, .2 + by);
     else { const [v, g] = flag(x + n * .4, y, 1.7, .35); c = g ? C.mortar : pick(C.st, 1.2 + (v - .5) * 1.2 + by + (n - .5) * .6 - (crack < .1 ? .5 : 0)); lv = crack < .12 ? (.12 - crack) * 6 : 0; }
   } else if (k === 'gallery') {   // 회랑: 판석 + 봉인문까지 가는 융단
-    const rug = Math.abs(y - r.y), rw = 1.7;
+    const rug = Math.abs(y - r.y), rw = 2.2;
     if (rug < rw && x < MAP.keep.gate.x + .2) { if (rug > rw - .2) c = pick(C.gold, 1 + by); else c = pick(C.rug, 1.5 + (noise(x * 2, y * 2) - .5) * 1.2 + by - (hash(Math.floor(x * 3), Math.floor(y * 3)) < .05 ? 1.2 : 0)); }
     else { const [v, g] = flag(x, y, 1.3); c = g ? C.mortar : pick(C.st, 1.5 + (v - .5) * 1.1 + by); }
   } else {   // 안뜰: 거친 돌 + 검은 고름 웅덩이
@@ -845,25 +846,25 @@ function drawGuard(e) {
   const P = bossEase(e, guardPose(e), B.dt); P.walk = st === 'chase' ? clamp(B.mv * 1.6, 0, 1) : 0;
   const F = frameOf(e, 1.12, P, .95), K = bodyKit(F, fl), { ball, tube, C, M } = K;
   castShadow(e.x, e.y, 0, .6, .9, .4);
-  const lg = legs(e, F, K, P, { hip: .95, hipW: .2, footW: .24, L1: .5, L2: .47, step: .32, lift: .16, r1: .16, r2: .13, r3: .12, colT: GD.ironD, mT: 'mail', colK: GD.ironL, mK: 'plate', colS: GD.iron, mS: 'plate' });
-  for (const q of lg) ball(F.R3([q.ankle[0] + .1, q.ankle[1], .1]), .14, GD.ironD, 'plate');
+  const lg = legs(e, F, K, P, { hip: .95, hipW: .2, footW: .24, L1: .5, L2: .47, step: .32, lift: .16, r1: .16, r2: .13, r3: .12, colT: GD.ironD, mT: 'mail', colK: GD.ironL, mK: 'solid', colS: GD.iron, mS: 'solid' });
+  for (const q of lg) ball(F.R3([q.ankle[0] + .1, q.ankle[1], .1]), .14, GD.ironD, 'solid');
   ball(F.Bp(0, 0, 1.0), .24, GD.ironD, 'mail'); tube(F.Bp(.2, 0, 1.05), F.Bp(.26, 0, .55), .14, .11, GD.cloth, 'cloth');
-  ball(F.Bp(.04, 0, 1.4), .34, GD.iron, 'plate'); ball(F.Bp(-.12, 0, 1.46), .3, GD.ironD, 'plate');
+  ball(F.Bp(.04, 0, 1.4), .34, GD.iron, 'solid'); ball(F.Bp(-.12, 0, 1.46), .3, GD.ironD, 'solid');
   if (lit) partMarks(F.Bp(.04, 0, 1.4), .34 * F.S, 3, { cracks: 3, glow: GD.glow, crackC: [40, 8, 10], rate: 3 });
-  for (const sd of [-1, 1]) { ball(F.Bp(-.02, sd * .34, 1.68), .2, GD.iron, 'plate'); const b = F.Bp(-.06, sd * .38, 1.84); tube(b, add3(b, F.dir(-.04, sd * .1, .26), F.S), .05, .004, GD.horn); }
+  for (const sd of [-1, 1]) { ball(F.Bp(-.02, sd * .34, 1.68), .2, GD.iron, 'solid'); const b = F.Bp(-.06, sd * .38, 1.84); tube(b, add3(b, F.dir(-.04, sd * .1, .26), F.S), .05, .004, GD.horn); }
   // 머리: 뿔 투구, 눈 틈에서 붉은 빛
   const H = (f, s, h) => F.Bp(.1 + f, s, 1.95 + h);
-  ball(H(0, 0, 0), .21, GD.iron, 'plate'); ball(H(.1, 0, -.08), .14, GD.ironD, 'plate');
+  ball(H(0, 0, 0), .21, GD.iron, 'solid'); ball(H(.1, 0, -.08), .14, GD.ironD, 'solid');
   for (const sd of [-1, 1]) { const pts = [[-.02, .16, .1], [-.08, .3, .22], [-.04, .36, .42], [.08, .3, .55]].map(q => H(q[0], sd * q[1], q[2])); for (let i = 0; i < 3; i++) tube(pts[i], pts[i + 1], .06 - i * .015, .045 - i * .015, GD.horn, 'gloss'); }
   if (lit) for (let n = -2; n <= 2; n++) glowDot(H(.21, n * .035, .02), rgb(...GD.glow));
-  const A = arms(F, K, P, { shF: -.02, shW: .36, shH: 1.62, L1: .4, L2: .38, r1: .12, r2: .1, r3: .1, colU: GD.ironD, mU: 'mail', colE: GD.ironL, mE: 'plate', colF: GD.iron, mF: 'plate' });
+  const A = arms(F, K, P, { shF: -.02, shW: .36, shH: 1.62, L1: .4, L2: .38, r1: .12, r2: .1, r3: .1, colU: GD.ironD, mU: 'mail', colE: GD.ironL, mE: 'solid', colF: GD.iron, mF: 'solid' });
   // 미늘창: 두 손 사이를 지나는 긴 자루, 끝에 도끼날과 창끝
   const hR = F.R3(add3(A.R.wr, A.R.u, .06)), pd = unit3(F.dir(P.pol[0], P.pol[1], P.pol[2])), Lp = 2.2 * F.S, b0 = add3(hR, pd, -.55 * F.S), b1 = add3(hR, pd, Lp);
   taper(b0, b1, .035 * F.S, .03 * F.S, C(GD.pole), M('wood'));
   { const sd = unit3([-pd[1], pd[0], .0001]), up = [0, 0, 1], bc = add3(add3(b1, pd, -.25 * F.S), sd, .14 * F.S);
     obb(bc, pd.map(v => v * .16 * F.S), sd.map(v => v * .15 * F.S), up.map(v => v * .015 * F.S), C(GD.blade), M('blade'));
     taper(b1, add3(b1, pd, .4 * F.S), .05 * F.S, .004, C(GD.blade), M('blade')); }
-  for (const k of ['L', 'R']) ball(F.R3(add3(A[k].wr, A[k].u, .06)), .1, GD.ironD, 'plate');
+  for (const k of ['L', 'R']) ball(F.R3(add3(A[k].wr, A[k].u, .06)), .1, GD.ironD, 'solid');
   e.labelZ = 2.4 * F.S;
 }
 const EY = { flesh: [214, 172, 168], fleshD: [160, 104, 112], vein: [170, 30, 50], iris: [160, 60, 220], irisL: [236, 160, 255], tent: [130, 60, 90], tentD: [84, 30, 60] };
@@ -995,7 +996,7 @@ function freeLen(x, y, a, max, r = .6) { let d = 0; while (d < max) { const nd =
 function faceTo(e, want, rate, dt) { e.yaw += clamp(angDiff(want, e.yaw), -rate * dt, rate * dt); }
 const cdDown = (e, dt, ks) => { for (const k of ks) if (e[k] > 0) e[k] -= dt; };
 function sayN(e, what, v = .5) { if (G.time - (e._sayT || -9) < .5) return; e._sayT = G.time; const p = G.player, d = p ? Math.hypot(p.x - e.x, p.y - e.y) : 0; if (d < 22) sound(what, v * clamp(1.3 - d / 16, .3, 1)); }
-// 제 방을 벗어난 사람은 오래 쫓지 않아요: 6초 넘게 방 밖이면 집으로 돌아가 다 나아요
+// 제 방을 벗어난 사람은 오래 쫓지 않아요: 방에서 4칸 넘게 8초 넘게 벗어나면 집으로 돌아가 다 나아요
 function leash(e, dt, p) {
   if (e.state === 'home') {
     const a = Math.atan2(e.hy - e.y, e.hx - e.x), d = Math.hypot(e.hx - e.x, e.hy - e.y);
@@ -1004,9 +1005,9 @@ function leash(e, dt, p) {
     return true;
   }
   const R = e.room && NK.roomById(e.room); if (!R || !p) return false;
-  const out = NK.boxD(p.x, p.y, R) > 1.2;
+  const out = NK.boxD(p.x, p.y, R) > 4;   // 문간·통로(4칸)까지는 제 방으로 쳐요: 밀려나도 바로 돌아가지 않게
   e.leashT = out ? (e.leashT || 0) + dt : 0;
-  if (e.leashT > 6 && e.state === 'chase') { e.state = 'home'; e.leashT = 0; setStatus(`${NAMES[e.dn] || '보스'}이(가) 제 자리로 돌아가요`, 2); return true; }
+  if (e.leashT > 8 && e.state === 'chase') { e.state = 'home'; e.leashT = 0; setStatus(`${NAMES[e.dn] || '보스'}이(가) 제 자리로 돌아가요`, 2); return true; }
   return false;
 }
 

@@ -28,7 +28,7 @@ html:not(.touch) body:has(#menu.open) :is(.potslot, #xpbig, #keybar, #skillbar, 
 html:not(.touch) body:has(#achdlg.open) :is(.potslot, #xpbig, #keybar, #skillbar, #bottom) { visibility: hidden; }
 
 /* ---------- 3. 조작 칩 (툴팁·안내 글) ---------- */
-#tip kbd, #tipc kbd, .hint kbd, #sheet kbd { display: inline-block; padding: 0 5px; margin: 0 1px; border: 1px solid #8a6a40; border-bottom-width: 2px; background: #1a120a; color: #e8c870;
+#tip kbd, #tipc kbd, .hint kbd, #sheet kbd, #town .trcard kbd { display: inline-block; padding: 0 5px; margin: 0 1px; border: 1px solid #8a6a40; border-bottom-width: 2px; background: #1a120a; color: #e8c870;
   font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 14px; font-style: normal; vertical-align: 1px; }
 
 /* ---------- 4. 장비 툴팁 (12/10 참고: 핵앤슬래시 툴팁) ----------
@@ -129,6 +129,73 @@ html:not(.touch) #sheet { width: 300px; }
 #sheet .sec b { font-weight: normal; }
 #sheet .r2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
 #sheet .sec + .elem { border-top: 0; margin-top: 0; padding-top: 2px; }
+/* 12/13 머리 줄(이름·경험치 막대·골드)·능력치 카드·전투력 미리보기 — 폰 배치는 14절 */
+#sheet .shd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 6px; margin-bottom: 8px; }
+#sheet .shd h3 { grid-column: 1 / -1; justify-self: start; margin-bottom: 0 !important; }
+#sheet .smoney { justify-self: end; display: flex; align-items: center; gap: 3px; color: #ffd98a; font-size: 12px; font-family: Galmuri11, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#sheet .smoney img { width: 14px; height: 14px; image-rendering: pixelated; } #sheet .smoney img + img, #sheet .smoney img:nth-of-type(2) { margin-left: 8px; }
+#sheet .xpb { position: relative; height: 14px; background: #120a05; border: 1px solid #6a4a22; box-shadow: inset 0 1px 0 rgba(0,0,0,.6); }
+#sheet .xpb i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#fae49b 0% 16.67%, #f1cd70 16.67% 33.33%, #e6b649 33.33% 50%, #d0a03c 50% 66.67%, #ba8a2f 66.67% 83.33%, #a57522 83.33% 100%); }
+#sheet .xpb span { position: absolute; inset: 0; text-align: center; line-height: 13px; color: #fff6dc; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000; }
+#sheet .tl b.l { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; font-weight: normal; line-height: 24px; }
+#sheet .sec .ptl { padding: 0 6px; border: 1px solid #ffd24a; background: rgba(255,210,74,.16); color: #ffd24a; }
+#sheet .stc { margin-top: 4px; padding: 4px 6px 3px; border: 1px solid rgba(138,98,48,.35); background: rgba(0,0,0,.2); }
+#sheet .stc.main { border-color: #8a6230; }
+#sheet .stc.best { border-color: #ffd24a; box-shadow: inset 0 0 0 1px rgba(255,210,74,.25), 0 0 6px rgba(255,210,74,.25); }
+#sheet .stc .r.stat { margin-top: 0; gap: 6px; } #sheet .stc .r.stat > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#sheet .stc .ctl { flex: none; display: flex; align-items: center; }
+#sheet .stc .hint.sd { margin: 1px 0 0 22px; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 14px; }
+#sheet .cpd { flex: none; display: flex; align-items: center; gap: 2px; margin-right: 4px; font-style: normal; color: #ffd98a; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; white-space: nowrap; }
+#sheet .cpd img { width: 12px; height: 12px; image-rendering: pixelated; }
+#sheet .cpd u { margin-right: 3px; padding: 0 3px; text-decoration: none; background: #ffd24a; color: #1a1006; }
+#sheet .sfoot:empty { display: none; }
+#sheet .pp { margin-left: 4px; padding: 1px 6px; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#sheet .para0 { margin-top: 8px; }
+
+/* ---------- 6b. 수련장(12/13): 교관 얼굴·말과 능력치 카드 | 스킬 카드 (폰 배치는 14절) ---------- */
+#townbox.trn .thead .talk { display: none; }   /* 교관 말은 몸통 말풍선에 */
+#town .t-trainer { align-items: stretch; }
+html:not(.touch) #town .t-trainer .trl { width: 330px; }
+html:not(.touch) #town .t-trainer .trr { width: 440px; }
+#town .trl, #town .trr { display: flex; flex-direction: column; gap: 10px; }
+#town .trnpc { display: flex; align-items: center; gap: 12px; }
+#town .trpor { flex: none; width: 64px; height: 64px; padding: 3px; border: 2px solid #8a6230; background: #1c130c; box-shadow: inset 0 0 0 1px #0c0703, 0 0 0 1px #2a1a0c; }
+#town .trpor canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+#town .trsay { position: relative; flex: 1; min-width: 0; padding: 6px 10px 7px; border: 1px solid #6a4a22; background: rgba(0,0,0,.3); }
+#town .trsay::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-left: 0; border-right-color: #6a4a22; }
+#town .trsay b { display: block; color: #96c8ff; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .trsay p { margin: 2px 0 0; color: #e6d2a8; font-style: italic; font-size: 12px; font-family: Galmuri11, sans-serif; line-height: 1.5; }
+#town .trcard { padding: 8px 10px 10px; border: 1px solid #6a4a22; background: linear-gradient(rgba(44,31,18,.82), rgba(22,14,7,.82)); box-shadow: inset 0 1px 0 rgba(246,214,150,.15), inset 0 0 0 1px #0c0703; }
+#town .trcard > h3 { margin-top: 0 !important; }
+#town .trcard .hint { margin-top: 6px; }
+#town .trcard .btns { margin-top: 8px; }
+#town .trst { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#town .trst > span { display: flex; align-items: center; padding: 4px 8px 4px 6px; border: 1px solid rgba(138,98,48,.4); background: rgba(0,0,0,.25); color: #c8b89a; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .trst > span b { margin-left: auto; color: #f4efe4; font-weight: normal; font-variant-numeric: tabular-nums; }
+#town .trst > span.z b { color: #6a5c48; }
+#town .trsum { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: #c8b89a; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .trsum b { color: #f4efe4; font-weight: normal; } #town .trsum i { font-style: normal; color: #8fdc6a; }
+#town button.trgo { display: inline-flex; align-items: center; gap: 10px; }
+#town .trg { display: inline-flex; align-items: center; gap: 3px; color: #ffd98a; font-weight: 700; font-variant-numeric: tabular-nums; }
+#town .trg img { width: 14px; height: 14px; image-rendering: pixelated; }
+#town .trg.no { color: #ff7a6a; }
+#town button.trgo.arm { border-color: #ffd24a !important; color: #fff6dc !important; box-shadow: 0 0 0 2px rgba(255,210,74,.35), inset 0 0 10px rgba(255,210,74,.35) !important; animation: trarm .6s steps(2) infinite; }
+@keyframes trarm { 50% { filter: brightness(1.3); } }
+#town .trks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+#town .trk { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 1px solid rgba(138,98,48,.35); background: rgba(0,0,0,.22); }
+#town .trk.cur { border-color: #8a6230; background: rgba(255,210,74,.06); }
+#town .trk > img { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
+#town .trk .nm { flex: 1; min-width: 0; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .trk .nm b { color: #f4efe4; }
+#town .trk .nm em { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid #ffd24a; color: #ffd24a; font-style: normal; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 14px; vertical-align: 1px; }
+#town .trk .nm small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#town .trk .nm small i { font-style: normal; color: #e6d2a8; }
+#town .trk button { flex: none; }
+#town .troff { margin-top: 6px; color: #7a6a52; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; }
+#town .trempty { padding: 10px 6px; color: #9a8462; text-align: center; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#town .trcard.flash, #town .trk.flash { animation: trflash .9s steps(6) 1; }
+@keyframes trflash { 0% { box-shadow: 0 0 0 2px #ffd24a, inset 0 0 16px rgba(255,210,74,.5); } 100% { box-shadow: 0 0 0 0 rgba(255,210,74,0), inset 0 0 0 rgba(255,210,74,0); } }
+#town .trl > #townnote { margin: 0; color: #e8c870; } #town .trl > #townnote:empty { display: none; }
 
 /* ---------- 7. HUD: 지도는 오른쪽 위, 그 밑에 구역 이름 띠·골드, 의뢰 목록은 그 밑 (hudStack이 자리를 맞춤) ---------- */
 html:not(.touch) #top { justify-content: flex-end; }
@@ -265,11 +332,17 @@ html.touch #town .smithmid .enhvis { padding: 5px 0 !important; gap: 10px !impor
 html.touch #town .smithmid .eslot { width: 42px !important; height: 42px !important; } html.touch #town .smithmid .eslot img { width: 32px !important; height: 32px !important; }
 html.touch #town .smithmid .selcard { padding: 4px 6px; margin-bottom: 0; } html.touch #town .smithmid .selcard .ti { width: 38px; height: 38px; }
 /* 운수 상자 노점·수련장·창고: 두 칸 나눔 */
-html.touch #town .t-luck > *, html.touch #town .t-trainer > * { flex: 1 1 0; }
+html.touch #town .t-luck > * { flex: 1 1 0; }
 /* 아래 알림 줄 #townnote는 글이 있을 때만 칸을 차지 (수련장은 능력치 | 스킬 두 칸) */
 html.touch #town .tbody > #townnote:empty { display: none; }
-html.touch #town .t-trainer > :first-child { flex: 0 1 340px; } html.touch #town .t-trainer > #townnote { flex: 0 1 220px; }
-html.touch #town .t-trainer > :nth-child(2) > div > span { white-space: nowrap; }
+html.touch #town .t-trainer > .trl { flex: 0 1 340px; } html.touch #town .t-trainer > .trr { flex: 1 1 0; }
+html.touch #town .t-trainer .trl, html.touch #town .t-trainer .trr { gap: 8px; }
+html.touch #town .trpor { width: 48px; height: 48px; }
+html.touch #town .trsay { padding: 4px 8px 5px; }
+html.touch #town .trcard { padding: 6px 8px 8px; }
+html.touch #town .trcard .hint { margin-top: 4px; line-height: 1.4; }
+html.touch #town .trcard .btns { margin-top: 6px; } html.touch #town .trcard .btns button { flex: 1 1 auto; justify-content: center; }
+html.touch #town .trk { padding: 3px 6px; } html.touch #town .trk button { min-height: 38px; }
 html.touch #town .t-stash > * { flex: none; }
 /* 이정표: 지역 표를 좁게 */
 html.touch #town .tbody.waysb { gap: 12px; }
@@ -298,10 +371,28 @@ html.touch #inv .hint.tc { max-width: none; margin-top: 6px; line-height: 16px; 
 html.touch #inv .hint.tc .h2 { display: block; }
 html.touch #inv.nohint2 .hint.tc .h2, html.touch #inv.nohint .hint.tc { display: none; }   /* 화면이 낮으면 안내를 줄여 칸을 지킴(bagCellFit) */
 html.touch #inv #invmoney { display: inline-flex; vertical-align: top; margin: 4px 0 0 12px; }   /* 12/4: 골드·가루는 가방 제목 옆(renderInv가 옮김), 가방 아래엔 버튼 줄 */   /* 긴 안내 줄이 가방 칸을 넓혀 화면 밖으로 밀지 않게 */
-html.touch #stats .box { display: block; overflow-y: auto; padding-right: 104px; }
-html.touch #sheet { width: auto; columns: 2 280px; column-gap: 22px; }
-html.touch #sheet > * { break-inside: avoid; } html.touch #sheet .sec, html.touch #sheet h3 { break-after: avoid; }
-html.touch #stats button { min-height: 30px; min-width: 40px; }
+/* 능력치(12/13): 머리 줄(✕ 자리 비움) 아래 세 칸 — 요약 | 공격·방어·속성 | 능력치 찍기, 칸마다 따로 스크롤해서 +1·+5 버튼이 늘 보이게 */
+html.touch #stats .box { display: block; overflow: hidden; padding: 6px 12px 8px; }
+html.touch #sheet { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 236px) minmax(0, 210px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 14px; row-gap: 6px; }
+html.touch #sheet .shd { grid-column: 1 / -1; display: flex; gap: 12px; min-height: 36px; margin: 0; padding-right: 96px; }
+html.touch #sheet .shd h3 { flex: none; }
+html.touch #sheet .xpb { flex: 1 1 0; min-width: 120px; max-width: 300px; height: 16px; } html.touch #sheet .xpb span { line-height: 15px; }
+html.touch #sheet .smoney { margin-left: auto; }
+html.touch #sheet .scol { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-right: 4px; }
+html.touch #sheet .scol > .sec:first-child { margin-top: 0; }
+html.touch #sheet .cpw { margin-top: 0; }
+html.touch #sheet .r2 { grid-template-columns: 1fr; }
+/* 큰 수치 셋은 폰 첫 칸(236px)에 가로로는 숫자가 빠듯해서 세로 세 줄: 이름(밑에 작은 글) | 숫자 */
+html.touch #sheet .tiles { grid-template-columns: 1fr; gap: 4px; }
+html.touch #sheet .tl { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; padding: 3px 10px; text-align: left; }
+html.touch #sheet .tl span { grid-column: 1; font-size: 12px; font-family: Galmuri11, sans-serif; }
+html.touch #sheet .tl b { grid-column: 2; grid-row: 1 / span 2; justify-self: end; margin-top: 0; }
+html.touch #sheet .tl small { grid-column: 1; margin-top: 0; }
+html.touch #sheet .tl:not(:has(small)) span { grid-row: 1 / span 2; }
+html.touch #sheet .r { line-height: 18px; }
+html.touch #sheet .mainst { margin-top: 4px; padding: 2px 6px; } html.touch #sheet .mainst img { width: 24px; height: 24px; }
+html.touch #sheet .sfoot { display: none; }
+html.touch #stats button { min-height: 30px; min-width: 42px; }
 
 /* 메뉴·도전 과제: 가운데 상자를 키우고 넘치면 스크롤 */
 html.touch #achdlg .box { transform: scale(var(--wk, 1)); max-height: calc(var(--wh, 100vh) - 16px) !important; overflow-y: auto; }   /* 메뉴는 menu.js가 화면 가득 */

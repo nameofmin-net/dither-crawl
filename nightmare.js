@@ -376,27 +376,29 @@ function populate() {
   Object.assign(e, { kind: 'nightmare', bossId: 'nightmare', nm: true, r: 3.1, noclip: true, state: 'sleep', hx: A.x, hy: A.y, yaw: CAM_A, noKb: true });
   return e;
 }
-// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 NM_CLEAR초 안에(30분 중 5분 여유), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
+// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 NM_CLEAR초 안에(50분 중 5분 여유, 성 몫은 nmHp가 NmKeep.hpK로 더함), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
 // 실제 초당 피해 ≈ 공격(평타 기준 cpAtk) × NM_AR(스킬까지, dps.js로 1.0~2.8). 강타가 최대 체력 비율이라 방어도는 안 먹혀서,
 // 생존은 내 것 그대로 넣어요 → 내 전투력이 권장보다 낮으면 공격이 모자란 것과 같아요
-const NM_CLEAR = 1500, NM_UP = .5, NM_AR = 1.9;
-const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true);
+// 12/13 악몽의 성: 둥지 앞에 성(중간보스 셋·잔몹)이 생겨 50분 중 45분 안에 성 + 둥지를 다 (NmKeep.hpK: 눅타르 체력에 견준 성 전체 체력 몫)
+const NM_CLEAR = 2700, NM_UP = .5, NM_AR = 1.9;
+const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true) * ((window.NmKeep && NmKeep.hpK) || 1);
 function nmNeed(n, st = ST) {
   if (typeof cpEhp !== 'function' || typeof CP_K === 'undefined') return 0;
   return cpRound(CP_K * Math.sqrt(nmHp() / (n * NM_CLEAR * NM_UP * NM_AR) * cpEhp(st, C.level)));
 }
 
 // uq·uqChance는 도감 표시용(무엇이 몇 %로) — 실제 굴림은 down()이 해요(bossDown이 고유 굴림 앞에서 넘겨줘요)
-if (typeof BOSSES !== 'undefined') BOSSES.nightmare = { name: '잠들지 않는 눈 눅타르', home: '악몽의 둥지 · 종결 보스', uq: ['uq_nm_1h', 'uq_nm_2h', 'uq_nm_mc', 'uq_nm_sp', 'uq_nm_dg', 'uq_nm_bw', 'uq_nm_st', 'uq_nm_fs', 'uq_nm_eye', 'uq_nm_ring', 'uq_nm_neck', 'uq_nm_cloak'], uqChance: .015 };
+if (typeof BOSSES !== 'undefined') BOSSES.nightmare = { name: '잠들지 않는 눈 눅타르', home: '악몽의 둥지 · 종결 보스', uq: ['uq_nm_1h', 'uq_nm_2h', 'uq_nm_mc', 'uq_nm_sp', 'uq_nm_dg', 'uq_nm_bw', 'uq_nm_st', 'uq_nm_fs', 'uq_nm_eye', 'uq_nm_ring', 'uq_nm_neck', 'uq_nm_cloak'], uqChance: .015 / 4, uqPer: '상자당' };
 /* ======================================================================
    싸움 (12/12, 12/13 즉사는 넷만): 즉사 넷(삼키기·시선·사슬·봉인 실패), 나머지는 최대 체력 비율 강타 · 이번 주 3번 · 30분 안에
    방장(혼자면 나)이 패턴·씨앗·노릴 자리를 정해 친구에게 보내요('nmp'). 두 화면이 같은 씨앗으로 같은 바닥을 짜고,
    판정은 저마다 제 캐릭터만(doom.js와 같은 방식). 봉인·핏줄 사슬처럼 둘이 같이 하는 건 방장이 판정해 알려요('nms'·'nmc'·'nmk').
    둘 다(혼자면 나) 쓰러지면 3초 뒤 둥지 입구에서 다시(보스도 처음부터), 30분 시계는 그동안에도 계속 흘러요.
    ====================================================================== */
-const WEEK_N = 3, RUN_MS = 30 * 60 * 1000, CHAIN_D = 12, SEAL_T = 30, SEAL_R = 1.7, SOLO_LIT = 3, CO_LIT = .5, GATES = [.66, .33];
+const RUN_MIN = 50;   // 12/13: 성이 생겨서 30분 → 50분
+const WEEK_N = 3, RUN_MS = RUN_MIN * 60 * 1000, CHAIN_D = 12, SEAL_T = 30, SEAL_R = 1.7, SOLO_LIT = 3, CO_LIT = .5, GATES = [.66, .33];
 const REVIVE_K = 3;   // 협동: 쓰러진 사람이 친구 옆에서 일어나기까지 coop.js REVIVE_T(10초) × 3
-const UQ_P = .015;    // 고유 장비: 처치마다 1.5% (사용자 12/13: "확률은 1%대로") — 도감 표시용 BOSSES.nightmare.uqChance도 같은 값
+const UQ_P = .015;    // 고유 장비: 예전 처치당 1.5% (사용자 12/13: "확률은 1%대로"). 12/13부터 상자 안에서 그 1/4(nmbox.js UQ_K) — 도감 BOSSES.nightmare.uqChance는 상자당
 const PAL = ['#12020a', '#3a0618', '#7a1030', '#c81e4a', '#ff5a8a', '#ffc0e0', '#ffffff'];
 const VPAL = ['#140820', '#3a1250', '#6a2a8a', '#a24ad0', '#e296ff', '#f6dcff', '#ffffff'];
 const CO = () => window.Coop && Coop.on && Coop.synced && Coop.peer && Coop.peer.M ? Coop : null;
@@ -759,7 +761,10 @@ const usedNow = () => C.nmWk && C.nmWk.w === weekNo() ? C.nmWk.n : 0;
 const leftNow = () => Math.max(0, WEEK_N - usedNow());
 function spend() { if (leftNow() <= 0) return false; C.nmWk = { w: weekNo(), n: usedNow() + 1 }; saveDirty = true; return true; }
 let RUN = null, wipeT = 0, timeSent = 0, lateT = 0;
-const entry = () => { const P = MAP.clearings[0]; return [P.x + 1.6, P.y + .4]; };
+const entry = () => {   // 다시 서는 곳: 성 입구 (악몽의 성 봉인문이 열렸으면 문 바로 안쪽, nmkeep.js)
+  const K = MAP.keep; if (K && window.NmKeep && NmKeep.gateOpen && NmKeep.gateOpen()) return [K.gate.x + 2.4, K.gate.y];
+  const P = MAP.clearings[0]; return [P.x + 1.6, P.y + .4];
+};
 const fmt = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const leftMs = () => RUN ? RUN.end - Date.now() : 0;
 function runTick(dt) {
@@ -1211,18 +1216,18 @@ function start() {
   if (typeof closeTown === 'function') closeTown();
   send({ t: 'nmg' });   // 같이 있는 친구도 지금 제 남은 횟수로 보석 연출
   // 보석 하나가 깨진 뒤 둥지로 (건너뛰어도 같이)
-  gems(before, () => { if (!G.changing) changeZone(z, 'start', `악몽의 둥지<small>30분 안에 잠들지 않는 눈을 쓰러뜨려요 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); });
+  gems(before, () => { if (!G.changing) changeZone(z, 'start', `악몽의 성<small>${RUN_MIN}분 안에 성의 중간보스 셋을 쓰러뜨려 봉인문을 열고, 둥지의 잠들지 않는 눈까지 · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); });
 }
 function panel(L, { btn, el, h3, hint, guest, co }) {
   const left = leftNow();
   h3(L, '악몽의 둥지', `이번 주 ${left}/${WEEK_N}`);
-  const card = el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>즉사 패턴 넷 · 30분 안에${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
+  const card = el(L, 'nmcard', `<b>잠들지 않는 눈 눅타르</b><small>악몽의 성 중간보스 셋 → 즉사 패턴 넷 · ${RUN_MIN}분 안에${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
   if (typeof combatPower === 'function') {   // 권장 전투력: 둘이(이 보스의 기준)·혼자, 내 전투력과 견줘요
     const me = combatPower().cp, duo = nmNeed(2), solo = nmNeed(1), r = me / Math.max(1, duo), low = r < 1;
     const d = document.createElement('div'); d.className = 'nmcp' + (low ? ' low' : '');
     d.innerHTML = `<span class="k">권장 전투력 · 둘이</span><b>${cpFmt(duo)}</b><span class="k">혼자면</span><b class="so">${cpFmt(solo)}</b><span class="k">내 전투력</span><b class="me">${cpFmt(me)}</b>`
-      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · 30분 안에 쓰러뜨리기 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
-    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${NM_CLEAR / 60}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 보스 체력 ${cpFmt(nmHp())}`;
+      + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · ${RUN_MIN}분 안에 쓰러뜨리기 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
+    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${NM_CLEAR / 60}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 성(중간보스 셋·잔몹)과 보스 체력 합 ${cpFmt(nmHp())}`;
     card.appendChild(d);
   }
   const b = btn(guest ? `<b>방장이 열어요</b><small>들어가면 내 도전도 1번 써요 (없으면 보상 없이)</small>`
@@ -1264,18 +1269,16 @@ function down(e, nth) {
   try { const k = bossKey(e); C.bossGone = (C.bossGone || []).filter(q => q !== k); } catch (err) {}   // 다음 주에 다시 들어와도 보스가 있게(보통 보스는 쓰러지면 등불에서 깨울 때까지 없음)
   resetFight(e); e.nmF = null;
   gainXp(mobXp(e.lvl) * 60);
-  let uqId = null, g = 0;
+  let g = 0, box = false;
   if (pay) {
     g = Math.round(3 * Math.pow(1.07, e.lvl - 1) * 80 * (.8 + Math.random() * .4) * (1 + ST.gold / 100));
     for (let k = 0; k < 6; k++) dropAt(e.x, e.y, { gold: Math.ceil(g / 6) });
-    const all = dropBases(7), arm = all.filter(id => !isWeapon(BASES[id]));
-    for (let k = 0; k < 2; k++) dropAt(e.x, e.y, { item: maybeSet(makeItem(famPick(arm), 4, e.lvl + 1), true) });   // 세트 둘
-    for (let k = 0; k < 3; k++) dropAt(e.x, e.y, { item: maybeSet(makeItem(famPick(all), 4, e.lvl + 1)) });         // 레전더리 셋
-    if (Math.random() < UQ_P) { uqId = uqPick(); C.uqGot = C.uqGot || {}; C.uqGot[uqId] = true; dropAt(e.x, e.y, { item: makeItem(uqId, 5, e.lvl + 1) }); later(1.6, () => { sound('rare'); G.flash = Math.max(G.flash || 0, .5); }); }
+    // 12/13 장비는 큰 상자에(nmbox.js: 보상 8개, 세트 둘 이상, 고유는 상자마다 UQ_P의 1/4) — 두 화면 저마다 제 가방에 하나
+    if (window.NmBox) box = NmBox.give('b', e.lvl + 1);
     C.riftShards = (C.riftShards || 0) + 60; C.scrolls = (C.scrolls || 0) + 2;
     dropScrolls(e.x, e.y, 4);
   }
-  toast(`잠들지 않는 눈 눅타르 쓰러뜨림!${nth === 1 ? ' (처음)' : ` (${nth}번째)`}<small>${!pay ? '이번 주 도전이 없어 보상은 없어요' : `${uqId && BASES[uqId] ? `고유 「${BASES[uqId].name}」 · ` : ''}세트 2 · 레전더리 3 · 균열 조각 +60 · 골드 ${g}`} · ${fmt(RUN ? RUN.clear || 0 : 0)}</small>`, 6);
+  toast(`잠들지 않는 눈 눅타르 쓰러뜨림!${nth === 1 ? ' (처음)' : ` (${nth}번째)`}<small>${!pay ? '이번 주 도전이 없어 보상은 없어요' : `악몽의 큰 상자${box ? '가 가방에 들어왔어요' : '는 가방이 꽉 차서 맡아 뒀어요'} · 균열 조각 +60 · 골드 ${g}`} · ${fmt(RUN ? RUN.clear || 0 : 0)}</small>`, 6);
   G.slowT = 2.2; G.killCam = { x: e.x, y: e.y }; G.flash = Math.max(G.flash || 0, .7);
   pfx('dark-explosion', e.x, e.y, { z: 2, r: 4, palette: PAL, light: 1 }); pfx('halo', e.x, e.y, { z: 4, r: 3, palette: VPAL, light: 1, delay: .6 });
   saveDirty = true; hud();
@@ -1284,7 +1287,7 @@ function down(e, nth) {
 const dmgOut = (e, d) => e.nmF && e.nmF.seal ? 0 : d;
 
 if (typeof BOSS_LINE !== 'undefined') BOSS_LINE.nightmare = '눈을… 감지… 않았구나. 그럼 꿈속에 같이 있자.';
-Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, panel, start, down, dmgOut, entry, resetBoss, left: leftNow,
+Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, panel, start, down, dmgOut, entry, resetBoss, left: leftNow, uqPick, UQ_P,
   gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible, gemN: () => GEM.n } });
 
 NM.draw = drawNightmare;

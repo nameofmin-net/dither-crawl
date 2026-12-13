@@ -2,7 +2,7 @@
 // 악몽 보상 상자 (nmbox.js) 시험·사진 (헤드리스 훈련장, 둥지·성 맵)
 //   node tools/nmshot/box.js walk              던전 넷(날개 셋·둥지)마다 입구에서 걸어서 방마다·보스방(둥지)까지 닿는지
 //   node tools/nmshot/box.js panel 폴더        균열 입구 창의 던전 넷 칸 사진 (처음 · 날개 둘 · 셋 다)
-//   node tools/nmshot/box.js test              한 판(날개 셋 → 둥지): 날개 중간보스 → 작은 상자만·깬 날개·다음 던전 틈 · 셋 다 → 둥지 열림 · 눅타르 → 큰 상자·판 끝 · 주 3번 · 열기(보상 8개) · 가방 꽉 참 · 팔기·버리기 막기 · 굴림 분포(고유 0.375%)
+//   node tools/nmshot/box.js test              한 판(회랑 → 포대 → 불구덩이 → 둥지 차례): 날개 중간보스 → 작은 상자만·다음 던전 틈 · 차례 건너뛰기 막힘 · 셋 다 → 둥지 열림 · 눅타르 → 큰 상자·판 끝 · 나가기 확인·나가면 판 끝 · 주 3번 · 열기(보상 8개) · 가방 꽉 참 · 팔기·버리기 막기 · 굴림 분포(고유 0.375%)
 //   node tools/nmshot/box.js shot 폴더         가방에 든 상자 + 설명 카드, 여는 순간 몇 장(작은·큰·고유)
 //   node tools/nmshot/box.js gif 폴더 [s|b|u]  여는 연출 움짤(25fps, 가운데 600×540): s 작은 상자 · b 큰 상자 · u 큰 상자에 고유
 // PHONE=1: 폰 화면(844×390, 손가락)
@@ -99,12 +99,13 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     ok(errs.length === 0, `페이지 오류 0 (${errs.length})`);
     console.log(fails ? `실패 ${fails}` : '모두 통과');
   }
-  if (mode === 'panel') {   // 균열 입구 창 왼쪽 칸: 던전 넷 (out 폴더에 panel-*.png) — 판 없음 · 이번 판 날개 둘 깬 뒤 둥지 고름 · 셋 다 깬 뒤
+  if (mode === 'panel') {   // 균열 입구 창 탭 (out 폴더에 panel-*.png) — 균열 탭 · 악몽의 성 탭 · 이번 주 도전 다 씀 · 다시 3/3
     fs.mkdirSync(out, { recursive: true });
     const snap = async (name, fn) => { await page.evaluate(fn); await page.evaluate(() => { if (!townOpen) openTown({ type: 'rift', name: '균열 입구' }); else renderTown(); }); await page.waitForTimeout(250); await page.screenshot({ path: path.join(out, name) }); };
-    await snap('panel-0.png', () => { C.nmWk = null; C.nmRun = null; C.nmEver = null; Nightmare._t.SEL('pit'); });
-    await snap('panel-1.png', () => { Nightmare._t.spend(); const R = Nightmare._t.newRun(null, true); R.k.pit = 1; R.k.battery = 1; R.t0 -= 17 * 60000; R.end -= 17 * 60000; Nightmare._t.SEL('nest'); });
-    await snap('panel-2.png', () => { C.nmRun.k.gallery = 1; Nightmare._t.SEL('nest'); });
+    await snap('panel-0.png', () => { C.nmWk = null; C.nmRun = null; C.nmEver = null; riftTab = 'rift'; });
+    await snap('panel-1.png', () => { riftTab = 'nm'; });
+    await snap('panel-2.png', () => { Nightmare._t.spend(); Nightmare._t.spend(); Nightmare._t.spend(); });
+    await snap('panel-3.png', () => { C.nmWk = null; });
     const sc = await page.evaluate(() => { const b = document.querySelector('#town button.nmgo'); let el = b; while (el && el !== document.body) { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight) break; el = el.parentElement; }
       if (el && el !== document.body) b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return { scroller: el && el !== document.body ? el.className || el.id : null, vis: r.bottom <= innerHeight && r.top >= 0, top: Math.round(r.top), bottom: Math.round(r.bottom), H: innerHeight }; });
     await page.screenshot({ path: path.join(out, 'panel-btn.png') });
@@ -120,27 +121,29 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     // 1. 판이 없으면 둥지는 잠김 · 이번 주 3번(던전 넷이 같이)
     const w0 = await page.evaluate(() => { C.nmWk = null; C.nmRun = null; const g = Nightmare.go('nest'); const a = Nightmare._t.spend(); return { open: Nightmare.nestOpen(), run: !!Nightmare.run(), g, left: Nightmare.left(), a }; });
     ok(!w0.open && !w0.run && w0.g === false && w0.left === 2 && w0.a, `판이 없으면 둥지 잠김·못 들어감 · 도전 1번 쓰면 2/3 (${JSON.stringify(w0)})`);
-    // 2. 날개 중간보스: 작은 상자 하나만 (골드·장비·균열 조각 없음) · 깬 날개 1/3 · 보스방 가운데에 다음 날개(포대)로 가는 틈
+    // 2. 첫 날개 기사의 회랑: 작은 상자 하나만 (골드·장비·균열 조각 없음) · 깬 날개 1/3 · 보스방 가운데에 다음 날개(포대)로 가는 틈
     const a = await page.evaluate(() => {
-      __go('nmPit'); for (let k = 0; k < 3; k++) __tick(1000 / 60);
-      const e = G.enemies.find(q => q.nkb === 'nkBrute'), d0 = G.drops.length, sh = C.riftShards || 0;
+      __go('nmGallery'); for (let k = 0; k < 3; k++) __tick(1000 / 60);
+      const e = G.enemies.find(q => q.nkb === 'nkKnight'), d0 = G.drops.length, sh = C.riftShards || 0;
       e.hp = 1; killEnemy(e);
       for (let k = 0; k < 60 * 5; k++) __tick(1000 / 60);
-      const R = Nightmare._t.RUN(), PT = MAP.nmPortal, room = MAP.keep.rooms.find(r => r.id === 'pit');
+      const R = Nightmare._t.RUN(), PT = MAP.nmPortal, room = MAP.keep.rooms.find(r => r.id === 'gallery');
       return { drops: G.drops.length - d0, sh: (C.riftShards || 0) - sh, box: C.bag.filter(it => it && it.base === 'nmbox_s').length, items: C.bag.filter(it => it && !it.box).length, wings: Nightmare.wingsDone(), open: Nightmare.nestOpen(), d: R && R.d, next: Nightmare.nextDun().id, portal: !!PT && Math.hypot(PT.x - room.x, PT.y - room.y) < 1, run: !!Nightmare.run() };
     });
     await page.waitForTimeout(300);
-    ok(a.box === 1 && a.drops === 0 && a.sh === 0 && a.items === 0 && a.wings === 1 && !a.open && a.d === 'pit' && a.next === 'battery' && a.portal && a.run, `불구덩이 우그라스: 작은 상자만 · 깬 날개 1/3 · 보스방 가운데 틈 → 포대 (${JSON.stringify(a)})`);
-    // 2-1. 틈을 밟으면 다음 날개로 (도전은 안 써요)
+    ok(a.box === 1 && a.drops === 0 && a.sh === 0 && a.items === 0 && a.wings === 1 && !a.open && a.d === 'gallery' && a.next === 'battery' && a.portal && a.run, `기사의 회랑 그노릭(쥐): 작은 상자만 · 깬 날개 1/3 · 보스방 가운데 틈 → 포대 (${JSON.stringify(a)})`);
+    // 2-1. 차례를 건너뛸 수 없어요 · 틈을 밟으면 다음 날개로 (도전은 안 써요)
+    const skip = await page.evaluate(() => ({ pit: Nightmare.go('pit'), nest: Nightmare.go('nest'), again: Nightmare.go('gallery'), go: !!G.nmGo }));
+    ok(!skip.pit && !skip.nest && !skip.again && !skip.go, `차례 건너뛰기·다시 깨기 막힘 (${JSON.stringify(skip)})`);
     const pt = await page.evaluate(() => { const cz = window.changeZone; let to = null; window.changeZone = z => { to = z; G.changing = true; }; const PT = MAP.nmPortal, p = G.player, n0 = Nightmare.left(); p.x = PT.x; p.y = PT.y; G.over = false; for (let k = 0; k < 3; k++) __tick(1000 / 60); window.changeZone = cz; G.changing = false; return { to: to != null ? ZONES[to].id : null, go: G.nmGo, left: Nightmare.left(), n0 }; });
     ok(pt.to === 'nmBattery' && pt.go && pt.left === pt.n0, `틈을 밟으면 포대로 · 도전 그대로 (${JSON.stringify(pt)})`);
-    // 3. 포대·회랑도 깨면 둥지가 열려요 (작은 상자 셋) · 마지막 틈은 둥지로
+    // 3. 포대(총) → 불구덩이(뿔)까지 깨면 둥지가 열려요 (작은 상자 셋) · 마지막 틈은 둥지로
     const a2 = await page.evaluate(() => {
       const r = [];
-      for (const [id, b] of [['nmBattery', 'nkGunner'], ['nmGallery', 'nkKnight']]) { __go(id); for (let k = 0; k < 3; k++) __tick(1000 / 60); const e = G.enemies.find(q => q.nkb === b); e.hp = 1; killEnemy(e); r.push(Nightmare.nestOpen()); }
-      return { r, wings: Nightmare.wingsDone(), box: C.bag.filter(it => it && it.base === 'nmbox_s').length, k: JSON.stringify(C.nmRun.k), next: Nightmare.nextDun().id, left: Nightmare.left() };
+      for (const [id, b] of [['nmBattery', 'nkGunner'], ['nmPit', 'nkBrute']]) { __go(id); for (let k = 0; k < 3; k++) __tick(1000 / 60); const e = G.enemies.find(q => q.nkb === b); e.hp = 1; killEnemy(e); r.push(Nightmare.nestOpen()); }
+      return { r, wings: Nightmare.wingsDone(), box: C.bag.filter(it => it && it.base === 'nmbox_s').length, k: JSON.stringify(C.nmRun.k), next: Nightmare.nextDun().id, left: Nightmare.left(), run: !!Nightmare.run() };
     });
-    ok(a2.r[0] === false && a2.r[1] === true && a2.wings === 3 && a2.box === 3 && a2.next === 'nest' && a2.left === 2, `포대 → 회랑까지 깨면 둥지가 열림 · 작은 상자 셋 · 다음은 둥지 · 도전은 처음 1번만 (${JSON.stringify(a2)})`);
+    ok(a2.r[0] === false && a2.r[1] === true && a2.wings === 3 && a2.box === 3 && a2.next === 'nest' && a2.left === 2 && a2.run, `포대 → 불구덩이까지 깨면 둥지가 열림 · 작은 상자 셋 · 다음은 둥지 · 도전은 처음 1번만 (${JSON.stringify(a2)})`);
     // 4. 눅타르: 큰 상자 + 골드·균열 조각, 장비는 바닥에 없음
     const b = await page.evaluate(() => {
       __go('nightmare'); for (let k = 0; k < 3; k++) __tick(1000 / 60);
@@ -156,6 +159,24 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     // 6. 다음 주엔 다시 3/3 · 판 시간이 지나면 판 끝
     const nw = await page.evaluate(() => { const W = C.nmWk; W.w -= 1; const left = Nightmare.left(); const R = Nightmare._t.newRun(null, true); R.k.pit = 1; R.end = Date.now() - 1; return { left, run: !!Nightmare.run(), wings: Nightmare.wingsDone() }; });
     ok(nw.left === 3 && !nw.run && nw.wings === 0, `다음 주 3/3 · 시간이 지난 판은 끝 (${JSON.stringify(nw)})`);
+    // 7. 나가기: 도개교·귀환 앞에서 「정말 나갈까요?」 · 계속/Esc면 그대로 · 나가면 이번 도전 끝(이어 하기 없음)
+    const lv = await page.evaluate(() => {
+      C.nmWk = null; C.nmRun = null; Nightmare._t.spend(); __go('nmGallery'); for (let k = 0; k < 3; k++) __tick(1000 / 60);
+      const p = G.player, ex = MAP.exits.find(e => e.to === 'town'), r = {};
+      const onExit = () => { p.x = ex.x; p.y = ex.y; G.exitCd = 0; for (let k = 0; k < 3; k++) __tick(1000 / 60); };
+      onExit(); r.ask = !!document.getElementById('nmleave') && !G.changing && !!MAP.nm; r.back = Math.hypot(p.x - ex.x, p.y - ex.y) > 1.6;
+      document.querySelector('#nmleave [data-k=stay]').click(); r.stay = !document.getElementById('nmleave') && !G.changing;
+      onExit(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); r.esc = !document.getElementById('nmleave') && !document.getElementById('menu').classList.contains('open');
+      p.x = ex.x + 6; p.y = ex.y; startRecall(); r.recallAsk = !!document.getElementById('nmleave') && !p.recallOn;
+      document.querySelector('#nmleave [data-k=go]').click(); r.recallOn = !!p.recallOn; cancelRecall();
+      r.left0 = Nightmare.left(); r.runIn = !!Nightmare.run();
+      onExit(); document.querySelector('#nmleave [data-k=go]').click(); r.changing = !!G.changing;
+      return r;
+    });
+    await page.waitForFunction(() => { __tick(1000 / 60); return MAP.town && !G.changing; }, null, { timeout: 60000, polling: 30 });
+    const lv2 = await page.evaluate(() => { for (let k = 0; k < 5; k++) __tick(1000 / 60); return { town: !!MAP.town, run: !!Nightmare.run(), done: !!(C.nmRun && C.nmRun.done), left: Nightmare.left(), go: Nightmare.go('battery') }; });
+    ok(lv.ask && lv.back && lv.stay && lv.esc && lv.recallAsk && lv.recallOn && lv.runIn && lv.changing, `도개교·귀환: 먼저 물어봄 · 계속/Esc면 그대로 (${JSON.stringify(lv)})`);
+    ok(lv2.town && !lv2.run && lv2.done && lv2.left === lv.left0 && lv2.go === false, `나가면 이번 도전 끝 · 도전은 돌아오지 않음 · 이어 하기 없음 (${JSON.stringify(lv2)})`);
     // 3. 상자는 2×2 · 설명 카드 · 팔기/버리기/분해 막힘
     const c = await page.evaluate(() => {
       for (let k = 0; k < C.bag.length; k++) if (C.bag[k] && C.bag[k].base === 'nmbox_s' && C.bag.filter(x => x && x.base === 'nmbox_s').length > 1) C.bag[k] = null;   // 작은 상자는 하나만 남겨요(아래 '7개 늘어남' 셈)

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 악몽 보스 2인 협동 시험(헤드리스, tools/coop/test.js의 접속 부분을 그대로): 초대·수락으로 잇고 방장이 균열 입구에서 날개 던전 「불구덩이」로(둥지는 잠김, 중간보스 → 둘 다 작은 상자·깬 날개) → 날개 셋이면 「악몽의 둥지」로 → 친구도 따라와 제 도전 1번을 씀
+// 악몽 보스 2인 협동 시험(헤드리스, tools/coop/test.js의 접속 부분을 그대로): 초대·수락으로 잇고 방장이 균열 입구에서 첫 날개 「기사의 회랑」으로(둥지는 잠김, 중간보스 → 둘 다 작은 상자·깬 날개) → 날개 셋이면 「악몽의 둥지」로 → 친구도 따라와 제 도전 1번을 씀
 // → 체력은 협동 배율 없음 → 방장이 건 패턴이 친구 화면에도(같은 씨앗) · 친구는 제 캐릭터만 판정 → 핏줄 사슬(방장 판정, 가까우면 둘 다) → 꿈의 봉인(둘이 하나씩 밟으면 깨짐)
 // → 둘 다 쓰러지면 3초 뒤 둘 다 입구에서 다시(보스 처음부터) · 남은 시간 맞춤. 사용: node tools/nmshot/coop.js (약 2분)
 'use strict';
@@ -123,39 +123,39 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   ok(!presence.get('u-guest').inv && presence.get('u-host').p.integerValue === '1', '연결 뒤 inv 지움 · presence p=1(파티 중)');
   ok(await H.evaluate(() => !document.getElementById('party').classList.contains('on') && !G.paused), '연결되면 파티 창 닫힘');
 
-  // 2. 방장이 균열 입구 창에서 새 도전(한 판: 날개 셋 → 둥지) 「불구덩이」 → 친구도 따라와요 (12/13 인던)
+  // 2. 방장이 균열 입구 창에서 새 도전(한 판: 회랑 → 포대 → 불구덩이 → 둥지 차례) 첫 날개 「기사의 회랑」 → 친구도 따라와요 (12/13 인던)
   await settled(Gp, '친구가 방장 구역에 닿음'); await settled(H, '방장 쪽 명단');
   await H.evaluate(() => { C.nmWk = null; C.nmRun = null; C.nmEver = null; }); await Gp.evaluate(() => { C.nmWk = null; C.nmRun = null; C.nmEver = null; });
   ok(await H.evaluate(() => Nightmare.go('nest') === false && !Nightmare.nestOpen() && !G.nmGo && !document.getElementById('nmgem')), '판이 없으면 둥지는 잠김: 날개 셋을 깨기 전엔 안 들어가져요');
-  await H.evaluate(() => Nightmare.start('pit'));
+  await H.evaluate(() => Nightmare.start());
   // 방장이 누르는 순간 친구 화면에도 보석 연출(친구 제 남은 횟수 3 → 2)
   await until(Gp, () => !!document.getElementById('nmgem'), '친구 화면에 보석 연출', 4000).catch(() => {});
   const g0 = await Gp.evaluate(() => { const d = document.getElementById('nmgem'); return d ? d.querySelector('.gn').textContent + '|' + d.querySelector('.gt').textContent : null; });
   await sleep(1700);
   const g1 = await Gp.evaluate(() => { const d = document.getElementById('nmgem'); return d ? d.querySelector('.gn').textContent : null; });
   ok(g0 === '3/3|악 몽 의 성' && g1 === '2/3', `방장이 새 도전을 열면 친구도 보석 연출 (${g0} → ${g1})`);
-  await until(H, () => !G.changing && MAP.nm && MAP.nmd === 'pit' && Nightmare._t.RUN(), '방장 불구덩이 도착', 40000);
-  await until(Gp, () => !G.changing && MAP.nm && MAP.nmd === 'pit' && Nightmare._t.RUN() && Coop.synced, '친구 불구덩이 도착', 40000);
+  await until(H, () => !G.changing && MAP.nm && MAP.nmd === 'gallery' && Nightmare._t.RUN(), '방장 기사의 회랑 도착', 40000);
+  await until(Gp, () => !G.changing && MAP.nm && MAP.nmd === 'gallery' && Nightmare._t.RUN() && Coop.synced, '친구 기사의 회랑 도착', 40000);
   await sleep(1500);
   ok(await Gp.evaluate(() => Nightmare._t.gemN()) === 1, '친구는 던전에 닿아서 또 띄우지 않음');
   const wa0 = await H.evaluate(() => ({ left: Nightmare.left(), d: Nightmare._t.RUN().d, id: Nightmare.run().id })), wb0 = await Gp.evaluate(() => ({ left: Nightmare.left(), d: Nightmare._t.RUN().d, paid: Nightmare._t.RUN().paid, id: Nightmare.run() && Nightmare.run().id }));
-  ok(wa0.left === 2 && wb0.left === 2 && wb0.paid && wa0.d === 'pit' && wb0.d === 'pit' && wa0.id && wa0.id === wb0.id, `둘 다 도전 1번씩 · 같은 판 번호 (방장 ${JSON.stringify(wa0)} · 친구 ${JSON.stringify(wb0)})`);
+  ok(wa0.left === 2 && wb0.left === 2 && wb0.paid && wa0.d === 'gallery' && wb0.d === 'gallery' && wa0.id && wa0.id === wb0.id, `둘 다 도전 1번씩 · 같은 판 번호 (방장 ${JSON.stringify(wa0)} · 친구 ${JSON.stringify(wb0)})`);
   // 2-1. 날개 중간보스는 친구 쪽에 거울 · 협동 배율 없음 · 쓰러뜨리면 둘 다 작은 상자 하나씩·깬 날개
   const ka = await H.evaluate(() => G.enemies.filter(e => e.nkb).map(e => [e.nkb, e.maxHp, !!e._coHp]));
   const kb = await Gp.evaluate(() => G.enemies.filter(e => e.nkb).map(e => [e.nkb, e.maxHp, !!e.net]));
-  ok(ka.length === 1 && kb.length === 1 && ka[0][0] === 'nkBrute' && !ka[0][2] && kb[0][0] === 'nkBrute' && kb[0][1] === ka[0][1] && kb[0][2], `불구덩이 우그라스 거울 · 체력 같음·협동 배율 없음 (${JSON.stringify(ka)} ${JSON.stringify(kb)})`);
+  ok(ka.length === 1 && kb.length === 1 && ka[0][0] === 'nkKnight' && !ka[0][2] && kb[0][0] === 'nkKnight' && kb[0][1] === ka[0][1] && kb[0][2], `기사의 회랑 그노릭 거울 · 체력 같음·협동 배율 없음 (${JSON.stringify(ka)} ${JSON.stringify(kb)})`);
   const sh0 = await Gp.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length), hb0 = await H.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length);
   await H.evaluate(() => { for (const e of G.enemies.filter(e => e.nkb)) { e.hp = 1; killEnemy(e); } });
-  await until(Gp, () => Nightmare.wingDone('pit'), '친구 쪽도 불구덩이 깸', 15000);
+  await until(Gp, () => Nightmare.wingDone('gallery'), '친구 쪽도 기사의 회랑 깸', 15000);
   await sleep(1500);
   const sh1 = await Gp.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length), hb1 = await H.evaluate(() => C.bag.filter(it => it && it.base === 'nmbox_s').length);
   ok(sh1 - sh0 === 1 && hb1 - hb0 === 1 && await H.evaluate(() => Nightmare.wingsDone() === 1), `중간보스: 둘 다 제 가방에 작은 상자 하나 · 깬 날개 1/3 (방장 +${hb1 - hb0} · 친구 +${sh1 - sh0})`);
   await until(H, () => !!MAP.nmPortal, '방장 쪽 보스방에 틈', 8000); await until(Gp, () => !!MAP.nmPortal, '친구 쪽 보스방에도 틈', 8000);
   // 2-2. 남은 날개 둘은 깬 걸로 두고(시험 시간) 친구가 틈을 밟으면 안내만 → 방장이 밟으면 둥지로, 친구도 따라와요(같은 판이라 도전 안 씀)
-  await H.evaluate(() => { Nightmare.run().k.battery = 1; Nightmare.run().k.gallery = 1; });
+  await H.evaluate(() => { Nightmare.run().k.battery = 1; Nightmare.run().k.pit = 1; });
   await Gp.evaluate(() => { const PT = MAP.nmPortal; G.player.x = PT.x; G.player.y = PT.y; });
   await sleep(800);
-  ok(await Gp.evaluate(() => MAP.nmd === 'pit' && !G.changing), '친구가 틈을 밟아도 혼자 안 넘어감(방장이 밟으면 같이)');
+  ok(await Gp.evaluate(() => MAP.nmd === 'gallery' && !G.changing), '친구가 틈을 밟아도 혼자 안 넘어감(방장이 밟으면 같이)');
   await H.evaluate(() => { const PT = MAP.nmPortal; G.player.x = PT.x; G.player.y = PT.y; });
   await until(H, () => !G.changing && MAP.nm && MAP.nmd === 'nest' && Nightmare._t.RUN() && Nightmare._t.RUN().d === 'nest', '방장 둥지 도착', 40000);
   await until(Gp, () => !G.changing && MAP.nm && MAP.nmd === 'nest' && Nightmare._t.RUN() && Nightmare._t.RUN().d === 'nest' && Coop.synced, '친구 둥지 도착 (친구 둥지는 안 열렸어도 방장을 따라)', 40000);
@@ -165,6 +165,10 @@ const ok = (c, what) => { console.log((c ? '  ✓ ' : '  ✗ ') + what); if (!c)
   ok(a.left === 2 && b.left === 2 && b.paid, `틈으로 둥지까지 같은 판: 도전 그대로 (방장 ${a.left}/3, 친구 ${b.left}/3 · 친구 둥지 열림 ${b.open})`);
   ok(b.net && b.kind === 'nightmare' && b.hp === a.hp && !a.co, `친구 쪽 보스는 거울 · 체력 같음·협동 배율 없음 (${a.hp})`);
   ok(await H.evaluate(() => NmKeep.gateOpen() && !DOOR_SHUT) && await Gp.evaluate(() => NmKeep.gateOpen() && !DOOR_SHUT), '둥지 던전 봉인문: 둘 다 처음부터 열림(날개에서 깬 문)');
+  // 2-3. 나가기 확인: 친구가 도개교에 서면 「나 혼자 나가요」로 묻고, 계속이면 그대로 (방장은 「친구도 같이」)
+  const lq = await Gp.evaluate(() => { const ex = MAP.exits.find(e => e.to === 'town'), p = G.player, x0 = p.x, y0 = p.y; p.x = ex.x; p.y = ex.y; G.exitCd = 0; return new Promise(r => setTimeout(() => { const d = document.getElementById('nmleave'), t = d ? d.textContent : ''; if (d) d.querySelector('[data-k=stay]').click(); p.x = x0; p.y = y0; r({ ask: !!d, alone: /혼자 나가요/.test(t), changing: !!G.changing, nest: MAP.nmd }); }, 400)); });
+  const lh = await H.evaluate(() => { const ok = Nightmare.askLeave('recall', () => {}), t = (document.getElementById('nmleave') || {}).textContent || ''; document.querySelector('#nmleave [data-k=stay]').click(); return { ok, both: /같이 나가요/.test(t) }; });
+  ok(lq.ask && lq.alone && !lq.changing && lq.nest === 'nest' && lh.ok && lh.both, `나가기 확인: 친구 「혼자 나가요」 · 방장 「친구도 같이」 · 계속이면 그대로 (${JSON.stringify(lq)} ${JSON.stringify(lh)})`);
   // 3. 깨우기 · 패턴: 방장이 건 내려찍기가 친구 화면에도, 친구는 제 자리만 판정
   await H.evaluate(() => { const A = MAP.nm; G.player.x = A.x - 9; G.player.y = A.y - 2; window.__d = []; Nightmare._god = n => __d.push(n); });
   await Gp.evaluate(() => { const A = MAP.nm; G.player.x = A.x - 9; G.player.y = A.y + 3; window.__d = []; Nightmare._god = n => __d.push(n); });

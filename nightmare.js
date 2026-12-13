@@ -397,13 +397,15 @@ if (typeof BOSSES !== 'undefined') BOSSES.nightmare = { name: '잠들지 않는 
    ====================================================================== */
 // 12/13 (사용자: "중간보스를 각각 던전 하나씩으로 하자 한던전에 3마리랑 최종보스있는게아니라", "매번 시도(입장)할때마다 최종보스가 열리게. 인던 같은느낌")
 // 던전 넷: 성의 날개 셋(중간보스 하나씩)과 둥지. 입장 한 번 = 한 판(인던): 이번 주 도전 1번을 쓰고 판(C.nmRun)을 새로 열어요.
-// 그 판에서 날개 셋을 아무 차례로 깨면 둥지가 열려요(깬 날개 보스방 가운데에 다음 던전으로 가는 틈) · 둥지의 눅타르까지 RUN_MIN분(실제 시각).
-// 판은 둥지를 깨거나 시간이 다 되면 끝 — 다음 판은 다시 날개부터. 마을에 나갔다 와도(다시 켜도) 시간이 남았으면 균열 입구에서 이어서(도전은 안 써요)
+// 그 판에서 날개 셋을 정해진 차례로 깨면 둥지가 열려요(깬 날개 보스방 가운데에 다음 던전으로 가는 틈) · 둥지의 눅타르까지 RUN_MIN분(실제 시각).
+// 12/13 (사용자: "중간보스는 순서대로 쥐,총쏘는애,뿔달린애 순으로 깨야 , 최종보스 나오는거임. 이전에깻다해서 이어하기럾음", "나갈때 정말 나갈거냐고 물어보기")
+// 차례: 기사의 회랑(쥐 기사 그노릭) → 포대(외눈 포병 볼그) → 불구덩이(뿔 마수 우그라스) → 둥지. 판은 둥지를 깨거나, 시간이 다 되거나, 성에서 나가면(도개교·귀환·포기·메인 메뉴·다시 켬) 끝
+// — 쓴 도전은 돌아오지 않고 이어 하기도 없어요(나가기 전에 askLeave로 물어봐요). 다음 판은 다시 첫 날개부터
 // zone은 map.js ZONES id(nmd가 같은 id) · hpK는 권장 전투력용(눅타르 체력 = 1)
-const DUNS = [
-  { id: 'pit', zone: 'nmPit', name: '불구덩이', boss: 'nkBrute', bn: '불구덩이 마수 우그라스', where: '북쪽 날개', hpK: 1 / 8 + .03 },
-  { id: 'battery', zone: 'nmBattery', name: '포대', boss: 'nkGunner', bn: '외눈 포병 볼그', where: '남쪽 날개', hpK: 1 / 8 + .03 },
+const DUNS = [   // 이 차례대로 깨요 (WINGS 순서 = 판의 차례)
   { id: 'gallery', zone: 'nmGallery', name: '기사의 회랑', boss: 'nkKnight', bn: '갉는 기사 그노릭', where: '동쪽 날개', hpK: 1 / 8 + .03 },
+  { id: 'battery', zone: 'nmBattery', name: '포대', boss: 'nkGunner', bn: '외눈 포병 볼그', where: '남쪽 날개', hpK: 1 / 8 + .03 },
+  { id: 'pit', zone: 'nmPit', name: '불구덩이', boss: 'nkBrute', bn: '불구덩이 마수 우그라스', where: '북쪽 날개', hpK: 1 / 8 + .03 },
   { id: 'nest', zone: 'nightmare', name: '악몽의 둥지', boss: 'nightmare', bn: '잠들지 않는 눈 눅타르', where: '깨진 봉인문 너머', hpK: 1.01 },
 ];
 const WINGS = DUNS.slice(0, 3);
@@ -808,7 +810,7 @@ function openPortal(x, y) {
   const D = nextDun();
   sound('rift_warp', .9); sound('gate', .6); G.shake = Math.max(G.shake, .3);
   pfx('implosion', x, y, { z: 1, r: 2.4, palette: VPAL, light: 1 }); later(.4, () => pfx('halo', x, y, { z: 1.4, r: 2.2, palette: VPAL, light: 1 }));
-  toast(`${D.id === 'nest' ? '둥지로 가는 틈이 열렸어요' : `다음 날개 「${D.name}」로 가는 틈이 열렸어요`}<small>보스방 가운데 · 밟으면 넘어가요${CO() ? ' (방장이 밟으면 같이)' : ''} · 서쪽 도개교로 나가도 균열 입구에서 이어서</small>`, 5);
+  toast(`${D.id === 'nest' ? '둥지로 가는 틈이 열렸어요' : `다음 날개 「${D.name}」로 가는 틈이 열렸어요`}<small>보스방 가운데 · 밟으면 넘어가요${CO() ? ' (방장이 밟으면 같이)' : ''} · 성에서 나가면 이번 도전은 끝나요</small>`, 5);
 }
 function portalTick() {
   const PT = MAP.nmPortal; if (!PT) return;
@@ -847,7 +849,7 @@ function runTick(dt) {
       R = G.nmGo ? runNow() : null;
       if (!R) {   // 저장된 자리가 악몽 던전이었거나(다시 켬) 판이 끝났는데 들어왔으면 마을로
         RUN = { end: Infinity, out: true };
-        changeZone(-1, 'start', `꿈에서 깼어요<small>${runNow() ? '이번 도전은 균열 입구에서 이어서 들어가요' : '악몽의 성은 마을 균열 입구에서 다시 들어가요'}</small>`);
+        changeZone(-1, 'start', `꿈에서 깼어요<small>성에서 나와서 이번 도전은 끝났어요 · 악몽의 성은 마을 균열 입구에서 다시 들어가요</small>`);
         return;
       }
       paid = R.paid;
@@ -887,8 +889,16 @@ function resetBoss(e) {
 }
 
 /* ---------- 매 프레임 진입점 (game.js update 끝) ---------- */
+let wasNm = false;
+function endRun() { const R = C.nmRun; if (R && !R.done) { R.done = true; R.left = true; saveDirty = true; } }
 function tick(dt) {
-  if (!MAP.nm) { if (RUN) { RUN = null; hudOff(); } return; }
+  if (!MAP.nm) {   // 성에서 나왔어요(마을로): 이번 판은 끝 — 이어 하기 없음 (12/13)
+    if (wasNm) { wasNm = false; endRun(); }
+    if (RUN) { RUN = null; hudOff(); }
+    if (LEAVE.on && !G.over) leaveClose();
+    return;
+  }
+  wasNm = true;
   runTick(dt);
   const e = bossE(); if (!e) return;
   const F = fight(e);
@@ -1110,9 +1120,9 @@ const lookAt = e => { const F = e.nmF; if (F) for (const c of F.casts) { if (c.t
 /* ---------- 죽음 화면 · 균열 입구 칸 ---------- */
 function deathHtml() {
   const c = CO(), alone = !c || c.peer.dead;
-  return `<h1>죽었습니다</h1><p>${alone ? `곧 ${MAP.nmd === 'nest' ? '둥지' : '성'} 입구에서 다시 시작해요` : `${c.peer.name}이(가) 버티면 ${10 * REVIVE_K}초 뒤 그 옆에서 일어나요 · 둘 다 쓰러지면 입구에서 다시`} · 남은 시간 ${fmt(leftMs())}</p><div class="row"><button data-k="town">포기하고 마을로</button></div>`;
+  return `<h1>죽었습니다</h1><p>${alone ? `곧 ${MAP.nmd === 'nest' ? '둥지' : '성'} 입구에서 다시 시작해요` : `${c.peer.name}이(가) 버티면 ${10 * REVIVE_K}초 뒤 그 옆에서 일어나요 · 둘 다 쓰러지면 입구에서 다시`} · 남은 시간 ${fmt(leftMs())}</p><div class="row"><button data-k="town">포기하고 마을로 (이번 도전 끝)</button></div>`;
 }
-function deathBind(d) { d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); }; }
+function deathBind(d) { d.querySelector('[data-k=town]').onclick = () => { if (G.changing) return; const out = () => { if (G.changing) return; d.remove(); G.rift = null; changeZone(-1, 'start'); }; if (!askLeave('town', out)) out(); }; }
 /* ---------- 입장 연출: 이번 주 보석 셋 중 하나가 「챙!」 깨져요 (12/13) ----------
    작은 판(GW×GH, 판 1픽셀 = 화면 K픽셀)에 손으로 찍는 보석 셋: 깎은 면(왼쪽 위에서 빛)·가운데 세로 동공(악몽의 눈)·양옆 쇠 고리와 잇는 핏줄.
    이미 쓴 자리는 빈 테, 이번에 쓸 보석은 맥박 → 금이 번지며 떨림 → 깨지며 조각이 튀고(pixelfx Ice shatter·Hit flash) 남은 수가 줄어요.
@@ -1282,49 +1292,53 @@ function gemEnd(quiet) {
   el.classList.remove('on'); setTimeout(() => el.remove(), 260);
   if (!quiet && done) done();
 }
-// 12/13 한 판(인던): 판이 없으면 start가 이번 주 도전 1번을 쓰고 새 판을 열어 고른 날개로, 판이 있으면 go가 그 판의 남은 던전으로(도전 안 씀)
-let SEL = null;
-const defSel = () => (runNow() ? nextDun() : WINGS.find(D => D.id === SEL) || WINGS[0]).id;
+// 12/13 한 판(인던): start가 이번 주 도전 1번을 쓰고 새 판을 열어 첫 날개로, 판 안에서는 go가 다음 던전으로(틈 · 도전 안 씀)
 function go(d) {
   const R = runNow(); if (!R) { setStatus('이번 도전 시간이 끝났어요 · 균열 입구에서 새로 시작해요', 2.6); sound('fail'); return false; }
-  const D = dunOf(d);
-  if (D.id === 'nest' && !nestOpen()) { setStatus(`악몽의 둥지는 이번 도전에서 날개 셋을 다 깨야 열려요 (${wingsDone()}/3)`, 2.6); sound('fail'); return false; }
-  if (D.id !== 'nest' && wingDone(D.id)) { setStatus(`이번 도전에서 ${D.name}은(는) 이미 깼어요`, 2.2); sound('fail'); return false; }
+  const D = dunOf(d), N = nextDun();
+  if (D.id !== N.id) { setStatus(D.id === 'nest' ? `악몽의 둥지는 날개 셋을 차례로 다 깨야 열려요 (${wingsDone()}/3)` : wingDone(D.id) ? `이번 도전에서 ${D.name}은(는) 이미 깼어요` : `차례대로 깨요 · 지금은 ${N.name}`, 2.6); sound('fail'); return false; }
   const z = ZONES.findIndex(q => q.id === D.zone); if (z < 0 || G.changing || GEM.on) return false;
   G.nmGo = true; G.rift = null; RUN = null;
   if (typeof closeTown === 'function') closeTown();
   changeZone(z, 'start', `${runTitle(D)}<small>${D.bn} · 깬 날개 ${wingsDone()}/3 · 남은 시간 ${fmt(R.end - Date.now())}</small>`);
   return true;
 }
-function start(d, fresh) {
-  if (runNow() && !fresh) return go(d || SEL || defSel());   // 판이 열려 있으면 이어서
+function start() {
   if (leftNow() <= 0) { setStatus('이번 주 도전을 다 썼어요 · 월요일 0시에 다시 3번', 2.4); sound('fail'); return false; }
-  let D = dunOf(d || SEL || 'pit'); if (D.id === 'nest') D = WINGS[0];   // 새 판은 날개부터
-  const z = ZONES.findIndex(q => q.id === D.zone); if (z < 0) return false;
+  const D = WINGS[0], z = ZONES.findIndex(q => q.id === D.zone); if (z < 0) return false;   // 새 판은 늘 첫 날개부터
   if (GEM.on || G.changing) return false;
-  if (C.nmRun) C.nmRun.done = true;   // 「새 도전」: 남은 판은 버려요
-  const before = leftNow(); spend(); const R = newRun(null, true); G.nmGo = true; G.rift = null; RUN = null; SEL = D.id;
+  endRun();   // 남아 있던 판(꺼졌다 켬 등)은 끝
+  const before = leftNow(); spend(); const R = newRun(null, true); G.nmGo = true; G.rift = null; RUN = null;
   if (typeof closeTown === 'function') closeTown();
   send({ t: 'nmg', d: D.id, run: R.id, left: RUN_MS });   // 같이 있는 친구도 지금 제 남은 횟수로 보석 연출 · 판 번호
-  // 보석 하나가 깨진 뒤 고른 날개로 (건너뛰어도 같이)
-  gems(before, () => { if (!G.changing) changeZone(z, 'start', `${runTitle(D)}<small>${RUN_MIN}분 안에 날개 셋의 중간보스 → 둥지의 ${DUNS[3].bn} · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); }, '악몽의 성');
+  // 보석 하나가 깨진 뒤 첫 날개로 (건너뛰어도 같이)
+  gems(before, () => { if (!G.changing) changeZone(z, 'start', `${runTitle(D)}<small>${RUN_MIN}분 안에 날개 셋을 차례로 → 둥지의 ${DUNS[3].bn} · 이번 주 남은 도전 ${leftNow()}/${WEEK_N}</small>`); }, '악몽의 성');
   return true;
 }
-function panel(L, { btn, el, h3, hint, guest, co, redraw }) {
-  const R = runNow(), n = wingsDone(), open = nestOpen(), left = leftNow();
-  if (!SEL || !DUNS.some(D => D.id === SEL) || (R && (SEL === 'nest' ? !open : wingDone(SEL))) || (!R && SEL === 'nest')) SEL = defSel();
-  h3(L, '악몽의 성', R ? `도전 중 · ${fmt(R.end - Date.now())} 남음` : `이번 주 ${left}/${WEEK_N}`);
+
+/* ---------- 균열 입구 창 「악몽의 성」 탭 (game.js renderRift: col로 칸 셋 중 왼쪽·가운데, 오른쪽은 친구와 같이) ---------- */
+// 12/13 (사용자: "균열과 악몽은 탭으로 분리해줘") — 왼쪽: 차례(날개 셋 → 둥지)·들어가기, 가운데: 한 판 규칙·권장 전투력·보상
+function tab({ col, btn, el, h3, hint, guest, co }) {
+  if (runNow() && !MAP.nm && !GEM.on) endRun();   // 마을에 있는데 판이 남았으면(꺼졌다 켬) 끝 — 이어 하기 없음
+  const left = leftNow();
+  const L = col('rcol1');
+  h3(L, '차례대로 깨요', `이번 주 ${left}/${WEEK_N}`);
   const rows = el(L, 'nmrows');
-  for (const D of DUNS) {
-    const lock = D.id === 'nest' && !open, done = D.id !== 'nest' && wingDone(D.id);
-    const r = el(rows, 'nmrow' + (D.id === 'nest' ? ' nest' : '') + (lock ? ' lock' : '') + (done ? ' done' : '') + (D.id === SEL ? ' sel' : ''),
-      `<span class="nn"><b>${D.name}</b><small>${lock ? `날개 셋을 깨면 열려요 (${n}/3)` : D.bn}</small></span><span class="nr">${done ? '<em>깸</em>' : lock ? '<em class="lk">잠김</em>' : R ? '<em class="go">▶</em>' : ''}</span>`);
-    r.setAttribute('role', 'button'); r.tabIndex = 0;
-    const pickIt = () => { if (SEL === D.id) return; SEL = D.id; sound('pick'); if (redraw) redraw(); };
-    r.addEventListener('click', pickIt); r.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pickIt(); } });
-  }
-  const D = dunOf(SEL), lock = D.id === 'nest' && !open, done = D.id !== 'nest' && wingDone(D.id);
-  const card = el(L, 'nmcard', `<b>${R ? `이번 도전 · 날개 ${n}/3${open ? ' · 둥지 열림' : ''}` : '한 번 입장 = 날개 셋 → 둥지 한 판'}</b><small>${R ? `남은 시간 ${fmt(R.end - Date.now())} · 남은 던전으로 이어서 들어가요(도전 안 써요)${R.paid ? '' : ' · 보상 없음'}` : `날개 셋의 중간보스를 아무 차례로 깨면 둥지가 열려요 · ${RUN_MIN}분 안에 · 다음 판은 다시 날개부터`}${C.nmBest ? ` · 최고 ${fmt(C.nmBest)}` : ''}</small>`);
+  DUNS.forEach((D, i) => {
+    el(rows, 'nmrow' + (D.id === 'nest' ? ' nest' : '') + (i === 0 ? ' first' : ''),
+      `<span class="no">${i + 1}</span><span class="nn"><b>${D.name}</b><small>${D.bn}</small></span><span class="nr">${D.id === 'nest' ? '<em class="lk">마지막</em>' : i === 0 ? '<em class="go">첫 관문</em>' : ''}</span>`);
+    if (i < DUNS.length - 1) el(rows, 'nmarrow', '▼');
+  });
+  const b = guest ? btn(`<b>방장이 열어요</b><small>방장이 도전을 시작하면 내 도전도 1번 써요 (없으면 보상 없이)</small>`, () => {}, true)
+    : left > 0 ? btn(`<b>▶ 악몽의 성 도전 시작</b><small>이번 주 도전 1번을 써요 (${left}/${WEEK_N}) · ${WINGS[0].name}부터${co ? ' · 둘이 같이' : ''}</small>`, () => start(), false)
+    : btn('<b>이번 주 도전을 다 썼어요</b><small>월요일 0시에 다시 3번</small>', () => {}, true);
+  b.className = 'waybtn rgo nmgo'; L.appendChild(b);
+  const M = col('rscroll');
+  const card = el(M, 'nmcard', `<b>한 번 입장 = 한 판</b><ul>
+<li>날개 셋의 중간보스를 <em>${WINGS.map(D => D.name).join(' → ')}</em> 차례로 깨면 둥지가 열려요</li>
+<li>중간보스를 쓰러뜨리면 보스방 가운데에 다음 던전으로 가는 틈이 열려요${co ? ' (방장이 밟으면 같이)' : ''}</li>
+<li>한 판은 <em>${RUN_MIN}분</em> · 죽어도 메뉴를 열어도 시간이 흘러요 · 둘 다 쓰러지면 그 던전 입구에서 다시</li>
+<li><em>성에서 나가면 이번 도전은 끝</em> · 쓴 도전은 돌아오지 않고 이어 하기도 없어요</li></ul>`);
   if (typeof combatPower === 'function') {   // 권장 전투력: 둘이(이 판의 기준)·혼자, 내 전투력과 견줘요
     const me = combatPower().cp, duo = nmNeed(2), solo = nmNeed(1), r = me / Math.max(1, duo), low = r < 1;
     const d = document.createElement('div'); d.className = 'nmcp' + (low ? ' low' : '');
@@ -1333,51 +1347,96 @@ function panel(L, { btn, el, h3, hint, guest, co, redraw }) {
     d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${RUN_MIN - 5}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 한 판(날개 셋 + 둥지) 체력 합 ${cpFmt(nmHp())}`;
     card.appendChild(d);
   }
-  const b = guest ? btn(`<b>방장이 열어요</b><small>방장이 새 도전을 열면 내 도전도 1번 써요 (없으면 보상 없이)</small>`, () => {}, true)
-    : R ? btn(lock ? `<b>잠긴 둥지</b><small>이번 도전에서 날개 셋을 다 깨면 열려요 (${n}/3)</small>` : done ? `<b>${D.name}은(는) 깼어요</b><small>남은 던전을 골라요</small>` : `<b>▶ ${D.name} 들어가기</b><small>이번 도전 이어서 · 도전 안 써요${co ? ' · 둘이 같이' : ''}</small>`, () => go(D.id), lock || done)
-    : left > 0 ? btn(`<b>▶ 악몽의 성 도전 시작</b><small>이번 주 도전 1번을 써요 (${left}/${WEEK_N}) · ${D.id === 'nest' ? WINGS[0].name : D.name}부터${co ? ' · 둘이 같이' : ''}</small>`, () => start(D.id), false)
-    : btn('<b>이번 주 도전을 다 썼어요</b><small>월요일 0시에 다시 3번</small>', () => {}, true);
-  b.className = 'waybtn rgo nmgo'; L.appendChild(b);
-  if (R && !guest && left > 0) {   // 판을 버리고 처음부터 (도전 1번 더)
-    const b2 = btn(`<b>새 도전 (처음부터)</b><small>지금 판은 버리고 이번 주 도전 1번 더 (${left}/${WEEK_N})</small>`, () => start(WINGS.find(q => q.id === SEL) ? SEL : 'pit', true), false);
-    b2.className = 'waybtn nmre'; L.appendChild(b2);
-  }
-  if (!$('nmpcss')) { const st = document.createElement('style'); st.id = 'nmpcss'; st.textContent = `
-.nmrows { display: flex; flex-direction: column; gap: 3px; margin: 2px 0 6px; }
-.nmrow { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 34px; box-sizing: border-box; border: 1px solid #4a1e3e; background: rgba(30, 4, 22, .55); cursor: pointer; }
-.nmrow:hover { border-color: #8a3a6e; }
-.nmrow.sel { border-color: #ff7ac0; background: rgba(90, 14, 58, .75); box-shadow: inset 0 0 0 1px rgba(255, 122, 192, .25); }
+  el(M, 'nmcard nmrew', `<b>보상 · 이번 주 도전을 썼을 때</b><ul>
+<li>중간보스마다 <em>악몽의 작은 상자</em> 하나 (보상 8개 · 고유 0.375%)</li>
+<li>${DUNS[3].bn} · <em>악몽의 큰 상자</em> 하나 (세트 둘 포함 8개) · 균열 조각 60 · 골드</li>
+<li>${co ? '둘 다 제 가방에 하나씩 · ' : ''}도전을 다 썼으면 보상 없이 함께해요</li></ul>`);
+  tabCss();
+}
+function tabCss() {
+  if ($('nmpcss')) return;
+  const st = document.createElement('style'); st.id = 'nmpcss'; st.textContent = `
+.nmrows { display: flex; flex-direction: column; gap: 0; margin: 2px 0 6px; }
+.nmrow { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 36px; box-sizing: border-box; border: 1px solid #4a1e3e; background: rgba(30, 4, 22, .55); }
+.nmrow.first { border-color: #c04a8a; background: rgba(90, 14, 58, .6); }
+.nmrow .no { flex: none; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; border: 1px solid #8a3a6e; color: #ffb0dc; font-size: 12px; font-family: Galmuri11, sans-serif; }
 .nmrow .nn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .nmrow .nn b { font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #f6c8e2; white-space: nowrap; }
 .nmrow .nn small { font-size: 10px; font-family: Galmuri9, sans-serif; color: #b892aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nmrow.nest .nn b { color: #ff9ad0; }
+.nmrow.nest { border-color: #8a2a4a; } .nmrow.nest .nn b { color: #ff9ad0; }
 .nmrow .nr { display: flex; align-items: center; gap: 5px; flex: none; }
-.nmrow .nr em { font-style: normal; padding: 0 4px; border: 1px solid #6aa04a; color: #b8f09a; font-size: 10px; font-family: Galmuri9, sans-serif; }
-.nmrow .nr em.lk { border-color: #6a4a5a; color: #a88898; } .nmrow .nr em.go { border-color: #c04a8a; color: #ffb0dc; }
-.nmrow.lock { cursor: pointer; } .nmrow.lock .nn b { color: #8a6a7e; } .nmrow.lock .nn small { color: #7a6070; }
-.nmrow.done:not(.sel) .nn b { color: #c8b0be; }
-.nmcard { margin: 2px 0 6px; padding: 6px 8px; background: rgba(40, 6, 30, .7); border: 1px solid #6a2456; }
-.nmcard b { display: block; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #ff9ad0; }
-.nmcard small { display: block; font-size: 10px; font-family: Galmuri9, sans-serif; color: #d8b8cc; margin-top: 2px; }
-.nmcard .nmcp { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; margin-top: 5px; padding: 4px 6px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); }
+.nmrow .nr em { font-style: normal; padding: 0 4px; border: 1px solid #6a4a5a; color: #a88898; font-size: 10px; font-family: Galmuri9, sans-serif; } .nmrow .nr em.go { border-color: #c04a8a; color: #ffb0dc; }
+.nmarrow { text-align: center; color: #8a3a6e; font-size: 10px; font-family: Galmuri9, sans-serif; line-height: 12px; }
+.nmcard { margin: 0 0 6px; padding: 7px 9px; background: rgba(40, 6, 30, .7); border: 1px solid #6a2456; }
+.nmcard > b { display: block; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; color: #ff9ad0; }
+.nmcard ul { margin: 4px 0 0; padding: 0 0 0 14px; } .nmcard li { font-size: 12px; font-family: Galmuri11, sans-serif; color: #d8b8cc; margin: 2px 0; } .nmcard li em { font-style: normal; color: #ffd0ea; }
+.nmcard .nmcp { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; margin-top: 7px; padding: 4px 6px; border: 1px solid #4a8a3a; background: rgba(60, 120, 40, .14); }
 .nmcard .nmcp .k { font-size: 10px; font-family: Galmuri9, sans-serif; color: #b8d8a8; }
 .nmcard .nmcp b { display: block; margin: 0; text-align: right; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #c8f0a8; font-variant-numeric: tabular-nums; }
 .nmcard .nmcp b.so { font-size: 12px; font-family: Galmuri11, sans-serif; color: #8fb87a; }
 .nmcard .nmcp b.me { color: #fff6dc; }
 .nmcard .nmcp .bar { grid-column: 1 / -1; height: 5px; margin-top: 2px; background: #1e2418; border: 1px solid #3a5a2a; } .nmcard .nmcp .bar u { display: block; height: 100%; background: linear-gradient(90deg, #4a9a3a, #9be27a); }
-.nmcard .nmcp small { grid-column: 1 / -1; color: #8fc070; }
+.nmcard .nmcp small { grid-column: 1 / -1; font-size: 10px; font-family: Galmuri9, sans-serif; color: #8fc070; }
 .nmcard .nmcp.low { border-color: #a04a3a; background: rgba(140, 40, 30, .18); } .nmcard .nmcp.low b { color: #ff8a7a; } .nmcard .nmcp.low b.so { color: #c07a70; } .nmcard .nmcp.low b.me { color: #ffd0c4; } .nmcard .nmcp.low small, .nmcard .nmcp.low .k { color: #e8b0a0; }
 .nmcard .nmcp.low .bar u { background: linear-gradient(90deg, #9a3a2a, #e27a6a); }
 #town button.waybtn.rgo.nmgo { margin-top: 0; border-color: #c04a8a !important; background: linear-gradient(#7a1e4e 0% 20%, #661a42 20% 50%, #521434 50% 80%, #3e0e28 80% 100%) !important; }
 #town button.waybtn.rgo.nmgo small { color: #f0c0dc; }
 #town button.waybtn.rgo.nmgo:hover:not(:disabled) { border-color: #ffb0dc !important; }
-#town button.waybtn.nmre { margin-top: 0; min-height: 0; padding: 3px 6px !important; } #town button.waybtn.nmre b { font-size: 12px; font-family: Galmuri11, sans-serif; } #town button.waybtn.nmre small { font-size: 10px; font-family: Galmuri9, sans-serif; }`; document.head.appendChild(st); }
+html.touch .nmcard li { font-size: 10px; font-family: Galmuri9, sans-serif; } html.touch .nmrow { min-height: 30px; padding: 2px 6px; }`; document.head.appendChild(st);
 }
+
+/* ---------- 나가기 확인 (12/13 사용자: "나갈때 정말 나갈거냐고 물어보기") ----------
+   악몽의 성(날개·둥지)에서 마을로 가는 길(서쪽 도개교·귀환·죽음 화면 「포기하고 마을로」·메뉴 「메인 메뉴로」) 앞에서 물어요.
+   askLeave(how, yes): 창을 띄웠으면 참(부르는 쪽은 그 길을 멈춰요), 「나가기」면 yes(). 판이 끝난 뒤(RUN 없음)나 악몽 밖이면 거짓 */
+const LEAVE = { on: false, el: null, yes: null };
+const LEAVE_WHY = { exit: '서쪽 도개교로', recall: '귀환해서', town: '포기하고', title: '메인 메뉴로 나가면' };
+function askLeave(how, yes) {
+  if (!MAP.nm || !RUN || RUN.out || RUN.won) return false;
+  if (LEAVE.on) return true;
+  leaveCss();
+  const c = CO(), guest = c && Coop.guest, left = leftNow();
+  const el = document.createElement('div'); el.id = 'nmleave';
+  el.innerHTML = `<div class="bx"><b>악몽의 성에서 나갈까요?</b><p>${how === 'title' ? '메인 메뉴로 나가면' : `${LEAVE_WHY[how] || ''} 마을로 나가면`} <em>이번 도전은 끝</em>나요</p>`
+    + `<small>쓴 도전은 돌아오지 않아요 · 다시 들어가면 새 도전(첫 날개부터) · 이번 주 남은 도전 ${left}/${WEEK_N}${c ? guest ? ` · 나 혼자 나가요(${c.peer.name}은(는) 계속)` : ` · ${c.peer.name}도 같이 나가요` : ''}</small>`
+    + `<div class="row"><button type="button" data-k="stay" class="stay">계속 싸우기 <kbd>Esc</kbd></button><button type="button" data-k="go" class="go">나가기</button></div></div>`;
+  document.body.appendChild(el);
+  Object.assign(LEAVE, { on: true, el, yes });
+  el.querySelector('[data-k=stay]').onclick = () => leaveClose();
+  el.querySelector('[data-k=go]').onclick = () => { const f = LEAVE.yes; leaveClose(); if (f) f(); };
+  el.addEventListener('pointerdown', ev => { if (ev.target === el) leaveClose(); });
+  requestAnimationFrame(() => el.classList.add('on'));
+  sound('pick');
+  return true;
+}
+function leaveClose() { if (!LEAVE.on) return; const el = LEAVE.el; Object.assign(LEAVE, { on: false, el: null, yes: null }); if (el) el.remove(); }
+function leaveKey(ev) {   // 창이 열린 동안 키는 여기서 끝: Esc는 「계속 싸우기」 (game.js keydown 맨 앞 · 창 쪽 capture 둘 다)
+  if (!LEAVE.on) return false;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  if (ev.key === 'Escape' && !ev.repeat) leaveClose();
+  return true;
+}
+addEventListener('keydown', ev => { leaveKey(ev); }, true);
+function leaveCss() {
+  if ($('nmleavecss')) return;
+  const st = document.createElement('style'); st.id = 'nmleavecss'; st.textContent = `
+#nmleave { position: fixed; inset: 0; z-index: 97; display: flex; align-items: center; justify-content: center; background: rgba(10, 0, 8, .55); opacity: 0; transition: opacity .15s; }
+#nmleave.on { opacity: 1; }
+#nmleave .bx { max-width: min(440px, 92vw); padding: 16px 20px 14px; text-align: center; border: 2px solid #c04a8a; background: #24081a; box-shadow: 0 0 0 1px #000, 0 8px 0 6px rgba(0,0,0,.5); }
+#nmleave b { display: block; font-size: 15px; font-family: Galmuri14, sans-serif; font-weight: normal; color: #ffb0dc; }
+#nmleave p { margin: 8px 0 0; font-size: 12px; font-family: Galmuri11, sans-serif; color: #f0d8e6; } #nmleave p em { font-style: normal; color: #ff7a7a; }
+#nmleave small { display: block; margin-top: 6px; font-size: 10px; font-family: Galmuri9, sans-serif; color: #b892aa; }
+#nmleave .row { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+#nmleave button { min-width: 112px; height: 34px; padding: 0 12px; cursor: pointer; font-size: 12px; font-family: Galmuri11, sans-serif; color: #f6e6ee; background: #3a1430; border: 1px solid #8a3a6e; }
+#nmleave button.go { background: #5a1420; border-color: #e0504a; color: #ffd8d0; } #nmleave button:hover { filter: brightness(1.2); }
+#nmleave kbd { font-size: 10px; font-family: Galmuri9, sans-serif; opacity: .7; }
+html.touch #nmleave button { height: 44px; }`; document.head.appendChild(st);
+}
+
 // 지도 밑 구역 띠·도착 글 (game.js updateHud·zoneTitle)
 function hudInfo() {
   const D = dunHere();
-  if (D.id === 'nest') return `<b>악몽의 둥지</b><small>종결 보스 · 즉사 패턴 넷 · 서쪽 도개교로 마을</small>`;
-  return `<b>악몽의 성 · ${D.name}</b><small>${D.bn} · 깬 날개 ${wingsDone()}/3 · 서쪽으로 마을</small>`;
+  if (D.id === 'nest') return `<b>악몽의 둥지</b><small>종결 보스 · 즉사 패턴 넷 · 나가면 이번 도전 끝</small>`;
+  return `<b>악몽의 성 · ${D.name}</b><small>${D.bn} · 깬 날개 ${wingsDone()}/3 · 나가면 이번 도전 끝</small>`;
 }
 function zoneTitle(d) {
   const D = d ? dunOf(d) : dunHere();
@@ -1422,9 +1481,9 @@ function down(e, nth) {
 const dmgOut = (e, d) => e.nmF && e.nmF.seal ? 0 : d;
 
 if (typeof BOSS_LINE !== 'undefined') BOSS_LINE.nightmare = '눈을… 감지… 않았구나. 그럼 꿈속에 같이 있자.';
-Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, panel, start, down, dmgOut, entry, resetBoss, left: leftNow, uqPick, UQ_P,
+Object.assign(NM, { ai, tick, net, paint, drawWorld, hud: hudTick, lookAt, deathHtml, deathBind, tab, askLeave, leaveKey, leaving: () => LEAVE.on, start, down, dmgOut, entry, resetBoss, left: leftNow, uqPick, UQ_P,
   DUNS, dun: dunHere, dunOf, wingDown, wingDone, wingsDone, nestOpen, hudInfo, zoneTitle, go, run: runNow, nextDun,
-  gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, noRun: () => { RUN = null; }, newRun, week, SEL: v => (v ? (SEL = v) : SEL), fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible, gemN: () => GEM.n } });
+  gems, need: nmNeed, reviveK: () => (MAP.nm ? REVIVE_K : 1), _t: { mk: () => MK, RUN: () => RUN, noRun: () => { RUN = null; }, newRun, week, endRun, fight, cast, begin, startSeal, PAT, BUILD, weekNo, spend, wipe, sealOf, visible, gemN: () => GEM.n } });
 
 NM.draw = drawNightmare;
 NM.ground = groundAt; NM.decorate = decorate; NM.obstacles = obstacles; NM.populate = populate;

@@ -2087,6 +2087,7 @@ function startRecall() {
   if (!p || G.over || G.changing) return;
   if (p.recallOn) { if (p.recall > .35) cancelRecall('귀환을 멈췄어요'); return; }   // 두 번 톡 눌러도 바로 꺼지지 않게
   if (MAP.town) { setStatus('이미 마을이에요', 1.2); return; }
+  if (MAP.nm && window.Nightmare && Nightmare.askLeave && !G.nmLeaveOk && Nightmare.askLeave('recall', () => { G.nmLeaveOk = true; startRecall(); G.nmLeaveOk = false; })) return;   // 악몽의 성: 귀환하면 이번 도전 끝 — 먼저 물어요
   p.recallOn = true; p.recall = 0; p.recallFx = null;
 }
 function cancelRecall(msg) {
@@ -2484,27 +2485,47 @@ html.touch #town .tbody.riftb { grid-template-columns: 220px minmax(0, 1fr) 236p
 html.touch #town .rrows { max-height: none; flex: 1; }
 html.touch #town .rrow { grid-template-columns: 40px 1fr; } html.touch #town .rrow .sh { display: none; }   /* 폰: 층 줄에 권장 전투력이 들어가 자리가 모자라 조각 수는 뺌(가운데 카드에 보임) */
 html.touch #town .riftb > div { overflow: hidden; } html.touch #town .riftb > div.rscroll { overflow-y: auto; }
-html.touch #town .riftb > div.rcol1 { overflow-y: auto; overscroll-behavior: contain; } html.touch #town .rcol1 .rrows { flex: none; max-height: 132px; }   /* 12/13 폰: 왼쪽 칸 아래 악몽의 성(던전 넷)까지 내려 보게 — 층 줄은 세 줄 남짓 */
+html.touch #town .riftb > div.rcol1 { overflow-y: auto; overscroll-behavior: contain; }   /* 12/13 폰: 왼쪽 칸이 넘치면 내려 보게(악몽의 성 탭의 차례 넷·버튼) */
+#town .thead .rtabs { display: flex; gap: 4px; align-self: center; margin-left: 6px; }   /* 12/13 탭: 균열 | 악몽의 성 */
+#town .thead .rtabs button { height: 26px; min-width: 0; padding: 0 12px !important; font-size: 12px; font-family: Galmuri11, sans-serif; color: #9a8462 !important; background: #1a1208 !important; border: 1px solid #3a2c18 !important; box-shadow: none !important; cursor: pointer; opacity: .85; }
+#town .thead .rtabs button:hover { color: #ffe6b0 !important; border-color: #8a6a3a !important; opacity: 1; }
+#town .thead .rtabs button.on { color: #fff0c8 !important; background: #5a3e18 !important; border-color: #e8c870 !important; box-shadow: inset 0 -3px 0 #e8c870 !important; opacity: 1; }
+#town .thead .rtabs button.nm:hover { color: #ffd0ea !important; border-color: #8a3a6e !important; }
+#town .thead .rtabs button.nm.on { color: #ffe0f0 !important; background: #5a1640 !important; border-color: #ff7ac0 !important; box-shadow: inset 0 -3px 0 #ff7ac0 !important; }
+#town .thead .money.nmw { color: #ffb0dc; }
+html.touch #town .thead .rdesc { display: none; }
 html.touch #town .rcardbox { grid-template-columns: 56px 1fr; padding: 8px 10px; } html.touch #town .rcardbox canvas { width: 56px; height: 75px; }
 html.touch #town .rtitle { font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
 html.touch #town .rshop { grid-template-columns: 1fr 1fr; } html.touch #town button.rcard { min-height: 72px; padding: 5px 4px 4px !important; } html.touch #town .rcard img.ic { width: 28px; height: 28px; }
 html.touch #town .rmodsec { display: none; }   /* 폰: 변형 목록은 자리가 모자라 뺌(들어가면 안내 글로 보임) */
 `;
+let riftTab = 'rift';   // 12/13 균열 입구 창 탭: 'rift' 균열 | 'nm' 악몽의 성 (사용자: "균열과 악몽은 탭으로 분리해줘")
 function renderRift(box) {
   if (!$('riftcss')) { const st = document.createElement('style'); st.id = 'riftcss'; st.textContent = RIFT_CSS; document.head.appendChild(st); }
   box.innerHTML = '';
+  const nmTab = riftTab === 'nm' && !!window.Nightmare;
   const co = window.Coop && Coop.on, guest = co && Coop.guest, best = co ? Coop.riftBestNow() : (C.riftBest || 0), mine = C.riftBest || 0;
   const starts = riftStarts(best), next = Math.floor(best / 5) * 5 + 5, cpNow = combatPower().cp;   // 전투력: 층마다 권장 전투력과 견줘요 (riftNeed)
   if (!starts.includes(riftSel) || riftSelBest !== best) riftSel = starts[starts.length - 1]; riftSelBest = best;
   const head = document.createElement('div');
   head.className = 'thead';
-  head.innerHTML = `<b style="color:rgb(${RIFT_RUNE.join(',')})">균열 입구</b> <span>틈 너머, 뒤틀린 사냥터가 끝없이 이어져요</span><span class="money rf" title="균열 조각 · 수호자를 쓰러뜨리면 얻어요"><img class="rf" src="${riftIcon('shard')}" alt="">${C.riftShards || 0}</span><span class="money" title="내 최고 층"><img class="rf" src="${riftIcon('skull')}" alt="">최고 ${mine}층</span><button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
+  head.innerHTML = `<b style="color:rgb(${RIFT_RUNE.join(',')})">균열 입구</b>${window.Nightmare ? `<span class="rtabs"><button type="button" data-t="rift"${nmTab ? '' : ' class="on"'}>균열</button><button type="button" data-t="nm" class="nm${nmTab ? ' on' : ''}">악몽의 성</button></span>` : ''} <span class="rdesc">${nmTab ? '별빛 틈 아래, 잠들지 않는 눈이 기다리는 성' : '틈 너머, 뒤틀린 사냥터가 끝없이 이어져요'}</span>`
+    + (nmTab ? `<span class="money rf nmw" title="이번 주 남은 악몽의 성 도전 · 월요일 0시에 다시 3번">이번 주 도전 ${Nightmare.left()}/3</span>` : `<span class="money rf" title="균열 조각 · 수호자를 쓰러뜨리면 얻어요"><img class="rf" src="${riftIcon('shard')}" alt="">${C.riftShards || 0}</span><span class="money" title="내 최고 층"><img class="rf" src="${riftIcon('skull')}" alt="">최고 ${mine}층</span>`)
+    + `<button type="button" id="tclose" class="xbtn" title="닫기 (Esc)" aria-label="닫기"></button>`;
+  for (const t of head.querySelectorAll('.rtabs button')) t.addEventListener('click', () => { if (riftTab === t.dataset.t) return; riftTab = t.dataset.t; sound('pick'); renderRift(box); });
   box.appendChild(head);
-  const body = document.createElement('div'); body.className = 'tbody riftb t-rift'; box.appendChild(body);
+  const body = document.createElement('div'); body.className = 'tbody riftb t-rift' + (nmTab ? ' t-nm' : ''); box.appendChild(body);
   const col = cls => { const c = document.createElement('div'); if (cls) c.className = cls; body.appendChild(c); return c; };
   const h3 = (c, t, sub) => { const h = document.createElement('h3'); h.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); c.appendChild(h); return h; };
   const hint = (c, t) => { const h = document.createElement('div'); h.className = 'hint'; h.innerHTML = t; c.appendChild(h); return h; };
   const el = (c, cls, html) => { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; c.appendChild(d); return d; };
+  const coopCol = L3 => { if (window.Coop) Coop.panel(() => { const c = document.createElement('div'); L3.appendChild(c); return c; }, (c, t) => h3(c, t), hint, (c, html, fn) => { const b = btn(html, fn); b.className = 'waybtn'; c.appendChild(b); return b; }); };   // 협동(coop.js): 「친구와 같이」
+  if (nmTab) {   // ---- 「악몽의 성」 탭: 왼쪽 차례·들어가기, 가운데 규칙·보상 (nightmare.js), 오른쪽 친구와 같이 ----
+    Nightmare.tab({ col, btn, el, h3, hint, guest: !!guest, co: !!co, redraw: () => renderRift(box) });
+    const L3 = col('rscroll'); coopCol(L3);
+    $('tclose').addEventListener('click', closeTown);
+    return;
+  }
   // ---- 왼쪽: 층 사다리 ----
   const L1 = col('rcol1');
   h3(L1, '층 고르기', co ? `둘 중 더 깊이 간 쪽 기준 · 최고 ${best}층` : '5층마다 보스');
@@ -2524,7 +2545,6 @@ function renderRift(box) {
   const noRec = riftSel > mine + 1;   // 12/12: 협동에서 친구 기록으로 고른 층 — 같이 깨도 내 최고 층은 안 올라요(riftCleared)
   const go = btn(guest ? `<b>방장이 층을 골라요</b><small>${Coop.peer ? Coop.peer.name : '친구'}가 고르면 같이 들어가요</small>` : `<b>▶ 균열 ${riftSel}층 입장</b><small>몬스터 Lv ${F.L} · 권장 전투력 ${cpFmt(riftNeed(riftSel))}${co ? ' · 둘이 같이' : ''}${noRec ? ' · 기록 안 남음' : ''}</small>`, () => { closeTown(); startRift(riftSel); }, !!guest);
   go.className = 'waybtn rgo'; L1.appendChild(go);
-  if (window.Nightmare) Nightmare.panel(L1, { btn, el, h3, hint, guest: !!guest, co: !!co, redraw: () => renderRift(box) });   // 악몽의 성 날개 셋·둥지 (nightmare.js)
   // ---- 가운데: 고른 층 카드 ----
   const L2 = col('rscroll');
   const card = el(L2, 'rcardbox');
@@ -2560,7 +2580,7 @@ function renderRift(box) {
   buy(30, '레전더리 장비 상자', `무작위 부위 · Lv ${Lc}`, riftIcon('chest', '#ffa040'), () => maybeSet(makeItem(famPick(pool()), 4, Lc)));
   buy(80, '고유 장비', `계획된 6종 중 하나`, riftIcon('chest', '#e8504a'), () => makeItem(PLAN_UQ[Math.random() * PLAN_UQ.length | 0], 5, Lc));
   buy(5, '강화 가루 30개', '대장간 강화에', iconURL('dust'), () => { C.dust = (C.dust || 0) + 30; return null; });
-  if (window.Coop) Coop.panel(() => { const c = document.createElement('div'); L3.appendChild(c); return c; }, (c, t) => h3(c, t), hint, (c, html, fn) => { const b = btn(html, fn); b.className = 'waybtn'; c.appendChild(b); return b; });   // 협동(coop.js): 「친구와 같이」
+  coopCol(L3);
   $('tclose').addEventListener('click', closeTown);
 }
 function wayDest(z) { return z < 0 ? TOWN_NAME + ' (마을)' : `구역 ${z + 1} ${ZONES[z].name}`; }
@@ -17326,6 +17346,11 @@ function update(dt) {
   G.exitCd = Math.max(0, G.exitCd - dt);
   if (!G.over && !G.changing && G.exitCd <= 0) for (const ex of MAP.exits) {
     if (Math.hypot(ex.x - p.x, ex.y - p.y) > 1.6) continue;
+    if (MAP.nm && ex.to === 'town' && window.Nightmare && Nightmare.askLeave) {   // 악몽의 성: 나가면 이번 도전이 끝나서 먼저 물어요 (nightmare.js, 친구는 혼자 나가요)
+      const a = Math.atan2(p.y - ex.y, p.x - ex.x); p.x = ex.x + Math.cos(a) * 1.8; p.y = ex.y + Math.sin(a) * 1.8;
+      if (!Nightmare.askLeave('exit', () => changeZone(-1, 'end'))) changeZone(-1, 'end');
+      break;
+    }
     if (window.Coop && Coop.guest && Coop.exit(ex)) break;   // 협동 친구 쪽: 같이 있을 땐 방장에게 부탁(균열 아래층·다음 구역·마을)
     if (G.rift) {   // 균열: the town trail leaves the rift; any other trail goes one floor down once the guardian is dead
       if (ex.to === 'town') { G.rift = null; changeZone(-1, 'rift', '균열에서 빠져나왔어요<small>광장의 균열 입구로 다시 들어갈 수 있어요</small>'); break; }
@@ -26061,7 +26086,7 @@ if ($('menu')) {
   for (const b of $('menu').querySelectorAll('button[data-k],button[data-act]')) b.addEventListener('click', () => {
     toggleMenu(false);
     if (b.dataset.act === 'ach') { toggleAch(true); return; }
-    if (b.dataset.act === 'title') { try { save(); } catch (e) {} location.reload(); return; }   // 메인 메뉴로: 저장 후 타이틀 화면
+    if (b.dataset.act === 'title') { const out = () => { try { save(); } catch (e) {} location.reload(); }; if (!(MAP.nm && window.Nightmare && Nightmare.askLeave && Nightmare.askLeave('title', out))) out(); return; }   // 메인 메뉴로: 저장 후 타이틀 화면 (악몽의 성이면 이번 도전이 끝나서 먼저 물어요)
     if (b.dataset.k) dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
   });
 }
@@ -26074,6 +26099,7 @@ function keyOf(e) {
   return key.toLowerCase();
 }
 addEventListener('keydown', e => {
+  if (window.Nightmare && Nightmare.leaveKey && Nightmare.leaveKey(e)) return;   // 악몽의 성 「나갈까요?」 창이 열린 동안 (nightmare.js)
   if (e.key === 'Enter' && e.altKey) { e.preventDefault(); if (!e.repeat) toggleFullscreen(); return; }
   if ($('bigdoll') && $('bigdoll').classList.contains('open')) { if (e.key === 'Escape' || keyOf(e) === 'i') closeBigDoll(); e.preventDefault(); return; }
   ensureAudio();

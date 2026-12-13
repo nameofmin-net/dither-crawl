@@ -934,8 +934,8 @@ const OPTIONS = {
    예전 값 대비 평균 Lv1 ×.5 · Lv12 ×.63 · Lv24 ×.83 · Lv36 ×1.08 · Lv48 ×1.35 */
 const TIER_LV = [1, 12, 24, 36, 48], TIER_W = [.6, 1, .8, .5, .3], TIER_NUM = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
 const tierMax = ilvl => TIER_LV.filter(l => (ilvl || 1) >= l).length;
-// 캐릭터 만렙·악몽 고유 아이템 레벨(12/13, 사용자: "악몽 고유 장비가 최고로 쎄게… 아이템 레벨 80레벨 수치로")
-const LV_MAX = 60, NM_UQ_LV = 80;
+// 캐릭터 만렙·악몽 고유 아이템 레벨(12/13, 사용자: "악몽 고유 장비가 최고로 쎄게…" → 80은 "넘쌔다", "70이 나을듯": 무기 초당 피해 61의 약 2.2배)
+const LV_MAX = 60, NM_UQ_LV = 70;
 function tierBand(def, t) {   // 단계 t(1~5)의 [아래, 위]
   if (def.notier || !t) return [def.min, def.max];
   const lo = def.min * .55, hi = def.max * 1.5, w = (hi - lo) / 5, q = x => (def.step ? +(Math.round(x / def.step) * def.step).toFixed(2) : Math.round(x));
@@ -1100,7 +1100,7 @@ function uqSpec(baseId) {
   return out;
 }
 // 고유 줄 하나의 [아래, 위]: 아이템 레벨에서 열린 가장 높은 단계 + 1 (6 = Ⅴ 너머 같은 폭) × k
-// 보통 드롭 상한(ILVL_TOP 63)을 넘는 고유(악몽 고유 80)는 단계 사다리를 12레벨마다 한 칸씩 더 이어요: 80이면 Ⅴ 너머 두 칸 더(t 8)
+// 보통 드롭 상한(ILVL_TOP 63)을 넘는 고유(악몽 고유 70)는 단계 사다리를 12레벨마다 한 칸씩 더 이어요: 70이면 Ⅴ 너머 한 칸 더(t 7)
 const uqOver = ilvl => ((ilvl || 1) > ILVL_TOP ? Math.floor(((ilvl || 1) - TIER_LV[TIER_LV.length - 1]) / 12) : 0);
 function uqBand(def, ilvl, k = 1) {
   if (def.notier) return [def.min, def.max];
@@ -1134,11 +1134,11 @@ function uqLevelTo(it, L) {
   }
   it.ilvl = L; return it;
 }
-// 아이템 레벨 고치기(12/13): 악몽 고유는 NM_UQ_LV로(예전 61짜리), 그 밖에 보통 드롭 상한(ILVL_TOP)을 넘은 것(예전 균열 깊은 층 75 등)은 상한으로.
+// 아이템 레벨 고치기(12/13): 악몽 고유는 NM_UQ_LV로(예전 61짜리, 잠깐 있던 80짜리), 그 밖에 보통 드롭 상한(ILVL_TOP)을 넘은 것(예전 균열 깊은 층 75 등)은 상한으로.
 // 착용 레벨이 만렙에서 멈추면서 상한 위는 제 힘을 다 내게 돼서, 예전 것도 그때 내던 힘(캐릭터 레벨 + 3 = 63) 그대로. 보상 상자 속(it.got)도
 function ilvlFix(it) {
   const b = it && BASES[it.base]; if (!b) return it;
-  if (b.fixed === 'nightmare') { if (it.uq && (it.ilvl || 1) < NM_UQ_LV) uqLevelTo(it, NM_UQ_LV); else if (!it.uq) it.ilvl = Math.max(it.ilvl || 1, NM_UQ_LV); }
+  if (b.fixed === 'nightmare') { if (it.uq) uqLevelTo(it, NM_UQ_LV); else it.ilvl = NM_UQ_LV; }
   else if (!it.box && (it.ilvl || 1) > ILVL_TOP) { if (it.uq) uqLevelTo(it, ILVL_TOP); else it.ilvl = ILVL_TOP; }
   if (it.got) for (const x of it.got) ilvlFix(x);
   return it;
@@ -1161,7 +1161,7 @@ function uqReroll(it, k) {
 function uqHomeLvl(b) {
   if (!b || !b.fixed || b.fixed === 'plan' || typeof ZONES === 'undefined') return null;
   if (b.fixed === 'ordun') return 8;   // 무너진 사당(구역 기본 5)의 오르둔은 Lv 7
-  if (b.fixed === 'nightmare') return NM_UQ_LV;   // 악몽의 둥지: 고유는 아이템 레벨 80(12/13)
+  if (b.fixed === 'nightmare') return NM_UQ_LV;   // 악몽의 둥지: 고유는 아이템 레벨 70(12/13)
   const z = ZONES.find(q => (b.fixed === 'keeper' ? q.lighthouse : q.boss === b.fixed));
   return z ? Math.min(61, z.base + (b.fixed === 'keeper' ? 4 : 3)) : null;
 }
@@ -1198,7 +1198,7 @@ function makeItem(baseId, rarity, ilvl) {
   // a roll that lands on 고유 for an ordinary base becomes one of the plan's 고유 instead
   if (rarity === 5 && !BASES[baseId].fixed) baseId = PLAN_UQ[Math.floor(Math.random() * PLAN_UQ.length)];
   const fixed = BASES[baseId].fixed;   // 고유: 정해진 줄, 수치만 굴려요(12/10)
-  if (fixed === 'nightmare') ilvl = Math.max(ilvl || 1, NM_UQ_LV);   // 악몽 고유는 어디서 나오든 아이템 레벨 80(12/13)
+  if (fixed === 'nightmare') ilvl = NM_UQ_LV;   // 악몽 고유는 어디서 나오든 아이템 레벨 70(12/13)
   const it = { uid: itemUid++, base: baseId, rarity, ilvl, opts: fixed ? rollUq(baseId, ilvl || 1) : rollOptions(BASES[baseId], rarity, ilvl) };
   if (fixed) it.uq = UQ_V;
   if (rarity === 4) {

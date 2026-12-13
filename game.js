@@ -3439,7 +3439,7 @@ let musVol = 1, sfxVol = 1; try { musVol = +(localStorage.getItem('dc_musvol') ?
 let C = null;      // level, xp, gold, dust, equip, bag
 let ST = null;     // numbers worked out from the equipment
 // 캐릭터 레벨 + ILVL_OVER보다 높은 장비는 그 레벨만큼만 힘을 내요 (items.js effIlvl, 12/2). 도감은 새 캐릭터(레벨 1)를 쓰니 상한 없음
-// 12/13 착용 레벨(itemReq)이 생기고는 착용 레벨이 안 되는데 예전에 끼어 둔 것만 걸려요. 만렙은 상한 없이 아이템 레벨 그대로(악몽 고유 80)
+// 12/13 착용 레벨(itemReq)이 생기고는 착용 레벨이 안 되는데 예전에 끼어 둔 것만 걸려요. 만렙은 상한 없이 아이템 레벨 그대로(악몽 고유 70)
 itemLvCap = () => (C && !window.GALLERY && (C.level || 1) < LV_MAX ? (C.level || 1) + ILVL_OVER : Infinity);
 const newSeeds = () => ZONES.map(() => 1 + Math.floor(Math.random() * 1e6));
 function newCharacter() {

@@ -74,6 +74,7 @@ html:not(.touch) #tip, html:not(.touch) #tipc { width: 320px; }
 #tip .lv, #tipc .lv { display: flex; justify-content: center; gap: 10px; color: #9a8c78; }
 #tip .lv b, #tipc .lv b { color: #f4efe4; font-weight: normal; }
 #tip .lv .low, #tipc .lv .low { color: #ffb347; } #tip .lv .low b, #tipc .lv .low b { color: #ffb347; }
+#tip .lv .no, #tipc .lv .no, #tip .lv .no b, #tipc .lv .no b { color: #ff6a5a; }
 #tip .opt, #tipc .opt { text-align: center; line-height: 1.5; }
 #tip .opt::before, #tipc .opt::before { content: none; }
 #tip .opt.sk::before, #tipc .opt.sk::before { content: '✦'; display: inline; margin-right: 3px; width: auto; }

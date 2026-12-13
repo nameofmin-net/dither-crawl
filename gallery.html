@@ -42,6 +42,8 @@
   .card:hover { border-color: #8b877f; }
   .card.on { border-color: #ece6da; }
   .card img { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+  #list h2 { scroll-margin-top: 52px; }
+  .card2 .uqg { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
   .card .ph { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 20px; font-family: Galmuri9, Galmuri11, sans-serif; }
   .card b { display: block; font-weight: normal; color: #f4efe4; line-height: 1.3; }
   .card small { color: #8b877f; font-size: 12px; font-family: Galmuri11, sans-serif; }
@@ -113,7 +115,7 @@
   .gcard small { display: block; color: #9a8462; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; line-height: 1.2; }
   .gcard.ult b { color: #ffb050; }
 </style>
-<script src="loadfire.js?v=202612130324"></script>
+<script src="loadfire.js?v=202612130325"></script>
 </head>
 <body>
 <h1>Dither Crawl 도감</h1>
@@ -140,18 +142,18 @@
   <div id="tip"></div><div id="town"><div id="townbox"></div></div><div id="loading"></div><div id="bossbar"><div class="nm"></div><div class="hp"><i></i></div><div class="gg"><i></i></div></div>
 </div>
 <script>window.GALLERY = true; window.PP_SCENE = { width: 320, height: 260, scale: 24, originY: 100, shadowX: 1.3, shadowY: -.12 };</script>
-<script src="map.js?v=202612130324"></script>
-<script src="engine.js?v=202612130324"></script>
-<script src="items.js?v=202612130324"></script>
-<script src="pfx.js?v=202612130324"></script>
-<script src="pfx-ui.js?v=202612130324"></script>
-<script src="dungeon.js?v=202612130324"></script>
-<script src="town.js?v=202612130324"></script>
-<script src="portal.js?v=202612130324"></script>
-<script src="riftcrack.js?v=202612130324"></script>
-<script src="game.js?v=202612130324"></script>
-<script src="dragon.js?v=202612130324"></script>
-<script src="nightmare.js?v=202612130324"></script>
+<script src="map.js?v=202612130325"></script>
+<script src="engine.js?v=202612130325"></script>
+<script src="items.js?v=202612130325"></script>
+<script src="pfx.js?v=202612130325"></script>
+<script src="pfx-ui.js?v=202612130325"></script>
+<script src="dungeon.js?v=202612130325"></script>
+<script src="town.js?v=202612130325"></script>
+<script src="portal.js?v=202612130325"></script>
+<script src="riftcrack.js?v=202612130325"></script>
+<script src="game.js?v=202612130325"></script>
+<script src="dragon.js?v=202612130325"></script>
+<script src="nightmare.js?v=202612130325"></script>
 <script>
 'use strict';
 /* the gallery never touches the player's saved character */
@@ -305,7 +307,7 @@ for (const m of MAPS) { if (!/^(z|a)_\d+$/.test(m.id) || !/^구역 \d+ 장면$/.
 // 새로 그린 보스는 제 순환 안에서 쓰러지거나(오르둔·틈) 쓰러지는 장면이 없어서 4초마다 펑 터뜨리지 않아요
 // 저주받은 상자: 11초 한 바퀴 — 가만히(촉수가 꿈틀, 눈이 나를 따라봄) 4초 → 봉인이 풀려 싸우는 동안 3.5초(눈이 붉어지고 촉수가 날뜀) → 저주가 걷혀 열림
 const galCurse = c => { const ph = G.time % 11; c.state = ph < 4 ? 'idle' : ph < 7.5 ? 'fight' : 'open'; c.t = c.state === 'open' ? ph - 7.5 : c.state === 'fight' ? ph - 4 : ph; };
-const galOwnDeath = e => (window.DN && e.dn && DN.galOwnDeath(e)) || e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord' || e.kind === 'dragon');
+const galOwnDeath = e => (window.DN && e.dn && DN.galOwnDeath(e)) || e.type === 'boss' && (e.bossId === 'rift' || (!e.kind && !e.bossId) || e.kind === 'keeper' || e.kind === 'frost' || e.kind === 'ashlord' || e.kind === 'dragon' || e.kind === 'nightmare');
 const ENEMIES = {
   horn:  { name: '이끼뿔', type: '일반 적', icon: '🌿', desc: '등에 두툼한 이끼 망토를 진 동그란 뿔짐승. 고리 무늬 상아빛 뿔 둘, 이끼 앞머리 아래 호박빛 눈, 등엔 고사리 순과 붉은 버섯이 자라요. 통통 튀며 다가오다 이끼가 붉게 깜빡이고 눈이 달아오르면(몸을 낮추고 고개를 숙여요) 곧장 돌진해요. 돌진 전에 때리면 끊겨요.', rows: [['체력', '30 (Lv 1)'], ['돌진 피해', '18 (Lv 1)'], ['특징', '돌진 전 붉은 점선 예고'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
   elite: { name: '큰뿔 이끼뿔', type: '정예', icon: '🐗', desc: '이끼뿔 무리의 우두머리. 더 짙은 이끼에 귀를 감아 도는 숫양 뿔과 이마의 큰 외뿔, 등에 반쯤 묻힌 돌과 버섯 무더기, 턱 밑엔 이끼 수염. 두 번 이어서 돌진하고, 그로기 게이지를 채우면 4초 동안 쓰러져요.', rows: [['체력', '일반의 5배 · Lv5부터 레벨마다 +4.5%'], ['피해', '일반의 1.5배'], ['특징', '연속 돌진 · 그로기 게이지'], ['즉시 약공격', '붙어 있으면 예고 없이 휘두름 · 일반 타격의 0.5배(정예 0.75배) · 1~2초마다']] },
@@ -353,7 +355,19 @@ const ENEMIES = {
   keeper: { marsh: true, name: '등대지기 망령 하르벤', type: '숨은 보스', icon: '🏮', desc: '가라앉은 등대를 떠나지 못한 등대지기. 검은물 웅덩이 구석의 등대 앞에 가끔(35%) 나타나요. 등불 빛줄기로 부채꼴을 쓸고, 발밑에 검은 물을 솟구치게 하고, 안개 속으로 사라졌다 옆에 나타나 빛구슬을 사방으로 터뜨려요. 지역 레벨보다 3 높아요.', rows: [['체력', '일반의 30배'], ['빛줄기', '부채꼴 2.3라디안을 1.15초에 쓸기 · 구르기로 넘기'], ['검은 물', '원 5개(절반 아래 7개)'], ['빛구슬 고리', '14개(절반 아래 18개)'], ['보상', '고유 「등대지기의 등불」 25% · 유니크 이상 3개'], ['나오는 곳', '구역 6 구석의 가라앉은 등대 (35%)']] },
 };
 if (window.DN && DN.GAL) Object.assign(ENEMIES, DN.GAL);   // 던전 (dungeon.js): 거미 동굴…
-const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift', brood: 'brood', dragon: 'dragon' };
+// 악몽 보스 (nightmare.js, 12/13): 패턴 이름·몫은 nightmare.js PAT에서 그대로 (바뀌면 같이 바뀌어요)
+if (window.Nightmare && Nightmare._t) {
+  const P = Nightmare._t.PAT, ks = Object.keys(P), B = BOSSES.nightmare || {};
+  ENEMIES.nightmare = { nm: true, reg: 7, name: '잠들지 않는 눈 눅타르', type: '보스', icon: '👁', desc: '악몽의 둥지 한가운데, 별빛 허공에 뜬 살 원판에 뿌리박은 살덩이. 하늘을 보는 큰 눈 하나와 세로로 찢어진 아가리, 몸 둘레 혹마다 작은 눈이 나를 따라 굴러요. 촉수 서른 개(굵은 살빛 아홉·채찍 여덟·땅에 깔린 뒤 겹 열·등 뒤 왕관 셋, 끝에 눈이나 뼈 갈고리)가 꿈틀거리다 치켜들어 내리찍어요. 즉사는 넷뿐이고 나머지는 최대 체력 비율 강타(방어도 무시, 구르기로 피함)예요. 체력 33% 아래로 내려가면 강타가 세지고 예고가 짧아지며 패턴 둘이 겹쳐요.',
+    rows: [['들어가기', '마을 균열 입구 창 왼쪽 칸 · 캐릭터마다 이번 주 3번 (월요일 0시) · 50분 안에 · 악몽의 성 중간보스 셋을 쓰러뜨려야 봉인문이 열려요'],
+      ['체력', '약 5억 4천만 · 혼자든 둘이든 같아요'],
+      ['즉사 (바닥 붉은색)', ks.filter(k => P[k].kill).map(k => `${P[k].n} — ${P[k].h}`).join('<br>')],
+      ['강타 (바닥 주황색)', ks.filter(k => !P[k].kill).map(k => `${P[k].n} 최대 체력의 ${Math.round(P[k].k * 100)}%`).join('<br>')],
+      ['쓰러지면', '둘 다(혼자면 나) 쓰러지면 3초 뒤 입구에서 다시 · 보스도 처음부터 · 시계는 계속'],
+      ['보상', `세트 2 · 레전더리 3 · 조각 60 · 고유 하나 처치당 ${+((B.uqChance || 0) * 100).toFixed(1)}% (아래 ${(B.uq || []).length}종)`],
+      ['나오는 곳', '악몽의 둥지 · 종결 보스']] };
+}
+const LATE_ELITE = { e4: undefined, e5: 'furnace', e6: undefined, e7: 'furnace' }, LATE_BOSS = { lord: 'redback', ashlord: 'ashlord', stormward: 'keeper', rift: 'rift', brood: 'brood', dragon: 'dragon', nightmare: 'nightmare' };
 const ENEMY_TYPE = id => id in LATE_ELITE ? 'elite' : id in LATE_BOSS ? 'boss' : MOB_ALIAS[id] ? MOB_ALIAS[id].base : ENEMY_TYPE0(id);
 const ENEMY_TYPE0 = id => id === 'etoad' || id === 'efurnace' || id === 'efrost' ? 'elite' : id === 'keeper' || id === 'queen' || id === 'redback' || id === 'frost' ? 'boss' : id === 'wolf' ? 'fox' : id === 'golem' ? 'beetle' : id;
 const ENEMY_KIND = id => id in LATE_ELITE ? LATE_ELITE[id] : id in LATE_BOSS ? LATE_BOSS[id] : ENEMY_KIND0(id);
@@ -678,7 +692,16 @@ function buildList() {
     group(list, '서리 고원에서만 나오는 것', ids(b => b.region === 3));
     for (const r of [4, 5, 6, 7, 8, 9, 10, 11, 12]) { const c = ids(b => b.region === r); if (c.length) group(list, REGIONS[r].name + '에서만 나오는 것', c); }   // 굴·바다 지역(8~)은 장비가 있을 때만
     group(list, '고유 (기획 6종 · 어디서나 아주 드물게)', ids(b => b.fixed === 'plan'));
-    group(list, '고유 (보스에게서만)', ids(b => !!b.fixed && b.fixed !== 'plan'));
+    // 보스 고유는 보스마다 이름 붙은 묶음으로 (12/13: 한 묶음 52종 끝에 묻혀 악몽 보스 고유를 못 찾았어요)
+    for (const k of uqBosses()) { const B = BOSSES[k]; group(list, `고유 · ${uqBossName(k)} (${B.home} · 처치당 ${pctU(B.uqChance)})`, ids(b => b.fixed === k)); }
+    { const rest = ids(b => !!b.fixed && b.fixed !== 'plan' && !uqBosses().includes(b.fixed)); if (rest.length) group(list, '고유 (그 밖의 보스)', rest); }
+    // 맨 위 건너뛰기: 묶음 이름을 고르면 그 자리로 (맵 탭과 같은 모양)
+    const sel = document.createElement('select'); sel.className = 'mapjump';
+    sel.style.cssText = 'position:sticky;top:0;z-index:5;width:100%;margin:0 0 10px;padding:8px;background:#1e150d;color:#f2d898;border:2px solid #8a6a3a;font:inherit;font-size:14px';
+    const hs = [...list.querySelectorAll('h2')];
+    sel.innerHTML = '<option value="">🗡 아이템 묶음으로 건너뛰기…</option>' + hs.map((h, i) => `<option value="${i}">${h.textContent} · ${h.nextElementSibling.children.length}종</option>`).join('');
+    sel.addEventListener('change', () => { const h = hs[+sel.value]; if (sel.value !== '' && h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); sel.value = ''; });
+    list.prepend(sel);
   } else if (V.tab === 'motion') {
     group(list, '연출 · 레벨업·숙련도·의뢰 완료·골드', MOTIONS.filter(m => m.celeb).map(m => card(m.id, m.name, m.sub, m.kind ? iconURL(m.equip[m.kind === 'shield' ? 1 : 0]) : null, m.emoji)));
     group(list, '공격과 움직임', MOTIONS.filter(m => !m.skill && !m.celeb).map(m => card(m.id, m.name, m.sub, m.equip[0] && !m.roll ? iconURL(m.equip[0]) : null, m.roll ? '🌀' : '✊')));
@@ -723,12 +746,18 @@ function buildList() {
     group(list, '붉은 협곡의 적', Object.entries(ENEMIES).filter(([, e]) => e.canyon).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     for (const r of [10]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
     group(list, '서리 고원의 적', Object.entries(ENEMIES).filter(([, e]) => e.frost).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
-    for (const r of [12, 4, 11, 5, 6, 7]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    for (const r of [12, 4, 11, 5, 6, 7]) if (REGIONS[r]) group(list, REGIONS[r].name + '의 적', Object.entries(ENEMIES).filter(([, e]) => e.reg === r && !e.nm).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
+    { const nm = Object.entries(ENEMIES).filter(([, e]) => e.nm); if (nm.length) group(list, '악몽의 둥지 · 종결 보스', nm.map(([id, e]) => card(id, e.name, e.type, null, e.icon))); }
     group(list, '특수 이벤트', Object.entries(ENEMIES).filter(([, e]) => e.ev).map(([id, e]) => card(id, e.name, e.type, null, e.icon)));
   }
 }
 function button(label, on, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (on) b.className = 'on'; b.addEventListener('click', fn); return b; }
 // how often this exact item drops, per kill, from what the game itself uses
+// 보스 고유 확률(처치당): 1.5%처럼 소수 한 자리까지 (Math.round로 2%로 보이던 것)
+const pctU = v => +(v * 100).toFixed(1) + '%';
+// 고유를 떨구는 보스 (BOSSES 차례, 참모습은 같은 고유라 빼요) · 오르둔은 BOSSES 이름이 게임 안 이름이라 도감에선 풀어 써요
+const uqBosses = () => Object.keys(BOSSES).filter(k => k !== 'rift_true' && Object.values(BASES).some(b => b.fixed === k));
+const uqBossName = k => k === 'ordun' ? '뿌리 거인 오르둔' : BOSSES[k].name;
 const pct = v => v <= 0 ? '—' : v >= .1 ? (v * 100).toFixed(1) + '%' : v >= .001 ? (v * 100).toFixed(2) + '%' : '1/' + Math.round(1 / v).toLocaleString();
 function dropTable(id, rar) {
   const b = BASES[id], SRC = [['normal', '일반 적', DROP_CHANCE.normal], ['elite', '정예', 1.5], ['boss', '보스', 3]];
@@ -791,7 +820,7 @@ function renderSide() {
     for (const [id, v] of Object.entries(impOf(it))) if (OPTIONS[id]) L.push(['기본 옵션', fmtOption({ id, v }) + ' (고정)']);
     if (b.fx) L.push(['고유 효과', UQ_FX[b.fx].text(1)]);
     else if (rarN() === 4 && it.fx) L.push(['레전더리 효과', UQ_FX[it.fx.id].text(.5) + ' (절반 세기)']);
-    L.push(['나오는 곳', b.fixed === 'plan' ? `보스만 · 보스가 떨구는 장비가 고유 등급일 때 (${(DROP_WEIGHTS.boss[5])}%~)` : b.fixed && BOSSES[b.fixed] ? `${b.fixed === 'ordun' ? '뿌리 거인 오르둔' : BOSSES[b.fixed].name} (처치당 ${Math.round(BOSSES[b.fixed].uqChance * 100)}%)` : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
+    L.push(['나오는 곳', b.fixed === 'plan' ? `보스만 · 보스가 떨구는 장비가 고유 등급일 때 (${(DROP_WEIGHTS.boss[5])}%~)` : b.fixed && BOSSES[b.fixed] ? `${uqBossName(b.fixed)} (처치당 ${pctU(BOSSES[b.fixed].uqChance)})` : b.region >= 3 ? REGIONS[b.region].name : b.region === 2 ? '붉은 협곡 (구역 7~9)' : b.region === 1 ? '안개 늪 (구역 4~6)' : '어디서나']);
     const from = L.pop(), fxRows = L.filter(([k]) => k.includes('효과')), base = L.filter(([k]) => !k.includes('효과'));
     // 고유 옵션(12/10): 늘 이 줄, 수치만 범위 안에서 (떨구는 보스 레벨 기준)
     const opts = b.fixed && it.opts.length ? `<div class="sec">고유 옵션 (늘 이 ${it.opts.length}줄 · 수치는 범위 안에서 굴림${uqHomeLvl(b) ? '' : ' · 아이템 레벨 ' + it.ilvl + ' 기준, 레벨 따라 커짐'})</div>` + it.opts.map(o => { const [a, c] = uqRange(it, o), f = x => fmtNum(OPTIONS[o.id], x);
@@ -843,7 +872,18 @@ function renderSide() {
     const e = ENEMIES[V.sel];
     const eid = V.sel, ek = ENEMY_KIND(eid);
     const resRow = [['속성 저항', resText(resOf({ type: ENEMY_TYPE(eid), kind: ek }, e.reg || (e.frost ? 3 : e.canyon ? 2 : e.marsh ? 1 : 0)))]];
-    cardEl.innerHTML = `<div class="name" style="color:${e.type === '정예' ? '#ffd24a' : '#f4efe4'}">${e.name}</div><div class="sub">${e.type} · ${e.reg ? REGIONS[e.reg].name : e.frost ? '서리 고원' : e.canyon ? '붉은 협곡' : e.marsh ? '안개 늪' : '이끼 숲'}</div>` + rows([...e.rows, ...resRow]) + `<hr><div class="desc">${e.desc}</div>`;
+    cardEl.innerHTML = `<div class="name" style="color:${e.type === '정예' ? '#ffd24a' : '#f4efe4'}">${e.name}</div><div class="sub">${e.type} · ${e.nm ? '악몽의 둥지' : e.reg ? REGIONS[e.reg].name : e.frost ? '서리 고원' : e.canyon ? '붉은 협곡' : e.marsh ? '안개 늪' : '이끼 숲'}</div>` + rows([...e.rows, ...resRow]) + `<hr><div class="desc">${e.desc}</div>`;
+    // 보스 카드 아래 그 보스의 고유 장비 (12/13): 누르면 아이템 탭에서 그 아이템으로
+    const bk = eid === 'boss' ? 'ordun' : eid, B = BOSSES[bk], uq = B && B.uq ? B.uq.filter(id => BASES[id]) : [];
+    if (uq.length) {
+      const h = document.createElement('div'); h.className = 'sec'; h.textContent = `고유 장비 ${uq.length}종 · 처치당 ${pctU(B.uqChance)} · 누르면 아이템 탭으로`; cardEl.appendChild(h);
+      const g = document.createElement('div'); g.className = 'grid uqg'; cardEl.appendChild(g);
+      for (const id of uq) { const c = document.createElement('button'); c.type = 'button'; c.className = 'card'; c.dataset.uq = id;
+        c.innerHTML = `<img src="${iconURL(id)}" alt=""><span><b style="color:${RARITY[5].css}">${BASES[id].name}</b><small>${BASES[id].type}</small></span>`;
+        c.style.borderColor = `color-mix(in srgb, ${RARITY[5].css} 45%, #1e150d)`;
+        c.addEventListener('click', () => { goTab('items'); pick(id); const el = document.querySelector(`#list .card[data-id="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); });
+        g.appendChild(c); }
+    }
   }
 }
 function buildTabs() {
@@ -941,6 +981,24 @@ function frame(now) {
       e.yaw = t * .6; e.dx = Math.cos(e.yaw); e.dy = Math.sin(e.yaw);
       const ph = t % 4;
       if (e.dn && window.DN) DN.galFrame(e, t, dt);   // 던전 몹·보스 (dungeon.js)
+      else if (e.kind === 'nightmare') {   // 악몽 보스 눅타르 (nightmare.js): 잠 → 깨어 포효 → 굵은 촉수 내려찍기 → 큰 눈 부릅 → 채찍 치켜듦 → 지침 (12초)
+        const bp = t % 12, S = Nightmare.shape(e).T, tf = .785;   // 내려찍는 쪽: 카메라 앞 오른쪽(허수아비·주인공 쪽)
+        e.x = e.hx; e.y = e.hy; e.yaw = tf; e.nm = true; e.nmTent = {}; e.nmPose = null;   // e.nm: 게임의 보스 공통 예고(붉은 원)를 안 그려요
+        const lift = (f, o) => { for (const T of S) if (f(T)) e.nmTent[T.id] = o(T); };
+        const fr = T => Math.abs(((T.a - tf + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.3;   // 앞쪽 촉수
+        if (bp < 1.6) e.state = 'sleep';
+        else if (bp < 2.8) e.state = 'roar';
+        else if (bp < 4.2) e.state = 'chase';
+        else if (bp < 5.3) { e.state = 'slamW'; lift(T => T.kind === 'thick' && fr(T), T => ({ lift: 1, aim: tf + (T.a - tf) * .3, ext: .8, snap: 6 })); }
+        else if (bp < 6.1) { e.state = 'chase'; lift(T => T.kind === 'thick' && fr(T), T => ({ lift: 0, slam: 1, aim: tf + (T.a - tf) * .3, ext: 1.05, snap: 34 })); if (!e.slamAt || G.time - e.slamAt > 2) { e.slamAt = G.time; G.shake = Math.max(G.shake || 0, .25); } }
+        else if (bp < 7.4) e.state = 'chase';
+        else if (bp < 8.6) { e.state = 'gazeW'; e.nmPose = { open: 1.35, dil: .02, hot: 1, glow: 1 }; }
+        else if (bp < 9.8) { e.state = 'whipW'; lift(T => T.kind === 'whip', () => ({ lift: .7, ext: .9, snap: 14 })); }
+        else if (bp < 11.2) e.state = 'groggy';
+        else e.state = 'chase';
+        e.gauge = (t * 9) % 100;
+        Nightmare.draw(e);
+      }
       else if (e.kind === 'keeper') {
         e.yaw = .8 + Math.sin(t * .4) * .3;
         const bp = t % 8, a = e.yaw;

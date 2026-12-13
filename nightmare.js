@@ -29,7 +29,7 @@ const v3 = {
 const rngOf = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 /* ---------- 몸의 생김새 (보스마다 한 번) ---------- */
-const NK = 1.4;   // 그릴 때 키우는 배율 (몸 좌표 그대로, MOBSCALE로)
+const NK = window.GALLERY ? .62 : 1.4;   // 그릴 때 키우는 배율 (몸 좌표 그대로, MOBSCALE로) · 도감은 칸이 좁아 작게 (12/13)
 const BODY_R = 2.1, EYE_R = 1.32, CAM_A = Math.PI / 4;   // CAM_A: 카메라 쪽(세상 +x+y) — 몸은 늘 이쪽을 봐요(눈·입이 잘 보이게)
 function shape(e) {
   if (e.nmS) return e.nmS;

@@ -3563,8 +3563,8 @@ function damageReduction(armor, attackerLevel) {
      스킬도 같은 한 방(무기 굴림 × 공격력 × 치명)에 제 배율을 곱하니 무기·옵션끼리 견주는 데는 평타로 충분해요.
    생존 = 실질 체력: 최대 체력 ÷ 한 방에서 실제로 받는 몫(hurtPlayer 그대로) — 물리 몫(1 − 원소 몫 ELEM_SHARE.normal)은 그 레벨 적에 대한 방어도 감소,
      원소 몫은 세 저항 평균(30·50레벨 넘으면 −15·−30), 막기(보통 한 방은 다 막고 센 한 방은 반: 3/4로 셈), 늘 켜진 패시브(판금·갑옷 지식·짝 방패·단련된 몸).
-   L: 때리는 적 레벨 — 능력치 창은 내 레벨, 균열 권장은 그 층 보스 레벨. CP_K: 갓 만든 Lv1 캐릭터가 약 100 (tools/balance/cp.js) */
-const CP_K = 2;
+   L: 때리는 적 레벨 — 능력치 창은 내 레벨, 균열 권장은 그 층 보스 레벨. CP_K: 갓 만든 Lv1 캐릭터가 약 10, 만렙 표준 장비 약 1만 (tools/balance/cp.js) */
+const CP_K = .2;   // 12/13 사용자: 숫자를 10분의 1로(예전 2: Lv1 약 100 → 지금 약 10, 만렙 표준 약 1만)
 function cpAtk(st = ST) {
   const kind = (st.mainBase && st.mainBase.kind) || 'slash';
   return st.dps * (1 + masteryLv(kind) / 100) * (1 + (st.elite || 0) / 100) * (1 + .1 * pasOn('bw_p_sniper'));
@@ -3579,7 +3579,9 @@ function cpEhp(st = ST, L = C.level) {
   take *= (1 - .1 * pasOn('th_p_arm')) * (hasShield() ? 1 - .1 * pasOn('sl_p_mate') : 1) * (1 - Math.min(.4, .08 * pasOn('fs_p_body')));
   return st.maxHp / Math.max(.03, take);
 }
-function combatPower(st = ST, L = C.level) { const a = cpAtk(st), h = cpEhp(st, L); return { atk: a, ehp: h, cp: Math.round(CP_K * Math.sqrt(a * h)) }; }
+// 보이는 숫자는 자릿수를 잘라 반올림(12/13 사용자: "단위를 100의 자리로 자르고 반올림"): 1000부터 백 단위, 그 아래(Lv35쯤까지)는 십 단위(가장 작아도 10)
+const cpRound = v => v < 1000 ? Math.max(10, Math.round(v / 10) * 10) : Math.round(v / 100) * 100;
+function combatPower(st = ST, L = C.level) { const a = cpAtk(st), h = cpEhp(st, L), raw = CP_K * Math.sqrt(a * h); return { atk: a, ehp: h, raw, cp: cpRound(raw) }; }
 const cpFmt = v => Math.round(v).toLocaleString('ko-KR');
 // 균열 권장 전투력: 그 층 정예를 CP_KILL초 안에 잡고, 그 층 보스(Lv+2, 한 방 BOSS_DMG_ELSE배)에게 CP_HITS대 맞아도 버티는 만큼.
 // 변형은 들어갈 때 무작위(나쁜 넷 중 nBad개)라 단단한(+60%)·사나운(+40%)은 붙을 기대치로. 협동은 몹 체력 3배(coop.js COOP_HP_RIFT)를 둘이 나눠 1.5배.
@@ -3589,7 +3591,7 @@ function riftNeed(d, st = ST) {
   const L = riftLevel(d), pm = Math.min(4, 1 + Math.floor(d / 3)) / 4, Lb = L + 2;
   const hp = mobHpAt(L, 5, false) * riftHpK(d) * (1 + .6 * pm) * (window.Coop && Coop.on ? 1.5 : 1);
   const hit = hitBase(Lb) * BOSS_DMG_ELSE * gearDmgK(Lb) * riftDmgK(d) * (1 + .4 * pm);
-  return Math.round(CP_K * Math.sqrt(hp / CP_KILL * hit * CP_HITS) * Math.sqrt(cpEhp(st, C.level) / cpEhp(st, Lb)));
+  return cpRound(CP_K * Math.sqrt(hp / CP_KILL * hit * CP_HITS) * Math.sqrt(cpEhp(st, C.level) / cpEhp(st, Lb)));
 }
 
 /* ---------- state ---------- */
@@ -24509,7 +24511,7 @@ function ifEquipped(it, want) {
   const saved = eq[slot], savedOff = eq.off;
   eq[slot] = it;
   if (slot === 'main' && savedOff && (b.hands === 2 || (BASES[savedOff.base].kind === 'stab' && b.kind !== 'stab'))) eq.off = null;
-  let after; try { after = computeStats(); after.cp = combatPower(after).cp; } finally { eq[slot] = saved; eq.off = savedOff; }   // 전투력도 끼운 채로 (패시브는 든 무기를 따라요)
+  let after; try { after = computeStats(); const P = combatPower(after); after.cp = P.cp; after.cpRaw = P.raw; } finally { eq[slot] = saved; eq.off = savedOff; }   // 전투력도 끼운 채로 (패시브는 든 무기를 따라요)
   return { slot, cur, after };
 }
 // ▲ 더 좋은 장비: more damage without giving up much life, or more defence/life without giving up damage. -1: can't wear it yet
@@ -24564,7 +24566,7 @@ function cmpRows(it, slot, head0) {
     if (Math.abs(d) < .05) return;
     rows.push(`<div class="r"><span>${name}</span><b class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</b></div>`);
   };
-  { const a = combatPower(before).cp, b2 = after.cp; if (b2 != null && Math.round(b2) !== Math.round(a)) diff('전투력', a, b2, v => cpFmt(v) + ` (${v > 0 ? '+' : ''}${(v / Math.max(1, a) * 100).toFixed(1)}%)`); }
+  { const P = combatPower(before), b2 = after.cp; if (b2 != null && b2 !== P.cp) { const pc = (after.cpRaw / Math.max(1, P.raw) - 1) * 100; diff('전투력', P.cp, b2, v => cpFmt(v) + ` (${pc > 0 ? '+' : ''}${pc.toFixed(1)}%)`); } }   // 차이는 보이는 숫자(반올림)끼리, %는 반올림 전 값으로
   diff('초당 피해', before.dps, after.dps, v => v.toFixed(1));
   diff('방어도', before.armor, after.armor, v => Math.round(v));
   diff('최대 체력', before.maxHp, after.maxHp, v => Math.round(v));

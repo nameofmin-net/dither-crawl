@@ -12,12 +12,14 @@ const MENU = el('menu');
 if (!MENU) return;
 
 /* ---------- 설정 값 ---------- */
-const DISP_DEF = { scale: 'auto', cap: 0, bright: 100, shake: 100, fps: false };
+// dof 아웃포커싱(dof.js) 0 끄기·1 약하게·2 강하게 — 헤드리스 도구(사진·움짤·성능 재기, navigator.webdriver)는 예전 그림 그대로 찍히게 기본 끔
+const DISP_DEF = { scale: 'auto', cap: 0, bright: 100, shake: 100, fps: false, dof: navigator.webdriver ? 0 : 1 };
 const DISP = window.DISP = { ...DISP_DEF };
 try { const d = JSON.parse(localStorage.getItem('dc_disp') || 'null'); if (d && typeof d === 'object') Object.assign(DISP, d); } catch (e) {}
 const num = (v, a, b, d) => { v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 DISP.bright = num(DISP.bright, 70, 130, 100); DISP.shake = num(DISP.shake, 0, 100, 100);
 if (![0, 30, 60, 120].includes(DISP.cap)) DISP.cap = 0;
+if (![0, 1, 2].includes(DISP.dof)) DISP.dof = DISP_DEF.dof;
 if (DISP.scale !== 'auto' && !(DISP.scale >= 1 && DISP.scale <= 12)) DISP.scale = 'auto';
 const saveDisp = () => { try { localStorage.setItem('dc_disp', JSON.stringify(DISP)); } catch (e) {} };
 
@@ -77,6 +79,7 @@ MENU.querySelector('.box').innerHTML = `
     ${row('scale', '게임 해상도', '도트 하나의 크기 · 작을수록 도트가 크고 화면이 가까워져요 (게임 중에도 바로)', step('scale'))}
     ${row('cap', '최대 프레임', '노트북 배터리·발열을 아끼려면 60이나 30', seg('cap'))}
     ${row('bright', '밝기', '게임 화면만 (창·글자는 그대로)', rng('bright', 70, 130, 5))}
+    ${row('dof', '아웃포커싱', '주인공 둘레만 또렷하고 화면 가장자리는 흐려져요 · 데미지 숫자·길 안내 화살표는 늘 또렷', seg('dof'))}
     ${row('shake', '화면 흔들림', '타격·폭발 때 화면이 흔들리는 세기 · 어지러우면 줄이세요', rng('shake', 0, 100, 10))}
     ${row('fps', 'FPS 표시', '화면 위 가운데에 초당 프레임', seg('fps'))}
     <div class="sfoot"><button type="button" data-s="reset">화면 설정 기본값으로</button></div>
@@ -344,6 +347,7 @@ function refreshDisp() {
   segFill('cap', [[0, '제한 없음'], [120, '120'], [60, '60'], [30, '30']], DISP.cap);
   const b = Q('input[data-s="bright"]'); if (document.activeElement !== b) b.value = DISP.bright; Q('[data-row="bright"] .rv').textContent = DISP.bright + '%';
   const k = Q('input[data-s="shake"]'); if (document.activeElement !== k) k.value = DISP.shake; Q('[data-row="shake"] .rv').textContent = DISP.shake ? DISP.shake + '%' : '끔';
+  segFill('dof', [[0, '끄기'], [1, '약하게'], [2, '강하게']], DISP.dof);
   segFill('fps', [[1, '켜기'], [0, '끄기']], DISP.fps ? 1 : 0);
   setText('dispnote', kind === 'win' ? '윈도우 앱' : kind === 'win1' ? '윈도우 앱 (예전 판)' : kind === 'mac' ? '맥 앱' : kind === 'android' ? '안드로이드 앱' : touchy() ? '모바일 브라우저' : '브라우저');
 }
@@ -403,6 +407,7 @@ MENU.addEventListener('click', ev => {
       i = Math.max(0, Math.min(S.length - 1, i + d)); DISP.scale = S[i][0]; saveDisp(); applyScale(); refresh(); snd(); break;
     }
     case 'cap': DISP.cap = +v; saveDisp(); refresh(); snd(); break;
+    case 'dof': DISP.dof = +v; saveDisp(); refresh(); snd(); break;
     case 'fps': DISP.fps = v === '1'; saveDisp(); applyLook(); refresh(); snd(); break;
     case 'reset': Object.assign(DISP, DISP_DEF); saveDisp(); applyScale(); applyLook(); refresh(); snd(); try { toast('화면 설정을 기본값으로 돌렸어요'); } catch (e) {} break;
     case 'music': try { ensureAudio(); setMusic(v === '1'); } catch (e) {} refresh(); break;

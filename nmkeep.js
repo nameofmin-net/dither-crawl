@@ -938,6 +938,7 @@ function inHz(h, x, y, pr, a) {
   return false;
 }
 const K_BOSS = 1.55, K_MOB = 2;   // 피해 배율 (hitDamage × mul × 이것, 보스는 BOSS_DMG·장비 배율을 hurtPlayer가 더 곱해요)
+NK.K_BOSS = K_BOSS;   // nightmare.js 권장 전투력(nmEhp)이 씀
 function hzHurt(h, mul, x, y, strong, push) {
   const p = G.player; if (G.over || !p || p.roll > 0 || p.iframe > 0) return false;
   const own = G.enemies.find(q => q.uid === h.u), was = G.atkE; G.atkE = own && alive(own) ? own : null;

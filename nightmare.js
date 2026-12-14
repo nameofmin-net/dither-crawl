@@ -376,15 +376,22 @@ function populate() {
   Object.assign(e, { kind: 'nightmare', bossId: 'nightmare', nm: true, r: 3.1, noclip: true, state: 'sleep', hx: A.x, hy: A.y, yaw: CAM_A, noKb: true });
   return e;
 }
-// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 한 판 시간 − 5분 안에(체력은 nmHp: 던전 넷의 합), 패턴을 피하느라 NM_UP만큼만 때린다고 보고
-// 실제 초당 피해 ≈ 공격(평타 기준 cpAtk) × NM_AR(스킬까지, dps.js로 1.0~2.8). 강타가 최대 체력 비율이라 방어도는 안 먹혀서,
-// 생존은 내 것 그대로 넣어요 → 내 전투력이 권장보다 낮으면 공격이 모자란 것과 같아요
+// 권장 전투력 (12/13, game.js combatPower·cpEhp·CP_K): n명이 한 판 시간 − 5분 안에(체력은 nmHp: 던전 넷의 합), 패턴을 피하느라 NM_UP만큼만 때린다고 보고 셈
 // 12/13 던전 넷 한 판: RUN_MIN분 중 5분 여유, 체력은 넷의 합(D.hpK: 눅타르 체력에 견준 — 날개는 중간보스 1/8 + 잔몹 약 20마리, 둥지는 눅타르 + 잔몹 조금)
-const NM_UP = .5, NM_AR = 1.9;
+// 12/14 다시(사용자: "악몽 권장전투력 계산 다시해서, 반영해줘. 아닌거같아"): 예전엔 실제 초당 피해 ≈ cpAtk × 1.9를 모든 무기에 같이 쓰고 생존은 내 것을 그대로 넣어서,
+//   만렙 갓 맞춘 장비(무기 에픽 +15)면 둔기·단검·권갑도 「둘이면 알맞아요」(실제로는 57~83분)였어요(직업 8 × 장비 3단계 중 둘이 OK 23칸, 실제로 되는 건 19칸 · 혼자 OK 12칸, 실제 9칸).
+//   tools/balance/classes.js(딜 스킬 빌드, 쿨·마나 지킴)로 잰 실제 ÷ cpAtk가 무기마다 .87(단검)~2.27(지팡이)이라 NM_AR을 무기 종류마다(장비 '좋음' 단계에서 잰 값),
+//   생존은 max(내 것, 기준 NM_EHP): 중간보스 기본 한 방(hitBase × K_BOSS × 보스 배율 × 장비 배율)을 NM_HITS번(큰 패턴 두 번쯤) 버티는 만큼.
+//   내가 그보다 단단하면 예전처럼 공격만 보고, 무르면 그만큼 공격이 더 있어야 해요. 48칸 중 44칸이 실제 55분 안에 되는지와 맞고(예전 37칸), 틀린 넷은 경계 ±10% 안
+const NM_UP = .5, NM_HITS = 5;
+const NM_AR = { slash: 1.7, cleave: 2.23, smash: .95, thrust: 1.53, stab: .87, shoot: 2, staff: 2.27, fist: 1.15 }, NM_AR0 = 1.6;
 const nmHp = () => mobHpAt(LV_CAP, NM_HPK, true) * DUNS.reduce((a, D) => a + D.hpK, 0);   // 한 판 전체 (날개 셋 + 둥지)
+const nmEhp = () => NM_HITS * hitBase(LV_CAP) * ((window.NmKeep && NmKeep.K_BOSS) || 1.55) * BOSS_DMG_ELSE * gearDmgK(LV_CAP);
 function nmNeed(n, st = ST) {
   if (typeof cpEhp !== 'function' || typeof CP_K === 'undefined') return 0;
-  return cpRound(CP_K * Math.sqrt(nmHp() / (n * (RUN_MIN - 5) * 60 * NM_UP * NM_AR) * cpEhp(st, C.level)));
+  const kind = (st.mainBase && st.mainBase.kind) || 'slash', ar = NM_AR[kind] || NM_AR0;
+  const atk = nmHp() / (n * (RUN_MIN - 5) * 60 * NM_UP * ar);
+  return cpRound(CP_K * Math.sqrt(atk * Math.max(nmEhp(), cpEhp(st, C.level))));
 }
 
 // uq·uqChance는 도감 표시용(무엇이 몇 %로) — 실제 굴림은 down()이 해요(bossDown이 고유 굴림 앞에서 넘겨줘요)
@@ -1344,7 +1351,7 @@ function tab({ col, btn, el, h3, hint, guest, co }) {
     const d = document.createElement('div'); d.className = 'nmcp' + (low ? ' low' : '');
     d.innerHTML = `<span class="k">권장 전투력 · 둘이</span><b>${cpFmt(duo)}</b><span class="k">혼자면</span><b class="so">${cpFmt(solo)}</b><span class="k">내 전투력</span><b class="me">${cpFmt(me)}</b>`
       + `<i class="bar"><u style="width:${Math.min(100, r * 100).toFixed(0)}%"></u></i><small>${low ? `${Math.round((1 - r) * 100)}% 모자라요 · ${RUN_MIN}분 안에 둥지까지 빠듯해요` : me >= solo ? '혼자서도 해볼 만해요' : '둘이면 알맞아요 · 혼자는 빠듯해요'}</small>`;
-    d.title = `강타가 최대 체력 비율이라 방어도보다 공격이 중요해요\n둘이(혼자) ${RUN_MIN - 5}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 한 판(날개 셋 + 둥지) 체력 합 ${cpFmt(nmHp())}`;
+    d.title = `둘이(혼자) ${RUN_MIN - 5}분 안에, 패턴을 피하느라 절반만 때린다고 보고 셈 · 한 판(날개 셋 + 둥지) 체력 합 ${cpFmt(nmHp())}\n든 무기 종류의 스킬까지 친 실제 딜로 셈 · 중간보스 큰 한 방을 두 번쯤 못 버티면 그만큼 공격이 더 있어야 해요`;
     card.appendChild(d);
   }
   el(M, 'nmcard nmrew', `<b>보상 · 이번 주 도전을 썼을 때</b><ul>

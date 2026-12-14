@@ -130,7 +130,7 @@ async function open(browser, srv) {
           for (let k = 0; k < N; k++) { p.hp = ST.maxHp; p.iframe = 0; p.drT = 0; p.guardT = 0; p.barrier = 0; p.veilT = 0; G.over = false; G.atkE = null; hurtPlayer(hitDamage(60) * 1 * 1.55, p.x + 1, p.y, 60, true, 'boss'); hitSum += (ST.maxHp - p.hp) / ST.maxHp; p.scorch = 0; }
           TRAINING.god = true; p.hp = ST.maxHp; G.over = false;
           const P = combatPower();
-          out.push({ tier: tn, sd, build, dps: Math.round(dmg / SECS), sheet: Math.round(ST.dps), atk: ST.atk, crit: ST.crit, aspd: ST.aspd, hp: ST.maxHp, armor: ST.armor, res: [ST.resFire, ST.resCold, ST.resLight], cdr: ST.cdr, mp: ST.maxMp, cp: P.cp, cpAtk: Math.round(P.atk), cpEhp: Math.round(P.ehp), mid: +(hitSum / N * 100).toFixed(1), casts, castN, wname: itemName ? itemName(C.equip.main) : wid, maxHp: e.maxHp });
+          out.push({ need1: Nightmare.need ? Nightmare.need(1) : null, need2: Nightmare.need ? Nightmare.need(2) : null, tier: tn, sd, build, dps: Math.round(dmg / SECS), sheet: Math.round(ST.dps), atk: ST.atk, crit: ST.crit, aspd: ST.aspd, hp: ST.maxHp, armor: ST.armor, res: [ST.resFire, ST.resCold, ST.resLight], cdr: ST.cdr, mp: ST.maxMp, cp: P.cp, cpAtk: Math.round(P.atk), cpEhp: Math.round(P.ehp), mid: +(hitSum / N * 100).toFixed(1), casts, castN, wname: itemName ? itemName(C.equip.main) : wid, maxHp: e.maxHp });
         }
       }
       return { kind, stat: stn, fam, out };

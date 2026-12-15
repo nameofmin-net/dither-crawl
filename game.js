@@ -16140,6 +16140,7 @@ function drawGoalArrow() {
     const ca = Math.cos(a), sa = Math.sin(a), pts = [], rim = [];
     for (let u = -sz; u <= sz * 1.8; u++) { const hw = (sz * 1.8 - u) * .4; for (let v = -hw; v <= hw; v++) { const X = x + ca * u - sa * v, Y = y + sa * u + ca * v; (Math.abs(v) > hw - 1.2 || u < -sz + 1.2 ? rim : pts).push([X, Y]); } }
     drawDots(rim, out); drawDots(pts, col);
+    if (window.DOF) DOF.hole(x - sz * 2, y - sz * 2, x + sz * 2, y + sz * 2);   // 아웃포커싱: 화살표는 늘 또렷 (dof.js)
   };
   const on = Math.floor(G.time * 4) % 2, gold = on ? rgb(255, 214, 90) : rgb(255, 236, 160), dark = rgb(40, 24, 10);
   if (inside) { const b = Math.abs(Math.sin(G.time * 4)) * 5; tri(q.sx, q.sy - 22 - b, Math.PI / 2, 5, gold, dark); return; }
@@ -23248,6 +23249,7 @@ function drawFloater(f) {
   }
   const flash = bt < (sz === 'l' ? .06 : .045);
   const r = dmgBlit(B, cx, cy, sc, flash ? pal.fl : pal, th);
+  if (window.DOF) { const m = sz === 'l' ? 10 : 2; DOF.hole(r.left - m, r.top - m, r.left + r.w + m + (f._xm ? f._xm.w + 2 : 0), r.top + r.h + m); }   // 아웃포커싱: 숫자 둘레는 흐린 판을 비움 (dof.js)
   if (f._xm && !flash) dmgBlit(f._xm, r.left + r.w + f._xm.w / 2, r.top + r.h - 1, 1, pal.hiP, th);   // × 맞은 횟수: 밝게
   if (sz === 'l') dmgCritFx(f, r, pal, th);
 }
@@ -24064,6 +24066,7 @@ function draw() {
   drawHeroBar();
   if (CP) Camp.night();   // 밤: 모닥불 빛 밖은 어둡게 (이펙트는 그 위에 밝게)
   drawPfx();
+  if (window.DOF) DOF.pass();   // 아웃포커싱: 여기까지 그린 세상을 줄여 흐린 판으로 (dof.js, #c 위에 주인공에서 멀수록 짙게 겹침) — 그 뒤 숫자·화살표는 또렷
   for (const f of G.floaters) if (!f.crit) drawFloater(f);   // 데미지 숫자는 이펙트 위에, 치명타는 맨 위에
   for (const f of G.floaters) if (f.crit) drawFloater(f);
   drawGoalArrow();
@@ -24072,6 +24075,7 @@ function draw() {
   drawMinimap();
   const [kx, ky] = camShakeXY();
   canvas.style.transform = kx || ky ? `translate(${kx}px, ${ky}px)` : '';
+  if (window.DOF) DOF.place(kx, ky);   // 흐린 판 올리기: #c와 같은 자리·흔들림
   drawLabels();
 }
 

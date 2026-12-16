@@ -185,7 +185,7 @@
         if (S.state !== 'wait' || !S.inv) return;
         if (!o || Date.now() - (+o.t || 0) > STALE_MS) { fail(`${row.name}이(가) 나갔어요`); return; }
         if (!o.inv || o.inv.code !== S.code) { fail(`${row.name}이(가) 초대를 거절했어요`); return; }
-        if (o.inv.ok) { if (!S.inv.ok) { S.inv.ok = true; S.inv.okAt = Date.now(); render(); } if (Date.now() - S.inv.okAt > LINK_MS * 2) { clearInv(row.uid); fail('연결이 되지 않았어요 · 같은 와이파이나 PC에서 다시 해 보세요'); } return; }
+        if (o.inv.ok) { if (!S.inv.ok) { S.inv.ok = true; S.inv.okAt = Date.now(); render(); } if (Date.now() - S.inv.okAt > LINK_MS * 2) { clearInv(row.uid); fail(linkFailMsg()); } return; }
         if (Date.now() - S.inv.at > INV_TTL) { clearInv(row.uid); fail(`${row.name}이(가) 답하지 않았어요`); }
       } catch (e) { /* 다음에 */ }
     }, INV_POLL_MS);
@@ -229,12 +229,49 @@
   }, FAST ? 150 : 500);
 
   // ---- WebRTC ----
-  function makePc() {
-    const c = new RTCPeerConnection({ iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] });
-    c.onconnectionstatechange = () => { if (c !== pc) return; if (c.connectionState === 'failed' || c.connectionState === 'closed') lost('연결이 끊겼어요'); };
+  // 12/16 (사용자: 악몽 안에서 초대하면 "연결이 되지 않았어요" · 서로 다른 인터넷) — 다른 집 와이파이·모바일 데이터끼리는 공유기(대칭 NAT)·통신사가 직접 연결을 막을 때가 있어서
+  // 중계 서버(TURN)를 거쳐요. TURN_URL은 중계 서버 계정을 받아 오는 주소(Metered: https://{앱}.metered.live/api/v1/turn/credentials?apiKey=…, 응답은 iceServers 배열),
+  // 비어 있으면 예전처럼 STUN만(직접 연결만). 받은 계정은 TURN_TTL 동안 써요
+  const TURN_URL = '';
+  const TURN_TTL = 30 * 60000;
+  const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  const TURN = { list: null, at: 0 };
+  async function iceServers() {
+    const url = (TST && TST.turnUrl) || TURN_URL;
+    if (!url) return STUN;
+    if (!TURN.list || Date.now() - TURN.at > TURN_TTL) {
+      try {
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), 4000);
+        const r = await fetch(url, { signal: ac.signal }).finally(() => clearTimeout(t)), j = await r.json();
+        const L = Array.isArray(j) ? j : j && Array.isArray(j.iceServers) ? j.iceServers : null;
+        if (r.ok && L && L.length) { TURN.list = L; TURN.at = Date.now(); }
+      } catch (e) { console.warn('[coop] 중계 서버 계정을 못 받았어요', e && e.message); }
+    }
+    return TURN.list ? STUN.concat(TURN.list) : STUN;
+  }
+  async function makePc() {
+    const c = new RTCPeerConnection({ iceServers: await iceServers() });
+    c._ct = new Set();   // 모은 후보 종류(host·srflx·relay): 못 이었을 때 까닭을 알려 줘요
+    c.addEventListener('icecandidate', ev => { const k = ev.candidate && (ev.candidate.type || (/ typ (\w+)/.exec(ev.candidate.candidate || '') || [])[1]); if (k) c._ct.add(k); });
+    c.onconnectionstatechange = () => { if (c !== pc) return; if (c.connectionState === 'failed' || c.connectionState === 'closed') { if (S.on) lost('연결이 끊겼어요'); else if (S.state === 'link') fail(linkFailMsg()); } };   // 잇는 중에 실패하면 기다리지 않고 바로
     return c;
   }
-  const gather = c => new Promise(res => { if (c.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2500); c.addEventListener('icegatheringstatechange', () => { if (c.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+  // 후보 모으기(SDP에 다 싣고 한 번에 보내요): 다 모이면 바로, 아니면 바깥 주소(srflx)나 중계(relay)를 하나라도 얻을 때까지 GATHER_MS까지 — 예전엔 2.5초에 끊어서
+  // 느린 망에선 바깥 주소 없이(집 안 주소만) 보내 다른 인터넷끼리 못 이었어요
+  const GATHER_MIN = 2500, GATHER_MS = 7000;
+  const gather = c => new Promise(res => {
+    if (c.iceGatheringState === 'complete') return res();
+    const t0 = performance.now(), want = () => c._ct.has('relay') || (c._ct.has('srflx') && !(TURN.list && performance.now() - t0 < GATHER_MS - 2000));
+    const done = () => { clearInterval(iv); res(); };
+    const iv = setInterval(() => { const el = performance.now() - t0; if (el >= GATHER_MS || (el >= GATHER_MIN && want())) done(); }, 100);
+    c.addEventListener('icegatheringstatechange', () => { if (c.iceGatheringState === 'complete') done(); });
+  });
+  const linkFailMsg = () => {
+    const ct = pc && pc._ct;
+    if (ct && !ct.has('srflx') && !ct.has('relay')) return '연결이 되지 않았어요 · 이 기기의 인터넷 주소를 못 얻었어요 (회사·학교 망이나 방화벽이 막을 수 있어요)';
+    if (ct && !ct.has('relay')) return '연결이 되지 않았어요 · 서로 다른 인터넷끼리 직접 잇는 길이 막혔어요 (중계 서버가 없으면 같은 와이파이·PC에서만 될 수 있어요)';
+    return '연결이 되지 않았어요 · 중계 서버로도 잇지 못했어요 · 잠시 뒤 다시 해 보세요';
+  };
   function wire(ch) {
     ch.binaryType = 'arraybuffer';
     ch.onopen = () => { if (chEv && chSt && chEv.readyState === 'open' && chSt.readyState === 'open' && !S.on) connected(); };
@@ -251,7 +288,7 @@
     try {
       await auth();
       if (cancelled) return;
-      pc = makePc(); chEv = pc.createDataChannel('ev', { ordered: true }); chSt = pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }); wire(chEv); wire(chSt);
+      pc = await makePc(); chEv = pc.createDataChannel('ev', { ordered: true }); chSt = pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }); wire(chEv); wire(chSt);
       await pc.setLocalDescription(await pc.createOffer()); await gather(pc);
       if (cancelled) return;
       let code = '';
@@ -279,7 +316,7 @@
       if (!r || !r.offer) throw new Error('그런 방이 없어요 · 코드를 다시 확인해 주세요');
       if (r.guest && r.guest !== AUTH.uid) throw new Error('그 방은 이미 찼어요');
       if (Date.now() - (r.at || 0) > 30 * 60000) throw new Error('오래된 방이에요 · 방장이 다시 만들어 주세요');
-      pc = makePc(); pc.ondatachannel = ev => { const ch = ev.channel; if (ch.label === 'ev') chEv = ch; else if (ch.label === 'st') chSt = ch; wire(ch); };
+      pc = await makePc(); pc.ondatachannel = ev => { const ch = ev.channel; if (ch.label === 'ev') chEv = ch; else if (ch.label === 'st') chSt = ch; wire(ch); };
       await pc.setRemoteDescription({ type: 'offer', sdp: r.offer });
       await pc.setLocalDescription(await pc.createAnswer()); await gather(pc);
       if (cancelled) return;
@@ -287,7 +324,7 @@
       S.state = 'link'; S.guest = true; render(); linkWatch();
     } catch (e) { fail(failMsg(e)); }
   }
-  function linkWatch() { clearTimeout(linkT); linkT = setTimeout(() => { if (!S.on && S.state === 'link') fail('연결이 되지 않았어요 · 같은 와이파이나 PC에서 다시 해 보세요 (모바일 데이터는 막힐 때가 있어요)'); }, LINK_MS); }
+  function linkWatch() { clearTimeout(linkT); linkT = setTimeout(() => { if (!S.on && S.state === 'link') fail(linkFailMsg()); }, TURN.list ? LINK_MS + 10000 : LINK_MS); }   // 중계를 거치면 조금 더 걸려요
   function fail(msg) { if (S.host && S.code) roomDel(S.code); if (S.inv) clearInv(S.inv.uid); teardown(); S.note = msg; render(); }   // 방장이 기다리다 실패하면 방 문서도 치워요
   function cancel() { cancelled = true; if (S.host && S.code) roomDel(S.code); if (S.inv) clearInv(S.inv.uid); teardown(); S.note = ''; render(); }
   function teardown() {

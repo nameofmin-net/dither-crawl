@@ -45,7 +45,7 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
     return r;
   };
   // 바위 앞 (화면 왼쪽 아래 비스듬히)에 서요
-  const toRock = () => page.evaluate(() => { const W = BossWake.W, p = G.player; p.x = W.x + 2.7; p.y = W.y + 1.9; p.yaw = Math.atan2(W.y - p.y, W.x - p.x); });
+  const toRock = () => page.evaluate(() => { const W = BossWake.W, p = G.player; p.x = W.x + 2.45; p.y = W.y - .45; p.yaw = Math.atan2(W.y - p.y, W.x - p.x); });
 
   const r0 = await enter(false);
   ok(r0.W, `무너진 사당에 바위·검이 놓임 ${JSON.stringify(r0)}`);
@@ -62,9 +62,12 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
   s = await st(); ok(!s.e.awake && s.e.hp === s.e.max, `가까이·공격해도 안 깸 ${JSON.stringify(s.e)}`);
   await shot('2-sword');
   // 검 뽑기 → 장면
+  const at0 = await page.evaluate(() => [G.player.x, G.player.y]);
   await page.evaluate(() => interactAt().go());
+  await T(60); const at1 = await page.evaluate(() => [G.player.x, G.player.y]);
+  ok(Math.hypot(at1[0] - at0[0], at1[1] - at0[1]) < .05, `검을 쥘 때 누른 자리 그대로 (안 걸어감) ${JSON.stringify({ at0, at1 })}`);
   const marks = { '3-grip': 1.2, '4-yank': 2.4, '5-rumble': 3.4, '6-knock': 4.0, '7-roots': 4.6, '8-break': 5.25, '9-rise': 6.0, 'a-up': 6.95, 'b-intro': 7.9 };
-  let t = 0, cutSeen = false, camSeen = false;
+  let t = 1, cutSeen = false, camSeen = false;
   for (const [n, at] of Object.entries(marks)) { const f = Math.round((at - t) * 60); await T(f); t = at; s = await st(); cutSeen = cutSeen || s.cut; camSeen = camSeen || s.cam; await shot(n); }
   ok(cutSeen && camSeen, '장면 동안 띠·카메라');
   s = await st();
@@ -76,7 +79,7 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
   await page.evaluate(() => respawn(false)); await T(5); s = await st();
   ok(s.ph === 'idle' && s.e.hold && s.e.buried === 1 && !s.e.awake, `죽고 돌아오면 다시 잠듦 ${JSON.stringify(s)}`);
   // 두 번째: 짧은 장면
-  await page.evaluate(() => { const W = BossWake.W, p = G.player; p.x = W.x + 2.7; p.y = W.y + 1.9; }); await T(5);
+  await page.evaluate(() => { const W = BossWake.W, p = G.player; p.x = W.x + 2.45; p.y = W.y - .45; }); await T(5);
   await page.evaluate(() => interactAt() && interactAt().go()); await T(2);
   s = await st(); ok(s.short, '두 번째는 짧은 장면');
   await T(60 * 4.2); s = await st();

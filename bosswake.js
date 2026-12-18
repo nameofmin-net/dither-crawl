@@ -72,7 +72,7 @@
     Object.assign(e, { x, y, bwHold: true, offstage: true, buried: 1, awake: false });
   }
   const guest = () => !!(window.Coop && Coop.on && Coop.guest);
-  const near = () => { const p = G.player; return W && W.ph === 'idle' && p && !G.over && Math.hypot(p.x - W.x, p.y - W.y) < 1.2 * RK + 1.1 ? W : null; };
+  const near = () => { const p = G.player; return W && W.ph === 'idle' && p && !G.over && Math.hypot(p.x - W.x, p.y - W.y) < RK + .8 ? W : null; };
   // F: 검을 뽑아요 (협동 친구는 방장에게 부탁)
   function use() {
     if (!near()) return;
@@ -88,12 +88,7 @@
     Object.assign(W, { ph: 'pull', t: 0, did: {}, by, crackR: 0, hot: 0, lift: 0, broken: false, sword: null });
     const p = G.player, me = by === 'h' ? !guest() : guest();   // 이 화면의 주인공이 검을 뽑는 사람인가
     W.me = me;
-    if (p) {   // 설 자리: 바위의 화면 왼쪽·오른쪽 앞 중 가까운 쪽 (검이 주인공에 가리지 않게)
-      const sides = [-1, 1].map(sd => Math.atan2(AX[1] * sd * .82 + FW[1] * .57, AX[0] * sd * .82 + FW[0] * .57)), a0 = Math.atan2(p.y - W.y, p.x - W.x);
-      const dA = a => Math.abs(Math.atan2(Math.sin(a - a0), Math.cos(a - a0)));
-      W.a = dA(sides[0]) <= dA(sides[1]) ? sides[0] : sides[1]; W.p0 = [p.x, p.y];
-      const sx = W.x + Math.cos(W.a) * 1.12 * RK, sy = W.y + Math.sin(W.a) * 1.12 * RK; W.walkT = Math.min(.9, .2 + Math.hypot(sx - p.x, sy - p.y) * .12);
-    }
+    if (p) { const a = Math.atan2(p.y - W.y, p.x - W.x); W.a = isFinite(a) ? a : .8; W.p0 = [p.x, p.y]; }   // 누른 자리 그대로 바위 쪽만 봐요 (12/19 사용자: "뽑으면 왜 앞으로 가는거임")
     if (!document.getElementById('bwcss')) { const st = document.createElement('style'); st.id = 'bwcss'; st.textContent = '#fincut.bw .cap { color: #e4f4dc; } #fincut.bw .cap small { color: #8cc6a0; }'; document.head.appendChild(st); }
     finCut(true); const fc = document.getElementById('fincut'); if (fc) fc.classList.add('bw');   // 숲 장면: 독백 글은 이끼빛
   }
@@ -116,12 +111,12 @@
     const S = W.short ? .45 : 1, T = (W.t += dt), say = W.short ? () => {} : (s, h) => finSay(s, h, '무너진 사당');
     const once = (k, at, fn) => { if (T >= at && !W.did[k]) { W.did[k] = 1; fn(); } };
     const e = bossOfRoom(), host = !guest();
-    const tGrip = Math.max(.35 * S, W.walkT || 0), tYank = tGrip + 1.85 * S, tRum = tYank + .8 * S, tKnock = tRum + .7 * S, tRoots = tKnock + .5 * S, tBreak = tRoots + .7 * S, RISE = W.short ? 1.3 : 2, tUp = tBreak + RISE, tEnd = tUp + .35;
-    // 주인공: 이 화면의 사람이 뽑으면 바위 앞으로 걸어가 서고, 땅이 울리면 뒤로 밀려나요
+    const tGrip = .35 * S, tYank = tGrip + 1.85 * S, tRum = tYank + .8 * S, tKnock = tRum + .7 * S, tRoots = tKnock + .5 * S, tBreak = tRoots + .7 * S, RISE = W.short ? 1.3 : 2, tUp = tBreak + RISE, tEnd = tUp + .35;
+    // 주인공: 이 화면의 사람이 뽑으면 그 자리에서 바위를 보고, 땅이 울리면 뒤로 밀려나요
     if (W.me || Math.hypot(p.x - W.x, p.y - W.y) < 6.5) { p.lockT = Math.max(p.lockT || 0, .15); p.iframe = Math.max(p.iframe || 0, .3); p.vx = p.vy = 0; if (p.chan) p.chan = null; }
     if (W.me) {
-      const stand = [W.x + Math.cos(W.a) * 1.12 * RK, W.y + Math.sin(W.a) * 1.12 * RK];
-      if (T < tKnock) { const u = ease(clamp01(T / Math.max(.01, W.walkT))); p.x = W.p0[0] + (stand[0] - W.p0[0]) * u; p.y = W.p0[1] + (stand[1] - W.p0[1]) * u; p.yaw = W.a + Math.PI; p.walk = u < 1 ? (p.walk || 0) + dt * 6 : 0; }
+      const stand = W.p0;
+      if (T < tKnock) { p.x = stand[0]; p.y = stand[1]; p.yaw = W.a + Math.PI; p.walk = 0; }
       else { const u = EASE.outCubic(clamp01((T - tKnock) / .55)), to = [W.x + Math.cos(W.a) * 7, W.y + Math.sin(W.a) * 7]; if (u < 1) { p.x = stand[0] + (to[0] - stand[0]) * u; p.y = stand[1] + (to[1] - stand[1]) * u; } p.yaw = W.a + Math.PI; }
       if (T >= tYank && T < tKnock) { const k = 1 - clamp01((T - tYank) / .3); p.x += (Math.random() - .5) * .02 * k; }
     }

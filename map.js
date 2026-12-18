@@ -378,7 +378,7 @@ window.generateZone = function (z, seed) {
 // 깊은 틈(지형 장치)은 큰 길을 한 번 가로지르는 짧은 틈이고 양 끝은 바위 속에서 끝나요. 돌려주는 모양은 generateZone과 같아요
 window.generateMaze = function (z, seed) {
   const R = mapRng(seed * 7919 + z * 104729 + 17), Z = ZONES[z], B = MAP_BOUNDS;
-  const CS = 13.5, M0 = 8, WM = 2.6, WS = 2.15, WW = 3.1;   // 격자 칸 · 가장자리 여백 · 반폭(큰 길 · 갈림 굴 · 출구·보스방 길)
+  const CS = 15, M0 = 8, WM = 3.5, WS = 3.1, WW = 3.9;   // 격자 칸 · 가장자리 여백 · 반폭(큰 길 · 갈림 굴 · 출구·보스방 길) — 12/18 넓힘 (예전 13.5 · 2.6 · 2.15 · 3.1)
   const cols = Math.floor((B.x1 - B.x0 - 2 * M0) / CS) + 1, rows = Math.floor((B.y1 - B.y0 - 2 * M0) / CS) + 1, N = cols * rows;
   const ox = B.x0 + (B.x1 - B.x0 - (cols - 1) * CS) / 2, oy = B.y0 + (B.y1 - B.y0 - (rows - 1) * CS) / 2;
   const nodes = [];
@@ -391,6 +391,15 @@ window.generateMaze = function (z, seed) {
   { const seen = new Uint8Array(N), st = [nodes[Math.floor(R() * N)]]; seen[st[0].k] = 1;   // 되돌아가며 파기
     while (st.length) { const v = st[st.length - 1], c = nb(v).filter(w => !seen[w.k]); if (!c.length) { st.pop(); continue; } const w = c[Math.floor(R() * c.length)]; seen[w.k] = 1; join(v, w); st.push(w); } }
   for (const v of nodes) for (const w of nb(v)) if (v.k < w.k && !edges.has(ek(v, w)) && R() < .13) join(v, w);   // 고리
+  // 막다른 굴 없애기 (12/18, 사용자: "모든 길은 연결되어있게, 막다른길 없이"): 길이 하나뿐인 마디는 이웃 마디와 하나 더 이어요.
+  // ok(v, w): 그 굴길을 내도 되는지, end(v): 출구·보스방 길이 붙어 있어 하나뿐이어도 막히지 않는 마디. 이을 데가 없으면 메워요
+  const unDead = (ok, end) => { for (let go = true; go;) { go = false;
+    for (const v of nodes) { if (v.dead || v.adj.length + (end(v) ? 1 : 0) >= 2) continue;
+      const c = nb(v).filter(w => !w.dead && !v.adj.includes(w) && ok(v, w));
+      if (c.length) { const lone = c.filter(w => w.adj.length < 2); join(v, (lone.length ? lone : c)[Math.floor(R() * (lone.length ? lone : c).length)]); }
+      else { v.dead = true; for (const w of [...v.adj]) cutE(v, w); }
+      go = true; } } };
+  unDead(() => true, () => false);
   const rimO = v => [v.i === 0 && [-1, 0], v.i === cols - 1 && [1, 0], v.j === 0 && [0, -1], v.j === rows - 1 && [0, 1]].filter(Boolean);
   const bfs = s => { const d = new Int32Array(N).fill(-1), pr = new Int32Array(N).fill(-1), q = [s]; d[s.k] = 0;
     for (let h = 0; h < q.length; h++) for (const w of q[h].adj) if (d[w.k] < 0 && !w.dead) { d[w.k] = d[q[h].k] + 1; pr[w.k] = q[h].k; q.push(w); } return { d, pr }; };
@@ -425,7 +434,9 @@ window.generateMaze = function (z, seed) {
     P = pathTo(pr, door);
   }
   { const { d } = bfs(S); for (const v of nodes) if (d[v.k] < 0) { v.dead = true; for (const w of [...v.adj]) cutE(v, w); } }   // 닿지 않는 굴은 메워요
-  const onP = new Set(); for (let k = 1; k < P.length; k++) onP.add(ek(P[k - 1], P[k]));
+  { const pEnd = P[P.length - 1], keep = v => v === S || v === pEnd;   // 보스방 둘레를 지우며 새로 생긴 막다른 굴도 (들어온 곳·끝 마디는 출구·보스방 길이 있어요)
+    unDead(room ? (v, w) => GEO.segD(room.x, room.y, v, w) >= BOSS_ROOM_R + WS + 4 : () => true, keep); }
+  const onP = new Set(), onPv = new Set(P); for (let k = 1; k < P.length; k++) onP.add(ek(P[k - 1], P[k]));
   // 굴방: 큰 길을 고르게 나눠 여덟 (보스면 일곱 + 보스방), 막다른 굴 끝·갈림목 몇 곳엔 작은 굴방
   const clearings = [], mainOn = bossEnd ? n - 1 : n;
   const kg = P.length >= 9 ? 3 + Math.floor(R() * (P.length - 8)) : -1;   // 깊은 틈이 지나갈 굴길(P[kg] → P[kg+1]): 그 두 마디엔 굴방을 두지 않아요
@@ -434,7 +445,7 @@ window.generateMaze = function (z, seed) {
     if (m > 0 && m < mainOn - 1) for (let d = 0; d < P.length; d++) { const k1 = at0 + (d & 1 ? -1 : 1) * ((d + 1) >> 1); if (k1 > 0 && k1 < P.length - 1 && k1 !== kg && k1 !== kg + 1 && !P[k1].cl) { at0 = k1; break; } }
     const v = P[at0];
     if (v.cl) continue;
-    const r = m === 0 ? 6 : bossEnd && m === n - 2 ? 4.6 : m === n - 1 ? 6 : 5 + R() * 1.8;
+    const r = m === 0 ? 6.6 : bossEnd && m === n - 2 ? 5.2 : m === n - 1 ? 6.6 : 5.6 + R() * 1.8;   // (12/18 넓힌 굴길에 맞춰 조금 키움)
     v.cl = { x: v.x, y: v.y, r, main: clearings.length }; clearings.push(v.cl);
   }
   while (clearings.length < mainOn) { const c = clearings[clearings.length - 1]; clearings.push({ x: c.x, y: c.y, r: c.r, main: clearings.length }); }   // (마디가 모자라 겹치면, 쓰이진 않음)
@@ -442,9 +453,10 @@ window.generateMaze = function (z, seed) {
   const first = clearings[0], last = clearings[n - 1];
   const deadEnds = [];
   for (const v of nodes) {
-    if (v.dead || v.cl || v === S || v === E) continue;
-    if (v.adj.length === 1 && R() < .75) { v.cl = { x: v.x, y: v.y, r: 3.5 + R() * 1.3, pocket: true }; clearings.push(v.cl); deadEnds.push(v.cl); }
-    else if (v.adj.length >= 3 && R() < .18) { v.cl = { x: v.x, y: v.y, r: 4 + R() * 1.2, pocket: true }; clearings.push(v.cl); }
+    if (v.dead || v.cl || v === S || v === E || onPv.has(v)) continue;
+    // 막다른 굴이 없어서 (12/18) 상자·볼거리·숨은 정예를 두던 끝 굴방은 큰 길 밖 굽이 굴방(길 둘)으로: 지나가는 길 옆 넓은 굴방
+    if (v.adj.length === 2 && R() < .3) { v.cl = { x: v.x, y: v.y, r: 4.6 + R() * 1.3, pocket: true }; clearings.push(v.cl); deadEnds.push(v.cl); }
+    else if (v.adj.length >= 3 && R() < .18) { v.cl = { x: v.x, y: v.y, r: 5 + R() * 1.2, pocket: true }; clearings.push(v.cl); }
   }
   // 굴길: 마디 사이를 세 토막으로 살짝 굽혀요
   const paths = [], edgeSegs = new Map();
@@ -507,7 +519,7 @@ window.generateMaze = function (z, seed) {
   const chests = [];
   const tier = () => { const t = R(); return t < .01 ? 4 : t < .04 ? 3 : t < .11 ? 2 : t < .27 ? 1 : 0; };
   const putChest = c => { const a = R() * 6.283, d = c.r * .45; chests.push({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d, tier: tier(), yaw: R() * 6.283 }); };
-  for (const c of deadEnds) if (R() < .3) putChest(c);
+  for (const c of deadEnds) if (R() < .2) putChest(c);
   for (const c of clearings) if (c.main > 0 && c.main < n - 1 && !c.cut && R() < .06) putChest(c);
   if (!chests.length && deadEnds.length) putChest(deadEnds[Math.floor(R() * deadEnds.length)]);
   const lanterns = [{ x: first.x - 2, y: first.y - 2.4 }, lanternMid];

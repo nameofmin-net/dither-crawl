@@ -2762,6 +2762,7 @@ function setupBossDoor() {
   DOOR_A = [g.x - p[0] * (GATE_HS + .3), g.y - p[1] * (GATE_HS + .3)]; DOOR_B = [g.x + p[0] * (GATE_HS + .3), g.y + p[1] * (GATE_HS + .3)];
   G.door = { g, st: gateStyle(), boss: boss || null, state: boss ? 'shut' : 'open', t: boss ? 0 : 1, lit: boss ? 0 : GATE_FIRES.length, litT: 0, wasOut: false };
   DOOR_SHUT = !!boss;
+  if (window.BossWake) BossWake.setup();   // 무너진 사당: 보스는 땅속에, 바위틈엔 검 (bosswake.js)
 }
 const nearDoor = () => { const D = G.door, p = G.player; return D && p && !G.over && D.state === 'shut' && Math.hypot(D.g.x - p.x, D.g.y - p.y) < 3.8 ? D : null; };
 function openDoor() {
@@ -5576,6 +5577,7 @@ function interactAt() {
     const m = nearMerch(); if (m) return at('merch', m, m.x, m.y, () => openMerch(m), 'talk', '거래');
   }
   const dr = nearDoor(); if (dr) return at('door', dr, dr.g.x, dr.g.y, () => openDoor());
+  const bw = window.BossWake && BossWake.near(); if (bw) return at('bwake', bw, bw.x, bw.y, () => BossWake.use(), 'hand', '검 뽑기');   // 바위틈의 검 (bosswake.js)
   const sh = nearShip(); if (sh) return at('ship', sh, sh.x, sh.y, () => useShip(), 'hand', '출항');
   const fe = nearFerry(); if (fe) return at('ferry', fe, fe.x, fe.y, () => useFerry(), 'hand', '배 타기');
   const po = nearPortal(); if (po) return at('portal', po, po.x, po.y, () => usePortal(), 'hand', '등불 문');
@@ -17515,7 +17517,7 @@ function update(dt) {
     const HZA = window.Coop && Coop.on && Coop.hzOpen(false);   // 협동: 내 둘레에 떨어지는 보스방 낙하물·협곡 낙석·첨탑 낙뢰는 친구 화면에도
     arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt);
     if (HZA) Coop.hzClose();
-    doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt); if (window.dragonFxTick) dragonFxTick(dt);
+    doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt); if (window.dragonFxTick) dragonFxTick(dt); if (window.BossWake) BossWake.tick(dt);
   }
 
   // player movement
@@ -17656,6 +17658,7 @@ function update(dt) {
     if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }   // 이번 프레임에 내가 쓰러졌으면 그대로 (다음 몹 차례에 되살아나지 않게)
     if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
     if (e.net) { Coop.mobTick(e, dt); continue; }   // 협동 친구 쪽: 방장이 보내는 자리를 따라갈 뿐 AI는 없어요
+    if (e.bwHold) { e.awake = false; continue; }   // 땅속에서 잠든 보스: 바위틈의 검을 뽑아야 깨요 (bosswake.js)
     const tg = CO ? Coop.target(e, p) : p; if (tg !== p) { G.player = tg; G.over = false; }
     const dx = tg.x - e.x, dy = tg.y - e.y, dist = Math.hypot(dx, dy) + (tg.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
     // packs sleep until you come close or hit one of them, then the whole pack wakes
@@ -22702,8 +22705,9 @@ function drawBoss(e) {
   const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
   const S0 = bossEase(e, ordunPose(e, t, B), B.dt), walk = S0.walk, ph = t * 3.1, bob = Math.abs(Math.sin(ph)) * .07 * walk;
   // 몸 좌표 (앞 f, 옆 s, 높이 h) → 세상: hunched forward from the hips, a slump folds it down, dying sinks it into the ground
+  const bur = (e.buried || 0) * 8;   // 땅속에서 잠든 동안·일어서는 동안 (bosswake.js): 몸을 땅 밑으로 내려 그려서 땅 깊이에 가려져요
   const L3 = (f, s, h) => { if (h > 1.1) f += S0.lean * (h - 1.1); const m = Math.min(1, h / 1.2); h += (bob - S0.slump * .38) * m; if (k < 1) h *= k;
-    return [e.x + (fx * f + sx * s) * Z, e.y + (fy * f + sy * s) * Z, h * Z]; };
+    return [e.x + (fx * f + sx * s) * Z, e.y + (fy * f + sy * s) * Z, h * Z - bur]; };
   const dull = c => [c[0] * .55 + 44, c[1] * .55 + 46, c[2] * .55 + 40];
   const C = c => fl ? FLASH : c, G_ = c => fl ? FLASH : warn ? MOSS_ANGRY : groggy ? dull(c) : c;
   const ball = (p, r, c, m = 'solid') => sphere(p[0], p[1], p[2], r * Z * k, c, fl ? 'solid' : m);
@@ -22712,7 +22716,8 @@ function drawBoss(e) {
   const bark = C(OD_BARK), barkD = C(OD_BARK_D), barkL = C(OD_BARK_L), stone = C(OD_STONE), stoneD = C(OD_STONE_D), moss = j => G_(OD_MOSS[j]), leaf = j => G_(OD_LEAF[j]);
   const pMoss0 = rgb(...moss(0)), pMoss1 = rgb(...moss(1)), pBarkD = rgb(...barkD), pDark = rgb(28, 24, 20);
   const eyeC = fl ? FLASH : warn ? [255, 90, 60] : groggy ? [96, 84, 66] : EYE_GLOW0, runeC = rgb(...(warn ? [255, 110, 80] : groggy ? [90, 120, 116] : OD_RUNE.map(v => v * (.75 + .25 * Math.sin(t * 3)))));
-  if (!dead) { castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.6, 2, 0); }
+  if (e.buried >= .999) return;   // 다 묻혀 있으면 그릴 게 없어요
+  if (!dead && bur < 2) { castShadow(e.x, e.y, 2.8 - bur, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.6, 2, 0); }
 
   // 다리: twisted root legs (two strands wound round each), feet that claw the ground with splayed roots
   for (const sd of [-1, 1]) {
@@ -22803,7 +22808,7 @@ function drawBoss(e) {
     ball(c, .19, leaf(sd > 0 ? 1 : 0), 'moss'); ball(d, .14, leaf(sd > 0 ? 2 : 1), 'moss'); ball(f2, .13, leaf(sd > 0 ? 0 : 3), 'moss'); ball(HP(-.45, sd * .82, 1.15), .13, leaf(1), 'moss');
   }
   // 반딧불이: now and then a mote of light drifts up off the moss
-  if (!fl && !dead && !STILL && Math.random() < .12) bodySpark(L3(-.3 + Math.random() * .6, (Math.random() - .5) * 2, 2.4 + Math.random()), [210, 244, 130], .5, .5);
+  if (!fl && !dead && !STILL && !bur && Math.random() < .12) bodySpark(L3(-.3 + Math.random() * .6, (Math.random() - .5) * 2, 2.4 + Math.random()), [210, 244, 130], .5, .5);
 }
 const ROBE = [56, 74, 80], ROBE_HEM = [100, 124, 122], KEEPER_EYE = [190, 255, 236];
 // 등대지기 망령 하르벤 (12/2 새로): 가라앉은 등대를 떠나지 못한 등대지기. 빛바랜 겨자색 방수 외투와 처진 챙모자(사우웨스터),
@@ -24266,6 +24271,7 @@ function draw() {
   drawSpikes();
   if (MAP.nm && window.Nightmare) Nightmare.drawWorld();   // 악몽 보스: 솟는 촉수·광선·사슬·봉인 (nightmare.js)
   if (window.Doom) Doom.drawProps();   // 즉사기: 선돌·금화 더미·운석·고치 (doom.js)
+  if (window.BossWake) BossWake.draw();   // 무너진 사당: 이끼 낀 바위·검·봉인 룬·번지는 금 (bosswake.js)
   drawArrowBodies();
   for (const l of G.lobs) {
     const k = l.t / l.T, x = lerp(l.x0, l.x1, k), y = lerp(l.y0, l.y1, k), z = .6 + Math.sin(k * Math.PI) * 2.2;
@@ -24456,6 +24462,7 @@ function drawLabelsIn() {
       const q = project(gd.g.x, gd.g.y, 5.4), [x, y] = toScreen(q.sx, q.sy);
       want.set('door', { x, y, elite: true, text: `${nearDoor() ? 'F: ' : ''}${gd.st.kind === 'seal' ? '봉인 풀기' : gd.st.kind === 'web' ? '거미줄 찢기' : '문 열기'} · ${gd.st.name}` });
     }
+    if (window.BossWake) BossWake.label(want, p);   // 「F: 검 뽑기」 (bosswake.js)
     const pq = portalSpot();
     if (pq && Math.hypot(pq.x - p.x, pq.y - p.y) < 7) {
       const q = project(pq.x, pq.y, 2.5), [x, y] = toScreen(q.sx, q.sy), near = nearPortal();

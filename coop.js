@@ -781,7 +781,7 @@
 
   // ---- 몹 거울 ----
   // 숫자는 소수 둘째 자리까지. 고르게 변하는 값(타이머·걸음·자리·방향)은 기울기(초당)를 같이 보내 친구 쪽이 이어 가고, 그 예상에서 벗어날 때만 다시 보내요
-  const SKIP = new Set(['x', 'y', 'uid', 'hx', 'hy', 'net', 'netDie', 'pal', 'affix', 'coopTg', 'hitSet', 'yard', 'lastHit', 'flT', 'stT']);   // flT·stT: 방장 길찾기 시계
+  const SKIP = new Set(['x', 'y', 'uid', 'hx', 'hy', 'net', 'netDie', 'pal', 'affix', 'aura', 'bfm', 'bfBar', 'bfBarCd', 'coopTg', 'hitSet', 'yard', 'lastHit', 'flT', 'stT']);   // flT·stT: 방장 길찾기 시계
   const numArr = v => Array.isArray(v) && v.length <= 24 && v.every(x => typeof x === 'number' ? isFinite(x) : !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length <= 8 && Object.values(x).every(y => typeof y === 'number' && isFinite(y)));
   const EXACT = new Set(['hp', 'maxHp', 'gauge', 'lvl', 'stage']);   // 그대로 (기울기 없음: 체력은 친구 쪽이 'hit'로 셈)
   const FIX = { flash: 1, hitFrz: 1, upT: 1 };   // 친구 쪽 mobTick이 스스로 0까지 줄이는 값 (친구가 때려도 켜져서 기울기 대신)
@@ -822,7 +822,7 @@
     return n ? out : null;
   }
   const spawnKind = e => e.type === 'elite' || e.type === 'boss' ? e.type : (e.dn || e.alias || e.type);
-  function fullOf(e) { e._last = {}; if (!e._ni) e._ni = S.ni = (S.ni | 0) + 1; const f = fieldsOf(e, e._last, G.time) || {}; delete f.x; delete f.y; return { u: e.uid, n: e._ni, k: spawnKind(e), x: q2(e.x), y: q2(e.y), lvl: e.lvl, pal: e.pal || null, affix: e.affix || null, f }; }
+  function fullOf(e) { e._last = {}; if (!e._ni) e._ni = S.ni = (S.ni | 0) + 1; const f = fieldsOf(e, e._last, G.time) || {}; delete f.x; delete f.y; return { u: e.uid, n: e._ni, k: spawnKind(e), x: q2(e.x), y: q2(e.y), lvl: e.lvl, pal: e.pal || null, affix: e.affix || null, aura: e.aura || null, f }; }
   function spawnFrom(en) {
     if (byUid(en.u)) return;
     const n0 = G.enemies.length;
@@ -830,7 +830,7 @@
     else try { spawnEnemy(en.k, en.x, en.y, en.lvl); } catch (e) { try { spawnEnemy(en.f.type || 'horn', en.x, en.y, en.lvl); } catch (e2) { return; } }
     if (G.enemies.length === n0) return;
     const e = G.enemies[G.enemies.length - 1];
-    unpack(e, en.f); Object.assign(e, en.f); e.uid = en.u; if (en.n) NI.set(en.n, e); e.x = e._tx = en.x; e.y = e._ty = en.y; e._tyaw = e.yaw; e.net = true; e.pal = en.pal; e.affix = en.affix || e.affix; e._hpL = e.hp; e._gL = e.gauge || 0; if (e.awake) e._intro = 1;
+    unpack(e, en.f); Object.assign(e, en.f); e.uid = en.u; if (en.n) NI.set(en.n, e); e.x = e._tx = en.x; e.y = e._ty = en.y; e._tyaw = e.yaw; e.net = true; e.pal = en.pal; e.affix = en.affix || e.affix; e.aura = en.aura || e.aura; e._hpL = e.hp; e._gL = e.gauge || 0; if (e.awake) e._intro = 1;
     if (e.ev && S.synced) evShow(e);
   }
   function evShow(e) {   // 방장 쪽에 막 나타난 특수 몹: 친구 화면에도 같은 알림

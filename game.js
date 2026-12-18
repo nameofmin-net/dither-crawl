@@ -3470,6 +3470,8 @@ function migrateXp(c) {
   if (L >= 60) { c.xp = 0; if (tot > 0) { const P = c.para || (c.para = { lv: 0, xp: 0, pts: {} }); P.xp += tot; while (P.xp >= paraNeed(P.lv)) { P.xp -= paraNeed(P.lv); P.lv++; } P.xp = Math.round(P.xp); } }
   else c.xp = Math.round(tot);
 }
+// 12/18 사용자: "균열 초기화좀 1층으로 모두"(보스 체력이 층마다 세진 날) — 캐릭터의 C.riftRst가 이 값과 다르면 한 번 최고 층을 0으로(다시 하려면 1 올리기). 조각은 그대로
+const RIFT_RESET = 1;
 function loadCharacter() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -3479,6 +3481,7 @@ function loadCharacter() {
       for (const it of [...Object.values(c.equip), ...c.bag, ...(c.stash || []), ...(c.stashTabs || []).flat()]) if (it) uqEnsure(it);   // 12/10 고유 옵션: 예전 고유(고정 수치)를 정해진 줄로, 예전 값 아래로는 안 내려가게
       if (!c.seeds || c.mapV !== MAP_V) { c.seeds = newSeeds(); c.mapV = MAP_V; }   // 12/1 길 짜는 법이 바뀜: 예전 씨앗의 등불 문·연 상자 자리는 새 길과 안 맞으니 새 씨앗으로
       if (!c.ways) c.ways = [0];
+      if (c.riftRst !== RIFT_RESET) { if ((c.riftBest || 0) > 0) c.riftSeen = true; c.riftBest = 0; c.riftRst = RIFT_RESET; }   // 균열 기록 초기화(RIFT_RESET): 모두 1층부터, 균열 입구는 열린 채로
       if (!c.mastery) {   // saves from before 숙련도: count everything so far toward the weapon in hand
         const k = (c.equip.main && BASES[c.equip.main.base] && BASES[c.equip.main.base].kind) || 'slash';
         let xp = c.xp || 0; for (let l = 1; l < c.level; l++) xp += 80 * Math.pow(l, 2.25) + 120;

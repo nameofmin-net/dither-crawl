@@ -3745,6 +3745,92 @@ function affixOnDeath(e) {
   }
   burst(e.x, e.y, .6, 20, AFFIX.split.c);
 }
+/* 정예 오라 (12/18, 사용자: "정예몬스터는 버프를 가지고 있음. 이동속도나 공격속도 등등 그 버프는 주변 몬스터들에게 공유한다. 버프 효과들은 플레이어 스킬버프 참고")
+   정예마다 1개(25레벨부터 2개), 이름은 플레이어 스킬 버프(BUFF_INFO)에서. 정예 둘레 AURA_R칸 안의 몹(보스 말고)은 모두 같은 버프를 받아요(같은 버프는 겹치지 않음).
+   auraTick이 매 프레임 몹마다 e.bfm(받는 버프 비트)을 다시 셈 — 협동 친구 쪽도 자리로 똑같이 셈(그림·제가 때린 피해 판정용, 체력 회복·흡혈은 방장만) */
+const AURA_R = 6;
+const AURA = {
+  dash:    { n: '질주',     b: 1,   c: [110, 220, 255], d: '이동 속도 +35%' },
+  haste:   { n: '가속',     b: 2,   c: [255, 214, 80],  d: '공격 속도 +35%' },
+  focus:   { n: '집중',     b: 4,   c: [255, 128, 56],  d: '주는 피해 +25%' },
+  dr:      { n: '피해 감소', b: 8,   c: [178, 192, 220], d: '받는 피해 −25%' },
+  iron:    { n: '금강신',   b: 16,  c: [236, 184, 90],  d: '밀려나지 않고 기절이 절반' },
+  leech:   { n: '흡혈',     b: 32,  c: [236, 56, 90],   d: '때릴 때마다 체력 4% 회복' },
+  breath:  { n: '호흡',     b: 64,  c: [120, 236, 140], d: '1초마다 체력 1.5% 회복' },
+  barrier: { n: '보호막',   b: 128, c: [214, 236, 255], d: '8초마다 최대 체력 12%만큼 보호막' },
+};
+const AURA_IDS = Object.keys(AURA), AURA_BY_BIT = AURA_IDS.map(k => AURA[k]);
+function rollAura(e) {
+  const ban = { swift: 'dash', vamp: 'leech' }, pool = AURA_IDS.filter(k => !(e.affix || []).some(a => ban[a] === k));   // 접두어와 겹치는 건 빼요(빠른 ↔ 질주, 흡혈하는 ↔ 흡혈)
+  e.aura = [];
+  for (let n = e.lvl >= 25 ? 2 : 1; e.aura.length < n && pool.length;) e.aura.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+}
+const auraName = e => e.aura && e.aura.length ? e.aura.map(k => AURA[k].n).join('·') : '';
+const auraBits = e => e.aura ? e.aura.reduce((m, k) => m | AURA[k].b, 0) : 0;
+const auraCols = m => AURA_BY_BIT.filter(a => m & a.b).map(a => a.c);
+function auraTick(dt) {
+  let src = null;
+  for (const e of G.enemies) if (e.aura && e.aura.length && alive(e)) (src || (src = [])).push(e);
+  if (!src && !G.auraWas) return;
+  G.auraWas = !!src; fxLists();
+  for (const o of G.enemies) {
+    const was = o.bfm | 0; let m = 0;
+    if (src && alive(o) && o.type !== 'boss' && !o.yard) for (const e of src) {
+      const bits = auraBits(e);
+      if (e === o) { m |= bits; continue; }
+      const d = Math.hypot(o.x - e.x, o.y - e.y);
+      if (d < AURA_R || ((was & bits) && d < AURA_R + 1)) m |= bits;   // 가장자리에서 깜빡이지 않게 나갈 땐 한 칸 더
+    }
+    o.bfm = m;
+    if (!m && !was) continue;
+    const gain = m & ~was, lose = was & ~m;
+    if (o.awake && gain && !o.aura) { const c = auraCols(gain)[0]; G.fx.push({ type: 'ring', x: o.x, y: o.y, t0: G.time, r: (o.r || .5) + .6, col: c, T: .32, soft: true }); burst(o.x, o.y, .9, 6, c); }   // 오라에 들어섬
+    if (o.awake && lose && alive(o) && !o.aura) burst(o.x, o.y, 1, 4, [150, 146, 140]);   // 버프가 꺼짐
+    if (!m) continue;
+    if (Math.random() < dt * 4) { const cs = auraCols(m), c = cs[Math.floor(Math.random() * cs.length)], a = Math.random() * 6.283, r = (o.r || .5) * .9; G.bits.push({ x: o.x + Math.cos(a) * r, y: o.y + Math.sin(a) * r, z: .2 + Math.random() * .6, vx: 0, vy: 0, vz: 1.6, t: 0, life: .45, big: false, c }); }
+    if (!o.awake || o.net) continue;   // 체력은 방장(혼자면 나)만
+    if ((m & AURA.breath.b) && o.hp < o.maxHp) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * .015 * dt);
+    if (m & AURA.barrier.b) {
+      o.bfBarCd = (o.bfBarCd || 0) - dt;
+      if (o.bfBarCd <= 0) { o.bfBarCd = 8; o.bfBar = Math.round(o.maxHp * .12); G.fx.push({ type: 'ring', x: o.x, y: o.y, t0: G.time, r: (o.r || .5) + .5, col: AURA.barrier.c, T: .35, soft: true }); }
+    }
+  }
+}
+// 바닥: 정예 둘레 오라 고리(도는 점선, 버프 둘이면 두 색이 번갈아)·고리를 따라 퍼지는 물결, 버프를 받는 몹까지 흐르는 점선 (땅 픽셀만)
+function drawAuras() {
+  if (!G.auraWas) return;
+  const t = G.time;
+  // 땅 높이의 점: 그 자리에 더 앞에 선 것(몸·나무·바위)이 있으면 가려지고, 풀·낮은 덤불(.35칸 아래) 위엔 찍혀요
+  const dots = (L, col) => { for (const q of L) { const ix = q.sx | 0, iy = q.sy | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue; const i = iy * W + ix; if (zb[i] <= q.d + .7) pix[i] = col; } };   // 같은 화면 점에서 높이 z인 것은 깊이가 2z 앞: .7 = 높이 .35칸까지
+  for (const e of G.enemies) {
+    if (!e.aura || !e.aura.length || !alive(e)) continue;
+    if (window.CaveDark && CaveDark.on && CaveDark.lit(e.x, e.y) < .2) continue;
+    const q0 = project(e.x, e.y, 0); if (q0.sx < viewX - 200 || q0.sx > viewX + VW + 200 || q0.sy < viewY - 140 || q0.sy > viewY + VH + 140) continue;
+    const cs = e.aura.map(k => AURA[k].c), lit = cs.map(c => rgb(...c)), dim = cs.map(c => rgb(c[0] * .6, c[1] * .6, c[2] * .6));
+    const N = Math.round(AURA_R * 30), spin = t * .25 * (e.uid & 1 ? 1 : -1), rim = cs.map(() => []), body = cs.map(() => []);
+    for (let n = 0; n < N; n++) {   // 도는 점선 고리 (버프 둘이면 두 색이 번갈아)
+      const seg = (Math.floor(n / N * 24 + spin * 24 / 6.283) % 24 + 24) % 24;
+      if (seg & 1) continue;
+      const ci = Math.floor(seg / 2) % cs.length, a = n / N * 6.283;
+      for (const [rr, L] of [[AURA_R, rim], [AURA_R - .06, rim], [AURA_R - .13, body]]) L[ci].push(project(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, .02));
+    }
+    const band = [];   // 고리 안쪽 띠: 가장자리로 갈수록 짙어지는 디더 (오라가 닿는 땅)
+    for (let rr = AURA_R - .14; rr > AURA_R - 1.1; rr -= .12) { const n2 = Math.round(rr * 30), w = (1 - (AURA_R - rr) / 1.1) * .55; for (let n = 0; n < n2; n++) { const a = (n + (rr * 7 % 1)) / n2 * 6.283, q = project(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, .02); if (bayerAt(q.sx | 0, q.sy | 0) < w) band.push(q); } }
+    dots(band, dim[0]);
+    cs.forEach((c, i) => { dots(body[i], dim[i]); dots(rim[i], lit[i]); });
+    const u = (t * .45 + (e.uid % 7) * .13) % 1, wr = .8 + u * (AURA_R - .8), wn = Math.round(wr * 20), wave = [];   // 퍼지는 물결
+    for (let n = 0; n < wn; n++) { const a = n / wn * 6.283, q = project(e.x + Math.cos(a) * wr, e.y + Math.sin(a) * wr, .02); if (bayerAt(q.sx | 0, q.sy | 0) < (1 - u) * .75) wave.push(q); }
+    dots(wave, dim[0]);
+    const bits = auraBits(e), link = cs.map(() => []);
+    for (const o of G.enemies) {   // 버프를 받는 몹까지 흘러가는 점선
+      if (o === e || !(o.bfm & bits) || !alive(o)) continue;
+      const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy); if (d < .8) continue;
+      const st = .36, off = (t * 2.2) % st;
+      for (let s = (e.r || .8) + off, i = 0; s < d - (o.r || .5); s += st, i++) { const q = project(e.x + dx / d * s, e.y + dy / d * s, .02); link[i % cs.length].push(q, { sx: q.sx + 1, sy: q.sy, d: q.d }); }
+    }
+    cs.forEach((c, i) => dots(link[i], lit[i]));
+  }
+}
 // 밸런스 점검(12/2): 보스 체력은 레벨이 오를수록 더 붙어요. 능력치 포인트(레벨마다 공격력 +4~5%)·강화·등급·숙련도·치명이 곱해져서
 // 플레이어 힘이 몹 체력 곡선보다 빨리 커, 같은 레벨 보스를 평타 몇 대에 잡았어요(Lv15 약 25대 → Lv58 약 6대).
 // Lv12까지는 그대로, 그 뒤 레벨마다 +7.5%: 레벨에 맞는 장비(에픽·강화 레벨/4)로 지역 보스 평타 약 30대, 마지막 보스 약 45대
@@ -3782,7 +3868,7 @@ function spawnEnemy(type, x, y, L) {
   if (G.rift && type !== 'boss') { const e = G.enemies[G.enemies.length - 1]; e.hp = e.maxHp = Math.round(e.maxHp * riftMul('hp') * riftHpK(G.rift.depth)); }
   if (frost) { const e = G.enemies[G.enemies.length - 1]; if (type === 'fox') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.r = .5; } if (type === 'beetle') { e.hp = e.maxHp = Math.round(e.maxHp * 1.2); e.r = .7; } }
   if (window.DN) DN.spawned(G.enemies[G.enemies.length - 1], type0);   // 새 던전의 몹 (dungeon.js)
-  if (type === 'elite' && !MAP.town && !window.GALLERY) rollAffixes(G.enemies[G.enemies.length - 1]);
+  if (type === 'elite' && !MAP.town && !window.GALLERY) { const el = G.enemies[G.enemies.length - 1]; rollAffixes(el); rollAura(el); }
 }
 // fill the zone with packs: one in each clearing on the trail, some in the side pockets
 function populate() {
@@ -6331,7 +6417,7 @@ function skillHit(e, mult, groggy = 0) { if (!alive(e)) return;
   } wake(e); skFx('hit', e.x, e.y, .8);  dealDamage(e, C.equip.main, mult); if (groggy) addGroggy(e, groggy); crowdHit(e);
   const col = ROLE_C[G.castRole] || '#ffffff'; glint(e.x, e.y, 1 + (e.r || .5) * .6, col, mult >= 2); burst(e.x, e.y, 1, 3, hexRGB(col));
   if (G.curSk && G.curSk.startsWith('sm_') && G.curSk !== 'sm_whirl' && !COOP_GH) { const p = G.player; fsKick(Math.atan2(e.y - p.y, e.x - p.x), Math.min(5, 1.8 + mult * 1.1)); G.hitstop = Math.max(G.hitstop, .05 + Math.min(.06, mult * .015)); G.shake = Math.max(G.shake, .18); grit(e.x, e.y, 3, DIRT, 1); rocks(e.x, e.y, 2, { v: 2.5, vz: 3 }); } }   // 둔기 스킬 (12/11): 맞힐 때마다 묵직하게
-function stunFoe(e, t) { if (!alive(e) || e.type === 'boss') return; e.stun = Math.max(e.stun || 0, e.type === 'elite' ? t * .5 : t); }
+function stunFoe(e, t) { if (!alive(e) || e.type === 'boss') return; e.stun = Math.max(e.stun || 0, (e.type === 'elite' ? t * .5 : t) * (e.bfm & AURA.iron.b ? .5 : 1)); }   // 정예 오라 금강신: 기절 절반
 // 그로기 규칙: elites and bosses fill a gauge; ordinary enemies are stunned for a moment instead
 function addGroggy(e, n) {
   if (!alive(e) || COOP_GH) return;
@@ -6342,7 +6428,7 @@ function addGroggy(e, n) {
     if (e.gauge >= 100) { e.gauge = 100; e.state = 'groggy'; e.t = 4; e.vx = e.vy = 0; setStatus('그로기! 4초 동안 받는 피해 +50%'); sound('groggy'); if (e.type === 'boss') bossStagger(e); }
   } else stunFoe(e, n >= 30 ? 1.5 : 1);
 }
-function shove(e, k) { if (!alive(e) || e.type === 'boss') return; const p = G.player, a = Math.atan2(e.y - p.y, e.x - p.x), m = 1.7 * (e.type === 'elite' ? .4 : 1); e.vx += Math.cos(a) * k * m; e.vy += Math.sin(a) * k * m; if (k * m > 9) fling(e); }
+function shove(e, k) { if (!alive(e) || e.type === 'boss') return; const p = G.player, a = Math.atan2(e.y - p.y, e.x - p.x), m = 1.7 * (e.type === 'elite' ? .4 : 1) * (e.bfm & AURA.iron.b ? .15 : 1); e.vx += Math.cos(a) * k * m; e.vy += Math.sin(a) * k * m; if (k * m > 9) fling(e); }
 // 날려보내기: for a moment it slides far and can't act; slammed into a wall or rock it takes a heavy blow and is stunned
 function fling(e) { if (!alive(e) || e.type === 'boss') return; if (!(e.flungT > 0)) sound('fling', .8); e.flungT = .45; e.stun = Math.max(e.stun || 0, .45); }
 function flungUpdate(e, dt) {
@@ -13957,6 +14043,7 @@ function drawSkillFx() {
     if (e.fearT > 0) for (let k = 0; k < 2; k++) dots.push([(q.sx - 2 + k * 4) | 0, (q.sy - 9 - Math.abs(Math.sin(t * 12 + k)) * 2) | 0]);
     if (e.blindT > 0) for (let k = -3; k <= 3; k++) dots.push([(q.sx + k) | 0, (q.sy - 7) | 0]);
     const marks = [[e.vulnT, [255, 90, 80]], [e.weakT, [170, 170, 180]], [e.slowT, [120, 190, 255]], [e.bleedT, [200, 30, 40]], [e.judgeT, [255, 215, 90]], [e.atkSlowT, [150, 90, 200]], [e.missT, [200, 200, 208]]].filter(m => m[0] > 0);
+    if (e.bfm) auraCols(e.bfm).forEach((c, i, A) => { const x0 = (q.sx - A.length * 2.5 + i * 5 + 1) | 0, y0 = (q.sy - 9 - (Math.sin(t * 4 + i) > .6 ? 1 : 0)) | 0; drawDots([[x0 + 1, y0], [x0, y0 + 1], [x0 + 1, y0 + 1], [x0 + 2, y0 + 1], [x0 + 1, y0 + 2]], rgb(...c)); });   // 정예 오라 버프: 머리 위 색 십자
     marks.forEach(([, c], i) => drawDots([[q.sx - 4 + i * 4, q.sy - 4], [q.sx - 3 + i * 4, q.sy - 4], [q.sx - 4 + i * 4, q.sy - 3], [q.sx - 3 + i * 4, q.sy - 3]].map(([x, y]) => [x | 0, y | 0]), rgb(...c)));
   }
 }
@@ -15475,6 +15562,8 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
     if ((A.blindT || 0) > 0) { burst(p.x, p.y, 1.2, 5, [255, 250, 220]); p.iframe = .2; return; }   // 실명: it swings at nothing
     if (((A.missT || 0) > 0 || (p.smokeT > 0 && Math.hypot(A.x - p.x, A.y - p.y) < 3.6)) && Math.random() < .5) { burst(p.x, p.y, 1.2, 5, [190, 190, 200]); p.iframe = .2; return; }
     if (A.weakT > 0) raw *= 1 - (A.weakK || 0);
+    if (A.bfm & AURA.focus.b) raw *= 1.25;   // 정예 오라 집중
+    if ((A.bfm & AURA.leech.b) && !A.net) { A.hp = Math.min(A.maxHp, A.hp + Math.round(A.maxHp * .04)); burst(A.x, A.y, 1, 6, AURA.leech.c); }   // 정예 오라 흡혈
     affixOnHit(A);
     if (p.wallT > 0) { p.wallT = 0; sound('block'); burst(p.x, p.y, 1.1, 12, [240, 236, 220]); p.iframe = .35; dealDamage(A, C.equip.main, p.wallK || 2); return; }
   }
@@ -15663,6 +15752,8 @@ function dealDamageNow(e, handItem, falloff = 1) {
   if (e.riftShield > 0) { dmg = Math.max(1, Math.round(dmg * .15)); glint(e.x, e.y, 3, '#ffe08a', false); }
   if (window.DN && DN.dmgOut) dmg = DN.dmgOut(e, dmg);   // 약화 저주·피의 의식 (dungeon.js)
   if (e.nm && window.Nightmare) dmg = Nightmare.dmgOut(e, dmg);   // 악몽 보스: 봉인 동안은 0
+  if (e.bfm & AURA.dr.b) dmg = Math.max(1, Math.round(dmg * .75));   // 정예 오라 피해 감소
+  if (e.bfBar > 0) { const ab = Math.min(e.bfBar, dmg - 1); e.bfBar -= ab; dmg -= ab; glint(e.x, e.y, 1 + (e.r || .5) * .6, '#d6ecff', false); if (e.bfBar <= 0) { e.bfBar = 0; burst(e.x, e.y, 1, 12, AURA.barrier.c); } }   // 정예 오라 보호막
   e.hp -= dmg; e.flash = .1;
   if (window.Coop && Coop.on) Coop.onHit(e, dmg, crit);   // 협동: 방장이 때린 건 친구 화면에도
   { const skp = (SKILL_FX[rsk] || {}).pal, skEl = (rn && RUNES[rn].pal) || (['fire', 'cold', 'light'].includes(skp) ? skp : null), share = (fire + cold + light) / Math.max(1, roll);
@@ -15679,7 +15770,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   const tap = b.kind === 'smash' && G.basicHit && !(P0.act && P0.act.kbFull);
   const heavy = (b.kind === 'smash' ? (tap ? SMASH_TAP_KB : 2.2) : b.kind === 'cleave' ? 1.3 : fin ? 2 : hook ? 1.3 : 1) * (crit ? 1.5 : 1) * (1 + (ST.kbBonus || 0)) * (1 + .5 * pasOn('cl_p_weight')) * (pasOn('th_p_arm') ? 1.5 : 1);
   const pair1 = G.basicHit && P0.dgPair && P0.act === P0.dgPair;   // 쌍단검 첫 찌르기(12/9): 조금만 밀어야 곧이어 나가는 왼손도 닿아요
-  const KO = G.kbFrom || G.player, a = Math.atan2(e.y - KO.y, e.x - KO.x), kb = Math.min(tap ? 9 : 1e9, (6 + b.kb * 8) * heavy) * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1) * (pair1 ? .2 : 1) * (KO.kb || 1);   // G.kbFrom: 주인공 말고 다른 데서 친 것(소환한 거신)은 그 자리에서 밀고, 세기 kb
+  const KO = G.kbFrom || G.player, a = Math.atan2(e.y - KO.y, e.x - KO.x), kb = Math.min(tap ? 9 : 1e9, (6 + b.kb * 8) * heavy) * (e.type === 'boss' ? .06 : e.type === 'elite' ? .35 : 1) * (e.bfm & AURA.iron.b ? .15 : 1) * (pair1 ? .2 : 1) * (KO.kb || 1);   // G.kbFrom: 주인공 말고 다른 데서 친 것(소환한 거신)은 그 자리에서 밀고, 세기 kb
   e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb;
   if (e.net && window.Coop) Coop.hitInfo(e, { a, kb, crit, burn: fire > 0 ? fire / 3 : 0, cold: cold > 0, lh: e.lastHit });   // 협동 친구 쪽: 방장에게 보낼 때 밀침·원소·마지막 일격도
   if (kb > 13) fling(e);
@@ -17534,6 +17625,7 @@ function update(dt) {
   if (G.enemies.some(e => e.awake && e.type !== 'boss')) flowUpdate(); else FLOW.on = false;   // 열린 맵 길찾기 격자
   const CO = window.Coop && Coop.on; let coOver = G.over;   // 협동(coop.js): 몹마다 노릴 사람을 고르고, 친구를 노리는 틱 동안만 G.player를 친구 거울로
   const HZW = CO && Coop.host && Coop.hzOpen(true);   // 협동 방장: 몹·보스가 이 루프에서 만든 위험 지대·그림·소리는 친구 화면에도 (두 화면 똑같이)
+  auraTick(dt);   // 정예 오라: 둘레 몹이 받는 버프 (e.bfm)
   for (const e of G.enemies) {
     if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }   // 이번 프레임에 내가 쓰러졌으면 그대로 (다음 몹 차례에 되살아나지 않게)
     if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
@@ -17551,7 +17643,7 @@ function update(dt) {
           for (const o of near) { o.awake = true; o.cd = 1.2 + Math.hypot(o.x - e.x, o.y - e.y) * .12 + Math.random() * .5; o.flash = .15; }
           if (near.length >= 3) { setStatus(`소리를 듣고 주변 무리 ${near.length}마리가 몰려와요!`, 2); sound('growl'); }
         }
-        if (e.type === 'elite') setStatus(`${mobName(e)}(정예 Lv ${e.lvl})이 깨어났다!`);
+        if (e.type === 'elite') setStatus(`${mobName(e)}(정예 Lv ${e.lvl})이 깨어났다!${e.aura && e.aura.length ? ` · 둘레 몬스터에게 ${auraName(e)} 오라를 나눠 줘요` : ''}`);
         if (e.type === 'boss') { e.wokeAt = G.time; G.hitstop = Math.max(G.hitstop, .25); for (let k = 0; k < 3; k++) G.fx.push({ type: 'ring', x: e.x, y: e.y, t0: G.time, r: 1.4 + k * 1.1, col: [255, 220, 170], T: .45 + k * .2, slam: true }); burst(e.x, e.y, .4, 26, [180, 150, 120]); bossIntro(e); bossVoice(e, 'roar', 1.15); sound('heavy'); G.shake = .9; padRumble(.9, .7, 600); G.ashDark = Math.max(G.ashDark || 0, .9); }
       } else { e.flash = Math.max(0, e.flash - dt); continue; }
     }
@@ -17561,7 +17653,7 @@ function update(dt) {
     if (e.upT > 0) e.upT -= dt;   // 띄우기 (격투 어퍼컷·용오름)
     e.slow = Math.max(0, e.slow - dt);
     e.lock = Math.max(0, e.lock - dt);
-    const edt = frz ? 0 : dt * (e.atkSlowT > 0 ? 1 - (e.atkSlowK || 0) : 1) * (e.type === 'boss' && e.awake && alive(e) ? bossTempo(e) : 1);   // 위압·진동 지대: everything it does comes slower; 보스는 더 빠르게
+    const edt = frz ? 0 : dt * (e.atkSlowT > 0 ? 1 - (e.atkSlowK || 0) : 1) * (e.type === 'boss' && e.awake && alive(e) ? bossTempo(e) : 1) * (e.bfm & AURA.haste.b ? 1.35 : 1);   // 정예 오라 가속: 공격 속도 +35%   // 위압·진동 지대: everything it does comes slower; 보스는 더 빠르게
     e.t -= edt;
     if (e.affix) affixTick(e, dt, dist);
     if (e.burn > 0 && alive(e)) {
@@ -17569,7 +17661,7 @@ function update(dt) {
       if (e.burnTick >= .5) { e.burnTick = 0; const d = Math.max(1, Math.round(e.burnDps * .5)); e.hp -= d; addFloater(e.x, e.y, 1.3, d, FIRE_C, false, e, 's'); if (e.hp <= 0) killEnemy(e); }
     }
     tickDebuffs(e, dt); statusFx(e, dt); mobTrick(e, dt);
-    const spd = (e.spdK || 1) * (e.slow > 0 ? .7 : 1) * (e.slowT > 0 ? 1 - (e.slowK || 0) : 1) * enemyTerrain(e, dt);
+    const spd = (e.spdK || 1) * (e.bfm & AURA.dash.b ? 1.35 : 1) * (e.slow > 0 ? .7 : 1) * (e.slowT > 0 ? 1 - (e.slowK || 0) : 1) * enemyTerrain(e, dt);
     if (e.state === 'spawn') { if (e.t <= 0) e.state = restState(e.type); continue; }
     if (e.state === 'dead') continue;
     G.atkE = e;
@@ -22261,7 +22353,7 @@ const fxLive = f => G.time - f.t0 < (f.life || (f.type === 'pillar' ? 1.2 : f.ty
 function drawAttackFx() {
   drawLeapFx(); drawXfx(); drawKickFx(); drawDgTrails();
   drawFxList();
-  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); if (window.Doom) Doom.draw(); if (MAP.nm && window.Nightmare) Nightmare.paint(); drawShard();   // Doom.draw: 즉사기 바닥 (doom.js)
+  drawFxKit(); drawGather(); drawIcicles(); drawSigs(); drawAuras(); if (window.Doom) Doom.draw(); if (MAP.nm && window.Nightmare) Nightmare.paint(); drawShard();   // Doom.draw: 즉사기 바닥 (doom.js)
   drawPxs();
 }
 function drawFxList() {
@@ -24270,7 +24362,7 @@ function drawLabelsIn() {
     const q = project(e.x, e.y, 2.9);
     if (!onView(q)) continue;
     const [x, y] = toScreen(q.sx, q.sy);
-    want.set('e' + e.uid, { x, y, elite: true, color: lvColor(e), text: `${affixName(e)}${ELITE_NAME(e)} · 정예 Lv ${e.lvl}` });
+    want.set('e' + e.uid, { x, y, elite: true, color: lvColor(e), text: `${affixName(e)}${ELITE_NAME(e)} · 정예 Lv ${e.lvl}${e.aura && e.aura.length ? ` · ${auraName(e)} 오라` : ''}` });
   }
   if (window.Coop && Coop.on) Coop.label(want, onView);   // 협동: 친구 이름표
   const ln = G.player && !G.over && !MAP.town ? nearLantern() : -1;

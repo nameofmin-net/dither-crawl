@@ -3763,6 +3763,20 @@ const AURA = {
   barrier: { n: '보호막',   b: 128, c: [214, 236, 255], d: '8초마다 최대 체력 12%만큼 보호막' },
 };
 const AURA_IDS = Object.keys(AURA), AURA_BY_BIT = AURA_IDS.map(k => AURA[k]);
+// 머리 위 아이콘 (5×5, 검은 테두리를 둘러 7×7): 버프마다 모양
+const AURA_ICON = {
+  dash:    ['#.#..', '.#.#.', '..#.#', '.#.#.', '#.#..'],   // >> 빠르게
+  haste:   ['..##.', '.##..', '#####', '..##.', '.##..'],   // 번개
+  focus:   ['..#..', '.###.', '#.#.#', '..#..', '..#..'],   // 위 화살
+  dr:      ['#####', '#####', '#####', '.###.', '..#..'],   // 방패
+  iron:    ['.###.', '#####', '#####', '#####', '.###.'],   // 단단한 몸
+  leech:   ['..#..', '.###.', '#####', '#####', '.###.'],   // 핏방울
+  breath:  ['..#..', '..#..', '#####', '..#..', '..#..'],   // +
+  barrier: ['.###.', '#...#', '#...#', '#...#', '.###.'],   // 둥근 막
+};
+const AURA_ICON_PX = {};
+for (const k in AURA_ICON) { const m = AURA_ICON[k], on = [], rim = []; for (let y = -1; y <= 5; y++) for (let x = -1; x <= 5; x++) { const at = (X, Y) => m[Y] && m[Y][X] === '#'; if (at(x, y)) on.push([x, y]); else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) || at(x - 1, y - 1) || at(x + 1, y + 1) || at(x - 1, y + 1) || at(x + 1, y - 1)) rim.push([x, y]); } AURA_ICON_PX[k] = { on, rim }; }
+const auraPal = c => { const h = v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0'), hx = (k, w) => '#' + [0, 1, 2].map(i => h(c[i] * k + 255 * w)).join(''); return [hx(.18, 0), hx(.4, 0), hx(.7, 0), hx(1, 0), hx(.8, .25), hx(.5, .5), '#ffffff']; };   // 오라 색 → pfx 팔레트
 function rollAura(e) {
   const ban = { swift: 'dash', vamp: 'leech' }, pool = AURA_IDS.filter(k => !(e.affix || []).some(a => ban[a] === k));   // 접두어와 겹치는 건 빼요(빠른 ↔ 질주, 흡혈하는 ↔ 흡혈)
   e.aura = [];
@@ -3776,6 +3790,10 @@ function auraTick(dt) {
   for (const e of G.enemies) if (e.aura && e.aura.length && alive(e)) (src || (src = [])).push(e);
   if (!src && !G.auraWas) return;
   G.auraWas = !!src; fxLists();
+  if (src) for (const e of src) if (e.awake && !e.net && (e.auraFx = (e.auraFx ?? Math.random() * 2) - dt) <= 0) {   // 정예 발밑 룬 고리 (pixelfx, 협동이면 방장 것이 친구 화면에도)
+    const c = AURA[e.aura[(e.auraN = (e.auraN | 0) + 1) % e.aura.length]].c; e.auraFx = 2.6;
+    pfx('rune-circle', e.x, e.y, { r: (e.r || .8) + 1.1, life: 1.1, palette: auraPal(c) });
+  }
   for (const o of G.enemies) {
     const was = o.bfm | 0; let m = 0;
     if (src && alive(o) && o.type !== 'boss' && !o.yard) for (const e of src) {
@@ -3803,35 +3821,38 @@ function auraTick(dt) {
 function drawAuras() {
   if (!G.auraWas) return;
   const t = G.time;
-  // 땅 높이의 점: 그 자리에 더 앞에 선 것(몸·나무·바위)이 있으면 가려지고, 풀·낮은 덤불(.35칸 아래) 위엔 찍혀요
-  const dots = (L, col) => { for (const q of L) { const ix = q.sx | 0, iy = q.sy | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue; const i = iy * W + ix; if (zb[i] <= q.d + .7) pix[i] = col; } };   // 같은 화면 점에서 높이 z인 것은 깊이가 2z 앞: .7 = 높이 .35칸까지
+  // 땅 높이의 점: 그 자리에 더 앞에 선 것(몸·나무·바위)이 있으면 가려지고, 풀·덤불(.6칸 아래) 위엔 찍혀요
+  const dots = (L, col) => { for (const q of L) { const ix = q.sx | 0, iy = q.sy | 0; if (ix < clipX0 || iy < clipY0 || ix > clipX1 || iy > clipY1) continue; const i = iy * W + ix; if (zb[i] <= q.d + 1.2) pix[i] = col; } };   // 같은 화면 점에서 높이 z인 것은 깊이가 2z 앞: 1.2 = 높이 .6칸까지
   for (const e of G.enemies) {
     if (!e.aura || !e.aura.length || !alive(e)) continue;
     if (window.CaveDark && CaveDark.on && CaveDark.lit(e.x, e.y) < .2) continue;
     const q0 = project(e.x, e.y, 0); if (q0.sx < viewX - 200 || q0.sx > viewX + VW + 200 || q0.sy < viewY - 140 || q0.sy > viewY + VH + 140) continue;
     const cs = e.aura.map(k => AURA[k].c), lit = cs.map(c => rgb(...c)), dim = cs.map(c => rgb(c[0] * .6, c[1] * .6, c[2] * .6));
-    const N = Math.round(AURA_R * 30), spin = t * .25 * (e.uid & 1 ? 1 : -1), rim = cs.map(() => []), body = cs.map(() => []);
+    const N = Math.round(AURA_R * 34), spin = t * .25 * (e.uid & 1 ? 1 : -1), rim = cs.map(() => []), body = cs.map(() => []), ink = [], inkC = rgb(16, 12, 18);
     for (let n = 0; n < N; n++) {   // 도는 점선 고리 (버프 둘이면 두 색이 번갈아)
-      const seg = (Math.floor(n / N * 24 + spin * 24 / 6.283) % 24 + 24) % 24;
+      const seg = (Math.floor(n / N * 24 + spin * 24 / 6.283) % 24 + 24) % 24, a0 = n / N * 6.283;
+      ink.push(project(e.x + Math.cos(a0) * (AURA_R + .1), e.y + Math.sin(a0) * (AURA_R + .1), .02), project(e.x + Math.cos(a0) * (AURA_R - .26), e.y + Math.sin(a0) * (AURA_R - .26), .02));   // 검은 테 (땅과 갈라 보이게)
       if (seg & 1) continue;
       const ci = Math.floor(seg / 2) % cs.length, a = n / N * 6.283;
-      for (const [rr, L] of [[AURA_R, rim], [AURA_R - .06, rim], [AURA_R - .13, body]]) L[ci].push(project(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, .02));
+      for (const [rr, L] of [[AURA_R + .03, rim], [AURA_R - .04, rim], [AURA_R - .11, rim], [AURA_R - .19, body]]) L[ci].push(project(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, .02));
     }
     const band = [];   // 고리 안쪽 띠: 가장자리로 갈수록 짙어지는 디더 (오라가 닿는 땅)
-    for (let rr = AURA_R - .14; rr > AURA_R - 1.1; rr -= .12) { const n2 = Math.round(rr * 30), w = (1 - (AURA_R - rr) / 1.1) * .55; for (let n = 0; n < n2; n++) { const a = (n + (rr * 7 % 1)) / n2 * 6.283, q = project(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, .02); if (bayerAt(q.sx | 0, q.sy | 0) < w) band.push(q); } }
+    for (let rr = AURA_R - .3; rr > AURA_R - 1.8; rr -= .11) { const n2 = Math.round(rr * 32), w = (1 - (AURA_R - rr) / 1.8) * .7; for (let n = 0; n < n2; n++) { const a = (n + (rr * 7 % 1)) / n2 * 6.283, q = project(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, .02); if (bayerAt(q.sx | 0, q.sy | 0) < w) band.push(q); } }
     dots(band, dim[0]);
-    cs.forEach((c, i) => { dots(body[i], dim[i]); dots(rim[i], lit[i]); });
-    const u = (t * .45 + (e.uid % 7) * .13) % 1, wr = .8 + u * (AURA_R - .8), wn = Math.round(wr * 20), wave = [];   // 퍼지는 물결
-    for (let n = 0; n < wn; n++) { const a = n / wn * 6.283, q = project(e.x + Math.cos(a) * wr, e.y + Math.sin(a) * wr, .02); if (bayerAt(q.sx | 0, q.sy | 0) < (1 - u) * .75) wave.push(q); }
-    dots(wave, dim[0]);
-    const bits = auraBits(e), link = cs.map(() => []);
+    dots(ink, inkC); cs.forEach((c, i) => { dots(body[i], dim[i]); dots(rim[i], lit[i]); });
+    const u = (t * .45 + (e.uid % 7) * .13) % 1, wr = .8 + u * (AURA_R - .8), wn = Math.round(wr * 28), wave = [];   // 퍼지는 물결
+    for (let n = 0; n < wn; n++) { const a = n / wn * 6.283, q = project(e.x + Math.cos(a) * wr, e.y + Math.sin(a) * wr, .02); if (bayerAt(q.sx | 0, q.sy | 0) < (1 - u) * .95) wave.push(q, { sx: q.sx, sy: q.sy + 1, d: q.d }); }
+    dots(wave, lit[0]);
+    const bits = auraBits(e), link = cs.map(() => []), feet = cs.map(() => []), beads = [];
     for (const o of G.enemies) {   // 버프를 받는 몹까지 흘러가는 점선
       if (o === e || !(o.bfm & bits) || !alive(o)) continue;
       const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy); if (d < .8) continue;
       const st = .36, off = (t * 2.2) % st;
-      for (let s = (e.r || .8) + off, i = 0; s < d - (o.r || .5); s += st, i++) { const q = project(e.x + dx / d * s, e.y + dy / d * s, .02); link[i % cs.length].push(q, { sx: q.sx + 1, sy: q.sy, d: q.d }); }
+      for (let s = (e.r || .8) + off, i = 0; s < d - (o.r || .5); s += st, i++) { const q = project(e.x + dx / d * s, e.y + dy / d * s, .02); const hot = ((s - t * 3) % 1.6 + 1.6) % 1.6 < .3; (hot ? beads : link[i % cs.length]).push(q, { sx: q.sx + 1, sy: q.sy, d: q.d }, { sx: q.sx, sy: q.sy + 1, d: q.d }, { sx: q.sx + 1, sy: q.sy + 1, d: q.d }); }   // 굵은 점선, 정예에서 몹 쪽으로 흰 구슬이 흘러가요
+      const fr = (o.r || .5) + .3;   // 받는 몹 발밑 고리
+      for (let n = 0; n < 22; n++) { const a = n / 22 * 6.283 + t * 1.5; feet[n % cs.length].push(project(o.x + Math.cos(a) * fr, o.y + Math.sin(a) * fr, .02)); }
     }
-    cs.forEach((c, i) => dots(link[i], lit[i]));
+    cs.forEach((c, i) => { dots(link[i], lit[i]); dots(feet[i], lit[i]); }); dots(beads, rgb(255, 255, 240));
   }
 }
 // 밸런스 점검(12/2): 보스 체력은 레벨이 오를수록 더 붙어요. 능력치 포인트(레벨마다 공격력 +4~5%)·강화·등급·숙련도·치명이 곱해져서
@@ -14048,7 +14069,7 @@ function drawSkillFx() {
     if (e.fearT > 0) for (let k = 0; k < 2; k++) dots.push([(q.sx - 2 + k * 4) | 0, (q.sy - 9 - Math.abs(Math.sin(t * 12 + k)) * 2) | 0]);
     if (e.blindT > 0) for (let k = -3; k <= 3; k++) dots.push([(q.sx + k) | 0, (q.sy - 7) | 0]);
     const marks = [[e.vulnT, [255, 90, 80]], [e.weakT, [170, 170, 180]], [e.slowT, [120, 190, 255]], [e.bleedT, [200, 30, 40]], [e.judgeT, [255, 215, 90]], [e.atkSlowT, [150, 90, 200]], [e.missT, [200, 200, 208]]].filter(m => m[0] > 0);
-    if (e.bfm) auraCols(e.bfm).forEach((c, i, A) => { const x0 = (q.sx - A.length * 2.5 + i * 5 + 1) | 0, y0 = (q.sy - 9 - (Math.sin(t * 4 + i) > .6 ? 1 : 0)) | 0; drawDots([[x0 + 1, y0], [x0, y0 + 1], [x0 + 1, y0 + 1], [x0 + 2, y0 + 1], [x0 + 1, y0 + 2]], rgb(...c)); });   // 정예 오라 버프: 머리 위 색 십자
+    if (e.bfm) { const ks = AURA_IDS.filter(k => e.bfm & AURA[k].b), bob = Math.sin(t * 4) > .5 ? 1 : 0, ink = rgb(16, 12, 18); ks.forEach((k, i) => { const x0 = (q.sx - ks.length * 3.5 + i * 7 + 1) | 0, y0 = (q.sy - 14 - bob) | 0, P = AURA_ICON_PX[k]; drawDots(P.rim.map(([x, y]) => [x0 + x, y0 + y]), ink); drawDots(P.on.map(([x, y]) => [x0 + x, y0 + y]), rgb(...AURA[k].c)); }); }   // 정예 오라 버프: 머리 위 아이콘 (검은 테두리)
     marks.forEach(([, c], i) => drawDots([[q.sx - 4 + i * 4, q.sy - 4], [q.sx - 3 + i * 4, q.sy - 4], [q.sx - 4 + i * 4, q.sy - 3], [q.sx - 3 + i * 4, q.sy - 3]].map(([x, y]) => [x | 0, y | 0]), rgb(...c)));
   }
 }

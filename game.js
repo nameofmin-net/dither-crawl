@@ -3933,7 +3933,8 @@ const RIFT_MODS = [
   { id: 'loot', n: '풍요', d: '장비 드롭 +60%' },
   { id: 'xp', n: '깨달음', d: '경험치 +60%' },
 ];
-// 층 깊이에 따른 세기(12/5, 사용자: "조금 더 어려워져도 좋을 것 같고"): 적 체력 ×(1+층×.06)(예전 .04), 적 피해 ×(1+층×.035)(예전 없음) — 만렙에선 레벨이 59에서 멈추니 깊이는 이 둘과 변형으로만 어려워져요. 군주는 (45+층)/30, 문지기는 ×(1+층×.02)
+// 층 깊이에 따른 세기(12/5, 사용자: "조금 더 어려워져도 좋을 것 같고"): 적 체력 ×(1+층×.06)(예전 .04), 적 피해 ×(1+층×.035)(예전 없음) — 만렙에선 레벨이 59에서 멈추니 깊이는 이 둘과 변형으로만 어려워져요.
+// 12/18(사용자: "균열 보스 너무 쉬움… 일반 정예몹들만 피가 많아진거같아"): 군주·문지기도 몹과 같은 riftHpK·단단한 적(riftMul('hp'))을 받음(예전 군주 (45+층)/30, 문지기 ×(1+층×.02)뿐이라 깊은 층에선 수호자 정예와 비슷했음). 군주 바탕은 RIFT_LORD_HP(보스 체력 ×1.5 = 예전 0층 값)
 function riftHpK(d) { return 1 + d * .06; }
 function riftDmgK(d) { return 1 + d * .035; }
 function riftMul(k) {
@@ -3942,6 +3943,7 @@ function riftMul(k) {
 }
 // 5층마다 작은 보스 '균열의 문지기'(12/5, 사용자: "5층마다로 가자"): 5·15·25…층엔 그 층 구역 지역의 원래 보스가 균열 색으로(10층마다는 군주 그대로).
 // 지역 → 보스 id(폭풍 첨탑·별빛 틈·던전 지역은 제 보스가 제 무대(첨탑·틈·배·모래)를 써야 해서 RIFT_WARD_CYCLE 차례). 체력은 그 보스의 RIFT_WARD_HP배(Lv+2), 조각 +10, 고유는 안 떨어뜨림
+const RIFT_LORD_HP = 1.5;
 const RIFT_WARDS = { 0: 'ordun', 1: 'queen', 2: 'redback', 3: 'frost', 4: 'lord', 5: 'ashlord' }, RIFT_WARD_CYCLE = ['ordun', 'queen', 'redback', 'lord', 'frost', 'ashlord'], RIFT_WARD_HP = .6;
 const RIFT_WARD_K = { ordun: {}, queen: { kind: 'brute', r: 1.35 }, redback: { kind: 'redback', r: 1.5 }, frost: { kind: 'frost', r: 1.6 }, lord: { kind: 'redback', r: 1.5 }, ashlord: { kind: 'ashlord', r: 1.6 } };
 const riftWardOf = d => d % 5 === 0 && d % 10 !== 0;
@@ -3972,14 +3974,14 @@ function riftPopulate() {
     spawnEnemy('boss', at[0], at[1], L + 2);
     const e = G.enemies[G.enemies.length - 1];
     Object.assign(e, RIFT_WARD_K[id], { bossId: id, riftBoss: true, riftWard: true, state: 'chase' });
-    e.hp = e.maxHp = Math.round(e.maxHp * (BOSS_HPK[id] || 42) / 30 * RIFT_WARD_HP * (1 + R.depth * .02));
+    e.hp = e.maxHp = Math.round(e.maxHp * (BOSS_HPK[id] || 42) / 30 * RIFT_WARD_HP * riftMul('hp') * riftHpK(R.depth));   // 12/18: 층 깊이·단단한 적을 몹과 똑같이
     at = null;
   }
   if (at && R.depth % 10 === 0) {   // 균열의 군주: every tenth floor one of the great foes comes through, rift-touched
     const K = [{ kind: 'redback', r: 1.5, state: 'chase' }, { kind: 'ashlord', r: 1.6, state: 'chase' }, { kind: 'frost', r: 1.6, state: 'chase' }][(R.depth / 10 - 1) % 3];
     spawnEnemy('boss', at[0], at[1], L + 3);
     const e = G.enemies[G.enemies.length - 1];
-    Object.assign(e, K, { bossId: 'riftlord', riftBoss: true }); e.hp = e.maxHp = Math.round(e.maxHp * (45 + R.depth) / 30);
+    Object.assign(e, K, { bossId: 'riftlord', riftBoss: true }); e.hp = e.maxHp = Math.round(e.maxHp * RIFT_LORD_HP * riftMul('hp') * riftHpK(R.depth));
     at = null;
   }
   if (at) {

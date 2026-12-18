@@ -770,3 +770,4 @@
 - 사용자: "균열 보스 너무 쉬움 지음. 일반 정예몹들만 피가 많아진거같아 층별로". 원인: spawnEnemy의 riftHpK·riftMul('hp')가 type 'boss'를 빼서, 군주(10층마다)는 (45+층)/30, 문지기(5층마다)는 ×(1+층×.02)만 받음 → 50층에서 몹·수호자는 ×4(단단한 적이면 ×6.4)인데 보스는 ×1.9~3.2라 수호자 정예와 비슷.
 - game.js riftPopulate: 문지기·군주도 riftMul('hp')·riftHpK(층)을 곱함(군주 바탕 RIFT_LORD_HP 1.5 = 예전 0층 값). 층이 달라도 보스 ÷ 일반 몹 비가 그대로(만렙 문지기 약 37배·군주 약 66배). 50층 군주 약 590만 → 1,780만(단단한 적 붙은 판). 피해는 원래 hitDamage가 riftDmgK·사나운 적을 받음(그대로). 협동 ×3은 coop.js가 그 위에.
 - 확인: 훈련장에서 startRift(4·5·9·10·20·45·50) 뒤 보스 maxHp ÷ 일반 몹(/tmp 스크립트). train.js dummies 오류는 고치기 전에도 나던 것.
+- 같은 날 사용자: "균열 초기화좀 1층으로 모두" → game.js RIFT_RESET 1: loadCharacter에서 c.riftRst가 다르면 한 번 riftBest 0(다녀온 적 있으면 riftSeen을 켜서 입구는 열린 채), 조각은 그대로. 다시 초기화하려면 1 올리기.

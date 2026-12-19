@@ -212,6 +212,34 @@ html.touch #panels #sheet .hero .hn { flex: none; } html.touch #panels #sheet .h
 html.touch #panels #sheet .hcp b { font-size: 15px; line-height: 15px; }
 html.touch #panels #sheet .hero .xpb { flex: 1 1 0; min-width: 80px; margin: 0; }
 html.touch #panels #sheet .hero .smoney { flex: none; margin: 0; }
+/* 12/19 열두째(사용자: "스탯창 디자인 전체적으로 더 고도화해봐 스스로"):
+   묶음 제목은 가운데 글 + 양쪽으로 사라지는 청동 줄 끝 마름모(툴팁 구분선과 같은 결), 큰 수치 칸은 그림 + 모서리 청동 꺾쇠 + 그 수치 색의 바닥 빛,
+   공격·방어 줄은 이름과 값 사이 점선(책 목차처럼), 경험치는 띠 없는 불씨 한 빛, 찍기 쪽은 설명이 가리키는 줄에 청동 표시·설명 칸은 버튼 줄 위로 */
+#panels #sheet .sec { display: flex !important; align-items: center; justify-content: center; gap: 10px; padding: 0 !important; border: 0 !important; background: none !important; color: ${INK2} !important; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; letter-spacing: 1px; }
+#panels #sheet .sec::before, #panels #sheet .sec::after { content: ''; flex: 1 1 0; height: 5px; background: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23a8916f' d='M2 0h1v1h1v1h1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h1v-1h1z'/%3E%3C/svg%3E\") right center / 5px 5px no-repeat, linear-gradient(90deg, transparent, #6e5c48) left center / calc(100% - 7px) 1px no-repeat; image-rendering: pixelated; }
+#panels #sheet .sec::after { background: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23a8916f' d='M2 0h1v1h1v1h1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h1v-1h1z'/%3E%3C/svg%3E\") left center / 5px 5px no-repeat, linear-gradient(270deg, transparent, #6e5c48) right center / calc(100% - 7px) 1px no-repeat; }
+#panels #sheet .tl { background: radial-gradient(ellipse 80% 70% at 50% 100%, var(--tg, transparent), transparent), #131110 !important; }
+#panels #sheet .tl.atk { --tg: rgba(255,140,90,.11); } #panels #sheet .tl.hp { --tg: rgba(255,96,96,.10); } #panels #sheet .tl.def { --tg: rgba(130,170,255,.10); }
+#panels #sheet .tl::after, #panels #sheet .sdesc::after { content: ''; position: absolute; inset: 3px; pointer-events: none; background: linear-gradient(#7c6650, #7c6650) 0 0 / 6px 1px no-repeat, linear-gradient(#7c6650, #7c6650) 0 0 / 1px 6px no-repeat, linear-gradient(#7c6650, #7c6650) 100% 0 / 6px 1px no-repeat, linear-gradient(#7c6650, #7c6650) 100% 0 / 1px 6px no-repeat, linear-gradient(#7c6650, #7c6650) 0 100% / 6px 1px no-repeat, linear-gradient(#7c6650, #7c6650) 0 100% / 1px 6px no-repeat, linear-gradient(#7c6650, #7c6650) 100% 100% / 6px 1px no-repeat, linear-gradient(#7c6650, #7c6650) 100% 100% / 1px 6px no-repeat; opacity: .9; }
+#panels #sheet .sdesc { position: relative; }
+#panels #sheet .tl span { display: flex; align-items: center; justify-content: center; gap: 4px; color: #a8977d; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 18px; }
+#panels #sheet .tl span .si { margin: 0; vertical-align: 0; }
+#panels #sheet .tl.atk b { text-shadow: 0 2px 0 #000, 0 0 12px rgba(255,140,90,.25); } #panels #sheet .tl.hp b { text-shadow: 0 2px 0 #000, 0 0 12px rgba(255,96,96,.22); } #panels #sheet .tl.def b { text-shadow: 0 2px 0 #000, 0 0 12px rgba(130,170,255,.22); }
+html.touch #panels #sheet .tl span { justify-content: flex-start; }
+#panels #sheet .scol.c2 .r { display: flex; align-items: baseline; gap: 0; }
+#panels #sheet .scol.c2 .r > span { order: 0; color: ${INK3}; white-space: nowrap; }
+#panels #sheet .scol.c2 .r::before { content: ''; order: 1; flex: 1 1 auto; min-width: 6px; margin: 0 5px; border-bottom: 1px dotted rgba(140,123,102,.5); transform: translateY(-3px); }
+#panels #sheet .scol.c2 .r > b { order: 2; white-space: nowrap; }
+#panels #sheet .hero h3 { border: 0 !important; border-image: none !important; padding-bottom: 0 !important; }
+#panels #sheet .xpb { background: #0a0808 !important; border: 1px solid #3a322c !important; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #000 !important; }
+#panels #sheet .xpb i { background: #c4742c !important; box-shadow: inset 0 1px 0 #f0b468, inset 0 -1px 0 #7a3c12, 0 0 6px rgba(230,130,50,.35); }
+#panels #sheet .xpb span { color: #eadcc0 !important; }
+#panels #sheet .srow.sel { background: linear-gradient(90deg, rgba(200,168,104,.12), rgba(200,168,104,0) 75%); box-shadow: inset 2px 0 0 #c8a868; }
+#panels #sheet .scol.c3 { display: flex; flex-direction: column; }
+#panels #sheet .scol.c3 > .sdesc { margin-top: auto !important; }
+#panels #sheet .scol.c3 > .slist:has(+ .sdesc) { margin-bottom: 12px; }
+html.touch #panels #sheet .scol.c3 > .slist:has(+ .sdesc) { margin-bottom: 6px; }
+html:not(.touch) #panels #sheet .srow { height: 46px; }   /* PC: 쪽 높이가 남아서 줄을 넉넉히 */
 #panels #sheet .srow { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 6px; border-bottom: 1px solid rgba(94,79,66,.35); }
 #panels #sheet .srow:hover { background: rgba(200,178,142,.05); }
 #panels #sheet .srow .si { flex: none; }

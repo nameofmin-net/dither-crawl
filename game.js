@@ -24713,7 +24713,7 @@ function renderInv() {
   renderSheet();
 }
 // 능력치 창 도트 아이콘 (9x9, 2배로 그림): 속성 셋과 능력치 넷
-const STAT_ICON_PAL = { k: '#1a0e08', r: '#d8401e', o: '#f08a24', y: '#ffd24a', w: '#fff6c8', c: '#7fd0ff', i: '#eaf6ff', s: '#e2a670', S: '#a06034', g: '#6ec85a', G: '#327832', p: '#e6465a', P: '#961e32', h: '#ffaab4', v: '#aa78f0', l: '#e6d2ff' };
+const STAT_ICON_PAL = { k: '#1a0e08', r: '#d8401e', o: '#f08a24', y: '#ffd24a', w: '#fff6c8', c: '#7fd0ff', i: '#eaf6ff', s: '#e2a670', S: '#a06034', g: '#6ec85a', G: '#327832', p: '#e6465a', P: '#961e32', h: '#ffaab4', v: '#aa78f0', l: '#e6d2ff', I: '#aeb8c8', W: '#f4f0e4', Y: '#b8862a', a: '#b8cce8', b: '#5c7092' };
 const STAT_ICON_ROWS = {
   fire: ['....k....', '...krk...', '..krrk.k.', '..kroorkk', '.kroooork', '.krooyork', 'kroyyyyrk', 'kroywyyrk', '.kkkkkkk.'],
   cold: ['....c....', '.c..c..c.', '..c.c.c..', '...cic...', 'cccciiccc', '...cic...', '..c.c.c..', '.c..c..c.', '....c....'],
@@ -24722,6 +24722,8 @@ const STAT_ICON_ROWS = {
   dex: ['.......kk', '......kgk', '.....kggk', '....kgggk', '...kgGgk.', '..kgGgk..', '.kgGkk...', '.kGk.....', 'kk.......'],
   vit: ['.kk...kk.', 'kphk.kppk', 'kphppppPk', 'kppppppPk', '.kppppPk.', '..kpppk..', '...kPk...', '....k....', '.........'],
   wil: ['....k....', '...kvk...', '...kvk...', '.kkvlvkk.', 'kvvlwlvvk', '.kkvlvkk.', '...kvk...', '...kvk...', '....k....'],
+  dps: ['......kkk', '.....kWIk', '....kWIk.', '.k.kWIk..', 'kykWIk...', '.kYIk....', '.kSYk....', 'kSkkYk...', 'kk..kk...'],   // 12/19: 능력치 창 큰 칸 — 초당 피해(칼)
+  arm: ['.kkkkkkk.', 'kaWaaaabk', 'kWaaaaabk', 'kaaaaaabk', 'kaaaaabbk', '.kaaabbk.', '.kabbbbk.', '..kbbbk..', '...kkk...'],   // 방어도(방패)
 };
 const statIconCache = {};
 function statIcon(id, title = '') {
@@ -24786,7 +24788,7 @@ function renderSheet() {
     <span class="smoney"><img src="${iconURL('gold')}" alt="">${cpFmt(C.gold)}<img src="${iconURL('dust')}" alt="">${cpFmt(C.dust)}</span>
     <div class="xpb" title="${PL ? '전설 ' : ''}경험치 ${cpFmt(xpCur)} / ${cpFmt(xpMax)}"><i style="width:${(xpF * 100).toFixed(1)}%"></i><span>${PL ? `전설 ${PL.lv} · ` : ''}경험치 ${(xpF * 100).toFixed(1)}%</span></div></div>`;
   $('sheet').innerHTML = `<div class="pg pl pinfo">${heroH}<div class="scol c1">
-    <div class="tiles"><div class="tl atk"><span>초당 피해</span>${tb(big(PS.dps), big(ST.dps))}</div><div class="tl hp"><span>최대 체력</span>${tb(cpFmt(PS.maxHp), cpFmt(ST.maxHp))}</div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>방어도</span>${tb(cpFmt(PS.armor), cpFmt(ST.armor))}<small${up(dr, dr0)}>피해 −${dr}%</small></div></div>
+    <div class="tiles"><div class="tl atk"><span>${statIcon('dps')}초당 피해</span>${tb(big(PS.dps), big(ST.dps))}</div><div class="tl hp"><span>${statIcon('vit')}최대 체력</span>${tb(cpFmt(PS.maxHp), cpFmt(ST.maxHp))}</div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>${statIcon('arm')}방어도</span>${tb(cpFmt(PS.armor), cpFmt(ST.armor))}<small${up(dr, dr0)}>피해 −${dr}%</small></div></div>
     <div class="sec">속성</div>
     <div class="elem">
       <span></span>${EL.map(e => `<span class="eh">${statIcon(e, ELEM_NAME[e])}${ELEM_NAME[e]}</span>`).join('')}
@@ -24821,7 +24823,11 @@ function renderSheet() {
     b.addEventListener('pointerdown', ev => { if (ev.button || b.disabled) return; ev.preventDefault(); go(ev.shiftKey); if (!ev.shiftKey) spHold(go); });
     b.addEventListener('click', ev => { if (!ev.detail) go(ev.shiftKey); });
   }
-  for (const r of document.querySelectorAll('#sheet .srow')) r.addEventListener('pointerenter', () => { const d = $('sdesc'); if (d) d.innerHTML = statDescBox(r.dataset.k, main, PS); });
+  // 12/19 열두째: 설명 칸이 가리키는 줄에 청동 표시(.sel) — 올리면 그 줄로 옮겨 감
+  const selK = tab === 'para' ? (PARA.some(t => t.k === spSel) ? spSel : PARA[0].k) : (STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str');
+  const mark = k => { for (const r of document.querySelectorAll('#sheet .srow')) r.classList.toggle('sel', r.dataset.k === k); };
+  mark(selK);
+  for (const r of document.querySelectorAll('#sheet .srow')) r.addEventListener('pointerenter', () => { const d = $('sdesc'); if (d) d.innerHTML = statDescBox(r.dataset.k, main, PS); mark(r.dataset.k); });
   for (const b of document.querySelectorAll('#sheet .spt')) b.addEventListener('click', () => { if (b.disabled || b.classList.contains('on')) return; spTab = b.dataset.t; sound('pick'); renderSheet(); });
   const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
   on('spAuto', spAuto); on('spReset', spReset); on('spApply', spApply);

@@ -188,6 +188,24 @@ html:not(.touch) #panels #sheet .sphead { margin-bottom: 12px; padding-bottom: 8
 #panels #sheet .sptabs .spt.on::after { content: ''; position: absolute; left: 0; right: 10px; bottom: -1px; height: 2px; background: #c8a868; box-shadow: 0 0 6px rgba(200,168,104,.45); }
 #panels #sheet .sptabs .spt:not(:first-child).on::after { left: 10px; }
 #panels #sheet .sptabs .spt.dot::after { content: ''; position: absolute; right: 2px; top: 0; width: 4px; height: 4px; background: #e8c878; box-shadow: 0 0 4px rgba(232,200,120,.8); }
+/* 12/19 열째: 왼쪽 쪽 머리 — 레벨 문장(--dkcrest, darkui.js)·이름·전투력(참고 그림처럼 아이콘 + 푸른 수), 아래 경험치 막대. 큰 전투력 칸은 없앰 */
+#panels #sheet .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; margin: 0 0 8px; }
+#panels #sheet .hero .crest { grid-row: 1; width: 48px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6px; box-sizing: border-box; background: var(--dkcrest) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000); }
+#panels #sheet .hero .crest small { color: #a8916f; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; }
+#panels #sheet .hero .crest b { color: #f0e2c0; font-weight: normal; font-size: 24px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 22px; text-shadow: 0 2px 0 #000; }
+#panels #sheet .hero h3 { margin: 0 !important; }
+#panels #sheet .hcp { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+#panels #sheet .hcp img { width: 24px; height: 24px; image-rendering: pixelated; }
+#panels #sheet .hcp b { color: #8fe0dc; font-weight: normal; font-size: 30px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 26px; text-shadow: 0 2px 0 #000; font-variant-numeric: tabular-nums; }
+#panels #sheet .hero .smoney { grid-column: 3; grid-row: 1; align-self: start; margin-top: 4px; }
+#panels #sheet .hero .xpb { grid-column: 1 / -1; margin-top: 10px; }
+html.touch #panels #sheet .hero { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; padding-right: 96px; }   /* 폰: 넓은 오른쪽 쪽 위 한 줄, 「✕ 닫기」 자리 비움 */
+html.touch #panels #sheet .hero .crest { flex: none; width: 36px; height: 42px; padding-bottom: 4px; } html.touch #panels #sheet .hero .crest small { display: none; }
+html.touch #panels #sheet .hero .crest b { font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
+html.touch #panels #sheet .hero .hn { flex: none; } html.touch #panels #sheet .hcp { margin-top: 2px; } html.touch #panels #sheet .hcp img { width: 12px; height: 12px; }
+html.touch #panels #sheet .hcp b { font-size: 15px; line-height: 15px; }
+html.touch #panels #sheet .hero .xpb { flex: 1 1 0; min-width: 80px; margin: 0; }
+html.touch #panels #sheet .hero .smoney { flex: none; margin: 0; }
 #panels #sheet .srow { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 6px; border-bottom: 1px solid rgba(94,79,66,.35); }
 #panels #sheet .srow:hover { background: rgba(200,178,142,.05); }
 #panels #sheet .srow .si { flex: none; }
@@ -216,8 +234,8 @@ html:not(.touch) #panels #sheet .sphead { margin-bottom: 12px; padding-bottom: 8
 #panels #sheet .sdesc p { margin: 0; color: ${INK3}; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 18px; }
 #panels #sheet .sdesc p.dt { color: ${INK2}; }
 /* 아래 버튼 줄 */
-html:not(.touch) #panels #sheet .pg.pr { display: flex; flex-direction: column; overflow: hidden; }   /* 오른쪽 쪽: 목록만 스크롤, 버튼 줄·안내는 붙어 있음 */
-html:not(.touch) #panels #sheet .pg.pr .scol.c3 { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
+html:not(.touch) #panels #sheet .pg.pspend { display: flex; flex-direction: column; overflow: hidden; }   /* 찍기 쪽(12/19 열째부터 왼쪽): 목록만 스크롤, 머리·버튼 줄·안내는 붙어 있음 */
+html:not(.touch) #panels #sheet .pg.pspend .scol.c3 { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
 #panels #sheet .spbar { flex: none; display: flex; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(168,145,111,.6) 20% 80%, transparent) 1; }
 #panels #sheet .spbar button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 6px !important; }
 #panels #sheet .spbar #spApply { flex: 1.4 1 0; border-image-source: var(--bkbtng) !important; color: #1e1408 !important; text-shadow: 0 1px 0 rgba(240,226,196,.5); box-shadow: 0 4px 0 -1px #3a2c18, 0 5px 0 -1px #000 !important; }
@@ -226,7 +244,6 @@ html:not(.touch) #panels #sheet .pg.pr .scol.c3 { flex: 1 1 auto; min-height: 0;
 @keyframes spflash { 0% { background: rgba(232,200,120,.3); } 100% { background: transparent; } }
 html.touch #panels #sheet .spbar { margin-top: 6px; padding-top: 6px; gap: 5px; }
 html.touch #panels #sheet .spbar button { min-height: 0; height: 30px; white-space: nowrap; }
-html.touch #panels #sheet .scol.c3 > .sphead:first-child { margin-right: 96px; }   /* 폰 「✕ 닫기」 자리 비움 */
 html.touch #panels #sheet .sdesc { margin-top: 6px; min-height: 0; padding: 4px 8px 5px; }
 /* 12/19 아홉째: 폰은 세로가 짧아 스크롤 없이 — 주 능력치 줄은 걷고(줄 이름 옆 '주' 표시로), 줄 높이 30, 설명은 이름·1점마다만 한 덩이(합계는 왼쪽 쪽 수치에), 탭 머리 줄은 '남은 포인트' 글을 빼고 수만 */
 html.touch #panels #sheet .spmain { display: none; }
@@ -323,7 +340,6 @@ html:not(.touch) #inv .pg.pl .hint.pc { margin-top: 12px; }
 html:not(.touch) #inv .box > .xbtn, html:not(.touch) #stats .box > .xbtn { top: -30px; right: -66px; }   /* 책 오른쪽 위 바깥(책갈피 위) */
 html:not(.touch) #sheet { width: auto !important; display: flex; align-items: stretch; height: 100%; }
 html:not(.touch) #sheet .pg { width: 428px; }
-html:not(.touch) #sheet .pg.pr .scol.c3 > .sec:first-child { margin-top: 2px; }
 html:not(.touch) #sheet .sfoot { flex: none; margin-top: 10px; }
 
 /* ===== 폰: 화면을 다 쓰는 책, 책갈피 자리만큼 오른쪽을 비움 ===== */
@@ -334,11 +350,10 @@ html.touch #panels .bkt button.bk { width: 70px; height: 58px; padding-left: 24p
 html.touch #panels .bkt button.bk.on { width: 76px; }
 html.touch #inv .box > .pg { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 html.touch #sheet { width: 100% !important; height: 100%; display: flex !important; align-items: stretch; gap: 0; }
-html.touch #sheet .pg.pl { flex: none; width: min(500px, 60%); display: grid; grid-template-columns: minmax(0, 236px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 12px; row-gap: 6px; }
-html.touch #sheet .pg.pl .shd { grid-column: 1 / -1; display: flex; gap: 10px; min-height: 30px; margin: 0; padding-right: 0; }
-html.touch #sheet .pg.pr { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
-html.touch #sheet .pg.pr .scol.c3 { flex: 1 1 0; min-height: 0; }
-html.touch #sheet .pg.pr .scol.c3 > .sec:first-child { margin-right: 96px; }
+html.touch #sheet .pg.pinfo { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 236px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 12px; row-gap: 6px; }
+html.touch #sheet .pg.pspend { flex: none; width: max(40%, calc(100% - 500px)); min-width: 0; display: flex; flex-direction: column; }
+html.touch #sheet .pg.pspend .scol.c3 { flex: 1 1 0; min-height: 0; }
+
 
 /* ===== 상호작용 안내 팝업 (F: …): 어두운 가죽 판 + 청동 테 + 네 귀 금빛 점 + 키 칩 ===== */
 #labels .lbl.act { display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px !important; color: #f6e8c8 !important; font-size: 12px; font-family: Galmuri11, sans-serif;

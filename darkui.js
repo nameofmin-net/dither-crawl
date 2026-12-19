@@ -249,6 +249,42 @@ html.touch body #touchclose:active { background: linear-gradient(#3a3230, #1e1a1
     document.documentElement.style.setProperty('--dkgargL', `url(${gl.toDataURL()})`); document.documentElement.style.setProperty('--dkgargR', `url(${gr.toDataURL()})`);
     for (const id of ['hudbase', 'hudgL', 'hudgR']) if (!document.getElementById(id)) { const d = document.createElement('div'); d.id = id; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); }
   } catch (e) {}
+  // 12/19 다섯째(사용자가 준 참고 그림: 레벨 문장 아래 전투력): 레벨 문장 --dkcrest — 위로 뿔이 솟은 방패, 청동 테(위·왼쪽이 밝음)·검은 안쪽, 수는 HTML 글자로 얹음.
+  //   능력치 책 머리(book.js .hero .crest)와 아래 HUD #hudcrest가 같이 씀(24×28을 화면 2배)
+  function crest() {
+    const W = 24, H = 28, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
+    const inside = (x, y) => { const dx = Math.abs(x + .5 - W / 2), yy = y + .5;
+      if (dx > 11.6) return false;
+      if (yy < 4.5 && !(dx > 8 && yy > (11.6 - dx) * 1.2 - .6)) return yy > 3 && dx < 2.2 && yy > 1.5 + dx;   // 위 가운데 작은 뿔·양 끝 뿔
+      if (yy <= 18) return dx <= 10.6 + (yy < 8 ? (8 - yy) * .25 : 0);
+      return dx <= 10.6 - (yy - 18) * 1.08; };
+    const M = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) M.push(inside(x, y) ? 99 : 0);
+    for (let k = 1; k <= 6; k++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (M[i] !== 99) continue;
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oy]) => { const X = x + ox, Y = y + oy; return X < 0 || Y < 0 || X >= W || Y >= H || M[Y * W + X] === k - 1 || (k === 1 && M[Y * W + X] === 0); });
+      if (nb) M[i] = k; }
+    const BR = [[58, 46, 34], [104, 84, 58], [150, 124, 84], [196, 168, 116], [232, 212, 162]];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, k = M[i]; if (!k) continue; let col;
+      const lit = (W - x) / W * .5 + (H - y) / H * .7;   // 위·왼쪽이 밝음
+      if (k === 1) col = [8, 6, 6];
+      else if (k <= 3) col = BR[Math.max(0, Math.min(4, Math.round(lit * 3.2 + (k === 2 ? .6 : -.4))))];
+      else if (k === 4) col = [10, 8, 8];
+      else { const r = Math.hypot(x + .5 - W / 2, y + .5 - H * .42) / 12; col = [30 - r * 12, 26 - r * 11, 24 - r * 10].map(Math.round); }
+      d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); return c;
+  }
+  try {
+    document.documentElement.style.setProperty('--dkcrest', `url(${crest().toDataURL()})`);
+    if (!document.getElementById('hudcrest')) { const d = document.createElement('div'); d.id = 'hudcrest'; d.innerHTML = '<span class="cr"><small>LV</small><b></b></span><span class="cp" title="전투력"><i></i><b></b></span>'; document.body.appendChild(d); }
+  } catch (e) {}
+  let hudK = '';
+  function hudCp(lv, cp, para, icon) {   // game.js hud()가 부름: 레벨·전투력이 바뀔 때만 글을 바꿈
+    const el = document.getElementById('hudcrest'); if (!el) return;
+    const k = lv + '|' + cp + '|' + para; if (k === hudK) return; hudK = k;
+    el.querySelector('.cr b').textContent = lv; el.querySelector('.cr').title = `레벨 ${lv}${para ? ` · 전설 ${para}` : ''}`;
+    el.querySelector('.cp b').textContent = Math.round(cp).toLocaleString('ko-KR');
+    const i = el.querySelector('.cp i'); if (icon && !i.dataset.s) { i.dataset.s = 1; i.style.backgroundImage = `url(${icon})`; }
+  }
   const HUD = `
 /* 아래 HUD(darkui 넷째): 검은 쇠 판 + 식은 청동 줄, 스킬·물약 칸은 패인 홈 */
 #hudbase, #hudgL, #hudgR { display: none; }
@@ -275,6 +311,19 @@ html:not(.touch) body #keybar b { color: #e0c088; } html:not(.touch) body #keyba
 @media (min-width: 1010px) {   /* 구슬을 잇는 받침판(ui.css 7-2)도 검은 쇠 */
   html:not(.touch) body #skillbar::before { background: linear-gradient(#1f1b1a, #0d0b0b); border-color: #3a322c; box-shadow: inset 0 -1px 0 rgba(200,178,142,.1), 0 1px 0 #000, 0 5px 0 3px rgba(0,0,0,.28); }
 }
+/* 레벨 문장 + 전투력(PC): 경험치 막대 가운데에 문장이 걸치고, 전투력은 그 아래 */
+#hudcrest { display: none; }
+html:not(.touch) body #hudcrest { display: block; position: fixed; z-index: 41; left: 50%; bottom: 8px; width: 0; height: 0; pointer-events: none; }
+html:not(.touch) body #hudcrest .cr { position: absolute; left: -24px; bottom: 18px; width: 48px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6px; box-sizing: border-box;
+  background: var(--dkcrest) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000) drop-shadow(0 0 6px rgba(0,0,0,.6)); pointer-events: auto; }
+html:not(.touch) body #hudcrest .cr small { color: #a8916f; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; }
+html:not(.touch) body #hudcrest .cr b { color: #f0e2c0; font-weight: normal; font-size: 24px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 22px; text-shadow: 0 2px 0 #000; }
+html:not(.touch) body #hudcrest .cp { position: absolute; left: 0; bottom: 4px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 1px 10px 2px; white-space: nowrap; pointer-events: auto;
+  background: linear-gradient(90deg, transparent, rgba(0,0,0,.75) 22%, rgba(0,0,0,.75) 78%, transparent); }
+html:not(.touch) body #hudcrest .cp i { width: 12px; height: 12px; background: center / 12px 12px no-repeat; image-rendering: pixelated; }
+html:not(.touch) body #hudcrest .cp b { color: #8fe0dc; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 18px; text-shadow: 0 1px 0 #000; font-variant-numeric: tabular-nums; }
+html:not(.touch) body #xpbig::after { text-align: left; padding-left: 8px; }   /* 가운데는 문장이 덮어서 글은 왼쪽에 */
+html:not(.touch) body:has(#panels > .open, #menu.open, #achdlg.open, #scene.open, #bossintro.open, #opening.open, #creator.open) #hudcrest, html:not(.touch) body.campwake #hudcrest { visibility: hidden; }
 /* 넓은 화면: 양 끝 가고일 + 둘을 잇는 쇠 받침(스킬바 밑 청동 판 대신) */
 @media (min-width: 1360px) {
   html:not(.touch) body #hudbase { display: block; position: fixed; z-index: 39; left: calc(50% - 548px); width: 1096px; bottom: 10px; height: 62px; pointer-events: none;
@@ -291,5 +340,5 @@ html:not(.touch) body #keybar b { color: #e0c088; } html:not(.touch) body #keyba
 }
 `;
   { const s2 = document.createElement('style'); s2.id = 'darkhudcss'; s2.textContent = HUD; document.head.appendChild(s2); }
-  window.DarkUI = { PAL, refont };
+  window.DarkUI = { PAL, refont, hudCp };
 })();

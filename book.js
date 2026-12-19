@@ -155,6 +155,19 @@ html.touch #panels { background: rgba(4, 3, 4, .94) !important; }
 #panels #sheet .cpw span, #panels #sheet .tl span { color: #a8977d; }
 #panels #sheet .cpw b:not(.up) { color: #e6d3a8; }
 #panels #sheet .cpw small { color: #8c7b66; } #panels #sheet .cpw small i { color: #c4b294; }
+/* 12/19 여덟째(사용자: "여백들도 좀 잘 줘봐"): PC 능력치 쪽 숨 쉴 틈 — 쪽 안 여백·묶음 사이·칸 안쪽·줄 간격을 넓힘(폰은 그대로) */
+html:not(.touch) #sheet .pg { padding: 24px 28px 20px; }
+html:not(.touch) #sheet .shd { row-gap: 10px; margin-bottom: 16px; }
+html:not(.touch) #sheet .xpb { height: 16px; } html:not(.touch) #sheet .xpb span { line-height: 15px; }
+html:not(.touch) #panels #sheet .cpw { margin: 0 0 10px; padding: 11px 14px 10px; row-gap: 4px; }
+html:not(.touch) #sheet .tiles { gap: 10px; margin: 0; }
+html:not(.touch) #panels #sheet .tl { padding: 10px 6px 9px; }
+html:not(.touch) #panels #sheet .tl b { margin-top: 5px; } html:not(.touch) #panels #sheet .tl small { margin-top: 4px; }
+html:not(.touch) #panels #sheet .sec { margin: 22px 0 10px; }
+html:not(.touch) #sheet .elem { row-gap: 7px; padding-top: 2px; }
+html:not(.touch) #sheet .r2 { column-gap: 26px; row-gap: 0; }
+html:not(.touch) #sheet .scol.c2 .r { padding: 3px 0; }
+html:not(.touch) #panels #sheet .sphead { margin-bottom: 12px; padding-bottom: 8px; }
 #panels #sheet .sphead { display: flex; align-items: flex-end; justify-content: space-between; margin: 2px 0 8px; padding-bottom: 6px; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, #a8916f, rgba(122,104,84,.5) 60%, transparent) 1; }
 #panels #sheet .sphead + .slist, #panels #sheet .spmain + .slist { margin-top: 0; }
 #panels #sheet .slist + .sphead { margin-top: 18px; }

@@ -24529,6 +24529,7 @@ function toggleInv(open = !invOpen) {
 function toggleStats(open = !statsOpen) {
   const el = $('stats'); if (!el) return;
   if (!open && statsOpen && spAny()) toast(`<span style="color:#ecd3a0">찍는 중인 능력치가 있어요</span><small>아직 적용 전이에요 · 다시 열어 「적용」을 누르면 찍혀요</small>`, 2.4);   // 12/19: 나눠 본 점수는 창을 닫아도 남음(저장은 안 함)
+  if (open && !statsOpen && !spAny()) spTab = null;   // 새로 열면 탭은 남은 포인트를 보고 다시 고름(능력치 먼저)
   statsOpen = open; G.paused = open || invOpen;
   el.classList.toggle('open', open);
   hideTip();
@@ -24768,6 +24769,10 @@ function renderSheet() {
     const n = spN(k), mine = C.stats[k] || 0, tot = (PS.P ? PS.P[k] : mine + n) || 0, gear = tot - mine - n;
     return `<div class="srow${mainKeys.includes(k) ? ' main' : ''}${n ? ' pend' : ''}" data-k="${k}">${statIcon(k)}<span class="nm">${name}</span><span class="val">${gear > 0 ? `<small title="장비 옵션">+${gear}</small>` : ''}${mine}${n ? `<i>→</i><b>${mine + n}</b>` : ''}</span>${canSpend || n ? btns(k, n, sLeft > 0, 'sp') : ''}</div>`;
   };
+  // 12/19 아홉째(사용자: "둘다 스크롤없이 보이게해줘"): 60레벨이면 능력치·전설을 한 쪽에 쌓지 않고 머리 줄의 두 탭(spTab)으로 — PC·폰 모두 스크롤 없이
+  const tab = C.level >= 60 ? (spTab || (sLeft <= 0 && pLeft > 0 ? 'para' : 'st')) : 'st';
+  const tdot = ks => (ks === 'st' ? sLeft > 0 || spSum(STAT_KS) : pLeft > 0 || spSum(PARA.map(t => t.k))) ? ' dot' : '';
+  const tabs = C.level >= 60 ? `<span class="sptabs"><button type="button" class="spt${tab === 'st' ? ' on' : tdot('st')}" data-t="st">능력치</button><button type="button" class="spt${tab === 'para' ? ' on' : tdot('para')}" data-t="para">전설 ${paraState().lv}</button></span>` : '';
   const head = (title, left, total) => `<div class="sphead"><h4>${title}</h4><div class="spts${total ? '' : ' z'}"><span>남은 포인트</span><b>${total ? left : 0}</b></div></div>`;
   const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar"><button type="button" id="spAuto" ${sLeft > 0 || pLeft > 0 ? '' : 'disabled'}>추천</button><button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
   $('sheet').innerHTML = `<div class="pg pl"><div class="shd"><h3>${C.name || '모험가'} <span class="lvl">Lv ${C.level}</span></h3>
@@ -24797,11 +24802,10 @@ function renderSheet() {
     ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r setr${n >= 2 ? ' on' : ''}"><span>${SETS[k].name}</span><b>${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}${skillModRows()}
     </div></div>
     <div class="pg pr"><div class="scol c3${spFlash ? ' flash' : ''}">
-    ${head('능력치', sLeft, C.statPoints || 0)}
-    <div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
-    <div class="slist">${STAT_INFO.map(srow).join('')}</div>
-    ${paraSheet(pLeft, head, btns)}
-    <div class="sdesc" id="sdesc">${statDescBox(spSel && (STAT_KS.includes(spSel) || PARA.some(t => t.k === spSel)) ? spSel : mainKeys[0] || 'str', main, PS)}</div>
+    ${tab === 'para' ? head(tabs, pLeft, paraFree()) : head(tabs || '능력치', sLeft, C.statPoints || 0)}
+    ${tab === 'para' ? paraSheet(pLeft, btns) : `<div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
+    <div class="slist">${STAT_INFO.map(srow).join('')}</div>`}
+    <div class="sdesc" id="sdesc">${statDescBox(tab === 'para' ? (PARA.some(t => t.k === spSel) ? spSel : PARA[0].k) : (STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str'), main, PS)}</div>
     </div>${bar}
     <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기'}</div></div>`;
   spFlash = 0;
@@ -24811,6 +24815,7 @@ function renderSheet() {
     b.addEventListener('click', ev => { if (!ev.detail) go(ev.shiftKey); });
   }
   for (const r of document.querySelectorAll('#sheet .srow')) r.addEventListener('pointerenter', () => { const d = $('sdesc'); if (d) d.innerHTML = statDescBox(r.dataset.k, main, PS); });
+  for (const b of document.querySelectorAll('#sheet .spt')) b.addEventListener('click', () => { if (b.classList.contains('on')) return; spTab = b.dataset.t; sound('pick'); renderSheet(); });
   const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
   on('spAuto', spAuto); on('spReset', spReset); on('spApply', spApply);
 }
@@ -24823,11 +24828,12 @@ const SKOPT_CSS = '#6fe3cf';
 function skillModRows() {
   return Object.keys(OPTIONS).filter(k => OPTIONS[k].sk && ST[k] > 0).map(k => `<div class="r skm" title="${OPTIONS[k].d}"><span>✦ ${OPTIONS[k].name}</span><b>+${ST[k]}${OPTIONS[k].unit}</b></div>`).join('');
 }
-// 능력치 창 아래: 전설 레벨과 네 갈래(60레벨부터), 능력치와 같은 줄
-function paraSheet(left, head, btns) {
+// 능력치 창 「전설」 탭: 전설 레벨과 네 갈래(60레벨부터), 능력치와 같은 줄
+let spTab = null;   // 60레벨 능력치 쪽 탭 'st' | 'para' (null이면 남은 포인트를 보고 고름)
+function paraSheet(left, btns) {
   if (C.level < 60) return '';
   const P = paraState(), free = paraFree();
-  return head(`전설 레벨 ${P.lv}`, left, free) + `<div class="slist">${PARA.map(t => { const n0 = P.pts[t.k] || 0, d = spN(t.k), can = left > 0 && n0 + d < PARA_CAP;
+  return `<div class="spmain">전설 레벨 <b>${P.lv}</b> <span>레벨마다 1점 · 갈래마다 최대 ${PARA_CAP}</span></div><div class="slist">${PARA.map(t => { const n0 = P.pts[t.k] || 0, d = spN(t.k), can = left > 0 && n0 + d < PARA_CAP;
     return `<div class="srow${d ? ' pend' : ''}" data-k="${t.k}"><i class="pdot" style="--c:${t.c}"></i><span class="nm">${t.n}</span><span class="val">${n0}${d ? `<i>→</i><b>${n0 + d}</b>` : ''}<small class="cap">/${PARA_CAP}</small></span>${free || d ? btns(t.k, d, can, 'pp') : ''}</div>`; }).join('')}</div>`;
 }
 // 아래 설명 칸: 올린(또는 마지막으로 누른) 줄 하나만 — 1점마다 · 지금 합계

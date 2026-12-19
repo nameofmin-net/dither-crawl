@@ -178,6 +178,16 @@ html:not(.touch) #panels #sheet .sphead { margin-bottom: 12px; padding-bottom: 8
 #panels #sheet .spts.z b { color: ${INK3}; }
 #panels #sheet .spmain { margin: 0 0 6px; color: ${INK3}; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
 #panels #sheet .spmain b { color: #d8b878; font-weight: normal; } #panels #sheet .spmain span { margin-left: 4px; opacity: .8; }
+/* 60레벨 머리 줄 두 탭(능력치 | 전설 N): 글자 탭, 고른 쪽은 밝은 잉크 + 아래 청동 줄, 다른 쪽에 찍을 점수·찍는 중이 있으면 청동 점 */
+#panels #sheet .sptabs { display: flex; align-items: flex-end; gap: 4px; margin-bottom: -7px; }
+#panels #sheet .sptabs .spt { position: relative; min-height: 0 !important; height: auto; margin: 0 !important; padding: 2px 10px 7px !important; border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; transform: none !important; color: ${INK3} !important; font-size: 15px !important; font-family: Tangba15, Galmuri14, sans-serif !important; line-height: 15px; text-shadow: 0 1px 0 #000 !important; cursor: pointer; }
+#panels #sheet .sptabs .spt:first-child { padding-left: 0 !important; }
+#panels #sheet .sptabs .spt::before { display: none !important; }
+#panels #sheet .sptabs .spt:hover { color: ${INK2} !important; }
+#panels #sheet .sptabs .spt.on { color: ${INK} !important; cursor: default; }
+#panels #sheet .sptabs .spt.on::after { content: ''; position: absolute; left: 0; right: 10px; bottom: -1px; height: 2px; background: #c8a868; box-shadow: 0 0 6px rgba(200,168,104,.45); }
+#panels #sheet .sptabs .spt:not(:first-child).on::after { left: 10px; }
+#panels #sheet .sptabs .spt.dot::after { content: ''; position: absolute; right: 2px; top: 0; width: 4px; height: 4px; background: #e8c878; box-shadow: 0 0 4px rgba(232,200,120,.8); }
 #panels #sheet .srow { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 6px; border-bottom: 1px solid rgba(94,79,66,.35); }
 #panels #sheet .srow:hover { background: rgba(200,178,142,.05); }
 #panels #sheet .srow .si { flex: none; }
@@ -216,9 +226,17 @@ html:not(.touch) #panels #sheet .pg.pr .scol.c3 { flex: 1 1 auto; min-height: 0;
 @keyframes spflash { 0% { background: rgba(232,200,120,.3); } 100% { background: transparent; } }
 html.touch #panels #sheet .spbar { margin-top: 6px; padding-top: 6px; gap: 5px; }
 html.touch #panels #sheet .spbar button { min-height: 0; height: 30px; white-space: nowrap; }
-html.touch #panels #sheet .srow { height: 34px; }
 html.touch #panels #sheet .scol.c3 > .sphead:first-child { margin-right: 96px; }   /* 폰 「✕ 닫기」 자리 비움 */
-html.touch #panels #sheet .sdesc { margin-top: 8px; min-height: 0; padding: 6px 8px; }
+html.touch #panels #sheet .sdesc { margin-top: 6px; min-height: 0; padding: 4px 8px 5px; }
+/* 12/19 아홉째: 폰은 세로가 짧아 스크롤 없이 — 주 능력치 줄은 걷고(줄 이름 옆 '주' 표시로), 줄 높이 30, 설명은 이름·1점마다만 한 덩이(합계는 왼쪽 쪽 수치에), 탭 머리 줄은 '남은 포인트' 글을 빼고 수만 */
+html.touch #panels #sheet .spmain { display: none; }
+html.touch #panels #sheet .sec { margin: 6px 0 3px !important; } html.touch #panels #sheet .cpw { margin-bottom: 4px; }
+html.touch #panels #sheet .srow { height: 30px; }
+html.touch #panels #sheet .sdesc .dh { display: inline-flex; margin: 0 6px 0 0; vertical-align: top; }
+html.touch #panels #sheet .sdesc .dh .si, html.touch #panels #sheet .sdesc .dh img { display: none; }
+html.touch #panels #sheet .sdesc p { display: inline; line-height: 16px; } html.touch #panels #sheet .sdesc p.dt { display: none; }
+html.touch #panels #sheet .sphead:has(.sptabs) .spts span { display: none; }
+html.touch #panels #sheet .sptabs .spt { padding-bottom: 6px !important; }
 /* 쪽마다 따로 스크롤(얇은 청동 막대) */
 #panels .pg, #panels .pg .scol { scrollbar-width: thin; scrollbar-color: #5e4f42 transparent; }
 /* 책갈피: 오른쪽 쪽 가장자리에서 표지 밖으로 삐죽 나온 천 띠, 끝은 V자로 판 것 */

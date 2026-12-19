@@ -97,7 +97,7 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
       ok((await page.evaluate(() => BossWake.W.meat.join(''))) === '222', '고기 셋이 상에');
       await shot(`${key}-3-ready`); await press(4);
     } else if (key === 'ashlord') {   // 숨을 내쉴 때만 수문
-      const waitB = async (i, want) => { for (let k = 0; k < 400; k++) { if ((await page.evaluate(i => BossWake.CFG.ashlord.breath(BossWake.W, i, G.time), i) > .2) === want) return; await T(2); } };
+      const waitB = async (i, want) => { for (let k = 0; k < 400; k++) { const b = await page.evaluate(i => BossWake.CFG.ashlord.breath(BossWake.W, i, G.time), i); if (want ? b > .2 : b === 0) return; await T(2); } };
       await toDev(0); await waitB(0, false); await page.evaluate(() => interactAt().go()); await T(8); s = await st();
       ok((await page.evaluate(() => BossWake.W.fill[0])) === 0, `숨 참을 때 열면 튕겨 남 「${s.say}」`);
       for (const i of [0, 1, 2]) { await toDev(i); await T(2); if (i === 2) await shot(`${key}-3-ready`); await waitB(i, true); await page.evaluate(() => interactAt().go()); await T(8); }

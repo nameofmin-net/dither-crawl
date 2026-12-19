@@ -23604,7 +23604,7 @@ function updateCamera() {
   const camp = window.Camp && Camp.camAt(), cs = window.creatorScene, q = camp ? camp : cs ? project(p.x, p.y, 1) : ti ? project(p.x + Math.cos(tt * .09) * 7 + 3, p.y + Math.sin(tt * .13) * 5, 1) : BI ? project(BI.x, BI.y, BI.camZ || 1.4) : project(p.x, p.y, 1);
   const want = cs ? [q.sx - VW / 2, q.sy - VH / 2] : [q.sx - VW / 2, q.sy - VH / 2];
   if (!G.cam) G.cam = want.slice();
-  const ease = camp ? .055 : cs ? .08 : ti ? .02 : BI ? .09 : G.camEaseT > 0 ? .04 : .16; if (G.camEaseT > 0) G.camEaseT -= 1 / 60;
+  const ease = camp ? .055 : cs ? .08 : ti ? .02 : BI ? (BI.ease || .09) : G.camEaseT > 0 ? .04 : .16; if (G.camEaseT > 0) G.camEaseT -= 1 / 60;
   G.cam[0] += (want[0] - G.cam[0]) * ease; G.cam[1] += (want[1] - G.cam[1]) * ease;
   setView(G.cam[0], G.cam[1]);
 }

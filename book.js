@@ -188,6 +188,11 @@ html:not(.touch) #panels #sheet .sphead { margin-bottom: 12px; padding-bottom: 8
 #panels #sheet .sptabs .spt.on::after { content: ''; position: absolute; left: 0; right: 10px; bottom: -1px; height: 2px; background: #c8a868; box-shadow: 0 0 6px rgba(200,168,104,.45); }
 #panels #sheet .sptabs .spt:not(:first-child).on::after { left: 10px; }
 #panels #sheet .sptabs .spt.dot::after { content: ''; position: absolute; right: 2px; top: 0; width: 4px; height: 4px; background: #e8c878; box-shadow: 0 0 4px rgba(232,200,120,.8); }
+/* 12/19 열한째: 탭 이름 옆 남은 점수 칸 — 남았으면 바랜 금, 0이면 흐리게, 60레벨 전 전설 탭은 잠김(Lv 60) */
+#panels #sheet .sptabs .spt b { display: inline-block; min-width: 14px; margin-left: 8px; padding: 2px 5px 3px; vertical-align: 1px; text-align: center; background: rgba(0,0,0,.5); border: 1px solid #6e5c48; box-shadow: inset 0 1px 0 rgba(0,0,0,.6); color: #e8c878; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; text-shadow: 0 1px 0 #000; font-variant-numeric: tabular-nums; }
+#panels #sheet .sptabs .spt b.z { color: ${INK3}; border-color: #3a322c; }
+#panels #sheet .sptabs .spt.lock { opacity: .5; cursor: not-allowed; } #panels #sheet .sptabs .spt.lock b { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 15px; }
+#panels #sheet .sptabs .spt.dot::after { right: -3px; top: -3px; }
 /* 12/19 열째: 왼쪽(상세) 쪽 머리 — 레벨 문장(--dkcrest, darkui.js)·이름·전투력(참고 그림처럼 아이콘 + 푸른 수), 아래 경험치 막대. 큰 전투력 칸은 없앰 */
 #panels #sheet .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; margin: 0 0 8px; }
 #panels #sheet .hero .crest { grid-row: 1; width: 48px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6px; box-sizing: border-box; background: var(--dkcrest) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000); }
@@ -253,7 +258,6 @@ html.touch #panels #sheet .srow { height: 30px; }
 html.touch #panels #sheet .sdesc .dh { display: inline-flex; margin: 0 6px 0 0; vertical-align: top; }
 html.touch #panels #sheet .sdesc .dh .si, html.touch #panels #sheet .sdesc .dh img { display: none; }
 html.touch #panels #sheet .sdesc p { display: inline; line-height: 16px; } html.touch #panels #sheet .sdesc p.dt { display: none; }
-html.touch #panels #sheet .sphead:has(.sptabs) .spts span { display: none; }
 html.touch #panels #sheet .sptabs .spt { padding-bottom: 6px !important; }
 /* 쪽마다 따로 스크롤(얇은 청동 막대) */
 #panels .pg, #panels .pg .scol { scrollbar-width: thin; scrollbar-color: #5e4f42 transparent; }

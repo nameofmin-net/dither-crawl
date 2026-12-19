@@ -24770,11 +24770,13 @@ function renderSheet() {
     const n = spN(k), mine = C.stats[k] || 0, tot = (PS.P ? PS.P[k] : mine + n) || 0, gear = tot - mine - n;
     return `<div class="srow${mainKeys.includes(k) ? ' main' : ''}${n ? ' pend' : ''}" data-k="${k}">${statIcon(k)}<span class="nm">${name}</span><span class="val">${gear > 0 ? `<small title="장비 옵션">+${gear}</small>` : ''}${mine}${n ? `<i>→</i><b>${mine + n}</b>` : ''}</span>${canSpend || n ? btns(k, n, sLeft > 0, 'sp') : ''}</div>`;
   };
-  // 12/19 아홉째(사용자: "둘다 스크롤없이 보이게해줘"): 60레벨이면 능력치·전설을 한 쪽에 쌓지 않고 머리 줄의 두 탭(spTab)으로 — PC·폰 모두 스크롤 없이
-  const tab = C.level >= 60 ? (spTab || (sLeft <= 0 && pLeft > 0 ? 'para' : 'st')) : 'st';
-  const tdot = ks => (ks === 'st' ? sLeft > 0 || spSum(STAT_KS) : pLeft > 0 || spSum(PARA.map(t => t.k))) ? ' dot' : '';
-  const tabs = C.level >= 60 ? `<span class="sptabs"><button type="button" class="spt${tab === 'st' ? ' on' : tdot('st')}" data-t="st">능력치</button><button type="button" class="spt${tab === 'para' ? ' on' : tdot('para')}" data-t="para">전설 ${paraState().lv}</button></span>` : '';
-  const head = (title, left, total) => `<div class="sphead"><h4>${title}</h4><div class="spts${total ? '' : ' z'}"><span>남은 포인트</span><b>${total ? left : 0}</b></div></div>`;
+  // 12/19 아홉째(사용자: "둘다 스크롤없이 보이게해줘"): 능력치·전설을 한 쪽에 쌓지 않고 머리 줄의 두 탭(spTab)으로 — PC·폰 모두 스크롤 없이
+  // 12/19 열한째(사용자: "탭으로 나눠서 탭이름 옆에 잔여포인트하고, 일반이랑 전설로"): 탭은 늘 「일반 N | 전설 N」(N = 찍는 중을 뺀 남은 점수), 60레벨 전엔 전설 탭이 잠김
+  const isP = C.level >= 60;
+  const tab = isP ? (spTab || (sLeft <= 0 && pLeft > 0 ? 'para' : 'st')) : 'st';
+  const tbtn = (t, name, n, pd, lock) => `<button type="button" class="spt${tab === t ? ' on' : pd ? ' dot' : ''}${lock ? ' lock' : ''}" data-t="${t}"${lock ? ' disabled title="60레벨부터 열려요"' : ''}>${name}<b class="${lock || n <= 0 ? 'z' : ''}">${lock ? 'Lv 60' : n}</b></button>`;
+  const tabs = `<span class="sptabs">${tbtn('st', '일반', sLeft, spSum(STAT_KS))}${tbtn('para', '전설', isP ? pLeft : 0, spSum(PARA.map(t => t.k)), !isP)}</span>`;
+  const head = () => `<div class="sphead">${tabs}</div>`;
   const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar"><button type="button" id="spAuto" ${sLeft > 0 || pLeft > 0 ? '' : 'disabled'}>추천</button><button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
   // 12/19 열째(사용자: "전투력을 첨부한 이미지처럼"): 왼쪽 쪽(.pinfo) = 레벨 문장·이름·전투력 머리 + 큰 수치·속성·공격 방어, 오른쪽 쪽(.pspend) = 능력치 찍기
   //   (한때 두 쪽을 바꿨다가 사용자: "순서 원래대로")
@@ -24807,7 +24809,7 @@ function renderSheet() {
     </div>
     </div>
     <div class="pg pr pspend"><div class="scol c3${spFlash ? ' flash' : ''}">
-    ${tab === 'para' ? head(tabs, pLeft, paraFree()) : head(tabs || '능력치', sLeft, C.statPoints || 0)}
+    ${head()}
     ${tab === 'para' ? paraSheet(pLeft, btns) : `<div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
     <div class="slist">${STAT_INFO.map(srow).join('')}</div>`}
     <div class="sdesc" id="sdesc">${statDescBox(tab === 'para' ? (PARA.some(t => t.k === spSel) ? spSel : PARA[0].k) : (STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str'), main, PS)}</div>
@@ -24820,7 +24822,7 @@ function renderSheet() {
     b.addEventListener('click', ev => { if (!ev.detail) go(ev.shiftKey); });
   }
   for (const r of document.querySelectorAll('#sheet .srow')) r.addEventListener('pointerenter', () => { const d = $('sdesc'); if (d) d.innerHTML = statDescBox(r.dataset.k, main, PS); });
-  for (const b of document.querySelectorAll('#sheet .spt')) b.addEventListener('click', () => { if (b.classList.contains('on')) return; spTab = b.dataset.t; sound('pick'); renderSheet(); });
+  for (const b of document.querySelectorAll('#sheet .spt')) b.addEventListener('click', () => { if (b.disabled || b.classList.contains('on')) return; spTab = b.dataset.t; sound('pick'); renderSheet(); });
   const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
   on('spAuto', spAuto); on('spReset', spReset); on('spApply', spApply);
 }

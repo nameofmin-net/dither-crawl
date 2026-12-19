@@ -59,6 +59,16 @@
     const r = document.documentElement.style;
     r.setProperty('--bkpaper', `url(${paper})`); r.setProperty('--bkleather', `url(${leather})`); r.setProperty('--bkcover', `url(${cover})`);
     r.setProperty('--bkibag', `url(${bag})`); r.setProperty('--bkistat', `url(${swd})`);
+    // 12/19 열셋째: 쪽 귀퉁이 청동 장식(16×16 → 화면 32px): 바깥 ㄱ자 줄(끝으로 갈수록 끊기며 바램)·안쪽 짧은 ㄱ자·귀 마름모, 그림자는 늘 오른쪽 아래로
+    const CN = { H: [216, 196, 158], B: [168, 145, 111], m: [118, 101, 82], d: [70, 59, 49] }, cpx = [];
+    const arm = (o, cols) => [...cols].forEach((ch, i) => { if (ch !== '.') { cpx.push([o + i, o, ch]); if (i) cpx.push([o, o + i, ch]); } });
+    arm(0, 'HBBBBBBBBmmm.m.d'); arm(2, 'Hmmd.d');
+    for (const [x, y, ch] of [[6, 4, 'm'], [5, 5, 'B'], [7, 5, 'm'], [4, 6, 'm'], [8, 6, 'd'], [5, 7, 'm'], [7, 7, 'd'], [6, 8, 'd'], [6, 6, 'H']]) cpx.push([x, y, ch]);   // 귀 마름모(속 빈 테 + 가운데 한 점)
+    const corner = (fx, fy) => mk(17, 17, put => { const on = new Set();
+      for (const [x, y] of cpx) on.add((fx ? 16 - x : x) + ',' + (fy ? 16 - y : y));
+      for (const [x, y] of cpx) { const X = (fx ? 16 - x : x) + 1, Y = (fy ? 16 - y : y) + 1; if (X <= 16 && Y <= 16 && !on.has(X + ',' + Y)) put(X, Y, [6, 5, 5], 210); }
+      for (const [x, y, ch] of cpx) put(fx ? 16 - x : x, fy ? 16 - y : y, CN[ch]); });
+    r.setProperty('--bkcnTL', `url(${corner(0, 0)})`); r.setProperty('--bkcnTR', `url(${corner(1, 0)})`); r.setProperty('--bkcnBL', `url(${corner(0, 1)})`); r.setProperty('--bkcnBR', `url(${corner(1, 1)})`);
     // 버튼 판(12/19 둘째, 사용자: "밤티나는 아웃라인 버튼들 … 요즘 게임 같은 느낌"): border-image 8×16, 조각 3칸(화면 6px = 2배).
     // 검은 테(귀는 깎음) → 금속 테(위·왼쪽 밝게, 아래·오른쪽 어둡게) → 안쪽 비탈(위 밝은 줄·아래 그늘) → 가운데 면(위가 밝은 띠 5단, 늘려도 띠가 또렷)
     // 아래 두께(눌리는 턱)는 CSS box-shadow로 — 누르면 턱이 줄고 버튼이 내려앉음
@@ -239,11 +249,9 @@ html.touch #panels #sheet .tl span { justify-content: flex-start; }
 #panels #sheet .scol.c3 > .sdesc { margin-top: auto !important; }
 #panels #sheet .scol.c3 > .slist:has(+ .sdesc) { margin-bottom: 12px; }
 html.touch #panels #sheet .scol.c3 > .slist:has(+ .sdesc) { margin-bottom: 6px; }
-html:not(.touch) #panels #sheet .srow { height: 46px; }   /* PC: 쪽 높이가 남아서 줄을 넉넉히 */
 #panels #sheet .srow { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 6px; border-bottom: 1px solid rgba(94,79,66,.35); }
 #panels #sheet .srow:hover { background: rgba(200,178,142,.05); }
 #panels #sheet .srow .si { flex: none; }
-#panels #sheet .srow .pdot { flex: none; width: 8px; height: 8px; margin: 0 5px; background: var(--c); box-shadow: 0 0 0 1px #000, inset 0 -2px 0 rgba(0,0,0,.35); }
 #panels #sheet .srow .nm { flex: 1 1 auto; min-width: 0; color: ${INK2}; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; white-space: nowrap; }
 #panels #sheet .srow.main .nm { color: #e0c088; }
 #panels #sheet .srow .val { flex: none; display: flex; align-items: baseline; gap: 6px; color: ${INK}; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; font-variant-numeric: tabular-nums; }
@@ -287,6 +295,29 @@ html.touch #panels #sheet .sdesc .dh { display: inline-flex; margin: 0 6px 0 0; 
 html.touch #panels #sheet .sdesc .dh .si, html.touch #panels #sheet .sdesc .dh img { display: none; }
 html.touch #panels #sheet .sdesc p { display: inline; line-height: 16px; } html.touch #panels #sheet .sdesc p.dt { display: none; }
 html.touch #panels #sheet .sptabs .spt { padding-bottom: 6px !important; }
+/* 12/19 열셋째(사용자: "디자인 더 고도화"): 쪽 바깥 귀퉁이 청동 장식(--bkcn*), 능력치 그림은 패인 홈(소켓)에 박고 고른 줄은 홈 테가 금빛,
+   전설 갈래는 홈 속 보석(game.js gemIcon), 저항은 다섯 칸 눈금 막대(한 칸 15%, 75%까지), PC 찍기 줄은 52px·값은 큰 글자 */
+#panels .pg::before { content: ''; position: absolute; inset: 7px; z-index: 0; pointer-events: none; image-rendering: pixelated; }
+#panels .pg.pl::before { background: var(--bkcnTL) 0 0 / 34px 34px no-repeat, var(--bkcnBL) 0 100% / 34px 34px no-repeat; }
+#panels .pg.pr::before { background: var(--bkcnTR) 100% 0 / 34px 34px no-repeat, var(--bkcnBR) 100% 100% / 34px 34px no-repeat; }
+html.touch #panels .pg::before { display: none; }
+#inv .pg::before { inset: 4px; }   /* 가방 쪽은 여백이 좁아(18px) 장식을 가장자리로 붙여 「분해」 버튼에 안 닿게 */   /* 폰: 쪽 여백이 좁아 글·닫기 버튼과 겹쳐서 뺌 */
+html.touch #panels #sheet .sdesc { text-wrap: balance; }   /* 폰: 설명 한 덩이가 두 줄로 꺾일 때 끝 한 낱말만 남지 않게 */
+#panels #sheet .srow > .si { flex: none; box-sizing: content-box; width: 18px; height: 18px; margin: 0 4px 0 0; padding: 6px; vertical-align: 0; background-color: #0b0908;
+  border: 1px solid #3e342c; box-shadow: inset 0 2px 4px rgba(0,0,0,.8), inset 0 0 0 1px #050404, 0 1px 0 rgba(200,178,142,.1); }
+#panels #sheet .srow.main > .si { border-color: #6e5c48; }
+#panels #sheet .srow:hover > .si { border-color: #8c7454; }
+#panels #sheet .srow.sel > .si { border-color: #c8a868; box-shadow: inset 0 2px 4px rgba(0,0,0,.8), inset 0 0 0 1px #050404, 0 0 6px rgba(200,168,104,.4); }
+html.touch #panels #sheet .srow > .si { padding: 3px; }
+html:not(.touch) #panels #sheet .srow { height: 52px; }
+html:not(.touch) #panels #sheet .srow .val { font-size: 24px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 24px; text-shadow: 0 2px 0 #000; }
+html:not(.touch) #panels #sheet .srow .val small, html:not(.touch) #panels #sheet .srow .val i { align-self: center; }
+html:not(.touch) #panels #sheet .srow .val small.cap { align-self: baseline; }
+html:not(.touch) #panels #sheet .srow .val i { font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
+#panels #sheet .elem > b { padding-bottom: 2px; }
+#panels #sheet .elem > b:has(> u) { padding-bottom: 9px; }
+#panels #sheet .elem > b u { left: 12px; right: 1px; bottom: 1px; height: 3px; background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 1px), #0a0808 calc(20% - 1px) 20%), linear-gradient(90deg, var(--c) var(--f), #1e1a18 var(--f)); box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a322c; }
+#panels #sheet .elem > b.rmax u { box-shadow: 0 0 0 1px #000, 0 0 0 2px #a8916f, 0 0 6px rgba(240,200,96,.4); }
 /* 쪽마다 따로 스크롤(얇은 청동 막대) */
 #panels .pg, #panels .pg .scol { scrollbar-width: thin; scrollbar-color: #5e4f42 transparent; }
 /* 책갈피: 오른쪽 쪽 가장자리에서 표지 밖으로 삐죽 나온 천 띠, 끝은 V자로 판 것 */

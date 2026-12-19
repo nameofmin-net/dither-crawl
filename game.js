@@ -24726,14 +24726,19 @@ const STAT_ICON_ROWS = {
   arm: ['.kkkkkkk.', 'kaWaaaabk', 'kWaaaaabk', 'kaaaaaabk', 'kaaaaabbk', '.kaaabbk.', '.kabbbbk.', '..kbbbk..', '...kkk...'],   // 방어도(방패)
 };
 const statIconCache = {};
+const iconData = (rows, pal) => { const c = document.createElement('canvas'); c.width = c.height = rows.length; const x = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((ch, X) => { if (ch !== '.') { x.fillStyle = pal[ch]; x.fillRect(X, y, 1, 1); } })); return c.toDataURL(); };
 function statIcon(id, title = '') {
-  if (!statIconCache[id]) {
-    const rows = STAT_ICON_ROWS[id], c = document.createElement('canvas'); c.width = c.height = 9;
-    const x = c.getContext('2d');
-    rows.forEach((r, y) => [...r].forEach((ch, X) => { if (ch !== '.') { x.fillStyle = STAT_ICON_PAL[ch]; x.fillRect(X, y, 1, 1); } }));
-    statIconCache[id] = c.toDataURL();
-  }
+  if (!statIconCache[id]) statIconCache[id] = iconData(STAT_ICON_ROWS[id], STAT_ICON_PAL);
   return `<i class="si" style="background-image:url(${statIconCache[id]})"${title ? ` title="${title}"` : ''}></i>`;
+}
+// 12/19 열셋째: 전설 갈래 보석(9×9 마름모, 그 갈래 색을 위·왼쪽은 밝게, 아래·오른쪽은 어둡게 깎음) — 능력치 그림처럼 홈에 박힘
+const GEM_ROWS = ['....k....', '...kWk...', '..kWLMk..', '.kLLMMDk.', 'kLLMMMDDk', '.kMMMDDk.', '..kMDDk..', '...kDk...', '....k....'];
+function gemIcon(hex) {
+  const id = 'gem' + hex;
+  if (!statIconCache[id]) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255], mix = (t, k) => `rgb(${c.map(v => Math.round(v + (t - v) * k)).join(',')})`;
+    statIconCache[id] = iconData(GEM_ROWS, { k: '#1a0e08', W: '#fffbe8', L: mix(255, .45), M: mix(0, 0), D: mix(0, .45) }); }
+  return `<i class="si" style="background-image:url(${statIconCache[id]})"></i>`;
 }
 const ELEM_NAME = { fire: '불', cold: '냉기', light: '번개' };
 const STAT_KEY_OF = { 힘: 'str', 민첩: 'dex', 의지: 'wil', 활력: 'vit' };
@@ -24847,14 +24852,14 @@ function paraSheet(left, btns) {
   if (C.level < 60) return '';
   const P = paraState(), free = paraFree();
   return `<div class="spmain">전설 레벨 <b>${P.lv}</b> <span>레벨마다 1점 · 갈래마다 최대 ${PARA_CAP}</span></div><div class="slist">${PARA.map(t => { const n0 = P.pts[t.k] || 0, d = spN(t.k), can = left > 0 && n0 + d < PARA_CAP;
-    return `<div class="srow${d ? ' pend' : ''}" data-k="${t.k}"><i class="pdot" style="--c:${t.c}"></i><span class="nm">${t.n}</span><span class="val">${n0}${d ? `<i>→</i><b>${n0 + d}</b>` : ''}<small class="cap">/${PARA_CAP}</small></span>${free || d ? btns(t.k, d, can, 'pp') : ''}</div>`; }).join('')}</div>`;
+    return `<div class="srow${d ? ' pend' : ''}" data-k="${t.k}">${gemIcon(t.c)}<span class="nm">${t.n}</span><span class="val">${n0}${d ? `<i>→</i><b>${n0 + d}</b>` : ''}<small class="cap">/${PARA_CAP}</small></span>${free || d ? btns(t.k, d, can, 'pp') : ''}</div>`; }).join('')}</div>`;
 }
 // 아래 설명 칸: 올린(또는 마지막으로 누른) 줄 하나만 — 1점마다 · 지금 합계
 let spSel = null;
 function statDescBox(k, main, PS = ST) {
   const t = PARA.find(x => x.k === k);
   if (t) { const n = ((paraState().pts[k]) || 0) + spN(k);
-    return `<div class="dh"><b>${t.n}</b><em>전설</em></div><p>1점마다 ${t.d}</p>${n ? `<p class="dt">${n}점 · ${t.per.map(([id, v]) => fmtOption({ id, v: +(v * n).toFixed(1) })).join(' · ')}</p>` : ''}`; }
+    return `<div class="dh">${gemIcon(t.c)}<b>${t.n}</b><em>전설</em></div><p>1점마다 ${t.d}</p>${n ? `<p class="dt">${n}점 · ${t.per.map(([id, v]) => fmtOption({ id, v: +(v * n).toFixed(1) })).join(' · ')}</p>` : ''}`; }
   const info = STAT_INFO.find(x => x[0] === k) || STAT_INFO[0], isMain = main.split('+').includes(info[1]), tot = (PS.P ? PS.P[k] : (C.stats[k] || 0) + spN(k)) || 0;
   return `<div class="dh">${statIcon(k)}<b>${info[1]}</b>${isMain ? '<em>주 능력치</em>' : ''}</div><p>1점마다 ${statDesc(k, main)}</p>${tot ? `<p class="dt">${tot}점 · ${statTotal(k, main, tot)}</p>` : ''}`;
 }

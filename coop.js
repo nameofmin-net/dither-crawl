@@ -427,7 +427,7 @@
       case 'lit': if (S.synced && !G.changing) takeLit(m.k); return;
       case 'way': if (S.synced && !G.changing) takeWay(m.z); return;
       case 'dopen': if (S.host) try { openDoor(); } catch (e) {} return;
-      case 'bwpull': if (S.host && window.BossWake) try { BossWake.req(); } catch (e) {} return;   // 친구가 바위틈의 검을 뽑았어요 (bosswake.js)
+      case 'bwpull': if (S.host && window.BossWake) try { BossWake.req(m.i); } catch (e) {} return;   // 친구가 보스 깨우기 장치를 건드렸어요 (bosswake.js: 검 뽑기·등불·거미줄·북…)
       case 'phase': if (S.guest && S.synced) { const b = m.u != null ? byUid(m.u) : null; try { phaseStart(b || null); } catch (e) {} } return;
       case 'gone': if (S.guest) { const U = new Set(m.U); G.enemies = G.enemies.filter(e => !e.net || !U.has(e.uid)); } return;
       case 'die': if (S.guest) { const e = byUid(m.u); if (e) { e.netDie = true; e.lastHit = m.lh ? { ...m.lh, t: G.time } : e.lastHit; e.hp = 0; e.x = e._tx ?? e.x; e.y = e._ty ?? e.y; killEnemy(e); } } return;
@@ -719,7 +719,7 @@
   const coopHpOff = e => { if (!e._coHp) return; const k = e.hp / e.maxHp; e.maxHp = Math.max(1, Math.round(e.maxHp / e._coHp)); e.hp = Math.max(e.state === 'dead' ? 0 : 1, Math.round(e.maxHp * k)); e._coHp = 0; e._sent = 0; };   // 친구가 떨어지면 원래 체력으로
   const coopHpOffAll = () => { try { for (const e of G.enemies) coopHpOff(e); } catch (e) {} };
   const dropPkt = d => ({ id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, hop: d.hop, gold: d.gold, idsc: d.idsc, item: d.item || null });
-  const doorPkt = () => { const D = G.door; return D ? { state: D.state, t: Math.round(D.t * 100) / 100, lit: D.lit, done: !!D.done, slow: D.slow || 0, bw: window.BossWake ? BossWake.pkt() : null } : null; };   // bw: 바위틈의 검을 뽑았는지 (bosswake.js)
+  const doorPkt = () => { const D = G.door; return D ? { state: D.state, t: Math.round(D.t * 100) / 100, lit: D.lit, done: !!D.done, slow: D.slow || 0, bw: window.BossWake ? BossWake.pkt() : null } : null; };   // bw: 보스 깨우기 장치 상태·장면을 시작했는지 (bosswake.js)
   function sendRoster() {
     S.synced = true; P.zone = S.hz; S.sentU = new Set();
     for (const e of G.enemies) { e._sent = 1; e._last = {}; coopHp(e); if (!e.yard) S.sentU.add(e.uid); }
@@ -774,9 +774,9 @@
     try { while (D.lit < H.lit && D.lit < GATE_FIRES.length) { const f = GATE_FIRES[D.lit++]; burst(f.x, f.y, 1.05, 10, D.st.fire); sound('brazier', .55); } } catch (e) { D.lit = H.lit; }
     return true;
   }
-  function bwPullReq() {   // bosswake.js use(친구 쪽): 검은 방장이 뽑아요 (장면은 문 신호 bw로 둘 다)
+  function bwPullReq(i) {   // bosswake.js use(친구 쪽): 장치는 방장이 돌려요 (장치 상태·장면은 문 신호 bw로 둘 다)
     if (!S.on || !S.guest || !(S.synced || S.follow)) return false;
-    send({ t: 'bwpull' }); return true;
+    send({ t: 'bwpull', i: i | 0 }); return true;
   }
   function openDoorReq() {   // game.js openDoor 맨 앞(친구 쪽): 방장에게 부탁
     if (!S.on || !S.guest || !(S.synced || S.follow)) return false;

@@ -2757,7 +2757,7 @@ function buildBossGate() {
 function setupBossDoor() {
   G.door = null; DOOR_SHUT = false; G.bossCall = null;
   const g = MAP.bossGate; if (!g) return;
-  const R0 = g.room, boss = !G.rift && G.enemies.find(e => e.type === 'boss' && alive(e) && Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r);
+  const R0 = g.room, boss = !G.rift && G.enemies.find(e => e.type === 'boss' && (alive(e) || e.bwHold) && Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r);   // bwHold: 깨우기 전에 잠든 보스 (bosswake.js)
   const { p } = gateFrame(g);
   DOOR_A = [g.x - p[0] * (GATE_HS + .3), g.y - p[1] * (GATE_HS + .3)]; DOOR_B = [g.x + p[0] * (GATE_HS + .3), g.y + p[1] * (GATE_HS + .3)];
   G.door = { g, st: gateStyle(), boss: boss || null, state: boss ? 'shut' : 'open', t: boss ? 0 : 1, lit: boss ? 0 : GATE_FIRES.length, litT: 0, wasOut: false };
@@ -5577,7 +5577,7 @@ function interactAt() {
     const m = nearMerch(); if (m) return at('merch', m, m.x, m.y, () => openMerch(m), 'talk', '거래');
   }
   const dr = nearDoor(); if (dr) return at('door', dr, dr.g.x, dr.g.y, () => openDoor());
-  const bw = window.BossWake && BossWake.near(); if (bw) return at('bwake', bw, bw.x, bw.y, () => BossWake.use(), 'hand', '검 뽑기');   // 바위틈의 검 (bosswake.js)
+  const bw = window.BossWake && BossWake.near(); if (bw) return at('bwake', bw, bw.x, bw.y, () => BossWake.use(), 'hand', bw.lb || '살피기');   // 보스 깨우기 장치: 바위틈의 검·등불·거미줄·북… (bosswake.js)
   const sh = nearShip(); if (sh) return at('ship', sh, sh.x, sh.y, () => useShip(), 'hand', '출항');
   const fe = nearFerry(); if (fe) return at('ferry', fe, fe.x, fe.y, () => useFerry(), 'hand', '배 타기');
   const po = nearPortal(); if (po) return at('portal', po, po.x, po.y, () => usePortal(), 'hand', '등불 문');
@@ -22449,6 +22449,12 @@ function bodyHit(e, a, heavy) {
   A.vx += Math.cos(a) * 4.5 * k * (heavy ? 1.5 : 1); A.vy += Math.sin(a) * 4.5 * k * (heavy ? 1.5 : 1); A.sv -= 5 * k;
   if (heavy) A.shiver = .14;
 }
+// 보스 깨우기 (bosswake.js): 깨어나기 전 땅·물·보물 더미 밑에 있거나(e.bwZ < 0) 위에 매달려 있으면(> 0) 몸 전체를 그만큼 올리고 내려요
+function bwBody(e, X) { const dz = e.bwZ; if (!dz) return X; return X ? (x, y, z, r) => { const q = X(x, y, z, r); return [q[0], q[1], q[2] + dz, q[3]]; } : (x, y, z, r) => [x, y, z + dz, r]; }
+// 보스 깨우기 (bosswake.js): 돌로 잠든 보스(e.bwStone 1 돌 → 0 제 빛깔)는 색을 잿빛 돌로 물들여 그려요 (k를 열 칸으로 나눠 표를 다시 씀)
+const BW_STONE = [];
+function bwStone(e) { const k = Math.round(clamp(e.bwStone || 0, 0, 1) * 10); if (!k) return null; if (BW_STONE[k]) return BW_STONE[k]; const m = new WeakMap(), f = k / 10;
+  return BW_STONE[k] = c => { if (!Array.isArray(c)) return c; let o = m.get(c); if (o) return o; const l = c[0] * .3 + c[1] * .55 + c[2] * .15, g = [l * .82 + 22, l * .84 + 22, l * .8 + 26]; o = [lerp(c[0], g[0], f), lerp(c[1], g[1], f), lerp(c[2], g[2], f)]; m.set(c, o); return o; }; }
 function bodyXf(e) {
   const A = bodyAnim(e);
   // 피격: any hit (arrow, spell, burn) shows — a fresh flash knocks the body back from the hero and squashes it
@@ -24264,7 +24270,7 @@ function draw() {
   const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); drawGearAura(); if (window.Coop && Coop.on) Coop.draw(); drawShades(); drawKnives(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }   // 귀환: 몸이 빛으로 흩어짐·맺힘 (recallVeil) · 프롤로그 횃불·용·숨결
   if (CP) Camp.draw();
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
-  for (const e of G.enemies) { SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null; SHARD_E = null;
+  for (const e of G.enemies) { if (e.bwHide) continue; SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = e.bwStone ? bwStone(e) : null; BODY = bwBody(e, bodyXf(e)); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.bwStone ? bwStone(e) : e.pal ? recolorFor(e.pal) : null; BODY = bwBody(e, null); e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); BODY = null; } RECOLOR = null; SHARD_E = null;
   MOBSCALE = null;
   if (window.DN) DN.drawWorld();   // 새 던전: 실 뭉치·끈끈이 그물·독 웅덩이·예고 (dungeon.js)
   for (const o of G.orbs) { const z = 1 + Math.sin(o.t * 9) * .06; sphere(o.x, o.y, z, .14, o.fire ? [255, 170, 80] : [170, 220, 255], 'gloss'); castShadow(o.x, o.y, z, .12, 1, .4); }

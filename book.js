@@ -147,6 +147,14 @@ html.touch #panels { background: rgba(4, 3, 4, .94) !important; }
 /* 능력치 찍기(12/19 다섯째·여섯째): 줄 하나에 아이콘·이름·값·− +, 설명은 아래 한 칸. 찍는 중인 값만 초록 */
 #panels #sheet .up, #panels #sheet b.up, #panels #sheet i.up { color: #9be27a !important; }
 #panels #sheet .tl b.up { color: #9be27a !important; }
+/* 12/19 일곱째: 전투력·초당 피해·최대 체력·방어도 칸의 금빛 띠(갈색→검정 그라디언트·금 테)를 걷고 검은 판 + 청동 1px 줄, 위 줄은 가운데만 밝게 */
+#panels #sheet .cpw, #panels #sheet .tl { position: relative; background: #131110 !important; border: 1px solid #3b322b !important; box-shadow: inset 0 0 0 1px #090706, inset 0 2px 6px rgba(0,0,0,.5) !important; }
+#panels #sheet .cpw { border-color: #54473b !important; }
+#panels #sheet .cpw::before, #panels #sheet .tl::before { content: ''; position: absolute; left: 8%; right: 8%; top: -1px; height: 1px; background: linear-gradient(90deg, transparent, #b8986a 50%, transparent); pointer-events: none; }
+#panels #sheet .tl::before { background: linear-gradient(90deg, transparent, #7c6650 50%, transparent); }
+#panels #sheet .cpw span, #panels #sheet .tl span { color: #a8977d; }
+#panels #sheet .cpw b:not(.up) { color: #e6d3a8; }
+#panels #sheet .cpw small { color: #8c7b66; } #panels #sheet .cpw small i { color: #c4b294; }
 #panels #sheet .sphead { display: flex; align-items: flex-end; justify-content: space-between; margin: 2px 0 8px; padding-bottom: 6px; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, #a8916f, rgba(122,104,84,.5) 60%, transparent) 1; }
 #panels #sheet .sphead + .slist, #panels #sheet .spmain + .slist { margin-top: 0; }
 #panels #sheet .slist + .sphead { margin-top: 18px; }

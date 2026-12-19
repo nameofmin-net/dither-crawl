@@ -4823,7 +4823,7 @@ function orbTemplate() {
   const N = ORB_N, c = N / 2 - .5, R0 = N / 2 - 9, rim = new Uint8ClampedArray(N * N * 4), G2 = [];
   const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
   const bay = (x, y) => B[(y & 3) * 4 + (x & 3)];
-  const BRONZE = [[44, 28, 14], [92, 62, 30], [150, 108, 52], [206, 162, 90], [246, 214, 150]];
+  const BRONZE = [[12, 10, 10], [44, 38, 34], [86, 74, 62], [150, 130, 100], [214, 194, 152]];   // 12/19 어두운 톤: 검은 쇠 + 식은 청동 빛
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = x - c, dy = y - c, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
     const hornL = Math.hypot(dx + R0 * .78, dy + R0 * .78) < 5.5 - Math.max(0, -(dx + R0 * .78) - (dy + R0 * .78)) * .4;

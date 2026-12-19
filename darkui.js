@@ -186,5 +186,110 @@ html.touch body #touchclose:active { background: linear-gradient(#3a3230, #1e1a1
     let q = 0; const run = () => { q = 0; if (w.offsetParent !== null || getComputedStyle(w).display !== 'none') refont(w); };
     new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(w, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
+
+  // ===== 넷째(12/19): 아래 HUD — 사용자가 준 참고 그림(구슬 둘 사이 스킬 칸, 양 끝 가고일 석상, 검은 쇠 띠). PC만(폰은 막대 HUD 그대로) =====
+  // 가고일 석상(왼쪽 것, 오른쪽을 봄) W×H 픽셀 → canvas. 도형 sdf를 뒤→앞으로 칠하고 기울기로 빛(왼쪽 위)·구슬 쪽 테 빛, 바깥은 검은 줄, 앞 조각이 뒤를 덮는 경계는 한 단 어둡게
+  function gargoyle(S = 1.3, OX = 4) {
+    const W = Math.round(50 * S), H = Math.round(58 * S);
+    const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16), bay = (x, y) => B[(y & 3) * 4 + (x & 3)];
+    const hs = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+    // 원시 도형 sdf
+    const circ = (cx, cy, r) => (x, y) => Math.hypot(x - cx, y - cy) - r;
+    const ell = (cx, cy, rx, ry, rot = 0) => (x, y) => { const c = Math.cos(rot), s = Math.sin(rot), dx = x - cx, dy = y - cy, u = (dx * c + dy * s) / rx, v = (-dx * s + dy * c) / ry; return (Math.hypot(u, v) - 1) * Math.min(rx, ry); };
+    const cap = (ax, ay, bx, by, ra, rb = ra) => (x, y) => { const px = x - ax, py = y - ay, vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, (px * vx + py * vy) / (vx * vx + vy * vy))); return Math.hypot(px - vx * t, py - vy * t) - (ra + (rb - ra) * t); };
+    const poly = P => (x, y) => { let d = 1e9, s = 1; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, ay] = P[j], [bx, by] = P[i], vx = bx - ax, vy = by - ay, px = x - ax, py = y - ay, t = Math.max(0, Math.min(1, (px * vx + py * vy) / (vx * vx + vy * vy))); d = Math.min(d, Math.hypot(px - vx * t, py - vy * t)); if ((ay > y) !== (by > y) && x < ax + (y - ay) * vx / vy) s = -s; } return s * d; };
+    const U = (...f) => (x, y) => Math.min(...f.map(g => g(x, y)));
+    const SUB = (a, b) => (x, y) => Math.max(a(x, y), -b(x, y));
+    // 뒤 → 앞 차례. k: 밝기 곱(뒤는 어둡게)
+    const parts = [
+      { k: .7, f: SUB(poly([[19, 23], [13, 9], [7, 0], [3, 1], [0, 12], [-1, 27], [3, 35], [12, 33]]), U(circ(-2.2, 19, 2.6), circ(-1.6, 28, 2.6), circ(3, 37, 3), circ(9, 36.5, 2.4))) },   // 날개(막)
+      { k: 1.2, f: U(cap(17, 22, 7, 1, 1.5, .8), cap(7, 1, 1, 13, .7, .4), cap(7, 1, 0, 24, .7, .4), cap(8, 3, 5, 33, .7, .4), cap(10, 7, 11, 33, .6, .4)) },   // 날개 뼈
+      { k: .8, f: U(cap(9, 44, 4, 50, 2.2, 1.3), cap(4, 50, 1, 54, 1.3, .6)) },   // 꼬리
+      { k: 1, f: ell(15, 40, 9, 7.5, -.2) },   // 엉덩이·허벅지
+      { k: 1, f: ell(20, 28, 7.5, 11, .35) },   // 몸통(앞으로 숙임)
+      { k: 1.02, f: ell(26, 22, 5.5, 4.5, .4) },   // 어깨
+      { k: 1.05, f: U(circ(30, 15, 5.2), ell(35.5, 17.5, 4.4, 3, .25)) },   // 머리·주둥이
+      { k: 1.15, f: ell(32.5, 12, 3.4, 1.5, .15) },   // 눈썹 뼈
+      { k: 1.1, f: U(cap(28, 11, 24.5, 6, 1.9, 1.2), cap(24.5, 6, 20.5, 4, 1.2, .5), cap(31.5, 10, 30.5, 5, 1.5, 1), cap(30.5, 5, 28, 1.5, 1, .4)) },   // 뿔(뒤로 굽음)
+      { k: .95, f: ell(36, 21, 3.4, 1.6, .3) },   // 아래턱
+      { k: 1, f: ell(19, 43, 5, 6, .2) },   // 정강이
+      { k: 1.05, f: U(cap(27, 25, 32, 38, 2.6, 2.1), ell(33, 41, 3.6, 2.4)) },   // 앞팔·손(무릎 짚음)
+      { k: 1, f: U(ell(24, 49.5, 6.5, 2.4), ell(34, 44.2, 3.6, 1.6)) },   // 발·발톱
+      { k: .9, f: poly([[-9, 52], [60, 52], [60, 58], [-9, 58]]) },   // 받침돌
+    ];
+    const STONE = [[8, 7, 8], [24, 21, 21], [41, 36, 34], [62, 55, 50], [90, 80, 70], [126, 113, 96], [172, 156, 128]];
+    const own = new Int16Array(W * H).fill(-1), col = new Array(W * H);
+    for (let pi = 0; pi < parts.length; pi++) { const P = parts[pi];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const px = (x + .5) / S - OX, py = (y + .5) / S, d = P.f(px, py); if (d > 0) continue;
+        const e = .7, gx = P.f(px + e, py) - P.f(px - e, py), gy = P.f(px, py + e) - P.f(px, py - e), z = Math.min(1.6, -d * .55) + .35;
+        const n = Math.hypot(gx, gy, z), L = (-gx * .62 - gy * .72 + z * .55) / n;   // 빛: 왼쪽 위
+        let v = (1.2 + L * 4.4) * P.k + (gx > .35 && -d < 1.3 ? 1.1 : 0) + (hs(x >> 1, y >> 1) - .5) * .9 + (bay(x, y) - .5) * .8;
+        if (pi === parts.length - 1) { const yy = y - Math.ceil(52 * S); v = 2.4 + (yy === 0 ? 2 : yy === 1 ? .8 : 0) - (x < 2 || x > W - 3 ? 1 : 0) + (bay(x, y) - .5) * .8 + ((x % 14 === 0 && yy > 1) ? -1.2 : 0); }
+        own[y * W + x] = pi; col[y * W + x] = Math.max(1, Math.min(6, Math.floor(v)));
+      } }
+    // 테두리: 바깥은 검은 줄, 앞 조각이 뒤 조각을 덮는 경계는 한 단 어둡게
+    const out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, o = own[i], at = (X, Y) => (X < 0 || Y < 0 || X >= W || Y >= H) ? -1 : own[Y * W + X];
+      let c;
+      if (o < 0) { if ([at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some(v => v >= 0)) c = STONE[0]; else continue; }
+      else { let k = col[i]; const nb = [at(x + 1, y), at(x, y + 1), at(x - 1, y), at(x, y - 1)]; if (nb.some(v => v >= 0 && v < o && v !== parts.length - 1)) k = Math.max(1, k - 2);
+        c = STONE[k]; }
+      out.set([c[0], c[1], c[2], 255], i * 4);
+    }
+    // 눈: 불씨
+    { const ex = Math.round((31.5 + OX) * S), ey = Math.round(13.2 * S); for (const [x, y, c] of [[ex - 1, ey, [255, 150, 60]], [ex, ey, [255, 220, 140]], [ex - 1, ey + 1, [200, 60, 20]], [ex, ey + 1, [255, 120, 40]]]) out.set([...c, 255], (y * W + x) * 4); }
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.putImageData(new ImageData(out, W, H), 0, 0); return cv;
+  }
+
+  try {
+    const gl = gargoyle(), gr = document.createElement('canvas'); gr.width = gl.width; gr.height = gl.height;
+    const x = gr.getContext('2d'); x.translate(gl.width, 0); x.scale(-1, 1); x.drawImage(gl, 0, 0);
+    document.documentElement.style.setProperty('--dkgargL', `url(${gl.toDataURL()})`); document.documentElement.style.setProperty('--dkgargR', `url(${gr.toDataURL()})`);
+    for (const id of ['hudbase', 'hudgL', 'hudgR']) if (!document.getElementById(id)) { const d = document.createElement('div'); d.id = id; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); }
+  } catch (e) {}
+  const HUD = `
+/* 아래 HUD(darkui 넷째): 검은 쇠 판 + 식은 청동 줄, 스킬·물약 칸은 패인 홈 */
+#hudbase, #hudgL, #hudgR { display: none; }
+html:not(.touch) body #skillbar { background: linear-gradient(#24201f, #141112) !important; border: 2px solid #050404 !important;
+  box-shadow: inset 0 0 0 1px #6e5c48, inset 0 0 0 3px #0c0a0a, inset 0 4px 0 2px rgba(200,178,142,.07), 0 0 0 1px rgba(200,178,142,.14), 0 6px 10px rgba(0,0,0,.55) !important; }
+html:not(.touch) body #skillbar::before, html:not(.touch) body #skillbar::after { background: radial-gradient(circle at 35% 35%, #d8c8a4 0 20%, #a8916f 20% 45%, #5e4f42 45% 75%, #2a2422 75%); box-shadow: 0 0 0 2px #050404; }
+html:not(.touch) body #skillbar .sk { background: radial-gradient(ellipse at 50% 30%, #1a1616 0 40%, #0e0c0c 70%) !important; border: 2px solid #2c2522 !important;
+  box-shadow: inset 0 3px 0 rgba(0,0,0,.7), inset 0 0 0 1px #000, 0 1px 0 rgba(200,178,142,.16) !important; }
+html:not(.touch) body #skillbar .sk:not(.off):hover { border-color: #a8916f !important; box-shadow: inset 0 3px 0 rgba(0,0,0,.7), 0 0 0 1px #000, 0 0 10px rgba(200,170,110,.35) !important; }
+html:not(.touch) body #skillbar .sk b { color: #c8b28e; }
+html:not(.touch) body #skillbar .sk:not(:has(img)) span { color: #5e5248; }
+html:not(.touch) body .potslot { border: 2px solid #2c2522; background: radial-gradient(ellipse at 50% 30%, #1a1616 0 40%, #0e0c0c 70%);
+  box-shadow: inset 0 3px 0 rgba(0,0,0,.7), 0 0 0 1px #000, 0 0 0 3px #3a322c, 0 0 0 4px #050404, 0 6px 10px rgba(0,0,0,.5); }
+html:not(.touch) body .potslot:hover { border-color: #a8916f; }
+html:not(.touch) body .potslot b { color: #c8b28e; }
+html:not(.touch) body #xpbig { height: 8px; background: #0a0808; border: 1px solid #3a322c; box-shadow: 0 0 0 1px #000, inset 0 1px 0 #000; }
+html:not(.touch) body #xpbig i { background: linear-gradient(#ffcf7a, #e08a2c 50%, #a84a14); box-shadow: 0 0 6px rgba(240,140,50,.45); }
+html:not(.touch) body #xpbig::before { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0,0,0,.85) calc(10% - 1px) 10%); }
+html:not(.touch) body #xpbig::after { top: -2px; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; font-weight: normal; color: #eadcc0; }
+html:not(.touch) body .orb b { color: #c8b28e; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; font-weight: normal; }
+html:not(.touch) body #keybar > div { background: linear-gradient(#262120, #141112); border: 1px solid #5e4f42; box-shadow: 0 0 0 1px #050404, inset 0 1px 0 rgba(200,178,142,.14); }
+html:not(.touch) body #keybar > div:hover { border-color: #c8b28e; }
+html:not(.touch) body #keybar b { color: #e0c088; } html:not(.touch) body #keybar em { color: #c4b294; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+@media (min-width: 1010px) {   /* 구슬을 잇는 받침판(ui.css 7-2)도 검은 쇠 */
+  html:not(.touch) body #skillbar::before { background: linear-gradient(#1f1b1a, #0d0b0b); border-color: #3a322c; box-shadow: inset 0 -1px 0 rgba(200,178,142,.1), 0 1px 0 #000, 0 5px 0 3px rgba(0,0,0,.28); }
+}
+/* 넓은 화면: 양 끝 가고일 + 둘을 잇는 쇠 받침(스킬바 밑 청동 판 대신) */
+@media (min-width: 1360px) {
+  html:not(.touch) body #hudbase { display: block; position: fixed; z-index: 39; left: calc(50% - 548px); width: 1096px; bottom: 10px; height: 62px; pointer-events: none;
+    background: radial-gradient(circle, #a8916f 0 1px, #3a322c 1.5px 2px, transparent 2.5px) 20px 9px / 44px 44px repeat-x, linear-gradient(#1f1b1a, #110f0f 60%, #0a0909);
+    border-top: 1px solid #050404; box-shadow: inset 0 1px 0 #7a6854, inset 0 2px 0 #050404, inset 0 3px 0 rgba(200,178,142,.12), inset 0 -2px 0 #000, 0 -6px 14px rgba(0,0,0,.35);
+    clip-path: polygon(0 14px, 14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+  html:not(.touch) body #hudbase::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: linear-gradient(#2a2422, #141112); box-shadow: inset 0 1px 0 #5e4f42; }
+  html:not(.touch) body #hudgL, html:not(.touch) body #hudgR { display: block; position: fixed; z-index: 42; bottom: 10px; width: 130px; height: 150px; pointer-events: none; image-rendering: pixelated; background: var(--dkgargL) 0 0 / 100% 100% no-repeat; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+  html:not(.touch) body #hudgL { left: calc(50% - 614px); }
+  html:not(.touch) body #hudgR { left: calc(50% + 484px); background-image: var(--dkgargR); }
+  html:not(.touch) body #skillbar::before { display: none; }
+  html:not(.touch) body:has(#panels > .open, #menu.open, #achdlg.open, #scene.open, #bossintro.open, #opening.open, #creator.open) :is(#hudbase, #hudgL, #hudgR) { visibility: hidden; }
+  html:not(.touch) body.campwake :is(#hudbase, #hudgL, #hudgR) { visibility: hidden; }
+}
+`;
+  { const s2 = document.createElement('style'); s2.id = 'darkhudcss'; s2.textContent = HUD; document.head.appendChild(s2); }
   window.DarkUI = { PAL, refont };
 })();

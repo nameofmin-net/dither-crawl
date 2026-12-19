@@ -3492,6 +3492,7 @@ function loadCharacter() {
       while (c.seeds.length < ZONES.length) c.seeds.push(1 + Math.floor(Math.random() * 1e6));   // new zones since this save
       migrateZones(c); migrateStory(c); migrateTut(c);   // 12/2 새 던전: 사이에 끼어든 구역·이야기 장에 맞춰 번호를 옮겨요
       migrateXp(c);   // 12/3 경험치 곡선: 모은 경험치는 그대로, 레벨은 새 곡선으로 다시 셈
+      migrateLegend(c);   // 12/19 전설 성좌: 예전 전설 포인트는 돌려줌
       delete c.rivalWins; if (c.ac) delete c.ac.rival;   // 12/10 차원 너머의 모험가를 뺌: 이긴 수만 지우고 받은 도전 과제 표시(achDone)는 그대로
       return c;
     }
@@ -3530,25 +3531,27 @@ function computeStats() {
   for (const it of items) if (!it.uq) uqEnsure(it);   // 고유 옵션 줄(12/10): 혹시 옛 고유가 남아 있으면 여기서라도
   let armorSum = 0, hpSum = 0, block = 0;
   for (const it of items) { const s = itemStats(it); armorSum += s.armor; hpSum += s.hp; block += s.block; }
-  const SB = setBonuses(items), oitems = items.concat(SB.pseudo, paraPseudo());   // 전설 레벨 포인트도 옵션처럼   // 세트 보너스는 옵션처럼 더해요
+  const SB = setBonuses(items), oitems = items.concat(SB.pseudo, paraPseudo());   // 전설 성좌 별(legend.js)도 옵션처럼   // 세트 보너스는 옵션처럼 더해요
+  const bAny = optSum(oitems, 'blockAny'), hpPct = optSum(oitems, 'hpPct');   // 전설 별만 주는 것: 방패 없이도 막기 · 최대 체력 %
   const P = { str: 0, dex: 0, vit: 0, wil: 0, ...(C.stats || {}) }, wb = eq.main ? BASES[eq.main.base] : FIST;
   for (const k of ['str', 'dex', 'vit', 'wil']) P[k] += optSum(oitems, k);   // 능력치 옵션(12/10)은 찍은 능력치처럼
   const sb = statBonus(P, wb.stat || '힘'), resAll = optSum(oitems, 'res_all');   // 모든 저항: 의지 계열 장신구 고정 옵션(12/12)
   const st = {
     armor: Math.round(armorSum * (1 + optSum(oitems, 'armor') / 100)) + P.str,
     maxMp: Math.round(40 + C.level * 2 + (P.dex || 0) * 1.5 + P.wil * 2 + optSum(oitems, 'mp')), mregen: optSum(oitems, 'mregen'),
-    maxHp: Math.round(60 * hpScale(C.level) + hpSum + optSum(oitems, 'hp')) + P.vit * 4,
-    block: block ? Math.min(50, block + optSum(oitems, 'block')) : 0,
+    maxHp: Math.round((Math.round(60 * hpScale(C.level) + hpSum + optSum(oitems, 'hp')) + P.vit * 4) * (1 + hpPct / 100)),
+    block: block || bAny ? Math.min(50, block + optSum(oitems, 'block') + bAny) : 0,
     atk: optSum(oitems, 'atk') + sb.atk, critAdd: optSum(oitems, 'crit'), aspd: optSum(oitems, 'aspd') + sb.aspd,
     fire: optSum(oitems, 'fire'), cold: optSum(oitems, 'cold'), light: optSum(oitems, 'light'),
     onkill: optSum(oitems, 'onkill'), regen: optSum(oitems, 'regen'), move: optSum(oitems, 'move'), gold: optSum(oitems, 'gold'),
     resFire: Math.round(optSum(oitems, 'res_fire') + resAll + P.wil * .25), resCold: Math.round(optSum(oitems, 'res_cold') + resAll + P.wil * .25), resLight: Math.round(optSum(oitems, 'res_light') + resAll + P.wil * .25),
     kbBonus: (C.equip.off && BASES[C.equip.off.base] && BASES[C.equip.off.base].slot === 'off' && !BASES[C.equip.off.base].kind) ? .35 : 0,
-    cdr: Math.min(40, Math.round(P.wil * .3 * 10) / 10),
+    cdr: Math.min(40, Math.round((P.wil * .3 + optSum(oitems, 'cdr')) * 10) / 10),
     sarea: optSum(oitems, 'sarea'), sdur: optSum(oitems, 'sdur'), prange: optSum(oitems, 'prange'), proj: optSum(oitems, 'proj'), pierce: optSum(oitems, 'pierce'),   // 스킬 변화 옵션(12/4, 무기)
     // 새 전체 옵션(12/10): 치명타 피해·정예 피해·흡혈·처치 마나·그로기·출혈/화상/둔화 확률·무기 스킬 랭크
     cdmg: optSum(oitems, 'cdmg'), elite: optSum(oitems, 'elite'), leech: Math.min(5, optSum(oitems, 'leech')), mkill: optSum(oitems, 'mkill'), grog: optSum(oitems, 'grog'),
     bleedc: Math.min(60, optSum(oitems, 'bleedc')), burnc: Math.min(60, optSum(oitems, 'burnc')), chillc: Math.min(60, optSum(oitems, 'chillc')), skrank: optSum(oitems, 'skrank'),
+    critHalf: optSum(oitems, 'critHalf') > 0, noCrit: optSum(oitems, 'noCrit') > 0,   // 전설 키스톤 일격필살·주사위
     P,
   };
   st.fx = {};   // 고유 effects worn: id → strength (1 고유, .5 레전더리); the strongest counts
@@ -3566,11 +3569,11 @@ function computeStats() {
     let el = 0; for (const e of ['fire', 'cold', 'light']) el += (s[e] ? (s[e][0] + s[e][1]) / 2 * (1 + (st.atk + st[e]) / 100) * cm : 0) + ph * st[e] / 100;
     return ph * (1 + st.atk / 100) * cm + el; };
   const hit = st.dual ? (handOf(main) + handOf(off)) / 2 : handOf(main);
-  st.dps = hit / st.interval * (st.dual ? 2 / DG_PAIR : 1);
+  st.dps = hit / st.interval * (st.dual ? 2 / DG_PAIR : 1) * (st.noCrit ? 1.3 : 1);   // 주사위: 치명타 대신 20%로 ×2.5 (평균 ×1.3)
   return st;
 }
 // 치명타 확률: 그 손 무기(itemStats 결과 s, 바탕 b)의 치명타 + 전체 옵션 %p, 최대 60%
-function critFor(s, b, st = ST) { return Math.min(60, +((s && s.crit != null ? s.crit : baseCrit(b)) + (st.critAdd || 0)).toFixed(1)); }
+function critFor(s, b, st = ST) { if (st.noCrit) return 0; const c = Math.min(60, +((s && s.crit != null ? s.crit : baseCrit(b)) + (st.critAdd || 0)).toFixed(1)); return st.critHalf ? +(c / 2).toFixed(1) : c; }   // 전설 키스톤: 주사위는 치명타 없음, 일격필살은 절반
 // 힘·민첩 add damage, more when they are the weapon's main stat; 민첩 also speeds attacks; 활력 adds health
 // 12/14 민첩 1점 공격 속도 .3 → .15%(사용자: "민첩 스텟에 공격속도 문제지않을까"): Lv60 민첩 295점이면 능력치만으로 공속 +88%라 힘+민첩 무기는 다 민첩, 힘만 쓰는 대검·둔기와 딜이 1.7배 벌어졌어요. 힘의 방어도 +1은 끝 장비면 방어 상한(75%)을 넘어 헛돌아요
 const DEX_ASPD = .15;
@@ -4810,7 +4813,7 @@ function mobScaleOf(e) {
     return k * (t < 1 ? .9 + .1 * EASE.outQuad(t) + Math.sin(t * Math.PI) * .12 : 1);
   }
   return (MOB_SCALE[e.type] || 1) * (e.type !== 'elite' && e.ename ? 1.15 : 1); }
-function manaCost(id) { const s = SKILLS[id]; return Math.round((6 + (s.tier || 1) * 1.1 + Math.min(10, s.cd || 0) * .8) * (runeOf(id) === 'swift' ? .75 : 1)); }
+function manaCost(id) { const s = SKILLS[id]; return Math.round((6 + (s.tier || 1) * 1.1 + Math.min(10, s.cd || 0) * .8) * (runeOf(id) === 'swift' ? .75 : 1) * (window.Legend && Legend.on ? Legend.manaK() : 1)); }   // 전설 별: 속사 −10%·그림자 걸음 0
 /* 디아블로식 구슬: two dithered glass orbs in the bottom corners, life on the left, mana on the right */
 const ORB_N = 72;
 /* 구슬 고도화: a bronze housing with rivets and two horns, thick glass, liquid with a swirling surface, rising bubbles,
@@ -4895,7 +4898,7 @@ function drawHudOrbs() {
 function mbarsTick(p) {
   const B = touch.bars, fh = clamp(p.hp / ST.maxHp, 0, 1), fm = clamp((p.mp ?? ST.maxMp) / ST.maxMp, 0, 1);
   orbLagH = orbLagH > fh ? Math.max(fh, orbLagH - .004) : fh;
-  const PL = C.level >= 60 ? paraState() : null, xf = clamp(PL ? PL.xp / paraNeed(PL.lv) : C.xp / xpNeed(C.level), 0, 1);
+  const PL = C.level >= 60 ? paraState() : null, xf = clamp(PL ? paraFrac(PL) : C.xp / xpNeed(C.level), 0, 1);
   const low = fh < .3, poi = !low && p.poisonT > 0, hpT = `${Math.max(0, Math.ceil(p.hp))} / ${ST.maxHp}`, mpT = `${Math.floor(p.mp ?? ST.maxMp)} / ${ST.maxMp}`;
   const key = [fh.toFixed(3), fm.toFixed(3), orbLagH.toFixed(3), xf.toFixed(3), low, poi, hpT, mpT, C.level, PL ? PL.lv : ''].join('|');
   if (B.k === key) return; B.k = key;
@@ -4924,7 +4927,7 @@ function hud() {
   setH($('lv'), `Lv ${C.level}` + (PL && PL.lv ? ` <span style="color:#ffa040">✦${PL.lv}</span>` : '') + (C.statPoints || (PL && paraFree()) ? ` <span style="color:#c8961e">+${(C.statPoints || 0) + (PL ? paraFree() : 0)}</span>` : ''));
   ptsBadges();
   const need = xpNeed(C.level);
-  const xf = PL ? PL.xp / paraNeed(PL.lv) : C.xp / need;   // 60레벨부터는 전설 레벨 막대
+  const xf = PL ? paraFrac(PL) : C.xp / need;   // 60레벨부터는 전설 레벨 막대
   $('xpfill').style.width = xf * 100 + '%'; $('xpfill').style.background = PL ? '#ffa040' : '';
   if ($('xpbig')) { $('xpbig').firstElementChild.style.width = xf * 100 + '%'; const xt = PL ? `Lv 60 · 전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `Lv ${C.level} · ${Math.floor(xf * 100)}%`; if ($('xpbig').dataset.t !== xt) $('xpbig').dataset.t = xt; }
   setT($('xptext'), PL ? `전설 ${PL.lv} · ${Math.floor(xf * 100)}%` : `${Math.floor(xf * 100)}%`);
@@ -8662,14 +8665,14 @@ function holdRelease() {
   startSwing(null); p.shot = true; p.yaw = aimYaw();
   const mk = ST.mainBase.kind;
   if (mk !== 'shoot' && mk !== 'staff') {   // 근접 모아치기
-    const mult = 1.4 + 1.4 * k, hit = e => { wake(e); dealDamage(e, hand, mult); if (e.type !== 'boss') { const a = Math.atan2(e.y - p.y, e.x - p.x); e.vx += Math.cos(a) * (3 + 4 * k); e.vy += Math.sin(a) * (3 + 4 * k); } };
+    const mult = 1.4 + 1.4 * k, hit = e => { wake(e); dealDamage(e, hand, mult); if (window.Legend && Legend.on) Legend.chargeHit(e); if (e.type !== 'boss') { const a = Math.atan2(e.y - p.y, e.x - p.x); e.vx += Math.cos(a) * (3 + 4 * k); e.vy += Math.sin(a) * (3 + 4 * k); } };
     if (mk === 'smash') {   // 대지 가르기 (12/8): 머리 위로 들었다 무기 끝으로 내려찍으면 앞으로 균열 — 판정은 머리가 땅에 닿을 때(slamGround → crackGround)
       Object.assign(p.act, { wind: .26, dur: .2, rec: .36, from: 9, heavy: true, crack: k, crackHit: hit });
       p.atkCd = Math.max(p.atkCd || 0, p.act.wind + p.act.dur + p.act.rec);
     } else if (mk === 'thrust') {   // 꿰뚫기: a lunge and a long line through everything ahead
       startDash(1.2 + k, {}); later(.1, () => { for (const e of foesLine(3.7 + 1.5 * k, .55)) hit(e); pfx('mana-burst', p.x + Math.cos(p.yaw) * 1.5, p.y + Math.sin(p.yaw) * 1.5, { z: 1, r: .6, life: .35 }); sound('heavy'); });
     } else {   // 회전 베기: one full turn, everything round you
-      const RR = 2 + .9 * k; p.act.spin = true; spinFx(RR, hit, { T: .26 }); sound('heavy');   // 범위(12/2): 1.7~2.6 → 2~2.9칸, 칼바람이 그 반경까지
+      const RR = (2 + .9 * k) * (window.Legend && Legend.on ? Legend.chargeR() : 1); p.act.spin = true; spinFx(RR, hit, { T: .26 }); sound('heavy');   // 범위(12/2): 1.7~2.6 → 2~2.9칸, 칼바람이 그 반경까지
       if (k >= 1) later(.26, () => spinFx(RR, hit, { T: .26 }));   // full draw: a second turn
       G.shake = Math.max(G.shake, .08 + .1 * k);
     }
@@ -12784,7 +12787,7 @@ function computeStatsSafe() { try { ST = computeStats(); } catch (e) {} }
 function pasOn(id) { const s = SKILLS[id]; if (!s || pickOf(s.w, 15) !== id) return 0; if (s.w === 'shield' ? !hasShield() : weaponKind() !== s.w) return 0; return potency(id); }
 const debuffed = e => ['vulnT', 'weakT', 'slowT', 'breakT', 'bleedT', 'judgeT', 'atkSlowT', 'fearT', 'blindT'].some(k => e[k] > 0) || e.stun > 0;
 function pasGroggy() { return 1 + .2 * pasOn('st_p_nerve') + .3 * pasOn('sm_p_heavy') + .2 * pasOn('cl_p_weight') + .25 * pasOn('th_p_focus') + .3 * pasOn('bw_p_blunt'); }
-function atkIvl() { const p = G.player, h = pasOn('cl_p_hunger'); return ST.interval * (p && p.hasteT > 0 ? .5 : 1) / (p && p.hungerT > 0 && h ? 1 + .2 * h : 1); }
+function atkIvl() { const p = G.player, h = pasOn('cl_p_hunger'); return ST.interval * (p && p.hasteT > 0 ? .5 : 1) / (p && p.hungerT > 0 && h ? 1 + .2 * h : 1) / (p && window.Legend && Legend.on ? Legend.aspdK() : 1); }   // 전설 별: 피 냄새·바람 걸음
 function onBlock(A) {   // 방패 패시브: what happens to the one whose blow you caught
   if (!A || !alive(A)) return;
   const e1 = pasOn('sh_p_edge'), e2 = pasOn('sh_p_awe'), e3 = pasOn('sh_p_counter');
@@ -13658,8 +13661,8 @@ function castSkill(id, gh) {   // gh: 협동 친구가 쓴 스킬을 그림자 �
   G.castRole = s.role;
   const basicOn = p.at != null && !p.swingSk && !p.onRelease, mk = ST.mainBase.kind;   // 평타를 휘두르던 중이면: 아직 안 나간 화살·마력탄·칼질은 거두고 스킬로 (스킬과 평타가 같이 나가지 않게)
   const cancelBasic = () => { if (basicOn && p.at != null && !p.swingSk && (mk === 'shoot' || mk === 'staff' ? !p.shot : !p.released)) { p.at = null; p.atk = 0; } };
-  const cost = manaCost(id);
-  if (!gh && (p.mp ?? ST.maxMp) < cost) { setStatus('마나가 모자라요', 1); sound('block'); return false; }
+  const cost = manaCost(id), hcost = !gh && window.Legend && Legend.on ? Legend.hpCost(cost) : 0;   // 전설 키스톤 「피로 쓰는 주문」: 마나 대신 같은 비율의 체력
+  if (!gh && (hcost ? p.hp <= hcost : (p.mp ?? ST.maxMp) < cost)) { setStatus(hcost ? '체력이 모자라요' : '마나가 모자라요', 1); sound('block'); return false; }
   const tw = SK_TW[s.tier] || 0, rk = Math.max(1, rankOf(id));
   G.lastCast = { id, t: G.time };   // 버프 칸: 이 스킬이 건 효과로 묶어요
   G.skPunch = { id, t: G.time, tw, rk };   // 첫 타격의 무게: armed before go(), since many skills strike inside it
@@ -13680,7 +13683,8 @@ function castSkill(id, gh) {   // gh: 협동 친구가 쓴 스킬을 그림자 �
   if (rk >= 5) masteredFlourish(s);
   if (s.tier === 20) ultCut(s);
   glint(p.x + Math.cos(p.yaw) * .45, p.y + Math.sin(p.yaw) * .45, 1.25 + .08 * (rk - 1), ROLE_C[s.role], s.tier >= 10 || rk >= 3);
-  p.mp = (p.mp ?? ST.maxMp) - cost;
+  if (hcost) { p.hp -= hcost; p.combatT = 0; burst(p.x, p.y, 1.2, 4, [224, 60, 80]); } else p.mp = (p.mp ?? ST.maxMp) - cost;
+  if (!gh && window.Legend && Legend.on) Legend.onCast(id, cost);   // 전설 별: 원소 순환·그림자 걸음
   skillFx(id, s, cost);
   if (G.shades && G.shades.length && id !== 'st_u_clones') shadeEcho(.8);   // 스킬을 쓰면 분신이 적에게 번쩍 날아가 찔러요
   G.cds[id] = s.cd * (1 - .04 * (Math.max(1, rankOf(id)) - 1)) * (1 - (ST.cdr || 0) / 100) * (runeOf(id) === 'swift' ? .7 : 1);
@@ -13894,6 +13898,7 @@ function updateSkills(dt) {
   for (const id in G.cds) if (G.cds[id] > 0) G.cds[id] -= dt;
   updateKeybar(dt);
   for (const k of ['shWideT', 'lockT', 'dashBuffT', 'focusT', 'smokeT', 'wallT', 'guardT', 'drT', 'armT', 'steadyT', 'veilT', 'danceT', 'spinGuardT', 'reflectT', 'ripT', 'storeT', 'leechT', 'barrierT', 'aimT', 'hasteT', 'decoyT', 'counterT', 'rootT', 'nimbleT', 'hungerT', 'giantT', 'stormT', 'phalanxT', 'hawkT', 'orbitT', 'fsGuardT', 'fsIronT', 'fsBreathT', 'ultInv']) if (p[k] > 0) p[k] -= dt;
+  if (window.Legend) Legend.tick(dt);   // 전설 별: 버프 시간·넘치는 생명·뼈 부수기·오래 타는 불꽃·어깨 밀치기 (legend.js)
   if (p.iceArmorT > 0) p.iceArmorT -= dt;
   if (p.aegisT > 0) { p.aegisT -= dt; if ((p.aegisTick -= dt) <= 0) { p.aegisTick = 1; const el = ['fire', 'cold', 'light'][(p.aegisN = (p.aegisN || 0) + 1) % 3], col = { fire: [255, 140, 60], cold: [140, 210, 255], light: [250, 235, 120] }[el];   // 원소 결계: 불·냉기·번개 고리가 번갈아 퍼짐
     shock(p.x, p.y, { r: 2.4, col }); pfx('mana-burst', p.x, p.y, { r: 1.6, palette: ELEM_PAL[el], life: .6 }); G.fx.push({ type: 'ring', x: p.x, y: p.y, t0: G.time, r: 2.6, col: [255, 255, 255], T: .25 }); sound(el === 'fire' ? 'sk_fire' : el === 'cold' ? 'sk_ice' : 'sk_zap', .45); G.shake = Math.max(G.shake, .1);
@@ -15614,6 +15619,7 @@ function roll() {
   p.atk = 0; p.at = null; p.queued = false; p.onRelease = null;
   p.yaw = Math.atan2(my, mx);
   sound('roll');
+  if (window.Legend && Legend.on) Legend.onRoll();   // 전설 별: 바람 걸음·잔상·그림자 걸음·어깨 밀치기
   if (ST.fx.rollnova) later(ROLL_T, () => {   // 회오리 장화: a whirlwind where the roll ends
     if (G.over) return; const k = ST.fx.rollnova;
     shock(p.x, p.y, { r: 2.2, col: [200, 235, 220] }); pfx('mana-burst', p.x, p.y, { r: 1.4, life: .5 }); sound('sk_whoosh', .7);
@@ -15634,6 +15640,7 @@ function drinkPotion() {
   if (C.potions < 1) { setStatus('물약이 비었어요. 적을 잡으면 조금씩 차요.'); return; }
   if (p.hp >= ST.maxHp) { setStatus('체력이 가득 찼어요.'); return; }
   C.potions -= 1; p.heal = 2; saveDirty = true;
+  if (window.Legend && Legend.on) Legend.onPotion();   // 전설 별: 두 번째 숨
   sound('potion'); hud();
 }
 // 피해 기획: in an element's region, ordinary enemies hit 70% physical + 30% element, elites 60/40, bosses 50/50.
@@ -15746,6 +15753,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (p.ripT > 0) { p.ripT = 0; p.emp = { n: 1, k: p.ripK || 1, g: 1 }; burst(p.x, p.y, 1.2, 14, [255, 200, 120]); setStatus('받아치기! 다음 공격 강화', 1.2); }
   if (p.guardT > 0 && fromX != null && Math.abs(angDiff(Math.atan2(fromY - p.y, fromX - p.x), p.yaw)) < (p.shWideT > 0 ? 1.75 : 1.4)) { raw *= .4; if (p.shWideT > 0) p.shBlockT = G.time; }   // 빛의 방패를 세웠으면 앞쪽을 더 넓게 막아요
   if (p.drT > 0) raw *= 1 - (p.drK || 0);
+  if (window.Legend && Legend.on) raw = Legend.hurtK(raw, fromX, fromY);   // 전설 별: 버티는 몸·단단한 등·칼날 춤
   if (p.hexT > 0) raw *= 1.15;   // 약화 저주 (오우거 주술사, dungeon.js)
   { const n = pasOn('st_p_nimble'); if (n && p.nimbleT > 0) raw *= 1 - Math.min(.8, .5 * n); }
   { const m = pasOn('sl_p_mate'); if (m && hasShield()) raw *= 1 - .1 * m; }
@@ -15756,8 +15764,8 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   let dmg = raw;
   const blk = ST.block ? ST.block + 5 * pasOn('sl_p_mate') + 10 * pasOn('sh_p_wall') : 0;
   if (blk && Math.random() * 100 < blk) {
-    onBlock(A);
-    masteryOf('shield').xp += 2 * C.level; refreshMastery('shield');
+    onBlock(A); if (window.Legend && Legend.on) Legend.onBlock(A);   // 전설 별: 되받아치기·기사의 검술·방패 벽
+    if (hasShield()) { masteryOf('shield').xp += 2 * C.level; refreshMastery('shield'); }   // 전설 별(방패 없이 막기)로 막으면 방패 숙련도는 안 올라요
     if (!strong) { burst(p.x, p.y, 1.2, 6, [230, 230, 240]); sound('block'); p.iframe = .3; return; }
     dmg *= .5; sound('block');
   }
@@ -15785,6 +15793,7 @@ function hurtPlayer(raw, fromX, fromY, attackerLevel, strong, src) {
   if (A && alive(A) && A.type !== 'boss') { const big = A.type === 'elite' || strong; pfx(['beetle', 'golem', 'armor', 'warden', 'stoneguard', 'obsidian'].some(k => (A.type + (A.kind || '')).includes(k)) ? 'blunt-hit' : 'claw-swipe', p.x, p.y, { z: 1, k: big ? 1.5 : 1, angle: Math.atan2(p.y - A.y, p.x - A.x), palette: mobFxPal() }); }   // 적 근접 공격 효과
   if (p.counterT > 0 && A && alive(A)) { later(.05, () => { if (alive(A)) { smearFx('slash', 2, .6); sound('swish'); dealDamage(A, C.equip.main, p.counterK || 1.2); } }); }   // 불굴
   if (ST.fx.thorns) thornsBack(dmg * .5 * ST.fx.thorns);
+  if (window.Legend && Legend.on) Legend.afterHurt(dmg, A);   // 전설 별: 버티는 몸·가시 갑옷
   const a = Math.atan2(p.y - fromY, p.x - fromX);
   if (!(p.steadyT > 0)) { p.vx += Math.cos(a) * 9; p.vy += Math.sin(a) * 9; }
   G.shake = .25; G.hitstop = .06;
@@ -15878,7 +15887,8 @@ function dealDamageNow(e, handItem, falloff = 1) {
   const b = handItem ? BASES[handItem.base] : FIST, s = handItem ? itemStats(handItem) : FIST;
   const roll = s.min + Math.random() * (s.max - s.min);
   const behind = Math.abs(angDiff(Math.atan2(G.player.y - e.y, G.player.x - e.x), e.yaw || 0)) > 1.9;
-  const crit = Math.random() * 100 < critFor(s, b) + (G.player.focusT > 0 ? 25 : 0) + (behind ? 20 * pasOn('st_p_back') : 0) + (debuffed(e) ? 15 * pasOn('cl_p_wound') : 0) || !!G.player.critSwing;
+  const cch = critFor(s, b) + (G.player.focusT > 0 ? 25 : 0) + (behind ? 20 * pasOn('st_p_back') : 0) + (debuffed(e) ? 15 * pasOn('cl_p_wound') : 0);
+  const crit = window.Legend && Legend.on ? Legend.crit(e, cch, behind, !!G.player.critSwing) : Math.random() * 100 < cch || !!G.player.critSwing;   // 전설 별: 집중·약점 간파·그림자 손·주사위(legend.js)
   // 여섯 번째 반지: hitting the same enemy again and again stacks damage
   const P0 = G.player;
   let stackMult = 1;
@@ -15924,6 +15934,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   const emp = P0.swingEmp;   // 받아치기·망치질: the next swing carries more
   const eliteK = ST.elite && (e.type === 'elite' || e.type === 'boss') ? 1 + ST.elite / 100 : 1;   // 정예·보스 피해 옵션(12/10)
   let dmg = Math.max(1, Math.round((roll * (1 + ST.atk / 100) * cm + fire + cold + light) * falloff * groggyMult * (1 - shell) * skill * eliteK * (emp ? 1 + (emp.k || 0) : 1)));
+  if (window.Legend && Legend.on) dmg = Math.max(1, Math.round(dmg * Legend.dmgK(e, rsk)));   // 전설 별: 목 베기·처형인·전사의 피·넘치는 샘…
   if (P0.stored > 0 && !(P0.storeT > 0)) { dmg += Math.round(P0.stored); P0.stored = 0; G.fx.push({ type: 'star', x: e.x, y: e.y, z: 1, t0: G.time }); }
   if (e.riftShield > 0) { dmg = Math.max(1, Math.round(dmg * .15)); glint(e.x, e.y, 3, '#ffe08a', false); }
   if (window.DN && DN.dmgOut) dmg = DN.dmgOut(e, dmg);   // 약화 저주·피의 의식 (dungeon.js)
@@ -15989,6 +16000,7 @@ function dealDamageNow(e, handItem, falloff = 1) {
   if (b.kind === 'fist' && crit) sound(fsnd, .75);   // 주먹 치명타: 치명타 소리 밑에 주먹이 꽂히는 소리도
   sound(crit ? 'crit' : shell >= .6 ? 'shell' : b.kind === 'fist' ? fsnd : b.kind === 'smash' ? 'hit_smash' : b.kind === 'stab' || b.kind === 'thrust' ? 'hit_stab' : b.kind === 'shoot' ? 'hit_shoot' : b.kind === 'staff' ? 'hit_staff' : b.kind === 'cleave' ? 'hit_cleave' : b.kind ? 'hit_slash' : 'hit_fist');
   if (crit) G.fx.push({ type: 'star', x: e.x, y: e.y, z: .9 + (e.type === 'elite' ? .4 : 0), t0: G.time });
+  if (window.Legend && Legend.on) Legend.onHit(e, dmg, crit, b, rsk);   // 전설 별: 연쇄 치명·잿불 칼날·번개 사슬·칼날 파동…
   if (e.hp <= 0) killEnemy(e);
 }
 const MOTE_PAL = [[[90, 20, 10], [230, 110, 40], [255, 230, 150]], [[20, 40, 90], [110, 180, 240], [230, 246, 255]], [[80, 70, 10], [230, 210, 70], [255, 252, 200]]];
@@ -16690,6 +16702,7 @@ function killEnemyNow(e) {
   questEvent('kill', e); if (e.type === 'elite' || e.ename) questEvent('elite', e); if (e.type === 'boss') { questEvent('boss', e); later(.1, () => { const st = storyState(); if (st.ready) { toast(`등불의 조각을 되찾았어요<small>마을의 하엘에게 가져가요</small>`, 3); updateQuestHud(); } }); }
   if (e.lavaAt && G.time - e.lavaAt < 1.2) questEvent('lava', e);
   { const P = G.player; if (pasOn('cl_p_hunger')) P.hungerT = 3; if (e.assassinT > 0) { for (const id in G.cds) if (SKILLS[id] && SKILLS[id].w === 'stab') G.cds[id] = 0; setStatus('암살 표식! 짧은검 스킬 재사용 초기화', 1.5); } }
+  if (window.Legend && Legend.on) Legend.onKill(e);   // 전설 별: 전사의 피·시체 폭발·불씨·질풍·피의 잔·행운의 동전
   if (e.riftBoss) riftCleared(e);
   if (e.type === 'boss') { bossDown(e); return; }
   mobDeathTrick(e); if (e.dn && window.DN) DN.death(e);
@@ -17200,36 +17213,34 @@ function dropAt(x, y, what) {
   if (window.Coop && Coop.on) Coop.drop(G.drops[G.drops.length - 1]);   // 협동 방장: 친구에게도
   if (what.item && what.item.rarity >= 1) sound('drop' + Math.min(5, shownRar(what.item)));   // 미확인은 유니크 소리
 }
-/* 전설 레벨(12/1): 60레벨 뒤 경험치는 전설 레벨로 쌓인다. 오를 때마다 전설 포인트 1 → 네 갈래(갈래마다 최대 50)에 P 창에서 찍기 */
-const PARA_CAP = 50;
-const PARA = [
-  { k: 'might', n: '무력', c: '#ff8a5a', per: [['atk', 1]], d: '공격력 +1%' },
-  { k: 'grit', n: '강인', c: '#8fc8ff', per: [['hp', 4], ['armor', .5]], d: '최대 체력 +4 · 방어도 +0.5%' },
-  { k: 'craft', n: '재주', c: '#ffd24a', per: [['crit', .1], ['aspd', .2]], d: '치명타 확률 +0.1%p · 공격 속도 +0.2%' },
-  { k: 'luck', n: '행운', c: '#9be27a', per: [['gold', 1], ['move', .1]], d: '골드 획득 +1% · 이동 속도 +0.1%' },
-];
+/* 전설 레벨(12/1): 60레벨 뒤 경험치는 전설 레벨로 쌓인다. 12/19부터 오를 때마다 1점 → 전설 성좌(legend.js 별자리판 271개)에 찍음, 전설 레벨은 PARA_MAX에서 멈춤.
+   예전 네 갈래(무력 공격력 +1% · 강인 체력 +4·방어도 +0.5% · 재주 치명 +0.1%p·공속 +0.2% · 행운 골드 +1%·이동 +0.1%, 갈래마다 50)는 판의 네 갈래 줄기 별이 됐고, 찍었던 점수는 migrateLegend가 모두 돌려줌 */
+const PARA_MAX = 100;
 const paraNeed = n => Math.round(xpNeed(59) * (.5 + .01 * n));
-const paraState = () => C.para || (C.para = { lv: 0, xp: 0, pts: {} });
-const paraFree = () => { const P = C && C.para; return P ? P.lv - PARA.reduce((a, t) => a + (P.pts[t.k] || 0), 0) : 0; };
-function paraPseudo() {
-  const P = C && C.para; if (!P || !P.lv) return [];
-  const opts = []; for (const t of PARA) { const n = P.pts[t.k] || 0; if (n) for (const [id, v] of t.per) opts.push({ id, v: +(v * n).toFixed(2) }); }
-  return opts.length ? [{ base: null, opts }] : [];
+const paraState = () => C.para || (C.para = { lv: 0, xp: 0, pts: {}, v: 2, nodes: [] });
+const paraFree = () => (C && C.level >= 60 && window.Legend ? Legend.free() : 0);
+const paraFrac = PL => (PL.lv >= PARA_MAX ? 1 : PL.xp / paraNeed(PL.lv));   // 경험치 막대: 다 오르면 가득
+const paraPseudo = () => (window.Legend ? Legend.pseudo() : []);
+// 12/19 전설 성좌: 예전 네 갈래에 찍은 점수는 모두 돌려주고(c.para.mig = 돌려준 수, 안내 창·처음 들어올 때 알림), 전설 레벨은 PARA_MAX까지
+function migrateLegend(c) {
+  const P = c.para; if (!P || P.v === 2) return;
+  const old = Object.values(P.pts || {}).reduce((a, v) => a + (v || 0), 0);
+  P.v = 2; P.pts = {}; P.nodes = [];
+  if (P.lv > PARA_MAX) { P.lv = PARA_MAX; P.xp = 0; }
+  if (old > 0) P.mig = old;
+  if (P.lv > 0) c.lgMig = { old, lv: P.lv };   // 처음 들어올 때 알림 한 번 (closeTitle)
 }
 function paraGain(n) {
-  const P = paraState(); P.xp += n; let up = 0;
-  while (P.xp >= paraNeed(P.lv)) { P.xp -= paraNeed(P.lv); P.lv++; up++; }
+  const P = paraState(); if (P.lv >= PARA_MAX) { P.xp = 0; return; }
+  P.xp += n; let up = 0;
+  while (P.lv < PARA_MAX && P.xp >= paraNeed(P.lv)) { P.xp -= paraNeed(P.lv); P.lv++; up++; }
+  if (P.lv >= PARA_MAX) P.xp = 0;
   saveDirty = true;
   if (!up) return;
   cloudPoke('lv');
   const lv = P.lv;
-  celebrateLevel(true, () => toast(`<span style="color:#ffa040">전설 레벨 ${lv}!</span><small>전설 포인트 +${up} · P 능력치 창 아래에서 무력·강인·재주·행운에 찍어요</small>`, 3));
+  celebrateLevel(true, () => toast(`<span style="color:#ffa040">전설 레벨 ${lv}!</span><small>${lv >= PARA_MAX ? '전설 레벨이 끝까지 올랐어요 · 이제 경험치는 무기 숙련도로만 가요' : `전설 포인트 +${up} · P 능력치 책 「전설」 탭의 별자리판에서 별을 밝혀요`}</small>`, 3));
   hud(); if (statsOpen) renderSheet();
-}
-function spendPara(k, n) {
-  const P = paraState(), t = PARA.find(x => x.k === k); if (!t) return;
-  n = Math.min(n, paraFree(), PARA_CAP - (P.pts[k] || 0)); if (n <= 0) return;
-  P.pts[k] = (P.pts[k] || 0) + n; sound('equip'); equipChanged();
 }
 function gainXp(n) {
   if (C.level >= 60) { paraGain(n); gainMastery(n); return; }
@@ -17614,10 +17625,12 @@ function arrowsTick(dt) {
       arrowHitFx(hx, hy, AZ, Math.atan2(ar.dy, ar.dx), false);
       if (ar.wing != null) snipeHitFx(ar, e);
       if (ar.onHit) ar.onHit(e, ar);
-      if (ar.pierce) { ar.hit.add(e); if (!ar.pierceMax || ar.hit.size < ar.pierceMax) continue; }   // pierceMax: 그만큼 맞히면 멈춤
-      if (ar.pn > 0) { ar.pn--; (ar.hit || (ar.hit = new Set())).add(e); continue; }   // 무기 옵션 '화살 관통'
+      const LGo = window.Legend && Legend.on;
+      if (ar.pierce) { ar.hit.add(e); if (!ar.pierceMax || ar.hit.size < ar.pierceMax) { if (LGo) Legend.pierced(ar); continue; } }   // pierceMax: 그만큼 맞히면 멈춤
+      if (ar.pn > 0) { ar.pn--; (ar.hit || (ar.hit = new Set())).add(e); if (LGo) Legend.pierced(ar); continue; }   // 무기 옵션 '화살 관통' (전설 별 꿰뚫기: 꿰뚫을 때마다 +10%)
       if (!ar.wide) { ar.x = hx; ar.y = hy; }   // 화살은 맞은 자리에서 멈춰요
       if (ar.burst) arBurst(ar, ar.x, ar.y);
+      if (LGo) Legend.arrowEnd(ar, e);   // 전설 별 튕기는 탄: 가까운 다른 적에게 한 번
       ar.dead = true; break;
     }
   }
@@ -17703,7 +17716,7 @@ function update(dt) {
       }
       const kind = KINDS[ST.mainBase.kind];
       const ph = p.atk > 0 ? swingPhase(p).phase : null;
-      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1) * (G.thornSlow ? .6 : 1) * (p.webK || 1) * (p.mv ? p.mv.slow ?? .35 : 1);
+      const speed = (ph === 'rec' ? 5.2 * (.5 + kind.slow * .5) : ph ? 5.2 * kind.slow : 5.2) * (1 + ST.move / 100 + .15 * pasOn('bw_p_feet') + (p.dashBuffT > 0 ? .4 : 0) + (window.Legend && Legend.on ? Legend.moveAdd() : 0)) * (p.rootT > 0 ? 0 : 1) * (p.chan ? ({ whirl: .75, wall: 0, mist: 0, chain: .3, flame: .3 }[p.chan.kind] ?? .35) : 1) * (inCloud ? .6 : 1) * (p.chill > 0 ? .7 : 1) * (MAP.region === 1 && hazardAt(p.x, p.y, 'bog')?.w > .1 ? .55 : 1) * (G.thornSlow ? .6 : 1) * (p.webK || 1) * (p.mv ? p.mv.slow ?? .35 : 1);
       const ice = MAP.hazards && MAP.hazards.length ? hazardAt(p.x, p.y, 'ice') : null;
       if (ice && ice.w > 0) {   // 빙판: you keep sliding and steer slowly (기획 '움직임 제한')
         const k = 1 - Math.pow(.25, dt);
@@ -24898,7 +24911,8 @@ function statDesc(k, main) {
   return `${main.includes('의지') ? '공격력 +1.1% · ' : ''}스킬 재사용 대기 −0.3% (최대 40%) · 모든 저항 +0.25% · 최대 마나 +2`;
 }
 function renderSheet() {
-  if (spLeft() < 0 || paraLeft() < 0) SPEND = null;   // 다시 찍기·불러오기로 점수가 줄었으면 찍는 중인 것은 버림
+  if (spLeft() < 0) SPEND = null;   // 다시 찍기·불러오기로 점수가 줄었으면 찍는 중인 것은 버림
+  if (paraLeft() < 0 && window.Legend) Legend.clear();
   const pend = spAny(), PS = pend ? withPend(() => computeStats()) : ST;   // 나눠 보는 중이면 왼쪽 쪽은 찍은 뒤 값
   const dr = Math.round(damageReduction(PS.armor, C.level) * 100), dr0 = Math.round(damageReduction(ST.armor, C.level) * 100);
   const main = ST.mainBase.stat || '힘', mainKeys = main.split('+').map(n => STAT_KEY_OF[n]).filter(Boolean);
@@ -24913,7 +24927,7 @@ function renderSheet() {
   // 12/13 (사용자: 능력치 창 개선, 폰 특히): 머리 줄(이름·경험치 막대·골드) + 세 묶음 .scol(전투력·큰 수치·속성 | 공격·방어 | 능력치 찍기).
   //   PC는 한 줄로 쌓고, 폰은 세 칸을 나란히 칸마다 따로 스크롤(ui.css 14절). 12/19: 능력치는 「나눠 보기 → 적용」(SPEND, 위)
   const cp = combatPower(), pcp = pend ? combatPower(PS) : cp, PL = C.level >= 60 ? paraState() : null;
-  const xpCur = PL ? PL.xp : C.xp, xpMax = PL ? paraNeed(PL.lv) : xpNeed(C.level), xpF = clamp(xpCur / Math.max(1, xpMax), 0, 1);
+  const xpCur = PL ? PL.xp : C.xp, xpMax = PL ? paraNeed(PL.lv) : xpNeed(C.level), xpF = clamp(PL ? paraFrac(PL) : xpCur / Math.max(1, xpMax), 0, 1);
   const big = v => v >= 1000 ? cpFmt(v) : v >= 100 ? String(Math.round(v)) : v.toFixed(1);   // 초당 피해: 100부터는 정수, 1000부터 쉼표
   const tb = (v, v0) => `<b class="${v.length >= 7 ? 'l' : ''}${v !== v0 ? ' up' : ''}">${v}</b>`;   // 큰 칸 숫자가 일곱 자부터는 작은 글자로(폰 칸이 좁아서)
   const row = (name, f) => { const a = f(PS), b = f(ST); return `<div class="r"><span>${name}</span><b${up(a, b)}>${a}</b></div>`; };
@@ -24929,9 +24943,9 @@ function renderSheet() {
   const isP = C.level >= 60;
   const tab = isP ? (spTab || (sLeft <= 0 && pLeft > 0 ? 'para' : 'st')) : 'st';
   const tbtn = (t, name, n, pd, lock) => `<button type="button" class="spt${tab === t ? ' on' : pd ? ' dot' : ''}${lock ? ' lock' : ''}" data-t="${t}"${lock ? ' disabled title="60레벨부터 열려요"' : ''}>${name}<b class="${lock || n <= 0 ? 'z' : ''}">${lock ? 'Lv 60' : n}</b></button>`;
-  const tabs = `<span class="sptabs">${tbtn('st', '일반', sLeft, spSum(STAT_KS))}${tbtn('para', '전설', isP ? pLeft : 0, spSum(PARA.map(t => t.k)), !isP)}</span>`;
+  const tabs = `<span class="sptabs">${tbtn('st', '일반', sLeft, spSum(STAT_KS))}${tbtn('para', '전설', isP ? pLeft : 0, window.Legend ? Legend.pendN() : 0, !isP)}</span>`;
   const head = () => `<div class="sphead">${tabs}</div>`;
-  const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar"><button type="button" id="spAuto" ${sLeft > 0 || pLeft > 0 ? '' : 'disabled'}>추천</button><button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
+  const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar">${tab === 'para' ? '' : `<button type="button" id="spAuto" ${sLeft > 0 ? '' : 'disabled'}>추천</button>`}<button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
   // 12/19 열째(사용자: "전투력을 첨부한 이미지처럼"): 왼쪽 쪽(.pinfo) = 레벨 문장·이름·전투력 머리 + 큰 수치·속성·공격 방어, 오른쪽 쪽(.pspend) = 능력치 찍기
   //   (한때 두 쪽을 바꿨다가 사용자: "순서 원래대로")
   const cpTip = `전투력 = √(공격 × 생존) × ${CP_K}&#10;공격 ${cpFmt(pcp.atk)}: 1초에 주는 평타 피해(숙련도·정예 피해까지)&#10;생존 ${cpFmt(pcp.ehp)}: 같은 레벨 적에게 쓰러지기까지 받는 피해(방어도·저항·막기까지)`;
@@ -24964,19 +24978,20 @@ function renderSheet() {
     </div>
     <div class="pg pr pspend"><div class="scol c3${spFlash ? ' flash' : ''}">
     ${head()}
-    ${tab === 'para' ? paraSheet(pLeft, btns) : `<div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
+    ${tab === 'para' ? (window.Legend ? Legend.sheetHTML() : '') : `<div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
     <div class="slist">${STAT_INFO.map(srow).join('')}</div>`}
-    <div class="sdesc" id="sdesc">${statDescBox(tab === 'para' ? (PARA.some(t => t.k === spSel) ? spSel : PARA[0].k) : (STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str'), main, PS)}</div>
+    ${tab === 'para' ? `<div class="sdesc lg" id="sdesc">${window.Legend ? Legend.descHTML() : ''}</div>` : `<div class="sdesc" id="sdesc">${statDescBox(STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str', main, PS)}</div>`}
     </div>${bar}
     <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기'}</div></div>`;
   spFlash = 0;
+  if (tab === 'para' && window.Legend) Legend.mount();   // 12/19 전설 성좌: 별자리판 캔버스·끌기·누르기(legend.js)
   for (const b of document.querySelectorAll('#sheet .sp, #sheet .pp')) {   // 누르는 순간 한 점, 누르고 있으면 계속(다시 그려도 이어지게 타이머는 바깥에), Shift는 전부, 키보드 Enter·Space는 click
     const go = sh => { const n = +b.dataset.n; spSel = b.dataset.k; spAdd(b.dataset.k, sh ? n * 999 : n); };
     b.addEventListener('pointerdown', ev => { if (ev.button || b.disabled) return; ev.preventDefault(); go(ev.shiftKey); if (!ev.shiftKey) spHold(go); });
     b.addEventListener('click', ev => { if (!ev.detail) go(ev.shiftKey); });
   }
   // 12/19 열두째: 설명 칸이 가리키는 줄에 청동 표시(.sel) — 올리면 그 줄로 옮겨 감
-  const selK = tab === 'para' ? (PARA.some(t => t.k === spSel) ? spSel : PARA[0].k) : (STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str');
+  const selK = STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str';
   const mark = k => { for (const r of document.querySelectorAll('#sheet .srow')) r.classList.toggle('sel', r.dataset.k === k); };
   mark(selK);
   for (const r of document.querySelectorAll('#sheet .srow')) r.addEventListener('pointerenter', () => { const d = $('sdesc'); if (d) d.innerHTML = statDescBox(r.dataset.k, main, PS); mark(r.dataset.k); });
@@ -24993,20 +25008,11 @@ const SKOPT_CSS = '#6fe3cf';
 function skillModRows() {
   return Object.keys(OPTIONS).filter(k => OPTIONS[k].sk && ST[k] > 0).map(k => `<div class="r skm" title="${OPTIONS[k].d}"><span>✦ ${OPTIONS[k].name}</span><b>+${ST[k]}${OPTIONS[k].unit}</b></div>`).join('');
 }
-// 능력치 창 「전설」 탭: 전설 레벨과 네 갈래(60레벨부터), 능력치와 같은 줄
+// 능력치 창 「전설」 탭(60레벨부터): 12/19부터 전설 성좌 별자리판(legend.js Legend.sheetHTML·descHTML·mount)
 let spTab = null;   // 60레벨 능력치 쪽 탭 'st' | 'para' (null이면 남은 포인트를 보고 고름)
-function paraSheet(left, btns) {
-  if (C.level < 60) return '';
-  const P = paraState(), free = paraFree();
-  return `<div class="spmain">전설 레벨 <b>${P.lv}</b> <span>레벨마다 1점 · 갈래마다 최대 ${PARA_CAP}</span></div><div class="slist">${PARA.map(t => { const n0 = P.pts[t.k] || 0, d = spN(t.k), can = left > 0 && n0 + d < PARA_CAP;
-    return `<div class="srow${d ? ' pend' : ''}" data-k="${t.k}">${gemIcon(t.c)}<span class="nm">${t.n}</span><span class="val">${n0}${d ? `<i>→</i><b>${n0 + d}</b>` : ''}<small class="cap">/${PARA_CAP}</small></span>${free || d ? btns(t.k, d, can, 'pp') : ''}</div>`; }).join('')}</div>`;
-}
 // 아래 설명 칸: 올린(또는 마지막으로 누른) 줄 하나만 — 1점마다 · 지금 합계
 let spSel = null;
 function statDescBox(k, main, PS = ST) {
-  const t = PARA.find(x => x.k === k);
-  if (t) { const n = ((paraState().pts[k]) || 0) + spN(k);
-    return `<div class="dh">${gemIcon(t.c)}<b>${t.n}</b><em>전설</em></div><p>1점마다 ${t.d}</p>${n ? `<p class="dt">${n}점 · ${t.per.map(([id, v]) => fmtOption({ id, v: +(v * n).toFixed(1) })).join(' · ')}</p>` : ''}`; }
   const info = STAT_INFO.find(x => x[0] === k) || STAT_INFO[0], isMain = main.split('+').includes(info[1]), tot = (PS.P ? PS.P[k] : (C.stats[k] || 0) + spN(k)) || 0;
   return `<div class="dh">${statIcon(k)}<b>${info[1]}</b>${isMain ? '<em>주 능력치</em>' : ''}</div><p>1점마다 ${statDesc(k, main)}</p>${tot ? `<p class="dt">${tot}점 · ${statTotal(k, main, tot)}</p>` : ''}`;
 }
@@ -25019,7 +25025,7 @@ function spHold(go) {
   spHoldT = setTimeout(tick, 380);
 }
 // 능력치 찍기(12/19, 사용자: "스탯찍는 ui 개선해봐 구조적으로도"): 누르면 바로 찍히던 것을 「나눠 보기 → 적용」으로.
-//   SPEND = 찍는 중인 점수({str…wil, might…luck}, 저장 안 함, 캐릭터가 바뀌면 버림). −·+1·+5(Shift+클릭 = 남은 전부)·추천대로 나누기·되돌리기·적용.
+//   SPEND = 찍는 중인 점수({str…wil}, 저장 안 함, 캐릭터가 바뀌면 버림). 전설 별은 legend.js가 따로 들고 있다가(Legend.pendN) 같이 적용·되돌리기. −·+1·+5(Shift+클릭 = 남은 전부)·추천대로 나누기·되돌리기·적용.
 //   나눠 보는 동안 왼쪽 쪽(전투력·큰 수치·공격 방어·저항)은 찍은 뒤 값(withPend → computeStats)으로, 바뀐 수는 초록.
 let SPEND = null, SPEND_C = null;
 const STAT_KS = ['str', 'dex', 'vit', 'wil'];
@@ -25027,16 +25033,16 @@ const spPend = () => (SPEND && SPEND_C === C) ? SPEND : (SPEND_C = C, SPEND = {}
 const spN = k => (SPEND && SPEND_C === C && SPEND[k]) || 0;
 const spSum = ks => ks.reduce((a, k) => a + spN(k), 0);
 const spLeft = () => (C.statPoints || 0) - spSum(STAT_KS);
-const paraLeft = () => (C.level >= 60 ? paraFree() : 0) - spSum(PARA.map(t => t.k));
-const spAny = () => spSum(STAT_KS) + spSum(PARA.map(t => t.k)) > 0;
-function withPend(fn, extra) {   // 찍는 중인 점수(+ extra)를 잠깐 얹고 fn
-  const S = C.stats, sv = { ...S }, P = C.para, pv = P ? { ...P.pts } : null, add = k => spN(k) + ((extra && extra[k]) || 0);
-  try { for (const k of STAT_KS) S[k] = (S[k] || 0) + add(k); if (P) for (const t of PARA) if (add(t.k)) P.pts[t.k] = (P.pts[t.k] || 0) + add(t.k); return fn(); }
-  finally { Object.assign(S, sv); if (P) P.pts = pv; }
+const paraLeft = () => (C.level >= 60 && window.Legend ? Legend.left() : 0);
+const spAny = () => spSum(STAT_KS) > 0 || !!(window.Legend && Legend.pendN() > 0);
+function withPend(fn, extra) {   // 찍는 중인 점수(+ extra)와 찍는 중인 전설 별을 잠깐 얹고 fn
+  const S = C.stats, sv = { ...S }, add = k => spN(k) + ((extra && extra[k]) || 0);
+  try { for (const k of STAT_KS) S[k] = (S[k] || 0) + add(k); return window.Legend ? Legend.preview(fn) : fn(); }
+  finally { Object.assign(S, sv); }
 }
 function spAdd(k, n) {
-  const para = PARA.find(t => t.k === k), P = spPend();
-  if (n > 0) n = Math.min(n, para ? Math.min(paraLeft(), PARA_CAP - ((paraState().pts[k] || 0) + spN(k))) : spLeft());
+  const P = spPend();
+  if (n > 0) n = Math.min(n, spLeft());
   else n = Math.max(n, -spN(k));
   if (!n) { if (!spHoldT) sound('fail'); clearTimeout(spHoldT); spHoldT = 0; return; }
   P[k] = spN(k) + n; if (!P[k]) delete P[k];
@@ -25045,7 +25051,7 @@ function spAdd(k, n) {
 // 추천대로 나누기: 남은 점수를 조금씩(남은 것의 1/12) 전투력이 가장 많이 오르는 쪽에 — 공격 × 생존의 제곱근이라 한쪽만 몰리지 않음
 function spAuto() {
   const P = spPend();
-  const pools = [[STAT_KS, spLeft, () => 1e9], [PARA.map(t => t.k), paraLeft, k => PARA_CAP - ((paraState().pts[k] || 0) + spN(k))]];
+  const pools = [[STAT_KS, spLeft, () => 1e9]];
   for (const [ks, left, room] of pools) for (let g = 0; g < 60 && left() > 0; g++) {
     const step = Math.max(1, Math.ceil(left() / 12)); let best = null, bv = -1;
     const base = withPend(() => combatPower(computeStats()).raw);
@@ -25055,15 +25061,15 @@ function spAuto() {
   }
   sound('pick'); renderSheet();
 }
-function spReset() { if (!spAny()) return; SPEND = null; sound('draw'); renderSheet(); }
+function spReset() { if (!spAny()) return; SPEND = null; if (window.Legend) Legend.clear(); sound('draw'); renderSheet(); }
 function spApply() {
   if (!spAny()) return;
-  const was = combatPower(), P = SPEND; SPEND = null;
+  const was = combatPower(), P = SPEND || {}; SPEND = null;
   for (const k of STAT_KS) { const v = Math.min(P[k] || 0, C.statPoints || 0); if (v > 0) { C.stats[k] = (C.stats[k] || 0) + v; C.statPoints -= v; } }
-  if (C.level >= 60) { const Q = paraState(); for (const t of PARA) { const v = Math.min(P[t.k] || 0, paraFree(), PARA_CAP - (Q.pts[t.k] || 0)); if (v > 0) Q.pts[t.k] = (Q.pts[t.k] || 0) + v; } }
+  const stars = C.level >= 60 && window.Legend ? Legend.apply() : 0;   // 전설 별
   sound('level'); equipChanged();
   const now = combatPower();
-  toast(`<span style="color:#ecd3a0">능력치를 찍었어요</span><small>전투력 ${cpFmt(was.cp)} → ${cpFmt(now.cp)}</small>`, 1.8);
+  toast(`<span style="color:#ecd3a0">${stars ? `전설 별 ${stars}개를 밝혔어요` : '능력치를 찍었어요'}</span><small>전투력 ${cpFmt(was.cp)} → ${cpFmt(now.cp)}</small>`, 1.8);
   spFlash = 1; renderSheet();
 }
 let spFlash = 0;
@@ -26308,6 +26314,8 @@ function renderTrainer(body, note) {
   const sb = btnRow(used ? trConfirm(`<span>능력치 되돌리기</span>${trCost(cost, rich)}`, resetStats, rich) : btn('찍은 능력치가 없어요', null, true));
   if (C.statPoints) sb.appendChild(btn(`능력치 찍으러 가기${TOUCHY() ? '' : ' <kbd>P</kbd>'}`, () => { closeTown(); toggleStats(true); }));
   sc.appendChild(sb); L.appendChild(sc);
+  const lgc = window.Legend && C.level >= 60 ? Legend.trainerCard(flash) : null;   // 12/19 전설 성좌 별 되돌리기 (legend.js): PC는 왼쪽 능력치 밑, 폰은 왼쪽이 넘치니 오른쪽 스킬 밑
+  if (lgc && !TOUCHY()) L.appendChild(lgc);
   if (note) L.appendChild(note);
   // 오른쪽: 스킬
   const wk = (ST.mainBase && ST.mainBase.kind) || null;
@@ -26331,6 +26339,7 @@ function renderTrainer(body, note) {
   kc.insertAdjacentHTML('beforeend', '<div class="hint">같은 단계 안에서 고른 스킬만 바꾸는 건 지금처럼 전투가 끝나고 5초 뒤 스킬 창에서 무료예요.</div>');
   kc.appendChild(btnRow(btn(`스킬 창 열기${TOUCHY() ? '' : ' <kbd>U</kbd>'}`, () => { const q = on.length ? on[0].k : wk; closeTown(); if (q) { skView = q; skSel = null; } openTown({ type: 'skills' }); })));
   R.appendChild(kc);
+  if (lgc && TOUCHY()) R.appendChild(lgc);
   body.append(L, R);
 }
 function pay(n) {
@@ -27602,6 +27611,10 @@ function closeTitle() {
   if (window.Camp) Camp.close();
   window.titleOpen = false; window.creatorScene = false; $('opening').classList.remove('open'); $('creator').classList.remove('open');
   clearInterval(prevT); G.paused = false; G.camEaseT = 1.2; save(); zoneTitle(C.zone); hud();
+  if (C.lgMig) {   // 12/19 전설 레벨 → 전설 성좌 (migrateLegend)
+    const m = C.lgMig; delete C.lgMig; saveDirty = true;
+    setTimeout(() => toast(`<span style="color:#ffa040">전설 성좌가 열렸어요</span><small>${m.old ? `예전 전설 포인트 ${m.old}점을 모두 돌려 드렸어요` : `전설 포인트 ${Math.min(m.lv, PARA_MAX)}점`} · P 능력치 책 「전설」 탭의 별자리판에서 별을 밝혀요</small>`, 7), C.xpMig ? 9000 : 2600);
+  }
   if (C.xpMig) {   // 12/3 경험치 곡선이 바뀌어 레벨을 다시 셌어요 (migrateXp)
     const m = C.xpMig; delete C.xpMig; saveDirty = true;
     setTimeout(() => toast(m.lv ? `레벨 ${m.lv[0]} → ${m.lv[1]}<small>필요 경험치 곡선이 바뀌어 지금까지 모은 경험치로 레벨을 다시 셌어요 · 능력치 포인트 +${5 * (m.lv[1] - m.lv[0])} (P)</small>`

@@ -24494,8 +24494,13 @@ function drawLabelsIn() {
       labelEls.set(id, el);
     }
     // 12/6 프레임: 바뀐 것만 DOM에 써요(같은 글을 프레임마다 다시 쓰면 그때마다 글 노드를 새로 만들고 레이아웃을 다시 해서)
-    const tx = TOUCHY() ? v.text.replace(/^F: /, '▶ ').replace('F 또는 ', '') : v.text;   // 폰엔 F 키가 없어요: 손 버튼·상호작용 버튼
-    if (el._tx !== tx) { el.textContent = tx; el._tx = tx; }
+    // 12/19 상호작용 안내(「F: 문 열기」·「F 또는 가까이 가면 열기」)는 키 칩 + 글로 된 작은 팝업(.lbl.act, book.js CSS). 폰엔 F 키가 없어서 칩은 ▶(손 버튼·상호작용 버튼)
+    const act = /^F: /.test(v.text) || v.text.includes('F 또는 '), tx = v.text.replace(/^F: /, '').replace('F 또는 ', '');
+    if (el._tx !== tx || el._act !== act) {
+      el._tx = tx; el._act = act; el.classList.toggle('act', act);
+      if (act) { const k = document.createElement('kbd'); k.textContent = TOUCHY() ? '▶' : 'F'; const sp = document.createElement('span'); sp.textContent = tx; el.replaceChildren(k, sp); }
+      else el.textContent = tx;
+    }
     if (v.color && el._col !== v.color) { el.style.color = v.color; el._col = v.color; }
     const lx = Math.round(v.x), ly = Math.round(v.y);
     if (el._lx !== lx) { el.style.left = lx + 'px'; el._lx = lx; }
@@ -24515,15 +24520,16 @@ function toggleInv(open = !invOpen) {
   invOpen = open; G.paused = open || statsOpen; if (open) G.tutBag = true;
   $('inv').classList.toggle('open', open);
   hideTip(); if (!open) setSalvMode(false, true);
-  if (open) { G.keys.clear(); renderInv(); fitPanels('inv'); }
+  if (open) { const sw = !!(window.Book && statsOpen); if (sw) toggleStats(false); G.keys.clear(); renderInv(); fitPanels('inv'); if (window.Book) Book.opened('inv', sw); }
 }
 // 능력치 창: 가방과 따로 열고 닫는다. 둘 다 열면 나란히, 화면이 좁아 안 들어가면 먼저 연 창을 닫는다
+// 12/19 책(book.js): 가방과 능력치는 한 권의 책 두 쪽, 책갈피로 넘김 — 한쪽을 열면 다른 쪽은 닫혀요(I·P는 그 쪽으로 넘기거나, 이미 그 쪽이면 덮기)
 function toggleStats(open = !statsOpen) {
   const el = $('stats'); if (!el) return;
   statsOpen = open; G.paused = open || invOpen;
   el.classList.toggle('open', open);
   hideTip();
-  if (open) { G.keys.clear(); renderSheet(); winClose(el, () => toggleStats(false), 'P · Esc'); fitPanels('stats'); }
+  if (open) { const sw = !!(window.Book && invOpen); if (sw) toggleInv(false); G.keys.clear(); renderSheet(); winClose(el, () => toggleStats(false), 'P · Esc'); fitPanels('stats'); if (window.Book) Book.opened('stats', sw); }
 }
 // 폰의 큰 창은 CSS로 1.4배 키워 그린다(--wk): 화면 좌표 ↔ 창 안 좌표를 바꿀 때 곱하는 배율
 const uiK = el => (el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1) || 1;
@@ -24739,8 +24745,8 @@ function renderSheet() {
   const resOf = { fire: ST.resFire, cold: ST.resCold, light: ST.resLight }, dmgOf = { fire: ST.fire, cold: ST.cold, light: ST.light };
   const EL = ['fire', 'cold', 'light'];
   const resCell = e => {
-    const v = Math.max(-50, Math.min(75, (resOf[e] || 0) - pen)), col = v >= 75 ? '#ffd24a' : v < 0 ? '#ff5a48' : '#f4efe4';
-    return `<b style="color:${col}" title="${ELEM_NAME[e]} 저항 ${v}%: 받는 ${ELEM_NAME[e]} 피해 −${Math.max(0, v)}% (최대 75%)${pen ? ` · 레벨 ${C.level > 50 ? 51 : 31}부터 −${pen}%` : ''}">${v}%<u style="--f:${Math.max(0, v) / 75 * 100}%;--c:rgb(${ELEM_C[e].join(',')})"></u></b>`;
+    const v = Math.max(-50, Math.min(75, (resOf[e] || 0) - pen)), cls = v >= 75 ? 'rmax' : v < 0 ? 'rneg' : '';   // 색은 책 종이에 맞춰 CSS(book.js)
+    return `<b class="${cls}" title="${ELEM_NAME[e]} 저항 ${v}%: 받는 ${ELEM_NAME[e]} 피해 −${Math.max(0, v)}% (최대 75%)${pen ? ` · 레벨 ${C.level > 50 ? 51 : 31}부터 −${pen}%` : ''}">${v}%<u style="--f:${Math.max(0, v) / 75 * 100}%;--c:rgb(${ELEM_C[e].join(',')})"></u></b>`;
   };
   // 12/2 PC UI: 디아블로4 능력치 창처럼 맨 위에 큰 수치 셋(초당 피해·최대 체력·방어도), 그 밑에 나머지를 두 줄 칸으로
   // 12/13 (사용자: 능력치 창 개선, 폰 특히): 머리 줄(이름·경험치 막대·골드) + 세 묶음 .scol(전투력·큰 수치·속성 | 공격·방어 | 능력치 찍기).
@@ -24757,7 +24763,7 @@ function renderSheet() {
       + `<span class="ctl">${pv ? `<em class="cpd" title="${pv.n}점 찍으면 전투력 ${nfx(pv[k])}">${top ? '<u>추천</u>' : ''}<img src="${riftIcon('cp')}" alt="">${nfx(pv[k])}</em>` : ''}<button type="button" class="sp" data-k="${k}" data-n="1" ${C.statPoints ? '' : 'disabled'}>+1</button><button type="button" class="sp" data-k="${k}" data-n="5" ${C.statPoints >= 5 ? '' : 'disabled'}>+5</button></span></div>`
       + `<div class="hint sd">1점: ${statDesc(k, main)}</div></div>`;
   };
-  $('sheet').innerHTML = `<div class="shd"><h3>${C.name || '모험가'} <span class="lvl">Lv ${C.level}</span></h3>
+  $('sheet').innerHTML = `<div class="pg pl"><div class="shd"><h3>${C.name || '모험가'} <span class="lvl">Lv ${C.level}</span></h3>
     <div class="xpb" title="${PL ? '전설 ' : ''}경험치 ${cpFmt(xpCur)} / ${cpFmt(xpMax)}"><i style="width:${(xpF * 100).toFixed(1)}%"></i><span>${PL ? `전설 ${PL.lv} · ` : ''}경험치 ${(xpF * 100).toFixed(1)}%</span></div>
     <span class="smoney"><img src="${iconURL('gold')}" alt="">${cpFmt(C.gold)}<img src="${iconURL('dust')}" alt="">${cpFmt(C.dust)}</span></div>
     <div class="scol c1">
@@ -24780,15 +24786,15 @@ function renderSheet() {
     <div class="r"><span>스킬 재사용</span><b>−${ST.cdr || 0}%</b></div>
     ${gearStatRows()}
     </div>
-    ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r"><span style="color:${SET_CSS}">${SETS[k].name}</span><b style="color:${n >= 2 ? SET_CSS : 'inherit'}">${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}${skillModRows()}
-    </div>
-    <div class="scol c3">${!C.statPoints && C.level >= 60 && paraFree() > 0 ? paraSheet() : ''}
+    ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r setr${n >= 2 ? ' on' : ''}"><span>${SETS[k].name}</span><b>${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}${skillModRows()}
+    </div></div>
+    <div class="pg pr"><div class="scol c3">${!C.statPoints && C.level >= 60 && paraFree() > 0 ? paraSheet() : ''}
     <div class="sec">능력치 <b>${C.statPoints ? `<span class="ptl">남은 포인트 ${C.statPoints}</span>` : '남은 포인트 0'}</b></div>
     <div class="mainst">${wpn ? `<img src="${iconURL(wpn.base)}" alt="">` : ''}<span>${wpn ? `<b>${BASES[wpn.base].name}</b>` : '맨손'}의 주 능력치</span><em>${mainKeys.map(k => statIcon(k)).join('')}${main}</em></div>
     ${STAT_INFO.map(statCard).join('')}
     ${!C.statPoints && C.level >= 60 && paraFree() > 0 ? '' : paraSheet()}
     </div>
-    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 닫기 · <kbd>I</kbd> 가방도 같이 열기'}</div>`;
+    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기'}</div></div>`;
   for (const b of document.querySelectorAll('#sheet .sp')) b.addEventListener('click', () => spendStat(b.dataset.k, +b.dataset.n));
   for (const b of document.querySelectorAll('#sheet .pp')) b.addEventListener('click', () => spendPara(b.dataset.k, +b.dataset.n));
 }
@@ -24809,11 +24815,11 @@ function gearStatRows() { return GEAR_ROWS.filter(([k]) => ST[k] > 0).map(([k, n
 // 능력치 창: 무기의 스킬 변화 옵션 (붙은 것만, 청록 ✦)
 const SKOPT_CSS = '#6fe3cf';
 function skillModRows() {
-  return Object.keys(OPTIONS).filter(k => OPTIONS[k].sk && ST[k] > 0).map(k => `<div class="r" title="${OPTIONS[k].d}"><span style="color:${SKOPT_CSS}">✦ ${OPTIONS[k].name}</span><b style="color:${SKOPT_CSS}">+${ST[k]}${OPTIONS[k].unit}</b></div>`).join('');
+  return Object.keys(OPTIONS).filter(k => OPTIONS[k].sk && ST[k] > 0).map(k => `<div class="r skm" title="${OPTIONS[k].d}"><span>✦ ${OPTIONS[k].name}</span><b>+${ST[k]}${OPTIONS[k].unit}</b></div>`).join('');
 }
 // 능력치 창 아래: 전설 레벨과 네 갈래 (60레벨 전에는 한 줄 안내만)
 function paraSheet() {
-  if (C.level < 60) return `<div class="r para0"><span style="color:#8a8070">전설 레벨</span><b style="color:#8a8070">60레벨부터</b></div>`;
+  if (C.level < 60) return `<div class="r para0"><span>전설 레벨</span><b>60레벨부터</b></div>`;
   const P = paraState(), free = paraFree();   // 12/13: 능력치처럼 묶음 제목과 줄마다 카드
   return `<div class="sec">✦ 전설 레벨 ${P.lv} <b>${free ? `<span class="ptl">남은 포인트 ${free}</span>` : '남은 포인트 0'}</b></div>
     ${PARA.map(t => { const n = P.pts[t.k] || 0, full = n >= PARA_CAP; return `<div class="stc"><div class="r stat"><span><b style="color:${t.c}">${t.n}</b> <b>${n}/${PARA_CAP}</b></span><span class="ctl"><button type="button" class="pp" data-k="${t.k}" data-n="1" ${free && !full ? '' : 'disabled'}>+1</button><button type="button" class="pp" data-k="${t.k}" data-n="5" ${free >= 1 && !full ? '' : 'disabled'}>+5</button></span></div><div class="hint sd">1점마다 ${t.d}${n ? ` · 지금 ${t.per.map(([id, v]) => fmtOption({ id, v: +(v * n).toFixed(1) })).join(' · ')}` : ''}</div></div>`; }).join('')}`;

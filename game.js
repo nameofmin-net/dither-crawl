@@ -4965,7 +4965,9 @@ function zoneTitle(z) {
     : `<small>${reg ? reg.name : ''} · 구역 ${z + 1}</small><b>${ZONES[z].name}</b><em>몬스터 Lv ${areaLevel(z)}~${Math.min(LV_CAP, areaLevel(z) + 1)} · ${resText(REGION_RES[ZONES[z].region || 0])}</em>`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
-function toast(html, hold = 2.2) { if (COOP_GH) return; const t = $('toast'); t.innerHTML = touchText(html); t.style.display = 'block'; toastTimer = hold; }
+// 알림 띠엔 이모지를 안 씀(12/19 사용자: "이모지같은거 쓰지마"). 화살표(↔ 등)는 그대로
+const NO_EMOJI = /(?![\u2190-\u21FF])\p{Extended_Pictographic}\uFE0F?\s?/gu;
+function toast(html, hold = 2.2) { if (COOP_GH) return; const t = $('toast'); t.innerHTML = touchText(html).replace(NO_EMOJI, ''); t.style.display = 'block'; toastTimer = hold; }
 // 터치 화면에선 키보드 키 대신 버튼 이름으로 (안내·알림·상태 글)
 const TOUCH_TXT = [['P 능력치 창', '능력치 창'], ['F를 누르면', '손 버튼을 누르면'], [' F로 ', ' 손 버튼으로 '], ['U 창에서 스킬을 끌어다 놓으세요', '스킬 창 오른쪽 단축키 칸에 놓아요'], ['U 창', '스킬 창'],
   ['클릭하거나 진열대로 끌면 팔기', '두 번 누르면 팔기'], ['클릭하거나 창고로 끌면 맡겨요.', '두 번 누르면 맡겨요.'], ['I로 열어서', '가방을 열어'], ['I에서 「정리」', '가방에서 「정리」'], ['C 키에', 'C 버튼에'],
@@ -14341,7 +14343,7 @@ function updateCurse(dt) {
     for (let k = 0; k < 3; k++) { const it = rollDrop('elite', L); if (it.rarity < 3) { it.rarity = 3; it.opts = rollOptions(BASES[it.base], 3, it.ilvl); } later(.15 * k, () => dropAt(c.x, c.y, { item: it })); }
     later(.5, () => dropScrolls(c.x, c.y, 2));
     C.potions = 3; C.mpots = 3; gainXp(mobXp(L) * 6); C.scrolls = (C.scrolls || 0) + 2;
-    sound('rare'); toast('저주가 걷히고 상자가 열렸어요!<small>유니크 이상 3개 · 📜 보호 주문서 2장 · 물약 가득</small>', 3); saveDirty = true; hud();
+    sound('rare'); toast('저주가 걷히고 상자가 열렸어요!<small>유니크 이상 3개 · 보호 주문서 2장 · 물약 가득</small>', 3); saveDirty = true; hud();
   }
 }
 // 떠돌이 상인: a pedlar under a towering pack; sells a few better things than the town shop, for more
@@ -14526,7 +14528,7 @@ function achTick() {
   for (const [id, icon, name, , val, need, gold, dust] of ACH) {
     if (C.achDone[id] || val() < need) continue;
     C.achDone[id] = true; C.gold += gold; C.dust = (C.dust || 0) + dust; saveDirty = true;
-    toast(`<span style="color:#ffd24a">${icon} 도전 과제 달성!</span> ${name}<small>보상 금화 ${gold}${dust ? ` · 가루 ${dust}` : ''} · Y로 목록 보기</small>`, 3.4);
+    toast(`<span style="color:#ffd24a">도전 과제 달성!</span> ${name}<small>보상 금화 ${gold}${dust ? ` · 가루 ${dust}` : ''} · Y로 목록 보기</small>`, 3.4);
     sound('quest_done'); hud(); break;   // one at a time, the next on the following tick
   }
 }
@@ -14549,7 +14551,7 @@ function evDeath(e) {
     for (let k = 0; k < 4; k++) later(.45 + k * .12, () => dropAt(e.x, e.y, { item: rollDrop('elite', e.lvl + 1) }));
     later(1, () => dropScrolls(e.x, e.y, 3));
     const sc = Math.random() < .5 ? 1 : 0; C.scrolls = (C.scrolls || 0) + sc;
-    toast(`<b>보물 고블린</b>을 잡았어요!<small>금화 ${g} · 장비 4개${sc ? ' · 📜 보호 주문서 1장' : ''}</small>`, 3); sound('victory');
+    toast(`<b>보물 고블린</b>을 잡았어요!<small>금화 ${g} · 장비 4개${sc ? ' · 보호 주문서 1장' : ''}</small>`, 3); sound('victory');
   }
 }
 function updateSkillBar() {

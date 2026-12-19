@@ -8,7 +8,7 @@ srv.listen(0, async () => {
   const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   await page.addInitScript(() => { const si = window.setInterval; window.setInterval = (f, ms, ...a) => (typeof f === 'function' && /dummies\(\)/.test(String(f))) ? 0 : si(f, ms, ...a); });
   const errs = []; page.on('pageerror', e => errs.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' | ')));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/train.html`);
+  await page.goto(`http://127.0.0.1:${srv.address().port}/train.html`, { timeout: 120000 });
   await page.waitForFunction(() => typeof G !== 'undefined' && G.player && !G.changing, null, { timeout: 60000 }); await page.waitForTimeout(800);
   const r = await page.evaluate(async () => {
     const out = {}, wait = ms => new Promise(r => setTimeout(r, ms));

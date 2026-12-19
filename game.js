@@ -4914,7 +4914,7 @@ function ptsBadges() {
   const sp = (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0), key = sp + ':' + sk;
   if (ptsBadges.k === key) return; ptsBadges.k = key;
   const set = (el, n) => { if (!el) return; el.classList.toggle('pts', n > 0); if (n > 0) el.dataset.n = n; else delete el.dataset.n; };
-  set($('menubtn'), sp + sk); set(document.querySelector('#menu button[data-k="p"]'), sp); set(document.querySelector('#menu button[data-k="u"]'), sk);
+  set($('menubtn'), sp + sk); set(document.querySelector('#menu button[data-k="p"]'), C.statPoints || 0); set(document.querySelector('#menu button[data-k="l"]'), C.level >= 60 ? paraFree() : 0); set(document.querySelector('#menu button[data-k="u"]'), sk);
 }
 // 12/6 프레임: HUD 글자는 바뀔 때만 써요 — 같은 글을 다시 써도 브라우저는 레이아웃을 다시 해서, 그 프레임 이름표 자리를 잴 때(getBoundingClientRect) 몰아서 치름
 function setT(el, s) { if (el && el.textContent !== s) el.textContent = s; }
@@ -5016,7 +5016,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const PAD_KEYS = { 0: ' ', 1: 'f', 2: '3', 3: '4', 4: '5', 5: '6', 6: '2', 10: 'c', 11: 'r', 12: '1', 13: 'q', 14: 't', 15: 'z', 8: 'i', 9: 'm' };
 const PAD_DEAD = .28;
 const pad = { on: false, down: {}, move: [0, 0], aim: null, aimT: -9, rt: false, idx: -1 };
-const padWin = () => invOpen || statsOpen || !!townOpen || ($('menu') && $('menu').classList.contains('open')) || ($('achdlg') && $('achdlg').classList.contains('open')) || ($('bigdoll') && $('bigdoll').classList.contains('open'));
+const padWin = () => invOpen || statsOpen || lgOpen || !!townOpen || ($('menu') && $('menu').classList.contains('open')) || ($('achdlg') && $('achdlg').classList.contains('open')) || ($('bigdoll') && $('bigdoll').classList.contains('open'));
 function padKey(type, key) { dispatchEvent(new KeyboardEvent(type, { key, bubbles: true })); }
 function pollPad() {
   const list = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -5344,6 +5344,7 @@ const TOUCH_ICONS = {
   shield: ["...............", "..kkkkkkkkkkk..", ".khhhhhhhhhhhk.", ".khbbbbbbbbbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", ".khbbyyyyybbhk.", ".khbbbbybbbbhk.", ".khbbbbybbbbhk.", "..khbbbybbbhk..", "...khbbybbhk...", "....khbybhk....", ".....khbhk.....", "......khk......", ".......k......."],
   burst: [".......k.......", "......kyk......", "...k..kyk..k...", "..kykkyyykkyk..", "...kykyyykyk...", "...kkyyyyykk...", ".kkyyywwwyyykk.", "kyyyyywwwyyyyyk", ".kkyyywwwyyykk.", "...kkyyyyykk...", "...kykyyykyk...", "..kykkyyykkyk..", "...k..kyk..k...", "......kyk......", ".......k......."],
   talk: ["...............", "...............", "..kkkkkkkkkk...", ".kggggggggggk..", "kggggggggggggk.", "kgkkggkkggkkgk.", "kgkkggkkggkkgk.", "kggggggggggggk.", ".kggggggggggk..", "..kkgkkkkkkk...", "...kgk.........", "...kk..........", "...............", "...............", "..............."],
+  legend: ["...............", "...............", ".......k..kkk..", "......kyk.kgk..", ".....kkykkkkk..", "....kyywyyk....", ".....kkykk.....", "......kykS.....", ".....S.k..S.k..", ".....S.....kyk.", "....S.....kywyk", "..kkk......kyk.", "..kgk.......k..", "..kkk..........", "..............."],   // 12/19 전설 성좌: 이어진 별 넷
   full: ["...............", ".kkkkk...kkkkk.", ".kgggk...kgggk.", ".kgkk.....kkgk.", ".kgk.......kgk.", ".kkk.......kkk.", "...............", "...............", "...............", ".kkk.......kkk.", ".kgk.......kgk.", ".kgkk.....kkgk.", ".kgggk...kgggk.", ".kkkkk...kkkkk.", "..............."],
 };
 const touchIconCache = {};
@@ -5362,7 +5363,7 @@ function buildTouch() {
   touchScale();
   ui.innerHTML = `<div class="zone"><div class="base"><div class="knob"></div></div></div><div class="rb">` +
     TOUCH_BTNS.map(b => `<div class="tb" data-t="${b.id}" style="right:${b.r - b.d / 2}px;bottom:${b.b - b.d / 2}px;width:${b.d}px;height:${b.d}px">${b.ic ? `<img class="ic" src="${touchIcon(b.ic)}" alt="">` : ''}<u></u><i></i></div>`).join('') + '</div>' +
-    `<div class="top">${[['i', 'bag', '가방'], ['u', 'skill', '스킬'], ['p', 'stats', '능력치'], ['b', 'town', '마을 귀환'], ['m', 'menu', '메뉴'], ['', 'full', '전체화면']].filter(b => b[0] || fsAvail()).map(([k, ic, nm]) => `<button type="button" ${k ? `data-k="${k}"` : 'data-full="1"'} aria-label="${nm}" title="${nm}"><img src="${touchIcon(ic)}" alt=""></button>`).join('')}</div>`;
+    `<div class="top">${[['i', 'bag', '가방'], ['u', 'skill', '스킬'], ['p', 'stats', '능력치'], ['l', 'legend', '전설 성좌'], ['b', 'town', '마을 귀환'], ['m', 'menu', '메뉴'], ['', 'full', '전체화면']].filter(b => b[0] || fsAvail()).map(([k, ic, nm]) => `<button type="button" ${k ? `data-k="${k}"` : 'data-full="1"'} aria-label="${nm}" title="${nm}"><img src="${touchIcon(ic)}" alt=""></button>`).join('')}</div>`;
   document.body.appendChild(ui);
   const rm = document.createElement('div'); rm.id = 'rotatemsg';
   rm.innerHTML = `<div class="ph"></div><div>화면을 가로로 돌려 주세요</div><button type="button">가로 전체화면으로</button>`;
@@ -5531,7 +5532,7 @@ function touchTick(dt) {
   if (!touch.on || !G.player) return;
   if (touch.held.size) touchAim(); else if (touch.aim != null && G.time - touch.aimT > .35) touch.aim = null;
   if ((touch.t -= dt) > 0) return; touch.t = .1;
-  touch.close.classList.toggle('on', !!padWin());
+  touch.close.classList.toggle('on', !!padWin() && !lgOpen);   // 전설 성좌 창은 제 닫기 단추가 있음
   const ui = touch.el, hb = hotbar(), get = id => ui.querySelector(`[data-t="${id}"]`);
   const cdSet = (el, cd, max) => { const f = cd > 0 && max ? Math.min(1, cd / max) : 0; el.querySelector('u').style.setProperty('--cd', Math.round(f * 100) + '%'); el.querySelector('i').textContent = cd > 0 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : ''; };
   // 스킬 버튼 넷: 단축키 칸(2~9) 가운데 지금 무기로 쓸 수 있는 것을 앞에서부터. 12/4: 넷이 다 차면 두 쪽(4+4 = 여덟), 쪽 버튼으로 넘겨요
@@ -5566,7 +5567,8 @@ function touchTick(dt) {
   { const drop = (G.drops || []).some(d => Math.hypot(d.x - G.player.x, d.y - G.player.y) < 2); get('f').style.opacity = drop || (ia && !ai) ? 1 : .45; }   // 손 버튼: 줍기, 그리고 공격 버튼이 맡지 않는 것(등불 문·배·보스 문·쉼터 등불·싸움 중인 상자)
   const pts = (k, n) => { const b = ui.querySelector(`.top button[data-k="${k}"]`); if (!b) return; b.classList.toggle('pts', n > 0); if (n > 0) b.dataset.n = n; };
   let sk = 0; try { sk = pointsLeft(weaponKind()) + (hasShield() ? pointsLeft('shield') : 0); } catch (e) {}
-  pts('p', (C.statPoints || 0) + (C.level >= 60 ? paraFree() : 0)); pts('u', sk);
+  pts('p', C.statPoints || 0); pts('l', C.level >= 60 ? paraFree() : 0); pts('u', sk);
+  { const b = ui.querySelector('.top button[data-k="l"]'); if (b) b.classList.toggle('lock', C.level < 60); }   // 전설 성좌: 60레벨 전엔 흐린 단추(누르면 잠긴 판을 둘러봄)
   { const b = ui.querySelector('.top button[data-k="b"]'), p = G.player, on = !!(p && p.recallOn);   // 귀환 집중: 집 버튼 둘레가 RECALL_T초 동안 차오름
     if (b) { b.classList.toggle('on', on); if (on) b.style.setProperty('--rc', Math.round(Math.min(1, (p.recall || 0) / RECALL_T) * 100) + '%'); } }
 }
@@ -14545,7 +14547,7 @@ function renderAch() {
   $('achlist').innerHTML = ACH.map(([id, icon, name, desc, val, need, gold, dust]) => { const done = C.achDone[id], v = Math.min(need, val());
     return `<div class="ach${done ? ' done' : ''}"><span class="ic">${icon}</span><span><b>${name}</b><small>${desc} · ${v} / ${need}</small><div class="bar"><i style="width:${v / need * 100}%"></i></div></span><span class="rw">${done ? '받음 ✓' : `금화 ${gold}${dust ? `<br>가루 ${dust}` : ''}`}</span></div>`; }).join('');
 }
-function toggleAch(open = !$('achdlg').classList.contains('open')) { if (open) renderAch(); $('achdlg').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear(); }
+function toggleAch(open = !$('achdlg').classList.contains('open')) { if (open) renderAch(); $('achdlg').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || lgOpen || !!townOpen; if (open) G.keys.clear(); }
 function evDeath(e) {
   C.ac = C.ac || {}; C.ac[e.ev] = (C.ac[e.ev] || 0) + 1;
   if (e.ev === 'goblin') {
@@ -16416,7 +16418,7 @@ function bossIntro(e) {
 }
 function bossIntroEnd() {
   if (!G.bossIntro) return;
-  const e = G.bossIntro.e; G.bossIntro = null; G.paused = !!(townOpen || invOpen || statsOpen || G.scene); G.camEaseT = .6; clearTimeout(G.biTimer);
+  const e = G.bossIntro.e; G.bossIntro = null; G.paused = !!(townOpen || invOpen || statsOpen || lgOpen || G.scene); G.camEaseT = .6; clearTimeout(G.biTimer);
   if (e && !G.paused) { fsQuake('v', 4, .7, 9); fsFocus(e.x, e.y, 2, { life: .35, n: 26, al: .45 }); }   // 소개가 끝나고 싸움이 시작되는 쿵(멈춘 동안 걸면 화면이 한쪽에 멈춰 있어요)
   const el = $('bossintro'); if (el) el.classList.remove('open');
 }
@@ -16510,7 +16512,7 @@ function npcPortrait(k) {
   return cv;
 }
 function playScene(lines, onEnd, opts = {}) {
-  closeTown(); if (invOpen) toggleInv(false); if (statsOpen) toggleStats(false);
+  closeTown(); if (invOpen) toggleInv(false); if (statsOpen) toggleStats(false); if (lgOpen) toggleLegend(false);
   G.scene = { lines, i: 0, ch: 0, onEnd, t0: performance.now() }; G.paused = true; G.keys.clear();
   let el = $('scene');
   if (!el) { el = document.createElement('div'); el.id = 'scene'; el.innerHTML = '<div class="lb top"></div><div class="lb bot"></div><div class="sbox"><div class="spor"></div><div class="stxt"><b>나루지기 하엘</b><p></p><small>Space · 클릭: 다음 &nbsp; Esc: 건너뛰기</small></div></div><div class="stitle"></div><button type="button" class="sskip">건너뛰기 ▸▸</button>'; document.body.appendChild(el);
@@ -17239,7 +17241,7 @@ function paraGain(n) {
   if (!up) return;
   cloudPoke('lv');
   const lv = P.lv;
-  celebrateLevel(true, () => toast(`<span style="color:#ffa040">전설 레벨 ${lv}!</span><small>${lv >= PARA_MAX ? '전설 레벨이 끝까지 올랐어요 · 이제 경험치는 무기 숙련도로만 가요' : `전설 포인트 +${up} · P 능력치 책 「전설」 탭의 별자리판에서 별을 밝혀요`}</small>`, 3));
+  celebrateLevel(true, () => toast(`<span style="color:#ffa040">전설 레벨 ${lv}!</span><small>${lv >= PARA_MAX ? '전설 레벨이 끝까지 올랐어요 · 이제 경험치는 무기 숙련도로만 가요' : `전설 포인트 +${up} · L 전설 성좌에서 별을 밝혀요`}</small>`, 3));
   hud(); if (statsOpen) renderSheet();
 }
 function gainXp(n) {
@@ -17254,7 +17256,8 @@ function gainXp(n) {
   }
   if (ups) {   // 한 번에 여러 레벨이 올라도 연출은 한 번
     const lv = C.level, hp = ST.maxHp;
-    celebrateLevel(false, () => toast(`레벨 ${lv}!${ups > 1 ? ` (+${ups})` : ''}<small>최대 체력 ${before} → ${hp} · 능력치 포인트 +${5 * ups} (P 능력치 창에서 찍기)</small>`, 2.6));
+    const lg = lv >= 60 && lv - ups < 60 && window.Legend;   // 12/19 60레벨: 전설 성좌가 열림(L)
+    celebrateLevel(false, () => toast(`레벨 ${lv}!${ups > 1 ? ` (+${ups})` : ''}<small>최대 체력 ${before} → ${hp} · 능력치 포인트 +${5 * ups} (P 능력치 창에서 찍기)</small>${lg ? '<small style="color:#ffa040">전설 성좌가 열렸어요 · 이제 경험치는 전설 레벨로 쌓이고, 오를 때마다 L 전설 성좌에 별 하나</small>' : ''}`, lg ? 5 : 2.6));
   }
   if (C.level >= 60 && C.xp > 0) { const r = C.xp; C.xp = 0; paraGain(r); }   // 60을 찍고 남은 경험치는 전설 레벨로
   gainMastery(n);   // 레벨업과 같이 오르면 레벨업 연출 뒤에 차례로
@@ -24683,18 +24686,26 @@ function toggleInv(open = !invOpen) {
   invOpen = open; G.paused = open || statsOpen; if (open) G.tutBag = true;
   $('inv').classList.toggle('open', open);
   hideTip(); if (!open) setSalvMode(false, true);
-  if (open) { const sw = !!(window.Book && statsOpen); if (sw) toggleStats(false); G.keys.clear(); renderInv(); fitPanels('inv'); if (window.Book) Book.opened('inv', sw); }
+  if (open) { if (statsOpen) toggleStats(false); if (lgOpen) toggleLegend(false); G.keys.clear(); renderInv(); fitPanels('inv'); }
 }
 // 능력치 창: 가방과 따로 열고 닫는다. 둘 다 열면 나란히, 화면이 좁아 안 들어가면 먼저 연 창을 닫는다
-// 12/19 책(book.js): 가방과 능력치는 한 권의 책 두 쪽, 책갈피로 넘김 — 한쪽을 열면 다른 쪽은 닫혀요(I·P는 그 쪽으로 넘기거나, 이미 그 쪽이면 덮기)
+// 12/19: 가방·능력치·전설 성좌는 저마다 따로 여는 창(사용자: "책컨셉은 버리는게 나을거같아. 그냥 개별로 메뉴로") — 한 번에 한 창만, 하나를 열면 다른 창은 닫혀요
 function toggleStats(open = !statsOpen) {
   const el = $('stats'); if (!el) return;
   if (!open && statsOpen && spAny()) toast(`<span style="color:#ecd3a0">찍는 중인 능력치가 있어요</span><small>아직 적용 전이에요 · 다시 열어 「적용」을 누르면 찍혀요</small>`, 2.4);   // 12/19: 나눠 본 점수는 창을 닫아도 남음(저장은 안 함)
-  if (open && !statsOpen && !spAny()) spTab = null;   // 새로 열면 탭은 남은 포인트를 보고 다시 고름(능력치 먼저)
   statsOpen = open; G.paused = open || invOpen;
   el.classList.toggle('open', open);
   hideTip();
-  if (open) { const sw = !!(window.Book && invOpen); if (sw) toggleInv(false); G.keys.clear(); renderSheet(); winClose(el, () => toggleStats(false), 'P · Esc'); fitPanels('stats'); if (window.Book) Book.opened('stats', sw); }
+  if (open) { if (invOpen) toggleInv(false); if (lgOpen) toggleLegend(false); G.keys.clear(); renderSheet(); winClose(el, () => toggleStats(false), 'P · Esc'); fitPanels('stats'); }
+}
+// 12/19 전설 성좌(legend.js, 사용자: "전설도 잠겨잇다가 열리게", "노드는 전체화면으로"): 화면 전체를 덮는 제 창(L·폰 위 별 버튼·메뉴·능력치 창 머리).
+//   60레벨 전엔 잠겨 있어 판은 둘러보기만, 60레벨부터 별을 찍음
+let lgOpen = false;
+function toggleLegend(open = !lgOpen) {
+  if (!window.Legend || open === lgOpen) return;
+  if (open) { if (townOpen) closeTown(); if (invOpen) toggleInv(false); if (statsOpen) toggleStats(false); hideTip(); G.keys.clear(); }
+  lgOpen = open; G.paused = open || invOpen || statsOpen || lgOpen || !!townOpen;
+  Legend.show(open);
 }
 // 폰의 큰 창은 CSS로 1.4배 키워 그린다(--wk): 화면 좌표 ↔ 창 안 좌표를 바꿀 때 곱하는 배율
 const uiK = el => (el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1) || 1;
@@ -24912,7 +24923,6 @@ function statDesc(k, main) {
 }
 function renderSheet() {
   if (spLeft() < 0) SPEND = null;   // 다시 찍기·불러오기로 점수가 줄었으면 찍는 중인 것은 버림
-  if (paraLeft() < 0 && window.Legend) Legend.clear();
   const pend = spAny(), PS = pend ? withPend(() => computeStats()) : ST;   // 나눠 보는 중이면 왼쪽 쪽은 찍은 뒤 값
   const dr = Math.round(damageReduction(PS.armor, C.level) * 100), dr0 = Math.round(damageReduction(ST.armor, C.level) * 100);
   const main = ST.mainBase.stat || '힘', mainKeys = main.split('+').map(n => STAT_KEY_OF[n]).filter(Boolean);
@@ -24931,21 +24941,19 @@ function renderSheet() {
   const big = v => v >= 1000 ? cpFmt(v) : v >= 100 ? String(Math.round(v)) : v.toFixed(1);   // 초당 피해: 100부터는 정수, 1000부터 쉼표
   const tb = (v, v0) => `<b class="${v.length >= 7 ? 'l' : ''}${v !== v0 ? ' up' : ''}">${v}</b>`;   // 큰 칸 숫자가 일곱 자부터는 작은 글자로(폰 칸이 좁아서)
   const row = (name, f) => { const a = f(PS), b = f(ST); return `<div class="r"><span>${name}</span><b${up(a, b)}>${a}</b></div>`; };
-  const sLeft = spLeft(), pLeft = paraLeft(), canSpend = (C.statPoints || 0) > 0;
+  const sLeft = spLeft(), canSpend = (C.statPoints || 0) > 0;
   // 12/19 둘째(사용자: "더 정리될 순없나. 너무 ai 스러움"): 줄마다 붙던 설명·배지·전투력 숫자를 걷어 냄 — 능력치는 한 줄(아이콘·이름·값 4 → 5·− +), 설명은 아래 한 칸(올린 줄)
   const btns = (k, n, can, cls) => `<span class="ctl"><button type="button" class="${cls} sm" data-k="${k}" data-n="-1" ${n ? '' : 'disabled'} title="빼기">−</button><button type="button" class="${cls}" data-k="${k}" data-n="1" ${can ? '' : 'disabled'} title="누르고 있으면 계속 · Shift+클릭은 남은 포인트 전부">+</button></span>`;
   const srow = ([k, name]) => {
     const n = spN(k), mine = C.stats[k] || 0, tot = (PS.P ? PS.P[k] : mine + n) || 0, gear = tot - mine - n;
     return `<div class="srow${mainKeys.includes(k) ? ' main' : ''}${n ? ' pend' : ''}" data-k="${k}">${statIcon(k)}<span class="nm">${name}</span><span class="val">${gear > 0 ? `<small title="장비 옵션">+${gear}</small>` : ''}${mine}${n ? `<i>→</i><b>${mine + n}</b>` : ''}</span>${canSpend || n ? btns(k, n, sLeft > 0, 'sp') : ''}</div>`;
   };
-  // 12/19 아홉째(사용자: "둘다 스크롤없이 보이게해줘"): 능력치·전설을 한 쪽에 쌓지 않고 머리 줄의 두 탭(spTab)으로 — PC·폰 모두 스크롤 없이
-  // 12/19 열한째(사용자: "탭으로 나눠서 탭이름 옆에 잔여포인트하고, 일반이랑 전설로"): 탭은 늘 「일반 N | 전설 N」(N = 찍는 중을 뺀 남은 점수), 60레벨 전엔 전설 탭이 잠김
-  const isP = C.level >= 60;
-  const tab = isP ? (spTab || (sLeft <= 0 && pLeft > 0 ? 'para' : 'st')) : 'st';
-  const tbtn = (t, name, n, pd, lock) => `<button type="button" class="spt${tab === t ? ' on' : pd ? ' dot' : ''}${lock ? ' lock' : ''}" data-t="${t}"${lock ? ' disabled title="60레벨부터 열려요"' : ''}>${name}<b class="${lock || n <= 0 ? 'z' : ''}">${lock ? 'Lv 60' : n}</b></button>`;
-  const tabs = `<span class="sptabs">${tbtn('st', '일반', sLeft, spSum(STAT_KS))}${tbtn('para', '전설', isP ? pLeft : 0, window.Legend ? Legend.pendN() : 0, !isP)}</span>`;
-  const head = () => `<div class="sphead">${tabs}</div>`;
-  const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar">${tab === 'para' ? '' : `<button type="button" id="spAuto" ${sLeft > 0 ? '' : 'disabled'}>추천</button>`}<button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
+  // 12/19 머리 줄: 왼쪽 남은 능력치 포인트, 오른쪽 전설 성좌 창으로 가는 단추(남은 전설 점수, 60레벨 전엔 잠김 Lv 60).
+  //   (한때 「일반 N | 전설 N」 두 탭이었다가 사용자: "책컨셉은 버리는게 나을거같아. 그냥 개별로 메뉴로. 전설도 잠겨잇다가 열리게" → 전설은 제 창으로)
+  const isP = C.level >= 60, lgN = isP ? paraFree() : 0;
+  const lgBtn = window.Legend ? `<button type="button" class="splg${isP ? '' : ' lock'}" title="${isP ? '전설 성좌 열기 (L)' : '전설 성좌는 60레벨부터 열려요 (L로 둘러보기)'}">전설<span class="lw"> 성좌</span><b class="${lgN > 0 ? '' : 'z'}">${isP ? lgN : 'Lv 60'}</b></button>` : '';
+  const head = () => `<div class="sphead"><span class="sptabs"><span class="spt on"><span class="lw">능력치 </span>포인트<b class="${sLeft > 0 ? '' : 'z'}">${sLeft}</b></span></span>${lgBtn}</div>`;
+  const bar = (canSpend || pend) ? `<div class="spbar"><button type="button" id="spAuto" ${sLeft > 0 ? '' : 'disabled'}>추천</button><button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
   // 12/19 열째(사용자: "전투력을 첨부한 이미지처럼"): 왼쪽 쪽(.pinfo) = 레벨 문장·이름·전투력 머리 + 큰 수치·속성·공격 방어, 오른쪽 쪽(.pspend) = 능력치 찍기
   //   (한때 두 쪽을 바꿨다가 사용자: "순서 원래대로")
   const cpTip = `전투력 = √(공격 × 생존) × ${CP_K}&#10;공격 ${cpFmt(pcp.atk)}: 1초에 주는 평타 피해(숙련도·정예 피해까지)&#10;생존 ${cpFmt(pcp.ehp)}: 같은 레벨 적에게 쓰러지기까지 받는 피해(방어도·저항·막기까지)`;
@@ -24978,13 +24986,12 @@ function renderSheet() {
     </div>
     <div class="pg pr pspend"><div class="scol c3${spFlash ? ' flash' : ''}">
     ${head()}
-    ${tab === 'para' ? (window.Legend ? Legend.sheetHTML() : '') : `<div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
-    <div class="slist">${STAT_INFO.map(srow).join('')}</div>`}
-    ${tab === 'para' ? `<div class="sdesc lg" id="sdesc">${window.Legend ? Legend.descHTML() : ''}</div>` : `<div class="sdesc" id="sdesc">${statDescBox(STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str', main, PS)}</div>`}
+    <div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
+    <div class="slist">${STAT_INFO.map(srow).join('')}</div>
+    <div class="sdesc" id="sdesc">${statDescBox(STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str', main, PS)}</div>
     </div>${bar}
-    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기'}</div></div>`;
+    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 닫기 · <kbd>I</kbd> 가방 · <kbd>L</kbd> 전설 성좌'}</div></div>`;
   spFlash = 0;
-  if (tab === 'para' && window.Legend) Legend.mount();   // 12/19 전설 성좌: 별자리판 캔버스·끌기·누르기(legend.js)
   for (const b of document.querySelectorAll('#sheet .sp, #sheet .pp')) {   // 누르는 순간 한 점, 누르고 있으면 계속(다시 그려도 이어지게 타이머는 바깥에), Shift는 전부, 키보드 Enter·Space는 click
     const go = sh => { const n = +b.dataset.n; spSel = b.dataset.k; spAdd(b.dataset.k, sh ? n * 999 : n); };
     b.addEventListener('pointerdown', ev => { if (ev.button || b.disabled) return; ev.preventDefault(); go(ev.shiftKey); if (!ev.shiftKey) spHold(go); });
@@ -24995,7 +25002,7 @@ function renderSheet() {
   const mark = k => { for (const r of document.querySelectorAll('#sheet .srow')) r.classList.toggle('sel', r.dataset.k === k); };
   mark(selK);
   for (const r of document.querySelectorAll('#sheet .srow')) r.addEventListener('pointerenter', () => { const d = $('sdesc'); if (d) d.innerHTML = statDescBox(r.dataset.k, main, PS); mark(r.dataset.k); });
-  for (const b of document.querySelectorAll('#sheet .spt')) b.addEventListener('click', () => { if (b.disabled || b.classList.contains('on')) return; spTab = b.dataset.t; sound('pick'); renderSheet(); });
+  for (const b of document.querySelectorAll('#sheet .splg')) b.addEventListener('click', () => { sound('pick'); toggleLegend(true); });
   const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
   on('spAuto', spAuto); on('spReset', spReset); on('spApply', spApply);
 }
@@ -25008,8 +25015,6 @@ const SKOPT_CSS = '#6fe3cf';
 function skillModRows() {
   return Object.keys(OPTIONS).filter(k => OPTIONS[k].sk && ST[k] > 0).map(k => `<div class="r skm" title="${OPTIONS[k].d}"><span>✦ ${OPTIONS[k].name}</span><b>+${ST[k]}${OPTIONS[k].unit}</b></div>`).join('');
 }
-// 능력치 창 「전설」 탭(60레벨부터): 12/19부터 전설 성좌 별자리판(legend.js Legend.sheetHTML·descHTML·mount)
-let spTab = null;   // 60레벨 능력치 쪽 탭 'st' | 'para' (null이면 남은 포인트를 보고 고름)
 // 아래 설명 칸: 올린(또는 마지막으로 누른) 줄 하나만 — 1점마다 · 지금 합계
 let spSel = null;
 function statDescBox(k, main, PS = ST) {
@@ -25025,7 +25030,7 @@ function spHold(go) {
   spHoldT = setTimeout(tick, 380);
 }
 // 능력치 찍기(12/19, 사용자: "스탯찍는 ui 개선해봐 구조적으로도"): 누르면 바로 찍히던 것을 「나눠 보기 → 적용」으로.
-//   SPEND = 찍는 중인 점수({str…wil}, 저장 안 함, 캐릭터가 바뀌면 버림). 전설 별은 legend.js가 따로 들고 있다가(Legend.pendN) 같이 적용·되돌리기. −·+1·+5(Shift+클릭 = 남은 전부)·추천대로 나누기·되돌리기·적용.
+//   SPEND = 찍는 중인 점수({str…wil}, 저장 안 함, 캐릭터가 바뀌면 버림). 전설 별은 전설 성좌 창(legend.js)이 따로 찍고 적용. −·+1·+5(Shift+클릭 = 남은 전부)·추천대로 나누기·되돌리기·적용.
 //   나눠 보는 동안 왼쪽 쪽(전투력·큰 수치·공격 방어·저항)은 찍은 뒤 값(withPend → computeStats)으로, 바뀐 수는 초록.
 let SPEND = null, SPEND_C = null;
 const STAT_KS = ['str', 'dex', 'vit', 'wil'];
@@ -25033,11 +25038,10 @@ const spPend = () => (SPEND && SPEND_C === C) ? SPEND : (SPEND_C = C, SPEND = {}
 const spN = k => (SPEND && SPEND_C === C && SPEND[k]) || 0;
 const spSum = ks => ks.reduce((a, k) => a + spN(k), 0);
 const spLeft = () => (C.statPoints || 0) - spSum(STAT_KS);
-const paraLeft = () => (C.level >= 60 && window.Legend ? Legend.left() : 0);
-const spAny = () => spSum(STAT_KS) > 0 || !!(window.Legend && Legend.pendN() > 0);
-function withPend(fn, extra) {   // 찍는 중인 점수(+ extra)와 찍는 중인 전설 별을 잠깐 얹고 fn
+const spAny = () => spSum(STAT_KS) > 0;
+function withPend(fn, extra) {   // 찍는 중인 점수(+ extra)를 잠깐 얹고 fn (전설 별은 전설 성좌 창이 따로: Legend.preview)
   const S = C.stats, sv = { ...S }, add = k => spN(k) + ((extra && extra[k]) || 0);
-  try { for (const k of STAT_KS) S[k] = (S[k] || 0) + add(k); return window.Legend ? Legend.preview(fn) : fn(); }
+  try { for (const k of STAT_KS) S[k] = (S[k] || 0) + add(k); return fn(); }
   finally { Object.assign(S, sv); }
 }
 function spAdd(k, n) {
@@ -25061,15 +25065,14 @@ function spAuto() {
   }
   sound('pick'); renderSheet();
 }
-function spReset() { if (!spAny()) return; SPEND = null; if (window.Legend) Legend.clear(); sound('draw'); renderSheet(); }
+function spReset() { if (!spAny()) return; SPEND = null; sound('draw'); renderSheet(); }
 function spApply() {
   if (!spAny()) return;
   const was = combatPower(), P = SPEND || {}; SPEND = null;
   for (const k of STAT_KS) { const v = Math.min(P[k] || 0, C.statPoints || 0); if (v > 0) { C.stats[k] = (C.stats[k] || 0) + v; C.statPoints -= v; } }
-  const stars = C.level >= 60 && window.Legend ? Legend.apply() : 0;   // 전설 별
   sound('level'); equipChanged();
   const now = combatPower();
-  toast(`<span style="color:#ecd3a0">${stars ? `전설 별 ${stars}개를 밝혔어요` : '능력치를 찍었어요'}</span><small>전투력 ${cpFmt(was.cp)} → ${cpFmt(now.cp)}</small>`, 1.8);
+  toast(`<span style="color:#ecd3a0">능력치를 찍었어요</span><small>전투력 ${cpFmt(was.cp)} → ${cpFmt(now.cp)}</small>`, 1.8);
   spFlash = 1; renderSheet();
 }
 let spFlash = 0;
@@ -26168,6 +26171,7 @@ function openTown(b) {
   townOpen = b; G.paused = true; G.keys.clear(); smithSel = null; luckResult = null; if ($('skillbar')) $('skillbar').style.visibility = 'hidden';   // 스킬 창도 화면을 다 덮고 제 장착 칸이 있어요(12/5)
   if (invOpen) toggleInv(false);
   if (statsOpen) toggleStats(false);
+  if (lgOpen) toggleLegend(false);
   G.paused = true;
   if (b.type === 'luck' && window.Gacha) { Gacha.open(b); return; }   // 운수 상자 노점: 천막 안 뽑기 화면으로 넘어가요 (gacha.js)
   $('town').classList.add('open'); $('town').classList.toggle('skills', b.type === 'skills');
@@ -26609,7 +26613,7 @@ function menuTab(k) {
 function toggleMenu(open = !$('menu').classList.contains('open')) {
   const was = $('menu').classList.contains('open');
   if (open && !was) menuTab('game');
-  $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || !!townOpen; if (open) G.keys.clear();
+  $('menu').classList.toggle('open', open); G.paused = open || invOpen || statsOpen || lgOpen || !!townOpen; if (open) G.keys.clear();
   if (window.GameMenu && open !== was) { if (open) GameMenu.onOpen(); else GameMenu.onClose(); }
 }
 if ($('menu')) {
@@ -26659,7 +26663,15 @@ addEventListener('keydown', e => {
   if (window.Gacha && Gacha.on) { Gacha.key(k, e); return; }   // 운수 상자 뽑기 화면: Esc 나가기 · Space/Enter 뽑기·넘기기 · 1~4 상자 (gacha.js)
   if ($('achdlg') && $('achdlg').classList.contains('open')) { if (k === 'escape' || k === 'y') toggleAch(false); return; }
   // 스킬 창: U를 다시 누르면 닫히고, 다른 창(가방·능력치·메뉴·업적) 키를 누르면 스킬 창을 닫고 그 창을 연다
-  if (townOpen && townOpen.type === 'skills' && ['u', 'i', 'tab', 'p', 'm', 'y'].includes(k)) { closeTown(); if (k === 'u') return; }
+  if (townOpen && townOpen.type === 'skills' && ['u', 'i', 'tab', 'p', 'm', 'y', 'l'].includes(k)) { closeTown(); if (k === 'u') return; }
+  if (lgOpen) {   // 전설 성좌 창: Esc·L 닫기, Enter 적용, I·P·U는 그 창으로 (legend.js)
+    if (k === 'escape' || k === 'l') toggleLegend(false);
+    else if (k === 'enter') { e.preventDefault(); Legend.applyNow(); }
+    else if (k === 'i' || k === 'tab') toggleInv(true);
+    else if (k === 'p') toggleStats(true);
+    else if (k === 'u') { toggleLegend(false); openTown({ type: 'skills' }); }
+    return;
+  }
   if (k === 'y' && !townOpen && !G.over) { toggleAch(true); return; }
   if ($('menu') && $('menu').classList.contains('open')) { if (k === 'escape' && window.GameMenu && GameMenu.esc()) return; if (k === 'escape' || k === 'm') toggleMenu(false); return; }
   if (invOpen && !townOpen && k === 'x') { setSalvMode(!salvMode); return; }   // 분해 모드 켜고 끄기
@@ -26668,6 +26680,7 @@ addEventListener('keydown', e => {
   if (k === 'i' || k === 'tab') return toggleInv();
   if (statsOpen && !townOpen && k === 'enter' && spAny()) { e.preventDefault(); spApply(); return; }   // 능력치: 나눠 본 점수 적용
   if (k === 'p' && !townOpen) return toggleStats();
+  if (k === 'l' && !townOpen && !G.over && window.Legend) return toggleLegend(true);
   if (townOpen && townOpen.type === 'way' && window.WorldMap && WorldMap.key(k)) return;   // 지도: 방향키·WASD·패드 십자로 돌 고르기, Enter·스페이스로 가기
   if (townOpen && townOpen.type === 'skills' && k.startsWith('arrow')) { skStep(k); return; }   // 스킬 창: 방향키로 스킬 옮겨 다니기
   if (townOpen) { if (k === 'escape' || k === 'f') closeTown(); return; }
@@ -27613,7 +27626,7 @@ function closeTitle() {
   clearInterval(prevT); G.paused = false; G.camEaseT = 1.2; save(); zoneTitle(C.zone); hud();
   if (C.lgMig) {   // 12/19 전설 레벨 → 전설 성좌 (migrateLegend)
     const m = C.lgMig; delete C.lgMig; saveDirty = true;
-    setTimeout(() => toast(`<span style="color:#ffa040">전설 성좌가 열렸어요</span><small>${m.old ? `예전 전설 포인트 ${m.old}점을 모두 돌려 드렸어요` : `전설 포인트 ${Math.min(m.lv, PARA_MAX)}점`} · P 능력치 책 「전설」 탭의 별자리판에서 별을 밝혀요</small>`, 7), C.xpMig ? 9000 : 2600);
+    setTimeout(() => toast(`<span style="color:#ffa040">전설 성좌가 열렸어요</span><small>${m.old ? `예전 전설 포인트 ${m.old}점을 모두 돌려 드렸어요` : `전설 포인트 ${Math.min(m.lv, PARA_MAX)}점`} · L 전설 성좌에서 별을 밝혀요</small>`, 7), C.xpMig ? 9000 : 2600);
   }
   if (C.xpMig) {   // 12/3 경험치 곡선이 바뀌어 레벨을 다시 셌어요 (migrateXp)
     const m = C.xpMig; delete C.xpMig; saveDirty = true;

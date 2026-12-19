@@ -2,10 +2,10 @@
    60레벨 뒤 전설 레벨(최대 PARA_MAX 100)마다 1점 → 별자리판(노드 271개)에 찍음. 예전 네 갈래(무력·강인·재주·행운 갈래마다 50)는 판의 네 갈래가 됨.
    판: 가운데 시작 별 → 갈래마다 줄기(작은 6 + 관문) → 두 가지(작은 7 + 큰 2 + 키스톤) · 가지의 큰 노드마다 고리 송이(작은 4 + 큰 1) ·
        관문 사이 다리(작은 6 + 큰 1) · 다리 가운데에서 바깥으로 무기 별자리 아홉(작은 5 + 큰 1, 그 무기를 들었을 때만).
-   저장: C.para = { lv, xp, v: 2, nodes: [노드 id…], seen: 1(안내 창을 봄) }. 찍는 중인 것(pend)은 저장 안 함 → 능력치 책 「적용」(game.js spApply → Legend.apply).
+   저장: C.para = { lv, xp, v: 2, nodes: [노드 id…], seen: 1(안내 창을 봄) }. 찍는 중인 것(pend)은 저장 안 함 → 전설 성좌 창 「적용」(applyNow → apply).
    능력치는 옵션처럼(computeStats → paraPseudo → Legend.pseudo), 싸움 효과는 game.js 갈고리가 window.Legend가 있을 때만 부름:
      dealDamageNow(crit·dmgK·onHit) · hurtPlayer(hurtK·onBlock·afterHurt) · killEnemyNow(onKill) · roll(onRoll) · drinkPotion(onPotion) · castSkill(manaK·hpCost·onCast)
-     atkIvl(aspdK) · 이동(moveAdd) · 화살(pierced·arrowEnd) · 모아 치기(chargeR·chargeHit) · updateSkills(tick) · renderSheet(sheetHTML·descHTML·mount) · renderTrainer(trainerCard) */
+     atkIvl(aspdK) · 이동(moveAdd) · 화살(pierced·arrowEnd) · 모아 치기(chargeR·chargeHit) · updateSkills(tick) · toggleLegend(show: 화면 전체를 덮는 창) · renderTrainer(trainerCard) */
 (() => {
 const PI = Math.PI;
 const STEP = 46, GATE_R = 320, BR_ANG = .55, RING = 62, W_STEP = 50;
@@ -437,11 +437,7 @@ function iconURL(n, st = 'on') { const k = n.t + n.c + st; if (!ICONS[k]) ICONS[
 /* ---------- 판 화면 (능력치 책 「전설」 탭) ---------- */
 const VIEW = { c: null, x: 0, y: 0, z: .5 };
 const TOUCH = () => typeof TOUCHY === 'function' && TOUCHY();
-function viewFor() {
-  if (VIEW.c !== C) { VIEW.c = C; const A = applied(); let sx = 0, sy = 0; for (const id of A) { sx += BY[id].x; sy += BY[id].y; } VIEW.x = A.length ? sx / A.length * .7 : 0; VIEW.y = A.length ? sy / A.length * .7 : 0; VIEW.z = TOUCH() ? .42 : .5; }
-  return VIEW;
-}
-let M = null;   // 지금 붙은 판: { el, cv, g, W, H, dpr, raf }
+let M = null;   // 열린 창의 판: { el, cv, g, side, W, H, dpr, cx, cy(투영 중심, CSS px), raf }
 function stateOf(id, S) {
   if (id === 'o') return 'on';
   const A = cache.set; if (A && A.has(id)) return BY[id].w && !wOn(BY[id]) ? 'onx' : 'on';
@@ -449,15 +445,15 @@ function stateOf(id, S) {
   return ADJ[id].some(v => S.has(v)) ? 'av' : 'off';
 }
 function draw(now = performance.now()) {
-  if (!M || !M.cv.isConnected) return;
+  if (!M || !M.cv.isConnected || !M.cv.width || !(M.cx > 0)) return;
   const { cv, g, dpr } = M, W = cv.width, H = cv.height, V = viewFor(), z = V.z * dpr;
   g.imageSmoothingEnabled = false;
   g.fillStyle = '#060509'; g.fillRect(0, 0, W, H);
-  const ox = W / 2 - V.x * z, oy = H / 2 - V.y * z, ap = Math.max(1, Math.round(V.z * 2 * dpr));
+  const CX = M.cx * dpr, CY = M.cy * dpr, ox = CX - V.x * z, oy = CY - V.y * z, ap = Math.max(1, Math.round(V.z * 2 * dpr));
   const X = x => Math.round((ox + x * z) / ap) * ap, Y = y => Math.round((oy + y * z) / ap) * ap;
   // 별빛 하늘 (조금 느리게 따라옴)
   for (const s of STARS) {
-    const sx = ((W / 2 - V.x * z * .55 + s.x * z * .55) % W + W) % W, sy = ((H / 2 - V.y * z * .55 + s.y * z * .55) % H + H) % H;
+    const sx = ((CX - V.x * z * .55 + s.x * z * .55) % W + W) % W, sy = ((CY - V.y * z * .55 + s.y * z * .55) % H + H) % H;
     const tw = s.tw ? .5 + .5 * Math.sin(now / 900 + s.ph) : 1;
     g.fillStyle = `rgba(${s.c},${(s.a * tw).toFixed(2)})`; g.fillRect(Math.round(sx / ap) * ap, Math.round(sy / ap) * ap, ap * s.s, ap * s.s);
   }
@@ -491,6 +487,9 @@ function draw(now = performance.now()) {
     g.drawImage(sp, sx - Math.floor(w / ap / 2) * ap, sy - Math.floor(w / ap / 2) * ap);
     if (n.id === sel || n.id === hover) { const r = (SZ[n.t] / 2 + 2.5) * ap; g.fillStyle = n.id === sel ? '#ffe6a0' : '#a8916f'; for (let k = 0; k < 24; k++) { if (k % 3 === 2) continue; const a = k / 24 * 2 * PI; g.fillRect(Math.round((sx + Math.cos(a) * r) / ap) * ap, Math.round((sy + Math.sin(a) * r) / ap) * ap, ap, ap); } }
   }
+  // 방금 밝힌 별: 퍼지는 금빛 점 고리 + pixelfx(별이 켜지는 빛, 판 픽셀 ap에 1:1)
+  if (LIT) { const t = (now - LIT.t0) / 900; if (t >= 1 || t < 0) LIT = null; else { g.fillStyle = `rgba(255,224,150,${(1 - t).toFixed(2)})`; for (const id of LIT.ids) { const n = BY[id]; if (!n) continue; const sx = X(n.x), sy = Y(n.y), r = (SZ[n.t] / 2 + 2 + t * 12) * ap; for (let k = 0; k < 28; k++) { if (k & 1) continue; const a = k / 28 * 2 * PI; g.fillRect(Math.round((sx + Math.cos(a) * r) / ap) * ap, Math.round((sy + Math.sin(a) * r) / ap) * ap, ap, ap); } } } }
+  fxDraw(g, X, Y, ap, now);
   // 이름: 관문·키스톤·무기 큰 노드는 늘, 큰 노드는 가까이 볼 때
   const fs = 12 * Math.max(1, Math.round(dpr)), lab = (t, x, y, col) => { g.font = `${fs}px Tangba12, Galmuri11, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#000'; g.fillText(t, x + Math.round(dpr), y + Math.round(dpr)); g.fillStyle = col; g.fillText(t, x, y); };
   if (V.z >= .3) for (const n of NODES) {
@@ -520,27 +519,29 @@ function nebula() {
 }
 function nodeAt(cx, cy) {
   const V = viewFor(), ap = Math.max(1, Math.round(V.z * 2 * M.dpr)) / M.dpr; let best = null, bd = 1e9;
-  for (const n of NODES) { const sx = M.W / 2 + (n.x - V.x) * V.z, sy = M.H / 2 + (n.y - V.y) * V.z, d = Math.hypot(sx - cx, sy - cy), r = SZ[n.t] / 2 * ap + (TOUCH() ? 10 : 6); if (d < r && d < bd) { bd = d; best = n; } }
+  for (const n of NODES) { const sx = M.cx + (n.x - V.x) * V.z, sy = M.cy + (n.y - V.y) * V.z, d = Math.hypot(sx - cx, sy - cy), r = SZ[n.t] / 2 * ap + (TOUCH() ? 10 : 6); if (d < r && d < bd) { bd = d; best = n; } }
   return best;
 }
 function zoomAt(cx, cy, z1) {
-  const V = viewFor(); z1 = clamp(z1, .22, 1.6);
-  const wx = V.x + (cx - M.W / 2) / V.z, wy = V.y + (cy - M.H / 2) / V.z;
-  V.z = z1; V.x = clamp(wx - (cx - M.W / 2) / z1, -900, 900); V.y = clamp(wy - (cy - M.H / 2) / z1, -900, 900);
+  const V = viewFor(); z1 = clamp(z1, .2, 1.6);
+  const wx = V.x + (cx - M.cx) / V.z, wy = V.y + (cy - M.cy) / V.z;
+  V.z = z1; V.x = clamp(wx - (cx - M.cx) / z1, -900, 900); V.y = clamp(wy - (cy - M.cy) / z1, -900, 900);
 }
 function showTip(n, cx, cy) {
-  const tip = M.el.querySelector('.lgtip'); if (!tip) return;
+  const tip = M && M.el.querySelector('.lgtip'); if (!tip) return;
   if (!n || TOUCH()) { tip.hidden = true; return; }
   tip.innerHTML = tipHTML(n); tip.hidden = false;
-  const tw = tip.offsetWidth, th = tip.offsetHeight; let x = cx + 16, y = cy + 14;
-  if (x + tw > M.W - 4) x = cx - tw - 14; if (y + th > M.H - 4) y = Math.max(4, cy - th - 10);
+  const tw = tip.offsetWidth, th = tip.offsetHeight, R = M.side ? M.side.offsetLeft - 8 : M.W - 4; let x = cx + 16, y = cy + 14;
+  if (x + tw > R) x = cx - tw - 14; if (y + th > M.H - 4) y = Math.max(4, cy - th - 10);
   tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
 }
+const locked = () => typeof C === 'undefined' || !C || C.level < 60;
 function stateLine(n) {
   if (n.t === 'o') return '처음부터 켜져 있어요';
   ready(); const on = new Set(applied()).has(n.id);
   if (on) return n.w && !wOn(n) ? `찍음 · ${W_NAME[n.w]}${n.w === 'shield' ? '을' : '를'} 들면 켜져요` : '찍음';
   if (pendL().includes(n.id)) return '찍는 중 · 누르면 빼요';
+  if (locked()) return '60레벨부터 찍을 수 있어요';
   const p = pathTo(n.id), L = left();
   if (!p) return '';
   return L >= p.length ? `${TOUCH() ? '' : '누르면 '}길 ${p.length}점 찍기` : `점수가 모자라요 · 길 ${p.length}점 (남은 ${Math.max(0, L)})`;
@@ -549,42 +550,93 @@ function tipHTML(n) {
   const col = n.t === 'k' ? '#ffb070' : n.t === 'n' ? '#ecd3a0' : '#c4b294', ls = linesOf(n);
   return `<div class="nm" style="color:${col}">${nameOf(n)}</div><div class="sb">${kindOf(n)} · ${n.area}</div>${n.t === 's' && !n.n ? '' : ls.map(l => `<div class="ln">${l}</div>`).join('')}${n.w ? `<div class="wn">${W_NAME[n.w]}${n.w === 'shield' ? '을' : '를'} 들었을 때만</div>` : ''}<div class="st">${stateLine(n)}</div>`;
 }
+// 누르기: 잠겼거나(60레벨 전)·찍은 별·시작 별은 고르기만, 찍는 중이면 빼기, 아니면 거기까지 가장 짧은 길을 찍는 중으로
 function pick(n) {
-  if (!n) { sel = null; refreshDesc(); draw(); return; }
+  if (!n) { sel = null; render(); return; }
   sel = n.id;
-  if (n.t === 'o') { sound('pick'); refreshDesc(); draw(); return; }
-  if (new Set(applied()).has(n.id)) { sound('pick'); refreshDesc(); draw(); return; }
-  if (pendL().includes(n.id)) { unpend(n.id); sound('draw'); renderSheet(); return; }
+  if (n.t === 'o' || locked() || new Set(applied()).has(n.id)) { sound('pick'); render(); return; }
+  if (pendL().includes(n.id)) { unpend(n.id); sound('draw'); render(); return; }
   const p = pathTo(n.id);
-  if (!p || !p.length) return;
-  if (p.length > left()) { sound('fail'); setStatus(`점수가 모자라요 · 그 별까지 ${p.length}점 (남은 ${Math.max(0, left())}점)`, 1.6); refreshDesc(); draw(); return; }
-  pendL().push(...p); sound('pick'); renderSheet();
+  if (!p || !p.length) { render(); return; }
+  if (p.length > left()) { sound('fail'); setStatus(`점수가 모자라요 · 그 별까지 ${p.length}점 (남은 ${Math.max(0, left())}점)`, 1.6); render(); return; }
+  pendL().push(...p); sound('pick'); render();
 }
-function refreshDesc() { const d = document.getElementById('sdesc'); if (d && d.classList.contains('lg')) { d.innerHTML = descHTML(); bindDesc(d); } }
-function bindDesc(d) { const b = d.querySelector('.lgact'); if (b) b.addEventListener('click', () => { const n = BY[sel]; if (n) pick(n); }); }
-function sheetHTML() {
-  const P = PS() || {}, lv = Math.min(P.lv || 0, MAXLV()), cap = lv >= MAXLV();
-  return `<div class="lgb" id="lgb"><canvas></canvas><div class="lglv">전설 <b>${lv}</b>/${MAXLV()}${cap ? ' · 최대' : ''}</div><div class="lgz"><button type="button" data-z="1" title="가까이">+</button><button type="button" data-z="-1" title="멀리">−</button><button type="button" data-z="0" class="lgc" title="가운데로"></button></div><div class="lgtip" hidden></div></div>`;
+
+/* ---------- 판 위 pixelfx (적용할 때 별이 켜지는 빛) ----------
+   gacha.js처럼 효과를 제 판에 그대로: 프레임의 색(RGBA 그대로 ImageData)은 보통으로, 빛은 'lighter'로 얹고, 판 픽셀(ap) 배율로 늘림 */
+const LFX = [], NOACT = { x: 0, y: 0, mask: { w: 1, h: 1, data: [0] } };
+function lfx(name, n, o = {}) {
+  const L = window.PFXLIB && PFXLIB.fx && PFXLIB.fx[name] ? PFXLIB : window.PFXUI && PFXUI.fx && PFXUI.fx[name] ? PFXUI : null; if (!L || LFX.length >= 12) return;
+  const mod = L.fx[name], [w, h] = mod.meta.size, [ox, oy] = mod.meta.origin || [w / 2, h / 2];
+  let inst; try { inst = L.createFx(mod, { seed: (Math.random() * 1e6) | 0, x: ox, y: oy, light: o.light ?? .9, actor: NOACT, ...(o.palette ? { palette: o.palette } : {}) }); } catch (e) { return; }
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  LFX.push({ L, inst, f: L.createFrame(w, h, 0, 0), w, h, ox, oy, n, t: 0, k: o.k || 1, cv: mk(), lc: mk(), hard: (mod.meta.duration || 2) + 1.5, delay: o.delay || 0, last: 0 });
 }
-function descHTML() {
-  const n = BY[sel];
-  if (!n) {
-    const P = PS() || {}, A = applied().length;
-    return `<div class="dh"><img src="${iconURL(BY.o)}" alt=""><b>전설 성좌</b><em>전설 ${Math.min(P.lv || 0, MAXLV())} / ${MAXLV()}</em></div><p>밝힌 별 ${A}개 · 남은 점수 ${Math.max(0, left())}</p><p class="dt">별을 누르면 거기까지 길이 찍혀요 · 「적용」을 눌러야 확정돼요</p>`;
+function fxDraw(g, X, Y, ap, now) {
+  for (let i = LFX.length - 1; i >= 0; i--) {
+    const e = LFX[i], dt = e.last ? Math.min(.1, (now - e.last) / 1000) : 0; e.last = now;
+    if (e.delay > 0) { e.delay -= dt; continue; }
+    e.t += dt; e.inst.update(dt);
+    if (e.inst.done() || e.t > e.hard) { LFX.splice(i, 1); continue; }
+    e.L.clearFrame(e.f); e.inst.draw(e.f);
+    const N = e.w * e.h, col = e.f.color, lt = e.f.light;
+    const ci = new ImageData(new Uint8ClampedArray(col.buffer, col.byteOffset, N * 4).slice(), e.w, e.h);
+    const li = new ImageData(e.w, e.h), d = li.data; let anyL = false;
+    for (let p = 0; p < N; p++) { const l = lt[p] & 0xfcfcfc; if (!l) continue; anyL = true; d[p * 4] = l & 255; d[p * 4 + 1] = (l >>> 8) & 255; d[p * 4 + 2] = (l >>> 16) & 255; d[p * 4 + 3] = 255; }
+    e.cv.getContext('2d').putImageData(ci, 0, 0); if (anyL) e.lc.getContext('2d').putImageData(li, 0, 0);
+    const s = ap * e.k, x0 = X(e.n.x) - Math.round(e.ox * s), y0 = Y(e.n.y) - Math.round(e.oy * s);
+    g.drawImage(e.cv, x0, y0, e.w * s, e.h * s);
+    if (anyL) { g.globalCompositeOperation = 'lighter'; g.drawImage(e.lc, x0, y0, e.w * s, e.h * s); g.globalCompositeOperation = 'source-over'; }
   }
-  const ls = linesOf(n), stl = stateLine(n), can = !!stl && (stl.startsWith('길') || stl.startsWith('누르면'));
-  const act = TOUCH() && n.t !== 'o' ? (pendL().includes(n.id) ? '<button type="button" class="lgact">빼기</button>' : can ? `<button type="button" class="lgact go">${stl}</button>` : '') : '';
-  return `<div class="dh"><img src="${iconURL(n)}" alt=""><b>${nameOf(n)}</b><em>${kindOf(n)} · ${n.area}</em></div>${act}<p>${(n.t === 's' && !n.n ? ls : ls).join(' · ')}${n.w ? ` <i class="lgw">(${W_NAME[n.w]}${n.w === 'shield' ? '을' : '를'} 들었을 때만)</i>` : ''}</p>${stl && !(TOUCH() && can) ? `<p class="dt">${stl}</p>` : ''}`;
 }
-function mount() {
-  const el = document.getElementById('lgb'); if (!el) { M = null; return; }
+
+/* ---------- 전설 성좌 창 (12/19, 사용자: "책컨셉은 버리는게 나을거같아. 그냥 개별로 메뉴로. 전설도 잠겨잇다가 열리게", "노드는 전체화면으로") ----------
+   화면 전체를 덮는 창 #legend: 판 캔버스(화면 가득) 위에 머리 띠(.lgtop: 이름·전설 레벨·경험치·남은 점수·도움말·닫기), 오른쪽 칸(.lgside: 고른 별·찍는 중 합계·
+   전투력 → ·되돌리기·적용), 왼쪽 아래 확대 단추(.lgz), PC 올리면 툴팁(.lgtip). 60레벨 전엔 잠김(.lock: 판은 둘러보기·고르기만, 가운데 위 「60레벨에 열려요」 띠).
+   game.js toggleLegend(L·폰 위 별 단추·메뉴·능력치 창 머리 단추·수련 교관)가 show(on)을 부르고 G.paused, 키는 game.js keydown(Esc·L 닫기, Enter 적용) */
+const W_SIDE = () => (TOUCH() ? 236 : 316);
+function buildWin() {
   css_();
-  if (M && M.raf) cancelAnimationFrame(M.raf);
-  const cv = el.querySelector('canvas'), r = el.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
-  M = { el, cv, g: cv.getContext('2d'), W: Math.max(40, r.width), H: Math.max(40, r.height), dpr };
+  const el = document.createElement('div'); el.id = 'legend'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '전설 성좌');
+  el.innerHTML = `<canvas class="lgcv"></canvas>
+    <div class="lgtop"><img class="lgic" src="${iconURL(BY.o)}" alt=""><div class="lgttl"><h3>전설 성좌</h3><div class="lglv"></div></div><div class="lgpts"></div>
+      <button type="button" class="lghelp" title="도움말">?</button><button type="button" class="lgx" title="닫기 (L · Esc)" aria-label="닫기"></button></div>
+    <div class="lglock" hidden></div>
+    <div class="lgside"></div>
+    <div class="lgz"><button type="button" data-z="1" title="가까이">+</button><button type="button" data-z="-1" title="멀리">−</button><button type="button" data-z="0" class="lgc" title="가운데로"></button></div>
+    <div class="lgtip" hidden></div>`;
+  document.body.appendChild(el);
+  el.querySelector('.lgx').addEventListener('click', () => toggleLegend(false));
+  el.querySelector('.lghelp').addEventListener('click', () => { sound('pick'); intro(); });
+  for (const b of el.querySelectorAll('.lgz button')) b.addEventListener('click', () => {
+    const k = +b.dataset.z; if (k) zoomAt(M.cx, M.cy, VIEW.z * (k > 0 ? 1.35 : 1 / 1.35)); else { VIEW.x = 0; VIEW.y = 0; VIEW.z = zDef(); }
+    sound('pick'); draw();
+  });
+  el.querySelector('.lgside').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.classList.contains('lgact')) { const n = BY[sel]; if (n) pick(n); }
+    else if (b.classList.contains('lgr')) clearNow();
+    else if (b.classList.contains('lga')) applyNow();
+  });
+  bindBoard(el);
+  addEventListener('resize', () => { if (M && el.classList.contains('open')) { fit(); draw(); } });
+  return el;
+}
+// 판 가운데(투영 중심)는 오른쪽 칸·머리 띠를 뺀 자리의 가운데
+function fit() {
+  const el = M.el, cv = M.cv, dpr = Math.min(3, window.devicePixelRatio || 1);
+  M.W = Math.max(40, el.clientWidth); M.H = Math.max(40, el.clientHeight); M.dpr = dpr;
   cv.width = Math.round(M.W * dpr); cv.height = Math.round(M.H * dpr);
-  el.closest('.scol') && el.closest('.scol').classList.add('lg');
-  const d = document.getElementById('sdesc'); if (d) bindDesc(d);
+  const top = M.el.querySelector('.lgtop').offsetHeight || 0, sl = M.side && M.side.offsetLeft ? M.side.offsetLeft : M.W;
+  M.cx = Math.round(sl / 2); M.cy = Math.round(top + (M.H - top) / 2);
+}
+const zDef = () => { if (TOUCH()) return .42; const bw = M && M.cx ? M.cx * 2 : 1200, bh = M && M.H ? M.H - (M.el.querySelector('.lgtop').offsetHeight || 0) : 700; return clamp(Math.min(bw, bh) / 1500, .4, .8) || .5; };
+function viewFor() {
+  if (VIEW.c !== C) { VIEW.c = C; const A = applied(); let sx = 0, sy = 0; for (const id of A) { sx += BY[id].x; sy += BY[id].y; } VIEW.x = A.length ? sx / A.length * .7 : 0; VIEW.y = A.length ? sy / A.length * .7 : 0; VIEW.z = zDef(); }
+  return VIEW;
+}
+function bindBoard(el) {
+  const cv = el.querySelector('.lgcv');
   const ptr = new Map(); let drag = null, pinch = null, moved = false;
   const pos = ev => { const b = cv.getBoundingClientRect(); return { x: ev.clientX - b.left, y: ev.clientY - b.top }; };
   cv.addEventListener('pointerdown', ev => {
@@ -594,7 +646,7 @@ function mount() {
     else if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: VIEW.z }; drag = null; moved = true; }
   });
   cv.addEventListener('pointermove', ev => {
-    const q = pos(ev);
+    if (!M) return; const q = pos(ev);
     if (ptr.has(ev.pointerId)) ptr.set(ev.pointerId, q);
     if (pinch && ptr.size >= 2) { const [a, b] = [...ptr.values()]; zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(10, pinch.d)); draw(); return; }
     if (drag) {
@@ -606,23 +658,88 @@ function mount() {
     if (ev.pointerType === 'mouse') { const n = nodeAt(q.x, q.y), id = n ? n.id : null; if (id !== hover) { hover = id; draw(); } showTip(n, q.x, q.y); cv.style.cursor = n ? 'pointer' : ''; }
   });
   const up = ev => {
-    const q = pos(ev), was = ptr.has(ev.pointerId); ptr.delete(ev.pointerId);
+    if (!M) return; const q = pos(ev), was = ptr.has(ev.pointerId); ptr.delete(ev.pointerId);
     if (ptr.size < 2) pinch = null;
-    if (was && drag && !moved) { const n = nodeAt(q.x, q.y); if (TOUCH() && n && sel !== n.id) { sel = n.id; sound('pick'); refreshDesc(); draw(); } else pick(n); }
+    if (was && drag && !moved) { const n = nodeAt(q.x, q.y); if (TOUCH() && n && sel !== n.id) { sel = n.id; sound('pick'); render(); } else pick(n); }
     if (!ptr.size) { drag = null; el.classList.remove('drag'); }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', ev => { ptr.delete(ev.pointerId); if (!ptr.size) { drag = null; pinch = null; el.classList.remove('drag'); } });
-  cv.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && hover) { hover = null; showTip(null); draw(); } });
-  cv.addEventListener('wheel', ev => { ev.preventDefault(); const q = pos(ev); zoomAt(q.x, q.y, VIEW.z * Math.exp(-ev.deltaY * .0015)); draw(); }, { passive: false });
-  for (const b of el.querySelectorAll('.lgz button')) b.addEventListener('click', () => {
-    const k = +b.dataset.z; if (k) zoomAt(M.W / 2, M.H / 2, VIEW.z * (k > 0 ? 1.35 : 1 / 1.35)); else { VIEW.x = 0; VIEW.y = 0; VIEW.z = TOUCH() ? .42 : .5; }
-    sound('pick'); draw();
-  });
-  // 움직이는 것(찍는 중 길의 점선·깜빡임, 올린 길)이 있으면 약 15fps, 아니면 별 반짝임만 약 4fps (그리기 한 번 약 5ms)
-  const loop = t => { if (!M || M.cv !== cv || !cv.isConnected) return; if (cv.offsetParent && (!M.last || t - M.last > (pendL().length || hover ? 66 : 250))) { M.last = t; draw(t); } M.raf = requestAnimationFrame(loop); };
-  draw(); M.raf = requestAnimationFrame(loop);
-  const P = PS(); if (P && !P.seen && !document.querySelector('#lgintro.open')) setTimeout(() => { const Q = PS(); if (Q && !Q.seen && M && M.cv.isConnected && !document.querySelector('#lgintro.open')) intro(); }, 120);
+  cv.addEventListener('pointerleave', ev => { if (M && ev.pointerType === 'mouse' && hover) { hover = null; showTip(null); draw(); } });
+  cv.addEventListener('wheel', ev => { if (!M) return; ev.preventDefault(); const q = pos(ev); zoomAt(q.x, q.y, VIEW.z * Math.exp(-ev.deltaY * .0015)); draw(); }, { passive: false });
 }
+let LIT = null;   // 방금 밝힌 별: 퍼지는 고리 { ids, t0 }
+function show(on) {
+  let el = document.getElementById('legend');
+  if (on) {
+    if (!el) el = buildWin();
+    sel = null; hover = null;
+    el.classList.add('open'); document.body.classList.add('lgon');
+    M = { el, cv: el.querySelector('.lgcv'), side: el.querySelector('.lgside'), dpr: 1 }; M.g = M.cv.getContext('2d');
+    fit(); VIEW.c = null; viewFor(); render();
+    if (M.raf) cancelAnimationFrame(M.raf);
+    // 움직이는 것(찍는 중 길의 점선·깜빡임, 올린 길, 방금 밝힌 고리)이 있으면 약 15fps, 아니면 별 반짝임만 약 4fps (그리기 한 번 약 5ms)
+    const loop = t => { if (!M || !el.classList.contains('open')) return; if (!M.last || t - M.last > (LFX.length ? 32 : pendL().length || hover || LIT ? 66 : 250)) { M.last = t; draw(t); } M.raf = requestAnimationFrame(loop); };
+    draw(); M.raf = requestAnimationFrame(loop);
+    const P = PS(); if (P && !P.seen && !locked() && !document.querySelector('#lgintro.open')) setTimeout(() => { const Q = PS(); if (Q && !Q.seen && lgOpen && !document.querySelector('#lgintro.open')) intro(); }, 160);
+  } else {
+    if (!el) return;
+    if (pendL().length) toast(`<span style="color:#ecd3a0">찍는 중인 별이 있어요</span><small>아직 적용 전이에요 · 다시 열어 「적용」을 누르면 밝혀져요</small>`, 2.4);
+    el.classList.remove('open'); document.body.classList.remove('lgon');
+    const it = document.getElementById('lgintro'); if (it && it.classList.contains('open') && it._close) it._close();
+    if (M && M.raf) cancelAnimationFrame(M.raf); M = null; hover = null; LIT = null; LFX.length = 0;
+  }
+}
+// 찍는 중인 별의 합: 같은 옵션은 더하고, 싸움 효과가 있는 별(큰 별·키스톤·관문)은 이름으로
+function pendSum() {
+  const opts = new Map(), fx = [];
+  for (const id of pendL()) { const n = BY[id]; if (!n) continue; for (const [k, v] of n.o || []) opts.set(k, (opts.get(k) || 0) + v); if (n.f || n.t === 'k') fx.push(n); }
+  return { opts, fx };
+}
+function render() {
+  if (!M) return;
+  const el = M.el, P = PS() || {}, lv = lvOf(), cap = lv >= MAXLV(), lock = locked(), A = applied().length, pn = pendL().length, L = left();
+  el.classList.toggle('lock', lock);
+  const xf = !lock && typeof paraFrac === 'function' && C.para ? clamp(paraFrac(paraState()), 0, 1) : 0;
+  el.querySelector('.lglv').innerHTML = lock ? `레벨 ${C.level} · 60레벨부터 전설 레벨이 쌓여요` : `전설 레벨 <b>${lv}</b> / ${MAXLV()}${cap ? ' · 최대' : ` · 경험치 ${(xf * 100).toFixed(1)}%`}<i class="lgxp"><u style="width:${(cap ? 100 : xf * 100).toFixed(1)}%"></u></i>`;
+  el.querySelector('.lgpts').innerHTML = lock ? '<span>잠김</span><b class="z">Lv 60</b>' : `<span>남은 점수</span><b class="${L > 0 ? '' : 'z'}">${Math.max(0, L)}</b>`;
+  const lk = el.querySelector('.lglock'); lk.hidden = !lock;
+  if (lock) lk.innerHTML = `<i class="lki"></i><b>60레벨에 열려요</b><small>지금 레벨 ${C.level}</small>`;
+  // 오른쪽 칸
+  const n = BY[sel], T = TOUCH();
+  let selH;
+  if (n) {
+    const ls = linesOf(n), stl = stateLine(n), can = !lock && !!stl && (stl.startsWith('길') || stl.startsWith('누르면'));
+    const act = T && n.t !== 'o' && !lock ? (pendL().includes(n.id) ? '<button type="button" class="lgact">빼기</button>' : can ? `<button type="button" class="lgact go">${stl}</button>` : '') : '';
+    const col = n.t === 'k' ? '#ffb070' : n.t === 'n' ? '#ecd3a0' : '#eadcc0';
+    selH = `<div class="lgsel"><div class="dh"><img src="${iconURL(n)}" alt=""><div><b style="color:${col}">${nameOf(n)}</b><em>${kindOf(n)} · ${n.area}</em></div></div>
+      <ul>${ls.map(l => `<li>${l}</li>`).join('')}</ul>${n.w ? `<p class="lgw">${W_NAME[n.w]}${n.w === 'shield' ? '을' : '를'} 들었을 때만 켜져요</p>` : ''}${stl && !(T && can) ? `<p class="dt">${stl}</p>` : ''}${act}</div>`;
+  } else selH = `<div class="lgsel none"><p>${lock ? '별을 누르면 무엇을 주는지 여기 보여요' : T ? '별을 눌러 고르고, 아래 단추로 거기까지 찍어요' : '별을 누르면 시작 별에서 거기까지 가장 짧은 길이 찍혀요'}</p></div>`;
+  let sumH = '';
+  if (!lock) {
+    if (pn) {
+      const { opts, fx } = pendSum();
+      const was = combatPower(), now = withPreview(() => combatPower(computeStats()));
+      sumH = `<div class="lgsec">찍는 중 <b>${pn}</b><span>남은 점수 ${Math.max(0, L)}</span></div><div class="lgchg">${fx.map(f => `<div class="fx"><img src="${iconURL(f, 'pend')}" alt="">${f.n || nameOf(f)}</div>`).join('')}${[...opts].map(([k, v]) => `<div>${fmtO(k, v)}</div>`).join('')}</div>
+        <div class="lgcp"><img src="${riftIcon('cp')}" alt=""><span>전투력</span><b>${cpFmt(was.cp)}</b><i>→</i><b class="${now.cp > was.cp ? 'up' : now.cp < was.cp ? 'dn' : ''}">${cpFmt(now.cp)}</b></div>`;
+    } else sumH = `<div class="lgsec">밝힌 별 <b>${A}</b><span>남은 점수 ${Math.max(0, L)}</span></div><p class="lghint">${L > 0 ? (T ? '별을 고른 뒤 「찍기」, 다 고르면 「적용」' : '별을 눌러 길을 찍고 「적용」으로 확정해요') : cap ? '전설 레벨이 끝까지 올랐어요' : '전설 레벨이 오르면 점수를 1점씩 받아요'}</p>`;
+  }
+  const btnH = lock ? '' : `<div class="lgbtns"><button type="button" class="lgr" ${pn ? '' : 'disabled'}>되돌리기</button><button type="button" class="lga" ${pn ? '' : 'disabled'}>적용${T ? '' : ' <kbd>Enter</kbd>'}</button></div>`;
+  const lockH = lock ? `<div class="lglk"><i class="lki"></i><div><b>잠겨 있어요</b><p>60레벨부터 경험치가 전설 레벨로 쌓이고, 오를 때마다 별 하나를 밝힐 점수를 받아요. 지금은 별을 눌러 무엇이 있는지 둘러볼 수만 있어요.</p></div></div>` : '';
+  M.side.innerHTML = lockH + selH + sumH + btnH;
+  draw();
+}
+function applyNow() {
+  if (locked() || !pendL().length) return;
+  const was = combatPower(), ids = pendL().slice(), k = apply();
+  equipChanged(); const now = combatPower();
+  sound('level'); LIT = { ids: new Set(ids), t0: performance.now() };
+  { const big = ids.filter(id => BY[id] && BY[id].t !== 's'), last = ids[ids.length - 1], at = [...new Set([...big, last])].slice(-5);   // 큰 별·키스톤·길 끝에 빛
+    at.forEach((id, i) => lfx(BY[id].t === 'k' ? 'holy-pillar' : 'mana-burst', BY[id], { delay: i * .12, k: BY[id].t === 's' ? .6 : .8 }));
+    lfx('star-fall', BY[last], { k: .7, delay: .1 }); }   // (halo·blessing은 인형 몸(actor)이 있어야 그려져서 안 씀)
+  toast(`<span style="color:#ffa040">전설 별 ${k}개를 밝혔어요</span><small>전투력 ${cpFmt(was.cp)} → ${cpFmt(now.cp)}</small>`, 1.8);
+  render();
+}
+function clearNow() { if (!pendL().length) return; setPend([]); sound('draw'); render(); }
 
 /* ---------- 처음 여는 사람에게: 안내 창 ---------- */
 function intro() {
@@ -632,7 +749,7 @@ function intro() {
   const ex = BY['mi.ex.3'], kk = BY['cr.vt.10'], ww = BY['w.shoot.6'], ss = BY['mi.s1'];
   const row = (n, t, d) => `<div class="li"><img src="${iconURL(n)}" alt=""><div><b>${t}</b><p>${d}</p></div></div>`;
   el.innerHTML = `<div class="lbox" role="dialog" aria-modal="true" aria-labelledby="lgih">
-    <div class="lhead"><img src="${iconURL(BY.o)}" alt=""><div><h3 id="lgih">전설 성좌</h3><small>전설 레벨이 별자리판으로 바뀌었어요</small></div></div>
+    <div class="lhead"><img src="${iconURL(BY.o)}" alt=""><div><h3 id="lgih">전설 성좌</h3><small>60레벨 뒤의 성장은 별자리판에서</small></div></div>
     <p class="lead">60레벨 뒤 전설 레벨이 오를 때마다 1점을 받아요. 그 점수로 시작 별에서 이어진 별을 하나씩 밝혀요. 전설 레벨은 ${MAXLV()}에서 멈추고, 별은 ${NODES.length - 1}개라 다 밝힐 수는 없어요. 어느 갈래로 갈지 고르는 게 성장이에요.</p>
     <div class="lrows">
       ${row(ss, '작은 별', '능력치 한 줄이나 스킬 범위·지속·사거리를 조금씩 올려요')}
@@ -640,12 +757,14 @@ function intro() {
       ${row(kk, '키스톤', '가지 끝의 마름모. 하나를 크게 얻고 하나를 잃어요')}
       ${row(ww, '무기 별자리', '갈래 사이 바깥쪽 보라 별. 그 무기를 들었을 때만 켜져요')}
     </div>
-    <ol class="lhow"><li>별을 누르면 거기까지 가장 짧은 길이 미리 찍혀요</li><li>왼쪽 쪽에서 바뀌는 능력치를 보고 「적용」을 눌러 확정해요</li><li>확정한 별은 마을 수련 교관에게서 골드를 내고 다시 찍을 수 있어요</li></ol>
+    <ol class="lhow"><li>별을 누르면 거기까지 가장 짧은 길이 미리 찍혀요</li><li>오른쪽 칸에서 바뀌는 것과 전투력을 보고 「적용」을 눌러 확정해요</li><li>확정한 별은 마을 수련 교관에게서 골드를 내고 다시 찍을 수 있어요</li></ol>
     ${P && P.mig ? `<p class="lmig">예전 전설 포인트 <b>${P.mig}점</b>은 모두 돌려 드렸어요. 지금 남은 점수 <b>${free()}점</b>으로 새로 찍어 보세요.</p>` : ''}
     <div class="lbtn"><button type="button" class="lgo">별자리 보기</button></div></div>`;
   el.classList.add('open'); sound('pick');
-  const close = () => { el.classList.remove('open'); const Q = PS(); if (Q) { Q.seen = 1; delete Q.mig; } saveDirty = true; removeEventListener('keydown', key, true); };
-  const key = ev => { if (!el.classList.contains('open')) return; if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); close(); } };
+  const close = () => { el.classList.remove('open'); el._close = null; const Q = PS(); if (Q && !locked()) { Q.seen = 1; delete Q.mig; saveDirty = true; } removeEventListener('keydown', key, true); };
+  const key = ev => { if (!el.classList.contains('open')) return; ev.preventDefault(); ev.stopPropagation(); if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') close(); };
+  if (el._close) el._close();
+  el._close = close;
   addEventListener('keydown', key, true);
   el.querySelector('.lgo').addEventListener('click', close);
   el.onclick = ev => { if (ev.target === el) close(); };
@@ -662,44 +781,145 @@ function trainerCard(flash) {
     const k = applied().length; PS().nodes = []; setPend([]); sel = null; equipChanged(); saveDirty = true; sound('level'); trFlash = 'lg';
     townMsg(`전설 별 ${k}개를 돌려받았어요.`); renderTown();
   }, rich) : btn('밝힌 별이 없어요', null, true)));
-  if (free() > 0) el.lastChild.appendChild(btn(`별자리판 열기${TOUCH() ? '' : ' <kbd>P</kbd>'}`, () => { closeTown(); toggleStats(true); spTab = 'para'; renderSheet(); }));
+  el.lastChild.appendChild(btn(`전설 성좌 열기${TOUCH() ? '' : ' <kbd>L</kbd>'}`, () => { closeTown(); toggleLegend(true); }));
   return el;
 }
 
-/* ---------- 찍는 중 (능력치 책 「나눠 보기 → 적용」) ---------- */
+/* ---------- 찍는 중 → 적용 ---------- */
 function withPreview(fn) { const was = preview; preview = true; try { return fn(); } finally { preview = was; } }
 function apply() { const P = PS(); if (!P) return 0; const add = pendL().filter(id => !applied().includes(id)); if (!add.length) { setPend([]); return 0; } const n = Math.min(add.length, free()); P.nodes = applied().concat(add.slice(0, n)); setPend([]); saveDirty = true; return n; }
 
 /* ---------- CSS ---------- */
+// 자물쇠(12×12 → 24px): 60레벨 전 잠긴 띠
+function lockIcon() {
+  const R = ['    oooo    ', '   ohhhho   ', '  oho  oho  ', '  oho  oho  ', '  oho  oho  ', ' oooooooooo ', ' obbbbbbbbo ', ' obbbookbbo ', ' obbbookbbo ', ' obbbbobbbo ', ' obbbbbbbbo ', ' oooooooooo '];
+  const P = { o: '#120c08', h: '#a8916f', b: '#7a6854', k: '#ffd890' }, c = document.createElement('canvas'); c.width = c.height = 12; const g = c.getContext('2d');
+  R.forEach((r, y) => [...r].forEach((ch, x) => { if (P[ch]) { g.fillStyle = P[ch]; g.fillRect(x, y, 1, 1); } }));
+  return c.toDataURL();
+}
 function css_() {
   if (document.getElementById('lgcss')) return;
   const st = document.createElement('style'); st.id = 'lgcss'; st.textContent = `
-#panels #sheet .scol.c3.lg { overflow: hidden !important; margin-right: 0 !important; padding-right: 0 !important; }
-#panels #sheet .lgb { position: relative; flex: 1 1 0; min-height: 150px; margin: 0; background: #060509; border: 1px solid #2e2724; box-shadow: inset 0 0 0 1px #000, inset 0 0 28px rgba(0,0,0,.9); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-#panels #sheet .lgb.drag { cursor: grabbing; }
-#panels #sheet .lgb canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-#panels #sheet .lglv { position: absolute; left: 8px; top: 6px; color: #8c7b66; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 14px; text-shadow: 0 1px 0 #000; pointer-events: none; }
-#panels #sheet .lglv b { color: #ffa040; font-weight: normal; }
-#panels #sheet .lgz { position: absolute; right: 6px; top: 6px; display: flex; flex-direction: column; gap: 5px; }
-#panels #sheet .lgz button { font-weight: normal !important; width: 26px; height: 26px; min-width: 0; min-height: 0 !important; padding: 0 !important; margin: 0 !important; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
-#panels #sheet .lgz .lgc::before { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -6px 0 0 -6px; border: 1px solid currentColor; border-radius: 50%; box-shadow: inset 0 0 0 3px #060509, inset 0 0 0 5px currentColor; }
-#panels #sheet .lgtip { position: absolute; z-index: 3; max-width: 230px; padding: 7px 10px 8px; background: rgba(8,7,9,.97); border: 1px solid #5a4a3a; box-shadow: 0 0 0 1px #000, 0 6px 14px rgba(0,0,0,.7); pointer-events: none; }
-#panels #sheet .lgtip .nm { font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 15px; }
-#panels #sheet .lgtip .sb { margin: 1px 0 5px; padding-bottom: 5px; border-bottom: 1px solid #2e2724; color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
-#panels #sheet .lgtip .ln { color: #eadcc0; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 17px; }
-#panels #sheet .lgtip .wn { color: #d2b4ff; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 15px; }
-#panels #sheet .lgtip .st { margin-top: 5px; color: #c8a868; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
-#panels #sheet .lgtip .st:empty { display: none; }
-#panels #sheet .sdesc.lg { min-height: 74px; }
-#panels #sheet .sdesc.lg .dh img { width: 18px; height: 18px; image-rendering: pixelated; flex: none; }
-#panels #sheet .sdesc.lg p .lgw { color: #d2b4ff; font-style: normal; }
-#panels #sheet .sdesc.lg .lgact { font-weight: normal !important; float: right; margin: -2px 0 2px 8px !important; min-height: 0 !important; height: 26px; padding: 0 10px !important; white-space: nowrap; }
-#panels #sheet .sdesc.lg .lgact.go { border-image-source: var(--bkbtng) !important; color: #1e1408 !important; text-shadow: 0 1px 0 rgba(240,226,196,.5); }
-html.touch #panels #sheet .sdesc.lg { min-height: 0; }
-html.touch #panels #sheet .sdesc.lg .dh img { display: inline-block; width: 14px; height: 14px; }
-html.touch #panels #sheet .sdesc.lg .dh em { display: none; }
-html.touch #panels #sheet .lgb { min-height: 90px; }
-html.touch #panels #sheet .lgz button { width: 30px; height: 30px; }
+#legend { position: fixed; inset: 0; z-index: 58; display: none; background: #060509; user-select: none; -webkit-user-select: none; color: #c4b294; }
+#legend.open { display: block; }
+body.lgon #toast { z-index: 59 !important; }
+#legend .lgcv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+#legend.drag .lgcv { cursor: grabbing; }
+#legend.lock .lgcv { filter: saturate(.55) brightness(.82); }
+#legend button { font-weight: normal !important; cursor: pointer; }
+/* 머리 띠 */
+#legend .lgtop { position: absolute; left: 0; right: 0; top: 0; height: 66px; display: flex; align-items: center; gap: 14px; padding: 0 18px 4px 22px; box-sizing: border-box; pointer-events: none;
+  background: linear-gradient(180deg, rgba(6,5,9,.97) 0, rgba(6,5,9,.9) 72%, rgba(6,5,9,0) 100%); }
+#legend .lgtop > * { pointer-events: auto; }
+#legend .lgtop::after { content: ''; position: absolute; left: 22px; right: 18px; bottom: 8px; height: 1px; pointer-events: none; background: linear-gradient(90deg, rgba(74,62,52,0), #4a3e34 8%, #a8916f 50%, #4a3e34 92%, rgba(74,62,52,0)); }
+#legend .lgic { width: 34px; height: 34px; image-rendering: pixelated; flex: none; }
+#legend .lgttl { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+#legend .lgttl h3 { margin: 0; color: #ffd890; font-weight: normal; font-size: 30px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 30px; text-shadow: 0 2px 0 #000; white-space: nowrap; }
+#legend .lglv { display: flex; align-items: center; color: #8c7b66; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 12px; white-space: nowrap; }
+#legend .lglv b { margin: 0 3px; color: #ffa040; font-weight: normal; }
+#legend .lgxp { display: inline-block; width: 120px; height: 3px; margin-left: 10px; background: #1e1a18; box-shadow: 0 0 0 1px #000; }
+#legend .lgxp u { display: block; height: 100%; background: #ff9a3a; box-shadow: 0 0 4px rgba(255,154,58,.6); }
+#legend .lgpts { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+#legend .lgpts span { color: #8c7b66; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+#legend .lgpts b { min-width: 30px; padding: 4px 8px 5px; text-align: center; background: rgba(0,0,0,.55); border: 1px solid #6e5c48; box-shadow: inset 0 1px 0 rgba(0,0,0,.6), 0 0 0 1px #000; color: #e8c878; font-weight: normal; font-size: 30px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 30px; text-shadow: 0 2px 0 #000; }
+#legend .lgpts b.z { color: #8c7b66; border-color: #3a322c; font-size: 15px; line-height: 15px; padding: 8px 9px; }
+#legend .lghelp, #legend .lgx, #legend .lgz button, #legend .lgbtns button, #legend .lgact {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; margin: 0; padding: 0 12px;
+  background: none; border: 6px solid transparent; border-image: var(--bkbtn) 3 fill stretch; border-radius: 0; image-rendering: pixelated;
+  color: #eadcc0; text-shadow: 0 1px 0 #000; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; white-space: nowrap;
+  box-shadow: 0 4px 0 -1px #060505, 0 5px 0 -1px #0c0603; transition: transform .05s steps(2), filter .1s steps(2); }
+#legend :is(.lghelp, .lgx, .lgz button, .lgbtns button, .lgact):hover:not(:disabled) { filter: brightness(1.18); }
+#legend :is(.lghelp, .lgx, .lgz button, .lgbtns button, .lgact):active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 -1px #060505, 0 2px 0 -1px #0c0603; }
+#legend :is(.lgbtns button, .lgact):disabled { cursor: default; filter: grayscale(.8) brightness(.7); color: #8c7b66; }
+#legend .lghelp, #legend .lgx { width: 38px; height: 38px; padding: 0; flex: none; }
+#legend .lgx { border-image-source: var(--bkbtnr); }
+#legend .lgx::before { content: ''; width: 16px; height: 16px; background: var(--bkic-x) center / 16px 16px no-repeat; image-rendering: pixelated; }
+#legend .lgbtns .lga, #legend .lgact.go { border-image-source: var(--bkbtng); color: #1e1408; text-shadow: 0 1px 0 rgba(240,226,196,.5); box-shadow: 0 4px 0 -1px #3a2c18, 0 5px 0 -1px #0c0603; }
+#legend .lgbtns .lga:disabled { border-image-source: var(--bkbtn); color: #8c7b66; text-shadow: 0 1px 0 #000; }
+#legend kbd { display: inline-block; min-width: 14px; height: 15px; box-sizing: border-box; padding: 0 3px; text-align: center; color: #eadcc0; background: linear-gradient(#3a3230 0 50%, #2c2624 50%); border: 1px solid #7a6854; border-bottom: 2px solid #141112; text-shadow: none; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; }
+/* 오른쪽 칸 */
+#legend .lgside { position: absolute; right: 18px; top: 80px; bottom: 18px; width: ${W_SIDE()}px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px 18px 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5e4f42 transparent;
+  background: linear-gradient(180deg, rgba(24,21,23,.95) 0, rgba(14,12,14,.95) 100%); border: 2px solid transparent; border-image: var(--dkframe) 12 / 24px / 7px stretch; image-rendering: pixelated; box-shadow: inset 0 0 30px rgba(0,0,0,.5), 0 18px 36px rgba(0,0,0,.6); }
+#legend .lgsel .dh { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, #a8916f, rgba(122,104,84,.4) 60%, rgba(0,0,0,0)) 1; }
+#legend .lgsel .dh img { width: 30px; height: 30px; image-rendering: pixelated; flex: none; object-fit: contain; }
+#legend .lgsel .dh b { display: block; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 18px; }
+#legend .lgsel .dh em { display: block; margin-top: 3px; color: #8c7b66; font-style: normal; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
+#legend .lgsel ul { margin: 10px 0 0; padding: 0; list-style: none; }
+#legend .lgsel li { position: relative; padding-left: 12px; color: #eadcc0; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 19px; }
+#legend .lgsel li::before { content: ''; position: absolute; left: 1px; top: 7px; width: 4px; height: 4px; background: #a8916f; transform: rotate(45deg); }
+#legend .lgsel .lgw { margin: 6px 0 0; color: #d2b4ff; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 15px; }
+#legend .lgsel .dt { margin: 8px 0 0; color: #c8a868; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 15px; }
+#legend .lgsel.none p { margin: 0; color: #8c7b66; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 19px; }
+#legend .lgact { width: 100%; height: 38px; margin-top: 10px; }
+#legend .lgsec { margin-top: auto; display: flex; align-items: baseline; gap: 6px; padding-bottom: 7px; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, #a8916f, rgba(122,104,84,.4) 60%, rgba(0,0,0,0)) 1;
+  color: #eadcc0; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
+#legend .lgsec b { color: #ffd890; font-weight: normal; }
+#legend .lgsec span { margin-left: auto; color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+#legend .lgchg { max-height: 34vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5e4f42 transparent; }
+#legend .lgchg div { color: #9fe08f; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 19px; }
+#legend .lgchg .fx { display: flex; align-items: center; gap: 6px; color: #ffcf8a; }
+#legend .lgchg .fx img { width: 16px; height: 16px; image-rendering: pixelated; object-fit: contain; }
+#legend .lgcp { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: rgba(0,0,0,.4); border: 1px solid #2e2724; }
+#legend .lgcp img { width: 16px; height: 16px; image-rendering: pixelated; }
+#legend .lgcp span { color: #8c7b66; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; margin-right: auto; }
+#legend .lgcp b { color: #9cc8f0; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
+#legend .lgcp b.up { color: #8fe07f; } #legend .lgcp b.dn { color: #f08070; }
+#legend .lgcp i { color: #6e5c48; font-style: normal; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+#legend .lghint { margin: 0; color: #8c7b66; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 19px; }
+#legend .lgbtns { display: flex; gap: 8px; }
+#legend .lgbtns button { flex: 1 1 0; height: 40px; }
+/* 확대 단추 */
+#legend .lgz { position: absolute; left: 18px; bottom: 18px; display: flex; gap: 8px; }
+#legend .lgz button { width: 38px; height: 38px; padding: 0; font-size: 15px; }
+#legend .lgz .lgc::before { content: ''; width: 10px; height: 10px; border: 1px solid currentColor; border-radius: 50%; box-shadow: inset 0 0 0 3px #2c2725, inset 0 0 0 5px currentColor; }
+/* 잠김 띠 */
+#legend .lglock { position: absolute; top: 9px; left: calc((100% - ${W_SIDE() + 18}px) / 2); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; height: 46px; box-sizing: border-box; padding: 0 18px 0 14px; pointer-events: none; white-space: nowrap;
+  background: rgba(8,7,9,.96); border: 2px solid transparent; border-image: var(--dkframe) 12 / 24px / 7px stretch; image-rendering: pixelated; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
+#legend .lglock[hidden] { display: none; }
+#legend .lki { display: block; width: 24px; height: 24px; flex: none; background: url(${lockIcon()}) center / 24px 24px no-repeat; image-rendering: pixelated; }
+#legend .lglock b { color: #ffd890; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; text-shadow: 0 1px 0 #000; }
+#legend .lglock small { color: #8c7b66; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 12px; }
+#legend .lglk { display: flex; gap: 10px; padding: 10px 12px; background: rgba(255,160,64,.06); border: 1px solid #3a2f27; border-left: 2px solid #c8a868; }
+#legend .lglk b { display: block; color: #ffd890; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
+#legend .lglk p { margin: 6px 0 0; color: #a89884; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 18px; }
+/* 올리면 툴팁 (PC) */
+#legend .lgtip { position: absolute; z-index: 3; max-width: 260px; padding: 8px 11px 9px; background: rgba(8,7,9,.97); border: 1px solid #5a4a3a; box-shadow: 0 0 0 1px #000, 0 6px 14px rgba(0,0,0,.7); pointer-events: none; }
+#legend .lgtip .nm { font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 18px; }
+#legend .lgtip .sb { margin: 2px 0 6px; padding-bottom: 6px; border-bottom: 1px solid #2e2724; color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
+#legend .lgtip .ln { color: #eadcc0; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 18px; }
+#legend .lgtip .wn { color: #d2b4ff; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 15px; }
+#legend .lgtip .st { margin-top: 6px; color: #c8a868; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
+#legend .lgtip .st:empty { display: none; }
+/* 폰: 머리 띠·오른쪽 칸을 좁게 */
+html.touch #legend .lgtop { height: 46px; gap: 9px; padding: 0 8px 3px 12px; }
+html.touch #legend .lgtop::after { left: 12px; right: 8px; bottom: 4px; }
+html.touch #legend .lgic { width: 24px; height: 24px; }
+html.touch #legend .lgttl { gap: 3px; }
+html.touch #legend .lgttl h3 { font-size: 15px; line-height: 15px; }
+html.touch #legend .lglv { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; }
+html.touch #legend .lgxp { width: 60px; margin-left: 6px; }
+html.touch #legend .lgpts { gap: 6px; } html.touch #legend .lgpts span { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+html.touch #legend .lgpts b { min-width: 22px; padding: 3px 6px 4px; font-size: 15px; line-height: 15px; }
+html.touch #legend .lgpts b.z { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; padding: 5px 6px; }
+html.touch #legend .lghelp, html.touch #legend .lgx { width: 36px; height: 36px; }
+html.touch #legend .lgside { right: 8px; top: 52px; bottom: 8px; gap: 8px; padding: 11px 11px 10px; }
+html.touch #legend .lgsel .dh { gap: 8px; padding-bottom: 7px; }
+html.touch #legend .lgsel .dh img { width: 22px; height: 22px; }
+html.touch #legend .lgsel ul { margin-top: 6px; }
+html.touch #legend .lgsel li { line-height: 17px; }
+html.touch #legend .lgsel .dt { margin-top: 4px; }
+html.touch #legend .lgact { height: 36px; margin-top: 7px; }
+html.touch #legend .lgsec { padding-bottom: 5px; }
+html.touch #legend .lgchg { max-height: 22vh; }
+html.touch #legend .lgchg div { line-height: 17px; }
+html.touch #legend .lgcp { padding: 5px 8px; }
+html.touch #legend .lgbtns { gap: 6px; } html.touch #legend .lgbtns button { height: 38px; padding: 0 6px; }
+html.touch #legend .lgz { left: 8px; bottom: 8px; gap: 6px; } html.touch #legend .lgz button { width: 40px; height: 40px; }
+html.touch #legend .lglock { top: 4px; height: 38px; left: calc((100% - ${W_SIDE() + 8}px) / 2 + 60px); gap: 8px; padding: 0 12px 0 10px; }
+html.touch #legend .lglock small { display: none; }
+html.touch #legend .lglk { gap: 8px; padding: 7px 9px; } html.touch #legend .lglk .lki { width: 18px; height: 18px; background-size: 18px 18px; }
+html.touch #legend .lglk p { margin-top: 4px; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 15px; }
+html.touch #touchui .top button[data-k="l"].lock img { opacity: .45; filter: grayscale(1); }
 #lgintro { position: fixed; inset: 0; z-index: 400; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.62); }
 #lgintro.open { display: flex; }
 #lgintro .lbox { position: relative; width: min(520px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow-y: auto; box-sizing: border-box; padding: 20px 24px 18px; background: #0b0a0c; border: 2px solid transparent; border-image: var(--dkframe) 12 / 24px / 7px stretch; image-rendering: pixelated; box-shadow: 0 18px 48px rgba(0,0,0,.8); color: #c4b294; animation: lgin .32s steps(6) both; }
@@ -719,7 +939,7 @@ html.touch #panels #sheet .lgz button { width: 30px; height: 30px; }
 #lgintro .lmig { margin: 0 0 12px; padding: 7px 10px; background: rgba(255,160,64,.08); border-left: 2px solid #ffa040; color: #eadcc0; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 18px; }
 #lgintro .lmig b { color: #ffa040; font-weight: normal; }
 #lgintro .lbtn { display: flex; justify-content: center; }
-#lgintro .lgo { min-width: 160px; height: 36px; padding: 0 18px; background: #1a1512; border: 1px solid #a8916f; box-shadow: 0 3px 0 -1px #3a2c18, 0 4px 0 -1px #000; color: #ffe0a0; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; cursor: pointer; }
+#lgintro .lgo { min-width: 160px; height: 36px; padding: 0 18px; background: #1a1512; border: 1px solid #a8916f; box-shadow: 0 3px 0 -1px #3a2c18, 0 4px 0 -1px #000; color: #ffe0a0; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; cursor: pointer; }
 #lgintro .lgo:hover { background: #241c16; color: #fff2cc; }
 html.touch #town .trcard.lgc .hint { display: none; }   /* 폰: 값은 버튼에 있으니 설명 줄은 빼서 스크롤 없이 */
 html.touch #lgintro .lbox { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 16px); padding: 12px 16px 12px; }
@@ -734,9 +954,10 @@ html.touch #lgintro .lead { margin-bottom: 8px; line-height: 17px; }`;
 window.Legend = {
   NODES, BY, ADJ, EDGES,
   get on() { ready(); return cache.fx.size > 0; },
-  has, free, left, pendN: () => pendL().length, pseudo, preview: withPreview, apply, clear: () => setPend([]), resetCost,
-  sheetHTML, descHTML, mount, intro, trainerCard,
+  has, free, left, pendN: () => pendL().length, pseudo, preview: withPreview, apply, applyNow, clear: () => setPend([]), resetCost,
+  show, render, intro, trainerCard, get locked() { return locked(); },
   crit, dmgK, onHit, hurtK, afterHurt, onBlock, onKill, onRoll, onPotion, onCast, manaK, hpCost, aspdK, moveAdd, pierced, arrowEnd, chargeR, chargeHit, tick,
   pathTo, pick: id => pick(BY[id]), get sel() { return sel; }, view: VIEW,
 };
+try { css_(); } catch (e) {}
 })();

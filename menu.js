@@ -64,7 +64,7 @@ MENU.querySelector('.box').innerHTML = `
   <section class="mtab on" data-tab="game">
     <h3>게임 <small>메뉴가 열려 있는 동안 게임은 멈춰요</small></h3>
     <div class="mgrid">
-      <button type="button" data-k="i">가방 <kbd>I</kbd></button><button type="button" data-k="p">능력치 <kbd>P</kbd></button><button type="button" data-k="u">숙련도·스킬 <kbd>U</kbd></button>
+      <button type="button" data-k="i">가방 <kbd>I</kbd></button><button type="button" data-k="p">능력치 <kbd>P</kbd></button><button type="button" data-k="l">전설 성좌 <kbd>L</kbd></button><button type="button" data-k="u">숙련도·스킬 <kbd>U</kbd></button>
       <button type="button" data-act="ach">도전 과제 <kbd>Y</kbd></button><button type="button" data-k="1">물약 <kbd>1</kbd></button><button type="button" data-k="q">마나 물약 <kbd>Q</kbd></button>
       <button type="button" data-k="b">마을 귀환 <kbd>B</kbd></button><button type="button" data-k="f">줍기·열기·대화 <kbd>F</kbd></button>
     </div>
@@ -104,7 +104,7 @@ MENU.querySelector('.box').innerHTML = `
     <table class="keys">
       <tr><td>WASD</td><td>이동</td></tr><tr><td>클릭 · J</td><td>공격 (꾹 눌렀다 떼면 모아 치기)</td></tr><tr><td>우클릭 · 2~9</td><td>스킬 (U 창에서 단축키 칸으로 끌어 놓기) · 멀리 쏘는 스킬은 땅에 범위가 보이면 클릭으로 쏘기, 우클릭·Esc 취소, 같은 키를 한 번 더 누르면 커서 자리로 (게임 설정 「스킬 조준」)</td></tr>
       <tr><td>Space · Shift · K</td><td>구르기</td></tr><tr><td>R · C · T · Z</td><td>궁극기 · 방패 스킬 · 유물 능력 · 무기 세트 교체</td></tr><tr><td>1 / Q</td><td>물약 / 마나 물약</td></tr>
-      <tr><td>I · Tab</td><td>가방 (끌어서 장착·정리 · 가방에서 X: 분해 모드)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr><tr><td>U</td><td>숙련도·스킬</td></tr>
+      <tr><td>I · Tab</td><td>가방 (끌어서 장착·정리 · 가방에서 X: 분해 모드)</td></tr><tr><td>P</td><td>능력치 (포인트 찍기)</td></tr><tr><td>L</td><td>전설 성좌 (60레벨부터 별 찍기)</td></tr><tr><td>U</td><td>숙련도·스킬</td></tr>
       <tr><td>F</td><td>줍기 · 상자 · 상인 · 등불 · 이정표</td></tr><tr><td>B</td><td>한 번 누르면 2초 안에 마을로 귀환 (공격·구르기·스킬·맞거나 다시 누르면 취소)</td></tr>
       <tr><td>G</td><td>아이템 필터 (고른 등급 이하 장비 자동 분해)</td></tr><tr><td>Y</td><td>도전 과제</td></tr>
       <tr><td>Esc · M</td><td>메뉴 열기·닫기 · 열린 창 닫기</td></tr><tr><td>Alt+Enter</td><td>전체화면 켜기/끄기 <span class="winonly">(윈도우 앱은 F11도)</span><span class="maconly">(맥 앱은 ⌃⌘F도)</span></td></tr>

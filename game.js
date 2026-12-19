@@ -14720,7 +14720,7 @@ html:not(.touch) .skw .sklist > .trow { flex: 1 0 auto; max-height: 130px; }   /
 .skw .node.learned .ic { border-color: var(--rc); box-shadow: 0 0 0 1px #000, 0 0 9px var(--rc); }
 .skw .node.learned .nm { color: #f6ead0; }
 .skw .node.avail .ic img { filter: saturate(.6) brightness(.7); }
-.skw .node.avail.can .ic::after { content: '+'; position: absolute; right: -6px; bottom: -6px; width: 15px; height: 15px; background: #3e8a34; color: #fff; border: 1px solid #000; text-align: center; line-height: 15px; animation: skpls 1.2s ease-in-out infinite; font-size: 12px; font-family: Galmuri11, sans-serif; }
+.skw .node.avail.can .ic::after { content: none; position: absolute; right: -6px; bottom: -6px; width: 15px; height: 15px; background: #3e8a34; color: #fff; border: 1px solid #000; text-align: center; line-height: 15px; animation: skpls 1.2s ease-in-out infinite; font-size: 12px; font-family: Galmuri11, sans-serif; }
 @keyframes skpls { 50% { transform: scale(1.15); } }
 .skw .node.lock { cursor: pointer; } .skw .node.lock .ic img { filter: grayscale(1) brightness(.35); } .skw .node.lock .nm { color: #5a5048; }
 .skw .node.sel .ic { outline: 2px solid #fff2b0; outline-offset: 2px; }
@@ -14870,8 +14870,6 @@ html.touch .skw .skfoot { display: none; }
 .skw .node.sel .nm { color: #f0d48a; }
 .skw .node .nm { color: #a8977d; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
 .skw .node.learned .nm { color: #f4e6c8; } .skw .node.lock .nm { color: #4e443a; }
-.skw .node.avail.can .ic::after { content: ''; right: -5px; bottom: auto; top: -5px; width: 13px; height: 13px; box-sizing: border-box; border: 1px solid #000; animation: skpls2 1.4s steps(2) infinite;
-  background: linear-gradient(#1e1408, #1e1408) center / 7px 1px no-repeat, linear-gradient(#1e1408, #1e1408) center / 1px 7px no-repeat, linear-gradient(180deg, #e8cc90, #c4a468 50%, #9c7a46); box-shadow: inset 0 1px 0 #fff2d0, 0 1px 0 #000; }
 @keyframes skpls2 { 50% { box-shadow: inset 0 1px 0 #fff2d0, 0 1px 0 #000, 0 0 6px rgba(240, 210, 140, .8); } }
 .skw .node .key { background: #0c0a0a; border-color: #a8916f; color: #f0d48a; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 12px; }
 .skw .node .onp { background: #142a12; border-color: #7ab86a; color: #c8f0b8; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 12px; }
@@ -14887,6 +14885,67 @@ html.touch .skw .wt .bdg { right: -5px; top: -7px; padding: 0 3px 1px; min-width
 html.touch .skw .skm .pt b { font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
 html.touch .skw .node .ic img { padding: 1px; }
 html.touch .skw .sklist { width: 222px; } html.touch .skw .trow { grid-template-columns: 38px repeat(4, 42px); }   /* 단계 이름(숙련도·패시브·궁극기)이 탕바11에서 첫 칸에 안 걸리게 */
+/* 12/19 열다섯째(사용자: "스킬창도 좀 좋아보이고 직관적이게 … 무기 선택부터 스킬까지"):
+   무기 탭은 두 줄(이름 / 숙련 N · 사용 중) + 숙련도 0~20 막대 + 남은 포인트 「+N」 칩, 숙련도 머리는 0~20 막대에 단계(3·6·10·15·20) 눈금,
+   단계 줄은 왼쪽 세로 줄 위 마디(열린 단계 금빛 · 잠긴 단계 자물쇠) + 잠긴 줄엔 「숙련도 N에 열려요」, 스킬 칸 오른쪽 위 금 + 는 누르면 바로 배우기·랭크 올리기(.sklp) */
+.skw .wt { gap: 7px; padding: 4px 10px 6px 5px; }
+.skw .wt .wn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.skw .wt .wn > span { color: inherit; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 12px; }
+.skw .wt em { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; white-space: nowrap; }
+.skw .wt em i { font-style: normal; color: #e0c088; }
+.skw .wt.use { border-color: #6e5c48; }
+.skw .wt.zero img { filter: grayscale(.6) brightness(.7); } .skw .wt.zero { color: #7a6c5a; }
+.skw .wt .eq { display: none; }
+html.touch .skw .wt .eq { display: block; }
+@media (max-width: 1180px) { html:not(.touch) .skw .wt .eq { display: block; } }
+.skw .skm { grid-template-columns: 42px minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 10px; row-gap: 5px; padding: 9px 12px 8px; }
+.skw .skm .mi { grid-column: 1; grid-row: 1 / 4; align-self: center; width: 42px; height: 42px; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  border: 1px solid #3e342c; background: radial-gradient(circle at 50% 42%, #1c1818, #0b0908 75%); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .8), inset 0 0 0 1px #050404, 0 1px 0 rgba(200, 178, 142, .1); }
+.skw .skm .mi.use { border-color: #c8a868; box-shadow: inset 0 0 0 1px #050404, 0 0 0 1px #000, 0 0 8px rgba(232, 200, 120, .3); }
+.skw .skm .mi img { width: 32px; height: 32px; image-rendering: pixelated; }
+.skw .skm .n { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.skw .skm .n b { color: #f0d48a; font-weight: normal; }
+.skw .skm .n small { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 4px; color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+.skw .skm .mtr { grid-column: 2; grid-row: 2; padding: 2px 0 13px; }
+.skw .skm .bar { position: relative; height: 6px; }
+.skw .skm .bar > .tk { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: #4a3e34; box-shadow: 0 0 0 1px #000; }
+.skw .skm .bar > .tk.on { background: #f0d48a; }
+.skw .skm .bar > .tk b { position: absolute; top: 14px; left: 1px; transform: translateX(-50%); color: #5e5244; font-weight: normal; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; }
+.skw .skm .bar > .tk.on b { color: #e0c088; }
+.skw .skm .bar > .tk:last-child { margin-left: -2px; } .skw .skm .bar > .tk:last-child b { left: 2px; transform: translateX(-100%); }
+.skw .skm .s { grid-column: 2; grid-row: 3; }
+.skw .skm .pt { grid-column: 3; grid-row: 1 / 4; align-self: center; }
+.skw .tl { align-self: stretch; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.skw .tl::before { content: ''; position: absolute; left: 50%; top: -9px; bottom: -9px; width: 2px; margin-left: -1px; background: #2a2422; }
+.skw .trow.open .tl::before { background: #7c6650; }
+.skw .trow:first-child .tl::before { top: 50%; } .skw .trow:last-child .tl::before { bottom: 50%; }
+.skw .tl b { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 26px; height: 22px; box-sizing: border-box; border: 1px solid #3a322c; background: #0c0a0a;
+  box-shadow: 0 0 0 1px #000; color: #5e5244; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 12px; }
+.skw .trow.open .tl b { border-color: #c8a868; background: linear-gradient(180deg, #3a3024, #16120f); color: #f0d48a; box-shadow: 0 0 0 1px #000, 0 0 6px rgba(232, 200, 120, .3); }
+.skw .trow.lock .tl b::after { content: ''; position: absolute; right: -6px; bottom: -6px; width: 9px; height: 10px; background: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M2 0h5v1h1v3h1v6h-9v-6h1v-3h1z'/%3E%3Cpath fill='%238c7b66' d='M3 1h3v1h1v2h-1v-2h-3v2h-1v-2h1zM1 4h7v5h-7z'/%3E%3Cpath fill='%23000' d='M4 5h1v2h-1z'/%3E%3C/svg%3E\") center / 9px 10px no-repeat; image-rendering: pixelated; }
+.skw .tl small { position: relative; z-index: 1; padding: 1px 2px; background: #0e0c0c; color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; }
+.skw .trow.lock .tl small { color: #4e443a; }
+.skw .trow { position: relative; }
+.skw .lkrow { position: absolute; left: 50px; right: 4px; top: 50%; transform: translateY(-50%); z-index: 3; pointer-events: none; padding: 5px 0; text-align: center; white-space: nowrap;
+  background: linear-gradient(90deg, transparent, rgba(8, 7, 7, .88) 18% 82%, transparent); color: #c4b294; text-shadow: 0 1px 0 #000; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 12px; }
+.skw .lkrow small { margin-left: 4px; color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+#town .skw .node .sklp { position: absolute; right: -6px; top: -6px; z-index: 2; width: 14px !important; height: 14px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; box-sizing: border-box;
+  border: 1px solid #000 !important; border-radius: 0 !important; cursor: pointer;
+  background: linear-gradient(#1e1408, #1e1408) center / 8px 2px no-repeat, linear-gradient(#1e1408, #1e1408) center / 2px 8px no-repeat, linear-gradient(180deg, #e8cc90, #c4a468 50%, #9c7a46) !important; box-shadow: inset 0 1px 0 #fff2d0, 0 1px 0 #000; }
+#town .skw .node .sklp:hover { filter: brightness(1.18); }
+#town .skw .node .sklp:active { transform: translateY(1px); }
+#town .skw .node.sel .sklp { animation: skpls2 1.4s steps(2) infinite; }   /* 고른 스킬의 + 만 깜빡(여럿이 한꺼번에 깜빡이면 어지러움) */
+@media (min-width: 1181px) { html:not(.touch) .skw .wt .bdg { position: static; align-self: center; margin-left: 1px; } }   /* 넓은 PC: 「+N」을 탭 안 오른쪽에(이름 위에 안 겹치게) */
+@media (min-width: 1600px) and (min-height: 860px) { html:not(.touch) .skw .lkrow { left: 58px; } html:not(.touch) .skw .tl b { width: 34px; height: 28px; font-size: 24px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 24px; } }
+html.touch .skw .wt .bdg { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+html.touch .skw .skm { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 1px; padding: 3px 8px; }
+html.touch .skw .skm .mi { grid-row: 1 / 3; width: 24px; height: 24px; } html.touch .skw .skm .mi img { width: 20px; height: 20px; }
+html.touch .skw .skm .n small, html.touch .skw .skm .bar > .tk b { display: none; }
+html.touch .skw .skm .mtr { padding: 1px 0 0; } html.touch .skw .skm .pt { grid-row: 1 / 3; }
+html.touch .skw .lkrow { left: 42px; padding: 3px 0; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; } html.touch .skw .lkrow small { display: none; }
+html.touch .skw .tl b { width: 22px; height: 18px; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+html.touch .skw .tl::before { top: -3px; bottom: -3px; }
+html.touch #town .skw .node .sklp { width: 18px !important; height: 18px !important; right: -7px; top: -7px; background: linear-gradient(#1e1408, #1e1408) center / 10px 2px no-repeat, linear-gradient(#1e1408, #1e1408) center / 2px 10px no-repeat, linear-gradient(180deg, #e8cc90, #c4a468 50%, #9c7a46) !important; }
 `;
 /* 룬 무늬(9x9): 마름모 칸 안에 룬 색으로 (# 룬 색 · w 밝은 점, 바깥 1px 검은 테두리는 runeIcon이 둘러 줌) */
 const RUNE_GLYPH = {
@@ -14949,8 +15008,9 @@ function renderSkills(box) {
     const L = masteryLv(q), m = masteryOf(q), a = masteryNeed(L), b = masteryNeed(L + 1), f = L >= 20 ? 1 : clamp((m.xp - a) / (b - a || 1), 0, 1);
     const p = SKILL_LIST.some(s => s.w === q && s.tier <= L && rankOf(s.id) < 5) ? pointsLeft(q) : 0;   // 쓸 데가 있을 때만 배지
     const using = q === wk || (q === 'shield' && hasShield());
-    const t = document.createElement('div'); t.className = 'wt' + (q === k ? ' on' : '');
-    t.innerHTML = `<img src="${kindIcon(q)}" alt=""><span>${MASTERY_NAME[q]}</span><em>${L}</em><u style="width:${Math.round(f * 100)}%"></u>${p > 0 ? `<i class="bdg">${p}</i>` : ''}${using ? '<i class="eq"></i>' : ''}`;
+    // 12/19 열다섯째(사용자: "무기 선택부터 스킬까지 직관적이게"): 탭 = 아이콘 · 이름 / 숙련 N(· 사용 중), 아래 막대는 숙련도 0~20 전체 진행, 남은 포인트는 「+N」 금 칩
+    const t = document.createElement('div'); t.className = 'wt' + (q === k ? ' on' : '') + (using ? ' use' : '') + (L <= 0 && f <= 0 ? ' zero' : '');
+    t.innerHTML = `<img src="${kindIcon(q)}" alt=""><span class="wn"><span>${MASTERY_NAME[q]}</span><em>숙련 ${L}${using ? '<i> · 사용 중</i>' : ''}</em></span><u style="width:${(Math.min(20, L + f) / 20 * 100).toFixed(1)}%"></u>${p > 0 ? `<i class="bdg">+${p}</i>` : ''}${using ? '<i class="eq"></i>' : ''}`;
     t.title = `${MASTERY_NAME[q]} 숙련도 ${L}${L >= 20 ? ' · 최대' : ` · 다음까지 ${Math.round(f * 100)}%`} · 피해 +${L}%${using ? ' · 지금 든 무기' : ''}${p > 0 ? ` · 남은 포인트 ${p}` : ''}`;
     t.addEventListener('click', () => { if (skView === q) return; skView = q; skSel = null; sound('pick'); rerender(); });
     tabs.appendChild(t);
@@ -15090,14 +15150,19 @@ function renderSkills(box) {
   const Mf = M >= 20 ? 1 : clamp((masteryOf(k).xp - masteryNeed(M)) / (masteryNeed(M + 1) - masteryNeed(M) || 1), 0, 1);
   const skm = document.createElement('div'); skm.className = 'skm pan';
   const hasUse = pts > 0 && list.some(x => x.tier <= M && rankOf(x.id) < 5);
-  skm.innerHTML = `<img src="${kindIcon(k)}" alt=""><div class="n">${MASTERY_NAME[k]} 숙련도 ${M}${M >= 20 ? ' · 최대' : ''}</div><div class="pt${hasUse ? ' has' : ''}">남은 포인트<b>${pts}</b></div><div><div class="bar"><i style="width:${Math.round(Mf * 100)}%"></i></div><div class="s">${MASTERY_NAME[k]} 피해 +${M}%${M < 20 ? ` · 다음까지 ${Math.round(Mf * 100)}%` : ''} · 숙련도 1마다 포인트 1</div></div>`;
+  // 12/19 열다섯째: 숙련도 막대는 0~20 전체 — 스킬 단계(3·6·10·15·20)가 열리는 자리에 눈금, 지금 든 무기인지도 여기서
+  const usingK = k === wk || (k === 'shield' && hasShield());
+  const ticks = SKILL_TIERS.map(t => `<i class="tk${M >= t ? ' on' : ''}" style="left:${(t / 20 * 100).toFixed(1)}%"><b>${t}</b></i>`).join('');
+  skm.innerHTML = `<span class="mi${usingK ? ' use' : ''}"><img src="${kindIcon(k)}" alt=""></span><div class="n">${MASTERY_NAME[k]} <b>숙련도 ${M}</b>${M >= 20 ? ' · 최대' : ''}<small>${usingK ? '지금 든 무기' : `들면 쓸 수 있어요 · 지금 ${MASTERY_NAME[wk] || '맨손'}`}</small></div><div class="pt${hasUse ? ' has' : ''}">남은 포인트<b>${pts}</b></div><div class="mtr"><div class="bar"><i class="f" style="width:${(Math.min(20, M + Mf) / 20 * 100).toFixed(1)}%"></i>${ticks}</div></div><div class="s">${MASTERY_NAME[k]} 피해 +${M}%${M < 20 ? ` · 다음까지 ${Math.round(Mf * 100)}%` : ''} · 숙련도 1마다 포인트 1</div></div>`;
   skm.title = `${MASTERY_NAME[k]} 숙련도는 든 무기를 쓸수록 올라요 · 1마다 스킬 포인트 1`;
   right.appendChild(skm);
   const lst = document.createElement('div'); lst.className = 'sklist pan'; right.appendChild(lst);
   for (const tier of SKILL_TIERS) {
     const sl = list.filter(x => x.tier === tier), open = M >= tier;
     const row = document.createElement('div'); row.className = 'trow ' + (open ? 'open' : 'lock');
-    row.innerHTML = `<div class="tl"><b>${tier}</b>${tier === 15 ? '패시브' : tier === 20 ? '궁극기' : '숙련도'}</div>`;
+    // 12/19 열다섯째: 왼쪽 단계 표시는 세로 줄 위 마디(숙련도 수) — 열린 단계는 금빛, 잠긴 단계는 자물쇠·흐린 줄 + 스킬 위에 「숙련도 N에 열려요」
+    row.innerHTML = `<div class="tl"><b>${tier}</b><small>${tier === 15 ? '패시브' : tier === 20 && k !== 'shield' ? '궁극기' : '숙련도'}</small></div>${open ? '' : `<div class="lkrow">숙련도 ${tier}에 열려요 <small>지금 ${M}</small></div>`}`;
+    row.title = open ? (tier === 15 ? '패시브: 같은 단계에서 하나만 켜져요' : tier === 20 && k !== 'shield' ? '궁극기: 무기마다 하나를 R에' : `숙련도 ${tier} 단계`) : `${MASTERY_NAME[k]} 숙련도 ${tier}에 열려요 (지금 ${M})`;
     for (const x of sl) {
       const r = rankOf(x.id), picked = pickOf(k, tier), learned = r > 0, rn = runeOf(x.id);
       const n = document.createElement('div');
@@ -15105,10 +15170,13 @@ function renderSkills(box) {
       n.style.setProperty('--rc', ROLE_C[x.role]);
       const key = hb.indexOf(x.id), ap = touchArc ? arcPosOf(x.id, k === 'shield' ? wk : k) : -1;   // 폰: 단축키 번호 대신 버튼 자리 (쪽-번)
       const tag = x.passive ? (picked === x.id && learned ? '<span class="onp">켜짐</span>' : '') : k === 'shield' && learned && cSkill() === x.id ? '<span class="key">C</span>' : tier === 20 && k !== 'shield' && learned ? (ultFor(k) === x.id ? '<span class="key">R</span>' : '') : touchArc ? (ap >= 0 && learned ? `<span class="key">${(ap >> 2) + 1}-${(ap & 3) + 1}</span>` : '') : key >= 0 && learned ? `<span class="key">${HOT_KEYS[key]}</span>` : '';
-      n.innerHTML = `<div class="ic"><img src="${skillIconURL(x.id)}" alt="">${tag}${rn && learned ? `<span class="rn" style="background:${RUNES[rn].c}"></span>` : ''}</div><div class="nm">${x.name}</div><div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div>`;
+      const up = open && r < 5 && pts > 0;   // 12/19 열다섯째: 칸 오른쪽 위 금 + 를 누르면 그 자리에서 배우기·랭크 올리기
+      n.innerHTML = `<div class="ic"><img src="${skillIconURL(x.id)}" alt="">${tag}${rn && learned ? `<span class="rn" style="background:${RUNES[rn].c}"></span>` : ''}${up ? `<button type="button" class="sklp" title="${learned ? `랭크 올리기 ${r} → ${r + 1}` : '배우기'} · 포인트 1" aria-label="${x.name} ${learned ? '랭크 올리기' : '배우기'}"></button>` : ''}</div><div class="nm">${x.name}</div><div class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r ? 'on' : ''}"></i>`).join('')}</div>`;
       n.title = `${x.name} · ${x.role}${x.passive ? ' · 패시브' : tier === 20 ? ' · 궁극기' : ''}${open ? (learned ? ` · 랭크 ${r}` : '') : ` · 숙련도 ${tier}에 열려요`}`;
       n.addEventListener('click', () => pick(x.id));
       n.addEventListener('dblclick', () => { if (!touchy && open) { skSel = x.id; learn(x); } });
+      const lp = n.querySelector('.sklp');
+      if (lp) { lp.addEventListener('click', ev => { ev.stopPropagation(); skSel = x.id; learn(x); }); lp.addEventListener('dblclick', ev => ev.stopPropagation()); }
       if (learned && !x.passive) {
         n.draggable = true;
         n.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', 'skill:' + x.id); ev.dataTransfer.effectAllowed = 'copy'; });
@@ -15195,7 +15263,7 @@ function renderSkills(box) {
     eq.appendChild(rcs);
   }
   const foot = document.createElement('div'); foot.className = 'skfoot';
-  foot.textContent = '스킬 누르기: 고르기 · 더블클릭: 배우기·랭크 올리기 · 끌어서 장착 칸에 · 올리고 2~9 키 · ←→↑↓ 스킬 옮기기 · U·Esc 닫기';
+  foot.textContent = '스킬 누르기: 고르기 · 금 +: 배우기·랭크 올리기 · 끌어서 장착 칸에 · 올리고 2~9 키 · ←→↑↓ 스킬 옮기기 · U·Esc 닫기';
   box.appendChild(foot);
   lst.scrollTop = keepY; if (keepSel === skSel) dsc.scrollTop = keepD;
   if (s && !s.passive) skStageWatch(stage);

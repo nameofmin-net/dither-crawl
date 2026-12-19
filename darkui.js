@@ -115,6 +115,49 @@ html.touch :root body #tip .tact, html.touch body #tip .tact { background: rgba(
 html.touch body #tip .tact button { background: linear-gradient(#24201f, #171415) !important; border: 1px solid #5e4f42 !important; box-shadow: inset 0 1px 0 rgba(200,178,142,.12), 0 0 0 1px #050405 !important; color: #d8c8aa !important; }
 html.touch body #tip .tact .go { background: linear-gradient(#4a3e34, #2c2520) !important; border-color: #a8916f !important; color: #f0e2c4 !important; }
 html.touch body #tip .tact .lk.on { color: #f0cf8e !important; border-color: #c8b28e !important; }
+
+/* ===== 셋째: 창·버튼 전체 (12/19 사용자: "기본 버튼이나 인벤토리 등들도 다 전체적으로 손봐줘") =====
+   공통 색을 어두운 톤으로 다시 잡고(index.html :root 변수), 마을(상점·대장간·창고·의뢰·수련장·균열 입구·스킬·이정표)·메뉴·도전 과제 창을
+   검은 판 + 청동 9조각 테(--dkframe, border-image-outset으로 바깥에) + 제목 아래 사라지는 줄 + 검은 버튼으로. 가방·능력치 책은 book.js가 같은 톤으로 */
+:root { --gilt: #a8916f; --gilt-d: #5e4f42; --leather: #141215; --leather2: #1d1a1b; --line: #4a3e34; --text: #d8c8aa; --muted: #7a6c5e; --dark: #141215; }
+:root body :is(#town, #menu, #achdlg) .box { background: linear-gradient(180deg, #1c191b 0, #151315 40%, #100e10 100%) !important; color: #d8c8aa !important; outline: 0 !important;
+  border: 2px solid transparent !important; border-image: var(--dkframe) 12 / 24px / 7px stretch !important; image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.5), inset 0 0 40px rgba(0,0,0,.45), 0 0 0 9px rgba(0,0,0,.18), 0 22px 40px rgba(0,0,0,.6) !important; }
+:root body :is(#town, #menu, #achdlg) .box::before, :root body :is(#town, #menu, #achdlg) .box::after { display: none !important; }
+/* 제목: 크림색 글 + 아래로 사라지는 청동 줄(왼쪽이 밝음) */
+:root body :is(#town, #menu, #achdlg) .box h3 { color: #efe0c2 !important; text-shadow: 0 2px 0 #050405 !important; border: 0 !important; letter-spacing: .03em;
+  background: linear-gradient(90deg, #a8916f 0, #7a6854 30%, rgba(74,62,52,.6) 70%, rgba(0,0,0,0) 100%) left bottom / 100% 1px no-repeat !important; padding: 2px 20px 6px 0 !important; }
+:root body :is(#town, #menu, #achdlg) .thead { background: linear-gradient(90deg, rgba(0,0,0,0), #4a3e34 12%, #a8916f 50%, #4a3e34 88%, rgba(0,0,0,0)) bottom / 100% 1px no-repeat !important; }
+:root body :is(#town, #menu, #achdlg) .thead b { color: #efe0c2 !important; text-shadow: 0 2px 0 #050405 !important; }
+:root body :is(#town, #menu, #achdlg) .thead span, :root body :is(#town, #menu, #achdlg) .hint, :root body :is(#town, #menu, #achdlg) .cnt { color: #8f8070 !important; }
+/* 칸(가방·창고·진열대·장비): 검은 우물, 올리면 청동 테 */
+:root body :is(#town, #menu, #achdlg) :is(.slot, .cell, .bcell) { background: radial-gradient(circle at 50% 40%, #221e1f 0, #191617 55%, #0f0d0e 100%) !important; }
+:root body :is(#town, #menu, #achdlg) :is(.slot, .cell) { border-color: #3a2f27 !important; box-shadow: inset 0 2px 0 rgba(0,0,0,.45), 0 1px 0 rgba(200,178,142,.08) !important; }
+:root body :is(#town, #menu, #achdlg) :is(.slot, .cell):hover { border-color: #a8916f !important; box-shadow: inset 0 2px 0 rgba(0,0,0,.45), 0 0 0 3px rgba(200,178,142,.12) !important; }
+:root body :is(#town, #menu, #achdlg) .tcard { border-color: #4a3e34 !important; background: rgba(0,0,0,.28) !important; box-shadow: inset 0 0 0 1px #050405 !important; }
+/* 버튼: 검은 판 + 청동 테 + 위 밝은 줄 + 아래 턱, 올리면 테가 밝아지고 빛 테, 누르면 내려앉음 */
+:root body :is(#town, #menu, #achdlg) button:not(.xbtn):not(#menuclose):not(#achclose):not(.mtab):not(.skslot):not([class*="sk"]), :root body .btns button, :root body .thead button:not(.xbtn) {
+  background: linear-gradient(180deg, #2c2725 0, #241f1e 45%, #1b1717 55%, #151213 100%) !important; color: #e3d3b4 !important;
+  border: 1px solid #5e4f42 !important; border-radius: 0 !important; text-shadow: 0 1px 0 #050405;
+  box-shadow: inset 0 1px 0 rgba(200,178,142,.20), inset 0 -2px 0 rgba(0,0,0,.35), 0 0 0 1px #050405, 0 3px 0 #050405 !important; transition: none; }
+:root body :is(#town, #menu, #achdlg) button:not(.xbtn):not(#menuclose):not(#achclose):not(.mtab):not(.skslot):not([class*="sk"]):hover:not(:disabled), :root body .btns button:hover:not(:disabled), :root body .thead button:not(.xbtn):hover:not(:disabled) {
+  border-color: #c8b28e !important; color: #fff2d8 !important; background: linear-gradient(180deg, #3a3330 0, #2e2826 45%, #221d1d 55%, #1a1617 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(239,224,194,.30), inset 0 -2px 0 rgba(0,0,0,.35), 0 0 0 1px #050405, 0 3px 0 #050405, 0 0 0 4px rgba(200,178,142,.10) !important; }
+:root body :is(#town, #menu, #achdlg) button:not(.xbtn):not(#menuclose):not(#achclose):not(.mtab):not(.skslot):not([class*="sk"]):active:not(:disabled), :root body .btns button:active:not(:disabled), :root body .thead button:not(.xbtn):active:not(:disabled) {
+  transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(0,0,0,.45), 0 0 0 1px #050405, 0 1px 0 #050405 !important; }
+:root body :is(#town, #menu, #achdlg) button:disabled, :root body .btns button:disabled { filter: grayscale(.7) brightness(.8); }
+/* ✕ 닫기: 검은 판 + 청동 테 */
+:root body .xbtn, :root body #town button.xbtn, html:not(.touch) body #menuclose, html:not(.touch) body #achclose { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23c8b28e' d='M0 0h2v1h-2zM6 0h2v1h-2zM1 1h2v1h-2zM5 1h2v1h-2zM2 2h4v1h-4zM3 3h2v1h-2zM3 4h2v1h-2zM2 5h4v1h-4zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM6 7h2v1h-2z'/%3E%3C/svg%3E") center / 16px 16px no-repeat, linear-gradient(#262120, #141112) !important; border: 1px solid #5e4f42 !important;
+  box-shadow: inset 0 1px 0 rgba(200,178,142,.18), 0 0 0 1px #050405 !important; }
+:root body .xbtn:hover, :root body #town button.xbtn:hover, html:not(.touch) body #menuclose:hover, html:not(.touch) body #achclose:hover { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23f0e2c4' d='M0 0h2v1h-2zM6 0h2v1h-2zM1 1h2v1h-2zM5 1h2v1h-2zM2 2h4v1h-4zM3 3h2v1h-2zM3 4h2v1h-2zM2 5h4v1h-4zM1 6h2v1h-2zM5 6h2v1h-2zM0 7h2v1h-2zM6 7h2v1h-2z'/%3E%3C/svg%3E") center / 16px 16px no-repeat, linear-gradient(#3a3230, #1e1a1a) !important; border-color: #c8b28e !important; }
+/* 폰 「✕ 닫기」(game.js #touchclose): 검은 판 + 청동 테(책이 열려 있으면 book.js 붉은 판이 이김) */
+html.touch body #touchclose { border: 1px solid #7a6854; color: #eadcc0; background: linear-gradient(#2a2422, #141112); box-shadow: inset 0 1px 0 rgba(200,178,142,.2), 0 0 0 1px #000, 0 3px 0 rgba(0,0,0,.6); text-shadow: 0 1px 0 #000; }
+html.touch body #touchclose:active { background: linear-gradient(#3a3230, #1e1a1a); border-color: #c8b28e; }
+/* 글 넣는 칸(균열 입구 「코드」 등): 검은 홈 */
+:root body :is(#town, #menu, #achdlg) :is(input[type="text"], input:not([type]), input[type="number"], select) { background: #0c0a0b !important; color: #eadcc0 !important; border: 1px solid #5e4f42 !important; box-shadow: inset 0 2px 0 rgba(0,0,0,.6) !important; outline: none; }
+:root body :is(#town, #menu, #achdlg) :is(input[type="text"], input:not([type]), input[type="number"], select):focus { border-color: #c8b28e !important; }
+/* 막대(스크롤) */
+:root body :is(#town, #menu, #achdlg) :is(.box, .box *) { scrollbar-width: thin; scrollbar-color: #5e4f42 transparent; }
 `;
   const st = document.createElement('style'); st.id = 'darkuicss'; st.textContent = CSS; document.head.appendChild(st);
   // 내용이 바뀔 때마다 줄 긋기·글 떠오르기를 다시
@@ -123,5 +166,25 @@ html.touch body #tip .tact .lk.on { color: #f0cf8e !important; border-color: #c8
     if (getComputedStyle(t).position === 'static') t.style.position = 'fixed';
     new MutationObserver(() => { t.classList.remove('dk'); void t.offsetWidth; t.classList.add('dk'); }).observe(t, { childList: true, characterData: true, subtree: true });
   }
-  window.DarkUI = { PAL };
+  // 창 안 글꼴을 탕바로: 탕바N은 N px 전용이라 CSS로는 크기마다 못 고름 → 창 내용이 바뀌면(다음 프레임에 한 번) 글자가 있는 요소마다
+  // 계산된 크기·글꼴을 보고 갈무리11(12·24·36px) → Tangba12, 갈무리14(15·30px) → Tangba15. 10px(갈무리9)·다른 글꼴은 그대로
+  const FONT = { 12: 'Tangba12', 24: 'Tangba12', 36: 'Tangba12', 15: 'Tangba15', 30: 'Tangba15' };
+  function refont(root) {
+    for (const el of root.querySelectorAll('*')) {
+      if (el.dataset.dkf) continue;
+      let txt = false; for (const n of el.childNodes) if (n.nodeType === 3 && n.nodeValue.trim()) { txt = true; break; }
+      if (!txt && !/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) continue;
+      const cs = getComputedStyle(el), fam = cs.fontFamily;
+      if (!/Galmuri1[14]/.test(fam.split(',')[0])) continue;
+      const f = FONT[Math.round(parseFloat(cs.fontSize))]; if (!f) continue;
+      el.style.setProperty('font-family', `${f}, ${fam}`); el.dataset.dkf = 1;
+    }
+  }
+  const WINS = ['town', 'menu', 'achdlg'];
+  for (const id of WINS) {
+    const w = document.getElementById(id); if (!w) continue;
+    let q = 0; const run = () => { q = 0; if (w.offsetParent !== null || getComputedStyle(w).display !== 'none') refont(w); };
+    new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(w, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+  window.DarkUI = { PAL, refont };
 })();

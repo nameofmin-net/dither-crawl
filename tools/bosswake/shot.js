@@ -4,6 +4,8 @@
 //   보스가 깨어나 싸움이 되는지, 죽고 돌아오면 다시 잠듦·장치도 처음으로, 두 번째는 짧은 장면인지. 순간 사진 여러 장을 한 폴더에.
 //   node tools/bosswake/shot.js [사진 폴더] [보스 키…]   (ordun queen brood gobking, 없으면 전부)
 //   GIF=1 장면 움짤({키}.gif·.mp4, 12fps, SLOW=2면 느리게)·SHORT=1 짧은 장면 움짤도, K=2 사진 배율
+//   RIFT=1 균열 층(12/19): 문지기(ordun 5층 숲·queen 5층 늪·lord 15층 성) · 군주(redback 10층 사막·ashlord 20층 서리·frost 30층 숲)를
+//     그 층에 세워 같은 장치를 풀어요 (문 없음, 죽고 돌아와도 다시 풀어야 함 · 키: ordun queen lord redback ashlord frost)
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
@@ -18,6 +20,8 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
   window.__tick = ms => { now += ms; const due = window.__to.filter(o => o.at <= now); window.__to = window.__to.filter(o => o.at > now); for (const o of due) try { o.f(); } catch (e) { console.error(e); } const cbs = q; q = []; for (const cb of cbs) cb(now); }; })();`;
 (async () => {
   const ZONE = { ordun: 'forest3', queen: 'marsh3', brood: 'spider2', gobking: 'goblin2', lord: 'castle3', stormward: 'storm3', redback: 'canyon3', frost: 'frost3', corsair: 'pirate1', ogrechief: 'ogre2', ashlord: 'volcano3', sandwhale: 'desert2' };
+  const RIFT = process.env.RIFT ? { ordun: [5, 'forest1'], queen: [5, 'marsh1'], lord: [15, 'castle1'], redback: [10, 'desert1'], ashlord: [20, 'frost1'], frost: [30, 'forest2'] } : null;
+  if (RIFT) for (const k in ZONE) if (!RIFT[k]) delete ZONE[k]; else ZONE[k] = `균열 ${RIFT[k][0]}층 · ${RIFT[k][1]}`;
   const ORDER = new Set(['queen', 'brood', 'gobking']);   // 차례 맞추기: 틀리면 잔몹
   const KEYS = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(ZONE);
   const srv = await serve(), browser = await chromium.launch();
@@ -34,6 +38,20 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
   const st = () => page.evaluate(() => { const W = BossWake.W, e = W && W.e; return { key: W && W.key, ph: W && W.ph, short: W && W.short, prog: W && W.prog, e: e && { awake: !!e.awake, hold: !!e.bwHold, off: !!e.offstage, hid: e.buried === 1 || e.bwZ < 0 || !!e.bwHide || e.bwStone > 0, z: e.bwZ || 0, hp: e.hp, max: e.maxHp, alive: alive(e), state: e.state }, mobs: G.enemies.filter(q => q.type !== 'boss' && q.state !== 'dead').length, door: G.door && G.door.state, intro: !!G.bossIntro, cut: !!(document.getElementById('fincut') && document.getElementById('fincut').classList.contains('open')), cam: !!G.finCam, say: (document.getElementById('bwsay') || {}).textContent || '' }; });
   // 그 구역 보스방 문 앞에서 시작해 방 안으로 들어가요 (문이 닫히고 화로가 켜지는 데까지)
   const enter = async (key, seen) => {
+    if (RIFT) {   // 균열 층: riftPopulate가 문지기·군주를 먼 빈터에 세우면 그 둘레에 장치 (문 없음)
+      const r = await page.evaluate(([d, zid]) => {
+        window.__noInt = true; TRAINING.n = 0; G.paused = false; G.fin = null;
+        const z = ZONES.findIndex(Z => Z.id === zid); C.zone = z; C.bossGone = []; C.bwSeen = {}; C.bossSeen = {};
+        G.rift = { depth: d, z, seed: 1234, L: riftLevel(d), mods: [], cleared: false };
+        window.MAP = generateZone(z, 11); bake(); respawn(true); riftPopulate(); G.drops = []; G.curse = null; G.merch = null;
+        G.enemies = G.enemies.filter(e => e.type === 'boss');
+        const W = BossWake.W; return { W: !!W, key: W && W.key, rift: W && W.rift, id: W && W.e.bossId, x: W && W.x, y: W && W.y };
+      }, RIFT[key]);
+      await T(10);
+      await page.evaluate(() => { const W = BossWake.W, p = G.player; for (let k = 0; k < 60; k++) { const a = -2.36 + (k % 12 - 6) * .12, d = 9 + Math.floor(k / 12) * .8, x = W.x + Math.cos(a) * d, y = W.y + Math.sin(a) * d; if (canStand(x, y, .6)) { p.x = x; p.y = y; return; } } });
+      await T(150);
+      return r;
+    }
     const r = await page.evaluate(([zid, key, seen]) => {
       window.__noInt = true; TRAINING.n = 0; G.paused = false; G.fin = null;
       const z = ZONES.findIndex(Z => Z.id === zid); C.zone = z; C.bossGone = []; C.bwSeen = seen ? { [key]: 1 } : {}; C.bossSeen = seen ? { [key]: 1 } : {};
@@ -60,10 +78,11 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
   for (const key of KEYS) {
     console.log(`── ${key} (${ZONE[key]})`);
     const r0 = await enter(key, false);
-    ok(r0.W && r0.key === key, `장치가 놓임 ${JSON.stringify(r0)}`);
+    ok(r0.W && r0.key === key && (!RIFT || r0.rift), `장치가 놓임 ${JSON.stringify(r0)}`);
     let s = await st();
-    ok(s.door === 'sealed' && s.e.hold && s.e.off && s.e.hid && !s.e.awake && !s.e.alive, `문이 닫혀도 보스는 숨은 채 잠듦 ${JSON.stringify(s.e)}`);
-    await T(60); s = await st(); ok(s.say.length > 4, `방에 들어서면 독백 「${s.say}」`);
+    ok((RIFT ? !s.door : s.door === 'sealed') && s.e.hold && s.e.off && s.e.hid && !s.e.awake && !s.e.alive, `문이 닫혀도 보스는 숨은 채 잠듦 ${JSON.stringify(s.e)}`);
+    await T(60); s = await st(); ok(s.say.length > 4 && (!RIFT || s.say.includes('균열')), `방에 들어서면 독백 「${s.say}」`);
+    if (RIFT) { const h = await page.evaluate(() => ($('questhud') || {}).textContent || ''); ok(h.length > 6, `의뢰 HUD 깨우는 법 「${h}」`); }
     await shot(`${key}-1-room`);
     const seq = await page.evaluate(() => BossWake.W.seq || [0]);
     if (key === 'lord' || key === 'stormward') {   // 돌리기: 맞는 횟수만큼 돌려요 (성주는 옆 석상도 같이 돌아서 256가지 중 찾음)
@@ -145,6 +164,11 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
     await page.evaluate(() => respawn(false)); await T(5); s = await st();
     ok(s.ph === 'idle' && s.e.hold && s.e.hid && !s.e.awake && !s.prog, `죽고 돌아오면 다시 잠듦 ${JSON.stringify(s)}`);
     await clearMobs();
+    if (RIFT) {   // 균열: 다시 와도 장치는 처음부터 (검은 뽑으면 바로, 장면은 짧게)
+      await press(0); s = await st();
+      ok(key === 'ordun' ? s.short && s.ph === 'pull' : s.ph === 'idle', `균열은 한 번 깨워도 장치를 다시 풀어야 함 (${s.ph}${s.short ? ' 짧은 장면' : ''})`);
+      continue;
+    }
     // 두 번째: 아무 장치에서 F → 짧은 장면
     await press(0); s = await st();
     ok(s.short && s.ph === 'pull', '두 번째는 장치 아무거나 F → 짧은 장면');

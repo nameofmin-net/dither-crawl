@@ -719,7 +719,7 @@
   const coopHpOff = e => { if (!e._coHp) return; const k = e.hp / e.maxHp; e.maxHp = Math.max(1, Math.round(e.maxHp / e._coHp)); e.hp = Math.max(e.state === 'dead' ? 0 : 1, Math.round(e.maxHp * k)); e._coHp = 0; e._sent = 0; };   // 친구가 떨어지면 원래 체력으로
   const coopHpOffAll = () => { try { for (const e of G.enemies) coopHpOff(e); } catch (e) {} };
   const dropPkt = d => ({ id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, hop: d.hop, gold: d.gold, idsc: d.idsc, item: d.item || null });
-  const doorPkt = () => { const D = G.door; return D ? { state: D.state, t: Math.round(D.t * 100) / 100, lit: D.lit, done: !!D.done, slow: D.slow || 0, bw: window.BossWake ? BossWake.pkt() : null } : null; };   // bw: 보스 깨우기 장치 상태·장면을 시작했는지 (bosswake.js)
+  const doorPkt = () => { const D = G.door; return D ? { state: D.state, t: Math.round(D.t * 100) / 100, lit: D.lit, done: !!D.done, slow: D.slow || 0, bw: window.BossWake ? BossWake.pkt() : null } : G.rift && window.BossWake && BossWake.W ? { rift: 1, bw: BossWake.pkt() } : null; };   // bw: 보스 깨우기 장치 상태·장면을 시작했는지 (bosswake.js) · 균열은 문이 없어서 bw만 (문지기·군주 깨우기)
   function sendRoster() {
     S.synced = true; P.zone = S.hz; S.sentU = new Set();
     for (const e of G.enemies) { e._sent = 1; e._last = {}; coopHp(e); if (!e.yard) S.sentU.add(e.uid); }
@@ -1270,7 +1270,7 @@ html.touch #coopinv{top:50px}`;
     make, join, cancel, invite, accept, decline, presence, refresh: fetchList, tick, draw, drawFx, act, label, panel, deathNote, hud, open, close, goHost, doomStart, doomEnd,
     nmSend: m => { if (S.on && S.host && S.synced) send(m); },   // 악몽 보스 (nightmare.js): 방장 → 친구
     target, mobTick, hitInfo, onHit, wantKill, died, hurtRemote, drop, toss, pick, chest, chestOpened, exit, curse, rest,
-    zoneChange, zoneReady, seedOf, layoutOf, wayGo: wayReq, door, openDoor: openDoorReq, bwPull: bwPullReq, phaseOn, riftBestNow, peerLevel,
+    zoneChange, zoneReady, seedOf, layoutOf, wayGo: wayReq, door, openDoor: openDoorReq, bwPull: bwPullReq, bwDoor: () => S.on && S.guest && (S.synced || S.follow) ? S.door : null, phaseOn, riftBestNow, peerLevel,
     rec: null, hzOpen, hzClose, hzKill, hzHold, noRec, inWin, winRun, lit, way, merchSync, evArrive: e => evShow(e),
     _test: { S: () => S, P: () => P, PR: () => PR, GH: () => GH, send },
   };

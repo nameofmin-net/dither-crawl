@@ -60,7 +60,7 @@ const BW_PIXW = W;   // 그림판 한 줄 픽셀 수 (engine.js W: 아래 IIFE �
       }
     }
   }
-  const heroName = () => (window.C && C.name) || '모험가';
+  const heroName = () => (typeof C !== 'undefined' && C && C.name) || '모험가';
   const CFG = {};
   let W = null;
 
@@ -152,7 +152,7 @@ body:has(#fincut.open) #bwsay { display: none; }
     CFG.ordun = {
       who: '무너진 사당', hide: 'buried',
       lines: { enter: ['사당 한가운데 바위… 이끼 사이로 칼자루가 보인다.', 3.2], near: ['누가 일부러 꽂아 둔 거야. 무언가를 눌러 두려고.', 3.2] },
-      init(W) { if (!MAP.ruins) return false; Object.assign(W, { cracks: makeCracks(W.x, W.y), crackR: 0, hot: 0, lift: 0, shake: 0, broken: false, sword: null }); },
+      init(W) { if (!MAP.ruins && !W.rift) return false; Object.assign(W, { cracks: makeCracks(W.x, W.y), crackR: 0, hot: 0, lift: 0, shake: 0, broken: false, sword: null }); },
       reset(W) { Object.assign(W, { crackR: 0, hot: 0, lift: 0, broken: false, sword: null }); },
       near(W, p) { return Math.hypot(p.x - W.x, p.y - W.y) < RK + .8 ? { i: 0, x: W.x, y: W.y, lb: '검 뽑기', text: '검 뽑기 · 이끼 낀 바위틈' } : null; },
       act(W, i, X) { X.solve(); },
@@ -1345,22 +1345,38 @@ body:has(#fincut.open) #bwsay { display: none; }
   const guest = () => !!(window.Coop && Coop.on && Coop.guest);
   // 지역이 깔릴 때·다시 시작할 때 (game.js setupBossDoor 끝): 보스방 주인이 장치가 있는 보스면 재우고 장치를 놓아요
   function setup() {
-    if (W && W.ph === 'pull') { G.finCam = null; finCut(false); }   // 장면 도중에 지역이 바뀌면 띠·카메라를 걷어요
+    if (W && W.ph === 'pull') { G.finCam = null; finCut(false); const fc = document.getElementById('fincut'); if (fc) fc.classList.remove('bw'); }   // 장면 도중에 지역이 바뀌면 띠·카메라를 걷어요
     W = null;
-    if (window.GALLERY || G.rift || !window.MAP || MAP.town) return;
-    const D = G.door, e = D && D.boss;
-    if (!e || e.riftWard || e.state === 'dead') return;
-    const key = bossKey(e), cfg = CFG[key]; if (!cfg) return;
-    const x = e.hx ?? e.x, y = e.hy ?? e.y;
-    const w = { key, cfg, e, x, y, ph: 'idle', t: 0, did: {}, by: 'h', short: false, told: 0, seen: !!(C.bwSeen && C.bwSeen[key]), z0: cfg.z0 || 0 };
-    if (cfg.init(w, e) === false) return;
+    if (!(window.GALLERY || !window.MAP || MAP.town)) {
+      if (G.rift) riftSetup();
+      else { const D = G.door, e = D && D.boss; if (e && !e.riftWard && e.state !== 'dead') hold(e, bossKey(e), e.hx ?? e.x, e.hy ?? e.y, false); }
+    }
+    hud();
+  }
+  // 보스를 재우고 장치를 놓아요 (x, y: 보스 자리 = 장치 둘레의 가운데)
+  function hold(e, key, x, y, rift) {
+    const cfg = CFG[key]; if (!cfg) return false;
+    const w = { key, cfg, e, x, y, rift, ph: 'idle', t: 0, did: {}, by: 'h', short: false, told: 0, seen: !rift && !!(C.bwSeen && C.bwSeen[key]), z0: cfg.z0 || 0 };
+    if (cfg.init(w, e) === false) return false;
     W = w;
     Object.assign(e, { x, y, bwHold: true, offstage: true, awake: false });
     if (cfg.hide === 'buried') e.buried = 1;
     else if (cfg.hide === 'z') e.bwZ = cfg.z0;
     else if (cfg.hide === 'stone') e.bwStone = 1;
     else e.bwHide = true;
+    return true;
   }
+  // 균열 (12/19 사용자: "이 패턴 트리거들 균열에도 적용"): 5층마다 문지기(그 지역 보스)·10층마다 군주(붉은등·재의 군주·서리 거인 몸)도
+  // 같은 장치로 깨워요. 보스방·문이 없어서 riftPopulate가 세운 빈터 자리 둘레에 장치를 놓고(game.js riftPopulate 끝에서 다시 setup),
+  // 한 번 깨운 적이 있어도 균열에선 장치를 늘 풀어야 해요(장면만 짧게). 협동 친구는 방장이 보내는 자리(pkt at)로 같은 장치를 놓아요
+  const riftKey = e => e.bossId === 'riftlord' ? e.kind : bossKey(e);
+  function riftSetup() {
+    if (guest()) return;
+    const e = G.enemies.find(o => o.type === 'boss' && o.riftBoss && o.state !== 'dead'); if (!e) return;
+    const r2 = v => Math.round(v * 100) / 100, x = r2(e.hx ?? e.x), y = r2(e.hy ?? e.y);   // 친구 거울과 같은 자리(소수 둘째 자리)로 장치 배치가 같게
+    e.hx = x; e.hy = y; hold(e, riftKey(e), x, y, true);
+  }
+  function hud() { if (typeof updateQuestHud === 'function' && typeof C !== 'undefined' && C) try { updateQuestHud(); } catch (er) {} }
   const near = () => {
     const p = G.player; if (!W || W.ph !== 'idle' || !p || G.over) return null;
     const n = W.cfg.near(W, p); return n ? { ...n, kind: 'bwake' } : null;
@@ -1378,8 +1394,8 @@ body:has(#fincut.open) #bwsay { display: none; }
       line: (s, h) => line(s, h),
       fail(n, how) {   // 틀림: 그 땅 잔몹 n마리 (방장만)
         if (guest()) return;
-        const Z = ZONES[C.zone], kinds = Z && Z.kinds; if (!kinds) return;
-        const p = G.player, L = Math.min(LV_CAP, areaLevel(C.zone));
+        const Z = ZONES[C.zone], kinds = Z && (Z.kinds || (Z.spores ? ['horn', 'spore'] : ['horn', 'fox'])); if (!kinds) return;   // 숲은 kinds가 없어요 (game.js populate와 같은 기본)
+        const p = G.player, L = G.rift ? G.rift.L : Math.min(LV_CAP, areaLevel(C.zone));
         for (let k = 0; k < n; k++) for (let t = 0; t < 24; t++) {
           const a = Math.random() * 6.283, r = 3 + Math.random() * 2.5, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
           if (!canStand(x, y, .8) || Math.hypot(x - W.x, y - W.y) < 2.5) continue;
@@ -1408,24 +1424,31 @@ body:has(#fincut.open) #bwsay { display: none; }
     if (p) { const a = Math.atan2(p.y - W.y, p.x - W.x); W.a = isFinite(a) ? a : .8; W.p0 = [p.x, p.y]; }   // 누른 자리 그대로 (12/19 사용자: "뽑으면 왜 앞으로 가는거임")
     { const el = document.getElementById('bwsay'); if (el) el.classList.remove('on'); }   // 독백은 걷고 장면 띠로
     finCut(true); const fc = document.getElementById('fincut'); if (fc) fc.classList.add('bw');   // 깨우기 장면: 독백 글은 이끼빛
+    hud();
   }
   // 협동 문 신호 (coop.js doorPkt): 방장은 보내고, 친구는 받아서 장치 상태·장면을 제 화면에서
-  const pkt = () => W ? { ph: W.ph === 'idle' ? 0 : 1, by: W.by, s: W.cfg.sync && W.ph === 'idle' ? W.cfg.sync(W) : null } : null;
+  const pkt = () => W ? { ph: W.ph === 'idle' ? 0 : 1, by: W.by, s: W.cfg.sync && W.ph === 'idle' ? W.cfg.sync(W) : null, ...(W.rift ? { k: W.key, at: [W.x, W.y] } : {}) } : null;
   function net(H) {
-    if (!W || !H) return;
+    if (!H) return;
+    if (!W && H.at && G.rift && guest() && !H.ph) {   // 균열: 방장의 문지기 거울이 오면 같은 자리에 장치를 놓아요
+      const e = G.enemies.find(o => o.type === 'boss' && o.state !== 'dead' && Math.hypot(o.x - H.at[0], o.y - H.at[1]) < 3);
+      if (e && hold(e, H.k, H.at[0], H.at[1], true)) hud();
+    }
+    if (!W) return;
     if (H.s && W.ph === 'idle' && W.cfg.apply) W.cfg.apply(W, H.s);
     if (H.ph && W.ph === 'idle') start(H.by || 'h');
   }
 
   // 한 틱 (game.js update)
   function tick(dt) {
+    if (G.rift && guest() && window.Coop && Coop.bwDoor) { const H = Coop.bwDoor(); if (H && H.rift && H.bw) net(H.bw); }   // 협동 친구·균열: 방장 장치 상태 (coop.js doorPkt)
     if (!W) return;
     const p = G.player; if (!p) return;
     const cfg = W.cfg, room = inRoom(W, p);
     if (W.ph === 'idle') {
       const X = { ...X0('h'), inRoom: room, host: !guest() };
       cfg.idle(W, dt, p, X);
-      if (!W.told && room && !G.over) { W.told = 1; later(.9, () => { if (W && W.ph === 'idle') { const [s, h] = cfg.lines.enter; line(s, h); } }); }
+      if (!W.told && room && !G.over) { W.told = 1; later(.9, () => { if (W && W.ph === 'idle') { const [s, h] = W.rift ? [`균열이 「${cfg.who}」을 통째로 끌어왔다… 주인은 아직 잠들어 있어.`, 3.4] : cfg.lines.enter; line(s, h); } }); }
       if (W.told === 1 && near() && !G.over) { W.told = 2; const [s, h] = cfg.lines.near; if (!W.seen) line(s, h); }
       if (W.seen && W.told === 2) { W.told = 3; setStatus('한 번 깨운 적 있는 보스예요 · 장치에서 F면 바로 깨워요', 3); }
       return;

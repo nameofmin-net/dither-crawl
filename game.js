@@ -14808,6 +14808,85 @@ html.touch .skw .skeq { padding: 4px 6px 6px; overflow-y: auto; }
 html.touch .skw .skeq h4 { font-size: 12px; font-family: Galmuri11, sans-serif; margin-bottom: 4px; }
 html.touch .skw .skeq .arcs { flex-direction: column; gap: 4px; }
 html.touch .skw .skfoot { display: none; }
+/* 12/19 열넷째(사용자: "스킬창도한거야?" → 능력치 책과 같은 결로): 판 셋은 식은 청동 1px 테 + 모서리 꺾쇠(--skcb, 판 배경 겹이라 스크롤해도 제자리),
+   스킬 칸·장착 칸은 패인 홈(검은 바닥·청동 테·안쪽 그늘), 배울 수 있는 칸 표시는 초록 대신 바랜 금 +, 묶음 제목은 청동 마름모 + 사라지는 줄,
+   정보 줄은 이름과 값 사이 점선, 무기 탭 남은 점수·남은 포인트는 검은 칸에 금 숫자, 숙련도 막대는 불씨 한 빛, 배우기·올리기 버튼은 바랜 금 판, 작은 글은 탕바11 */
+#townbox.skw { --skcb: linear-gradient(#7c6650, #7c6650) left 3px top 3px / 8px 1px no-repeat, linear-gradient(#7c6650, #7c6650) left 3px top 3px / 1px 8px no-repeat,
+  linear-gradient(#7c6650, #7c6650) right 3px top 3px / 8px 1px no-repeat, linear-gradient(#7c6650, #7c6650) right 3px top 3px / 1px 8px no-repeat,
+  linear-gradient(#7c6650, #7c6650) left 3px bottom 3px / 8px 1px no-repeat, linear-gradient(#7c6650, #7c6650) left 3px bottom 3px / 1px 8px no-repeat,
+  linear-gradient(#7c6650, #7c6650) right 3px bottom 3px / 8px 1px no-repeat, linear-gradient(#7c6650, #7c6650) right 3px bottom 3px / 1px 8px no-repeat; }
+.skw .pan { border-color: #3b322b; background: var(--skcb), linear-gradient(180deg, rgba(18, 16, 16, .72), rgba(8, 7, 7, .72)); box-shadow: inset 0 0 0 1px #070606, inset 0 2px 8px rgba(0, 0, 0, .45); }
+.skw .skstage { border-color: #3b322b; background: var(--skcb), radial-gradient(ellipse 75% 65% at 50% 54%, #3c414c 0%, #2b2e36 35%, #17181d 70%, #0b0b0e 100%); }
+.skw .skhead { background: linear-gradient(90deg, transparent, #4a3e34 12%, #a8916f 50%, #4a3e34 88%, transparent) bottom / 100% 1px no-repeat; }
+.skw .skhead .t { color: #efe0c2; }
+/* 무기 탭: 검은 판, 고른 탭은 청동 테 + 아래 금 줄, 남은 점수는 검은 칸에 금 숫자(능력치 탭 칸과 같은 결) */
+.skw .wt { border-color: #3a322c; background: linear-gradient(180deg, #1e1a19, #141112); box-shadow: inset 0 1px 0 rgba(200, 178, 142, .1), 0 2px 0 #050405; color: #a8977d; }
+.skw .wt:hover { border-color: #8c7454; color: #eadcc0; }
+.skw .wt.on { border-color: #c8a868; color: #f4e6c8; background: linear-gradient(180deg, #2c2622, #1a1616); box-shadow: inset 0 1px 0 rgba(239, 224, 194, .25), 0 2px 0 #050405, 0 0 8px rgba(200, 168, 104, .25); }
+.skw .wt u { background: #8c7454; } .skw .wt.on u { background: #e8c878; box-shadow: 0 0 4px rgba(232, 200, 120, .6); }
+.skw .wt em { color: #7a6c5a; } .skw .wt.on em { color: #e0c088; }
+.skw .wt .bdg { right: -6px; top: -8px; min-width: 14px; padding: 1px 4px 2px; background: #0c0a0a; border: 1px solid #a8916f; box-shadow: 0 1px 0 #000; color: #f0d48a; line-height: 11px; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+.skw .wt .eq { background: #e8c878; }
+/* 왼쪽 판 */
+.skw .dtop .nm { color: #f4e6c8; } .skw .dtop .nm span { color: #e0c088; }
+.skw .chips i { border-color: #4a3e34; background: rgba(0, 0, 0, .45); color: #c4b294; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
+.skw .chips i.u { border-color: #a8916f; color: #f0d48a; }
+.skw .dico .ic { box-shadow: 0 0 0 1px #000, 0 0 10px var(--rc), inset 0 0 0 1px rgba(0, 0, 0, .6); }
+.skw .dico .rk { color: #e8c878; }
+.skw .pips i { background: #141010; border-color: #000; box-shadow: inset 0 1px 0 rgba(0, 0, 0, .6); } .skw .pips i.on { background: #e8c878; box-shadow: inset 0 1px 0 #fff2c4, inset 0 -1px 0 #9c7a30; }
+.skw .dd { color: #eadcc0; } .skw .dd b { color: #f0d48a; }
+.skw .dn { color: #a8d8a0; border-left-color: #5a8a48; background: linear-gradient(90deg, rgba(80, 130, 60, .14), rgba(80, 130, 60, .03)); }
+.skw .sect { border-top: 0; background: linear-gradient(90deg, #6e5c48, rgba(110, 92, 72, 0) 85%) top left / 100% 1px no-repeat; }
+.skw .sect h4, .skw .skeq h4 { align-items: center; color: #efe0c2; }
+.skw .sect h4::before, .skw .skeq h4::before { content: ''; flex: none; width: 5px; height: 5px; margin-right: -2px; align-self: center; image-rendering: pixelated;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23a8916f' d='M2 0h1v1h1v1h1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h1v-1h1z'/%3E%3C/svg%3E") center / 5px 5px no-repeat; }
+.skw .sect h4 small, .skw .skeq h4 small { color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+.skw .rl.on { background: rgba(200, 178, 142, .06); }
+.skw .info { display: block; }
+.skw .info .ir { display: flex; align-items: baseline; padding: 2px 0; }
+.skw .info dt { flex: none; order: 0; color: #8c7b66; }
+.skw .info .ir::before { content: ''; order: 1; flex: 1 1 auto; min-width: 10px; margin: 0 6px; border-bottom: 1px dotted rgba(140, 123, 102, .5); transform: translateY(-3px); }
+.skw .info dd { order: 2; flex: 0 1 auto; min-width: 0; color: #eadcc0; }
+.skw .dact { border-top: 0; background: linear-gradient(90deg, transparent, rgba(168, 145, 111, .55) 20% 80%, transparent) top / 100% 1px no-repeat, rgba(0, 0, 0, .28); }
+:root body #town#town #townbox.skw .dact button.act.go:not(:disabled) {   /* darkui.js 검은 버튼 규칙(아이디 셋)보다 세게 */ border-color: #f0e2c4 !important; color: #1e1408 !important; text-shadow: 0 1px 0 rgba(240, 226, 196, .5);
+  background: linear-gradient(180deg, #d8bc80 0, #c4a468 12%, #b6955c 50%, #a28250 51%, #8c6e40 100%) !important; box-shadow: inset 0 1px 0 #f4e4bc, inset 0 -2px 0 rgba(60, 40, 16, .5), 0 0 0 1px #050405, 0 3px 0 #3a2c18, 0 4px 0 #050405 !important; }
+:root body #town#town #townbox.skw .dact button.act.go:not(:disabled):hover { background: linear-gradient(180deg, #e8cc90 0, #d4b478 12%, #c6a56c 50%, #b29260 51%, #9c7e50 100%) !important; box-shadow: inset 0 1px 0 #fff2d0, inset 0 -2px 0 rgba(60, 40, 16, .5), 0 0 0 1px #050405, 0 3px 0 #3a2c18, 0 4px 0 #050405, 0 0 0 4px rgba(232, 200, 120, .16) !important; }
+.skw .why { color: #d8a070; }
+/* 오른쪽: 숙련도 머리·스킬 칸·장착 칸 */
+.skw .skm .n { color: #efe0c2; } .skw .skm .s { color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+.skw .skm .bar { height: 5px; background: #0a0808; border: 1px solid #3a322c; box-shadow: 0 0 0 1px #000; } .skw .skm .bar i { background: #c4742c; box-shadow: inset 0 1px 0 #f0b468, 0 0 6px rgba(230, 130, 50, .35); }
+.skw .skm .pt { border-color: #4a3e34; background: #0c0a0a; box-shadow: inset 0 1px 0 rgba(0, 0, 0, .6); color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+.skw .skm .pt b { color: #f0d48a; text-shadow: 0 2px 0 #000; font-size: 24px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 24px; }
+.skw .skm .pt.has { border-color: #a8916f; box-shadow: inset 0 1px 0 rgba(0, 0, 0, .6), 0 0 8px rgba(232, 200, 120, .25); }
+.skw .trow + .trow { border-top: 0; background: linear-gradient(90deg, transparent, rgba(110, 92, 72, .55) 15% 85%, transparent) top / 100% 1px no-repeat; }
+.skw .tl { color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+.skw .tl b { color: #efe0c2; text-shadow: 0 2px 0 #000; }
+.skw .trow.lock .tl, .skw .trow.lock .tl b { color: #4e443a; }
+.skw .node .ic { border: 1px solid #3e342c; background: radial-gradient(circle at 50% 42%, #1c1818, #0b0908 75%); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .8), inset 0 0 0 1px #050404, 0 1px 0 rgba(200, 178, 142, .1); }
+.skw .node .ic img { padding: 2px; box-sizing: border-box; }
+.skw .node:hover .ic { border-color: #8c7454; }
+.skw .node.learned .ic { border-color: var(--rc); box-shadow: inset 0 0 0 1px #050404, 0 0 0 1px #000, 0 0 8px var(--rc); }
+.skw .node.sel .ic { outline: 0; border-color: #e8c878; box-shadow: inset 0 0 0 1px #050404, 0 0 0 1px #000, 0 0 0 3px rgba(232, 200, 120, .35), 0 0 10px rgba(232, 200, 120, .4); }
+.skw .node.sel .nm { color: #f0d48a; }
+.skw .node .nm { color: #a8977d; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
+.skw .node.learned .nm { color: #f4e6c8; } .skw .node.lock .nm { color: #4e443a; }
+.skw .node.avail.can .ic::after { content: ''; right: -5px; bottom: auto; top: -5px; width: 13px; height: 13px; box-sizing: border-box; border: 1px solid #000; animation: skpls2 1.4s steps(2) infinite;
+  background: linear-gradient(#1e1408, #1e1408) center / 7px 1px no-repeat, linear-gradient(#1e1408, #1e1408) center / 1px 7px no-repeat, linear-gradient(180deg, #e8cc90, #c4a468 50%, #9c7a46); box-shadow: inset 0 1px 0 #fff2d0, 0 1px 0 #000; }
+@keyframes skpls2 { 50% { box-shadow: inset 0 1px 0 #fff2d0, 0 1px 0 #000, 0 0 6px rgba(240, 210, 140, .8); } }
+.skw .node .key { background: #0c0a0a; border-color: #a8916f; color: #f0d48a; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 12px; }
+.skw .node .onp { background: #142a12; border-color: #7ab86a; color: #c8f0b8; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 12px; }
+.skw .hk .sl, .skw .rs .k { border-color: #3e342c; background: radial-gradient(circle at 50% 42%, #1a1616, #0b0908 75%); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .8), inset 0 0 0 1px #050404, 0 1px 0 rgba(200, 178, 142, .08); }
+.skw .hk .sl:hover { border-color: #a8916f; }
+.skw .hk .sl.me, .skw .rs.me .k { border-color: #e8c878; box-shadow: inset 0 0 0 1px #050404, 0 0 0 1px #000, 0 0 8px rgba(232, 200, 120, .5); }
+.skw .hk.can .sl:not(.me), .skw .rs.can .k { border-color: #8c7454; }
+.skw .hk .sl b, .skw .rs .k b { color: #f0d48a; }
+.skw .rs { border-color: #3a322c; background: rgba(0, 0, 0, .35); color: #eadcc0; } .skw .rs:hover { border-color: #8c7454; } .skw .rs.me { border-color: #c8a868; }
+.skw .rs small { color: #8c7b66; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+.skw .skfoot { color: #8c7b66; }
+html.touch .skw .wt .bdg { right: -5px; top: -7px; padding: 0 3px 1px; min-width: 12px; }
+html.touch .skw .skm .pt b { font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
+html.touch .skw .node .ic img { padding: 1px; }
+html.touch .skw .sklist { width: 222px; } html.touch .skw .trow { grid-template-columns: 38px repeat(4, 42px); }   /* 단계 이름(숙련도·패시브·궁극기)이 탕바11에서 첫 칸에 안 걸리게 */
 `;
 /* 룬 무늬(9x9): 마름모 칸 안에 룬 색으로 (# 룬 색 · w 밝은 점, 바깥 1px 검은 테두리는 runeIcon이 둘러 줌) */
 const RUNE_GLYPH = {
@@ -14950,7 +15029,7 @@ function renderSkills(box) {
     if (!s.passive) rows.push(['마나', `<span class="mp">${manaCost(s.id)}</span>`], ['쿨타임', `${cd(r)}초${r >= 2 ? ` (랭크로 −${(r - 1) * 4}%)` : ''}`]);
     rows.push(['쓰는 법', s.passive ? `${holdTxt(s.w)} ${s.w === 'fist' ? '쓰면' : '들면'} 늘 켜짐 (같은 단계 하나만)` : ult ? `R 키 · 궁극기 (무기마다 하나${ultOn ? ' · 지금 이것' : ultFor(k) ? ` · 지금 ${SKILLS[ultFor(k)].name}` : ''})` : s.w === 'shield' ? (touchArc ? 'C 버튼 또는 공격 둘레' : 'C 키 또는 단축키') : touchArc ? '공격 둘레 버튼' : '단축키 2~9 · 2번은 우클릭도']);
     if (rn) rows.push(['룬', `<span style="color:${RUNES[rn].c}">${RUNES[rn].n}</span>`]);
-    info.innerHTML = `<h4>정보</h4><dl class="info">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+    info.innerHTML = `<h4>정보</h4><dl class="info">${rows.map(([a, b]) => `<div class="ir"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;   // 12/19: 줄마다 이름·점선·값
     dsc.appendChild(info);
     // 아래에 붙은 행동 버튼
     const act = document.createElement('div'); act.className = 'dact'; left.appendChild(act);

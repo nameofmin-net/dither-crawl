@@ -209,24 +209,54 @@ function blockedBy(x, y) {
   return DOOR_SHUT ? Math.max(walkGrid[j * GW + i], .55 - segDist(x, y, DOOR_A, DOOR_B)) : walkGrid[j * GW + i];
 }
 const canStand = (x, y, r) => blockedBy(x, y) < -r * .6;
-// move with sliding along edges
+// blockedBy를 부드럽게(격자 네 점 사이를 이어) 읽은 값: 벽의 기울기(법선)를 재는 데만
+const blockedSmooth = (x, y) => { const w = sampleGrid(walkGrid, x, y, 9); return DOOR_SHUT ? Math.max(w, .55 - segDist(x, y, DOOR_A, DOOR_B)) : w; };
+/* move with sliding along edges (12/19, 사용자: "대각선 길이면 길 따라 쭉 가는, 방향키 각도에 따라 미끄러지는")
+   막히면 벽의 법선(걷기 격자의 기울기)을 재서 가려던 걸음에서 벽으로 들어가는 몫만 빼고 벽을 따라 미끄러져요.
+   빗각일수록 빠르고(벽과 나란하면 거의 그대로, 정면이면 멈춤), 굽은 벽·비스듬한 굴길에서도 벽을 타고 가요.
+   벽에 딱 붙어 있으면 미끄러진 자리가 벽 안으로 살짝 들 수 있어서 법선 쪽으로 그만큼 밀어 내요. 안 되면 예전처럼 x만·y만 */
+const SLIDE_K = 1.2, SLIDE_MIN = .15;
+function slideTry(o, sx, sy, r, dx, dy) {
+  let cx = o.x + sx, cy = o.y + sy;
+  if (!canStand(cx, cy, r)) {   // 벽에 살짝 박힌 만큼 밀어 내기 (두 번까지)
+    for (let n = 0; n < 2; n++) {
+      const b = blockedSmooth(cx, cy) + r * .6 + .03; if (b <= 0) break;
+      const gx = blockedSmooth(cx + .25, cy) - blockedSmooth(cx - .25, cy), gy = blockedSmooth(cx, cy + .25) - blockedSmooth(cx, cy - .25), gl = Math.hypot(gx, gy);
+      if (gl < 1e-4 || b > .5) return false;
+      cx -= gx / gl * b; cy -= gy / gl * b;
+    }
+    if (!canStand(cx, cy, r)) return false;
+  }
+  if ((cx - o.x) * dx + (cy - o.y) * dy <= 0) return false;   // 뒤로 밀려나는 건 미끄러짐이 아니에요 (오목한 구석)
+  o.x = cx; o.y = cy; return true;
+}
 function moveBy(o, dx, dy, r) {
   if (!dx && !dy) return false;
   if (canStand(o.x + dx, o.y + dy, r)) { o.x += dx; o.y += dy; return false; }
-  let hit = true;
-  if (dx && canStand(o.x + dx, o.y, r)) { o.x += dx; hit = false; }
-  else if (dy && canStand(o.x, o.y + dy, r)) { o.y += dy; hit = false; }
-  else if (MAP.open) {   // 열린 맵의 나무 줄기·바위 기둥: 둥근 가장자리를 따라 옆으로 비켜 돌아가요 (곧장 부딪혀도 한쪽으로)
-    const m = Math.hypot(dx, dy), qx = o.x + dx, qy = o.y + dy;
-    const gx = blockedBy(qx + .25, qy) - blockedBy(qx - .25, qy), gy = blockedBy(qx, qy + .25) - blockedBy(qx, qy - .25), gl = Math.hypot(gx, gy);
-    if (gl > 1e-4) {
-      let tx = -gy / gl, ty = gx / gl, u = (dx * tx + dy * ty) / m;
-      if (Math.abs(u) < .2) u = (o.uid || .5) < .5 ? -.5 : .5;   // head-on: always round the same side
-      const sx = tx * Math.sign(u) * m * Math.max(.5, Math.abs(u)), sy = ty * Math.sign(u) * m * Math.max(.5, Math.abs(u));
-      if (canStand(o.x + sx, o.y + sy, r)) { o.x += sx; o.y += sy; hit = false; }
+  const m = Math.hypot(dx, dy), qx = o.x + dx, qy = o.y + dy;
+  const gx = blockedSmooth(qx + .25, qy) - blockedSmooth(qx - .25, qy), gy = blockedSmooth(qx, qy + .25) - blockedSmooth(qx, qy - .25), gl = Math.hypot(gx, gy);
+  if (gl > 1e-4) {
+    const nx = gx / gl, ny = gy / gl, into = (dx * nx + dy * ny) / m;
+    if (into > 0) {
+      const tx = dx - into * m * nx, ty = dy - into * m * ny, tl = Math.hypot(tx, ty), u = tl / m;
+      if (u >= SLIDE_MIN) { const k = Math.min(1, u * SLIDE_K) * m / tl; if (slideTry(o, tx * k, ty * k, r, dx, dy)) return false; }
     }
   }
-  return hit;
+  // 벽이 울퉁불퉁하거나(노이즈 테두리·격자 계단) 구석이라 기울기로 안 되면: 가려던 쪽에서 10°씩 벽 쪽 반대로 돌려 가며 처음 비는 쪽으로 (cos만큼 느리게)
+  let side = (o.uid || .5) < .5 ? -1 : 1;
+  if (gl > 1e-4) { const w = (dx * -gy + dy * gx) / gl; if (Math.abs(w) > m * .05) side = Math.sign(w); }   // 벽을 따라 가려던 쪽 (법선을 왼쪽으로 돈 방향과 같은 쪽이면 +)
+  for (let a = 10; a <= 80; a += 10) {
+    const c = Math.cos(a * Math.PI / 180), sn = Math.sin(a * Math.PI / 180), k = Math.min(1, c * SLIDE_K);
+    for (const sd of [side, -side]) {
+      const rx = (dx * c - dy * sn * sd) * k, ry = (dx * sn * sd + dy * c) * k;
+      if (canStand(o.x + rx, o.y + ry, r)) { o.x += rx; o.y += ry; return false; }
+    }
+  }
+  if (MAP.open && gl > 1e-4) {   // 열린 맵의 나무 줄기·바위 기둥: 정면으로 부딪혀도 둥근 가장자리를 따라 옆으로 비켜 돌아가요
+    const tx = -gy / gl * side, ty = gx / gl * side, sx = tx * m * .5, sy = ty * m * .5;
+    if (canStand(o.x + sx, o.y + sy, r)) { o.x += sx; o.y += sy; return false; }
+  }
+  return true;
 }
 function areaAt() { return MAP.zone; }
 

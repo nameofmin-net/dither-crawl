@@ -216,8 +216,8 @@ html.touch body:has(#panels > .open) #touchclose.on:active { transform: translat
   border: 1px solid #fff8e8 !important; border-bottom: 2px solid #9a7444 !important; box-shadow: 0 0 0 1px #0c0703 !important; text-shadow: none; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; font-weight: 400; line-height: 11px; position: relative; z-index: 1; }
 #panels .pg .btns { display: flex; flex-wrap: wrap; gap: 10px 8px; margin-top: 10px; }
 #panels .pg h3 + #salvMode, #panels .pg #salvMode { min-height: 30px; }
-html.touch #panels .pg .btns { flex-wrap: nowrap; gap: 6px; }
-html.touch #panels .pg .btns button { min-height: 0; height: 38px; padding: 0 5px !important; white-space: normal; line-height: 12px; }
+html.touch #panels .pg .btns { flex-wrap: wrap; gap: 5px 6px; }   /* 글이 세 줄로 꺾여 잘리지 않게: 한 줄 글, 넘치면 버튼이 다음 줄로 */
+html.touch #panels .pg .btns button { min-height: 0; height: 30px; padding: 0 8px !important; white-space: nowrap; letter-spacing: 0; line-height: 12px; }
 html.touch #panels .pg .btns button::before { display: none; }   /* 폰은 칸이 좁아 글만 */
 html.touch #panels .pg .btns #salvMode img { display: none; }
 

@@ -25,6 +25,35 @@
   const W = rows[0].length * 2, H = rows.length * 2, LY = LINE_Y * 2;   // 화면에선 2배
   try { document.documentElement.style.setProperty('--dkorn', `url(${bake()})`); } catch (e) {}
 
+  // 창 테두리 9조각(가는 청동 줄 + 모서리 매듭·줄 위 구슬). 왼쪽 위 12×12를 그려 나머지 셋은 뒤집어 씀, 가운데 12칸은 줄만(화면에선 2배)
+  const CORNER = [
+    'kkkkkk......',
+    'kllllk.kkk..',
+    'klwwmkkklkkk',
+    'klwmmmmmwmmm',
+    'klmmmkkkmkkk',
+    'kkkmkk..k...',
+    '..kmk.......',
+    '.kkmk.......',
+    '.klwmk......',
+    '.kkmk.......',
+    '..kmk.......',
+    '..kmk.......',
+  ];
+  const EDGE = ['.', '.', 'k', 'm', 'k', '.', '.', '.', '.', '.', '.', '.'];   // 위 가장자리 한 열(위→아래)
+  function bakeFrame() {
+    const N = 12, S = N * 3, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d');
+    const put = (x, y, ch) => { if (PAL[ch]) { g.fillStyle = PAL[ch]; g.fillRect(x, y, 1, 1); } };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const ch = CORNER[y][x];
+      put(x, y, ch); put(S - 1 - x, y, ch); put(x, S - 1 - y, ch); put(S - 1 - x, S - 1 - y, ch);
+    }
+    for (let i = N; i < S - N; i++) for (let d = 0; d < N; d++) { const ch = EDGE[d]; put(i, d, ch); put(i, S - 1 - d, ch); put(d, i, ch); put(S - 1 - d, i, ch); }
+    return c.toDataURL();
+  }
+  try { document.documentElement.style.setProperty('--dkframe', `url(${bakeFrame()})`); } catch (e) {}
+
   const CSS = `
 /* 알림 띠: 띠 바탕은 계단 가로 그러데이션(양끝이 바탕으로 사라짐) + 가운데 아주 옅은 빛 */
 :root body #toast { min-width: min(560px, calc(100vw - 40px)); box-sizing: border-box; padding: 17px 96px 15px !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
@@ -49,6 +78,43 @@
 :root body #toast:has(small) > :is(b, strong, span[style*="color"]):first-child { display: block; margin-bottom: 2px; letter-spacing: .06em; font-size: 30px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 36px; text-shadow: 0 2px 0 #0b0908, 0 0 12px rgba(236,211,160,.18); }
 :root body #toast small { display: block; margin-top: 5px; color: #9d8b74 !important; text-shadow: 0 1px 0 #0b0908; letter-spacing: .02em; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 15px; }
 html.touch body #toast { min-width: 0; padding: 13px 44px 11px !important; border-image: none !important; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; }
+
+/* ===== 둘째: 아이템 툴팁 #tip·비교 카드 #tipc (ui.css 4절 위에 덮어씀) =====
+   검은 판·가는 청동 9조각 테두리(--dkframe, 모서리 매듭)·제목은 등급 색 이름 + 띠 줄·구분선은 사라지는 줄 + 작은 마름모. 기능 색(오름·내림·원소·옵션 단계)은 그대로 */
+:root body #tip, :root body #tipc { background: linear-gradient(180deg, rgba(22,19,21,.97), rgba(15,13,15,.97)) !important; border: 0 !important;
+  box-shadow: 0 0 0 1px #050405, 0 6px 14px rgba(0,0,0,.55) !important; color: #cdbfa8; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+:root body #tip *, :root body #tipc * { font-family: Tangba12, Galmuri11, sans-serif !important; }
+:root body #tip::before, :root body #tipc::before { inset: -7px !important; background: none !important; border: 24px solid transparent; border-image: var(--dkframe) 12 / 24px stretch; image-rendering: pixelated; }
+:root body #tip .orn, :root body #tipc .orn { display: none !important; }
+/* 제목: 바탕은 등급 색이 가운데만 아주 옅게 비치는 검은 띠, 아래 줄 가운데에 레이스 장식 */
+:root body #tip .th, :root body #tipc .th { border: 0 !important; box-shadow: none !important; padding: 10px 26px 12px !important; margin-bottom: 8px !important;
+  background: radial-gradient(ellipse 60% 120% at 50% 100%, color-mix(in srgb, var(--rc) 16%, transparent), transparent 70%), linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,0)) !important; }
+:root body #tip .th::after, :root body #tipc .th::after { inset: auto 0 -${LY}px 0 !important; height: ${H}px; border: 0 !important; image-rendering: pixelated;
+  background: var(--dkorn) center top / ${W}px ${H}px no-repeat,
+    linear-gradient(90deg, rgba(0,0,0,0) 0, #342a23 12%, #7a6854 34%, #c8b28e 50%, #7a6854 66%, #342a23 88%, rgba(0,0,0,0) 100%) 0 ${LY}px / 100% 2px no-repeat; }
+:root body #tip .th .name, :root body #tipc .th .name { font-weight: 700; letter-spacing: .03em; text-shadow: 0 2px 0 #050405 !important; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif !important; line-height: 19px; }
+:root body #tip .th .sub, :root body #tipc .th .sub { margin-top: 3px !important; color: #8f8070 !important; text-shadow: none !important; }
+/* 아이콘 칸: 검은 우물 + 등급 색 테는 1px로 가늘게 */
+:root body #tip .ti, :root body #tipc .ti { border-width: 1px !important; background: radial-gradient(circle at 50% 45%, #2a2420, #0c0a0b 70%) !important; box-shadow: 0 0 0 1px #050405, inset 0 0 0 1px rgba(0,0,0,.6) !important; }
+:root body #tip .bigv b, :root body #tipc .bigv b { color: #efe2c6 !important; font-size: 24px; font-family: Tangba12, Galmuri11, sans-serif !important; }
+:root body #tip .bigv span, :root body #tipc .bigv span, :root body #tip .r > span, :root body #tipc .r > span, :root body #tip .lv, :root body #tipc .lv { color: #8f8070 !important; }
+:root body #tip .r > b, :root body #tipc .r > b, :root body #tip .lv b, :root body #tipc .lv b { color: #e9dcc3; }
+/* 구분선: 양끝이 사라지는 1px 청동 줄 + 가운데 작은 마름모(등급 색 대신 청동) */
+:root body #tip .sep, :root body #tipc .sep, :root body #tip hr, :root body #tipc hr {
+  background: linear-gradient(90deg, rgba(0,0,0,0), #4a3e34 20%, #8a7660 50%, #4a3e34 80%, rgba(0,0,0,0)) center / 100% 1px no-repeat !important; }
+:root body #tip .sep::after, :root body #tipc .sep::after, :root body #tip hr::after, :root body #tipc hr::after { width: 7px; height: 7px; top: 2px; margin-left: -4px; background: #c8b28e; box-shadow: none; outline: 1px solid #050405; }
+:root body #tip .desc, :root body #tipc .desc { color: #a8977e !important; }
+:root body #tip .cmph, :root body #tipc .cmph { color: #8f8070 !important; }
+/* 아래 조작 줄: 더 어두운 판 + 위 줄 */
+:root body #tip .foot, :root body #tipc .foot { background: rgba(0,0,0,.4) !important; border-top: 1px solid #342a23 !important; color: #9d8b74 !important; }
+:root body #tip kbd, :root body #tipc kbd { border: 1px solid #5e4f42 !important; border-bottom-width: 2px !important; background: #1c1817 !important; color: #e0cfae !important; }
+:root body #tipc .tag { border: 1px solid #5e4f42 !important; background: #141215; color: #c8b28e !important; letter-spacing: .04em; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif !important; line-height: 16px; }
+:root body #tip .opt .rg, :root body #tipc .opt .rg, :root body #tip .opt .tr, :root body #tipc .opt .tr { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif !important; }
+/* 폰 툴팁 아래 버튼(장착·잠그기·버리기): 검은 판 + 청동 테, 주 버튼(.go)만 위가 밝은 청동 */
+html.touch :root body #tip .tact, html.touch body #tip .tact { background: rgba(0,0,0,.4) !important; border-top: 1px solid #342a23 !important; }
+html.touch body #tip .tact button { background: linear-gradient(#24201f, #171415) !important; border: 1px solid #5e4f42 !important; box-shadow: inset 0 1px 0 rgba(200,178,142,.12), 0 0 0 1px #050405 !important; color: #d8c8aa !important; }
+html.touch body #tip .tact .go { background: linear-gradient(#4a3e34, #2c2520) !important; border-color: #a8916f !important; color: #f0e2c4 !important; }
+html.touch body #tip .tact .lk.on { color: #f0cf8e !important; border-color: #c8b28e !important; }
 `;
   const st = document.createElement('style'); st.id = 'darkuicss'; st.textContent = CSS; document.head.appendChild(st);
   // 내용이 바뀔 때마다 줄 긋기·글 떠오르기를 다시

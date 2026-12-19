@@ -144,6 +144,43 @@ html.touch #panels { background: rgba(4, 3, 4, .94) !important; }
 #panels #sheet .setr span { color: #88c884; } #panels #sheet .setr.on b { color: #88c884; }
 #panels #sheet .skm span, #panels #sheet .skm b { color: #6ccab8; }
 #panels #sheet .para0 span, #panels #sheet .para0 b { color: ${INK3}; }
+/* 능력치 찍기(12/19 다섯째): 나눠 보기 → 적용. 찍는 중인 점수는 초록, 장비 옵션 점수는 파랑, 찍으면 바뀌는 왼쪽 수치도 초록 */
+#panels #sheet .up, #panels #sheet b.up, #panels #sheet i.up { color: #9be27a !important; }
+#panels #sheet .tl b.up { color: #9be27a !important; text-shadow: 0 2px 0 #000, 0 0 8px rgba(155,226,122,.35); }
+#panels #sheet .cpw.pv { border-color: #6a8a4a !important; }
+#panels #sheet .cpw span em { margin-left: 6px; padding: 0 4px; font-style: normal; color: #0e1408; background: #9be27a; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
+#panels #sheet .stc .r.stat > span:first-child b.sv { color: ${INK}; }
+#panels #sheet .stc b.pn { margin-left: 3px; color: #9be27a; }
+#panels #sheet .stc b.gb { margin-left: 3px; color: #8cc4ff; font-weight: normal; }
+#panels #sheet .stc b.cap { color: ${INK3}; font-weight: normal; }
+#panels #sheet .stc.pend { border-color: #6a8a4a; background: linear-gradient(90deg, rgba(110,170,80,.14), rgba(0,0,0,.3) 70%); box-shadow: inset 2px 0 0 #9be27a, 0 1px 0 #000; }
+#panels #sheet .stc.best.pend { box-shadow: inset 2px 0 0 #9be27a, 0 0 0 2px rgba(200,160,80,.14); }
+#panels #sheet .stc .hint.st { margin: 1px 0 0 22px; color: ${INK2}; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 14px; }
+#panels #sheet .stc .hint.st b { color: #c8b28e; margin-right: 3px; }
+#panels #sheet .stc.pend .hint.st { color: #b8d8a0; }
+#panels #sheet .sec .ptl i { font-style: normal; opacity: .6; }
+#panels #sheet button.sp.sm, #panels #sheet button.pp.sm { min-width: 28px; border-image-source: var(--bkbtn) !important; color: #eadcc0 !important; text-shadow: 0 1px 0 #000; box-shadow: 0 3px 0 -1px #060505, 0 4px 0 -1px #000 !important; }
+#panels #sheet button.sp.sm:disabled, #panels #sheet button.pp.sm:disabled { visibility: hidden; }
+#panels #sheet .hint.spno { margin-top: 8px; color: ${INK3}; }
+/* 아래 붙는 띠: 찍는 중 합계·전투력 변화 + 추천대로 나누기·되돌리기·적용 */
+html:not(.touch) #panels #sheet .pg.pr { display: flex; flex-direction: column; overflow: hidden; }   /* 오른쪽 쪽: 능력치 목록만 스크롤, 아래 띠·안내는 붙어 있음 */
+html:not(.touch) #panels #sheet .pg.pr .scol.c3 { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
+#panels #sheet .spbar { flex: none; position: relative; z-index: 4; margin: 8px 0 0; padding: 8px 8px 10px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px #2a2422; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, #a8916f 20% 80%, transparent) 1; }
+#panels #sheet .spsum { margin-bottom: 7px; color: ${INK3}; text-align: center; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+#panels #sheet .spsum b { color: #9be27a; font-weight: normal; }
+#panels #sheet .spbtns { display: flex; gap: 6px; }
+#panels #sheet .spbtns button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 6px !important; }
+#panels #sheet .spbtns #spApply { flex: 1.3 1 0; border-image-source: var(--bkbtng) !important; color: #1e1408 !important; text-shadow: 0 1px 0 rgba(240,226,196,.5); box-shadow: 0 4px 0 -1px #3a2c18, 0 5px 0 -1px #000 !important; }
+#panels #sheet .spbtns #spApply:not(:disabled) { animation: bkpulse 1.2s steps(2) infinite; }
+#panels #sheet .spbtns #spApply:disabled { border-image-source: var(--bkbtn) !important; color: #8c7b66 !important; text-shadow: 0 1px 0 #000; animation: none; }
+#panels #sheet .scol.flash .stc { animation: spflash .6s steps(4); }
+@keyframes spflash { 0% { background: rgba(232,200,120,.35); } 100% { background: rgba(0,0,0,.3); } }
+html.touch #panels #sheet .spbar { margin: 6px 0 0; padding: 5px 4px 7px; }   /* 폰: 띠는 버튼 한 줄(전투력 변화는 왼쪽 쪽 「찍으면」) */
+html.touch #panels #sheet .spsum { display: none; }
+html.touch #panels #sheet .spbtns { gap: 5px; }
+html.touch #panels #sheet .spbtns button { min-height: 0; height: 30px; white-space: nowrap; letter-spacing: 0; }
+html.touch #panels #sheet .stc .cpd { margin-right: 2px; } html.touch #panels #sheet .stc .cpd img, html.touch #panels #sheet .stc .cpd .cv { display: none; }   /* 폰: 이름이 안 잘리게 전투력 미리보기는 「추천」 표만 */
+html.touch #panels #sheet .stc .cpd u { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; margin-right: 0; }
 /* 쪽마다 따로 스크롤(얇은 청동 막대) */
 #panels .pg, #panels .pg .scol { scrollbar-width: thin; scrollbar-color: #5e4f42 transparent; }
 /* 책갈피: 오른쪽 쪽 가장자리에서 표지 밖으로 삐죽 나온 천 띠, 끝은 V자로 판 것 */
@@ -231,7 +268,7 @@ html:not(.touch) #inv .box > .xbtn, html:not(.touch) #stats .box > .xbtn { top: 
 html:not(.touch) #sheet { width: auto !important; display: flex; align-items: stretch; height: 100%; }
 html:not(.touch) #sheet .pg { width: 428px; }
 html:not(.touch) #sheet .pg.pr .scol.c3 > .sec:first-child { margin-top: 2px; }
-html:not(.touch) #sheet .sfoot { margin-top: 14px; }
+html:not(.touch) #sheet .sfoot { flex: none; margin-top: 10px; }
 
 /* ===== 폰: 화면을 다 쓰는 책, 책갈피 자리만큼 오른쪽을 비움 ===== */
 html.touch #inv .box, html.touch #stats .box { width: calc(100% - 54px) !important; padding: 5px 6px 7px !important; }

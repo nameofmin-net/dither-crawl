@@ -59,6 +59,31 @@
     const r = document.documentElement.style;
     r.setProperty('--bkpaper', `url(${paper})`); r.setProperty('--bkleather', `url(${leather})`); r.setProperty('--bkcover', `url(${cover})`);
     r.setProperty('--bkibag', `url(${bag})`); r.setProperty('--bkistat', `url(${swd})`);
+    // 버튼 판(12/19 둘째, 사용자: "밤티나는 아웃라인 버튼들 … 요즘 게임 같은 느낌"): border-image 8×16, 조각 3칸(화면 6px = 2배).
+    // 검은 테(귀는 깎음) → 금속 테(위·왼쪽 밝게, 아래·오른쪽 어둡게) → 안쪽 비탈(위 밝은 줄·아래 그늘) → 가운데 면(위가 밝은 띠 5단, 늘려도 띠가 또렷)
+    // 아래 두께(눌리는 턱)는 CSS box-shadow로 — 누르면 턱이 줄고 버튼이 내려앉음
+    const btn = (rim, face, hi, lo) => mk(8, 16, (put, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const ex = x === 0 || x === w - 1, ey = y === 0 || y === h - 1;
+      if (ex && ey) { put(x, y, [0, 0, 0], 0); continue; }
+      if (ex || ey) { put(x, y, [12, 6, 3]); continue; }
+      if (x === 1 || y === 1 || x === w - 2 || y === h - 2) { const top = y === 1 || (x === 1 && y < h - 2); put(x, y, top ? (y === 1 ? rim[0] : rim[1]) : rim[2]); continue; }
+      if (y === 2) { put(x, y, hi); continue; }
+      if (y === h - 3) { put(x, y, lo); continue; }
+      if (x === 2) { put(x, y, face[Math.max(0, Math.floor((y - 3) / (h - 6) * face.length) - 1)]); continue; }
+      if (x === w - 3) { put(x, y, face[Math.min(face.length - 1, Math.floor((y - 3) / (h - 6) * face.length) + 1)]); continue; }
+      put(x, y, face[Math.min(face.length - 1, Math.floor((y - 3) / (h - 6) * face.length))]); } });
+    const BRASS = [[250, 222, 150], [206, 160, 84], [118, 78, 32]];
+    r.setProperty('--bkbtn', `url(${btn(BRASS, [[132, 92, 54], [118, 80, 46], [104, 70, 40], [90, 60, 34], [78, 50, 28]], [176, 132, 84], [52, 32, 16])})`);   // 가죽·나무
+    r.setProperty('--bkbtnr', `url(${btn(BRASS, [[198, 74, 52], [178, 60, 42], [156, 48, 34], [134, 38, 28], [112, 30, 22]], [236, 128, 96], [70, 16, 10])})`);   // 붉은 칠(분해)
+    r.setProperty('--bkbtng', `url(${btn([[255, 246, 210], [230, 196, 110], [128, 86, 26]], [[250, 214, 112], [240, 194, 86], [226, 172, 64], [208, 150, 48], [186, 128, 36]], [255, 240, 190], [120, 76, 16])})`);   // 금(찍기 +1·+5)
+    // 버튼 아이콘(8×8 → 16px): 정리(줄 셋) · 분해(망치) · 필터(깔때기) · 되돌리기(굽은 화살)
+    const ic8 = rows => mk(8, 8, put => rows.forEach((r8, y) => [...r8].forEach((ch, x) => { const c = { o: [20, 10, 4], w: [255, 240, 208], m: [200, 168, 120], g: [240, 196, 90] }[ch]; c ? put(x, y, c) : put(x, y, [0, 0, 0], 0); })));
+    r.setProperty('--bkic-sort', `url(${ic8(['oooooooo', 'owwwwwwo', 'oooooooo', ' owwwwo ', ' oooooo ', '  owwo  ', '  oooo  ', '        '])})`);
+    r.setProperty('--bkic-salv', `url(${ic8(['ooooo   ', 'owwwwo  ', 'owwwwo  ', 'ooomoo  ', '  omo   ', '  omo   ', '  ogo   ', '  ooo   '])})`);
+    r.setProperty('--bkic-x', `url(${ic8(['oo    oo', 'owo  owo', ' owooow ', '  owwo  ', '  owwo  ', ' owooow ', 'owo  owo', 'oo    oo'])})`);
+    if (typeof hammerURL === 'function') try { r.setProperty('--bkic-salv', `url(${hammerURL(1)})`); } catch (e) {}   // 분해는 가방 「분해」 버튼과 같은 망치(game.js)
+    r.setProperty('--bkic-filt', `url(${ic8(['oooooooo', 'owwwwwwo', 'oowwwwoo', ' oowwoo ', '  owwo  ', '  owwo  ', '  oggo  ', '  oooo  '])})`);
+    r.setProperty('--bkic-undo', `url(${ic8(['  o     ', ' owo    ', 'owwwoooo', ' owowwwo', '  o   ow', '      ow', ' ooooowo', ' owwwwo '])})`);
   }
 
   // 계단진 그라데이션(이 게임 창들처럼 띠가 보이게)
@@ -119,7 +144,6 @@ html.touch #panels { background: rgba(8, 6, 4, .92) !important; }
 #panels #sheet .skm span, #panels #sheet .skm b { color: #17665a; }
 #panels #sheet .para0 span, #panels #sheet .para0 b { color: ${INK3}; }
 #panels #sheet .pg [style*="color"] { filter: brightness(.5) saturate(1.6); }   /* 그 밖에 글자에 바로 칠한 밝은 색(전설 갈래·장비 옵션 +n)은 종이에서 읽히게 어둡게 */
-#panels #sheet .sp, #panels #sheet .pp { box-shadow: 0 1px 0 rgba(60,30,10,.4) !important; }
 /* 쪽마다 따로 스크롤(얇은 잉크색 막대) */
 #panels .pg, #panels .pg .scol { scrollbar-width: thin; scrollbar-color: rgba(110,66,26,.55) transparent; }
 /* 책갈피: 오른쪽 쪽 가장자리에서 표지 밖으로 삐죽 나온 천 띠, 끝은 V자로 판 것 */
@@ -143,6 +167,59 @@ html.touch #panels { background: rgba(8, 6, 4, .92) !important; }
 #panels .box.flip .pg.pl::after { transform-origin: 0 50%; animation: bkflipL .26s steps(6) .2s backwards; box-shadow: inset -12px 0 0 rgba(90,50,18,.3), inset -4px 0 0 rgba(255,240,200,.4); transform: scaleX(0); }   /* 왼쪽 쪽: 넘어온 장이 책등에서 바깥으로 펼쳐짐 */
 @keyframes bkflipR { from { transform: scaleX(1); filter: brightness(1); } to { transform: scaleX(0); filter: brightness(.8); } }
 @keyframes bkflipL { from { transform: scaleX(1); filter: brightness(.92); } to { transform: scaleX(0); filter: brightness(1); } }
+
+/* ===== 버튼(12/19 둘째): 구운 판(검은 테·금속 테·비탈·띠진 면) + 아래 턱(box-shadow) + 올리면 빛이 한 번 쓸고 지나감 + 누르면 내려앉음 ===== */
+#panels .pg button, #panels .pg .btns button, #panels #sheet button.sp, #panels #sheet button.pp {
+  position: relative; display: inline-flex !important; align-items: center; justify-content: center; gap: 5px; overflow: hidden; vertical-align: middle;
+  min-height: 32px; padding: 0 10px !important; margin: 0; box-sizing: border-box; cursor: pointer;
+  background: none !important; border: 6px solid transparent !important; border-image: var(--bkbtn) 3 fill stretch !important; border-radius: 0 !important; image-rendering: pixelated;
+  color: #fff0d2 !important; text-shadow: 0 1px 0 #1a0a02, 1px 0 0 rgba(26,10,2,.5); font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+  box-shadow: 0 4px 0 -1px #3a200c, 0 5px 0 -1px #0c0603, 0 7px 0 -2px rgba(40,20,6,.35) !important;
+  transform: translateY(0); transition: transform .05s steps(2), box-shadow .05s steps(2), filter .1s steps(2); }
+#panels .pg button > * { position: relative; z-index: 1; }
+#panels .pg button::after { content: ''; position: absolute; top: -6px; bottom: -6px; left: -60%; width: 40%; pointer-events: none; z-index: 2;   /* 쓸고 가는 빛 */
+  background: linear-gradient(100deg, transparent 0 30%, rgba(255,248,220,.0) 30% 38%, rgba(255,248,220,.28) 38% 50%, rgba(255,248,220,.5) 50% 56%, rgba(255,248,220,.28) 56% 66%, transparent 66%); transform: skewX(-18deg); opacity: 0; }
+#panels .pg button:hover:not(:disabled) { filter: brightness(1.14) saturate(1.08); box-shadow: 0 4px 0 -1px #3a200c, 0 5px 0 -1px #0c0603, 0 0 0 3px rgba(255,214,120,.28), 0 7px 0 -2px rgba(40,20,6,.35) !important; }
+#panels .pg button:hover:not(:disabled)::after { animation: bksheen .5s steps(8) forwards; }
+@keyframes bksheen { from { left: -60%; opacity: 1; } to { left: 120%; opacity: 1; } }
+#panels .pg button:active:not(:disabled) { transform: translateY(3px); filter: brightness(.94); box-shadow: 0 1px 0 -1px #3a200c, 0 2px 0 -1px #0c0603 !important; }
+#panels .pg button:disabled { cursor: default; filter: grayscale(.75) brightness(.78) contrast(.9); opacity: 1 !important; box-shadow: 0 2px 0 -1px #2a1a0c, 0 3px 0 -1px #0c0603 !important; color: #d8c8a8 !important; }
+#panels .pg button:focus-visible { outline: 2px solid #ffe08a; outline-offset: 3px; }
+/* 종류별: 분해는 붉은 칠, 능력치 찍기는 금 */
+#panels .pg #salvC, #panels .pg #salvR, #panels .pg #salvMode { border-image-source: var(--bkbtnr) !important; box-shadow: 0 4px 0 -1px #4a120a, 0 5px 0 -1px #0c0603, 0 7px 0 -2px rgba(40,20,6,.35) !important; }
+#panels .pg #salvC:hover, #panels .pg #salvR:hover, #panels .pg #salvMode:hover { box-shadow: 0 4px 0 -1px #4a120a, 0 5px 0 -1px #0c0603, 0 0 0 3px rgba(255,140,100,.3) !important; }
+html.salv #panels .pg #salvMode { border-image-source: var(--bkbtng) !important; color: #3a1c04 !important; text-shadow: 0 1px 0 rgba(255,244,210,.7); animation: bkpulse .9s steps(2) infinite; }   /* 분해 모드 켜짐 */
+@keyframes bkpulse { 50% { filter: brightness(1.2); } }
+#panels #sheet button.sp, #panels #sheet button.pp { min-height: 28px; min-width: 40px; padding: 0 6px !important; margin-left: 5px; border-image-source: var(--bkbtng) !important; color: #3a1c04 !important; text-shadow: 0 1px 0 rgba(255,244,210,.7);
+  box-shadow: 0 3px 0 -1px #6a420c, 0 4px 0 -1px #0c0603, 0 6px 0 -2px rgba(40,20,6,.3) !important; font-size: 12px; font-family: Galmuri11, sans-serif; }
+#panels #sheet button.sp:active:not(:disabled), #panels #sheet button.pp:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 -1px #6a420c, 0 2px 0 -1px #0c0603 !important; }
+#panels #sheet button.sp:disabled, #panels #sheet button.pp:disabled { border-image-source: var(--bkbtn) !important; color: #c8b898 !important; text-shadow: 0 1px 0 #1a0a02; filter: grayscale(.85) brightness(.85); }
+/* 아이콘 */
+#panels .pg #sortBag::before, #panels .pg #salvC::before, #panels .pg #salvR::before, #panels .pg #lootFBtn::before, #panels .pg #undoSalv::before { content: ''; flex: none; width: 16px; height: 16px; background-size: 16px 16px; background-repeat: no-repeat; image-rendering: pixelated; position: relative; z-index: 1; filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+#panels .pg #sortBag::before { background-image: var(--bkic-sort); }
+#panels .pg #salvC::before, #panels .pg #salvR::before { background-image: var(--bkic-salv); }
+#panels .pg #lootFBtn::before { background-image: var(--bkic-filt); }
+#panels .pg #undoSalv::before { background-image: var(--bkic-undo); }
+#panels .pg #salvMode img { width: 16px; height: 16px; position: relative; z-index: 1; filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+/* 닫기 ✕: 같은 판의 붉은 버튼 */
+html:not(.touch) #panels .box > .xbtn { width: 34px !important; height: 34px !important; background: none !important; border: 6px solid transparent !important; border-image: var(--bkbtnr) 3 fill stretch !important; image-rendering: pixelated;
+  box-shadow: 0 4px 0 -1px #4a120a, 0 5px 0 -1px #0c0603 !important; display: flex !important; align-items: center; justify-content: center; }
+html:not(.touch) #panels .box > .xbtn::before { content: ''; width: 16px; height: 16px; background: var(--bkic-x) center / 16px 16px no-repeat; image-rendering: pixelated; filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+html:not(.touch) #panels .box > .xbtn:hover { filter: brightness(1.15); box-shadow: 0 4px 0 -1px #4a120a, 0 5px 0 -1px #0c0603, 0 0 0 3px rgba(255,140,100,.3) !important; }
+html:not(.touch) #panels .box > .xbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 -1px #4a120a, 0 2px 0 -1px #0c0603 !important; }
+/* 폰 「✕ 닫기」(game.js #touchclose, 화면 하나에 하나): 책이 열려 있을 때는 같은 붉은 판 */
+html.touch body:has(#panels > .open) #touchclose.on { background: none !important; border: 6px solid transparent !important; border-image: var(--bkbtnr) 3 fill stretch !important; image-rendering: pixelated; border-radius: 0;
+  padding: 0 10px; color: #fff0d2; text-shadow: 0 1px 0 #1a0a02; font-weight: 700; box-shadow: 0 4px 0 -1px #4a120a, 0 5px 0 -1px #0c0603 !important; font-size: 15px; font-family: Galmuri14, Galmuri11, sans-serif; }
+html.touch body:has(#panels > .open) #touchclose.on:active { transform: translateY(3px) scale(var(--wk, 1)); box-shadow: 0 1px 0 -1px #4a120a, 0 2px 0 -1px #0c0603 !important; }
+/* 버튼 안 키 칩: 작은 키캡 */
+#panels .pg button kbd { display: inline-block; min-width: 14px; height: 15px; box-sizing: border-box; margin: 0 0 0 2px !important; padding: 0 3px !important; text-align: center; color: #2a1608 !important; background: linear-gradient(#fff4da 0 50%, #e6d2a6 50%) !important;
+  border: 1px solid #fff8e8 !important; border-bottom: 2px solid #9a7444 !important; box-shadow: 0 0 0 1px #0c0703 !important; text-shadow: none; font-size: 10px; font-family: Galmuri9, Galmuri11, sans-serif; font-weight: 400; line-height: 11px; position: relative; z-index: 1; }
+#panels .pg .btns { display: flex; flex-wrap: wrap; gap: 10px 8px; margin-top: 10px; }
+#panels .pg h3 + #salvMode, #panels .pg #salvMode { min-height: 30px; }
+html.touch #panels .pg .btns { flex-wrap: nowrap; gap: 6px; }
+html.touch #panels .pg .btns button { min-height: 0; height: 38px; padding: 0 5px !important; white-space: normal; line-height: 12px; }
+html.touch #panels .pg .btns button::before { display: none; }   /* 폰은 칸이 좁아 글만 */
+html.touch #panels .pg .btns #salvMode img { display: none; }
 
 /* ===== PC: 책 크기 ===== */
 html:not(.touch) body:has(#panels > .open) #top #right { visibility: hidden; }   /* 오른쪽 위 지도·구역 띠·골드가 책갈피·닫기 뒤로 비치지 않게(골드는 책 안에 있음) */

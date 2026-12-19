@@ -2786,12 +2786,13 @@ function buildBossGate() {
 // the door itself: set up whenever the zone is laid out (after its foes)
 function setupBossDoor() {
   G.door = null; DOOR_SHUT = false; G.bossCall = null;
-  const g = MAP.bossGate; if (!g) return;
-  const R0 = g.room, boss = !G.rift && G.enemies.find(e => e.type === 'boss' && alive(e) && Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r);
+  const g = MAP.bossGate; if (!g) { if (window.BossWake) BossWake.setup(); return; }   // 보스방 없는 땅(마을·굴·균열 층 몇)도: 지난 땅의 깨우기 장치를 걷고, 균열이면 문지기를 재워요
+  const R0 = g.room, boss = !G.rift && G.enemies.find(e => e.type === 'boss' && (alive(e) || e.bwHold) && Math.hypot(e.x - R0.x, e.y - R0.y) < R0.r);   // bwHold: 깨우기 전에 잠든 보스 (bosswake.js)
   const { p } = gateFrame(g);
   DOOR_A = [g.x - p[0] * (GATE_HS + .3), g.y - p[1] * (GATE_HS + .3)]; DOOR_B = [g.x + p[0] * (GATE_HS + .3), g.y + p[1] * (GATE_HS + .3)];
   G.door = { g, st: gateStyle(), boss: boss || null, state: boss ? 'shut' : 'open', t: boss ? 0 : 1, lit: boss ? 0 : GATE_FIRES.length, litT: 0, wasOut: false };
   DOOR_SHUT = !!boss;
+  if (window.BossWake) BossWake.setup();   // 무너진 사당: 보스는 땅속에, 바위틈엔 검 (bosswake.js)
 }
 const nearDoor = () => { const D = G.door, p = G.player; return D && p && !G.over && D.state === 'shut' && Math.hypot(D.g.x - p.x, D.g.y - p.y) < 3.8 ? D : null; };
 function openDoor() {
@@ -4129,6 +4130,7 @@ function riftPopulate() {
     const e = G.enemies[G.enemies.length - 1];
     e.riftBoss = true; e.ename = '균열 수호자'; e.hp = e.maxHp = Math.round(e.maxHp * 2.5); e.r *= 1.25; if (!e.alias) e.pal = CURSE_PAL;
   }
+  if (window.BossWake) BossWake.setup();   // 문지기·군주도 잠든 채로: 둘레 장치를 풀어야 깨요 (bosswake.js riftSetup)
 }
 function riftCleared(e) {
   const R = G.rift; if (!R || R.cleared) return;
@@ -5606,6 +5608,7 @@ function interactAt() {
     const m = nearMerch(); if (m) return at('merch', m, m.x, m.y, () => openMerch(m), 'talk', '거래');
   }
   const dr = nearDoor(); if (dr) return at('door', dr, dr.g.x, dr.g.y, () => openDoor());
+  const bw = window.BossWake && BossWake.near(); if (bw) return at('bwake', bw, bw.x, bw.y, () => BossWake.use(), 'hand', bw.lb || '살피기');   // 보스 깨우기 장치: 바위틈의 검·등불·거미줄·북… (bosswake.js)
   const sh = nearShip(); if (sh) return at('ship', sh, sh.x, sh.y, () => useShip(), 'hand', '출항');
   const fe = nearFerry(); if (fe) return at('ferry', fe, fe.x, fe.y, () => useFerry(), 'hand', '배 타기');
   const po = nearPortal(); if (po) return at('portal', po, po.x, po.y, () => usePortal(), 'hand', '등불 문');
@@ -16074,57 +16077,67 @@ function questEvent(k, e) {
   }
   updateQuestHud();
 }
+// 보스 깨우기 실마리 (12/19 사용자: "퀘스트 npc도 알맞게 변경"): 장마다 하엘이 일러 준 깨우는 법(STORY wake)
+// 의뢰 HUD엔 그 보스가 이 구역에서 아직 잠들어 있을 때만 (이야기 장이거나 그 지역 주인 의뢰를 맡았을 때, 균열 문지기·군주는 늘)
+const wakeHint = key => { const c = STORY.find(c => c.boss === key); return c ? c.wake : null; };
+function wakeHud(st, taken) {
+  const W = window.BossWake && BossWake.W; if (!W || W.ph !== 'idle') return '';
+  const want = W.rift || (st.S && st.S.on && st.ch && !st.ready && st.ch.boss === W.key) || taken.some(q => q.k === 'boss' && q.got < q.n && q.r === (MAP.region || 0));
+  const h = want && wakeHint(W.key);
+  return h ? `<div class="qw">· ${h}</div>` : '';
+}
 function updateQuestHud() {
   let el = $('questhud');
   if (!el) { el = document.createElement('div'); el.id = 'questhud'; document.body.appendChild(el); }
   const t = C && C.quests ? C.quests.taken : [], st = C ? storyState() : {};
   const sl = C && C.needIntro ? `<div class="qs">${tutHud() || '하엘에게 말 걸기 · 광장 서쪽 게시판'}</div>` : st.S && st.S.on && st.ch ? `<div class="${st.ready ? 'qd' : 'qs'}">${st.ready ? '✔ 하엘에게 조각을 건네요' : `${st.ch.title} · ${bossOf({ bossId: st.ch.boss }).name}`}</div>` : '';
-  el.style.display = t.length || sl ? '' : 'none';
-  el.innerHTML = sl + (t.length ? `<b>의뢰</b>` : '') + t.map(q => `<div class="${q.got >= q.n ? 'qd' : ''}">${q.got >= q.n ? '✔ ' : ''}${q.text} <span>${Math.min(q.got, q.n)}/${q.n}</span></div>`).join('');
+  const wk = wakeHud(st, t);
+  el.style.display = t.length || sl || wk ? '' : 'none';
+  el.innerHTML = sl + wk + (t.length ? `<b>의뢰</b>` : '') + t.map(q => `<div class="${q.got >= q.n ? 'qd' : ''}">${q.got >= q.n ? '✔ ' : ''}${q.text} <span>${Math.min(q.got, q.n)}/${q.n}</span></div>`).join('');
 }
 /* ---------- 이야기: 꺼져 가는 큰 등불 ----------
    The great lantern in the plaza is dying. Each region's master swallowed a shard of its flame when the rift opened;
    Hael sends you after them one by one, and the story is told in her words between the hunts. */
 const STORY = [
-  { boss: 'ordun', title: '1장 · 뿌리 속의 불씨', gold: 120, xp: 200,
-    intro: ['광장의 큰 등불 봤어요? 백 년 동안 꺼진 적이 없는 불인데… 요즘 자꾸 흔들려요.', '사흘 전 밤, 하늘에 금이 가는 걸 봤어요. 그때 불꽃이 여러 조각으로 튀어 나갔죠.', '한 조각은 이끼 숲 깊은 곳, 숲길 끝의 무너진 사당으로 떨어졌어요. 거기 사는 뿌리 거인 오르둔이 삼켜 버렸대요. 되찾아 줄래요?'],
+  { boss: 'ordun', wake: '사당 한가운데 이끼 낀 바위틈의 검을 뽑아요', title: '1장 · 뿌리 속의 불씨', gold: 120, xp: 200,
+    intro: ['광장의 큰 등불 봤어요? 백 년 동안 꺼진 적이 없는 불인데… 요즘 자꾸 흔들려요.', '사흘 전 밤, 하늘에 금이 가는 걸 봤어요. 그때 불꽃이 여러 조각으로 튀어 나갔죠.', '한 조각은 이끼 숲 깊은 곳, 숲길 끝의 무너진 사당으로 떨어졌어요. 거기 사는 뿌리 거인 오르둔이 삼켜 버렸대요. 되찾아 줄래요?', '옛날 사람들이 사당 바위틈에 검을 꽂아 오르둔을 땅속에 눌러 두었대요. 그 검을 뽑으면… 땅이 울릴 거예요. 마음 단단히 먹고요.'],
     outro: ['이 따뜻한 빛… 맞아요, 등불의 조각이에요!', '그런데 이상해요. 요즘 사당 쪽에서 하얀 실이 바람을 타고 나루까지 날아와요.', '조각 하나가 사당 뒤 바위틈 아래 거미 굴로 굴러떨어졌대요. 늪으로 가는 길도 그 굴을 지나야 해요.'] },
   // 12/2 새 던전: 숲과 늪 사이의 거미 동굴
-  { boss: 'brood', title: '2장 · 고치 속의 빛', gold: 180, xp: 380,
-    intro: ['사당 뒤 바위틈 아래엔 거미 굴이 있어요. 옛날부터 나루 아이들은 근처에도 안 갔죠.', '거기 사는 거미 여왕 아르케나가 조각을 고치에 감싸 품고 있대요. 그 빛으로 벌레랑 길 잃은 사람을 꾀어 들인다나 봐요.', '하얀 덩어리가 날아오면 굴러서 피해요. 맞으면 발이 묶여요. 알주머니는 터지기 전에 깨 버리고요.'],
+  { boss: 'brood', wake: '고치를 붙든 굵은 줄 넷을, 떨림이 내려오는 차례대로 끊어요', title: '2장 · 고치 속의 빛', gold: 180, xp: 380,
+    intro: ['사당 뒤 바위틈 아래엔 거미 굴이 있어요. 옛날부터 나루 아이들은 근처에도 안 갔죠.', '거기 사는 거미 여왕 아르케나가 조각을 고치에 감싸 품고 있대요. 그 빛으로 벌레랑 길 잃은 사람을 꾀어 들인다나 봐요.', '여왕은 굴 천장에 숨어 지내요. 굴 한가운데 큰 고치를 붙든 굵은 줄이 네 가닥 있는데, 고치에서 떨림이 내려오는 차례대로 끊으면 고치가 터진대요. 그러면 여왕이 내려와요.', '하얀 덩어리가 날아오면 굴러서 피해요. 맞으면 발이 묶여요. 알주머니는 터지기 전에 깨 버리고요.'],
     outro: ['실이 아직 붙어 있네요… 떼어 줄게요. 따뜻해요.', '고치에 갇혀 있던 사람들도 몇 나루로 돌아왔어요. 그중 늪의 뱃사공이 그러는데, 검은물 웅덩이 바닥에서도 같은 빛이 깜빡인대요.'] },
-  { boss: 'queen', title: '3장 · 검은물 아래', gold: 260, xp: 600,
-    intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 돌 망치에 박아 넣었대요. 그 망치로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.'],
+  { boss: 'queen', wake: '물 위 장대 등불 넷을 도깨비불이 맴도는 차례대로 켜요', title: '3장 · 검은물 아래', gold: 260, xp: 600,
+    intro: ['사공 말로는 검은물 웅덩이 바닥에서 빛이 깜빡인대요.', '늪 끝에 사는 거한 두르감이 조각을 주워 돌 망치에 박아 넣었대요. 그 망치로 땅을 내리치면 바닥이 갈라져요. 멀리 뛰어오를 때 그림자를 봐요.', '두르감은 검은물 속에 잠겨 잔대요. 웅덩이 위 장대 등불 넷을 다 밝히면 물 밖으로 나온다는데… 도깨비불이 등불 사이를 맴도는 차례를 잘 봐요. 아무렇게나 켜면 꺼져 버린대요.'],
     outro: ['망치에 박혀 그렇게 두들겨 맞고도 꺼지지 않았네요. 이 불은 생각보다 질겨요.', '등불이 세 조각만큼 밝아졌어요. 그런데 사공이 그러는데, 늪 둑 너머 바위산에서 밤마다 북소리랑 낄낄대는 소리가 들린대요.', '늪에서 반짝이는 걸 건져 가는 작은 녀석들을 봤대요. 그쪽으로 조각 하나가 굴러갔을지도 몰라요.'] },
   // 12/2 새 던전 둘째: 늪과 협곡 사이의 고블린 소굴
-  { boss: 'gobking', title: '4장 · 반짝이 왕의 굴', gold: 330, xp: 950,
-    intro: ['늪 둑 너머 바위산 속에 고블린들이 굴을 파고 들어앉았어요. 반짝이는 건 뭐든 훔쳐다 쌓아 둔대요.', '거기 왕이라는 짤그락이 등불 조각을 냄비 왕관 앞에 박아 넣고 자랑하고 다닌대요.', '겁이 많아서 금화 더미 속에 숨어 부하들만 내보낸대요. 부하들을 쓰러뜨리면 약이 올라 튀어나올 거예요. 화약통 근처에선 조심하고요!'],
+  { boss: 'gobking', wake: '벽 낙서 동그라미가 알려 주는 차례대로 북을 쳐요 · 지렛대는 당기지 말고', title: '4장 · 반짝이 왕의 굴', gold: 330, xp: 950,
+    intro: ['늪 둑 너머 바위산 속에 고블린들이 굴을 파고 들어앉았어요. 반짝이는 건 뭐든 훔쳐다 쌓아 둔대요.', '거기 왕이라는 짤그락이 등불 조각을 냄비 왕관 앞에 박아 넣고 자랑하고 다닌대요.', '겁이 많아서 금화 더미 속에 파묻혀 숨어 있대요. 고블린들은 북을 쳐서 왕을 불러낸대요. 벽에 칠한 동그라미가 북 치는 차례라나 봐요.', '아, 그리고 「절대 당기지 마시오」라고 써 붙인 지렛대는… 정말로 당기지 마요. 화약통 근처에서도 조심하고요!'],
     outro: ['왕관에서 떼어 낸 조각이 아직도 짤그락거리는 것 같아요. 후후.', '훔친 물건 중엔 협곡 사람들 광차도 있었대요. 협곡에선 요즘 불을 훔쳐 가는 벌레 얘기를 해요. 다음은 협곡이에요.'] },
-  { boss: 'redback', title: '4장 · 붉은 등껍질', gold: 420, xp: 1400,
-    intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.'],
+  { boss: 'redback', wake: '봉화 거울을 돌려 알 셋을 한꺼번에 데워요', title: '4장 · 붉은 등껍질', gold: 420, xp: 1400,
+    intro: ['붉은 협곡의 붉은등 우두머리가 조각을 등껍질에 박아 넣었대요.', '그래서 그렇게 단단한 거래요. 둔기로 두드리면 껍질이 갈라질지도 몰라요.', '지금은 둥지를 비우고 하늘을 돌고 있대요. 둥지 옆 봉화 거울로 알 셋을 한꺼번에 데우면 어미가 놀라서 내리꽂힐 거예요. 알이 식기 전에 거울을 얼른 돌려요.'],
     outro: ['등껍질 조각이 아직도 뜨겁네요!', '협곡 남쪽 끝은 모래 바다로 이어져요. 요즘 그 길로 간 대상들이 돌아오지 않는대요.', '모래 밑에서 무언가 빛을 삼켰다는 소문이에요. 성채로 가려면 어차피 그 모래를 건너야 해요.'] },
   // 12/2 새 던전 셋째: 협곡과 성채 사이의 모래 바다
-  { boss: 'sandwhale', title: '6장 · 모래 밑의 노래', gold: 520, xp: 2000,
-    intro: ['모래 바다엔 낙타를 탄 도적 떼가 몰려다녀요. 먼지 구름이 다가오면 떼예요. 한 마리씩 떼어 놓고 싸워요.', '그런데 도적들도 무서워하는 게 있대요. 모래 밑을 헤엄치는 거대한 고래, 우르사크요. 조각을 삼킨 뒤로 솟구칠 때마다 등에서 빛이 난대요.', '모래가 불룩 솟거나 지느러미가 보이면 바로 피해요. 땅속에서 튀어나와요.'],
+  { boss: 'sandwhale', wake: '고래뼈가 빛나는 차례 그대로 두드려요 (셋, 그다음 다섯)', title: '6장 · 모래 밑의 노래', gold: 520, xp: 2000,
+    intro: ['모래 바다엔 낙타를 탄 도적 떼가 몰려다녀요. 먼지 구름이 다가오면 떼예요. 한 마리씩 떼어 놓고 싸워요.', '그런데 도적들도 무서워하는 게 있대요. 모래 밑을 헤엄치는 거대한 고래, 우르사크요. 조각을 삼킨 뒤로 솟구칠 때마다 등에서 빛이 난대요.', '모래가 불룩 솟거나 지느러미가 보이면 바로 피해요. 땅속에서 튀어나와요.', '사막 한가운데 옛 고래뼈가 갈비뼈처럼 서 있대요. 뼈가 차례로 빛나면 그 차례 그대로 두드려 대답해 줘요. 처음엔 셋, 그다음엔 다섯이래요. 대답을 들으면 모래 밑에서 솟아오를 거예요.'],
     outro: ['모래 냄새가 나는 조각이네요. 우르사크 배 속엔 대상들 짐도 잔뜩 있었대요.', '그런데 짐 사이에 검은 돛 해적단의 쪽지가 섞여 있었어요. "다음 조각은 우리 선장 몫." 성채로 가는 길목을 해적선이 막고 있대요.', '나루터에 해적 사냥선을 대 놨어요. 준비되면 타고 가요. 마을 서쪽 부두예요.'] },
-  { boss: 'corsair', title: '7장 · 검은 돛의 등불', gold: 580, xp: 2400,
-    intro: ['검은 돛 해적단은 원래 이 나루를 드나들던 뱃사람들이었어요. 바다에서 조각 하나를 건져 올린 뒤로 배가 돌아오지 않았죠.', '선장 모르그는 붉은 수염에 웃통을 벗고 다니는 거한이에요. 배의 큰 닻을 사슬째 어깨에 메고 휘두르고, 목에 건 닻 모양 목걸이에 등불 조각을 박아 넣었대요. 그 빛 때문에 바다에 빠진 선원들까지 다시 기어 올라와 배를 지킨대요.', '건널판을 건너면 바로 갑판이에요. 포수의 조준선과 대포알 떨어질 자리를 잘 보고, 뱃전에 몰린 놈은 밀쳐서 바다에 빠뜨려요.'],
+  { boss: 'corsair', wake: '캡스턴을 쉬지 말고 여덟 번 감아 닻을 올려요', title: '7장 · 검은 돛의 등불', gold: 580, xp: 2400,
+    intro: ['검은 돛 해적단은 원래 이 나루를 드나들던 뱃사람들이었어요. 바다에서 조각 하나를 건져 올린 뒤로 배가 돌아오지 않았죠.', '선장 모르그는 붉은 수염에 웃통을 벗고 다니는 거한이에요. 배의 큰 닻을 사슬째 어깨에 메고 휘두르고, 목에 건 닻 모양 목걸이에 등불 조각을 박아 넣었대요. 그 빛 때문에 바다에 빠진 선원들까지 다시 기어 올라와 배를 지킨대요.', '건널판을 건너면 바로 갑판이에요. 포수의 조준선과 대포알 떨어질 자리를 잘 보고, 뱃전에 몰린 놈은 밀쳐서 바다에 빠뜨려요.', '모르그는 돛대 꼭대기 망루에서 낮잠만 잔대요. 갑판의 캡스턴을 감아 닻을 올리면 배가 흔들려 깰 거예요. 손을 놓으면 사슬이 도로 풀리니까 쉬지 말고 감아요.'],
     outro: ['짠 냄새가 나는 조각… 닻 목걸이에 박혀 있던 거군요. 모르그는 마지막까지 이걸 "우리 배의 등불"이라고 불렀대요.', '해적이 물러갔으니 성채로 가는 길목도 열렸어요. 모래 바다 북쪽 끝, 폭풍이 걸린 언덕 위에 무너진 성채가 있어요. 거기서 누군가 등불의 빛을 왕관처럼 쓰고 있다는 소문이 돌아요.'] },
-  { boss: 'lord', title: '5장 · 빈 왕좌', gold: 640, xp: 2800,
-    intro: ['무너진 성채의 성주는 오래전에 죽었어요. 그런데 조각이 떨어진 날부터 다시 걷기 시작했대요.', '등불의 불이 빈 갑옷을 움직이고 있는 거예요. 불을 되찾으면 그도 쉴 수 있을 거예요.'], 
+  { boss: 'lord', wake: '기사 석상 넷이 모두 왕좌를 보게 돌려요 · 옆 석상도 같이 돌아요', title: '5장 · 빈 왕좌', gold: 640, xp: 2800,
+    intro: ['무너진 성채의 성주는 오래전에 죽었어요. 그런데 조각이 떨어진 날부터 다시 걷기 시작했대요.', '등불의 불이 빈 갑옷을 움직이고 있는 거예요. 불을 되찾으면 그도 쉴 수 있을 거예요.', '왕좌 둘레 기사 석상들이 다 문 쪽을 보고 있대요. 넷 다 왕좌를 보게 돌려 놓으면 성주가 일어난대요. 하나를 돌리면 옆 석상도 같이 돈다니까 잘 생각해서요.'], 
     outro: ['성주가… 고맙다고 했다고요? 그 사람도 원래는 나루를 지키던 사람이었대요.', '조각이 제법 모였어요. 고원은 춥지만, 조각이 얼음 속에서 빛나는 게 멀리서도 보인대요.'] },
-  { boss: 'frost', title: '6장 · 얼음 속의 불', gold: 900, xp: 4600,
-    intro: ['서리 거인 이스베른이 조각을 얼음 속에 가뒀어요. 녹지 않게 하려고 고원 전체를 얼려 버렸죠.', '빙판에서는 미끄러워요. 서두르지 말고 한 발씩.'],
+  { boss: 'frost', wake: '화로 셋을 한꺼번에 피워 둔 채 얼음이 녹을 때까지 버텨요', title: '6장 · 얼음 속의 불', gold: 900, xp: 4600,
+    intro: ['서리 거인 이스베른이 조각을 얼음 속에 가뒀어요. 녹지 않게 하려고 고원 전체를 얼려 버렸죠.', '빙판에서는 미끄러워요. 서두르지 말고 한 발씩.', '그런데 이스베른도 제 얼음에 갇혀 잠들어 있대요. 둘레 화로 셋을 한꺼번에 피워 두면 얼음이 녹을 거예요. 늑대들이 화로를 꺼뜨리지 못하게 지켜요.'],
     outro: ['얼음이 녹으면서 조각이 노래하는 것 같았다고요? …등불 소리예요. 옛날엔 밤마다 들렸어요.', '화산으로 가려면 고원 아래 큰 굴을 지나야 해요. 거기 오우거들이 모여 산대요. 굴 안이 이상하게 따뜻하다나요.', '굴에서 북소리랑 고기 굽는 냄새가 올라온대요. 오우거 대족장이 반짝이는 걸 꿀꺽 삼켰다는 소문도요.'] },
   // 12/2 새 던전 넷째: 고원과 화산 사이의 오우거 동굴
-  { boss: 'ogrechief', title: '9장 · 배 속의 불씨', gold: 1050, xp: 5600,
-    intro: ['고원 아래 큰 굴엔 오우거들이 살아요. 덩치는 집채만 하고, 바위를 공깃돌처럼 던진대요.', '대족장 바르곤은 등불 조각을 고기인 줄 알고 삼켜 버렸대요. 그 뒤로 배가 환하게 빛나고, 아무리 먹어도 배가 고프대요.', '조심할 건 덩치들 뒤의 주술사예요. 발밑에 초록 고리가 생기면 바로 벗어나요. 묶이면 꼼짝 못 해요. 해골 불꽃에 맞으면 힘이 쭉 빠지고요.', '바르곤이 고기를 뜯기 시작하면 세게 몰아쳐요. 목에 걸리게 만들면 한동안 못 움직일 거예요.'],
+  { boss: 'ogrechief', wake: '고기 셋을 잔칫상에 날라 놓고 모닥불을 피워요 · 맞으면 떨어뜨려요', title: '9장 · 배 속의 불씨', gold: 1050, xp: 5600,
+    intro: ['고원 아래 큰 굴엔 오우거들이 살아요. 덩치는 집채만 하고, 바위를 공깃돌처럼 던진대요.', '대족장 바르곤은 등불 조각을 고기인 줄 알고 삼켜 버렸대요. 그 뒤로 배가 환하게 빛나고, 아무리 먹어도 배가 고프대요.', '조심할 건 덩치들 뒤의 주술사예요. 발밑에 초록 고리가 생기면 바로 벗어나요. 묶이면 꼼짝 못 해요. 해골 불꽃에 맞으면 힘이 쭉 빠지고요.', '굴 안쪽에 텅 빈 잔칫상이 있대요. 고기를 날라 상을 차리고 모닥불을 피우면 냄새를 맡고 뛰어나올 거예요. 고기를 든 채 맞으면 떨어뜨리니까 조심해요.', '바르곤이 고기를 뜯기 시작하면 세게 몰아쳐요. 목에 걸리게 만들면 한동안 못 움직일 거예요.'],
     outro: ['…조각에서 고기 냄새가 나요. 후후, 그래도 빛은 그대로네요.', '굴 끝은 화산 비탈로 이어져요. 오우거들도 그쪽은 무서워서 안 간대요. 재의 군주가 있으니까요.'] },
-  { boss: 'ashlord', title: '7장 · 재의 왕관', gold: 1250, xp: 7000,
-    intro: ['재의 군주는 조각을 먹고 스스로 불이 되었어요. 땅이 용암으로 변하는 게 그 때문이에요.', '용암을 피하되, 그 녀석의 졸개들은 용암으로 밀어 넣어 버려요.'],
+  { boss: 'ashlord', wake: '용암 구멍이 숨을 내쉴 때마다 그 옆 돌 수문을 열어요', title: '7장 · 재의 왕관', gold: 1250, xp: 7000,
+    intro: ['재의 군주는 조각을 먹고 스스로 불이 되었어요. 땅이 용암으로 변하는 게 그 때문이에요.', '용암을 피하되, 그 녀석의 졸개들은 용암으로 밀어 넣어 버려요.', '분화구 가장자리 용암 구멍들은 숨을 쉰대요. 구멍이 숨을 내쉴 때 그 옆 돌 수문을 열면 불이 가운데로 모여요. 셋 다 모이면 재가 일어설 거예요. 들이쉴 때 열면 불길이 튀어요.'],
     outro: ['이 조각은 거의 등불만큼 밝아요…! 손 데지 않았어요?', '마지막 두 조각은 하늘 가까이에 있어요. 폭풍 첨탑의 번개빛 수호자가 지키고 있대요.'] },
-  { boss: 'stormward', title: '8장 · 번개를 붙잡은 탑', gold: 1700, xp: 10000,
-    intro: ['첨탑의 수호자는 원래 하늘의 금을 막으려고 세운 거래요.', '그런데 조각을 지키다 보니 자기가 막아야 할 게 뭔지 잊어버렸나 봐요. 깨워 줘요.'],
+  { boss: 'stormward', wake: '룬 기둥 팔을 돌려 번개가 기둥을 모두 거쳐 수호자에게 닿게 해요', title: '8장 · 번개를 붙잡은 탑', gold: 1700, xp: 10000,
+    intro: ['첨탑의 수호자는 원래 하늘의 금을 막으려고 세운 거래요.', '그런데 조각을 지키다 보니 자기가 막아야 할 게 뭔지 잊어버렸나 봐요. 깨워 줘요.', '탑 꼭대기엔 팔 달린 룬 기둥들이 있대요. 팔을 돌려 번개가 기둥을 모두 거쳐 수호자에게 닿게 하면 돌이 깨어날 거예요.'],
     outro: ['수호자가 쓰러지면서 하늘의 금이 더 크게 벌어졌어요. 이제 틈 안이 보여요.', '마지막 조각은… 틈 그 자체 안에 있어요. 거기 있는 건 지금까지의 주인들을 다 합친 것 같은 무언가래요.'] },
   { boss: 'rift', title: '마지막 장 · 틈을 닫다', gold: 2600, xp: 16000,
     intro: ['돌아오지 못할 수도 있다는 거 알아요. 그래도 부탁해요.', '처음 깨어났을 때 용을 봤다고 했죠? 그날 밤 하늘을 가른 게 그 용이라면… 틈 너머에서 온 거예요. 틈의 주인이 부르면 또 올 거예요.', '모든 조각이 모이면 등불이 틈을 비출 거예요. 빛이 닿으면 틈은 닫혀요. …그렇게 전해져 내려와요.'],
@@ -16462,7 +16475,7 @@ function storyCard(body) {
   }
   const lines = ready ? ch.outro : ch.intro;
   d.innerHTML = `<div class="qt">이야기 · ${ch.title}</div>` + lines.map(l => `<div class="say">하엘: "${l}"</div>`).join('') +
-    (S.on && !ready ? `<div class="qr">목표: ${bossOf({ bossId: ch.boss }).name} 쓰러뜨리기 · ${bossOf({ bossId: ch.boss }).home}</div>` : `<div class="qr">보상 <img src="${iconURL('gold')}" alt=""> ${ch.gold} · 경험치 ${ch.xp} · 물약 +1</div>`);
+    (S.on && !ready ? `<div class="qr">목표: ${bossOf({ bossId: ch.boss }).name} 쓰러뜨리기 · ${bossOf({ bossId: ch.boss }).home}</div>${ch.wake ? `<div class="qr qw">깨우는 법: ${ch.wake}</div>` : ''}` : `<div class="qr">보상 <img src="${iconURL('gold')}" alt=""> ${ch.gold} · 경험치 ${ch.xp} · 물약 +1</div>`);
   const b = document.createElement('button'); b.type = 'button';
   if (!S.on) { b.textContent = '맡기'; b.addEventListener('click', () => { S.on = true; C.needIntro = false; saveDirty = true; sound('pick'); updateQuestHud();
     playScene(ch.intro, () => toast(`${ch.title}<small>목표: ${bossOf({ bossId: ch.boss }).name} · ${bossOf({ bossId: ch.boss }).home}</small>`, 3.5), { title: ch.title }); }); d.appendChild(b); }
@@ -16479,7 +16492,8 @@ function renderQuests(outer) {
   const sec = (title) => { const h = document.createElement('div'); h.className = 'hint'; h.style.margin = '10px 0 4px'; h.textContent = title; body.appendChild(h); };
   const card = (q, btnLabel, fn, dim) => {
     const d = document.createElement('div'); d.className = 'qcard' + (dim ? ' dim' : '');
-    d.innerHTML = `<div class="qt">${q.text}</div><div class="qr">보상 <img src="${iconURL('gold')}" alt=""> ${q.gold} · <img src="${iconURL('dust')}" alt=""> ${q.dust} · 경험치 ${q.xp}${q.got ? ` · 진행 ${Math.min(q.got, q.n)}/${q.n}` : ''}</div>`;
+    const wh = q.k === 'boss' && ZONES.filter(Z => (Z.region || 0) === q.r && typeof Z.boss === 'string').map(Z => wakeHint(Z.boss)).filter(Boolean)[0];
+    d.innerHTML = `<div class="qt">${q.text}</div>${wh ? `<div class="qr qw">깨우는 법: ${wh}</div>` : ''}<div class="qr">보상 <img src="${iconURL('gold')}" alt=""> ${q.gold} · <img src="${iconURL('dust')}" alt=""> ${q.dust} · 경험치 ${q.xp}${q.got ? ` · 진행 ${Math.min(q.got, q.n)}/${q.n}` : ''}</div>`;
     if (btnLabel) { const b = document.createElement('button'); b.type = 'button'; b.textContent = btnLabel; b.addEventListener('click', fn); d.appendChild(b); }
     body.appendChild(d);
   };
@@ -17545,7 +17559,7 @@ function update(dt) {
     const HZA = window.Coop && Coop.on && Coop.hzOpen(false);   // 협동: 내 둘레에 떨어지는 보스방 낙하물·협곡 낙석·첨탑 낙뢰는 친구 화면에도
     arenaHazard(dt); tutTick(); updateBeaconFx(dt); lavaFloor(dt); terrainEvents(dt);
     if (HZA) Coop.hzClose();
-    doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt); if (window.dragonFxTick) dragonFxTick(dt);
+    doorTick(dt); phaseTick(dt); pitHints(); updateSigs(dt); updateIcicles(dt); if (window.DN) DN.tick(dt); if (window.dragonFxTick) dragonFxTick(dt); if (window.BossWake) BossWake.tick(dt);
   }
 
   // player movement
@@ -17686,6 +17700,7 @@ function update(dt) {
     if (CO) { if (G.player === p ? G.over : p.hp <= 0) coOver = true; G.player = p; G.over = coOver; }   // 이번 프레임에 내가 쓰러졌으면 그대로 (다음 몹 차례에 되살아나지 않게)
     if (e.yard) { yardHold(e, dt); continue; }   // 마을 수련장 허수아비
     if (e.net) { Coop.mobTick(e, dt); continue; }   // 협동 친구 쪽: 방장이 보내는 자리를 따라갈 뿐 AI는 없어요
+    if (e.bwHold) { e.awake = false; continue; }   // 땅속에서 잠든 보스: 바위틈의 검을 뽑아야 깨요 (bosswake.js)
     const tg = CO ? Coop.target(e, p) : p; if (tg !== p) { G.player = tg; G.over = false; }
     const dx = tg.x - e.x, dy = tg.y - e.y, dist = Math.hypot(dx, dy) + (tg.veilT > 0 ? 40 : 0);   // 그림자 장막: they lose you
     // packs sleep until you come close or hit one of them, then the whole pack wakes
@@ -18725,6 +18740,7 @@ function updateFireFx(dt) {
 const RB_SHELL = [184, 40, 30], RB_DARK = [46, 20, 20], RB_PRO = [74, 28, 26], RB_LEG = [64, 28, 26], RB_HOT = [255, 150, 70], RB_BELLY = [128, 70, 50];
 function redbackPose(e, t, B) {
   const st = e.state;
+  if (e.bwFly) return { pitch: [.15], open: 1, tuck: 0, jaw: .8 };   // 보스 깨우기(bosswake.js): 하늘에서 날아 내려오는 동안 날개를 펼쳐요
   if (st === 'stompW') { const u = EASE.outQuad(clamp(1 - e.t / .85, 0, 1)); return { pitch: [.5 * u], open: .3 * u, tuck: 0, jaw: 1, snap: 12 }; }
   if (st === 'rec' && B.from === 'stompW') return { pitch: [-.06], open: 0, tuck: 0, jaw: .3, snap: B.since < .1 ? 40 : 9 };
   if (st === 'summonW' || (st === 'rec' && B.from === 'summonW')) return { pitch: [.1], open: 1, tuck: 0, jaw: .8 };
@@ -22477,6 +22493,12 @@ function bodyHit(e, a, heavy) {
   A.vx += Math.cos(a) * 4.5 * k * (heavy ? 1.5 : 1); A.vy += Math.sin(a) * 4.5 * k * (heavy ? 1.5 : 1); A.sv -= 5 * k;
   if (heavy) A.shiver = .14;
 }
+// 보스 깨우기 (bosswake.js): 깨어나기 전 땅·물·보물 더미 밑에 있거나(e.bwZ < 0) 위에 매달려 있으면(> 0) 몸 전체를 그만큼 올리고 내려요
+function wakeBody(e, X) { const dz = e.bwZ; if (!dz) return X; return X ? (x, y, z, r) => { const q = X(x, y, z, r); return [q[0], q[1], q[2] + dz, q[3]]; } : (x, y, z, r) => [x, y, z + dz, r]; }
+// 보스 깨우기 (bosswake.js): 돌로 잠든 보스(e.bwStone 1 돌 → 0 제 빛깔)는 색을 잿빛 돌로(e.bwIce면 얼음빛으로) 물들여 그려요 (k를 열 칸으로 나눠 표를 다시 씀)
+const BW_STONE = [];
+function bwStone(e) { const k = Math.round(clamp(e.bwStone || 0, 0, 1) * 10) + (e.bwIce ? 11 : 0); if (k % 11 === 0) return null; if (BW_STONE[k]) return BW_STONE[k]; const m = new WeakMap(), f = (k % 11) / 10, ice = k > 10;   // bwIce: 얼음에 갇힘 (푸른 얼음빛)
+  return BW_STONE[k] = c => { if (!Array.isArray(c)) return c; let o = m.get(c); if (o) return o; const l = c[0] * .3 + c[1] * .55 + c[2] * .15, g = ice ? [l * .55 + 70, l * .7 + 86, l * .6 + 120] : [l * .82 + 22, l * .84 + 22, l * .8 + 26]; o = [lerp(c[0], g[0], f), lerp(c[1], g[1], f), lerp(c[2], g[2], f)]; m.set(c, o); return o; }; }
 function bodyXf(e) {
   const A = bodyAnim(e);
   // 피격: any hit (arrow, spell, burn) shows — a fresh flash knocks the body back from the hero and squashes it
@@ -22733,8 +22755,9 @@ function drawBoss(e) {
   const fx = Math.cos(e.yaw), fy = Math.sin(e.yaw), sx = -fy, sy = fx;
   const S0 = bossEase(e, ordunPose(e, t, B), B.dt), walk = S0.walk, ph = t * 3.1, bob = Math.abs(Math.sin(ph)) * .07 * walk;
   // 몸 좌표 (앞 f, 옆 s, 높이 h) → 세상: hunched forward from the hips, a slump folds it down, dying sinks it into the ground
+  const bur = (e.buried || 0) * 8;   // 땅속에서 잠든 동안·일어서는 동안 (bosswake.js): 몸을 땅 밑으로 내려 그려서 땅 깊이에 가려져요
   const L3 = (f, s, h) => { if (h > 1.1) f += S0.lean * (h - 1.1); const m = Math.min(1, h / 1.2); h += (bob - S0.slump * .38) * m; if (k < 1) h *= k;
-    return [e.x + (fx * f + sx * s) * Z, e.y + (fy * f + sy * s) * Z, h * Z]; };
+    return [e.x + (fx * f + sx * s) * Z, e.y + (fy * f + sy * s) * Z, h * Z - bur]; };
   const dull = c => [c[0] * .55 + 44, c[1] * .55 + 46, c[2] * .55 + 40];
   const C = c => fl ? FLASH : c, G_ = c => fl ? FLASH : warn ? MOSS_ANGRY : groggy ? dull(c) : c;
   const ball = (p, r, c, m = 'solid') => sphere(p[0], p[1], p[2], r * Z * k, c, fl ? 'solid' : m);
@@ -22743,7 +22766,8 @@ function drawBoss(e) {
   const bark = C(OD_BARK), barkD = C(OD_BARK_D), barkL = C(OD_BARK_L), stone = C(OD_STONE), stoneD = C(OD_STONE_D), moss = j => G_(OD_MOSS[j]), leaf = j => G_(OD_LEAF[j]);
   const pMoss0 = rgb(...moss(0)), pMoss1 = rgb(...moss(1)), pBarkD = rgb(...barkD), pDark = rgb(28, 24, 20);
   const eyeC = fl ? FLASH : warn ? [255, 90, 60] : groggy ? [96, 84, 66] : EYE_GLOW0, runeC = rgb(...(warn ? [255, 110, 80] : groggy ? [90, 120, 116] : OD_RUNE.map(v => v * (.75 + .25 * Math.sin(t * 3)))));
-  if (!dead) { castShadow(e.x, e.y, 2.8, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.6, 2, 0); }
+  if (e.buried >= .999) return;   // 다 묻혀 있으면 그릴 게 없어요
+  if (!dead && bur < 2) { castShadow(e.x, e.y, 2.8 - bur, 1.9, 1, 0); castShadow(e.x, e.y, 0, 1.6, 2, 0); }
 
   // 다리: twisted root legs (two strands wound round each), feet that claw the ground with splayed roots
   for (const sd of [-1, 1]) {
@@ -22834,7 +22858,7 @@ function drawBoss(e) {
     ball(c, .19, leaf(sd > 0 ? 1 : 0), 'moss'); ball(d, .14, leaf(sd > 0 ? 2 : 1), 'moss'); ball(f2, .13, leaf(sd > 0 ? 0 : 3), 'moss'); ball(HP(-.45, sd * .82, 1.15), .13, leaf(1), 'moss');
   }
   // 반딧불이: now and then a mote of light drifts up off the moss
-  if (!fl && !dead && !STILL && Math.random() < .12) bodySpark(L3(-.3 + Math.random() * .6, (Math.random() - .5) * 2, 2.4 + Math.random()), [210, 244, 130], .5, .5);
+  if (!fl && !dead && !STILL && !bur && Math.random() < .12) bodySpark(L3(-.3 + Math.random() * .6, (Math.random() - .5) * 2, 2.4 + Math.random()), [210, 244, 130], .5, .5);
 }
 const ROBE = [56, 74, 80], ROBE_HEM = [100, 124, 122], KEEPER_EYE = [190, 255, 236];
 // 등대지기 망령 하르벤 (12/2 새로): 가라앉은 등대를 떠나지 못한 등대지기. 빛바랜 겨자색 방수 외투와 처진 챙모자(사우웨스터),
@@ -23623,7 +23647,7 @@ function updateCamera() {
   const camp = window.Camp && Camp.camAt(), cs = window.creatorScene, q = camp ? camp : cs ? project(p.x, p.y, 1) : ti ? project(p.x + Math.cos(tt * .09) * 7 + 3, p.y + Math.sin(tt * .13) * 5, 1) : BI ? project(BI.x, BI.y, BI.camZ || 1.4) : project(p.x, p.y, 1);
   const want = cs ? [q.sx - VW / 2, q.sy - VH / 2] : [q.sx - VW / 2, q.sy - VH / 2];
   if (!G.cam) G.cam = want.slice();
-  const ease = camp ? .055 : cs ? .08 : ti ? .02 : BI ? .09 : G.camEaseT > 0 ? .04 : .16; if (G.camEaseT > 0) G.camEaseT -= 1 / 60;
+  const ease = camp ? .055 : cs ? .08 : ti ? .02 : BI ? (BI.ease || .09) : G.camEaseT > 0 ? .04 : .16; if (G.camEaseT > 0) G.camEaseT -= 1 / 60;
   G.cam[0] += (want[0] - G.cam[0]) * ease; G.cam[1] += (want[1] - G.cam[1]) * ease;
   setView(G.cam[0], G.cam[1]);
 }
@@ -24290,13 +24314,14 @@ function draw() {
   const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); drawGearAura(); if (window.Coop && Coop.on) Coop.draw(); drawShades(); drawKnives(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }   // 귀환: 몸이 빛으로 흩어짐·맺힘 (recallVeil) · 프롤로그 횃불·용·숨결
   if (CP) Camp.draw();
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
-  for (const e of G.enemies) { SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = null; BODY = bodyXf(e); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.pal ? recolorFor(e.pal) : null; e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); } RECOLOR = null; SHARD_E = null;
+  for (const e of G.enemies) { if (e.bwHide) continue; SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = e.bwStone ? bwStone(e) : null; BODY = wakeBody(e, bodyXf(e)); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.bwStone ? bwStone(e) : e.pal ? recolorFor(e.pal) : null; BODY = wakeBody(e, null); e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); BODY = null; } RECOLOR = null; SHARD_E = null;
   MOBSCALE = null;
   if (window.DN) DN.drawWorld();   // 새 던전: 실 뭉치·끈끈이 그물·독 웅덩이·예고 (dungeon.js)
   for (const o of G.orbs) { const z = 1 + Math.sin(o.t * 9) * .06; sphere(o.x, o.y, z, .14, o.fire ? [255, 170, 80] : [170, 220, 255], 'gloss'); castShadow(o.x, o.y, z, .12, 1, .4); }
   drawSpikes();
   if (MAP.nm && window.Nightmare) Nightmare.drawWorld();   // 악몽 보스: 솟는 촉수·광선·사슬·봉인 (nightmare.js)
   if (window.Doom) Doom.drawProps();   // 즉사기: 선돌·금화 더미·운석·고치 (doom.js)
+  if (window.BossWake) BossWake.draw();   // 무너진 사당: 이끼 낀 바위·검·봉인 룬·번지는 금 (bosswake.js)
   drawArrowBodies();
   for (const l of G.lobs) {
     const k = l.t / l.T, x = lerp(l.x0, l.x1, k), y = lerp(l.y0, l.y1, k), z = .6 + Math.sin(k * Math.PI) * 2.2;
@@ -24487,6 +24512,7 @@ function drawLabelsIn() {
       const q = project(gd.g.x, gd.g.y, 5.4), [x, y] = toScreen(q.sx, q.sy);
       want.set('door', { x, y, elite: true, text: `${nearDoor() ? 'F: ' : ''}${gd.st.kind === 'seal' ? '봉인 풀기' : gd.st.kind === 'web' ? '거미줄 찢기' : '문 열기'} · ${gd.st.name}` });
     }
+    if (window.BossWake) BossWake.label(want, p);   // 「F: 검 뽑기」 (bosswake.js)
     const pq = portalSpot();
     if (pq && Math.hypot(pq.x - p.x, pq.y - p.y) < 7) {
       const q = project(pq.x, pq.y, 2.5), [x, y] = toScreen(q.sx, q.sy), near = nearPortal();

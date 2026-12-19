@@ -22451,10 +22451,10 @@ function bodyHit(e, a, heavy) {
 }
 // 보스 깨우기 (bosswake.js): 깨어나기 전 땅·물·보물 더미 밑에 있거나(e.bwZ < 0) 위에 매달려 있으면(> 0) 몸 전체를 그만큼 올리고 내려요
 function bwBody(e, X) { const dz = e.bwZ; if (!dz) return X; return X ? (x, y, z, r) => { const q = X(x, y, z, r); return [q[0], q[1], q[2] + dz, q[3]]; } : (x, y, z, r) => [x, y, z + dz, r]; }
-// 보스 깨우기 (bosswake.js): 돌로 잠든 보스(e.bwStone 1 돌 → 0 제 빛깔)는 색을 잿빛 돌로 물들여 그려요 (k를 열 칸으로 나눠 표를 다시 씀)
+// 보스 깨우기 (bosswake.js): 돌로 잠든 보스(e.bwStone 1 돌 → 0 제 빛깔)는 색을 잿빛 돌로(e.bwIce면 얼음빛으로) 물들여 그려요 (k를 열 칸으로 나눠 표를 다시 씀)
 const BW_STONE = [];
-function bwStone(e) { const k = Math.round(clamp(e.bwStone || 0, 0, 1) * 10); if (!k) return null; if (BW_STONE[k]) return BW_STONE[k]; const m = new WeakMap(), f = k / 10;
-  return BW_STONE[k] = c => { if (!Array.isArray(c)) return c; let o = m.get(c); if (o) return o; const l = c[0] * .3 + c[1] * .55 + c[2] * .15, g = [l * .82 + 22, l * .84 + 22, l * .8 + 26]; o = [lerp(c[0], g[0], f), lerp(c[1], g[1], f), lerp(c[2], g[2], f)]; m.set(c, o); return o; }; }
+function bwStone(e) { const k = Math.round(clamp(e.bwStone || 0, 0, 1) * 10) + (e.bwIce ? 11 : 0); if (k % 11 === 0) return null; if (BW_STONE[k]) return BW_STONE[k]; const m = new WeakMap(), f = (k % 11) / 10, ice = k > 10;   // bwIce: 얼음에 갇힘 (푸른 얼음빛)
+  return BW_STONE[k] = c => { if (!Array.isArray(c)) return c; let o = m.get(c); if (o) return o; const l = c[0] * .3 + c[1] * .55 + c[2] * .15, g = ice ? [l * .55 + 70, l * .7 + 86, l * .6 + 120] : [l * .82 + 22, l * .84 + 22, l * .8 + 26]; o = [lerp(c[0], g[0], f), lerp(c[1], g[1], f), lerp(c[2], g[2], f)]; m.set(c, o); return o; }; }
 function bodyXf(e) {
   const A = bodyAnim(e);
   // 피격: any hit (arrow, spell, burn) shows — a fresh flash knocks the body back from the hero and squashes it

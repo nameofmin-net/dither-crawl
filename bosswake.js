@@ -911,6 +911,374 @@ body:has(#fincut.open) #bwsay { display: none; }
     };
   }
 
+  // ════════════ 8. 거인의 옥좌 · 서리 거인 이스베른: 얼음에 갇힌 거인, 화로 셋을 한꺼번에 피워 둔 채 얼음이 녹을 때까지 ════════════
+  {
+    const ICE = [176, 214, 240], ICE_D = [120, 164, 206], ICE_L = [226, 244, 255], STONE = [104, 108, 118], STONE_D = [74, 78, 88], COAL = [40, 34, 32];
+    const BURN = 13, MELT = 6;
+    const SHARDS = [[-1.5, .3, 2.6, .5], [-1, -.9, 3.2, .55], [.2, -1.4, 3.6, .6], [1.3, -.7, 3, .5], [1.6, .5, 2.4, .45], [-.6, 1.3, 1.8, .4], [.8, 1.3, 2, .42], [-1.9, -.4, 1.6, .38], [2, -.2, 1.5, .36]];
+    CFG.frost = {
+      who: '거인의 옥좌', hide: 'stone',
+      lines: { enter: ['얼음 속에 거인이 갇혀 있다… 둘레엔 식은 화로 셋.', 3.2], near: ['불 셋이면 얼음도 운다. 한꺼번에 피워 두고 버티자.', 3.2] },
+      init(W, e) { e.bwIce = true; W.dev = ring(W, 3, 6.6, .5); W.burn = [0, 0, 0]; W.melt = 0; W.wolf = 0; },
+      reset(W) { W.burn = [0, 0, 0]; W.melt = 0; W.wolf = 0; },
+      near(W, p) { const i = near1(W, p, W.dev, 1.9); if (i == null) return null; return { i, x: W.dev[i].x, y: W.dev[i].y, lb: '불 피우기', text: W.burn[i] > 0 ? `화로에 장작 더 넣기 · ${Math.ceil(W.burn[i])}초` : '화로 피우기' }; },
+      labels(W) { return [...W.dev.map((d, i) => [d.x, d.y, 2, W.burn[i] > 0 ? `화로 · ${Math.ceil(W.burn[i])}초` : '식은 화로']), W.melt > 0 ? [W.x, W.y, 5, `얼음 녹는 중 · ${Math.round(W.melt * 100)}%`] : null]; },
+      act(W, i, X) {
+        if (W.seen) return X.solve();
+        const d = W.dev[i], was = W.burn[i] > 0; W.burn[i] = BURN; sound('brazier', .8); if (!was) { pfx('spirit-flame', d.x, d.y, { z: 1, r: .6, palette: ELEM_PAL.fire, life: .7 }); sound('flame_roar', .4); }
+        if (!was && W.burn.every(v => v > 0)) X.line('셋 다 탄다. 얼음이 운다… 꺼지지 않게 지키자!', 2.6);
+      },
+      sync: W => ({ b: W.burn.map(v => Math.ceil(v * 4)).join(','), m: Math.round(W.melt * 100) }),
+      apply(W, s) { const b = String(s.b || '').split(',').map(Number); if (b.length === 3) b.forEach((v, j) => { if (v > 0 && W.burn[j] <= 0) sound('brazier', .5); W.burn[j] = v / 4; }); W.melt = (s.m | 0) / 100; },
+      idle(W, dt, p, X) {
+        block(p, W.x, W.y, 2.4); W.dev.forEach(d => block(p, d.x, d.y, .7));
+        if (!STILL && W.melt > 0 && Math.random() < dt * 10 * W.melt) { const a = Math.random() * 6.283; G.sparks.push({ x: W.x + Math.cos(a) * 1.6, y: W.y + Math.sin(a) * 1.6, z: 2 + Math.random() * 1.5, vx: 0, vy: 0, vz: -2, t: 0, life: .6, color: ICE_L, small: true }); }   // 녹아 떨어지는 물방울
+        if (!X.host) { W.burn = W.burn.map(v => Math.max(0, v - dt)); return; }
+        W.burn = W.burn.map(v => Math.max(0, v - dt));
+        // 화로 곁에 온 몹은 화로를 걷어차 꺼뜨려요
+        W.dev.forEach((d, i) => { if (W.burn[i] > 0 && G.enemies.some(m => m.type !== 'boss' && alive(m) && Math.hypot(m.x - d.x, m.y - d.y) < 1.4)) { W.burn[i] = 0; sound('puff', .8); pfx('smoke-bomb', d.x, d.y, { z: 1, r: .6, life: .6 }); if (!W.kick) { W.kick = 1; X.line('늑대가 화로를 걷어찼다! 다시 피워야 해!', 2.4); } } });
+        if (W.burn.every(v => v > 0)) { W.melt = Math.min(1, W.melt + dt / MELT); if (!W.wolf) { W.wolf = 1; later(1.2, () => { if (W && W.ph === 'idle') { X.line('불냄새를 맡고 늑대들이 온다!', 2.4); X.fail(2, 'smoke'); } }); } }
+        else W.melt = Math.max(0, W.melt - dt / 24);
+        if (W.melt >= 1) X.solve();
+      },
+      // 장면: 얼음에 금 → 무너짐 → 거인이 눈을 뜨고(돌빛이 걷힘) → 숨결에 화로가 꺼짐
+      scene(W, T, dt, X) {
+        const { e, host, once, p } = X, S = X.S;
+        const tCrack = .2, tShatter = 1.3 * S, THAW = X.short ? .8 : 1.4, tLine = tShatter + THAW * .7, tBreath = tShatter + THAW + .3, tEnd = tBreath + (X.short ? .9 : 1.4);
+        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 2.2);
+        once('n', tCrack, () => { X.say('얼음에 금이 번진다…', 1.2); sound('sk_ice', 1); W.crk = 1; });
+        if (T < tShatter) { G.shake = Math.max(G.shake, .05 + T * .08); if (Math.random() < dt * 8) sound('sk_ice', .5); }
+        once('sh', tShatter, () => {
+          W.melt = 1; W.gone = 1; sound('frost_burst', 1); sound('rubble', .6); bossImpact(W.x, W.y, 1.2, { rocks: false });
+          pfx('ice-shatter', W.x, W.y, { z: 1.5, r: 2.6 }); pfx('snowflake-burst', W.x, W.y, { z: 2, r: 2 });
+          for (let k = 0; k < 30; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; (G.bits = G.bits || []).push({ x: W.x + Math.cos(a), y: W.y + Math.sin(a), z: 1 + Math.random() * 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 4, t: 0, life: 1, big: Math.random() < .5, c: k % 2 ? ICE : ICE_L }); }
+        });
+        if (T >= tShatter && e && host) e.bwStone = 1 - clamp01((T - tShatter) / THAW);
+        once('line', tLine, () => X.boss(X.short ? '또 불을 들고 왔느냐.' : '따뜻한 것들은 금방 식는다. 너도.', 1.9));
+        once('br', tBreath, () => { sound('frost_burst', .7); W.dev.forEach((d, i) => later(i * .1, () => { W.burn[i] = 0; pfx('frost-nova', d.x, d.y, { r: 1.2 }); })); });
+        if (T >= tEnd) { W.gone = 1; return true; }
+      },
+      draw(W) {
+        const t = G.time;
+        W.dev.forEach((d, i) => {   // 돌 화로: 원통 받침·숯·불
+          const on = W.burn[i] > 0, ST = rgb(...STONE), SD = rgb(...STONE_D);
+          cyl(d.x, d.y, .5, 0, .9, (ix, iy, a) => (a < -.2 || bayerAt(ix, iy) < .3) ? ST : SD);
+          disk(d.x, d.y, .9, .5, (ix, iy, k) => k > .8 ? ST : on && hash(ix, iy) > .55 ? rgb(255, 150, 60) : rgb(...COAL), .01);
+          if (on) { const fl = .8 + .2 * Math.sin(t * 15 + i * 3); sphere(d.x, d.y, 1.15, .32 * fl, [255, 150, 60], 'glow'); sphere(d.x, d.y, 1.3, .18 * fl, [255, 230, 150], 'glow'); if (!STILL && Math.random() < .5) G.sparks.push({ x: d.x, y: d.y, z: 1.3, vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6, vz: 1.5, t: 0, life: .5, color: [255, 190, 90], small: true }); castShadow(d.x, d.y, 0, 1.2, -.2, .6); }
+        });
+        if (W.gone && W.ph !== 'idle') return;
+        if (W.gone) return;
+        const m = W.melt || 0;
+        SHARDS.forEach(([a, f, h, r], k) => {   // 거인을 가둔 얼음 기둥들 (녹으면 낮아지고 가늘어짐)
+          const [x, y] = L2W(W, a, f), hh = h * (1 - m * .45), rr = r * (1 - m * .3);
+          taper([x, y, 0], [x + (a > 0 ? .2 : -.2), y, hh], rr, rr * .25, k % 3 ? ICE : ICE_D, 'ice');
+          if (W.crk && k % 2) { const q0 = P3(x, y, hh * .3), q1 = P3(x + .1, y, hh * .7); zLine(q0, q1, rgb(...ICE_L), 1, .4); }
+        });
+        if (Math.random() < .05) glint(W.x, W.y, 3, ICE_L, false);
+      },
+    };
+  }
+
+  // ════════════ 9. 검은 돛 해적선 · 붉은수염 선장 모르그: 캡스턴을 돌려 닻을 올려요 (해적이 몰려오고, 손을 놓으면 풀림) ════════════
+  {
+    const WOOD = [120, 82, 50], WOOD_D = [80, 54, 34], WOOD_L = [156, 112, 72], IRON = [64, 64, 68], BRASS = [196, 160, 80];
+    const NEED = 8, SLIP = 5;
+    CFG.corsair = {
+      who: '검은 돛 해적선', hide: 'gone', z0: -2.8,
+      lines: { enter: ['갑판 한가운데 선장실 해치… 안에서 코 고는 소리. 저 캡스턴이 닻을 감는 거야.', 3.6], near: ['닻만 올리면 이 배는 아무 데도 못 숨어.', 2.8] },
+      init(W) { W.cap = ring(W, 3, 5.4, .5)[1]; W.dev = [W.cap]; W.prog = 0; W.slip = 0; W.turn = 0; W.tv = 0; W.hatch = 0; },
+      reset(W) { W.prog = 0; W.slip = 0; W.hatch = 0; },
+      near(W, p) { if (Math.hypot(p.x - W.cap.x, p.y - W.cap.y) > 2) return null; return { i: 0, x: W.cap.x, y: W.cap.y, lb: '감기', text: `캡스턴 돌리기 · 닻 ${W.prog}/${NEED}` }; },
+      labels(W) { return [[W.cap.x, W.cap.y, 2.2, `캡스턴 · 닻 ${W.prog}/${NEED}`], [W.x, W.y, 1.2, '선장실 해치']]; },
+      act(W, i, X) {
+        if (W.seen) return X.solve();
+        W.prog = Math.min(NEED, W.prog + 1); W.turn++; W.slip = 0; sound('creak', .8); sound('chain_rattle', .5);
+        if (W.prog >= NEED) return X.solve();
+        if (W.prog === 3 || W.prog === 6) { sound('pir_yell', .9); X.line(W.prog === 3 ? '해적들이 뱃전을 기어오른다! 그래도 감아야 해!' : '또 온다…! 조금만 더!', 2.4); X.fail(2, 'water'); }
+      },
+      sync: W => ({ p: W.prog, n: W.turn }),
+      apply(W, s) { if ((s.n | 0) !== W.turn) sound('creak', .5); W.prog = s.p | 0; W.turn = s.n | 0; },
+      idle(W, dt, p, X) {
+        block(p, W.cap.x, W.cap.y, .75);
+        W.tv += (W.turn - W.tv) * Math.min(1, dt * 6);
+        if (!X.host || W.prog <= 0 || W.prog >= NEED) return;
+        if ((W.slip += dt) > SLIP) { W.slip = 0; W.prog--; W.turn--; sound('chain_rattle', .7); if (!W.saidS) { W.saidS = 1; X.line('손을 놓으니 닻줄이 풀린다!', 2); } }
+      },
+      // 장면: 닻이 올라옴 → 배가 기움 → 해치가 날아가고 선장이 튀어나옴
+      scene(W, T, dt, X) {
+        const { e, host, once, p } = X, S = X.S;
+        const tLurch = .5 * S, tBurst = 1.8 * S, RISE = .7, tEnd = tBurst + RISE + (X.short ? 1 : 1.6);
+        X.cam(W.x + (p.x - W.x) * .35, W.y + (p.y - W.y) * .35, 1.5);
+        if (T < tBurst) W.tv += dt * 3;
+        once('n', 0, () => { X.say('닻이 올라오자 배가 크게 기운다.', 1.5); sound('chain_rattle', 1); });
+        once('l', tLurch, () => { sound('creak', 1); fsQuake('v', 3, .8, 6); G.shake = Math.max(G.shake, .3); padRumble(.6, .5, 500); });
+        if (T >= tLurch && T < tBurst) { W.hatch = Math.sin(T * 30) * .05 * clamp01((T - tLurch) / .5); if (Math.floor((T - dt) * 4) !== Math.floor(T * 4)) sound('thud', .5); }
+        once('b', tBurst, () => {
+          W.hatch = 2; sound('wall_slam', 1); sound('rubble', .7); bossImpact(W.x, W.y, 1.2, { rocks: false, cracks: false });
+          pfx('smoke-bomb', W.x, W.y, { r: 1.8 });
+          for (let k = 0; k < 18; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3; (G.bits = G.bits || []).push({ x: W.x, y: W.y, z: .3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4 + Math.random() * 4, t: 0, life: 1, big: true, c: k % 2 ? WOOD : WOOD_D }); }
+          if (e && host) { e.bwHide = false; e.bwZ = W.z0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
+        });
+        if (T >= tBurst && e && host) { const u = clamp01((T - tBurst) / RISE); e.bwZ = W.z0 * (1 - outBack(u)); if (u >= 1) e.bwZ = 0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
+        once('line', tBurst + .4, () => { sound('pir_yell', .8); X.boss(X.short ? '또 내 닻이냐! 이번엔 돛대에 매달아 주마!' : '누가 내 닻을 건드려! 갑판을 네 피로 닦아 주마!', 2); });
+        return T >= tEnd;
+      },
+      draw(W) {
+        const c = W.cap, a0 = W.tv * Math.PI / 4;
+        // 캡스턴: 나무 드럼·쇠 띠·지레 넷(돌아감)·닻줄
+        const WD = [WOOD_D, WOOD, WOOD_L].map(v => rgb(...v)), IR = rgb(...IRON);
+        cyl(c.x, c.y, .42, 0, 1.05, (ix, iy, a, z) => (Math.abs(z - .2) < .06 || Math.abs(z - .82) < .06) ? IR : a < -.3 ? WD[2] : a < .35 ? WD[1] : WD[0]);
+        disk(c.x, c.y, 1.05, .5, (ix, iy, k) => k > .75 ? rgb(...BRASS) : WD[1], .01);
+        for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 2; capsule([c.x + Math.cos(a) * .3, c.y + Math.sin(a) * .3, .95], [c.x + Math.cos(a) * 1.25, c.y + Math.sin(a) * 1.25, .95], .06, .05, () => WOOD_L, 'wood'); }
+        { const dir = Math.atan2(c.y - W.y, c.x - W.x); let q0 = P3(c.x, c.y, .3); for (let k = 1; k <= 8; k++) { const q = P3(c.x + Math.cos(dir) * k * .45, c.y + Math.sin(dir) * k * .45, .06); zLine(q0, q, k % 2 ? IR : rgb(100, 100, 106), 2, .02); q0 = q; } }
+        castShadow(c.x, c.y, .5, .6, .6, .3);
+        // 선장실 해치: 바닥 문짝(덜컹), 터지면 시커먼 구멍
+        if (W.hatch >= 2) { disk(W.x, W.y, .02, 1, (ix, iy, k) => k > .85 ? rgb(...WOOD_D) : rgb(14, 10, 8), .004); return; }
+        const j = W.hatch || 0;
+        obb([W.x, W.y, .06 + Math.abs(j)], [AX[0] * .85, AX[1] * .85, 0], [FW[0] * .85, FW[1] * .85, 0], [0, 0, .06], WOOD_D, 'wood');
+        for (let k = -2; k <= 2; k++) { const q0 = P3(W.x + AX[0] * k * .34 - FW[0] * .8, W.y + AX[1] * k * .34 - FW[1] * .8, .13 + Math.abs(j)), q1 = P3(W.x + AX[0] * k * .34 + FW[0] * .8, W.y + AX[1] * k * .34 + FW[1] * .8, .13 + Math.abs(j)); zLine(q0, q1, rgb(54, 36, 22), 1, .02); }
+        for (const sd of [-1, 1]) obb([W.x + FW[0] * sd * .55, W.y + FW[1] * sd * .55, .15 + Math.abs(j)], [AX[0] * .8, AX[1] * .8, 0], [FW[0] * .07, FW[1] * .07, 0], [0, 0, .03], IRON, 'gloss');
+        sphere(W.x + AX[0] * .55, W.y + AX[1] * .55, .2 + Math.abs(j), .1, BRASS, 'gloss');
+      },
+    };
+  }
+
+  // ════════════ 10. 대족장의 연회 동굴 · 오우거 대족장 바르곤: 고기 셋을 날라 빈 잔칫상에 올리고 불을 피워요 ════════════
+  {
+    const MEAT = [150, 62, 44], MEAT_L = [190, 96, 66], FAT = [230, 214, 180], BONE = [226, 216, 194], BONE_D = [176, 166, 144], STONE = [110, 100, 92], WOOD = [100, 66, 40];
+    function haunch(x, y, z, a) { const c = Math.cos(a), s = Math.sin(a); capsule([x - c * .5, y - s * .5, z], [x + c * .45, y + s * .45, z + .05], .08, .07, () => BONE, 'solid'); sphere(x + c * .55, y + s * .55, z + .05, .11, BONE, 'solid'); sphere(x - c * .15, y - s * .15, z + .05, .38, MEAT, 'rough'); sphere(x - c * .05, y - s * .05, z + .2, .24, MEAT_L, 'rough'); sphere(x - c * .35, y - s * .35, z + .15, .16, FAT, 'rough'); }
+    CFG.ogrechief = {
+      who: '대족장의 연회 동굴', hide: 'z', z0: -3.4,
+      lines: { enter: ['뼈 무더기 아래서 코 고는 소리… 잔칫상은 텅 비어 있다.', 3.2], near: ['고기를 날라 상을 차려 주면… 냄새에 깨겠지. 맞으면 떨어뜨리겠어.', 3.4] },
+      init(W) { const pos = ring(W, 5, 6.4, .5); W.mp = [pos[0], pos[2], pos[4]].map(q => [q.x, q.y]); W.altar = pos[1]; W.pit = pos[3]; W.meat = [0, 0, 0]; W.carry = -1; W.cby = 'h'; W.fire = 0; W.dev = [...W.mp.map(([x, y]) => ({ x, y })), W.altar, W.pit]; },
+      reset(W) { const pos = ring(W, 5, 6.4, .5); W.mp = [pos[0], pos[2], pos[4]].map(q => [q.x, q.y]); W.meat = [0, 0, 0]; W.carry = -1; W.fire = 0; },
+      near(W, p) {
+        let best = null, bd = 1.9;
+        const put = (i, x, y, lb, text) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = { i, x, y, lb, text }; } };
+        if (W.carry < 0) W.meat.forEach((m, j) => { if (!m) put(j, W.mp[j][0], W.mp[j][1], '들기', '고기 덩이 들기'); });
+        put(3, W.altar.x, W.altar.y, '올리기', W.carry >= 0 ? '잔칫상에 고기 올리기' : `빈 잔칫상 · ${W.meat.filter(v => v === 2).length}/3`);
+        put(4, W.pit.x, W.pit.y, '불 피우기', '모닥불 피우기');
+        if (W.seen && best) best.text = '잔칫상 · 바로 차리기';
+        return best;
+      },
+      labels(W) { return [...W.meat.map((m, j) => m ? null : [W.mp[j][0], W.mp[j][1], 1, '고기 덩이']), [W.altar.x, W.altar.y, 1.8, `빈 잔칫상 · ${W.meat.filter(v => v === 2).length}/3`], [W.pit.x, W.pit.y, 1.4, '모닥불 자리']]; },
+      act(W, i, X) {
+        if (W.seen) return X.solve();
+        if (i < 3) { if (W.carry >= 0 || W.meat[i]) return; W.carry = i; W.meat[i] = 1; W.cby = X.by; W._hp = null; sound('og_lift', .6); if (!W.said1) { W.said1 = 1; X.line('무겁다… 맞으면 떨어뜨리겠어.', 2.2); } return; }
+        if (i === 3) {
+          if (W.carry < 0) return X.line('상에 올릴 고기가 없어.', 1.6);
+          W.meat[W.carry] = 2; W.carry = -1; sound('thud', .8); const n = W.meat.filter(v => v === 2).length;
+          if (n === 2) { X.line('냄새에 졸개들이 깼다!', 2); X.fail(2, 'smoke'); } else if (n === 3) X.line('상이 찼다. 이제 불만 피우면…', 2.2); else X.line('하나. 뼈 무더기가 킁킁거린다.', 2);
+          return;
+        }
+        if (i === 4) { if (W.meat.every(v => v === 2)) X.solve(); else X.line('고기부터 상에 올려야지.', 1.8); }
+      },
+      sync: W => ({ m: W.meat.join(''), c: W.carry, b: W.cby, mp: W.mp.map(q => q.map(v => Math.round(v * 10))).join(';') }),
+      apply(W, s) { const m = String(s.m || '').split('').map(Number); if (m.length === 3) W.meat = m; W.carry = s.c ?? -1; W.cby = s.b || 'h'; const mp = String(s.mp || '').split(';').map(q => q.split(',').map(v => v / 10)); if (mp.length === 3 && mp.every(q => q.length === 2)) W.mp = mp; },
+      idle(W, dt, p, X) {
+        block(p, W.x, W.y, 2.3); block(p, W.altar.x, W.altar.y, 1); block(p, W.pit.x, W.pit.y, .6);
+        if (W.carry >= 0 && X.host && W.cby === 'h') {   // 고기를 든 채 맞으면 떨어뜨려요
+          if (W._hp != null && p.hp < W._hp - .5) { const j = W.carry; W.meat[j] = 0; W.carry = -1; W.mp[j] = [p.x + .6, p.y + .3]; sound('thud', .7); X.line('떨어뜨렸다!', 1.4); }
+          W._hp = p.hp;
+        }
+      },
+      // 장면: 불이 붙고 냄새가 뼈 무더기로 → 킁킁 → 뼈가 터지며 대족장이 일어나 고기를 집어삼킴
+      scene(W, T, dt, X) {
+        const { e, host, once, p } = X, S = X.S;
+        const tFire = .2, tSniff = 1.4 * S, tBurst = 2.5 * S, RISE = .9, tEnd = tBurst + RISE + (X.short ? 1 : 1.6);
+        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 1.6);
+        if (W.seen) W.meat = [2, 2, 2];
+        once('f', tFire, () => { W.fire = 1; sound('flame_roar', .7); sound('brazier', .8); pfx('fire-ring', W.pit.x, W.pit.y, { r: .8 }); X.say('고기 굽는 냄새가 굴 안에 퍼진다.', 1.5); });
+        if (T >= tFire && T < tBurst && Math.random() < dt * 14) { const u = Math.random(); G.sparks.push({ x: W.pit.x + (W.x - W.pit.x) * u, y: W.pit.y + (W.y - W.pit.y) * u, z: 1 + Math.sin(u * 3) * .4, vx: (W.x - W.pit.x) * .3, vy: (W.y - W.pit.y) * .3, vz: .2, t: 0, life: .8, color: [150, 140, 120], small: true, float: true }); }   // 냄새 줄기
+        once('s', tSniff, () => { sound('og_huff', 1); W.shk = 1; if (!X.short) later(.5, () => sound('og_huff', .9)); });
+        if (T >= tSniff && T < tBurst) { W.shk = .04 + clamp01((T - tSniff) / (tBurst - tSniff)) * .1; G.shake = Math.max(G.shake, W.shk); }
+        once('b', tBurst, () => {
+          W.shk = 0; W.pile = 1; sound('sh_rattle', 1); sound('og_roar', .9); bossImpact(W.x, W.y, 1.5, { cracks: false });
+          for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; (G.bits = G.bits || []).push({ x: W.x, y: W.y, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4 + Math.random() * 4, t: 0, life: 1, big: Math.random() < .6, c: k % 2 ? BONE : BONE_D }); }
+          if (e && host) { e.bwZ = W.z0; e.yaw = Math.atan2(W.altar.y - e.y, W.altar.x - e.x); }
+        });
+        if (T >= tBurst && e && host) { const u = clamp01((T - tBurst) / RISE); e.bwZ = W.z0 * (1 - outBack(u)); if (u >= 1) e.bwZ = 0; e.yaw = u < .7 ? Math.atan2(W.altar.y - e.y, W.altar.x - e.x) : Math.atan2(p.y - e.y, p.x - e.x); }
+        once('eat', tBurst + RISE * .8, () => { W.meat = [3, 3, 3]; sound('squelch', .9); });
+        once('line', tBurst + RISE, () => X.boss(X.short ? '또 고기 가져왔냐! …후식도!' : '고기! …그리고 후식!', 1.8));
+        return T >= tEnd;
+      },
+      draw(W) {
+        const t = G.time, j = W.shk ? (Math.random() - .5) * W.shk : 0;
+        // 뼈 무더기 (대족장이 그 밑에서 잠)
+        if (!W.pile) { const R = rngOf(31); for (let k = 0; k < 30; k++) { const a = R() * 6.283, r = Math.sqrt(R()) * 2, h = (1 - r / 2.1) * 1.2, b = R() * 6.283, l = .4 + R() * .4; capsule([W.x + Math.cos(a) * r + j, W.y + Math.sin(a) * r, h], [W.x + Math.cos(a) * r + Math.cos(b) * l, W.y + Math.sin(a) * r + Math.sin(b) * l, h + (R() - .5) * .4], .07, .06, () => k % 3 ? BONE : BONE_D, 'solid'); if (k % 5 === 0) sphere(W.x + Math.cos(a) * r, W.y + Math.sin(a) * r, h + .12, .2, BONE, 'solid'); }
+          for (let k = 0; k < 4; k++) { const a = k * 1.7, x = W.x + Math.cos(a) * .9, y = W.y + Math.sin(a) * .9; sphere(x + j, y, .9 - k * .1, .28, BONE, 'solid'); sphere(x + FW[0] * .2, y + FW[1] * .2, .86 - k * .1, .07, [30, 26, 22], 'solid'); }   // 해골
+          if (!STILL && Math.random() < .02) G.sparks.push({ x: W.x, y: W.y, z: 1.5, vx: 0, vy: 0, vz: .5, t: 0, life: 1.2, color: [150, 150, 150], small: true, float: true }); }
+        else for (let k = 0; k < 10; k++) { const a = k * .63, r = 2.4 + (k % 3) * .4; capsule([W.x + Math.cos(a) * r, W.y + Math.sin(a) * r, .08], [W.x + Math.cos(a + .3) * (r + .4), W.y + Math.sin(a + .3) * (r + .4), .08], .07, .06, () => BONE_D, 'solid'); }
+        // 잔칫상: 큰 돌판·나무 접시, 올린 고기
+        const A = W.altar; obb([A.x, A.y, .4], [AX[0] * 1.1, AX[1] * 1.1, 0], [FW[0] * .65, FW[1] * .65, 0], [0, 0, .4], STONE, 'rock');
+        for (const sd of [-1, 0, 1]) { const x = A.x + AX[0] * sd * .7, y = A.y + AX[1] * sd * .7; disk(x, y, .81, .36, rgb(...WOOD), .01); if (W.meat[sd + 1] === 2) haunch(x, y, .95, -.785); }
+        // 고기 덩이: 바닥에 놓였거나, 든 사람 머리 위에
+        W.meat.forEach((m, k) => { if (!m) haunch(W.mp[k][0], W.mp[k][1], .25, k * 1.3); });
+        if (W.carry >= 0 && (W.cby === 'h') === !guest()) { const p = G.player; haunch(p.x + Math.cos(p.yaw) * .2, p.y + Math.sin(p.yaw) * .2, 2.35, p.yaw + 1.57); }
+        // 모닥불 자리: 돌 둘레·장작 (불이 붙으면 불꽃)
+        const F = W.pit; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; sphere(F.x + Math.cos(a) * .55, F.y + Math.sin(a) * .55, .12, .17, k % 2 ? STONE : [86, 78, 72], 'rock'); }
+        for (let k = 0; k < 3; k++) { const a = k * 2.1; capsule([F.x + Math.cos(a) * .4, F.y + Math.sin(a) * .4, .1], [F.x - Math.cos(a) * .1, F.y - Math.sin(a) * .1, .4], .07, .06, () => WOOD, 'wood'); }
+        if (W.fire) { const fl = .8 + .2 * Math.sin(t * 13); sphere(F.x, F.y, .55, .35 * fl, [255, 150, 60], 'glow'); sphere(F.x, F.y, .8, .18 * fl, [255, 230, 150], 'glow'); if (!STILL && Math.random() < .6) G.sparks.push({ x: F.x, y: F.y, z: .8, vx: (Math.random() - .5) * .5, vy: (Math.random() - .5) * .5, vz: 1.8, t: 0, life: .5, color: [255, 190, 90], small: true }); }
+      },
+    };
+  }
+
+  // ════════════ 11. 분화구 · 재의 군주: 숨 쉬는 용암 구멍 셋, 숨을 내쉴 때 수문을 열어 가운데 재 웅덩이로 ════════════
+  {
+    const ROCK = [70, 60, 58], ROCK_D = [46, 40, 40], ASH = [96, 90, 88], LAVA = [[255, 220, 120], [255, 150, 50], [214, 70, 30], [120, 30, 20]];
+    const PER = [3.3, 4.1, 3.7], OPEN = 1.1, BASIN = 2.2;
+    const breath = (W, i, t) => { const q = ((t + i * 1.3) % PER[i]) / PER[i]; return q > 1 - OPEN / PER[i] ? 1 - (1 - q) * PER[i] / OPEN : 0; };   // 0 숨 참음, 0~1 내쉬는 중
+    const ventAt = (W, i) => { const d = W.dev[i], a = Math.atan2(d.y - W.y, d.x - W.x); return [d.x + Math.cos(a) * 2.4, d.y + Math.sin(a) * 2.4]; };
+    CFG.ashlord = {
+      breath,   // 시험 도구가 씀
+      who: '분화구', hide: 'gone',
+      lines: { enter: ['분화구 가장자리에서 용암이 숨을 쉰다… 가운데엔 식은 재 웅덩이.', 3.4], near: ['불이 한곳으로 모이고 싶어 해. 구멍이 숨을 내쉴 때 수문을 열자.', 3.4] },
+      init(W) { W.dev = ring(W, 3, 6.2, .5); W.fill = [0, 0, 0]; W.flow = [0, 0, 0]; W.form = 0; },
+      reset(W) { W.fill = [0, 0, 0]; W.flow = [0, 0, 0]; W.form = 0; },
+      near(W, p) { const i = near1(W, p, W.dev, 1.9); if (i == null || (W.fill[i] && !W.seen)) return null; return { i, x: W.dev[i].x, y: W.dev[i].y, lb: '수문 열기', text: `돌 수문 열기 · ${W.fill.filter(Boolean).length}/3` }; },
+      labels(W) { return W.dev.map((d, i) => W.fill[i] ? null : [d.x, d.y, 2, `돌 수문 · ${W.fill.filter(Boolean).length}/3`]); },
+      act(W, i, X) {
+        if (W.seen) return X.solve();
+        if (W.fill[i]) return;
+        const d = W.dev[i];
+        if (breath(W, i, G.time) > 0) { W.fill[i] = 1; sound('flame_roar', .8); sound('rubble', .4); pfx('flame-pillar', d.x, d.y, { r: .7, palette: ELEM_PAL.fire, life: .7 }); const n = W.fill.filter(Boolean).length; if (n >= 3) X.solve(); else X.line(n === 1 ? '용암이 물길을 따라 흐른다!' : '둘. 재 웅덩이가 달아오른다.', 2); }
+        else {
+          sound('fireball_boom', .6); pfx('fire-ring', d.x, d.y, { r: 1.2 }); const p = G.player, a = Math.atan2(p.y - d.y, p.x - d.x); if (Math.hypot(p.x - d.x, p.y - d.y) < 2.2) { p.x += Math.cos(a) * 1.4; p.y += Math.sin(a) * 1.4; }
+          if (!W.saidF) { W.saidF = 1; X.line('너무 일렀어! 구멍이 숨을 내쉴 때 열어야 해.', 2.6); }
+        }
+      },
+      sync: W => ({ f: W.fill.join('') }),
+      apply(W, s) { const f = String(s.f || '').split('').map(Number); if (f.length === 3) { f.forEach((v, j) => { if (v && !W.fill[j]) sound('flame_roar', .5); }); W.fill = f; } },
+      idle(W, dt, p) {
+        W.dev.forEach((d, i) => { block(p, d.x, d.y, .7); W.flow[i] = W.fill[i] ? Math.min(1, W.flow[i] + dt / 1.2) : 0; const [vx, vy] = ventAt(W, i); block(p, vx, vy, .8);
+          if (!STILL && breath(W, i, G.time) > 0 && Math.random() < dt * 20) G.sparks.push({ x: vx, y: vy, z: 1, vx: (Math.random() - .5), vy: (Math.random() - .5), vz: 2 + Math.random() * 2, t: 0, life: .6, color: LAVA[Math.floor(Math.random() * 3)], small: Math.random() < .6 }); });
+        block(p, W.x, W.y, BASIN - .3);
+      },
+      // 장면: 웅덩이가 끓고 → 재가 소용돌이치며 사람 꼴로 쌓이고 → 불꽃 왕관이 붙으며 군주
+      scene(W, T, dt, X) {
+        const { e, host, once, p } = X, S = X.S;
+        const tSwirl = .4 * S, FORM = X.short ? 1 : 2, tCrown = tSwirl + FORM, tEnd = tCrown + (X.short ? 1.1 : 1.8);
+        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 2);
+        if (W.seen) W.fill = [1, 1, 1], W.flow = [1, 1, 1];
+        once('n', 0, () => { X.say('용암이 한곳에 모이자, 재가 일어선다.', 1.6); sound('rumble', .8); fsQuake('v', 2, 1.4, 9); });
+        if (T >= tSwirl && T < tCrown) {
+          W.form = clamp01((T - tSwirl) / FORM);
+          for (let k = 0; k < 3; k++) if (Math.random() < dt * 30) { const a = Math.random() * 6.283, r = 3.5 - W.form * 2; G.sparks.push({ x: W.x + Math.cos(a) * r, y: W.y + Math.sin(a) * r, z: .3 + Math.random() * 3 * W.form, vx: -Math.sin(a) * 3 - Math.cos(a) * 1.2, vy: Math.cos(a) * 3 - Math.sin(a) * 1.2, vz: .8, t: 0, life: .7, color: Math.random() < .7 ? [110, 104, 100] : [255, 150, 60], small: true, float: true }); }
+          if (Math.floor((T - dt) * 3) !== Math.floor(T * 3)) sound('sk_whoosh', .4);
+        }
+        once('c', tCrown, () => {
+          W.form = 0; G.flash = Math.max(G.flash || 0, .35); sound('flame_roar', 1); sound('fireball_boom', .7); bossImpact(W.x, W.y, 1.2, { rocks: false });
+          pfx('flame-pillar', W.x, W.y, { r: 1.6, palette: ELEM_PAL.fire, life: 1 }); pfx('fire-ring', W.x, W.y, { r: 2.6 });
+          if (e && host) { e.bwHide = false; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
+        });
+        once('line', tCrown + .4, () => X.boss(X.short ? '또 내 불을 깨웠구나.' : '나를 다시 태운 대가를 치르게 될 것이다.', 1.9));
+        return T >= tEnd;
+      },
+      draw(W) {
+        const t = G.time, n = W.fill.filter(Boolean).length;
+        const lava = (ix, iy) => { const h = Math.sin(ix * .21 + iy * .37 + t * 3) + Math.sin(ix * .09 - iy * .13 - t * 2); return rgb(...LAVA[h > 1.2 ? 0 : h > .2 ? 1 : h > -.8 ? 2 : 3]); };
+        // 재 웅덩이: 잿빛 판, 채운 만큼 가운데에 용암
+        const AS = rgb(...ASH), AD = rgb(70, 66, 64), lr = BASIN * Math.max(W.flow[0], W.flow[1], W.flow[2], 0) * Math.sqrt(n / 3);
+        disk(W.x, W.y, .03, BASIN, (ix, iy, k) => k * BASIN < lr ? lava(ix, iy) : k > .88 ? AD : bayerAt(ix, iy) < .25 ? AD : AS);
+        for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; sphere(W.x + Math.cos(a) * (BASIN + .15), W.y + Math.sin(a) * (BASIN + .15), .1, .26, k % 2 ? ROCK : ROCK_D, 'rock'); }
+        W.dev.forEach((d, i) => {
+          const [vx, vy] = ventAt(W, i), b = breath(W, i, t), a = Math.atan2(W.y - d.y, W.x - d.x);
+          // 물길: 구멍 → 수문 → 웅덩이 (채우면 용암이 흐름)
+          const L = Math.hypot(vx - W.x, vy - W.y) - BASIN, steps = Math.ceil(L / .45);
+          for (let s = 0; s <= steps; s++) { const u = s / steps, x = vx + (W.x - vx) * (u * L / (L + BASIN)), y = vy + (W.y - vy) * (u * L / (L + BASIN)), fl = W.flow[i] >= u || (u < .35 && b > 0); disk(x, y, .025, .36, fl ? lava : (ix, iy, k) => k > .7 ? rgb(...ROCK_D) : rgb(38, 32, 32), .002); }
+          // 숨 쉬는 구멍: 바위 무더기·빛나는 입
+          for (let k = 0; k < 6; k++) { const q = k / 6 * 6.283; sphere(vx + Math.cos(q) * .6, vy + Math.sin(q) * .6, .25, .32, k % 2 ? ROCK : ROCK_D, 'rock'); }
+          sphere(vx, vy, .4, .32 + b * .15, b > 0 ? LAVA[0] : LAVA[3], b > 0 ? 'glow' : 'rough');
+          // 돌 수문: 기둥 둘·판 (열리면 올라감)
+          const sx = -Math.sin(a), sy = Math.cos(a), up = W.fill[i] ? 1.1 : 0;
+          for (const sd of [-1, 1]) obb([d.x + sx * sd * .55, d.y + sy * sd * .55, .75], [sx * .15, sy * .15, 0], [Math.cos(a) * .15, Math.sin(a) * .15, 0], [0, 0, .75], ROCK, 'rock');
+          obb([d.x, d.y, .45 + up], [sx * .42, sy * .42, 0], [Math.cos(a) * .1, Math.sin(a) * .1, 0], [0, 0, .42], ROCK_D, 'rock');
+          if (!W.fill[i] && b > 0) sphere(d.x, d.y, 1.7, .1, LAVA[1], 'glow');
+        });
+        if (W.ph === 'pull' && W.form > 0) {   // 재가 쌓여 사람 꼴로
+          const f = W.form, R = rngOf(5);
+          for (let k = 0; k < 26; k++) { const h = R() * 3.6 * f, w = .55 * (1 - Math.abs(h / 3.6 - .45)), a = R() * 6.283 + t * 2; if (R() > f + .2) continue; sphere(W.x + Math.cos(a) * w, W.y + Math.sin(a) * w, h + .3, .2 + R() * .15, k % 4 ? [70, 64, 62] : [255, 140, 60], k % 4 ? 'rough' : 'glow'); }
+        }
+      },
+    };
+  }
+
+  // ════════════ 12. 고래뼈 분지 · 모래고래 우르사크: 갈비뼈 기둥 다섯이 제 빛으로 차례대로 빛나면 그 차례대로 두드려요 (셋 → 다섯) ════════════
+  // 소리 없이도 풀려야 해요(폰을 소리 끄고 하는 사람): 뼈마다 제 색, 빛날 땐 끝이 타오르고 밑동에 같은 색 고리, 가운데서 그 뼈로 모래빛 줄기
+  {
+    const BONE = [230, 218, 192], BONE_D = [184, 170, 142];
+    const COL = [[110, 210, 255], [255, 206, 80], [255, 120, 170], [130, 235, 140], [190, 140, 255]];   // 뼈마다 제 빛
+    const NOTE = ['fs_ding', 'fs_bell', 'holy_bell', 'sh_rattle', 'pit_thud'], STEP = .75;
+    const RND = [3, 5];
+    CFG.sandwhale = {
+      who: '고래뼈 분지', hide: 'z', z0: -6,
+      lines: { enter: ['뼈들이 차례로 빛난다… 누군가 대답하길 기다리는 것처럼.', 3.2], near: ['빛나는 차례 그대로 뼈를 두드려 보자.', 2.8] },
+      init(W) { const R = rngOf(W.x * 17 + W.y * 61); W.dev = ring(W, 5, 6.6, .6); W.song = Array.from({ length: 5 }, (_, k) => k ? Math.floor(R() * 5) : Math.floor(R() * 5)); for (let k = 1; k < 5; k++) if (W.song[k] === W.song[k - 1]) W.song[k] = (W.song[k] + 2) % 5; W.rnd = 0; W.prog = 0; W.lit = [0, 0, 0, 0, 0]; W.t0 = G.time; },
+      reset(W) { W.rnd = 0; W.prog = 0; W.lit = [0, 0, 0, 0, 0]; W.t0 = G.time; },
+      near(W, p) { const i = near1(W, p, W.dev, 1.9); if (i == null) return null; return { i, x: W.dev[i].x, y: W.dev[i].y, lb: '두드리기', text: `고래뼈 두드리기 · ${W.prog}/${RND[W.rnd]}` }; },
+      labels(W) { return W.dev.map((d, i) => [d.x, d.y, 3.8, `고래뼈 · ${W.prog}/${RND[W.rnd]}`]); },
+      act(W, i, X) {
+        if (W.seen) return X.solve();
+        W.lit[i] = .5; sound(NOTE[i], .8); const d = W.dev[i]; dustRing(d.x, d.y, 4, .5, [200, 170, 120]);
+        if (W.song[W.prog] === i) {
+          W.prog++;
+          if (W.prog >= RND[W.rnd]) { if (W.rnd === RND.length - 1) return X.solve(); W.rnd++; W.prog = 0; W.t0 = G.time + 1.2; X.line('뼈가 대답한다… 더 긴 노래가 온다.', 2.4); }
+        } else {
+          W.prog = 0; W.t0 = G.time + 1; sound('sand_pour', .9); sound('fail', .4);
+          const p = G.player, a = Math.atan2(p.y - W.y, p.x - W.x); p.x += Math.cos(a) * 1.4; p.y += Math.sin(a) * 1.4; dustRing(p.x, p.y, 8, .8, [210, 180, 130]);
+          X.line('틀렸다… 모래가 흘러내려 밀려난다.', 2.2);
+        }
+      },
+      sync: W => ({ r: W.rnd, p: W.prog }),
+      apply(W, s) { if ((s.r | 0) !== W.rnd) W.t0 = G.time + 1; W.rnd = s.r | 0; W.prog = s.p | 0; },
+      idle(W, dt, p, X) {
+        W.dev.forEach((d, i) => { block(p, d.x, d.y, .55); W.lit[i] = Math.max(0, W.lit[i] - dt); });
+        block(p, W.x, W.y, 1.6);
+        if (!X.inRoom || W.prog > 0) return;   // 바람의 노래: 지금 단의 음을 하나씩 (두드리기 시작하면 멈춤)
+        const n = RND[W.rnd], cyc = n * STEP + 3.5, q = G.time - W.t0; if (q < 0) return;
+        const k = Math.floor((q % cyc) / STEP);
+        if (k < n && k !== W._nk) { const i = W.song[k]; W.lit[i] = .6; W.ray = { i, t: G.time }; sound(NOTE[i], .45); const d = W.dev[i]; if (!STILL) for (let s = 0; s < 6; s++) G.sparks.push({ x: d.x, y: d.y, z: 2 + Math.random() * 1.5, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, vz: -.5, t: 0, life: .7, color: [220, 190, 140], small: true }); }
+        W._nk = k < n ? k : -1;
+      },
+      // 장면: 모래가 소용돌이 → 고래가 모래 위로 솟구쳤다 잠김
+      scene(W, T, dt, X) {
+        const { e, host, once, p } = X, S = X.S;
+        const tSw = .3 * S, tBreach = 2 * S, AIR = 1.4, tEnd = tBreach + AIR + (X.short ? .9 : 1.5);
+        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 1.6 + clamp01((T - tBreach) / .5) * 1.8);
+        once('n', 0, () => { X.say('뼈의 노래에 모래가 대답한다.', 1.5); W.dev.forEach((d, i) => later(i * .1, () => { W.lit[i] = 1; sound(NOTE[i], .4); })); });
+        if (T >= tSw && T < tBreach + .3) { W.swirl = clamp01((T - tSw) / (tBreach - tSw)); G.shake = Math.max(G.shake, .05 + W.swirl * .2); if (Math.floor((T - dt) * 2) !== Math.floor(T * 2)) sound('sand_pour', .6); }
+        once('rum', tSw, () => { sound('rumble', .9); fsQuake('v', 2, 1.5, 7); sound('whale_swim', .6); });
+        once('b', tBreach, () => {
+          W.swirl = 0; sound('whale_blow', 1); sound('sand_burst', 1); bossImpact(W.x, W.y, 1.4, { rocks: false });
+          pfx('dirt-explosion', W.x, W.y, { z: .3, r: 3.2, palette: ['#3a2a14', '#7a5a2a', '#b08848', '#d8b478', '#f0dcae', '#fff6e0', '#fff'] });
+          if (e && host) e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
+        });
+        if (T >= tBreach && e && host) { const u = clamp01((T - tBreach) / AIR); e.bwZ = u < .45 ? W.z0 + (2.4 - W.z0) * EASE.outCubic(u / .45) : 2.4 * (1 - EASE.inQuad((u - .45) / .55)); if (u >= 1) e.bwZ = 0; }
+        once('l', tBreach + AIR * .45, () => X.boss(X.short ? '또 뼈를 두드리는구나.' : '……돌아왔구나, 뼈를 두드리는 자.', 1.9));
+        once('land', tBreach + AIR, () => { sound('whale_dive', .8); bossImpact(W.x, W.y, 1.8, { rocks: false }); dustRing(W.x, W.y, 16, 2.6, [210, 180, 130]); });
+        return T >= tEnd;
+      },
+      draw(W) {
+        const t = G.time, sw = W.swirl || 0;
+        W.dev.forEach((d, i) => {   // 갈비뼈 기둥: 밖에서 솟아 가운데 쪽으로 휘어 굽음, 두드리면 제 색으로 빛
+          const a = Math.atan2(W.y - d.y, W.x - d.x), l = W.lit[i];
+          let prev = null; for (let k = 0; k <= 12; k++) { const u = k / 12, r = .46 - u * .26, h = -.6 + u * 2.6, x = d.x + Math.cos(a) * h, y = d.y + Math.sin(a) * h, z = Math.sin(u * 2.2) * 3.4 + .1; const l2 = Math.min(1, l * 2), c = l > 0 && u > .3 ? [lerp(BONE[0], COL[i][0], l2), lerp(BONE[1], COL[i][1], l2), lerp(BONE[2], COL[i][2], l2)] : k % 3 ? BONE : BONE_D; if (prev) capsule(prev, [x, y, z], r + .02, r, () => c, 'solid'); prev = [x, y, z]; }
+          sphere(prev[0], prev[1], prev[2], .22, COL[i], l > 0 ? 'glow' : 'solid');   // 끝마다 제 빛 구슬(늘 보임: 어느 뼈가 어느 색인지)
+          if (l > 0) { const l2 = Math.min(1, l * 2); sphere(prev[0], prev[1], prev[2], .25 + l2 * .35, COL[i], 'glow'); const cc = rgb(...COL[i]); disk(d.x, d.y, .02, .7 + l2 * .5, (ix, iy, k) => k > .72 ? cc : null, .002); }
+          castShadow(d.x, d.y, 1.5, .6, .5, .3);
+        });
+        if (W.ray && t - W.ray.t < .55) {   // 가운데서 지금 빛나는 뼈로 뻗는 빛줄기
+          const d = W.dev[W.ray.i], u = (t - W.ray.t) / .55, cc = rgb(...COL[W.ray.i]); let q0 = P3(W.x, W.y, .05);
+          for (let s = 1; s <= 12; s++) { const v = s / 12; if (v > u * 1.6) break; const q = P3(W.x + (d.x - W.x) * v, W.y + (d.y - W.y) * v, .05); zLine(q0, q, cc, 2, .003); q0 = q; }
+        }
+        if (sw > 0) {   // 모래 소용돌이
+          const c1 = rgb(170, 130, 80), c2 = rgb(226, 196, 140);
+          for (let k = 0; k < 3; k++) { let q0 = null; for (let s = 0; s <= 40; s++) { const u = s / 40, a = u * 9 + k * 2.1 - t * (3 + sw * 6), r = .3 + u * (1.5 + sw * 3); const q = P3(W.x + Math.cos(a) * r, W.y + Math.sin(a) * r, .03); if (q0) zLine(q0, q, s % 4 < 2 ? c1 : c2, 2, .003); q0 = q; } }
+        }
+      },
+    };
+  }
+
   // ════════════ 공통 틀 ════════════
   const bossKey = e => e.bossId || e.kind || 'ordun';
   const bossOfRoom = () => W && W.e && G.enemies.includes(W.e) && W.e.state !== 'dead' ? W.e : null;
@@ -945,6 +1313,7 @@ body:has(#fincut.open) #bwsay { display: none; }
   }
   function X0(by) {   // 장치 판정에 넘기는 도구
     return {
+      by,
       solve: () => start(by),
       line: (s, h) => line(s, h),
       fail(n, how) {   // 틀림: 그 땅 잔몹 n마리 (방장만)

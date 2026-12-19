@@ -17,7 +17,7 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
   const si = window.setInterval; window.setInterval = (f, ms) => si(() => { if (!window.__noInt) f(); }, ms);
   window.__tick = ms => { now += ms; const due = window.__to.filter(o => o.at <= now); window.__to = window.__to.filter(o => o.at > now); for (const o of due) try { o.f(); } catch (e) { console.error(e); } const cbs = q; q = []; for (const cb of cbs) cb(now); }; })();`;
 (async () => {
-  const ZONE = { ordun: 'forest3', queen: 'marsh3', brood: 'spider2', gobking: 'goblin2', lord: 'castle3', stormward: 'storm3', redback: 'canyon3' };
+  const ZONE = { ordun: 'forest3', queen: 'marsh3', brood: 'spider2', gobking: 'goblin2', lord: 'castle3', stormward: 'storm3', redback: 'canyon3', frost: 'frost3', corsair: 'pirate1', ogrechief: 'ogre2', ashlord: 'volcano3', sandwhale: 'desert2' };
   const ORDER = new Set(['queen', 'brood', 'gobking']);   // 차례 맞추기: 틀리면 잔몹
   const KEYS = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(ZONE);
   const srv = await serve(), browser = await chromium.launch();
@@ -81,6 +81,33 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
       for (let k = 0; k < 120; k++) { s = await st(); if (s.ph !== 'idle') break; await T(5); }
       if (s.ph === 'idle') console.log('    heat', await page.evaluate(() => JSON.stringify([BossWake.W.heat, BossWake.W.aim])));
       ok(s.ph === 'pull', `알 셋이 한꺼번에 달아오름 → 장면 (${s.ph})`);
+    } else if (key === 'frost') {   // 화로 셋을 피우고 늑대를 치우며 녹을 때까지
+      for (const i of [0, 1, 2]) await press(i);
+      s = await st(); ok(true, `화로 셋 「${s.say}」`);
+      let kicked = false;
+      for (let k = 0; k < 60; k++) { s = await st(); if (s.ph !== 'idle') break; if (s.mobs) { kicked = true; await clearMobs(); } if (k === 20) await shot(`${key}-3-ready`); const b = await page.evaluate(() => BossWake.W.burn); for (let j = 0; j < 3; j++) if (b[j] < 3) await press(j); await T(15); }
+      ok(kicked && s.ph === 'pull', `불냄새에 늑대 → 얼음이 다 녹음 → 장면 (${s.ph})`);
+    } else if (key === 'corsair') {   // 캡스턴 여덟 번 (3·6번째에 해적), 멈추면 풀림
+      await press(0); await press(0); await T(60 * 5.4); s = await st(); ok(s.prog === 1, `손을 놓으면 닻줄이 풀림 (${s.prog})`);
+      for (let k = 0; k < 6; k++) { await press(0); s = await st(); if (s.mobs) { ok(true, `${s.prog}번째에 해적 ${s.mobs}`); await clearMobs(); } }
+      await shot(`${key}-3-ready`); await press(0);
+    } else if (key === 'ogrechief') {   // 고기 셋을 잔칫상에, 불 피우기
+      await press(4); s = await st(); ok(s.ph === 'idle' && s.say.includes('고기부터'), `불부터는 안 됨 「${s.say}」`);
+      for (const j of [0, 1, 2]) { await press(j); await press(3); await T(30); s = await st(); if (s.mobs) { ok(j === 1, `둘째 고기에 졸개 ${s.mobs}`); await clearMobs(); } }
+      ok((await page.evaluate(() => BossWake.W.meat.join(''))) === '222', '고기 셋이 상에');
+      await shot(`${key}-3-ready`); await press(4);
+    } else if (key === 'ashlord') {   // 숨을 내쉴 때만 수문
+      const waitB = async (i, want) => { for (let k = 0; k < 400; k++) { if ((await page.evaluate(i => BossWake.CFG.ashlord.breath(BossWake.W, i, G.time), i) > .2) === want) return; await T(2); } };
+      await toDev(0); await waitB(0, false); await page.evaluate(() => interactAt().go()); await T(8); s = await st();
+      ok((await page.evaluate(() => BossWake.W.fill[0])) === 0, `숨 참을 때 열면 튕겨 남 「${s.say}」`);
+      for (const i of [0, 1, 2]) { await toDev(i); await T(2); if (i === 2) await shot(`${key}-3-ready`); await waitB(i, true); await page.evaluate(() => interactAt().go()); await T(8); }
+    } else if (key === 'sandwhale') {   // 빛나는 차례대로 (셋 → 다섯), 틀리면 밀려남·처음부터
+      const song = await page.evaluate(() => BossWake.W.song);
+      const lb = await press((song[0] + 1) % 5); s = await st(); ok(lb && s.prog === 0, `틀린 뼈(${lb}) → 처음부터 「${s.say}」`);
+      for (let k = 0; k < 3; k++) await press(song[k]);
+      ok((await page.evaluate(() => BossWake.W.rnd)) === 1, '셋 맞히면 다섯 차례로');
+      for (let k = 0; k < 4; k++) await press(song[k]);
+      await shot(`${key}-3-ready`); await press(song[4]);
     } else if (key !== 'ordun') {
       // 틀린 장치 → 잔몹·처음으로
       const bad = key === 'gobking' ? (seq[0] + 1) % 3 : [0, 1, 2, 3].find(i => i !== seq[0]);
@@ -131,12 +158,19 @@ const CLOCK = `(() => { let now = 0, q = []; const real = performance.now.bind(p
         if (!seen && !ORDER.has(key) && key !== 'ordun') await page.evaluate(key => { const W = BossWake.W;   // 돌리기·거울은 마지막 한 수만 남겨 두고 (장면을 찍음)
           if (key === 'lord') { W.k = [3, 3, 0, 0]; W.yawV = W.k.slice(); }
           if (key === 'stormward') { W.k = [0, 1, 1, 0]; W.kv = W.k.slice(); W.next = 1.3; }
-          if (key === 'redback') { W.heat = [.9, .9, .55]; W.aim = 1; } }, key);
-        await toDev(seen || !ORDER.has(key) ? 0 : seq[seq.length - 1]); await T(40);
+          if (key === 'redback') { W.heat = [.9, .9, .55]; W.aim = 1; }
+          if (key === 'frost') { W.burn = [13, 13, 0]; W.melt = .85; W.wolf = 1; }
+          if (key === 'corsair') { W.prog = 7; W.turn = 7; }
+          if (key === 'ogrechief') W.meat = [2, 2, 2];
+          if (key === 'ashlord') W.fill = [1, 1, 0], W.flow = [1, 1, 0];
+          if (key === 'sandwhale') { W.rnd = 1; W.prog = 4; } }, key);
+        const dev = seen ? 0 : ORDER.has(key) ? seq[seq.length - 1] : key === 'ogrechief' ? 4 : key === 'ashlord' || key === 'frost' ? 2 : key === 'sandwhale' ? await page.evaluate(() => BossWake.W.song[4]) : 0;
+        await toDev(dev); await T(40);
+        if (key === 'ashlord' && !seen) for (let k = 0; k < 400; k++) { if (await page.evaluate(() => BossWake.CFG.ashlord.breath(BossWake.W, 2, G.time + .9) > .2)) break; await T(2); }
         const dir = fs.mkdtempSync('/tmp/bwgif-'); let i = 0;
         const grab = async () => { const b = await page.screenshot({ type: 'jpeg', quality: 90 }); fs.writeFileSync(path.join(dir, `f${String(i++).padStart(4, '0')}.jpg`), b); };
         for (let k = 0; k < 12; k++) { await grab(); await T(5); }
-        await page.evaluate(() => interactAt().go());
+        await page.evaluate(() => { const it = interactAt(); if (it) it.go(); });
         for (let k = 0; k < secs * 12; k++) { await grab(); await T(5); }
         const slow = +(process.env.SLOW || 1), fps = 12 / slow;
         execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(dir, 'f%04d.jpg'), '-vf', 'scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', path.join(OUT, name)]);

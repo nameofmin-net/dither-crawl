@@ -18698,6 +18698,7 @@ function updateFireFx(dt) {
 const RB_SHELL = [184, 40, 30], RB_DARK = [46, 20, 20], RB_PRO = [74, 28, 26], RB_LEG = [64, 28, 26], RB_HOT = [255, 150, 70], RB_BELLY = [128, 70, 50];
 function redbackPose(e, t, B) {
   const st = e.state;
+  if (e.bwFly) return { pitch: [.15], open: 1, tuck: 0, jaw: .8 };   // 보스 깨우기(bosswake.js): 하늘에서 날아 내려오는 동안 날개를 펼쳐요
   if (st === 'stompW') { const u = EASE.outQuad(clamp(1 - e.t / .85, 0, 1)); return { pitch: [.5 * u], open: .3 * u, tuck: 0, jaw: 1, snap: 12 }; }
   if (st === 'rec' && B.from === 'stompW') return { pitch: [-.06], open: 0, tuck: 0, jaw: .3, snap: B.since < .1 ? 40 : 9 };
   if (st === 'summonW' || (st === 'rec' && B.from === 'summonW')) return { pitch: [.1], open: 1, tuck: 0, jaw: .8 };
@@ -22450,7 +22451,7 @@ function bodyHit(e, a, heavy) {
   if (heavy) A.shiver = .14;
 }
 // 보스 깨우기 (bosswake.js): 깨어나기 전 땅·물·보물 더미 밑에 있거나(e.bwZ < 0) 위에 매달려 있으면(> 0) 몸 전체를 그만큼 올리고 내려요
-function bwBody(e, X) { const dz = e.bwZ; if (!dz) return X; return X ? (x, y, z, r) => { const q = X(x, y, z, r); return [q[0], q[1], q[2] + dz, q[3]]; } : (x, y, z, r) => [x, y, z + dz, r]; }
+function wakeBody(e, X) { const dz = e.bwZ; if (!dz) return X; return X ? (x, y, z, r) => { const q = X(x, y, z, r); return [q[0], q[1], q[2] + dz, q[3]]; } : (x, y, z, r) => [x, y, z + dz, r]; }
 // 보스 깨우기 (bosswake.js): 돌로 잠든 보스(e.bwStone 1 돌 → 0 제 빛깔)는 색을 잿빛 돌로(e.bwIce면 얼음빛으로) 물들여 그려요 (k를 열 칸으로 나눠 표를 다시 씀)
 const BW_STONE = [];
 function bwStone(e) { const k = Math.round(clamp(e.bwStone || 0, 0, 1) * 10) + (e.bwIce ? 11 : 0); if (k % 11 === 0) return null; if (BW_STONE[k]) return BW_STONE[k]; const m = new WeakMap(), f = (k % 11) / 10, ice = k > 10;   // bwIce: 얼음에 갇힘 (푸른 얼음빛)
@@ -24270,7 +24271,7 @@ function draw() {
   const heroM = heroMaskOn(), rv = recallVeilOn(), xr = CP ? null : xrayOn(); if (!(CP && Camp.hideHero)) { if (G.player.veilT > 0 && !CP) drawVeiledHero(); else drawHero(); } XRAY = null; recallVeilOff(rv); const heroMask = heroMaskOff(heroM); drawGearAura(); if (window.Coop && Coop.on) Coop.draw(); drawShades(); drawKnives(); if (G.pro) { drawTorch(); drawDragon(); drawProBeam(); }   // 귀환: 몸이 빛으로 흩어짐·맺힘 (recallVeil) · 프롤로그 횃불·용·숨결
   if (CP) Camp.draw();
   for (const e of G.enemies) if (e.pads && alive(e)) for (const q of e.pads) { const pts = []; for (let a = 0; a < 6.283; a += .1) { const s2 = project(q.x + Math.cos(a) * 2.3, q.y + Math.sin(a) * 2.3, .02); pts.push([s2.sx | 0, s2.sy | 0]); } drawDots(pts, rgb(120, 140, 200)); }
-  for (const e of G.enemies) { if (e.bwHide) continue; SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = e.bwStone ? bwStone(e) : null; BODY = bwBody(e, bodyXf(e)); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.bwStone ? bwStone(e) : e.pal ? recolorFor(e.pal) : null; BODY = bwBody(e, null); e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); BODY = null; } RECOLOR = null; SHARD_E = null;
+  for (const e of G.enemies) { if (e.bwHide) continue; SHARD_E = e; const mk = mobScaleOf(e); MOBSCALE = mk === 1 ? null : { x: e.x, y: e.y, k: mk }; const nd = mobDrawer(e); if (nd) { RECOLOR = e.bwStone ? bwStone(e) : null; BODY = wakeBody(e, bodyXf(e)); try { nd(e); } finally { BODY = null; } continue; } RECOLOR = e.bwStone ? bwStone(e) : e.pal ? recolorFor(e.pal) : null; BODY = wakeBody(e, null); e.type === 'spore' ? drawSpore(e) : isBeetle(e) ? drawBeetle(e) : e.type === 'bat' ? drawBat(e) : e.type === 'raider' ? drawRaider(e) : e.type === 'fox' ? drawFox(e) : e.type === 'boss' ? (e.kind === 'keeper' ? drawKeeper(e) : e.kind === 'queen' ? drawQueen(e) : drawBoss(e)) : isToad(e) ? drawToad(e) : e.type === 'wisp' ? drawWisp(e) : e.type === 'lancer' ? drawLancer(e) : drawHorn(e); BODY = null; } RECOLOR = null; SHARD_E = null;
   MOBSCALE = null;
   if (window.DN) DN.drawWorld();   // 새 던전: 실 뭉치·끈끈이 그물·독 웅덩이·예고 (dungeon.js)
   for (const o of G.orbs) { const z = 1 + Math.sin(o.t * 9) * .06; sphere(o.x, o.y, z, .14, o.fire ? [255, 170, 80] : [170, 220, 255], 'gloss'); castShadow(o.x, o.y, z, .12, 1, .4); }

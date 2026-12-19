@@ -17,7 +17,7 @@
 // 죽고 돌아오면(respawn → setupBossDoor → setup) 보스는 다시 잠들고 장치도 처음으로.
 // 협동: 방장이 판정·장면을 돌리고 문 신호(coop.js doorPkt bw: 장면 시작·장치 상태)로 친구 화면에도, 친구가 장치를 건드리면 'bwpull' {i}로 방장에게.
 // game.js 갈고리: setupBossDoor 끝(setup)·update 적 루프(bwHold면 안 깸)·update(tick)·draw(draw, Doom.drawProps 뒤)·drawBoss(e.buried)·
-//   적 그리기 루프(e.bwHide 건너뜀·bwBody(e.bwZ))·interactAt(near·use, 이름 lb)·이름표(label)
+//   적 그리기 루프(e.bwHide 건너뜀·wakeBody(e.bwZ))·interactAt(near·use, 이름 lb)·이름표(label)
 // 시험·사진: node tools/bosswake/shot.js 폴더 [보스…] (GIF=1 움짤, SHORT=1 다시 볼 때)
 // ════════════════════════════════════════════════════════════════════════════
 const BW_PIXW = W;   // 그림판 한 줄 픽셀 수 (engine.js W: 아래 IIFE 안에선 W가 깨우기 상태라 미리 받아 둠)
@@ -430,7 +430,7 @@ body:has(#fincut.open) #bwsay { display: none; }
       who: '여왕의 고치 방', hide: 'gone',
       lines: { enter: ['천장에서 커다란 고치가 내려와 있다… 굵은 줄 네 가닥이 붙잡고 있다.', 3.4], near: ['줄마다 떨림이 다르다… 고치에서 떨림이 내려오는 차례가 있어.', 3.4] },
       init(W) { const R = rngOf(W.x * 53 + W.y * 89); W.dev = ring(W, 4, 6.8, .6); W.seq = shuffle(R, 4); W.prog = 0; W.cut = [0, 0, 0, 0]; W.cz = HC; W.open = 0; W.fallen = false; W.squash = 0; },
-      reset(W) { W.prog = 0; W.cut = [0, 0, 0, 0]; W.cz = HC; W.open = 0; W.fallen = false; W.squash = 0; },
+      reset(W) { W.prog = 0; W.cut = [0, 0, 0, 0]; W.cz = HC; W.open = 0; W.fallen = false; W.squash = 0; W.line = 0; },
       near(W, p) { const i = near1(W, p, W.dev); if (i == null || (W.cut[i] && !W.seen)) return null; return { i, x: W.dev[i].x, y: W.dev[i].y, lb: '줄 끊기', text: `거미줄 끊기 · ${W.prog}/4` }; },
       labels(W) { return W.dev.map((d, i) => W.cut[i] ? null : [d.x, d.y, 1.6, `거미줄 끊기 · ${W.prog}/4`]); },
       act(W, i, X) {
@@ -456,11 +456,12 @@ body:has(#fincut.open) #bwsay { display: none; }
         if (k !== W._pk) { W._pk = k; if (k >= 0 && X.inRoom) sound('sk_tick', .22 + k * .04); }
         W.pulse = k >= 0 ? { i: W.seq[k], u: (q - k * PER) / PER } : null;
       },
-      // 장면: 마지막 줄 → 고치를 붙든 윗줄이 툭 → 떨어져 쿵 → 고치가 세 번 꿈틀 → 터지며 여왕
+      // 장면: 마지막 줄 → 고치를 붙든 윗줄이 툭 → 떨어져 쿵 → 고치가 세 번 꿈틀 → 터지며 새끼 떼가 흩어짐 → 어미(여왕)가 천장 어둠에서 실을 타고 내려옴
       scene(W, T, dt, X) {
         const { e, host, once, p } = X, S = X.S;
-        const tSnap = .3 * S, tFall = .9 * S, FALL = .42, tLand = tFall + FALL, tBurst = tLand + (X.short ? .6 : 1.7), tEnd = tBurst + (X.short ? 1.4 : 2.2);
-        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 1.8 + (T < tLand ? 1.4 : 0) - clamp01((T - tLand) / .5) * .2);
+        const tSnap = .3 * S, tFall = .9 * S, FALL = .42, tLand = tFall + FALL, tBurst = tLand + (X.short ? .6 : 1.7), tDesc = tBurst + (X.short ? .5 : 1.3), DESC = X.short ? 1 : 1.6, tEnd = tDesc + DESC + (X.short ? 1 : 1.6);
+        const ez = e && e.bwZ > 0 ? e.bwZ : 0;
+        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 1.8 + (T < tLand ? 1.4 : 0) - clamp01((T - tLand) / .5) * .2 + Math.min(5, ez * .45));
         W.pulse = null; if (W.seen) W.cut = [1, 1, 1, 1];
         once('n', 0, () => X.say('고치를 붙들던 마지막 줄이 끊어졌다.', 1.4));
         once('snap', tSnap, () => { sound('web_tear', 1); sound('creak', .6); G.shake = Math.max(G.shake, .15); });
@@ -477,11 +478,20 @@ body:has(#fincut.open) #bwsay { display: none; }
           sound('egg_pop', 1); sound('splat', .9); G.flash = Math.max(G.flash || 0, .15);
           pfx('acid-splash', W.x, W.y, { r: 2.2, palette: ['#2a3a1a', '#4a6a24', '#7aa236', '#b4d860', '#e4f4b0', '#fff', '#fff'] });
           for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3.5; (G.bits = G.bits || []).push({ x: W.x, y: W.y, z: 1.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 3 + Math.random() * 4, t: 0, life: 1, big: Math.random() < .5, c: k % 3 ? SILK : SILK_D }); }
-          if (e && host) { e.bwHide = false; e.bwZ = -1.2; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
-          bossVoice(e, 'roar', 1);
+          sound('sp_hiss', .8);
+          if (!X.short) later(.7, () => X.say('…비었어? 그럼 저것들의 어미는—', 1.3, heroName()));
         });
-        if (T >= tBurst && e && host) { const u = clamp01((T - tBurst) / .6); e.bwZ = -1.2 * (1 - outBack(u)); if (u >= 1) e.bwZ = 0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
-        once('line', tBurst + .4, () => X.boss(X.short ? '또 왔구나, 실을 끊는 손가락.' : '내 실을 끊은 손가락… 하나씩 거둬 주마.', 1.8));
+        if (T >= tBurst && T < tDesc + .4 && Math.random() < dt * 60) {   // 새끼 거미 떼: 터진 고치에서 사방으로 바닥을 타고 흩어짐
+          const a = Math.random() * 6.283, v = 2.5 + Math.random() * 3;
+          G.sparks.push({ x: W.x + Math.cos(a) * .8, y: W.y + Math.sin(a) * .8, z: .15, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 0, t: 0, life: .7 + Math.random() * .4, color: Math.random() < .5 ? [40, 36, 34] : [86, 70, 58], small: Math.random() < .5 });
+        }
+        once('desc', tDesc, () => {   // 천장 어둠에서 실 한 가닥이 내려오고, 그 끝에 여왕
+          sound('web_shoot', 1); sound('sp_hiss', .6); W.line = 1;
+          if (e && host) { e.bwHide = false; e.bwZ = 13; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
+        });
+        if (T >= tDesc && e && host) { const u = clamp01((T - tDesc) / DESC); e.bwZ = 13 * (1 - (u < .7 ? EASE.inQuad(u / .7) * .92 : .92 + EASE.outQuad((u - .7) / .3) * .08)); if (u >= 1) e.bwZ = 0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
+        once('land2', tDesc + DESC, () => { bossImpact(W.x, W.y, 1.1, { rocks: false, cracks: false }); sound('brood_drop', .9); dustRing(W.x, W.y, 12, 1.8, [120, 116, 112]); bossVoice(e, 'roar', 1); W.line = 2; W.lineT = G.time; });
+        once('line', tDesc + DESC + .2, () => X.boss(X.short ? '또 왔구나, 실을 끊는 손가락.' : '내 새끼들의 요람을 찢은 손가락… 하나씩 거둬 주마.', 1.9));
         return T >= tEnd;
       },
       draw(W) {
@@ -508,6 +518,10 @@ body:has(#fincut.open) #bwsay { display: none; }
           const top = [c[0], c[1], c[2] + 2];
           if (!W.fallen && !(W.ph === 'pull' && W.did.snap)) zLine(P3(...top), P3(c[0], c[1], 14), rgb(...SILK), 2, .01);
           else if (!W.fallen) zLine(P3(...top), P3(c[0], c[1], top[2] + 1.2 + Math.sin(t * 9) * .2), rgb(...SILK), 1, .01);
+        }
+        if (W.line && W.e) {   // 여왕이 타고 내려오는 실 (내려앉으면 끊겨 말려 올라감)
+          const e = W.e, zt = W.line === 1 ? (e.bwZ || 0) + 2.4 : 2.4 + (G.time - W.lineT) * 9;
+          if (W.line === 1 || zt < 20) zLine(P3(e.x, e.y, zt), P3(e.x, e.y, 22), rgb(...SILK_L), 2, .01);
         }
         if (W.open) {   // 터진 고치: 갈라진 껍질 두 쪽·늘어진 실
           for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) { const a = sd * 1.1 + (k - 1.5) * .35, x = W.x + Math.cos(a + .8) * 1.4 * sd, y = W.y + Math.sin(a + .8) * 1.4 * sd; sphere(x, y, .25 + (k & 1) * .15, .45 - k * .05, k & 1 ? SILK_D : SILK, 'cloth'); }
@@ -840,7 +854,7 @@ body:has(#fincut.open) #bwsay { display: none; }
     const eggAt = (W, j) => { const a = -.6 + j * 2.094; return [W.x + Math.cos(a) * 2.5, W.y + Math.sin(a) * 2.5]; };
     const sunFrom = m => [m[0] - AX[0] * 7, m[1] - AX[1] * 7, 12];
     CFG.redback = {
-      who: '붉은등 둥지', hide: 'z', z0: -3.6,
+      who: '붉은등 둥지', hide: 'gone',
       lines: { enter: ['모래 둥지에 커다란 알 셋… 아직 따뜻해. 어미가 멀리 있지 않아.', 3.4], near: ['봉화 거울이야. 햇빛을 알에 비추면… 셋을 한꺼번에 데워야 할 것 같아.', 3.6] },
       init(W) { const pos = ring(W, 3, 7, .5); W.mir = pos[1]; W.dev = [W.mir]; W.heat = [0, 0, 0]; W.aim = -1; W.av = -1; W.crack = 0; },
       reset(W) { W.heat = [0, 0, 0]; W.aim = -1; W.crack = 0; },
@@ -861,8 +875,9 @@ body:has(#fincut.open) #bwsay { display: none; }
       // 장면: 셋이 다 달아오르면 → 알이 갈라지며 붉은 딱정벌레 떼 → 모래가 꺼지고 → 우두머리가 등껍질을 열며 솟음
       scene(W, T, dt, X) {
         const { e, host, once, p } = X, S = X.S;
-        const tCrack = .3 * S, tSwarm = 1.1 * S, tBurst = 2.3 * S, RISE = X.short ? .9 : 1.5, tEnd = tBurst + RISE + (X.short ? 1 : 1.5);
-        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 1.6);
+        const tCrack = .3 * S, tSwarm = 1.1 * S, tShade = 1.9 * S, DIVE = .95, tDive = tShade + (X.short ? .5 : 1.2), tBurst = tDive + DIVE, RISE = X.short ? .6 : .9, tEnd = tBurst + RISE + (X.short ? 1 : 1.5);
+        const ez = e && e.bwZ > 0 ? e.bwZ : 0;
+        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 1.6 + Math.min(6, ez * .6));
         if (W.seen) W.heat = [1, 1, 1];
         once('n', 0, () => X.say('알이 아직 따뜻해. 어미가 멀리 있지 않아.', 1.5, heroName()));
         if (T >= tCrack) W.crack = clamp01((T - tCrack) / .6);
@@ -871,20 +886,25 @@ body:has(#fincut.open) #bwsay { display: none; }
           const j = Math.floor(Math.random() * 3), [x, y] = eggAt(W, j), a = Math.atan2(W.y - y, W.x - x) + (Math.random() - .5);
           G.sparks.push({ x, y, z: .6, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 2.5, vz: 1.5, t: 0, life: .6, color: Math.random() < .5 ? [200, 40, 30] : [120, 20, 20], small: false });
         }
-        once('sw', tSwarm, () => { sound('insect_hiss', .8); sound('rumble', .8); fsQuake('v', 2, 1.2 * S, 10); X.say('모래 밑이 들썩인다…', 1.3); });
-        if (T >= tSwarm && T < tBurst) G.shake = Math.max(G.shake, .08 + .15 * clamp01((T - tSwarm) / (tBurst - tSwarm)));
-        once('b', tBurst, () => {
+        once('sw', tSwarm, () => { sound('insect_hiss', .8); X.say('새끼들이 하늘을 향해 운다…', 1.3); });
+        once('sh', tShade, () => { sound('whoosh_m', 1); W.shade = G.time; if (!X.short) X.say('하늘에서 날갯소리가—!', 1.1, heroName()); });   // 큰 그림자가 둥지 위를 한 바퀴
+        if (T >= tDive && e && host) { const u = clamp01((T - tDive) / DIVE); if (e.bwHide) { e.bwHide = false; e.bwFly = true; sound('insect_hiss', 1); } e.bwZ = 10 * (1 - EASE.inQuad(u)); e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
+        once('b', tBurst, () => { W.shade = 0;
           bossImpact(W.x, W.y, 1.5, { cracks: false }); sound('boss_lift', 1); sound('rubble', .7);
           pfx('dirt-explosion', W.x, W.y, { z: .3, r: 2.6, palette: ['#3a2414', '#6a4424', '#a06a3a', '#c89660', '#e8c48e', '#fff0d0', '#fff'] });
           for (let k = 0; k < 24; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3; (G.bits = G.bits || []).push({ x: W.x, y: W.y, z: .5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4 + Math.random() * 4, t: 0, life: 1, big: Math.random() < .4, c: k % 2 ? SAND : SAND_D }); }
         });
-        if (T >= tBurst && e && host) { const u = clamp01((T - tBurst) / RISE); e.bwZ = W.z0 * (1 - outBack(u)); if (u >= 1) e.bwZ = 0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
-        once('line', tBurst + RISE * .5, () => X.boss('키이이이이—!', 1.5));
+        if (T >= tBurst && e && host) { e.bwZ = 0; e.squash = Math.max(0, .35 * (1 - (T - tBurst) / .3)); if (T >= tBurst + RISE) e.bwFly = false; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }   // 내려앉아 눌렸다 펴고, 날개를 접음
+        once('line', tDive + DIVE * .3, () => X.boss('키이이이이—!', 1.6));
         return T >= tEnd;
       },
       draw(W) {
         const t = G.time, m = W.mir, SA = rgb(...SAND), SD = rgb(...SAND_D);
         disk(W.x, W.y, .03, 4, (ix, iy, k) => k > .82 ? (bayerAt(ix, iy) < (1 - k) * 5 ? SD : null) : (hash(ix >> 1, iy >> 1) > .7 ? SD : SA));   // 모래 둥지
+        if (W.shade) {   // 하늘을 도는 어미의 그림자: 둥지 둘레를 돌다 가운데로 좁혀 들고, 내려꽂을 땐 커짐
+          const u = G.time - W.shade, r = Math.max(0, 7 - u * 3.2), a = u * 2.6, z = W.e && W.e.bwZ > 0 ? W.e.bwZ : 10, sz = 2 + (1 - Math.min(1, z / 10)) * 1.2, SH = rgb(46, 26, 18);
+          disk(W.x + Math.cos(a) * r, W.y + Math.sin(a) * r, .05, sz * (1 + .12 * Math.sin(u * 40)), (ix, iy, k) => bayerAt(ix, iy) < .85 - k * .45 ? SH : null, .01);   // 날갯짓에 따라 가장자리가 떨림
+        }
         for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, x = W.x + Math.cos(a) * 3.7, y = W.y + Math.sin(a) * 3.7; sphere(x, y, .1, .28 + (k % 3) * .06, k % 2 ? SAND_D : SAND, 'rough'); }   // 둥지 테두리 흙더미
         for (let j = 0; j < 3; j++) {   // 큰 알: 반쯤 묻힘, 데워지면 달아오르고 금이 감
           const [x, y] = eggAt(W, j), h = W.heat[j], c = W.crack || 0, col = [EGG[0] + (HOT[0] - EGG[0]) * h * .7, EGG[1] + (HOT[1] - EGG[1]) * h * .5, EGG[2] + (HOT[2] - EGG[2]) * h * .4];
@@ -984,12 +1004,12 @@ body:has(#fincut.open) #bwsay { display: none; }
     const WOOD = [120, 82, 50], WOOD_D = [80, 54, 34], WOOD_L = [156, 112, 72], IRON = [64, 64, 68], BRASS = [196, 160, 80];
     const NEED = 8, SLIP = 5;
     CFG.corsair = {
-      who: '검은 돛 해적선', hide: 'gone', z0: -2.8,
-      lines: { enter: ['갑판 한가운데 선장실 해치… 안에서 코 고는 소리. 저 캡스턴이 닻을 감는 거야.', 3.6], near: ['닻만 올리면 이 배는 아무 데도 못 숨어.', 2.8] },
-      init(W) { W.cap = ring(W, 3, 5.4, .5)[1]; W.dev = [W.cap]; W.prog = 0; W.slip = 0; W.turn = 0; W.tv = 0; W.hatch = 0; },
-      reset(W) { W.prog = 0; W.slip = 0; W.hatch = 0; },
+      who: '검은 돛 해적선', hide: 'gone',
+      lines: { enter: ['돛대 꼭대기 망루에서 코 고는 소리… 저 캡스턴이 닻을 감는 거야.', 3.4], near: ['닻만 올리면 이 배는 아무 데도 못 숨어.', 2.8] },
+      init(W) { W.cap = ring(W, 3, 5.4, .5)[1]; W.dev = [W.cap]; W.prog = 0; W.slip = 0; W.turn = 0; W.tv = 0; W.rope = 0; },
+      reset(W) { W.prog = 0; W.slip = 0; W.rope = 0; W.sw = null; },
       near(W, p) { if (Math.hypot(p.x - W.cap.x, p.y - W.cap.y) > 2) return null; return { i: 0, x: W.cap.x, y: W.cap.y, lb: '감기', text: `캡스턴 돌리기 · 닻 ${W.prog}/${NEED}` }; },
-      labels(W) { return [[W.cap.x, W.cap.y, 2.2, `캡스턴 · 닻 ${W.prog}/${NEED}`], [W.x, W.y, 1.2, '선장실 해치']]; },
+      labels(W) { return [[W.cap.x, W.cap.y, 2.2, `캡스턴 · 닻 ${W.prog}/${NEED}`]]; },
       act(W, i, X) {
         if (W.seen) return X.solve();
         W.prog = Math.min(NEED, W.prog + 1); W.turn++; W.slip = 0; sound('creak', .8); sound('chain_rattle', .5);
@@ -1004,23 +1024,28 @@ body:has(#fincut.open) #bwsay { display: none; }
         if (!X.host || W.prog <= 0 || W.prog >= NEED) return;
         if ((W.slip += dt) > SLIP) { W.slip = 0; W.prog--; W.turn--; sound('chain_rattle', .7); if (!W.saidS) { W.saidS = 1; X.line('손을 놓으니 닻줄이 풀린다!', 2); } }
       },
-      // 장면: 닻이 올라옴 → 배가 기움 → 해치가 날아가고 선장이 튀어나옴
+      // 장면: 닻이 올라옴 → 배가 기움 → 망루에서 고함 → 선장이 밧줄을 타고 돛대에서 갑판으로 휙 내려와 쿵
       scene(W, T, dt, X) {
         const { e, host, once, p } = X, S = X.S;
-        const tLurch = .5 * S, tBurst = 1.8 * S, RISE = .7, tEnd = tBurst + RISE + (X.short ? 1 : 1.6);
-        X.cam(W.x + (p.x - W.x) * .35, W.y + (p.y - W.y) * .35, 1.5);
-        if (T < tBurst) W.tv += dt * 3;
+        const tLurch = .5 * S, tYell = 1.4 * S, tSwing = tYell + (X.short ? .5 : 1.1), SWING = 1.1, tLand = tSwing + SWING, tEnd = tLand + (X.short ? 1.1 : 1.8);
+        if (!W.sw) { const d = Math.hypot(W.x - p.x, W.y - p.y) || 1, ux = (W.x - p.x) / d, uy = (W.y - p.y) / d; W.sw = { sx: W.x + ux * 6.5 - uy * 2, sy: W.y + uy * 6.5 + ux * 2 }; W.sw.px = (W.sw.sx + W.x) / 2; W.sw.py = (W.sw.sy + W.y) / 2; }
+        const sw = W.sw, ez = e && e.bwZ > 0 ? e.bwZ : 0;
+        X.cam(W.x + (p.x - W.x) * .35, W.y + (p.y - W.y) * .35, 1.5 + Math.min(3, ez * .4));
+        if (T < tSwing) W.tv += dt * 3;
         once('n', 0, () => { X.say('닻이 올라오자 배가 크게 기운다.', 1.5); sound('chain_rattle', 1); });
         once('l', tLurch, () => { sound('creak', 1); fsQuake('v', 3, .8, 6); G.shake = Math.max(G.shake, .3); padRumble(.6, .5, 500); });
-        if (T >= tLurch && T < tBurst) { W.hatch = Math.sin(T * 30) * .05 * clamp01((T - tLurch) / .5); if (Math.floor((T - dt) * 4) !== Math.floor(T * 4)) sound('thud', .5); }
-        once('b', tBurst, () => {
-          W.hatch = 2; sound('wall_slam', 1); sound('rubble', .7); bossImpact(W.x, W.y, 1.2, { rocks: false, cracks: false });
-          pfx('smoke-bomb', W.x, W.y, { r: 1.8 });
-          for (let k = 0; k < 18; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 3; (G.bits = G.bits || []).push({ x: W.x, y: W.y, z: .3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4 + Math.random() * 4, t: 0, life: 1, big: true, c: k % 2 ? WOOD : WOOD_D }); }
-          if (e && host) { e.bwHide = false; e.bwZ = W.z0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
+        once('y', tYell, () => { sound('pir_yell', 1); X.boss(X.short ? '또 내 닻이냐!' : '누가 내 닻을 건드려!', 1.4); });   // 망루에서 고함
+        once('s', tSwing, () => { W.rope = 1; sound('whoosh_m', 1); if (e && host) { e.bwHide = false; e.x = sw.sx; e.y = sw.sy; e.bwZ = 6; } });
+        if (T >= tSwing && T < tLand && e && host) {   // 밧줄 그네: 돛대 쪽 높은 곳에서 갑판 가운데로 (가운데쯤 가장 낮게)
+          const u = EASE.inOutQuad(clamp01((T - tSwing) / SWING));
+          e.x = sw.sx + (W.x - sw.sx) * u; e.y = sw.sy + (W.y - sw.sy) * u; e.bwZ = 6 * (1 - u) ** 2 + 1.6 * Math.sin(u * Math.PI) * (1 - u * .6); e.yaw = Math.atan2(W.y - sw.sy, W.x - sw.sx);
+        }
+        once('land', tLand, () => {
+          W.rope = 2; W.ropeT = G.time; sound('heavy', 1); sound('metal_thud', .7); bossImpact(W.x, W.y, 1.2, { rocks: false, cracks: false }); dustRing(W.x, W.y, 12, 1.6, [150, 120, 90]);
+          if (e && host) { e.x = W.x; e.y = W.y; e.bwZ = 0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
         });
-        if (T >= tBurst && e && host) { const u = clamp01((T - tBurst) / RISE); e.bwZ = W.z0 * (1 - outBack(u)); if (u >= 1) e.bwZ = 0; e.yaw = Math.atan2(p.y - e.y, p.x - e.x); }
-        once('line', tBurst + .4, () => { sound('pir_yell', .8); X.boss(X.short ? '또 내 닻이냐! 이번엔 돛대에 매달아 주마!' : '누가 내 닻을 건드려! 갑판을 네 피로 닦아 주마!', 2); });
+        if (T >= tLand && e && host) e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
+        once('line', tLand + .35, () => { sound('pir_laugh', .8); X.boss(X.short ? '이번엔 돛대에 매달아 주마!' : '갑판을 네 피로 닦아 주마!', 2); });
         return T >= tEnd;
       },
       draw(W) {
@@ -1032,13 +1057,12 @@ body:has(#fincut.open) #bwsay { display: none; }
         for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 2; capsule([c.x + Math.cos(a) * .3, c.y + Math.sin(a) * .3, .95], [c.x + Math.cos(a) * 1.25, c.y + Math.sin(a) * 1.25, .95], .06, .05, () => WOOD_L, 'wood'); }
         { const dir = Math.atan2(c.y - W.y, c.x - W.x); let q0 = P3(c.x, c.y, .3); for (let k = 1; k <= 8; k++) { const q = P3(c.x + Math.cos(dir) * k * .45, c.y + Math.sin(dir) * k * .45, .06); zLine(q0, q, k % 2 ? IR : rgb(100, 100, 106), 2, .02); q0 = q; } }
         castShadow(c.x, c.y, .5, .6, .6, .3);
-        // 선장실 해치: 바닥 문짝(덜컹), 터지면 시커먼 구멍
-        if (W.hatch >= 2) { disk(W.x, W.y, .02, 1, (ix, iy, k) => k > .85 ? rgb(...WOOD_D) : rgb(14, 10, 8), .004); return; }
-        const j = W.hatch || 0;
-        obb([W.x, W.y, .06 + Math.abs(j)], [AX[0] * .85, AX[1] * .85, 0], [FW[0] * .85, FW[1] * .85, 0], [0, 0, .06], WOOD_D, 'wood');
-        for (let k = -2; k <= 2; k++) { const q0 = P3(W.x + AX[0] * k * .34 - FW[0] * .8, W.y + AX[1] * k * .34 - FW[1] * .8, .13 + Math.abs(j)), q1 = P3(W.x + AX[0] * k * .34 + FW[0] * .8, W.y + AX[1] * k * .34 + FW[1] * .8, .13 + Math.abs(j)); zLine(q0, q1, rgb(54, 36, 22), 1, .02); }
-        for (const sd of [-1, 1]) obb([W.x + FW[0] * sd * .55, W.y + FW[1] * sd * .55, .15 + Math.abs(j)], [AX[0] * .8, AX[1] * .8, 0], [FW[0] * .07, FW[1] * .07, 0], [0, 0, .03], IRON, 'gloss');
-        sphere(W.x + AX[0] * .55, W.y + AX[1] * .55, .2 + Math.abs(j), .1, BRASS, 'gloss');
+        // 선장이 타고 내려오는 밧줄 (돛대 쪽 높은 곳에 매여 있고, 내려앉으면 손을 놓아 되돌아감)
+        if (W.rope && W.e && W.sw) {
+          const e = W.e, sw = W.sw, top = P3(sw.px, sw.py, 20), rc = rgb(150, 116, 70);
+          if (W.rope === 1) zLine(P3(e.x, e.y, (e.bwZ || 0) + 2.6), top, rc, 2, .01);
+          else { const u = Math.min(1, (G.time - W.ropeT) / 1.2); if (u < 1) zLine(P3(W.x + (sw.sx - W.x) * u * .6, W.y + (sw.sy - W.y) * u * .6, 2.6 + u * 6), top, rc, 2, .01); }
+        }
       },
     };
   }
@@ -1048,10 +1072,10 @@ body:has(#fincut.open) #bwsay { display: none; }
     const MEAT = [150, 62, 44], MEAT_L = [190, 96, 66], FAT = [230, 214, 180], BONE = [226, 216, 194], BONE_D = [176, 166, 144], STONE = [110, 100, 92], WOOD = [100, 66, 40];
     function haunch(x, y, z, a) { const c = Math.cos(a), s = Math.sin(a); capsule([x - c * .5, y - s * .5, z], [x + c * .45, y + s * .45, z + .05], .08, .07, () => BONE, 'solid'); sphere(x + c * .55, y + s * .55, z + .05, .11, BONE, 'solid'); sphere(x - c * .15, y - s * .15, z + .05, .38, MEAT, 'rough'); sphere(x - c * .05, y - s * .05, z + .2, .24, MEAT_L, 'rough'); sphere(x - c * .35, y - s * .35, z + .15, .16, FAT, 'rough'); }
     CFG.ogrechief = {
-      who: '대족장의 연회 동굴', hide: 'z', z0: -3.4,
-      lines: { enter: ['뼈 무더기 아래서 코 고는 소리… 잔칫상은 텅 비어 있다.', 3.2], near: ['고기를 날라 상을 차려 주면… 냄새에 깨겠지. 맞으면 떨어뜨리겠어.', 3.4] },
+      who: '대족장의 연회 동굴', hide: 'gone',
+      lines: { enter: ['잔칫상은 텅 비었고… 굴 안쪽 어둠에서 코 고는 소리가 울린다.', 3.2], near: ['고기를 날라 상을 차려 주면… 냄새에 깨겠지. 맞으면 떨어뜨리겠어.', 3.4] },
       init(W) { const pos = ring(W, 5, 6.4, .5); W.mp = [pos[0], pos[2], pos[4]].map(q => [q.x, q.y]); W.altar = pos[1]; W.pit = pos[3]; W.meat = [0, 0, 0]; W.carry = -1; W.cby = 'h'; W.fire = 0; W.dev = [...W.mp.map(([x, y]) => ({ x, y })), W.altar, W.pit]; },
-      reset(W) { const pos = ring(W, 5, 6.4, .5); W.mp = [pos[0], pos[2], pos[4]].map(q => [q.x, q.y]); W.meat = [0, 0, 0]; W.carry = -1; W.fire = 0; },
+      reset(W) { const pos = ring(W, 5, 6.4, .5); W.mp = [pos[0], pos[2], pos[4]].map(q => [q.x, q.y]); W.meat = [0, 0, 0]; W.carry = -1; W.fire = 0; W.lp = null; W.pile = 0; W.eyes = 0; },
       near(W, p) {
         let best = null, bd = 1.9;
         const put = (i, x, y, lb, text) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = { i, x, y, lb, text }; } };
@@ -1082,29 +1106,37 @@ body:has(#fincut.open) #bwsay { display: none; }
           W._hp = p.hp;
         }
       },
-      // 장면: 불이 붙고 냄새가 뼈 무더기로 → 킁킁 → 뼈가 터지며 대족장이 일어나 고기를 집어삼킴
+      // 장면: 불이 붙고 냄새가 굴 안쪽 어둠으로 → 킁킁·두 눈이 뜨임 → 쿵 쿵 쿵 발소리가 다가옴 → 어둠에서 뛰어올라 뼈 무더기 위로 쿵 → 고기를 집어삼킴
       scene(W, T, dt, X) {
         const { e, host, once, p } = X, S = X.S;
-        const tFire = .2, tSniff = 1.4 * S, tBurst = 2.5 * S, RISE = .9, tEnd = tBurst + RISE + (X.short ? 1 : 1.6);
-        X.cam(W.x + (p.x - W.x) * .3, W.y + (p.y - W.y) * .3, 1.6);
+        const tFire = .2, tSniff = 1.3 * S, tStep = 2.1 * S, STEP = X.short ? .3 : .45, tLeap = tStep + STEP * 3, LEAP = .85, tLand = tLeap + LEAP, tEnd = tLand + (X.short ? 1.1 : 1.8);
+        if (!W.lp) { const d = Math.hypot(W.x - p.x, W.y - p.y) || 1, ux = (W.x - p.x) / d, uy = (W.y - p.y) / d; W.lp = { ux, uy, far: [W.x + ux * 10, W.y + uy * 10], from: [W.x + ux * 5, W.y + uy * 5] }; }
+        const L = W.lp, ez = e && e.bwZ > 0 ? e.bwZ : 0;
+        X.cam(W.x + (p.x - W.x) * .3 + L.ux * 1.2, W.y + (p.y - W.y) * .3 + L.uy * 1.2, 1.6 + Math.min(2.5, ez * .4));
         if (W.seen) W.meat = [2, 2, 2];
-        once('f', tFire, () => { W.fire = 1; sound('flame_roar', .7); sound('brazier', .8); pfx('fire-ring', W.pit.x, W.pit.y, { r: .8 }); X.say('고기 굽는 냄새가 굴 안에 퍼진다.', 1.5); });
-        if (T >= tFire && T < tBurst && Math.random() < dt * 14) { const u = Math.random(); G.sparks.push({ x: W.pit.x + (W.x - W.pit.x) * u, y: W.pit.y + (W.y - W.pit.y) * u, z: 1 + Math.sin(u * 3) * .4, vx: (W.x - W.pit.x) * .3, vy: (W.y - W.pit.y) * .3, vz: .2, t: 0, life: .8, color: [150, 140, 120], small: true, float: true }); }   // 냄새 줄기
-        once('s', tSniff, () => { sound('og_huff', 1); W.shk = 1; if (!X.short) later(.5, () => sound('og_huff', .9)); });
-        if (T >= tSniff && T < tBurst) { W.shk = .04 + clamp01((T - tSniff) / (tBurst - tSniff)) * .1; G.shake = Math.max(G.shake, W.shk); }
-        once('b', tBurst, () => {
-          W.shk = 0; W.pile = 1; sound('sh_rattle', 1); sound('og_roar', .9); bossImpact(W.x, W.y, 1.5, { cracks: false });
-          for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; (G.bits = G.bits || []).push({ x: W.x, y: W.y, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4 + Math.random() * 4, t: 0, life: 1, big: Math.random() < .6, c: k % 2 ? BONE : BONE_D }); }
-          if (e && host) { e.bwZ = W.z0; e.yaw = Math.atan2(W.altar.y - e.y, W.altar.x - e.x); }
+        once('f', tFire, () => { W.fire = 1; sound('flame_roar', .7); sound('brazier', .8); pfx('fire-ring', W.pit.x, W.pit.y, { r: .8 }); X.say('고기 굽는 냄새가 굴 안쪽 어둠으로 흘러간다.', 1.5); });
+        if (T >= tFire && T < tLeap && Math.random() < dt * 14) { const u = Math.random(), [fx, fy] = L.far; G.sparks.push({ x: W.pit.x + (fx - W.pit.x) * u, y: W.pit.y + (fy - W.pit.y) * u, z: 1 + Math.sin(u * 3) * .4, vx: (fx - W.pit.x) * .15, vy: (fy - W.pit.y) * .15, vz: .2, t: 0, life: .8, color: [150, 140, 120], small: true, float: true }); }   // 냄새 줄기
+        once('s', tSniff, () => { sound('og_huff', 1); W.eyes = 1; if (!X.short) later(.5, () => sound('og_huff', .9)); });
+        for (let k = 0; k < 3; k++) once('st' + k, tStep + k * STEP, () => {   // 쿵, 쿵, 쿵: 어둠에서 다가오는 발소리·흙먼지
+          const f = 9 - k * 1.6, x = W.x + L.ux * f, y = W.y + L.uy * f; sound('heavy', .6 + k * .2); G.shake = Math.max(G.shake, .12 + k * .08); padRumble(.3 + k * .15, .3, 120); dustRing(x, y, 8, 1, [110, 96, 80]);
+          if (k === 0 && !X.short) X.say('…온다.', .9, heroName());
         });
-        if (T >= tBurst && e && host) { const u = clamp01((T - tBurst) / RISE); e.bwZ = W.z0 * (1 - outBack(u)); if (u >= 1) e.bwZ = 0; e.yaw = u < .7 ? Math.atan2(W.altar.y - e.y, W.altar.x - e.x) : Math.atan2(p.y - e.y, p.x - e.x); }
-        once('eat', tBurst + RISE * .8, () => { W.meat = [3, 3, 3]; sound('squelch', .9); });
-        once('line', tBurst + RISE, () => X.boss(X.short ? '또 고기 가져왔냐! …후식도!' : '고기! …그리고 후식!', 1.8));
+        once('lp', tLeap, () => { W.eyes = 0; sound('og_roar', .9); sound('whoosh_m', .8); if (e && host) { e.bwHide = false; e.x = L.from[0]; e.y = L.from[1]; e.bwZ = 0; e.yaw = Math.atan2(W.y - e.y, W.x - e.x); } });
+        if (T >= tLeap && T < tLand && e && host) { const u = clamp01((T - tLeap) / LEAP), v = EASE.inOutQuad(u); e.x = L.from[0] + (W.x - L.from[0]) * v; e.y = L.from[1] + (W.y - L.from[1]) * v; e.bwZ = Math.sin(u * Math.PI) * 4.5; }   // 어둠에서 뛰어올라 뼈 무더기로
+        once('b', tLand, () => {
+          W.pile = 1; sound('sh_rattle', 1); sound('heavy', 1); bossImpact(W.x, W.y, 1.6, { cracks: true }); pfx('heavy-landing', W.x, W.y, { r: 2.2 }); fsQuake('v', 3, .7, 8);
+          for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 4; (G.bits = G.bits || []).push({ x: W.x, y: W.y, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 4 + Math.random() * 4, t: 0, life: 1, big: Math.random() < .6, c: k % 2 ? BONE : BONE_D }); }
+          if (e && host) { e.x = W.x; e.y = W.y; e.bwZ = 0; e.yaw = Math.atan2(W.altar.y - e.y, W.altar.x - e.x); }
+        });
+        if (T >= tLand && e && host) e.yaw = T < tLand + .7 ? Math.atan2(W.altar.y - e.y, W.altar.x - e.x) : Math.atan2(p.y - e.y, p.x - e.x);
+        once('eat', tLand + .5, () => { W.meat = [3, 3, 3]; sound('squelch', .9); });
+        once('line', tLand + .8, () => X.boss(X.short ? '또 고기 가져왔냐! …후식도!' : '고기! …그리고 후식!', 1.8));
         return T >= tEnd;
       },
       draw(W) {
         const t = G.time, j = W.shk ? (Math.random() - .5) * W.shk : 0;
-        // 뼈 무더기 (대족장이 그 밑에서 잠)
+        // 뼈 무더기 (대족장의 잠자리·의자: 뛰어내려 앉으면 부서짐)
+        if (W.eyes && W.lp) { const [x, y] = W.lp.far, gl = .7 + .3 * Math.sin(t * 9); for (const sd of [-1, 1]) sphere(x + AX[0] * sd * .32, y + AX[1] * sd * .32, 3.4, .1 * gl, [255, 170, 60], 'glow'); }   // 어둠 속에서 뜨이는 두 눈
         if (!W.pile) { const R = rngOf(31); for (let k = 0; k < 30; k++) { const a = R() * 6.283, r = Math.sqrt(R()) * 2, h = (1 - r / 2.1) * 1.2, b = R() * 6.283, l = .4 + R() * .4; capsule([W.x + Math.cos(a) * r + j, W.y + Math.sin(a) * r, h], [W.x + Math.cos(a) * r + Math.cos(b) * l, W.y + Math.sin(a) * r + Math.sin(b) * l, h + (R() - .5) * .4], .07, .06, () => k % 3 ? BONE : BONE_D, 'solid'); if (k % 5 === 0) sphere(W.x + Math.cos(a) * r, W.y + Math.sin(a) * r, h + .12, .2, BONE, 'solid'); }
           for (let k = 0; k < 4; k++) { const a = k * 1.7, x = W.x + Math.cos(a) * .9, y = W.y + Math.sin(a) * .9; sphere(x + j, y, .9 - k * .1, .28, BONE, 'solid'); sphere(x + FW[0] * .2, y + FW[1] * .2, .86 - k * .1, .07, [30, 26, 22], 'solid'); }   // 해골
           if (!STILL && Math.random() < .02) G.sparks.push({ x: W.x, y: W.y, z: 1.5, vx: 0, vy: 0, vz: .5, t: 0, life: 1.2, color: [150, 150, 150], small: true, float: true }); }
@@ -1381,7 +1413,7 @@ body:has(#fincut.open) #bwsay { display: none; }
     if (W.key !== 'ordun' && W.me) { p.x = W.p0[0]; p.y = W.p0[1]; p.yaw = Math.atan2(W.y - p.y, W.x - p.x); p.walk = 0; }
     if (cfg.scene(W, T, dt, X)) {
       W.ph = 'done'; G.finCam = null; finCut(false); const fc = document.getElementById('fincut'); if (fc) fc.classList.remove('bw');
-      if (e && host) { Object.assign(e, { buried: 0, bwZ: 0, bwHide: false, bwStone: 0, offstage: false, bwHold: false, yaw: Math.atan2(p.y - e.y, p.x - e.x) }); G.bossCall = e; }
+      if (e && host) { Object.assign(e, { buried: 0, bwZ: 0, bwHide: false, bwStone: 0, bwFly: false, offstage: false, bwHold: false, yaw: Math.atan2(p.y - e.y, p.x - e.x) }); G.bossCall = e; }
     }
   }
 

@@ -258,6 +258,17 @@ html.touch #sheet .pg.pr .scol.c3 > .sec:first-child { margin-right: 96px; }
   border: 1px solid #fff8e8; border-bottom: 2px solid #9a7444; box-shadow: 0 0 0 1px #0c0703; font-size: 12px; font-family: Galmuri11, sans-serif; font-weight: 700; line-height: 15px; text-shadow: none; }
 #labels .lbl.act::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 10px; height: 5px; margin-left: -5px; pointer-events: none; background: #8a6230; clip-path: polygon(0 0, 100% 0, 50% 100%); }   /* 아래 꼬리: 가리키는 것 쪽 */
 @keyframes lblin { from { opacity: 0; margin-top: 5px; } to { opacity: 1; margin-top: 0; } }
+/* 글꼴: 책·상호작용 팝업은 탕바(Monad ABXY, OFL, fonts/OFL-Tangba.txt, 갈무리와 같은 글자만 남긴 부분집합).
+   탕바N은 N px 픽셀 글꼴이라 크기마다 따로: 12·24px → 탕바12, 15·30px → 탕바15, 갈무리9 10px 자리 → 탕바11 11px. 없는 글자는 갈무리로 */
+@font-face { font-family: Tangba11; src: url(fonts/Tangba11.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Tangba12; src: url(fonts/Tangba12.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Tangba12; font-weight: 700; src: url(fonts/Tangba12-Bold.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Tangba15; src: url(fonts/Tangba15.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Tangba15; font-weight: 700; src: url(fonts/Tangba15-Bold.woff2) format('woff2'); font-display: swap; }
+#panels .box, #panels .box *, #panels .bkt .bk, #panels .bkt .bk *, #labels .lbl.act, #labels .lbl.act * { font-family: Tangba12, Galmuri11, sans-serif !important; }
+#panels .box h3, #panels #bagcount, #panels .lvl, #panels .cpw b, html.touch body:has(#panels > .open) #touchclose.on { font-family: Tangba15, Galmuri14, sans-serif !important; }
+#panels .slot .nm, #panels .box kbd, #panels .xpb span, #panels .cpw small, #panels .tl span, #panels .tl small, #panels em.mt, #panels em.cpd, #panels .hint.sd, #panels .cpd u, #panels .box i:not(:empty) {
+  font-size: 11px !important; font-family: Tangba11, Galmuri9, sans-serif !important; }
 `;
 
   function addTabs(win) {

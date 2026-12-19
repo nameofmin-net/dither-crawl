@@ -24776,22 +24776,14 @@ function renderSheet() {
   const tabs = C.level >= 60 ? `<span class="sptabs"><button type="button" class="spt${tab === 'st' ? ' on' : tdot('st')}" data-t="st">능력치</button><button type="button" class="spt${tab === 'para' ? ' on' : tdot('para')}" data-t="para">전설 ${paraState().lv}</button></span>` : '';
   const head = (title, left, total) => `<div class="sphead"><h4>${title}</h4><div class="spts${total ? '' : ' z'}"><span>남은 포인트</span><b>${total ? left : 0}</b></div></div>`;
   const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar"><button type="button" id="spAuto" ${sLeft > 0 || pLeft > 0 ? '' : 'disabled'}>추천</button><button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
-  // 12/19 열째(사용자: "전투력을 첨부한 이미지처럼… 스탯창을 왼쪽. 상세를 오른쪽으로"): 왼쪽 쪽(.pspend) = 레벨 문장·이름·전투력 머리 + 능력치 찍기,
-  //   오른쪽 쪽(.pinfo) = 큰 수치·속성·공격 방어. 폰은 세로가 짧아 머리 줄을 넓은 오른쪽 쪽 위로
+  // 12/19 열째(사용자: "전투력을 첨부한 이미지처럼"): 왼쪽 쪽(.pinfo) = 레벨 문장·이름·전투력 머리 + 큰 수치·속성·공격 방어, 오른쪽 쪽(.pspend) = 능력치 찍기
+  //   (한때 두 쪽을 바꿨다가 사용자: "순서 원래대로")
   const cpTip = `전투력 = √(공격 × 생존) × ${CP_K}&#10;공격 ${cpFmt(pcp.atk)}: 1초에 주는 평타 피해(숙련도·정예 피해까지)&#10;생존 ${cpFmt(pcp.ehp)}: 같은 레벨 적에게 쓰러지기까지 받는 피해(방어도·저항·막기까지)`;
   const heroH = `<div class="hero"><div class="crest" title="레벨 ${C.level}${PL ? ` · 전설 ${PL.lv}` : ''}"><small>LV</small><b>${C.level}</b></div>
     <div class="hn"><h3>${C.name || '모험가'}</h3><div class="hcp" title="${cpTip}"><img src="${riftIcon('cp')}" alt=""><b${up(pcp.cp, cp.cp)}>${cpFmt(pcp.cp)}</b></div></div>
     <span class="smoney"><img src="${iconURL('gold')}" alt="">${cpFmt(C.gold)}<img src="${iconURL('dust')}" alt="">${cpFmt(C.dust)}</span>
     <div class="xpb" title="${PL ? '전설 ' : ''}경험치 ${cpFmt(xpCur)} / ${cpFmt(xpMax)}"><i style="width:${(xpF * 100).toFixed(1)}%"></i><span>${PL ? `전설 ${PL.lv} · ` : ''}경험치 ${(xpF * 100).toFixed(1)}%</span></div></div>`;
-  const touch = TOUCHY();
-  $('sheet').innerHTML = `<div class="pg pl pspend">${touch ? '' : heroH}<div class="scol c3${spFlash ? ' flash' : ''}">
-    ${tab === 'para' ? head(tabs, pLeft, paraFree()) : head(tabs || '능력치', sLeft, C.statPoints || 0)}
-    ${tab === 'para' ? paraSheet(pLeft, btns) : `<div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
-    <div class="slist">${STAT_INFO.map(srow).join('')}</div>`}
-    <div class="sdesc" id="sdesc">${statDescBox(tab === 'para' ? (PARA.some(t => t.k === spSel) ? spSel : PARA[0].k) : (STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str'), main, PS)}</div>
-    </div>${bar}
-    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기'}</div></div>
-    <div class="pg pr pinfo">${touch ? heroH : ''}<div class="scol c1">
+  $('sheet').innerHTML = `<div class="pg pl pinfo">${heroH}<div class="scol c1">
     <div class="tiles"><div class="tl atk"><span>초당 피해</span>${tb(big(PS.dps), big(ST.dps))}</div><div class="tl hp"><span>최대 체력</span>${tb(cpFmt(PS.maxHp), cpFmt(ST.maxHp))}</div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>방어도</span>${tb(cpFmt(PS.armor), cpFmt(ST.armor))}<small${up(dr, dr0)}>피해 −${dr}%</small></div></div>
     <div class="sec">속성</div>
     <div class="elem">
@@ -24813,7 +24805,14 @@ function renderSheet() {
     </div>
     ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r setr${n >= 2 ? ' on' : ''}"><span>${SETS[k].name}</span><b>${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}${skillModRows()}
     </div>
-    </div>`;
+    </div>
+    <div class="pg pr pspend"><div class="scol c3${spFlash ? ' flash' : ''}">
+    ${tab === 'para' ? head(tabs, pLeft, paraFree()) : head(tabs || '능력치', sLeft, C.statPoints || 0)}
+    ${tab === 'para' ? paraSheet(pLeft, btns) : `<div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
+    <div class="slist">${STAT_INFO.map(srow).join('')}</div>`}
+    <div class="sdesc" id="sdesc">${statDescBox(tab === 'para' ? (PARA.some(t => t.k === spSel) ? spSel : PARA[0].k) : (STAT_KS.includes(spSel) ? spSel : mainKeys[0] || 'str'), main, PS)}</div>
+    </div>${bar}
+    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기'}</div></div>`;
   spFlash = 0;
   for (const b of document.querySelectorAll('#sheet .sp, #sheet .pp')) {   // 누르는 순간 한 점, 누르고 있으면 계속(다시 그려도 이어지게 타이머는 바깥에), Shift는 전부, 키보드 Enter·Space는 click
     const go = sh => { const n = +b.dataset.n; spSel = b.dataset.k; spAdd(b.dataset.k, sh ? n * 999 : n); };

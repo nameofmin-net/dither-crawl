@@ -188,7 +188,7 @@ html:not(.touch) #panels #sheet .sphead { margin-bottom: 12px; padding-bottom: 8
 #panels #sheet .sptabs .spt.on::after { content: ''; position: absolute; left: 0; right: 10px; bottom: -1px; height: 2px; background: #c8a868; box-shadow: 0 0 6px rgba(200,168,104,.45); }
 #panels #sheet .sptabs .spt:not(:first-child).on::after { left: 10px; }
 #panels #sheet .sptabs .spt.dot::after { content: ''; position: absolute; right: 2px; top: 0; width: 4px; height: 4px; background: #e8c878; box-shadow: 0 0 4px rgba(232,200,120,.8); }
-/* 12/19 열째: 왼쪽 쪽 머리 — 레벨 문장(--dkcrest, darkui.js)·이름·전투력(참고 그림처럼 아이콘 + 푸른 수), 아래 경험치 막대. 큰 전투력 칸은 없앰 */
+/* 12/19 열째: 왼쪽(상세) 쪽 머리 — 레벨 문장(--dkcrest, darkui.js)·이름·전투력(참고 그림처럼 아이콘 + 푸른 수), 아래 경험치 막대. 큰 전투력 칸은 없앰 */
 #panels #sheet .hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; margin: 0 0 8px; }
 #panels #sheet .hero .crest { grid-row: 1; width: 48px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6px; box-sizing: border-box; background: var(--dkcrest) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; filter: drop-shadow(0 2px 0 #000); }
 #panels #sheet .hero .crest small { color: #a8916f; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 11px; }
@@ -199,7 +199,8 @@ html:not(.touch) #panels #sheet .sphead { margin-bottom: 12px; padding-bottom: 8
 #panels #sheet .hcp b { color: #8fe0dc; font-weight: normal; font-size: 30px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 26px; text-shadow: 0 2px 0 #000; font-variant-numeric: tabular-nums; }
 #panels #sheet .hero .smoney { grid-column: 3; grid-row: 1; align-self: start; margin-top: 4px; }
 #panels #sheet .hero .xpb { grid-column: 1 / -1; margin-top: 10px; }
-html.touch #panels #sheet .hero { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; padding-right: 96px; }   /* 폰: 넓은 오른쪽 쪽 위 한 줄, 「✕ 닫기」 자리 비움 */
+html.touch #panels #sheet .hero { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; }   /* 폰: 넓은 왼쪽 쪽 위 한 줄 */
+html.touch #panels #sheet .pspend .scol.c3 > .sphead:first-child { margin-right: 96px; }   /* 폰 「✕ 닫기」 자리 비움 */
 html.touch #panels #sheet .hero .crest { flex: none; width: 36px; height: 42px; padding-bottom: 4px; } html.touch #panels #sheet .hero .crest small { display: none; }
 html.touch #panels #sheet .hero .crest b { font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
 html.touch #panels #sheet .hero .hn { flex: none; } html.touch #panels #sheet .hcp { margin-top: 2px; } html.touch #panels #sheet .hcp img { width: 12px; height: 12px; }
@@ -234,7 +235,7 @@ html.touch #panels #sheet .hero .smoney { flex: none; margin: 0; }
 #panels #sheet .sdesc p { margin: 0; color: ${INK3}; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 18px; }
 #panels #sheet .sdesc p.dt { color: ${INK2}; }
 /* 아래 버튼 줄 */
-html:not(.touch) #panels #sheet .pg.pspend { display: flex; flex-direction: column; overflow: hidden; }   /* 찍기 쪽(12/19 열째부터 왼쪽): 목록만 스크롤, 머리·버튼 줄·안내는 붙어 있음 */
+html:not(.touch) #panels #sheet .pg.pspend { display: flex; flex-direction: column; overflow: hidden; }   /* 찍기 쪽(오른쪽): 목록만 스크롤, 머리·버튼 줄·안내는 붙어 있음 */
 html:not(.touch) #panels #sheet .pg.pspend .scol.c3 { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
 #panels #sheet .spbar { flex: none; display: flex; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(168,145,111,.6) 20% 80%, transparent) 1; }
 #panels #sheet .spbar button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 6px !important; }

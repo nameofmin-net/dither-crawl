@@ -24758,29 +24758,23 @@ function renderSheet() {
   //   PC는 한 줄로 쌓고, 폰은 세 칸을 나란히 칸마다 따로 스크롤(ui.css 14절). 12/19: 능력치는 「나눠 보기 → 적용」(SPEND, 위)
   const cp = combatPower(), pcp = pend ? combatPower(PS) : cp, PL = C.level >= 60 ? paraState() : null;
   const xpCur = PL ? PL.xp : C.xp, xpMax = PL ? paraNeed(PL.lv) : xpNeed(C.level), xpF = clamp(xpCur / Math.max(1, xpMax), 0, 1);
-  const pv = statPreview(pcp), best = pv ? STAT_KS.reduce((a, k) => pv[k] > pv[a] ? k : a, 'str') : null;
   const big = v => v >= 1000 ? cpFmt(v) : v >= 100 ? String(Math.round(v)) : v.toFixed(1);   // 초당 피해: 100부터는 정수, 1000부터 쉼표
   const tb = (v, v0) => `<b class="${v.length >= 7 ? 'l' : ''}${v !== v0 ? ' up' : ''}">${v}</b>`;   // 큰 칸 숫자가 일곱 자부터는 작은 글자로(폰 칸이 좁아서)
-  const nfx = v => v >= 10 ? '+' + Math.round(v) : v >= .05 ? '+' + v.toFixed(1) : '+0';
   const row = (name, f) => { const a = f(PS), b = f(ST); return `<div class="r"><span>${name}</span><b${up(a, b)}>${a}</b></div>`; };
   const sLeft = spLeft(), pLeft = paraLeft(), canSpend = (C.statPoints || 0) > 0;
-  const ctl = (k, n, can, cls, title) => `<span class="ctl">${title || ''}${canSpend || n ? `<button type="button" class="${cls} sm" data-k="${k}" data-n="-1" ${n ? '' : 'disabled'} title="한 점 빼기 (Shift: 전부)">−</button>` : ''}${canSpend || n ? `<button type="button" class="${cls}" data-k="${k}" data-n="1" ${can ? '' : 'disabled'} title="Shift+클릭: 남은 포인트 전부">+1</button><button type="button" class="${cls}" data-k="${k}" data-n="5" ${can ? '' : 'disabled'}>+5</button>` : ''}</span>`;
-  const statCard = ([k, name]) => {
-    const n = spN(k), isMain = mainKeys.includes(k), mine = C.stats[k] || 0, tot = (PS.P ? PS.P[k] : mine + n) || 0, gear = tot - mine - n, top = pv && k === best && pv[k] > 0;
-    const cpd = pv ? `<em class="cpd" title="${pv.n}점 더 찍으면 전투력 ${nfx(pv[k])}">${top ? '<u>추천</u>' : ''}<img src="${riftIcon('cp')}" alt=""><span class="cv">${nfx(pv[k])}</span></em>` : '';
-    return `<div class="stc${isMain ? ' main' : ''}${top ? ' best' : ''}${n ? ' pend' : ''}${spFlash && !n ? '' : ''}"><div class="r stat"><span>${statIcon(k)}${name} <b class="sv">${mine}</b>${n ? `<b class="pn">+${n}</b>` : ''}${gear > 0 ? `<b class="gb" title="장비 옵션">+${gear}</b>` : ''}${isMain ? '<em class="mt">주</em>' : ''}</span>`
-      + ctl(k, n, sLeft > 0, 'sp', cpd) + `</div>`
-      + `<div class="hint sd">1점: ${statDesc(k, main)}</div>`
-      + (tot > 0 ? `<div class="hint st"><b>${tot}점</b> ${statTotal(k, main, tot)}</div>` : '') + `</div>`;
+  // 12/19 둘째(사용자: "더 정리될 순없나. 너무 ai 스러움"): 줄마다 붙던 설명·배지·전투력 숫자를 걷어 냄 — 능력치는 한 줄(아이콘·이름·값 4 → 5·− +), 설명은 아래 한 칸(올린 줄)
+  const btns = (k, n, can, cls) => `<span class="ctl"><button type="button" class="${cls} sm" data-k="${k}" data-n="-1" ${n ? '' : 'disabled'} title="빼기">−</button><button type="button" class="${cls}" data-k="${k}" data-n="1" ${can ? '' : 'disabled'} title="누르고 있으면 계속 · Shift+클릭은 남은 포인트 전부">+</button></span>`;
+  const srow = ([k, name]) => {
+    const n = spN(k), mine = C.stats[k] || 0, tot = (PS.P ? PS.P[k] : mine + n) || 0, gear = tot - mine - n;
+    return `<div class="srow${mainKeys.includes(k) ? ' main' : ''}${n ? ' pend' : ''}" data-k="${k}">${statIcon(k)}<span class="nm">${name}</span><span class="val">${gear > 0 ? `<small title="장비 옵션">+${gear}</small>` : ''}${mine}${n ? `<i>→</i><b>${mine + n}</b>` : ''}</span>${canSpend || n ? btns(k, n, sLeft > 0, 'sp') : ''}</div>`;
   };
-  const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar">
-      <div class="spsum">${pend ? `찍는 중 <b>+${spSum(STAT_KS) + spSum(PARA.map(t => t.k))}</b> · 전투력 <b class="up">${cpFmt(cp.cp)} → ${cpFmt(pcp.cp)}</b>` : '나눠 보고 「적용」을 눌러야 찍혀요'}</div>
-      <div class="spbtns"><button type="button" id="spAuto" ${sLeft > 0 || pLeft > 0 ? '' : 'disabled'}>${TOUCHY() ? '추천 분배' : '추천대로 나누기'}</button><button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div></div>` : '';
+  const head = (title, left, total) => `<div class="sphead"><h4>${title}</h4><div class="spts${total ? '' : ' z'}"><span>남은 포인트</span><b>${total ? left : 0}</b></div></div>`;
+  const bar = (canSpend || (C.level >= 60 && paraFree() > 0) || pend) ? `<div class="spbar"><button type="button" id="spAuto" ${sLeft > 0 || pLeft > 0 ? '' : 'disabled'}>추천</button><button type="button" id="spReset" ${pend ? '' : 'disabled'}>되돌리기</button><button type="button" id="spApply" ${pend ? '' : 'disabled'}>적용${TOUCHY() ? '' : ' <kbd>Enter</kbd>'}</button></div>` : '';
   $('sheet').innerHTML = `<div class="pg pl"><div class="shd"><h3>${C.name || '모험가'} <span class="lvl">Lv ${C.level}</span></h3>
     <div class="xpb" title="${PL ? '전설 ' : ''}경험치 ${cpFmt(xpCur)} / ${cpFmt(xpMax)}"><i style="width:${(xpF * 100).toFixed(1)}%"></i><span>${PL ? `전설 ${PL.lv} · ` : ''}경험치 ${(xpF * 100).toFixed(1)}%</span></div>
     <span class="smoney"><img src="${iconURL('gold')}" alt="">${cpFmt(C.gold)}<img src="${iconURL('dust')}" alt="">${cpFmt(C.dust)}</span></div>
     <div class="scol c1">
-    <div class="cpw${pend ? ' pv' : ''}" title="전투력 = √(공격 × 생존) × ${CP_K}&#10;공격: 1초에 주는 평타 피해(숙련도·정예 피해까지)&#10;생존: 같은 레벨 적에게 쓰러지기까지 받는 피해(방어도·저항·막기까지)"><span><img src="${riftIcon('cp')}" alt="">전투력${pend ? '<em>찍으면</em>' : ''}</span><b${up(pcp.cp, cp.cp)}>${cpFmt(pcp.cp)}</b><small>공격 <i>${cpFmt(pcp.atk)}</i> · 생존 <i>${cpFmt(pcp.ehp)}</i>${pend && pcp.cp !== cp.cp ? ` · <i class="up">${pcp.cp > cp.cp ? '+' : ''}${cpFmt(pcp.cp - cp.cp)}</i>` : ''}</small></div>
+    <div class="cpw${pend ? ' pv' : ''}" title="전투력 = √(공격 × 생존) × ${CP_K}&#10;공격: 1초에 주는 평타 피해(숙련도·정예 피해까지)&#10;생존: 같은 레벨 적에게 쓰러지기까지 받는 피해(방어도·저항·막기까지)"><span><img src="${riftIcon('cp')}" alt="">전투력</span><b${up(pcp.cp, cp.cp)}>${cpFmt(pcp.cp)}</b><small>공격 <i>${cpFmt(pcp.atk)}</i> · 생존 <i>${cpFmt(pcp.ehp)}</i></small></div>
     <div class="tiles"><div class="tl atk"><span>초당 피해</span>${tb(big(PS.dps), big(ST.dps))}</div><div class="tl hp"><span>최대 체력</span>${tb(cpFmt(PS.maxHp), cpFmt(ST.maxHp))}</div><div class="tl def" title="같은 레벨 적에게 받는 피해 −${dr}%"><span>방어도</span>${tb(cpFmt(PS.armor), cpFmt(ST.armor))}<small${up(dr, dr0)}>피해 −${dr}%</small></div></div>
     <div class="sec">속성</div>
     <div class="elem">
@@ -24802,25 +24796,23 @@ function renderSheet() {
     </div>
     ${Object.entries(ST.sets || {}).map(([k, n]) => `<div class="r setr${n >= 2 ? ' on' : ''}"><span>${SETS[k].name}</span><b>${n}/4${n >= 4 ? ' · 완성' : n >= 2 ? ' · 2세트' : ''}</b></div>`).join('')}${skillModRows()}
     </div></div>
-    <div class="pg pr"><div class="scol c3${spFlash ? ' flash' : ''}">${!canSpend && C.level >= 60 && paraFree() > 0 ? paraSheet(pLeft) : ''}
-    <div class="sec">능력치 <b>${canSpend ? `<span class="ptl">남은 포인트 ${sLeft}${sLeft !== C.statPoints ? `<i> / ${C.statPoints}</i>` : ''}</span>` : '남은 포인트 0'}</b></div>
-    <div class="mainst">${wpn ? `<img src="${iconURL(wpn.base)}" alt="">` : ''}<span>${wpn ? `<b>${BASES[wpn.base].name}</b>` : '맨손'}의 주 능력치</span><em>${mainKeys.map(k => statIcon(k)).join('')}${main}</em></div>
-    ${STAT_INFO.map(statCard).join('')}
-    ${!canSpend && C.level >= 60 && paraFree() > 0 ? '' : paraSheet(pLeft)}
-    ${canSpend || pend || (C.level >= 60 && paraFree() > 0) ? '' : `<div class="hint spno">레벨이 오르면 5점씩 생겨요 · 다시 찍기는 마을 수련장에서</div>`}
+    <div class="pg pr"><div class="scol c3${spFlash ? ' flash' : ''}">
+    ${head('능력치', sLeft, C.statPoints || 0)}
+    <div class="spmain">주 능력치 <b>${main.split('+').join(' · ')}</b>${wpn ? ` <span>${BASES[wpn.base].name}</span>` : ''}</div>
+    <div class="slist">${STAT_INFO.map(srow).join('')}</div>
+    ${paraSheet(pLeft, head, btns)}
+    <div class="sdesc" id="sdesc">${statDescBox(spSel && (STAT_KS.includes(spSel) || PARA.some(t => t.k === spSel)) ? spSel : mainKeys[0] || 'str', main, PS)}</div>
     </div>${bar}
-    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기 · Shift+클릭 전부'}</div></div>`;
+    <div class="hint sfoot">${TOUCHY() ? '' : '<kbd>P</kbd> 덮기 · <kbd>I</kbd> 가방 쪽으로 넘기기'}</div></div>`;
   spFlash = 0;
-  for (const b of document.querySelectorAll('#sheet .sp, #sheet .pp')) b.addEventListener('click', ev => { const n = +b.dataset.n; spAdd(b.dataset.k, ev.shiftKey ? (n > 0 ? 999 : -999) : n); });
+  for (const b of document.querySelectorAll('#sheet .sp, #sheet .pp')) {   // 누르는 순간 한 점, 누르고 있으면 계속(다시 그려도 이어지게 타이머는 바깥에), Shift는 전부, 키보드 Enter·Space는 click
+    const go = sh => { const n = +b.dataset.n; spSel = b.dataset.k; spAdd(b.dataset.k, sh ? n * 999 : n); };
+    b.addEventListener('pointerdown', ev => { if (ev.button || b.disabled) return; ev.preventDefault(); go(ev.shiftKey); if (!ev.shiftKey) spHold(go); });
+    b.addEventListener('click', ev => { if (!ev.detail) go(ev.shiftKey); });
+  }
+  for (const r of document.querySelectorAll('#sheet .srow')) r.addEventListener('pointerenter', () => { const d = $('sdesc'); if (d) d.innerHTML = statDescBox(r.dataset.k, main, PS); });
   const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
   on('spAuto', spAuto); on('spReset', spReset); on('spApply', spApply);
-}
-// 능력치 창 미리보기(12/13): 남은 포인트를 그 능력치에 n점(최대 5) 더 찍으면 전투력이 얼마나 오를지 — 찍는 중인 점수 위에서, 반올림 전 값(raw)끼리
-function statPreview(cp = combatPower()) {
-  const n = Math.min(5, spLeft()); if (n <= 0) return null;
-  const out = { n };
-  for (const k of STAT_KS) { try { out[k] = withPend(() => combatPower(computeStats()).raw, { [k]: n }) - cp.raw; } catch (e) { out[k] = 0; } }
-  return out;
 }
 // 능력치 창: 새 전체 옵션(12/10) 붙은 것만 — 정예 피해·흡혈·처치 마나·그로기·출혈/화상/둔화·무기 스킬 랭크
 const GEAR_ROWS = [['elite', '정예·보스 피해', '+', '%'], ['leech', '생명력 흡수', '', '%'], ['mkill', '처치 시 마나', '+', ''], ['onkill', '처치 시 체력', '+', ''], ['grog', '그로기', '+', '%'],
@@ -24831,14 +24823,29 @@ const SKOPT_CSS = '#6fe3cf';
 function skillModRows() {
   return Object.keys(OPTIONS).filter(k => OPTIONS[k].sk && ST[k] > 0).map(k => `<div class="r skm" title="${OPTIONS[k].d}"><span>✦ ${OPTIONS[k].name}</span><b>+${ST[k]}${OPTIONS[k].unit}</b></div>`).join('');
 }
-// 능력치 창 아래: 전설 레벨과 네 갈래 (60레벨 전에는 한 줄 안내만), 12/19 능력치처럼 나눠 보고 적용
-function paraSheet(left = paraLeft()) {
-  if (C.level < 60) return `<div class="r para0"><span>전설 레벨</span><b>60레벨부터</b></div>`;
+// 능력치 창 아래: 전설 레벨과 네 갈래(60레벨부터), 능력치와 같은 줄
+function paraSheet(left, head, btns) {
+  if (C.level < 60) return '';
   const P = paraState(), free = paraFree();
-  return `<div class="sec">전설 레벨 ${P.lv} <b>${free ? `<span class="ptl">남은 포인트 ${left}${left !== free ? `<i> / ${free}</i>` : ''}</span>` : '남은 포인트 0'}</b></div>
-    ${PARA.map(t => { const n0 = P.pts[t.k] || 0, d = spN(t.k), n = n0 + d, can = left > 0 && n < PARA_CAP;
-      const ctl = `<span class="ctl">${free || d ? `<button type="button" class="pp sm" data-k="${t.k}" data-n="-1" ${d ? '' : 'disabled'}>−</button><button type="button" class="pp" data-k="${t.k}" data-n="1" ${can ? '' : 'disabled'}>+1</button><button type="button" class="pp" data-k="${t.k}" data-n="5" ${can ? '' : 'disabled'}>+5</button>` : ''}</span>`;
-      return `<div class="stc${d ? ' pend' : ''}"><div class="r stat"><span><b style="color:${t.c}">${t.n}</b> <b class="sv">${n0}</b>${d ? `<b class="pn">+${d}</b>` : ''}<b class="cap">/${PARA_CAP}</b></span>${ctl}</div><div class="hint sd">1점: ${t.d}</div>${n ? `<div class="hint st"><b>${n}점</b> ${t.per.map(([id, v]) => fmtOption({ id, v: +(v * n).toFixed(1) })).join(' · ')}</div>` : ''}</div>`; }).join('')}`;
+  return head(`전설 레벨 ${P.lv}`, left, free) + `<div class="slist">${PARA.map(t => { const n0 = P.pts[t.k] || 0, d = spN(t.k), can = left > 0 && n0 + d < PARA_CAP;
+    return `<div class="srow${d ? ' pend' : ''}" data-k="${t.k}"><i class="pdot" style="--c:${t.c}"></i><span class="nm">${t.n}</span><span class="val">${n0}${d ? `<i>→</i><b>${n0 + d}</b>` : ''}<small class="cap">/${PARA_CAP}</small></span>${free || d ? btns(t.k, d, can, 'pp') : ''}</div>`; }).join('')}</div>`;
+}
+// 아래 설명 칸: 올린(또는 마지막으로 누른) 줄 하나만 — 1점마다 · 지금 합계
+let spSel = null;
+function statDescBox(k, main, PS = ST) {
+  const t = PARA.find(x => x.k === k);
+  if (t) { const n = ((paraState().pts[k]) || 0) + spN(k);
+    return `<div class="dh"><b>${t.n}</b><em>전설</em></div><p>1점마다 ${t.d}</p>${n ? `<p class="dt">${n}점 · ${t.per.map(([id, v]) => fmtOption({ id, v: +(v * n).toFixed(1) })).join(' · ')}</p>` : ''}`; }
+  const info = STAT_INFO.find(x => x[0] === k) || STAT_INFO[0], isMain = main.split('+').includes(info[1]), tot = (PS.P ? PS.P[k] : (C.stats[k] || 0) + spN(k)) || 0;
+  return `<div class="dh">${statIcon(k)}<b>${info[1]}</b>${isMain ? '<em>주 능력치</em>' : ''}</div><p>1점마다 ${statDesc(k, main)}</p>${tot ? `<p class="dt">${tot}점 · ${statTotal(k, main, tot)}</p>` : ''}`;
+}
+// 누르고 있으면 계속: 0.38초 뒤부터 0.06초마다
+let spHoldT = 0;
+function spHold(go) {
+  clearTimeout(spHoldT); const stop = () => { clearTimeout(spHoldT); spHoldT = 0; removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
+  addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+  const tick = () => { go(false); spHoldT = setTimeout(tick, 60); };
+  spHoldT = setTimeout(tick, 380);
 }
 // 능력치 찍기(12/19, 사용자: "스탯찍는 ui 개선해봐 구조적으로도"): 누르면 바로 찍히던 것을 「나눠 보기 → 적용」으로.
 //   SPEND = 찍는 중인 점수({str…wil, might…luck}, 저장 안 함, 캐릭터가 바뀌면 버림). −·+1·+5(Shift+클릭 = 남은 전부)·추천대로 나누기·되돌리기·적용.
@@ -24860,7 +24867,7 @@ function spAdd(k, n) {
   const para = PARA.find(t => t.k === k), P = spPend();
   if (n > 0) n = Math.min(n, para ? Math.min(paraLeft(), PARA_CAP - ((paraState().pts[k] || 0) + spN(k))) : spLeft());
   else n = Math.max(n, -spN(k));
-  if (!n) { sound('fail'); return; }
+  if (!n) { if (!spHoldT) sound('fail'); clearTimeout(spHoldT); spHoldT = 0; return; }
   P[k] = spN(k) + n; if (!P[k]) delete P[k];
   sound(n > 0 ? 'pick' : 'draw'); renderSheet();
 }

@@ -144,43 +144,60 @@ html.touch #panels { background: rgba(4, 3, 4, .94) !important; }
 #panels #sheet .setr span { color: #88c884; } #panels #sheet .setr.on b { color: #88c884; }
 #panels #sheet .skm span, #panels #sheet .skm b { color: #6ccab8; }
 #panels #sheet .para0 span, #panels #sheet .para0 b { color: ${INK3}; }
-/* 능력치 찍기(12/19 다섯째): 나눠 보기 → 적용. 찍는 중인 점수는 초록, 장비 옵션 점수는 파랑, 찍으면 바뀌는 왼쪽 수치도 초록 */
+/* 능력치 찍기(12/19 다섯째·여섯째): 줄 하나에 아이콘·이름·값·− +, 설명은 아래 한 칸. 찍는 중인 값만 초록 */
 #panels #sheet .up, #panels #sheet b.up, #panels #sheet i.up { color: #9be27a !important; }
-#panels #sheet .tl b.up { color: #9be27a !important; text-shadow: 0 2px 0 #000, 0 0 8px rgba(155,226,122,.35); }
-#panels #sheet .cpw.pv { border-color: #6a8a4a !important; }
-#panels #sheet .cpw span em { margin-left: 6px; padding: 0 4px; font-style: normal; color: #0e1408; background: #9be27a; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 13px; }
-#panels #sheet .stc .r.stat > span:first-child b.sv { color: ${INK}; }
-#panels #sheet .stc b.pn { margin-left: 3px; color: #9be27a; }
-#panels #sheet .stc b.gb { margin-left: 3px; color: #8cc4ff; font-weight: normal; }
-#panels #sheet .stc b.cap { color: ${INK3}; font-weight: normal; }
-#panels #sheet .stc.pend { border-color: #6a8a4a; background: linear-gradient(90deg, rgba(110,170,80,.14), rgba(0,0,0,.3) 70%); box-shadow: inset 2px 0 0 #9be27a, 0 1px 0 #000; }
-#panels #sheet .stc.best.pend { box-shadow: inset 2px 0 0 #9be27a, 0 0 0 2px rgba(200,160,80,.14); }
-#panels #sheet .stc .hint.st { margin: 1px 0 0 22px; color: ${INK2}; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; line-height: 14px; }
-#panels #sheet .stc .hint.st b { color: #c8b28e; margin-right: 3px; }
-#panels #sheet .stc.pend .hint.st { color: #b8d8a0; }
-#panels #sheet .sec .ptl i { font-style: normal; opacity: .6; }
-#panels #sheet button.sp.sm, #panels #sheet button.pp.sm { min-width: 28px; border-image-source: var(--bkbtn) !important; color: #eadcc0 !important; text-shadow: 0 1px 0 #000; box-shadow: 0 3px 0 -1px #060505, 0 4px 0 -1px #000 !important; }
-#panels #sheet button.sp.sm:disabled, #panels #sheet button.pp.sm:disabled { visibility: hidden; }
-#panels #sheet .hint.spno { margin-top: 8px; color: ${INK3}; }
-/* 아래 붙는 띠: 찍는 중 합계·전투력 변화 + 추천대로 나누기·되돌리기·적용 */
-html:not(.touch) #panels #sheet .pg.pr { display: flex; flex-direction: column; overflow: hidden; }   /* 오른쪽 쪽: 능력치 목록만 스크롤, 아래 띠·안내는 붙어 있음 */
+#panels #sheet .tl b.up { color: #9be27a !important; }
+#panels #sheet .sphead { display: flex; align-items: flex-end; justify-content: space-between; margin: 2px 0 8px; padding-bottom: 6px; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, #a8916f, rgba(122,104,84,.5) 60%, transparent) 1; }
+#panels #sheet .sphead + .slist, #panels #sheet .spmain + .slist { margin-top: 0; }
+#panels #sheet .slist + .sphead { margin-top: 18px; }
+#panels #sheet .sphead h4 { margin: 0; color: ${INK}; font-weight: normal; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; text-shadow: 0 1px 0 #000; }
+#panels #sheet .spts { display: flex; align-items: baseline; gap: 8px; }
+#panels #sheet .spts span { color: ${INK3}; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+#panels #sheet .spts b { min-width: 24px; text-align: right; color: #e8c878; font-weight: normal; font-size: 30px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 26px; text-shadow: 0 2px 0 #000; font-variant-numeric: tabular-nums; }
+#panels #sheet .spts.z b { color: ${INK3}; }
+#panels #sheet .spmain { margin: 0 0 6px; color: ${INK3}; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+#panels #sheet .spmain b { color: #d8b878; font-weight: normal; } #panels #sheet .spmain span { margin-left: 4px; opacity: .8; }
+#panels #sheet .srow { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 6px; border-bottom: 1px solid rgba(94,79,66,.35); }
+#panels #sheet .srow:hover { background: rgba(200,178,142,.05); }
+#panels #sheet .srow .si { flex: none; }
+#panels #sheet .srow .pdot { flex: none; width: 8px; height: 8px; margin: 0 5px; background: var(--c); box-shadow: 0 0 0 1px #000, inset 0 -2px 0 rgba(0,0,0,.35); }
+#panels #sheet .srow .nm { flex: 1 1 auto; min-width: 0; color: ${INK2}; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; white-space: nowrap; }
+#panels #sheet .srow.main .nm { color: #e0c088; }
+#panels #sheet .srow .val { flex: none; display: flex; align-items: baseline; gap: 6px; color: ${INK}; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; font-variant-numeric: tabular-nums; }
+#panels #sheet .srow .val i { font-style: normal; color: ${INK3}; }
+#panels #sheet .srow .val b { color: #9be27a; font-weight: normal; }
+#panels #sheet .srow .val small { color: #8cc4ff; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+#panels #sheet .srow .val small.cap { color: ${INK3}; margin-left: -4px; }
+#panels #sheet .srow .ctl { flex: none; display: flex; gap: 4px; margin-left: 6px; }
+#panels #sheet .srow button.sp, #panels #sheet .srow button.pp { min-width: 30px; width: 30px; min-height: 28px; height: 28px; margin: 0; padding: 0 !important; font-size: 15px; font-family: Tangba15, Galmuri14, sans-serif; line-height: 15px; }
+#panels #sheet .srow button.sm { border-image-source: var(--bkbtn) !important; color: #eadcc0 !important; text-shadow: 0 1px 0 #000; box-shadow: 0 3px 0 -1px #060505, 0 4px 0 -1px #000 !important; }
+#panels #sheet .srow button.sm:disabled { visibility: hidden; }
+#panels #sheet .srow button::after { display: none; }
+#panels #sheet .srow button { font-size: 0 !important; }   /* + − 는 글자 대신 2px 굵기 도트 */
+#panels #sheet .srow button::before { content: ''; position: relative; z-index: 1; width: 10px; height: 10px; background: linear-gradient(currentColor, currentColor) center / 10px 2px no-repeat; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); }
+#panels #sheet .srow button:not(.sm)::before { background: linear-gradient(currentColor, currentColor) center / 10px 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 10px no-repeat; }
+#panels #sheet .srow button:not(.sm):disabled { opacity: .3 !important; filter: grayscale(1) !important; }
+/* 설명 칸: 올린 줄 하나 */
+#panels #sheet .sdesc { margin-top: 14px; padding: 9px 11px 10px; min-height: 62px; box-sizing: border-box; background: rgba(0,0,0,.32); border: 1px solid #2e2724; box-shadow: inset 0 1px 0 rgba(200,178,142,.05); }
+#panels #sheet .sdesc .dh { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+#panels #sheet .sdesc .dh b { color: ${INK}; font-weight: normal; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
+#panels #sheet .sdesc .dh em { color: #c8a868; font-style: normal; font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; }
+#panels #sheet .sdesc p { margin: 0; color: ${INK3}; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; line-height: 18px; }
+#panels #sheet .sdesc p.dt { color: ${INK2}; }
+/* 아래 버튼 줄 */
+html:not(.touch) #panels #sheet .pg.pr { display: flex; flex-direction: column; overflow: hidden; }   /* 오른쪽 쪽: 목록만 스크롤, 버튼 줄·안내는 붙어 있음 */
 html:not(.touch) #panels #sheet .pg.pr .scol.c3 { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
-#panels #sheet .spbar { flex: none; position: relative; z-index: 4; margin: 8px 0 0; padding: 8px 8px 10px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px #2a2422; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, #a8916f 20% 80%, transparent) 1; }
-#panels #sheet .spsum { margin-bottom: 7px; color: ${INK3}; text-align: center; font-size: 12px; font-family: Tangba12, Galmuri11, sans-serif; }
-#panels #sheet .spsum b { color: #9be27a; font-weight: normal; }
-#panels #sheet .spbtns { display: flex; gap: 6px; }
-#panels #sheet .spbtns button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 6px !important; }
-#panels #sheet .spbtns #spApply { flex: 1.3 1 0; border-image-source: var(--bkbtng) !important; color: #1e1408 !important; text-shadow: 0 1px 0 rgba(240,226,196,.5); box-shadow: 0 4px 0 -1px #3a2c18, 0 5px 0 -1px #000 !important; }
-#panels #sheet .spbtns #spApply:not(:disabled) { animation: bkpulse 1.2s steps(2) infinite; }
-#panels #sheet .spbtns #spApply:disabled { border-image-source: var(--bkbtn) !important; color: #8c7b66 !important; text-shadow: 0 1px 0 #000; animation: none; }
-#panels #sheet .scol.flash .stc { animation: spflash .6s steps(4); }
-@keyframes spflash { 0% { background: rgba(232,200,120,.35); } 100% { background: rgba(0,0,0,.3); } }
-html.touch #panels #sheet .spbar { margin: 6px 0 0; padding: 5px 4px 7px; }   /* 폰: 띠는 버튼 한 줄(전투력 변화는 왼쪽 쪽 「찍으면」) */
-html.touch #panels #sheet .spsum { display: none; }
-html.touch #panels #sheet .spbtns { gap: 5px; }
-html.touch #panels #sheet .spbtns button { min-height: 0; height: 30px; white-space: nowrap; letter-spacing: 0; }
-html.touch #panels #sheet .stc .cpd { margin-right: 2px; } html.touch #panels #sheet .stc .cpd img, html.touch #panels #sheet .stc .cpd .cv { display: none; }   /* 폰: 이름이 안 잘리게 전투력 미리보기는 「추천」 표만 */
-html.touch #panels #sheet .stc .cpd u { font-size: 11px; font-family: Tangba11, Galmuri9, sans-serif; margin-right: 0; }
+#panels #sheet .spbar { flex: none; display: flex; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(168,145,111,.6) 20% 80%, transparent) 1; }
+#panels #sheet .spbar button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 6px !important; }
+#panels #sheet .spbar #spApply { flex: 1.4 1 0; border-image-source: var(--bkbtng) !important; color: #1e1408 !important; text-shadow: 0 1px 0 rgba(240,226,196,.5); box-shadow: 0 4px 0 -1px #3a2c18, 0 5px 0 -1px #000 !important; }
+#panels #sheet .spbar #spApply:disabled { border-image-source: var(--bkbtn) !important; color: #8c7b66 !important; text-shadow: 0 1px 0 #000; }
+#panels #sheet .scol.flash .srow.was { animation: spflash .6s steps(4); }
+@keyframes spflash { 0% { background: rgba(232,200,120,.3); } 100% { background: transparent; } }
+html.touch #panels #sheet .spbar { margin-top: 6px; padding-top: 6px; gap: 5px; }
+html.touch #panels #sheet .spbar button { min-height: 0; height: 30px; white-space: nowrap; }
+html.touch #panels #sheet .srow { height: 34px; }
+html.touch #panels #sheet .scol.c3 > .sphead:first-child { margin-right: 96px; }   /* 폰 「✕ 닫기」 자리 비움 */
+html.touch #panels #sheet .sdesc { margin-top: 8px; min-height: 0; padding: 6px 8px; }
 /* 쪽마다 따로 스크롤(얇은 청동 막대) */
 #panels .pg, #panels .pg .scol { scrollbar-width: thin; scrollbar-color: #5e4f42 transparent; }
 /* 책갈피: 오른쪽 쪽 가장자리에서 표지 밖으로 삐죽 나온 천 띠, 끝은 V자로 판 것 */

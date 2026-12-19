@@ -21198,8 +21198,9 @@ function weaponTip(p, kindName, hand, reach, k, fx, fy, sd = 1) {
       const t = out(lerp(.35, -.55, K), .3 * K * sd, lerp(len, len * .15 - bob * .5, K)), D = sd > 0 ? DG_REST.Rd : DG_REST.Ld, l = len / Math.hypot(D[0], D[1], D[2]);
       return lerp3(t, [hand[0] + (fx * D[0] - fy * D[1]) * l, hand[1] + (fy * D[0] + fx * D[1]) * l, hand[2] + D[2] * l], p.dgW);
     }
-    if (kindName === 'slash') {   // 큰 한손검(12/18): 방향은 예전 그대로, 길이는 늘 SW1_LEN
-      const t = toLen(hand, out(lerp(.35, -.55, K), .3 * K * sd, lerp(1.05, .16 - bob * .5, K)), len);
+    if (kindName === 'slash') {   // 큰 한손검(12/18): 길이는 늘 SW1_LEN
+      // 걸을 땐(12/19, 사용자: "한손검 걸을때 이상함") 칼을 바깥·위로 조금 기울여 세워 들고 걸어요(앞으로 눕히면 화면 쪽으로 걸을 때 칼끝이 눈을 향해 짧아 보여요) — 예전처럼 뒤로 끌면 커진 칼(SW1_LEN)이 등 뒤로 막대처럼 수평하게 뻗었어요
+      const t = toLen(hand, out(lerp(.35, .2, K), .35 * K * sd, lerp(1.05, 1 - bob * .5, K)), len);
       if (!(sd > 0 && p.sbW > 0)) return t;
       const D = SB_REST.Rd, l = len / Math.hypot(D[0], D[1], D[2]);   // 방패 자세: 칼끝을 앞·위로 치켜들어요 (SB_REST.Rd, 걸으면 예전처럼)
       return lerp3(t, [hand[0] + (fx * D[0] - fy * D[1]) * l, hand[1] + (fy * D[0] + fx * D[1]) * l, hand[2] + D[2] * l], p.sbW * (1 - K));
